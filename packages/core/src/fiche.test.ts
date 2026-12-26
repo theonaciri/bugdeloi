@@ -887,6 +887,100 @@ test('Une date civile et une heure séparée restent possibles dans le même for
   expect(codes({ ...juste, entrees })).not.toContain('DUREE_INFRAJOUR')
 })
 
+test('les doublons et les sous-chaînes de champs ne couvrent pas le contrat', () => {
+  expect(codes({ ...juste, segments: [...juste.segments, ...juste.segments.slice(0, 1)] })).toContain(
+    'ELEMENT_DOUBLE',
+  )
+  expect(codes({ ...juste, mesures: [...juste.mesures, ...juste.mesures.slice(0, 1)] })).toContain(
+    'ELEMENT_DOUBLE',
+  )
+  const form = {
+    ...juste,
+    entrees: [...juste.entrees, { nom: 'voix', type: 'entier', sens: 'Nombre de voix distinct.' }],
+    resultats: [...juste.resultats, { nom: 'total', type: 'entier', sens: 'Nombre total des valeurs.' }],
+    regles: [...juste.regles, { segments: ['A1.1'], si: 'autre_voix est connu', alors: 'autre_total connu' }],
+  }
+  expect(codes(form)).toContain('ENTREE_INUTILE')
+  expect(codes(form)).toContain('RESULTAT_SANS_REGLE')
+})
+
+test('comparaison comptable, cardinalité, parité et année précédant : un classement non chiffré demande deux cas', () => {
+  for (const texte of [
+    'Si leur nombre excède ou n’atteint pas celui des émargements, il en est fait mention au procès-verbal.',
+    'Le procès-verbal est établi en double exemplaire.',
+    'Le conseil est composé à parité.',
+    'Le demandeur peut bénéficier d’un seul avantage.',
+    'Une seule demande peut être présentée.',
+    'Le droit est considéré comme rempli pendant l’année précédant la date de suppression.',
+  ]) {
+    const segments = [{ id: 'A1', texte }]
+    const formulaire = lireFormulaire({
+      segments: [{ id: 'A1', classe: 'effet', raison: 'Conserve une règle non chiffrée.' }],
+      effets: [
+        {
+          segment: 'A1',
+          genre: 'autre',
+          personnes: 'Bénéficiaires',
+          condition: 'Cas de la disposition',
+          effet: texte,
+          articles: [],
+        },
+      ],
+    })
+    expect(controler(formulaire, segments, []).map((e) => e.code)).toContain('EFFET_CALCUL_A_INSTRUIRE')
+    const justifie = {
+      ...formulaire,
+      segments: [
+        {
+          id: 'A1',
+          classe: 'effet' as const,
+          raison:
+            'Le rédacteur doit expliquer précisément pourquoi aucune comparaison ne peut être faite localement.',
+        },
+      ],
+      confirmations: ['A1'],
+      exemples: [
+        {
+          cas: 'courant' as const,
+          mesures: [],
+          donnees: '[A1] Première situation concrète',
+          resultat: 'Premier effet',
+        },
+        {
+          cas: 'courant' as const,
+          mesures: [],
+          donnees: '[A1] Deuxième situation concrète',
+          resultat: 'Second effet',
+        },
+      ],
+    }
+    expect(controler(justifie, segments, []).map((e) => e.code)).not.toContain('EFFET_CALCUL_A_INSTRUIRE')
+  }
+})
+
+test('une plage de renvoi n’est pas résolue par ses deux bornes', () => {
+  const texte = 'Les articles R. 731-4 à R. 731-7 ne sont pas applicables.'
+  const segments = [{ id: 'A1', texte }]
+  const form = lireFormulaire({
+    segments: [{ id: 'A1', classe: 'effet', raison: 'Dérogation aux dispositions visées.' }],
+    effets: [
+      {
+        segment: 'A1',
+        genre: 'autre',
+        personnes: 'Institutions',
+        condition: 'Champ de la disposition',
+        effet: texte,
+        articles: ['R. 731-4', 'R. 731-7'],
+      },
+    ],
+  })
+  expect(controler(form, segments, []).map((e) => e.code)).toContain('PLAGE_NON_CONSERVEE')
+  const effet = form.effets?.[0]
+  if (!effet) throw new Error('Effet absent')
+  const groupe = { ...form, effets: [{ ...effet, articles: ['R. 731-4 à R. 731-7'] }] }
+  expect(controler(groupe, segments, []).map((e) => e.code)).not.toContain('PLAGE_NON_CONSERVEE')
+})
+
 test('une tutelle nomme chaque ministre dans les personnes visées (#1535)', () => {
   const industrie =
     "Le laboratoire national de métrologie et d'essais est placé sous la tutelle du ministre chargé de l'industrie."
