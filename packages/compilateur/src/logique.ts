@@ -317,7 +317,11 @@ export async function interroger(questions: Question[], liste: Fait[]): Promise<
   return sortie
 }
 
-const memes = (a: Regle, b: Regle) => a.effet.t.toLowerCase() === b.effet.t.toLowerCase()
+/** Même passage de la loi. Les mêmes mots à un autre alinéa (« une amende fiscale ») désignent souvent une autre grandeur. */
+const memes = (a: Regle, b: Regle) =>
+  a.effet.s === b.effet.s &&
+  a.effet.t.toLowerCase() === b.effet.t.toLowerCase() &&
+  (a.effet.n ?? 1) === (b.effet.n ?? 1)
 const OPPOSES: [string, string][] = [
   ['obligation', 'interdiction'],
   ['interdiction', 'faculte'],

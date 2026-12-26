@@ -250,6 +250,18 @@ describe('sens', () => {
     })
     expect(a.anomalies.map((x) => x.type)).toEqual(['CONFLIT', 'VIDE'])
   })
+  test('deux amendes d’alinéas différents ne sont pas une contradiction', async () => {
+    const amende = (s: string, t: string): Regle => ({
+      ...prime,
+      cle: `r_${s.toLowerCase()}`,
+      effet: { s, t: 'une amende' },
+      si: null,
+      sauf: [],
+      calcul: { mesure: { s, t } },
+    })
+    const p = { ...base, regles: [amende('A1', '100 euros'), amende('A2', '200 euros')] }
+    expect((await analyser(p)).anomalies).toEqual([])
+  })
   test('les essais engendrés touchent le seuil, l’avant et l’après, et chaque inconnue', async () => {
     const t = (await analyser(base)).temoins.get('prime')
     const l = situations(

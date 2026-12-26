@@ -72,7 +72,7 @@ Un essai montré à l'auteur pour une reprise peut encore le contredire ; il ne 
 - Un fait `oui_non` porte le sens des mots cités, renvoi compris. La règle ne dit pas s'il est réuni.
 - Une date limite tombant un jour férié, un événement qui n'a pas eu lieu (distinct d'une date inconnue), une liste de personnes, une
   somme sur plusieurs éléments ne sont pas représentés. La fin de mois suit `Date.ajout_arrondi_inférieur`.
-- Les contradictions sont cherchées entre règles d'un même article dont l'effet porte les mêmes mots. Entre articles, rien n'est cherché.
+- Les contradictions sont cherchées entre règles d'un même article dont l'effet cite le même passage. Entre deux alinéas ou deux articles, rien n'est cherché.
 - Une note de LEGI n'est écartée que si elle est vide ou redit la date d'effet déjà connue. Toute autre bloque les règles de l'article.
 - Une citation d'essai répétée dans le segment sans rang est ignorée : elle ne prouve ni n'infirme rien.
 - Un lot prouve qu'il se rejoue, pas qui l'a écrit : les familles et les essais montrés à l'auteur sont déclarés, non attestés.

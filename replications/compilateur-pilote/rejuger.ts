@@ -11,6 +11,7 @@ const plus = (o: Record<string, number> | undefined, k: string) => {
   if (o) o[k] = (o[k] ?? 0) + 1
 }
 const passages: string[] = []
+let [anomaliesAvant, anomaliesApres] = [0, 0]
 const file = [...derniers]
 const travailler = async () => {
   for (let x = file.shift(); x; x = file.shift()) {
@@ -23,6 +24,8 @@ const travailler = async () => {
     ])
     if (!depot.proposition) continue
     const v = await verifier(source as never, depot.proposition as never, cahier.essais as never, r.reveles)
+    anomaliesAvant += r.anomalies.length
+    anomaliesApres += v.analyse.anomalies.length
     for (const j of r.jugements) plus(avant, j.etat)
     for (const j of v.jugements) {
       plus(apres, j.etat)
@@ -35,7 +38,7 @@ const travailler = async () => {
   }
 }
 await Promise.all([travailler(), travailler(), travailler()])
-console.log({ avant, apres })
+console.log({ avant, apres, anomaliesAvant, anomaliesApres })
 for (const [k, n] of Object.entries(raisons ?? {})
   .sort((a, b) => b[1] - a[1])
   .slice(0, 16))

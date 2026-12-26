@@ -75,9 +75,10 @@ rapport de vitesse, seulement un ordre de grandeur.
 rejetées. C'est attendu, car l'admission l'exige désormais. En version 3, où elle ne l'exigeait pas, 278 sur 305 l'étaient, et
 8 exceptions perdues sur 17 seulement : c'est ce résultat qui a créé le critère.
 
-**Fausses alertes.** Les trois anomalies trouvées (un conflit, deux cas vides, sur R553-3-1 du CASF) sont toutes fausses : le solveur
-suppose une propriété à la fois bâtie et non bâtie. Il manque un moyen de dire que deux faits s'excluent. **Le pilote n'a trouvé
-aucune anomalie réelle de la loi.**
+**Fausses alertes.** La version 6 a signalé sept anomalies, sur les articles 1767 du CGI et R553-3-1 du CASF. **Toutes sont fausses** :
+elle prenait « une amende fiscale » à deux alinéas différents pour la même grandeur. La version 7 ne compare que des règles qui citent
+le même passage, et n'en signale plus aucune sur ces pièces. **Le pilote n'a trouvé aucune anomalie réelle de la loi**, et cette
+prudence laisse de côté les contradictions entre alinéas.
 
 **Fidélité des règles admises.** Sur le lot de réglage difficile, un juge d'une troisième famille a contesté 6 règles admises sur
 101 ; j'en ai retenu 4. Deux de ces causes sont devenues des contrôles. La même mesure sur la version finale reste à faire, par une
