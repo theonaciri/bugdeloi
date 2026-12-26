@@ -1,0 +1,300 @@
+#### Article R8234-1|LEGIARTI000018520662
+
+Le fait, pour un entrepreneur ayant conclu un contrat dans les conditions prévues à l'article D. 8232-1, de ne pas afficher dans chacun des ateliers, magasins ou chantiers, le nom et l'adresse de la personne de qui il tient les travaux, est puni de l'amende prévue pour les contraventions de la 4e classe.
+
+Interface `AffichageR8234_1@v1`. Version applicable à compter du 2008-05-01, sans date de fin connue.
+
+```catala
+déclaration énumération ÉtatMentionR8234_1:
+  -- MentionAffichéeConforme
+  -- MentionAffichéeNonConforme
+  -- MentionNonAffichée
+  -- ÉtatMentionInconnu
+
+déclaration énumération TypeLieuR8234_1:
+  -- Atelier
+  -- Magasin
+  -- Chantier
+
+déclaration structure LieuAffichageR8234_1:
+  donnée type_de_lieu contenu TypeLieuR8234_1
+  donnée nom_affiche contenu ÉtatMentionR8234_1
+  donnée adresse_affichee contenu ÉtatMentionR8234_1
+
+déclaration énumération QualificationContratR8234_1:
+  -- ContratConcluD8232_1
+  -- ContratHorsD8232_1
+  -- QualificationContratInconnue
+
+déclaration énumération IssueInfractionR8234_1:
+  -- InfractionConstituée
+  -- InfractionNonConstituée
+  -- InfractionInconnue
+
+déclaration champ d'application AffichageR8234_1:
+  entrée date_d_application contenu date
+  entrée qualification_contrat contenu QualificationContratR8234_1
+  entrée lieux_de_travail contenu liste de LieuAffichageR8234_1
+  résultat issue_infraction contenu IssueInfractionR8234_1
+  interne défaut_affichage contenu booléen
+  interne mention_inconnue contenu booléen
+
+champ d'application AffichageR8234_1:
+  # Article R8234-1, LEGIARTI000018520662 : début de validité de la version.
+  assertion date_d_application >= |2008-05-01|
+
+  # Article R8234-1, A1 : Défaut si, dans au moins un atelier, magasin ou chantier, le nom ou l'adresse n'est pas affiché ou est affiché de façon non conforme.
+  définition défaut_affichage égal à
+    existe lieu parmi lieux_de_travail tel que lieu.nom_affiche = MentionNonAffichée ou lieu.nom_affiche = MentionAffichéeNonConforme ou lieu.adresse_affichee = MentionNonAffichée ou lieu.adresse_affichee = MentionAffichéeNonConforme
+
+  # Article R8234-1, A1 : Mention dont la présence ou l'exactitude n'est pas établie dans au moins un lieu.
+  définition mention_inconnue égal à
+    existe lieu parmi lieux_de_travail tel que lieu.nom_affiche = ÉtatMentionInconnu ou lieu.adresse_affichee = ÉtatMentionInconnu
+
+  # Article R8234-1, A1 : Hors contrat D8232-1 : pas d'infraction. Contrat conclu et défaut dans un lieu : infraction punie de l'amende de 4e classe. Qualification inconnue avec défaut, liste vide ou mention inconnue sans défaut : inconnue. Sinon affichage conforme partout : non …
+  définition issue_infraction égal à
+    si qualification_contrat = ContratHorsD8232_1 alors InfractionNonConstituée
+    sinon si qualification_contrat = ContratConcluD8232_1 et défaut_affichage alors InfractionConstituée
+    # Article R8234-1, A1 : Hors contrat D8232-1 : pas d'infraction. Contrat conclu et défaut dans un lieu : infraction punie de l'amende de 4e classe. Qualification inconnue avec défaut, liste vide ou mention inconnue sans défaut : inconnue. Sinon affichage conforme partout : non …
+    sinon si nombre de lieux_de_travail = 0 ou mention_inconnue ou (qualification_contrat = QualificationContratInconnue et défaut_affichage) alors InfractionInconnue
+    sinon InfractionNonConstituée
+```
+
+```catala
+#[test]
+déclaration champ d'application TestAffichageR8234_1ToutConforme:
+  cas champ d'application AffichageR8234_1
+
+champ d'application TestAffichageR8234_1ToutConforme:
+  # Cas d'essai synthétique (Article R8234-1) : Contrat D8232-1, nom et adresse conformes dans l'atelier et le chantier : pas d'infraction.
+  définition cas.date_d_application égal à |2008-05-01|
+  définition cas.qualification_contrat égal à ContratConcluD8232_1
+  définition cas.lieux_de_travail égal à [LieuAffichageR8234_1 { -- type_de_lieu: Atelier -- nom_affiche: MentionAffichéeConforme -- adresse_affichee: MentionAffichéeConforme }; LieuAffichageR8234_1 { -- type_de_lieu: Chantier -- nom_affiche: MentionAffichéeConforme -- adresse_affichee: MentionAffichéeConforme }]
+  assertion (cas.issue_infraction = (InfractionNonConstituée))
+
+#[test]
+déclaration champ d'application TestAffichageR8234_1NomAbsentUnLieu:
+  cas champ d'application AffichageR8234_1
+
+champ d'application TestAffichageR8234_1NomAbsentUnLieu:
+  # Cas d'essai synthétique (Article R8234-1) : Nom non affiché dans le magasin : infraction constituée, l'obligation vaut dans chacun des lieux.
+  définition cas.date_d_application égal à |2008-05-01|
+  définition cas.qualification_contrat égal à ContratConcluD8232_1
+  définition cas.lieux_de_travail égal à [LieuAffichageR8234_1 { -- type_de_lieu: Atelier -- nom_affiche: MentionAffichéeConforme -- adresse_affichee: MentionAffichéeConforme }; LieuAffichageR8234_1 { -- type_de_lieu: Magasin -- nom_affiche: MentionNonAffichée -- adresse_affichee: MentionAffichéeConforme }]
+  assertion (cas.issue_infraction = (InfractionConstituée))
+
+#[test]
+déclaration champ d'application TestAffichageR8234_1AdresseNonConforme:
+  cas champ d'application AffichageR8234_1
+
+champ d'application TestAffichageR8234_1AdresseNonConforme:
+  # Cas d'essai synthétique (Article R8234-1) : Adresse affichée mais inexacte : ce n'est pas l'adresse de la personne, infraction constituée.
+  définition cas.date_d_application égal à |2008-05-01|
+  définition cas.qualification_contrat égal à ContratConcluD8232_1
+  définition cas.lieux_de_travail égal à [LieuAffichageR8234_1 { -- type_de_lieu: Chantier -- nom_affiche: MentionAffichéeConforme -- adresse_affichee: MentionAffichéeNonConforme }]
+  assertion (cas.issue_infraction = (InfractionConstituée))
+
+#[test]
+déclaration champ d'application TestAffichageR8234_1DéfautEtInconnuAilleurs:
+  cas champ d'application AffichageR8234_1
+
+champ d'application TestAffichageR8234_1DéfautEtInconnuAilleurs:
+  # Cas d'essai synthétique (Article R8234-1) : Un défaut établi décide même si un autre lieu est inconnu.
+  définition cas.date_d_application égal à |2008-05-01|
+  définition cas.qualification_contrat égal à ContratConcluD8232_1
+  définition cas.lieux_de_travail égal à [LieuAffichageR8234_1 { -- type_de_lieu: Atelier -- nom_affiche: MentionNonAffichée -- adresse_affichee: MentionAffichéeConforme }; LieuAffichageR8234_1 { -- type_de_lieu: Magasin -- nom_affiche: ÉtatMentionInconnu -- adresse_affichee: ÉtatMentionInconnu }]
+  assertion (cas.issue_infraction = (InfractionConstituée))
+
+#[test]
+déclaration champ d'application TestAffichageR8234_1MentionInconnueSansDéfaut:
+  cas champ d'application AffichageR8234_1
+
+champ d'application TestAffichageR8234_1MentionInconnueSansDéfaut:
+  # Cas d'essai synthétique (Article R8234-1) : Aucun défaut établi mais une mention inconnue : infraction inconnue, jamais non constituée par défaut.
+  définition cas.date_d_application égal à |2008-05-01|
+  définition cas.qualification_contrat égal à ContratConcluD8232_1
+  définition cas.lieux_de_travail égal à [LieuAffichageR8234_1 { -- type_de_lieu: Atelier -- nom_affiche: MentionAffichéeConforme -- adresse_affichee: ÉtatMentionInconnu }]
+  assertion (cas.issue_infraction = (InfractionInconnue))
+
+#[test]
+déclaration champ d'application TestAffichageR8234_1ContratHorsD82321Défaut:
+  cas champ d'application AffichageR8234_1
+
+champ d'application TestAffichageR8234_1ContratHorsD82321Défaut:
+  # Cas d'essai synthétique (Article R8234-1) : Hors des conditions D8232-1, l'exclusion décide même avec un défaut d'affichage.
+  définition cas.date_d_application égal à |2008-05-01|
+  définition cas.qualification_contrat égal à ContratHorsD8232_1
+  définition cas.lieux_de_travail égal à [LieuAffichageR8234_1 { -- type_de_lieu: Atelier -- nom_affiche: MentionNonAffichée -- adresse_affichee: MentionNonAffichée }]
+  assertion (cas.issue_infraction = (InfractionNonConstituée))
+
+#[test]
+déclaration champ d'application TestAffichageR8234_1ContratInconnuDéfautConstaté:
+  cas champ d'application AffichageR8234_1
+
+champ d'application TestAffichageR8234_1ContratInconnuDéfautConstaté:
+  # Cas d'essai synthétique (Article R8234-1) : Défaut constaté mais qualification du contrat inconnue : elle peut faire tomber l'infraction, inconnue.
+  définition cas.date_d_application égal à |2008-05-01|
+  définition cas.qualification_contrat égal à QualificationContratInconnue
+  définition cas.lieux_de_travail égal à [LieuAffichageR8234_1 { -- type_de_lieu: Atelier -- nom_affiche: MentionNonAffichée -- adresse_affichee: MentionAffichéeConforme }]
+  assertion (cas.issue_infraction = (InfractionInconnue))
+
+#[test]
+déclaration champ d'application TestAffichageR8234_1ContratInconnuToutConforme:
+  cas champ d'application AffichageR8234_1
+
+champ d'application TestAffichageR8234_1ContratInconnuToutConforme:
+  # Cas d'essai synthétique (Article R8234-1) : Affichage conforme partout : pas d'infraction quelle que soit la qualification du contrat.
+  définition cas.date_d_application égal à |2008-05-01|
+  définition cas.qualification_contrat égal à QualificationContratInconnue
+  définition cas.lieux_de_travail égal à [LieuAffichageR8234_1 { -- type_de_lieu: Magasin -- nom_affiche: MentionAffichéeConforme -- adresse_affichee: MentionAffichéeConforme }]
+  assertion (cas.issue_infraction = (InfractionNonConstituée))
+
+#[test]
+déclaration champ d'application TestAffichageR8234_1ListeVideContratConclu:
+  cas champ d'application AffichageR8234_1
+
+champ d'application TestAffichageR8234_1ListeVideContratConclu:
+  # Cas d'essai synthétique (Article R8234-1) : Aucun lieu établi : donnée manquante, pas absence d'obligation.
+  définition cas.date_d_application égal à |2008-05-01|
+  définition cas.qualification_contrat égal à ContratConcluD8232_1
+  définition cas.lieux_de_travail égal à []
+  assertion (cas.issue_infraction = (InfractionInconnue))
+
+#[test]
+déclaration champ d'application TestAffichageR8234_1ListeVideContratHors:
+  cas champ d'application AffichageR8234_1
+
+champ d'application TestAffichageR8234_1ListeVideContratHors:
+  # Cas d'essai synthétique (Article R8234-1) : Contrat hors D8232-1 : exclusion établie, la liste vide ne change rien.
+  définition cas.date_d_application égal à |2008-05-01|
+  définition cas.qualification_contrat égal à ContratHorsD8232_1
+  définition cas.lieux_de_travail égal à []
+  assertion (cas.issue_infraction = (InfractionNonConstituée))
+
+```
+
+Les tests suivants viennent d'un second agent, qui n'avait que le texte et l'interface.
+
+```catala
+#[test]
+déclaration champ d'application TestAffichageR8234_1AveugleDefautNomAbsentAtelier:
+  cas champ d'application AffichageR8234_1
+
+champ d'application TestAffichageR8234_1AveugleDefautNomAbsentAtelier:
+  # Cas d'essai synthétique (Article R8234-1) : Entrepreneur ayant conclu un contrat D. 8232-1, un atelier où le nom n'est pas affiché : l'infraction est constituée.
+  définition cas.date_d_application égal à |2008-05-01|
+  définition cas.qualification_contrat égal à ContratConcluD8232_1
+  définition cas.lieux_de_travail égal à [LieuAffichageR8234_1 { -- type_de_lieu: Atelier -- nom_affiche: MentionNonAffichée -- adresse_affichee: MentionAffichéeConforme }]
+  assertion (cas.issue_infraction = (InfractionConstituée))
+
+#[test]
+déclaration champ d'application TestAffichageR8234_1AveugleHorsContratD82321:
+  cas champ d'application AffichageR8234_1
+
+champ d'application TestAffichageR8234_1AveugleHorsContratD82321:
+  # Cas d'essai synthétique (Article R8234-1) : Contrat non conclu dans les conditions de D. 8232-1 : aucune infraction, même si la mention manque partout.
+  définition cas.date_d_application égal à |2008-05-01|
+  définition cas.qualification_contrat égal à ContratHorsD8232_1
+  définition cas.lieux_de_travail égal à [LieuAffichageR8234_1 { -- type_de_lieu: Chantier -- nom_affiche: MentionNonAffichée -- adresse_affichee: MentionNonAffichée }]
+  assertion (cas.issue_infraction = (InfractionNonConstituée))
+
+#[test]
+déclaration champ d'application TestAffichageR8234_1AveugleTousLieuxConformes:
+  cas champ d'application AffichageR8234_1
+
+champ d'application TestAffichageR8234_1AveugleTousLieuxConformes:
+  # Cas d'essai synthétique (Article R8234-1) : Contrat D. 8232-1 et toutes les mentions présentes et exactes sur trois lieux : aucune infraction.
+  définition cas.date_d_application égal à |2008-05-01|
+  définition cas.qualification_contrat égal à ContratConcluD8232_1
+  définition cas.lieux_de_travail égal à [LieuAffichageR8234_1 { -- type_de_lieu: Atelier -- nom_affiche: MentionAffichéeConforme -- adresse_affichee: MentionAffichéeConforme } ; LieuAffichageR8234_1 { -- type_de_lieu: Magasin -- nom_affiche: MentionAffichéeConforme -- adresse_affichee: MentionAffichéeConforme } ; LieuAffichageR8234_1 { -- type_de_lieu: Chantier -- nom_affiche: MentionAffichéeConforme -- adresse_affichee: MentionAffichéeConforme }]
+  assertion (cas.issue_infraction = (InfractionNonConstituée))
+
+#[test]
+déclaration champ d'application TestAffichageR8234_1AveugleAdresseInexacteUnChantierSurDeux:
+  cas champ d'application AffichageR8234_1
+
+champ d'application TestAffichageR8234_1AveugleAdresseInexacteUnChantierSurDeux:
+  # Cas d'essai synthétique (Article R8234-1) : Une seule mention inexacte, sur un chantier parmi deux lieux : chacun des lieux est soumis à l'obligation, l'infraction est constituée.
+  définition cas.date_d_application égal à |2008-05-01|
+  définition cas.qualification_contrat égal à ContratConcluD8232_1
+  définition cas.lieux_de_travail égal à [LieuAffichageR8234_1 { -- type_de_lieu: Atelier -- nom_affiche: MentionAffichéeConforme -- adresse_affichee: MentionAffichéeConforme } ; LieuAffichageR8234_1 { -- type_de_lieu: Chantier -- nom_affiche: MentionAffichéeConforme -- adresse_affichee: MentionAffichéeNonConforme }]
+  assertion (cas.issue_infraction = (InfractionConstituée))
+
+#[test]
+déclaration champ d'application TestAffichageR8234_1AveugleListeVideContratConclu:
+  cas champ d'application AffichageR8234_1
+
+champ d'application TestAffichageR8234_1AveugleListeVideContratConclu:
+  # Cas d'essai synthétique (Article R8234-1) : Aucun lieu établi : donnée manquante, pas absence d'obligation. Résultat inconnu.
+  définition cas.date_d_application égal à |2008-05-01|
+  définition cas.qualification_contrat égal à ContratConcluD8232_1
+  définition cas.lieux_de_travail égal à []
+  assertion (cas.issue_infraction = (InfractionInconnue))
+
+#[test]
+déclaration champ d'application TestAffichageR8234_1AveugleEtatMentionInconnuSansDefaut:
+  cas champ d'application AffichageR8234_1
+
+champ d'application TestAffichageR8234_1AveugleEtatMentionInconnuSansDefaut:
+  # Cas d'essai synthétique (Article R8234-1) : Contrat D. 8232-1, mention d'adresse non établie mais aucun défaut constaté : l'infraction reste inconnue.
+  définition cas.date_d_application égal à |2008-05-01|
+  définition cas.qualification_contrat égal à ContratConcluD8232_1
+  définition cas.lieux_de_travail égal à [LieuAffichageR8234_1 { -- type_de_lieu: Magasin -- nom_affiche: MentionAffichéeConforme -- adresse_affichee: ÉtatMentionInconnu }]
+  assertion (cas.issue_infraction = (InfractionInconnue))
+
+#[test]
+déclaration champ d'application TestAffichageR8234_1AveugleQualificationInconnueSansDefaut:
+  cas champ d'application AffichageR8234_1
+
+champ d'application TestAffichageR8234_1AveugleQualificationInconnueSansDefaut:
+  # Cas d'essai synthétique (Article R8234-1) : Qualification du contrat non établie, mais toutes les mentions conformes : aucune infraction constatée.
+  définition cas.date_d_application égal à |2008-05-01|
+  définition cas.qualification_contrat égal à QualificationContratInconnue
+  définition cas.lieux_de_travail égal à [LieuAffichageR8234_1 { -- type_de_lieu: Atelier -- nom_affiche: MentionAffichéeConforme -- adresse_affichee: MentionAffichéeConforme }]
+  assertion (cas.issue_infraction = (InfractionNonConstituée))
+
+#[test]
+déclaration champ d'application TestAffichageR8234_1AveugleQualificationInconnueAvecDefaut:
+  cas champ d'application AffichageR8234_1
+
+champ d'application TestAffichageR8234_1AveugleQualificationInconnueAvecDefaut:
+  # Cas d'essai synthétique (Article R8234-1) : Qualification non établie et défaut constaté sur un atelier : infraction inconnue, le défaut seul ne suffit pas.
+  définition cas.date_d_application égal à |2008-05-01|
+  définition cas.qualification_contrat égal à QualificationContratInconnue
+  définition cas.lieux_de_travail égal à [LieuAffichageR8234_1 { -- type_de_lieu: Atelier -- nom_affiche: MentionNonAffichée -- adresse_affichee: MentionAffichéeConforme }]
+  assertion (cas.issue_infraction = (InfractionInconnue))
+
+#[test]
+déclaration champ d'application TestAffichageR8234_1AveugleHorsContratPrimeSurInconnu:
+  cas champ d'application AffichageR8234_1
+
+champ d'application TestAffichageR8234_1AveugleHorsContratPrimeSurInconnu:
+  # Cas d'essai synthétique (Article R8234-1) : Ordre des règles : contrat hors D. 8232-1 l'emporte même si un état de mention est inconnu.
+  définition cas.date_d_application égal à |2008-05-01|
+  définition cas.qualification_contrat égal à ContratHorsD8232_1
+  définition cas.lieux_de_travail égal à [LieuAffichageR8234_1 { -- type_de_lieu: Atelier -- nom_affiche: ÉtatMentionInconnu -- adresse_affichee: MentionAffichéeConforme }]
+  assertion (cas.issue_infraction = (InfractionNonConstituée))
+
+#[test]
+déclaration champ d'application TestAffichageR8234_1AveugleDefautPrimeSurInconnuContratConclu:
+  cas champ d'application AffichageR8234_1
+
+champ d'application TestAffichageR8234_1AveugleDefautPrimeSurInconnuContratConclu:
+  # Cas d'essai synthétique (Article R8234-1) : Ordre des règles : contrat D. 8232-1 avec un défaut constaté l'emporte sur une mention inconnue ailleurs dans la liste.
+  définition cas.date_d_application égal à |2008-05-01|
+  définition cas.qualification_contrat égal à ContratConcluD8232_1
+  définition cas.lieux_de_travail égal à [LieuAffichageR8234_1 { -- type_de_lieu: Atelier -- nom_affiche: MentionNonAffichée -- adresse_affichee: MentionAffichéeConforme } ; LieuAffichageR8234_1 { -- type_de_lieu: Chantier -- nom_affiche: ÉtatMentionInconnu -- adresse_affichee: MentionAffichéeConforme }]
+  assertion (cas.issue_infraction = (InfractionConstituée))
+
+#[test]
+déclaration champ d'application TestAffichageR8234_1AveugleDefautAdresseSeuleMagasin:
+  cas champ d'application AffichageR8234_1
+
+champ d'application TestAffichageR8234_1AveugleDefautAdresseSeuleMagasin:
+  # Cas d'essai synthétique (Article R8234-1) : Nom affiché mais adresse absente sur un magasin, contrat D. 8232-1 : l'infraction est constituée, les deux mentions étant exigées.
+  définition cas.date_d_application égal à |2008-05-01|
+  définition cas.qualification_contrat égal à ContratConcluD8232_1
+  définition cas.lieux_de_travail égal à [LieuAffichageR8234_1 { -- type_de_lieu: Magasin -- nom_affiche: MentionAffichéeConforme -- adresse_affichee: MentionNonAffichée }]
+  assertion (cas.issue_infraction = (InfractionConstituée))
+
+```
