@@ -1,0 +1,284 @@
+#### Article D312-36|LEGIARTI000006906349
+
+Sauf contre-indication expresse notifiée par le médecin traitant, les enfants satisfont aux obligations vaccinales prévues par la loi.
+
+Interface `ObligationsVaccinalesD312_36@v1`. Version applicable à compter du 2006-03-22, sans date de fin connue.
+
+```catala
+déclaration énumération ObligationsVaccinalesD312_36ContreIndication:
+  -- AucuneContreIndicationExpresseNotifiée
+  -- ContreIndicationConcernantCetteObligation
+  -- ContreIndicationNeConcernantPasCetteObligation
+  -- ÉtatContreIndicationInconnu
+
+déclaration énumération ObligationsVaccinalesD312_36LecturePortée:
+  -- PortéeGlobale
+  -- PortéeLimitéeÀSonObjet
+
+déclaration énumération ObligationsVaccinalesD312_36Application:
+  -- HorsChamp
+  -- ObligationVaccinaleApplicable
+  -- ObligationVaccinaleExemptée
+  -- ObligationVaccinaleÀQualifier
+  -- DonnéeManquante
+
+déclaration champ d'application ObligationsVaccinalesD312_36:
+  entrée date_d_application contenu date
+  entrée enfant_accueilli_dans_un_etablissement_vise contenu booléen
+  entrée situation_contre_indication contenu ObligationsVaccinalesD312_36ContreIndication
+  entrée appréciation_portée_contre_indication contenu optionnel de ObligationsVaccinalesD312_36LecturePortée
+  résultat application_obligation_vaccinale contenu ObligationsVaccinalesD312_36Application
+
+champ d'application ObligationsVaccinalesD312_36:
+  # Article D312-36, LEGIARTI000006906349 : début de validité de la version.
+  assertion date_d_application >= |2006-03-22|
+
+  # Article D312-36, A1 : Hors champ d'abord ; contre-indication inconnue, donnée manquante ; aucune contre-indication, applicable ; concernant cette obligation, exemptée ; ne la concernant pas, la portée reçue décide ou reste à qualifier.
+  définition application_obligation_vaccinale égal à
+    si non enfant_accueilli_dans_un_etablissement_vise alors HorsChamp
+    sinon selon situation_contre_indication sous forme
+    -- ÉtatContreIndicationInconnu : DonnéeManquante
+    -- AucuneContreIndicationExpresseNotifiée : ObligationVaccinaleApplicable
+    -- ContreIndicationConcernantCetteObligation : ObligationVaccinaleExemptée
+    -- ContreIndicationNeConcernantPasCetteObligation :
+        selon appréciation_portée_contre_indication sous forme
+        # Article D312-36, A1 : Hors champ d'abord ; contre-indication inconnue, donnée manquante ; aucune contre-indication, applicable ; concernant cette obligation, exemptée ; ne la concernant pas, la portée reçue décide ou reste à qualifier.
+        -- Présent contenu p1 : si p1 = PortéeGlobale alors ObligationVaccinaleExemptée sinon ObligationVaccinaleApplicable
+        -- Absent : ObligationVaccinaleÀQualifier
+```
+
+```catala
+#[test]
+déclaration champ d'application TestObligationsVaccinalesD312_36SansContreIndicationApplicable:
+  cas champ d'application ObligationsVaccinalesD312_36
+
+champ d'application TestObligationsVaccinalesD312_36SansContreIndicationApplicable:
+  # Cas d'essai synthétique (Article D312-36) : Aucune contre-indication expresse notifiée : obligation applicable, lecture non choisie.
+  définition cas.date_d_application égal à |2006-03-22|
+  définition cas.enfant_accueilli_dans_un_etablissement_vise égal à vrai
+  définition cas.situation_contre_indication égal à AucuneContreIndicationExpresseNotifiée
+  définition cas.appréciation_portée_contre_indication égal à Absent
+  assertion (cas.application_obligation_vaccinale = (ObligationVaccinaleApplicable))
+
+#[test]
+déclaration champ d'application TestObligationsVaccinalesD312_36HorsChampPrime:
+  cas champ d'application ObligationsVaccinalesD312_36
+
+champ d'application TestObligationsVaccinalesD312_36HorsChampPrime:
+  # Cas d'essai synthétique (Article D312-36) : Enfant hors établissement visé : hors champ même avec contre-indication inconnue.
+  définition cas.date_d_application égal à |2006-03-22|
+  définition cas.enfant_accueilli_dans_un_etablissement_vise égal à faux
+  définition cas.situation_contre_indication égal à ÉtatContreIndicationInconnu
+  définition cas.appréciation_portée_contre_indication égal à Absent
+  assertion (cas.application_obligation_vaccinale = (HorsChamp))
+
+#[test]
+déclaration champ d'application TestObligationsVaccinalesD312_36ContreIndicationInconnueDonneeManquante:
+  cas champ d'application ObligationsVaccinalesD312_36
+
+champ d'application TestObligationsVaccinalesD312_36ContreIndicationInconnueDonneeManquante:
+  # Cas d'essai synthétique (Article D312-36) : État de la contre-indication non établi : donnée manquante, même avec une lecture fournie.
+  définition cas.date_d_application égal à |2006-03-22|
+  définition cas.enfant_accueilli_dans_un_etablissement_vise égal à vrai
+  définition cas.situation_contre_indication égal à ÉtatContreIndicationInconnu
+  définition cas.appréciation_portée_contre_indication égal à Présent contenu PortéeGlobale
+  assertion (cas.application_obligation_vaccinale = (DonnéeManquante))
+
+#[test]
+déclaration champ d'application TestObligationsVaccinalesD312_36ContreIndicationConcernantObligationExemptee:
+  cas champ d'application ObligationsVaccinalesD312_36
+
+champ d'application TestObligationsVaccinalesD312_36ContreIndicationConcernantObligationExemptee:
+  # Cas d'essai synthétique (Article D312-36) : Contre-indication concernant cette obligation : exemptée dans les deux lectures.
+  définition cas.date_d_application égal à |2006-03-22|
+  définition cas.enfant_accueilli_dans_un_etablissement_vise égal à vrai
+  définition cas.situation_contre_indication égal à ContreIndicationConcernantCetteObligation
+  définition cas.appréciation_portée_contre_indication égal à Absent
+  assertion (cas.application_obligation_vaccinale = (ObligationVaccinaleExemptée))
+
+#[test]
+déclaration champ d'application TestObligationsVaccinalesD312_36AutreObligationPorteeGlobaleExemptee:
+  cas champ d'application ObligationsVaccinalesD312_36
+
+champ d'application TestObligationsVaccinalesD312_36AutreObligationPorteeGlobaleExemptee:
+  # Cas d'essai synthétique (Article D312-36) : Contre-indication ne concernant pas cette obligation, portée globale : exemptée.
+  définition cas.date_d_application égal à |2006-03-22|
+  définition cas.enfant_accueilli_dans_un_etablissement_vise égal à vrai
+  définition cas.situation_contre_indication égal à ContreIndicationNeConcernantPasCetteObligation
+  définition cas.appréciation_portée_contre_indication égal à Présent contenu PortéeGlobale
+  assertion (cas.application_obligation_vaccinale = (ObligationVaccinaleExemptée))
+
+#[test]
+déclaration champ d'application TestObligationsVaccinalesD312_36AutreObligationPorteeLimiteeApplicable:
+  cas champ d'application ObligationsVaccinalesD312_36
+
+champ d'application TestObligationsVaccinalesD312_36AutreObligationPorteeLimiteeApplicable:
+  # Cas d'essai synthétique (Article D312-36) : Contre-indication limitée à son objet : cette obligation reste applicable.
+  définition cas.date_d_application égal à |2006-03-22|
+  définition cas.enfant_accueilli_dans_un_etablissement_vise égal à vrai
+  définition cas.situation_contre_indication égal à ContreIndicationNeConcernantPasCetteObligation
+  définition cas.appréciation_portée_contre_indication égal à Présent contenu PortéeLimitéeÀSonObjet
+  assertion (cas.application_obligation_vaccinale = (ObligationVaccinaleApplicable))
+
+#[test]
+déclaration champ d'application TestObligationsVaccinalesD312_36AutreObligationSansLectureAQualifier:
+  cas champ d'application ObligationsVaccinalesD312_36
+
+champ d'application TestObligationsVaccinalesD312_36AutreObligationSansLectureAQualifier:
+  # Cas d'essai synthétique (Article D312-36) : Contre-indication autre, lecture non choisie : les lectures divergent, à qualifier.
+  définition cas.date_d_application égal à |2006-03-22|
+  définition cas.enfant_accueilli_dans_un_etablissement_vise égal à vrai
+  définition cas.situation_contre_indication égal à ContreIndicationNeConcernantPasCetteObligation
+  définition cas.appréciation_portée_contre_indication égal à Absent
+  assertion (cas.application_obligation_vaccinale = (ObligationVaccinaleÀQualifier))
+
+#[test]
+déclaration champ d'application TestObligationsVaccinalesD312_36SansContreIndicationPorteeGlobale:
+  cas champ d'application ObligationsVaccinalesD312_36
+
+champ d'application TestObligationsVaccinalesD312_36SansContreIndicationPorteeGlobale:
+  # Cas d'essai synthétique (Article D312-36) : Sans contre-indication, la lecture globale ne change rien : applicable.
+  définition cas.date_d_application égal à |2006-03-22|
+  définition cas.enfant_accueilli_dans_un_etablissement_vise égal à vrai
+  définition cas.situation_contre_indication égal à AucuneContreIndicationExpresseNotifiée
+  définition cas.appréciation_portée_contre_indication égal à Présent contenu PortéeGlobale
+  assertion (cas.application_obligation_vaccinale = (ObligationVaccinaleApplicable))
+
+```
+
+Les tests suivants viennent d'un second agent, qui n'avait que le texte et l'interface.
+
+```catala
+#[test]
+déclaration champ d'application TestObligationsVaccinalesD312_36AveugleCasCourantSansContreIndication:
+  cas champ d'application ObligationsVaccinalesD312_36
+
+champ d'application TestObligationsVaccinalesD312_36AveugleCasCourantSansContreIndication:
+  # Cas d'essai synthétique (Article D312-36) : Enfant accueilli, aucune contre-indication expresse notifiée : l'obligation s'applique, quelle que soit la lecture (Absent).
+  définition cas.date_d_application égal à |2006-03-22|
+  définition cas.enfant_accueilli_dans_un_etablissement_vise égal à vrai
+  définition cas.situation_contre_indication égal à AucuneContreIndicationExpresseNotifiée
+  définition cas.appréciation_portée_contre_indication égal à Absent
+  assertion (cas.application_obligation_vaccinale = (ObligationVaccinaleApplicable))
+
+#[test]
+déclaration champ d'application TestObligationsVaccinalesD312_36AveugleContreIndicationConcerneObligation:
+  cas champ d'application ObligationsVaccinalesD312_36
+
+champ d'application TestObligationsVaccinalesD312_36AveugleContreIndicationConcerneObligation:
+  # Cas d'essai synthétique (Article D312-36) : Contre-indication notifiée qui concerne l'obligation désignée : elle est exemptée, quelle que soit la lecture (Absent).
+  définition cas.date_d_application égal à |2006-03-22|
+  définition cas.enfant_accueilli_dans_un_etablissement_vise égal à vrai
+  définition cas.situation_contre_indication égal à ContreIndicationConcernantCetteObligation
+  définition cas.appréciation_portée_contre_indication égal à Absent
+  assertion (cas.application_obligation_vaccinale = (ObligationVaccinaleExemptée))
+
+#[test]
+déclaration champ d'application TestObligationsVaccinalesD312_36AveugleContreIndicationAutreObjetPorteeGlobale:
+  cas champ d'application ObligationsVaccinalesD312_36
+
+champ d'application TestObligationsVaccinalesD312_36AveugleContreIndicationAutreObjetPorteeGlobale:
+  # Cas d'essai synthétique (Article D312-36) : Contre-indication notifiée ne concernant pas l'obligation, lecture globale : toutes les obligations sont exemptées.
+  définition cas.date_d_application égal à |2006-03-22|
+  définition cas.enfant_accueilli_dans_un_etablissement_vise égal à vrai
+  définition cas.situation_contre_indication égal à ContreIndicationNeConcernantPasCetteObligation
+  définition cas.appréciation_portée_contre_indication égal à Présent contenu PortéeGlobale
+  assertion (cas.application_obligation_vaccinale = (ObligationVaccinaleExemptée))
+
+#[test]
+déclaration champ d'application TestObligationsVaccinalesD312_36AveugleContreIndicationAutreObjetPorteeLimitee:
+  cas champ d'application ObligationsVaccinalesD312_36
+
+champ d'application TestObligationsVaccinalesD312_36AveugleContreIndicationAutreObjetPorteeLimitee:
+  # Cas d'essai synthétique (Article D312-36) : Contre-indication ne concernant pas l'obligation, lecture limitée à son objet : l'obligation reste applicable.
+  définition cas.date_d_application égal à |2006-03-22|
+  définition cas.enfant_accueilli_dans_un_etablissement_vise égal à vrai
+  définition cas.situation_contre_indication égal à ContreIndicationNeConcernantPasCetteObligation
+  définition cas.appréciation_portée_contre_indication égal à Présent contenu PortéeLimitéeÀSonObjet
+  assertion (cas.application_obligation_vaccinale = (ObligationVaccinaleApplicable))
+
+#[test]
+déclaration champ d'application TestObligationsVaccinalesD312_36AveugleContreIndicationAutreObjetPorteeNonChoisie:
+  cas champ d'application ObligationsVaccinalesD312_36
+
+champ d'application TestObligationsVaccinalesD312_36AveugleContreIndicationAutreObjetPorteeNonChoisie:
+  # Cas d'essai synthétique (Article D312-36) : Contre-indication ne concernant pas l'obligation, portée non choisie : la sortie reste à qualifier, sans choix silencieux.
+  définition cas.date_d_application égal à |2006-03-22|
+  définition cas.enfant_accueilli_dans_un_etablissement_vise égal à vrai
+  définition cas.situation_contre_indication égal à ContreIndicationNeConcernantPasCetteObligation
+  définition cas.appréciation_portée_contre_indication égal à Absent
+  assertion (cas.application_obligation_vaccinale = (ObligationVaccinaleÀQualifier))
+
+#[test]
+déclaration champ d'application TestObligationsVaccinalesD312_36AveugleContreIndicationInconnue:
+  cas champ d'application ObligationsVaccinalesD312_36
+
+champ d'application TestObligationsVaccinalesD312_36AveugleContreIndicationInconnue:
+  # Cas d'essai synthétique (Article D312-36) : Existence ou notification de la contre-indication non établie : donnée manquante, et non exemption ni application.
+  définition cas.date_d_application égal à |2006-03-22|
+  définition cas.enfant_accueilli_dans_un_etablissement_vise égal à vrai
+  définition cas.situation_contre_indication égal à ÉtatContreIndicationInconnu
+  définition cas.appréciation_portée_contre_indication égal à Absent
+  assertion (cas.application_obligation_vaccinale = (DonnéeManquante))
+
+#[test]
+déclaration champ d'application TestObligationsVaccinalesD312_36AveugleContreIndicationInconnueLectureFournie:
+  cas champ d'application ObligationsVaccinalesD312_36
+
+champ d'application TestObligationsVaccinalesD312_36AveugleContreIndicationInconnueLectureFournie:
+  # Cas d'essai synthétique (Article D312-36) : Une lecture fournie ne supplée pas un fait manquant : la donnée reste manquante.
+  définition cas.date_d_application égal à |2006-03-22|
+  définition cas.enfant_accueilli_dans_un_etablissement_vise égal à vrai
+  définition cas.situation_contre_indication égal à ÉtatContreIndicationInconnu
+  définition cas.appréciation_portée_contre_indication égal à Présent contenu PortéeGlobale
+  assertion (cas.application_obligation_vaccinale = (DonnéeManquante))
+
+#[test]
+déclaration champ d'application TestObligationsVaccinalesD312_36AveugleHorsChampSansContreIndication:
+  cas champ d'application ObligationsVaccinalesD312_36
+
+champ d'application TestObligationsVaccinalesD312_36AveugleHorsChampSansContreIndication:
+  # Cas d'essai synthétique (Article D312-36) : Enfant non accueilli dans un établissement visé : hors champ, jamais exemption.
+  définition cas.date_d_application égal à |2006-03-22|
+  définition cas.enfant_accueilli_dans_un_etablissement_vise égal à faux
+  définition cas.situation_contre_indication égal à AucuneContreIndicationExpresseNotifiée
+  définition cas.appréciation_portée_contre_indication égal à Absent
+  assertion (cas.application_obligation_vaccinale = (HorsChamp))
+
+#[test]
+déclaration champ d'application TestObligationsVaccinalesD312_36AveugleHorsChampPrimeSurContreIndicationInconnue:
+  cas champ d'application ObligationsVaccinalesD312_36
+
+champ d'application TestObligationsVaccinalesD312_36AveugleHorsChampPrimeSurContreIndicationInconnue:
+  # Cas d'essai synthétique (Article D312-36) : Hors champ l'emporte sur une contre-indication inconnue.
+  définition cas.date_d_application égal à |2006-03-22|
+  définition cas.enfant_accueilli_dans_un_etablissement_vise égal à faux
+  définition cas.situation_contre_indication égal à ÉtatContreIndicationInconnu
+  définition cas.appréciation_portée_contre_indication égal à Absent
+  assertion (cas.application_obligation_vaccinale = (HorsChamp))
+
+#[test]
+déclaration champ d'application TestObligationsVaccinalesD312_36AveugleHorsChampPrimeSurContreIndicationConcernant:
+  cas champ d'application ObligationsVaccinalesD312_36
+
+champ d'application TestObligationsVaccinalesD312_36AveugleHorsChampPrimeSurContreIndicationConcernant:
+  # Cas d'essai synthétique (Article D312-36) : Hors champ l'emporte même si la contre-indication concerne l'obligation : pas d'exemption.
+  définition cas.date_d_application égal à |2006-03-22|
+  définition cas.enfant_accueilli_dans_un_etablissement_vise égal à faux
+  définition cas.situation_contre_indication égal à ContreIndicationConcernantCetteObligation
+  définition cas.appréciation_portée_contre_indication égal à Absent
+  assertion (cas.application_obligation_vaccinale = (HorsChamp))
+
+#[test]
+déclaration champ d'application TestObligationsVaccinalesD312_36AveugleLectureSansEffetSiConcordant:
+  cas champ d'application ObligationsVaccinalesD312_36
+
+champ d'application TestObligationsVaccinalesD312_36AveugleLectureSansEffetSiConcordant:
+  # Cas d'essai synthétique (Article D312-36) : Lecture de portée sans effet quand les lectures concordent : applicable sans contre-indication, exemptée si elle concerne l'obligation.
+  définition cas.date_d_application égal à |2006-03-22|
+  définition cas.enfant_accueilli_dans_un_etablissement_vise égal à vrai
+  définition cas.situation_contre_indication égal à ContreIndicationConcernantCetteObligation
+  définition cas.appréciation_portée_contre_indication égal à Présent contenu PortéeLimitéeÀSonObjet
+  assertion (cas.application_obligation_vaccinale = (ObligationVaccinaleExemptée))
+
+```

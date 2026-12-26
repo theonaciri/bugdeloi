@@ -1,0 +1,592 @@
+#### Article R224-14|LEGIARTI000006905454
+
+La situation des enfants susceptibles d'être admis en qualité de pupilles de l'Etat en application du 4° de l'article L. 224-4 doit être examinée par le conseil de famille dans un délai de deux mois à compter de la date à laquelle ces enfants ont été déclarés pupilles de l'Etat à titre provisoire. Le conseil doit notamment s'assurer de la situation de l'enfant au regard des possibilités d'ouverture de la tutelle régie par les dispositions du code civil.
+
+Interface `ExamenSituationPupilleR224_14@v1`. Version applicable à compter du 2004-10-26, sans date de fin connue.
+
+```catala
+déclaration énumération ÉtatDéclarationProvisoireR224_14:
+  -- DéclarationNonFaite
+  -- DéclarationFaite contenu date
+  -- DéclarationInconnue
+
+déclaration énumération ÉtatExamenSituationR224_14:
+  -- ExamenSituationNonFait
+  -- ExamenSituationFait contenu date
+  -- ExamenSituationInconnu
+
+déclaration énumération ÉtatExamenTutelleR224_14:
+  -- ExamenTutelleNonFait
+  -- ExamenTutelleFait
+  -- ExamenTutelleInconnu
+
+déclaration énumération LectureDuDélaiR224_14:
+  -- FinDeMoisRaménée
+  -- DébordementSurLeMoisSuivant
+
+déclaration énumération ÉtatDateLimiteR224_14:
+  -- DateLimiteHorsChamp
+  -- DateLimiteConnue contenu date
+  -- DateLimiteÀQualifier
+  -- DateLimiteInconnue
+
+déclaration énumération ÉtatDélaiR224_14:
+  -- DélaiHorsChamp
+  -- ExamenDansLeDélai
+  -- ExamenAprèsLeDélai
+  -- DélaiEnCours
+  -- ExamenNonFaitAprèsLeDélai
+  -- DélaiÀQualifier
+  -- DélaiInconnu
+
+déclaration énumération ÉtatObligationTutelleR224_14:
+  -- ObligationTutelleHorsChamp
+  -- ObligationTutelleRemplie
+  -- ObligationTutelleNonRemplie
+  -- ObligationTutelleInconnue
+
+déclaration champ d'application ExamenSituationPupilleR224_14:
+  entrée date_d_application contenu date
+  entrée appréciation_enfant_susceptible_d_admission_au_titre_du_4_de_l_article_l224_4 contenu booléen
+  entrée déclaration_provisoire contenu ÉtatDéclarationProvisoireR224_14
+  entrée examen_de_la_situation contenu ÉtatExamenSituationR224_14
+  entrée examen_de_la_tutelle contenu ÉtatExamenTutelleR224_14
+  entrée date_d_evaluation contenu date
+  entrée lecture_du_délai contenu optionnel de LectureDuDélaiR224_14
+  résultat date_limite_examen contenu ÉtatDateLimiteR224_14
+  résultat respect_du_délai contenu ÉtatDélaiR224_14
+  résultat obligation_d_examen_de_la_tutelle contenu ÉtatObligationTutelleR224_14
+  interne date_declaration contenu optionnel de date
+  interne date_declaration_valeur contenu date
+  interne limite_basse contenu date
+  interne exces_quantieme contenu entier
+  interne limite_haute contenu date
+  interne lecture_ramenee contenu booléen
+  interne lecture_debordement contenu booléen
+  interne limite_min contenu date
+  interne limite_max contenu date
+  interne date_examen contenu optionnel de date
+  interne examen_au_plus_tard_min contenu booléen
+  interne examen_apres_max contenu booléen
+
+champ d'application ExamenSituationPupilleR224_14:
+  # Article R224-14, LEGIARTI000006905454 : début de validité de la version.
+  assertion date_d_application >= |2004-10-26|
+
+  # Article R224-14, A1 : Date de déclaration provisoire reçue.
+  définition date_declaration égal à
+    selon déclaration_provisoire sous forme
+    -- DéclarationFaite contenu d : Présent contenu d
+    -- n'importe quel : Absent
+
+  # Article R224-14, A1 : Date de déclaration ou date par défaut hors champ.
+  définition date_declaration_valeur égal à
+    selon date_declaration sous forme
+    -- Présent contenu d : d
+    # Article R224-14, A1 : Date de déclaration ou date par défaut hors champ.
+    -- Absent : |2004-10-26|
+
+  # Article R224-14, A1 : Deux mois ramenés au dernier jour du mois cible.
+  définition limite_basse égal à Date.ajout_arrondi_inférieur de date_declaration_valeur, 2 mois
+
+  # Article R224-14, A1 : Excès du quantième sur le mois cible.
+  définition exces_quantieme égal à Date.accès_jour de date_declaration_valeur - Date.accès_jour de limite_basse
+
+  # Article R224-14, A1 : Deux mois en débordement sur le mois suivant.
+  définition limite_haute égal à si exces_quantieme = 3 alors Date.ajout_arrondi_inférieur de limite_basse, 3 jour sinon si exces_quantieme = 2 alors Date.ajout_arrondi_inférieur de limite_basse, 2 jour sinon si exces_quantieme = 1 alors Date.ajout_arrondi_inférieur de limite_basse, 1 jour sinon limite_basse
+
+  # Article R224-14, A1 : Lecture ramenée choisie.
+  définition lecture_ramenee égal à
+    selon lecture_du_délai sous forme
+    -- Présent contenu l : l = FinDeMoisRaménée
+    -- Absent : faux
+
+  # Article R224-14, A1 : Lecture débordement choisie.
+  définition lecture_debordement égal à
+    selon lecture_du_délai sous forme
+    -- Présent contenu l : l = DébordementSurLeMoisSuivant
+    -- Absent : faux
+
+  # Article R224-14, A1 : Plus petite limite admissible.
+  définition limite_min égal à si lecture_debordement alors limite_haute sinon limite_basse
+
+  # Article R224-14, A1 : Plus grande limite admissible.
+  définition limite_max égal à si lecture_ramenee alors limite_basse sinon limite_haute
+
+  # Article R224-14, A1 : Date limite : hors champ, inconnue, connue si lectures convergentes ou choisie, sinon à qualifier.
+  définition date_limite_examen égal à si non appréciation_enfant_susceptible_d_admission_au_titre_du_4_de_l_article_l224_4 ou déclaration_provisoire = DéclarationNonFaite alors DateLimiteHorsChamp sinon si déclaration_provisoire = DéclarationInconnue alors DateLimiteInconnue sinon si limite_min = limite_max alors DateLimiteConnue contenu limite_min sinon DateLimiteÀQualifier
+
+  # Article R224-14, A1 : Date d'examen reçue.
+  définition date_examen égal à
+    selon examen_de_la_situation sous forme
+    -- ExamenSituationFait contenu d : Présent contenu d
+    -- n'importe quel : Absent
+
+  # Article R224-14, A1 : Examen fait au plus tard à la plus petite limite.
+  définition examen_au_plus_tard_min égal à
+    selon date_examen sous forme
+    -- Présent contenu d : d <= limite_min
+    -- Absent : faux
+
+  # Article R224-14, A1 : Examen fait après la plus grande limite.
+  définition examen_apres_max égal à
+    selon date_examen sous forme
+    -- Présent contenu d : d > limite_max
+    -- Absent : faux
+
+  # Article R224-14, A1 : Respect du délai selon les limites admissibles, borne incluse.
+  définition respect_du_délai égal à si non appréciation_enfant_susceptible_d_admission_au_titre_du_4_de_l_article_l224_4 ou déclaration_provisoire = DéclarationNonFaite alors DélaiHorsChamp sinon si déclaration_provisoire = DéclarationInconnue ou examen_de_la_situation = ExamenSituationInconnu alors DélaiInconnu sinon si examen_de_la_situation = ExamenSituationNonFait alors (si date_d_evaluation <= limite_min alors DélaiEnCours sinon si date_d_evaluation > limite_max alors ExamenNonFaitAprèsLeDélai sinon DélaiÀQualifier) sinon si examen_au_plus_tard_min alors ExamenDansLeDélai sinon si examen_apres_max alors ExamenAprèsLeDélai sinon DélaiÀQualifier
+
+  # Article R224-14, A2 : Obligation d'examen de la tutelle, indépendante du délai.
+  définition obligation_d_examen_de_la_tutelle égal à si non appréciation_enfant_susceptible_d_admission_au_titre_du_4_de_l_article_l224_4 alors ObligationTutelleHorsChamp sinon si examen_de_la_tutelle = ExamenTutelleFait alors ObligationTutelleRemplie sinon si examen_de_la_tutelle = ExamenTutelleNonFait alors ObligationTutelleNonRemplie sinon ObligationTutelleInconnue
+```
+
+```catala
+#[test]
+déclaration champ d'application TestExamenSituationPupilleR224_14ExamenÀLaBorne:
+  cas champ d'application ExamenSituationPupilleR224_14
+
+champ d'application TestExamenSituationPupilleR224_14ExamenÀLaBorne:
+  # Cas d'essai synthétique (Article R224-14) : Déclaration 15 janvier, limite 15 mars incluse.
+  définition cas.date_d_application égal à |2004-10-26|
+  définition cas.appréciation_enfant_susceptible_d_admission_au_titre_du_4_de_l_article_l224_4 égal à vrai
+  définition cas.déclaration_provisoire égal à DéclarationFaite contenu |2027-01-15|
+  définition cas.examen_de_la_situation égal à ExamenSituationFait contenu |2027-03-15|
+  définition cas.examen_de_la_tutelle égal à ExamenTutelleFait
+  définition cas.date_d_evaluation égal à |2027-03-15|
+  définition cas.lecture_du_délai égal à Absent
+  assertion (cas.respect_du_délai = (ExamenDansLeDélai))
+  assertion (cas.date_limite_examen = (DateLimiteConnue contenu |2027-03-15|))
+  assertion (cas.obligation_d_examen_de_la_tutelle = (ObligationTutelleRemplie))
+
+#[test]
+déclaration champ d'application TestExamenSituationPupilleR224_14ExamenLendemainBorne:
+  cas champ d'application ExamenSituationPupilleR224_14
+
+champ d'application TestExamenSituationPupilleR224_14ExamenLendemainBorne:
+  # Cas d'essai synthétique (Article R224-14) : Examen le 16 mars, après la limite du 15.
+  définition cas.date_d_application égal à |2004-10-26|
+  définition cas.appréciation_enfant_susceptible_d_admission_au_titre_du_4_de_l_article_l224_4 égal à vrai
+  définition cas.déclaration_provisoire égal à DéclarationFaite contenu |2027-01-15|
+  définition cas.examen_de_la_situation égal à ExamenSituationFait contenu |2027-03-16|
+  définition cas.examen_de_la_tutelle égal à ExamenTutelleFait
+  définition cas.date_d_evaluation égal à |2027-03-16|
+  définition cas.lecture_du_délai égal à Absent
+  assertion (cas.respect_du_délai = (ExamenAprèsLeDélai))
+  assertion (cas.date_limite_examen = (DateLimiteConnue contenu |2027-03-15|))
+  assertion (cas.obligation_d_examen_de_la_tutelle = (ObligationTutelleRemplie))
+
+#[test]
+déclaration champ d'application TestExamenSituationPupilleR224_14NonFaitDélaiEnCours:
+  cas champ d'application ExamenSituationPupilleR224_14
+
+champ d'application TestExamenSituationPupilleR224_14NonFaitDélaiEnCours:
+  # Cas d'essai synthétique (Article R224-14) : Évaluation le jour de la limite, examen non fait : délai en cours.
+  définition cas.date_d_application égal à |2004-10-26|
+  définition cas.appréciation_enfant_susceptible_d_admission_au_titre_du_4_de_l_article_l224_4 égal à vrai
+  définition cas.déclaration_provisoire égal à DéclarationFaite contenu |2027-01-15|
+  définition cas.examen_de_la_situation égal à ExamenSituationNonFait
+  définition cas.examen_de_la_tutelle égal à ExamenTutelleFait
+  définition cas.date_d_evaluation égal à |2027-03-15|
+  définition cas.lecture_du_délai égal à Absent
+  assertion (cas.respect_du_délai = (DélaiEnCours))
+  assertion (cas.date_limite_examen = (DateLimiteConnue contenu |2027-03-15|))
+  assertion (cas.obligation_d_examen_de_la_tutelle = (ObligationTutelleRemplie))
+
+#[test]
+déclaration champ d'application TestExamenSituationPupilleR224_14NonFaitAprèsDélai:
+  cas champ d'application ExamenSituationPupilleR224_14
+
+champ d'application TestExamenSituationPupilleR224_14NonFaitAprèsDélai:
+  # Cas d'essai synthétique (Article R224-14) : Évaluation le lendemain de la limite sans examen.
+  définition cas.date_d_application égal à |2004-10-26|
+  définition cas.appréciation_enfant_susceptible_d_admission_au_titre_du_4_de_l_article_l224_4 égal à vrai
+  définition cas.déclaration_provisoire égal à DéclarationFaite contenu |2027-01-15|
+  définition cas.examen_de_la_situation égal à ExamenSituationNonFait
+  définition cas.examen_de_la_tutelle égal à ExamenTutelleFait
+  définition cas.date_d_evaluation égal à |2027-03-16|
+  définition cas.lecture_du_délai égal à Absent
+  assertion (cas.respect_du_délai = (ExamenNonFaitAprèsLeDélai))
+  assertion (cas.date_limite_examen = (DateLimiteConnue contenu |2027-03-15|))
+  assertion (cas.obligation_d_examen_de_la_tutelle = (ObligationTutelleRemplie))
+
+#[test]
+déclaration champ d'application TestExamenSituationPupilleR224_14HorsChampQualification:
+  cas champ d'application ExamenSituationPupilleR224_14
+
+champ d'application TestExamenSituationPupilleR224_14HorsChampQualification:
+  # Cas d'essai synthétique (Article R224-14) : Enfant ne relevant pas du 4° : tout hors champ.
+  définition cas.date_d_application égal à |2004-10-26|
+  définition cas.appréciation_enfant_susceptible_d_admission_au_titre_du_4_de_l_article_l224_4 égal à faux
+  définition cas.déclaration_provisoire égal à DéclarationFaite contenu |2027-01-15|
+  définition cas.examen_de_la_situation égal à ExamenSituationFait contenu |2027-03-15|
+  définition cas.examen_de_la_tutelle égal à ExamenTutelleFait
+  définition cas.date_d_evaluation égal à |2027-03-15|
+  définition cas.lecture_du_délai égal à Absent
+  assertion (cas.respect_du_délai = (DélaiHorsChamp))
+  assertion (cas.date_limite_examen = (DateLimiteHorsChamp))
+  assertion (cas.obligation_d_examen_de_la_tutelle = (ObligationTutelleHorsChamp))
+
+#[test]
+déclaration champ d'application TestExamenSituationPupilleR224_14DéclarationNonFaite:
+  cas champ d'application ExamenSituationPupilleR224_14
+
+champ d'application TestExamenSituationPupilleR224_14DéclarationNonFaite:
+  # Cas d'essai synthétique (Article R224-14) : Pas de déclaration provisoire : pas de délai ; tutelle indépendante.
+  définition cas.date_d_application égal à |2004-10-26|
+  définition cas.appréciation_enfant_susceptible_d_admission_au_titre_du_4_de_l_article_l224_4 égal à vrai
+  définition cas.déclaration_provisoire égal à DéclarationNonFaite
+  définition cas.examen_de_la_situation égal à ExamenSituationFait contenu |2027-03-15|
+  définition cas.examen_de_la_tutelle égal à ExamenTutelleFait
+  définition cas.date_d_evaluation égal à |2027-03-15|
+  définition cas.lecture_du_délai égal à Absent
+  assertion (cas.respect_du_délai = (DélaiHorsChamp))
+  assertion (cas.date_limite_examen = (DateLimiteHorsChamp))
+  assertion (cas.obligation_d_examen_de_la_tutelle = (ObligationTutelleRemplie))
+
+#[test]
+déclaration champ d'application TestExamenSituationPupilleR224_14DéclarationInconnue:
+  cas champ d'application ExamenSituationPupilleR224_14
+
+champ d'application TestExamenSituationPupilleR224_14DéclarationInconnue:
+  # Cas d'essai synthétique (Article R224-14) : Date de déclaration inconnue : limite et délai inconnus.
+  définition cas.date_d_application égal à |2004-10-26|
+  définition cas.appréciation_enfant_susceptible_d_admission_au_titre_du_4_de_l_article_l224_4 égal à vrai
+  définition cas.déclaration_provisoire égal à DéclarationInconnue
+  définition cas.examen_de_la_situation égal à ExamenSituationFait contenu |2027-03-15|
+  définition cas.examen_de_la_tutelle égal à ExamenTutelleFait
+  définition cas.date_d_evaluation égal à |2027-03-15|
+  définition cas.lecture_du_délai égal à Absent
+  assertion (cas.respect_du_délai = (DélaiInconnu))
+  assertion (cas.date_limite_examen = (DateLimiteInconnue))
+  assertion (cas.obligation_d_examen_de_la_tutelle = (ObligationTutelleRemplie))
+
+#[test]
+déclaration champ d'application TestExamenSituationPupilleR224_14ExamenInconnu:
+  cas champ d'application ExamenSituationPupilleR224_14
+
+champ d'application TestExamenSituationPupilleR224_14ExamenInconnu:
+  # Cas d'essai synthétique (Article R224-14) : Limite connue, examen inconnu : délai inconnu.
+  définition cas.date_d_application égal à |2004-10-26|
+  définition cas.appréciation_enfant_susceptible_d_admission_au_titre_du_4_de_l_article_l224_4 égal à vrai
+  définition cas.déclaration_provisoire égal à DéclarationFaite contenu |2027-01-15|
+  définition cas.examen_de_la_situation égal à ExamenSituationInconnu
+  définition cas.examen_de_la_tutelle égal à ExamenTutelleFait
+  définition cas.date_d_evaluation égal à |2027-03-15|
+  définition cas.lecture_du_délai égal à Absent
+  assertion (cas.respect_du_délai = (DélaiInconnu))
+  assertion (cas.date_limite_examen = (DateLimiteConnue contenu |2027-03-15|))
+  assertion (cas.obligation_d_examen_de_la_tutelle = (ObligationTutelleRemplie))
+
+#[test]
+déclaration champ d'application TestExamenSituationPupilleR224_14TutelleNonFaite:
+  cas champ d'application ExamenSituationPupilleR224_14
+
+champ d'application TestExamenSituationPupilleR224_14TutelleNonFaite:
+  # Cas d'essai synthétique (Article R224-14) : Examen de tutelle non fait : obligation non remplie, délai respecté.
+  définition cas.date_d_application égal à |2004-10-26|
+  définition cas.appréciation_enfant_susceptible_d_admission_au_titre_du_4_de_l_article_l224_4 égal à vrai
+  définition cas.déclaration_provisoire égal à DéclarationFaite contenu |2027-01-15|
+  définition cas.examen_de_la_situation égal à ExamenSituationFait contenu |2027-03-15|
+  définition cas.examen_de_la_tutelle égal à ExamenTutelleNonFait
+  définition cas.date_d_evaluation égal à |2027-03-15|
+  définition cas.lecture_du_délai égal à Absent
+  assertion (cas.respect_du_délai = (ExamenDansLeDélai))
+  assertion (cas.date_limite_examen = (DateLimiteConnue contenu |2027-03-15|))
+  assertion (cas.obligation_d_examen_de_la_tutelle = (ObligationTutelleNonRemplie))
+
+#[test]
+déclaration champ d'application TestExamenSituationPupilleR224_14TutelleInconnue:
+  cas champ d'application ExamenSituationPupilleR224_14
+
+champ d'application TestExamenSituationPupilleR224_14TutelleInconnue:
+  # Cas d'essai synthétique (Article R224-14) : Examen de tutelle inconnu : obligation inconnue.
+  définition cas.date_d_application égal à |2004-10-26|
+  définition cas.appréciation_enfant_susceptible_d_admission_au_titre_du_4_de_l_article_l224_4 égal à vrai
+  définition cas.déclaration_provisoire égal à DéclarationFaite contenu |2027-01-15|
+  définition cas.examen_de_la_situation égal à ExamenSituationFait contenu |2027-03-15|
+  définition cas.examen_de_la_tutelle égal à ExamenTutelleInconnu
+  définition cas.date_d_evaluation égal à |2027-03-15|
+  définition cas.lecture_du_délai égal à Absent
+  assertion (cas.respect_du_délai = (ExamenDansLeDélai))
+  assertion (cas.date_limite_examen = (DateLimiteConnue contenu |2027-03-15|))
+  assertion (cas.obligation_d_examen_de_la_tutelle = (ObligationTutelleInconnue))
+
+#[test]
+déclaration champ d'application TestExamenSituationPupilleR224_14FinDeMoisRamenée:
+  cas champ d'application ExamenSituationPupilleR224_14
+
+champ d'application TestExamenSituationPupilleR224_14FinDeMoisRamenée:
+  # Cas d'essai synthétique (Article R224-14) : Déclaration 31 décembre 2005 ramenée au 28 février 2006.
+  définition cas.date_d_application égal à |2004-10-26|
+  définition cas.appréciation_enfant_susceptible_d_admission_au_titre_du_4_de_l_article_l224_4 égal à vrai
+  définition cas.déclaration_provisoire égal à DéclarationFaite contenu |2005-12-31|
+  définition cas.examen_de_la_situation égal à ExamenSituationFait contenu |2006-03-01|
+  définition cas.examen_de_la_tutelle égal à ExamenTutelleFait
+  définition cas.date_d_evaluation égal à |2006-03-01|
+  définition cas.lecture_du_délai égal à Présent contenu FinDeMoisRaménée
+  assertion (cas.respect_du_délai = (ExamenAprèsLeDélai))
+  assertion (cas.date_limite_examen = (DateLimiteConnue contenu |2006-02-28|))
+  assertion (cas.obligation_d_examen_de_la_tutelle = (ObligationTutelleRemplie))
+
+#[test]
+déclaration champ d'application TestExamenSituationPupilleR224_14FinDeMoisDébordement:
+  cas champ d'application ExamenSituationPupilleR224_14
+
+champ d'application TestExamenSituationPupilleR224_14FinDeMoisDébordement:
+  # Cas d'essai synthétique (Article R224-14) : Débordement : 31 décembre vers 3 mars, examen 1er mars dans le délai.
+  définition cas.date_d_application égal à |2004-10-26|
+  définition cas.appréciation_enfant_susceptible_d_admission_au_titre_du_4_de_l_article_l224_4 égal à vrai
+  définition cas.déclaration_provisoire égal à DéclarationFaite contenu |2005-12-31|
+  définition cas.examen_de_la_situation égal à ExamenSituationFait contenu |2006-03-01|
+  définition cas.examen_de_la_tutelle égal à ExamenTutelleFait
+  définition cas.date_d_evaluation égal à |2006-03-01|
+  définition cas.lecture_du_délai égal à Présent contenu DébordementSurLeMoisSuivant
+  assertion (cas.respect_du_délai = (ExamenDansLeDélai))
+  assertion (cas.date_limite_examen = (DateLimiteConnue contenu |2006-03-03|))
+  assertion (cas.obligation_d_examen_de_la_tutelle = (ObligationTutelleRemplie))
+
+#[test]
+déclaration champ d'application TestExamenSituationPupilleR224_14FinDeMoisSansLectureExamenEntre:
+  cas champ d'application ExamenSituationPupilleR224_14
+
+champ d'application TestExamenSituationPupilleR224_14FinDeMoisSansLectureExamenEntre:
+  # Cas d'essai synthétique (Article R224-14) : Examen 1er mars entre 28 février et 3 mars : à qualifier.
+  définition cas.date_d_application égal à |2004-10-26|
+  définition cas.appréciation_enfant_susceptible_d_admission_au_titre_du_4_de_l_article_l224_4 égal à vrai
+  définition cas.déclaration_provisoire égal à DéclarationFaite contenu |2005-12-31|
+  définition cas.examen_de_la_situation égal à ExamenSituationFait contenu |2006-03-01|
+  définition cas.examen_de_la_tutelle égal à ExamenTutelleFait
+  définition cas.date_d_evaluation égal à |2006-03-01|
+  définition cas.lecture_du_délai égal à Absent
+  assertion (cas.respect_du_délai = (DélaiÀQualifier))
+  assertion (cas.date_limite_examen = (DateLimiteÀQualifier))
+  assertion (cas.obligation_d_examen_de_la_tutelle = (ObligationTutelleRemplie))
+
+#[test]
+déclaration champ d'application TestExamenSituationPupilleR224_14FinDeMoisSansLectureExamenTôt:
+  cas champ d'application ExamenSituationPupilleR224_14
+
+champ d'application TestExamenSituationPupilleR224_14FinDeMoisSansLectureExamenTôt:
+  # Cas d'essai synthétique (Article R224-14) : Examen 28 février : dans le délai sous les deux lectures.
+  définition cas.date_d_application égal à |2004-10-26|
+  définition cas.appréciation_enfant_susceptible_d_admission_au_titre_du_4_de_l_article_l224_4 égal à vrai
+  définition cas.déclaration_provisoire égal à DéclarationFaite contenu |2005-12-31|
+  définition cas.examen_de_la_situation égal à ExamenSituationFait contenu |2006-02-28|
+  définition cas.examen_de_la_tutelle égal à ExamenTutelleFait
+  définition cas.date_d_evaluation égal à |2006-02-28|
+  définition cas.lecture_du_délai égal à Absent
+  assertion (cas.respect_du_délai = (ExamenDansLeDélai))
+  assertion (cas.date_limite_examen = (DateLimiteÀQualifier))
+  assertion (cas.obligation_d_examen_de_la_tutelle = (ObligationTutelleRemplie))
+
+#[test]
+déclaration champ d'application TestExamenSituationPupilleR224_14FinDeMoisSansLectureExamenTard:
+  cas champ d'application ExamenSituationPupilleR224_14
+
+champ d'application TestExamenSituationPupilleR224_14FinDeMoisSansLectureExamenTard:
+  # Cas d'essai synthétique (Article R224-14) : Examen 4 mars : après le délai sous les deux lectures.
+  définition cas.date_d_application égal à |2004-10-26|
+  définition cas.appréciation_enfant_susceptible_d_admission_au_titre_du_4_de_l_article_l224_4 égal à vrai
+  définition cas.déclaration_provisoire égal à DéclarationFaite contenu |2005-12-31|
+  définition cas.examen_de_la_situation égal à ExamenSituationFait contenu |2006-03-04|
+  définition cas.examen_de_la_tutelle égal à ExamenTutelleFait
+  définition cas.date_d_evaluation égal à |2006-03-04|
+  définition cas.lecture_du_délai égal à Absent
+  assertion (cas.respect_du_délai = (ExamenAprèsLeDélai))
+  assertion (cas.date_limite_examen = (DateLimiteÀQualifier))
+  assertion (cas.obligation_d_examen_de_la_tutelle = (ObligationTutelleRemplie))
+
+#[test]
+déclaration champ d'application TestExamenSituationPupilleR224_14FinDeMoisSansLectureNonFaitEntre:
+  cas champ d'application ExamenSituationPupilleR224_14
+
+champ d'application TestExamenSituationPupilleR224_14FinDeMoisSansLectureNonFaitEntre:
+  # Cas d'essai synthétique (Article R224-14) : Évaluation 1er mars sans examen : divergence à qualifier.
+  définition cas.date_d_application égal à |2004-10-26|
+  définition cas.appréciation_enfant_susceptible_d_admission_au_titre_du_4_de_l_article_l224_4 égal à vrai
+  définition cas.déclaration_provisoire égal à DéclarationFaite contenu |2005-12-31|
+  définition cas.examen_de_la_situation égal à ExamenSituationNonFait
+  définition cas.examen_de_la_tutelle égal à ExamenTutelleFait
+  définition cas.date_d_evaluation égal à |2006-03-01|
+  définition cas.lecture_du_délai égal à Absent
+  assertion (cas.respect_du_délai = (DélaiÀQualifier))
+  assertion (cas.date_limite_examen = (DateLimiteÀQualifier))
+  assertion (cas.obligation_d_examen_de_la_tutelle = (ObligationTutelleRemplie))
+
+#[test]
+déclaration champ d'application TestExamenSituationPupilleR224_14Bissextile29Février:
+  cas champ d'application ExamenSituationPupilleR224_14
+
+champ d'application TestExamenSituationPupilleR224_14Bissextile29Février:
+  # Cas d'essai synthétique (Article R224-14) : Déclaration 29 février 2004, limite 29 avril, lectures convergentes.
+  définition cas.date_d_application égal à |2004-10-26|
+  définition cas.appréciation_enfant_susceptible_d_admission_au_titre_du_4_de_l_article_l224_4 égal à vrai
+  définition cas.déclaration_provisoire égal à DéclarationFaite contenu |2004-02-29|
+  définition cas.examen_de_la_situation égal à ExamenSituationFait contenu |2004-04-29|
+  définition cas.examen_de_la_tutelle égal à ExamenTutelleFait
+  définition cas.date_d_evaluation égal à |2004-04-29|
+  définition cas.lecture_du_délai égal à Absent
+  assertion (cas.respect_du_délai = (ExamenDansLeDélai))
+  assertion (cas.date_limite_examen = (DateLimiteConnue contenu |2004-04-29|))
+  assertion (cas.obligation_d_examen_de_la_tutelle = (ObligationTutelleRemplie))
+
+```
+
+Les tests suivants viennent d'un second agent, qui n'avait que le texte et l'interface.
+
+```catala
+#[test]
+déclaration champ d'application TestExamenSituationPupilleR224_14AveugleCasCourantExamenDansLeDelai:
+  cas champ d'application ExamenSituationPupilleR224_14
+
+champ d'application TestExamenSituationPupilleR224_14AveugleCasCourantExamenDansLeDelai:
+  # Cas d'essai synthétique (Article R224-14) : Déclaration le 10 mars 2005 : limite le 10 mai 2005. Examen fait le 1er avril : dans le délai, tutelle examinée.
+  définition cas.date_d_application égal à |2004-10-26|
+  définition cas.appréciation_enfant_susceptible_d_admission_au_titre_du_4_de_l_article_l224_4 égal à vrai
+  définition cas.déclaration_provisoire égal à DéclarationFaite contenu |2005-03-10|
+  définition cas.examen_de_la_situation égal à ExamenSituationFait contenu |2005-04-01|
+  définition cas.examen_de_la_tutelle égal à ExamenTutelleFait
+  définition cas.date_d_evaluation égal à |2005-06-01|
+  définition cas.lecture_du_délai égal à Absent
+  assertion (cas.date_limite_examen = (DateLimiteConnue contenu |2005-05-10|))
+  assertion (cas.respect_du_délai = (ExamenDansLeDélai))
+  assertion (cas.obligation_d_examen_de_la_tutelle = (ObligationTutelleRemplie))
+
+#[test]
+déclaration champ d'application TestExamenSituationPupilleR224_14AveugleExamenLeJourDeLaLimite:
+  cas champ d'application ExamenSituationPupilleR224_14
+
+champ d'application TestExamenSituationPupilleR224_14AveugleExamenLeJourDeLaLimite:
+  # Cas d'essai synthétique (Article R224-14) : Le texte dit « dans un délai de deux mois » : l'examen le 10 mai 2005, jour de l'échéance, est dans le délai.
+  définition cas.date_d_application égal à |2004-10-26|
+  définition cas.appréciation_enfant_susceptible_d_admission_au_titre_du_4_de_l_article_l224_4 égal à vrai
+  définition cas.déclaration_provisoire égal à DéclarationFaite contenu |2005-03-10|
+  définition cas.examen_de_la_situation égal à ExamenSituationFait contenu |2005-05-10|
+  définition cas.examen_de_la_tutelle égal à ExamenTutelleFait
+  définition cas.date_d_evaluation égal à |2005-06-01|
+  définition cas.lecture_du_délai égal à Absent
+  assertion (cas.date_limite_examen = (DateLimiteConnue contenu |2005-05-10|))
+  assertion (cas.respect_du_délai = (ExamenDansLeDélai))
+  assertion (cas.obligation_d_examen_de_la_tutelle = (ObligationTutelleRemplie))
+
+#[test]
+déclaration champ d'application TestExamenSituationPupilleR224_14AveugleExamenLeLendemainDeLaLimite:
+  cas champ d'application ExamenSituationPupilleR224_14
+
+champ d'application TestExamenSituationPupilleR224_14AveugleExamenLeLendemainDeLaLimite:
+  # Cas d'essai synthétique (Article R224-14) : Examen le 11 mai 2005, un jour après l'échéance : hors délai.
+  définition cas.date_d_application égal à |2004-10-26|
+  définition cas.appréciation_enfant_susceptible_d_admission_au_titre_du_4_de_l_article_l224_4 égal à vrai
+  définition cas.déclaration_provisoire égal à DéclarationFaite contenu |2005-03-10|
+  définition cas.examen_de_la_situation égal à ExamenSituationFait contenu |2005-05-11|
+  définition cas.examen_de_la_tutelle égal à ExamenTutelleFait
+  définition cas.date_d_evaluation égal à |2005-06-01|
+  définition cas.lecture_du_délai égal à Absent
+  assertion (cas.date_limite_examen = (DateLimiteConnue contenu |2005-05-10|))
+  assertion (cas.respect_du_délai = (ExamenAprèsLeDélai))
+  assertion (cas.obligation_d_examen_de_la_tutelle = (ObligationTutelleRemplie))
+
+#[test]
+déclaration champ d'application TestExamenSituationPupilleR224_14AveugleNonFaitEvaluationLeJourDeLaLimite:
+  cas champ d'application ExamenSituationPupilleR224_14
+
+champ d'application TestExamenSituationPupilleR224_14AveugleNonFaitEvaluationLeJourDeLaLimite:
+  # Cas d'essai synthétique (Article R224-14) : Pas d'examen, évaluation le 10 mai 2005 : l'echéance est incluse, le délai court encore ; tutelle non examinée.
+  définition cas.date_d_application égal à |2004-10-26|
+  définition cas.appréciation_enfant_susceptible_d_admission_au_titre_du_4_de_l_article_l224_4 égal à vrai
+  définition cas.déclaration_provisoire égal à DéclarationFaite contenu |2005-03-10|
+  définition cas.examen_de_la_situation égal à ExamenSituationNonFait
+  définition cas.examen_de_la_tutelle égal à ExamenTutelleNonFait
+  définition cas.date_d_evaluation égal à |2005-05-10|
+  définition cas.lecture_du_délai égal à Absent
+  assertion (cas.date_limite_examen = (DateLimiteConnue contenu |2005-05-10|))
+  assertion (cas.respect_du_délai = (DélaiEnCours))
+  assertion (cas.obligation_d_examen_de_la_tutelle = (ObligationTutelleNonRemplie))
+
+#[test]
+déclaration champ d'application TestExamenSituationPupilleR224_14AveugleNonFaitEvaluationLeLendemain:
+  cas champ d'application ExamenSituationPupilleR224_14
+
+champ d'application TestExamenSituationPupilleR224_14AveugleNonFaitEvaluationLeLendemain:
+  # Cas d'essai synthétique (Article R224-14) : Pas d'examen, évaluation le 11 mai 2005 : le délai est expiré sans examen.
+  définition cas.date_d_application égal à |2004-10-26|
+  définition cas.appréciation_enfant_susceptible_d_admission_au_titre_du_4_de_l_article_l224_4 égal à vrai
+  définition cas.déclaration_provisoire égal à DéclarationFaite contenu |2005-03-10|
+  définition cas.examen_de_la_situation égal à ExamenSituationNonFait
+  définition cas.examen_de_la_tutelle égal à ExamenTutelleNonFait
+  définition cas.date_d_evaluation égal à |2005-05-11|
+  définition cas.lecture_du_délai égal à Absent
+  assertion (cas.date_limite_examen = (DateLimiteConnue contenu |2005-05-10|))
+  assertion (cas.respect_du_délai = (ExamenNonFaitAprèsLeDélai))
+  assertion (cas.obligation_d_examen_de_la_tutelle = (ObligationTutelleNonRemplie))
+
+#[test]
+déclaration champ d'application TestExamenSituationPupilleR224_14AveugleHorsChampQualificationFausse:
+  cas champ d'application ExamenSituationPupilleR224_14
+
+champ d'application TestExamenSituationPupilleR224_14AveugleHorsChampQualificationFausse:
+  # Cas d'essai synthétique (Article R224-14) : L'enfant ne relève pas du 4° de L. 224-4 : aucune limite, aucun délai, aucune obligation.
+  définition cas.date_d_application égal à |2004-10-26|
+  définition cas.appréciation_enfant_susceptible_d_admission_au_titre_du_4_de_l_article_l224_4 égal à faux
+  définition cas.déclaration_provisoire égal à DéclarationFaite contenu |2005-03-10|
+  définition cas.examen_de_la_situation égal à ExamenSituationFait contenu |2005-04-01|
+  définition cas.examen_de_la_tutelle égal à ExamenTutelleFait
+  définition cas.date_d_evaluation égal à |2005-06-01|
+  définition cas.lecture_du_délai égal à Absent
+  assertion (cas.date_limite_examen = (DateLimiteHorsChamp))
+  assertion (cas.respect_du_délai = (DélaiHorsChamp))
+  assertion (cas.obligation_d_examen_de_la_tutelle = (ObligationTutelleHorsChamp))
+
+#[test]
+déclaration champ d'application TestExamenSituationPupilleR224_14AveugleDeclarationNonFaiteHorsChamp:
+  cas champ d'application ExamenSituationPupilleR224_14
+
+champ d'application TestExamenSituationPupilleR224_14AveugleDeclarationNonFaiteHorsChamp:
+  # Cas d'essai synthétique (Article R224-14) : Pas de déclaration provisoire : le délai n'a pas de point de départ, donc pas de limite ni de respect ; l'état de la tutelle reste inconnu.
+  définition cas.date_d_application égal à |2004-10-26|
+  définition cas.appréciation_enfant_susceptible_d_admission_au_titre_du_4_de_l_article_l224_4 égal à vrai
+  définition cas.déclaration_provisoire égal à DéclarationNonFaite
+  définition cas.examen_de_la_situation égal à ExamenSituationNonFait
+  définition cas.examen_de_la_tutelle égal à ExamenTutelleInconnu
+  définition cas.date_d_evaluation égal à |2005-06-01|
+  définition cas.lecture_du_délai égal à Absent
+  assertion (cas.date_limite_examen = (DateLimiteHorsChamp))
+  assertion (cas.respect_du_délai = (DélaiHorsChamp))
+  assertion (cas.obligation_d_examen_de_la_tutelle = (ObligationTutelleInconnue))
+
+#[test]
+déclaration champ d'application TestExamenSituationPupilleR224_14AveugleDeclarationDateInconnue:
+  cas champ d'application ExamenSituationPupilleR224_14
+
+champ d'application TestExamenSituationPupilleR224_14AveugleDeclarationDateInconnue:
+  # Cas d'essai synthétique (Article R224-14) : Date de déclaration non reçue : la limite et le respect du délai sont inconnus ; la tutelle non examinée reste une obligation non remplie.
+  définition cas.date_d_application égal à |2004-10-26|
+  définition cas.appréciation_enfant_susceptible_d_admission_au_titre_du_4_de_l_article_l224_4 égal à vrai
+  définition cas.déclaration_provisoire égal à DéclarationInconnue
+  définition cas.examen_de_la_situation égal à ExamenSituationNonFait
+  définition cas.examen_de_la_tutelle égal à ExamenTutelleNonFait
+  définition cas.date_d_evaluation égal à |2005-06-01|
+  définition cas.lecture_du_délai égal à Absent
+  assertion (cas.date_limite_examen = (DateLimiteInconnue))
+  assertion (cas.respect_du_délai = (DélaiInconnu))
+  assertion (cas.obligation_d_examen_de_la_tutelle = (ObligationTutelleNonRemplie))
+
+#[test]
+déclaration champ d'application TestExamenSituationPupilleR224_14AveugleExamenDeSituationInconnu:
+  cas champ d'application ExamenSituationPupilleR224_14
+
+champ d'application TestExamenSituationPupilleR224_14AveugleExamenDeSituationInconnu:
+  # Cas d'essai synthétique (Article R224-14) : Déclaration le 10 mars 2005 connue, mais l'examen n'est pas renseigné : la limite reste 10 mai 2005 et le respect du délai est inconnu.
+  définition cas.date_d_application égal à |2004-10-26|
+  définition cas.appréciation_enfant_susceptible_d_admission_au_titre_du_4_de_l_article_l224_4 égal à vrai
+  définition cas.déclaration_provisoire égal à DéclarationFaite contenu |2005-03-10|
+  définition cas.examen_de_la_situation égal à ExamenSituationInconnu
+  définition cas.examen_de_la_tutelle égal à ExamenTutelleFait
+  définition cas.date_d_evaluation égal à |2005-06-01|
+  définition cas.lecture_du_délai égal à Absent
+  assertion (cas.date_limite_examen = (DateLimiteConnue contenu |2005-05-10|))
+  assertion (cas.respect_du_délai = (DélaiInconnu))
+  assertion (cas.obligation_d_examen_de_la_tutelle = (ObligationTutelleRemplie))
+
+```

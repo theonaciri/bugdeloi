@@ -1,0 +1,396 @@
+#### Article D312-24|LEGIARTI000006906323
+
+Tout établissement comporte un service social confié à un assistant de service social, exerçant soit à temps partiel, soit à temps complet, si l'établissement compte au moins cent places.
+
+Interface `ServiceSocialÉtablissementD312_24@v2`. Version applicable à compter du 2005-01-08, sans date de fin connue.
+
+```catala
+déclaration énumération D312_24PortéeDuSeuil:
+  -- SeuilConditionneLeService
+  -- SeuilConditionneLeTempsComplet
+
+déclaration énumération D312_24ServiceSocial:
+  -- ServiceSocialRequisPrésent
+  -- ServiceSocialRequisAbsent
+  -- ServiceSocialNonRequis
+  -- ServiceSocialTempsCompletNonAssuré
+  -- ServiceSocialÀQualifier
+
+déclaration champ d'application ServiceSocialÉtablissementD312_24:
+  entrée date_d_application contenu date
+  entrée nombre_de_places contenu optionnel de entier
+  entrée service_social_confié_à_un_assistant_de_service_social contenu optionnel de booléen
+  entrée assistant_exerçant_à_temps_complet contenu optionnel de booléen
+  entrée appréciation_portée_du_seuil contenu optionnel de D312_24PortéeDuSeuil
+  résultat état_du_service_social contenu D312_24ServiceSocial
+  interne état_lecture_service contenu D312_24ServiceSocial
+  interne état_lecture_temps_complet contenu D312_24ServiceSocial
+
+champ d'application ServiceSocialÉtablissementD312_24:
+  # Article D312-24, LEGIARTI000006906323 : début de validité de la version.
+  assertion date_d_application >= |2005-01-08|
+
+  # Article D312-24, A1 : Lecture seuil conditionnant le service : places inconnues à qualifier, moins de cent places non requis, au moins cent places service requis présent ou absent, présence inconnue à qualifier.
+  définition état_lecture_service égal à
+    selon nombre_de_places sous forme
+    -- Absent : ServiceSocialÀQualifier
+    # Article D312-24, A1 : Lecture seuil conditionnant le service : places inconnues à qualifier, moins de cent places non requis, au moins cent places service requis présent ou absent, présence inconnue à qualifier.
+    -- Présent contenu places : (si places < 100 alors ServiceSocialNonRequis
+      sinon selon service_social_confié_à_un_assistant_de_service_social sous forme
+      -- Présent contenu présent : (si présent alors ServiceSocialRequisPrésent sinon ServiceSocialRequisAbsent)
+      -- Absent : ServiceSocialÀQualifier)
+
+  # Article D312-24, A1 : Lecture seuil conditionnant le temps complet : service dû par tout établissement, absent requis absent quel que soit le nombre de places, présence inconnue à qualifier ; service présent, moins de cent places requis présent, au moins cent places temps …
+  définition état_lecture_temps_complet égal à
+    selon service_social_confié_à_un_assistant_de_service_social sous forme
+    -- Absent : ServiceSocialÀQualifier
+    -- Présent contenu présent : (si non présent alors ServiceSocialRequisAbsent
+      sinon selon nombre_de_places sous forme
+      # Article D312-24, A1 : Lecture seuil conditionnant le temps complet : service dû par tout établissement, absent requis absent quel que soit le nombre de places, présence inconnue à qualifier ; service présent, moins de cent places requis présent, au moins cent places temps …
+      -- Présent contenu places : (si places < 100 alors ServiceSocialRequisPrésent
+        sinon selon assistant_exerçant_à_temps_complet sous forme
+        -- Présent contenu temps_complet : (si temps_complet alors ServiceSocialRequisPrésent sinon ServiceSocialTempsCompletNonAssuré)
+        -- Absent : ServiceSocialÀQualifier)
+      -- Absent : (selon assistant_exerçant_à_temps_complet sous forme
+        -- Présent contenu temps_complet : (si temps_complet alors ServiceSocialRequisPrésent sinon ServiceSocialÀQualifier)
+        -- Absent : ServiceSocialÀQualifier))
+
+  # Article D312-24, A1 : État selon la lecture choisie ; sans lecture, valeur commune si les lectures concordent, à qualifier sinon.
+  définition état_du_service_social égal à
+    selon appréciation_portée_du_seuil sous forme
+    -- Présent contenu lecture : (si lecture = SeuilConditionneLeService alors état_lecture_service sinon état_lecture_temps_complet)
+    -- Absent : (si état_lecture_service = état_lecture_temps_complet alors état_lecture_service sinon ServiceSocialÀQualifier)
+```
+
+```catala
+#[test]
+déclaration champ d'application TestServiceSocialÉtablissementD312_24CentPlacesPartielLectureService:
+  cas champ d'application ServiceSocialÉtablissementD312_24
+
+champ d'application TestServiceSocialÉtablissementD312_24CentPlacesPartielLectureService:
+  # Cas d'essai synthétique (Article D312-24) : Borne incluse : cent places, service présent à temps partiel, lecture service requis présent.
+  définition cas.date_d_application égal à |2005-01-08|
+  définition cas.nombre_de_places égal à Présent contenu 100
+  définition cas.service_social_confié_à_un_assistant_de_service_social égal à Présent contenu vrai
+  définition cas.assistant_exerçant_à_temps_complet égal à Présent contenu faux
+  définition cas.appréciation_portée_du_seuil égal à Présent contenu SeuilConditionneLeService
+  assertion (cas.état_du_service_social = (ServiceSocialRequisPrésent))
+
+#[test]
+déclaration champ d'application TestServiceSocialÉtablissementD312_24QuatreVingtDixNeufPlacesSansServiceLectureService:
+  cas champ d'application ServiceSocialÉtablissementD312_24
+
+champ d'application TestServiceSocialÉtablissementD312_24QuatreVingtDixNeufPlacesSansServiceLectureService:
+  # Cas d'essai synthétique (Article D312-24) : Juste sous le seuil, lecture service : non requis.
+  définition cas.date_d_application égal à |2005-01-08|
+  définition cas.nombre_de_places égal à Présent contenu 99
+  définition cas.service_social_confié_à_un_assistant_de_service_social égal à Présent contenu faux
+  définition cas.assistant_exerçant_à_temps_complet égal à Présent contenu faux
+  définition cas.appréciation_portée_du_seuil égal à Présent contenu SeuilConditionneLeService
+  assertion (cas.état_du_service_social = (ServiceSocialNonRequis))
+
+#[test]
+déclaration champ d'application TestServiceSocialÉtablissementD312_24QuatreVingtDixNeufPlacesSansServiceLectureTempsComplet:
+  cas champ d'application ServiceSocialÉtablissementD312_24
+
+champ d'application TestServiceSocialÉtablissementD312_24QuatreVingtDixNeufPlacesSansServiceLectureTempsComplet:
+  # Cas d'essai synthétique (Article D312-24) : Même cas, lecture temps complet : tout établissement comporte un service, requis absent.
+  définition cas.date_d_application égal à |2005-01-08|
+  définition cas.nombre_de_places égal à Présent contenu 99
+  définition cas.service_social_confié_à_un_assistant_de_service_social égal à Présent contenu faux
+  définition cas.assistant_exerçant_à_temps_complet égal à Présent contenu faux
+  définition cas.appréciation_portée_du_seuil égal à Présent contenu SeuilConditionneLeTempsComplet
+  assertion (cas.état_du_service_social = (ServiceSocialRequisAbsent))
+
+#[test]
+déclaration champ d'application TestServiceSocialÉtablissementD312_24CinquantePlacesSansServiceSansLecture:
+  cas champ d'application ServiceSocialÉtablissementD312_24
+
+champ d'application TestServiceSocialÉtablissementD312_24CinquantePlacesSansServiceSansLecture:
+  # Cas d'essai synthétique (Article D312-24) : Les lectures divergent : à qualifier.
+  définition cas.date_d_application égal à |2005-01-08|
+  définition cas.nombre_de_places égal à Présent contenu 50
+  définition cas.service_social_confié_à_un_assistant_de_service_social égal à Présent contenu faux
+  définition cas.assistant_exerçant_à_temps_complet égal à Présent contenu faux
+  définition cas.appréciation_portée_du_seuil égal à Absent
+  assertion (cas.état_du_service_social = (ServiceSocialÀQualifier))
+
+#[test]
+déclaration champ d'application TestServiceSocialÉtablissementD312_24CentVingtPlacesPartielLectureTempsComplet:
+  cas champ d'application ServiceSocialÉtablissementD312_24
+
+champ d'application TestServiceSocialÉtablissementD312_24CentVingtPlacesPartielLectureTempsComplet:
+  # Cas d'essai synthétique (Article D312-24) : Au moins cent places, temps partiel, lecture temps complet : temps complet non assuré.
+  définition cas.date_d_application égal à |2005-01-08|
+  définition cas.nombre_de_places égal à Présent contenu 120
+  définition cas.service_social_confié_à_un_assistant_de_service_social égal à Présent contenu vrai
+  définition cas.assistant_exerçant_à_temps_complet égal à Présent contenu faux
+  définition cas.appréciation_portée_du_seuil égal à Présent contenu SeuilConditionneLeTempsComplet
+  assertion (cas.état_du_service_social = (ServiceSocialTempsCompletNonAssuré))
+
+#[test]
+déclaration champ d'application TestServiceSocialÉtablissementD312_24CentVingtPlacesPartielSansLecture:
+  cas champ d'application ServiceSocialÉtablissementD312_24
+
+champ d'application TestServiceSocialÉtablissementD312_24CentVingtPlacesPartielSansLecture:
+  # Cas d'essai synthétique (Article D312-24) : Requis présent contre temps complet non assuré : à qualifier.
+  définition cas.date_d_application égal à |2005-01-08|
+  définition cas.nombre_de_places égal à Présent contenu 120
+  définition cas.service_social_confié_à_un_assistant_de_service_social égal à Présent contenu vrai
+  définition cas.assistant_exerçant_à_temps_complet égal à Présent contenu faux
+  définition cas.appréciation_portée_du_seuil égal à Absent
+  assertion (cas.état_du_service_social = (ServiceSocialÀQualifier))
+
+#[test]
+déclaration champ d'application TestServiceSocialÉtablissementD312_24CentPlacesServiceAbsentSansLecture:
+  cas champ d'application ServiceSocialÉtablissementD312_24
+
+champ d'application TestServiceSocialÉtablissementD312_24CentPlacesServiceAbsentSansLecture:
+  # Cas d'essai synthétique (Article D312-24) : Les deux lectures donnent requis absent : concordance rendue sans lecture.
+  définition cas.date_d_application égal à |2005-01-08|
+  définition cas.nombre_de_places égal à Présent contenu 100
+  définition cas.service_social_confié_à_un_assistant_de_service_social égal à Présent contenu faux
+  définition cas.assistant_exerçant_à_temps_complet égal à Présent contenu faux
+  définition cas.appréciation_portée_du_seuil égal à Absent
+  assertion (cas.état_du_service_social = (ServiceSocialRequisAbsent))
+
+#[test]
+déclaration champ d'application TestServiceSocialÉtablissementD312_24CentPlacesTempsCompletSansLecture:
+  cas champ d'application ServiceSocialÉtablissementD312_24
+
+champ d'application TestServiceSocialÉtablissementD312_24CentPlacesTempsCompletSansLecture:
+  # Cas d'essai synthétique (Article D312-24) : Les deux lectures donnent requis présent : concordance rendue.
+  définition cas.date_d_application égal à |2005-01-08|
+  définition cas.nombre_de_places égal à Présent contenu 100
+  définition cas.service_social_confié_à_un_assistant_de_service_social égal à Présent contenu vrai
+  définition cas.assistant_exerçant_à_temps_complet égal à Présent contenu vrai
+  définition cas.appréciation_portée_du_seuil égal à Absent
+  assertion (cas.état_du_service_social = (ServiceSocialRequisPrésent))
+
+#[test]
+déclaration champ d'application TestServiceSocialÉtablissementD312_24PlacesInconnuesLectureService:
+  cas champ d'application ServiceSocialÉtablissementD312_24
+
+champ d'application TestServiceSocialÉtablissementD312_24PlacesInconnuesLectureService:
+  # Cas d'essai synthétique (Article D312-24) : Nombre de places absent, lecture service : à qualifier.
+  définition cas.date_d_application égal à |2005-01-08|
+  définition cas.nombre_de_places égal à Absent
+  définition cas.service_social_confié_à_un_assistant_de_service_social égal à Présent contenu vrai
+  définition cas.assistant_exerçant_à_temps_complet égal à Présent contenu faux
+  définition cas.appréciation_portée_du_seuil égal à Présent contenu SeuilConditionneLeService
+  assertion (cas.état_du_service_social = (ServiceSocialÀQualifier))
+
+#[test]
+déclaration champ d'application TestServiceSocialÉtablissementD312_24PlacesInconnuesTempsCompletLectureTempsComplet:
+  cas champ d'application ServiceSocialÉtablissementD312_24
+
+champ d'application TestServiceSocialÉtablissementD312_24PlacesInconnuesTempsCompletLectureTempsComplet:
+  # Cas d'essai synthétique (Article D312-24) : Service présent à temps complet, places inconnues, lecture temps complet : requis présent.
+  définition cas.date_d_application égal à |2005-01-08|
+  définition cas.nombre_de_places égal à Absent
+  définition cas.service_social_confié_à_un_assistant_de_service_social égal à Présent contenu vrai
+  définition cas.assistant_exerçant_à_temps_complet égal à Présent contenu vrai
+  définition cas.appréciation_portée_du_seuil égal à Présent contenu SeuilConditionneLeTempsComplet
+  assertion (cas.état_du_service_social = (ServiceSocialRequisPrésent))
+
+#[test]
+déclaration champ d'application TestServiceSocialÉtablissementD312_24PlacesInconnuesTempsCompletSansLecture:
+  cas champ d'application ServiceSocialÉtablissementD312_24
+
+champ d'application TestServiceSocialÉtablissementD312_24PlacesInconnuesTempsCompletSansLecture:
+  # Cas d'essai synthétique (Article D312-24) : Lecture service à qualifier contre requis présent : à qualifier sans lecture.
+  définition cas.date_d_application égal à |2005-01-08|
+  définition cas.nombre_de_places égal à Absent
+  définition cas.service_social_confié_à_un_assistant_de_service_social égal à Présent contenu vrai
+  définition cas.assistant_exerçant_à_temps_complet égal à Présent contenu vrai
+  définition cas.appréciation_portée_du_seuil égal à Absent
+  assertion (cas.état_du_service_social = (ServiceSocialÀQualifier))
+
+#[test]
+déclaration champ d'application TestServiceSocialÉtablissementD312_24PrésenceDuServiceInconnueLectureTempsComplet:
+  cas champ d'application ServiceSocialÉtablissementD312_24
+
+champ d'application TestServiceSocialÉtablissementD312_24PrésenceDuServiceInconnueLectureTempsComplet:
+  # Cas d'essai synthétique (Article D312-24) : Présence absente : à qualifier, jamais requis absent.
+  définition cas.date_d_application égal à |2005-01-08|
+  définition cas.nombre_de_places égal à Présent contenu 120
+  définition cas.service_social_confié_à_un_assistant_de_service_social égal à Absent
+  définition cas.assistant_exerçant_à_temps_complet égal à Présent contenu faux
+  définition cas.appréciation_portée_du_seuil égal à Présent contenu SeuilConditionneLeTempsComplet
+  assertion (cas.état_du_service_social = (ServiceSocialÀQualifier))
+
+#[test]
+déclaration champ d'application TestServiceSocialÉtablissementD312_24TempsDExerciceInconnuLectureTempsComplet:
+  cas champ d'application ServiceSocialÉtablissementD312_24
+
+champ d'application TestServiceSocialÉtablissementD312_24TempsDExerciceInconnuLectureTempsComplet:
+  # Cas d'essai synthétique (Article D312-24) : Cent vingt places, service présent, temps inconnu : à qualifier.
+  définition cas.date_d_application égal à |2005-01-08|
+  définition cas.nombre_de_places égal à Présent contenu 120
+  définition cas.service_social_confié_à_un_assistant_de_service_social égal à Présent contenu vrai
+  définition cas.assistant_exerçant_à_temps_complet égal à Absent
+  définition cas.appréciation_portée_du_seuil égal à Présent contenu SeuilConditionneLeTempsComplet
+  assertion (cas.état_du_service_social = (ServiceSocialÀQualifier))
+
+#[test]
+déclaration champ d'application TestServiceSocialÉtablissementD312_24TempsDExerciceInconnuLectureService:
+  cas champ d'application ServiceSocialÉtablissementD312_24
+
+champ d'application TestServiceSocialÉtablissementD312_24TempsDExerciceInconnuLectureService:
+  # Cas d'essai synthétique (Article D312-24) : Même cas, lecture service : le temps d'exercice est indifférent, requis présent.
+  définition cas.date_d_application égal à |2005-01-08|
+  définition cas.nombre_de_places égal à Présent contenu 120
+  définition cas.service_social_confié_à_un_assistant_de_service_social égal à Présent contenu vrai
+  définition cas.assistant_exerçant_à_temps_complet égal à Absent
+  définition cas.appréciation_portée_du_seuil égal à Présent contenu SeuilConditionneLeService
+  assertion (cas.état_du_service_social = (ServiceSocialRequisPrésent))
+
+#[test]
+déclaration champ d'application TestServiceSocialÉtablissementD312_24QuatreVingtDixNeufPlacesPartielLectureTempsComplet:
+  cas champ d'application ServiceSocialÉtablissementD312_24
+
+champ d'application TestServiceSocialÉtablissementD312_24QuatreVingtDixNeufPlacesPartielLectureTempsComplet:
+  # Cas d'essai synthétique (Article D312-24) : Sous le seuil, temps partiel admis : requis présent.
+  définition cas.date_d_application égal à |2005-01-08|
+  définition cas.nombre_de_places égal à Présent contenu 99
+  définition cas.service_social_confié_à_un_assistant_de_service_social égal à Présent contenu vrai
+  définition cas.assistant_exerçant_à_temps_complet égal à Présent contenu faux
+  définition cas.appréciation_portée_du_seuil égal à Présent contenu SeuilConditionneLeTempsComplet
+  assertion (cas.état_du_service_social = (ServiceSocialRequisPrésent))
+
+#[test]
+déclaration champ d'application TestServiceSocialÉtablissementD312_24ServiceAbsentPlacesInconnuesLectureTempsComplet:
+  cas champ d'application ServiceSocialÉtablissementD312_24
+
+champ d'application TestServiceSocialÉtablissementD312_24ServiceAbsentPlacesInconnuesLectureTempsComplet:
+  # Cas d'essai synthétique (Article D312-24) : Service absent : requis absent quel que soit le nombre de places, même inconnu.
+  définition cas.date_d_application égal à |2005-01-08|
+  définition cas.nombre_de_places égal à Absent
+  définition cas.service_social_confié_à_un_assistant_de_service_social égal à Présent contenu faux
+  définition cas.assistant_exerçant_à_temps_complet égal à Présent contenu faux
+  définition cas.appréciation_portée_du_seuil égal à Présent contenu SeuilConditionneLeTempsComplet
+  assertion (cas.état_du_service_social = (ServiceSocialRequisAbsent))
+
+```
+
+Les tests suivants viennent d'un second agent, qui n'avait que le texte et l'interface.
+
+```catala
+#[test]
+déclaration champ d'application TestServiceSocialÉtablissementD312_24AveugleSeuilExactServicePresent:
+  cas champ d'application ServiceSocialÉtablissementD312_24
+
+champ d'application TestServiceSocialÉtablissementD312_24AveugleSeuilExactServicePresent:
+  # Cas d'essai synthétique (Article D312-24) : 100 places exactement (seuil inclus) avec service social : requis et présent.
+  définition cas.date_d_application égal à |2005-01-08|
+  définition cas.nombre_de_places égal à Présent contenu 100
+  définition cas.service_social_confié_à_un_assistant_de_service_social égal à Présent contenu vrai
+  définition cas.assistant_exerçant_à_temps_complet égal à Absent
+  définition cas.appréciation_portée_du_seuil égal à Présent contenu SeuilConditionneLeService
+  assertion (cas.état_du_service_social = (ServiceSocialRequisPrésent))
+
+#[test]
+déclaration champ d'application TestServiceSocialÉtablissementD312_24AveugleJusteSousSeuilServiceAbsent:
+  cas champ d'application ServiceSocialÉtablissementD312_24
+
+champ d'application TestServiceSocialÉtablissementD312_24AveugleJusteSousSeuilServiceAbsent:
+  # Cas d'essai synthétique (Article D312-24) : 99 places (juste sous le seuil) sans service social : non requis sous la lecture du service.
+  définition cas.date_d_application égal à |2005-01-08|
+  définition cas.nombre_de_places égal à Présent contenu 99
+  définition cas.service_social_confié_à_un_assistant_de_service_social égal à Présent contenu faux
+  définition cas.assistant_exerçant_à_temps_complet égal à Absent
+  définition cas.appréciation_portée_du_seuil égal à Présent contenu SeuilConditionneLeService
+  assertion (cas.état_du_service_social = (ServiceSocialNonRequis))
+
+#[test]
+déclaration champ d'application TestServiceSocialÉtablissementD312_24AveugleJusteAuDessusServiceAbsent:
+  cas champ d'application ServiceSocialÉtablissementD312_24
+
+champ d'application TestServiceSocialÉtablissementD312_24AveugleJusteAuDessusServiceAbsent:
+  # Cas d'essai synthétique (Article D312-24) : 101 places sans service social : requis et absent sous la lecture du service.
+  définition cas.date_d_application égal à |2005-01-08|
+  définition cas.nombre_de_places égal à Présent contenu 101
+  définition cas.service_social_confié_à_un_assistant_de_service_social égal à Présent contenu faux
+  définition cas.assistant_exerçant_à_temps_complet égal à Absent
+  définition cas.appréciation_portée_du_seuil égal à Présent contenu SeuilConditionneLeService
+  assertion (cas.état_du_service_social = (ServiceSocialRequisAbsent))
+
+#[test]
+déclaration champ d'application TestServiceSocialÉtablissementD312_24AveuglePlacesInconnues:
+  cas champ d'application ServiceSocialÉtablissementD312_24
+
+champ d'application TestServiceSocialÉtablissementD312_24AveuglePlacesInconnues:
+  # Cas d'essai synthétique (Article D312-24) : Nombre de places non reçu : état à qualifier, même si le service est présent.
+  définition cas.date_d_application égal à |2005-01-08|
+  définition cas.nombre_de_places égal à Absent
+  définition cas.service_social_confié_à_un_assistant_de_service_social égal à Présent contenu vrai
+  définition cas.assistant_exerçant_à_temps_complet égal à Absent
+  définition cas.appréciation_portée_du_seuil égal à Présent contenu SeuilConditionneLeService
+  assertion (cas.état_du_service_social = (ServiceSocialÀQualifier))
+
+#[test]
+déclaration champ d'application TestServiceSocialÉtablissementD312_24AveugleLectureNonChoisieConcordante:
+  cas champ d'application ServiceSocialÉtablissementD312_24
+
+champ d'application TestServiceSocialÉtablissementD312_24AveugleLectureNonChoisieConcordante:
+  # Cas d'essai synthétique (Article D312-24) : Lecture non choisie, 100 places sans service : les deux lectures donnent requis absent.
+  définition cas.date_d_application égal à |2005-01-08|
+  définition cas.nombre_de_places égal à Présent contenu 100
+  définition cas.service_social_confié_à_un_assistant_de_service_social égal à Présent contenu faux
+  définition cas.assistant_exerçant_à_temps_complet égal à Absent
+  définition cas.appréciation_portée_du_seuil égal à Absent
+  assertion (cas.état_du_service_social = (ServiceSocialRequisAbsent))
+
+#[test]
+déclaration champ d'application TestServiceSocialÉtablissementD312_24AveugleLectureNonChoisieDivergente:
+  cas champ d'application ServiceSocialÉtablissementD312_24
+
+champ d'application TestServiceSocialÉtablissementD312_24AveugleLectureNonChoisieDivergente:
+  # Cas d'essai synthétique (Article D312-24) : Lecture non choisie, 50 places sans service : les lectures divergent, à qualifier.
+  définition cas.date_d_application égal à |2005-01-08|
+  définition cas.nombre_de_places égal à Présent contenu 50
+  définition cas.service_social_confié_à_un_assistant_de_service_social égal à Présent contenu faux
+  définition cas.assistant_exerçant_à_temps_complet égal à Absent
+  définition cas.appréciation_portée_du_seuil égal à Absent
+  assertion (cas.état_du_service_social = (ServiceSocialÀQualifier))
+
+#[test]
+déclaration champ d'application TestServiceSocialÉtablissementD312_24AveugleTempsCompletPartielAuSeuil:
+  cas champ d'application ServiceSocialÉtablissementD312_24
+
+champ d'application TestServiceSocialÉtablissementD312_24AveugleTempsCompletPartielAuSeuil:
+  # Cas d'essai synthétique (Article D312-24) : 100 places, assistant à temps partiel : non assuré sous la lecture du temps complet.
+  définition cas.date_d_application égal à |2005-01-08|
+  définition cas.nombre_de_places égal à Présent contenu 100
+  définition cas.service_social_confié_à_un_assistant_de_service_social égal à Présent contenu vrai
+  définition cas.assistant_exerçant_à_temps_complet égal à Présent contenu faux
+  définition cas.appréciation_portée_du_seuil égal à Présent contenu SeuilConditionneLeTempsComplet
+  assertion (cas.état_du_service_social = (ServiceSocialTempsCompletNonAssuré))
+
+#[test]
+déclaration champ d'application TestServiceSocialÉtablissementD312_24AveugleTempsCompletAuSeuil:
+  cas champ d'application ServiceSocialÉtablissementD312_24
+
+champ d'application TestServiceSocialÉtablissementD312_24AveugleTempsCompletAuSeuil:
+  # Cas d'essai synthétique (Article D312-24) : 120 places, assistant à temps complet : requis et présent sous la lecture du temps complet.
+  définition cas.date_d_application égal à |2005-01-08|
+  définition cas.nombre_de_places égal à Présent contenu 120
+  définition cas.service_social_confié_à_un_assistant_de_service_social égal à Présent contenu vrai
+  définition cas.assistant_exerçant_à_temps_complet égal à Présent contenu vrai
+  définition cas.appréciation_portée_du_seuil égal à Présent contenu SeuilConditionneLeTempsComplet
+  assertion (cas.état_du_service_social = (ServiceSocialRequisPrésent))
+
+#[test]
+déclaration champ d'application TestServiceSocialÉtablissementD312_24AveugleTempsCompletMoinsDeCentPartiel:
+  cas champ d'application ServiceSocialÉtablissementD312_24
+
+champ d'application TestServiceSocialÉtablissementD312_24AveugleTempsCompletMoinsDeCentPartiel:
+  # Cas d'essai synthétique (Article D312-24) : 99 places, assistant à temps partiel : sous la lecture du temps complet, le service est présent et requis.
+  définition cas.date_d_application égal à |2005-01-08|
+  définition cas.nombre_de_places égal à Présent contenu 99
+  définition cas.service_social_confié_à_un_assistant_de_service_social égal à Présent contenu vrai
+  définition cas.assistant_exerçant_à_temps_complet égal à Présent contenu faux
+  définition cas.appréciation_portée_du_seuil égal à Présent contenu SeuilConditionneLeTempsComplet
+  assertion (cas.état_du_service_social = (ServiceSocialRequisPrésent))
+
+```
