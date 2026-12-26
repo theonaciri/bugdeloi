@@ -1,0 +1,287 @@
+#### Article Annexe II : Tableau n° 78|LEGIARTI000006746398
+
+AFFECTIONS PROVOQUEES PAR LE CHLORURE DE SODIUM DANS LES MINES DE SEL ET LEURS DEPENDANCES. Date de création : 19 novembre 1983. DÉSIGNATION DES MALADIES DÉLAI de prise en charge LISTE INDICATIVE DES PRINCIPAUX TRAVAUX susceptibles de provoquer ces maladies Lésions nasales : - ulcérations ; - perforations. 30 jours Travaux exécutés au contact du sel pulvérulent. Ulcérations cutanées. 30 jours Travaux effectués au contact du sel pulvérulent ou au contact des saumures.
+
+Interface `MaladieProfessionnelleTableau78@v1`. Version applicable à compter du 1985-12-21, sans date de fin connue.
+
+```catala
+déclaration énumération MaladieProfessionnelleTableau78RésultatDuDélai:
+  -- Respecté
+  -- Expiré
+  -- ÀQualifier
+  -- Inconnu
+  -- SansObjet
+
+déclaration champ d'application MaladieProfessionnelleTableau78:
+  entrée date_d_application contenu date
+  entrée appréciation_maladie_conforme_à_la_désignation contenu booléen
+  entrée date_de_première_constatation_médicale contenu date
+  entrée exposition_encore_en_cours contenu booléen
+  entrée fin_d_exposition contenu optionnel de date
+  entrée appréciation_exposition_à_l_agent contenu booléen
+  résultat délai_de_prise_en_charge contenu durée
+  résultat délai_respecté contenu MaladieProfessionnelleTableau78RésultatDuDélai
+
+champ d'application MaladieProfessionnelleTableau78:
+  # Article Annexe II : Tableau n° 78, LEGIARTI000006746398 : début de validité de la version.
+  assertion date_d_application >= |1985-12-21|
+
+  # Article Annexe II : Tableau n° 78, A7, A10 : Délai de prise en charge de 30 jours pour les deux désignations.
+  définition délai_de_prise_en_charge égal à 30 jour
+
+  # Article Annexe II : Tableau n° 78, A6, A7, A8, A9, A10, A11 : Sans maladie désignée ou sans exposition à l'agent, délai sans objet ; exposition en cours à qualifier ; fin inconnue inconnue ; constatation avant fin+30 jours respecté, au jour charnière à qualifier, après expiré.
+  définition délai_respecté égal à
+    si non appréciation_maladie_conforme_à_la_désignation ou non appréciation_exposition_à_l_agent alors SansObjet
+    sinon si exposition_encore_en_cours alors ÀQualifier
+    sinon (selon fin_d_exposition sous forme
+      -- Absent : Inconnu
+      # Article Annexe II : Tableau n° 78, A6, A7, A8, A9, A10, A11 : Sans maladie désignée ou sans exposition à l'agent, délai sans objet ; exposition en cours à qualifier ; fin inconnue inconnue ; constatation avant fin+30 jours respecté, au jour charnière à qualifier, après expiré.
+      -- Présent contenu fin : si date_de_première_constatation_médicale < Date.ajout_arrondi_inférieur de fin, 30 jour alors Respecté sinon si date_de_première_constatation_médicale = Date.ajout_arrondi_inférieur de fin, 30 jour alors ÀQualifier sinon Expiré)
+```
+
+```catala
+#[test]
+déclaration champ d'application TestMaladieProfessionnelleTableau78VeilleCharnièreRespecté:
+  cas champ d'application MaladieProfessionnelleTableau78
+
+champ d'application TestMaladieProfessionnelleTableau78VeilleCharnièreRespecté:
+  # Cas d'essai synthétique (Article Annexe II : Tableau n° 78) : Fin 1er janv, constatation 30 janv : respecté dans les deux décomptes.
+  définition cas.date_d_application égal à |1985-12-21|
+  définition cas.appréciation_maladie_conforme_à_la_désignation égal à vrai
+  définition cas.date_de_première_constatation_médicale égal à |2020-01-30|
+  définition cas.exposition_encore_en_cours égal à faux
+  définition cas.fin_d_exposition égal à Présent contenu |2020-01-01|
+  définition cas.appréciation_exposition_à_l_agent égal à vrai
+  assertion (cas.délai_respecté = (Respecté))
+  assertion (cas.délai_de_prise_en_charge = (30 jour))
+
+#[test]
+déclaration champ d'application TestMaladieProfessionnelleTableau78JourCharnièreQualifier:
+  cas champ d'application MaladieProfessionnelleTableau78
+
+champ d'application TestMaladieProfessionnelleTableau78JourCharnièreQualifier:
+  # Cas d'essai synthétique (Article Annexe II : Tableau n° 78) : 31 janv = fin + 30 jours : décomptes divergents.
+  définition cas.date_d_application égal à |1985-12-21|
+  définition cas.appréciation_maladie_conforme_à_la_désignation égal à vrai
+  définition cas.date_de_première_constatation_médicale égal à |2020-01-31|
+  définition cas.exposition_encore_en_cours égal à faux
+  définition cas.fin_d_exposition égal à Présent contenu |2020-01-01|
+  définition cas.appréciation_exposition_à_l_agent égal à vrai
+  assertion (cas.délai_respecté = (ÀQualifier))
+  assertion (cas.délai_de_prise_en_charge = (30 jour))
+
+#[test]
+déclaration champ d'application TestMaladieProfessionnelleTableau78LendemainExpiré:
+  cas champ d'application MaladieProfessionnelleTableau78
+
+champ d'application TestMaladieProfessionnelleTableau78LendemainExpiré:
+  # Cas d'essai synthétique (Article Annexe II : Tableau n° 78) : 1er fév : expiré dans les deux lectures.
+  définition cas.date_d_application égal à |1985-12-21|
+  définition cas.appréciation_maladie_conforme_à_la_désignation égal à vrai
+  définition cas.date_de_première_constatation_médicale égal à |2020-02-01|
+  définition cas.exposition_encore_en_cours égal à faux
+  définition cas.fin_d_exposition égal à Présent contenu |2020-01-01|
+  définition cas.appréciation_exposition_à_l_agent égal à vrai
+  assertion (cas.délai_respecté = (Expiré))
+  assertion (cas.délai_de_prise_en_charge = (30 jour))
+
+#[test]
+déclaration champ d'application TestMaladieProfessionnelleTableau78MaladieHorsDésignation:
+  cas champ d'application MaladieProfessionnelleTableau78
+
+champ d'application TestMaladieProfessionnelleTableau78MaladieHorsDésignation:
+  # Cas d'essai synthétique (Article Annexe II : Tableau n° 78) : Maladie non conforme : délai sans objet même dates favorables.
+  définition cas.date_d_application égal à |1985-12-21|
+  définition cas.appréciation_maladie_conforme_à_la_désignation égal à faux
+  définition cas.date_de_première_constatation_médicale égal à |2020-01-30|
+  définition cas.exposition_encore_en_cours égal à faux
+  définition cas.fin_d_exposition égal à Présent contenu |2020-01-01|
+  définition cas.appréciation_exposition_à_l_agent égal à vrai
+  assertion (cas.délai_respecté = (SansObjet))
+  assertion (cas.délai_de_prise_en_charge = (30 jour))
+
+#[test]
+déclaration champ d'application TestMaladieProfessionnelleTableau78SansExpositionAgent:
+  cas champ d'application MaladieProfessionnelleTableau78
+
+champ d'application TestMaladieProfessionnelleTableau78SansExpositionAgent:
+  # Cas d'essai synthétique (Article Annexe II : Tableau n° 78) : Pas de contact sel/saumures : délai sans objet.
+  définition cas.date_d_application égal à |1985-12-21|
+  définition cas.appréciation_maladie_conforme_à_la_désignation égal à vrai
+  définition cas.date_de_première_constatation_médicale égal à |2020-01-30|
+  définition cas.exposition_encore_en_cours égal à faux
+  définition cas.fin_d_exposition égal à Présent contenu |2020-01-01|
+  définition cas.appréciation_exposition_à_l_agent égal à faux
+  assertion (cas.délai_respecté = (SansObjet))
+  assertion (cas.délai_de_prise_en_charge = (30 jour))
+
+#[test]
+déclaration champ d'application TestMaladieProfessionnelleTableau78ExpositionEnCours:
+  cas champ d'application MaladieProfessionnelleTableau78
+
+champ d'application TestMaladieProfessionnelleTableau78ExpositionEnCours:
+  # Cas d'essai synthétique (Article Annexe II : Tableau n° 78) : Exposition non cessée : le texte ne dit pas si le délai court.
+  définition cas.date_d_application égal à |1985-12-21|
+  définition cas.appréciation_maladie_conforme_à_la_désignation égal à vrai
+  définition cas.date_de_première_constatation_médicale égal à |2020-01-30|
+  définition cas.exposition_encore_en_cours égal à vrai
+  définition cas.fin_d_exposition égal à Absent
+  définition cas.appréciation_exposition_à_l_agent égal à vrai
+  assertion (cas.délai_respecté = (ÀQualifier))
+  assertion (cas.délai_de_prise_en_charge = (30 jour))
+
+#[test]
+déclaration champ d'application TestMaladieProfessionnelleTableau78FinInconnue:
+  cas champ d'application MaladieProfessionnelleTableau78
+
+champ d'application TestMaladieProfessionnelleTableau78FinInconnue:
+  # Cas d'essai synthétique (Article Annexe II : Tableau n° 78) : Exposition cessée mais date de fin non reçue : inconnu, pas expiré.
+  définition cas.date_d_application égal à |1985-12-21|
+  définition cas.appréciation_maladie_conforme_à_la_désignation égal à vrai
+  définition cas.date_de_première_constatation_médicale égal à |2020-01-30|
+  définition cas.exposition_encore_en_cours égal à faux
+  définition cas.fin_d_exposition égal à Absent
+  définition cas.appréciation_exposition_à_l_agent égal à vrai
+  assertion (cas.délai_respecté = (Inconnu))
+  assertion (cas.délai_de_prise_en_charge = (30 jour))
+
+#[test]
+déclaration champ d'application TestMaladieProfessionnelleTableau78ExclusionCertaineFinAbsente:
+  cas champ d'application MaladieProfessionnelleTableau78
+
+champ d'application TestMaladieProfessionnelleTableau78ExclusionCertaineFinAbsente:
+  # Cas d'essai synthétique (Article Annexe II : Tableau n° 78) : Maladie hors désignation et fin absente : sans objet décide.
+  définition cas.date_d_application égal à |1985-12-21|
+  définition cas.appréciation_maladie_conforme_à_la_désignation égal à faux
+  définition cas.date_de_première_constatation_médicale égal à |2020-01-30|
+  définition cas.exposition_encore_en_cours égal à faux
+  définition cas.fin_d_exposition égal à Absent
+  définition cas.appréciation_exposition_à_l_agent égal à vrai
+  assertion (cas.délai_respecté = (SansObjet))
+  assertion (cas.délai_de_prise_en_charge = (30 jour))
+
+#[test]
+déclaration champ d'application TestMaladieProfessionnelleTableau78ConstatationJourFin:
+  cas champ d'application MaladieProfessionnelleTableau78
+
+champ d'application TestMaladieProfessionnelleTableau78ConstatationJourFin:
+  # Cas d'essai synthétique (Article Annexe II : Tableau n° 78) : Constatation le jour même de la fin d'exposition : respecté.
+  définition cas.date_d_application égal à |1985-12-21|
+  définition cas.appréciation_maladie_conforme_à_la_désignation égal à vrai
+  définition cas.date_de_première_constatation_médicale égal à |2020-01-01|
+  définition cas.exposition_encore_en_cours égal à faux
+  définition cas.fin_d_exposition égal à Présent contenu |2020-01-01|
+  définition cas.appréciation_exposition_à_l_agent égal à vrai
+  assertion (cas.délai_respecté = (Respecté))
+  assertion (cas.délai_de_prise_en_charge = (30 jour))
+
+#[test]
+déclaration champ d'application TestMaladieProfessionnelleTableau78LongtempsAprèsExpiré:
+  cas champ d'application MaladieProfessionnelleTableau78
+
+champ d'application TestMaladieProfessionnelleTableau78LongtempsAprèsExpiré:
+  # Cas d'essai synthétique (Article Annexe II : Tableau n° 78) : Constatation un an après la fin : expiré.
+  définition cas.date_d_application égal à |1985-12-21|
+  définition cas.appréciation_maladie_conforme_à_la_désignation égal à vrai
+  définition cas.date_de_première_constatation_médicale égal à |2021-01-01|
+  définition cas.exposition_encore_en_cours égal à faux
+  définition cas.fin_d_exposition égal à Présent contenu |2020-01-01|
+  définition cas.appréciation_exposition_à_l_agent égal à vrai
+  assertion (cas.délai_respecté = (Expiré))
+  assertion (cas.délai_de_prise_en_charge = (30 jour))
+
+```
+
+Les tests suivants viennent d'un second agent, qui n'avait que le texte et l'interface.
+
+```catala
+#[test]
+déclaration champ d'application TestMaladieProfessionnelleTableau78AveugleAvantBorne:
+  cas champ d'application MaladieProfessionnelleTableau78
+
+champ d'application TestMaladieProfessionnelleTableau78AveugleAvantBorne:
+  # Cas d'essai synthétique (Article Annexe II : Tableau n° 78) : La comparaison des deux lectures du délai de 30 jours conduit à ce résultat.
+  définition cas.date_d_application égal à |1985-12-21|
+  définition cas.appréciation_maladie_conforme_à_la_désignation égal à vrai
+  définition cas.date_de_première_constatation_médicale égal à |2020-01-30|
+  définition cas.exposition_encore_en_cours égal à faux
+  définition cas.fin_d_exposition égal à Présent contenu |2020-01-01|
+  définition cas.appréciation_exposition_à_l_agent égal à vrai
+  assertion (cas.délai_de_prise_en_charge = (30 jour))
+  assertion (cas.délai_respecté = (Respecté))
+
+#[test]
+déclaration champ d'application TestMaladieProfessionnelleTableau78AveugleBorneDiscutée:
+  cas champ d'application MaladieProfessionnelleTableau78
+
+champ d'application TestMaladieProfessionnelleTableau78AveugleBorneDiscutée:
+  # Cas d'essai synthétique (Article Annexe II : Tableau n° 78) : La comparaison des deux lectures du délai de 30 jours conduit à ce résultat.
+  définition cas.date_d_application égal à |1985-12-21|
+  définition cas.appréciation_maladie_conforme_à_la_désignation égal à vrai
+  définition cas.date_de_première_constatation_médicale égal à |2020-01-31|
+  définition cas.exposition_encore_en_cours égal à faux
+  définition cas.fin_d_exposition égal à Présent contenu |2020-01-01|
+  définition cas.appréciation_exposition_à_l_agent égal à vrai
+  assertion (cas.délai_de_prise_en_charge = (30 jour))
+  assertion (cas.délai_respecté = (ÀQualifier))
+
+#[test]
+déclaration champ d'application TestMaladieProfessionnelleTableau78AveugleAprèsBorne:
+  cas champ d'application MaladieProfessionnelleTableau78
+
+champ d'application TestMaladieProfessionnelleTableau78AveugleAprèsBorne:
+  # Cas d'essai synthétique (Article Annexe II : Tableau n° 78) : La comparaison des deux lectures du délai de 30 jours conduit à ce résultat.
+  définition cas.date_d_application égal à |1985-12-21|
+  définition cas.appréciation_maladie_conforme_à_la_désignation égal à vrai
+  définition cas.date_de_première_constatation_médicale égal à |2020-02-01|
+  définition cas.exposition_encore_en_cours égal à faux
+  définition cas.fin_d_exposition égal à Présent contenu |2020-01-01|
+  définition cas.appréciation_exposition_à_l_agent égal à vrai
+  assertion (cas.délai_de_prise_en_charge = (30 jour))
+  assertion (cas.délai_respecté = (Expiré))
+
+#[test]
+déclaration champ d'application TestMaladieProfessionnelleTableau78AveugleFinInconnue:
+  cas champ d'application MaladieProfessionnelleTableau78
+
+champ d'application TestMaladieProfessionnelleTableau78AveugleFinInconnue:
+  # Cas d'essai synthétique (Article Annexe II : Tableau n° 78) : La fin de l'exposition a eu lieu à une date inconnue.
+  définition cas.date_d_application égal à |1985-12-21|
+  définition cas.appréciation_maladie_conforme_à_la_désignation égal à vrai
+  définition cas.date_de_première_constatation_médicale égal à |2020-01-30|
+  définition cas.exposition_encore_en_cours égal à faux
+  définition cas.fin_d_exposition égal à Absent
+  définition cas.appréciation_exposition_à_l_agent égal à vrai
+  assertion (cas.délai_de_prise_en_charge = (30 jour))
+  assertion (cas.délai_respecté = (Inconnu))
+
+#[test]
+déclaration champ d'application TestMaladieProfessionnelleTableau78AveugleExpositionEnCours:
+  cas champ d'application MaladieProfessionnelleTableau78
+
+champ d'application TestMaladieProfessionnelleTableau78AveugleExpositionEnCours:
+  # Cas d'essai synthétique (Article Annexe II : Tableau n° 78) : La date de cessation n'est pas encore acquise ; la fiche laisse cette lecture à qualifier.
+  définition cas.date_d_application égal à |1985-12-21|
+  définition cas.appréciation_maladie_conforme_à_la_désignation égal à vrai
+  définition cas.date_de_première_constatation_médicale égal à |2020-01-30|
+  définition cas.exposition_encore_en_cours égal à vrai
+  définition cas.fin_d_exposition égal à Absent
+  définition cas.appréciation_exposition_à_l_agent égal à vrai
+  assertion (cas.délai_de_prise_en_charge = (30 jour))
+  assertion (cas.délai_respecté = (ÀQualifier))
+
+#[test]
+déclaration champ d'application TestMaladieProfessionnelleTableau78AveugleAutreMaladie:
+  cas champ d'application MaladieProfessionnelleTableau78
+
+champ d'application TestMaladieProfessionnelleTableau78AveugleAutreMaladie:
+  # Cas d'essai synthétique (Article Annexe II : Tableau n° 78) : Le délai ne s'applique pas à une maladie hors désignation.
+  définition cas.date_d_application égal à |1985-12-21|
+  définition cas.appréciation_maladie_conforme_à_la_désignation égal à faux
+  définition cas.date_de_première_constatation_médicale égal à |2020-01-30|
+  définition cas.exposition_encore_en_cours égal à faux
+  définition cas.fin_d_exposition égal à Présent contenu |2020-01-01|
+  définition cas.appréciation_exposition_à_l_agent égal à vrai
+  assertion (cas.délai_respecté = (SansObjet))
+
+```

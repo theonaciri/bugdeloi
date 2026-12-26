@@ -1,0 +1,308 @@
+#### Article Annexe II : Tableau n° 71 bis|LEGIARTI000006746388
+
+Affections oculaires dues au rayonnement thermiques associés aux poussières DÉSIGNATION DES MALADIES DÉLAI de prise en charge LISTE LIMITATIVE DES TRAVAUX SUSCEPTIBLES de provoquer ces maladies Ptérygion. 15 ans Travaux suivants exposant au rayonnement thermique associé aux poussières dans les ateliers de verrerie travaillant le verre à la main : a) Surveillance de la marche des fours à verre ; b) Cueillette, soufflage, façonnage à chaud du verre.
+
+Interface `MaladieProfessionnelleTableau71Bis@v1`. Version applicable à compter du 1991-09-07, sans date de fin connue.
+
+```catala
+déclaration énumération MaladieProfessionnelleTableau71BisRésultatDuDélai:
+  -- Respecté
+  -- Expiré
+  -- ÀQualifier
+  -- Inconnu
+  -- SansObjet
+
+déclaration champ d'application MaladieProfessionnelleTableau71Bis:
+  entrée date_d_application contenu date
+  entrée appréciation_maladie_conforme_à_la_désignation contenu booléen
+  entrée date_de_première_constatation_médicale contenu date
+  entrée exposition_encore_en_cours contenu booléen
+  entrée fin_d_exposition contenu optionnel de date
+  entrée appréciation_exposition_à_l_agent contenu booléen
+  résultat délai_de_prise_en_charge contenu durée
+  résultat délai_respecté contenu MaladieProfessionnelleTableau71BisRésultatDuDélai
+  interne limite_anniversaire contenu optionnel de date
+  interne limite_jours contenu optionnel de date
+
+champ d'application MaladieProfessionnelleTableau71Bis:
+  # Article Annexe II : Tableau n° 71 bis, LEGIARTI000006746388 : début de validité de la version.
+  assertion date_d_application >= |1991-09-07|
+
+  # Article Annexe II : Tableau n° 71 bis, A6 : Le délai de prise en charge du tableau 71 bis est de 15 ans.
+  définition délai_de_prise_en_charge égal à 15 an
+
+  # Article Annexe II : Tableau n° 71 bis, A3, A6 : Lecture par anniversaire : fin d'exposition plus 15 années civiles.
+  définition limite_anniversaire égal à
+    selon fin_d_exposition sous forme
+    -- Présent contenu f : Présent contenu (Date.ajout_arrondi_inférieur de f, 15 an)
+    -- Absent : Absent
+
+  # Article Annexe II : Tableau n° 71 bis, A3, A6 : Lecture en jours : fin d'exposition plus 15 fois 365 jours. Le texte ne choisit pas entre les deux décomptes.
+  définition limite_jours égal à
+    selon fin_d_exposition sous forme
+    -- Présent contenu f : Présent contenu (Date.ajout_arrondi_inférieur de f, 5475 jour)
+    -- Absent : Absent
+
+  # Article Annexe II : Tableau n° 71 bis, A5, A6, A7 : Maladie hors désignation ou exposition hors liste limitative : sans objet. Exposition en cours : à qualifier, le texte ne disant pas si le délai court. Fin d'exposition inconnue : inconnu. Sinon, respecté ou expiré seulement si les deux décomptes …
+  définition délai_respecté égal à
+    si non appréciation_maladie_conforme_à_la_désignation ou non appréciation_exposition_à_l_agent alors MaladieProfessionnelleTableau71BisRésultatDuDélai.SansObjet
+    sinon si exposition_encore_en_cours alors MaladieProfessionnelleTableau71BisRésultatDuDélai.ÀQualifier
+    sinon (selon limite_anniversaire sous forme
+      -- Présent contenu la : (selon limite_jours sous forme
+        # Article Annexe II : Tableau n° 71 bis, A5, A6, A7 : Maladie hors désignation ou exposition hors liste limitative : sans objet. Exposition en cours : à qualifier, le texte ne disant pas si le délai court. Fin d'exposition inconnue : inconnu. Sinon, respecté ou expiré seulement si les deux décomptes …
+        -- Présent contenu lj : (si date_de_première_constatation_médicale <= lj alors MaladieProfessionnelleTableau71BisRésultatDuDélai.Respecté
+          sinon si date_de_première_constatation_médicale > la alors MaladieProfessionnelleTableau71BisRésultatDuDélai.Expiré
+          sinon MaladieProfessionnelleTableau71BisRésultatDuDélai.ÀQualifier)
+        # Article Annexe II : Tableau n° 71 bis, A5, A6, A7 : Maladie hors désignation ou exposition hors liste limitative : sans objet. Exposition en cours : à qualifier, le texte ne disant pas si le délai court. Fin d'exposition inconnue : inconnu. Sinon, respecté ou expiré seulement si les deux décomptes …
+        -- Absent : MaladieProfessionnelleTableau71BisRésultatDuDélai.Inconnu)
+      -- Absent : MaladieProfessionnelleTableau71BisRésultatDuDélai.Inconnu)
+```
+
+```catala
+#[test]
+déclaration champ d'application TestMaladieProfessionnelleTableau71BisCasCourantRespecté:
+  cas champ d'application MaladieProfessionnelleTableau71Bis
+
+champ d'application TestMaladieProfessionnelleTableau71BisCasCourantRespecté:
+  # Cas d'essai synthétique (Article Annexe II : Tableau n° 71 bis) : Fin d'exposition 1er mars 2020, constatation 1er janv. 2030 : dans les 15 ans selon les deux décomptes.
+  définition cas.date_d_application égal à |1991-09-07|
+  définition cas.appréciation_maladie_conforme_à_la_désignation égal à vrai
+  définition cas.date_de_première_constatation_médicale égal à |2030-01-01|
+  définition cas.exposition_encore_en_cours égal à faux
+  définition cas.fin_d_exposition égal à Présent contenu |2020-03-01|
+  définition cas.appréciation_exposition_à_l_agent égal à vrai
+  assertion (cas.délai_respecté = (MaladieProfessionnelleTableau71BisRésultatDuDélai.Respecté))
+  assertion (cas.délai_de_prise_en_charge = (15 an))
+
+#[test]
+déclaration champ d'application TestMaladieProfessionnelleTableau71BisBorneJoursRespectée:
+  cas champ d'application MaladieProfessionnelleTableau71Bis
+
+champ d'application TestMaladieProfessionnelleTableau71BisBorneJoursRespectée:
+  # Cas d'essai synthétique (Article Annexe II : Tableau n° 71 bis) : Constatation 26 févr. 2035, exactement fin + 5475 jours : respecté selon les deux décomptes.
+  définition cas.date_d_application égal à |1991-09-07|
+  définition cas.appréciation_maladie_conforme_à_la_désignation égal à vrai
+  définition cas.date_de_première_constatation_médicale égal à |2035-02-26|
+  définition cas.exposition_encore_en_cours égal à faux
+  définition cas.fin_d_exposition égal à Présent contenu |2020-03-01|
+  définition cas.appréciation_exposition_à_l_agent égal à vrai
+  assertion (cas.délai_respecté = (MaladieProfessionnelleTableau71BisRésultatDuDélai.Respecté))
+
+#[test]
+déclaration champ d'application TestMaladieProfessionnelleTableau71BisDivergenceDesDécomptes:
+  cas champ d'application MaladieProfessionnelleTableau71Bis
+
+champ d'application TestMaladieProfessionnelleTableau71BisDivergenceDesDécomptes:
+  # Cas d'essai synthétique (Article Annexe II : Tableau n° 71 bis) : Constatation 27 févr. 2035 : expiré en jours (limite 26 févr.), respecté par anniversaire (limite 1er mars 2035) : à qualifier.
+  définition cas.date_d_application égal à |1991-09-07|
+  définition cas.appréciation_maladie_conforme_à_la_désignation égal à vrai
+  définition cas.date_de_première_constatation_médicale égal à |2035-02-27|
+  définition cas.exposition_encore_en_cours égal à faux
+  définition cas.fin_d_exposition égal à Présent contenu |2020-03-01|
+  définition cas.appréciation_exposition_à_l_agent égal à vrai
+  assertion (cas.délai_respecté = (MaladieProfessionnelleTableau71BisRésultatDuDélai.ÀQualifier))
+
+#[test]
+déclaration champ d'application TestMaladieProfessionnelleTableau71BisJourAnniversaire:
+  cas champ d'application MaladieProfessionnelleTableau71Bis
+
+champ d'application TestMaladieProfessionnelleTableau71BisJourAnniversaire:
+  # Cas d'essai synthétique (Article Annexe II : Tableau n° 71 bis) : Constatation 1er mars 2035, jour anniversaire des 15 ans : respecté par anniversaire, expiré en jours : à qualifier.
+  définition cas.date_d_application égal à |1991-09-07|
+  définition cas.appréciation_maladie_conforme_à_la_désignation égal à vrai
+  définition cas.date_de_première_constatation_médicale égal à |2035-03-01|
+  définition cas.exposition_encore_en_cours égal à faux
+  définition cas.fin_d_exposition égal à Présent contenu |2020-03-01|
+  définition cas.appréciation_exposition_à_l_agent égal à vrai
+  assertion (cas.délai_respecté = (MaladieProfessionnelleTableau71BisRésultatDuDélai.ÀQualifier))
+
+#[test]
+déclaration champ d'application TestMaladieProfessionnelleTableau71BisLendemainAnniversaireExpiré:
+  cas champ d'application MaladieProfessionnelleTableau71Bis
+
+champ d'application TestMaladieProfessionnelleTableau71BisLendemainAnniversaireExpiré:
+  # Cas d'essai synthétique (Article Annexe II : Tableau n° 71 bis) : Constatation 2 mars 2035 : expiré selon les deux décomptes.
+  définition cas.date_d_application égal à |1991-09-07|
+  définition cas.appréciation_maladie_conforme_à_la_désignation égal à vrai
+  définition cas.date_de_première_constatation_médicale égal à |2035-03-02|
+  définition cas.exposition_encore_en_cours égal à faux
+  définition cas.fin_d_exposition égal à Présent contenu |2020-03-01|
+  définition cas.appréciation_exposition_à_l_agent égal à vrai
+  assertion (cas.délai_respecté = (MaladieProfessionnelleTableau71BisRésultatDuDélai.Expiré))
+
+#[test]
+déclaration champ d'application TestMaladieProfessionnelleTableau71BisMaladieHorsDésignation:
+  cas champ d'application MaladieProfessionnelleTableau71Bis
+
+champ d'application TestMaladieProfessionnelleTableau71BisMaladieHorsDésignation:
+  # Cas d'essai synthétique (Article Annexe II : Tableau n° 71 bis) : Maladie non conforme à la désignation, même avec un délai expiré : sans objet, l'exclusion décide.
+  définition cas.date_d_application égal à |1991-09-07|
+  définition cas.appréciation_maladie_conforme_à_la_désignation égal à faux
+  définition cas.date_de_première_constatation_médicale égal à |2040-01-01|
+  définition cas.exposition_encore_en_cours égal à faux
+  définition cas.fin_d_exposition égal à Présent contenu |2020-03-01|
+  définition cas.appréciation_exposition_à_l_agent égal à vrai
+  assertion (cas.délai_respecté = (MaladieProfessionnelleTableau71BisRésultatDuDélai.SansObjet))
+
+#[test]
+déclaration champ d'application TestMaladieProfessionnelleTableau71BisExpositionHorsListeLimitative:
+  cas champ d'application MaladieProfessionnelleTableau71Bis
+
+champ d'application TestMaladieProfessionnelleTableau71BisExpositionHorsListeLimitative:
+  # Cas d'essai synthétique (Article Annexe II : Tableau n° 71 bis) : Pas d'exposition aux travaux de la liste limitative : sans objet même si les dates sont dans le délai.
+  définition cas.date_d_application égal à |1991-09-07|
+  définition cas.appréciation_maladie_conforme_à_la_désignation égal à vrai
+  définition cas.date_de_première_constatation_médicale égal à |2030-01-01|
+  définition cas.exposition_encore_en_cours égal à faux
+  définition cas.fin_d_exposition égal à Présent contenu |2020-03-01|
+  définition cas.appréciation_exposition_à_l_agent égal à faux
+  assertion (cas.délai_respecté = (MaladieProfessionnelleTableau71BisRésultatDuDélai.SansObjet))
+
+#[test]
+déclaration champ d'application TestMaladieProfessionnelleTableau71BisExpositionEnCoursSansFin:
+  cas champ d'application MaladieProfessionnelleTableau71Bis
+
+champ d'application TestMaladieProfessionnelleTableau71BisExpositionEnCoursSansFin:
+  # Cas d'essai synthétique (Article Annexe II : Tableau n° 71 bis) : Exposition encore en cours, pas de fin reçue : à qualifier, le texte ne disant pas si le délai court.
+  définition cas.date_d_application égal à |1991-09-07|
+  définition cas.appréciation_maladie_conforme_à_la_désignation égal à vrai
+  définition cas.date_de_première_constatation_médicale égal à |2030-01-01|
+  définition cas.exposition_encore_en_cours égal à vrai
+  définition cas.fin_d_exposition égal à Absent
+  définition cas.appréciation_exposition_à_l_agent égal à vrai
+  assertion (cas.délai_respecté = (MaladieProfessionnelleTableau71BisRésultatDuDélai.ÀQualifier))
+
+#[test]
+déclaration champ d'application TestMaladieProfessionnelleTableau71BisExpositionEnCoursFinConnue:
+  cas champ d'application MaladieProfessionnelleTableau71Bis
+
+champ d'application TestMaladieProfessionnelleTableau71BisExpositionEnCoursFinConnue:
+  # Cas d'essai synthétique (Article Annexe II : Tableau n° 71 bis) : Exposition encore en cours malgré un dernier contact connu : à qualifier.
+  définition cas.date_d_application égal à |1991-09-07|
+  définition cas.appréciation_maladie_conforme_à_la_désignation égal à vrai
+  définition cas.date_de_première_constatation_médicale égal à |2030-01-01|
+  définition cas.exposition_encore_en_cours égal à vrai
+  définition cas.fin_d_exposition égal à Présent contenu |2020-03-01|
+  définition cas.appréciation_exposition_à_l_agent égal à vrai
+  assertion (cas.délai_respecté = (MaladieProfessionnelleTableau71BisRésultatDuDélai.ÀQualifier))
+
+#[test]
+déclaration champ d'application TestMaladieProfessionnelleTableau71BisFinInconnue:
+  cas champ d'application MaladieProfessionnelleTableau71Bis
+
+champ d'application TestMaladieProfessionnelleTableau71BisFinInconnue:
+  # Cas d'essai synthétique (Article Annexe II : Tableau n° 71 bis) : Exposition cessée mais date de fin non reçue : inconnu, jamais expiré ni respecté.
+  définition cas.date_d_application égal à |1991-09-07|
+  définition cas.appréciation_maladie_conforme_à_la_désignation égal à vrai
+  définition cas.date_de_première_constatation_médicale égal à |2030-01-01|
+  définition cas.exposition_encore_en_cours égal à faux
+  définition cas.fin_d_exposition égal à Absent
+  définition cas.appréciation_exposition_à_l_agent égal à vrai
+  assertion (cas.délai_respecté = (MaladieProfessionnelleTableau71BisRésultatDuDélai.Inconnu))
+
+#[test]
+déclaration champ d'application TestMaladieProfessionnelleTableau71BisExclusionMalgréFinInconnue:
+  cas champ d'application MaladieProfessionnelleTableau71Bis
+
+champ d'application TestMaladieProfessionnelleTableau71BisExclusionMalgréFinInconnue:
+  # Cas d'essai synthétique (Article Annexe II : Tableau n° 71 bis) : Maladie hors désignation et fin inconnue : sans objet, l'exclusion établie décide.
+  définition cas.date_d_application égal à |1991-09-07|
+  définition cas.appréciation_maladie_conforme_à_la_désignation égal à faux
+  définition cas.date_de_première_constatation_médicale égal à |2030-01-01|
+  définition cas.exposition_encore_en_cours égal à faux
+  définition cas.fin_d_exposition égal à Absent
+  définition cas.appréciation_exposition_à_l_agent égal à vrai
+  assertion (cas.délai_respecté = (MaladieProfessionnelleTableau71BisRésultatDuDélai.SansObjet))
+
+#[test]
+déclaration champ d'application TestMaladieProfessionnelleTableau71BisConstatationPendantExposition:
+  cas champ d'application MaladieProfessionnelleTableau71Bis
+
+champ d'application TestMaladieProfessionnelleTableau71BisConstatationPendantExposition:
+  # Cas d'essai synthétique (Article Annexe II : Tableau n° 71 bis) : Constatation 1er juin 2019, avant la fin d'exposition du 1er mars 2020 : dans le délai.
+  définition cas.date_d_application égal à |1991-09-07|
+  définition cas.appréciation_maladie_conforme_à_la_désignation égal à vrai
+  définition cas.date_de_première_constatation_médicale égal à |2019-06-01|
+  définition cas.exposition_encore_en_cours égal à faux
+  définition cas.fin_d_exposition égal à Présent contenu |2020-03-01|
+  définition cas.appréciation_exposition_à_l_agent égal à vrai
+  assertion (cas.délai_respecté = (MaladieProfessionnelleTableau71BisRésultatDuDélai.Respecté))
+
+```
+
+Les tests suivants viennent d'un second agent, qui n'avait que le texte et l'interface.
+
+```catala
+#[test]
+déclaration champ d'application TestMaladieProfessionnelleTableau71BisAveugleDélaiCourant:
+  cas champ d'application MaladieProfessionnelleTableau71Bis
+
+champ d'application TestMaladieProfessionnelleTableau71BisAveugleDélaiCourant:
+  # Cas d'essai synthétique (Article Annexe II : Tableau n° 71 bis) : La constatation intervient bien avant quinze ans.
+  définition cas.date_d_application égal à |1991-09-07|
+  définition cas.appréciation_maladie_conforme_à_la_désignation égal à vrai
+  définition cas.date_de_première_constatation_médicale égal à |2020-03-01|
+  définition cas.exposition_encore_en_cours égal à faux
+  définition cas.fin_d_exposition égal à Présent contenu |2010-03-01|
+  définition cas.appréciation_exposition_à_l_agent égal à vrai
+  assertion (cas.délai_de_prise_en_charge = (15 an))
+  assertion (cas.délai_respecté = (Respecté))
+
+#[test]
+déclaration champ d'application TestMaladieProfessionnelleTableau71BisAveugleDélaiDépassé:
+  cas champ d'application MaladieProfessionnelleTableau71Bis
+
+champ d'application TestMaladieProfessionnelleTableau71BisAveugleDélaiDépassé:
+  # Cas d'essai synthétique (Article Annexe II : Tableau n° 71 bis) : La constatation intervient nettement après quinze ans.
+  définition cas.date_d_application égal à |1991-09-07|
+  définition cas.appréciation_maladie_conforme_à_la_désignation égal à vrai
+  définition cas.date_de_première_constatation_médicale égal à |2026-03-01|
+  définition cas.exposition_encore_en_cours égal à faux
+  définition cas.fin_d_exposition égal à Présent contenu |2010-03-01|
+  définition cas.appréciation_exposition_à_l_agent égal à vrai
+  assertion (cas.délai_de_prise_en_charge = (15 an))
+  assertion (cas.délai_respecté = (Expiré))
+
+#[test]
+déclaration champ d'application TestMaladieProfessionnelleTableau71BisAveugleCessationInconnue:
+  cas champ d'application MaladieProfessionnelleTableau71Bis
+
+champ d'application TestMaladieProfessionnelleTableau71BisAveugleCessationInconnue:
+  # Cas d'essai synthétique (Article Annexe II : Tableau n° 71 bis) : La date de fin d'exposition manque.
+  définition cas.date_d_application égal à |1991-09-07|
+  définition cas.appréciation_maladie_conforme_à_la_désignation égal à vrai
+  définition cas.date_de_première_constatation_médicale égal à |2020-03-01|
+  définition cas.exposition_encore_en_cours égal à faux
+  définition cas.fin_d_exposition égal à Absent
+  définition cas.appréciation_exposition_à_l_agent égal à vrai
+  assertion (cas.délai_respecté = (Inconnu))
+
+#[test]
+déclaration champ d'application TestMaladieProfessionnelleTableau71BisAveugleMaladieDifférente:
+  cas champ d'application MaladieProfessionnelleTableau71Bis
+
+champ d'application TestMaladieProfessionnelleTableau71BisAveugleMaladieDifférente:
+  # Cas d'essai synthétique (Article Annexe II : Tableau n° 71 bis) : La maladie ne correspond pas à la désignation.
+  définition cas.date_d_application égal à |1991-09-07|
+  définition cas.appréciation_maladie_conforme_à_la_désignation égal à faux
+  définition cas.date_de_première_constatation_médicale égal à |2020-03-01|
+  définition cas.exposition_encore_en_cours égal à faux
+  définition cas.fin_d_exposition égal à Présent contenu |2010-03-01|
+  définition cas.appréciation_exposition_à_l_agent égal à vrai
+  assertion (cas.délai_respecté = (SansObjet))
+
+#[test]
+déclaration champ d'application TestMaladieProfessionnelleTableau71BisAveugleExpositionEnCours:
+  cas champ d'application MaladieProfessionnelleTableau71Bis
+
+champ d'application TestMaladieProfessionnelleTableau71BisAveugleExpositionEnCours:
+  # Cas d'essai synthétique (Article Annexe II : Tableau n° 71 bis) : La fiche laisse ouverte la question du point de départ.
+  définition cas.date_d_application égal à |1991-09-07|
+  définition cas.appréciation_maladie_conforme_à_la_désignation égal à vrai
+  définition cas.date_de_première_constatation_médicale égal à |2020-03-01|
+  définition cas.exposition_encore_en_cours égal à vrai
+  définition cas.fin_d_exposition égal à Absent
+  définition cas.appréciation_exposition_à_l_agent égal à vrai
+  assertion (cas.délai_respecté = (ÀQualifier))
+
+```
