@@ -1,0 +1,176 @@
+#### Article D413-3|LEGIARTI000006736861
+
+En aucun cas, le comité d'entreprise ne peut confier la direction administrative ou la gestion financière des services mentionnés à l'article D. 413-1 à des personnes n'appartenant pas au personnel de l'entreprise.
+
+Interface `CssD413_3@v2`. Version applicable à compter du 1985-12-21, sans date de fin connue.
+
+```catala
+déclaration énumération CssD413_3IssueConditionDAppartenanceAuPersonnelRemplie:
+  -- ConditionDAppartenanceAuPersonnelRemplieDéterminé contenu booléen
+  -- ConditionDAppartenanceAuPersonnelRemplieHorsChamp
+  -- ConditionDAppartenanceAuPersonnelRemplieDonnéeManquante
+  -- ConditionDAppartenanceAuPersonnelRemplieÀQualifier
+
+déclaration champ d'application CssD413_3:
+  entrée date_d_application contenu date
+  entrée services_visés_par_d413_1 contenu optionnel de booléen
+  entrée personne_appartient_au_personnel_de_l_entreprise contenu optionnel de booléen
+  résultat condition_d_appartenance_au_personnel_remplie contenu CssD413_3IssueConditionDAppartenanceAuPersonnelRemplie
+  interne services_vrai contenu booléen
+  interne services_faux contenu booléen
+  interne personnel_vrai contenu booléen
+  interne personnel_faux contenu booléen
+
+champ d'application CssD413_3:
+  # Article D413-3, LEGIARTI000006736861 : début de validité de la version.
+  assertion date_d_application >= |1985-12-21|
+
+  # Article D413-3, A1 : Les services en cause sont ceux mentionnés à l’article D. 413-1.
+  définition services_vrai égal à
+    selon services_visés_par_d413_1 sous forme -- Présent contenu v : v -- Absent : faux
+
+  # Article D413-3, A1 : Les services en cause ne sont pas ceux mentionnés à l’article D. 413-1.
+  définition services_faux égal à
+    selon services_visés_par_d413_1 sous forme -- Présent contenu v : non v -- Absent : faux
+
+  # Article D413-3, A1 : La personne appartient au personnel de l’entreprise.
+  définition personnel_vrai égal à
+    selon personne_appartient_au_personnel_de_l_entreprise sous forme -- Présent contenu v : v -- Absent : faux
+
+  # Article D413-3, A1 : La personne n’appartient pas au personnel de l’entreprise.
+  définition personnel_faux égal à
+    selon personne_appartient_au_personnel_de_l_entreprise sous forme -- Présent contenu v : non v -- Absent : faux
+
+  # Article D413-3, A1 : Le comité ne peut en aucun cas confier la direction ou la gestion à une personne extérieure au personnel.
+  définition condition_d_appartenance_au_personnel_remplie égal à
+    si services_faux alors ConditionDAppartenanceAuPersonnelRemplieHorsChamp sinon si services_vrai et personnel_vrai alors ConditionDAppartenanceAuPersonnelRemplieDéterminé contenu vrai sinon si services_vrai et personnel_faux alors ConditionDAppartenanceAuPersonnelRemplieDéterminé contenu faux sinon ConditionDAppartenanceAuPersonnelRemplieDonnéeManquante
+```
+
+```catala
+#[test]
+déclaration champ d'application TestCssD413_3PersonneDuPersonnel:
+  cas champ d'application CssD413_3
+
+champ d'application TestCssD413_3PersonneDuPersonnel:
+  # Cas d'essai synthétique (Article D413-3) : L’interdiction ne s’oppose pas à une personne du personnel.
+  définition cas.date_d_application égal à |2026-01-15|
+  définition cas.services_visés_par_d413_1 égal à Présent contenu vrai
+  définition cas.personne_appartient_au_personnel_de_l_entreprise égal à Présent contenu vrai
+  assertion (cas.condition_d_appartenance_au_personnel_remplie = (ConditionDAppartenanceAuPersonnelRemplieDéterminé contenu vrai))
+
+#[test]
+déclaration champ d'application TestCssD413_3PersonneExtérieure:
+  cas champ d'application CssD413_3
+
+champ d'application TestCssD413_3PersonneExtérieure:
+  # Cas d'essai synthétique (Article D413-3) : L’interdiction s’applique à une personne extérieure.
+  définition cas.date_d_application égal à |2026-01-15|
+  définition cas.services_visés_par_d413_1 égal à Présent contenu vrai
+  définition cas.personne_appartient_au_personnel_de_l_entreprise égal à Présent contenu faux
+  assertion (cas.condition_d_appartenance_au_personnel_remplie = (ConditionDAppartenanceAuPersonnelRemplieDéterminé contenu faux))
+
+#[test]
+déclaration champ d'application TestCssD413_3AppartenanceInconnue:
+  cas champ d'application CssD413_3
+
+champ d'application TestCssD413_3AppartenanceInconnue:
+  # Cas d'essai synthétique (Article D413-3) : On ignore si la personne appartient au personnel.
+  définition cas.date_d_application égal à |2026-01-15|
+  définition cas.services_visés_par_d413_1 égal à Présent contenu vrai
+  définition cas.personne_appartient_au_personnel_de_l_entreprise égal à Absent
+  assertion (cas.condition_d_appartenance_au_personnel_remplie = (ConditionDAppartenanceAuPersonnelRemplieDonnéeManquante))
+
+#[test]
+déclaration champ d'application TestCssD413_3ServicesHorsChamp:
+  cas champ d'application CssD413_3
+
+champ d'application TestCssD413_3ServicesHorsChamp:
+  # Cas d'essai synthétique (Article D413-3) : Aucune autorisation n’est déduite hors des services visés.
+  définition cas.date_d_application égal à |2026-01-15|
+  définition cas.services_visés_par_d413_1 égal à Présent contenu faux
+  définition cas.personne_appartient_au_personnel_de_l_entreprise égal à Présent contenu vrai
+  assertion (cas.condition_d_appartenance_au_personnel_remplie = (ConditionDAppartenanceAuPersonnelRemplieHorsChamp))
+
+#[test]
+déclaration champ d'application TestCssD413_3ServicesInconnus:
+  cas champ d'application CssD413_3
+
+champ d'application TestCssD413_3ServicesInconnus:
+  # Cas d'essai synthétique (Article D413-3) : On ignore si les services sont ceux de D. 413-1.
+  définition cas.date_d_application égal à |2026-01-15|
+  définition cas.services_visés_par_d413_1 égal à Absent
+  définition cas.personne_appartient_au_personnel_de_l_entreprise égal à Présent contenu vrai
+  assertion (cas.condition_d_appartenance_au_personnel_remplie = (ConditionDAppartenanceAuPersonnelRemplieDonnéeManquante))
+
+#[test]
+déclaration champ d'application TestCssD413_3ServicesEtAppartenanceInconnus:
+  cas champ d'application CssD413_3
+
+champ d'application TestCssD413_3ServicesEtAppartenanceInconnus:
+  # Cas d'essai synthétique (Article D413-3) : Les deux faits utiles sont inconnus.
+  définition cas.date_d_application égal à |2026-01-15|
+  définition cas.services_visés_par_d413_1 égal à Absent
+  définition cas.personne_appartient_au_personnel_de_l_entreprise égal à Absent
+  assertion (cas.condition_d_appartenance_au_personnel_remplie = (ConditionDAppartenanceAuPersonnelRemplieDonnéeManquante))
+
+```
+
+Les tests suivants viennent d'un second agent, qui n'avait que le texte et l'interface.
+
+```catala
+#[test]
+déclaration champ d'application TestCssD413_3AveuglePersonnel:
+  cas champ d'application CssD413_3
+
+champ d'application TestCssD413_3AveuglePersonnel:
+  # Cas d'essai synthétique (Article D413-3) : La condition est remplie pour un membre du personnel.
+  définition cas.date_d_application égal à |1985-12-21|
+  définition cas.services_visés_par_d413_1 égal à Présent contenu vrai
+  définition cas.personne_appartient_au_personnel_de_l_entreprise égal à Présent contenu vrai
+  assertion (cas.condition_d_appartenance_au_personnel_remplie = (ConditionDAppartenanceAuPersonnelRemplieDéterminé contenu vrai))
+
+#[test]
+déclaration champ d'application TestCssD413_3AveugleExterieur:
+  cas champ d'application CssD413_3
+
+champ d'application TestCssD413_3AveugleExterieur:
+  # Cas d'essai synthétique (Article D413-3) : La condition interdit de confier à une personne extérieure.
+  définition cas.date_d_application égal à |1985-12-21|
+  définition cas.services_visés_par_d413_1 égal à Présent contenu vrai
+  définition cas.personne_appartient_au_personnel_de_l_entreprise égal à Présent contenu faux
+  assertion (cas.condition_d_appartenance_au_personnel_remplie = (ConditionDAppartenanceAuPersonnelRemplieDéterminé contenu faux))
+
+#[test]
+déclaration champ d'application TestCssD413_3AveugleInconnu:
+  cas champ d'application CssD413_3
+
+champ d'application TestCssD413_3AveugleInconnu:
+  # Cas d'essai synthétique (Article D413-3) : L'appartenance est inconnue.
+  définition cas.date_d_application égal à |1985-12-21|
+  définition cas.services_visés_par_d413_1 égal à Présent contenu vrai
+  définition cas.personne_appartient_au_personnel_de_l_entreprise égal à Absent
+  assertion (cas.condition_d_appartenance_au_personnel_remplie = (ConditionDAppartenanceAuPersonnelRemplieDonnéeManquante))
+
+#[test]
+déclaration champ d'application TestCssD413_3AveugleHorsChamp:
+  cas champ d'application CssD413_3
+
+champ d'application TestCssD413_3AveugleHorsChamp:
+  # Cas d'essai synthétique (Article D413-3) : Le service ne relève pas du renvoi.
+  définition cas.date_d_application égal à |1985-12-21|
+  définition cas.services_visés_par_d413_1 égal à Présent contenu faux
+  définition cas.personne_appartient_au_personnel_de_l_entreprise égal à Présent contenu vrai
+  assertion (cas.condition_d_appartenance_au_personnel_remplie = (ConditionDAppartenanceAuPersonnelRemplieHorsChamp))
+
+#[test]
+déclaration champ d'application TestCssD413_3AveugleServiceInconnu:
+  cas champ d'application CssD413_3
+
+champ d'application TestCssD413_3AveugleServiceInconnu:
+  # Cas d'essai synthétique (Article D413-3) : Le champ du service est inconnu.
+  définition cas.date_d_application égal à |1985-12-21|
+  définition cas.services_visés_par_d413_1 égal à Absent
+  définition cas.personne_appartient_au_personnel_de_l_entreprise égal à Présent contenu faux
+  assertion (cas.condition_d_appartenance_au_personnel_remplie = (ConditionDAppartenanceAuPersonnelRemplieDonnéeManquante))
+
+```

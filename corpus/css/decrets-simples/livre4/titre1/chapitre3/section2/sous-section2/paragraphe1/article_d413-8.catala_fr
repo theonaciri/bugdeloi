@@ -1,0 +1,257 @@
+#### Article D413-8|LEGIARTI000006736867
+
+En cas de carence constatée ou de défaillance du comité d'entreprise, la caisse primaire assure le paiement des prestations aux victimes d'accidents du travail ou de maladies professionnelles, sauf son recours contre l'employeur et contre la caution pour obtenir le remboursement des sommes payées.
+
+Interface `CssD413_8@v2`. Version applicable à compter du 1985-12-21, sans date de fin connue.
+
+```catala
+déclaration énumération CssD413_8IssueCaisseDoitAssurerLePaiement:
+  -- CaisseDoitAssurerLePaiementDéterminé contenu booléen
+  -- CaisseDoitAssurerLePaiementHorsChamp
+  -- CaisseDoitAssurerLePaiementDonnéeManquante
+  -- CaisseDoitAssurerLePaiementÀQualifier
+
+déclaration énumération CssD413_8IssueRecoursDeLaCaisseOuvert:
+  -- RecoursDeLaCaisseOuvertDéterminé contenu booléen
+  -- RecoursDeLaCaisseOuvertHorsChamp
+  -- RecoursDeLaCaisseOuvertDonnéeManquante
+  -- RecoursDeLaCaisseOuvertÀQualifier
+
+déclaration champ d'application CssD413_8:
+  entrée date_d_application contenu date
+  entrée appreciation_carence_ou_defaillance contenu optionnel de booléen
+  entrée paiement_effectif_par_la_caisse contenu optionnel de booléen
+  entrée entreprise_en_regime_direct contenu optionnel de booléen
+  résultat caisse_doit_assurer_le_paiement contenu CssD413_8IssueCaisseDoitAssurerLePaiement
+  résultat recours_de_la_caisse_ouvert contenu CssD413_8IssueRecoursDeLaCaisseOuvert
+  interne régime_état contenu entier
+  interne carence_état contenu entier
+  interne paiement_état contenu entier
+
+champ d'application CssD413_8:
+  # Article D413-8, LEGIARTI000006736867 : début de validité de la version.
+  assertion date_d_application >= |1985-12-21|
+
+  # Article D413-8, A1 : État de entreprise_en_regime_direct : vrai, faux ou inconnu.
+  définition régime_état égal à
+    selon entreprise_en_regime_direct sous forme -- Présent contenu x : (si x alors 1 sinon 0) -- Absent : 2
+
+  # Article D413-8, A1 : État de appreciation_carence_ou_defaillance : vrai, faux ou inconnu.
+  définition carence_état égal à
+    selon appreciation_carence_ou_defaillance sous forme -- Présent contenu x : (si x alors 1 sinon 0) -- Absent : 2
+
+  # Article D413-8, A1 : État de paiement_effectif_par_la_caisse : vrai, faux ou inconnu.
+  définition paiement_état égal à
+    selon paiement_effectif_par_la_caisse sous forme -- Présent contenu x : (si x alors 1 sinon 0) -- Absent : 2
+
+  # Article D413-8, A1 : Hors régime direct hors champ, carence établie obligation de paiement, sans carence pas d’obligation, sinon donnée manquante.
+  définition caisse_doit_assurer_le_paiement égal à
+    si régime_état = 0 alors CaisseDoitAssurerLePaiementHorsChamp sinon si régime_état = 2 ou carence_état = 2 alors CaisseDoitAssurerLePaiementDonnéeManquante sinon si carence_état = 1 alors CaisseDoitAssurerLePaiementDéterminé contenu vrai sinon CaisseDoitAssurerLePaiementDéterminé contenu faux
+
+  # Article D413-8, A1 : Recours ouvert si carence et paiement effectif, fermé sans carence ou sans paiement, hors champ hors régime direct, sinon donnée manquante.
+  définition recours_de_la_caisse_ouvert égal à
+    si régime_état = 0 alors RecoursDeLaCaisseOuvertHorsChamp sinon si régime_état = 2 alors RecoursDeLaCaisseOuvertDonnéeManquante sinon si carence_état = 0 ou paiement_état = 0 alors RecoursDeLaCaisseOuvertDéterminé contenu faux sinon si carence_état = 1 et paiement_état = 1 alors RecoursDeLaCaisseOuvertDéterminé contenu vrai sinon RecoursDeLaCaisseOuvertDonnéeManquante
+```
+
+```catala
+#[test]
+déclaration champ d'application TestCssD413_8CarenceEtPaiement:
+  cas champ d'application CssD413_8
+
+champ d'application TestCssD413_8CarenceEtPaiement:
+  # Cas d'essai synthétique (Article D413-8) : Régime direct, carence et paiement effectif, obligation et recours ouverts.
+  définition cas.date_d_application égal à |2026-01-01|
+  définition cas.appreciation_carence_ou_defaillance égal à Présent contenu vrai
+  définition cas.paiement_effectif_par_la_caisse égal à Présent contenu vrai
+  définition cas.entreprise_en_regime_direct égal à Présent contenu vrai
+  assertion (cas.recours_de_la_caisse_ouvert = (RecoursDeLaCaisseOuvertDéterminé contenu vrai))
+  assertion (cas.caisse_doit_assurer_le_paiement = (CaisseDoitAssurerLePaiementDéterminé contenu vrai))
+
+#[test]
+déclaration champ d'application TestCssD413_8CarenceSansPaiement:
+  cas champ d'application CssD413_8
+
+champ d'application TestCssD413_8CarenceSansPaiement:
+  # Cas d'essai synthétique (Article D413-8) : Obligation de payer mais aucune somme payée, recours fermé.
+  définition cas.date_d_application égal à |2026-01-01|
+  définition cas.appreciation_carence_ou_defaillance égal à Présent contenu vrai
+  définition cas.paiement_effectif_par_la_caisse égal à Présent contenu faux
+  définition cas.entreprise_en_regime_direct égal à Présent contenu vrai
+  assertion (cas.recours_de_la_caisse_ouvert = (RecoursDeLaCaisseOuvertDéterminé contenu faux))
+  assertion (cas.caisse_doit_assurer_le_paiement = (CaisseDoitAssurerLePaiementDéterminé contenu vrai))
+
+#[test]
+déclaration champ d'application TestCssD413_8PaiementInconnu:
+  cas champ d'application CssD413_8
+
+champ d'application TestCssD413_8PaiementInconnu:
+  # Cas d'essai synthétique (Article D413-8) : Obligation établie, recours en donnée manquante.
+  définition cas.date_d_application égal à |2026-01-01|
+  définition cas.appreciation_carence_ou_defaillance égal à Présent contenu vrai
+  définition cas.paiement_effectif_par_la_caisse égal à Absent
+  définition cas.entreprise_en_regime_direct égal à Présent contenu vrai
+  assertion (cas.recours_de_la_caisse_ouvert = (RecoursDeLaCaisseOuvertDonnéeManquante))
+  assertion (cas.caisse_doit_assurer_le_paiement = (CaisseDoitAssurerLePaiementDéterminé contenu vrai))
+
+#[test]
+déclaration champ d'application TestCssD413_8SansCarence:
+  cas champ d'application CssD413_8
+
+champ d'application TestCssD413_8SansCarence:
+  # Cas d'essai synthétique (Article D413-8) : Sans carence ni défaillance, pas d’obligation ni de recours.
+  définition cas.date_d_application égal à |2026-01-01|
+  définition cas.appreciation_carence_ou_defaillance égal à Présent contenu faux
+  définition cas.paiement_effectif_par_la_caisse égal à Présent contenu vrai
+  définition cas.entreprise_en_regime_direct égal à Présent contenu vrai
+  assertion (cas.recours_de_la_caisse_ouvert = (RecoursDeLaCaisseOuvertDéterminé contenu faux))
+  assertion (cas.caisse_doit_assurer_le_paiement = (CaisseDoitAssurerLePaiementDéterminé contenu faux))
+
+#[test]
+déclaration champ d'application TestCssD413_8HorsRégimeDirect:
+  cas champ d'application CssD413_8
+
+champ d'application TestCssD413_8HorsRégimeDirect:
+  # Cas d'essai synthétique (Article D413-8) : Entreprise hors régime direct, hors champ malgré la carence.
+  définition cas.date_d_application égal à |2026-01-01|
+  définition cas.appreciation_carence_ou_defaillance égal à Présent contenu vrai
+  définition cas.paiement_effectif_par_la_caisse égal à Présent contenu faux
+  définition cas.entreprise_en_regime_direct égal à Présent contenu faux
+  assertion (cas.recours_de_la_caisse_ouvert = (RecoursDeLaCaisseOuvertHorsChamp))
+  assertion (cas.caisse_doit_assurer_le_paiement = (CaisseDoitAssurerLePaiementHorsChamp))
+
+#[test]
+déclaration champ d'application TestCssD413_8RégimeInconnu:
+  cas champ d'application CssD413_8
+
+champ d'application TestCssD413_8RégimeInconnu:
+  # Cas d'essai synthétique (Article D413-8) : Régime inconnu, obligation et recours en donnée manquante.
+  définition cas.date_d_application égal à |2026-01-01|
+  définition cas.appreciation_carence_ou_defaillance égal à Présent contenu vrai
+  définition cas.paiement_effectif_par_la_caisse égal à Présent contenu vrai
+  définition cas.entreprise_en_regime_direct égal à Absent
+  assertion (cas.recours_de_la_caisse_ouvert = (RecoursDeLaCaisseOuvertDonnéeManquante))
+  assertion (cas.caisse_doit_assurer_le_paiement = (CaisseDoitAssurerLePaiementDonnéeManquante))
+
+#[test]
+déclaration champ d'application TestCssD413_8CarenceInconnueSansPaiement:
+  cas champ d'application CssD413_8
+
+champ d'application TestCssD413_8CarenceInconnueSansPaiement:
+  # Cas d'essai synthétique (Article D413-8) : Carence inconnue et aucun paiement, obligation en donnée manquante et recours fermé.
+  définition cas.date_d_application égal à |2026-01-01|
+  définition cas.appreciation_carence_ou_defaillance égal à Absent
+  définition cas.paiement_effectif_par_la_caisse égal à Présent contenu faux
+  définition cas.entreprise_en_regime_direct égal à Présent contenu vrai
+  assertion (cas.recours_de_la_caisse_ouvert = (RecoursDeLaCaisseOuvertDéterminé contenu faux))
+  assertion (cas.caisse_doit_assurer_le_paiement = (CaisseDoitAssurerLePaiementDonnéeManquante))
+
+#[test]
+déclaration champ d'application TestCssD413_8CarenceInconnueAvecPaiement:
+  cas champ d'application CssD413_8
+
+champ d'application TestCssD413_8CarenceInconnueAvecPaiement:
+  # Cas d'essai synthétique (Article D413-8) : Carence inconnue et paiement effectif, obligation et recours en donnée manquante.
+  définition cas.date_d_application égal à |2026-01-01|
+  définition cas.appreciation_carence_ou_defaillance égal à Absent
+  définition cas.paiement_effectif_par_la_caisse égal à Présent contenu vrai
+  définition cas.entreprise_en_regime_direct égal à Présent contenu vrai
+  assertion (cas.recours_de_la_caisse_ouvert = (RecoursDeLaCaisseOuvertDonnéeManquante))
+  assertion (cas.caisse_doit_assurer_le_paiement = (CaisseDoitAssurerLePaiementDonnéeManquante))
+
+#[test]
+déclaration champ d'application TestCssD413_8HorsRégimeEtSansCarence:
+  cas champ d'application CssD413_8
+
+champ d'application TestCssD413_8HorsRégimeEtSansCarence:
+  # Cas d'essai synthétique (Article D413-8) : Hors régime direct, hors champ même sans carence.
+  définition cas.date_d_application égal à |2026-01-01|
+  définition cas.appreciation_carence_ou_defaillance égal à Présent contenu faux
+  définition cas.paiement_effectif_par_la_caisse égal à Présent contenu faux
+  définition cas.entreprise_en_regime_direct égal à Présent contenu faux
+  assertion (cas.recours_de_la_caisse_ouvert = (RecoursDeLaCaisseOuvertHorsChamp))
+  assertion (cas.caisse_doit_assurer_le_paiement = (CaisseDoitAssurerLePaiementHorsChamp))
+
+```
+
+Les tests suivants viennent d'un second agent, qui n'avait que le texte et l'interface.
+
+```catala
+#[test]
+déclaration champ d'application TestCssD413_8AveugleCarenceEtPaiement:
+  cas champ d'application CssD413_8
+
+champ d'application TestCssD413_8AveugleCarenceEtPaiement:
+  # Cas d'essai synthétique (Article D413-8) : La caisse paie et dispose du recours pour les sommes payées.
+  définition cas.date_d_application égal à |1985-12-21|
+  définition cas.appreciation_carence_ou_defaillance égal à Présent contenu vrai
+  définition cas.paiement_effectif_par_la_caisse égal à Présent contenu vrai
+  définition cas.entreprise_en_regime_direct égal à Présent contenu vrai
+  assertion (cas.caisse_doit_assurer_le_paiement = (CaisseDoitAssurerLePaiementDéterminé contenu vrai))
+  assertion (cas.recours_de_la_caisse_ouvert = (RecoursDeLaCaisseOuvertDéterminé contenu vrai))
+
+#[test]
+déclaration champ d'application TestCssD413_8AveugleCarenceSansPaiement:
+  cas champ d'application CssD413_8
+
+champ d'application TestCssD413_8AveugleCarenceSansPaiement:
+  # Cas d'essai synthétique (Article D413-8) : Le paiement est dû mais aucune somme n'a encore été payée.
+  définition cas.date_d_application égal à |1985-12-21|
+  définition cas.appreciation_carence_ou_defaillance égal à Présent contenu vrai
+  définition cas.paiement_effectif_par_la_caisse égal à Présent contenu faux
+  définition cas.entreprise_en_regime_direct égal à Présent contenu vrai
+  assertion (cas.caisse_doit_assurer_le_paiement = (CaisseDoitAssurerLePaiementDéterminé contenu vrai))
+  assertion (cas.recours_de_la_caisse_ouvert = (RecoursDeLaCaisseOuvertDéterminé contenu faux))
+
+#[test]
+déclaration champ d'application TestCssD413_8AveugleAucuneCarence:
+  cas champ d'application CssD413_8
+
+champ d'application TestCssD413_8AveugleAucuneCarence:
+  # Cas d'essai synthétique (Article D413-8) : La condition de carence ou de défaillance manque.
+  définition cas.date_d_application égal à |1985-12-21|
+  définition cas.appreciation_carence_ou_defaillance égal à Présent contenu faux
+  définition cas.paiement_effectif_par_la_caisse égal à Présent contenu faux
+  définition cas.entreprise_en_regime_direct égal à Présent contenu vrai
+  assertion (cas.caisse_doit_assurer_le_paiement = (CaisseDoitAssurerLePaiementDéterminé contenu faux))
+  assertion (cas.recours_de_la_caisse_ouvert = (RecoursDeLaCaisseOuvertDéterminé contenu faux))
+
+#[test]
+déclaration champ d'application TestCssD413_8AveugleEntrepriseHorsChamp:
+  cas champ d'application CssD413_8
+
+champ d'application TestCssD413_8AveugleEntrepriseHorsChamp:
+  # Cas d'essai synthétique (Article D413-8) : Le régime direct concerné ne s'applique pas.
+  définition cas.date_d_application égal à |1985-12-21|
+  définition cas.appreciation_carence_ou_defaillance égal à Présent contenu vrai
+  définition cas.paiement_effectif_par_la_caisse égal à Présent contenu vrai
+  définition cas.entreprise_en_regime_direct égal à Présent contenu faux
+  assertion (cas.caisse_doit_assurer_le_paiement = (CaisseDoitAssurerLePaiementHorsChamp))
+  assertion (cas.recours_de_la_caisse_ouvert = (RecoursDeLaCaisseOuvertHorsChamp))
+
+#[test]
+déclaration champ d'application TestCssD413_8AveuglePaiementInconnu:
+  cas champ d'application CssD413_8
+
+champ d'application TestCssD413_8AveuglePaiementInconnu:
+  # Cas d'essai synthétique (Article D413-8) : Le recours dépend du paiement effectif inconnu.
+  définition cas.date_d_application égal à |1985-12-21|
+  définition cas.appreciation_carence_ou_defaillance égal à Présent contenu vrai
+  définition cas.paiement_effectif_par_la_caisse égal à Absent
+  définition cas.entreprise_en_regime_direct égal à Présent contenu vrai
+  assertion (cas.caisse_doit_assurer_le_paiement = (CaisseDoitAssurerLePaiementDéterminé contenu vrai))
+  assertion (cas.recours_de_la_caisse_ouvert = (RecoursDeLaCaisseOuvertDonnéeManquante))
+
+#[test]
+déclaration champ d'application TestCssD413_8AveugleCarenceInconnueSansPaiement:
+  cas champ d'application CssD413_8
+
+champ d'application TestCssD413_8AveugleCarenceInconnueSansPaiement:
+  # Cas d'essai synthétique (Article D413-8) : Sans somme payée, aucun remboursement ne peut être demandé au titre de cet article.
+  définition cas.date_d_application égal à |1985-12-21|
+  définition cas.appreciation_carence_ou_defaillance égal à Absent
+  définition cas.paiement_effectif_par_la_caisse égal à Présent contenu faux
+  définition cas.entreprise_en_regime_direct égal à Présent contenu vrai
+  assertion (cas.caisse_doit_assurer_le_paiement = (CaisseDoitAssurerLePaiementDonnéeManquante))
+  assertion (cas.recours_de_la_caisse_ouvert = (RecoursDeLaCaisseOuvertDéterminé contenu faux))
+
+```
