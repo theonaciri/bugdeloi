@@ -141,6 +141,176 @@ describe.skipIf(!joignable)('statistiques des modèles sur Postgres', () => {
     expect(s.unclassified).toBeGreaterThanOrEqual(1)
   })
 
+  test('profil, catégorie, prix et jugements dédupliqués par tâche/version, avec histoire UTC', async () => {
+    const tache = 'profil'
+    const taskId = `${PREFIXE}-${tache}`
+    const maintenant = Date.now()
+    const jour1 = new Date(maintenant - 2 * 86_400_000)
+    const jour2 = new Date(maintenant - 86_400_000)
+    const jour = (date: Date, secondes: number) => ({
+      createdAt: date,
+      startedAt: new Date(date.getTime() - secondes * 1000),
+    })
+    try {
+      await db.insert(workSubmission).values([
+        depot(tache, 'lecture', 'essai-profil', 'refusee', 'premier', {
+          ...jour(jour1, 10),
+          telemetry: { reasoning: 'medium', costMicros: 50_000 },
+          prNumber: 20,
+        }),
+        // Même tâche, même version/profil/catégorie : nouvelle tentative ne gonfle pas le score.
+        depot(tache, 'lecture', 'essai-profil', 'integree', 'deuxieme', {
+          ...jour(jour2, 90),
+          telemetry: { reasoning: 'medium' },
+          prNumber: 21,
+        }),
+        // Version du texte distincte, prix réellement nul.
+        depot(tache, 'lecture', 'essai-profil', 'integree', 'version2', {
+          ...jour(jour2, 30),
+          textSha256: 'y',
+          telemetry: { reasoning: 'medium', costMicros: 0 },
+          prNumber: 22,
+        }),
+        depot(tache, 'lecture', 'essai-profil', 'integree', 'haut', {
+          ...jour(jour2, 50),
+          telemetry: { reasoning: 'high' },
+          prNumber: 23,
+        }),
+        depot(tache, 'tests', 'essai-profil', 'integree', 'test', {
+          ...jour(jour2, 20),
+          role: 'translate',
+          telemetry: { reasoning: 'medium', costMicros: 2_000 },
+        }),
+        // L'approbation copie la fiche d'un autre auteur et attend un verdict indépendant.
+        depot(tache, 'approbation', 'essai-auteur', 'retenue', 'v attente', {
+          ...jour(jour2, 15),
+          reviewerFamily: 'openai',
+          reviewerModel: 'essai-valideur',
+          telemetry: { reasoning: 'low', costMicros: 10_000 },
+          textSha256: 'validation',
+        }),
+        // Le nom suffixé "high" ne suffit pas à inventer un effort.
+        depot(tache, 'correction', 'essai-profil-high', 'integree', 'historique', {
+          ...jour(jour2, 12),
+          prNumber: 25,
+        }),
+        depot(tache, 'tri', 'essai-classeur', 'integree', '', {
+          ...jour(jour2, 6),
+          telemetry: { reasoning: 'low' },
+        }),
+      ])
+      const s = await computeWorkStats(db)
+      const row = (model: string, group: string, reasoning: string) =>
+        s.performance.find((r) => r.model === model && r.group === group && r.reasoning === reasoning)
+      expect(row('essai-profil', 'redaction', 'medium')).toMatchObject({
+        deposits: 3,
+        judged: 2,
+        kept: 1,
+        medianSeconds: 30,
+        costSample: 2,
+        costUsd: 0.025,
+        costJudged: 2,
+        costKept: 1,
+        costJudgedUsd: 0.025,
+        costSource: 'reported',
+        judgedTimed: 2,
+        judgedTimedKept: 1,
+        judgedMedianSeconds: 20,
+      })
+      expect(row('essai-profil', 'redaction', 'high')).toMatchObject({
+        judged: 1,
+        kept: 1,
+        costUsd: null,
+        costSource: 'unknown',
+        costSample: 0,
+        costJudgedUsd: null,
+      })
+      expect(row('essai-profil', 'tests', 'medium')).toMatchObject({
+        deposits: 1,
+        judged: 0,
+        kept: 0,
+        costUsd: 0.002,
+        costJudgedUsd: null,
+      })
+      expect(row('essai-valideur', 'validation', 'low')).toMatchObject({
+        family: 'openai',
+        judged: 0,
+        kept: 0,
+        costUsd: 0.01,
+      })
+      expect(row('essai-auteur', 'redaction', 'low')).toBeUndefined()
+      expect(row('essai-profil-high', 'correction', 'unknown')).toMatchObject({ judged: 1, costUsd: null })
+      expect(row('essai-classeur', 'classement', 'low')).toMatchObject({ judged: 0, kept: 0 })
+      const history = s.history.filter(
+        (h) => h.model === 'essai-profil' && h.group === 'redaction' && h.reasoning === 'medium',
+      )
+      expect(history.map((h) => h.period).sort()).toEqual(
+        [jour1, jour2].map((d) => d.toISOString().slice(0, 10)),
+      )
+      expect(history.reduce((n, h) => n + h.judged, 0)).toBe(2)
+      expect(history.reduce((n, h) => n + h.kept, 0)).toBe(1)
+      expect(
+        s.routing.find(
+          (r) => r.model === 'essai-profil' && r.reasoning === 'medium' && r.group === 'redaction',
+        ),
+      ).toMatchObject({ judged: 2, kept: 1 })
+      expect(s.routing.find((r) => r.model === 'essai-valideur' && r.group === 'relecture')).toMatchObject({
+        judged: 0,
+        kept: 0,
+      })
+    } finally {
+      await db.delete(workSubmission).where(eq(workSubmission.taskId, taskId))
+    }
+  })
+
+  test('Une traduction approuvée attribue le code à son auteur et les essais au testeur, sans franchir un contrat', async () => {
+    const tache = 'contrat-mesure'
+    const taskId = `${PREFIXE}-${tache}`
+    try {
+      await db.insert(workSubmission).values([
+        depot(tache, 'traduction', 'essai-code', 'ecartee', 'p1', {
+          ...programme('v1'),
+          telemetry: { reasoning: 'high', contract: 'contrat1', costMicros: 10_000 },
+        }),
+        depot(tache, 'approbation', 'essai-code', 'integree', 'p1 + tests', {
+          ...programme('v1'),
+          reviewerFamily: 'openai',
+          reviewerModel: 'essai-essais',
+          telemetry: { reasoning: 'low', contract: 'contrat1', costMicros: 1_000 },
+        }),
+        depot(tache, 'traduction', 'essai-code', 'ecartee', 'p2', {
+          ...programme('v1'),
+          telemetry: { reasoning: 'high', contract: 'contrat2', costMicros: 15_000 },
+        }),
+        depot(tache, 'approbation', 'essai-code', 'integree', 'p3 + tests', {
+          ...programme('v1'),
+          reviewerFamily: 'openai',
+          reviewerModel: 'essai-essais',
+          telemetry: { reasoning: 'low', contract: 'contrat3', costMicros: 5_000 },
+        }),
+      ])
+      const s = await computeWorkStats(db)
+      expect(s.performance.find((r) => r.model === 'essai-code' && r.group === 'traduction')).toMatchObject({
+        reasoning: 'high',
+        deposits: 2,
+        judged: 1,
+        kept: 1,
+        costSample: 2,
+        costJudged: 1,
+        costJudgedUsd: 0.01,
+      })
+      expect(s.performance.find((r) => r.model === 'essai-essais' && r.group === 'tests')).toMatchObject({
+        reasoning: 'low',
+        deposits: 2,
+        judged: 0,
+        kept: 0,
+        costUsd: 0.003,
+      })
+    } finally {
+      await db.delete(workSubmission).where(eq(workSubmission.taskId, taskId))
+    }
+  })
+
   test('le coût suit l’article, du classement au refus, et revient à qui a commencé la fiche', async () => {
     const ligne = async (model: string) => (await computeWorkStats(db)).costs.find((c) => c.model === model)
     // « un » : quatre dépôts de deux modèles, un refus, une intégration. « deux » n'est jamais passé en relecture.
