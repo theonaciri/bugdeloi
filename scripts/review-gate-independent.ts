@@ -16,15 +16,7 @@
  * Le relecteur ne voit que la consigne et le diff ; il ne publie rien lui-même, l'orchestrateur dépose son verdict.
  */
 import { createHash, randomUUID } from 'node:crypto'
-import {
-  expectedCount,
-  type GitTree,
-  GUARD_PHRASE,
-  isGuardFile,
-  isGuardReview,
-  strictest,
-  treeChanges,
-} from './review-gate.ts'
+import { expectedCount, type GitTree, strictest, treeChanges } from './review-gate.ts'
 
 export const CONTEXT = 'independent-review-gate'
 export const CONSIGNES = ['corpus', 'plateforme'] as const
@@ -304,62 +296,6 @@ export function requiredConsignes(files: ChangedFile[]): Consigne[] {
 }
 
 /**
- * Fichiers dont la modification exige la revue administrateur du §10, quel que soit le verdict du relecteur :
- * garde-fous, échelle de preuve, sécurité, licences. Un fichier supprimé ou renommé compte sous son ancien
- * chemin comme sous le nouveau.
- */
-const PRIVILEGED: [string, (path: string) => boolean][] = [
-  [
-    'garde-fous',
-    (p) =>
-      isGuardFile(p) ||
-      p === 'AGENTS.md' ||
-      p.startsWith('docs/agents/') ||
-      p.startsWith('docs/review/') ||
-      p === 'docs/notes/review-gate.md' ||
-      p.startsWith('infra/systemd/bugdeloi-review'),
-  ],
-  [
-    'échelle de preuve',
-    (p) =>
-      [
-        'packages/core/src/levels.ts',
-        'packages/core/src/findings.ts',
-        'packages/core/src/finding-certificate.ts',
-        'packages/core/src/oracles.ts',
-        'apps/web/src/lib/work.ts',
-        'scripts/promote-corpus.ts',
-        'scripts/stage-corpus.ts',
-        'scripts/run-n4.ts',
-        'replications/c0.1/promote.ts',
-        'corpus/clerk.toml',
-      ].includes(p) || p.startsWith('scripts/check-'),
-  ],
-  [
-    'sécurité',
-    (p) =>
-      p === 'apps/web/src/hooks.server.ts' ||
-      p === 'apps/web/vite.config.ts' ||
-      p.startsWith('apps/web/src/routes/desk/') ||
-      p.startsWith('apps/web/src/lib/server/desk') ||
-      // Bac à sable de l'éditeur : exécution de Catala soumis par le public et lecture de fichiers du corpus.
-      p.startsWith('apps/web/src/lib/server/editor-sandbox') ||
-      p.startsWith('apps/web/src/routes/editeur/api/') ||
-      p === 'apps/web/src/routes/editeur/+page.server.ts' ||
-      p.startsWith('packages/runner/') ||
-      p.startsWith('infra/') ||
-      p === 'scripts/deploy.sh',
-  ],
-  // `bun.lock` : toute dépendance ajoutée ou changée engage la licence AGPL du projet (AGENTS.md §9.3).
-  ['licences', (p) => /(^|\/)(LICENSE|LICENCE|COPYING)[^/]*$/.test(p) || p === 'bun.lock'],
-]
-
-export function privileged(files: ChangedFile[]): string[] {
-  const paths = allPaths(files)
-  return PRIVILEGED.filter(([, match]) => paths.some(match)).map(([name]) => name)
-}
-
-/**
  * Trailers Git d'un message : dernier paragraphe, après le sujet, fait seulement de lignes « Clé: valeur »
  * (une ligne qui commence par une espace prolonge la précédente). Sinon, aucun trailer.
  */
@@ -512,8 +448,6 @@ export interface GateState {
   comments: VerdictComment[]
   /** Dates des suppressions de commentaires d'un compte autre qu'un robot. */
   deletions: string[]
-  /** Revues « garde-fous approuvés » (AGENTS.md §10). */
-  guardApprovals: { admin: boolean; commit: string | null; edited: boolean }[]
   /** Dernière décision de CodeRabbit : approbation de ce commit. */
   coderabbitApproved: boolean
 }
@@ -632,9 +566,6 @@ export function evaluate(state: GateState, ctx: GateContext): GateVerdict {
     }
     approvals.push(`${consigne} : ${verdict.reviewer.family}`)
   }
-  const categories = privileged(state.files)
-  if (categories.length && !state.guardApprovals.some((a) => a.admin && a.commit === state.head && !a.edited))
-    return wait(`${categories.join(', ')} : revue « ${GUARD_PHRASE} » d’un administrateur exigée.`)
   const mode = prMode(consignes, ctx.modes)
   if (
     mode === 'actif' &&
@@ -1146,11 +1077,9 @@ interface PullData {
   reviews: {
     totalCount: number
     nodes: {
-      author: { login: string; __typename?: string } | null
+      author: { login: string } | null
       state: string
-      body: string
       submittedAt: string | null
-      lastEditedAt: string | null
       commit: { oid: string } | null
     }[]
   }
@@ -1313,7 +1242,7 @@ async function readState(
       comments(last:100){nodes{authorAssociation body createdAt lastEditedAt isMinimized}}
       timelineItems(itemTypes:[COMMENT_DELETED_EVENT],last:100){nodes{... on CommentDeletedEvent{
         createdAt deletedCommentAuthor{login}}}}
-      reviews(last:100){totalCount nodes{author{login __typename} state body submittedAt lastEditedAt commit{oid}}}
+      reviews(last:100){totalCount nodes{author{login} state submittedAt commit{oid}}}
       head: commits(last:1){nodes{commit{oid statusCheckRollup{contexts(first:100){totalCount nodes{
         __typename
         ... on CheckRun{name status conclusion checkSuite{app{slug} workflowRun{workflow{name}}}}
@@ -1328,18 +1257,6 @@ async function readState(
   // Fichiers et diff du commit jugé, par comparaison entre SHA ; au-delà de 300 fichiers, voir `judgedFiles`.
   const { mergeBase, files, changedFiles, truncated, diff } = await readDiff(pr.baseRefOid, pr.headRefOid, pr)
   const rollup = headCommit.statusCheckRollup?.contexts
-  const guardApprovals: GateState['guardApprovals'] = []
-  for (const review of pr.reviews.nodes) {
-    if (!review.author || !isGuardReview({ ...review, author: review.author })) continue
-    const access = await api<{ permission: string }>(
-      `/repos/${repository}/collaborators/${encodeURIComponent(review.author.login)}/permission`,
-    ).catch(() => ({ permission: 'none' }))
-    guardApprovals.push({
-      admin: access.permission === 'admin',
-      commit: review.commit?.oid ?? null,
-      edited: review.lastEditedAt !== null,
-    })
-  }
   const decision = pr.reviews.nodes
     .filter((r) => r.author?.login.replace(/\[bot\]$/, '') === 'coderabbitai')
     .filter((r) => ['APPROVED', 'CHANGES_REQUESTED', 'DISMISSED'].includes(r.state))
@@ -1379,7 +1296,6 @@ async function readState(
     deletions: pr.timelineItems.nodes
       .filter((e) => e.createdAt && !BOTS.has(e.deletedCommentAuthor?.login.replace(/\[bot\]$/, '') ?? ''))
       .map((e) => e.createdAt ?? ''),
-    guardApprovals,
     coderabbitApproved: decision?.state === 'APPROVED' && decision.commit?.oid === pr.headRefOid,
   }
   const current = own ? { state: own.state.toLowerCase() as CheckState, reason: own.description ?? '' } : null

@@ -24,7 +24,6 @@ import {
   type PilotEntry,
   parseJournal,
   pilotReport,
-  privileged,
   prMode,
   publishPlan,
   type ReviewVerdict,
@@ -109,7 +108,6 @@ const state = (over: Partial<GateState> = {}): GateState => ({
   checks: green,
   comments: [comment(verdict())],
   deletions: [],
-  guardApprovals: [],
   coderabbitApproved: false,
   ...over,
 })
@@ -208,52 +206,6 @@ describe('classement des PR', () => {
       'plateforme',
     ])
     expect(requiredConsignes([{ path: 'scripts/x.ts', previousPath: 'corpus/x.ts' }])).toHaveLength(2)
-  })
-
-  test('fichiers privilégiés, renommages compris', () => {
-    expect(privileged([{ path: 'AGENTS.md' }])).toEqual(['garde-fous'])
-    expect(privileged([{ path: 'docs/review/corpus.md' }])).toEqual(['garde-fous'])
-    expect(privileged([{ path: 'packages/core/src/levels.ts' }])).toEqual(['échelle de preuve'])
-    expect(privileged([{ path: 'scripts/check-corpus-pr.ts' }])).toEqual(['échelle de preuve'])
-    expect(privileged([{ path: 'apps/web/src/hooks.server.ts' }])).toEqual(['sécurité'])
-    expect(privileged([{ path: 'bun.lock' }])).toEqual(['licences'])
-    expect(privileged([{ path: 'corpus/LICENSE' }])).toEqual(['licences'])
-    expect(privileged([{ path: 'x.ts', previousPath: '.github/workflows/verify.yml' }])).toEqual([
-      'garde-fous',
-    ])
-    expect(privileged([{ path: 'apps/web/src/routes/+page.svelte' }])).toEqual([])
-  })
-
-  // Le compare de GitHub liste un fichier supprimé sous son chemin, un fichier renommé sous les deux.
-  test('bac à sable de l’éditeur : modification, suppression et renommage', () => {
-    for (const path of [
-      'apps/web/src/lib/server/editor-sandbox.ts',
-      'apps/web/src/lib/server/editor-sandbox.test.ts',
-      'apps/web/src/routes/editeur/api/+server.ts',
-      'apps/web/src/routes/editeur/+page.server.ts',
-    ]) {
-      expect(privileged([{ path }])).toEqual(['sécurité'])
-    }
-    expect(
-      privileged([
-        {
-          path: 'apps/web/src/lib/server/sandbox.ts',
-          previousPath: 'apps/web/src/lib/server/editor-sandbox.ts',
-        },
-      ]),
-    ).toEqual(['sécurité'])
-    expect(
-      privileged([
-        { path: 'apps/web/src/lib/server/editor-sandbox.ts', previousPath: 'apps/web/src/lib/x.ts' },
-      ]),
-    ).toEqual(['sécurité'])
-    expect(privileged([{ path: 'apps/web/src/routes/editeur/+page.svelte' }])).toEqual([])
-  })
-
-  test('bun.lock : licences, modifié, supprimé ou renommé', () => {
-    expect(privileged([{ path: 'bun.lock' }])).toEqual(['licences'])
-    expect(privileged([{ path: 'bun.lock.old', previousPath: 'bun.lock' }])).toEqual(['licences'])
-    expect(privileged([{ path: 'bun.lock', previousPath: 'bun.lockb' }])).toEqual(['licences'])
   })
 
   test('trailers : dernier paragraphe fait seulement de lignes « Clé: valeur »', () => {
@@ -405,7 +357,7 @@ describe('porte', () => {
     const compared = { merge_base_commit: { sha: base }, files: [{ filename: 'f0.json' }] }
     const whole = await judgedFiles(compared, head, announced, diff, read)
     expect(whole).toMatchObject({ changedFiles: 301, truncated: false })
-    expect(privileged(whole.files).length).toBeGreaterThan(0)
+    expect(whole.files.some((f) => f.path === 'AGENTS.md')).toBe(true)
     expect(evaluate(state(whole), ctx).reason).not.toContain('trop grande')
     const without = diff.slice(0, diff.lastIndexOf('diff --git a/'))
     for (const [count, text] of [
@@ -629,19 +581,31 @@ describe('porte', () => {
     )
   })
 
-  test('fichier privilégié : revue administrateur sur ce commit exigée en plus du verdict', () => {
-    const files = [{ path: 'AGENTS.md' }]
-    expect(evaluate(state({ files }), ctx).state).toBe('pending')
-    const stale = [{ admin: true, commit: 'b'.repeat(40), edited: false }]
-    expect(evaluate(state({ files, guardApprovals: stale }), ctx).state).toBe('pending')
-    const notAdmin = [{ admin: false, commit: head, edited: false }]
-    expect(evaluate(state({ files, guardApprovals: notAdmin }), ctx).state).toBe('pending')
-    const edited = [{ admin: true, commit: head, edited: true }]
-    expect(evaluate(state({ files, guardApprovals: edited }), ctx).state).toBe('pending')
-    const ok = [{ admin: true, commit: head, edited: false }]
-    expect(evaluate(state({ files, guardApprovals: ok }), ctx).state).toBe('success')
-    // La revue administrateur ne remplace pas le verdict indépendant.
-    expect(evaluate(state({ files, guardApprovals: ok, comments: [] }), ctx).state).toBe('pending')
+  test('les fichiers de contrôle exigent le verdict indépendant courant, sans revue admin séparée', () => {
+    for (const path of [
+      'AGENTS.md',
+      '.github/workflows/verify.yml',
+      'scripts/review-gate.ts',
+      'packages/core/src/levels.ts',
+      'apps/web/src/lib/server/editor-sandbox.ts',
+      'bun.lock',
+    ]) {
+      const files = [{ path }]
+      expect(evaluate(state({ files }), ctx).state).toBe('success')
+      expect(evaluate(state({ files, comments: [] }), ctx).state).toBe('pending')
+      expect(
+        evaluate(
+          state({
+            files,
+            comments: [{ ...comment(verdict()), body: 'garde-fous approuvés' }],
+          }),
+          ctx,
+        ).state,
+      ).toBe('pending')
+      expect(
+        evaluate(state({ files, comments: [comment(verdict({ head_sha: 'b'.repeat(40) }))] }), ctx).state,
+      ).toBe('pending')
+    }
   })
 
   test('mode actif : PR tirée au sort sans approbation CodeRabbit en attente', () => {

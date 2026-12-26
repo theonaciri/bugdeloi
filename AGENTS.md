@@ -30,8 +30,9 @@ section 4 ou 7 ci-dessous indique.
 2. **Aucune constante sans source.** Chaque montant, taux, seuil ou date du code Catala est rattaché à
    l'alinéa qui le fixe. Pas de « valeur connue » tirée de ta mémoire.
 3. **Tu ne valides jamais ton propre travail.** La CI et une revue indépendante du dernier commit
-   sont obligatoires. CodeRabbit intervient uniquement pour les changements du système de
-   vérification, consignes comprises. Le frontend et les tâches ordinaires relèvent du §10 sans CodeRabbit.
+   sont obligatoires. Lorsqu'il est actif, CodeRabbit intervient uniquement pour les changements du système de
+   vérification, consignes comprises. En pause, ces changements exigent aussi une revue indépendante sur le SHA de tête.
+   Le frontend et les tâches ordinaires relèvent du §10 sans CodeRabbit.
    Un oracle vient d'une source indépendante du traducteur (§4.1).
    Déclare honnêtement ta **famille de modèles** : elle est consignée pour la traçabilité.
 4. **Le juge est mécanique ou humain, jamais un LLM.** Ton avis n'est pas un marqueur de preuve. Ce qui

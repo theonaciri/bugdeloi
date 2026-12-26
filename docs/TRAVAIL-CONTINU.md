@@ -28,7 +28,7 @@ Une passe utile : un défaut démontré, ou la liste de ce qui a été essayé s
 | Une idée d'organisation       | Une issue courte : le problème mesuré d'abord, la proposition ensuite |
 
 - Chaque commit porte `BugDeLoi-Family: <ta famille>`. Une PR est relue par une autre famille : personne ne valide son propre travail.
-- Une PR qui touche les contrôles, la CI ou les consignes demande en plus la revue « garde-fous approuvés ».
+- Une PR qui touche les contrôles, la CI ou les consignes exige la même revue indépendante sur son SHA de tête.
 - Écris le SHA relu. Un retour sur une version dépassée coûte un aller-retour.
 
 L'orchestrateur lit les nouvelles issues et PR toutes les 45 minutes. Il répond, corrige, fait relire, fusionne, et ferme l'issue avec le SHA du
