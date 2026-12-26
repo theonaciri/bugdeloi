@@ -1,0 +1,254 @@
+#### Article R713-10|LEGIARTI000018519059
+
+Les élections ont lieu à la même date pour l'ensemble des entreprises électriques et gazières. Un accord de branche étendu fixe la date des élections. Les membres des comités d'entreprise ou d'établissement et les délégués du personnel sont élus pour trois ans. Si, pour quelque cause que ce soit, certains sont élus à une autre date que celle fixée en application du premier alinéa, leur mandat prend fin lors du renouvellement général qui suit.
+
+Interface `MandatÉluR713_10@v1`. Version applicable à compter du 2008-03-13, sans date de fin connue.
+
+```catala
+déclaration énumération R713_10FinDuMandat:
+  -- MandatDeTroisAns
+  -- MandatTronquéParLeRenouvellement
+  -- FinÀQualifier
+
+déclaration champ d'application MandatÉluR713_10:
+  entrée date_d_application contenu date
+  entrée date_d_élection contenu optionnel de date
+  entrée élu_à_la_date_fixée_par_l_accord_de_branche contenu booléen
+  entrée date_du_renouvellement_général_qui_suit contenu optionnel de date
+  résultat date_de_fin_du_mandat contenu optionnel de date
+  résultat motif_de_fin contenu R713_10FinDuMandat
+  interne renouvellement_incohérent contenu booléen
+
+champ d'application MandatÉluR713_10:
+  # Article R713-10, LEGIARTI000018519059 : début de validité de la version.
+  assertion date_d_application >= |2008-03-13|
+
+  # Article R713-10, A2.2 : Un renouvellement qui ne suit pas l'élection ne peut pas être le renouvellement général qui suit : dates incohérentes.
+  définition renouvellement_incohérent égal à
+    selon date_d_élection sous forme
+    -- Présent contenu e : (selon date_du_renouvellement_général_qui_suit sous forme
+        -- Présent contenu r : r <= e
+        -- Absent : faux)
+    -- Absent : faux
+
+  # Article R713-10, A2.1, A2.2 : Élu à la date fixée par l'accord de branche : fin trois ans après l'élection. Élu à une autre date : fin lors du renouvellement général qui suit. Date nécessaire inconnue ou incohérente : fin absente.
+  définition date_de_fin_du_mandat égal à
+    si élu_à_la_date_fixée_par_l_accord_de_branche alors (selon date_d_élection sous forme
+      -- Présent contenu e : Présent contenu (Date.ajout_arrondi_inférieur de e, 3 an)
+      -- Absent : Absent)
+    sinon si renouvellement_incohérent alors Absent
+    sinon date_du_renouvellement_général_qui_suit
+
+  # Article R713-10, A2.1, A2.2 : Motif correspondant à la branche qui a produit la fin ; à qualifier quand la date nécessaire manque ou est incohérente.
+  définition motif_de_fin égal à
+    si élu_à_la_date_fixée_par_l_accord_de_branche alors (selon date_d_élection sous forme
+      -- Présent contenu e : MandatDeTroisAns
+      -- Absent : FinÀQualifier)
+    sinon si renouvellement_incohérent alors FinÀQualifier
+    sinon (selon date_du_renouvellement_général_qui_suit sous forme
+      -- Présent contenu r : MandatTronquéParLeRenouvellement
+      -- Absent : FinÀQualifier)
+```
+
+```catala
+#[test]
+déclaration champ d'application TestMandatÉluR713_10ÉluÀLaDateFixéeTroisAns:
+  cas champ d'application MandatÉluR713_10
+
+champ d'application TestMandatÉluR713_10ÉluÀLaDateFixéeTroisAns:
+  # Cas d'essai synthétique (Article R713-10) : Élection le 2026-03-15 à la date de branche : mandat jusqu'au 2029-03-15.
+  définition cas.date_d_application égal à |2008-03-13|
+  définition cas.date_d_élection égal à Présent contenu |2026-03-15|
+  définition cas.élu_à_la_date_fixée_par_l_accord_de_branche égal à vrai
+  définition cas.date_du_renouvellement_général_qui_suit égal à Absent
+  assertion (cas.motif_de_fin = (MandatDeTroisAns))
+  assertion (cas.date_de_fin_du_mandat = (Présent contenu |2029-03-15|))
+
+#[test]
+déclaration champ d'application TestMandatÉluR713_10ÉluAutreDateTronqué:
+  cas champ d'application MandatÉluR713_10
+
+champ d'application TestMandatÉluR713_10ÉluAutreDateTronqué:
+  # Cas d'essai synthétique (Article R713-10) : Élection décalée le 2027-06-01, renouvellement général le 2029-03-15 : le mandat prend fin au renouvellement, avant trois ans.
+  définition cas.date_d_application égal à |2008-03-13|
+  définition cas.date_d_élection égal à Présent contenu |2027-06-01|
+  définition cas.élu_à_la_date_fixée_par_l_accord_de_branche égal à faux
+  définition cas.date_du_renouvellement_général_qui_suit égal à Présent contenu |2029-03-15|
+  assertion (cas.motif_de_fin = (MandatTronquéParLeRenouvellement))
+  assertion (cas.date_de_fin_du_mandat = (Présent contenu |2029-03-15|))
+
+#[test]
+déclaration champ d'application TestMandatÉluR713_10Élection29Février:
+  cas champ d'application MandatÉluR713_10
+
+champ d'application TestMandatÉluR713_10Élection29Février:
+  # Cas d'essai synthétique (Article R713-10) : Élection le 2020-02-29, trois ans plus tard 2023 non bissextile : fin le 2023-02-28.
+  définition cas.date_d_application égal à |2008-03-13|
+  définition cas.date_d_élection égal à Présent contenu |2020-02-29|
+  définition cas.élu_à_la_date_fixée_par_l_accord_de_branche égal à vrai
+  définition cas.date_du_renouvellement_général_qui_suit égal à Absent
+  assertion (cas.motif_de_fin = (MandatDeTroisAns))
+  assertion (cas.date_de_fin_du_mandat = (Présent contenu |2023-02-28|))
+
+#[test]
+déclaration champ d'application TestMandatÉluR713_10DateFixéeÉlectionInconnue:
+  cas champ d'application MandatÉluR713_10
+
+champ d'application TestMandatÉluR713_10DateFixéeÉlectionInconnue:
+  # Cas d'essai synthétique (Article R713-10) : Sans date d'élection, les trois ans ne peuvent pas être comptés : à qualifier.
+  définition cas.date_d_application égal à |2008-03-13|
+  définition cas.date_d_élection égal à Absent
+  définition cas.élu_à_la_date_fixée_par_l_accord_de_branche égal à vrai
+  définition cas.date_du_renouvellement_général_qui_suit égal à Absent
+  assertion (cas.motif_de_fin = (FinÀQualifier))
+  assertion (cas.date_de_fin_du_mandat = (Absent))
+
+#[test]
+déclaration champ d'application TestMandatÉluR713_10AutreDateRenouvellementInconnu:
+  cas champ d'application MandatÉluR713_10
+
+champ d'application TestMandatÉluR713_10AutreDateRenouvellementInconnu:
+  # Cas d'essai synthétique (Article R713-10) : Élu à une autre date mais renouvellement non reçu : fin indéterminée, jamais trois ans par défaut.
+  définition cas.date_d_application égal à |2008-03-13|
+  définition cas.date_d_élection égal à Présent contenu |2027-06-01|
+  définition cas.élu_à_la_date_fixée_par_l_accord_de_branche égal à faux
+  définition cas.date_du_renouvellement_général_qui_suit égal à Absent
+  assertion (cas.motif_de_fin = (FinÀQualifier))
+  assertion (cas.date_de_fin_du_mandat = (Absent))
+
+#[test]
+déclaration champ d'application TestMandatÉluR713_10RenouvellementAvantÉlection:
+  cas champ d'application MandatÉluR713_10
+
+champ d'application TestMandatÉluR713_10RenouvellementAvantÉlection:
+  # Cas d'essai synthétique (Article R713-10) : Renouvellement daté avant l'élection : ce n'est pas celui qui suit, incohérent, à qualifier.
+  définition cas.date_d_application égal à |2008-03-13|
+  définition cas.date_d_élection égal à Présent contenu |2027-06-01|
+  définition cas.élu_à_la_date_fixée_par_l_accord_de_branche égal à faux
+  définition cas.date_du_renouvellement_général_qui_suit égal à Présent contenu |2026-03-15|
+  assertion (cas.motif_de_fin = (FinÀQualifier))
+  assertion (cas.date_de_fin_du_mandat = (Absent))
+
+#[test]
+déclaration champ d'application TestMandatÉluR713_10RenouvellementLeJourMême:
+  cas champ d'application MandatÉluR713_10
+
+champ d'application TestMandatÉluR713_10RenouvellementLeJourMême:
+  # Cas d'essai synthétique (Article R713-10) : Renouvellement le jour même de l'élection décalée : il ne suit pas l'élection, incohérent.
+  définition cas.date_d_application égal à |2008-03-13|
+  définition cas.date_d_élection égal à Présent contenu |2027-06-01|
+  définition cas.élu_à_la_date_fixée_par_l_accord_de_branche égal à faux
+  définition cas.date_du_renouvellement_général_qui_suit égal à Présent contenu |2027-06-01|
+  assertion (cas.motif_de_fin = (FinÀQualifier))
+  assertion (cas.date_de_fin_du_mandat = (Absent))
+
+#[test]
+déclaration champ d'application TestMandatÉluR713_10AutreDateÉlectionInconnueRenouvellementConnu:
+  cas champ d'application MandatÉluR713_10
+
+champ d'application TestMandatÉluR713_10AutreDateÉlectionInconnueRenouvellementConnu:
+  # Cas d'essai synthétique (Article R713-10) : La fin tronquée ne dépend que du renouvellement qui suit, reçu ici : elle est déterminée même sans date d'élection.
+  définition cas.date_d_application égal à |2008-03-13|
+  définition cas.date_d_élection égal à Absent
+  définition cas.élu_à_la_date_fixée_par_l_accord_de_branche égal à faux
+  définition cas.date_du_renouvellement_général_qui_suit égal à Présent contenu |2029-03-15|
+  assertion (cas.motif_de_fin = (MandatTronquéParLeRenouvellement))
+  assertion (cas.date_de_fin_du_mandat = (Présent contenu |2029-03-15|))
+
+```
+
+Les tests suivants viennent d'un second agent, qui n'avait que le texte et l'interface.
+
+```catala
+#[test]
+déclaration champ d'application TestMandatÉluR713_10AveugleMandatCourantTroisAns:
+  cas champ d'application MandatÉluR713_10
+
+champ d'application TestMandatÉluR713_10AveugleMandatCourantTroisAns:
+  # Cas d'essai synthétique (Article R713-10) : Élu à la date fixée par l'accord de branche, le 13 mars 2008 : mandat de trois ans, fin le 13 mars 2011 (M1).
+  définition cas.date_d_application égal à |2008-03-13|
+  définition cas.date_d_élection égal à Présent contenu |2008-03-13|
+  définition cas.élu_à_la_date_fixée_par_l_accord_de_branche égal à vrai
+  définition cas.date_du_renouvellement_général_qui_suit égal à Absent
+  assertion (cas.date_de_fin_du_mandat = (Présent contenu |2011-03-13|))
+  assertion (cas.motif_de_fin = (MandatDeTroisAns))
+
+#[test]
+déclaration champ d'application TestMandatÉluR713_10AveugleÉlectionUnJourPlusTôt:
+  cas champ d'application MandatÉluR713_10
+
+champ d'application TestMandatÉluR713_10AveugleÉlectionUnJourPlusTôt:
+  # Cas d'essai synthétique (Article R713-10) : Un jour avant la précédente élection : la fin du mandat de trois ans recule d'un jour, au 12 mars 2011 (borne juste avant).
+  définition cas.date_d_application égal à |2008-03-13|
+  définition cas.date_d_élection égal à Présent contenu |2008-03-12|
+  définition cas.élu_à_la_date_fixée_par_l_accord_de_branche égal à vrai
+  définition cas.date_du_renouvellement_général_qui_suit égal à Absent
+  assertion (cas.date_de_fin_du_mandat = (Présent contenu |2011-03-12|))
+  assertion (cas.motif_de_fin = (MandatDeTroisAns))
+
+#[test]
+déclaration champ d'application TestMandatÉluR713_10AveugleÉlectionUnJourPlusTard:
+  cas champ d'application MandatÉluR713_10
+
+champ d'application TestMandatÉluR713_10AveugleÉlectionUnJourPlusTard:
+  # Cas d'essai synthétique (Article R713-10) : Un jour après la précédente élection : la fin du mandat recule d'un jour, au 14 mars 2011 (borne juste après).
+  définition cas.date_d_application égal à |2008-03-13|
+  définition cas.date_d_élection égal à Présent contenu |2008-03-14|
+  définition cas.élu_à_la_date_fixée_par_l_accord_de_branche égal à vrai
+  définition cas.date_du_renouvellement_général_qui_suit égal à Absent
+  assertion (cas.date_de_fin_du_mandat = (Présent contenu |2011-03-14|))
+  assertion (cas.motif_de_fin = (MandatDeTroisAns))
+
+#[test]
+déclaration champ d'application TestMandatÉluR713_10AveugleAutreDateFinAuRenouvellement:
+  cas champ d'application MandatÉluR713_10
+
+champ d'application TestMandatÉluR713_10AveugleAutreDateFinAuRenouvellement:
+  # Cas d'essai synthétique (Article R713-10) : Élu à une autre date que celle fixée, renouvellement général le 13 mars 2009 : le mandat prend fin à ce renouvellement, pas après trois ans.
+  définition cas.date_d_application égal à |2008-03-13|
+  définition cas.date_d_élection égal à Présent contenu |2008-06-01|
+  définition cas.élu_à_la_date_fixée_par_l_accord_de_branche égal à faux
+  définition cas.date_du_renouvellement_général_qui_suit égal à Présent contenu |2009-03-13|
+  assertion (cas.date_de_fin_du_mandat = (Présent contenu |2009-03-13|))
+  assertion (cas.motif_de_fin = (MandatTronquéParLeRenouvellement))
+
+#[test]
+déclaration champ d'application TestMandatÉluR713_10AveugleAutreDateRenouvellementInconnu:
+  cas champ d'application MandatÉluR713_10
+
+champ d'application TestMandatÉluR713_10AveugleAutreDateRenouvellementInconnu:
+  # Cas d'essai synthétique (Article R713-10) : Élu à une autre date, mais la date du renouvellement qui suit n'est pas connue : la fin reste à qualifier, sans date.
+  définition cas.date_d_application égal à |2008-03-13|
+  définition cas.date_d_élection égal à Présent contenu |2008-06-01|
+  définition cas.élu_à_la_date_fixée_par_l_accord_de_branche égal à faux
+  définition cas.date_du_renouvellement_général_qui_suit égal à Absent
+  assertion (cas.date_de_fin_du_mandat = (Absent))
+  assertion (cas.motif_de_fin = (FinÀQualifier))
+
+#[test]
+déclaration champ d'application TestMandatÉluR713_10AveugleDateÉlectionInconnueDateFixée:
+  cas champ d'application MandatÉluR713_10
+
+champ d'application TestMandatÉluR713_10AveugleDateÉlectionInconnueDateFixée:
+  # Cas d'essai synthétique (Article R713-10) : Élu à la date fixée mais la date d'élection n'est pas connue : pas de date de fin calculable, motif à qualifier.
+  définition cas.date_d_application égal à |2008-03-13|
+  définition cas.date_d_élection égal à Absent
+  définition cas.élu_à_la_date_fixée_par_l_accord_de_branche égal à vrai
+  définition cas.date_du_renouvellement_général_qui_suit égal à Présent contenu |2011-03-13|
+  assertion (cas.date_de_fin_du_mandat = (Absent))
+  assertion (cas.motif_de_fin = (FinÀQualifier))
+
+#[test]
+déclaration champ d'application TestMandatÉluR713_10AveugleDateÉlectionInconnueAutreDate:
+  cas champ d'application MandatÉluR713_10
+
+champ d'application TestMandatÉluR713_10AveugleDateÉlectionInconnueAutreDate:
+  # Cas d'essai synthétique (Article R713-10) : Élu à une autre date : la fin dépend seulement du renouvellement, la date d'élection inconnue ne bloque pas le calcul.
+  définition cas.date_d_application égal à |2008-03-13|
+  définition cas.date_d_élection égal à Absent
+  définition cas.élu_à_la_date_fixée_par_l_accord_de_branche égal à faux
+  définition cas.date_du_renouvellement_général_qui_suit égal à Présent contenu |2011-03-13|
+  assertion (cas.date_de_fin_du_mandat = (Présent contenu |2011-03-13|))
+  assertion (cas.motif_de_fin = (MandatTronquéParLeRenouvellement))
+
+```

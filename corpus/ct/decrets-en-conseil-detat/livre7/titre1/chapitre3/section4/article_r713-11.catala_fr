@@ -1,0 +1,231 @@
+#### Article R713-11|LEGIARTI000018519058
+
+La durée du mandat des représentants du personnel aux comités d'hygiène, de sécurité et des conditions de travail est fixée à trois ans.
+
+Interface `MandatCHSCTR713_11@v1`. Version applicable à compter du 2008-03-13, sans date de fin connue.
+
+```catala
+déclaration énumération ÉtatDuMandatR713_11:
+  -- ÉtatDuMandatR713_11EnCours
+  -- ÉtatDuMandatR713_11Expiré
+  -- ÉtatDuMandatR713_11ÀQualifier
+
+déclaration champ d'application MandatCHSCTR713_11:
+  entrée date_d_application contenu date
+  entrée date_de_début_du_mandat contenu optionnel de date
+  entrée date_d_évaluation contenu date
+  résultat durée_du_mandat contenu durée
+  résultat date_d_expiration contenu optionnel de date
+  résultat état_du_mandat contenu ÉtatDuMandatR713_11
+
+champ d'application MandatCHSCTR713_11:
+  # Article R713-11, LEGIARTI000018519058 : début de validité de la version.
+  assertion date_d_application >= |2008-03-13|
+
+  # Article R713-11, A1 : Durée du mandat fixée à trois ans par le texte.
+  définition durée_du_mandat égal à
+    3 an
+
+  # Article R713-11, A1 : Expiration le jour anniversaire des trois ans, premier jour où le mandat n'est plus en vigueur ; absente si le début est inconnu.
+  définition date_d_expiration égal à
+    selon date_de_début_du_mandat sous forme
+    -- Présent contenu début : Présent contenu (Date.ajout_arrondi_inférieur de début, 3 an)
+    -- Absent : Absent
+
+  # Article R713-11, A1 : En cours du début inclus à la veille de l'expiration ; expiré dès le jour d'expiration ; à qualifier si le début est inconnu ou si l'évaluation précède le début, état que le texte ne règle pas.
+  définition état_du_mandat égal à
+    selon date_de_début_du_mandat sous forme
+    -- Présent contenu début : (si date_d_évaluation < début alors ÉtatDuMandatR713_11ÀQualifier sinon si date_d_évaluation < (Date.ajout_arrondi_inférieur de début, 3 an) alors ÉtatDuMandatR713_11EnCours sinon ÉtatDuMandatR713_11Expiré)
+    # Article R713-11, A1 : En cours du début inclus à la veille de l'expiration ; expiré dès le jour d'expiration ; à qualifier si le début est inconnu ou si l'évaluation précède le début, état que le texte ne règle pas.
+    -- Absent : ÉtatDuMandatR713_11ÀQualifier
+```
+
+```catala
+#[test]
+déclaration champ d'application TestMandatCHSCTR713_11PremierJourDuMandat:
+  cas champ d'application MandatCHSCTR713_11
+
+champ d'application TestMandatCHSCTR713_11PremierJourDuMandat:
+  # Cas d'essai synthétique (Article R713-11) : Début le 1er mars 2024, évaluation le même jour : en cours, expiration le 1er mars 2027.
+  définition cas.date_d_application égal à |2008-03-13|
+  définition cas.date_de_début_du_mandat égal à Présent contenu |2024-03-01|
+  définition cas.date_d_évaluation égal à |2024-03-01|
+  assertion (cas.état_du_mandat = (ÉtatDuMandatR713_11EnCours))
+  assertion (cas.durée_du_mandat = (3 an))
+  assertion (cas.date_d_expiration = (Présent contenu |2027-03-01|))
+
+#[test]
+déclaration champ d'application TestMandatCHSCTR713_11VeilleDeLExpiration:
+  cas champ d'application MandatCHSCTR713_11
+
+champ d'application TestMandatCHSCTR713_11VeilleDeLExpiration:
+  # Cas d'essai synthétique (Article R713-11) : 28 février 2027, veille du jour anniversaire : encore en cours.
+  définition cas.date_d_application égal à |2008-03-13|
+  définition cas.date_de_début_du_mandat égal à Présent contenu |2024-03-01|
+  définition cas.date_d_évaluation égal à |2027-02-28|
+  assertion (cas.état_du_mandat = (ÉtatDuMandatR713_11EnCours))
+  assertion (cas.durée_du_mandat = (3 an))
+  assertion (cas.date_d_expiration = (Présent contenu |2027-03-01|))
+
+#[test]
+déclaration champ d'application TestMandatCHSCTR713_11JourDExpiration:
+  cas champ d'application MandatCHSCTR713_11
+
+champ d'application TestMandatCHSCTR713_11JourDExpiration:
+  # Cas d'essai synthétique (Article R713-11) : 1er mars 2027, jour anniversaire des trois ans : expiré, borne exclue.
+  définition cas.date_d_application égal à |2008-03-13|
+  définition cas.date_de_début_du_mandat égal à Présent contenu |2024-03-01|
+  définition cas.date_d_évaluation égal à |2027-03-01|
+  assertion (cas.état_du_mandat = (ÉtatDuMandatR713_11Expiré))
+  assertion (cas.durée_du_mandat = (3 an))
+  assertion (cas.date_d_expiration = (Présent contenu |2027-03-01|))
+
+#[test]
+déclaration champ d'application TestMandatCHSCTR713_11AprèsExpiration:
+  cas champ d'application MandatCHSCTR713_11
+
+champ d'application TestMandatCHSCTR713_11AprèsExpiration:
+  # Cas d'essai synthétique (Article R713-11) : 2 mars 2027 : expiré.
+  définition cas.date_d_application égal à |2008-03-13|
+  définition cas.date_de_début_du_mandat égal à Présent contenu |2024-03-01|
+  définition cas.date_d_évaluation égal à |2027-03-02|
+  assertion (cas.état_du_mandat = (ÉtatDuMandatR713_11Expiré))
+  assertion (cas.durée_du_mandat = (3 an))
+  assertion (cas.date_d_expiration = (Présent contenu |2027-03-01|))
+
+#[test]
+déclaration champ d'application TestMandatCHSCTR713_11DébutInconnu:
+  cas champ d'application MandatCHSCTR713_11
+
+champ d'application TestMandatCHSCTR713_11DébutInconnu:
+  # Cas d'essai synthétique (Article R713-11) : Début absent : expiration absente et état à qualifier, jamais expiré par défaut.
+  définition cas.date_d_application égal à |2008-03-13|
+  définition cas.date_de_début_du_mandat égal à Absent
+  définition cas.date_d_évaluation égal à |2026-01-01|
+  assertion (cas.état_du_mandat = (ÉtatDuMandatR713_11ÀQualifier))
+  assertion (cas.durée_du_mandat = (3 an))
+  assertion (cas.date_d_expiration = (Absent))
+
+#[test]
+déclaration champ d'application TestMandatCHSCTR713_11DébutUn29FévrierVeille:
+  cas champ d'application MandatCHSCTR713_11
+
+champ d'application TestMandatCHSCTR713_11DébutUn29FévrierVeille:
+  # Cas d'essai synthétique (Article R713-11) : Début le 29 février 2024 : expiration arrondie au 28 février 2027 ; le 27 février encore en cours.
+  définition cas.date_d_application égal à |2008-03-13|
+  définition cas.date_de_début_du_mandat égal à Présent contenu |2024-02-29|
+  définition cas.date_d_évaluation égal à |2027-02-27|
+  assertion (cas.état_du_mandat = (ÉtatDuMandatR713_11EnCours))
+  assertion (cas.durée_du_mandat = (3 an))
+  assertion (cas.date_d_expiration = (Présent contenu |2027-02-28|))
+
+#[test]
+déclaration champ d'application TestMandatCHSCTR713_11DébutUn29FévrierExpiration:
+  cas champ d'application MandatCHSCTR713_11
+
+champ d'application TestMandatCHSCTR713_11DébutUn29FévrierExpiration:
+  # Cas d'essai synthétique (Article R713-11) : Le 28 février 2027, jour d'expiration arrondi : expiré.
+  définition cas.date_d_application égal à |2008-03-13|
+  définition cas.date_de_début_du_mandat égal à Présent contenu |2024-02-29|
+  définition cas.date_d_évaluation égal à |2027-02-28|
+  assertion (cas.état_du_mandat = (ÉtatDuMandatR713_11Expiré))
+  assertion (cas.durée_du_mandat = (3 an))
+  assertion (cas.date_d_expiration = (Présent contenu |2027-02-28|))
+
+#[test]
+déclaration champ d'application TestMandatCHSCTR713_11ÉvaluationAvantLeDébut:
+  cas champ d'application MandatCHSCTR713_11
+
+champ d'application TestMandatCHSCTR713_11ÉvaluationAvantLeDébut:
+  # Cas d'essai synthétique (Article R713-11) : Évaluation avant le premier jour du mandat : le texte ne règle pas cet état, à qualifier plutôt qu'en cours.
+  définition cas.date_d_application égal à |2008-03-13|
+  définition cas.date_de_début_du_mandat égal à Présent contenu |2027-01-01|
+  définition cas.date_d_évaluation égal à |2026-12-31|
+  assertion (cas.état_du_mandat = (ÉtatDuMandatR713_11ÀQualifier))
+  assertion (cas.durée_du_mandat = (3 an))
+  assertion (cas.date_d_expiration = (Présent contenu |2030-01-01|))
+
+```
+
+Les tests suivants viennent d'un second agent, qui n'avait que le texte et l'interface.
+
+```catala
+#[test]
+déclaration champ d'application TestMandatCHSCTR713_11AveugleMandatCourant:
+  cas champ d'application MandatCHSCTR713_11
+
+champ d'application TestMandatCHSCTR713_11AveugleMandatCourant:
+  # Cas d'essai synthétique (Article R713-11) : Début le 15 janvier 2024, évalué le 1er juin 2025 : le mandat de trois ans court jusqu'au 15 janvier 2027, il est en cours. Durée 3 ans.
+  définition cas.date_d_application égal à |2008-03-13|
+  définition cas.date_de_début_du_mandat égal à Présent contenu |2024-01-15|
+  définition cas.date_d_évaluation égal à |2025-06-01|
+  assertion (cas.durée_du_mandat = (3 an))
+  assertion (cas.date_d_expiration = (Présent contenu |2027-01-15|))
+  assertion (cas.état_du_mandat = (ÉtatDuMandatR713_11EnCours))
+
+#[test]
+déclaration champ d'application TestMandatCHSCTR713_11AveugleVeilleExpiration:
+  cas champ d'application MandatCHSCTR713_11
+
+champ d'application TestMandatCHSCTR713_11AveugleVeilleExpiration:
+  # Cas d'essai synthétique (Article R713-11) : Évalué le 14 janvier 2027, la veille du jour anniversaire : le mandat court encore, il est en cours.
+  définition cas.date_d_application égal à |2008-03-13|
+  définition cas.date_de_début_du_mandat égal à Présent contenu |2024-01-15|
+  définition cas.date_d_évaluation égal à |2027-01-14|
+  assertion (cas.durée_du_mandat = (3 an))
+  assertion (cas.date_d_expiration = (Présent contenu |2027-01-15|))
+  assertion (cas.état_du_mandat = (ÉtatDuMandatR713_11EnCours))
+
+#[test]
+déclaration champ d'application TestMandatCHSCTR713_11AveugleJourExpiration:
+  cas champ d'application MandatCHSCTR713_11
+
+champ d'application TestMandatCHSCTR713_11AveugleJourExpiration:
+  # Cas d'essai synthétique (Article R713-11) : Évalué le 15 janvier 2027, jour où les trois ans sont écoulés : le mandat n'est plus en vigueur, il est expiré.
+  définition cas.date_d_application égal à |2008-03-13|
+  définition cas.date_de_début_du_mandat égal à Présent contenu |2024-01-15|
+  définition cas.date_d_évaluation égal à |2027-01-15|
+  assertion (cas.durée_du_mandat = (3 an))
+  assertion (cas.date_d_expiration = (Présent contenu |2027-01-15|))
+  assertion (cas.état_du_mandat = (ÉtatDuMandatR713_11Expiré))
+
+#[test]
+déclaration champ d'application TestMandatCHSCTR713_11AveugleLendemainExpiration:
+  cas champ d'application MandatCHSCTR713_11
+
+champ d'application TestMandatCHSCTR713_11AveugleLendemainExpiration:
+  # Cas d'essai synthétique (Article R713-11) : Évalué le 16 janvier 2027, après les trois ans : le mandat est expiré.
+  définition cas.date_d_application égal à |2008-03-13|
+  définition cas.date_de_début_du_mandat égal à Présent contenu |2024-01-15|
+  définition cas.date_d_évaluation égal à |2027-01-16|
+  assertion (cas.durée_du_mandat = (3 an))
+  assertion (cas.date_d_expiration = (Présent contenu |2027-01-15|))
+  assertion (cas.état_du_mandat = (ÉtatDuMandatR713_11Expiré))
+
+#[test]
+déclaration champ d'application TestMandatCHSCTR713_11AveuglePremierJourDuMandat:
+  cas champ d'application MandatCHSCTR713_11
+
+champ d'application TestMandatCHSCTR713_11AveuglePremierJourDuMandat:
+  # Cas d'essai synthétique (Article R713-11) : Évalué le jour même du début : le mandat vient de commencer, il est en cours.
+  définition cas.date_d_application égal à |2008-03-13|
+  définition cas.date_de_début_du_mandat égal à Présent contenu |2024-01-15|
+  définition cas.date_d_évaluation égal à |2024-01-15|
+  assertion (cas.durée_du_mandat = (3 an))
+  assertion (cas.date_d_expiration = (Présent contenu |2027-01-15|))
+  assertion (cas.état_du_mandat = (ÉtatDuMandatR713_11EnCours))
+
+#[test]
+déclaration champ d'application TestMandatCHSCTR713_11AveugleDebutInconnu:
+  cas champ d'application MandatCHSCTR713_11
+
+champ d'application TestMandatCHSCTR713_11AveugleDebutInconnu:
+  # Cas d'essai synthétique (Article R713-11) : Date de début non reçue : le texte fixe la durée, mais pas le point de départ. L'état ne peut pas être tranché et l'expiration reste inconnue.
+  définition cas.date_d_application égal à |2008-03-13|
+  définition cas.date_de_début_du_mandat égal à Absent
+  définition cas.date_d_évaluation égal à |2025-06-01|
+  assertion (cas.durée_du_mandat = (3 an))
+  assertion (cas.date_d_expiration = (Absent))
+  assertion (cas.état_du_mandat = (ÉtatDuMandatR713_11ÀQualifier))
+
+```
