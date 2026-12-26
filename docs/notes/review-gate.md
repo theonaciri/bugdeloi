@@ -37,7 +37,9 @@ faire, même s'il est convaincu par le code. `bun scripts/verifier-fusions.ts` r
 1. Ouvrir une issue « Fusion d'urgence » : raison, PR, SHA, contrôles manquants, heure.
 2. Lever la protection : `gh api -X DELETE repos/theonaciri/bugdeloi/branches/main/protection/enforce_admins`.
 3. Fusionner cette seule PR, avec son SHA : `gh pr merge <n> --squash --admin --match-head-commit <sha>`.
-4. Rétablir aussitôt : `gh api -X POST repos/theonaciri/bugdeloi/branches/main/protection/enforce_admins`.
+4. Rétablir aussitôt, **même si la fusion a échoué ou a été interrompue**, avant toute autre action :
+   `gh api -X POST repos/theonaciri/bugdeloi/branches/main/protection/enforce_admins`. Puis vérifier que la réponse de
+   `gh api repos/theonaciri/bugdeloi/branches/main/protection/enforce_admins` contient `"enabled": true`. Sinon, recommencer.
 5. Laisser finir les contrôles sur `main`, puis noter leur résultat et l'heure de rétablissement dans l'issue. En cas d'échec, annuler
    la fusion par une PR.
 
