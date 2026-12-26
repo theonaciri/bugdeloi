@@ -1,0 +1,274 @@
+#### Article R161-17|LEGIARTI000006747398
+
+Pour l'application de l'article L. 122-15 du code du service national, il est décompté, de date à date, autant de trimestres que les périodes de volontariat civil comportent de fois quatre-vingt-dix jours.
+
+Interface `TrimestresVolontariatCivilR161_17@v1`. Version applicable à compter du 2006-06-20, sans date de fin connue.
+
+```catala
+déclaration énumération VolontariatR161_17Lecture:
+  -- CumulDesPériodes
+  -- DécomptePériodeParPériode
+  -- LectureVolontariatNonChoisie
+
+déclaration énumération VolontariatR161_17Decompte:
+  -- TrimestresRetenus contenu entier
+  -- TrimestresÀQualifier
+
+déclaration champ d'application TrimestresVolontariatCivilR161_17:
+  entrée date_d_application contenu date
+  entrée jours_par_période_de_volontariat contenu liste de entier
+  entrée appréciation_lecture_du_cumul contenu VolontariatR161_17Lecture
+  résultat trimestres_décomptés contenu VolontariatR161_17Decompte
+  interne total_jours contenu entier
+  interne trimestres_cumul contenu entier
+  interne trimestres_separes contenu entier
+
+champ d'application TrimestresVolontariatCivilR161_17:
+  # Article R161-17, LEGIARTI000006747398 : début de validité de la version.
+  assertion date_d_application >= |2006-06-20|
+
+  # Article R161-17, A1 : Total des jours de volontariat, périodes négatives ramenées à zéro.
+  définition total_jours égal à Entier.somme de (transforme chaque x parmi jours_par_période_de_volontariat en Entier.max de x, 0)
+
+  # Article R161-17, A1 : Lecture cumul : autant de trimestres que de fois 90 jours dans le total.
+  définition trimestres_cumul égal à entier de (décimal de total_jours / 90,0)
+
+  # Article R161-17, A1 : Lecture période par période : chaque période compte ses fois 90 jours.
+  définition trimestres_separes égal à Entier.somme de (transforme chaque x parmi jours_par_période_de_volontariat en entier de (décimal de (Entier.max de x, 0) / 90,0))
+
+  # Article R161-17, A1 : Lecture choisie appliquée ; sans choix, à qualifier seulement si les deux calculs divergent.
+  définition trimestres_décomptés égal à
+    selon appréciation_lecture_du_cumul sous forme
+    -- VolontariatR161_17Lecture.CumulDesPériodes : VolontariatR161_17Decompte.TrimestresRetenus contenu trimestres_cumul
+    # Article R161-17, A1 : Lecture choisie appliquée ; sans choix, à qualifier seulement si les deux calculs divergent.
+    -- VolontariatR161_17Lecture.DécomptePériodeParPériode : VolontariatR161_17Decompte.TrimestresRetenus contenu trimestres_separes
+    -- VolontariatR161_17Lecture.LectureVolontariatNonChoisie : (si trimestres_cumul = trimestres_separes alors VolontariatR161_17Decompte.TrimestresRetenus contenu trimestres_cumul sinon VolontariatR161_17Decompte.TrimestresÀQualifier)
+```
+
+```catala
+#[test]
+déclaration champ d'application TestTrimestresVolontariatCivilR161_17ListeVide:
+  cas champ d'application TrimestresVolontariatCivilR161_17
+
+champ d'application TestTrimestresVolontariatCivilR161_17ListeVide:
+  # Cas d'essai synthétique (Article R161-17) : Aucune période : zéro trimestre.
+  définition cas.date_d_application égal à |2006-06-20|
+  définition cas.jours_par_période_de_volontariat égal à []
+  définition cas.appréciation_lecture_du_cumul égal à VolontariatR161_17Lecture.LectureVolontariatNonChoisie
+  assertion (cas.trimestres_décomptés = (VolontariatR161_17Decompte.TrimestresRetenus contenu 0))
+
+#[test]
+déclaration champ d'application TestTrimestresVolontariatCivilR161_17N89Jours:
+  cas champ d'application TrimestresVolontariatCivilR161_17
+
+champ d'application TestTrimestresVolontariatCivilR161_17N89Jours:
+  # Cas d'essai synthétique (Article R161-17) : 89 jours : aucun trimestre complet.
+  définition cas.date_d_application égal à |2006-06-20|
+  définition cas.jours_par_période_de_volontariat égal à [89]
+  définition cas.appréciation_lecture_du_cumul égal à VolontariatR161_17Lecture.CumulDesPériodes
+  assertion (cas.trimestres_décomptés = (VolontariatR161_17Decompte.TrimestresRetenus contenu 0))
+
+#[test]
+déclaration champ d'application TestTrimestresVolontariatCivilR161_17N90Jours:
+  cas champ d'application TrimestresVolontariatCivilR161_17
+
+champ d'application TestTrimestresVolontariatCivilR161_17N90Jours:
+  # Cas d'essai synthétique (Article R161-17) : 90 jours exactement : un trimestre.
+  définition cas.date_d_application égal à |2006-06-20|
+  définition cas.jours_par_période_de_volontariat égal à [90]
+  définition cas.appréciation_lecture_du_cumul égal à VolontariatR161_17Lecture.LectureVolontariatNonChoisie
+  assertion (cas.trimestres_décomptés = (VolontariatR161_17Decompte.TrimestresRetenus contenu 1))
+
+#[test]
+déclaration champ d'application TestTrimestresVolontariatCivilR161_17N179Jours:
+  cas champ d'application TrimestresVolontariatCivilR161_17
+
+champ d'application TestTrimestresVolontariatCivilR161_17N179Jours:
+  # Cas d'essai synthétique (Article R161-17) : 179 jours : un seul trimestre complet.
+  définition cas.date_d_application égal à |2006-06-20|
+  définition cas.jours_par_période_de_volontariat égal à [179]
+  définition cas.appréciation_lecture_du_cumul égal à VolontariatR161_17Lecture.CumulDesPériodes
+  assertion (cas.trimestres_décomptés = (VolontariatR161_17Decompte.TrimestresRetenus contenu 1))
+
+#[test]
+déclaration champ d'application TestTrimestresVolontariatCivilR161_17N180Jours:
+  cas champ d'application TrimestresVolontariatCivilR161_17
+
+champ d'application TestTrimestresVolontariatCivilR161_17N180Jours:
+  # Cas d'essai synthétique (Article R161-17) : 180 jours : deux trimestres.
+  définition cas.date_d_application égal à |2006-06-20|
+  définition cas.jours_par_période_de_volontariat égal à [180]
+  définition cas.appréciation_lecture_du_cumul égal à VolontariatR161_17Lecture.DécomptePériodeParPériode
+  assertion (cas.trimestres_décomptés = (VolontariatR161_17Decompte.TrimestresRetenus contenu 2))
+
+#[test]
+déclaration champ d'application TestTrimestresVolontariatCivilR161_17DeuxFois45Cumul:
+  cas champ d'application TrimestresVolontariatCivilR161_17
+
+champ d'application TestTrimestresVolontariatCivilR161_17DeuxFois45Cumul:
+  # Cas d'essai synthétique (Article R161-17) : Deux périodes de 45 jours en cumul : 90 jours, un trimestre.
+  définition cas.date_d_application égal à |2006-06-20|
+  définition cas.jours_par_période_de_volontariat égal à [45; 45]
+  définition cas.appréciation_lecture_du_cumul égal à VolontariatR161_17Lecture.CumulDesPériodes
+  assertion (cas.trimestres_décomptés = (VolontariatR161_17Decompte.TrimestresRetenus contenu 1))
+
+#[test]
+déclaration champ d'application TestTrimestresVolontariatCivilR161_17DeuxFois45Séparé:
+  cas champ d'application TrimestresVolontariatCivilR161_17
+
+champ d'application TestTrimestresVolontariatCivilR161_17DeuxFois45Séparé:
+  # Cas d'essai synthétique (Article R161-17) : Deux périodes de 45 jours séparées : zéro trimestre.
+  définition cas.date_d_application égal à |2006-06-20|
+  définition cas.jours_par_période_de_volontariat égal à [45; 45]
+  définition cas.appréciation_lecture_du_cumul égal à VolontariatR161_17Lecture.DécomptePériodeParPériode
+  assertion (cas.trimestres_décomptés = (VolontariatR161_17Decompte.TrimestresRetenus contenu 0))
+
+#[test]
+déclaration champ d'application TestTrimestresVolontariatCivilR161_17DeuxFois45NonChoisi:
+  cas champ d'application TrimestresVolontariatCivilR161_17
+
+champ d'application TestTrimestresVolontariatCivilR161_17DeuxFois45NonChoisi:
+  # Cas d'essai synthétique (Article R161-17) : Lectures divergentes sans choix : à qualifier.
+  définition cas.date_d_application égal à |2006-06-20|
+  définition cas.jours_par_période_de_volontariat égal à [45; 45]
+  définition cas.appréciation_lecture_du_cumul égal à VolontariatR161_17Lecture.LectureVolontariatNonChoisie
+  assertion (cas.trimestres_décomptés = (VolontariatR161_17Decompte.TrimestresÀQualifier))
+
+#[test]
+déclaration champ d'application TestTrimestresVolontariatCivilR161_17LecturesConvergentes:
+  cas champ d'application TrimestresVolontariatCivilR161_17
+
+champ d'application TestTrimestresVolontariatCivilR161_17LecturesConvergentes:
+  # Cas d'essai synthétique (Article R161-17) : 90 et 90 jours : deux trimestres dans les deux lectures.
+  définition cas.date_d_application égal à |2006-06-20|
+  définition cas.jours_par_période_de_volontariat égal à [90; 90]
+  définition cas.appréciation_lecture_du_cumul égal à VolontariatR161_17Lecture.LectureVolontariatNonChoisie
+  assertion (cas.trimestres_décomptés = (VolontariatR161_17Decompte.TrimestresRetenus contenu 2))
+
+```
+
+Les tests suivants viennent d'un second agent, qui n'avait que le texte et l'interface.
+
+```catala
+#[test]
+déclaration champ d'application TestTrimestresVolontariatCivilR161_17AveugleN89Jours:
+  cas champ d'application TrimestresVolontariatCivilR161_17
+
+champ d'application TestTrimestresVolontariatCivilR161_17AveugleN89Jours:
+  # Cas d'essai synthétique (Article R161-17) : Une période de 89 jours ne contient aucun groupe complet de 90 jours.
+  définition cas.date_d_application égal à |2006-06-20|
+  définition cas.jours_par_période_de_volontariat égal à [89]
+  définition cas.appréciation_lecture_du_cumul égal à LectureVolontariatNonChoisie
+  assertion (cas.trimestres_décomptés = (TrimestresRetenus contenu 0))
+
+#[test]
+déclaration champ d'application TestTrimestresVolontariatCivilR161_17AveugleN90Jours:
+  cas champ d'application TrimestresVolontariatCivilR161_17
+
+champ d'application TestTrimestresVolontariatCivilR161_17AveugleN90Jours:
+  # Cas d'essai synthétique (Article R161-17) : Une période de 90 jours comporte exactement un groupe de 90 jours.
+  définition cas.date_d_application égal à |2006-06-20|
+  définition cas.jours_par_période_de_volontariat égal à [90]
+  définition cas.appréciation_lecture_du_cumul égal à LectureVolontariatNonChoisie
+  assertion (cas.trimestres_décomptés = (TrimestresRetenus contenu 1))
+
+#[test]
+déclaration champ d'application TestTrimestresVolontariatCivilR161_17AveugleN91Jours:
+  cas champ d'application TrimestresVolontariatCivilR161_17
+
+champ d'application TestTrimestresVolontariatCivilR161_17AveugleN91Jours:
+  # Cas d'essai synthétique (Article R161-17) : Une période de 91 jours comporte un groupe complet de 90 jours.
+  définition cas.date_d_application égal à |2006-06-20|
+  définition cas.jours_par_période_de_volontariat égal à [91]
+  définition cas.appréciation_lecture_du_cumul égal à LectureVolontariatNonChoisie
+  assertion (cas.trimestres_décomptés = (TrimestresRetenus contenu 1))
+
+#[test]
+déclaration champ d'application TestTrimestresVolontariatCivilR161_17AveugleN179Jours:
+  cas champ d'application TrimestresVolontariatCivilR161_17
+
+champ d'application TestTrimestresVolontariatCivilR161_17AveugleN179Jours:
+  # Cas d'essai synthétique (Article R161-17) : Une période de 179 jours contient un seul groupe complet de 90 jours.
+  définition cas.date_d_application égal à |2006-06-20|
+  définition cas.jours_par_période_de_volontariat égal à [179]
+  définition cas.appréciation_lecture_du_cumul égal à LectureVolontariatNonChoisie
+  assertion (cas.trimestres_décomptés = (TrimestresRetenus contenu 1))
+
+#[test]
+déclaration champ d'application TestTrimestresVolontariatCivilR161_17AveugleN180Jours:
+  cas champ d'application TrimestresVolontariatCivilR161_17
+
+champ d'application TestTrimestresVolontariatCivilR161_17AveugleN180Jours:
+  # Cas d'essai synthétique (Article R161-17) : Une période de 180 jours contient deux groupes complets de 90 jours.
+  définition cas.date_d_application égal à |2006-06-20|
+  définition cas.jours_par_période_de_volontariat égal à [180]
+  définition cas.appréciation_lecture_du_cumul égal à LectureVolontariatNonChoisie
+  assertion (cas.trimestres_décomptés = (TrimestresRetenus contenu 2))
+
+#[test]
+déclaration champ d'application TestTrimestresVolontariatCivilR161_17AveugleN181Jours:
+  cas champ d'application TrimestresVolontariatCivilR161_17
+
+champ d'application TestTrimestresVolontariatCivilR161_17AveugleN181Jours:
+  # Cas d'essai synthétique (Article R161-17) : Une période de 181 jours contient deux groupes complets de 90 jours.
+  définition cas.date_d_application égal à |2006-06-20|
+  définition cas.jours_par_période_de_volontariat égal à [181]
+  définition cas.appréciation_lecture_du_cumul égal à LectureVolontariatNonChoisie
+  assertion (cas.trimestres_décomptés = (TrimestresRetenus contenu 2))
+
+#[test]
+déclaration champ d'application TestTrimestresVolontariatCivilR161_17AveugleDeuxPériodesCumulées:
+  cas champ d'application TrimestresVolontariatCivilR161_17
+
+champ d'application TestTrimestresVolontariatCivilR161_17AveugleDeuxPériodesCumulées:
+  # Cas d'essai synthétique (Article R161-17) : Deux périodes de 45 jours cumulées forment un groupe de 90 jours.
+  définition cas.date_d_application égal à |2006-06-20|
+  définition cas.jours_par_période_de_volontariat égal à [45; 45]
+  définition cas.appréciation_lecture_du_cumul égal à CumulDesPériodes
+  assertion (cas.trimestres_décomptés = (TrimestresRetenus contenu 1))
+
+#[test]
+déclaration champ d'application TestTrimestresVolontariatCivilR161_17AveugleDeuxPériodesSéparées:
+  cas champ d'application TrimestresVolontariatCivilR161_17
+
+champ d'application TestTrimestresVolontariatCivilR161_17AveugleDeuxPériodesSéparées:
+  # Cas d'essai synthétique (Article R161-17) : Aucune des deux périodes de 45 jours ne comporte de groupe de 90 jours.
+  définition cas.date_d_application égal à |2006-06-20|
+  définition cas.jours_par_période_de_volontariat égal à [45; 45]
+  définition cas.appréciation_lecture_du_cumul égal à DécomptePériodeParPériode
+  assertion (cas.trimestres_décomptés = (TrimestresRetenus contenu 0))
+
+#[test]
+déclaration champ d'application TestTrimestresVolontariatCivilR161_17AveugleLectureNonChoisieDivergente:
+  cas champ d'application TrimestresVolontariatCivilR161_17
+
+champ d'application TestTrimestresVolontariatCivilR161_17AveugleLectureNonChoisieDivergente:
+  # Cas d'essai synthétique (Article R161-17) : Les deux lectures diffèrent pour deux périodes de 45 jours.
+  définition cas.date_d_application égal à |2006-06-20|
+  définition cas.jours_par_période_de_volontariat égal à [45; 45]
+  définition cas.appréciation_lecture_du_cumul égal à LectureVolontariatNonChoisie
+  assertion (cas.trimestres_décomptés = (TrimestresÀQualifier))
+
+#[test]
+déclaration champ d'application TestTrimestresVolontariatCivilR161_17AveugleListeVide:
+  cas champ d'application TrimestresVolontariatCivilR161_17
+
+champ d'application TestTrimestresVolontariatCivilR161_17AveugleListeVide:
+  # Cas d'essai synthétique (Article R161-17) : Sans période il n'y a aucun groupe de 90 jours.
+  définition cas.date_d_application égal à |2006-06-20|
+  définition cas.jours_par_période_de_volontariat égal à []
+  définition cas.appréciation_lecture_du_cumul égal à LectureVolontariatNonChoisie
+  assertion (cas.trimestres_décomptés = (TrimestresRetenus contenu 0))
+
+#[test]
+déclaration champ d'application TestTrimestresVolontariatCivilR161_17AveugleLecturesConcordantes:
+  cas champ d'application TrimestresVolontariatCivilR161_17
+
+champ d'application TestTrimestresVolontariatCivilR161_17AveugleLecturesConcordantes:
+  # Cas d'essai synthétique (Article R161-17) : Deux périodes de 90 jours donnent deux trimestres dans les deux lectures.
+  définition cas.date_d_application égal à |2006-06-20|
+  définition cas.jours_par_période_de_volontariat égal à [90; 90]
+  définition cas.appréciation_lecture_du_cumul égal à LectureVolontariatNonChoisie
+  assertion (cas.trimestres_décomptés = (TrimestresRetenus contenu 2))
+
+```

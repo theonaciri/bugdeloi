@@ -1,0 +1,230 @@
+#### Article R922-53|LEGIARTI000006754772
+
+La fédération décide des sanctions mentionnées à l'article R. 922-52 après une procédure contradictoire. Les intéressés sont informés par lettre recommandée avec accusé de réception de la procédure engagée ainsi que des griefs et manquements qui leur sont reprochés. Cette lettre doit leur parvenir au moins quinze jours avant la réunion du conseil d'administration. Ils peuvent demander à être entendus par le conseil d'administration de la fédération et se faire représenter ou assister lors de leur audition.
+
+Interface `DélaiDePrévenanceR922_53@v1`. Version applicable à compter du 2004-09-10, sans date de fin connue.
+
+```catala
+déclaration énumération DécompteR922_53:
+  -- QuinzeJoursFrancs
+  -- QuinzièmeJourInclus
+
+déclaration énumération PrévenanceR922_53:
+  -- DélaiRespecté
+  -- DélaiNonRespecté
+  -- DonnéeInconnueR922_53
+  -- ÀQualifierR922_53
+
+déclaration champ d'application DélaiDePrévenanceR922_53:
+  entrée date_d_application contenu date
+  entrée date_de_réception_de_la_lettre contenu optionnel de date
+  entrée date_de_la_réunion_du_conseil contenu optionnel de date
+  entrée appréciation_décompte contenu optionnel de DécompteR922_53
+  résultat prévenance contenu PrévenanceR922_53
+
+champ d'application DélaiDePrévenanceR922_53:
+  # Article R922-53, LEGIARTI000006754772 : début de validité de la version.
+  assertion date_d_application >= |2004-09-10|
+
+  # Article R922-53, A1.3 : Lettre parvenue au moins quinze jours avant la réunion ; écart de 15 jours exact dépendant du décompte reçu.
+  définition prévenance égal à
+    selon date_de_réception_de_la_lettre sous forme
+    -- Absent : DonnéeInconnueR922_53
+    -- Présent contenu réception : (selon date_de_la_réunion_du_conseil sous forme
+      # Article R922-53, A1.3 : Lettre parvenue au moins quinze jours avant la réunion ; écart de 15 jours exact dépendant du décompte reçu.
+      -- Absent : DonnéeInconnueR922_53
+      -- Présent contenu réunion : si réunion >= Date.ajout_arrondi_inférieur de réception, 16 jour alors DélaiRespecté sinon si réunion < Date.ajout_arrondi_inférieur de réception, 15 jour alors DélaiNonRespecté sinon (selon appréciation_décompte sous forme
+        -- Présent contenu décompte : (selon décompte sous forme
+          -- QuinzièmeJourInclus : DélaiRespecté
+          -- QuinzeJoursFrancs : DélaiNonRespecté)
+        # Article R922-53, A1.3 : Lettre parvenue au moins quinze jours avant la réunion ; écart de 15 jours exact dépendant du décompte reçu.
+        -- Absent : ÀQualifierR922_53))
+```
+
+```catala
+#[test]
+déclaration champ d'application TestDélaiDePrévenanceR922_53SeizeJoursRespecté:
+  cas champ d'application DélaiDePrévenanceR922_53
+
+champ d'application TestDélaiDePrévenanceR922_53SeizeJoursRespecté:
+  # Cas d'essai synthétique (Article R922-53) : 1er au 17 mars : 16 jours, respecté dans les deux lectures.
+  définition cas.date_d_application égal à |2004-09-10|
+  définition cas.date_de_réception_de_la_lettre égal à Présent contenu |2026-03-01|
+  définition cas.date_de_la_réunion_du_conseil égal à Présent contenu |2026-03-17|
+  définition cas.appréciation_décompte égal à Absent
+  assertion (cas.prévenance = (DélaiRespecté))
+
+#[test]
+déclaration champ d'application TestDélaiDePrévenanceR922_53QuinzeJoursSansDécompte:
+  cas champ d'application DélaiDePrévenanceR922_53
+
+champ d'application TestDélaiDePrévenanceR922_53QuinzeJoursSansDécompte:
+  # Cas d'essai synthétique (Article R922-53) : Réunion 16 mars, écart exact 15 : à qualifier.
+  définition cas.date_d_application égal à |2004-09-10|
+  définition cas.date_de_réception_de_la_lettre égal à Présent contenu |2026-03-01|
+  définition cas.date_de_la_réunion_du_conseil égal à Présent contenu |2026-03-16|
+  définition cas.appréciation_décompte égal à Absent
+  assertion (cas.prévenance = (ÀQualifierR922_53))
+
+#[test]
+déclaration champ d'application TestDélaiDePrévenanceR922_53QuinzeInclusRespecté:
+  cas champ d'application DélaiDePrévenanceR922_53
+
+champ d'application TestDélaiDePrévenanceR922_53QuinzeInclusRespecté:
+  # Cas d'essai synthétique (Article R922-53) : Écart 15, quinzième jour inclus : respecté.
+  définition cas.date_d_application égal à |2004-09-10|
+  définition cas.date_de_réception_de_la_lettre égal à Présent contenu |2026-03-01|
+  définition cas.date_de_la_réunion_du_conseil égal à Présent contenu |2026-03-16|
+  définition cas.appréciation_décompte égal à Présent contenu QuinzièmeJourInclus
+  assertion (cas.prévenance = (DélaiRespecté))
+
+#[test]
+déclaration champ d'application TestDélaiDePrévenanceR922_53QuinzeFrancsNonRespecté:
+  cas champ d'application DélaiDePrévenanceR922_53
+
+champ d'application TestDélaiDePrévenanceR922_53QuinzeFrancsNonRespecté:
+  # Cas d'essai synthétique (Article R922-53) : Écart 15, quinze jours francs exigés : non respecté.
+  définition cas.date_d_application égal à |2004-09-10|
+  définition cas.date_de_réception_de_la_lettre égal à Présent contenu |2026-03-01|
+  définition cas.date_de_la_réunion_du_conseil égal à Présent contenu |2026-03-16|
+  définition cas.appréciation_décompte égal à Présent contenu QuinzeJoursFrancs
+  assertion (cas.prévenance = (DélaiNonRespecté))
+
+#[test]
+déclaration champ d'application TestDélaiDePrévenanceR922_53QuatorzeJoursNon:
+  cas champ d'application DélaiDePrévenanceR922_53
+
+champ d'application TestDélaiDePrévenanceR922_53QuatorzeJoursNon:
+  # Cas d'essai synthétique (Article R922-53) : Réunion 15 mars : moins de quinze jours.
+  définition cas.date_d_application égal à |2004-09-10|
+  définition cas.date_de_réception_de_la_lettre égal à Présent contenu |2026-03-01|
+  définition cas.date_de_la_réunion_du_conseil égal à Présent contenu |2026-03-15|
+  définition cas.appréciation_décompte égal à Absent
+  assertion (cas.prévenance = (DélaiNonRespecté))
+
+#[test]
+déclaration champ d'application TestDélaiDePrévenanceR922_53RéceptionInconnue:
+  cas champ d'application DélaiDePrévenanceR922_53
+
+champ d'application TestDélaiDePrévenanceR922_53RéceptionInconnue:
+  # Cas d'essai synthétique (Article R922-53) : Date de réception absente : donnée inconnue.
+  définition cas.date_d_application égal à |2004-09-10|
+  définition cas.date_de_réception_de_la_lettre égal à Absent
+  définition cas.date_de_la_réunion_du_conseil égal à Présent contenu |2026-03-17|
+  définition cas.appréciation_décompte égal à Absent
+  assertion (cas.prévenance = (DonnéeInconnueR922_53))
+
+#[test]
+déclaration champ d'application TestDélaiDePrévenanceR922_53RéunionInconnue:
+  cas champ d'application DélaiDePrévenanceR922_53
+
+champ d'application TestDélaiDePrévenanceR922_53RéunionInconnue:
+  # Cas d'essai synthétique (Article R922-53) : Date de réunion absente : donnée inconnue.
+  définition cas.date_d_application égal à |2004-09-10|
+  définition cas.date_de_réception_de_la_lettre égal à Présent contenu |2026-03-01|
+  définition cas.date_de_la_réunion_du_conseil égal à Absent
+  définition cas.appréciation_décompte égal à Absent
+  assertion (cas.prévenance = (DonnéeInconnueR922_53))
+
+#[test]
+déclaration champ d'application TestDélaiDePrévenanceR922_53RéunionAvantRéception:
+  cas champ d'application DélaiDePrévenanceR922_53
+
+champ d'application TestDélaiDePrévenanceR922_53RéunionAvantRéception:
+  # Cas d'essai synthétique (Article R922-53) : Réunion antérieure à la réception : non respecté.
+  définition cas.date_d_application égal à |2004-09-10|
+  définition cas.date_de_réception_de_la_lettre égal à Présent contenu |2026-03-01|
+  définition cas.date_de_la_réunion_du_conseil égal à Présent contenu |2026-02-20|
+  définition cas.appréciation_décompte égal à Absent
+  assertion (cas.prévenance = (DélaiNonRespecté))
+
+#[test]
+déclaration champ d'application TestDélaiDePrévenanceR922_53LonguePrévenanceFrancs:
+  cas champ d'application DélaiDePrévenanceR922_53
+
+champ d'application TestDélaiDePrévenanceR922_53LonguePrévenanceFrancs:
+  # Cas d'essai synthétique (Article R922-53) : Un mois de prévenance, lecture francs : respecté.
+  définition cas.date_d_application égal à |2004-09-10|
+  définition cas.date_de_réception_de_la_lettre égal à Présent contenu |2026-03-01|
+  définition cas.date_de_la_réunion_du_conseil égal à Présent contenu |2026-04-01|
+  définition cas.appréciation_décompte égal à Présent contenu QuinzeJoursFrancs
+  assertion (cas.prévenance = (DélaiRespecté))
+
+```
+
+Les tests suivants viennent d'un second agent, qui n'avait que le texte et l'interface.
+
+```catala
+#[test]
+déclaration champ d'application TestDélaiDePrévenanceR922_53AveugleQuatorzeJours:
+  cas champ d'application DélaiDePrévenanceR922_53
+
+champ d'application TestDélaiDePrévenanceR922_53AveugleQuatorzeJours:
+  # Cas d'essai synthétique (Article R922-53) : Moins de quinze jours.
+  définition cas.date_d_application égal à |2004-09-10|
+  définition cas.date_de_réception_de_la_lettre égal à Présent contenu |2004-09-10|
+  définition cas.date_de_la_réunion_du_conseil égal à Présent contenu |2004-09-24|
+  définition cas.appréciation_décompte égal à Absent
+  assertion (cas.prévenance = (DélaiNonRespecté))
+
+#[test]
+déclaration champ d'application TestDélaiDePrévenanceR922_53AveugleQuinzeSansLecture:
+  cas champ d'application DélaiDePrévenanceR922_53
+
+champ d'application TestDélaiDePrévenanceR922_53AveugleQuinzeSansLecture:
+  # Cas d'essai synthétique (Article R922-53) : Les deux décomptes divergent.
+  définition cas.date_d_application égal à |2004-09-10|
+  définition cas.date_de_réception_de_la_lettre égal à Présent contenu |2004-09-10|
+  définition cas.date_de_la_réunion_du_conseil égal à Présent contenu |2004-09-25|
+  définition cas.appréciation_décompte égal à Absent
+  assertion (cas.prévenance = (ÀQualifierR922_53))
+
+#[test]
+déclaration champ d'application TestDélaiDePrévenanceR922_53AveugleQuinzeInclus:
+  cas champ d'application DélaiDePrévenanceR922_53
+
+champ d'application TestDélaiDePrévenanceR922_53AveugleQuinzeInclus:
+  # Cas d'essai synthétique (Article R922-53) : Quinzième jour inclus.
+  définition cas.date_d_application égal à |2004-09-10|
+  définition cas.date_de_réception_de_la_lettre égal à Présent contenu |2004-09-10|
+  définition cas.date_de_la_réunion_du_conseil égal à Présent contenu |2004-09-25|
+  définition cas.appréciation_décompte égal à Présent contenu QuinzièmeJourInclus
+  assertion (cas.prévenance = (DélaiRespecté))
+
+#[test]
+déclaration champ d'application TestDélaiDePrévenanceR922_53AveugleQuinzeFrancs:
+  cas champ d'application DélaiDePrévenanceR922_53
+
+champ d'application TestDélaiDePrévenanceR922_53AveugleQuinzeFrancs:
+  # Cas d'essai synthétique (Article R922-53) : Quinze jours francs complets manquent.
+  définition cas.date_d_application égal à |2004-09-10|
+  définition cas.date_de_réception_de_la_lettre égal à Présent contenu |2004-09-10|
+  définition cas.date_de_la_réunion_du_conseil égal à Présent contenu |2004-09-25|
+  définition cas.appréciation_décompte égal à Présent contenu QuinzeJoursFrancs
+  assertion (cas.prévenance = (DélaiNonRespecté))
+
+#[test]
+déclaration champ d'application TestDélaiDePrévenanceR922_53AveugleSeizeJours:
+  cas champ d'application DélaiDePrévenanceR922_53
+
+champ d'application TestDélaiDePrévenanceR922_53AveugleSeizeJours:
+  # Cas d'essai synthétique (Article R922-53) : Les deux lectures satisfont le délai.
+  définition cas.date_d_application égal à |2004-09-10|
+  définition cas.date_de_réception_de_la_lettre égal à Présent contenu |2004-09-10|
+  définition cas.date_de_la_réunion_du_conseil égal à Présent contenu |2004-09-26|
+  définition cas.appréciation_décompte égal à Absent
+  assertion (cas.prévenance = (DélaiRespecté))
+
+#[test]
+déclaration champ d'application TestDélaiDePrévenanceR922_53AveugleRéunionInconnue:
+  cas champ d'application DélaiDePrévenanceR922_53
+
+champ d'application TestDélaiDePrévenanceR922_53AveugleRéunionInconnue:
+  # Cas d'essai synthétique (Article R922-53) : La date de réunion est inconnue.
+  définition cas.date_d_application égal à |2004-09-10|
+  définition cas.date_de_réception_de_la_lettre égal à Présent contenu |2004-09-10|
+  définition cas.date_de_la_réunion_du_conseil égal à Absent
+  définition cas.appréciation_décompte égal à Absent
+  assertion (cas.prévenance = (DonnéeInconnueR922_53))
+
+```
