@@ -30,6 +30,7 @@ import {
   sql,
 } from '../packages/db/node_modules/drizzle-orm'
 import { createDb, deskTask, workError, workSubmission } from '../packages/db/src/index.ts'
+import { avisEnVigueur, CLES } from './lib/verdict.ts'
 
 export const REPO = 'theonaciri/bugdeloi'
 const BRANCHE = 'train/'
@@ -121,19 +122,11 @@ export function relecteurAttendu(auteurs: readonly string[]): string | null {
   return ['openai', 'anthropic'].find((f) => !auteurs.includes(f)) ?? null
 }
 /**
- * Verdict signé : « Défauts : N » et « BugDeLoi-Local-Review: <famille> », chacun seul sur sa ligne. N doit être le nombre de remarques
- * réellement publiées avec la revue : une remarque que GitHub a refusée retient ainsi le train au lieu de se perdre.
+ * Dépôts qui peuvent former un même train : ceux qu'un même relecteur peut juger. Un train mixte openai et anthropic n'aurait
+ * aucun relecteur admissible et resterait ouvert sans fin. Le lot du plus ancien dépôt vient en premier.
  */
-export function verdictSigne(revue: { body: string; comments?: { totalCount: number } }) {
-  const lignes = revue.body.split(/\r?\n/).map((l) => l.trim())
-  const seule = (re: RegExp) => {
-    const trouvees = lignes.flatMap((l) => re.exec(l)?.[1] ?? [])
-    return trouvees.length === 1 ? trouvees[0] : undefined
-  }
-  const famille = seule(/^BugDeLoi-Local-Review: ([a-z-]+)$/)
-  if (!famille) return null
-  const defauts = seule(/^Défauts : (\d{1,3})$/)
-  return { famille, complet: defauts !== undefined && Number(defauts) === revue.comments?.totalCount }
+export function lotsParRelecteur<T extends { family: string }>(depots: readonly T[]): T[][] {
+  return [...Map.groupBy(depots, (d) => relecteurAttendu([d.family])).values()]
 }
 const ATTEND_RELECTURE = 'verdict signé attendu'
 const CONTROLE_ECHOUE = 'un contrôle exigé a échoué'
@@ -366,6 +359,7 @@ export function lireTrain(
   attendus: string[],
   rendus: string[] = [],
   auteurs: string[] = [],
+  cles = CLES,
 ): Train {
   const checks: Train['checks'] = {}
   const executions: Record<string, number> = {}
@@ -398,7 +392,15 @@ export function lireTrain(
   const duDepot = pr.reviews.nodes.filter((r) =>
     ['OWNER', 'MEMBER', 'COLLABORATOR'].includes(r.authorAssociation),
   )
-  const attendu = relecteurAttendu(auteurs)
+  const famille = relecteurAttendu(auteurs)
+  const avisSigne = famille && avisEnVigueur(duDepot, { depot: REPO, pr: pr.number, famille }, cles)
+  // Le nombre signé doit être celui des remarques publiées : une remarque que GitHub a refusée retient le train au lieu de se perdre.
+  const autorisee =
+    avisSigne &&
+    avisSigne.verdict.avis === 'favorable' &&
+    avisSigne.verdict.defauts === avisSigne.revue.comments?.totalCount &&
+    (avisSigne.revue.state === 'COMMENTED' || avisSigne.revue.state === 'APPROVED') &&
+    fichiersRelus(avisSigne.revue) >= Math.max(1, pr.files.totalCount)
   const avis = new Map<string, string>()
   for (const r of duDepot)
     if (r.state !== 'COMMENTED' && r.state !== 'PENDING') avis.set(r.author?.login ?? '', r.state)
@@ -409,20 +411,8 @@ export function lireTrain(
     branch: pr.headRefName,
     createdAt: Date.parse(pr.createdAt),
     checks,
-    // Le dernier verdict signé de la famille attendue sur un commit remplace les précédents, même s'il est incomplet.
-    relectures: [
-      ...new Map(
-        duDepot.flatMap((r) => {
-          const v = verdictSigne(r)
-          if (!r.commit || !v || v.famille !== attendu) return []
-          const valable =
-            (r.state === 'COMMENTED' || r.state === 'APPROVED') &&
-            v.complet &&
-            fichiersRelus(r) >= Math.max(1, pr.files.totalCount)
-          return [[r.commit.oid, valable] as const]
-        }),
-      ),
-    ].flatMap(([oid, valable]) => (valable ? [oid] : [])),
+    // Seul compte l'avis authentifié en vigueur de la famille attendue. `relecturesValables` contrôle ce qui a changé depuis son commit.
+    relectures: autorisee ? [avisSigne.verdict.commit] : [],
     auteurs,
     // Le dernier avis tranché de chaque relecteur compte, pas ceux qu'il a remplacés.
     bloque: [...avis.values()].includes('CHANGES_REQUESTED'),
@@ -1497,7 +1487,7 @@ export function sortDuDepot(
 const CANDIDATS = 1000
 
 async function ouvrir(role: Role): Promise<boolean> {
-  const candidats = await db
+  const retenus = await db
     .select()
     .from(workSubmission)
     .where(and(eq(workSubmission.status, 'retenue'), eq(workSubmission.role, role)))
@@ -1507,7 +1497,8 @@ async function ouvrir(role: Role): Promise<boolean> {
   const attendre = (d: Depot[]) =>
     d.length === 0 ||
     (d.length < taille / 2 && Date.now() - (d[0]?.createdAt.getTime() ?? 0) < REGLAGES.attenteMs)
-  if (attendre(candidats)) return false
+  const candidats = lotsParRelecteur(retenus).find((lot) => !attendre(lot))
+  if (!candidats) return false
   if (dryRun) {
     log(`ouvrirait un train ${role} de ${Math.min(candidats.length, taille)} fichier(s)`)
     return false

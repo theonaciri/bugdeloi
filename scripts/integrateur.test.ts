@@ -1,4 +1,5 @@
 import { expect, test } from 'bun:test'
+import { generateKeyPairSync } from 'node:crypto'
 import { mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
@@ -14,6 +15,7 @@ import {
   fichesEnErreur,
   fichiersRelus,
   lireTrain,
+  lotsParRelecteur,
   memeContenu,
   messageCommit,
   oublies,
@@ -29,13 +31,37 @@ import {
   sortDuDepot,
   type Train,
   toujoursOublie,
-  verdictSigne,
   viseLaFiche,
 } from './integrateur.ts'
+import { signer, type Verdict } from './lib/verdict.ts'
 
 const a = 'corpus/analyses/LEGIARTI000000000001.md'
 const b = 'corpus/analyses/LEGIARTI000000000002.md'
 const vert = { verify: 'success', 'corpus-check': 'success', 'coderabbit-gate': 'success' } as const
+const SHA = `abcdef0123${'0'.repeat(30)}`
+const paire = () => {
+  const { publicKey, privateKey } = generateKeyPairSync('ed25519')
+  return {
+    publique: publicKey.export({ format: 'der', type: 'spki' }).toString('base64'),
+    privee: privateKey.export({ format: 'pem', type: 'pkcs8' }).toString(),
+  }
+}
+const [openai, anthropic] = [paire(), paire()]
+const cles = { openai: [openai.publique], anthropic: [anthropic.publique] }
+const pied = (v: Partial<Verdict> = {}, cle = openai) =>
+  signer(
+    {
+      depot: 'theonaciri/bugdeloi',
+      pr: 1,
+      commit: SHA,
+      famille: 'openai',
+      avis: 'favorable',
+      defauts: 0,
+      date: '2026-12-26T20:00:00Z',
+      ...v,
+    },
+    cle.privee,
+  )
 const train: Train = {
   number: 1,
   head: 'x',
@@ -436,17 +462,21 @@ test('un train relu pendant le passage n’est pas fermé', () => {
           {
             ...revue,
             state: 'COMMENTED',
-            body: `${body}\n\nDéfauts : 0\nBugDeLoi-Local-Review: openai`,
+            commit: { oid: SHA },
+            body: `${body}\n\n${pied({ commit: SHA })}`,
             comments: { totalCount: 0 },
           },
         ]),
       } as Pr,
       [a, b],
+      [],
+      [],
+      cles,
     ).relectures
   expect(relu('Je ne peux pas faire la relecture de cette PR cette semaine.')).toEqual([])
   expect(relu('Relecture impossible : quota atteint, je reviendrai plus tard.')).toEqual([])
-  expect(relu('Relecture terminée au SHA abcdef0123 : aucun défaut retenu.')).toEqual(['abcdef0123'])
-  expect(relu('Revue statique des deux fiches au SHA `abcdef0`.')).toEqual(['abcdef0123'])
+  expect(relu('Relecture terminée au SHA abcdef0123 : aucun défaut retenu.')).toEqual([SHA])
+  expect(relu('Revue statique des deux fiches au SHA `abcdef0`.')).toEqual([SHA])
   expect(relu('Relecture terminée au SHA 9999999 : aucun défaut.')).toEqual([])
   expect(relu('Relecture terminée au SHA abcdef0999 : aucun défaut.')).toEqual([])
   expect(relu('Relecture du commit abcdef0123 reportée à demain. Je n’ai examiné aucun changement.')).toEqual(
@@ -465,16 +495,16 @@ test('un train relu pendant le passage n’est pas fermé', () => {
     expect(relu(partielle)).toEqual([])
   expect(
     relu('Relecture statique des deux fiches N1 au SHA abcdef0123, textes LEGI compris. CI en cours.'),
-  ).toEqual(['abcdef0123'])
+  ).toEqual([SHA])
   expect(relu('Relecture statique de la première fiche au SHA abcdef0123. La seconde suivra.')).toEqual([])
   const seule = { body: 'Relecture statique de la fiche au SHA abcdef0123.', commit: { oid: 'abcdef0123' } }
   expect(fichiersRelus(seule)).toBe(1)
   expect(relu(seule.body)).toEqual([])
   expect(relu('Relecture statique des quatre fiches v2 au SHA `abcdef0123`, comparées à LEGI.')).toEqual([
-    'abcdef0123',
+    SHA,
   ])
   expect(relu('Relecture terminée au SHA abcdef0123. Aucun défaut sur le report des déficits.')).toEqual([
-    'abcdef0123',
+    SHA,
   ])
   expect(relu('Relecture statique impossible, commit abcdef0123 inaccessible.')).toEqual([])
   expect(relu('Relecture statique des fiches au SHA abcdef0123 : je n’ai pas pu les lire.')).toEqual([])
@@ -514,55 +544,91 @@ test('une réception est exclusivement un dépôt externe compilé qui attend le
   expect(receptionEnAttente({ ...d, step: 'tests' })).toBe(false)
 })
 
-test('#1652 : seul le verdict signé et complet de la famille attendue autorise la fusion', () => {
-  const oid = 'a'.repeat(40)
+test('#1652 : seul le verdict authentifié et complet de la famille attendue autorise la fusion', () => {
   const page = <T>(nodes: T[]) => ({ totalCount: nodes.length, nodes })
-  const f = 'corpus/analyses/LEGIARTI000000000001.md'
-  const pr = (...revues: { body: string; n?: number }[]) =>
+  type Revue = { body: string; n?: number; commit?: string; authorAssociation?: string }
+  const pr = (...revues: Revue[]) =>
     ({
       number: 1,
       state: 'OPEN',
-      headRefOid: oid,
+      headRefOid: SHA,
       headRefName: 'train/1',
       createdAt: '2026-12-26T18:00:00Z',
-      commits: { nodes: [] },
-      files: page([{ path: f, changeType: 'ADDED' }]),
+      commits: {
+        nodes: [
+          {
+            commit: {
+              statusCheckRollup: {
+                contexts: page(
+                  Object.keys(vert).map((name) => ({
+                    __typename: 'CheckRun',
+                    name,
+                    status: 'COMPLETED',
+                    conclusion: 'SUCCESS',
+                  })),
+                ),
+              },
+            },
+          },
+        ],
+      },
+      files: page([{ path: a, changeType: 'ADDED' }]),
       reviews: page(
-        revues.map(({ body, n = 0 }) => ({
+        revues.map(({ body, n = 0, commit = SHA, authorAssociation = 'OWNER' }) => ({
           body,
           state: 'COMMENTED',
-          authorAssociation: 'OWNER',
+          authorAssociation,
           author: { login: 'theonaciri' },
-          commit: { oid },
+          commit: { oid: commit },
           comments: { totalCount: n },
         })),
       ),
       reviewThreads: page([]),
     }) as unknown as Parameters<typeof lireTrain>[0]
-  const relus = (auteurs: string[], ...revues: { body: string; n?: number }[]) =>
-    lireTrain(pr(...revues), [f], [], auteurs).relectures
-  const avis = (famille: string, defauts: number | string = 0) =>
-    `Relecture terminée au SHA ${oid} : quatre fichiers lus.\n\nDéfauts : ${defauts}\nBugDeLoi-Local-Review: ${famille}`
+  const action = (auteurs: string[], ...revues: Revue[]) =>
+    decider(lireTrain(pr(...revues), [a], [], auteurs, cles)).action
+  const debut = `Relecture terminée au SHA ${SHA} : un fichier lu.`
+  const avis = (v: Partial<Verdict> = {}, cle = openai) => `${debut}\n\n${pied(v, cle)}`
 
-  expect(relus(['meta'], { body: avis('openai') })).toEqual([oid])
-  // Le cas réel : une relecture d'une autre famille, non signée, envoyée après coup.
-  const tardive = `Relecture terminée au SHA ${oid} : aucun défaut démontrable retenu.\n\nRelecture statique (famille anthropic).`
-  expect(relus(['meta'], { body: tardive })).toEqual([])
-  expect(relus(['meta'], { body: avis('anthropic') })).toEqual([])
-  // Remarques annoncées mais refusées par GitHub, ou publiées sans être annoncées.
-  expect(relus(['meta'], { body: avis('openai', 2), n: 0 })).toEqual([])
-  expect(relus(['meta'], { body: avis('openai', 0), n: 1 })).toEqual([])
-  expect(relus(['meta'], { body: avis('openai', 2), n: 2 })).toEqual([oid])
-  // Un nouveau verdict incomplet remplace l'ancien.
-  expect(relus(['meta'], { body: avis('openai') }, { body: avis('openai', 1), n: 0 })).toEqual([])
-  // La signature est une ligne seule, écrite une fois ; une citation ou un doublon ne vaut rien.
-  expect(verdictSigne({ body: 'Dot écrira « BugDeLoi-Local-Review: openai ».' })).toBeNull()
-  expect(relus(['meta'], { body: `${avis('openai')}\nBugDeLoi-Local-Review: openai` })).toEqual([])
-  expect(relus(['meta'], { body: avis('openai').replace('Défauts : 0', '') })).toEqual([])
+  expect(action(['meta'], { body: avis() })).toBe('fusionner')
+  expect(action(['openai'], { body: avis({ famille: 'anthropic' }, anthropic) })).toBe('fusionner')
+  const refuses: Revue[][] = [
+    [{ body: `${debut} Aucun défaut démontrable retenu.` }],
+    // Relevé par Dot : une ligne auto-déclarée sur le compte partagé, écrite par une autre famille.
+    [{ body: `${debut}\n\nDéfauts : 0\nBugDeLoi-Local-Review: openai\n\nRelecture écrite par Anthropic.` }],
+    [{ body: avis({}, anthropic) }],
+    [{ body: avis({ famille: 'anthropic' }, anthropic) }],
+    [{ body: avis({ pr: 2 }) }],
+    [{ body: avis({ depot: 'autre/depot' }) }],
+    [{ body: avis(), commit: 'b'.repeat(40) }],
+    [{ body: avis(), authorAssociation: 'NONE' }],
+    [{ body: avis({ avis: 'defavorable' }) }],
+    // Remarques annoncées mais refusées par GitHub, ou publiées sans être annoncées.
+    [{ body: avis({ defauts: 2 }) }],
+    [{ body: avis(), n: 1 }],
+    // Relevé par Dot : la signature n'est qu'un exemple cité, ou un verdict mal formé suit le premier.
+    [{ body: `${debut}\n\nExemple attendu :\n\`\`\`\n${pied()}\n\`\`\`` }],
+    [{ body: avis() }, { body: `${debut}\n\n${pied()}\n${pied()}` }],
+    [{ body: avis() }, { body: `${debut}\n\nBugDeLoi-Local-Review: openai\nBugDeLoi-Local-Review: openai` }],
+    [{ body: avis() }, { body: avis({ avis: 'defavorable', date: '2026-12-26T21:00:00Z' }) }],
+  ]
+  for (const revues of refuses) expect(action(['meta'], ...revues)).toBe('attendre')
+  // Un défaut signalé et retiré laisse valoir l'avis sur les autres fichiers.
+  expect(action(['meta'], { body: avis({ defauts: 2 }), n: 2 })).toBe('fusionner')
+  // Sans clé enregistrée, personne n'autorise rien.
+  expect(lireTrain(pr({ body: avis() }), [a], [], ['meta'], {}).relectures).toEqual([])
 })
 
-test('une famille ne juge jamais un train qu’elle a écrit', () => {
+test('une famille ne juge jamais un train qu’elle a écrit, et chaque train a un relecteur', () => {
   expect(relecteurAttendu(['meta', 'google'])).toBe('openai')
   expect(relecteurAttendu(['openai'])).toBe('anthropic')
   expect(relecteurAttendu(['openai', 'anthropic'])).toBeNull()
+  const lots = lotsParRelecteur(
+    ['anthropic', 'openai', 'meta', 'openai'].map((family, id) => ({ family, id })),
+  )
+  expect(lots.map((l) => l.map((d) => d.id))).toEqual([
+    [0, 2],
+    [1, 3],
+  ])
+  for (const l of lots) expect(relecteurAttendu(l.map((d) => d.family))).not.toBeNull()
 })
