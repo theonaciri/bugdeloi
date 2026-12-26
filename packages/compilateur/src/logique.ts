@@ -67,6 +67,8 @@ export function lireDonnee(f: Fait, x: Donnee): boolean | Valeur | null {
   const ech = 10n ** BigInt((m[3] ?? '').length)
   const n = BigInt((m[1] ?? '') + (m[2] ?? '') + (m[3] ?? ''))
   const { unite: u, k } = unite(f)
+  // Catala représente un montant par un nombre entier de centimes.
+  if (u === 'centime' && (n * k) % ech !== 0n) return null
   // Un taux s'écrit en pour cent dans un essai, avec ou sans le signe.
   return { unite: u, ...q(n * k, ech * (f.nature === 'taux' ? 100n : 1n)) }
 }

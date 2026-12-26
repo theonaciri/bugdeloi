@@ -6,7 +6,7 @@ import { type Fait, lireProposition, type Proposition, type Regle } from './cont
 import { controler } from './controle.ts'
 import { confronter, type Essai } from './essais.ts'
 import { juger } from './etats.ts'
-import { analyser, appliquer, decaler, monde, situations } from './logique.ts'
+import { analyser, appliquer, decaler, lireDonnee, monde, situations } from './logique.ts'
 import { lireConstante, memeCode, noteALire, type Source, segmenter } from './source.ts'
 
 const source = (html: string, plus: Partial<Source> = {}): Source => ({
@@ -746,4 +746,11 @@ describe('invalidation', () => {
   })
   test('une nouvelle date d’effet touche tout', () =>
     expect(transposer(p, deux(A, B), deux(A, B, { date_debut: '2027-01-01' })).touchees).toHaveLength(2))
+})
+
+test('un millième d’euro ne devient pas un centime dans les entrées Catala', () => {
+  const f: Fait = { id: 'a', nature: 'montant', cite: { s: 'A1', t: 'a' } }
+  expect(lireDonnee(f, '0.001')).toBeNull()
+  expect(lireDonnee(f, '-0.005')).toBeNull()
+  expect(lireDonnee(f, '0.010')).toEqual({ unite: 'centime', n: 1n, d: 1n })
 })
