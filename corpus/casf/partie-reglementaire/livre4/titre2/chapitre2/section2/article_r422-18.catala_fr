@@ -1,0 +1,291 @@
+#### Article R422-18|LEGIARTI000006907633
+
+Les dispositions de l'article R. 422-17 ne sont applicables qu'aux agents recrutés pour une durée indéterminée ou pour une durée déterminée si, dans ce dernier cas, le terme de l'engagement est postérieur à la date à laquelle les intéressés peuvent prétendre au bénéfice d'un réemploi. Le réemploi n'est alors prononcé que pour la période restant à courir jusqu'au terme de l'engagement.
+
+Interface `RéemploiR422_18@v1`. Version applicable à compter du 2007-01-01, sans date de fin connue.
+
+```catala
+déclaration énumération RéemploiR422_18Recrutement:
+  -- RecrutementÀDuréeIndéterminée
+  -- RecrutementÀDuréeDéterminéeAvecTerme contenu date
+  -- RecrutementÀDuréeDéterminéeTermeInconnu
+  -- RecrutementTypeInconnu
+
+déclaration énumération RéemploiR422_18DateDeRéemploi:
+  -- DateDeRéemploiConnue contenu date
+  -- DateDeRéemploiInconnue
+
+déclaration énumération RéemploiR422_18Applicabilité:
+  -- DispositionsR422_17ApplicablesÀDuréeIndéterminée
+  -- DispositionsR422_17ApplicablesÀDuréeDéterminée
+  -- DispositionsR422_17NonApplicablesÀDuréeDéterminée
+  -- ApplicabilitéR422_17TypeDeRecrutementInconnu
+  -- ApplicabilitéR422_17TermeInconnu
+  -- ApplicabilitéR422_17DateDeRéemploiInconnue
+
+déclaration champ d'application RéemploiR422_18:
+  entrée date_d_application contenu date
+  entrée recrutement contenu RéemploiR422_18Recrutement
+  entrée date_à_laquelle_prétendre_au_bénéfice_d_un_réemploi contenu RéemploiR422_18DateDeRéemploi
+  résultat applicabilité_des_dispositions_de_l_article_R422_17 contenu RéemploiR422_18Applicabilité
+  résultat date_de_fin_de_la_période_de_réemploi contenu optionnel de date
+  interne type_recrutement contenu entier
+  interne terme_engagement contenu optionnel de date
+  interne date_réemploi contenu optionnel de date
+
+champ d'application RéemploiR422_18:
+  # Article R422-18, LEGIARTI000006907633 : début de validité de la version.
+  assertion date_d_application >= |2007-01-01|
+
+  # Article R422-18, A1.1 : Type de recrutement : 1 indéterminée, 2 déterminée terme connu, 3 déterminée terme inconnu, 0 type inconnu.
+  définition type_recrutement égal à
+    selon recrutement sous forme
+    -- RecrutementÀDuréeIndéterminée : 1
+    # Article R422-18, A1.1 : Type de recrutement : 1 indéterminée, 2 déterminée terme connu, 3 déterminée terme inconnu, 0 type inconnu.
+    -- RecrutementÀDuréeDéterminéeAvecTerme contenu t : 2
+    -- RecrutementÀDuréeDéterminéeTermeInconnu : 3
+    -- RecrutementTypeInconnu : 0
+
+  # Article R422-18, A1.1 : Terme de l'engagement quand il est connu.
+  définition terme_engagement égal à
+    selon recrutement sous forme
+    -- RecrutementÀDuréeDéterminéeAvecTerme contenu t : Présent contenu t
+    -- n'importe quel : Absent
+
+  # Article R422-18, A1.1 : Date à laquelle prétendre au réemploi quand elle est reçue.
+  définition date_réemploi égal à
+    selon date_à_laquelle_prétendre_au_bénéfice_d_un_réemploi sous forme
+    -- DateDeRéemploiConnue contenu d : Présent contenu d
+    -- DateDeRéemploiInconnue : Absent
+
+  # Article R422-18, A1.1 : Applicabilité de R. 422-17 : indéterminée toujours ; déterminée seulement si le terme est strictement postérieur à la date de réemploi ; inconnus nommés par cause, type puis terme puis date.
+  définition applicabilité_des_dispositions_de_l_article_R422_17 égal à
+    si type_recrutement = 0 alors ApplicabilitéR422_17TypeDeRecrutementInconnu
+    sinon si type_recrutement = 1 alors DispositionsR422_17ApplicablesÀDuréeIndéterminée
+    # Article R422-18, A1.1 : Applicabilité de R. 422-17 : indéterminée toujours ; déterminée seulement si le terme est strictement postérieur à la date de réemploi ; inconnus nommés par cause, type puis terme puis date.
+    sinon si type_recrutement = 3 alors ApplicabilitéR422_17TermeInconnu
+    sinon selon date_réemploi sous forme
+      -- Absent : ApplicabilitéR422_17DateDeRéemploiInconnue
+      -- Présent contenu d : (selon terme_engagement sous forme
+          # Article R422-18, A1.1 : Applicabilité de R. 422-17 : indéterminée toujours ; déterminée seulement si le terme est strictement postérieur à la date de réemploi ; inconnus nommés par cause, type puis terme puis date.
+          -- Présent contenu t : si t > d alors DispositionsR422_17ApplicablesÀDuréeDéterminée sinon DispositionsR422_17NonApplicablesÀDuréeDéterminée
+          -- Absent : ApplicabilitéR422_17TermeInconnu)
+
+  # Article R422-18, A1.2 : Le réemploi n'est prononcé que jusqu'au terme : fin égale au terme dans le seul cas déterminée applicable, absente sinon.
+  définition date_de_fin_de_la_période_de_réemploi égal à
+    selon applicabilité_des_dispositions_de_l_article_R422_17 sous forme
+    -- DispositionsR422_17ApplicablesÀDuréeDéterminée : terme_engagement
+    -- n'importe quel : Absent
+```
+
+```catala
+#[test]
+déclaration champ d'application TestRéemploiR422_18DuréeIndéterminée:
+  cas champ d'application RéemploiR422_18
+
+champ d'application TestRéemploiR422_18DuréeIndéterminée:
+  # Cas d'essai synthétique (Article R422-18) : Applicable sans comparaison de dates, aucune fin au terme.
+  définition cas.date_d_application égal à |2007-01-01|
+  définition cas.recrutement égal à RecrutementÀDuréeIndéterminée
+  définition cas.date_à_laquelle_prétendre_au_bénéfice_d_un_réemploi égal à DateDeRéemploiConnue contenu |2027-03-01|
+  assertion (cas.date_de_fin_de_la_période_de_réemploi = (Absent))
+  assertion (cas.applicabilité_des_dispositions_de_l_article_R422_17 = (DispositionsR422_17ApplicablesÀDuréeIndéterminée))
+
+#[test]
+déclaration champ d'application TestRéemploiR422_18IndéterminéeDateInconnue:
+  cas champ d'application RéemploiR422_18
+
+champ d'application TestRéemploiR422_18IndéterminéeDateInconnue:
+  # Cas d'essai synthétique (Article R422-18) : La date de réemploi n'est pas utilisée à durée indéterminée.
+  définition cas.date_d_application égal à |2007-01-01|
+  définition cas.recrutement égal à RecrutementÀDuréeIndéterminée
+  définition cas.date_à_laquelle_prétendre_au_bénéfice_d_un_réemploi égal à DateDeRéemploiInconnue
+  assertion (cas.date_de_fin_de_la_période_de_réemploi = (Absent))
+  assertion (cas.applicabilité_des_dispositions_de_l_article_R422_17 = (DispositionsR422_17ApplicablesÀDuréeIndéterminée))
+
+#[test]
+déclaration champ d'application TestRéemploiR422_18TermeLendemain:
+  cas champ d'application RéemploiR422_18
+
+champ d'application TestRéemploiR422_18TermeLendemain:
+  # Cas d'essai synthétique (Article R422-18) : Terme strictement postérieur d'un jour : applicable, réemploi jusqu'au terme.
+  définition cas.date_d_application égal à |2007-01-01|
+  définition cas.recrutement égal à RecrutementÀDuréeDéterminéeAvecTerme contenu |2027-03-02|
+  définition cas.date_à_laquelle_prétendre_au_bénéfice_d_un_réemploi égal à DateDeRéemploiConnue contenu |2027-03-01|
+  assertion (cas.date_de_fin_de_la_période_de_réemploi = (Présent contenu |2027-03-02|))
+  assertion (cas.applicabilité_des_dispositions_de_l_article_R422_17 = (DispositionsR422_17ApplicablesÀDuréeDéterminée))
+
+#[test]
+déclaration champ d'application TestRéemploiR422_18TermeÉgal:
+  cas champ d'application RéemploiR422_18
+
+champ d'application TestRéemploiR422_18TermeÉgal:
+  # Cas d'essai synthétique (Article R422-18) : Postérieur est strict : terme égal à la date, non applicable.
+  définition cas.date_d_application égal à |2007-01-01|
+  définition cas.recrutement égal à RecrutementÀDuréeDéterminéeAvecTerme contenu |2027-03-01|
+  définition cas.date_à_laquelle_prétendre_au_bénéfice_d_un_réemploi égal à DateDeRéemploiConnue contenu |2027-03-01|
+  assertion (cas.date_de_fin_de_la_période_de_réemploi = (Absent))
+  assertion (cas.applicabilité_des_dispositions_de_l_article_R422_17 = (DispositionsR422_17NonApplicablesÀDuréeDéterminée))
+
+#[test]
+déclaration champ d'application TestRéemploiR422_18TermeVeille:
+  cas champ d'application RéemploiR422_18
+
+champ d'application TestRéemploiR422_18TermeVeille:
+  # Cas d'essai synthétique (Article R422-18) : Terme antérieur : non applicable.
+  définition cas.date_d_application égal à |2007-01-01|
+  définition cas.recrutement égal à RecrutementÀDuréeDéterminéeAvecTerme contenu |2027-02-28|
+  définition cas.date_à_laquelle_prétendre_au_bénéfice_d_un_réemploi égal à DateDeRéemploiConnue contenu |2027-03-01|
+  assertion (cas.date_de_fin_de_la_période_de_réemploi = (Absent))
+  assertion (cas.applicabilité_des_dispositions_de_l_article_R422_17 = (DispositionsR422_17NonApplicablesÀDuréeDéterminée))
+
+#[test]
+déclaration champ d'application TestRéemploiR422_18TypeInconnu:
+  cas champ d'application RéemploiR422_18
+
+champ d'application TestRéemploiR422_18TypeInconnu:
+  # Cas d'essai synthétique (Article R422-18) : Type non reçu : cause nommée, avant terme et date.
+  définition cas.date_d_application égal à |2007-01-01|
+  définition cas.recrutement égal à RecrutementTypeInconnu
+  définition cas.date_à_laquelle_prétendre_au_bénéfice_d_un_réemploi égal à DateDeRéemploiInconnue
+  assertion (cas.date_de_fin_de_la_période_de_réemploi = (Absent))
+  assertion (cas.applicabilité_des_dispositions_de_l_article_R422_17 = (ApplicabilitéR422_17TypeDeRecrutementInconnu))
+
+#[test]
+déclaration champ d'application TestRéemploiR422_18TermeInconnu:
+  cas champ d'application RéemploiR422_18
+
+champ d'application TestRéemploiR422_18TermeInconnu:
+  # Cas d'essai synthétique (Article R422-18) : Déterminée à terme inconnu : cette cause l'emporte sur la date inconnue.
+  définition cas.date_d_application égal à |2007-01-01|
+  définition cas.recrutement égal à RecrutementÀDuréeDéterminéeTermeInconnu
+  définition cas.date_à_laquelle_prétendre_au_bénéfice_d_un_réemploi égal à DateDeRéemploiInconnue
+  assertion (cas.date_de_fin_de_la_période_de_réemploi = (Absent))
+  assertion (cas.applicabilité_des_dispositions_de_l_article_R422_17 = (ApplicabilitéR422_17TermeInconnu))
+
+#[test]
+déclaration champ d'application TestRéemploiR422_18DateDeRéemploiInconnue:
+  cas champ d'application RéemploiR422_18
+
+champ d'application TestRéemploiR422_18DateDeRéemploiInconnue:
+  # Cas d'essai synthétique (Article R422-18) : Terme connu mais date non reçue : applicabilité inconnue pour cette cause.
+  définition cas.date_d_application égal à |2007-01-01|
+  définition cas.recrutement égal à RecrutementÀDuréeDéterminéeAvecTerme contenu |2028-01-01|
+  définition cas.date_à_laquelle_prétendre_au_bénéfice_d_un_réemploi égal à DateDeRéemploiInconnue
+  assertion (cas.date_de_fin_de_la_période_de_réemploi = (Absent))
+  assertion (cas.applicabilité_des_dispositions_de_l_article_R422_17 = (ApplicabilitéR422_17DateDeRéemploiInconnue))
+
+```
+
+Les tests suivants viennent d'un second agent, qui n'avait que le texte et l'interface.
+
+```catala
+#[test]
+déclaration champ d'application TestRéemploiR422_18AveugleDureeIndeterminee:
+  cas champ d'application RéemploiR422_18
+
+champ d'application TestRéemploiR422_18AveugleDureeIndeterminee:
+  # Cas d'essai synthétique (Article R422-18) : Recrutement à durée indéterminée : dispositions applicables, quelle que soit la date de réemploi ; aucune fin de période.
+  définition cas.date_d_application égal à |2007-01-01|
+  définition cas.recrutement égal à RecrutementÀDuréeIndéterminée
+  définition cas.date_à_laquelle_prétendre_au_bénéfice_d_un_réemploi égal à DateDeRéemploiInconnue
+  assertion (cas.applicabilité_des_dispositions_de_l_article_R422_17 = (DispositionsR422_17ApplicablesÀDuréeIndéterminée))
+  assertion (cas.date_de_fin_de_la_période_de_réemploi = (Absent))
+
+#[test]
+déclaration champ d'application TestRéemploiR422_18AveugleDureeIndetermineeDateConnue:
+  cas champ d'application RéemploiR422_18
+
+champ d'application TestRéemploiR422_18AveugleDureeIndetermineeDateConnue:
+  # Cas d'essai synthétique (Article R422-18) : Recrutement à durée indéterminée avec une date de réemploi connue : la date n'est pas utilisée, même résultat.
+  définition cas.date_d_application égal à |2007-01-01|
+  définition cas.recrutement égal à RecrutementÀDuréeIndéterminée
+  définition cas.date_à_laquelle_prétendre_au_bénéfice_d_un_réemploi égal à DateDeRéemploiConnue contenu |2027-03-01|
+  assertion (cas.applicabilité_des_dispositions_de_l_article_R422_17 = (DispositionsR422_17ApplicablesÀDuréeIndéterminée))
+  assertion (cas.date_de_fin_de_la_période_de_réemploi = (Absent))
+
+#[test]
+déclaration champ d'application TestRéemploiR422_18AveugleTermePosterieurDUnJour:
+  cas champ d'application RéemploiR422_18
+
+champ d'application TestRéemploiR422_18AveugleTermePosterieurDUnJour:
+  # Cas d'essai synthétique (Article R422-18) : Cas d'essai synthétique : terme au 2027-03-02, réemploi au 2027-03-01 : terme strictement postérieur, dispositions applicables, fin de période égale au terme.
+  définition cas.date_d_application égal à |2007-01-01|
+  définition cas.recrutement égal à RecrutementÀDuréeDéterminéeAvecTerme contenu |2027-03-02|
+  définition cas.date_à_laquelle_prétendre_au_bénéfice_d_un_réemploi égal à DateDeRéemploiConnue contenu |2027-03-01|
+  assertion (cas.applicabilité_des_dispositions_de_l_article_R422_17 = (DispositionsR422_17ApplicablesÀDuréeDéterminée))
+  assertion (cas.date_de_fin_de_la_période_de_réemploi = (Présent contenu |2027-03-02|))
+
+#[test]
+déclaration champ d'application TestRéemploiR422_18AveugleTermeEgalALaDate:
+  cas champ d'application RéemploiR422_18
+
+champ d'application TestRéemploiR422_18AveugleTermeEgalALaDate:
+  # Cas d'essai synthétique (Article R422-18) : Cas d'essai synthétique : terme et réemploi au 2027-03-01 : terme non postérieur (borne), dispositions non applicables.
+  définition cas.date_d_application égal à |2007-01-01|
+  définition cas.recrutement égal à RecrutementÀDuréeDéterminéeAvecTerme contenu |2027-03-01|
+  définition cas.date_à_laquelle_prétendre_au_bénéfice_d_un_réemploi égal à DateDeRéemploiConnue contenu |2027-03-01|
+  assertion (cas.applicabilité_des_dispositions_de_l_article_R422_17 = (DispositionsR422_17NonApplicablesÀDuréeDéterminée))
+  assertion (cas.date_de_fin_de_la_période_de_réemploi = (Absent))
+
+#[test]
+déclaration champ d'application TestRéemploiR422_18AveugleTermeAnterieurDUnJour:
+  cas champ d'application RéemploiR422_18
+
+champ d'application TestRéemploiR422_18AveugleTermeAnterieurDUnJour:
+  # Cas d'essai synthétique (Article R422-18) : Cas d'essai synthétique : terme au 2027-02-28, réemploi au 2027-03-01 : dispositions non applicables.
+  définition cas.date_d_application égal à |2007-01-01|
+  définition cas.recrutement égal à RecrutementÀDuréeDéterminéeAvecTerme contenu |2027-02-28|
+  définition cas.date_à_laquelle_prétendre_au_bénéfice_d_un_réemploi égal à DateDeRéemploiConnue contenu |2027-03-01|
+  assertion (cas.applicabilité_des_dispositions_de_l_article_R422_17 = (DispositionsR422_17NonApplicablesÀDuréeDéterminée))
+  assertion (cas.date_de_fin_de_la_période_de_réemploi = (Absent))
+
+#[test]
+déclaration champ d'application TestRéemploiR422_18AveugleTypeInconnuPrioritaire:
+  cas champ d'application RéemploiR422_18
+
+champ d'application TestRéemploiR422_18AveugleTypeInconnuPrioritaire:
+  # Cas d'essai synthétique (Article R422-18) : Type de recrutement non reçu : la donnée manquante l'emporte, même si la date de réemploi est inconnue.
+  définition cas.date_d_application égal à |2007-01-01|
+  définition cas.recrutement égal à RecrutementTypeInconnu
+  définition cas.date_à_laquelle_prétendre_au_bénéfice_d_un_réemploi égal à DateDeRéemploiInconnue
+  assertion (cas.applicabilité_des_dispositions_de_l_article_R422_17 = (ApplicabilitéR422_17TypeDeRecrutementInconnu))
+  assertion (cas.date_de_fin_de_la_période_de_réemploi = (Absent))
+
+#[test]
+déclaration champ d'application TestRéemploiR422_18AveugleTypeInconnuAvecDateConnue:
+  cas champ d'application RéemploiR422_18
+
+champ d'application TestRéemploiR422_18AveugleTypeInconnuAvecDateConnue:
+  # Cas d'essai synthétique (Article R422-18) : Type de recrutement non reçu, date connue : à qualifier, pas de conclusion sur l'applicabilité.
+  définition cas.date_d_application égal à |2007-01-01|
+  définition cas.recrutement égal à RecrutementTypeInconnu
+  définition cas.date_à_laquelle_prétendre_au_bénéfice_d_un_réemploi égal à DateDeRéemploiConnue contenu |2027-03-01|
+  assertion (cas.applicabilité_des_dispositions_de_l_article_R422_17 = (ApplicabilitéR422_17TypeDeRecrutementInconnu))
+  assertion (cas.date_de_fin_de_la_période_de_réemploi = (Absent))
+
+#[test]
+déclaration champ d'application TestRéemploiR422_18AveugleTermeInconnuPrioritaire:
+  cas champ d'application RéemploiR422_18
+
+champ d'application TestRéemploiR422_18AveugleTermeInconnuPrioritaire:
+  # Cas d'essai synthétique (Article R422-18) : Durée déterminée, terme non reçu : l'état terme inconnu l'emporte sur une date de réemploi inconnue.
+  définition cas.date_d_application égal à |2007-01-01|
+  définition cas.recrutement égal à RecrutementÀDuréeDéterminéeTermeInconnu
+  définition cas.date_à_laquelle_prétendre_au_bénéfice_d_un_réemploi égal à DateDeRéemploiInconnue
+  assertion (cas.applicabilité_des_dispositions_de_l_article_R422_17 = (ApplicabilitéR422_17TermeInconnu))
+  assertion (cas.date_de_fin_de_la_période_de_réemploi = (Absent))
+
+#[test]
+déclaration champ d'application TestRéemploiR422_18AveugleDateReemploiInconnueTermeConnu:
+  cas champ d'application RéemploiR422_18
+
+champ d'application TestRéemploiR422_18AveugleDateReemploiInconnueTermeConnu:
+  # Cas d'essai synthétique (Article R422-18) : Terme connu au 2027-03-02, date de réemploi non reçue : à qualifier.
+  définition cas.date_d_application égal à |2007-01-01|
+  définition cas.recrutement égal à RecrutementÀDuréeDéterminéeAvecTerme contenu |2027-03-02|
+  définition cas.date_à_laquelle_prétendre_au_bénéfice_d_un_réemploi égal à DateDeRéemploiInconnue
+  assertion (cas.applicabilité_des_dispositions_de_l_article_R422_17 = (ApplicabilitéR422_17DateDeRéemploiInconnue))
+  assertion (cas.date_de_fin_de_la_période_de_réemploi = (Absent))
+
+```

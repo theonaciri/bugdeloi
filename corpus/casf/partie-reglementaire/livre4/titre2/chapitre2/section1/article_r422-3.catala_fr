@@ -1,0 +1,546 @@
+#### Article R422-3|LEGIARTI000006907605
+
+L'assistant maternel est recruté par contrat écrit. Le contrat fixe la date à laquelle le recrutement prend effet. Il définit notamment les conditions d'emploi et l'organisation du temps de travail et indique les droits et obligations de l'intéressé. Si le contrat de travail est à durée déterminée, il précise la date à laquelle il prend fin.
+
+Interface `ActionSocialeR422_3@v1`. Version applicable à compter du 2007-01-01, sans date de fin connue.
+
+```catala
+déclaration énumération ActionSocialeR422_3Mention:
+  -- Présente
+  -- Absente
+  -- MentionNonQualifiée
+
+déclaration énumération ActionSocialeR422_3NatureDuContrat:
+  -- ContratÀDuréeDéterminée
+  -- ContratÀDuréeIndéterminée
+  -- NatureNonQualifiée
+
+déclaration énumération ActionSocialeR422_3Issue:
+  -- ContratConforme
+  -- ContratIncomplet
+  -- IssueNonQualifiée
+
+déclaration champ d'application ActionSocialeR422_3:
+  entrée date_d_application contenu date
+  entrée contrat_écrit contenu ActionSocialeR422_3Mention
+  entrée date_de_prise_d_effet contenu ActionSocialeR422_3Mention
+  entrée conditions_d_emploi_et_organisation_du_temps_de_travail contenu ActionSocialeR422_3Mention
+  entrée droits_et_obligations_indiqués contenu ActionSocialeR422_3Mention
+  entrée nature_du_contrat contenu ActionSocialeR422_3NatureDuContrat
+  entrée date_de_fin_indiquée_pour_le_cdd contenu ActionSocialeR422_3Mention
+  résultat issue_au_regard_de_l_article contenu ActionSocialeR422_3Issue
+  interne mention_requise_absente contenu booléen
+  interne mention_requise_non_qualifiée contenu booléen
+
+champ d'application ActionSocialeR422_3:
+  # Article R422-3, LEGIARTI000006907605 : début de validité de la version.
+  assertion date_d_application >= |2007-01-01|
+
+  # Article R422-3, A1.1, A1.2, A1.3, A1.4 : Une mention requise absente rend le contrat incomplet : contrat écrit, date d'effet, conditions d'emploi et organisation du temps de travail, droits et obligations, et date de fin seulement si le contrat est à durée déterminée.
+  définition mention_requise_absente égal à
+    (selon contrat_écrit sous forme
+    -- Absente : vrai
+    -- n'importe quel : faux) ou (selon date_de_prise_d_effet sous forme
+    -- Absente : vrai
+    -- n'importe quel : faux) ou (selon conditions_d_emploi_et_organisation_du_temps_de_travail sous forme
+    -- Absente : vrai
+    -- n'importe quel : faux) ou (selon droits_et_obligations_indiqués sous forme
+    -- Absente : vrai
+    -- n'importe quel : faux) ou ((selon nature_du_contrat sous forme
+    -- ContratÀDuréeDéterminée : vrai
+    -- n'importe quel : faux) et (selon date_de_fin_indiquée_pour_le_cdd sous forme
+    -- Absente : vrai
+    -- n'importe quel : faux))
+
+  # Article R422-3, A1.1, A1.2, A1.3, A1.4 : Sans absence établie, une mention requise non qualifiée laisse l'issue non qualifiée ; une nature de contrat non qualifiée ne bloque que si la date de fin n'est pas présente, car présente elle satisfait l'exigence du CDD et est sans objet en CDI, d'où une …
+  définition mention_requise_non_qualifiée égal à
+    (selon contrat_écrit sous forme
+    -- MentionNonQualifiée : vrai
+    -- n'importe quel : faux) ou (selon date_de_prise_d_effet sous forme
+    -- MentionNonQualifiée : vrai
+    -- n'importe quel : faux) ou (selon conditions_d_emploi_et_organisation_du_temps_de_travail sous forme
+    -- MentionNonQualifiée : vrai
+    -- n'importe quel : faux) ou (selon droits_et_obligations_indiqués sous forme
+    -- MentionNonQualifiée : vrai
+    -- n'importe quel : faux) ou ((selon nature_du_contrat sous forme
+    -- NatureNonQualifiée : vrai
+    -- n'importe quel : faux) et (selon date_de_fin_indiquée_pour_le_cdd sous forme
+    -- Présente : faux
+    -- n'importe quel : vrai)) ou ((selon nature_du_contrat sous forme
+    -- ContratÀDuréeDéterminée : vrai
+    -- n'importe quel : faux) et (selon date_de_fin_indiquée_pour_le_cdd sous forme
+    -- MentionNonQualifiée : vrai
+    -- n'importe quel : faux))
+
+  # Article R422-3, A1.1, A1.2, A1.3, A1.4 : Absence établie d'abord : contrat incomplet ; sinon mention ou nature non qualifiée : issue non qualifiée ; sinon toutes les mentions exigées sont présentes et le contrat est conforme au regard de l'article, la date d'application étant sans effet sur ces …
+  définition issue_au_regard_de_l_article égal à
+    si mention_requise_absente alors ContratIncomplet sinon si mention_requise_non_qualifiée alors IssueNonQualifiée sinon ContratConforme
+```
+
+```catala
+#[test]
+déclaration champ d'application TestActionSocialeR422_3CDIConformeSansDateDeFin:
+  cas champ d'application ActionSocialeR422_3
+
+champ d'application TestActionSocialeR422_3CDIConformeSansDateDeFin:
+  # Cas d'essai synthétique (Article R422-3) : Contrat écrit avec toutes les mentions requises en durée indéterminée : la date de fin n'est exigée que pour un CDD, contrat conforme.
+  définition cas.date_d_application égal à |2007-01-01|
+  définition cas.contrat_écrit égal à Présente
+  définition cas.date_de_prise_d_effet égal à Présente
+  définition cas.conditions_d_emploi_et_organisation_du_temps_de_travail égal à Présente
+  définition cas.droits_et_obligations_indiqués égal à Présente
+  définition cas.nature_du_contrat égal à ContratÀDuréeIndéterminée
+  définition cas.date_de_fin_indiquée_pour_le_cdd égal à Absente
+  assertion (cas.issue_au_regard_de_l_article = (ContratConforme))
+
+#[test]
+déclaration champ d'application TestActionSocialeR422_3CDDConformeComplet:
+  cas champ d'application ActionSocialeR422_3
+
+champ d'application TestActionSocialeR422_3CDDConformeComplet:
+  # Cas d'essai synthétique (Article R422-3) : CDD écrit comportant aussi la date de fin : toutes les mentions exigées sont présentes, contrat conforme.
+  définition cas.date_d_application égal à |2007-01-01|
+  définition cas.contrat_écrit égal à Présente
+  définition cas.date_de_prise_d_effet égal à Présente
+  définition cas.conditions_d_emploi_et_organisation_du_temps_de_travail égal à Présente
+  définition cas.droits_et_obligations_indiqués égal à Présente
+  définition cas.nature_du_contrat égal à ContratÀDuréeDéterminée
+  définition cas.date_de_fin_indiquée_pour_le_cdd égal à Présente
+  assertion (cas.issue_au_regard_de_l_article = (ContratConforme))
+
+#[test]
+déclaration champ d'application TestActionSocialeR422_3PasDeContratÉcrit:
+  cas champ d'application ActionSocialeR422_3
+
+champ d'application TestActionSocialeR422_3PasDeContratÉcrit:
+  # Cas d'essai synthétique (Article R422-3) : Recrutement sans contrat écrit : la première exigence de l'article manque, contrat incomplet.
+  définition cas.date_d_application égal à |2007-01-01|
+  définition cas.contrat_écrit égal à Absente
+  définition cas.date_de_prise_d_effet égal à Présente
+  définition cas.conditions_d_emploi_et_organisation_du_temps_de_travail égal à Présente
+  définition cas.droits_et_obligations_indiqués égal à Présente
+  définition cas.nature_du_contrat égal à ContratÀDuréeIndéterminée
+  définition cas.date_de_fin_indiquée_pour_le_cdd égal à Absente
+  assertion (cas.issue_au_regard_de_l_article = (ContratIncomplet))
+
+#[test]
+déclaration champ d'application TestActionSocialeR422_3SansDateDEffet:
+  cas champ d'application ActionSocialeR422_3
+
+champ d'application TestActionSocialeR422_3SansDateDEffet:
+  # Cas d'essai synthétique (Article R422-3) : Contrat écrit sans date de prise d'effet du recrutement : mention requise absente, contrat incomplet.
+  définition cas.date_d_application égal à |2007-01-01|
+  définition cas.contrat_écrit égal à Présente
+  définition cas.date_de_prise_d_effet égal à Absente
+  définition cas.conditions_d_emploi_et_organisation_du_temps_de_travail égal à Présente
+  définition cas.droits_et_obligations_indiqués égal à Présente
+  définition cas.nature_du_contrat égal à ContratÀDuréeIndéterminée
+  définition cas.date_de_fin_indiquée_pour_le_cdd égal à Absente
+  assertion (cas.issue_au_regard_de_l_article = (ContratIncomplet))
+
+#[test]
+déclaration champ d'application TestActionSocialeR422_3SansConditionsDEmploi:
+  cas champ d'application ActionSocialeR422_3
+
+champ d'application TestActionSocialeR422_3SansConditionsDEmploi:
+  # Cas d'essai synthétique (Article R422-3) : Conditions d'emploi et organisation du temps de travail non définies : mention requise absente, contrat incomplet.
+  définition cas.date_d_application égal à |2007-01-01|
+  définition cas.contrat_écrit égal à Présente
+  définition cas.date_de_prise_d_effet égal à Présente
+  définition cas.conditions_d_emploi_et_organisation_du_temps_de_travail égal à Absente
+  définition cas.droits_et_obligations_indiqués égal à Présente
+  définition cas.nature_du_contrat égal à ContratÀDuréeIndéterminée
+  définition cas.date_de_fin_indiquée_pour_le_cdd égal à Absente
+  assertion (cas.issue_au_regard_de_l_article = (ContratIncomplet))
+
+#[test]
+déclaration champ d'application TestActionSocialeR422_3SansDroitsEtObligations:
+  cas champ d'application ActionSocialeR422_3
+
+champ d'application TestActionSocialeR422_3SansDroitsEtObligations:
+  # Cas d'essai synthétique (Article R422-3) : Droits et obligations de l'intéressé non indiqués : mention requise absente, contrat incomplet.
+  définition cas.date_d_application égal à |2007-01-01|
+  définition cas.contrat_écrit égal à Présente
+  définition cas.date_de_prise_d_effet égal à Présente
+  définition cas.conditions_d_emploi_et_organisation_du_temps_de_travail égal à Présente
+  définition cas.droits_et_obligations_indiqués égal à Absente
+  définition cas.nature_du_contrat égal à ContratÀDuréeIndéterminée
+  définition cas.date_de_fin_indiquée_pour_le_cdd égal à Absente
+  assertion (cas.issue_au_regard_de_l_article = (ContratIncomplet))
+
+#[test]
+déclaration champ d'application TestActionSocialeR422_3CDDSansDateDeFin:
+  cas champ d'application ActionSocialeR422_3
+
+champ d'application TestActionSocialeR422_3CDDSansDateDeFin:
+  # Cas d'essai synthétique (Article R422-3) : CDD ne précisant pas la date à laquelle il prend fin : mention conditionnelle absente, contrat incomplet.
+  définition cas.date_d_application égal à |2007-01-01|
+  définition cas.contrat_écrit égal à Présente
+  définition cas.date_de_prise_d_effet égal à Présente
+  définition cas.conditions_d_emploi_et_organisation_du_temps_de_travail égal à Présente
+  définition cas.droits_et_obligations_indiqués égal à Présente
+  définition cas.nature_du_contrat égal à ContratÀDuréeDéterminée
+  définition cas.date_de_fin_indiquée_pour_le_cdd égal à Absente
+  assertion (cas.issue_au_regard_de_l_article = (ContratIncomplet))
+
+#[test]
+déclaration champ d'application TestActionSocialeR422_3CDDDateDeFinNonQualifiée:
+  cas champ d'application ActionSocialeR422_3
+
+champ d'application TestActionSocialeR422_3CDDDateDeFinNonQualifiée:
+  # Cas d'essai synthétique (Article R422-3) : CDD dont on ne sait pas si la date de fin est précisée : issue non qualifiée, jamais conforme par défaut.
+  définition cas.date_d_application égal à |2007-01-01|
+  définition cas.contrat_écrit égal à Présente
+  définition cas.date_de_prise_d_effet égal à Présente
+  définition cas.conditions_d_emploi_et_organisation_du_temps_de_travail égal à Présente
+  définition cas.droits_et_obligations_indiqués égal à Présente
+  définition cas.nature_du_contrat égal à ContratÀDuréeDéterminée
+  définition cas.date_de_fin_indiquée_pour_le_cdd égal à MentionNonQualifiée
+  assertion (cas.issue_au_regard_de_l_article = (IssueNonQualifiée))
+
+#[test]
+déclaration champ d'application TestActionSocialeR422_3MentionDeBaseNonQualifiée:
+  cas champ d'application ActionSocialeR422_3
+
+champ d'application TestActionSocialeR422_3MentionDeBaseNonQualifiée:
+  # Cas d'essai synthétique (Article R422-3) : On ne sait pas si les droits et obligations sont indiqués, sans absence établie : issue non qualifiée.
+  définition cas.date_d_application égal à |2007-01-01|
+  définition cas.contrat_écrit égal à Présente
+  définition cas.date_de_prise_d_effet égal à Présente
+  définition cas.conditions_d_emploi_et_organisation_du_temps_de_travail égal à Présente
+  définition cas.droits_et_obligations_indiqués égal à MentionNonQualifiée
+  définition cas.nature_du_contrat égal à ContratÀDuréeIndéterminée
+  définition cas.date_de_fin_indiquée_pour_le_cdd égal à Absente
+  assertion (cas.issue_au_regard_de_l_article = (IssueNonQualifiée))
+
+#[test]
+déclaration champ d'application TestActionSocialeR422_3NatureNonQualifiéeSansFin:
+  cas champ d'application ActionSocialeR422_3
+
+champ d'application TestActionSocialeR422_3NatureNonQualifiéeSansFin:
+  # Cas d'essai synthétique (Article R422-3) : Nature du contrat non qualifiée et pas de date de fin : si c'est un CDD il est incomplet, si c'est un CDI il est conforme, donc issue non qualifiée.
+  définition cas.date_d_application égal à |2007-01-01|
+  définition cas.contrat_écrit égal à Présente
+  définition cas.date_de_prise_d_effet égal à Présente
+  définition cas.conditions_d_emploi_et_organisation_du_temps_de_travail égal à Présente
+  définition cas.droits_et_obligations_indiqués égal à Présente
+  définition cas.nature_du_contrat égal à NatureNonQualifiée
+  définition cas.date_de_fin_indiquée_pour_le_cdd égal à Absente
+  assertion (cas.issue_au_regard_de_l_article = (IssueNonQualifiée))
+
+#[test]
+déclaration champ d'application TestActionSocialeR422_3AbsenceÉtablieNatureInconnue:
+  cas champ d'application ActionSocialeR422_3
+
+champ d'application TestActionSocialeR422_3AbsenceÉtablieNatureInconnue:
+  # Cas d'essai synthétique (Article R422-3) : Pas de contrat écrit et nature non qualifiée : l'absence établie décide, contrat incomplet.
+  définition cas.date_d_application égal à |2007-01-01|
+  définition cas.contrat_écrit égal à Absente
+  définition cas.date_de_prise_d_effet égal à Présente
+  définition cas.conditions_d_emploi_et_organisation_du_temps_de_travail égal à Présente
+  définition cas.droits_et_obligations_indiqués égal à Présente
+  définition cas.nature_du_contrat égal à NatureNonQualifiée
+  définition cas.date_de_fin_indiquée_pour_le_cdd égal à MentionNonQualifiée
+  assertion (cas.issue_au_regard_de_l_article = (ContratIncomplet))
+
+#[test]
+déclaration champ d'application TestActionSocialeR422_3CDIFinNonQualifiéeSansObjet:
+  cas champ d'application ActionSocialeR422_3
+
+champ d'application TestActionSocialeR422_3CDIFinNonQualifiéeSansObjet:
+  # Cas d'essai synthétique (Article R422-3) : CDI complet, date de fin non qualifiée : cette mention est sans objet hors CDD, contrat conforme.
+  définition cas.date_d_application égal à |2007-01-01|
+  définition cas.contrat_écrit égal à Présente
+  définition cas.date_de_prise_d_effet égal à Présente
+  définition cas.conditions_d_emploi_et_organisation_du_temps_de_travail égal à Présente
+  définition cas.droits_et_obligations_indiqués égal à Présente
+  définition cas.nature_du_contrat égal à ContratÀDuréeIndéterminée
+  définition cas.date_de_fin_indiquée_pour_le_cdd égal à MentionNonQualifiée
+  assertion (cas.issue_au_regard_de_l_article = (ContratConforme))
+
+#[test]
+déclaration champ d'application TestActionSocialeR422_3CDICompletSansDateDeFin:
+  cas champ d'application ActionSocialeR422_3
+
+champ d'application TestActionSocialeR422_3CDICompletSansDateDeFin:
+  # Cas d'essai synthétique (Article R422-3) : Toutes les mentions requises présentes en durée indéterminée ; la date de fin n'est exigée que pour un CDD, son absence ne rend pas un CDI incomplet.
+  définition cas.date_d_application égal à |2007-01-01|
+  définition cas.contrat_écrit égal à Présente
+  définition cas.date_de_prise_d_effet égal à Présente
+  définition cas.conditions_d_emploi_et_organisation_du_temps_de_travail égal à Présente
+  définition cas.droits_et_obligations_indiqués égal à Présente
+  définition cas.nature_du_contrat égal à ContratÀDuréeIndéterminée
+  définition cas.date_de_fin_indiquée_pour_le_cdd égal à Absente
+  assertion (cas.issue_au_regard_de_l_article = (ContratConforme))
+
+#[test]
+déclaration champ d'application TestActionSocialeR422_3CDDCompletAvecDateDeFin:
+  cas champ d'application ActionSocialeR422_3
+
+champ d'application TestActionSocialeR422_3CDDCompletAvecDateDeFin:
+  # Cas d'essai synthétique (Article R422-3) : CDD avec toutes les mentions dont la date de fin exigée : contrat conforme.
+  définition cas.date_d_application égal à |2007-01-01|
+  définition cas.contrat_écrit égal à Présente
+  définition cas.date_de_prise_d_effet égal à Présente
+  définition cas.conditions_d_emploi_et_organisation_du_temps_de_travail égal à Présente
+  définition cas.droits_et_obligations_indiqués égal à Présente
+  définition cas.nature_du_contrat égal à ContratÀDuréeDéterminée
+  définition cas.date_de_fin_indiquée_pour_le_cdd égal à Présente
+  assertion (cas.issue_au_regard_de_l_article = (ContratConforme))
+
+#[test]
+déclaration champ d'application TestActionSocialeR422_3ContratNonÉcrit:
+  cas champ d'application ActionSocialeR422_3
+
+champ d'application TestActionSocialeR422_3ContratNonÉcrit:
+  # Cas d'essai synthétique (Article R422-3) : Le recrutement par contrat écrit est exigé ; absent, le contrat est incomplet même si tout le reste est présent.
+  définition cas.date_d_application égal à |2007-01-01|
+  définition cas.contrat_écrit égal à Absente
+  définition cas.date_de_prise_d_effet égal à Présente
+  définition cas.conditions_d_emploi_et_organisation_du_temps_de_travail égal à Présente
+  définition cas.droits_et_obligations_indiqués égal à Présente
+  définition cas.nature_du_contrat égal à ContratÀDuréeIndéterminée
+  définition cas.date_de_fin_indiquée_pour_le_cdd égal à Absente
+  assertion (cas.issue_au_regard_de_l_article = (ContratIncomplet))
+
+#[test]
+déclaration champ d'application TestActionSocialeR422_3DateDePriseDEffetAbsente:
+  cas champ d'application ActionSocialeR422_3
+
+champ d'application TestActionSocialeR422_3DateDePriseDEffetAbsente:
+  # Cas d'essai synthétique (Article R422-3) : Le contrat fixe la date de prise d'effet ; absente, le contrat est incomplet.
+  définition cas.date_d_application égal à |2007-01-01|
+  définition cas.contrat_écrit égal à Présente
+  définition cas.date_de_prise_d_effet égal à Absente
+  définition cas.conditions_d_emploi_et_organisation_du_temps_de_travail égal à Présente
+  définition cas.droits_et_obligations_indiqués égal à Présente
+  définition cas.nature_du_contrat égal à ContratÀDuréeIndéterminée
+  définition cas.date_de_fin_indiquée_pour_le_cdd égal à Absente
+  assertion (cas.issue_au_regard_de_l_article = (ContratIncomplet))
+
+#[test]
+déclaration champ d'application TestActionSocialeR422_3ConditionsDEmploiAbsentes:
+  cas champ d'application ActionSocialeR422_3
+
+champ d'application TestActionSocialeR422_3ConditionsDEmploiAbsentes:
+  # Cas d'essai synthétique (Article R422-3) : Conditions d'emploi et organisation du temps de travail définies par le contrat ; absentes, contrat incomplet.
+  définition cas.date_d_application égal à |2007-01-01|
+  définition cas.contrat_écrit égal à Présente
+  définition cas.date_de_prise_d_effet égal à Présente
+  définition cas.conditions_d_emploi_et_organisation_du_temps_de_travail égal à Absente
+  définition cas.droits_et_obligations_indiqués égal à Présente
+  définition cas.nature_du_contrat égal à ContratÀDuréeIndéterminée
+  définition cas.date_de_fin_indiquée_pour_le_cdd égal à Absente
+  assertion (cas.issue_au_regard_de_l_article = (ContratIncomplet))
+
+#[test]
+déclaration champ d'application TestActionSocialeR422_3DroitsEtObligationsAbsents:
+  cas champ d'application ActionSocialeR422_3
+
+champ d'application TestActionSocialeR422_3DroitsEtObligationsAbsents:
+  # Cas d'essai synthétique (Article R422-3) : Droits et obligations indiqués par le contrat ; absents, contrat incomplet.
+  définition cas.date_d_application égal à |2007-01-01|
+  définition cas.contrat_écrit égal à Présente
+  définition cas.date_de_prise_d_effet égal à Présente
+  définition cas.conditions_d_emploi_et_organisation_du_temps_de_travail égal à Présente
+  définition cas.droits_et_obligations_indiqués égal à Absente
+  définition cas.nature_du_contrat égal à ContratÀDuréeIndéterminée
+  définition cas.date_de_fin_indiquée_pour_le_cdd égal à Absente
+  assertion (cas.issue_au_regard_de_l_article = (ContratIncomplet))
+
+#[test]
+déclaration champ d'application TestActionSocialeR422_3MentionNonQualifiéeSeule:
+  cas champ d'application ActionSocialeR422_3
+
+champ d'application TestActionSocialeR422_3MentionNonQualifiéeSeule:
+  # Cas d'essai synthétique (Article R422-3) : Une mention requise non qualifiée ne vaut ni présente ni absente : issue non qualifiée, jamais conforme.
+  définition cas.date_d_application égal à |2007-01-01|
+  définition cas.contrat_écrit égal à Présente
+  définition cas.date_de_prise_d_effet égal à Présente
+  définition cas.conditions_d_emploi_et_organisation_du_temps_de_travail égal à Présente
+  définition cas.droits_et_obligations_indiqués égal à MentionNonQualifiée
+  définition cas.nature_du_contrat égal à ContratÀDuréeIndéterminée
+  définition cas.date_de_fin_indiquée_pour_le_cdd égal à Absente
+  assertion (cas.issue_au_regard_de_l_article = (IssueNonQualifiée))
+
+#[test]
+déclaration champ d'application TestActionSocialeR422_3AbsenceÉtablieMalgréIncertitude:
+  cas champ d'application ActionSocialeR422_3
+
+champ d'application TestActionSocialeR422_3AbsenceÉtablieMalgréIncertitude:
+  # Cas d'essai synthétique (Article R422-3) : Une mention absente établie décide l'incomplétude même si une autre mention est non qualifiée.
+  définition cas.date_d_application égal à |2007-01-01|
+  définition cas.contrat_écrit égal à Absente
+  définition cas.date_de_prise_d_effet égal à Présente
+  définition cas.conditions_d_emploi_et_organisation_du_temps_de_travail égal à Présente
+  définition cas.droits_et_obligations_indiqués égal à MentionNonQualifiée
+  définition cas.nature_du_contrat égal à ContratÀDuréeIndéterminée
+  définition cas.date_de_fin_indiquée_pour_le_cdd égal à Absente
+  assertion (cas.issue_au_regard_de_l_article = (ContratIncomplet))
+
+#[test]
+déclaration champ d'application TestActionSocialeR422_3NatureInconnueDateDeFinAbsente:
+  cas champ d'application ActionSocialeR422_3
+
+champ d'application TestActionSocialeR422_3NatureInconnueDateDeFinAbsente:
+  # Cas d'essai synthétique (Article R422-3) : Nature non qualifiée et pas de date de fin : incomplet si CDD, conforme si CDI, donc issue non qualifiée.
+  définition cas.date_d_application égal à |2007-01-01|
+  définition cas.contrat_écrit égal à Présente
+  définition cas.date_de_prise_d_effet égal à Présente
+  définition cas.conditions_d_emploi_et_organisation_du_temps_de_travail égal à Présente
+  définition cas.droits_et_obligations_indiqués égal à Présente
+  définition cas.nature_du_contrat égal à NatureNonQualifiée
+  définition cas.date_de_fin_indiquée_pour_le_cdd égal à Absente
+  assertion (cas.issue_au_regard_de_l_article = (IssueNonQualifiée))
+
+#[test]
+déclaration champ d'application TestActionSocialeR422_3NatureInconnueDateDeFinPrésente:
+  cas champ d'application ActionSocialeR422_3
+
+champ d'application TestActionSocialeR422_3NatureInconnueDateDeFinPrésente:
+  # Cas d'essai synthétique (Article R422-3) : Nature non qualifiée mais date de fin présente et toutes mentions présentes : conforme dans les deux natures, réponse certaine.
+  définition cas.date_d_application égal à |2007-01-01|
+  définition cas.contrat_écrit égal à Présente
+  définition cas.date_de_prise_d_effet égal à Présente
+  définition cas.conditions_d_emploi_et_organisation_du_temps_de_travail égal à Présente
+  définition cas.droits_et_obligations_indiqués égal à Présente
+  définition cas.nature_du_contrat égal à NatureNonQualifiée
+  définition cas.date_de_fin_indiquée_pour_le_cdd égal à Présente
+  assertion (cas.issue_au_regard_de_l_article = (ContratConforme))
+
+#[test]
+déclaration champ d'application TestActionSocialeR422_3CDIDateDeFinNonQualifiéeSansObjet:
+  cas champ d'application ActionSocialeR422_3
+
+champ d'application TestActionSocialeR422_3CDIDateDeFinNonQualifiéeSansObjet:
+  # Cas d'essai synthétique (Article R422-3) : Pour un CDI la date de fin est sans objet : sa non-qualification ne bloque pas la conformité.
+  définition cas.date_d_application égal à |2007-01-01|
+  définition cas.contrat_écrit égal à Présente
+  définition cas.date_de_prise_d_effet égal à Présente
+  définition cas.conditions_d_emploi_et_organisation_du_temps_de_travail égal à Présente
+  définition cas.droits_et_obligations_indiqués égal à Présente
+  définition cas.nature_du_contrat égal à ContratÀDuréeIndéterminée
+  définition cas.date_de_fin_indiquée_pour_le_cdd égal à MentionNonQualifiée
+  assertion (cas.issue_au_regard_de_l_article = (ContratConforme))
+
+#[test]
+déclaration champ d'application TestActionSocialeR422_3CdiConforme:
+  cas champ d'application ActionSocialeR422_3
+
+champ d'application TestActionSocialeR422_3CdiConforme:
+  # Cas d'essai synthétique (Article R422-3) : Contrat écrit à durée indéterminée avec toutes les mentions requises : conforme, la date de fin n'est pas requise.
+  définition cas.date_d_application égal à |2007-01-01|
+  définition cas.contrat_écrit égal à Présente
+  définition cas.date_de_prise_d_effet égal à Présente
+  définition cas.conditions_d_emploi_et_organisation_du_temps_de_travail égal à Présente
+  définition cas.droits_et_obligations_indiqués égal à Présente
+  définition cas.nature_du_contrat égal à ContratÀDuréeIndéterminée
+  définition cas.date_de_fin_indiquée_pour_le_cdd égal à Absente
+  assertion (cas.issue_au_regard_de_l_article = (ContratConforme))
+
+#[test]
+déclaration champ d'application TestActionSocialeR422_3CddAvecDateDeFin:
+  cas champ d'application ActionSocialeR422_3
+
+champ d'application TestActionSocialeR422_3CddAvecDateDeFin:
+  # Cas d'essai synthétique (Article R422-3) : Contrat à durée déterminée qui précise sa date de fin : conforme.
+  définition cas.date_d_application égal à |2007-01-01|
+  définition cas.contrat_écrit égal à Présente
+  définition cas.date_de_prise_d_effet égal à Présente
+  définition cas.conditions_d_emploi_et_organisation_du_temps_de_travail égal à Présente
+  définition cas.droits_et_obligations_indiqués égal à Présente
+  définition cas.nature_du_contrat égal à ContratÀDuréeDéterminée
+  définition cas.date_de_fin_indiquée_pour_le_cdd égal à Présente
+  assertion (cas.issue_au_regard_de_l_article = (ContratConforme))
+
+#[test]
+déclaration champ d'application TestActionSocialeR422_3CddSansDateDeFin:
+  cas champ d'application ActionSocialeR422_3
+
+champ d'application TestActionSocialeR422_3CddSansDateDeFin:
+  # Cas d'essai synthétique (Article R422-3) : Contrat à durée déterminée sans date de fin indiquée : mention requise absente, contrat incomplet.
+  définition cas.date_d_application égal à |2007-01-01|
+  définition cas.contrat_écrit égal à Présente
+  définition cas.date_de_prise_d_effet égal à Présente
+  définition cas.conditions_d_emploi_et_organisation_du_temps_de_travail égal à Présente
+  définition cas.droits_et_obligations_indiqués égal à Présente
+  définition cas.nature_du_contrat égal à ContratÀDuréeDéterminée
+  définition cas.date_de_fin_indiquée_pour_le_cdd égal à Absente
+  assertion (cas.issue_au_regard_de_l_article = (ContratIncomplet))
+
+#[test]
+déclaration champ d'application TestActionSocialeR422_3CdiDateDeFinNonQualifieeSansObjet:
+  cas champ d'application ActionSocialeR422_3
+
+champ d'application TestActionSocialeR422_3CdiDateDeFinNonQualifieeSansObjet:
+  # Cas d'essai synthétique (Article R422-3) : Contrat à durée indéterminée : la date de fin n'est pas requise, donc son état non qualifié ne rend pas le contrat non qualifié.
+  définition cas.date_d_application égal à |2007-01-01|
+  définition cas.contrat_écrit égal à Présente
+  définition cas.date_de_prise_d_effet égal à Présente
+  définition cas.conditions_d_emploi_et_organisation_du_temps_de_travail égal à Présente
+  définition cas.droits_et_obligations_indiqués égal à Présente
+  définition cas.nature_du_contrat égal à ContratÀDuréeIndéterminée
+  définition cas.date_de_fin_indiquée_pour_le_cdd égal à MentionNonQualifiée
+  assertion (cas.issue_au_regard_de_l_article = (ContratConforme))
+
+#[test]
+déclaration champ d'application TestActionSocialeR422_3ContratNonEcrit:
+  cas champ d'application ActionSocialeR422_3
+
+champ d'application TestActionSocialeR422_3ContratNonEcrit:
+  # Cas d'essai synthétique (Article R422-3) : Contrat non écrit : mention requise absente, contrat incomplet.
+  définition cas.date_d_application égal à |2007-01-01|
+  définition cas.contrat_écrit égal à Absente
+  définition cas.date_de_prise_d_effet égal à Présente
+  définition cas.conditions_d_emploi_et_organisation_du_temps_de_travail égal à Présente
+  définition cas.droits_et_obligations_indiqués égal à Présente
+  définition cas.nature_du_contrat égal à ContratÀDuréeIndéterminée
+  définition cas.date_de_fin_indiquée_pour_le_cdd égal à Absente
+  assertion (cas.issue_au_regard_de_l_article = (ContratIncomplet))
+
+#[test]
+déclaration champ d'application TestActionSocialeR422_3ConditionsDEmploiNonQualifiees:
+  cas champ d'application ActionSocialeR422_3
+
+champ d'application TestActionSocialeR422_3ConditionsDEmploiNonQualifiees:
+  # Cas d'essai synthétique (Article R422-3) : Conditions d'emploi dont l'état n'est pas établi : aucune absence certaine, mais issue non qualifiée.
+  définition cas.date_d_application égal à |2007-01-01|
+  définition cas.contrat_écrit égal à Présente
+  définition cas.date_de_prise_d_effet égal à Présente
+  définition cas.conditions_d_emploi_et_organisation_du_temps_de_travail égal à MentionNonQualifiée
+  définition cas.droits_et_obligations_indiqués égal à Présente
+  définition cas.nature_du_contrat égal à ContratÀDuréeIndéterminée
+  définition cas.date_de_fin_indiquée_pour_le_cdd égal à Absente
+  assertion (cas.issue_au_regard_de_l_article = (IssueNonQualifiée))
+
+#[test]
+déclaration champ d'application TestActionSocialeR422_3NatureDuContratNonQualifiee:
+  cas champ d'application ActionSocialeR422_3
+
+champ d'application TestActionSocialeR422_3NatureDuContratNonQualifiee:
+  # Cas d'essai synthétique (Article R422-3) : Nature du contrat non établie et pas de date de fin : impossible de dire si la date de fin est requise, issue non qualifiée.
+  définition cas.date_d_application égal à |2007-01-01|
+  définition cas.contrat_écrit égal à Présente
+  définition cas.date_de_prise_d_effet égal à Présente
+  définition cas.conditions_d_emploi_et_organisation_du_temps_de_travail égal à Présente
+  définition cas.droits_et_obligations_indiqués égal à Présente
+  définition cas.nature_du_contrat égal à NatureNonQualifiée
+  définition cas.date_de_fin_indiquée_pour_le_cdd égal à Absente
+  assertion (cas.issue_au_regard_de_l_article = (IssueNonQualifiée))
+
+#[test]
+déclaration champ d'application TestActionSocialeR422_3NatureInconnueFinPrésenteCertain:
+  cas champ d'application ActionSocialeR422_3
+
+champ d'application TestActionSocialeR422_3NatureInconnueFinPrésenteCertain:
+  # Cas d'essai synthétique (Article R422-3) : Toutes mentions présentes, nature non qualifiée, date de fin présente : conforme que le contrat soit à durée déterminée ou indéterminée.
+  définition cas.date_d_application égal à |2007-01-01|
+  définition cas.contrat_écrit égal à Présente
+  définition cas.date_de_prise_d_effet égal à Présente
+  définition cas.conditions_d_emploi_et_organisation_du_temps_de_travail égal à Présente
+  définition cas.droits_et_obligations_indiqués égal à Présente
+  définition cas.nature_du_contrat égal à NatureNonQualifiée
+  définition cas.date_de_fin_indiquée_pour_le_cdd égal à Présente
+  assertion (cas.issue_au_regard_de_l_article = (ContratConforme))
+
+```

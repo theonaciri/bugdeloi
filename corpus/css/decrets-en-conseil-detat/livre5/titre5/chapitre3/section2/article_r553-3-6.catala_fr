@@ -1,0 +1,554 @@
+#### Article R553-3-6|LEGIARTI000018052220
+
+Lorsque les ressources prises en compte selon l'évaluation forfaitaire du train de vie ne donnent pas droit à la prestation, l'attribution ou le renouvellement de la prestation n'est pas refusé en cas de circonstances exceptionnelles liées notamment à la situation économique et sociale du foyer, ou s'il est établi que la disproportion marquée a cessé. En cas de refus, la décision est notifiée au demandeur ou au bénéficiaire, par lettre recommandée avec accusé de réception. Elle est motivée et indique les voies de recours dont dispose l'intéressé.
+
+Interface `RefusEtNotificationR553_3_6@v1`. Version applicable à compter du 2008-01-31, sans date de fin connue.
+
+```catala
+déclaration énumération RefusEtNotificationR553_3_6ModeDeNotification:
+  -- LettreRecommandéeAvecAccuséDeRéceptionR553_3_6
+  -- AutreModeDeNotificationR553_3_6
+  -- AucuneNotificationR553_3_6
+
+déclaration énumération RefusEtNotificationR553_3_6SortDuRefus:
+  -- RefusÉcartéR553_3_6
+  -- RefusNonÉcartéR553_3_6
+  -- SortDuRefusÀQualifierR553_3_6
+  -- SortDuRefusHorsChampR553_3_6
+
+déclaration énumération RefusEtNotificationR553_3_6Notification:
+  -- NotificationConformeR553_3_6
+  -- NotificationNonConformeR553_3_6
+  -- NotificationSansObjetR553_3_6
+
+déclaration champ d'application RefusEtNotificationR553_3_6:
+  entrée date_d_application contenu date
+  entrée droit_selon_évaluation_forfaitaire contenu optionnel de booléen
+  entrée appréciation_circonstances_exceptionnelles contenu optionnel de booléen
+  entrée disproportion_marquée_a_cessé contenu optionnel de booléen
+  entrée décision_de_refus contenu booléen
+  entrée mode_de_notification contenu RefusEtNotificationR553_3_6ModeDeNotification
+  entrée notifiée_au_demandeur_ou_au_bénéficiaire contenu booléen
+  entrée décision_motivée contenu booléen
+  entrée voies_de_recours_indiquées contenu booléen
+  résultat issue_du_refus contenu RefusEtNotificationR553_3_6SortDuRefus
+  résultat conformité_de_la_notification contenu RefusEtNotificationR553_3_6Notification
+  interne exception_reconnue contenu booléen
+  interne exceptions_écartées contenu booléen
+
+champ d'application RefusEtNotificationR553_3_6:
+  # Article R553-3-6, LEGIARTI000018052220 : début de validité de la version.
+  assertion date_d_application >= |2008-01-31|
+
+  # Article R553-3-6, A1.1 : Une des deux exceptions reconnue : circonstances exceptionnelles ou disproportion marquée ayant cessé.
+  définition exception_reconnue égal à
+    (selon appréciation_circonstances_exceptionnelles sous forme
+     -- Présent contenu b : b = vrai
+     -- Absent : faux) ou (selon disproportion_marquée_a_cessé sous forme
+     -- Présent contenu b : b = vrai
+     -- Absent : faux)
+
+  # Article R553-3-6, A1.1 : Les deux exceptions écartées de façon établie.
+  définition exceptions_écartées égal à
+    (selon appréciation_circonstances_exceptionnelles sous forme
+     -- Présent contenu b : b = faux
+     -- Absent : faux) et (selon disproportion_marquée_a_cessé sous forme
+     -- Présent contenu b : b = faux
+     -- Absent : faux)
+
+  # Article R553-3-6, A1.1 : Hors champ si l'évaluation donne droit ; à qualifier si sa conclusion est inconnue ; sinon refus écarté si une exception est reconnue, non écarté si les deux sont écartées, à qualifier sinon.
+  définition issue_du_refus égal à
+    selon droit_selon_évaluation_forfaitaire sous forme
+    -- Absent : SortDuRefusÀQualifierR553_3_6
+    -- Présent contenu droit :
+      # Article R553-3-6, A1.1 : Hors champ si l'évaluation donne droit ; à qualifier si sa conclusion est inconnue ; sinon refus écarté si une exception est reconnue, non écarté si les deux sont écartées, à qualifier sinon.
+      (si droit alors SortDuRefusHorsChampR553_3_6
+       sinon si exception_reconnue alors RefusÉcartéR553_3_6
+       sinon si exceptions_écartées alors RefusNonÉcartéR553_3_6
+       # Article R553-3-6, A1.1 : Hors champ si l'évaluation donne droit ; à qualifier si sa conclusion est inconnue ; sinon refus écarté si une exception est reconnue, non écarté si les deux sont écartées, à qualifier sinon.
+       sinon SortDuRefusÀQualifierR553_3_6)
+
+  # Article R553-3-6, A1.2, A1.3 : Sans refus, notification sans objet ; en cas de refus, conforme seulement par lettre recommandée avec accusé de réception au demandeur ou au bénéficiaire, motivée et indiquant les voies de recours.
+  définition conformité_de_la_notification égal à
+    si non décision_de_refus alors NotificationSansObjetR553_3_6
+    sinon si mode_de_notification = LettreRecommandéeAvecAccuséDeRéceptionR553_3_6
+      et notifiée_au_demandeur_ou_au_bénéficiaire et décision_motivée et voies_de_recours_indiquées
+    # Article R553-3-6, A1.2, A1.3 : Sans refus, notification sans objet ; en cas de refus, conforme seulement par lettre recommandée avec accusé de réception au demandeur ou au bénéficiaire, motivée et indiquant les voies de recours.
+    alors NotificationConformeR553_3_6 sinon NotificationNonConformeR553_3_6
+```
+
+```catala
+#[test]
+déclaration champ d'application TestRefusEtNotificationR553_3_6CirconstancesExceptionnelles:
+  cas champ d'application RefusEtNotificationR553_3_6
+
+champ d'application TestRefusEtNotificationR553_3_6CirconstancesExceptionnelles:
+  # Cas d'essai synthétique (Article R553-3-6) : Pas de droit selon l'évaluation mais circonstances exceptionnelles : refus écarté, pas de décision de refus donc notification sans objet.
+  définition cas.date_d_application égal à |2008-01-31|
+  définition cas.droit_selon_évaluation_forfaitaire égal à Présent contenu faux
+  définition cas.appréciation_circonstances_exceptionnelles égal à Présent contenu vrai
+  définition cas.disproportion_marquée_a_cessé égal à Présent contenu faux
+  définition cas.décision_de_refus égal à faux
+  définition cas.mode_de_notification égal à AucuneNotificationR553_3_6
+  définition cas.notifiée_au_demandeur_ou_au_bénéficiaire égal à faux
+  définition cas.décision_motivée égal à faux
+  définition cas.voies_de_recours_indiquées égal à faux
+  assertion (cas.issue_du_refus = (RefusÉcartéR553_3_6))
+  assertion (cas.conformité_de_la_notification = (NotificationSansObjetR553_3_6))
+
+#[test]
+déclaration champ d'application TestRefusEtNotificationR553_3_6DisproportionCessée:
+  cas champ d'application RefusEtNotificationR553_3_6
+
+champ d'application TestRefusEtNotificationR553_3_6DisproportionCessée:
+  # Cas d'essai synthétique (Article R553-3-6) : Disproportion marquée ayant cessé : refus écarté même sans circonstances exceptionnelles.
+  définition cas.date_d_application égal à |2008-01-31|
+  définition cas.droit_selon_évaluation_forfaitaire égal à Présent contenu faux
+  définition cas.appréciation_circonstances_exceptionnelles égal à Présent contenu faux
+  définition cas.disproportion_marquée_a_cessé égal à Présent contenu vrai
+  définition cas.décision_de_refus égal à faux
+  définition cas.mode_de_notification égal à AucuneNotificationR553_3_6
+  définition cas.notifiée_au_demandeur_ou_au_bénéficiaire égal à faux
+  définition cas.décision_motivée égal à faux
+  définition cas.voies_de_recours_indiquées égal à faux
+  assertion (cas.issue_du_refus = (RefusÉcartéR553_3_6))
+  assertion (cas.conformité_de_la_notification = (NotificationSansObjetR553_3_6))
+
+#[test]
+déclaration champ d'application TestRefusEtNotificationR553_3_6DeuxExceptions:
+  cas champ d'application RefusEtNotificationR553_3_6
+
+champ d'application TestRefusEtNotificationR553_3_6DeuxExceptions:
+  # Cas d'essai synthétique (Article R553-3-6) : Les deux exceptions réunies : refus écarté.
+  définition cas.date_d_application égal à |2008-01-31|
+  définition cas.droit_selon_évaluation_forfaitaire égal à Présent contenu faux
+  définition cas.appréciation_circonstances_exceptionnelles égal à Présent contenu vrai
+  définition cas.disproportion_marquée_a_cessé égal à Présent contenu vrai
+  définition cas.décision_de_refus égal à faux
+  définition cas.mode_de_notification égal à AucuneNotificationR553_3_6
+  définition cas.notifiée_au_demandeur_ou_au_bénéficiaire égal à faux
+  définition cas.décision_motivée égal à faux
+  définition cas.voies_de_recours_indiquées égal à faux
+  assertion (cas.issue_du_refus = (RefusÉcartéR553_3_6))
+  assertion (cas.conformité_de_la_notification = (NotificationSansObjetR553_3_6))
+
+#[test]
+déclaration champ d'application TestRefusEtNotificationR553_3_6AucuneExceptionRefusConforme:
+  cas champ d'application RefusEtNotificationR553_3_6
+
+champ d'application TestRefusEtNotificationR553_3_6AucuneExceptionRefusConforme:
+  # Cas d'essai synthétique (Article R553-3-6) : Aucune exception : refus non écarté ; notification régulière en la forme.
+  définition cas.date_d_application égal à |2008-01-31|
+  définition cas.droit_selon_évaluation_forfaitaire égal à Présent contenu faux
+  définition cas.appréciation_circonstances_exceptionnelles égal à Présent contenu faux
+  définition cas.disproportion_marquée_a_cessé égal à Présent contenu faux
+  définition cas.décision_de_refus égal à vrai
+  définition cas.mode_de_notification égal à LettreRecommandéeAvecAccuséDeRéceptionR553_3_6
+  définition cas.notifiée_au_demandeur_ou_au_bénéficiaire égal à vrai
+  définition cas.décision_motivée égal à vrai
+  définition cas.voies_de_recours_indiquées égal à vrai
+  assertion (cas.issue_du_refus = (RefusNonÉcartéR553_3_6))
+  assertion (cas.conformité_de_la_notification = (NotificationConformeR553_3_6))
+
+#[test]
+déclaration champ d'application TestRefusEtNotificationR553_3_6ExceptionInconnue:
+  cas champ d'application RefusEtNotificationR553_3_6
+
+champ d'application TestRefusEtNotificationR553_3_6ExceptionInconnue:
+  # Cas d'essai synthétique (Article R553-3-6) : Circonstances inconnues, disproportion subsistante : à qualifier.
+  définition cas.date_d_application égal à |2008-01-31|
+  définition cas.droit_selon_évaluation_forfaitaire égal à Présent contenu faux
+  définition cas.appréciation_circonstances_exceptionnelles égal à Absent
+  définition cas.disproportion_marquée_a_cessé égal à Présent contenu faux
+  définition cas.décision_de_refus égal à faux
+  définition cas.mode_de_notification égal à AucuneNotificationR553_3_6
+  définition cas.notifiée_au_demandeur_ou_au_bénéficiaire égal à faux
+  définition cas.décision_motivée égal à faux
+  définition cas.voies_de_recours_indiquées égal à faux
+  assertion (cas.issue_du_refus = (SortDuRefusÀQualifierR553_3_6))
+  assertion (cas.conformité_de_la_notification = (NotificationSansObjetR553_3_6))
+
+#[test]
+déclaration champ d'application TestRefusEtNotificationR553_3_6DisproportionInconnue:
+  cas champ d'application RefusEtNotificationR553_3_6
+
+champ d'application TestRefusEtNotificationR553_3_6DisproportionInconnue:
+  # Cas d'essai synthétique (Article R553-3-6) : Circonstances écartées, cessation inconnue : à qualifier.
+  définition cas.date_d_application égal à |2008-01-31|
+  définition cas.droit_selon_évaluation_forfaitaire égal à Présent contenu faux
+  définition cas.appréciation_circonstances_exceptionnelles égal à Présent contenu faux
+  définition cas.disproportion_marquée_a_cessé égal à Absent
+  définition cas.décision_de_refus égal à faux
+  définition cas.mode_de_notification égal à AucuneNotificationR553_3_6
+  définition cas.notifiée_au_demandeur_ou_au_bénéficiaire égal à faux
+  définition cas.décision_motivée égal à faux
+  définition cas.voies_de_recours_indiquées égal à faux
+  assertion (cas.issue_du_refus = (SortDuRefusÀQualifierR553_3_6))
+  assertion (cas.conformité_de_la_notification = (NotificationSansObjetR553_3_6))
+
+#[test]
+déclaration champ d'application TestRefusEtNotificationR553_3_6ExceptionReconnueAutreInconnue:
+  cas champ d'application RefusEtNotificationR553_3_6
+
+champ d'application TestRefusEtNotificationR553_3_6ExceptionReconnueAutreInconnue:
+  # Cas d'essai synthétique (Article R553-3-6) : Une exception reconnue suffit, l'autre inconnue ne bloque pas.
+  définition cas.date_d_application égal à |2008-01-31|
+  définition cas.droit_selon_évaluation_forfaitaire égal à Présent contenu faux
+  définition cas.appréciation_circonstances_exceptionnelles égal à Présent contenu vrai
+  définition cas.disproportion_marquée_a_cessé égal à Absent
+  définition cas.décision_de_refus égal à faux
+  définition cas.mode_de_notification égal à AucuneNotificationR553_3_6
+  définition cas.notifiée_au_demandeur_ou_au_bénéficiaire égal à faux
+  définition cas.décision_motivée égal à faux
+  définition cas.voies_de_recours_indiquées égal à faux
+  assertion (cas.issue_du_refus = (RefusÉcartéR553_3_6))
+  assertion (cas.conformité_de_la_notification = (NotificationSansObjetR553_3_6))
+
+#[test]
+déclaration champ d'application TestRefusEtNotificationR553_3_6DroitSelonÉvaluation:
+  cas champ d'application RefusEtNotificationR553_3_6
+
+champ d'application TestRefusEtNotificationR553_3_6DroitSelonÉvaluation:
+  # Cas d'essai synthétique (Article R553-3-6) : L'évaluation donne droit : hors champ, même avec une exception reconnue.
+  définition cas.date_d_application égal à |2008-01-31|
+  définition cas.droit_selon_évaluation_forfaitaire égal à Présent contenu vrai
+  définition cas.appréciation_circonstances_exceptionnelles égal à Présent contenu vrai
+  définition cas.disproportion_marquée_a_cessé égal à Présent contenu vrai
+  définition cas.décision_de_refus égal à faux
+  définition cas.mode_de_notification égal à AucuneNotificationR553_3_6
+  définition cas.notifiée_au_demandeur_ou_au_bénéficiaire égal à faux
+  définition cas.décision_motivée égal à faux
+  définition cas.voies_de_recours_indiquées égal à faux
+  assertion (cas.issue_du_refus = (SortDuRefusHorsChampR553_3_6))
+  assertion (cas.conformité_de_la_notification = (NotificationSansObjetR553_3_6))
+
+#[test]
+déclaration champ d'application TestRefusEtNotificationR553_3_6ÉvaluationInconnue:
+  cas champ d'application RefusEtNotificationR553_3_6
+
+champ d'application TestRefusEtNotificationR553_3_6ÉvaluationInconnue:
+  # Cas d'essai synthétique (Article R553-3-6) : Conclusion de l'évaluation absente : à qualifier même si une exception est reconnue.
+  définition cas.date_d_application égal à |2008-01-31|
+  définition cas.droit_selon_évaluation_forfaitaire égal à Absent
+  définition cas.appréciation_circonstances_exceptionnelles égal à Présent contenu vrai
+  définition cas.disproportion_marquée_a_cessé égal à Présent contenu vrai
+  définition cas.décision_de_refus égal à faux
+  définition cas.mode_de_notification égal à AucuneNotificationR553_3_6
+  définition cas.notifiée_au_demandeur_ou_au_bénéficiaire égal à faux
+  définition cas.décision_motivée égal à faux
+  définition cas.voies_de_recours_indiquées égal à faux
+  assertion (cas.issue_du_refus = (SortDuRefusÀQualifierR553_3_6))
+  assertion (cas.conformité_de_la_notification = (NotificationSansObjetR553_3_6))
+
+#[test]
+déclaration champ d'application TestRefusEtNotificationR553_3_6RefusAutreMode:
+  cas champ d'application RefusEtNotificationR553_3_6
+
+champ d'application TestRefusEtNotificationR553_3_6RefusAutreMode:
+  # Cas d'essai synthétique (Article R553-3-6) : Refus notifié autrement que par lettre recommandée avec accusé : non conforme.
+  définition cas.date_d_application égal à |2008-01-31|
+  définition cas.droit_selon_évaluation_forfaitaire égal à Présent contenu faux
+  définition cas.appréciation_circonstances_exceptionnelles égal à Présent contenu faux
+  définition cas.disproportion_marquée_a_cessé égal à Présent contenu faux
+  définition cas.décision_de_refus égal à vrai
+  définition cas.mode_de_notification égal à AutreModeDeNotificationR553_3_6
+  définition cas.notifiée_au_demandeur_ou_au_bénéficiaire égal à vrai
+  définition cas.décision_motivée égal à vrai
+  définition cas.voies_de_recours_indiquées égal à vrai
+  assertion (cas.issue_du_refus = (RefusNonÉcartéR553_3_6))
+  assertion (cas.conformité_de_la_notification = (NotificationNonConformeR553_3_6))
+
+#[test]
+déclaration champ d'application TestRefusEtNotificationR553_3_6RefusNonNotifié:
+  cas champ d'application RefusEtNotificationR553_3_6
+
+champ d'application TestRefusEtNotificationR553_3_6RefusNonNotifié:
+  # Cas d'essai synthétique (Article R553-3-6) : Refus sans notification : non conforme.
+  définition cas.date_d_application égal à |2008-01-31|
+  définition cas.droit_selon_évaluation_forfaitaire égal à Présent contenu faux
+  définition cas.appréciation_circonstances_exceptionnelles égal à Présent contenu faux
+  définition cas.disproportion_marquée_a_cessé égal à Présent contenu faux
+  définition cas.décision_de_refus égal à vrai
+  définition cas.mode_de_notification égal à AucuneNotificationR553_3_6
+  définition cas.notifiée_au_demandeur_ou_au_bénéficiaire égal à faux
+  définition cas.décision_motivée égal à vrai
+  définition cas.voies_de_recours_indiquées égal à vrai
+  assertion (cas.issue_du_refus = (RefusNonÉcartéR553_3_6))
+  assertion (cas.conformité_de_la_notification = (NotificationNonConformeR553_3_6))
+
+#[test]
+déclaration champ d'application TestRefusEtNotificationR553_3_6RefusMauvaisDestinataire:
+  cas champ d'application RefusEtNotificationR553_3_6
+
+champ d'application TestRefusEtNotificationR553_3_6RefusMauvaisDestinataire:
+  # Cas d'essai synthétique (Article R553-3-6) : Notification non adressée au demandeur ou au bénéficiaire : non conforme.
+  définition cas.date_d_application égal à |2008-01-31|
+  définition cas.droit_selon_évaluation_forfaitaire égal à Présent contenu faux
+  définition cas.appréciation_circonstances_exceptionnelles égal à Présent contenu faux
+  définition cas.disproportion_marquée_a_cessé égal à Présent contenu faux
+  définition cas.décision_de_refus égal à vrai
+  définition cas.mode_de_notification égal à LettreRecommandéeAvecAccuséDeRéceptionR553_3_6
+  définition cas.notifiée_au_demandeur_ou_au_bénéficiaire égal à faux
+  définition cas.décision_motivée égal à vrai
+  définition cas.voies_de_recours_indiquées égal à vrai
+  assertion (cas.issue_du_refus = (RefusNonÉcartéR553_3_6))
+  assertion (cas.conformité_de_la_notification = (NotificationNonConformeR553_3_6))
+
+#[test]
+déclaration champ d'application TestRefusEtNotificationR553_3_6RefusNonMotivé:
+  cas champ d'application RefusEtNotificationR553_3_6
+
+champ d'application TestRefusEtNotificationR553_3_6RefusNonMotivé:
+  # Cas d'essai synthétique (Article R553-3-6) : Décision non motivée : non conforme.
+  définition cas.date_d_application égal à |2008-01-31|
+  définition cas.droit_selon_évaluation_forfaitaire égal à Présent contenu faux
+  définition cas.appréciation_circonstances_exceptionnelles égal à Présent contenu faux
+  définition cas.disproportion_marquée_a_cessé égal à Présent contenu faux
+  définition cas.décision_de_refus égal à vrai
+  définition cas.mode_de_notification égal à LettreRecommandéeAvecAccuséDeRéceptionR553_3_6
+  définition cas.notifiée_au_demandeur_ou_au_bénéficiaire égal à vrai
+  définition cas.décision_motivée égal à faux
+  définition cas.voies_de_recours_indiquées égal à vrai
+  assertion (cas.issue_du_refus = (RefusNonÉcartéR553_3_6))
+  assertion (cas.conformité_de_la_notification = (NotificationNonConformeR553_3_6))
+
+#[test]
+déclaration champ d'application TestRefusEtNotificationR553_3_6RefusSansVoiesDeRecours:
+  cas champ d'application RefusEtNotificationR553_3_6
+
+champ d'application TestRefusEtNotificationR553_3_6RefusSansVoiesDeRecours:
+  # Cas d'essai synthétique (Article R553-3-6) : Voies de recours non indiquées : non conforme.
+  définition cas.date_d_application égal à |2008-01-31|
+  définition cas.droit_selon_évaluation_forfaitaire égal à Présent contenu faux
+  définition cas.appréciation_circonstances_exceptionnelles égal à Présent contenu faux
+  définition cas.disproportion_marquée_a_cessé égal à Présent contenu faux
+  définition cas.décision_de_refus égal à vrai
+  définition cas.mode_de_notification égal à LettreRecommandéeAvecAccuséDeRéceptionR553_3_6
+  définition cas.notifiée_au_demandeur_ou_au_bénéficiaire égal à vrai
+  définition cas.décision_motivée égal à vrai
+  définition cas.voies_de_recours_indiquées égal à faux
+  assertion (cas.issue_du_refus = (RefusNonÉcartéR553_3_6))
+  assertion (cas.conformité_de_la_notification = (NotificationNonConformeR553_3_6))
+
+```
+
+Les tests suivants viennent d'un second agent, qui n'avait que le texte et l'interface.
+
+```catala
+#[test]
+déclaration champ d'application TestRefusEtNotificationR553_3_6AveugleDroitDonneHorsChamp:
+  cas champ d'application RefusEtNotificationR553_3_6
+
+champ d'application TestRefusEtNotificationR553_3_6AveugleDroitDonneHorsChamp:
+  # Cas d'essai synthétique (Article R553-3-6) : L'évaluation forfaitaire donne droit à la prestation : l'article ne règle pas ce cas, hors champ ; notification conforme si le refus est notifié correctement.
+  définition cas.date_d_application égal à |2008-01-31|
+  définition cas.droit_selon_évaluation_forfaitaire égal à Présent contenu vrai
+  définition cas.appréciation_circonstances_exceptionnelles égal à Présent contenu faux
+  définition cas.disproportion_marquée_a_cessé égal à Présent contenu faux
+  définition cas.décision_de_refus égal à vrai
+  définition cas.mode_de_notification égal à LettreRecommandéeAvecAccuséDeRéceptionR553_3_6
+  définition cas.notifiée_au_demandeur_ou_au_bénéficiaire égal à vrai
+  définition cas.décision_motivée égal à vrai
+  définition cas.voies_de_recours_indiquées égal à vrai
+  assertion (cas.issue_du_refus = (SortDuRefusHorsChampR553_3_6))
+  assertion (cas.conformité_de_la_notification = (NotificationConformeR553_3_6))
+
+#[test]
+déclaration champ d'application TestRefusEtNotificationR553_3_6AveugleDroitAbsentAQualifier:
+  cas champ d'application RefusEtNotificationR553_3_6
+
+champ d'application TestRefusEtNotificationR553_3_6AveugleDroitAbsentAQualifier:
+  # Cas d'essai synthétique (Article R553-3-6) : Conclusion de l'évaluation non reçue : la prémisse est inconnue, issue à qualifier.
+  définition cas.date_d_application égal à |2008-01-31|
+  définition cas.droit_selon_évaluation_forfaitaire égal à Absent
+  définition cas.appréciation_circonstances_exceptionnelles égal à Absent
+  définition cas.disproportion_marquée_a_cessé égal à Absent
+  définition cas.décision_de_refus égal à vrai
+  définition cas.mode_de_notification égal à LettreRecommandéeAvecAccuséDeRéceptionR553_3_6
+  définition cas.notifiée_au_demandeur_ou_au_bénéficiaire égal à vrai
+  définition cas.décision_motivée égal à vrai
+  définition cas.voies_de_recours_indiquées égal à vrai
+  assertion (cas.issue_du_refus = (SortDuRefusÀQualifierR553_3_6))
+  assertion (cas.conformité_de_la_notification = (NotificationConformeR553_3_6))
+
+#[test]
+déclaration champ d'application TestRefusEtNotificationR553_3_6AveugleDroitFauxCirconstancesVraiesEcarte:
+  cas champ d'application RefusEtNotificationR553_3_6
+
+champ d'application TestRefusEtNotificationR553_3_6AveugleDroitFauxCirconstancesVraiesEcarte:
+  # Cas d'essai synthétique (Article R553-3-6) : Ressources sans droit et circonstances exceptionnelles reconnues : le refus est écarté. Notification par un autre mode : non conforme.
+  définition cas.date_d_application égal à |2008-01-31|
+  définition cas.droit_selon_évaluation_forfaitaire égal à Présent contenu faux
+  définition cas.appréciation_circonstances_exceptionnelles égal à Présent contenu vrai
+  définition cas.disproportion_marquée_a_cessé égal à Présent contenu faux
+  définition cas.décision_de_refus égal à vrai
+  définition cas.mode_de_notification égal à AutreModeDeNotificationR553_3_6
+  définition cas.notifiée_au_demandeur_ou_au_bénéficiaire égal à faux
+  définition cas.décision_motivée égal à faux
+  définition cas.voies_de_recours_indiquées égal à faux
+  assertion (cas.issue_du_refus = (RefusÉcartéR553_3_6))
+  assertion (cas.conformité_de_la_notification = (NotificationNonConformeR553_3_6))
+
+#[test]
+déclaration champ d'application TestRefusEtNotificationR553_3_6AveugleDroitFauxDisproportionCesseeEcarte:
+  cas champ d'application RefusEtNotificationR553_3_6
+
+champ d'application TestRefusEtNotificationR553_3_6AveugleDroitFauxDisproportionCesseeEcarte:
+  # Cas d'essai synthétique (Article R553-3-6) : Disproportion marquée ayant cessé, sans exceptionnelle circonstance : le refus est écarté.
+  définition cas.date_d_application égal à |2008-01-31|
+  définition cas.droit_selon_évaluation_forfaitaire égal à Présent contenu faux
+  définition cas.appréciation_circonstances_exceptionnelles égal à Présent contenu faux
+  définition cas.disproportion_marquée_a_cessé égal à Présent contenu vrai
+  définition cas.décision_de_refus égal à vrai
+  définition cas.mode_de_notification égal à LettreRecommandéeAvecAccuséDeRéceptionR553_3_6
+  définition cas.notifiée_au_demandeur_ou_au_bénéficiaire égal à vrai
+  définition cas.décision_motivée égal à vrai
+  définition cas.voies_de_recours_indiquées égal à vrai
+  assertion (cas.issue_du_refus = (RefusÉcartéR553_3_6))
+  assertion (cas.conformité_de_la_notification = (NotificationConformeR553_3_6))
+
+#[test]
+déclaration champ d'application TestRefusEtNotificationR553_3_6AveugleDeuxExceptionsVraiesEcarte:
+  cas champ d'application RefusEtNotificationR553_3_6
+
+champ d'application TestRefusEtNotificationR553_3_6AveugleDeuxExceptionsVraiesEcarte:
+  # Cas d'essai synthétique (Article R553-3-6) : Les deux exceptions reconnues : même effet, refus écarté.
+  définition cas.date_d_application égal à |2008-01-31|
+  définition cas.droit_selon_évaluation_forfaitaire égal à Présent contenu faux
+  définition cas.appréciation_circonstances_exceptionnelles égal à Présent contenu vrai
+  définition cas.disproportion_marquée_a_cessé égal à Présent contenu vrai
+  définition cas.décision_de_refus égal à vrai
+  définition cas.mode_de_notification égal à LettreRecommandéeAvecAccuséDeRéceptionR553_3_6
+  définition cas.notifiée_au_demandeur_ou_au_bénéficiaire égal à vrai
+  définition cas.décision_motivée égal à vrai
+  définition cas.voies_de_recours_indiquées égal à vrai
+  assertion (cas.issue_du_refus = (RefusÉcartéR553_3_6))
+  assertion (cas.conformité_de_la_notification = (NotificationConformeR553_3_6))
+
+#[test]
+déclaration champ d'application TestRefusEtNotificationR553_3_6AveugleDeuxExceptionsFaussesNonEcarte:
+  cas champ d'application RefusEtNotificationR553_3_6
+
+champ d'application TestRefusEtNotificationR553_3_6AveugleDeuxExceptionsFaussesNonEcarte:
+  # Cas d'essai synthétique (Article R553-3-6) : Ressources sans droit, aucune exception reconnue : le refus n'est pas écarté (et n'est pas imposé par l'article).
+  définition cas.date_d_application égal à |2008-01-31|
+  définition cas.droit_selon_évaluation_forfaitaire égal à Présent contenu faux
+  définition cas.appréciation_circonstances_exceptionnelles égal à Présent contenu faux
+  définition cas.disproportion_marquée_a_cessé égal à Présent contenu faux
+  définition cas.décision_de_refus égal à vrai
+  définition cas.mode_de_notification égal à LettreRecommandéeAvecAccuséDeRéceptionR553_3_6
+  définition cas.notifiée_au_demandeur_ou_au_bénéficiaire égal à vrai
+  définition cas.décision_motivée égal à vrai
+  définition cas.voies_de_recours_indiquées égal à vrai
+  assertion (cas.issue_du_refus = (RefusNonÉcartéR553_3_6))
+  assertion (cas.conformité_de_la_notification = (NotificationConformeR553_3_6))
+
+#[test]
+déclaration champ d'application TestRefusEtNotificationR553_3_6AveugleExceptionAbsenteSansVraiAQualifier:
+  cas champ d'application RefusEtNotificationR553_3_6
+
+champ d'application TestRefusEtNotificationR553_3_6AveugleExceptionAbsenteSansVraiAQualifier:
+  # Cas d'essai synthétique (Article R553-3-6) : Aucune exception reconnue, mais une exception non reçue : à qualifier, et non non écarté.
+  définition cas.date_d_application égal à |2008-01-31|
+  définition cas.droit_selon_évaluation_forfaitaire égal à Présent contenu faux
+  définition cas.appréciation_circonstances_exceptionnelles égal à Absent
+  définition cas.disproportion_marquée_a_cessé égal à Présent contenu faux
+  définition cas.décision_de_refus égal à vrai
+  définition cas.mode_de_notification égal à LettreRecommandéeAvecAccuséDeRéceptionR553_3_6
+  définition cas.notifiée_au_demandeur_ou_au_bénéficiaire égal à vrai
+  définition cas.décision_motivée égal à vrai
+  définition cas.voies_de_recours_indiquées égal à vrai
+  assertion (cas.issue_du_refus = (SortDuRefusÀQualifierR553_3_6))
+  assertion (cas.conformité_de_la_notification = (NotificationConformeR553_3_6))
+
+#[test]
+déclaration champ d'application TestRefusEtNotificationR553_3_6AveugleExceptionVraieLEmporteSurAbsente:
+  cas champ d'application RefusEtNotificationR553_3_6
+
+champ d'application TestRefusEtNotificationR553_3_6AveugleExceptionVraieLEmporteSurAbsente:
+  # Cas d'essai synthétique (Article R553-3-6) : Une exception reconnue suffit, même si l'autre est absente : refus écarté.
+  définition cas.date_d_application égal à |2008-01-31|
+  définition cas.droit_selon_évaluation_forfaitaire égal à Présent contenu faux
+  définition cas.appréciation_circonstances_exceptionnelles égal à Présent contenu vrai
+  définition cas.disproportion_marquée_a_cessé égal à Absent
+  définition cas.décision_de_refus égal à vrai
+  définition cas.mode_de_notification égal à LettreRecommandéeAvecAccuséDeRéceptionR553_3_6
+  définition cas.notifiée_au_demandeur_ou_au_bénéficiaire égal à vrai
+  définition cas.décision_motivée égal à vrai
+  définition cas.voies_de_recours_indiquées égal à vrai
+  assertion (cas.issue_du_refus = (RefusÉcartéR553_3_6))
+  assertion (cas.conformité_de_la_notification = (NotificationConformeR553_3_6))
+
+#[test]
+déclaration champ d'application TestRefusEtNotificationR553_3_6AveuglePasDeRefusNotificationSansObjet:
+  cas champ d'application RefusEtNotificationR553_3_6
+
+champ d'application TestRefusEtNotificationR553_3_6AveuglePasDeRefusNotificationSansObjet:
+  # Cas d'essai synthétique (Article R553-3-6) : Aucune décision de refus : la notification n'est pas due (sans objet), quelle que soit la forme.
+  définition cas.date_d_application égal à |2008-01-31|
+  définition cas.droit_selon_évaluation_forfaitaire égal à Présent contenu faux
+  définition cas.appréciation_circonstances_exceptionnelles égal à Présent contenu faux
+  définition cas.disproportion_marquée_a_cessé égal à Présent contenu faux
+  définition cas.décision_de_refus égal à faux
+  définition cas.mode_de_notification égal à AucuneNotificationR553_3_6
+  définition cas.notifiée_au_demandeur_ou_au_bénéficiaire égal à faux
+  définition cas.décision_motivée égal à faux
+  définition cas.voies_de_recours_indiquées égal à faux
+  assertion (cas.issue_du_refus = (RefusNonÉcartéR553_3_6))
+  assertion (cas.conformité_de_la_notification = (NotificationSansObjetR553_3_6))
+
+#[test]
+déclaration champ d'application TestRefusEtNotificationR553_3_6AveugleMotivationManquanteNonConforme:
+  cas champ d'application RefusEtNotificationR553_3_6
+
+champ d'application TestRefusEtNotificationR553_3_6AveugleMotivationManquanteNonConforme:
+  # Cas d'essai synthétique (Article R553-3-6) : Refus écarté, notifié par lettre recommandée, mais décision non motivée : notification non conforme.
+  définition cas.date_d_application égal à |2008-01-31|
+  définition cas.droit_selon_évaluation_forfaitaire égal à Présent contenu faux
+  définition cas.appréciation_circonstances_exceptionnelles égal à Présent contenu vrai
+  définition cas.disproportion_marquée_a_cessé égal à Absent
+  définition cas.décision_de_refus égal à vrai
+  définition cas.mode_de_notification égal à LettreRecommandéeAvecAccuséDeRéceptionR553_3_6
+  définition cas.notifiée_au_demandeur_ou_au_bénéficiaire égal à vrai
+  définition cas.décision_motivée égal à faux
+  définition cas.voies_de_recours_indiquées égal à vrai
+  assertion (cas.issue_du_refus = (RefusÉcartéR553_3_6))
+  assertion (cas.conformité_de_la_notification = (NotificationNonConformeR553_3_6))
+
+#[test]
+déclaration champ d'application TestRefusEtNotificationR553_3_6AveugleVoiesDeRecoursAbsentesNonConforme:
+  cas champ d'application RefusEtNotificationR553_3_6
+
+champ d'application TestRefusEtNotificationR553_3_6AveugleVoiesDeRecoursAbsentesNonConforme:
+  # Cas d'essai synthétique (Article R553-3-6) : Refus notifié sans indication des voies de recours : non conforme, le reste étant conforme.
+  définition cas.date_d_application égal à |2008-01-31|
+  définition cas.droit_selon_évaluation_forfaitaire égal à Présent contenu faux
+  définition cas.appréciation_circonstances_exceptionnelles égal à Présent contenu faux
+  définition cas.disproportion_marquée_a_cessé égal à Présent contenu faux
+  définition cas.décision_de_refus égal à vrai
+  définition cas.mode_de_notification égal à LettreRecommandéeAvecAccuséDeRéceptionR553_3_6
+  définition cas.notifiée_au_demandeur_ou_au_bénéficiaire égal à vrai
+  définition cas.décision_motivée égal à vrai
+  définition cas.voies_de_recours_indiquées égal à faux
+  assertion (cas.issue_du_refus = (RefusNonÉcartéR553_3_6))
+  assertion (cas.conformité_de_la_notification = (NotificationNonConformeR553_3_6))
+
+#[test]
+déclaration champ d'application TestRefusEtNotificationR553_3_6AveugleDestinataireAbsentNonConforme:
+  cas champ d'application RefusEtNotificationR553_3_6
+
+champ d'application TestRefusEtNotificationR553_3_6AveugleDestinataireAbsentNonConforme:
+  # Cas d'essai synthétique (Article R553-3-6) : Refus non notifié au demandeur ou au bénéficiaire : non conforme.
+  définition cas.date_d_application égal à |2008-01-31|
+  définition cas.droit_selon_évaluation_forfaitaire égal à Présent contenu faux
+  définition cas.appréciation_circonstances_exceptionnelles égal à Présent contenu faux
+  définition cas.disproportion_marquée_a_cessé égal à Présent contenu faux
+  définition cas.décision_de_refus égal à vrai
+  définition cas.mode_de_notification égal à LettreRecommandéeAvecAccuséDeRéceptionR553_3_6
+  définition cas.notifiée_au_demandeur_ou_au_bénéficiaire égal à faux
+  définition cas.décision_motivée égal à vrai
+  définition cas.voies_de_recours_indiquées égal à vrai
+  assertion (cas.issue_du_refus = (RefusNonÉcartéR553_3_6))
+  assertion (cas.conformité_de_la_notification = (NotificationNonConformeR553_3_6))
+
+```
