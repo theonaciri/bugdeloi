@@ -1,0 +1,436 @@
+#### Article R131-45|LEGIARTI000006679160
+
+La Banque de France diffuse à tous les banquiers, une fois par mois au moins, les renseignements sur les levées d'interdiction résultant de nouvelles décisions judiciaires. Les destinataires sont réputés avoir connaissance des levées d'interdiction au plus tard le seizième jour suivant la diffusion par la Banque de France.
+
+Interface `CmfR131_45@v2`. Version applicable à compter du 2006-09-07, sans date de fin connue.
+
+```catala
+déclaration énumération CmfR131_45FaitDaté:
+  -- FaitLe contenu date
+  -- FaitNonAccompli
+  -- FaitÀDateInconnue
+  -- FaitNonRenseigné
+
+déclaration énumération CmfR131_45IssueDateLimiteDeConnaissanceReputee:
+  -- DateLimiteDeConnaissanceReputeeDéterminé contenu date
+  -- DateLimiteDeConnaissanceReputeeHorsChamp
+  -- DateLimiteDeConnaissanceReputeeDonnéeManquante
+  -- DateLimiteDeConnaissanceReputeeÀQualifier
+
+déclaration énumération CmfR131_45IssueFrequenceMensuelleRespectee:
+  -- FrequenceMensuelleRespecteeDéterminé contenu booléen
+  -- FrequenceMensuelleRespecteeHorsChamp
+  -- FrequenceMensuelleRespecteeDonnéeManquante
+  -- FrequenceMensuelleRespecteeÀQualifier
+
+déclaration énumération CmfR131_45Lecture1:
+  -- MoisCivil
+  -- IntervalleUnMois
+
+déclaration énumération CmfR131_45Lecture2:
+  -- FinDeMois
+  -- PremierDuMoisSuivant
+
+déclaration champ d'application CmfR131_45:
+  entrée date_d_application contenu date
+  entrée diffusion contenu CmfR131_45FaitDaté
+  entrée diffusion_precedente contenu CmfR131_45FaitDaté
+  entrée appréciation_lecture_1 contenu optionnel de CmfR131_45Lecture1
+  entrée appréciation_lecture_2 contenu optionnel de CmfR131_45Lecture2
+  résultat date_limite_de_connaissance_reputee contenu CmfR131_45IssueDateLimiteDeConnaissanceReputee
+  résultat frequence_mensuelle_respectee contenu CmfR131_45IssueFrequenceMensuelleRespectee
+  interne diffusion_état contenu entier
+  interne diffusion_date contenu date
+  interne précédente_état contenu entier
+  interne précédente_date contenu date
+  interne lecture1_état contenu entier
+  interne lecture2_état contenu entier
+  interne limite_civile contenu date
+  interne limite_intervalle contenu date
+  interne quantième_absent contenu booléen
+  interne civil_vrai contenu booléen
+  interne intervalle_état contenu entier
+  interne fréquence_état contenu entier
+
+champ d'application CmfR131_45:
+  # Article R131-45, LEGIARTI000006679160 : début de validité de la version.
+  assertion date_d_application >= |2006-09-07|
+
+  # Article R131-45, A1 : État de la diffusion : datée, non accomplie, à date inconnue ou non renseignée.
+  définition diffusion_état égal à
+    selon diffusion sous forme -- FaitLe contenu j : 1 -- FaitNonAccompli : 0 -- FaitÀDateInconnue : 2 -- FaitNonRenseigné : 3
+
+  # Article R131-45, A2 : Date de diffusion connue, sinon date d’application par défaut.
+  définition diffusion_date égal à
+    selon diffusion sous forme -- FaitLe contenu j : j -- n'importe quel : date_d_application
+
+  # Article R131-45, A1 : État de la diffusion précédente.
+  définition précédente_état égal à
+    selon diffusion_precedente sous forme -- FaitLe contenu j : 1 -- FaitNonAccompli : 0 -- FaitÀDateInconnue : 2 -- FaitNonRenseigné : 3
+
+  # Article R131-45, A1 : Date de la diffusion précédente connue, sinon date d’application par défaut.
+  définition précédente_date égal à
+    selon diffusion_precedente sous forme -- FaitLe contenu j : j -- n'importe quel : date_d_application
+
+  # Article R131-45, A1 : Lecture de la fréquence mensuelle choisie ou non.
+  définition lecture1_état égal à
+    selon appréciation_lecture_1 sous forme -- Présent contenu v : (si v = MoisCivil alors 0 sinon 1) -- Absent : 2
+
+  # Article R131-45, A1 : Lecture du terme sans quantième choisie ou non.
+  définition lecture2_état égal à
+    selon appréciation_lecture_2 sous forme -- Présent contenu v : (si v = FinDeMois alors 0 sinon 1) -- Absent : 2
+
+  # Article R131-45, A1 : Dernier jour du mois civil suivant la diffusion précédente.
+  définition limite_civile égal à
+    Date.dernier_jour_du_mois de (Date.ajout_arrondi_inférieur de précédente_date, 1 mois)
+
+  # Article R131-45, A1 : Même quantième du mois suivant, arrondi au dernier jour s’il n’existe pas.
+  définition limite_intervalle égal à
+    Date.ajout_arrondi_inférieur de précédente_date, 1 mois
+
+  # Article R131-45, A1 : Quantième absent le mois suivant quand le terme arrondi est en fin de mois à moins de trente et un jours.
+  définition quantième_absent égal à
+    limite_intervalle = Date.dernier_jour_du_mois de limite_intervalle et entier de ((limite_intervalle - précédente_date) / 1 jour) < 31
+
+  # Article R131-45, A1 : Fréquence respectée en lecture mois civil si diffusion au plus tard le mois suivant.
+  définition civil_vrai égal à
+    diffusion_date <= limite_civile
+
+  # Article R131-45, A1 : Fréquence en lecture intervalle d’un mois, avec report éventuel au premier du mois d’après sans quantième.
+  définition intervalle_état égal à
+    si non quantième_absent alors (si diffusion_date <= limite_intervalle alors 1 sinon 0) sinon si lecture2_état = 0 alors (si diffusion_date <= limite_intervalle alors 1 sinon 0) sinon si lecture2_état = 1 alors (si diffusion_date <= Date.ajout_arrondi_inférieur de limite_intervalle, 1 jour alors 1 sinon 0) sinon si diffusion_date <= limite_intervalle alors 1 sinon si diffusion_date = Date.ajout_arrondi_inférieur de limite_intervalle, 1 jour alors 3 sinon 0
+
+  # Article R131-45, A1 : Fréquence hors champ sans diffusion ou sans précédente ou dates inversées, donnée manquante si date inconnue, à qualifier si les lectures divergent.
+  définition fréquence_état égal à
+    si diffusion_état = 0 ou précédente_état = 0 alors 4 sinon si diffusion_état != 1 ou précédente_état != 1 alors 2 sinon si précédente_date >= diffusion_date alors 4 sinon si lecture1_état = 0 alors (si civil_vrai alors 1 sinon 0) sinon si lecture1_état = 1 alors intervalle_état sinon si intervalle_état = 3 alors 3 sinon si civil_vrai et intervalle_état = 1 alors 1 sinon si non civil_vrai et intervalle_état = 0 alors 0 sinon 3
+
+  # Article R131-45, A2 : Connaissance réputée au plus tard le seizième jour suivant la diffusion, hors champ sans diffusion, donnée manquante sinon.
+  définition date_limite_de_connaissance_reputee égal à
+    si diffusion_état = 1 alors DateLimiteDeConnaissanceReputeeDéterminé contenu (Date.ajout_arrondi_inférieur de diffusion_date, 16 jour) sinon si diffusion_état = 0 alors DateLimiteDeConnaissanceReputeeHorsChamp sinon DateLimiteDeConnaissanceReputeeDonnéeManquante
+
+  # Article R131-45, A1 : Résultat de fréquence mensuelle depuis son état calculé.
+  définition frequence_mensuelle_respectee égal à
+    si fréquence_état = 4 alors FrequenceMensuelleRespecteeHorsChamp sinon si fréquence_état = 1 alors FrequenceMensuelleRespecteeDéterminé contenu vrai sinon si fréquence_état = 0 alors FrequenceMensuelleRespecteeDéterminé contenu faux sinon si fréquence_état = 3 alors FrequenceMensuelleRespecteeÀQualifier sinon FrequenceMensuelleRespecteeDonnéeManquante
+```
+
+```catala
+#[test]
+déclaration champ d'application TestCmfR131_45DiffusionLePremierJuin:
+  cas champ d'application CmfR131_45
+
+champ d'application TestCmfR131_45DiffusionLePremierJuin:
+  # Cas d'essai synthétique (Article R131-45) : Seizième jour suivant le 1er juin : 17 juin, fréquence respectée depuis le 10 mai.
+  définition cas.date_d_application égal à |2026-08-01|
+  définition cas.diffusion égal à FaitLe contenu |2026-06-01|
+  définition cas.diffusion_precedente égal à FaitLe contenu |2026-05-10|
+  définition cas.appréciation_lecture_1 égal à Absent
+  définition cas.appréciation_lecture_2 égal à Absent
+  assertion (cas.frequence_mensuelle_respectee = (FrequenceMensuelleRespecteeDéterminé contenu vrai))
+  assertion (cas.date_limite_de_connaissance_reputee = (DateLimiteDeConnaissanceReputeeDéterminé contenu |2026-06-17|))
+
+#[test]
+déclaration champ d'application TestCmfR131_45DiffusionLeCinqJanvier:
+  cas champ d'application CmfR131_45
+
+champ d'application TestCmfR131_45DiffusionLeCinqJanvier:
+  # Cas d'essai synthétique (Article R131-45) : Seizième jour suivant le 5 janvier : 21 janvier.
+  définition cas.date_d_application égal à |2026-08-01|
+  définition cas.diffusion égal à FaitLe contenu |2026-01-05|
+  définition cas.diffusion_precedente égal à FaitLe contenu |2025-12-10|
+  définition cas.appréciation_lecture_1 égal à Absent
+  définition cas.appréciation_lecture_2 égal à Absent
+  assertion (cas.frequence_mensuelle_respectee = (FrequenceMensuelleRespecteeDéterminé contenu vrai))
+  assertion (cas.date_limite_de_connaissance_reputee = (DateLimiteDeConnaissanceReputeeDéterminé contenu |2026-01-21|))
+
+#[test]
+déclaration champ d'application TestCmfR131_45LecturesDivergentes:
+  cas champ d'application CmfR131_45
+
+champ d'application TestCmfR131_45LecturesDivergentes:
+  # Cas d'essai synthétique (Article R131-45) : Précédente le 20 janvier, diffusion le 25 février, vrai en mois civil et faux en intervalle, à qualifier sans lecture.
+  définition cas.date_d_application égal à |2026-08-01|
+  définition cas.diffusion égal à FaitLe contenu |2026-02-25|
+  définition cas.diffusion_precedente égal à FaitLe contenu |2026-01-20|
+  définition cas.appréciation_lecture_1 égal à Absent
+  définition cas.appréciation_lecture_2 égal à Absent
+  assertion (cas.frequence_mensuelle_respectee = (FrequenceMensuelleRespecteeÀQualifier))
+  assertion (cas.date_limite_de_connaissance_reputee = (DateLimiteDeConnaissanceReputeeDéterminé contenu |2026-03-13|))
+
+#[test]
+déclaration champ d'application TestCmfR131_45LectureMoisCivil:
+  cas champ d'application CmfR131_45
+
+champ d'application TestCmfR131_45LectureMoisCivil:
+  # Cas d'essai synthétique (Article R131-45) : Même cas en lecture MoisCivil, fréquence respectée.
+  définition cas.date_d_application égal à |2026-08-01|
+  définition cas.diffusion égal à FaitLe contenu |2026-02-25|
+  définition cas.diffusion_precedente égal à FaitLe contenu |2026-01-20|
+  définition cas.appréciation_lecture_1 égal à Présent contenu MoisCivil
+  définition cas.appréciation_lecture_2 égal à Absent
+  assertion (cas.frequence_mensuelle_respectee = (FrequenceMensuelleRespecteeDéterminé contenu vrai))
+  assertion (cas.date_limite_de_connaissance_reputee = (DateLimiteDeConnaissanceReputeeDéterminé contenu |2026-03-13|))
+
+#[test]
+déclaration champ d'application TestCmfR131_45LectureIntervalle:
+  cas champ d'application CmfR131_45
+
+champ d'application TestCmfR131_45LectureIntervalle:
+  # Cas d'essai synthétique (Article R131-45) : Même cas en lecture IntervalleUnMois, plus d’un mois, fréquence non respectée.
+  définition cas.date_d_application égal à |2026-08-01|
+  définition cas.diffusion égal à FaitLe contenu |2026-02-25|
+  définition cas.diffusion_precedente égal à FaitLe contenu |2026-01-20|
+  définition cas.appréciation_lecture_1 égal à Présent contenu IntervalleUnMois
+  définition cas.appréciation_lecture_2 égal à Absent
+  assertion (cas.frequence_mensuelle_respectee = (FrequenceMensuelleRespecteeDéterminé contenu faux))
+  assertion (cas.date_limite_de_connaissance_reputee = (DateLimiteDeConnaissanceReputeeDéterminé contenu |2026-03-13|))
+
+#[test]
+déclaration champ d'application TestCmfR131_45SansQuantièmeFinDeMois:
+  cas champ d'application CmfR131_45
+
+champ d'application TestCmfR131_45SansQuantièmeFinDeMois:
+  # Cas d'essai synthétique (Article R131-45) : Précédente le 31 janvier, diffusion le 1er mars, terme fin février en lecture FinDeMois, fréquence non respectée.
+  définition cas.date_d_application égal à |2026-08-01|
+  définition cas.diffusion égal à FaitLe contenu |2026-03-01|
+  définition cas.diffusion_precedente égal à FaitLe contenu |2026-01-31|
+  définition cas.appréciation_lecture_1 égal à Présent contenu IntervalleUnMois
+  définition cas.appréciation_lecture_2 égal à Présent contenu FinDeMois
+  assertion (cas.frequence_mensuelle_respectee = (FrequenceMensuelleRespecteeDéterminé contenu faux))
+  assertion (cas.date_limite_de_connaissance_reputee = (DateLimiteDeConnaissanceReputeeDéterminé contenu |2026-03-17|))
+
+#[test]
+déclaration champ d'application TestCmfR131_45SansQuantièmePremierDuMois:
+  cas champ d'application CmfR131_45
+
+champ d'application TestCmfR131_45SansQuantièmePremierDuMois:
+  # Cas d'essai synthétique (Article R131-45) : Même cas en lecture PremierDuMoisSuivant, terme le 1er mars, fréquence respectée.
+  définition cas.date_d_application égal à |2026-08-01|
+  définition cas.diffusion égal à FaitLe contenu |2026-03-01|
+  définition cas.diffusion_precedente égal à FaitLe contenu |2026-01-31|
+  définition cas.appréciation_lecture_1 égal à Présent contenu IntervalleUnMois
+  définition cas.appréciation_lecture_2 égal à Présent contenu PremierDuMoisSuivant
+  assertion (cas.frequence_mensuelle_respectee = (FrequenceMensuelleRespecteeDéterminé contenu vrai))
+  assertion (cas.date_limite_de_connaissance_reputee = (DateLimiteDeConnaissanceReputeeDéterminé contenu |2026-03-17|))
+
+#[test]
+déclaration champ d'application TestCmfR131_45SansQuantièmeSansLectureDeux:
+  cas champ d'application CmfR131_45
+
+champ d'application TestCmfR131_45SansQuantièmeSansLectureDeux:
+  # Cas d'essai synthétique (Article R131-45) : Même cas sans lecture du terme, fréquence à qualifier le 1er mars.
+  définition cas.date_d_application égal à |2026-08-01|
+  définition cas.diffusion égal à FaitLe contenu |2026-03-01|
+  définition cas.diffusion_precedente égal à FaitLe contenu |2026-01-31|
+  définition cas.appréciation_lecture_1 égal à Présent contenu IntervalleUnMois
+  définition cas.appréciation_lecture_2 égal à Absent
+  assertion (cas.frequence_mensuelle_respectee = (FrequenceMensuelleRespecteeÀQualifier))
+  assertion (cas.date_limite_de_connaissance_reputee = (DateLimiteDeConnaissanceReputeeDéterminé contenu |2026-03-17|))
+
+#[test]
+déclaration champ d'application TestCmfR131_45AucuneDiffusion:
+  cas champ d'application CmfR131_45
+
+champ d'application TestCmfR131_45AucuneDiffusion:
+  # Cas d'essai synthétique (Article R131-45) : Aucune diffusion, connaissance et fréquence hors champ.
+  définition cas.date_d_application égal à |2026-08-01|
+  définition cas.diffusion égal à FaitNonAccompli
+  définition cas.diffusion_precedente égal à FaitLe contenu |2026-05-10|
+  définition cas.appréciation_lecture_1 égal à Absent
+  définition cas.appréciation_lecture_2 égal à Absent
+  assertion (cas.frequence_mensuelle_respectee = (FrequenceMensuelleRespecteeHorsChamp))
+  assertion (cas.date_limite_de_connaissance_reputee = (DateLimiteDeConnaissanceReputeeHorsChamp))
+
+#[test]
+déclaration champ d'application TestCmfR131_45DiffusionÀDateInconnue:
+  cas champ d'application CmfR131_45
+
+champ d'application TestCmfR131_45DiffusionÀDateInconnue:
+  # Cas d'essai synthétique (Article R131-45) : Diffusion accomplie à date inconnue, donnée manquante.
+  définition cas.date_d_application égal à |2026-08-01|
+  définition cas.diffusion égal à FaitÀDateInconnue
+  définition cas.diffusion_precedente égal à FaitLe contenu |2026-05-10|
+  définition cas.appréciation_lecture_1 égal à Absent
+  définition cas.appréciation_lecture_2 égal à Absent
+  assertion (cas.frequence_mensuelle_respectee = (FrequenceMensuelleRespecteeDonnéeManquante))
+  assertion (cas.date_limite_de_connaissance_reputee = (DateLimiteDeConnaissanceReputeeDonnéeManquante))
+
+#[test]
+déclaration champ d'application TestCmfR131_45SansPrécédente:
+  cas champ d'application CmfR131_45
+
+champ d'application TestCmfR131_45SansPrécédente:
+  # Cas d'essai synthétique (Article R131-45) : Diffusion le 10 mars sans précédente, fréquence hors champ et connaissance le 26 mars.
+  définition cas.date_d_application égal à |2026-08-01|
+  définition cas.diffusion égal à FaitLe contenu |2026-03-10|
+  définition cas.diffusion_precedente égal à FaitNonAccompli
+  définition cas.appréciation_lecture_1 égal à Absent
+  définition cas.appréciation_lecture_2 égal à Absent
+  assertion (cas.frequence_mensuelle_respectee = (FrequenceMensuelleRespecteeHorsChamp))
+  assertion (cas.date_limite_de_connaissance_reputee = (DateLimiteDeConnaissanceReputeeDéterminé contenu |2026-03-26|))
+
+#[test]
+déclaration champ d'application TestCmfR131_45DatesInversées:
+  cas champ d'application CmfR131_45
+
+champ d'application TestCmfR131_45DatesInversées:
+  # Cas d'essai synthétique (Article R131-45) : Précédente après la diffusion, fréquence hors champ.
+  définition cas.date_d_application égal à |2026-08-01|
+  définition cas.diffusion égal à FaitLe contenu |2026-02-10|
+  définition cas.diffusion_precedente égal à FaitLe contenu |2026-03-20|
+  définition cas.appréciation_lecture_1 égal à Absent
+  définition cas.appréciation_lecture_2 égal à Absent
+  assertion (cas.frequence_mensuelle_respectee = (FrequenceMensuelleRespecteeHorsChamp))
+  assertion (cas.date_limite_de_connaissance_reputee = (DateLimiteDeConnaissanceReputeeDéterminé contenu |2026-02-26|))
+
+#[test]
+déclaration champ d'application TestCmfR131_45PrécédenteInconnue:
+  cas champ d'application CmfR131_45
+
+champ d'application TestCmfR131_45PrécédenteInconnue:
+  # Cas d'essai synthétique (Article R131-45) : Précédente à date inconnue, fréquence en donnée manquante, connaissance calculée.
+  définition cas.date_d_application égal à |2026-08-01|
+  définition cas.diffusion égal à FaitLe contenu |2026-06-01|
+  définition cas.diffusion_precedente égal à FaitÀDateInconnue
+  définition cas.appréciation_lecture_1 égal à Absent
+  définition cas.appréciation_lecture_2 égal à Absent
+  assertion (cas.frequence_mensuelle_respectee = (FrequenceMensuelleRespecteeDonnéeManquante))
+  assertion (cas.date_limite_de_connaissance_reputee = (DateLimiteDeConnaissanceReputeeDéterminé contenu |2026-06-17|))
+
+#[test]
+déclaration champ d'application TestCmfR131_45TropTardDansLesDeuxLectures:
+  cas champ d'application CmfR131_45
+
+champ d'application TestCmfR131_45TropTardDansLesDeuxLectures:
+  # Cas d'essai synthétique (Article R131-45) : Précédente le 20 janvier, diffusion le 10 mars, trop tard en mois civil comme en intervalle.
+  définition cas.date_d_application égal à |2026-08-01|
+  définition cas.diffusion égal à FaitLe contenu |2026-03-10|
+  définition cas.diffusion_precedente égal à FaitLe contenu |2026-01-20|
+  définition cas.appréciation_lecture_1 égal à Absent
+  définition cas.appréciation_lecture_2 égal à Absent
+  assertion (cas.frequence_mensuelle_respectee = (FrequenceMensuelleRespecteeDéterminé contenu faux))
+  assertion (cas.date_limite_de_connaissance_reputee = (DateLimiteDeConnaissanceReputeeDéterminé contenu |2026-03-26|))
+
+```
+
+Les tests suivants viennent d'un second agent, qui n'avait que le texte et l'interface.
+
+```catala
+#[test]
+déclaration champ d'application TestCmfR131_45AveugleSeizièmeJour:
+  cas champ d'application CmfR131_45
+
+champ d'application TestCmfR131_45AveugleSeizièmeJour:
+  # Cas d'essai synthétique (Article R131-45) : Le jour de diffusion est exclu ; le seizième jour suivant le 1er juin est le 17 juin.
+  définition cas.date_d_application égal à |2006-09-07|
+  définition cas.diffusion égal à FaitLe contenu |2026-06-01|
+  définition cas.diffusion_precedente égal à FaitNonAccompli
+  définition cas.appréciation_lecture_1 égal à Absent
+  définition cas.appréciation_lecture_2 égal à Absent
+  assertion (cas.date_limite_de_connaissance_reputee = (DateLimiteDeConnaissanceReputeeDéterminé contenu |2026-06-17|))
+  assertion (cas.frequence_mensuelle_respectee = (FrequenceMensuelleRespecteeHorsChamp))
+
+#[test]
+déclaration champ d'application TestCmfR131_45AveugleVeilleTermeMensuel:
+  cas champ d'application CmfR131_45
+
+champ d'application TestCmfR131_45AveugleVeilleTermeMensuel:
+  # Cas d'essai synthétique (Article R131-45) : Le 19 février précède le terme du 20 février.
+  définition cas.date_d_application égal à |2006-09-07|
+  définition cas.diffusion égal à FaitLe contenu |2026-02-19|
+  définition cas.diffusion_precedente égal à FaitLe contenu |2026-01-20|
+  définition cas.appréciation_lecture_1 égal à Présent contenu IntervalleUnMois
+  définition cas.appréciation_lecture_2 égal à Absent
+  assertion (cas.frequence_mensuelle_respectee = (FrequenceMensuelleRespecteeDéterminé contenu vrai))
+
+#[test]
+déclaration champ d'application TestCmfR131_45AveugleTermeMensuel:
+  cas champ d'application CmfR131_45
+
+champ d'application TestCmfR131_45AveugleTermeMensuel:
+  # Cas d'essai synthétique (Article R131-45) : Le même quantième du mois suivant est inclus.
+  définition cas.date_d_application égal à |2006-09-07|
+  définition cas.diffusion égal à FaitLe contenu |2026-02-20|
+  définition cas.diffusion_precedente égal à FaitLe contenu |2026-01-20|
+  définition cas.appréciation_lecture_1 égal à Présent contenu IntervalleUnMois
+  définition cas.appréciation_lecture_2 égal à Absent
+  assertion (cas.frequence_mensuelle_respectee = (FrequenceMensuelleRespecteeDéterminé contenu vrai))
+
+#[test]
+déclaration champ d'application TestCmfR131_45AveugleAprèsTerme:
+  cas champ d'application CmfR131_45
+
+champ d'application TestCmfR131_45AveugleAprèsTerme:
+  # Cas d'essai synthétique (Article R131-45) : Le lendemain du terme dépasse un mois selon cette lecture.
+  définition cas.date_d_application égal à |2006-09-07|
+  définition cas.diffusion égal à FaitLe contenu |2026-02-21|
+  définition cas.diffusion_precedente égal à FaitLe contenu |2026-01-20|
+  définition cas.appréciation_lecture_1 égal à Présent contenu IntervalleUnMois
+  définition cas.appréciation_lecture_2 égal à Absent
+  assertion (cas.frequence_mensuelle_respectee = (FrequenceMensuelleRespecteeDéterminé contenu faux))
+
+#[test]
+déclaration champ d'application TestCmfR131_45AveugleLecturesDivergentes:
+  cas champ d'application CmfR131_45
+
+champ d'application TestCmfR131_45AveugleLecturesDivergentes:
+  # Cas d'essai synthétique (Article R131-45) : Le mois civil suivant et l'intervalle d'un mois donnent des réponses différentes.
+  définition cas.date_d_application égal à |2006-09-07|
+  définition cas.diffusion égal à FaitLe contenu |2026-02-25|
+  définition cas.diffusion_precedente égal à FaitLe contenu |2026-01-20|
+  définition cas.appréciation_lecture_1 égal à Absent
+  définition cas.appréciation_lecture_2 égal à Absent
+  assertion (cas.frequence_mensuelle_respectee = (FrequenceMensuelleRespecteeÀQualifier))
+
+#[test]
+déclaration champ d'application TestCmfR131_45AveugleDateInconnue:
+  cas champ d'application CmfR131_45
+
+champ d'application TestCmfR131_45AveugleDateInconnue:
+  # Cas d'essai synthétique (Article R131-45) : Une diffusion de date inconnue ne permet pas de calculer le seizième jour.
+  définition cas.date_d_application égal à |2006-09-07|
+  définition cas.diffusion égal à FaitÀDateInconnue
+  définition cas.diffusion_precedente égal à FaitNonRenseigné
+  définition cas.appréciation_lecture_1 égal à Absent
+  définition cas.appréciation_lecture_2 égal à Absent
+  assertion (cas.date_limite_de_connaissance_reputee = (DateLimiteDeConnaissanceReputeeDonnéeManquante))
+
+#[test]
+déclaration champ d'application TestCmfR131_45AveugleAucuneDiffusion:
+  cas champ d'application CmfR131_45
+
+champ d'application TestCmfR131_45AveugleAucuneDiffusion:
+  # Cas d'essai synthétique (Article R131-45) : Sans diffusion il n'y a pas de date de présomption.
+  définition cas.date_d_application égal à |2006-09-07|
+  définition cas.diffusion égal à FaitNonAccompli
+  définition cas.diffusion_precedente égal à FaitNonAccompli
+  définition cas.appréciation_lecture_1 égal à Absent
+  définition cas.appréciation_lecture_2 égal à Absent
+  assertion (cas.date_limite_de_connaissance_reputee = (DateLimiteDeConnaissanceReputeeHorsChamp))
+
+#[test]
+déclaration champ d'application TestCmfR131_45AveugleFinDeMois:
+  cas champ d'application CmfR131_45
+
+champ d'application TestCmfR131_45AveugleFinDeMois:
+  # Cas d'essai synthétique (Article R131-45) : Selon la lecture fin de mois, le premier mars dépasse le terme du 28 février.
+  définition cas.date_d_application égal à |2006-09-07|
+  définition cas.diffusion égal à FaitLe contenu |2026-03-01|
+  définition cas.diffusion_precedente égal à FaitLe contenu |2026-01-31|
+  définition cas.appréciation_lecture_1 égal à Présent contenu IntervalleUnMois
+  définition cas.appréciation_lecture_2 égal à Présent contenu FinDeMois
+  assertion (cas.frequence_mensuelle_respectee = (FrequenceMensuelleRespecteeDéterminé contenu faux))
+
+#[test]
+déclaration champ d'application TestCmfR131_45AveugleReportAuPremier:
+  cas champ d'application CmfR131_45
+
+champ d'application TestCmfR131_45AveugleReportAuPremier:
+  # Cas d'essai synthétique (Article R131-45) : Selon le report au premier jour, le premier mars est inclus.
+  définition cas.date_d_application égal à |2006-09-07|
+  définition cas.diffusion égal à FaitLe contenu |2026-03-01|
+  définition cas.diffusion_precedente égal à FaitLe contenu |2026-01-31|
+  définition cas.appréciation_lecture_1 égal à Présent contenu IntervalleUnMois
+  définition cas.appréciation_lecture_2 égal à Présent contenu PremierDuMoisSuivant
+  assertion (cas.frequence_mensuelle_respectee = (FrequenceMensuelleRespecteeDéterminé contenu vrai))
+
+```
