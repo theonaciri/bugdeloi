@@ -510,10 +510,13 @@ try {
   console.log(
     `\n[OK] ${promoted.length} articles contrôlés, ${aside.length} mis de côté, ${promotedN2.length} passages au niveau N2 Compilé, ${promotedN3.length} au niveau N3 Testé, ${promotedN4.length} au niveau N4 Éprouvé et ${promotedN1} au niveau N1 Analysé.`,
   )
-  for (const art of promoted) {
-    const isN3 = eligibleN3ById.has(art.id)
-    console.log(`  - ${art.code} ${art.num} (${art.id}) [${isN3 ? 'N3' : 'N2'}] -> corpus/${art.file}`)
-  }
+  // Seulement ce qui change : la liste complète écrivait plus de 300 000 lignes de journal par jour.
+  for (const [niveau, l] of [
+    ['N2', promotedN2],
+    ['N3', promotedN3],
+    ['N4', promotedN4],
+  ] as const)
+    for (const art of l.slice(0, 50)) console.log(`  - ${art.code} ${art.num} (${art.id}) → ${niveau}`)
 } finally {
   await client.end({ timeout: 5 })
 }

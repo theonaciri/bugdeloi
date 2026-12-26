@@ -2,8 +2,8 @@
 
 Sur l’hôte de production, la minuterie utilisateur `bugdeloi-deploy-main.timer` récupère
 `main` depuis le dépôt public GitHub. Elle vérifie environ une minute après chaque passage,
-avec un premier passage au démarrage. Plusieurs fusions rapprochées peuvent être regroupées
-dans un seul déploiement. Le dépôt Git de déploiement est distinct des copies de travail.
+avec un premier passage au démarrage. Une fusion qui ne touche que `corpus/` ou `docs/` attend que la révision en service ait
+30 minutes : les trains d'une même demi-heure partent ensemble. Tout autre changement part aussitôt. Le dépôt Git de déploiement est distinct des copies de travail.
 
 Le script construit la révision fusionnée, applique les migrations, redémarre le site et
 contrôle sa disponibilité sur `127.0.0.1:19069` et la révision servie par le processus systemd.
@@ -37,8 +37,8 @@ systemctl --user enable --now bugdeloi-deploy-main.timer
 ```
 
 Le compte `ubuntu` a le mode linger actif, ce qui conserve la minuterie après la fermeture
-de session. Renouveler la copie du script et des unités avec ces mêmes commandes quand le
-mécanisme de déploiement change.
+de session. La copie du script se met à jour seule après un déploiement réussi. Renouveler les unités avec ces mêmes
+commandes quand elles changent.
 
 ```bash
 systemctl --user list-timers bugdeloi-deploy-main.timer
