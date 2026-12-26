@@ -808,6 +808,14 @@ describe.skipIf(!reachable)('guichet MCP sur Postgres', () => {
         const montre = texteLies(await ecrire((tx) => articlesLies(tx, recent)))
         expect(montre).toContain(`identifié par le code et le numéro du lien LEGI (${absent}, non chargé)`)
         expect(montre).not.toContain('CIBLE EXACTE NON CHARGÉE')
+        // Une fin déjà programmée ne couvre qu'une version lue qui finit au plus tard ce jour-là.
+        const finir = (dateFin: string) =>
+          ecrire((tx) => tx.update(legalArticle).set({ dateFin }).where(eq(legalArticle.id, cite)))
+        await finir('2100-01-01')
+        expect(lire(await ecrire((tx) => ciblesDe(tx, recent)))).toBeNull()
+        const borne = { ...recent, dateFin: '2100-01-01' }
+        expect(lire(await ecrire((tx) => ciblesDe(tx, borne)))?.legiarti).toBe(cite)
+        await finir('2999-01-01')
         // Version en vigueur plus récente que le texte lu, même numéro dans un autre code, code absent : rien n'est deviné.
         expect(lire(await ecrire((tx) => ciblesDe(tx, src)))).toBeNull()
         for (const cid of ['LEGITEXT000000000002', null]) {

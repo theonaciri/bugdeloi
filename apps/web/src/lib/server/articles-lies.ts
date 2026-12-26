@@ -98,7 +98,12 @@ async function parCodeEtNumero(tx: Tx, source: ArticleSource) {
   for (const lien of manquantes) {
     const [ligne, autre] = lues.filter((a) => a.textId === lien.cid && a.num === lien.num.trim())
     const couvre =
-      ligne?.enVigueur && ligne.dateDebut && source.dateDebut && ligne.dateDebut <= source.dateDebut
+      ligne?.enVigueur &&
+      ligne.dateDebut &&
+      source.dateDebut &&
+      ligne.dateDebut <= source.dateDebut &&
+      // Une fin déjà programmée avant celle de la version lue laisse une période où un autre texte s'appliquera.
+      (source.dateFin ?? LEGI_OPEN_END) <= (ligne.dateFin ?? LEGI_OPEN_END)
     if (ligne && !autre && couvre && intact(ligne)) trouvees.push({ lien, ligne })
     else restantes.push(lien)
   }
