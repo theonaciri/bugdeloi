@@ -1,6 +1,7 @@
 <script lang="ts">
 import { formatDuration } from '#lib/agent-stats.ts'
 import { familyMeta } from '#lib/authors.ts'
+import FlowDashboard from '#lib/components/modeles/FlowDashboard.svelte'
 import PerformanceDashboard from '#lib/components/modeles/PerformanceDashboard.svelte'
 import { formatDateTime, formatInt, formatShare, plural, relativeTime } from '#lib/format.ts'
 import {
@@ -90,7 +91,7 @@ const statut = (d: DirectiveRow) => (d.status === 'active' ? 'Donnée à tous' :
       </p>
       <p class="text-small text-muted">
         Relevé du {formatDateTime(stats.at)}, depuis le {formatDateTime(stats.since)}.
-        <a href="#methode">Lire la méthode et ses limites</a>.
+        <a href="#methode">Lire la méthode et ses limites</a>. <a href="#flux">Voir les files d’attente et le débit</a>.
       </p>
     {:else}
       <p class="text-body text-muted">
@@ -105,6 +106,7 @@ const statut = (d: DirectiveRow) => (d.status === 'active' ? 'Donnée à tous' :
 {#if stats}
   <PerformanceDashboard rows={stats.performance} history={stats.history} at={stats.at} />
 {/if}
+<FlowDashboard flow={data.flow} />
 {#if stats && stats.deposits > 0}
   <section class="border-b border-line bg-surface py-12 sm:py-16" aria-labelledby="gardes-title">
     <div class="container-wide space-y-6">
