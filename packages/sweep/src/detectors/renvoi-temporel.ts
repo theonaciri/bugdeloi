@@ -23,7 +23,7 @@ import type { Candidate, Detector, ScanOptions, ScanResult, SweepContext, Versio
 import { isConcordanceTable, targetTextId } from './ref-morte-texte.ts'
 
 export const NAME = 'renvoi-temporel'
-export const VERSION = '1.0.0'
+export const VERSION = '1.1.0'
 const NEVER = new Set<string>(NEVER_IN_FORCE_ETATS)
 const TEMPORAL =
   /rétroacti|transitoire|antérieurement|en vigueur (?:avant|au \d|à la date)|(?:avant|jusqu'au) (?:le )?\d/iu
@@ -79,9 +79,12 @@ const hasTemporal = (text: string) => TEMPORAL.test(text) || hintsAround(text, 0
 /** Résolution à deux dates, sans substitution entre lignées. Les dates de version LEGI sont les
  * bornes de la comparaison, pas une interprétation de la volonté du législateur. */
 function historyAt(ctx: SweepContext, textId: string, num: string, from: string, asOf: string) {
-  const lineages = lineagesWithNum(ctx, textId, num)
-  // Une réutilisation du numéro dans une autre lignée mérite une qualification distincte, pas
-  // une identité artificielle de deux articles. Même si une seule lignée est encore en vigueur.
+  // Un homonyme n'est écarté que si toute son histoire est connue et déjà close.
+  const lineages = lineagesWithNum(ctx, textId, num).filter(
+    ({ versions }) =>
+      !allKnown(ctx, versions) ||
+      !versions.every((v) => v.dateDebut && v.dateFin && v.dateDebut < v.dateFin && v.dateFin <= from),
+  )
   if (lineages.length !== 1) return null
   const [lineage] = lineages
   if (
@@ -113,6 +116,17 @@ function historyAt(ctx: SweepContext, textId: string, num: string, from: string,
     if (versions[i - 1]?.dateFin !== versions[i]?.dateDebut) return null
   }
   return { lineage, versions }
+}
+
+// VERSIONS peut réunir sous un numéro un article abrogé puis un nouvel article après une lacune.
+function premiereDepuisAbrogation(versions: Version[], source: Version, start: string, date: string) {
+  const autres = versions.filter(
+    (v) => v.id !== source.id && versionEligible(v) && v.dateDebut && v.dateDebut <= date,
+  )
+  return (
+    !autres.length ||
+    (autres.at(-1)?.etat === 'ABROGE' && autres.every((v) => v.dateFin && v.dateFin < start))
+  )
 }
 
 /** Relevé pur des sources et des seules lignées utiles à la comparaison. */
@@ -174,8 +188,7 @@ export function planReferences(ctx: SweepContext, options: ScanOptions = {}): Pl
           !sourceLineage ||
           !allKnown(ctx, sourceLineage.versions) ||
           !datedVersions(sourceLineage.versions) ||
-          sourceLineage.versions.filter((v) => versionEligible(v) && v.dateDebut && v.dateDebut <= date)
-            .length !== 1 ||
+          !premiereDepuisAbrogation(sourceLineage.versions, source, start, date) ||
           hasTemporal(source.contentText)
         ) {
           incomplete.add(source.id)
@@ -329,11 +342,13 @@ const COMPLETE = (line: string) => {
   return /[.;]$/.test(nude) && !ABREVIATION.test(nude)
 }
 
-/** Un alinéa horodaté = segment exact, son rang et son empreinte. La segmentation elle-même
- * doit être relisible et non ambiguë : ni tableau, ni liste, ni br au sein d'un p, ni fragment
- * de phrase. L'ancien balisage DILA à paires de br est accepté uniquement s'il sépare des textes.
- */
-export function readOrdinalSegments(v: Version, content: HistoricalText | undefined): Segment[] | null {
+function sautIsole(html: string) {
+  const between = html.replace(/^(?:\s|<br\b[^>]*>)+/iu, '').replace(/(?:\s|<br\b[^>]*>)+$/iu, '')
+  return (between.match(/(?:<br\b[^>]*>\s*)+/giu) ?? []).some((s) => [...s.matchAll(/<br\b/giu)].length < 2)
+}
+
+// Le texte entier reste nécessaire pour contrôler l’unicité, même après le dernier rang utile.
+function decouper(v: Version, content: HistoricalText | undefined): Segment[] | null {
   if (
     !content ||
     !content.contentHtml ||
@@ -349,26 +364,33 @@ export function readOrdinalSegments(v: Version, content: HistoricalText | undefi
     return null
   if (/<p\b/iu.test(html)) {
     const paragraphs = [...html.matchAll(/<p\b[^>]*>([\s\S]*?)<\/p>/giu)]
-    if (paragraphs.some((m) => /<br\b/iu.test(m[1] ?? ''))) return null
+    if (paragraphs.some((m) => sautIsole(m[1] ?? ''))) return null
     if (normalizeLegalText(html.replace(/<p\b[^>]*>[\s\S]*?<\/p>/giu, ''))) return null
     const openings = [...html.matchAll(/<p\b[^>]*>/giu)].length
     const closings = [...html.matchAll(/<\/p>/giu)].length
     if (openings !== closings) return null
-  } else if (/<br\b/iu.test(html)) {
-    // Ne jamais compter un saut isolé au milieu d'une phrase comme un alinéa.
-    const between = html.replace(/^(?:\s|<br\b[^>]*>)+/iu, '').replace(/(?:\s|<br\b[^>]*>)+$/iu, '')
-    const separators = between.match(/(?:<br\b[^>]*>\s*)+/giu) ?? []
-    if (separators.some((s) => [...s.matchAll(/<br\b/giu)].length < 2)) return null
-  }
+  } else if (sautIsole(html)) return null
   const segments = paragraphsOf(html, true)
   if (
     !segments.length ||
     normalizeLegalText(segments.join(' ')) !== content.contentText ||
-    paragraphsOutsideQuotes(segments).includes(null) ||
-    segments.some((s) => !COMPLETE(s) || RANK_AMBIGUOUS.test(s) || INLINE_MARKER.test(s) || /^[«"]/u.test(s))
+    paragraphsOutsideQuotes(segments).includes(null)
   )
     return null
   return segments.map((text, i) => ({ rank: i + 1, text, sha256: sha256Hex(text) }))
+}
+
+const DEBUT_I = /^I\.\s*-\s+(?=\p{Lu})/u
+function rangsLisibles(segments: Segment[], fin: number) {
+  return segments.slice(0, fin).every(({ text, rank }) => {
+    const s = rank === 1 ? text.replace(DEBUT_I, '') : text
+    return COMPLETE(s) && !RANK_AMBIGUOUS.test(s) && !INLINE_MARKER.test(s) && !/^[«"]/u.test(s)
+  })
+}
+
+export function readOrdinalSegments(v: Version, content: HistoricalText | undefined) {
+  const xs = decouper(v, content)
+  return xs && rangsLisibles(xs, xs.length) ? xs : null
 }
 
 const provenanceOf = (t: HistoricalText) =>
@@ -392,7 +414,7 @@ export function scan(ctx: SweepContext, options: ScanOptions = {}, prepared?: un
   const segments = new Map<string, Segment[] | null>()
   const counts = { stables: 0, deplacements: 0, abstentions: 0 }
   const readSegments = (v: Version) => {
-    if (!segments.has(v.id)) segments.set(v.id, readOrdinalSegments(v, texts.get(v.id)))
+    if (!segments.has(v.id)) segments.set(v.id, decouper(v, texts.get(v.id)))
     return segments.get(v.id) ?? null
   }
   for (const p of plan.plans) {
@@ -436,7 +458,9 @@ export function scan(ctx: SweepContext, options: ScanOptions = {}, prepared?: un
         !anchor ||
         !literal ||
         positions.length !== versions.length ||
-        positions.some((ps) => ps.length !== 1)
+        positions.some(
+          (ps, i) => ps.length !== 1 || !rangsLisibles(versions[i]!.segments!, Math.max(rank, ps[0]!.rank)),
+        )
       ) {
         incomplete.add(p.source.id)
         counts.abstentions++
@@ -502,7 +526,7 @@ export function scan(ctx: SweepContext, options: ScanOptions = {}, prepared?: un
             ordinal: positions[i]?.[0],
           })),
           reading:
-            'Rang absolu de l’alinéa, versions LEGI contiguës, identité textuelle exacte et unique à chaque étape, sans décision sur la portée juridique. Ni correction automatique, ni certitude sur le caractère statique ou dynamique du renvoi. Les actes modificatifs LEGI et dispositions transitoires externes restent à confronter.',
+            'Rang absolu de l’alinéa dans l’article, sans recommencer le compte aux divisions I, II, etc., versions LEGI contiguës, identité textuelle exacte et unique à chaque étape, sans décision sur la portée juridique. Ni correction automatique, ni certitude sur le caractère statique ou dynamique du renvoi. Les actes modificatifs LEGI et dispositions transitoires externes restent à confronter.',
         },
       })
     }
