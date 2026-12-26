@@ -554,7 +554,7 @@ test('#1652 : seul le verdict authentifié et complet de la famille attendue aut
     commit?: string
     authorAssociation?: string
     lastEditedAt?: string
-    submittedAt?: string
+    submittedAt?: string | null
   }
   const pr = (...revues: Revue[]) =>
     ({
@@ -645,8 +645,9 @@ test('#1652 : seul le verdict authentifié et complet de la famille attendue aut
   expect(action(['meta'], { body: avis() }, contre, { body: avis({ date: '2026-12-26T20:30:00Z' }) })).toBe(
     'attendre',
   )
-  const apres = { body: avis({ date: '2026-12-26T21:31:00Z' }), submittedAt: '2026-12-26T21:32:00Z' }
+  const apres = { body: avis({ date: '2026-12-26T21:33:00Z' }), submittedAt: '2026-12-26T21:33:10Z' }
   expect(action(['meta'], { body: avis() }, contre, apres)).toBe('fusionner')
+  expect(action(['meta'], { body: avis(), submittedAt: null })).toBe('attendre')
   // Sans clé enregistrée, personne n'autorise rien.
   expect(lireTrain(pr({ body: avis() }), [a], [], ['meta'], {}).relectures).toEqual([])
 })

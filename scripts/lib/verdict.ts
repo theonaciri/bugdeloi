@@ -86,51 +86,48 @@ export interface Revue {
   lastEditedAt?: string | null
 }
 /** Écart admis entre l'horloge du relecteur et celle de GitHub. */
-const HORLOGE_MS = 10 * 60_000
+const HORLOGE_MS = 2 * 60_000
 
 /**
- * Avis en vigueur d'une famille sur une PR, tous commits confondus : l'appelant contrôle le commit retenu. La date signée départage :
- * republier un ancien avis favorable n'efface pas l'avis défavorable qui l'a suivi.
+ * Avis favorable en vigueur d'une famille sur une PR, ou null. Tous commits confondus : l'appelant contrôle le commit retenu.
  *
- * Une revue illisible ou modifiée a pu contenir une révocation. Sa date de modification, ou de dépôt, devient une borne : seul un avis
- * signé strictement après elle compte, quel que soit l'ordre de publication. Sans date, rien ne compte. Le compte partagé peut réécrire
- * le corps d'une revue, mais GitHub garde la date de modification et n'efface pas une revue déposée.
+ * Toute revue qui révoque, ou qui a pu révoquer (défavorable, illisible, modifiée, sans date), pose une borne à l'heure de GitHub. Un avis
+ * favorable ne compte que s'il a été signé après toutes les bornes, écart d'horloge déduit. Dans le doute, le train attend une nouvelle
+ * signature. Le compte partagé peut réécrire le corps d'une revue, mais GitHub garde la date de modification et n'efface pas une revue
+ * déposée.
  */
 export function avisEnVigueur<T extends Revue>(
   revues: readonly T[],
   cible: { depot: string; pr: number; famille: string },
   cles: Readonly<Record<string, readonly string[]>> = CLES,
 ): { verdict: Verdict; revue: T } | null {
-  let retenu: { verdict: Verdict; revue: T } | null = null
-  let borne = Number.NEGATIVE_INFINITY
+  // Une date absente ou illisible vaut « plus tard que tout » : rien ne peut être signé après elle.
   const instant = (d: string | null | undefined) => {
     const t = Date.parse(d ?? '')
     return Number.isNaN(t) ? Number.POSITIVE_INFINITY : t
   }
+  let borne = Number.NEGATIVE_INFINITY
+  const favorables: { verdict: Verdict; revue: T; signe: number }[] = []
   for (const revue of revues) {
+    const depot = instant(revue.submittedAt)
     const verdict = revue.lastEditedAt ? null : lireVerdict(revue.body, cles)
-    // Un avis daté du futur l'emporterait sur toute révocation à venir.
-    if (!verdict || Date.parse(verdict.date) > instant(revue.submittedAt) + HORLOGE_MS) {
-      if (verdict || revue.lastEditedAt || tenteUnVerdict(revue.body))
-        borne = Math.max(
-          borne,
-          instant(revue.submittedAt),
-          revue.lastEditedAt ? instant(revue.lastEditedAt) : 0,
-        )
+    if (!verdict) {
+      if (revue.lastEditedAt) borne = Math.max(borne, depot, instant(revue.lastEditedAt))
+      else if (tenteUnVerdict(revue.body)) borne = Math.max(borne, depot)
       continue
     }
-    if (
-      verdict.depot !== cible.depot ||
-      verdict.pr !== cible.pr ||
-      verdict.famille !== cible.famille ||
-      // Une revue GitHub porte sur un commit : l'avis signé doit viser le même.
-      (revue.commit !== undefined && revue.commit?.oid !== verdict.commit)
-    )
+    if (verdict.depot !== cible.depot || verdict.pr !== cible.pr || verdict.famille !== cible.famille)
       continue
-    if (retenu && verdict.date < retenu.verdict.date) continue
-    // À date égale, l'avis défavorable l'emporte.
-    if (retenu && verdict.date === retenu.verdict.date && retenu.verdict.avis === 'defavorable') continue
-    retenu = { verdict, revue }
+    // Une revue GitHub porte sur un commit : l'avis signé doit viser le même.
+    if (revue.commit !== undefined && revue.commit?.oid !== verdict.commit) continue
+    const signe = Date.parse(verdict.date)
+    if (verdict.avis === 'defavorable') borne = Math.max(borne, depot, signe)
+    // Sans date de dépôt, ou signé dans le futur : l'heure de signature n'est pas fiable.
+    else if (!Number.isFinite(depot) || signe > depot + HORLOGE_MS) borne = Math.max(borne, depot, signe)
+    else favorables.push({ verdict, revue, signe })
   }
-  return retenu && Date.parse(retenu.verdict.date) > borne ? retenu : null
+  const dernier = favorables.sort((x, y) => y.signe - x.signe)[0]
+  return dernier && dernier.signe - HORLOGE_MS > borne
+    ? { verdict: dernier.verdict, revue: dernier.revue }
+    : null
 }

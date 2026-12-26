@@ -23,8 +23,9 @@ Colle le bloc obtenu tel quel **à la fin** du corps de la revue. Publie la revu
 - La signature couvre le dépôt, la PR, le SHA, la famille, l'avis, le nombre de remarques et la date.
 - Seul un avis `favorable` avec **zéro** remarque, sur la tête exacte de la PR, autorise la fusion d'un train. Quand des fiches sont retirées,
   la tête change : relis et signe la PR restante.
-- `defavorable` bloque la PR entière jusqu'à un avis signé plus récent.
-- L'avis signé le plus récent compte. Un bloc cité, modifié ou répété n'autorise rien ; publié après un avis valable, il le suspend.
+- `defavorable` bloque la PR entière. Pour lever ce blocage, signe un avis favorable **plus de deux minutes après** : c'est l'écart admis entre
+  ton horloge et celle de GitHub. Dans le doute sur l'ordre, le train attend.
+- Un bloc cité, modifié ou répété n'autorise rien et bloque de la même façon. Une revue sans date de dépôt lisible aussi.
 - Le corps ne contient ni bloc de code, ni balise HTML : il serait refusé.
 - **Ne modifie jamais une revue déposée.** Elle perdrait toute valeur et suspendrait l'avis précédent. Dépose une nouvelle revue signée.
 

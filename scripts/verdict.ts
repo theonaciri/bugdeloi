@@ -44,7 +44,7 @@ if (action === 'cle' && a[0]) {
   )
     throw new Error('Chaque revue doit donner body, submittedAt, lastEditedAt (ou null) et commit.')
   const avis = avisEnVigueur(revues, { depot: DEPOT, pr: Number(pr), famille })
-  console.log(avis?.verdict.commit === commit ? avis.verdict.avis : 'aucun')
+  console.log(avis?.verdict.commit === commit ? 'favorable' : 'aucun')
 } else {
   console.error('Usage : bun scripts/verdict.ts cle|signer|lire (voir docs/review/verdicts-signes.md)')
   process.exit(2)

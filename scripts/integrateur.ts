@@ -404,7 +404,6 @@ export function lireTrain(
   const autorisee =
     avisSigne &&
     avisSigne.verdict.commit === pr.headRefOid &&
-    avisSigne.verdict.avis === 'favorable' &&
     avisSigne.verdict.defauts === 0 &&
     avisSigne.revue.comments?.totalCount === 0 &&
     (avisSigne.revue.state === 'COMMENTED' || avisSigne.revue.state === 'APPROVED') &&

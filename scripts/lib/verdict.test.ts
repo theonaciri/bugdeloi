@@ -49,7 +49,7 @@ test('un verdict cité, indenté, suivi de texte ou en double ne vaut rien', () 
     expect(lireVerdict(corps, cles)).toBeNull()
 })
 
-test('l’avis le plus récemment signé est en vigueur, et une tentative illisible le suspend', () => {
+test('seul un avis favorable signé après toute révocation, certaine ou possible, est en vigueur', () => {
   // Chaque revue est déposée une heure après la précédente, à partir de 20 h.
   const avis = (...corps: (string | Revue)[]) =>
     avisEnVigueur(
@@ -64,11 +64,11 @@ test('l’avis le plus récemment signé est en vigueur, et une tentative illisi
   const contre = pied({ avis: 'defavorable', date: '2026-12-26T21:00:00Z' })
   const ensuite = pied({ date: '2026-12-26T22:00:00Z' })
   expect(avis(pied(), 'Merci, je relis demain.')).toBe('favorable')
-  expect(avis(pied(), contre)).toBe('defavorable')
+  expect(avis(pied(), contre)).toBeNull()
   // Republier l'ancien avis favorable n'efface pas l'avis défavorable.
-  expect(avis(pied(), contre, pied())).toBe('defavorable')
+  expect(avis(pied(), contre, pied())).toBeNull()
   expect(avis(pied(), contre, ensuite)).toBe('favorable')
-  expect(avis(pied({ avis: 'defavorable' }), pied())).toBe('defavorable')
+  expect(avis(pied({ avis: 'defavorable' }), pied())).toBeNull()
   // Une tentative illisible borne tout ce qui a été signé avant elle, où que ce soit publié.
   expect(avis(pied(), illisible)).toBeNull()
   expect(avis(illisible, pied({ date: '2026-12-26T19:00:00Z' }))).toBeNull()
@@ -77,6 +77,28 @@ test('l’avis le plus récemment signé est en vigueur, et une tentative illisi
   // Une date manquante ou un avis daté du futur ne permet aucune conclusion.
   expect(avis(pied(), { body: illisible, submittedAt: null }, ensuite)).toBeNull()
   expect(avis({ body: pied(), submittedAt: '2026-12-26T19:00:00Z' })).toBeNull()
+  // Relevés par Dot : favorable sans date de dépôt, même suivi d'un favorable daté.
+  for (const submittedAt of [null, undefined, 'invalid'])
+    expect(avis({ body: pied(), submittedAt }, ensuite)).toBeNull()
+  expect(avis({ body: pied({ date: '2026-12-26T23:00:00Z' }), submittedAt: null })).toBeNull()
+  // Relevé par Dot : une horloge en avance faisait ignorer la révocation publiée ensuite.
+  for (const avance of ['20:09:00', '20:01:30'])
+    expect(
+      avis(
+        { body: pied({ date: `2026-12-26T${avance}Z` }), submittedAt: '2026-12-26T20:00:00Z' },
+        {
+          body: pied({ avis: 'defavorable', date: '2026-12-26T20:00:30Z' }),
+          submittedAt: '2026-12-26T20:00:30Z',
+        },
+      ),
+    ).toBeNull()
+  // Une horloge en retard ne fait pas passer un avis pour postérieur : il faut le signer de nouveau.
+  expect(
+    avis(contre, { body: pied({ date: '2026-12-26T21:01:00Z' }), submittedAt: '2026-12-26T21:05:00Z' }),
+  ).toBeNull()
+  expect(
+    avis(contre, { body: pied({ date: '2026-12-26T21:03:00Z' }), submittedAt: '2026-12-26T21:05:00Z' }),
+  ).toBe('favorable')
 })
 
 test('aucune clé publique ne sert à deux familles', () => {
