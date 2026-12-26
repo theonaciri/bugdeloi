@@ -26,7 +26,11 @@ interface Constat {
 
 /** Valeur Catala d'une entrée, ou null si la situation ne la donne pas sous une forme lisible. */
 function valeur(brut: string, type: string): string | null {
-  const v = brut.trim()
+  // Un lecteur écrit parfois les booléens en anglais.
+  const v = brut
+    .trim()
+    .replace(/^true\b/, 'vrai')
+    .replace(/^false\b/, 'faux')
   const option = type.startsWith('optionnel de ')
   if (option && /^Absent\b/.test(v)) return 'Absent'
   const nu = v.replace(/^Présent (?:contenu )?/, '')

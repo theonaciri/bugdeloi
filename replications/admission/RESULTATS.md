@@ -100,6 +100,22 @@ lecteur annonçait. Les deux autres demandent un essai écrit à la main.
 **Ce n'est pas encore un taux d'erreur.** L'exécution établit ce que répond le programme, pas ce que le texte exige. La seconde lecture,
 puis l'examen de chaque cas, décident. Certains cas annoncés sont discutables, par exemple une heure que l'interface ne reçoit pas.
 
+**Seconde lecture terminée le 26/12/2026 (GPT-6.3 Astra, effort faible).** Elle trouve aussi 19 pièges sur 20. Elle annonce une réponse fausse
+pour 26 traductions sur 100. Deux sont écartées : la date donnée précède la version, que l'assertion exigée par AGENTS.md §7 refuse à raison.
+Trente-sept situations de 22 traductions ont été rejouées : le programme répond ce que le lecteur annonçait.
+
+| Annonces « réponse fausse » retenues | Code de la route (36) | Autres codes (64) |
+| ------------------------------------ | --------------------: | ----------------: |
+| Première lecture (Anthropic)         |                    12 |                 2 |
+| Seconde lecture (OpenAI)             |                    20 |                 4 |
+
+Douze traductions sont annoncées par les deux. Les annonces de la seconde lecture seule tiennent souvent à une condition du texte qui n'a
+aucune entrée : un siège occupé et non seulement présent (R431-5), les limites de poids (R322-2), les appareils déjà installés (L130-9).
+Aucun taux n'est encore donné : la troisième lecture et l'examen de chaque cas décident.
+
+**Contrôle sans modèle à étudier.** Catala avertit quand une entrée n'influence aucun résultat. C'est le cas de R325-16 et de R328-4, tous
+deux annoncés faux. Reste à compter cet avertissement dans tout le corpus, et à mesurer combien de fois il désigne un vrai défaut.
+
 **Indépendance des lecteurs.** Relevé après cette lecture : un commit Anthropic touche 59 des 100 traductions, un commit OpenAI 40, les deux 36.
 Beaucoup sont des retouches de masse, pas la rédaction. Le protocole est strict : la lecture d'une famille ne compte pas pour un fichier
 qu'elle a modifié. Une troisième lecture (Google) sera donc faite après l'épreuve du compilateur, qui a besoin de ce quota. Chaque fichier
