@@ -2,34 +2,24 @@
 /**
  * Ce que le noyau garantit et refuse aujourd'hui, figé avant l'unification des formats (docs/ARCHITECTURE.md). Un nouveau format doit
  * redonner les mêmes réponses, tenir les mêmes obligations et refuser les mêmes altérations.
- *   bun replications/noyau/conservation.ts [--verifier] [--smt <dossier>]
+ * Rien n'est repris du certificat sans être recalculé depuis le texte épinglé, et chaque obligation est prouvée de nouveau.
+ *   bun replications/noyau/conservation.ts [--verifier] [--smt <dossier>] [--certificats <dossier>]
  */
 import { mkdirSync, readdirSync, readFileSync, writeFileSync } from 'node:fs'
 import { join } from 'node:path'
 import { sha256Hex } from '../../packages/core/src/legi.ts'
 import type { Certificat } from '../../packages/noyau/src/certificat.ts'
-import type { Formule } from '../../packages/noyau/src/formule.ts'
 import { equivalence, type Obligation, obligations } from '../../packages/noyau/src/preuves.ts'
 import { type Programme, programmer } from '../../packages/noyau/src/semantique.ts'
 import { prouver } from '../../packages/noyau/src/solveur.ts'
+import { verifier } from '../../scripts/noyau.ts'
+import { alterations, empreintes, tenir } from './controles-conservation.ts'
 
-/** Mêmes altérations que l'essai du noyau : opérateur, borne décalée, membre oublié. */
-export function alterations(f: Formule): Formule[] {
-  if (f.f === 'cmp') {
-    const autre = { '<': '<=', '<=': '<', '>': '>=', '>=': '>', '=': '<=' } as const
-    return [{ ...f, op: autre[f.op] }]
-  }
-  if (f.f === 'non') return alterations(f.a).map((a) => ({ f: 'non', a }))
-  if (f.f === 'var') return []
-  return [
-    ...f.l.map((_, i): Formule => ({ f: f.f, l: f.l.filter((__, k) => k !== i) })),
-    ...f.l.flatMap((x, i) =>
-      alterations(x).map((y): Formule => ({ f: f.f, l: f.l.map((z, k) => (k === i ? y : z)) })),
-    ),
-  ]
-}
 const racine = join(import.meta.dir, '../..')
-const smtVers = process.argv.includes('--smt') ? process.argv[process.argv.indexOf('--smt') + 1] : undefined
+const option = (nom: string) =>
+  process.argv.includes(nom) ? process.argv[process.argv.indexOf(nom) + 1] : undefined
+const dossierCertificats = option('--certificats') ?? join(racine, 'certificats')
+const smtVers = option('--smt')
 if (smtVers) mkdirSync(smtVers, { recursive: true })
 const ecrireSmt = (nom: string, o: Obligation) => {
   if (smtVers)
@@ -38,15 +28,20 @@ const ecrireSmt = (nom: string, o: Obligation) => {
       `; ${o.id}\n; ${o.enonce}\n(set-logic ALL)\n${o.smt}\n(check-sat)\n`,
     )
 }
-const certificats = readdirSync(join(racine, 'certificats'))
+// Chaque certificat est d'abord recalculé depuis son texte épinglé : une constante changée à la main ne passe pas cette étape.
+const { erreurs } = await verifier(dossierCertificats)
+if (erreurs.length) throw new Error(`Certificats altérés ou périmés : ${erreurs.slice(0, 3).join(' ; ')}`)
+const certificats = readdirSync(dossierCertificats)
   .filter((d) => d.startsWith('LEGIARTI'))
   .sort()
-  .map(
-    (d) => JSON.parse(readFileSync(join(racine, 'certificats', d, 'certificat.json'), 'utf8')) as Certificat,
-  )
+  .map((d) => ({
+    c: JSON.parse(readFileSync(join(dossierCertificats, d, 'certificat.json'), 'utf8')) as Certificat,
+    source: readFileSync(join(dossierCertificats, d, 'programme.catala_fr'), 'utf8'),
+  }))
 
 const file: (() => Promise<void>)[] = []
-const articles = certificats.map((c) => {
+const articles = []
+for (const { c, source } of certificats) {
   const prog = programmer(c.representation.primitives)
   const liste = obligations(prog)
   for (const o of liste) ecrireSmt(c.article.legiarti, o)
@@ -56,12 +51,13 @@ const articles = certificats.map((c) => {
     portee: c.portee,
     validite: c.validite,
     // Ce que le certificat affirme, et ce qu'il dit ne pas couvrir.
-    representation: c.empreintes.representation,
-    programme: c.empreintes.programme,
+    ...empreintes(c, source),
+    texte: c.article.text_sha256,
+    noyau: c.representation.origine,
     perimetre: c.perimetre,
     controles: c.controles,
     dependances: c.dependances.map((d) => `${d.legiarti} ${d.text_sha256}`),
-    obligations: liste.map((o) => ({ id: o.id, enonce: o.enonce, attendu: o.attendu })),
+    preuves: await tenir(liste),
     alterations: [] as { id: string; issue: 'refusée' | 'sans effet' | 'MANQUÉE'; par: string[] }[],
   }
   prog.sorties.forEach((s, rang) => {
@@ -87,8 +83,8 @@ const articles = certificats.map((c) => {
       })
     })
   })
-  return a
-})
+  articles.push(a)
+}
 const total = file.length
 await Promise.all(
   Array.from({ length: 3 }, async () => {
@@ -97,7 +93,7 @@ await Promise.all(
 )
 const toutes = articles.flatMap((a) => a.alterations)
 const compter = (i: string) => toutes.filter((x) => x.issue === i).length
-const bilan = JSON.parse(readFileSync(join(racine, 'certificats/bilan.json'), 'utf8')) as {
+const bilan = JSON.parse(readFileSync(join(dossierCertificats, 'bilan.json'), 'utf8')) as {
   articles: number
   certifies: number
   abstentions: object
@@ -106,7 +102,7 @@ const reference = {
   certificats: articles.length,
   transcriptions: articles.filter((a) => a.portee === 'transcription').length,
   regles: articles.filter((a) => a.portee === 'règles').length,
-  obligations: articles.reduce((n, a) => n + a.obligations.length, 0),
+  obligations: articles.reduce((n, a) => n + a.preuves.length, 0),
   alterations: {
     total,
     refusees: compter('refusée'),
@@ -116,6 +112,7 @@ const reference = {
   abstentions: bilan.abstentions,
   articles,
 }
+if (reference.alterations.manquees) throw new Error('Une altération n’est refusée par aucune obligation.')
 const chemin = join(import.meta.dir, 'conservation.json')
 const texte = `${JSON.stringify(reference, null, 1)}\n`
 const normal = (s: string) => JSON.stringify(JSON.parse(s))

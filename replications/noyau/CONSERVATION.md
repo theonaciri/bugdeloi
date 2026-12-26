@@ -13,6 +13,10 @@ Référence du 26/12/2026 : [`conservation.json`](conservation.json), recalculé
 | prouvées sans effet                    |     55 |
 | manquées                               |      0 |
 
+La référence ne recopie rien : chaque certificat est recalculé depuis son texte de loi épinglé, ses empreintes sont refaites, et les 167
+obligations sont prouvées de nouveau, avec l'empreinte de la question posée. Une constante modifiée, même avec des empreintes réécrites,
+ou une obligation qui ne tient plus arrête le contrôle (`conservation.test.ts`).
+
 Retrouver les mêmes réponses ne suffit pas : 132 certificats n'ont aucune règle à prouver. Un nouveau format est accepté s'il redonne les
 mêmes représentations, dépendances et périmètres, tient les 167 obligations avec le même sens, et refuse les 188 altérations.
 Un article sur lequel le noyau s'abstient aujourd'hui ne devient certifié que par une forme nouvelle, ajoutée et relue à part.
