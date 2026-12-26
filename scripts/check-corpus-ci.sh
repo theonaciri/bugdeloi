@@ -1,6 +1,7 @@
 #!/usr/bin/env bash
-# Contrôle du corpus en CI, découpé pour tourner sur plusieurs machines (.github/workflows/corpus-check.yml).
+# Contrôle du corpus en CI, réuni sur une machine (.github/workflows/corpus-check.yml).
 #
+#   check-corpus-ci.sh lot                 les trois parties entières et leur verdict obligatoire
 #   check-corpus-ci.sh integrite          fiches, textes LEGI, certificats du noyau
 #   check-corpus-ci.sh traductions 2 4    deuxième quart des traductions, essayé par Catala
 #   check-corpus-ci.sh oracles 1 2        première moitié des cas d'oracle
@@ -24,6 +25,53 @@ finish() {
   printf '%s\n%s\n%s\n%s\n' "$verdict" "$step" "$status" "$excerpt" > "$VERDICT_DIR/$nom"
   exit "$status"
 }
+
+# Un seul runner, mais pour le corpus entier on conserve les limites des lots historiques (4 N2, 2 N3).
+# Le chemin court prouvé n'a besoin que d'une partie de chaque type. Aucun autre job n'est lancé.
+if [[ $partie == lot ]]; then
+  export VERDICT_DIR="$travail/verdicts"
+  mkdir "$VERDICT_DIR"
+  export LOT_HEAD
+  LOT_HEAD=$(git rev-parse --verify HEAD)
+  base=''
+  case "$GITHUB_EVENT_NAME" in
+    pull_request) base=$(bash scripts/check-pr-base.sh "${PR_HEAD_SHA:-}" 2> "$log") || base='' ;;
+    push)
+      base=${BASE_MAIN:-}
+      if [[ $base =~ ^[0-9a-f]{40}$ ]] && ! git cat-file -e "$base^{commit}" 2> /dev/null; then
+        git fetch --quiet --depth=1 origin "$base" 2> "$log" || base=''
+      fi
+      ;;
+  esac
+  export LOT_COURT=non
+  n2=4 n3=2
+  if [[ $base =~ ^[0-9a-f]{40}$ ]] && bash scripts/check-additions.sh "$base" > /dev/null; then
+    LOT_COURT=oui
+    n2=1 n3=1
+  fi
+  # Une seule copie du corpus pour les quatre parties N2, dans le dossier jetable de ce lot.
+  export LOT_COPIE="$travail/copien2"
+  attendues=(integrite-1)
+  for ((i = 1; i <= n2; i++)); do attendues+=("traductions-$i"); done
+  for ((i = 1; i <= n3; i++)); do attendues+=("oracles-$i"); done
+  resultats=()
+  for attendue in "${attendues[@]}"; do
+    phase=${attendue%-*}
+    numero=${attendue##*-}
+    nombre=1
+    case "$phase" in traductions) nombre=$n2 ;; oracles) nombre=$n3 ;; esac
+    if bash "$0" "$phase" "$numero" "$nombre" && [[ -s $VERDICT_DIR/$attendue ]]; then
+      resultats+=(success)
+    else
+      resultats+=(failure)
+      # Premier échec : le verdict agrégé expliquera le refus ou la panne (parties absentes).
+      break
+    fi
+  done
+  RESULTATS="${resultats[*]}" bash "$0" verdict "$VERDICT_DIR" "${attendues[@]}"
+  [[ ${#resultats[@]} == ${#attendues[@]} && ! ${resultats[*]} =~ failure ]]
+  exit
+fi
 
 # ─── Réunion des verdicts ───────────────────────────────────────────────────────────────────────
 if [[ $partie == verdict ]]; then
@@ -65,7 +113,11 @@ if [[ $partie == verdict ]]; then
 fi
 
 # ─── Outils communs ─────────────────────────────────────────────────────────────────────────────
-tirer() { docker pull --quiet "$IMAGE" > "$log" 2>&1 || finish FAULT 'Catala 1.3.2 · docker pull' "$?"; }
+tirer() {
+  # L'image est épinglée par empreinte : la présence locale du même digest suffit.
+  docker image inspect "$IMAGE" > /dev/null 2>&1 ||
+    docker pull --quiet "$IMAGE" > "$log" 2>&1 || finish FAULT 'Catala 1.3.2 · docker pull' "$?"
+}
 
 # catala <étape> <motif du refus> <dossier monté> <commande…> : aucun réseau, lecture seule.
 catala() {
@@ -117,6 +169,12 @@ esac
 ajouts=non
 if [[ $GITHUB_EVENT_NAME == pull_request || $GITHUB_EVENT_NAME == push ]] && bash scripts/check-additions.sh "$BASE_SHA" > "$travail/ajouts"; then
   ajouts=oui
+fi
+
+# Les parties rejouent la portée pour éviter qu'un plan de lot devenu périmé ne réduise la validation.
+if [[ -n ${LOT_HEAD:-} ]] && [[ $(git rev-parse --verify HEAD) != "$LOT_HEAD" ||
+    ( ${LOT_COURT:-non} == oui && $ajouts != oui ) ]]; then
+  finish FAULT 'portée du lot incohérente' 2
 fi
 
 case "$partie" in
@@ -187,15 +245,18 @@ case "$partie" in
     ((${#LOT[@]})) || finish SKIPPED 'N2 · rien à essayer sur cette machine' 0
     tirer
     # Copie sans tirets dans les noms de dossiers : voir tools/stage-corpus.sh (défaut de clerk 1.3.2).
-    mkdir "$travail/copie"
-    tools/stage-corpus.sh corpus "$travail/copie" > "$log" 2>&1 || finish REJECTED 'N2 · copie du corpus' "$?"
+    copie=${LOT_COPIE:-"$travail/copie"}
+    if [[ ! -d $copie ]]; then
+      mkdir "$copie"
+      tools/stage-corpus.sh corpus "$copie" > "$log" 2>&1 || finish REJECTED 'N2 · copie du corpus' "$?"
+    fi
     for i in "${!LOT[@]}"; do
       dir=${LOT[$i]%/*}
       LOT[i]=${dir//-/_}/${LOT[$i]##*/}
     done
     chmod a+rX "$travail"
     printf 'N2 · %s fichiers sur cette machine (%s/%s)\n' "${#LOT[@]}" "$rang" "$total"
-    catala traductions 'N2 · clerk test' "$travail/copie" clerk test --color=never "${LOT[@]}"
+    catala traductions 'N2 · clerk test' "$copie" clerk test --color=never "${LOT[@]}"
     essaye 'N2'
     finish 'ACCEPTED (N2 Compilé)' 'N2 · clerk test' 0
     ;;
