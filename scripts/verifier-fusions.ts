@@ -6,12 +6,21 @@
  */
 const REPO = 'theonaciri/bugdeloi'
 const ACTIONS = 'github-actions'
+/** Un contrôle ne compte que s'il vient de ce workflow, lancé pour une PR : le nom seul peut être repris par un autre. */
+const WORKFLOWS: Record<string, string> = {
+  verify: '.github/workflows/verify.yml',
+  'corpus-check': '.github/workflows/corpus-check.yml',
+}
 
 export interface Controle {
   name: string
   app: string
+  /** Fichier et événement du workflow qui l'a lancé ; vides si inconnus. */
+  workflow: string
+  event: string
   status: string
   conclusion: string | null
+  started_at: string | null
   completed_at: string | null
 }
 export interface Statut {
@@ -21,15 +30,28 @@ export interface Statut {
   auteur: string
 }
 
-/** Contrôles exigés qui n'avaient pas réussi au moment de la fusion. Un homonyme publié par un autre programme ne compte pas. */
+/**
+ * Contrôles exigés qui n'avaient pas réussi au moment de la fusion. Seul compte le dernier lancé avant elle : un succès plus ancien
+ * ne couvre pas une relance encore en cours. Un homonyme d'un autre programme ou d'un autre workflow ne compte pas.
+ */
 export function ecarts(fusion: string, controles: Controle[], statuts: Statut[]): string[] {
   const t = Date.parse(fusion)
   const manquent: string[] = []
-  for (const nom of ['verify', 'corpus-check']) {
-    const finis = controles
-      .filter((c) => c.name === nom && c.app === ACTIONS && c.completed_at && Date.parse(c.completed_at) <= t)
-      .sort((a, b) => Date.parse(b.completed_at ?? '') - Date.parse(a.completed_at ?? ''))
-    if (finis[0]?.conclusion !== 'success') manquent.push(`${nom} : ${finis[0]?.conclusion ?? 'non terminé'}`)
+  for (const [nom, workflow] of Object.entries(WORKFLOWS)) {
+    const siens = controles.filter(
+      (c) => c.name === nom && c.app === ACTIONS && c.workflow === workflow && c.event === 'pull_request',
+    )
+    // Sans heure de départ, on ne peut pas dire qu'il est postérieur à la fusion : il compte.
+    const depart = (c: Controle) => (c.started_at ? Date.parse(c.started_at) : t)
+    // À départ égal, le plus tardif, donc celui qui n'a pas fini.
+    const arrivee = (c: Controle) => (c.completed_at ? Date.parse(c.completed_at) : Number.MAX_SAFE_INTEGER)
+    const dernier = siens
+      .filter((c) => depart(c) <= t)
+      .sort((a, b) => depart(b) - depart(a) || arrivee(b) - arrivee(a))[0]
+    const fini = dernier?.completed_at && Date.parse(dernier.completed_at) <= t
+    if (!dernier) manquent.push(`${nom} : absent`)
+    else if (!fini) manquent.push(`${nom} : non terminé`)
+    else if (dernier.conclusion !== 'success') manquent.push(`${nom} : ${dernier.conclusion}`)
   }
   const garde = statuts
     .filter(
@@ -58,15 +80,25 @@ if (import.meta.main) {
     `pulls?state=closed&base=main&sort=updated&direction=desc&per_page=${n}`,
   ).filter((p) => p.merged_at)
   for (const p of prs) {
-    const { check_runs } = api<{ check_runs: (Omit<Controle, 'app'> & { app: { slug: string } })[] }>(
-      `commits/${p.head.sha}/check-runs?per_page=100&filter=all`,
-    )
+    const { check_runs } = api<{
+      check_runs: (Omit<Controle, 'app' | 'workflow' | 'event'> & {
+        app: { slug: string }
+        check_suite: { id: number }
+      })[]
+    }>(`commits/${p.head.sha}/check-runs?per_page=100&filter=all`)
+    const { workflow_runs } = api<{
+      workflow_runs: { check_suite_id: number; path: string; event: string }[]
+    }>(`actions/runs?head_sha=${p.head.sha}&per_page=100`)
+    const suites = new Map(workflow_runs.map((w) => [w.check_suite_id, w]))
     const statuts = api<{ context: string; state: string; created_at: string; creator: { login: string } }[]>(
       `commits/${p.head.sha}/statuses?per_page=100`,
     )
     const e = ecarts(
       p.merged_at ?? '',
-      check_runs.map((c) => ({ ...c, app: c.app.slug })),
+      check_runs.map((c) => {
+        const w = suites.get(c.check_suite.id)
+        return { ...c, app: c.app.slug, workflow: w?.path ?? '', event: w?.event ?? '' }
+      }),
       statuts.map((s) => ({ ...s, auteur: s.creator.login })),
     )
     if (e.length) {
