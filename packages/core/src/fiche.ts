@@ -804,7 +804,7 @@ export function uniteDeDuree(sens: string): 'jours' | 'mois' | null {
   const UNITE = '(?:jours?|semaines?|mois|trimestres?|semestres?|ans?|années?)'
   const annonces = sens.matchAll(
     new RegExp(
-      `(?<![\\p{L}])(?:en|nombre (?:de|d['’]))\\s*(${UNITE}(?:\\s*(?:,|ou|et|/)\\s*(?:en |de |d['’])?${UNITE})*)(?![\\p{L}])`,
+      `(?<![\\p{L}])(?:en|unités?\\s*:?|nombre (?:\\p{L}+ ){0,2}(?:de|d['’]))\\s*(${UNITE}(?:\\s*(?:,|ou|et|/)\\s*(?:en |de |d['’])?${UNITE})*)(?![\\p{L}])`,
       'giu',
     ),
   )

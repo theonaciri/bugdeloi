@@ -857,6 +857,8 @@ test('Une durée reçue dit si elle se compte en jours ou en mois', () => {
     'Durée exprimée en semaines, à la date du 31 mars.',
     'Durée du bail, en années (salarié de moins de 26 ans compris).',
     'Nombre de jours calendaires de l’arrêt.',
+    'Durée du préavis (unité : mois).',
+    'Durée du contrat exprimée en nombre entier de mois.',
   ])
     expect(lire(sens)).toBe(false)
   expect(lire('Durée des essais.', 'liste durée')).toBe(true)
