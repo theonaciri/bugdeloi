@@ -1,0 +1,222 @@
+#### Article L6342-2|LEGIARTI000006904380
+
+Lorsque le stagiaire de la formation professionnelle relevant d'un régime de sécurité sociale de salariés est rémunéré par son employeur, l'Etat participe aux cotisations de sécurité sociale incombant à l'employeur dans la même proportion qu'aux rémunérations.
+
+Interface `TravailL6342_2@v1`. Version applicable à compter du 2008-05-01, sans date de fin connue.
+
+```catala
+déclaration énumération TravailL6342_2RégimeDeSécuritéSociale:
+  -- RégimeDeSalariés
+  -- AutreRégime
+  -- RégimeNonQualifié
+
+déclaration énumération TravailL6342_2RémunérationParL_Employeur:
+  -- RémunéréParL_Employeur
+  -- NonRémunéréParL_Employeur
+  -- RémunérationNonQualifiée
+
+déclaration énumération TravailL6342_2Issue:
+  -- ParticipationDeL_ÉtatPrévue
+  -- HorsChamp
+  -- IssueNonQualifiée
+
+déclaration champ d'application TravailL6342_2:
+  entrée date_d_application contenu date
+  entrée régime_de_sécurité_sociale_du_stagiaire contenu TravailL6342_2RégimeDeSécuritéSociale
+  entrée rémunération_par_l_employeur contenu TravailL6342_2RémunérationParL_Employeur
+  résultat issue_au_regard_de_l_article contenu TravailL6342_2Issue
+
+champ d'application TravailL6342_2:
+  # Article L6342-2, LEGIARTI000006904380 : début de validité de la version.
+  assertion date_d_application >= |2008-05-01|
+
+  # Article L6342-2, A1 : L'État participe aux cotisations de sécurité sociale de l'employeur seulement si le stagiaire relève d'un régime de salariés et est rémunéré par son employeur ; si l'une des deux conditions est établie fausse, l'article ne s'applique pas, même si l'autre …
+  définition issue_au_regard_de_l_article égal à
+    si régime_de_sécurité_sociale_du_stagiaire = AutreRégime ou rémunération_par_l_employeur = NonRémunéréParL_Employeur alors HorsChamp
+    sinon si régime_de_sécurité_sociale_du_stagiaire = RégimeNonQualifié ou rémunération_par_l_employeur = RémunérationNonQualifiée alors IssueNonQualifiée
+    sinon ParticipationDeL_ÉtatPrévue
+```
+
+```catala
+#[test]
+déclaration champ d'application TestTravailL6342_2SalariéRémunéréParEmployeur:
+  cas champ d'application TravailL6342_2
+
+champ d'application TestTravailL6342_2SalariéRémunéréParEmployeur:
+  # Cas d'essai synthétique (Article L6342-2) : Les deux conditions cumulatives du texte sont remplies : participation prévue.
+  définition cas.date_d_application égal à |2008-05-01|
+  définition cas.régime_de_sécurité_sociale_du_stagiaire égal à RégimeDeSalariés
+  définition cas.rémunération_par_l_employeur égal à RémunéréParL_Employeur
+  assertion (cas.issue_au_regard_de_l_article = (ParticipationDeL_ÉtatPrévue))
+
+#[test]
+déclaration champ d'application TestTravailL6342_2AutreRégimeRémunéré:
+  cas champ d'application TravailL6342_2
+
+champ d'application TestTravailL6342_2AutreRégimeRémunéré:
+  # Cas d'essai synthétique (Article L6342-2) : Régime non salarié : la première condition échoue, hors champ malgré la rémunération.
+  définition cas.date_d_application égal à |2008-05-01|
+  définition cas.régime_de_sécurité_sociale_du_stagiaire égal à AutreRégime
+  définition cas.rémunération_par_l_employeur égal à RémunéréParL_Employeur
+  assertion (cas.issue_au_regard_de_l_article = (HorsChamp))
+
+#[test]
+déclaration champ d'application TestTravailL6342_2SalariéNonRémunéréParEmployeur:
+  cas champ d'application TravailL6342_2
+
+champ d'application TestTravailL6342_2SalariéNonRémunéréParEmployeur:
+  # Cas d'essai synthétique (Article L6342-2) : Pas de rémunération par l'employeur : hors champ malgré le régime de salariés.
+  définition cas.date_d_application égal à |2008-05-01|
+  définition cas.régime_de_sécurité_sociale_du_stagiaire égal à RégimeDeSalariés
+  définition cas.rémunération_par_l_employeur égal à NonRémunéréParL_Employeur
+  assertion (cas.issue_au_regard_de_l_article = (HorsChamp))
+
+#[test]
+déclaration champ d'application TestTravailL6342_2AutreRégimeNonRémunéré:
+  cas champ d'application TravailL6342_2
+
+champ d'application TestTravailL6342_2AutreRégimeNonRémunéré:
+  # Cas d'essai synthétique (Article L6342-2) : Les deux conditions échouent : hors champ.
+  définition cas.date_d_application égal à |2008-05-01|
+  définition cas.régime_de_sécurité_sociale_du_stagiaire égal à AutreRégime
+  définition cas.rémunération_par_l_employeur égal à NonRémunéréParL_Employeur
+  assertion (cas.issue_au_regard_de_l_article = (HorsChamp))
+
+#[test]
+déclaration champ d'application TestTravailL6342_2RégimeInconnuRémunéré:
+  cas champ d'application TravailL6342_2
+
+champ d'application TestTravailL6342_2RégimeInconnuRémunéré:
+  # Cas d'essai synthétique (Article L6342-2) : Le régime inconnu peut changer l'issue : non qualifiée, jamais participation certaine.
+  définition cas.date_d_application égal à |2008-05-01|
+  définition cas.régime_de_sécurité_sociale_du_stagiaire égal à RégimeNonQualifié
+  définition cas.rémunération_par_l_employeur égal à RémunéréParL_Employeur
+  assertion (cas.issue_au_regard_de_l_article = (IssueNonQualifiée))
+
+#[test]
+déclaration champ d'application TestTravailL6342_2SalariéRémunérationInconnue:
+  cas champ d'application TravailL6342_2
+
+champ d'application TestTravailL6342_2SalariéRémunérationInconnue:
+  # Cas d'essai synthétique (Article L6342-2) : La rémunération inconnue peut changer l'issue : non qualifiée.
+  définition cas.date_d_application égal à |2008-05-01|
+  définition cas.régime_de_sécurité_sociale_du_stagiaire égal à RégimeDeSalariés
+  définition cas.rémunération_par_l_employeur égal à RémunérationNonQualifiée
+  assertion (cas.issue_au_regard_de_l_article = (IssueNonQualifiée))
+
+#[test]
+déclaration champ d'application TestTravailL6342_2DeuxInconnues:
+  cas champ d'application TravailL6342_2
+
+champ d'application TestTravailL6342_2DeuxInconnues:
+  # Cas d'essai synthétique (Article L6342-2) : Aucune condition établie : non qualifiée.
+  définition cas.date_d_application égal à |2008-05-01|
+  définition cas.régime_de_sécurité_sociale_du_stagiaire égal à RégimeNonQualifié
+  définition cas.rémunération_par_l_employeur égal à RémunérationNonQualifiée
+  assertion (cas.issue_au_regard_de_l_article = (IssueNonQualifiée))
+
+#[test]
+déclaration champ d'application TestTravailL6342_2AutreRégimeRémunérationInconnue:
+  cas champ d'application TravailL6342_2
+
+champ d'application TestTravailL6342_2AutreRégimeRémunérationInconnue:
+  # Cas d'essai synthétique (Article L6342-2) : Exclusion établie par le régime : hors champ, l'inconnue ne rouvre pas l'issue.
+  définition cas.date_d_application égal à |2008-05-01|
+  définition cas.régime_de_sécurité_sociale_du_stagiaire égal à AutreRégime
+  définition cas.rémunération_par_l_employeur égal à RémunérationNonQualifiée
+  assertion (cas.issue_au_regard_de_l_article = (HorsChamp))
+
+#[test]
+déclaration champ d'application TestTravailL6342_2RégimeInconnuNonRémunéré:
+  cas champ d'application TravailL6342_2
+
+champ d'application TestTravailL6342_2RégimeInconnuNonRémunéré:
+  # Cas d'essai synthétique (Article L6342-2) : Exclusion établie par l'absence de rémunération employeur : hors champ malgré le régime inconnu.
+  définition cas.date_d_application égal à |2008-05-01|
+  définition cas.régime_de_sécurité_sociale_du_stagiaire égal à RégimeNonQualifié
+  définition cas.rémunération_par_l_employeur égal à NonRémunéréParL_Employeur
+  assertion (cas.issue_au_regard_de_l_article = (HorsChamp))
+
+```
+
+Les tests suivants viennent d'un second agent, qui n'avait que le texte et l'interface.
+
+```catala
+#[test]
+déclaration champ d'application TestTravailL6342_2AveugleSalarieRemunereCasCourant:
+  cas champ d'application TravailL6342_2
+
+champ d'application TestTravailL6342_2AveugleSalarieRemunereCasCourant:
+  # Cas d'essai synthétique (Article L6342-2) : Stagiaire relevant d'un régime de salariés et rémunéré par son employeur : l'État participe aux cotisations patronales.
+  définition cas.date_d_application égal à |2008-05-01|
+  définition cas.régime_de_sécurité_sociale_du_stagiaire égal à RégimeDeSalariés
+  définition cas.rémunération_par_l_employeur égal à RémunéréParL_Employeur
+  assertion (cas.issue_au_regard_de_l_article = (ParticipationDeL_ÉtatPrévue))
+
+#[test]
+déclaration champ d'application TestTravailL6342_2AveugleRegimeAutreHorsChamp:
+  cas champ d'application TravailL6342_2
+
+champ d'application TestTravailL6342_2AveugleRegimeAutreHorsChamp:
+  # Cas d'essai synthétique (Article L6342-2) : Stagiaire qui ne relève pas d'un régime de salariés : l'article ne s'applique pas, même s'il est rémunéré.
+  définition cas.date_d_application égal à |2008-05-01|
+  définition cas.régime_de_sécurité_sociale_du_stagiaire égal à AutreRégime
+  définition cas.rémunération_par_l_employeur égal à RémunéréParL_Employeur
+  assertion (cas.issue_au_regard_de_l_article = (HorsChamp))
+
+#[test]
+déclaration champ d'application TestTravailL6342_2AveugleNonRemunereHorsChamp:
+  cas champ d'application TravailL6342_2
+
+champ d'application TestTravailL6342_2AveugleNonRemunereHorsChamp:
+  # Cas d'essai synthétique (Article L6342-2) : Stagiaire de salariés non rémunéré par son employeur : la condition de rémunération manque, l'article ne s'applique pas.
+  définition cas.date_d_application égal à |2008-05-01|
+  définition cas.régime_de_sécurité_sociale_du_stagiaire égal à RégimeDeSalariés
+  définition cas.rémunération_par_l_employeur égal à NonRémunéréParL_Employeur
+  assertion (cas.issue_au_regard_de_l_article = (HorsChamp))
+
+#[test]
+déclaration champ d'application TestTravailL6342_2AveugleRegimeNonQualifie:
+  cas champ d'application TravailL6342_2
+
+champ d'application TestTravailL6342_2AveugleRegimeNonQualifie:
+  # Cas d'essai synthétique (Article L6342-2) : Régime non déterminé, rémunération connue : l'issue reste à qualifier.
+  définition cas.date_d_application égal à |2008-05-01|
+  définition cas.régime_de_sécurité_sociale_du_stagiaire égal à RégimeNonQualifié
+  définition cas.rémunération_par_l_employeur égal à RémunéréParL_Employeur
+  assertion (cas.issue_au_regard_de_l_article = (IssueNonQualifiée))
+
+#[test]
+déclaration champ d'application TestTravailL6342_2AveugleRemunerationNonQualifiee:
+  cas champ d'application TravailL6342_2
+
+champ d'application TestTravailL6342_2AveugleRemunerationNonQualifiee:
+  # Cas d'essai synthétique (Article L6342-2) : Régime de salariés, rémunération non déterminée : l'issue reste à qualifier.
+  définition cas.date_d_application égal à |2008-05-01|
+  définition cas.régime_de_sécurité_sociale_du_stagiaire égal à RégimeDeSalariés
+  définition cas.rémunération_par_l_employeur égal à RémunérationNonQualifiée
+  assertion (cas.issue_au_regard_de_l_article = (IssueNonQualifiée))
+
+#[test]
+déclaration champ d'application TestTravailL6342_2AveugleNonRemunereLEmporteSurRegimeInconnu:
+  cas champ d'application TravailL6342_2
+
+champ d'application TestTravailL6342_2AveugleNonRemunereLEmporteSurRegimeInconnu:
+  # Cas d'essai synthétique (Article L6342-2) : Non rémunéré et régime non qualifié : la non-rémunération suffit à écarter l'article, hors champ.
+  définition cas.date_d_application égal à |2008-05-01|
+  définition cas.régime_de_sécurité_sociale_du_stagiaire égal à RégimeNonQualifié
+  définition cas.rémunération_par_l_employeur égal à NonRémunéréParL_Employeur
+  assertion (cas.issue_au_regard_de_l_article = (HorsChamp))
+
+#[test]
+déclaration champ d'application TestTravailL6342_2AveugleDeuxDonneesNonQualifiees:
+  cas champ d'application TravailL6342_2
+
+champ d'application TestTravailL6342_2AveugleDeuxDonneesNonQualifiees:
+  # Cas d'essai synthétique (Article L6342-2) : Régime et rémunération tous deux non qualifiés : l'issue reste à qualifier.
+  définition cas.date_d_application égal à |2008-05-01|
+  définition cas.régime_de_sécurité_sociale_du_stagiaire égal à RégimeNonQualifié
+  définition cas.rémunération_par_l_employeur égal à RémunérationNonQualifiée
+  assertion (cas.issue_au_regard_de_l_article = (IssueNonQualifiée))
+
+```
