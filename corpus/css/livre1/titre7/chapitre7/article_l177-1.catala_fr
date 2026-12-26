@@ -1,0 +1,445 @@
+#### Article L177-1|LEGIARTI000006741482
+
+Les caisses de sécurité sociale procèdent, au moins une fois par an, au contrôle, dans des conditions déterminées par décret, des associations et organismes chargés de l'exécution des prestations à caractère familial ou domestique dont elles assurent, en tout ou partie, le financement, afin de s'assurer de la régularité des opérations financières et comptables et d'apprécier la qualité des prestations servies.
+
+Interface `CssL177_1@v2`. Version applicable à compter du 1998-12-27, sans date de fin connue.
+
+```catala
+déclaration énumération CssL177_1FaitDaté:
+  -- FaitLe contenu date
+  -- FaitNonAccompli
+  -- FaitÀDateInconnue
+  -- FaitNonRenseigné
+
+déclaration énumération CssL177_1IssueContrôleAnnuelExigé:
+  -- ContrôleAnnuelExigéDéterminé contenu booléen
+  -- ContrôleAnnuelExigéHorsChamp
+  -- ContrôleAnnuelExigéDonnéeManquante
+  -- ContrôleAnnuelExigéÀQualifier
+
+déclaration énumération CssL177_1IssueÉchéanceDuProchainContrôle:
+  -- ÉchéanceDuProchainContrôleDéterminé contenu date
+  -- ÉchéanceDuProchainContrôleHorsChamp
+  -- ÉchéanceDuProchainContrôleDonnéeManquante
+  -- ÉchéanceDuProchainContrôleÀQualifier
+
+déclaration énumération CssL177_1Lecture1:
+  -- AnnéeCivile
+  -- PériodeGlissante
+
+déclaration énumération CssL177_1Lecture2:
+  -- DernierJourDeFévrier
+  -- PremierMars
+
+déclaration champ d'application CssL177_1:
+  entrée date_d_application contenu date
+  entrée organisme_chargé_de_prestations_familiales_ou_domestiques contenu optionnel de booléen
+  entrée financé_en_tout_ou_partie_par_une_caisse contenu optionnel de booléen
+  entrée dernier_contrôle_réalisé contenu CssL177_1FaitDaté
+  entrée date_d_évaluation contenu optionnel de date
+  entrée appréciation_lecture_1 contenu optionnel de CssL177_1Lecture1
+  entrée appréciation_lecture_2 contenu optionnel de CssL177_1Lecture2
+  résultat contrôle_annuel_exigé contenu CssL177_1IssueContrôleAnnuelExigé
+  résultat échéance_du_prochain_contrôle contenu CssL177_1IssueÉchéanceDuProchainContrôle
+  interne champ_état contenu entier
+  interne dernier_jour contenu date
+  interne évaluation contenu date
+  interne décembre_évaluation contenu date
+  interne civile contenu date
+  interne glissante contenu date
+  interne glissante_à_qualifier contenu booléen
+
+champ d'application CssL177_1:
+  # Article L177-1, LEGIARTI000006741482 : début de validité de la version.
+  assertion date_d_application >= |1998-12-27|
+
+  # Article L177-1, A1 : Champ : organisme chargé de prestations familiales ou domestiques et financé par une caisse.
+  définition champ_état égal à
+    si ((selon organisme_chargé_de_prestations_familiales_ou_domestiques sous forme -- Présent contenu v : non v -- Absent : faux) ou (selon financé_en_tout_ou_partie_par_une_caisse sous forme -- Présent contenu v : non v -- Absent : faux)) alors 0 sinon si ((selon organisme_chargé_de_prestations_familiales_ou_domestiques sous forme -- Présent contenu v : v -- Absent : faux) et (selon financé_en_tout_ou_partie_par_une_caisse sous forme -- Présent contenu v : v -- Absent : faux)) alors 1 sinon 2
+
+  # Article L177-1, A1 : Dernier contrôle réalisé, date de repli si inconnue.
+  définition dernier_jour égal à
+    selon dernier_contrôle_réalisé sous forme -- FaitLe contenu j : j -- n'importe quel : |2000-01-01|
+
+  # Article L177-1, A1 : Date d’évaluation, repli si inconnue.
+  définition évaluation égal à
+    selon date_d_évaluation sous forme -- Présent contenu j : j -- Absent : |2000-01-01|
+
+  # Article L177-1, A1 : Décembre de l’année d’évaluation.
+  définition décembre_évaluation égal à
+    si Date.accès_mois de évaluation = 1 alors Date.ajout_arrondi_inférieur de évaluation, 11 mois sinon (si Date.accès_mois de évaluation = 2 alors Date.ajout_arrondi_inférieur de évaluation, 10 mois sinon (si Date.accès_mois de évaluation = 3 alors Date.ajout_arrondi_inférieur de évaluation, 9 mois sinon (si Date.accès_mois de évaluation = 4 alors Date.ajout_arrondi_inférieur de évaluation, 8 mois sinon (si Date.accès_mois de évaluation = 5 alors Date.ajout_arrondi_inférieur de évaluation, 7 mois sinon (si Date.accès_mois de évaluation = 6 alors Date.ajout_arrondi_inférieur de évaluation, 6 mois sinon (si Date.accès_mois de évaluation = 7 alors Date.ajout_arrondi_inférieur de évaluation, 5 mois sinon (si Date.accès_mois de évaluation = 8 alors Date.ajout_arrondi_inférieur de évaluation, 4 mois sinon (si Date.accès_mois de évaluation = 9 alors Date.ajout_arrondi_inférieur de évaluation, 3 mois sinon (si Date.accès_mois de évaluation = 10 alors Date.ajout_arrondi_inférieur de évaluation, 2 mois sinon (si Date.accès_mois de évaluation = 11 alors Date.ajout_arrondi_inférieur de évaluation, 1 mois sinon (évaluation)))))))))))
+
+  # Article L177-1, A1 : Lecture année civile : 31 décembre de l’année d’évaluation, ou de l’année suivante si l’obligation de l’année est déjà remplie.
+  définition civile égal à
+    si (selon dernier_contrôle_réalisé sous forme -- FaitLe contenu j : Date.accès_année de j >= Date.accès_année de évaluation -- n'importe quel : faux) alors Date.dernier_jour_du_mois de (Date.ajout_arrondi_inférieur de décembre_évaluation, 1 an) sinon Date.dernier_jour_du_mois de décembre_évaluation
+
+  # Article L177-1, A1 : Lecture période glissante : un an après le dernier contrôle, 1er mars si cette lecture est choisie pour un 29 février.
+  définition glissante égal à
+    si ((Date.accès_mois de dernier_jour = 2 et Date.accès_jour de dernier_jour = 29) et (selon appréciation_lecture_2 sous forme -- Présent contenu v : v = PremierMars -- Absent : faux)) alors Date.ajout_arrondi_inférieur de (Date.ajout_arrondi_inférieur de dernier_jour, 1 an), 1 jour sinon Date.ajout_arrondi_inférieur de dernier_jour, 1 an
+
+  # Article L177-1, A1 : 29 février sans lecture choisie : échéance glissante à qualifier.
+  définition glissante_à_qualifier égal à
+    (Date.accès_mois de dernier_jour = 2 et Date.accès_jour de dernier_jour = 29 et (selon appréciation_lecture_2 sous forme -- Présent contenu v : faux -- Absent : vrai))
+
+  # Article L177-1, A1 : Contrôle au moins une fois par an des organismes du champ.
+  définition contrôle_annuel_exigé égal à
+    si champ_état = 0 alors ContrôleAnnuelExigéHorsChamp sinon si champ_état = 2 alors ContrôleAnnuelExigéDonnéeManquante sinon ContrôleAnnuelExigéDéterminé contenu vrai
+
+  # Article L177-1, A1 : Échéance du prochain contrôle selon la lecture choisie, à qualifier si les lectures divergent.
+  définition échéance_du_prochain_contrôle égal à
+    si champ_état = 0 alors ÉchéanceDuProchainContrôleHorsChamp sinon si champ_état = 2 alors ÉchéanceDuProchainContrôleDonnéeManquante sinon si (selon dernier_contrôle_réalisé sous forme -- FaitLe contenu j : (selon date_d_évaluation sous forme -- Présent contenu e : j > e -- Absent : faux) -- n'importe quel : faux) alors ÉchéanceDuProchainContrôleHorsChamp sinon si (selon dernier_contrôle_réalisé sous forme -- FaitÀDateInconnue : vrai -- FaitNonRenseigné : vrai -- n'importe quel : faux) alors ÉchéanceDuProchainContrôleDonnéeManquante sinon si (selon dernier_contrôle_réalisé sous forme -- FaitNonAccompli : vrai -- n'importe quel : faux) alors (si (selon appréciation_lecture_1 sous forme -- Présent contenu v : v = AnnéeCivile -- Absent : faux) alors (si (selon date_d_évaluation sous forme -- Présent contenu e : vrai -- Absent : faux) alors ÉchéanceDuProchainContrôleDéterminé contenu civile sinon ÉchéanceDuProchainContrôleDonnéeManquante) sinon ÉchéanceDuProchainContrôleÀQualifier) sinon si (selon date_d_évaluation sous forme -- Présent contenu e : faux -- Absent : vrai) alors ÉchéanceDuProchainContrôleDonnéeManquante sinon si (selon appréciation_lecture_1 sous forme -- Présent contenu v : v = AnnéeCivile -- Absent : faux) alors ÉchéanceDuProchainContrôleDéterminé contenu civile sinon si (selon appréciation_lecture_1 sous forme -- Présent contenu v : v = PériodeGlissante -- Absent : faux) alors (si glissante_à_qualifier alors ÉchéanceDuProchainContrôleÀQualifier sinon ÉchéanceDuProchainContrôleDéterminé contenu glissante) sinon si glissante_à_qualifier alors ÉchéanceDuProchainContrôleÀQualifier sinon si civile = glissante alors ÉchéanceDuProchainContrôleDéterminé contenu civile sinon ÉchéanceDuProchainContrôleÀQualifier
+```
+
+```catala
+#[test]
+déclaration champ d'application TestCssL177_1AnnéeCivile:
+  cas champ d'application CssL177_1
+
+champ d'application TestCssL177_1AnnéeCivile:
+  # Cas d'essai synthétique (Article L177-1) : Dernier contrôle en 2025, évaluation en 2026 : contrôle dû avant le 31 décembre 2026.
+  définition cas.date_d_application égal à |1998-12-27|
+  définition cas.organisme_chargé_de_prestations_familiales_ou_domestiques égal à Présent contenu vrai
+  définition cas.financé_en_tout_ou_partie_par_une_caisse égal à Présent contenu vrai
+  définition cas.dernier_contrôle_réalisé égal à FaitLe contenu |2025-01-01|
+  définition cas.date_d_évaluation égal à Présent contenu |2026-02-01|
+  définition cas.appréciation_lecture_1 égal à Présent contenu AnnéeCivile
+  définition cas.appréciation_lecture_2 égal à Absent
+  assertion (cas.contrôle_annuel_exigé = (ContrôleAnnuelExigéDéterminé contenu vrai))
+  assertion (cas.échéance_du_prochain_contrôle = (ÉchéanceDuProchainContrôleDéterminé contenu |2026-12-31|))
+
+#[test]
+déclaration champ d'application TestCssL177_1PériodeGlissante:
+  cas champ d'application CssL177_1
+
+champ d'application TestCssL177_1PériodeGlissante:
+  # Cas d'essai synthétique (Article L177-1) : Un an après le 1er janvier 2025.
+  définition cas.date_d_application égal à |1998-12-27|
+  définition cas.organisme_chargé_de_prestations_familiales_ou_domestiques égal à Présent contenu vrai
+  définition cas.financé_en_tout_ou_partie_par_une_caisse égal à Présent contenu vrai
+  définition cas.dernier_contrôle_réalisé égal à FaitLe contenu |2025-01-01|
+  définition cas.date_d_évaluation égal à Présent contenu |2026-02-01|
+  définition cas.appréciation_lecture_1 égal à Présent contenu PériodeGlissante
+  définition cas.appréciation_lecture_2 égal à Absent
+  assertion (cas.contrôle_annuel_exigé = (ContrôleAnnuelExigéDéterminé contenu vrai))
+  assertion (cas.échéance_du_prochain_contrôle = (ÉchéanceDuProchainContrôleDéterminé contenu |2026-01-01|))
+
+#[test]
+déclaration champ d'application TestCssL177_1LecturesDivergentes:
+  cas champ d'application CssL177_1
+
+champ d'application TestCssL177_1LecturesDivergentes:
+  # Cas d'essai synthétique (Article L177-1) : 31 décembre 2026 en année civile, 1er juin 2026 en période glissante.
+  définition cas.date_d_application égal à |1998-12-27|
+  définition cas.organisme_chargé_de_prestations_familiales_ou_domestiques égal à Présent contenu vrai
+  définition cas.financé_en_tout_ou_partie_par_une_caisse égal à Présent contenu vrai
+  définition cas.dernier_contrôle_réalisé égal à FaitLe contenu |2025-06-01|
+  définition cas.date_d_évaluation égal à Présent contenu |2026-02-01|
+  définition cas.appréciation_lecture_1 égal à Absent
+  définition cas.appréciation_lecture_2 égal à Absent
+  assertion (cas.contrôle_annuel_exigé = (ContrôleAnnuelExigéDéterminé contenu vrai))
+  assertion (cas.échéance_du_prochain_contrôle = (ÉchéanceDuProchainContrôleÀQualifier))
+
+#[test]
+déclaration champ d'application TestCssL177_1LecturesConcordantes:
+  cas champ d'application CssL177_1
+
+champ d'application TestCssL177_1LecturesConcordantes:
+  # Cas d'essai synthétique (Article L177-1) : Contrôle le 31 décembre 2025 : les deux lectures donnent le 31 décembre 2026.
+  définition cas.date_d_application égal à |1998-12-27|
+  définition cas.organisme_chargé_de_prestations_familiales_ou_domestiques égal à Présent contenu vrai
+  définition cas.financé_en_tout_ou_partie_par_une_caisse égal à Présent contenu vrai
+  définition cas.dernier_contrôle_réalisé égal à FaitLe contenu |2025-12-31|
+  définition cas.date_d_évaluation égal à Présent contenu |2026-01-01|
+  définition cas.appréciation_lecture_1 égal à Absent
+  définition cas.appréciation_lecture_2 égal à Absent
+  assertion (cas.contrôle_annuel_exigé = (ContrôleAnnuelExigéDéterminé contenu vrai))
+  assertion (cas.échéance_du_prochain_contrôle = (ÉchéanceDuProchainContrôleDéterminé contenu |2026-12-31|))
+
+#[test]
+déclaration champ d'application TestCssL177_1ContrôleDeLAnnéeDéjàFait:
+  cas champ d'application CssL177_1
+
+champ d'application TestCssL177_1ContrôleDeLAnnéeDéjàFait:
+  # Cas d'essai synthétique (Article L177-1) : Contrôle en janvier 2026 : prochaine échéance fin 2027.
+  définition cas.date_d_application égal à |1998-12-27|
+  définition cas.organisme_chargé_de_prestations_familiales_ou_domestiques égal à Présent contenu vrai
+  définition cas.financé_en_tout_ou_partie_par_une_caisse égal à Présent contenu vrai
+  définition cas.dernier_contrôle_réalisé égal à FaitLe contenu |2026-01-15|
+  définition cas.date_d_évaluation égal à Présent contenu |2026-06-01|
+  définition cas.appréciation_lecture_1 égal à Présent contenu AnnéeCivile
+  définition cas.appréciation_lecture_2 égal à Absent
+  assertion (cas.contrôle_annuel_exigé = (ContrôleAnnuelExigéDéterminé contenu vrai))
+  assertion (cas.échéance_du_prochain_contrôle = (ÉchéanceDuProchainContrôleDéterminé contenu |2027-12-31|))
+
+#[test]
+déclaration champ d'application TestCssL177_1N29FévrierSansLecture:
+  cas champ d'application CssL177_1
+
+champ d'application TestCssL177_1N29FévrierSansLecture:
+  # Cas d'essai synthétique (Article L177-1) : 28 février ou 1er mars 2025 selon la lecture.
+  définition cas.date_d_application égal à |1998-12-27|
+  définition cas.organisme_chargé_de_prestations_familiales_ou_domestiques égal à Présent contenu vrai
+  définition cas.financé_en_tout_ou_partie_par_une_caisse égal à Présent contenu vrai
+  définition cas.dernier_contrôle_réalisé égal à FaitLe contenu |2024-02-29|
+  définition cas.date_d_évaluation égal à Présent contenu |2025-01-01|
+  définition cas.appréciation_lecture_1 égal à Présent contenu PériodeGlissante
+  définition cas.appréciation_lecture_2 égal à Absent
+  assertion (cas.contrôle_annuel_exigé = (ContrôleAnnuelExigéDéterminé contenu vrai))
+  assertion (cas.échéance_du_prochain_contrôle = (ÉchéanceDuProchainContrôleÀQualifier))
+
+#[test]
+déclaration champ d'application TestCssL177_1N29FévrierPremierMars:
+  cas champ d'application CssL177_1
+
+champ d'application TestCssL177_1N29FévrierPremierMars:
+  # Cas d'essai synthétique (Article L177-1) : Lecture PremierMars choisie.
+  définition cas.date_d_application égal à |1998-12-27|
+  définition cas.organisme_chargé_de_prestations_familiales_ou_domestiques égal à Présent contenu vrai
+  définition cas.financé_en_tout_ou_partie_par_une_caisse égal à Présent contenu vrai
+  définition cas.dernier_contrôle_réalisé égal à FaitLe contenu |2024-02-29|
+  définition cas.date_d_évaluation égal à Présent contenu |2025-01-01|
+  définition cas.appréciation_lecture_1 égal à Présent contenu PériodeGlissante
+  définition cas.appréciation_lecture_2 égal à Présent contenu PremierMars
+  assertion (cas.contrôle_annuel_exigé = (ContrôleAnnuelExigéDéterminé contenu vrai))
+  assertion (cas.échéance_du_prochain_contrôle = (ÉchéanceDuProchainContrôleDéterminé contenu |2025-03-01|))
+
+#[test]
+déclaration champ d'application TestCssL177_1N29FévrierDernierJourDeFévrier:
+  cas champ d'application CssL177_1
+
+champ d'application TestCssL177_1N29FévrierDernierJourDeFévrier:
+  # Cas d'essai synthétique (Article L177-1) : Lecture DernierJourDeFévrier choisie.
+  définition cas.date_d_application égal à |1998-12-27|
+  définition cas.organisme_chargé_de_prestations_familiales_ou_domestiques égal à Présent contenu vrai
+  définition cas.financé_en_tout_ou_partie_par_une_caisse égal à Présent contenu vrai
+  définition cas.dernier_contrôle_réalisé égal à FaitLe contenu |2024-02-29|
+  définition cas.date_d_évaluation égal à Présent contenu |2025-01-01|
+  définition cas.appréciation_lecture_1 égal à Présent contenu PériodeGlissante
+  définition cas.appréciation_lecture_2 égal à Présent contenu DernierJourDeFévrier
+  assertion (cas.contrôle_annuel_exigé = (ContrôleAnnuelExigéDéterminé contenu vrai))
+  assertion (cas.échéance_du_prochain_contrôle = (ÉchéanceDuProchainContrôleDéterminé contenu |2025-02-28|))
+
+#[test]
+déclaration champ d'application TestCssL177_1FinancementInconnu:
+  cas champ d'application CssL177_1
+
+champ d'application TestCssL177_1FinancementInconnu:
+  # Cas d'essai synthétique (Article L177-1) : Le champ n’est pas établi.
+  définition cas.date_d_application égal à |1998-12-27|
+  définition cas.organisme_chargé_de_prestations_familiales_ou_domestiques égal à Présent contenu vrai
+  définition cas.financé_en_tout_ou_partie_par_une_caisse égal à Absent
+  définition cas.dernier_contrôle_réalisé égal à FaitLe contenu |2025-01-01|
+  définition cas.date_d_évaluation égal à Présent contenu |2026-02-01|
+  définition cas.appréciation_lecture_1 égal à Absent
+  définition cas.appréciation_lecture_2 égal à Absent
+  assertion (cas.contrôle_annuel_exigé = (ContrôleAnnuelExigéDonnéeManquante))
+  assertion (cas.échéance_du_prochain_contrôle = (ÉchéanceDuProchainContrôleDonnéeManquante))
+
+#[test]
+déclaration champ d'application TestCssL177_1ContrôleÀDateInconnue:
+  cas champ d'application CssL177_1
+
+champ d'application TestCssL177_1ContrôleÀDateInconnue:
+  # Cas d'essai synthétique (Article L177-1) : Impossible de situer l’échéance.
+  définition cas.date_d_application égal à |1998-12-27|
+  définition cas.organisme_chargé_de_prestations_familiales_ou_domestiques égal à Présent contenu vrai
+  définition cas.financé_en_tout_ou_partie_par_une_caisse égal à Présent contenu vrai
+  définition cas.dernier_contrôle_réalisé égal à FaitÀDateInconnue
+  définition cas.date_d_évaluation égal à Présent contenu |2026-02-01|
+  définition cas.appréciation_lecture_1 égal à Présent contenu AnnéeCivile
+  définition cas.appréciation_lecture_2 égal à Absent
+  assertion (cas.contrôle_annuel_exigé = (ContrôleAnnuelExigéDéterminé contenu vrai))
+  assertion (cas.échéance_du_prochain_contrôle = (ÉchéanceDuProchainContrôleDonnéeManquante))
+
+#[test]
+déclaration champ d'application TestCssL177_1NonFinancéParUneCaisse:
+  cas champ d'application CssL177_1
+
+champ d'application TestCssL177_1NonFinancéParUneCaisse:
+  # Cas d'essai synthétique (Article L177-1) : Hors du champ de l’article.
+  définition cas.date_d_application égal à |1998-12-27|
+  définition cas.organisme_chargé_de_prestations_familiales_ou_domestiques égal à Présent contenu vrai
+  définition cas.financé_en_tout_ou_partie_par_une_caisse égal à Présent contenu faux
+  définition cas.dernier_contrôle_réalisé égal à FaitLe contenu |2025-01-01|
+  définition cas.date_d_évaluation égal à Présent contenu |2026-02-01|
+  définition cas.appréciation_lecture_1 égal à Absent
+  définition cas.appréciation_lecture_2 égal à Absent
+  assertion (cas.contrôle_annuel_exigé = (ContrôleAnnuelExigéHorsChamp))
+  assertion (cas.échéance_du_prochain_contrôle = (ÉchéanceDuProchainContrôleHorsChamp))
+
+#[test]
+déclaration champ d'application TestCssL177_1ContrôleDatéAprèsLÉvaluation:
+  cas champ d'application CssL177_1
+
+champ d'application TestCssL177_1ContrôleDatéAprèsLÉvaluation:
+  # Cas d'essai synthétique (Article L177-1) : Ce n’est pas un contrôle réalisé.
+  définition cas.date_d_application égal à |1998-12-27|
+  définition cas.organisme_chargé_de_prestations_familiales_ou_domestiques égal à Présent contenu vrai
+  définition cas.financé_en_tout_ou_partie_par_une_caisse égal à Présent contenu vrai
+  définition cas.dernier_contrôle_réalisé égal à FaitLe contenu |2026-12-01|
+  définition cas.date_d_évaluation égal à Présent contenu |2026-01-01|
+  définition cas.appréciation_lecture_1 égal à Absent
+  définition cas.appréciation_lecture_2 égal à Absent
+  assertion (cas.contrôle_annuel_exigé = (ContrôleAnnuelExigéDéterminé contenu vrai))
+  assertion (cas.échéance_du_prochain_contrôle = (ÉchéanceDuProchainContrôleHorsChamp))
+
+#[test]
+déclaration champ d'application TestCssL177_1AucunContrôleAnnéeCivile:
+  cas champ d'application CssL177_1
+
+champ d'application TestCssL177_1AucunContrôleAnnéeCivile:
+  # Cas d'essai synthétique (Article L177-1) : Contrôle dû avant la fin de l’année d’évaluation.
+  définition cas.date_d_application égal à |1998-12-27|
+  définition cas.organisme_chargé_de_prestations_familiales_ou_domestiques égal à Présent contenu vrai
+  définition cas.financé_en_tout_ou_partie_par_une_caisse égal à Présent contenu vrai
+  définition cas.dernier_contrôle_réalisé égal à FaitNonAccompli
+  définition cas.date_d_évaluation égal à Présent contenu |2026-02-01|
+  définition cas.appréciation_lecture_1 égal à Présent contenu AnnéeCivile
+  définition cas.appréciation_lecture_2 égal à Absent
+  assertion (cas.contrôle_annuel_exigé = (ContrôleAnnuelExigéDéterminé contenu vrai))
+  assertion (cas.échéance_du_prochain_contrôle = (ÉchéanceDuProchainContrôleDéterminé contenu |2026-12-31|))
+
+#[test]
+déclaration champ d'application TestCssL177_1AucunContrôlePériodeGlissante:
+  cas champ d'application CssL177_1
+
+champ d'application TestCssL177_1AucunContrôlePériodeGlissante:
+  # Cas d'essai synthétique (Article L177-1) : Aucun point de départ dans le texte.
+  définition cas.date_d_application égal à |1998-12-27|
+  définition cas.organisme_chargé_de_prestations_familiales_ou_domestiques égal à Présent contenu vrai
+  définition cas.financé_en_tout_ou_partie_par_une_caisse égal à Présent contenu vrai
+  définition cas.dernier_contrôle_réalisé égal à FaitNonAccompli
+  définition cas.date_d_évaluation égal à Présent contenu |2026-02-01|
+  définition cas.appréciation_lecture_1 égal à Présent contenu PériodeGlissante
+  définition cas.appréciation_lecture_2 égal à Absent
+  assertion (cas.contrôle_annuel_exigé = (ContrôleAnnuelExigéDéterminé contenu vrai))
+  assertion (cas.échéance_du_prochain_contrôle = (ÉchéanceDuProchainContrôleÀQualifier))
+
+```
+
+Les tests suivants viennent d'un second agent, qui n'avait que le texte et l'interface.
+
+```catala
+#[test]
+déclaration champ d'application TestCssL177_1AveugleObligationDeContrôle:
+  cas champ d'application CssL177_1
+
+champ d'application TestCssL177_1AveugleObligationDeContrôle:
+  # Cas d'essai synthétique (Article L177-1) : Une caisse finançant tout ou partie des prestations familiales ou domestiques contrôle l'organisme au moins une fois par an (A1).
+  définition cas.date_d_application égal à |1998-12-27|
+  définition cas.organisme_chargé_de_prestations_familiales_ou_domestiques égal à Présent contenu vrai
+  définition cas.financé_en_tout_ou_partie_par_une_caisse égal à Présent contenu vrai
+  définition cas.dernier_contrôle_réalisé égal à FaitLe contenu |2026-01-15|
+  définition cas.date_d_évaluation égal à Présent contenu |2026-06-01|
+  définition cas.appréciation_lecture_1 égal à Présent contenu AnnéeCivile
+  définition cas.appréciation_lecture_2 égal à Absent
+  assertion (cas.contrôle_annuel_exigé = (ContrôleAnnuelExigéDéterminé contenu vrai))
+  assertion (cas.échéance_du_prochain_contrôle = (ÉchéanceDuProchainContrôleDéterminé contenu |2027-12-31|))
+
+#[test]
+déclaration champ d'application TestCssL177_1AveugleAnnéeSansContrôle:
+  cas champ d'application CssL177_1
+
+champ d'application TestCssL177_1AveugleAnnéeSansContrôle:
+  # Cas d'essai synthétique (Article L177-1) : En lecture par année civile, sans contrôle accompli le prochain contrôle de l'année est attendu avant sa fin (A1).
+  définition cas.date_d_application égal à |1998-12-27|
+  définition cas.organisme_chargé_de_prestations_familiales_ou_domestiques égal à Présent contenu vrai
+  définition cas.financé_en_tout_ou_partie_par_une_caisse égal à Présent contenu vrai
+  définition cas.dernier_contrôle_réalisé égal à FaitNonAccompli
+  définition cas.date_d_évaluation égal à Présent contenu |2026-06-01|
+  définition cas.appréciation_lecture_1 égal à Présent contenu AnnéeCivile
+  définition cas.appréciation_lecture_2 égal à Absent
+  assertion (cas.échéance_du_prochain_contrôle = (ÉchéanceDuProchainContrôleDéterminé contenu |2026-12-31|))
+
+#[test]
+déclaration champ d'application TestCssL177_1AveuglePériodeGlissante:
+  cas champ d'application CssL177_1
+
+champ d'application TestCssL177_1AveuglePériodeGlissante:
+  # Cas d'essai synthétique (Article L177-1) : Dans la lecture en période glissante, le contrôle suivant est attendu un an après le précédent (A1).
+  définition cas.date_d_application égal à |1998-12-27|
+  définition cas.organisme_chargé_de_prestations_familiales_ou_domestiques égal à Présent contenu vrai
+  définition cas.financé_en_tout_ou_partie_par_une_caisse égal à Présent contenu vrai
+  définition cas.dernier_contrôle_réalisé égal à FaitLe contenu |2026-01-15|
+  définition cas.date_d_évaluation égal à Présent contenu |2026-06-01|
+  définition cas.appréciation_lecture_1 égal à Présent contenu PériodeGlissante
+  définition cas.appréciation_lecture_2 égal à Absent
+  assertion (cas.échéance_du_prochain_contrôle = (ÉchéanceDuProchainContrôleDéterminé contenu |2027-01-15|))
+
+#[test]
+déclaration champ d'application TestCssL177_1AveugleLectureIndéterminée:
+  cas champ d'application CssL177_1
+
+champ d'application TestCssL177_1AveugleLectureIndéterminée:
+  # Cas d'essai synthétique (Article L177-1) : Sans choix de lecture annuelle, les deux échéances possibles diffèrent (A1).
+  définition cas.date_d_application égal à |1998-12-27|
+  définition cas.organisme_chargé_de_prestations_familiales_ou_domestiques égal à Présent contenu vrai
+  définition cas.financé_en_tout_ou_partie_par_une_caisse égal à Présent contenu vrai
+  définition cas.dernier_contrôle_réalisé égal à FaitLe contenu |2026-01-15|
+  définition cas.date_d_évaluation égal à Présent contenu |2026-06-01|
+  définition cas.appréciation_lecture_1 égal à Absent
+  définition cas.appréciation_lecture_2 égal à Absent
+  assertion (cas.échéance_du_prochain_contrôle = (ÉchéanceDuProchainContrôleÀQualifier))
+
+#[test]
+déclaration champ d'application TestCssL177_1AveugleFinancementInconnu:
+  cas champ d'application CssL177_1
+
+champ d'application TestCssL177_1AveugleFinancementInconnu:
+  # Cas d'essai synthétique (Article L177-1) : L'obligation dépend du financement au moins partiel par une caisse (A1).
+  définition cas.date_d_application égal à |1998-12-27|
+  définition cas.organisme_chargé_de_prestations_familiales_ou_domestiques égal à Présent contenu vrai
+  définition cas.financé_en_tout_ou_partie_par_une_caisse égal à Absent
+  définition cas.dernier_contrôle_réalisé égal à FaitNonRenseigné
+  définition cas.date_d_évaluation égal à Absent
+  définition cas.appréciation_lecture_1 égal à Absent
+  définition cas.appréciation_lecture_2 égal à Absent
+  assertion (cas.contrôle_annuel_exigé = (ContrôleAnnuelExigéDonnéeManquante))
+
+#[test]
+déclaration champ d'application TestCssL177_1AveugleOrganismeNonFinancé:
+  cas champ d'application CssL177_1
+
+champ d'application TestCssL177_1AveugleOrganismeNonFinancé:
+  # Cas d'essai synthétique (Article L177-1) : L'organisme non financé par une caisse ne relève pas de cette obligation (A1).
+  définition cas.date_d_application égal à |1998-12-27|
+  définition cas.organisme_chargé_de_prestations_familiales_ou_domestiques égal à Présent contenu vrai
+  définition cas.financé_en_tout_ou_partie_par_une_caisse égal à Présent contenu faux
+  définition cas.dernier_contrôle_réalisé égal à FaitNonRenseigné
+  définition cas.date_d_évaluation égal à Absent
+  définition cas.appréciation_lecture_1 égal à Absent
+  définition cas.appréciation_lecture_2 égal à Absent
+  assertion (cas.contrôle_annuel_exigé = (ContrôleAnnuelExigéHorsChamp))
+  assertion (cas.échéance_du_prochain_contrôle = (ÉchéanceDuProchainContrôleHorsChamp))
+
+#[test]
+déclaration champ d'application TestCssL177_1AveugleAnnéeBissextileFévrier:
+  cas champ d'application CssL177_1
+
+champ d'application TestCssL177_1AveugleAnnéeBissextileFévrier:
+  # Cas d'essai synthétique (Article L177-1) : Pour un contrôle du 29 février 2024, la lecture glissante choisie retient le dernier jour de février suivant (A1).
+  définition cas.date_d_application égal à |1998-12-27|
+  définition cas.organisme_chargé_de_prestations_familiales_ou_domestiques égal à Présent contenu vrai
+  définition cas.financé_en_tout_ou_partie_par_une_caisse égal à Présent contenu vrai
+  définition cas.dernier_contrôle_réalisé égal à FaitLe contenu |2024-02-29|
+  définition cas.date_d_évaluation égal à Présent contenu |2025-01-01|
+  définition cas.appréciation_lecture_1 égal à Présent contenu PériodeGlissante
+  définition cas.appréciation_lecture_2 égal à Présent contenu DernierJourDeFévrier
+  assertion (cas.échéance_du_prochain_contrôle = (ÉchéanceDuProchainContrôleDéterminé contenu |2025-02-28|))
+
+#[test]
+déclaration champ d'application TestCssL177_1AveugleAnnéeBissextileMars:
+  cas champ d'application CssL177_1
+
+champ d'application TestCssL177_1AveugleAnnéeBissextileMars:
+  # Cas d'essai synthétique (Article L177-1) : L'autre lecture d'une année après le 29 février retient le 1er mars suivant (A1).
+  définition cas.date_d_application égal à |1998-12-27|
+  définition cas.organisme_chargé_de_prestations_familiales_ou_domestiques égal à Présent contenu vrai
+  définition cas.financé_en_tout_ou_partie_par_une_caisse égal à Présent contenu vrai
+  définition cas.dernier_contrôle_réalisé égal à FaitLe contenu |2024-02-29|
+  définition cas.date_d_évaluation égal à Présent contenu |2025-01-01|
+  définition cas.appréciation_lecture_1 égal à Présent contenu PériodeGlissante
+  définition cas.appréciation_lecture_2 égal à Présent contenu PremierMars
+  assertion (cas.échéance_du_prochain_contrôle = (ÉchéanceDuProchainContrôleDéterminé contenu |2025-03-01|))
+
+```
