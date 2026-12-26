@@ -21,11 +21,11 @@ sont la mesure principale. Les règles « sous réserve » sont comptées à par
 
 **Seuils.**
 
-| Critère | Réussi si |
-| --- | --- |
-| Fiabilité | part de fautes parmi les réponses des règles admises inférieure ou égale à celle des fiches, et à 2 % |
-| Couverture | au moins la moitié des bonnes réponses des fiches |
-| Reproductibilité | lot rejoué sans écart |
-| Coût | coût connu par article inférieur à l'analyse seule de l'ancien guichet (0,080 $) |
+| Critère          | Réussi si                                                                                             |
+| ---------------- | ----------------------------------------------------------------------------------------------------- |
+| Fiabilité        | part de fautes parmi les réponses des règles admises inférieure ou égale à celle des fiches, et à 2 % |
+| Couverture       | au moins la moitié des bonnes réponses des fiches                                                     |
+| Reproductibilité | lot rejoué sans écart                                                                                 |
+| Coût             | coût connu par article inférieur à l'analyse seule de l'ancien guichet (0,080 $)                      |
 
 Un critère manqué est annoncé comme tel. Une seule version du code passe l'épreuve ; toute correction qui suit demande un nouveau tirage.
