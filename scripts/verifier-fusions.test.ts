@@ -1,5 +1,5 @@
 import { expect, test } from 'bun:test'
-import { ecarts, type Statut, type Tentative, viseLaPr } from './verifier-fusions.ts'
+import { ecarts, type Pr, prDuCommit, type Statut, type Tentative, viseLaPr } from './verifier-fusions.ts'
 
 const fusion = '2026-12-26T17:36:46Z'
 type Job = Tentative['jobs'][number]
@@ -74,11 +74,52 @@ test('relecture de #1594 : une provenance inconnue est un écart, pas un homonym
   expect(avec(c('verify'), c('verify', {}, { pourLaPr: null }))).toEqual(inconnu)
 })
 
-test('une exécution est rattachée à sa PR, ou déclarée douteuse', () => {
-  const pr = { number: 7, branche: 'x' }
-  expect(viseLaPr({ pull_requests: [{ number: 7 }], head_branch: 'x' }, pr, 1)).toBe(true)
-  expect(viseLaPr({ pull_requests: [{ number: 8 }], head_branch: 'x' }, pr, 1)).toBe(false)
-  expect(viseLaPr({ pull_requests: [], head_branch: 'x' }, pr, 0)).toBe(true)
-  expect(viseLaPr({ pull_requests: [], head_branch: 'x' }, pr, 1)).toBeNull()
-  expect(viseLaPr({ pull_requests: [], head_branch: 'y' }, pr, 0)).toBeNull()
+test('troisième relecture de #1594 : une date illisible est un écart, jamais un succès', () => {
+  const date = ['verify : date illisible']
+  expect(avec(c('verify', { completed_at: 'invalid' }))).toEqual(date)
+  expect(avec(c('verify'), c('verify', {}, { debut: 'invalid', jobs: [] }))).toEqual(date)
+  expect(ecarts('invalid', [c('verify'), c('corpus-check')], [garde])).toEqual(['date de fusion illisible'])
+  expect(
+    ecarts(fusion, [c('verify'), c('corpus-check')], [garde, { ...garde, state: 'failure', created_at: '' }]),
+  ).toEqual(['coderabbit-gate : date illisible'])
+})
+
+test('troisième relecture de #1594 : une relance partie après la fusion a pu être demandée avant', () => {
+  expect(avec(c('verify', {}, { ambigue: true }))).toEqual(['verify : relance de date inconnue'])
+})
+
+test('une exécution est rattachée à la PR qui vivait à sa création, ou déclarée douteuse', () => {
+  const pr = (number: number, created_at: string, closed_at: string | null): Pr => ({
+    number,
+    created_at,
+    closed_at,
+    merged_at: closed_at,
+    merge_commit_sha: `m${number}`,
+    head: { sha: 'A', ref: 'x' },
+  })
+  const p7 = pr(7, '2026-12-26T17:00:00Z', '2026-12-26T17:36:46Z')
+  const run = {
+    pull_requests: [] as { number: number }[],
+    head_branch: 'x',
+    created_at: '2026-12-26T17:25:00Z',
+  }
+  expect(viseLaPr({ ...run, pull_requests: [{ number: 7 }] }, p7, [])).toBe(true)
+  expect(viseLaPr({ ...run, pull_requests: [{ number: 8 }] }, p7, [p7])).toBe(false)
+  expect(viseLaPr(run, p7, [p7])).toBe(true)
+  // Relevé par OpenAI : une autre PR a porté la même branche. Sa tête actuelle ne dit rien.
+  const p8 = { ...pr(8, '2026-12-26T17:10:00Z', null), head: { sha: 'B', ref: 'x' } }
+  expect(viseLaPr(run, p7, [p7, p8])).toBeNull()
+  // Fermée avant l'exécution, ou ouverte après : elle n'a pas pu la lancer.
+  expect(viseLaPr(run, p7, [p7, pr(6, '2026-12-25T00:00:00Z', '2026-12-25T10:00:00Z')])).toBe(true)
+  expect(viseLaPr(run, p7, [p7, pr(9, '2026-12-26T18:00:00Z', null)])).toBe(true)
+  expect(viseLaPr({ ...run, head_branch: 'y' }, p7, [p7])).toBeNull()
+  expect(viseLaPr(run, p7, [])).toBeNull()
+  expect(viseLaPr({ ...run, created_at: 'invalid' }, p7, [p7])).toBeNull()
+})
+
+test('un commit de main se rattache à la PR dont il est la fusion', () => {
+  const pr = { number: 7, merged_at: fusion, merge_commit_sha: 'abc' } as Pr
+  expect(prDuCommit('abc', [{ ...pr, number: 6, merge_commit_sha: 'x' }, pr])?.number).toBe(7)
+  expect(prDuCommit('abc', [{ ...pr, merged_at: null }])).toBeUndefined()
+  expect(prDuCommit('abc', [])).toBeUndefined()
 })
