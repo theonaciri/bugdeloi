@@ -40,11 +40,10 @@ env:
   VERDICT_DIR: verdict
 
 # Trois sortes de parties tournent en même temps, puis `corpus-check`, seul contrôle exigé, réunit leurs verdicts. Le détail
-# est dans scripts/check-corpus-ci.sh. Changer le nombre de machines : la matrice, et la liste passée à « verdict ».
+# est dans scripts/check-corpus-ci.sh.
 jobs:
   # Une seule base pour toutes les machines, relances comprises : avec deux bases, un fichier pourrait n'échoir à aucune.
   base:
-    if: ${{ github.event_name == 'push' }}
     runs-on: ubuntu-latest
     timeout-minutes: 5
     permissions:
@@ -52,11 +51,17 @@ jobs:
       actions: read
     outputs:
       sha: ${{ steps.base.outputs.sha }}
+      plan: ${{ steps.plan.outputs.plan }}
+      rangs: ${{ steps.plan.outputs.rangs }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
+          fetch-depth: 2
+      - id: plan
+        run: bash scripts/check-corpus-plan.sh calculer >> "$GITHUB_OUTPUT"
       - id: base
+        if: github.event_name == 'push'
         # Sans dernier contrôle réussi connu, main est contrôlée en entier.
         run: echo "sha=$(bash scripts/check-main-base.sh || git rev-parse HEAD)" >> "$GITHUB_OUTPUT"
         env:
@@ -65,7 +70,6 @@ jobs:
   integrite:
     name: Fiches, textes et noyau
     needs: base
-    if: ${{ !cancelled() && (needs.base.result == 'success' || needs.base.result == 'skipped') }}
     runs-on: ubuntu-latest
     timeout-minutes: 15
     permissions:
@@ -83,6 +87,7 @@ jobs:
       - name: Contrôler
         run: scripts/check-corpus-ci.sh integrite
         env:
+          PLAN: ${{ needs.base.outputs.plan }}
           BASE_MAIN: ${{ needs.base.outputs.sha }}
       - name: Garder le verdict
         if: ${{ !cancelled() }}
@@ -97,13 +102,13 @@ jobs:
   traductions:
     name: Traductions ${{ matrix.rang }}
     needs: base
-    if: ${{ !cancelled() && (needs.base.result == 'success' || needs.base.result == 'skipped') }}
+    if: fromJSON(needs.base.outputs.plan).traductions > 0
     runs-on: ubuntu-latest
     timeout-minutes: 15
     strategy:
       fail-fast: false
       matrix:
-        rang: [1, 2, 3, 4]
+        rang: ${{ fromJSON(needs.base.outputs.rangs) }}
     permissions:
       contents: read
       packages: read
@@ -119,6 +124,7 @@ jobs:
       - name: Contrôler
         run: scripts/check-corpus-ci.sh traductions ${{ matrix.rang }} ${{ strategy.job-total }}
         env:
+          PLAN: ${{ needs.base.outputs.plan }}
           BASE_MAIN: ${{ needs.base.outputs.sha }}
       - name: Garder le verdict
         if: ${{ !cancelled() }}
@@ -133,7 +139,7 @@ jobs:
   oracles:
     name: Oracles ${{ matrix.rang }}
     needs: base
-    if: ${{ !cancelled() && (needs.base.result == 'success' || needs.base.result == 'skipped') }}
+    if: fromJSON(needs.base.outputs.plan).mode == 'complet'
     runs-on: ubuntu-latest
     timeout-minutes: 15
     strategy:
@@ -155,6 +161,7 @@ jobs:
       - name: Contrôler
         run: scripts/check-corpus-ci.sh oracles ${{ matrix.rang }} ${{ strategy.job-total }}
         env:
+          PLAN: ${{ needs.base.outputs.plan }}
           BASE_MAIN: ${{ needs.base.outputs.sha }}
       - name: Garder le verdict
         if: ${{ !cancelled() }}
@@ -167,7 +174,7 @@ jobs:
           overwrite: true
 
   corpus-check:
-    needs: [integrite, traductions, oracles]
+    needs: [base, integrite, traductions, oracles]
     if: ${{ always() }}
     runs-on: ubuntu-latest
     timeout-minutes: 5
@@ -182,7 +189,9 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
-          sparse-checkout: scripts/check-corpus-ci.sh
+          sparse-checkout: |
+            scripts/check-corpus-ci.sh
+            scripts/check-corpus-plan.sh
           sparse-checkout-cone-mode: false
       - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
         with:
@@ -192,13 +201,10 @@ jobs:
       - name: Réunir les verdicts
         id: check
         env:
+          PLAN: ${{ needs.base.outputs.plan }}
+          BASE_RESULT: ${{ needs.base.result }}
           RESULTATS: ${{ needs.integrite.result }} ${{ needs.traductions.result }} ${{ needs.oracles.result }}
-        run: |
-          echo "Résultats des machines : $RESULTATS"
-          scripts/check-corpus-ci.sh verdict verdicts integrite-1 \
-            traductions-1 traductions-2 traductions-3 traductions-4 oracles-1 oracles-2
-          # Un verdict favorable ne suffit pas si une machine a échoué après l'avoir écrit.
-          [[ $RESULTATS == 'success success success' ]]
+        run: bash scripts/check-corpus-plan.sh verdict verdicts
 
   # Un commentaire, jamais une revue : le contrôle obligatoire « corpus-check » porte le verdict, et GitHub Actions
   # ne peut plus approuver, donc ne pourrait pas lever un « changements demandés » qu'il aurait posé.

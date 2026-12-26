@@ -42,7 +42,7 @@ if [[ $partie == verdict ]]; then
     { read -r verdict && read -r step && read -r status; } < "$dossier/$attendue"
     printf '%s : %s (%s, code %s)\n' "$attendue" "$verdict" "$step" "$status"
     # Un verdict qui n'accepte ni ne passe son tour est un échec, quel que soit le code écrit à côté.
-    if [[ ! $status =~ ^(0|[1-9][0-9]*)$ || ( $status == 0 && $verdict != ACCEPTED* && $verdict != SKIPPED ) ]]; then
+    if [[ ( ${STRICT_PARTIES:-} == pull_request && $verdict == SKIPPED ) || ! $status =~ ^(0|[1-9][0-9]*)$ || ( $status == 0 && $verdict != ACCEPTED* && $verdict != SKIPPED ) ]]; then
       printf 'Verdict de %s illisible ou contradictoire.\n' "$attendue"
       [[ -n $retenu ]] || retenu=$(printf 'FAULT\nCI · verdict contradictoire : %s\n2\n' "$attendue")
     elif [[ $status != 0 ]]; then
@@ -115,7 +115,17 @@ esac
 # Une PR ou une fusion qui n'ajoute que des fiches ou des traductions autonomes ne change ni les autres traductions, ni les
 # oracles, ni les certificats. Tout autre changement, et la minuterie de chaque heure sur main, contrôlent tout.
 ajouts=non
-if [[ $GITHUB_EVENT_NAME == pull_request || $GITHUB_EVENT_NAME == push ]] && bash scripts/check-additions.sh "$BASE_SHA" > "$travail/ajouts"; then
+if [[ $GITHUB_EVENT_NAME == pull_request ]]; then
+  bash scripts/check-corpus-plan.sh valider || finish FAULT 'plan de la PR' 2
+  [[ $(jq -r .base <<< "$PLAN") == "$BASE_SHA" ]] || finish FAULT 'base du plan' 2
+  if [[ $partie == traductions && $(jq -r .traductions <<< "$PLAN") != "$total" ]]; then
+    finish FAULT 'nombre de parties' 2
+  fi
+  if [[ $(jq -r .mode <<< "$PLAN") == ajouts ]]; then
+    jq -j '.fichiers[] | ., "\u0000"' <<< "$PLAN" > "$travail/ajouts"
+    ajouts=oui
+  fi
+elif [[ $GITHUB_EVENT_NAME == push ]] && bash scripts/check-additions.sh "$BASE_SHA" > "$travail/ajouts"; then
   ajouts=oui
 fi
 

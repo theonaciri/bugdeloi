@@ -19,12 +19,19 @@ concurrency:
 jobs:
   statique:
     name: Types, format et banc
+    outputs:
+      plan: ${{ steps.plan.outputs.plan }}
     runs-on: ubuntu-latest
     timeout-minutes: 10
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
+          fetch-depth: 2
+      - id: plan
+        env:
+          PR_HEAD_SHA: ${{ github.event.pull_request.head.sha }}
+        run: bash scripts/check-corpus-plan.sh calculer >> "$GITHUB_OUTPUT"
       - uses: oven-sh/setup-bun@0c5077e51419868618aeaa5fe8019c62421857d6 # v2.2.0
         with:
           bun-version: "1.4.5"
@@ -44,6 +51,11 @@ jobs:
     name: Tests ${{ matrix.partie }}
     runs-on: ubuntu-latest
     timeout-minutes: 10
+    outputs:
+      partie1: ${{ steps.fin.outputs.partie1 }}
+      partie2: ${{ steps.fin.outputs.partie2 }}
+      partie3: ${{ steps.fin.outputs.partie3 }}
+      partie4: ${{ steps.fin.outputs.partie4 }}
     strategy:
       fail-fast: false
       matrix:
@@ -80,11 +92,20 @@ jobs:
           DATABASE_URL="$TEST_DATABASE_URL" bun run db:migrate
       # Fichiers répartis selon leur durée relevée. Un fichier absent du relevé est réparti quand même.
       - run: bun test --shard=${{ matrix.partie }}/${{ strategy.job-total }} --timings=.github/test-timings.json
+      - id: fin
+        run: echo "partie${{ matrix.partie }}=$GITHUB_SHA" >> "$GITHUB_OUTPUT"
 
   pages:
+    needs: statique
+    if: fromJSON(needs.statique.outputs.plan).mode == 'complet'
     name: Pages rendues ${{ matrix.partie }}
     runs-on: ubuntu-latest
     timeout-minutes: 10
+    outputs:
+      partie1: ${{ steps.fin.outputs.partie1 }}
+      partie2: ${{ steps.fin.outputs.partie2 }}
+      partie3: ${{ steps.fin.outputs.partie3 }}
+      partie4: ${{ steps.fin.outputs.partie4 }}
     strategy:
       fail-fast: false
       matrix:
@@ -108,28 +129,11 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
-          # Sur une PR, les deux parents du commit de fusion testé.
-          fetch-depth: 2
       - uses: oven-sh/setup-bun@0c5077e51419868618aeaa5fe8019c62421857d6 # v2.2.0
         with:
           bun-version: "1.4.5"
-      # Des fiches et des traductions nouvelles ne changent aucune page de la base d'exemple. main contrôle toujours tout :
-      # son passage peut couvrir plusieurs fusions.
-      - name: Portée
-        id: portee
-        env:
-          TETE: ${{ github.event.pull_request.head.sha }}
-        run: |
-          if [[ $GITHUB_EVENT_NAME == pull_request ]] && base=$(bash scripts/check-pr-base.sh "$TETE") &&
-            bash scripts/check-additions.sh "$base" > /dev/null; then
-            echo 'Ajouts au corpus seulement : pages non reconstruites.'
-          else
-            echo 'pages=oui' >> "$GITHUB_OUTPUT"
-          fi
-      - if: steps.portee.outputs.pages == 'oui'
-        run: bun install --frozen-lockfile
+      - run: bun install --frozen-lockfile
       - name: Préparer la base de test
-        if: steps.portee.outputs.pages == 'oui'
         env:
           PG_CONTAINER: ${{ job.services.postgres.id }}
         run: |
@@ -137,8 +141,9 @@ jobs:
             -c 'CREATE EXTENSION ltree' -c 'CREATE EXTENSION pg_trgm' -c 'CREATE EXTENSION unaccent'
           DATABASE_URL="$TEST_DATABASE_URL" bun run db:migrate
       - name: Build, routes publiques et vérification Impeccable des pages rendues
-        if: steps.portee.outputs.pages == 'oui'
         run: bun run impeccable:pages --build --fixtures --shard=${{ matrix.partie }}/${{ strategy.job-total }}
+      - id: fin
+        run: echo "partie${{ matrix.partie }}=$GITHUB_SHA" >> "$GITHUB_OUTPUT"
 
   verify:
     needs: [statique, tests, pages]
@@ -147,9 +152,22 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 5
     steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+          sparse-checkout: scripts/check-corpus-plan.sh
+          sparse-checkout-cone-mode: false
       - name: Exiger la réussite de chaque machine
         env:
+          PLAN: ${{ needs.statique.outputs.plan }}
           RESULTATS: ${{ toJSON(needs) }}
         run: |
+          bash scripts/check-corpus-plan.sh valider
           jq -r 'to_entries[] | "\(.key) : \(.value.result)"' <<< "$RESULTATS"
-          jq -e 'length == 3 and all(.[]; .result == "success")' <<< "$RESULTATS" > /dev/null
+          jq -e --arg sha "$GITHUB_SHA" --arg event "$GITHUB_EVENT_NAME" '
+            def complet: .result=="success" and (.outputs == {partie1:$sha,partie2:$sha,partie3:$sha,partie4:$sha});
+            (.statique.outputs.plan|fromjson) as $p |
+            .statique.result=="success" and $p.sha==$sha and (.tests|complet) and
+            (if $p.mode=="complet" then (.pages|complet)
+             else $event=="pull_request" and $p.mode=="ajouts" and .pages.result=="skipped" end)
+          ' <<< "$RESULTATS" > /dev/null

@@ -7,7 +7,12 @@ const fiche = 'corpus/analyses/LEGIARTI000000000001.md'
 const article = 'corpus/ct/livre1/article_l1.catala_fr'
 
 /** Fichiers que `check-additions.sh` annonce entre deux commits, ou `null` si le contrôle complet s'impose. */
-function ajouts(avant: Record<string, string>, apres: Record<string, string | null>, mode?: number) {
+function ajouts(
+  avant: Record<string, string>,
+  apres: Record<string, string | null>,
+  mode?: number,
+  controler?: (cwd: string, head: string, sha: string) => string[],
+) {
   const depot = mkdtempSync(join(tmpdir(), 'bdl-ajouts-'))
   const git = (...args: string[]) => {
     const r = Bun.spawnSync(['git', '-c', 'user.name=t', '-c', 'user.email=t@t', ...args], { cwd: depot })
@@ -29,9 +34,15 @@ function ajouts(avant: Record<string, string>, apres: Record<string, string | nu
   try {
     git('init', '--quiet', '-b', 'main')
     ecrire({ lisezmoi: 'x', ...avant })
+    git('switch', '-q', '-c', 'pr')
     ecrire(apres)
+    git('switch', '-q', 'main')
+    git('merge', '--quiet', '--no-ff', 'pr', '-m', 'fusion')
+    const ref = (r: string) => Bun.spawnSync(['git', 'rev-parse', r], { cwd: depot }).stdout.toString().trim()
     const r = Bun.spawnSync(['bash', join(import.meta.dir, 'check-additions.sh'), 'HEAD^1'], { cwd: depot })
-    return r.success ? r.stdout.toString().split('\0').filter(Boolean) : null
+    const anciens = r.success ? r.stdout.toString().split('\0').filter(Boolean) : null
+    if (controler) expect(controler(depot, ref('pr'), ref('HEAD'))).toEqual(anciens ?? [])
+    return anciens
   } finally {
     rmSync(depot, { recursive: true, force: true })
   }
@@ -143,29 +154,146 @@ test('un refus, une panne ou une machine muette ne passent jamais', () => {
   expect(reunir({ i: rien, t: rien }, ['i', 't']).code).toBe(2)
 })
 
-test('chaque machine de la matrice est attendue par le contrôle exigé', async () => {
-  const w = await Bun.file(join(import.meta.dir, '../.github/workflows/corpus-check.yml')).text()
-  const matrice = (nom: string) =>
-    /rang: \[([\d, ]+)\]/
-      .exec(w.slice(w.indexOf(`  ${nom}:`)))?.[1]
-      ?.split(', ')
-      .map((n) => `${nom}-${n}`) ?? []
-  const attendus = /verdict verdicts ([\s\S]*?)\n\s*#/.exec(w)?.[1]?.replace(/\\\n/g, ' ').trim().split(/\s+/)
-  expect(attendus).toEqual(['integrite-1', ...matrice('traductions'), ...matrice('oracles')])
-})
+type Plan = { sha: string; base: string; mode: string; traductions: number; fichiers: string[] }
+const scriptPlan = join(import.meta.dir, 'check-corpus-plan.sh')
+function verdictPlan(
+  plan: Plan,
+  parties: string[],
+  resultats: string,
+  brut = JSON.stringify(plan),
+  saute = '',
+) {
+  const d = mkdtempSync(join(tmpdir(), 'plan-ci-'))
+  try {
+    for (const nom of parties)
+      writeFileSync(join(d, nom), (nom === saute ? 'SKIPPED' : 'ACCEPTED') + '\nétape\n0\n\n')
+    return Bun.spawnSync(['bash', scriptPlan, 'verdict', d], {
+      env: {
+        ...process.env,
+        GITHUB_EVENT_NAME: 'pull_request',
+        GITHUB_SHA: plan.sha,
+        BASE_RESULT: 'success',
+        PLAN: brut,
+        RESULTATS: resultats,
+        GITHUB_OUTPUT: join(d, 'sortie'),
+      },
+    }).success
+  } finally {
+    rmSync(d, { recursive: true, force: true })
+  }
+}
 
+test('le plan de la fusion fixe chaque partie attendue et refuse les omissions', () => {
+  const fichiers = (n: number) =>
+    Object.fromEntries(Array.from({ length: n }, (_, i) => [article.replace('l1.', `l${i}.`), 'texte']))
+  const complet = [
+    'integrite-1',
+    'traductions-1',
+    'traductions-2',
+    'traductions-3',
+    'traductions-4',
+    'oracles-1',
+    'oracles-2',
+  ]
+  const cas: [Record<string, string>, Record<string, string | null>, number | null][] = [
+    [{}, { [fiche]: 'texte' }, 0],
+    [{}, fichiers(1), 1],
+    [{}, fichiers(4), 4],
+    [{}, fichiers(5), 4],
+    [{}, { ...fichiers(2), [fiche]: 'texte' }, 2],
+    [{ [fiche]: 'a' }, { [fiche]: 'b' }, null],
+    [{ [article]: 'a' }, { [article]: null }, null],
+    [{ [article]: 'a' }, { [article]: null, [article.replace('l1', 'l2')]: 'a' }, null],
+    [{}, { [article]: '\ufeff> Usage Module' }, null],
+    [{}, { [article]: '> Module Exemple' }, null],
+    [{}, { 'corpus/oracles/exemple.yaml': 'a' }, null],
+    [{}, { '.github/workflows/verify.yml': 'a' }, null],
+    [{}, { 'scripts/test.ts': 'a' }, null],
+  ]
+  for (const [avant, apres, n] of cas) {
+    let fait = false
+    const ancien = ajouts(avant, apres, undefined, (cwd, head, sha) => {
+      const lancer = (tete: string) =>
+        Bun.spawnSync(['bash', scriptPlan, 'calculer'], {
+          cwd,
+          env: { ...process.env, GITHUB_EVENT_NAME: 'pull_request', GITHUB_SHA: sha, PR_HEAD_SHA: tete },
+        })
+      expect(lancer('0'.repeat(40)).success).toBe(false)
+      const sortie = lancer(head)
+      expect(sortie.success).toBe(true)
+      const [ligne, rangs] = sortie.stdout.toString().trim().split('\n')
+      const plan = JSON.parse(ligne!.slice(5)) as Plan
+      expect(plan.mode).toBe(n === null ? 'complet' : 'ajouts')
+      expect(plan.traductions).toBe(n ?? 4)
+      expect(JSON.parse(rangs!.slice(6))).toEqual([1, 2, 3, 4].slice(0, Math.max(1, n ?? 4)))
+      const parties = n === null ? complet : complet.slice(0, n + 1)
+      const resultats =
+        n === null ? 'success success success' : n ? 'success success skipped' : 'success skipped skipped'
+      expect(verdictPlan(plan, parties, resultats)).toBe(true)
+      expect(verdictPlan(plan, parties.slice(0, -1), resultats)).toBe(false)
+      if (n === 1) {
+        for (const brut of [
+          '',
+          'illisible',
+          JSON.stringify({ ...plan, sha: head }),
+          JSON.stringify({ ...plan, traductions: 0 }),
+        ])
+          expect(verdictPlan(plan, parties, resultats, brut)).toBe(false)
+        for (const etat of ['skipped', 'cancelled', 'failure'])
+          expect(verdictPlan(plan, parties, `success ${etat} skipped`)).toBe(false)
+        expect(verdictPlan(plan, parties, resultats, undefined, 'traductions-1')).toBe(false)
+      }
+      fait = true
+      return plan.fichiers
+    })
+    expect(fait).toBe(true)
+    expect(ancien === null).toBe(n === null)
+  }
+}, 30000)
+
+test('les matrices utilisent le plan et la réunion exige les quatre traces de chaque suite prévue', () => {
+  const lire = (nom: string) =>
+    readFileSync(join(import.meta.dir, '../.github/workflows', nom + '.yml'), 'utf8')
+  const corpus = lire('corpus-check')
+  expect(corpus).toContain('rang: ${{ fromJSON(needs.base.outputs.rangs) }}')
+  expect(corpus).toContain('if: fromJSON(needs.base.outputs.plan).traductions > 0')
+  expect(corpus).toContain("if: fromJSON(needs.base.outputs.plan).mode == 'complet'")
+  const verify = lire('verify')
+  const check = verify.slice(verify.indexOf('jq -e --arg sha'))
+  const sha = 'a'.repeat(40)
+  const ok = { result: 'success', outputs: { partie1: sha, partie2: sha, partie3: sha, partie4: sha } }
+  const passe = (mode: string, pages: unknown, tests: unknown = ok) =>
+    Bun.spawnSync(['bash', '-ec', check], {
+      env: {
+        ...process.env,
+        GITHUB_EVENT_NAME: 'pull_request',
+        GITHUB_SHA: sha,
+        RESULTATS: JSON.stringify({
+          statique: { result: 'success', outputs: { plan: JSON.stringify({ sha, mode }) } },
+          tests,
+          pages,
+        }),
+      },
+    }).success
+  expect(passe('complet', ok)).toBe(true)
+  expect(passe('ajouts', { result: 'skipped' })).toBe(true)
+  expect(passe('complet', { result: 'skipped' })).toBe(false)
+  const manque = { ...ok, outputs: { ...ok.outputs, partie4: undefined } }
+  expect(passe('complet', manque)).toBe(false)
+  expect(passe('ajouts', { result: 'skipped' }, manque)).toBe(false)
+})
 test('le contrôle complet de main reste programmé, et n’est jamais réduit aux ajouts', async () => {
   const lire = (f: string) => Bun.file(join(import.meta.dir, f)).text()
   expect(await lire('../.github/workflows/corpus-check.yml')).toMatch(
     /schedule:\n\s+- cron: "\d+ \* \* \* \*"/,
   )
-  // Seules une PR et une fusion peuvent prendre le chemin court.
+  // Le plan traite les PR. Seul un push peut encore être réduit localement.
   const portee =
     /if (\[\[.*?\]\]) && bash scripts\/check-additions\.sh/.exec(await lire('check-corpus-ci.sh'))?.[1] ?? ''
   const court = (evenement: string) =>
     Bun.spawnSync(['bash', '-c', portee], { env: { ...process.env, GITHUB_EVENT_NAME: evenement } }).success
   expect(['pull_request', 'push', 'schedule', 'workflow_dispatch'].map(court)).toEqual([
-    true,
+    false,
     true,
     false,
     false,
