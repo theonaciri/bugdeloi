@@ -149,6 +149,7 @@ export const VERIFICATION_PATHS = [
   'tools/stage-corpus.sh',
   'packages/core/**',
   'packages/noyau/**',
+  'packages/compilateur/**',
   'packages/runner/**',
   'packages/compare/**',
   'packages/sweep/**',
