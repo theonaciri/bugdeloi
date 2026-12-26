@@ -23,6 +23,27 @@ réactiver plus tard. Les règles actives sont la constante `POLICY` de [la gard
 Pour réactiver CodeRabbit, remettre `POLICY` à `PREVIOUS_POLICY` par une PR système. Les sections
 suivantes décrivent le circuit CodeRabbit ; la suppression de la validation administrateur séparée s'applique aussi à ce circuit.
 
+## Fusion : aucun passe-droit, et une procédure d'urgence
+
+Décision du mainteneur du 26/12/2026 (#1584) : la protection de `main` s'applique aussi aux administrateurs (`enforce_admins`).
+`verify`, `corpus-check` et `coderabbit-gate`, publiés par GitHub Actions, doivent avoir réussi sur la tête de la PR. Le même jour,
+#1499, #1314 et #1573 avaient été fusionnées avant la fin de ces contrôles ; #1314 a laissé `main` en échec pour toutes les PR.
+
+Un agent ne fusionne jamais avec une CI incomplète, ne lève pas la protection, ne la contourne pas et ne demande à personne de le
+faire, même s'il est convaincu par le code. `bun scripts/verifier-fusions.ts` relit les fusions récentes et signale tout écart.
+
+**Urgence, réservée au mainteneur humain** : site en panne, faille, ou `main` qu'aucune PR ne peut réparer.
+
+1. Ouvrir une issue « Fusion d'urgence » : raison, PR, SHA, contrôles manquants, heure.
+2. Lever la protection : `gh api -X DELETE repos/theonaciri/bugdeloi/branches/main/protection/enforce_admins`.
+3. Fusionner cette seule PR, avec son SHA : `gh pr merge <n> --squash --admin --match-head-commit <sha>`.
+4. Rétablir aussitôt : `gh api -X POST repos/theonaciri/bugdeloi/branches/main/protection/enforce_admins`.
+5. Laisser finir les contrôles sur `main`, puis noter leur résultat et l'heure de rétablissement dans l'issue. En cas d'échec, annuler
+   la fusion par une PR.
+
+Limite : GitHub ne distingue pas un humain d'un agent qui utilise le même compte administrateur. Seul un compte sans ce droit, pour
+les agents, rendrait la règle impossible à contourner.
+
 ## Périmètre de CodeRabbit
 
 Lorsqu'il est actif, CodeRabbit intervient uniquement sur le système de vérification. La liste exhaustive est
