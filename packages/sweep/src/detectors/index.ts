@@ -4,6 +4,7 @@ import { detector as catalaDefauts } from './catala-defauts.ts'
 import { detector as chaineRevenu } from './chaine-revenu.ts'
 import { detector as decretAttendu } from './decret-attendu.ts'
 import { detector as definitions } from './definitions.ts'
+import { detector as numeroReutilise } from './numero-reutilise.ts'
 import { detector as numerotation } from './numerotation.ts'
 import { detector as prorogationTardive } from './prorogation-tardive.ts'
 import { detector as refMorteLiens } from './ref-morte-liens.ts'
@@ -29,6 +30,7 @@ export const DETECTORS: readonly Detector[] = [
   prorogationTardive,
   subdivisionAbrogee,
   renvoiTemporel,
+  numeroReutilise,
 ]
 
 export const DEFAULT_DETECTORS: readonly Detector[] = DETECTORS.filter((d) => !d.onDemand)
