@@ -1,0 +1,203 @@
+#### Article R314-32|LEGIARTI000006906808
+
+Lorsqu'elle procède à des comparaisons fondées sur la valeur pour l'établissement ou le service des indicateurs figurant aux tableaux de bord, l'autorité de tarification veille, outre le respect des conditions de validité de ces indicateurs mentionnées au deuxième alinéa du II de l'article R. 314-29, aux spécificités particulières de chaque établissement ou service. A ce titre, elle ne fait pas usage des indicateurs du tableau de bord qui sont manifestement inadaptés au fonctionnement particulier de l'établissement ou du service.
+
+Interface `ComparaisonIndicateursR314_32@v1`. Version applicable à compter du 2004-10-26, sans date de fin connue.
+
+```catala
+déclaration énumération D314_32Usage:
+  -- IndicateurRetenu
+  -- IndicateurÉcartéManifestementInadapté
+  -- IndicateurÉcartéConditionsDeValiditéNonRespectées
+  -- UsageÀQualifier
+  -- UsageIndéterminé
+
+déclaration champ d'application ComparaisonIndicateursR314_32:
+  entrée date_d_application contenu date
+  entrée appréciation_indicateur_manifestement_inadapté contenu optionnel de booléen
+  entrée conditions_de_validité_de_l_indicateur_respectées contenu optionnel de booléen
+  résultat usage_de_l_indicateur contenu D314_32Usage
+  interne inadapté_vrai contenu booléen
+  interne inadapté_faux contenu booléen
+  interne validité_vraie contenu booléen
+  interne validité_fausse contenu booléen
+
+champ d'application ComparaisonIndicateursR314_32:
+  # Article R314-32, LEGIARTI000006906808 : début de validité de la version.
+  assertion date_d_application >= |2004-10-26|
+
+  # Article R314-32, A2 : Extraction des appréciations optionnelles sans confondre absent et faux.
+  définition inadapté_vrai égal à
+    selon appréciation_indicateur_manifestement_inadapté sous forme -- Présent contenu x : x -- Absent : faux
+
+  # Article R314-32, A2 : Inadaptation écartée seulement si appréciée fausse.
+  définition inadapté_faux égal à
+    selon appréciation_indicateur_manifestement_inadapté sous forme -- Présent contenu x : non x -- Absent : faux
+
+  # Article R314-32, A1 : Validité respectée seulement si reçue vraie.
+  définition validité_vraie égal à
+    selon conditions_de_validité_de_l_indicateur_respectées sous forme -- Présent contenu x : x -- Absent : faux
+
+  # Article R314-32, A1 : Validité non respectée seulement si reçue fausse.
+  définition validité_fausse égal à
+    selon conditions_de_validité_de_l_indicateur_respectées sous forme -- Présent contenu x : non x -- Absent : faux
+
+  # Article R314-32, A1, A2 : Manifestement inadapté : écarté même validité inconnue ; sinon validité non respectée : écarté ; sinon adapté et valide : retenu ; adapté et validité absente : indéterminé ; inadaptation non appréciée : à qualifier.
+  définition usage_de_l_indicateur égal à
+    si inadapté_vrai alors IndicateurÉcartéManifestementInadapté
+    sinon si validité_fausse alors IndicateurÉcartéConditionsDeValiditéNonRespectées
+    sinon si inadapté_faux et validité_vraie alors IndicateurRetenu
+    sinon si inadapté_faux alors UsageIndéterminé
+    sinon UsageÀQualifier
+```
+
+```catala
+#[test]
+déclaration champ d'application TestComparaisonIndicateursR314_32Retenu:
+  cas champ d'application ComparaisonIndicateursR314_32
+
+champ d'application TestComparaisonIndicateursR314_32Retenu:
+  # Cas d'essai synthétique (Article R314-32) : Adapté et valide.
+  définition cas.date_d_application égal à |2004-10-26|
+  définition cas.appréciation_indicateur_manifestement_inadapté égal à Présent contenu faux
+  définition cas.conditions_de_validité_de_l_indicateur_respectées égal à Présent contenu vrai
+  assertion (cas.usage_de_l_indicateur = (IndicateurRetenu))
+
+#[test]
+déclaration champ d'application TestComparaisonIndicateursR314_32InadaptéValiditéInconnue:
+  cas champ d'application ComparaisonIndicateursR314_32
+
+champ d'application TestComparaisonIndicateursR314_32InadaptéValiditéInconnue:
+  # Cas d'essai synthétique (Article R314-32) : L'interdiction ne dépend que de l'inadaptation : écarté malgré validité absente.
+  définition cas.date_d_application égal à |2004-10-26|
+  définition cas.appréciation_indicateur_manifestement_inadapté égal à Présent contenu vrai
+  définition cas.conditions_de_validité_de_l_indicateur_respectées égal à Absent
+  assertion (cas.usage_de_l_indicateur = (IndicateurÉcartéManifestementInadapté))
+
+#[test]
+déclaration champ d'application TestComparaisonIndicateursR314_32InadaptéEtInvalide:
+  cas champ d'application ComparaisonIndicateursR314_32
+
+champ d'application TestComparaisonIndicateursR314_32InadaptéEtInvalide:
+  # Cas d'essai synthétique (Article R314-32) : Priorité au motif d'inadaptation.
+  définition cas.date_d_application égal à |2004-10-26|
+  définition cas.appréciation_indicateur_manifestement_inadapté égal à Présent contenu vrai
+  définition cas.conditions_de_validité_de_l_indicateur_respectées égal à Présent contenu faux
+  assertion (cas.usage_de_l_indicateur = (IndicateurÉcartéManifestementInadapté))
+
+#[test]
+déclaration champ d'application TestComparaisonIndicateursR314_32InvalideInadaptationInconnue:
+  cas champ d'application ComparaisonIndicateursR314_32
+
+champ d'application TestComparaisonIndicateursR314_32InvalideInadaptationInconnue:
+  # Cas d'essai synthétique (Article R314-32) : Échec certain de validité : écarté même sans appréciation d'inadaptation.
+  définition cas.date_d_application égal à |2004-10-26|
+  définition cas.appréciation_indicateur_manifestement_inadapté égal à Absent
+  définition cas.conditions_de_validité_de_l_indicateur_respectées égal à Présent contenu faux
+  assertion (cas.usage_de_l_indicateur = (IndicateurÉcartéConditionsDeValiditéNonRespectées))
+
+#[test]
+déclaration champ d'application TestComparaisonIndicateursR314_32AdaptéValiditéAbsente:
+  cas champ d'application ComparaisonIndicateursR314_32
+
+champ d'application TestComparaisonIndicateursR314_32AdaptéValiditéAbsente:
+  # Cas d'essai synthétique (Article R314-32) : Validité non reçue : indéterminé, jamais retenu par défaut.
+  définition cas.date_d_application égal à |2004-10-26|
+  définition cas.appréciation_indicateur_manifestement_inadapté égal à Présent contenu faux
+  définition cas.conditions_de_validité_de_l_indicateur_respectées égal à Absent
+  assertion (cas.usage_de_l_indicateur = (UsageIndéterminé))
+
+#[test]
+déclaration champ d'application TestComparaisonIndicateursR314_32InadaptationAbsenteValiditéVraie:
+  cas champ d'application ComparaisonIndicateursR314_32
+
+champ d'application TestComparaisonIndicateursR314_32InadaptationAbsenteValiditéVraie:
+  # Cas d'essai synthétique (Article R314-32) : L'inadaptation pourrait encore écarter : à qualifier.
+  définition cas.date_d_application égal à |2004-10-26|
+  définition cas.appréciation_indicateur_manifestement_inadapté égal à Absent
+  définition cas.conditions_de_validité_de_l_indicateur_respectées égal à Présent contenu vrai
+  assertion (cas.usage_de_l_indicateur = (UsageÀQualifier))
+
+#[test]
+déclaration champ d'application TestComparaisonIndicateursR314_32ToutAbsent:
+  cas champ d'application ComparaisonIndicateursR314_32
+
+champ d'application TestComparaisonIndicateursR314_32ToutAbsent:
+  # Cas d'essai synthétique (Article R314-32) : Aucune appréciation : à qualifier.
+  définition cas.date_d_application égal à |2004-10-26|
+  définition cas.appréciation_indicateur_manifestement_inadapté égal à Absent
+  définition cas.conditions_de_validité_de_l_indicateur_respectées égal à Absent
+  assertion (cas.usage_de_l_indicateur = (UsageÀQualifier))
+
+```
+
+Les tests suivants viennent d'un second agent, qui n'avait que le texte et l'interface.
+
+```catala
+#[test]
+déclaration champ d'application TestComparaisonIndicateursR314_32AveugleIndicateurRetenu:
+  cas champ d'application ComparaisonIndicateursR314_32
+
+champ d'application TestComparaisonIndicateursR314_32AveugleIndicateurRetenu:
+  # Cas d'essai synthétique (Article R314-32) : Indicateur non manifestement inadapté et conditions de validité respectées : il peut être utilisé dans la comparaison.
+  définition cas.date_d_application égal à |2004-10-26|
+  définition cas.appréciation_indicateur_manifestement_inadapté égal à Présent contenu faux
+  définition cas.conditions_de_validité_de_l_indicateur_respectées égal à Présent contenu vrai
+  assertion (cas.usage_de_l_indicateur = (IndicateurRetenu))
+
+#[test]
+déclaration champ d'application TestComparaisonIndicateursR314_32AveugleInadaptéManifesteValiditéInconnue:
+  cas champ d'application ComparaisonIndicateursR314_32
+
+champ d'application TestComparaisonIndicateursR314_32AveugleInadaptéManifesteValiditéInconnue:
+  # Cas d'essai synthétique (Article R314-32) : L'inadaptation manifeste suffit à écarter l'indicateur, même si la validité n'est pas reçue.
+  définition cas.date_d_application égal à |2004-10-26|
+  définition cas.appréciation_indicateur_manifestement_inadapté égal à Présent contenu vrai
+  définition cas.conditions_de_validité_de_l_indicateur_respectées égal à Absent
+  assertion (cas.usage_de_l_indicateur = (IndicateurÉcartéManifestementInadapté))
+
+#[test]
+déclaration champ d'application TestComparaisonIndicateursR314_32AveugleInadaptéPrimeSurValiditéNonRespectée:
+  cas champ d'application ComparaisonIndicateursR314_32
+
+champ d'application TestComparaisonIndicateursR314_32AveugleInadaptéPrimeSurValiditéNonRespectée:
+  # Cas d'essai synthétique (Article R314-32) : Les deux gâchettes sont vraies : la première règle (inadaptation) l'emporte sur la validité non respectée.
+  définition cas.date_d_application égal à |2004-10-26|
+  définition cas.appréciation_indicateur_manifestement_inadapté égal à Présent contenu vrai
+  définition cas.conditions_de_validité_de_l_indicateur_respectées égal à Présent contenu faux
+  assertion (cas.usage_de_l_indicateur = (IndicateurÉcartéManifestementInadapté))
+
+#[test]
+déclaration champ d'application TestComparaisonIndicateursR314_32AveugleValiditéNonRespectée:
+  cas champ d'application ComparaisonIndicateursR314_32
+
+champ d'application TestComparaisonIndicateursR314_32AveugleValiditéNonRespectée:
+  # Cas d'essai synthétique (Article R314-32) : Indicateur non inadapté mais dont les conditions de validité (R. 314-29) ne sont pas respectées : il est écarté pour ce motif.
+  définition cas.date_d_application égal à |2004-10-26|
+  définition cas.appréciation_indicateur_manifestement_inadapté égal à Présent contenu faux
+  définition cas.conditions_de_validité_de_l_indicateur_respectées égal à Présent contenu faux
+  assertion (cas.usage_de_l_indicateur = (IndicateurÉcartéConditionsDeValiditéNonRespectées))
+
+#[test]
+déclaration champ d'application TestComparaisonIndicateursR314_32AveugleValiditéInconnueSansInadaptation:
+  cas champ d'application ComparaisonIndicateursR314_32
+
+champ d'application TestComparaisonIndicateursR314_32AveugleValiditéInconnueSansInadaptation:
+  # Cas d'essai synthétique (Article R314-32) : Pas d'inadaptation, mais la validité n'est pas reçue : l'usage est indéterminé, il n'est ni retenu ni écarté.
+  définition cas.date_d_application égal à |2004-10-26|
+  définition cas.appréciation_indicateur_manifestement_inadapté égal à Présent contenu faux
+  définition cas.conditions_de_validité_de_l_indicateur_respectées égal à Absent
+  assertion (cas.usage_de_l_indicateur = (UsageIndéterminé))
+
+#[test]
+déclaration champ d'application TestComparaisonIndicateursR314_32AveugleInadaptationNonAppréciée:
+  cas champ d'application ComparaisonIndicateursR314_32
+
+champ d'application TestComparaisonIndicateursR314_32AveugleInadaptationNonAppréciée:
+  # Cas d'essai synthétique (Article R314-32) : L'appréciation d'inadaptation manque et pourrait encore écarter l'indicateur : l'usage reste à qualifier, même si la validité est respectée.
+  définition cas.date_d_application égal à |2004-10-26|
+  définition cas.appréciation_indicateur_manifestement_inadapté égal à Absent
+  définition cas.conditions_de_validité_de_l_indicateur_respectées égal à Présent contenu vrai
+  assertion (cas.usage_de_l_indicateur = (UsageÀQualifier))
+
+```

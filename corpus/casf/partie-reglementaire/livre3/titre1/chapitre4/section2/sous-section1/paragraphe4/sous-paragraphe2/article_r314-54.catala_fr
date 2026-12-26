@@ -1,0 +1,393 @@
+#### Article R314-54|LEGIARTI000006906851
+
+Par dérogation aux dispositions du I de l'article R. 314-51, les établissements et services peuvent fixer eux-mêmes l'affectation du résultat de l'un de leurs budgets, général, principal ou annexe, lorsque les recettes issues de la tarification représentent moins de la moitié des recettes d'exploitation du budget en question. Cette affectation doit respecter les dispositions des II, III et IV de l'article R. 314-51. Les dispositions de l'alinéa précédent ne sont pas applicables aux établissements mentionnés au I de l'article L. 313-12. Ceux-ci peuvent toutefois fixer eux-mêmes l'affectation du résultat des sections tarifaires afférentes à l'hébergement et à la dépendance, si les produits des tarifs relatifs à l'hébergement ou à la dépendance, versés par le département qui fixe ce tarif, représentent moins de la moitié des produits de la tarification de chacune de ces sections tarifaires. Cette affectation doit respecter les dispositions des II, III et IV de l'article R. 314-51.
+
+Interface `AffectationDuRésultatR314_54@v1`. Version applicable à compter du 2006-04-09, sans date de fin connue.
+
+```catala
+déclaration énumération R314_54Catégorie:
+  -- ÉtablissementMentionnéAuI_de_L313_12
+  -- AutreÉtablissement
+  -- CatégorieInconnue
+
+déclaration énumération R314_54Pouvoir:
+  -- PeutFixerLuiMême
+  -- NePeutPasFixer
+  -- PouvoirIndéterminé
+  -- RègleNonApplicable
+
+déclaration champ d'application AffectationDuRésultatR314_54:
+  entrée date_d_application contenu date
+  entrée catégorie_de_l_établissement contenu R314_54Catégorie
+  entrée recettes_issues_de_la_tarification_du_budget contenu optionnel de argent
+  entrée recettes_d_exploitation_du_budget contenu optionnel de argent
+  entrée produits_des_tarifs_d_hébergement_versés_par_le_département contenu optionnel de argent
+  entrée produits_de_la_tarification_de_la_section_hébergement contenu optionnel de argent
+  entrée produits_des_tarifs_de_dépendance_versés_par_le_département contenu optionnel de argent
+  entrée produits_de_la_tarification_de_la_section_dépendance contenu optionnel de argent
+  résultat pouvoir_pour_le_budget contenu R314_54Pouvoir
+  résultat pouvoir_pour_la_section_hébergement contenu R314_54Pouvoir
+  résultat pouvoir_pour_la_section_dépendance contenu R314_54Pouvoir
+
+champ d'application AffectationDuRésultatR314_54:
+  # Article R314-54, LEGIARTI000006906851 : début de validité de la version.
+  assertion date_d_application >= |2006-04-09|
+
+  # Article R314-54, A1.1, A2.1 : Budget : dérogation si tarification strictement moins de la moitié des recettes d'exploitation ; exclue pour L. 313-12 I.
+  définition pouvoir_pour_le_budget égal à
+    selon catégorie_de_l_établissement sous forme
+    -- ÉtablissementMentionnéAuI_de_L313_12 : RègleNonApplicable
+    -- CatégorieInconnue : PouvoirIndéterminé
+    -- AutreÉtablissement :
+      (selon recettes_issues_de_la_tarification_du_budget sous forme
+       -- Absent : PouvoirIndéterminé
+       -- Présent contenu x :
+         (selon recettes_d_exploitation_du_budget sous forme
+          -- Absent : PouvoirIndéterminé
+          -- Présent contenu y : (si x + x < y alors PeutFixerLuiMême sinon NePeutPasFixer)))
+
+  # Article R314-54, A2.2 : Section hébergement des établissements L. 313-12 I : produits du département strictement moins de la moitié.
+  définition pouvoir_pour_la_section_hébergement égal à
+    selon catégorie_de_l_établissement sous forme
+    -- AutreÉtablissement : RègleNonApplicable
+    -- CatégorieInconnue : PouvoirIndéterminé
+    # Article R314-54, A2.2 : Section hébergement des établissements L. 313-12 I : produits du département strictement moins de la moitié.
+    -- ÉtablissementMentionnéAuI_de_L313_12 :
+      (selon produits_des_tarifs_d_hébergement_versés_par_le_département sous forme
+       -- Absent : PouvoirIndéterminé
+       -- Présent contenu x :
+         (selon produits_de_la_tarification_de_la_section_hébergement sous forme
+          -- Absent : PouvoirIndéterminé
+          -- Présent contenu y : (si x + x < y alors PeutFixerLuiMême sinon NePeutPasFixer)))
+
+  # Article R314-54, A2.2 : Section dépendance : même borne stricte, section par section.
+  définition pouvoir_pour_la_section_dépendance égal à
+    selon catégorie_de_l_établissement sous forme
+    -- AutreÉtablissement : RègleNonApplicable
+    -- CatégorieInconnue : PouvoirIndéterminé
+    # Article R314-54, A2.2 : Section dépendance : même borne stricte, section par section.
+    -- ÉtablissementMentionnéAuI_de_L313_12 :
+      (selon produits_des_tarifs_de_dépendance_versés_par_le_département sous forme
+       -- Absent : PouvoirIndéterminé
+       -- Présent contenu x :
+         (selon produits_de_la_tarification_de_la_section_dépendance sous forme
+          -- Absent : PouvoirIndéterminé
+          -- Présent contenu y : (si x + x < y alors PeutFixerLuiMême sinon NePeutPasFixer)))
+```
+
+```catala
+#[test]
+déclaration champ d'application TestAffectationDuRésultatR314_54BudgetSousLaMoitié:
+  cas champ d'application AffectationDuRésultatR314_54
+
+champ d'application TestAffectationDuRésultatR314_54BudgetSousLaMoitié:
+  # Cas d'essai synthétique (Article R314-54) : 49 999 < moitié de 100 000 : peut fixer ; sections non applicables hors L. 313-12.
+  définition cas.date_d_application égal à |2006-04-09|
+  définition cas.catégorie_de_l_établissement égal à AutreÉtablissement
+  définition cas.recettes_issues_de_la_tarification_du_budget égal à Présent contenu 49999 €
+  définition cas.recettes_d_exploitation_du_budget égal à Présent contenu 100000 €
+  définition cas.produits_des_tarifs_d_hébergement_versés_par_le_département égal à Absent
+  définition cas.produits_de_la_tarification_de_la_section_hébergement égal à Absent
+  définition cas.produits_des_tarifs_de_dépendance_versés_par_le_département égal à Absent
+  définition cas.produits_de_la_tarification_de_la_section_dépendance égal à Absent
+  assertion (cas.pouvoir_pour_le_budget = (PeutFixerLuiMême))
+  assertion (cas.pouvoir_pour_la_section_dépendance = (RègleNonApplicable))
+  assertion (cas.pouvoir_pour_la_section_hébergement = (RègleNonApplicable))
+
+#[test]
+déclaration champ d'application TestAffectationDuRésultatR314_54BudgetExactementLaMoitié:
+  cas champ d'application AffectationDuRésultatR314_54
+
+champ d'application TestAffectationDuRésultatR314_54BudgetExactementLaMoitié:
+  # Cas d'essai synthétique (Article R314-54) : « moins de la moitié » strict : 50 000 ne suffit pas.
+  définition cas.date_d_application égal à |2006-04-09|
+  définition cas.catégorie_de_l_établissement égal à AutreÉtablissement
+  définition cas.recettes_issues_de_la_tarification_du_budget égal à Présent contenu 50000 €
+  définition cas.recettes_d_exploitation_du_budget égal à Présent contenu 100000 €
+  définition cas.produits_des_tarifs_d_hébergement_versés_par_le_département égal à Absent
+  définition cas.produits_de_la_tarification_de_la_section_hébergement égal à Absent
+  définition cas.produits_des_tarifs_de_dépendance_versés_par_le_département égal à Absent
+  définition cas.produits_de_la_tarification_de_la_section_dépendance égal à Absent
+  assertion (cas.pouvoir_pour_le_budget = (NePeutPasFixer))
+  assertion (cas.pouvoir_pour_la_section_dépendance = (RègleNonApplicable))
+  assertion (cas.pouvoir_pour_la_section_hébergement = (RègleNonApplicable))
+
+#[test]
+déclaration champ d'application TestAffectationDuRésultatR314_54BudgetAuDessus:
+  cas champ d'application AffectationDuRésultatR314_54
+
+champ d'application TestAffectationDuRésultatR314_54BudgetAuDessus:
+  # Cas d'essai synthétique (Article R314-54) : 60 000 : ne peut pas.
+  définition cas.date_d_application égal à |2006-04-09|
+  définition cas.catégorie_de_l_établissement égal à AutreÉtablissement
+  définition cas.recettes_issues_de_la_tarification_du_budget égal à Présent contenu 60000 €
+  définition cas.recettes_d_exploitation_du_budget égal à Présent contenu 100000 €
+  définition cas.produits_des_tarifs_d_hébergement_versés_par_le_département égal à Absent
+  définition cas.produits_de_la_tarification_de_la_section_hébergement égal à Absent
+  définition cas.produits_des_tarifs_de_dépendance_versés_par_le_département égal à Absent
+  définition cas.produits_de_la_tarification_de_la_section_dépendance égal à Absent
+  assertion (cas.pouvoir_pour_le_budget = (NePeutPasFixer))
+  assertion (cas.pouvoir_pour_la_section_dépendance = (RègleNonApplicable))
+  assertion (cas.pouvoir_pour_la_section_hébergement = (RègleNonApplicable))
+
+#[test]
+déclaration champ d'application TestAffectationDuRésultatR314_54BudgetMontantAbsent:
+  cas champ d'application AffectationDuRésultatR314_54
+
+champ d'application TestAffectationDuRésultatR314_54BudgetMontantAbsent:
+  # Cas d'essai synthétique (Article R314-54) : Donnée manquante : indéterminé, jamais refus par défaut.
+  définition cas.date_d_application égal à |2006-04-09|
+  définition cas.catégorie_de_l_établissement égal à AutreÉtablissement
+  définition cas.recettes_issues_de_la_tarification_du_budget égal à Absent
+  définition cas.recettes_d_exploitation_du_budget égal à Présent contenu 100000 €
+  définition cas.produits_des_tarifs_d_hébergement_versés_par_le_département égal à Absent
+  définition cas.produits_de_la_tarification_de_la_section_hébergement égal à Absent
+  définition cas.produits_des_tarifs_de_dépendance_versés_par_le_département égal à Absent
+  définition cas.produits_de_la_tarification_de_la_section_dépendance égal à Absent
+  assertion (cas.pouvoir_pour_le_budget = (PouvoirIndéterminé))
+  assertion (cas.pouvoir_pour_la_section_dépendance = (RègleNonApplicable))
+  assertion (cas.pouvoir_pour_la_section_hébergement = (RègleNonApplicable))
+
+#[test]
+déclaration champ d'application TestAffectationDuRésultatR314_54L31312BudgetExcluSectionsOuvertes:
+  cas champ d'application AffectationDuRésultatR314_54
+
+champ d'application TestAffectationDuRésultatR314_54L31312BudgetExcluSectionsOuvertes:
+  # Cas d'essai synthétique (Article R314-54) : Budget non applicable ; hébergement 40 000/100 000 peut, dépendance exactement moitié ne peut pas : section par section.
+  définition cas.date_d_application égal à |2006-04-09|
+  définition cas.catégorie_de_l_établissement égal à ÉtablissementMentionnéAuI_de_L313_12
+  définition cas.recettes_issues_de_la_tarification_du_budget égal à Présent contenu 10000 €
+  définition cas.recettes_d_exploitation_du_budget égal à Présent contenu 100000 €
+  définition cas.produits_des_tarifs_d_hébergement_versés_par_le_département égal à Présent contenu 40000 €
+  définition cas.produits_de_la_tarification_de_la_section_hébergement égal à Présent contenu 100000 €
+  définition cas.produits_des_tarifs_de_dépendance_versés_par_le_département égal à Présent contenu 50000 €
+  définition cas.produits_de_la_tarification_de_la_section_dépendance égal à Présent contenu 100000 €
+  assertion (cas.pouvoir_pour_le_budget = (RègleNonApplicable))
+  assertion (cas.pouvoir_pour_la_section_dépendance = (NePeutPasFixer))
+  assertion (cas.pouvoir_pour_la_section_hébergement = (PeutFixerLuiMême))
+
+#[test]
+déclaration champ d'application TestAffectationDuRésultatR314_54L31312SectionMontantAbsent:
+  cas champ d'application AffectationDuRésultatR314_54
+
+champ d'application TestAffectationDuRésultatR314_54L31312SectionMontantAbsent:
+  # Cas d'essai synthétique (Article R314-54) : Hébergement indéterminé, dépendance sous la moitié.
+  définition cas.date_d_application égal à |2006-04-09|
+  définition cas.catégorie_de_l_établissement égal à ÉtablissementMentionnéAuI_de_L313_12
+  définition cas.recettes_issues_de_la_tarification_du_budget égal à Absent
+  définition cas.recettes_d_exploitation_du_budget égal à Absent
+  définition cas.produits_des_tarifs_d_hébergement_versés_par_le_département égal à Absent
+  définition cas.produits_de_la_tarification_de_la_section_hébergement égal à Présent contenu 100000 €
+  définition cas.produits_des_tarifs_de_dépendance_versés_par_le_département égal à Présent contenu 1 €
+  définition cas.produits_de_la_tarification_de_la_section_dépendance égal à Présent contenu 100000 €
+  assertion (cas.pouvoir_pour_le_budget = (RègleNonApplicable))
+  assertion (cas.pouvoir_pour_la_section_dépendance = (PeutFixerLuiMême))
+  assertion (cas.pouvoir_pour_la_section_hébergement = (PouvoirIndéterminé))
+
+#[test]
+déclaration champ d'application TestAffectationDuRésultatR314_54CatégorieInconnue:
+  cas champ d'application AffectationDuRésultatR314_54
+
+champ d'application TestAffectationDuRésultatR314_54CatégorieInconnue:
+  # Cas d'essai synthétique (Article R314-54) : Applicabilité inconnue partout malgré des montants minoritaires.
+  définition cas.date_d_application égal à |2006-04-09|
+  définition cas.catégorie_de_l_établissement égal à CatégorieInconnue
+  définition cas.recettes_issues_de_la_tarification_du_budget égal à Présent contenu 10000 €
+  définition cas.recettes_d_exploitation_du_budget égal à Présent contenu 100000 €
+  définition cas.produits_des_tarifs_d_hébergement_versés_par_le_département égal à Présent contenu 10000 €
+  définition cas.produits_de_la_tarification_de_la_section_hébergement égal à Présent contenu 100000 €
+  définition cas.produits_des_tarifs_de_dépendance_versés_par_le_département égal à Présent contenu 10000 €
+  définition cas.produits_de_la_tarification_de_la_section_dépendance égal à Présent contenu 100000 €
+  assertion (cas.pouvoir_pour_le_budget = (PouvoirIndéterminé))
+  assertion (cas.pouvoir_pour_la_section_dépendance = (PouvoirIndéterminé))
+  assertion (cas.pouvoir_pour_la_section_hébergement = (PouvoirIndéterminé))
+
+#[test]
+déclaration champ d'application TestAffectationDuRésultatR314_54MoitiéImpaireAuCentime:
+  cas champ d'application AffectationDuRésultatR314_54
+
+champ d'application TestAffectationDuRésultatR314_54MoitiéImpaireAuCentime:
+  # Cas d'essai synthétique (Article R314-54) : Exploitation 100 001 € : 50 000 € est sous la moitié, comparaison sans arrondi.
+  définition cas.date_d_application égal à |2006-04-09|
+  définition cas.catégorie_de_l_établissement égal à AutreÉtablissement
+  définition cas.recettes_issues_de_la_tarification_du_budget égal à Présent contenu 50000 €
+  définition cas.recettes_d_exploitation_du_budget égal à Présent contenu 100001 €
+  définition cas.produits_des_tarifs_d_hébergement_versés_par_le_département égal à Absent
+  définition cas.produits_de_la_tarification_de_la_section_hébergement égal à Absent
+  définition cas.produits_des_tarifs_de_dépendance_versés_par_le_département égal à Absent
+  définition cas.produits_de_la_tarification_de_la_section_dépendance égal à Absent
+  assertion (cas.pouvoir_pour_le_budget = (PeutFixerLuiMême))
+  assertion (cas.pouvoir_pour_la_section_dépendance = (RègleNonApplicable))
+  assertion (cas.pouvoir_pour_la_section_hébergement = (RègleNonApplicable))
+
+```
+
+Les tests suivants viennent d'un second agent, qui n'avait que le texte et l'interface.
+
+```catala
+#[test]
+déclaration champ d'application TestAffectationDuRésultatR314_54AveugleBudgetCourantPeutFixer:
+  cas champ d'application AffectationDuRésultatR314_54
+
+champ d'application TestAffectationDuRésultatR314_54AveugleBudgetCourantPeutFixer:
+  # Cas d'essai synthétique (Article R314-54) : Autre établissement, recettes de tarification 400 € sur 1000 € d'exploitation (2 * 400 < 1000) : le budget peut être fixé par l'établissement ; les sections ne relèvent pas de cette catégorie.
+  définition cas.date_d_application égal à |2006-04-09|
+  définition cas.catégorie_de_l_établissement égal à AutreÉtablissement
+  définition cas.recettes_issues_de_la_tarification_du_budget égal à Présent contenu 400 €
+  définition cas.recettes_d_exploitation_du_budget égal à Présent contenu 1000 €
+  définition cas.produits_des_tarifs_d_hébergement_versés_par_le_département égal à Absent
+  définition cas.produits_de_la_tarification_de_la_section_hébergement égal à Absent
+  définition cas.produits_des_tarifs_de_dépendance_versés_par_le_département égal à Absent
+  définition cas.produits_de_la_tarification_de_la_section_dépendance égal à Absent
+  assertion (cas.pouvoir_pour_le_budget = (PeutFixerLuiMême))
+  assertion (cas.pouvoir_pour_la_section_hébergement = (RègleNonApplicable))
+  assertion (cas.pouvoir_pour_la_section_dépendance = (RègleNonApplicable))
+
+#[test]
+déclaration champ d'application TestAffectationDuRésultatR314_54AveugleBudgetBorneJusteSousLaMoitie:
+  cas champ d'application AffectationDuRésultatR314_54
+
+champ d'application TestAffectationDuRésultatR314_54AveugleBudgetBorneJusteSousLaMoitie:
+  # Cas d'essai synthétique (Article R314-54) : Recettes de tarification 499 € sur 1000 € : 998 < 1000, moins de la moitié, le pouvoir s'ouvre.
+  définition cas.date_d_application égal à |2006-04-09|
+  définition cas.catégorie_de_l_établissement égal à AutreÉtablissement
+  définition cas.recettes_issues_de_la_tarification_du_budget égal à Présent contenu 499 €
+  définition cas.recettes_d_exploitation_du_budget égal à Présent contenu 1000 €
+  définition cas.produits_des_tarifs_d_hébergement_versés_par_le_département égal à Absent
+  définition cas.produits_de_la_tarification_de_la_section_hébergement égal à Absent
+  définition cas.produits_des_tarifs_de_dépendance_versés_par_le_département égal à Absent
+  définition cas.produits_de_la_tarification_de_la_section_dépendance égal à Absent
+  assertion (cas.pouvoir_pour_le_budget = (PeutFixerLuiMême))
+
+#[test]
+déclaration champ d'application TestAffectationDuRésultatR314_54AveugleBudgetBorneExactementLaMoitie:
+  cas champ d'application AffectationDuRésultatR314_54
+
+champ d'application TestAffectationDuRésultatR314_54AveugleBudgetBorneExactementLaMoitie:
+  # Cas d'essai synthétique (Article R314-54) : Recettes de tarification 500 € sur 1000 € : la borne est stricte, à la moitié exacte le pouvoir ne s'ouvre pas.
+  définition cas.date_d_application égal à |2006-04-09|
+  définition cas.catégorie_de_l_établissement égal à AutreÉtablissement
+  définition cas.recettes_issues_de_la_tarification_du_budget égal à Présent contenu 500 €
+  définition cas.recettes_d_exploitation_du_budget égal à Présent contenu 1000 €
+  définition cas.produits_des_tarifs_d_hébergement_versés_par_le_département égal à Absent
+  définition cas.produits_de_la_tarification_de_la_section_hébergement égal à Absent
+  définition cas.produits_des_tarifs_de_dépendance_versés_par_le_département égal à Absent
+  définition cas.produits_de_la_tarification_de_la_section_dépendance égal à Absent
+  assertion (cas.pouvoir_pour_le_budget = (NePeutPasFixer))
+
+#[test]
+déclaration champ d'application TestAffectationDuRésultatR314_54AveugleBudgetBorneJusteAuDessusDeLaMoitie:
+  cas champ d'application AffectationDuRésultatR314_54
+
+champ d'application TestAffectationDuRésultatR314_54AveugleBudgetBorneJusteAuDessusDeLaMoitie:
+  # Cas d'essai synthétique (Article R314-54) : Recettes de tarification 501 € sur 1000 € : 1002 > 1000, ne peut pas fixer.
+  définition cas.date_d_application égal à |2006-04-09|
+  définition cas.catégorie_de_l_établissement égal à AutreÉtablissement
+  définition cas.recettes_issues_de_la_tarification_du_budget égal à Présent contenu 501 €
+  définition cas.recettes_d_exploitation_du_budget égal à Présent contenu 1000 €
+  définition cas.produits_des_tarifs_d_hébergement_versés_par_le_département égal à Absent
+  définition cas.produits_de_la_tarification_de_la_section_hébergement égal à Absent
+  définition cas.produits_des_tarifs_de_dépendance_versés_par_le_département égal à Absent
+  définition cas.produits_de_la_tarification_de_la_section_dépendance égal à Absent
+  assertion (cas.pouvoir_pour_le_budget = (NePeutPasFixer))
+
+#[test]
+déclaration champ d'application TestAffectationDuRésultatR314_54AveugleBudgetMontantAbsentIndetermine:
+  cas champ d'application AffectationDuRésultatR314_54
+
+champ d'application TestAffectationDuRésultatR314_54AveugleBudgetMontantAbsentIndetermine:
+  # Cas d'essai synthétique (Article R314-54) : Autre établissement, recettes de tarification non reçues : pouvoir indéterminé, pas un refus.
+  définition cas.date_d_application égal à |2006-04-09|
+  définition cas.catégorie_de_l_établissement égal à AutreÉtablissement
+  définition cas.recettes_issues_de_la_tarification_du_budget égal à Absent
+  définition cas.recettes_d_exploitation_du_budget égal à Présent contenu 1000 €
+  définition cas.produits_des_tarifs_d_hébergement_versés_par_le_département égal à Absent
+  définition cas.produits_de_la_tarification_de_la_section_hébergement égal à Absent
+  définition cas.produits_des_tarifs_de_dépendance_versés_par_le_département égal à Absent
+  définition cas.produits_de_la_tarification_de_la_section_dépendance égal à Absent
+  assertion (cas.pouvoir_pour_le_budget = (PouvoirIndéterminé))
+
+#[test]
+déclaration champ d'application TestAffectationDuRésultatR314_54AveugleCategorieInconnue:
+  cas champ d'application AffectationDuRésultatR314_54
+
+champ d'application TestAffectationDuRésultatR314_54AveugleCategorieInconnue:
+  # Cas d'essai synthétique (Article R314-54) : Catégorie non reçue : pouvoir indéterminé pour le budget et pour les sections, même avec des montants renseignés.
+  définition cas.date_d_application égal à |2006-04-09|
+  définition cas.catégorie_de_l_établissement égal à CatégorieInconnue
+  définition cas.recettes_issues_de_la_tarification_du_budget égal à Présent contenu 100 €
+  définition cas.recettes_d_exploitation_du_budget égal à Présent contenu 1000 €
+  définition cas.produits_des_tarifs_d_hébergement_versés_par_le_département égal à Présent contenu 100 €
+  définition cas.produits_de_la_tarification_de_la_section_hébergement égal à Présent contenu 1000 €
+  définition cas.produits_des_tarifs_de_dépendance_versés_par_le_département égal à Absent
+  définition cas.produits_de_la_tarification_de_la_section_dépendance égal à Absent
+  assertion (cas.pouvoir_pour_le_budget = (PouvoirIndéterminé))
+  assertion (cas.pouvoir_pour_la_section_hébergement = (PouvoirIndéterminé))
+  assertion (cas.pouvoir_pour_la_section_dépendance = (PouvoirIndéterminé))
+
+#[test]
+déclaration champ d'application TestAffectationDuRésultatR314_54AveugleMentionneL31312BudgetNonApplicable:
+  cas champ d'application AffectationDuRésultatR314_54
+
+champ d'application TestAffectationDuRésultatR314_54AveugleMentionneL31312BudgetNonApplicable:
+  # Cas d'essai synthétique (Article R314-54) : Établissement mentionné au I de L. 313-12 : la règle du budget ne s'applique pas, quels que soient les montants.
+  définition cas.date_d_application égal à |2006-04-09|
+  définition cas.catégorie_de_l_établissement égal à ÉtablissementMentionnéAuI_de_L313_12
+  définition cas.recettes_issues_de_la_tarification_du_budget égal à Présent contenu 100 €
+  définition cas.recettes_d_exploitation_du_budget égal à Présent contenu 1000 €
+  définition cas.produits_des_tarifs_d_hébergement_versés_par_le_département égal à Absent
+  définition cas.produits_de_la_tarification_de_la_section_hébergement égal à Absent
+  définition cas.produits_des_tarifs_de_dépendance_versés_par_le_département égal à Absent
+  définition cas.produits_de_la_tarification_de_la_section_dépendance égal à Absent
+  assertion (cas.pouvoir_pour_le_budget = (RègleNonApplicable))
+
+#[test]
+déclaration champ d'application TestAffectationDuRésultatR314_54AveugleMentionneL31312SectionHebergementPeutFixer:
+  cas champ d'application AffectationDuRésultatR314_54
+
+champ d'application TestAffectationDuRésultatR314_54AveugleMentionneL31312SectionHebergementPeutFixer:
+  # Cas d'essai synthétique (Article R314-54) : L. 313-12, hébergement : 300 € de produits du département sur 1000 € de produits de section (2 * 300 < 1000) : la section peut être fixée. Dépendance : 500 € sur 1000 €, borne exacte : ne peut pas.
+  définition cas.date_d_application égal à |2006-04-09|
+  définition cas.catégorie_de_l_établissement égal à ÉtablissementMentionnéAuI_de_L313_12
+  définition cas.recettes_issues_de_la_tarification_du_budget égal à Absent
+  définition cas.recettes_d_exploitation_du_budget égal à Absent
+  définition cas.produits_des_tarifs_d_hébergement_versés_par_le_département égal à Présent contenu 300 €
+  définition cas.produits_de_la_tarification_de_la_section_hébergement égal à Présent contenu 1000 €
+  définition cas.produits_des_tarifs_de_dépendance_versés_par_le_département égal à Présent contenu 500 €
+  définition cas.produits_de_la_tarification_de_la_section_dépendance égal à Présent contenu 1000 €
+  assertion (cas.pouvoir_pour_la_section_hébergement = (PeutFixerLuiMême))
+  assertion (cas.pouvoir_pour_la_section_dépendance = (NePeutPasFixer))
+
+#[test]
+déclaration champ d'application TestAffectationDuRésultatR314_54AveugleMentionneL31312SectionDependanceBorneJusteSous:
+  cas champ d'application AffectationDuRésultatR314_54
+
+champ d'application TestAffectationDuRésultatR314_54AveugleMentionneL31312SectionDependanceBorneJusteSous:
+  # Cas d'essai synthétique (Article R314-54) : L. 313-12, dépendance : 499 € sur 1000 €, 998 < 1000 : le pouvoir s'ouvre.
+  définition cas.date_d_application égal à |2006-04-09|
+  définition cas.catégorie_de_l_établissement égal à ÉtablissementMentionnéAuI_de_L313_12
+  définition cas.recettes_issues_de_la_tarification_du_budget égal à Absent
+  définition cas.recettes_d_exploitation_du_budget égal à Absent
+  définition cas.produits_des_tarifs_d_hébergement_versés_par_le_département égal à Absent
+  définition cas.produits_de_la_tarification_de_la_section_hébergement égal à Absent
+  définition cas.produits_des_tarifs_de_dépendance_versés_par_le_département égal à Présent contenu 499 €
+  définition cas.produits_de_la_tarification_de_la_section_dépendance égal à Présent contenu 1000 €
+  assertion (cas.pouvoir_pour_la_section_dépendance = (PeutFixerLuiMême))
+
+#[test]
+déclaration champ d'application TestAffectationDuRésultatR314_54AveugleMentionneL31312SectionMontantAbsent:
+  cas champ d'application AffectationDuRésultatR314_54
+
+champ d'application TestAffectationDuRésultatR314_54AveugleMentionneL31312SectionMontantAbsent:
+  # Cas d'essai synthétique (Article R314-54) : L. 313-12, hébergement : produits du département non reçus : pouvoir indéterminé.
+  définition cas.date_d_application égal à |2006-04-09|
+  définition cas.catégorie_de_l_établissement égal à ÉtablissementMentionnéAuI_de_L313_12
+  définition cas.recettes_issues_de_la_tarification_du_budget égal à Absent
+  définition cas.recettes_d_exploitation_du_budget égal à Absent
+  définition cas.produits_des_tarifs_d_hébergement_versés_par_le_département égal à Absent
+  définition cas.produits_de_la_tarification_de_la_section_hébergement égal à Présent contenu 1000 €
+  définition cas.produits_des_tarifs_de_dépendance_versés_par_le_département égal à Absent
+  définition cas.produits_de_la_tarification_de_la_section_dépendance égal à Absent
+  assertion (cas.pouvoir_pour_la_section_hébergement = (PouvoirIndéterminé))
+
+```

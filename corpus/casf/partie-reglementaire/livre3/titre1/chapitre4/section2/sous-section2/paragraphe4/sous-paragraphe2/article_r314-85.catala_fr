@@ -1,0 +1,279 @@
+#### Article R314-85|LEGIARTI000006906901
+
+Pour l'approbation des propositions budgétaires relatives au rémunérations du personnel de l'établissement ou du service, l'autorité de tarification fait application des stipulations des accords collectifs ayant reçu l'agrément mentionné à l'article L. 314-6. Pour les agents de l'établissement ou du service qui ne sont pas couverts par un tel accord, les rémunérations sont prises en compte dans la limite de celles applicables aux personnels de la fonction publique hospitalière, ou à défaut des organismes publics analogues, qui relèvent d'une catégorie similaire et possèdent les mêmes qualifications et la même ancienneté.
+
+Interface `ActionSocialeR314_85@v1`. Version applicable à compter du 2004-10-26, sans date de fin connue.
+
+```catala
+déclaration énumération ActionSocialeR314_85Couverture:
+  -- CouvertParUnAccordAgréé
+  -- NonCouvertParUnAccordAgréé
+  -- CouvertureNonQualifiée
+
+déclaration énumération ActionSocialeR314_85Issue:
+  -- DansLaLimite
+  -- AuDelàDeLaLimite
+  -- SansLimite
+  -- IssueNonQualifiée
+
+déclaration champ d'application ActionSocialeR314_85:
+  entrée date_d_application contenu date
+  entrée couverture_par_accord_agréé contenu ActionSocialeR314_85Couverture
+  entrée rémunération_proposée contenu optionnel de argent
+  entrée rémunération_de_référence contenu optionnel de argent
+  résultat issue_au_regard_de_l_article contenu ActionSocialeR314_85Issue
+  interne couvert contenu booléen
+  interne non_couvert contenu booléen
+  interne proposée_présente contenu booléen
+  interne proposée contenu argent
+  interne référence_présente contenu booléen
+  interne référence contenu argent
+
+champ d'application ActionSocialeR314_85:
+  # Article R314-85, LEGIARTI000006906901 : début de validité de la version.
+  assertion date_d_application >= |2004-10-26|
+
+  # Article R314-85, A1 : Agent couvert par un accord collectif agréé.
+  définition couvert égal à
+    selon couverture_par_accord_agréé sous forme
+    -- CouvertParUnAccordAgréé : vrai
+    -- n'importe quel : faux
+
+  # Article R314-85, A2 : Agent non couvert par un tel accord.
+  définition non_couvert égal à
+    selon couverture_par_accord_agréé sous forme
+    -- NonCouvertParUnAccordAgréé : vrai
+    -- n'importe quel : faux
+
+  # Article R314-85, A2 : Rémunération proposée connue.
+  définition proposée_présente égal à
+    selon rémunération_proposée sous forme
+    -- Présent contenu a : vrai
+    -- Absent : faux
+
+  # Article R314-85, A2 : Rémunération proposée (0 € si inconnue).
+  définition proposée égal à
+    selon rémunération_proposée sous forme
+    -- Présent contenu a : a
+    # Article R314-85, A2 : Rémunération proposée (0 € si inconnue).
+    -- Absent : 0 €
+
+  # Article R314-85, A2 : Rémunération de référence comparable connue.
+  définition référence_présente égal à
+    selon rémunération_de_référence sous forme
+    -- Présent contenu a : vrai
+    -- Absent : faux
+
+  # Article R314-85, A2 : Rémunération de référence (0 € si inconnue).
+  définition référence égal à
+    selon rémunération_de_référence sous forme
+    -- Présent contenu a : a
+    # Article R314-85, A2 : Rémunération de référence (0 € si inconnue).
+    -- Absent : 0 €
+
+  # Article R314-85, A1, A2 : Couvert par accord agréé : les stipulations de l'accord s'appliquent, pas de limite de cet article. Non couvert : prise en compte dans la limite de la référence comparable, égalité comprise ; au-delà si supérieure ; non qualifiée si un montant manque ou …
+  définition issue_au_regard_de_l_article égal à
+    si couvert alors SansLimite
+    sinon si non_couvert et proposée_présente et référence_présente alors (si proposée <= référence alors DansLaLimite sinon AuDelàDeLaLimite)
+    sinon IssueNonQualifiée
+```
+
+```catala
+#[test]
+déclaration champ d'application TestActionSocialeR314_85CouvertAccordAgrééSansLimite:
+  cas champ d'application ActionSocialeR314_85
+
+champ d'application TestActionSocialeR314_85CouvertAccordAgrééSansLimite:
+  # Cas d'essai synthétique (Article R314-85) : Agent couvert : l'accord agréé s'applique, même rémunération au-dessus de la référence.
+  définition cas.date_d_application égal à |2004-10-26|
+  définition cas.couverture_par_accord_agréé égal à CouvertParUnAccordAgréé
+  définition cas.rémunération_proposée égal à Présent contenu 3 000 €
+  définition cas.rémunération_de_référence égal à Présent contenu 2 500 €
+  assertion (cas.issue_au_regard_de_l_article = (SansLimite))
+
+#[test]
+déclaration champ d'application TestActionSocialeR314_85CouvertMontantsInconnusSansLimite:
+  cas champ d'application ActionSocialeR314_85
+
+champ d'application TestActionSocialeR314_85CouvertMontantsInconnusSansLimite:
+  # Cas d'essai synthétique (Article R314-85) : Couvert : sans limite même sans montants connus.
+  définition cas.date_d_application égal à |2004-10-26|
+  définition cas.couverture_par_accord_agréé égal à CouvertParUnAccordAgréé
+  définition cas.rémunération_proposée égal à Absent
+  définition cas.rémunération_de_référence égal à Absent
+  assertion (cas.issue_au_regard_de_l_article = (SansLimite))
+
+#[test]
+déclaration champ d'application TestActionSocialeR314_85NonCouvertSousLaRéférence:
+  cas champ d'application ActionSocialeR314_85
+
+champ d'application TestActionSocialeR314_85NonCouvertSousLaRéférence:
+  # Cas d'essai synthétique (Article R314-85) : 2 400 € ≤ 2 500 € : dans la limite.
+  définition cas.date_d_application égal à |2004-10-26|
+  définition cas.couverture_par_accord_agréé égal à NonCouvertParUnAccordAgréé
+  définition cas.rémunération_proposée égal à Présent contenu 2 400 €
+  définition cas.rémunération_de_référence égal à Présent contenu 2 500 €
+  assertion (cas.issue_au_regard_de_l_article = (DansLaLimite))
+
+#[test]
+déclaration champ d'application TestActionSocialeR314_85NonCouvertExactementÀLaRéférence:
+  cas champ d'application ActionSocialeR314_85
+
+champ d'application TestActionSocialeR314_85NonCouvertExactementÀLaRéférence:
+  # Cas d'essai synthétique (Article R314-85) : Égalité comprise dans « dans la limite de ».
+  définition cas.date_d_application égal à |2004-10-26|
+  définition cas.couverture_par_accord_agréé égal à NonCouvertParUnAccordAgréé
+  définition cas.rémunération_proposée égal à Présent contenu 2 500 €
+  définition cas.rémunération_de_référence égal à Présent contenu 2 500 €
+  assertion (cas.issue_au_regard_de_l_article = (DansLaLimite))
+
+#[test]
+déclaration champ d'application TestActionSocialeR314_85NonCouvertUnCentimeAuDelà:
+  cas champ d'application ActionSocialeR314_85
+
+champ d'application TestActionSocialeR314_85NonCouvertUnCentimeAuDelà:
+  # Cas d'essai synthétique (Article R314-85) : 2 500,01 € > référence : au-delà de la limite.
+  définition cas.date_d_application égal à |2004-10-26|
+  définition cas.couverture_par_accord_agréé égal à NonCouvertParUnAccordAgréé
+  définition cas.rémunération_proposée égal à Présent contenu 2 500,01 €
+  définition cas.rémunération_de_référence égal à Présent contenu 2 500 €
+  assertion (cas.issue_au_regard_de_l_article = (AuDelàDeLaLimite))
+
+#[test]
+déclaration champ d'application TestActionSocialeR314_85NonCouvertProposéeInconnue:
+  cas champ d'application ActionSocialeR314_85
+
+champ d'application TestActionSocialeR314_85NonCouvertProposéeInconnue:
+  # Cas d'essai synthétique (Article R314-85) : Montant proposé absent : issue non qualifiée, pas dans la limite par défaut.
+  définition cas.date_d_application égal à |2004-10-26|
+  définition cas.couverture_par_accord_agréé égal à NonCouvertParUnAccordAgréé
+  définition cas.rémunération_proposée égal à Absent
+  définition cas.rémunération_de_référence égal à Présent contenu 2 500 €
+  assertion (cas.issue_au_regard_de_l_article = (IssueNonQualifiée))
+
+#[test]
+déclaration champ d'application TestActionSocialeR314_85NonCouvertRéférenceInconnue:
+  cas champ d'application ActionSocialeR314_85
+
+champ d'application TestActionSocialeR314_85NonCouvertRéférenceInconnue:
+  # Cas d'essai synthétique (Article R314-85) : Référence comparable absente : issue non qualifiée.
+  définition cas.date_d_application égal à |2004-10-26|
+  définition cas.couverture_par_accord_agréé égal à NonCouvertParUnAccordAgréé
+  définition cas.rémunération_proposée égal à Présent contenu 2 400 €
+  définition cas.rémunération_de_référence égal à Absent
+  assertion (cas.issue_au_regard_de_l_article = (IssueNonQualifiée))
+
+#[test]
+déclaration champ d'application TestActionSocialeR314_85CouvertureNonQualifiée:
+  cas champ d'application ActionSocialeR314_85
+
+champ d'application TestActionSocialeR314_85CouvertureNonQualifiée:
+  # Cas d'essai synthétique (Article R314-85) : On ignore si un accord agréé couvre l'agent : issue non qualifiée même montants connus.
+  définition cas.date_d_application égal à |2004-10-26|
+  définition cas.couverture_par_accord_agréé égal à CouvertureNonQualifiée
+  définition cas.rémunération_proposée égal à Présent contenu 2 400 €
+  définition cas.rémunération_de_référence égal à Présent contenu 2 500 €
+  assertion (cas.issue_au_regard_de_l_article = (IssueNonQualifiée))
+
+```
+
+Les tests suivants viennent d'un second agent, qui n'avait que le texte et l'interface.
+
+```catala
+#[test]
+déclaration champ d'application TestActionSocialeR314_85AveugleCouvertParAccordSansLimite:
+  cas champ d'application ActionSocialeR314_85
+
+champ d'application TestActionSocialeR314_85AveugleCouvertParAccordSansLimite:
+  # Cas d'essai synthétique (Article R314-85) : Agent couvert par un accord agréé : les stipulations de l'accord s'appliquent, la limite de la fonction publique ne sert pas. Un montant supérieur à la référence ne change rien.
+  définition cas.date_d_application égal à |2004-10-26|
+  définition cas.couverture_par_accord_agréé égal à CouvertParUnAccordAgréé
+  définition cas.rémunération_proposée égal à Présent contenu 2000 €
+  définition cas.rémunération_de_référence égal à Présent contenu 1500 €
+  assertion (cas.issue_au_regard_de_l_article = (SansLimite))
+
+#[test]
+déclaration champ d'application TestActionSocialeR314_85AveugleNonCouvertEgaliteDansLaLimite:
+  cas champ d'application ActionSocialeR314_85
+
+champ d'application TestActionSocialeR314_85AveugleNonCouvertEgaliteDansLaLimite:
+  # Cas d'essai synthétique (Article R314-85) : Non couvert, proposition égale à la référence : « dans la limite », borne incluse.
+  définition cas.date_d_application égal à |2004-10-26|
+  définition cas.couverture_par_accord_agréé égal à NonCouvertParUnAccordAgréé
+  définition cas.rémunération_proposée égal à Présent contenu 1500 €
+  définition cas.rémunération_de_référence égal à Présent contenu 1500 €
+  assertion (cas.issue_au_regard_de_l_article = (DansLaLimite))
+
+#[test]
+déclaration champ d'application TestActionSocialeR314_85AveugleNonCouvertJusteEnDessous:
+  cas champ d'application ActionSocialeR314_85
+
+champ d'application TestActionSocialeR314_85AveugleNonCouvertJusteEnDessous:
+  # Cas d'essai synthétique (Article R314-85) : Proposition juste sous la référence : dans la limite.
+  définition cas.date_d_application égal à |2004-10-26|
+  définition cas.couverture_par_accord_agréé égal à NonCouvertParUnAccordAgréé
+  définition cas.rémunération_proposée égal à Présent contenu 1499,99 €
+  définition cas.rémunération_de_référence égal à Présent contenu 1500 €
+  assertion (cas.issue_au_regard_de_l_article = (DansLaLimite))
+
+#[test]
+déclaration champ d'application TestActionSocialeR314_85AveugleNonCouvertJusteAuDessus:
+  cas champ d'application ActionSocialeR314_85
+
+champ d'application TestActionSocialeR314_85AveugleNonCouvertJusteAuDessus:
+  # Cas d'essai synthétique (Article R314-85) : Proposition juste au-dessus de la référence : au-delà de la limite.
+  définition cas.date_d_application égal à |2004-10-26|
+  définition cas.couverture_par_accord_agréé égal à NonCouvertParUnAccordAgréé
+  définition cas.rémunération_proposée égal à Présent contenu 1500,01 €
+  définition cas.rémunération_de_référence égal à Présent contenu 1500 €
+  assertion (cas.issue_au_regard_de_l_article = (AuDelàDeLaLimite))
+
+#[test]
+déclaration champ d'application TestActionSocialeR314_85AveugleNonCouvertPropositionInconnue:
+  cas champ d'application ActionSocialeR314_85
+
+champ d'application TestActionSocialeR314_85AveugleNonCouvertPropositionInconnue:
+  # Cas d'essai synthétique (Article R314-85) : Non couvert, proposition non reçue : issue à qualifier, ni dans ni au-delà de la limite.
+  définition cas.date_d_application égal à |2004-10-26|
+  définition cas.couverture_par_accord_agréé égal à NonCouvertParUnAccordAgréé
+  définition cas.rémunération_proposée égal à Absent
+  définition cas.rémunération_de_référence égal à Présent contenu 1500 €
+  assertion (cas.issue_au_regard_de_l_article = (IssueNonQualifiée))
+
+#[test]
+déclaration champ d'application TestActionSocialeR314_85AveugleNonCouvertReferenceInconnue:
+  cas champ d'application ActionSocialeR314_85
+
+champ d'application TestActionSocialeR314_85AveugleNonCouvertReferenceInconnue:
+  # Cas d'essai synthétique (Article R314-85) : Non couvert, référence non reçue : issue à qualifier.
+  définition cas.date_d_application égal à |2004-10-26|
+  définition cas.couverture_par_accord_agréé égal à NonCouvertParUnAccordAgréé
+  définition cas.rémunération_proposée égal à Présent contenu 1500 €
+  définition cas.rémunération_de_référence égal à Absent
+  assertion (cas.issue_au_regard_de_l_article = (IssueNonQualifiée))
+
+#[test]
+déclaration champ d'application TestActionSocialeR314_85AveugleCouvertureNonQualifiee:
+  cas champ d'application ActionSocialeR314_85
+
+champ d'application TestActionSocialeR314_85AveugleCouvertureNonQualifiee:
+  # Cas d'essai synthétique (Article R314-85) : Couverture non qualifiée : issue à qualifier, même si les deux montants sont connus.
+  définition cas.date_d_application égal à |2004-10-26|
+  définition cas.couverture_par_accord_agréé égal à CouvertureNonQualifiée
+  définition cas.rémunération_proposée égal à Présent contenu 1500 €
+  définition cas.rémunération_de_référence égal à Présent contenu 1500 €
+  assertion (cas.issue_au_regard_de_l_article = (IssueNonQualifiée))
+
+#[test]
+déclaration champ d'application TestActionSocialeR314_85AveugleCouvertSansMontants:
+  cas champ d'application ActionSocialeR314_85
+
+champ d'application TestActionSocialeR314_85AveugleCouvertSansMontants:
+  # Cas d'essai synthétique (Article R314-85) : Agent couvert sans aucun montant reçu : sans limite, car l'accord s'applique sans comparaison.
+  définition cas.date_d_application égal à |2004-10-26|
+  définition cas.couverture_par_accord_agréé égal à CouvertParUnAccordAgréé
+  définition cas.rémunération_proposée égal à Absent
+  définition cas.rémunération_de_référence égal à Absent
+  assertion (cas.issue_au_regard_de_l_article = (SansLimite))
+
+```
