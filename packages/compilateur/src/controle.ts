@@ -58,6 +58,7 @@ export const CODES = [
   'NUANCE_OUBLIEE',
   'CONDITION_OUBLIEE',
   'MOT_OUBLIE',
+  'EFFET_LARGE',
 ] as const
 
 export function controler(p: Proposition, source: Source, segments: Segment[]): Diagnostic[] {
@@ -200,6 +201,13 @@ export function controler(p: Proposition, source: Source, segments: Segment[]): 
     for (const r of regles) {
       const z = zone(r.effet, segments)
       if (z?.s !== s.id) continue
+      const dedans = ouvertures(s.texte).find((o) => o.debut >= z.debut && o.debut < z.fin)
+      if (dedans)
+        dire(
+          'EFFET_LARGE',
+          `l'effet cité contient « ${dedans.mot} » : arrête l'effet avant la condition, et place-la dans si ou sauf`,
+          { regle: r.cle },
+        )
       const l = motsOublies(s.texte, z, portees)
       if (l.length)
         dire(
@@ -222,10 +230,12 @@ export function controler(p: Proposition, source: Source, segments: Segment[]): 
 
 /** Mots de liaison, numéros et renvois : les renvois sont suivis par LEGI, pas par les citations. */
 const LIAISON = new Set(
-  'le la les l un une tout toute tous toutes chaque au aux ce cet cette ces son sa ses leur leurs de du des d en cas si lorsque lorsqu quand est sont a ont été être par pour à dans sur que qu qui il elle ils elles et ou ne n se s y doit doivent peut peuvent dont ainsi notamment également moins plus égal égale égaux égales augmenté augmentée diminué diminuée supérieur supérieure inférieur inférieure toutefois celui celle ceux celles ci là prévu prévue prévus prévues mentionné mentionnée mentionnés mentionnées visé visée visés visées défini définie définis définies présent présente article articles alinéa alinéas premier deuxième troisième quatrième code chapitre titre section livre'.split(
+  'le la les l un une tout toute tous toutes chaque au aux ce cet cette ces son sa ses leur leurs de du des d en cas si lorsque lorsqu quand est sont a ont été être par pour à dans sur que qu qui il elle ils elles et ou ne n se s y doit doivent peut peuvent dont ainsi notamment également moins plus égal égale égaux égales augmenté augmentée diminué diminuée supérieur supérieure inférieur inférieure toutefois celui celle ceux celles ci là prévu prévue prévus prévues mentionné mentionnée mentionnés mentionnées visé visée visés visées défini définie définis définies article articles alinéa alinéas premier deuxième troisième quatrième code chapitre titre section livre'.split(
     ' ',
   ),
 )
+const DE_CE_TEXTE =
+  /^présente?s? (?:codes?|articles?|chapitres?|titres?|sections?|livres?|alinéas?|décrets?|lois?|paragraphes?|parties?)/iu
 /** Mots pleins de la proposition où se trouve l'effet, qu'aucune règle ne cite. La virgule et le deux-points la bornent. */
 function motsOublies(t: string, z: Zone, portees: Zone[]): string[] {
   const debut = Math.max(...[',', ';', ':', '. '].map((x) => t.lastIndexOf(x, z.debut - 1) + 1), 0)
@@ -237,8 +247,9 @@ function motsOublies(t: string, z: Zone, portees: Zone[]): string[] {
       const b = a + m[0].length
       return (
         !LIAISON.has(m[0].toLowerCase()) &&
+        !DE_CE_TEXTE.test(t.slice(a, b + 14)) &&
         !/^(?:[IVX]+|[A-Z]|[a-z]|(?:[LRDA]-?)?\d[\d-]*|\p{L}-\p{L})$/u.test(m[0]) &&
-        !portees.some((x) => x.debut < b && x.fin > a)
+        !portees.some((x) => x.debut <= a && x.fin >= b)
       )
     })
     .map((m) => m[0])

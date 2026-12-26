@@ -95,6 +95,8 @@ Un essai montré à l'auteur pour une reprise peut encore le contredire ; il ne 
   compléments, le genre par égalité, et une négation présente d'un seul côté interdit l'accord.
 - Rien ne se perd dans la proposition qui porte l'effet : un mot plein qu'aucune citation ne reprend fait refuser la règle
   (« sont transmises » sans dire quoi). Ce contrôle ne dépend pas des essais.
+- L'effet cité s'arrête avant la condition : « doit agir si la crue est grave » est refusé comme effet.
+- Un lot se rejoue, il ne prouve pas que tous les essais reçus y figurent : le journal de la base garde la liste complète.
 - Une règle sous réserve reste réservée. `replications/compilateur-pilote/tronquer.ts` retire un mot à chaque citation d'une règle
   admise et compte celles qui survivent.
 - Dans un lot, l'état et les motifs d'une règle en attente sont annoncés, pas rejoués : seules les règles admises se rejouent.

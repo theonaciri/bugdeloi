@@ -592,11 +592,40 @@ describe('essais à l’aveugle et états', () => {
     ] as const)
       test(`« ${lu} » ne se réduit pas à « ${reduit} »`, async () => {
         const texte = `Le maire doit agir ${suite}.`
-        for (const effet of ['doit agir', `doit agir ${suite}`]) {
+        for (const effet of ['doit agir', `doit agir ${suite}`])
           expect(await admise(texte, { ...maire, effet: c(effet) }, agir, [[reduit, lu]])).not.toBe('admise')
-          expect(await admise(texte, { ...maire, effet: c(effet) }, agir, [[lu, lu]])).toBe('admise')
-        }
+        expect(await admise(texte, { ...maire, effet: c('doit agir') }, agir, [[lu, lu]])).toBe('admise')
       })
+    // Relecture openai de 722ea6e99.
+    test('un effet qui contient la condition est refusé, un mot composé et « doit » comptent', async () => {
+      for (const [suite, reduit, lu] of [
+        ['si le demandeur est vice-président', 'président', 'le demandeur est vice-président'],
+        ['si le juge doit statuer', 'statuer', 'le juge doit statuer'],
+      ] as const)
+        for (const effet of ['doit agir', `doit agir ${suite}`])
+          expect(
+            await admise(`Le maire doit agir ${suite}.`, { ...maire, effet: c(effet) }, agir, [[reduit, lu]]),
+          ).not.toBe('admise')
+      const texte = 'Le maire doit agir si la crue est grave et le danger est imminent.'
+      for (const effet of ['doit agir', texte.slice(9, -1)]) {
+        const p: Proposition = {
+          ...base,
+          faits: [fait('f', 'la crue est grave', 'oui_non')],
+          regles: [
+            {
+              ...prime,
+              ...maire,
+              genre: 'obligation',
+              effet: c(effet),
+              si: { vrai: 'f' },
+              sauf: [],
+              calcul: null,
+            },
+          ],
+        }
+        expect(codes(p, source(texte))).toContain(effet === 'doit agir' ? 'CONDITION_OUBLIEE' : 'EFFET_LARGE')
+      }
+    })
     test('genre seulement voisin', async () => {
       expect(
         await admise('Le maire doit agir.', { ...maire, genre: 'statut', effet: c('doit agir') }, agir),

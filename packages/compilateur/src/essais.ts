@@ -169,7 +169,7 @@ function comparerPersonnes(a: string, ailleursA: string[], b: string, ailleursB:
 
 /** Mots sans contenu propre. « Avant », « sans », « ou », « présent » n'en sont pas : les perdre change la règle. */
 const OUTILS = new Set(
-  'en cas si lorsque lorsqu quand est sont a ont été être par pour à dans sur que qu qui il elle ils elles ne n se s y doit doivent devra devront peut peuvent pourra pourront'
+  'en cas si lorsque lorsqu quand est sont a ont été être par pour à dans sur que qu qui il elle ils elles ne n se s y'
     .split(' ')
     .map(nu),
 )
@@ -179,7 +179,8 @@ const MOT = /[\p{L}\d]+(?:-[\p{L}\d]+)*/gu
  * Mots pleins d'un passage que d'autres passages ne couvrent pas, comparés à leur place dans le texte. « Faute grave du tuteur »
  * n'est pas « faute grave », même si le tuteur est nommé plus haut.
  */
-const decouverts = (z: Place, texte: string, par: Place[]) =>
+const MODAUX = new Set('doit doivent devra devront peut peuvent pourra pourront'.split(' '))
+const decouverts = (z: Place, texte: string, par: Place[], modaux = false) =>
   [...texte.slice(z.debut, z.fin).matchAll(MOT)].filter((m) => {
     const mot = m[0].toLowerCase()
     const debut = z.debut + m.index
@@ -187,7 +188,10 @@ const decouverts = (z: Place, texte: string, par: Place[]) =>
       !ARTICLES.has(mot) &&
       !DE.has(mot) &&
       !OUTILS.has(nu(mot)) &&
-      !par.some((x) => x.s === z.s && x.debut < debut + mot.length && x.fin > debut)
+      // Dans un effet, « doit » est porté par le genre ; dans une condition, « doit statuer » n'est pas « statuer ».
+      (modaux || !MODAUX.has(mot)) &&
+      // Le mot entier : « président » ne couvre pas « vice-président ».
+      !par.some((x) => x.s === z.s && x.debut <= debut && x.fin >= debut + mot.length)
     )
   })
 
@@ -349,16 +353,18 @@ export function confronter(p: Proposition, essais: Essai[], segments: Segment[])
         ...(r.destinataire ? [r.destinataire] : []),
       ])
       .flatMap((c) => place(c) ?? [])
-    const perdu = (par: Place[]) => (c: Citation) => {
-      const z = place(c)
-      return z !== null && decouverts(z, texteDe(c.s), par).length > 0
-    }
+    const perdu =
+      (par: Place[], modaux = false) =>
+      (c: Citation) => {
+        const z = place(c)
+        return z !== null && decouverts(z, texteDe(c.s), par, modaux).length > 0
+      }
     const compris = e.situation.filter((d) => !orphelins.includes(d)).map((d) => d.cite)
     ignores = [
       ...new Set(
         [
           ...candidats.map((o) => o.cite),
-          ...compris.filter(perdu(conditions)),
+          ...compris.filter(perdu(conditions, true)),
           ...[e.effet, ...(personne ? [personne] : []), ...orphelins.map((d) => d.cite)].filter(perdu(dits)),
         ].map((c) => c.t),
       ),
