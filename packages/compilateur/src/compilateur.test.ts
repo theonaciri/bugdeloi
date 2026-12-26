@@ -749,6 +749,19 @@ describe('essais à l’aveugle et états', () => {
       const l = [cas('Le solde', '100', '100', '0'), cas(formule, '100', '20', '80')]
       expect(await etatDe(p('b', 'a'), l, texte)).toBe('a_eprouver')
       expect(await etatDe(p('a', 'b'), [cas('Le solde', '100', '20', '80')], texte)).toBe('admise')
+      // Relecture openai de 27b1b0e22 : autres écritures du même montant, et valeur illisible.
+      const zero = cas('Le solde', '100', '100', '0')
+      for (const x of ['80 EUR', '+80', '80 €', '80 euros']) {
+        expect(await etatDe(p('b', 'a'), [zero, cas('Le solde', '100', '20', x)], texte)).toBe('contestee')
+        expect(await etatDe(p('a', 'b'), [cas('Le solde', '100', '20', x)], texte)).toBe('admise')
+      }
+      const illisible = [zero, cas('Le solde', '100', '20', 'quatre-vingts euros')]
+      expect(await etatDe(p('b', 'a'), illisible, texte)).toBe('a_eprouver')
+      const deux = source(
+        'Le solde, dénommé créance résiduelle, est égal au montant dû diminué du montant versé.',
+      )
+      const autreNom = [zero, cas('créance résiduelle', '100', '20', '80')]
+      expect(await etatDe(p('b', 'a'), autreNom, deux)).not.toBe('admise')
     })
     test('genre seulement voisin', async () => {
       expect(

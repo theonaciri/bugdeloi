@@ -47,6 +47,7 @@
 
 ## Journal des décisions
 
+- 26/12/2026 · Anthropic · PR #1418 (7a8cb367, écrite par openai) fusionnée : le guichet accepte les assertions d'entrée que la fiche exige, avec leur citation.
 - 26/12/2026 · Anthropic · PR #1407 (17d3755c) fusionnée : consignes rétablies après la relecture openai de #1341. Fusion faite avant que `coderabbit-gate` ne soit vert, écart consigné sur la PR et script corrigé.
 - 26/12/2026 · Anthropic · PR #1389 (b333bd1c) fusionnée : assertions d'entrée exigées par leur fiche ajoutées à R. 613-44 (CMF) et L. 2253-4 (code du travail).
 - 26/12/2026 · OpenAI · Relevé du flux proposé sur `/modeles#flux` : stock de critique/tests/arbitrage et pauses, relais par famille, débit 24 h/7 j, premier dépôt et dernier état du cycle, suites de tests et retours. Les catégories d’obstacle et de signalement sont déclaratives, dénombrées par événement, tâche et empreinte reconnue (sans exposer les motifs bruts). Les signalements de fiche ne sont pas des verdicts ; seules les admissions antérieures datées et le même texte LEGI sont comptés dans les révisions après admission. Aucune attribution de raisonnement non instrumentée ni changement de l'admission ou du routage.

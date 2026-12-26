@@ -269,7 +269,9 @@ export function confronter(p: Proposition, essais: Essai[], segments: Segment[])
         .filter((r) =>
           citationsDe(r, p.faits).some((c) => {
             const z = place(c)
-            return z !== null && vise !== null && z.s === vise.s && chevauchement(z, vise) > 0
+            if (z === null || vise === null || z.s !== vise.s) return false
+            // Deux noms pour une même grandeur : un essai chiffré dans le segment d'un calcul le concerne peut-être.
+            return chevauchement(z, vise) > 0 || (r.calcul !== null && e.resultat !== null)
           }),
         )
         .map((r) => r.cle)
@@ -391,6 +393,7 @@ export function confronter(p: Proposition, essais: Essai[], segments: Segment[])
       : rendus.every((x) => x.issue === 'non_applicable')
         ? 'non_applicable'
         : null
+    if (discordants.length) doute = cles
     if (discordants.length)
       return rendre('non_concluant', cles, `lus autrement : ${discordants.join(' ; ')}`, donnees)
     if (issue === e.attendu) {
@@ -398,6 +401,8 @@ export function confronter(p: Proposition, essais: Essai[], segments: Segment[])
       if (e.attendu === 'applicable' && x?.r.calcul && e.resultat !== null) {
         const type = typer(x.r.calcul, new Map(p.faits.map((f) => [f.id, f])))
         const v = lireResultat(e.resultat, type, mesuresDe(x.r)[0]?.t)
+        // Un résultat illisible peut contredire la règle : elle attend, elle n'est pas confirmée par défaut.
+        if (!v || !x.valeur) doute = cles
         if (!v || !x.valeur)
           return rendre('non_concluant', cles, `résultat « ${e.resultat} » non comparable`, donnees)
         if (compare(v, x.valeur) !== 0)
@@ -441,7 +446,9 @@ function lireResultat(t: string, type: Valeur['unite'], modele = ''): Valeur | n
   })
   const UNITE = /(ans?|années?|mois|jours?|semaines?|heures?)\s*$/i
   const u = (UNITE.exec(t) ?? UNITE.exec(modele))?.[1]
-  const nu = t.replace(/\s*(?:€|euros?|%|ans?|années?|mois|jours?|semaines?|heures?)\s*$/i, '')
+  const nu = t
+    .replace(/^\s*\+\s*/, '')
+    .replace(/\s*(?:€|euros?|eur|%|ans?|années?|mois|jours?|semaines?|heures?)\s*$/i, '')
   const v =
     type === 'centime'
       ? lireDonnee(f('montant'), nu)
