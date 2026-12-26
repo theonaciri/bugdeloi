@@ -99,3 +99,22 @@ aura au moins une lecture recevable.
 **Hypothèse née des résultats, à ne pas prendre pour une mesure.** Douze des 14 cas annoncés sont dans le code de la route : 12 sur 36, contre
 2 sur 64 ailleurs. Ce code compte 1 020 des 3 386 traductions, écrites par lots le 11/12/2026. Un tirage neuf, limité à ce code, doit le
 confirmer ou l'infirmer avant toute action.
+
+## C. Fiches sans interface
+
+Tirage de 100 parmi 6 295 fiches, lues le 26/12/2026 à partir du seul texte officiel ([détail](fiches-lecture.json)), 1,39 $.
+
+| Classe donnée au texte                    | Articles |
+| ----------------------------------------- | -------: |
+| Calcul                                    |        3 |
+| Décision : des conditions et un effet     |       38 |
+| Obligation, interdiction ou faculté       |       36 |
+| Rien : renvoi, habilitation, organisation |       23 |
+
+- **Le classement « rien à calculer » tient.** Des trois calculs annoncés, l'un a déjà une interface écrite en mots, dans l'ancien format. Il
+  reste deux oublis possibles sur 100 (intervalle à 95 % : 0,2 à 7 %), dont une durée de mandat.
+- **Mais 74 articles sur 100 posent une règle** (64 à 82 %) que l'ancien circuit ne sait pas exprimer. C'est là que le nouveau format peut
+  élargir la couverture utile, puisqu'il traite aussi les règles sans calcul.
+- 385 fiches décrivent leur interface en mots, sans déclaration ; 343 sont déjà traduites. C'est une famille à traiter d'un bloc.
+
+Limite : une seule lecture, par une seule famille.
