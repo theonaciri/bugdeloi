@@ -161,9 +161,8 @@ async function scanBuild(useFixtures: boolean, shard?: string): Promise<number> 
       stdout: 'ignore',
       stderr: 'inherit',
     })
-    // Le contrôle de fumée visite toutes les routes en deux secondes : une seule partie s'en charge.
-    if (!shard || shard.startsWith('1/'))
-      await run(['bun', 'scripts/smoke-web.ts'], workspace, { ...env, SMOKE_BASE_URL: base })
+    // Attend aussi que le serveur réponde : chaque partie en a besoin.
+    await run(['bun', 'scripts/smoke-web.ts'], workspace, { ...env, SMOKE_BASE_URL: base })
     if (server.exitCode !== null) throw new Error('Le serveur du build a quitté avant l’analyse.')
     const code = await scanPages(workspace, base, routes)
     if (code !== 0) return code

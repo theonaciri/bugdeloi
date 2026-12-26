@@ -193,6 +193,9 @@ function snapshotBaseline(tree: string) {
     return result.stdout.toString().trim()
   }
   git('init', '--quiet')
+  // Le ménage automatique tourne en arrière-plan et déplace des objets pendant que ce dépôt est copié.
+  git('config', 'gc.auto', '0')
+  git('config', 'maintenance.auto', 'false')
   git('add', '--', 'corpus')
   git(
     '-c',
@@ -225,49 +228,89 @@ async function runCheck(check: Mutant['check'], tree: string, base: string) {
   return { rejected: code !== 0, output: `${out}${err}` }
 }
 
+/** Lignes du rapport qui nomment ce fichier : un refus dû à un autre mutant ne compte pas pour celui-ci. */
+const linesAbout = (output: string, file: string) =>
+  output
+    .split('\n')
+    .filter((line) => line.includes(file))
+    .join('\n')
+
+/**
+ * Vagues de mutants qui touchent des fichiers différents : un seul passage les juge tous. Le premier mutant de chaque famille
+ * passe seul, pour établir qu'il suffit à faire échouer le contrôle.
+ */
+export function waves(mutants: Mutant[]): Mutant[][] {
+  const seen = new Set<string>()
+  const alone: Mutant[][] = []
+  const shared: Mutant[][] = []
+  for (const mutant of mutants) {
+    // Les messages d'oracle ne nomment pas tous leur fichier : ces mutants restent seuls.
+    if (!seen.has(mutant.family) || mutant.family === 'oracle') {
+      seen.add(mutant.family)
+      alone.push([mutant])
+      continue
+    }
+    const wave = shared.find((w) => w.every((m) => m.file !== mutant.file))
+    if (wave) wave.push(mutant)
+    else shared.push([mutant])
+  }
+  return [...alone, ...shared]
+}
+
 /** `withSandbox: false` écarte les mutants qui exigent l'image Catala (CI sans Podman ARM64). */
 export async function testSafeguards({
   withSandbox,
   copies = Math.min(4, availableParallelism()),
+  extra = [],
 }: {
   withSandbox: boolean
   copies?: number
+  /** Mutants ajoutés par un test, pour vérifier qu'un survivant est bien vu. */
+  extra?: Mutant[]
 }) {
-  // Chaque mutant relit tout le corpus : ils se partagent plusieurs copies, une seule altération à la fois dans chacune.
+  // Chaque passage relit tout le corpus : les vagues se partagent plusieurs copies.
   const trees = Array.from({ length: Math.max(1, copies) }, () =>
     mkdtempSync(join(tmpdir(), 'bdl-safeguards-')),
   )
   try {
-    const bases = trees.map((tree) => {
-      copyTree(tree)
-      return snapshotBaseline(tree)
-    })
-    const [first, base] = [trees[0] as string, bases[0] as string]
+    // Une seule copie est préparée, dépôt Git compris ; les autres en sont des doubles exacts.
+    const [first, ...others] = trees as [string, ...string[]]
+    copyTree(first)
+    const base = snapshotBaseline(first)
+    const all = [...corpusMutants(join(first, 'corpus')), ...oracleMutants(), ...extra]
+    const mutants = all.filter((m) => withSandbox || m.check === 'corpus')
+    for (const tree of others) cpSync(first, tree, { recursive: true })
     const control = await runCheck('corpus', first, base)
     if (control.rejected) throw new Error(`Témoin rejeté sans mutation :\n${control.output}`)
     if (withSandbox) {
       const oracles = await runCheck('oracles', first, base)
       if (oracles.rejected) throw new Error(`Témoin d'oracle rejeté sans mutation :\n${oracles.output}`)
     }
-    const all = [...corpusMutants(join(first, 'corpus')), ...oracleMutants()]
-    const mutants = all.filter((m) => withSandbox || m.check === 'corpus')
     const survivors: string[] = []
-    const queue = [...mutants]
+    const queue = waves(mutants)
     let tried = 0
     const settled = await Promise.allSettled(
-      trees.map(async (tree, i) => {
-        for (let mutant = queue.shift(); mutant; mutant = queue.shift()) {
-          const path = join(tree, 'corpus', mutant.file)
-          const original = readFileSync(path, 'utf8')
-          const altered = mutant.mutate(original)
-          if (altered === null || altered === original) throw new Error(`Mutant sans effet : ${mutant.id}.`)
-          writeFileSync(path, altered)
+      trees.map(async (tree) => {
+        for (let wave = queue.shift(); wave; wave = queue.shift()) {
+          const originals = new Map<string, string>()
           try {
-            const { rejected, output } = await runCheck(mutant.check, tree, bases[i] as string)
-            if (!rejected || !mutant.expect.test(output)) survivors.push(mutant.id)
-            tried++
+            for (const mutant of wave) {
+              const path = join(tree, 'corpus', mutant.file)
+              const original = readFileSync(path, 'utf8')
+              const altered = mutant.mutate(original)
+              if (altered === null || altered === original)
+                throw new Error(`Mutant sans effet : ${mutant.id}.`)
+              originals.set(path, original)
+              writeFileSync(path, altered)
+            }
+            const { rejected, output } = await runCheck((wave[0] as Mutant).check, tree, base)
+            for (const mutant of wave) {
+              const report = wave.length === 1 ? output : linesAbout(output, mutant.file)
+              if (!rejected || !mutant.expect.test(report)) survivors.push(mutant.id)
+              tried++
+            }
           } finally {
-            writeFileSync(path, original)
+            for (const [path, original] of originals) writeFileSync(path, original)
           }
         }
       }),
