@@ -1,0 +1,435 @@
+#### Article R321-3|LEGIARTI000006907213
+
+La déclaration prévue à l'article L. 321-1 concernant les établissements accueillant des mineurs doit être déposée, deux mois avant l'ouverture, auprès des services du département du lieu de l'établissement.
+
+Interface `DéclarationOuvertureMineursR321_3@v2`. Version applicable à compter du 2004-10-26, sans date de fin connue.
+
+```catala
+déclaration énumération R321_3Déclaration:
+  -- DéclarationNonDéposée
+  -- DéclarationDéposéeLe contenu date
+  -- DateDeDéclarationInconnue
+
+déclaration énumération R321_3LectureDeuxMoisAvant:
+  -- QuantièmeRaccourciAuDernierJour
+  -- QuantièmeDébordantSurLeMoisSuivant
+  -- LectureNonChoisie
+
+déclaration énumération R321_3Issue:
+  -- DéposéeDansLeDélai
+  -- DéposéeHorsDélai
+  -- NonDéposéeAvantÉchéance
+  -- NonDéposéeAprèsÉchéance
+  -- IssueÀQualifier
+  -- IssueInconnue
+
+déclaration champ d'application DéclarationOuvertureMineursR321_3:
+  entrée date_d_application contenu date
+  entrée date_d_évaluation contenu date
+  entrée date_d_ouverture contenu date
+  entrée dépôt_de_la_déclaration contenu R321_3Déclaration
+  entrée appréciation_comptage_des_deux_mois_avant contenu R321_3LectureDeuxMoisAvant
+  résultat date_limite_de_déclaration contenu optionnel de date
+  résultat issue_de_la_déclaration contenu R321_3Issue
+  interne limite_a contenu date
+  interne retour_a contenu date
+  interne limite_b contenu date
+  interne borne_certaine contenu date
+  interne borne_tardive contenu date
+
+champ d'application DéclarationOuvertureMineursR321_3:
+  # Article R321-3, LEGIARTI000006907213 : début de validité de la version.
+  assertion date_d_application >= |2004-10-26|
+
+  # Article R321-3, A1 : Lecture A : ouverture moins deux mois, quantième raccourci au dernier jour du mois cible.
+  définition limite_a égal à Date.soustraction_arrondi_inférieur de date_d_ouverture, 2 mois
+
+  # Article R321-3, A1 : Retour de la limite A plus deux mois, pour mesurer le débordement éventuel du quantième.
+  définition retour_a égal à Date.ajout_arrondi_inférieur de limite_a, 2 mois
+
+  # Article R321-3, A1 : Lecture B : même quantième débordant sur le mois suivant s'il n'existe pas dans le mois cible (30 avril vers 2 mars) ; égale à A si le quantième existe.
+  définition limite_b égal à limite_a + (date_d_ouverture - retour_a)
+
+  # Article R321-3, A1 : Borne certaine : limite de la lecture choisie, ou la plus tôt des deux sans choix.
+  définition borne_certaine égal à
+    selon appréciation_comptage_des_deux_mois_avant sous forme
+    -- QuantièmeDébordantSurLeMoisSuivant : limite_b
+    -- n'importe quel : limite_a
+
+  # Article R321-3, A1 : Borne tardive : limite de la lecture choisie, ou la plus tardive des deux sans choix.
+  définition borne_tardive égal à
+    selon appréciation_comptage_des_deux_mois_avant sous forme
+    -- QuantièmeRaccourciAuDernierJour : limite_a
+    -- n'importe quel : limite_b
+
+  # Article R321-3, A1 : Date limite selon la lecture choisie ; sans choix, absente si les deux lectures divergent, présente si elles concordent.
+  définition date_limite_de_déclaration égal à
+    selon appréciation_comptage_des_deux_mois_avant sous forme
+    -- QuantièmeRaccourciAuDernierJour : Présent contenu limite_a
+    -- QuantièmeDébordantSurLeMoisSuivant : Présent contenu limite_b
+    -- LectureNonChoisie : (si limite_a = limite_b alors Présent contenu limite_a sinon Absent)
+
+  # Article R321-3, A1 : Déposée au plus tard la borne certaine : dans le délai, jour limite compris ; après la borne tardive : hors délai ; entre les deux sans lecture choisie : à qualifier. Même comparaison à la date d'évaluation si non déposée ; date inconnue : issue inconnue.
+  définition issue_de_la_déclaration égal à
+    selon dépôt_de_la_déclaration sous forme
+    -- DateDeDéclarationInconnue : IssueInconnue
+    -- DéclarationDéposéeLe contenu d : (si d <= borne_certaine alors DéposéeDansLeDélai sinon (si d > borne_tardive alors DéposéeHorsDélai sinon IssueÀQualifier))
+    -- DéclarationNonDéposée : (si date_d_évaluation <= borne_certaine alors NonDéposéeAvantÉchéance sinon (si date_d_évaluation > borne_tardive alors NonDéposéeAprèsÉchéance sinon IssueÀQualifier))
+```
+
+```catala
+#[test]
+déclaration champ d'application TestDéclarationOuvertureMineursR321_3JourLimiteConcordant:
+  cas champ d'application DéclarationOuvertureMineursR321_3
+
+champ d'application TestDéclarationOuvertureMineursR321_3JourLimiteConcordant:
+  # Cas d'essai synthétique (Article R321-3) : Ouverture 15 juin, limite 15 avril sous les deux lectures ; déposée ce jour-là, dans le délai.
+  définition cas.date_d_application égal à |2004-10-26|
+  définition cas.date_d_évaluation égal à |2026-04-01|
+  définition cas.date_d_ouverture égal à |2026-06-15|
+  définition cas.dépôt_de_la_déclaration égal à DéclarationDéposéeLe contenu |2026-04-15|
+  définition cas.appréciation_comptage_des_deux_mois_avant égal à LectureNonChoisie
+  assertion (cas.issue_de_la_déclaration = (DéposéeDansLeDélai))
+  assertion (cas.date_limite_de_déclaration = (Présent contenu |2026-04-15|))
+
+#[test]
+déclaration champ d'application TestDéclarationOuvertureMineursR321_3LendemainDuJourLimite:
+  cas champ d'application DéclarationOuvertureMineursR321_3
+
+champ d'application TestDéclarationOuvertureMineursR321_3LendemainDuJourLimite:
+  # Cas d'essai synthétique (Article R321-3) : Déposée le 16 avril pour ouverture 15 juin : moins de deux mois avant, hors délai.
+  définition cas.date_d_application égal à |2004-10-26|
+  définition cas.date_d_évaluation égal à |2026-04-20|
+  définition cas.date_d_ouverture égal à |2026-06-15|
+  définition cas.dépôt_de_la_déclaration égal à DéclarationDéposéeLe contenu |2026-04-16|
+  définition cas.appréciation_comptage_des_deux_mois_avant égal à LectureNonChoisie
+  assertion (cas.issue_de_la_déclaration = (DéposéeHorsDélai))
+  assertion (cas.date_limite_de_déclaration = (Présent contenu |2026-04-15|))
+
+#[test]
+déclaration champ d'application TestDéclarationOuvertureMineursR321_3NonDéposéeLeJourLimite:
+  cas champ d'application DéclarationOuvertureMineursR321_3
+
+champ d'application TestDéclarationOuvertureMineursR321_3NonDéposéeLeJourLimite:
+  # Cas d'essai synthétique (Article R321-3) : Évaluation le jour limite : dépôt encore possible ce jour-là.
+  définition cas.date_d_application égal à |2004-10-26|
+  définition cas.date_d_évaluation égal à |2026-04-15|
+  définition cas.date_d_ouverture égal à |2026-06-15|
+  définition cas.dépôt_de_la_déclaration égal à DéclarationNonDéposée
+  définition cas.appréciation_comptage_des_deux_mois_avant égal à LectureNonChoisie
+  assertion (cas.issue_de_la_déclaration = (NonDéposéeAvantÉchéance))
+  assertion (cas.date_limite_de_déclaration = (Présent contenu |2026-04-15|))
+
+#[test]
+déclaration champ d'application TestDéclarationOuvertureMineursR321_3NonDéposéeAprèsÉchéance:
+  cas champ d'application DéclarationOuvertureMineursR321_3
+
+champ d'application TestDéclarationOuvertureMineursR321_3NonDéposéeAprèsÉchéance:
+  # Cas d'essai synthétique (Article R321-3) : Évaluation le lendemain de la limite sans dépôt : échéance passée.
+  définition cas.date_d_application égal à |2004-10-26|
+  définition cas.date_d_évaluation égal à |2026-04-16|
+  définition cas.date_d_ouverture égal à |2026-06-15|
+  définition cas.dépôt_de_la_déclaration égal à DéclarationNonDéposée
+  définition cas.appréciation_comptage_des_deux_mois_avant égal à LectureNonChoisie
+  assertion (cas.issue_de_la_déclaration = (NonDéposéeAprèsÉchéance))
+  assertion (cas.date_limite_de_déclaration = (Présent contenu |2026-04-15|))
+
+#[test]
+déclaration champ d'application TestDéclarationOuvertureMineursR321_3DateDeDéclarationInconnue:
+  cas champ d'application DéclarationOuvertureMineursR321_3
+
+champ d'application TestDéclarationOuvertureMineursR321_3DateDeDéclarationInconnue:
+  # Cas d'essai synthétique (Article R321-3) : Date inconnue : issue inconnue, limite calculable.
+  définition cas.date_d_application égal à |2004-10-26|
+  définition cas.date_d_évaluation égal à |2026-04-01|
+  définition cas.date_d_ouverture égal à |2026-06-15|
+  définition cas.dépôt_de_la_déclaration égal à DateDeDéclarationInconnue
+  définition cas.appréciation_comptage_des_deux_mois_avant égal à LectureNonChoisie
+  assertion (cas.issue_de_la_déclaration = (IssueInconnue))
+  assertion (cas.date_limite_de_déclaration = (Présent contenu |2026-04-15|))
+
+#[test]
+déclaration champ d'application TestDéclarationOuvertureMineursR321_3LectureRaccourcieFinFévrier:
+  cas champ d'application DéclarationOuvertureMineursR321_3
+
+champ d'application TestDéclarationOuvertureMineursR321_3LectureRaccourcieFinFévrier:
+  # Cas d'essai synthétique (Article R321-3) : Ouverture 30 avril, lecture raccourcie : limite 28 février, dépôt 1er mars hors délai.
+  définition cas.date_d_application égal à |2004-10-26|
+  définition cas.date_d_évaluation égal à |2026-03-05|
+  définition cas.date_d_ouverture égal à |2026-04-30|
+  définition cas.dépôt_de_la_déclaration égal à DéclarationDéposéeLe contenu |2026-03-01|
+  définition cas.appréciation_comptage_des_deux_mois_avant égal à QuantièmeRaccourciAuDernierJour
+  assertion (cas.issue_de_la_déclaration = (DéposéeHorsDélai))
+  assertion (cas.date_limite_de_déclaration = (Présent contenu |2026-02-28|))
+
+#[test]
+déclaration champ d'application TestDéclarationOuvertureMineursR321_3LectureDébordanteJourLimite:
+  cas champ d'application DéclarationOuvertureMineursR321_3
+
+champ d'application TestDéclarationOuvertureMineursR321_3LectureDébordanteJourLimite:
+  # Cas d'essai synthétique (Article R321-3) : Ouverture 30 avril, lecture débordante : limite 2 mars, dépôt ce jour-là dans le délai.
+  définition cas.date_d_application égal à |2004-10-26|
+  définition cas.date_d_évaluation égal à |2026-03-05|
+  définition cas.date_d_ouverture égal à |2026-04-30|
+  définition cas.dépôt_de_la_déclaration égal à DéclarationDéposéeLe contenu |2026-03-02|
+  définition cas.appréciation_comptage_des_deux_mois_avant égal à QuantièmeDébordantSurLeMoisSuivant
+  assertion (cas.issue_de_la_déclaration = (DéposéeDansLeDélai))
+  assertion (cas.date_limite_de_déclaration = (Présent contenu |2026-03-02|))
+
+#[test]
+déclaration champ d'application TestDéclarationOuvertureMineursR321_3LectureDébordanteLendemain:
+  cas champ d'application DéclarationOuvertureMineursR321_3
+
+champ d'application TestDéclarationOuvertureMineursR321_3LectureDébordanteLendemain:
+  # Cas d'essai synthétique (Article R321-3) : Dépôt 3 mars, après la limite débordante du 2 mars : hors délai.
+  définition cas.date_d_application égal à |2004-10-26|
+  définition cas.date_d_évaluation égal à |2026-03-05|
+  définition cas.date_d_ouverture égal à |2026-04-30|
+  définition cas.dépôt_de_la_déclaration égal à DéclarationDéposéeLe contenu |2026-03-03|
+  définition cas.appréciation_comptage_des_deux_mois_avant égal à QuantièmeDébordantSurLeMoisSuivant
+  assertion (cas.issue_de_la_déclaration = (DéposéeHorsDélai))
+  assertion (cas.date_limite_de_déclaration = (Présent contenu |2026-03-02|))
+
+#[test]
+déclaration champ d'application TestDéclarationOuvertureMineursR321_3SansChoixBorneTôt:
+  cas champ d'application DéclarationOuvertureMineursR321_3
+
+champ d'application TestDéclarationOuvertureMineursR321_3SansChoixBorneTôt:
+  # Cas d'essai synthétique (Article R321-3) : Sans lecture choisie, dépôt 28 février : dans le délai sous les deux lectures, limite absente.
+  définition cas.date_d_application égal à |2004-10-26|
+  définition cas.date_d_évaluation égal à |2026-03-05|
+  définition cas.date_d_ouverture égal à |2026-04-30|
+  définition cas.dépôt_de_la_déclaration égal à DéclarationDéposéeLe contenu |2026-02-28|
+  définition cas.appréciation_comptage_des_deux_mois_avant égal à LectureNonChoisie
+  assertion (cas.issue_de_la_déclaration = (DéposéeDansLeDélai))
+  assertion (cas.date_limite_de_déclaration = (Absent))
+
+#[test]
+déclaration champ d'application TestDéclarationOuvertureMineursR321_3SansChoixEntreLesLectures:
+  cas champ d'application DéclarationOuvertureMineursR321_3
+
+champ d'application TestDéclarationOuvertureMineursR321_3SansChoixEntreLesLectures:
+  # Cas d'essai synthétique (Article R321-3) : Dépôt 1er mars : hors délai en lecture raccourcie, dans le délai en débordante : à qualifier.
+  définition cas.date_d_application égal à |2004-10-26|
+  définition cas.date_d_évaluation égal à |2026-03-05|
+  définition cas.date_d_ouverture égal à |2026-04-30|
+  définition cas.dépôt_de_la_déclaration égal à DéclarationDéposéeLe contenu |2026-03-01|
+  définition cas.appréciation_comptage_des_deux_mois_avant égal à LectureNonChoisie
+  assertion (cas.issue_de_la_déclaration = (IssueÀQualifier))
+  assertion (cas.date_limite_de_déclaration = (Absent))
+
+#[test]
+déclaration champ d'application TestDéclarationOuvertureMineursR321_3SansChoixAprèsLesDeux:
+  cas champ d'application DéclarationOuvertureMineursR321_3
+
+champ d'application TestDéclarationOuvertureMineursR321_3SansChoixAprèsLesDeux:
+  # Cas d'essai synthétique (Article R321-3) : Dépôt 3 mars : hors délai sous les deux lectures.
+  définition cas.date_d_application égal à |2004-10-26|
+  définition cas.date_d_évaluation égal à |2026-03-05|
+  définition cas.date_d_ouverture égal à |2026-04-30|
+  définition cas.dépôt_de_la_déclaration égal à DéclarationDéposéeLe contenu |2026-03-03|
+  définition cas.appréciation_comptage_des_deux_mois_avant égal à LectureNonChoisie
+  assertion (cas.issue_de_la_déclaration = (DéposéeHorsDélai))
+  assertion (cas.date_limite_de_déclaration = (Absent))
+
+#[test]
+déclaration champ d'application TestDéclarationOuvertureMineursR321_3NonDéposéeEntreLesLectures:
+  cas champ d'application DéclarationOuvertureMineursR321_3
+
+champ d'application TestDéclarationOuvertureMineursR321_3NonDéposéeEntreLesLectures:
+  # Cas d'essai synthétique (Article R321-3) : Évaluation 1er mars sans dépôt : échéance incertaine selon la lecture.
+  définition cas.date_d_application égal à |2004-10-26|
+  définition cas.date_d_évaluation égal à |2026-03-01|
+  définition cas.date_d_ouverture égal à |2026-04-30|
+  définition cas.dépôt_de_la_déclaration égal à DéclarationNonDéposée
+  définition cas.appréciation_comptage_des_deux_mois_avant égal à LectureNonChoisie
+  assertion (cas.issue_de_la_déclaration = (IssueÀQualifier))
+  assertion (cas.date_limite_de_déclaration = (Absent))
+
+```
+
+Les tests suivants viennent d'un second agent, qui n'avait que le texte et l'interface.
+
+```catala
+#[test]
+déclaration champ d'application TestDéclarationOuvertureMineursR321_3AveugleOuvertureLe31MaiDépôtLeJourLimite:
+  cas champ d'application DéclarationOuvertureMineursR321_3
+
+champ d'application TestDéclarationOuvertureMineursR321_3AveugleOuvertureLe31MaiDépôtLeJourLimite:
+  # Cas d'essai synthétique (Article R321-3) : Ouverture le 31 mai 2026 : deux mois avant, le 31 mars 2026 (les deux lectures concordent). Dépôt ce jour-là : dans le délai.
+  définition cas.date_d_application égal à |2004-10-26|
+  définition cas.date_d_évaluation égal à |2026-06-01|
+  définition cas.date_d_ouverture égal à |2026-05-31|
+  définition cas.dépôt_de_la_déclaration égal à DéclarationDéposéeLe contenu |2026-03-31|
+  définition cas.appréciation_comptage_des_deux_mois_avant égal à LectureNonChoisie
+  assertion (cas.date_limite_de_déclaration = (Présent contenu |2026-03-31|))
+  assertion (cas.issue_de_la_déclaration = (DéposéeDansLeDélai))
+
+#[test]
+déclaration champ d'application TestDéclarationOuvertureMineursR321_3AveugleDépôtLeLendemainDeLaLimite:
+  cas champ d'application DéclarationOuvertureMineursR321_3
+
+champ d'application TestDéclarationOuvertureMineursR321_3AveugleDépôtLeLendemainDeLaLimite:
+  # Cas d'essai synthétique (Article R321-3) : Ouverture le 31 mai 2026, limite le 31 mars ; dépôt le 1er avril : hors délai.
+  définition cas.date_d_application égal à |2004-10-26|
+  définition cas.date_d_évaluation égal à |2026-06-01|
+  définition cas.date_d_ouverture égal à |2026-05-31|
+  définition cas.dépôt_de_la_déclaration égal à DéclarationDéposéeLe contenu |2026-04-01|
+  définition cas.appréciation_comptage_des_deux_mois_avant égal à LectureNonChoisie
+  assertion (cas.date_limite_de_déclaration = (Présent contenu |2026-03-31|))
+  assertion (cas.issue_de_la_déclaration = (DéposéeHorsDélai))
+
+#[test]
+déclaration champ d'application TestDéclarationOuvertureMineursR321_3AveugleDépôtLaVeilleDeLaLimite:
+  cas champ d'application DéclarationOuvertureMineursR321_3
+
+champ d'application TestDéclarationOuvertureMineursR321_3AveugleDépôtLaVeilleDeLaLimite:
+  # Cas d'essai synthétique (Article R321-3) : Ouverture le 31 mai 2026, limite le 31 mars ; dépôt le 30 mars : dans le délai.
+  définition cas.date_d_application égal à |2004-10-26|
+  définition cas.date_d_évaluation égal à |2026-06-01|
+  définition cas.date_d_ouverture égal à |2026-05-31|
+  définition cas.dépôt_de_la_déclaration égal à DéclarationDéposéeLe contenu |2026-03-30|
+  définition cas.appréciation_comptage_des_deux_mois_avant égal à LectureNonChoisie
+  assertion (cas.date_limite_de_déclaration = (Présent contenu |2026-03-31|))
+  assertion (cas.issue_de_la_déclaration = (DéposéeDansLeDélai))
+
+#[test]
+déclaration champ d'application TestDéclarationOuvertureMineursR321_3AveugleOuvertureLe30AvrilDépôtLe15Février:
+  cas champ d'application DéclarationOuvertureMineursR321_3
+
+champ d'application TestDéclarationOuvertureMineursR321_3AveugleOuvertureLe30AvrilDépôtLe15Février:
+  # Cas d'essai synthétique (Article R321-3) : Ouverture le 30 avril 2026 : les deux lectures donnent 28 février ou 2 mars. Sans lecture choisie, la date limite reste absente ; un dépôt le 15 février est avant les deux : dans le délai.
+  définition cas.date_d_application égal à |2004-10-26|
+  définition cas.date_d_évaluation égal à |2026-06-01|
+  définition cas.date_d_ouverture égal à |2026-04-30|
+  définition cas.dépôt_de_la_déclaration égal à DéclarationDéposéeLe contenu |2026-02-15|
+  définition cas.appréciation_comptage_des_deux_mois_avant égal à LectureNonChoisie
+  assertion (cas.date_limite_de_déclaration = (Absent))
+  assertion (cas.issue_de_la_déclaration = (DéposéeDansLeDélai))
+
+#[test]
+déclaration champ d'application TestDéclarationOuvertureMineursR321_3AveugleOuvertureLe30AvrilDépôtLe28Février:
+  cas champ d'application DéclarationOuvertureMineursR321_3
+
+champ d'application TestDéclarationOuvertureMineursR321_3AveugleOuvertureLe30AvrilDépôtLe28Février:
+  # Cas d'essai synthétique (Article R321-3) : Ouverture le 30 avril 2026 : la plus tôt des deux limites est le 28 février, qu'on inclut. Dépôt ce jour-là : dans le délai sous toute lecture.
+  définition cas.date_d_application égal à |2004-10-26|
+  définition cas.date_d_évaluation égal à |2026-06-01|
+  définition cas.date_d_ouverture égal à |2026-04-30|
+  définition cas.dépôt_de_la_déclaration égal à DéclarationDéposéeLe contenu |2026-02-28|
+  définition cas.appréciation_comptage_des_deux_mois_avant égal à LectureNonChoisie
+  assertion (cas.date_limite_de_déclaration = (Absent))
+  assertion (cas.issue_de_la_déclaration = (DéposéeDansLeDélai))
+
+#[test]
+déclaration champ d'application TestDéclarationOuvertureMineursR321_3AveugleOuvertureLe30AvrilDépôtLe1erMars:
+  cas champ d'application DéclarationOuvertureMineursR321_3
+
+champ d'application TestDéclarationOuvertureMineursR321_3AveugleOuvertureLe30AvrilDépôtLe1erMars:
+  # Cas d'essai synthétique (Article R321-3) : Ouverture le 30 avril 2026 : le 1er mars est après le 28 février et avant le 2 mars. Sans lecture choisie, l'issue n'est pas tranchée : à qualifier.
+  définition cas.date_d_application égal à |2004-10-26|
+  définition cas.date_d_évaluation égal à |2026-06-01|
+  définition cas.date_d_ouverture égal à |2026-04-30|
+  définition cas.dépôt_de_la_déclaration égal à DéclarationDéposéeLe contenu |2026-03-01|
+  définition cas.appréciation_comptage_des_deux_mois_avant égal à LectureNonChoisie
+  assertion (cas.date_limite_de_déclaration = (Absent))
+  assertion (cas.issue_de_la_déclaration = (IssueÀQualifier))
+
+#[test]
+déclaration champ d'application TestDéclarationOuvertureMineursR321_3AveugleOuvertureLe30AvrilDépôtLe3Mars:
+  cas champ d'application DéclarationOuvertureMineursR321_3
+
+champ d'application TestDéclarationOuvertureMineursR321_3AveugleOuvertureLe30AvrilDépôtLe3Mars:
+  # Cas d'essai synthétique (Article R321-3) : Ouverture le 30 avril 2026 : le 3 mars est après les deux limites (28 février et 2 mars) : hors délai sous toute lecture.
+  définition cas.date_d_application égal à |2004-10-26|
+  définition cas.date_d_évaluation égal à |2026-06-01|
+  définition cas.date_d_ouverture égal à |2026-04-30|
+  définition cas.dépôt_de_la_déclaration égal à DéclarationDéposéeLe contenu |2026-03-03|
+  définition cas.appréciation_comptage_des_deux_mois_avant égal à LectureNonChoisie
+  assertion (cas.date_limite_de_déclaration = (Absent))
+  assertion (cas.issue_de_la_déclaration = (DéposéeHorsDélai))
+
+#[test]
+déclaration champ d'application TestDéclarationOuvertureMineursR321_3AveugleLectureRaccourcieDépôtLe1erMars:
+  cas champ d'application DéclarationOuvertureMineursR321_3
+
+champ d'application TestDéclarationOuvertureMineursR321_3AveugleLectureRaccourcieDépôtLe1erMars:
+  # Cas d'essai synthétique (Article R321-3) : Lecture choisie : quantième raccourci au dernier jour. Limite le 28 février 2026 ; dépôt le 1er mars : hors délai.
+  définition cas.date_d_application égal à |2004-10-26|
+  définition cas.date_d_évaluation égal à |2026-06-01|
+  définition cas.date_d_ouverture égal à |2026-04-30|
+  définition cas.dépôt_de_la_déclaration égal à DéclarationDéposéeLe contenu |2026-03-01|
+  définition cas.appréciation_comptage_des_deux_mois_avant égal à QuantièmeRaccourciAuDernierJour
+  assertion (cas.date_limite_de_déclaration = (Présent contenu |2026-02-28|))
+  assertion (cas.issue_de_la_déclaration = (DéposéeHorsDélai))
+
+#[test]
+déclaration champ d'application TestDéclarationOuvertureMineursR321_3AveugleLectureDébordanteDépôtLe1erMars:
+  cas champ d'application DéclarationOuvertureMineursR321_3
+
+champ d'application TestDéclarationOuvertureMineursR321_3AveugleLectureDébordanteDépôtLe1erMars:
+  # Cas d'essai synthétique (Article R321-3) : Lecture choisie : quantième débordant sur le mois suivant. Limite le 2 mars 2026 ; dépôt le 1er mars : dans le délai.
+  définition cas.date_d_application égal à |2004-10-26|
+  définition cas.date_d_évaluation égal à |2026-06-01|
+  définition cas.date_d_ouverture égal à |2026-04-30|
+  définition cas.dépôt_de_la_déclaration égal à DéclarationDéposéeLe contenu |2026-03-01|
+  définition cas.appréciation_comptage_des_deux_mois_avant égal à QuantièmeDébordantSurLeMoisSuivant
+  assertion (cas.date_limite_de_déclaration = (Présent contenu |2026-03-02|))
+  assertion (cas.issue_de_la_déclaration = (DéposéeDansLeDélai))
+
+#[test]
+déclaration champ d'application TestDéclarationOuvertureMineursR321_3AveugleNonDéposéeÉvaluationAvantLaLimite:
+  cas champ d'application DéclarationOuvertureMineursR321_3
+
+champ d'application TestDéclarationOuvertureMineursR321_3AveugleNonDéposéeÉvaluationAvantLaLimite:
+  # Cas d'essai synthétique (Article R321-3) : Ouverture le 15 juin 2026 : limite le 15 avril (les deux lectures concordent). Non déposée et évaluation le 14 avril : le dépôt reste possible, donc avant échéance.
+  définition cas.date_d_application égal à |2004-10-26|
+  définition cas.date_d_évaluation égal à |2026-04-14|
+  définition cas.date_d_ouverture égal à |2026-06-15|
+  définition cas.dépôt_de_la_déclaration égal à DéclarationNonDéposée
+  définition cas.appréciation_comptage_des_deux_mois_avant égal à LectureNonChoisie
+  assertion (cas.date_limite_de_déclaration = (Présent contenu |2026-04-15|))
+  assertion (cas.issue_de_la_déclaration = (NonDéposéeAvantÉchéance))
+
+#[test]
+déclaration champ d'application TestDéclarationOuvertureMineursR321_3AveugleNonDéposéeÉvaluationLeJourLimite:
+  cas champ d'application DéclarationOuvertureMineursR321_3
+
+champ d'application TestDéclarationOuvertureMineursR321_3AveugleNonDéposéeÉvaluationLeJourLimite:
+  # Cas d'essai synthétique (Article R321-3) : Même ouverture : évaluation le 15 avril, jour limite inclus : toujours avant échéance.
+  définition cas.date_d_application égal à |2004-10-26|
+  définition cas.date_d_évaluation égal à |2026-04-15|
+  définition cas.date_d_ouverture égal à |2026-06-15|
+  définition cas.dépôt_de_la_déclaration égal à DéclarationNonDéposée
+  définition cas.appréciation_comptage_des_deux_mois_avant égal à LectureNonChoisie
+  assertion (cas.date_limite_de_déclaration = (Présent contenu |2026-04-15|))
+  assertion (cas.issue_de_la_déclaration = (NonDéposéeAvantÉchéance))
+
+#[test]
+déclaration champ d'application TestDéclarationOuvertureMineursR321_3AveugleNonDéposéeÉvaluationAprèsLaLimite:
+  cas champ d'application DéclarationOuvertureMineursR321_3
+
+champ d'application TestDéclarationOuvertureMineursR321_3AveugleNonDéposéeÉvaluationAprèsLaLimite:
+  # Cas d'essai synthétique (Article R321-3) : Même ouverture : évaluation le 16 avril, le lendemain de la limite : non déposée après échéance.
+  définition cas.date_d_application égal à |2004-10-26|
+  définition cas.date_d_évaluation égal à |2026-04-16|
+  définition cas.date_d_ouverture égal à |2026-06-15|
+  définition cas.dépôt_de_la_déclaration égal à DéclarationNonDéposée
+  définition cas.appréciation_comptage_des_deux_mois_avant égal à LectureNonChoisie
+  assertion (cas.date_limite_de_déclaration = (Présent contenu |2026-04-15|))
+  assertion (cas.issue_de_la_déclaration = (NonDéposéeAprèsÉchéance))
+
+#[test]
+déclaration champ d'application TestDéclarationOuvertureMineursR321_3AveugleDateDeDépôtInconnue:
+  cas champ d'application DéclarationOuvertureMineursR321_3
+
+champ d'application TestDéclarationOuvertureMineursR321_3AveugleDateDeDépôtInconnue:
+  # Cas d'essai synthétique (Article R321-3) : Date de dépôt non reçue : l'issue est inconnue, sans conclusion ferme.
+  définition cas.date_d_application égal à |2004-10-26|
+  définition cas.date_d_évaluation égal à |2026-06-01|
+  définition cas.date_d_ouverture égal à |2026-05-31|
+  définition cas.dépôt_de_la_déclaration égal à DateDeDéclarationInconnue
+  définition cas.appréciation_comptage_des_deux_mois_avant égal à LectureNonChoisie
+  assertion (cas.issue_de_la_déclaration = (IssueInconnue))
+
+```

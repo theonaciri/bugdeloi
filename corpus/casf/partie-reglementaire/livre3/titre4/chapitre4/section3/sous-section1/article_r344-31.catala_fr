@@ -1,0 +1,298 @@
+#### Article R344-31|LEGIARTI000006907329
+
+Si le pensionnaire ne s'acquitte pas de sa contribution pendant deux mois consécutifs, l'établissement est fondé, sans préjudice des recours de droit commun, à réclamer le paiement direct à son profit de l'allocation aux adultes handicapés à charge pour lui de reverser à l'intéressé le minimum de ressources fixé en application de l'article L. 344-5. L'organisme débiteur de l'allocation aux adultes handicapés ne peut refuser le paiement direct à l'établissement qui doit être effectué à partir du mois suivant celui au cours duquel il est réclamé.
+
+Interface `PaiementDirectAAHR344_31@v1`. Version applicable à compter du 2004-10-26, sans date de fin connue.
+
+```catala
+déclaration énumération R344_31Réclamation:
+  -- PasEncoreRéclamé
+  -- RéclaméLe contenu date
+  -- RéclamationInconnue
+
+déclaration énumération R344_31DroitDeRéclamer:
+  -- DroitOuvert
+  -- DroitFermé
+  -- DroitÀQualifier
+
+déclaration champ d'application PaiementDirectAAHR344_31:
+  entrée date_d_application contenu date
+  entrée nombre_de_mois_consécutifs_impayés contenu optionnel de entier
+  entrée réclamation_du_paiement_direct contenu R344_31Réclamation
+  résultat droit_de_réclamer_le_paiement_direct contenu R344_31DroitDeRéclamer
+  résultat date_d_effet_du_paiement_direct contenu optionnel de date
+
+champ d'application PaiementDirectAAHR344_31:
+  # Article R344-31, LEGIARTI000006907329 : début de validité de la version.
+  assertion date_d_application >= |2004-10-26|
+
+  # Article R344-31, A1 : Le droit de réclamer le paiement direct s'ouvre après deux mois consécutifs d'impayé, borne incluse ; en dessous il est fermé ; nombre inconnu, à qualifier.
+  définition droit_de_réclamer_le_paiement_direct égal à
+    selon nombre_de_mois_consécutifs_impayés sous forme
+    -- Présent contenu n : si n >= 2 alors DroitOuvert sinon DroitFermé
+    -- Absent : DroitÀQualifier
+
+  # Article R344-31, A2 : Le paiement direct prend effet le premier jour du mois suivant celui de la réclamation ; sans réclamation datée, pas de date d'effet.
+  définition date_d_effet_du_paiement_direct égal à
+    selon réclamation_du_paiement_direct sous forme
+    -- RéclaméLe contenu d : Présent contenu (Date.ajout_arrondi_inférieur de (Date.dernier_jour_du_mois de d), 1 jour)
+    -- n'importe quel : Absent
+```
+
+```catala
+#[test]
+déclaration champ d'application TestPaiementDirectAAHR344_31UnMoisImpayé:
+  cas champ d'application PaiementDirectAAHR344_31
+
+champ d'application TestPaiementDirectAAHR344_31UnMoisImpayé:
+  # Cas d'essai synthétique (Article R344-31) : Un seul mois d'impayé ne suffit pas : droit fermé.
+  définition cas.date_d_application égal à |2004-10-26|
+  définition cas.nombre_de_mois_consécutifs_impayés égal à Présent contenu 1
+  définition cas.réclamation_du_paiement_direct égal à PasEncoreRéclamé
+  assertion (cas.date_d_effet_du_paiement_direct = (Absent))
+  assertion (cas.droit_de_réclamer_le_paiement_direct = (DroitFermé))
+
+#[test]
+déclaration champ d'application TestPaiementDirectAAHR344_31DeuxMoisImpayés:
+  cas champ d'application PaiementDirectAAHR344_31
+
+champ d'application TestPaiementDirectAAHR344_31DeuxMoisImpayés:
+  # Cas d'essai synthétique (Article R344-31) : Deux mois consécutifs : la borne est incluse, droit ouvert.
+  définition cas.date_d_application égal à |2004-10-26|
+  définition cas.nombre_de_mois_consécutifs_impayés égal à Présent contenu 2
+  définition cas.réclamation_du_paiement_direct égal à PasEncoreRéclamé
+  assertion (cas.date_d_effet_du_paiement_direct = (Absent))
+  assertion (cas.droit_de_réclamer_le_paiement_direct = (DroitOuvert))
+
+#[test]
+déclaration champ d'application TestPaiementDirectAAHR344_31TroisMoisImpayés:
+  cas champ d'application PaiementDirectAAHR344_31
+
+champ d'application TestPaiementDirectAAHR344_31TroisMoisImpayés:
+  # Cas d'essai synthétique (Article R344-31) : Au-delà de deux mois, droit toujours ouvert.
+  définition cas.date_d_application égal à |2004-10-26|
+  définition cas.nombre_de_mois_consécutifs_impayés égal à Présent contenu 3
+  définition cas.réclamation_du_paiement_direct égal à RéclamationInconnue
+  assertion (cas.date_d_effet_du_paiement_direct = (Absent))
+  assertion (cas.droit_de_réclamer_le_paiement_direct = (DroitOuvert))
+
+#[test]
+déclaration champ d'application TestPaiementDirectAAHR344_31ZéroMoisImpayé:
+  cas champ d'application PaiementDirectAAHR344_31
+
+champ d'application TestPaiementDirectAAHR344_31ZéroMoisImpayé:
+  # Cas d'essai synthétique (Article R344-31) : Aucun impayé : droit fermé.
+  définition cas.date_d_application égal à |2004-10-26|
+  définition cas.nombre_de_mois_consécutifs_impayés égal à Présent contenu 0
+  définition cas.réclamation_du_paiement_direct égal à PasEncoreRéclamé
+  assertion (cas.date_d_effet_du_paiement_direct = (Absent))
+  assertion (cas.droit_de_réclamer_le_paiement_direct = (DroitFermé))
+
+#[test]
+déclaration champ d'application TestPaiementDirectAAHR344_31NombreDeMoisInconnu:
+  cas champ d'application PaiementDirectAAHR344_31
+
+champ d'application TestPaiementDirectAAHR344_31NombreDeMoisInconnu:
+  # Cas d'essai synthétique (Article R344-31) : Donnée manquante : on ne peut pas trancher, à qualifier, jamais fermé par défaut.
+  définition cas.date_d_application égal à |2004-10-26|
+  définition cas.nombre_de_mois_consécutifs_impayés égal à Absent
+  définition cas.réclamation_du_paiement_direct égal à PasEncoreRéclamé
+  assertion (cas.date_d_effet_du_paiement_direct = (Absent))
+  assertion (cas.droit_de_réclamer_le_paiement_direct = (DroitÀQualifier))
+
+#[test]
+déclaration champ d'application TestPaiementDirectAAHR344_31RéclaméFinJanvier:
+  cas champ d'application PaiementDirectAAHR344_31
+
+champ d'application TestPaiementDirectAAHR344_31RéclaméFinJanvier:
+  # Cas d'essai synthétique (Article R344-31) : Réclamé le 31 janvier, effet le 1er février, premier jour du mois suivant.
+  définition cas.date_d_application égal à |2004-10-26|
+  définition cas.nombre_de_mois_consécutifs_impayés égal à Présent contenu 2
+  définition cas.réclamation_du_paiement_direct égal à RéclaméLe contenu |2026-01-31|
+  assertion (cas.date_d_effet_du_paiement_direct = (Présent contenu |2026-02-01|))
+  assertion (cas.droit_de_réclamer_le_paiement_direct = (DroitOuvert))
+
+#[test]
+déclaration champ d'application TestPaiementDirectAAHR344_31RéclaméLePremierDuMois:
+  cas champ d'application PaiementDirectAAHR344_31
+
+champ d'application TestPaiementDirectAAHR344_31RéclaméLePremierDuMois:
+  # Cas d'essai synthétique (Article R344-31) : Réclamé le 1er mars, effet le 1er avril et non le jour même.
+  définition cas.date_d_application égal à |2004-10-26|
+  définition cas.nombre_de_mois_consécutifs_impayés égal à Présent contenu 5
+  définition cas.réclamation_du_paiement_direct égal à RéclaméLe contenu |2026-03-01|
+  assertion (cas.date_d_effet_du_paiement_direct = (Présent contenu |2026-04-01|))
+  assertion (cas.droit_de_réclamer_le_paiement_direct = (DroitOuvert))
+
+#[test]
+déclaration champ d'application TestPaiementDirectAAHR344_31RéclaméEnDécembre:
+  cas champ d'application PaiementDirectAAHR344_31
+
+champ d'application TestPaiementDirectAAHR344_31RéclaméEnDécembre:
+  # Cas d'essai synthétique (Article R344-31) : Réclamé le 15 décembre 2026, effet le 1er janvier 2027.
+  définition cas.date_d_application égal à |2004-10-26|
+  définition cas.nombre_de_mois_consécutifs_impayés égal à Présent contenu 2
+  définition cas.réclamation_du_paiement_direct égal à RéclaméLe contenu |2026-12-15|
+  assertion (cas.date_d_effet_du_paiement_direct = (Présent contenu |2027-01-01|))
+  assertion (cas.droit_de_réclamer_le_paiement_direct = (DroitOuvert))
+
+#[test]
+déclaration champ d'application TestPaiementDirectAAHR344_31RéclaméUn29Février:
+  cas champ d'application PaiementDirectAAHR344_31
+
+champ d'application TestPaiementDirectAAHR344_31RéclaméUn29Février:
+  # Cas d'essai synthétique (Article R344-31) : Réclamé le 29 février 2024, effet le 1er mars 2024.
+  définition cas.date_d_application égal à |2004-10-26|
+  définition cas.nombre_de_mois_consécutifs_impayés égal à Présent contenu 4
+  définition cas.réclamation_du_paiement_direct égal à RéclaméLe contenu |2024-02-29|
+  assertion (cas.date_d_effet_du_paiement_direct = (Présent contenu |2024-03-01|))
+  assertion (cas.droit_de_réclamer_le_paiement_direct = (DroitOuvert))
+
+#[test]
+déclaration champ d'application TestPaiementDirectAAHR344_31RéclamationPrématurée:
+  cas champ d'application PaiementDirectAAHR344_31
+
+champ d'application TestPaiementDirectAAHR344_31RéclamationPrématurée:
+  # Cas d'essai synthétique (Article R344-31) : Réclamation après un seul mois : droit fermé, mais la date mécanique du mois suivant reste rendue séparément.
+  définition cas.date_d_application égal à |2004-10-26|
+  définition cas.nombre_de_mois_consécutifs_impayés égal à Présent contenu 1
+  définition cas.réclamation_du_paiement_direct égal à RéclaméLe contenu |2026-05-10|
+  assertion (cas.date_d_effet_du_paiement_direct = (Présent contenu |2026-06-01|))
+  assertion (cas.droit_de_réclamer_le_paiement_direct = (DroitFermé))
+
+#[test]
+déclaration champ d'application TestPaiementDirectAAHR344_31RéclaméMaisImpayéInconnu:
+  cas champ d'application PaiementDirectAAHR344_31
+
+champ d'application TestPaiementDirectAAHR344_31RéclaméMaisImpayéInconnu:
+  # Cas d'essai synthétique (Article R344-31) : Date d'effet calculable, droit à qualifier faute de nombre de mois.
+  définition cas.date_d_application égal à |2004-10-26|
+  définition cas.nombre_de_mois_consécutifs_impayés égal à Absent
+  définition cas.réclamation_du_paiement_direct égal à RéclaméLe contenu |2026-05-10|
+  assertion (cas.date_d_effet_du_paiement_direct = (Présent contenu |2026-06-01|))
+  assertion (cas.droit_de_réclamer_le_paiement_direct = (DroitÀQualifier))
+
+```
+
+Les tests suivants viennent d'un second agent, qui n'avait que le texte et l'interface.
+
+```catala
+#[test]
+déclaration champ d'application TestPaiementDirectAAHR344_31AveugleCasCourantTroisMoisImpayes:
+  cas champ d'application PaiementDirectAAHR344_31
+
+champ d'application TestPaiementDirectAAHR344_31AveugleCasCourantTroisMoisImpayes:
+  # Cas d'essai synthétique (Article R344-31) : Trois mois impayés, réclamation le 10 mai 2026 : le droit de réclamer est ouvert, le paiement direct court depuis le 1er juin 2026.
+  définition cas.date_d_application égal à |2004-10-26|
+  définition cas.nombre_de_mois_consécutifs_impayés égal à Présent contenu 3
+  définition cas.réclamation_du_paiement_direct égal à RéclaméLe contenu |2026-05-10|
+  assertion (cas.droit_de_réclamer_le_paiement_direct = (DroitOuvert))
+  assertion (cas.date_d_effet_du_paiement_direct = (Présent contenu |2026-06-01|))
+
+#[test]
+déclaration champ d'application TestPaiementDirectAAHR344_31AveugleDeuxMoisBorneIncluse:
+  cas champ d'application PaiementDirectAAHR344_31
+
+champ d'application TestPaiementDirectAAHR344_31AveugleDeuxMoisBorneIncluse:
+  # Cas d'essai synthétique (Article R344-31) : Deux mois consécutifs impayés : la borne est incluse, le droit est ouvert.
+  définition cas.date_d_application égal à |2004-10-26|
+  définition cas.nombre_de_mois_consécutifs_impayés égal à Présent contenu 2
+  définition cas.réclamation_du_paiement_direct égal à RéclaméLe contenu |2026-05-10|
+  assertion (cas.droit_de_réclamer_le_paiement_direct = (DroitOuvert))
+
+#[test]
+déclaration champ d'application TestPaiementDirectAAHR344_31AveugleUnMoisJusteAvantLaBorne:
+  cas champ d'application PaiementDirectAAHR344_31
+
+champ d'application TestPaiementDirectAAHR344_31AveugleUnMoisJusteAvantLaBorne:
+  # Cas d'essai synthétique (Article R344-31) : Un seul mois impayé : juste en dessous de deux mois, le droit est fermé.
+  définition cas.date_d_application égal à |2004-10-26|
+  définition cas.nombre_de_mois_consécutifs_impayés égal à Présent contenu 1
+  définition cas.réclamation_du_paiement_direct égal à PasEncoreRéclamé
+  assertion (cas.droit_de_réclamer_le_paiement_direct = (DroitFermé))
+
+#[test]
+déclaration champ d'application TestPaiementDirectAAHR344_31AveugleAucunMoisImpaye:
+  cas champ d'application PaiementDirectAAHR344_31
+
+champ d'application TestPaiementDirectAAHR344_31AveugleAucunMoisImpaye:
+  # Cas d'essai synthétique (Article R344-31) : Aucun mois impayé : le droit est fermé.
+  définition cas.date_d_application égal à |2004-10-26|
+  définition cas.nombre_de_mois_consécutifs_impayés égal à Présent contenu 0
+  définition cas.réclamation_du_paiement_direct égal à PasEncoreRéclamé
+  assertion (cas.droit_de_réclamer_le_paiement_direct = (DroitFermé))
+  assertion (cas.date_d_effet_du_paiement_direct = (Absent))
+
+#[test]
+déclaration champ d'application TestPaiementDirectAAHR344_31AveugleNombreDeMoisInconnu:
+  cas champ d'application PaiementDirectAAHR344_31
+
+champ d'application TestPaiementDirectAAHR344_31AveugleNombreDeMoisInconnu:
+  # Cas d'essai synthétique (Article R344-31) : Nombre de mois impayés non reçu : le droit n'est ni ouvert ni fermé, il est à qualifier.
+  définition cas.date_d_application égal à |2004-10-26|
+  définition cas.nombre_de_mois_consécutifs_impayés égal à Absent
+  définition cas.réclamation_du_paiement_direct égal à PasEncoreRéclamé
+  assertion (cas.droit_de_réclamer_le_paiement_direct = (DroitÀQualifier))
+  assertion (cas.date_d_effet_du_paiement_direct = (Absent))
+
+#[test]
+déclaration champ d'application TestPaiementDirectAAHR344_31AveugleDateFinDeMoisReclamation:
+  cas champ d'application PaiementDirectAAHR344_31
+
+champ d'application TestPaiementDirectAAHR344_31AveugleDateFinDeMoisReclamation:
+  # Cas d'essai synthétique (Article R344-31) : Réclamation le 30 juin 2026 : paiement direct à partir du 1er juillet 2026, mois suivant.
+  définition cas.date_d_application égal à |2004-10-26|
+  définition cas.nombre_de_mois_consécutifs_impayés égal à Présent contenu 2
+  définition cas.réclamation_du_paiement_direct égal à RéclaméLe contenu |2026-06-30|
+  assertion (cas.droit_de_réclamer_le_paiement_direct = (DroitOuvert))
+  assertion (cas.date_d_effet_du_paiement_direct = (Présent contenu |2026-07-01|))
+
+#[test]
+déclaration champ d'application TestPaiementDirectAAHR344_31AveugleDatePremierJourDuMois:
+  cas champ d'application PaiementDirectAAHR344_31
+
+champ d'application TestPaiementDirectAAHR344_31AveugleDatePremierJourDuMois:
+  # Cas d'essai synthétique (Article R344-31) : Réclamation le 1er juin 2026 : paiement direct à partir du 1er juillet 2026, c'est le mois suivant.
+  définition cas.date_d_application égal à |2004-10-26|
+  définition cas.nombre_de_mois_consécutifs_impayés égal à Présent contenu 2
+  définition cas.réclamation_du_paiement_direct égal à RéclaméLe contenu |2026-06-01|
+  assertion (cas.droit_de_réclamer_le_paiement_direct = (DroitOuvert))
+  assertion (cas.date_d_effet_du_paiement_direct = (Présent contenu |2026-07-01|))
+
+#[test]
+déclaration champ d'application TestPaiementDirectAAHR344_31AveugleDatePassageAnnee:
+  cas champ d'application PaiementDirectAAHR344_31
+
+champ d'application TestPaiementDirectAAHR344_31AveugleDatePassageAnnee:
+  # Cas d'essai synthétique (Article R344-31) : Réclamation le 15 décembre 2026 : paiement direct à partir du 1er janvier 2027.
+  définition cas.date_d_application égal à |2004-10-26|
+  définition cas.nombre_de_mois_consécutifs_impayés égal à Présent contenu 2
+  définition cas.réclamation_du_paiement_direct égal à RéclaméLe contenu |2026-12-15|
+  assertion (cas.droit_de_réclamer_le_paiement_direct = (DroitOuvert))
+  assertion (cas.date_d_effet_du_paiement_direct = (Présent contenu |2027-01-01|))
+
+#[test]
+déclaration champ d'application TestPaiementDirectAAHR344_31AveuglePasEncoreReclameDroitOuvert:
+  cas champ d'application PaiementDirectAAHR344_31
+
+champ d'application TestPaiementDirectAAHR344_31AveuglePasEncoreReclameDroitOuvert:
+  # Cas d'essai synthétique (Article R344-31) : Pas encore de réclamation mais deux mois impayés : le droit de réclamer est ouvert, aucune date d'effet.
+  définition cas.date_d_application égal à |2004-10-26|
+  définition cas.nombre_de_mois_consécutifs_impayés égal à Présent contenu 2
+  définition cas.réclamation_du_paiement_direct égal à PasEncoreRéclamé
+  assertion (cas.droit_de_réclamer_le_paiement_direct = (DroitOuvert))
+  assertion (cas.date_d_effet_du_paiement_direct = (Absent))
+
+#[test]
+déclaration champ d'application TestPaiementDirectAAHR344_31AveugleReclamationInconnue:
+  cas champ d'application PaiementDirectAAHR344_31
+
+champ d'application TestPaiementDirectAAHR344_31AveugleReclamationInconnue:
+  # Cas d'essai synthétique (Article R344-31) : Réclamation existante sans date reçue : aucune date d'effet calculable, le droit suit le nombre de mois.
+  définition cas.date_d_application égal à |2004-10-26|
+  définition cas.nombre_de_mois_consécutifs_impayés égal à Présent contenu 3
+  définition cas.réclamation_du_paiement_direct égal à RéclamationInconnue
+  assertion (cas.droit_de_réclamer_le_paiement_direct = (DroitOuvert))
+  assertion (cas.date_d_effet_du_paiement_direct = (Absent))
+
+```
