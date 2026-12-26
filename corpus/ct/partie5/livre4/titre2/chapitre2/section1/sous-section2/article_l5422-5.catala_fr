@@ -1,0 +1,190 @@
+#### Article L5422-5|LEGIARTI000006903827
+
+L'action en remboursement de l'allocation d'assurance indûment versée se prescrit par trois ans. En cas de fraude ou de fausse déclaration, elle se prescrit par dix ans. Ces délais courent à compter du jour de versement de ces sommes.
+
+Interface `PrescriptionRemboursementAllocationL5422_5@v1`. Version applicable à compter du 2008-05-01, sans date de fin connue.
+
+```catala
+déclaration énumération PrescriptionRemboursementL5422_5Délai:
+  -- PrescriptionRemboursementDélaiConnu contenu durée
+  -- PrescriptionRemboursementDélaiDonnéeManquante
+
+déclaration énumération PrescriptionRemboursementL5422_5DateLimite:
+  -- PrescriptionRemboursementDateLimiteConnue contenu date
+  -- PrescriptionRemboursementDateLimiteDonnéeManquante
+
+déclaration champ d'application PrescriptionRemboursementAllocationL5422_5:
+  entrée date_d_application contenu date
+  entrée date_de_versement contenu date
+  entrée appréciation_fraude_ou_fausse_déclaration contenu optionnel de booléen
+  résultat délai_de_prescription contenu PrescriptionRemboursementL5422_5Délai
+  résultat date_limite_de_l_action contenu PrescriptionRemboursementL5422_5DateLimite
+
+champ d'application PrescriptionRemboursementAllocationL5422_5:
+  # Article L5422-5, LEGIARTI000006903827 : début de validité de la version.
+  assertion date_d_application >= |2008-05-01|
+
+  # Article L5422-5, A1, A2 : Trois ans, dix ans en cas de fraude ou de fausse déclaration, donnée manquante si la qualification est absente.
+  définition délai_de_prescription égal à
+    si appréciation_fraude_ou_fausse_déclaration = Présent contenu vrai alors PrescriptionRemboursementDélaiConnu contenu 10 an
+    sinon si appréciation_fraude_ou_fausse_déclaration = Présent contenu faux alors PrescriptionRemboursementDélaiConnu contenu 3 an
+    sinon PrescriptionRemboursementDélaiDonnéeManquante
+
+  # Article L5422-5, A3 : Les délais courent à compter du jour de versement : date limite au quantième anniversaire, ramené au dernier jour du mois si absent.
+  définition date_limite_de_l_action égal à
+    si appréciation_fraude_ou_fausse_déclaration = Présent contenu vrai alors PrescriptionRemboursementDateLimiteConnue contenu (Date.ajout_arrondi_inférieur de date_de_versement, 10 an)
+    sinon si appréciation_fraude_ou_fausse_déclaration = Présent contenu faux alors PrescriptionRemboursementDateLimiteConnue contenu (Date.ajout_arrondi_inférieur de date_de_versement, 3 an)
+    sinon PrescriptionRemboursementDateLimiteDonnéeManquante
+```
+
+```catala
+#[test]
+déclaration champ d'application TestPrescriptionRemboursementAllocationL5422_5SansFraudeTroisAns:
+  cas champ d'application PrescriptionRemboursementAllocationL5422_5
+
+champ d'application TestPrescriptionRemboursementAllocationL5422_5SansFraudeTroisAns:
+  # Cas d'essai synthétique (Article L5422-5) : Prescription de trois ans à compter du versement.
+  définition cas.date_d_application égal à |2008-05-01|
+  définition cas.date_de_versement égal à |2026-03-15|
+  définition cas.appréciation_fraude_ou_fausse_déclaration égal à Présent contenu faux
+  assertion (cas.délai_de_prescription = (PrescriptionRemboursementDélaiConnu contenu 3 an))
+  assertion (cas.date_limite_de_l_action = (PrescriptionRemboursementDateLimiteConnue contenu |2029-03-15|))
+
+#[test]
+déclaration champ d'application TestPrescriptionRemboursementAllocationL5422_5FraudeDixAns:
+  cas champ d'application PrescriptionRemboursementAllocationL5422_5
+
+champ d'application TestPrescriptionRemboursementAllocationL5422_5FraudeDixAns:
+  # Cas d'essai synthétique (Article L5422-5) : Fraude ou fausse déclaration : dix ans.
+  définition cas.date_d_application égal à |2008-05-01|
+  définition cas.date_de_versement égal à |2026-03-15|
+  définition cas.appréciation_fraude_ou_fausse_déclaration égal à Présent contenu vrai
+  assertion (cas.délai_de_prescription = (PrescriptionRemboursementDélaiConnu contenu 10 an))
+  assertion (cas.date_limite_de_l_action = (PrescriptionRemboursementDateLimiteConnue contenu |2036-03-15|))
+
+#[test]
+déclaration champ d'application TestPrescriptionRemboursementAllocationL5422_5FraudeNonQualifiée:
+  cas champ d'application PrescriptionRemboursementAllocationL5422_5
+
+champ d'application TestPrescriptionRemboursementAllocationL5422_5FraudeNonQualifiée:
+  # Cas d'essai synthétique (Article L5422-5) : Appréciation absente : donnée manquante, jamais trois ans par défaut.
+  définition cas.date_d_application égal à |2008-05-01|
+  définition cas.date_de_versement égal à |2026-03-15|
+  définition cas.appréciation_fraude_ou_fausse_déclaration égal à Absent
+  assertion (cas.délai_de_prescription = (PrescriptionRemboursementDélaiDonnéeManquante))
+  assertion (cas.date_limite_de_l_action = (PrescriptionRemboursementDateLimiteDonnéeManquante))
+
+#[test]
+déclaration champ d'application TestPrescriptionRemboursementAllocationL5422_5Versement29FévrierSansFraude:
+  cas champ d'application PrescriptionRemboursementAllocationL5422_5
+
+champ d'application TestPrescriptionRemboursementAllocationL5422_5Versement29FévrierSansFraude:
+  # Cas d'essai synthétique (Article L5422-5) : Quantième absent trois ans après : ramené au 28 février.
+  définition cas.date_d_application égal à |2008-05-01|
+  définition cas.date_de_versement égal à |2024-02-29|
+  définition cas.appréciation_fraude_ou_fausse_déclaration égal à Présent contenu faux
+  assertion (cas.délai_de_prescription = (PrescriptionRemboursementDélaiConnu contenu 3 an))
+  assertion (cas.date_limite_de_l_action = (PrescriptionRemboursementDateLimiteConnue contenu |2027-02-28|))
+
+#[test]
+déclaration champ d'application TestPrescriptionRemboursementAllocationL5422_5Versement29FévrierFraude:
+  cas champ d'application PrescriptionRemboursementAllocationL5422_5
+
+champ d'application TestPrescriptionRemboursementAllocationL5422_5Versement29FévrierFraude:
+  # Cas d'essai synthétique (Article L5422-5) : Dix ans après un 29 février non bissextile : 28 février.
+  définition cas.date_d_application égal à |2008-05-01|
+  définition cas.date_de_versement égal à |2024-02-29|
+  définition cas.appréciation_fraude_ou_fausse_déclaration égal à Présent contenu vrai
+  assertion (cas.délai_de_prescription = (PrescriptionRemboursementDélaiConnu contenu 10 an))
+  assertion (cas.date_limite_de_l_action = (PrescriptionRemboursementDateLimiteConnue contenu |2034-02-28|))
+
+#[test]
+déclaration champ d'application TestPrescriptionRemboursementAllocationL5422_5VersementFinDAnnée:
+  cas champ d'application PrescriptionRemboursementAllocationL5422_5
+
+champ d'application TestPrescriptionRemboursementAllocationL5422_5VersementFinDAnnée:
+  # Cas d'essai synthétique (Article L5422-5) : 31 décembre plus trois ans : 31 décembre.
+  définition cas.date_d_application égal à |2008-05-01|
+  définition cas.date_de_versement égal à |2026-12-31|
+  définition cas.appréciation_fraude_ou_fausse_déclaration égal à Présent contenu faux
+  assertion (cas.délai_de_prescription = (PrescriptionRemboursementDélaiConnu contenu 3 an))
+  assertion (cas.date_limite_de_l_action = (PrescriptionRemboursementDateLimiteConnue contenu |2029-12-31|))
+
+#[test]
+déclaration champ d'application TestPrescriptionRemboursementAllocationL5422_5Versement31JanvierFraude:
+  cas champ d'application PrescriptionRemboursementAllocationL5422_5
+
+champ d'application TestPrescriptionRemboursementAllocationL5422_5Versement31JanvierFraude:
+  # Cas d'essai synthétique (Article L5422-5) : Quantième conservé sur dix ans.
+  définition cas.date_d_application égal à |2008-05-01|
+  définition cas.date_de_versement égal à |2026-01-31|
+  définition cas.appréciation_fraude_ou_fausse_déclaration égal à Présent contenu vrai
+  assertion (cas.délai_de_prescription = (PrescriptionRemboursementDélaiConnu contenu 10 an))
+  assertion (cas.date_limite_de_l_action = (PrescriptionRemboursementDateLimiteConnue contenu |2036-01-31|))
+
+```
+
+Les tests suivants viennent d'un second agent, qui n'avait que le texte et l'interface.
+
+```catala
+#[test]
+déclaration champ d'application TestPrescriptionRemboursementAllocationL5422_5AveugleRemboursementOrdinaire3Ans:
+  cas champ d'application PrescriptionRemboursementAllocationL5422_5
+
+champ d'application TestPrescriptionRemboursementAllocationL5422_5AveugleRemboursementOrdinaire3Ans:
+  # Cas d'essai synthétique (Article L5422-5) : Versement sans fraude : délai de trois ans à compter du versement, date limite trois ans plus tard.
+  définition cas.date_d_application égal à |2008-05-01|
+  définition cas.date_de_versement égal à |2020-05-10|
+  définition cas.appréciation_fraude_ou_fausse_déclaration égal à Présent contenu faux
+  assertion (cas.délai_de_prescription = (PrescriptionRemboursementDélaiConnu contenu 3 an))
+  assertion (cas.date_limite_de_l_action = (PrescriptionRemboursementDateLimiteConnue contenu |2023-05-10|))
+
+#[test]
+déclaration champ d'application TestPrescriptionRemboursementAllocationL5422_5AveugleFraude10Ans:
+  cas champ d'application PrescriptionRemboursementAllocationL5422_5
+
+champ d'application TestPrescriptionRemboursementAllocationL5422_5AveugleFraude10Ans:
+  # Cas d'essai synthétique (Article L5422-5) : Fraude ou fausse déclaration : délai de dix ans au lieu de trois.
+  définition cas.date_d_application égal à |2008-05-01|
+  définition cas.date_de_versement égal à |2015-03-01|
+  définition cas.appréciation_fraude_ou_fausse_déclaration égal à Présent contenu vrai
+  assertion (cas.délai_de_prescription = (PrescriptionRemboursementDélaiConnu contenu 10 an))
+  assertion (cas.date_limite_de_l_action = (PrescriptionRemboursementDateLimiteConnue contenu |2025-03-01|))
+
+#[test]
+déclaration champ d'application TestPrescriptionRemboursementAllocationL5422_5AveugleQualificationFraudeInconnue:
+  cas champ d'application PrescriptionRemboursementAllocationL5422_5
+
+champ d'application TestPrescriptionRemboursementAllocationL5422_5AveugleQualificationFraudeInconnue:
+  # Cas d'essai synthétique (Article L5422-5) : Fraude non qualifiée : ni le délai ni la date limite ne peuvent être fixés, aucun délai n'est affirmé.
+  définition cas.date_d_application égal à |2008-05-01|
+  définition cas.date_de_versement égal à |2015-03-01|
+  définition cas.appréciation_fraude_ou_fausse_déclaration égal à Absent
+  assertion (cas.délai_de_prescription = (PrescriptionRemboursementDélaiDonnéeManquante))
+  assertion (cas.date_limite_de_l_action = (PrescriptionRemboursementDateLimiteDonnéeManquante))
+
+#[test]
+déclaration champ d'application TestPrescriptionRemboursementAllocationL5422_5AveugleVersement29FevrierRameneFinDeMois:
+  cas champ d'application PrescriptionRemboursementAllocationL5422_5
+
+champ d'application TestPrescriptionRemboursementAllocationL5422_5AveugleVersement29FevrierRameneFinDeMois:
+  # Cas d'essai synthétique (Article L5422-5) : Versement le 29 février 2020, sans fraude : le quantième n'existe pas en 2023, la date limite tombe le dernier jour de février 2023 (règle civile du terme en années, hors texte).
+  définition cas.date_d_application égal à |2008-05-01|
+  définition cas.date_de_versement égal à |2020-02-29|
+  définition cas.appréciation_fraude_ou_fausse_déclaration égal à Présent contenu faux
+  assertion (cas.délai_de_prescription = (PrescriptionRemboursementDélaiConnu contenu 3 an))
+  assertion (cas.date_limite_de_l_action = (PrescriptionRemboursementDateLimiteConnue contenu |2023-02-28|))
+
+#[test]
+déclaration champ d'application TestPrescriptionRemboursementAllocationL5422_5AveugleFraudeVersementAncien:
+  cas champ d'application PrescriptionRemboursementAllocationL5422_5
+
+champ d'application TestPrescriptionRemboursementAllocationL5422_5AveugleFraudeVersementAncien:
+  # Cas d'essai synthétique (Article L5422-5) : Versement très ancien avec fraude : le délai dix ans court depuis le jour du versement.
+  définition cas.date_d_application égal à |2008-05-01|
+  définition cas.date_de_versement égal à |2000-01-01|
+  définition cas.appréciation_fraude_ou_fausse_déclaration égal à Présent contenu vrai
+  assertion (cas.délai_de_prescription = (PrescriptionRemboursementDélaiConnu contenu 10 an))
+  assertion (cas.date_limite_de_l_action = (PrescriptionRemboursementDateLimiteConnue contenu |2010-01-01|))
+
+```
