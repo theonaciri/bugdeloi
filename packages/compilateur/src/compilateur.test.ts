@@ -476,6 +476,17 @@ describe('règles fausses trouvées par la revue adverse du 26/12/2026', () => {
       (await juger1(t, { genre: 'interdiction', effet, destinataire: c("l'employeur") }, [], [{}])).etat,
     ).toBe('a_eprouver')
   })
+  test('un droit et l’obligation qui lui répond ne se contredisent pas, mais n’établissent pas la personne', async () => {
+    const t = "L'employeur verse une prime au salarié."
+    const r: Partial<Regle> = { genre: 'droit', effet: c('verse une prime'), destinataire: c('salarié') }
+    expect((await juger1(t, r, [], [{ genre: 'obligation', personne: c("L'employeur") }])).etat).toBe(
+      'a_eprouver',
+    )
+    expect(
+      (await juger1(t, { ...r, genre: 'faculte' }, [], [{ genre: 'obligation', personne: c("L'employeur") }]))
+        .etat,
+    ).toBe('contestee')
+  })
   test('un calcul que nul essai ne chiffre, ou inversé', async () => {
     const t = 'La somme due est égale au salaire augmenté de 50 euros.'
     const f = [fait('salaire', 'salaire', 'montant')]

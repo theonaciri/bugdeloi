@@ -106,14 +106,17 @@ export interface Resultat {
   confirme: ('valeur' | 'genre' | 'personne')[]
 }
 
-const PERMIS: Genre[] = ['faculte', 'droit']
-/** Deux genres qui disent l'inverse. « Statut » et « obligation » décrivent souvent la même phrase : ce n'est pas un désaccord. */
+/**
+ * Deux genres qui disent l'inverse. « Droit » et « obligation » décrivent souvent la même règle, vue de celui qui reçoit ou de
+ * celui qui doit ; « statut » et « obligation », la même phrase. Aucun des deux n'est un désaccord.
+ */
 const opposes = (a: Genre, b: Genre) =>
   a !== b &&
   (a === 'interdiction' ||
     b === 'interdiction' ||
-    (a === 'obligation' && PERMIS.includes(b)) ||
-    (b === 'obligation' && PERMIS.includes(a)))
+    (a === 'obligation' && b === 'faculte') ||
+    (b === 'obligation' && a === 'faculte'))
+const CORRELATIFS: Genre[] = ['droit', 'obligation']
 
 /** « Le salarié licencié » restreint la personne ; « le comité d'entreprise » la nomme seulement. */
 const ARTICLES = new Set(
@@ -187,7 +190,11 @@ export function confronter(p: Proposition, essais: Essai[], segments: Segment[])
         return rendre('contraire', cles, `effet lu comme « ${genre} », décrit comme « ${autre.genre} »`)
       confirme.push('genre')
     }
-    const personne = e.personne && place(e.personne) ? e.personne : null
+    // Un droit et l'obligation qui lui répond ne visent pas la même personne : rien à comparer, donc rien d'établi.
+    const memeFace = regles.every(
+      (r) => !genre || r.genre === genre || !(CORRELATIFS.includes(genre) && CORRELATIFS.includes(r.genre)),
+    )
+    const personne = memeFace && e.personne && place(e.personne) ? e.personne : null
     if (personne) {
       const vises = regles.map((r) => r.destinataire).filter((c) => c !== null)
       const ailleurs = vises.find((c) => c.s === personne.s && place(c) && score(c, personne) === 0)
