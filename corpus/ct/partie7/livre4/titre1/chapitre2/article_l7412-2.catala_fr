@@ -1,0 +1,400 @@
+#### Article L7412-2|LEGIARTI000006904758
+
+Conserve la qualité de travailleur à domicile celui qui, en même temps que le travail, fournit tout ou partie des matières premières, lorsque ces matières premières lui sont vendues par un donneur d'ouvrage qui acquiert ensuite l'objet fabriqué ou par un fournisseur indiqué par le donneur d'ouvrage et auquel le travailleur est tenu de s'adresser.
+
+Interface `TravailleurDomicileMatieresPremieres@v1`. Version applicable à compter du 2008-05-01, sans date de fin connue.
+
+```catala
+déclaration énumération TravailleurDomicileMatieresPremieresIssue:
+  -- QualiteConservee
+  -- HorsChamp
+  -- QualiteAQualifier
+
+déclaration champ d'application TravailleurDomicileMatieresPremieres:
+  entrée date_d_application contenu date
+  entrée fournit_tout_ou_partie_des_matieres_premieres_en_meme_temps_que_le_travail contenu optionnel de booléen
+  entrée matieres_vendues_par_donneur_d_ouvrage contenu optionnel de booléen
+  entrée donneur_d_ouvrage_acquiert_ensuite_l_objet_fabrique contenu optionnel de booléen
+  entrée matieres_vendues_par_un_fournisseur contenu optionnel de booléen
+  entrée fournisseur_indique_par_le_donneur_d_ouvrage contenu optionnel de booléen
+  entrée travailleur_tenu_de_s_adresser_a_ce_fournisseur contenu optionnel de booléen
+  résultat conservation_de_la_qualite_de_travailleur_a_domicile contenu TravailleurDomicileMatieresPremieresIssue
+  interne fournit_vrai contenu booléen
+  interne fournit_faux contenu booléen
+  interne branche_donneur_complete contenu booléen
+  interne branche_donneur_ecartee contenu booléen
+  interne branche_fournisseur_complete contenu booléen
+  interne branche_fournisseur_ecartee contenu booléen
+
+champ d'application TravailleurDomicileMatieresPremieres:
+  # Article L7412-2, LEGIARTI000006904758 : début de validité de la version.
+  assertion date_d_application >= |2008-05-01|
+
+  # Article L7412-2, A1 : La fourniture de tout ou partie des matières premières en même temps que le travail est le fait de base ; vrai et faux établis sont distingués d'un fait absent.
+  définition fournit_vrai égal à
+    selon fournit_tout_ou_partie_des_matieres_premieres_en_meme_temps_que_le_travail sous forme
+    -- Présent contenu v : v
+    -- Absent : faux
+
+  # Article L7412-2, A1 : Ne pas fournir les matières premières écarte le cas décrit par l'article.
+  définition fournit_faux égal à
+    selon fournit_tout_ou_partie_des_matieres_premieres_en_meme_temps_que_le_travail sous forme
+    -- Présent contenu v : non v
+    -- Absent : faux
+
+  # Article L7412-2, A1 : Première branche : matières vendues par un donneur d'ouvrage qui acquiert ensuite l'objet fabriqué ; les deux faits doivent être vrais.
+  définition branche_donneur_complete égal à
+    (selon matieres_vendues_par_donneur_d_ouvrage sous forme
+     -- Présent contenu v : v
+     -- Absent : faux)
+    et (selon donneur_d_ouvrage_acquiert_ensuite_l_objet_fabrique sous forme
+     -- Présent contenu v : v
+     -- Absent : faux)
+
+  # Article L7412-2, A1 : La première branche est écartée dès qu'un de ses deux faits est faux établi ; un fait absent ne l'écarte pas.
+  définition branche_donneur_ecartee égal à
+    (selon matieres_vendues_par_donneur_d_ouvrage sous forme
+     -- Présent contenu v : non v
+     -- Absent : faux)
+    ou (selon donneur_d_ouvrage_acquiert_ensuite_l_objet_fabrique sous forme
+     -- Présent contenu v : non v
+     -- Absent : faux)
+
+  # Article L7412-2, A1 : Seconde branche : matières vendues par un fournisseur indiqué par le donneur d'ouvrage et auquel le travailleur est tenu de s'adresser ; les trois faits doivent être vrais.
+  définition branche_fournisseur_complete égal à
+    (selon matieres_vendues_par_un_fournisseur sous forme
+     -- Présent contenu v : v
+     -- Absent : faux)
+    et (selon fournisseur_indique_par_le_donneur_d_ouvrage sous forme
+     -- Présent contenu v : v
+     -- Absent : faux)
+    et (selon travailleur_tenu_de_s_adresser_a_ce_fournisseur sous forme
+     -- Présent contenu v : v
+     -- Absent : faux)
+
+  # Article L7412-2, A1 : La seconde branche est écartée dès qu'un de ses trois faits est faux établi ; un fait absent ne l'écarte pas.
+  définition branche_fournisseur_ecartee égal à
+    (selon matieres_vendues_par_un_fournisseur sous forme
+     -- Présent contenu v : non v
+     -- Absent : faux)
+    ou (selon fournisseur_indique_par_le_donneur_d_ouvrage sous forme
+     -- Présent contenu v : non v
+     -- Absent : faux)
+    ou (selon travailleur_tenu_de_s_adresser_a_ce_fournisseur sous forme
+     -- Présent contenu v : non v
+     -- Absent : faux)
+
+  # Article L7412-2, A1 : Hors champ si la fourniture est fausse ou si les deux branches de vente sont écartées ; qualité conservée si la fourniture est vraie et une branche complète ; sinon un fait décisif manque et la qualité reste à qualifier.
+  définition conservation_de_la_qualite_de_travailleur_a_domicile égal à
+    si fournit_faux ou (branche_donneur_ecartee et branche_fournisseur_ecartee) alors HorsChamp
+    sinon si fournit_vrai et (branche_donneur_complete ou branche_fournisseur_complete) alors QualiteConservee
+    sinon QualiteAQualifier
+```
+
+```catala
+#[test]
+déclaration champ d'application TestTravailleurDomicileMatieresPremieresBrancheDonneurComplete:
+  cas champ d'application TravailleurDomicileMatieresPremieres
+
+champ d'application TestTravailleurDomicileMatieresPremieresBrancheDonneurComplete:
+  # Cas d'essai synthétique (Article L7412-2) : Fourniture vraie, vente par le donneur qui acquiert ensuite l'objet : qualité conservée.
+  définition cas.date_d_application égal à |2008-05-01|
+  définition cas.fournit_tout_ou_partie_des_matieres_premieres_en_meme_temps_que_le_travail égal à Présent contenu vrai
+  définition cas.matieres_vendues_par_donneur_d_ouvrage égal à Présent contenu vrai
+  définition cas.donneur_d_ouvrage_acquiert_ensuite_l_objet_fabrique égal à Présent contenu vrai
+  définition cas.matieres_vendues_par_un_fournisseur égal à Absent
+  définition cas.fournisseur_indique_par_le_donneur_d_ouvrage égal à Absent
+  définition cas.travailleur_tenu_de_s_adresser_a_ce_fournisseur égal à Absent
+  assertion (cas.conservation_de_la_qualite_de_travailleur_a_domicile = (QualiteConservee))
+
+#[test]
+déclaration champ d'application TestTravailleurDomicileMatieresPremieresBrancheFournisseurComplete:
+  cas champ d'application TravailleurDomicileMatieresPremieres
+
+champ d'application TestTravailleurDomicileMatieresPremieresBrancheFournisseurComplete:
+  # Cas d'essai synthétique (Article L7412-2) : Fourniture vraie, fournisseur indiqué et obligation de s'y adresser : qualité conservée.
+  définition cas.date_d_application égal à |2008-05-01|
+  définition cas.fournit_tout_ou_partie_des_matieres_premieres_en_meme_temps_que_le_travail égal à Présent contenu vrai
+  définition cas.matieres_vendues_par_donneur_d_ouvrage égal à Absent
+  définition cas.donneur_d_ouvrage_acquiert_ensuite_l_objet_fabrique égal à Absent
+  définition cas.matieres_vendues_par_un_fournisseur égal à Présent contenu vrai
+  définition cas.fournisseur_indique_par_le_donneur_d_ouvrage égal à Présent contenu vrai
+  définition cas.travailleur_tenu_de_s_adresser_a_ce_fournisseur égal à Présent contenu vrai
+  assertion (cas.conservation_de_la_qualite_de_travailleur_a_domicile = (QualiteConservee))
+
+#[test]
+déclaration champ d'application TestTravailleurDomicileMatieresPremieresPasDeFournitureMalgreBrancheComplete:
+  cas champ d'application TravailleurDomicileMatieresPremieres
+
+champ d'application TestTravailleurDomicileMatieresPremieresPasDeFournitureMalgreBrancheComplete:
+  # Cas d'essai synthétique (Article L7412-2) : Sans fourniture de matières, l'article ne s'applique pas même si le donneur vend et acquiert.
+  définition cas.date_d_application égal à |2008-05-01|
+  définition cas.fournit_tout_ou_partie_des_matieres_premieres_en_meme_temps_que_le_travail égal à Présent contenu faux
+  définition cas.matieres_vendues_par_donneur_d_ouvrage égal à Présent contenu vrai
+  définition cas.donneur_d_ouvrage_acquiert_ensuite_l_objet_fabrique égal à Présent contenu vrai
+  définition cas.matieres_vendues_par_un_fournisseur égal à Absent
+  définition cas.fournisseur_indique_par_le_donneur_d_ouvrage égal à Absent
+  définition cas.travailleur_tenu_de_s_adresser_a_ce_fournisseur égal à Absent
+  assertion (cas.conservation_de_la_qualite_de_travailleur_a_domicile = (HorsChamp))
+
+#[test]
+déclaration champ d'application TestTravailleurDomicileMatieresPremieresDonneurNAcquiertPasEtFournisseurEcarte:
+  cas champ d'application TravailleurDomicileMatieresPremieres
+
+champ d'application TestTravailleurDomicileMatieresPremieresDonneurNAcquiertPasEtFournisseurEcarte:
+  # Cas d'essai synthétique (Article L7412-2) : Le donneur vend mais n'acquiert pas l'objet, et aucun fournisseur : les deux branches sont écartées.
+  définition cas.date_d_application égal à |2008-05-01|
+  définition cas.fournit_tout_ou_partie_des_matieres_premieres_en_meme_temps_que_le_travail égal à Présent contenu vrai
+  définition cas.matieres_vendues_par_donneur_d_ouvrage égal à Présent contenu vrai
+  définition cas.donneur_d_ouvrage_acquiert_ensuite_l_objet_fabrique égal à Présent contenu faux
+  définition cas.matieres_vendues_par_un_fournisseur égal à Présent contenu faux
+  définition cas.fournisseur_indique_par_le_donneur_d_ouvrage égal à Absent
+  définition cas.travailleur_tenu_de_s_adresser_a_ce_fournisseur égal à Absent
+  assertion (cas.conservation_de_la_qualite_de_travailleur_a_domicile = (HorsChamp))
+
+#[test]
+déclaration champ d'application TestTravailleurDomicileMatieresPremieresFournitureInconnueBranchesEcartees:
+  cas champ d'application TravailleurDomicileMatieresPremieres
+
+champ d'application TestTravailleurDomicileMatieresPremieresFournitureInconnueBranchesEcartees:
+  # Cas d'essai synthétique (Article L7412-2) : Fourniture inconnue mais chaque branche écartée par un faux : hors champ certain.
+  définition cas.date_d_application égal à |2008-05-01|
+  définition cas.fournit_tout_ou_partie_des_matieres_premieres_en_meme_temps_que_le_travail égal à Absent
+  définition cas.matieres_vendues_par_donneur_d_ouvrage égal à Présent contenu faux
+  définition cas.donneur_d_ouvrage_acquiert_ensuite_l_objet_fabrique égal à Absent
+  définition cas.matieres_vendues_par_un_fournisseur égal à Absent
+  définition cas.fournisseur_indique_par_le_donneur_d_ouvrage égal à Présent contenu faux
+  définition cas.travailleur_tenu_de_s_adresser_a_ce_fournisseur égal à Absent
+  assertion (cas.conservation_de_la_qualite_de_travailleur_a_domicile = (HorsChamp))
+
+#[test]
+déclaration champ d'application TestTravailleurDomicileMatieresPremieresFournitureInconnueBrancheComplete:
+  cas champ d'application TravailleurDomicileMatieresPremieres
+
+champ d'application TestTravailleurDomicileMatieresPremieresFournitureInconnueBrancheComplete:
+  # Cas d'essai synthétique (Article L7412-2) : Branche donneur complète mais fourniture inconnue : on ne peut pas conclure.
+  définition cas.date_d_application égal à |2008-05-01|
+  définition cas.fournit_tout_ou_partie_des_matieres_premieres_en_meme_temps_que_le_travail égal à Absent
+  définition cas.matieres_vendues_par_donneur_d_ouvrage égal à Présent contenu vrai
+  définition cas.donneur_d_ouvrage_acquiert_ensuite_l_objet_fabrique égal à Présent contenu vrai
+  définition cas.matieres_vendues_par_un_fournisseur égal à Absent
+  définition cas.fournisseur_indique_par_le_donneur_d_ouvrage égal à Absent
+  définition cas.travailleur_tenu_de_s_adresser_a_ce_fournisseur égal à Absent
+  assertion (cas.conservation_de_la_qualite_de_travailleur_a_domicile = (QualiteAQualifier))
+
+#[test]
+déclaration champ d'application TestTravailleurDomicileMatieresPremieresAcquisitionInconnueAutreBrancheEcartee:
+  cas champ d'application TravailleurDomicileMatieresPremieres
+
+champ d'application TestTravailleurDomicileMatieresPremieresAcquisitionInconnueAutreBrancheEcartee:
+  # Cas d'essai synthétique (Article L7412-2) : Vente par le donneur vraie, acquisition inconnue, branche fournisseur écartée : donnée manquante, pas hors champ.
+  définition cas.date_d_application égal à |2008-05-01|
+  définition cas.fournit_tout_ou_partie_des_matieres_premieres_en_meme_temps_que_le_travail égal à Présent contenu vrai
+  définition cas.matieres_vendues_par_donneur_d_ouvrage égal à Présent contenu vrai
+  définition cas.donneur_d_ouvrage_acquiert_ensuite_l_objet_fabrique égal à Absent
+  définition cas.matieres_vendues_par_un_fournisseur égal à Présent contenu faux
+  définition cas.fournisseur_indique_par_le_donneur_d_ouvrage égal à Absent
+  définition cas.travailleur_tenu_de_s_adresser_a_ce_fournisseur égal à Absent
+  assertion (cas.conservation_de_la_qualite_de_travailleur_a_domicile = (QualiteAQualifier))
+
+#[test]
+déclaration champ d'application TestTravailleurDomicileMatieresPremieresObligationFournisseurInconnue:
+  cas champ d'application TravailleurDomicileMatieresPremieres
+
+champ d'application TestTravailleurDomicileMatieresPremieresObligationFournisseurInconnue:
+  # Cas d'essai synthétique (Article L7412-2) : Fournisseur indiqué et vendeur, mais obligation de s'y adresser inconnue et branche donneur écartée : à qualifier.
+  définition cas.date_d_application égal à |2008-05-01|
+  définition cas.fournit_tout_ou_partie_des_matieres_premieres_en_meme_temps_que_le_travail égal à Présent contenu vrai
+  définition cas.matieres_vendues_par_donneur_d_ouvrage égal à Présent contenu faux
+  définition cas.donneur_d_ouvrage_acquiert_ensuite_l_objet_fabrique égal à Absent
+  définition cas.matieres_vendues_par_un_fournisseur égal à Présent contenu vrai
+  définition cas.fournisseur_indique_par_le_donneur_d_ouvrage égal à Présent contenu vrai
+  définition cas.travailleur_tenu_de_s_adresser_a_ce_fournisseur égal à Absent
+  assertion (cas.conservation_de_la_qualite_de_travailleur_a_domicile = (QualiteAQualifier))
+
+#[test]
+déclaration champ d'application TestTravailleurDomicileMatieresPremieresUneBrancheCompleteAutreInconnue:
+  cas champ d'application TravailleurDomicileMatieresPremieres
+
+champ d'application TestTravailleurDomicileMatieresPremieresUneBrancheCompleteAutreInconnue:
+  # Cas d'essai synthétique (Article L7412-2) : Le texte demande A ou B : branche donneur complète, branche fournisseur inconnue, la condition est remplie.
+  définition cas.date_d_application égal à |2008-05-01|
+  définition cas.fournit_tout_ou_partie_des_matieres_premieres_en_meme_temps_que_le_travail égal à Présent contenu vrai
+  définition cas.matieres_vendues_par_donneur_d_ouvrage égal à Présent contenu vrai
+  définition cas.donneur_d_ouvrage_acquiert_ensuite_l_objet_fabrique égal à Présent contenu vrai
+  définition cas.matieres_vendues_par_un_fournisseur égal à Présent contenu vrai
+  définition cas.fournisseur_indique_par_le_donneur_d_ouvrage égal à Absent
+  définition cas.travailleur_tenu_de_s_adresser_a_ce_fournisseur égal à Absent
+  assertion (cas.conservation_de_la_qualite_de_travailleur_a_domicile = (QualiteConservee))
+
+#[test]
+déclaration champ d'application TestTravailleurDomicileMatieresPremieresTousFaitsDeBrancheInconnus:
+  cas champ d'application TravailleurDomicileMatieresPremieres
+
+champ d'application TestTravailleurDomicileMatieresPremieresTousFaitsDeBrancheInconnus:
+  # Cas d'essai synthétique (Article L7412-2) : Fourniture vraie mais aucun fait de vente reçu : à qualifier, jamais hors champ.
+  définition cas.date_d_application égal à |2008-05-01|
+  définition cas.fournit_tout_ou_partie_des_matieres_premieres_en_meme_temps_que_le_travail égal à Présent contenu vrai
+  définition cas.matieres_vendues_par_donneur_d_ouvrage égal à Absent
+  définition cas.donneur_d_ouvrage_acquiert_ensuite_l_objet_fabrique égal à Absent
+  définition cas.matieres_vendues_par_un_fournisseur égal à Absent
+  définition cas.fournisseur_indique_par_le_donneur_d_ouvrage égal à Absent
+  définition cas.travailleur_tenu_de_s_adresser_a_ce_fournisseur égal à Absent
+  assertion (cas.conservation_de_la_qualite_de_travailleur_a_domicile = (QualiteAQualifier))
+
+#[test]
+déclaration champ d'application TestTravailleurDomicileMatieresPremieresPasTenuDeSAdresserAuFournisseur:
+  cas champ d'application TravailleurDomicileMatieresPremieres
+
+champ d'application TestTravailleurDomicileMatieresPremieresPasTenuDeSAdresserAuFournisseur:
+  # Cas d'essai synthétique (Article L7412-2) : Fournisseur indiqué mais pas d'obligation de s'y adresser, et pas de vente par le donneur : hors champ.
+  définition cas.date_d_application égal à |2008-05-01|
+  définition cas.fournit_tout_ou_partie_des_matieres_premieres_en_meme_temps_que_le_travail égal à Présent contenu vrai
+  définition cas.matieres_vendues_par_donneur_d_ouvrage égal à Présent contenu faux
+  définition cas.donneur_d_ouvrage_acquiert_ensuite_l_objet_fabrique égal à Absent
+  définition cas.matieres_vendues_par_un_fournisseur égal à Présent contenu vrai
+  définition cas.fournisseur_indique_par_le_donneur_d_ouvrage égal à Présent contenu vrai
+  définition cas.travailleur_tenu_de_s_adresser_a_ce_fournisseur égal à Présent contenu faux
+  assertion (cas.conservation_de_la_qualite_de_travailleur_a_domicile = (HorsChamp))
+
+#[test]
+déclaration champ d'application TestTravailleurDomicileMatieresPremieresToutInconnu:
+  cas champ d'application TravailleurDomicileMatieresPremieres
+
+champ d'application TestTravailleurDomicileMatieresPremieresToutInconnu:
+  # Cas d'essai synthétique (Article L7412-2) : Aucun fait reçu : à qualifier.
+  définition cas.date_d_application égal à |2008-05-01|
+  définition cas.fournit_tout_ou_partie_des_matieres_premieres_en_meme_temps_que_le_travail égal à Absent
+  définition cas.matieres_vendues_par_donneur_d_ouvrage égal à Absent
+  définition cas.donneur_d_ouvrage_acquiert_ensuite_l_objet_fabrique égal à Absent
+  définition cas.matieres_vendues_par_un_fournisseur égal à Absent
+  définition cas.fournisseur_indique_par_le_donneur_d_ouvrage égal à Absent
+  définition cas.travailleur_tenu_de_s_adresser_a_ce_fournisseur égal à Absent
+  assertion (cas.conservation_de_la_qualite_de_travailleur_a_domicile = (QualiteAQualifier))
+
+```
+
+Les tests suivants viennent d'un second agent, qui n'avait que le texte et l'interface.
+
+```catala
+#[test]
+déclaration champ d'application TestTravailleurDomicileMatieresPremieresAveugleBrancheDonneurComplete:
+  cas champ d'application TravailleurDomicileMatieresPremieres
+
+champ d'application TestTravailleurDomicileMatieresPremieresAveugleBrancheDonneurComplete:
+  # Cas d'essai synthétique (Article L7412-2) : Fourniture en même temps que le travail, matières vendues par le donneur qui acquiert l'objet : branche complète, qualité conservée.
+  définition cas.date_d_application égal à |2008-05-01|
+  définition cas.fournit_tout_ou_partie_des_matieres_premieres_en_meme_temps_que_le_travail égal à Présent contenu vrai
+  définition cas.matieres_vendues_par_donneur_d_ouvrage égal à Présent contenu vrai
+  définition cas.donneur_d_ouvrage_acquiert_ensuite_l_objet_fabrique égal à Présent contenu vrai
+  définition cas.matieres_vendues_par_un_fournisseur égal à Présent contenu faux
+  définition cas.fournisseur_indique_par_le_donneur_d_ouvrage égal à Présent contenu faux
+  définition cas.travailleur_tenu_de_s_adresser_a_ce_fournisseur égal à Présent contenu faux
+  assertion (cas.conservation_de_la_qualite_de_travailleur_a_domicile = (QualiteConservee))
+
+#[test]
+déclaration champ d'application TestTravailleurDomicileMatieresPremieresAveugleBrancheDonneurSansAcquisition:
+  cas champ d'application TravailleurDomicileMatieresPremieres
+
+champ d'application TestTravailleurDomicileMatieresPremieresAveugleBrancheDonneurSansAcquisition:
+  # Cas d'essai synthétique (Article L7412-2) : Matières vendues par le donneur mais il n'acquiert pas l'objet, et aucune vente par fournisseur : aucune branche complète, hors champ.
+  définition cas.date_d_application égal à |2008-05-01|
+  définition cas.fournit_tout_ou_partie_des_matieres_premieres_en_meme_temps_que_le_travail égal à Présent contenu vrai
+  définition cas.matieres_vendues_par_donneur_d_ouvrage égal à Présent contenu vrai
+  définition cas.donneur_d_ouvrage_acquiert_ensuite_l_objet_fabrique égal à Présent contenu faux
+  définition cas.matieres_vendues_par_un_fournisseur égal à Présent contenu faux
+  définition cas.fournisseur_indique_par_le_donneur_d_ouvrage égal à Présent contenu faux
+  définition cas.travailleur_tenu_de_s_adresser_a_ce_fournisseur égal à Présent contenu faux
+  assertion (cas.conservation_de_la_qualite_de_travailleur_a_domicile = (HorsChamp))
+
+#[test]
+déclaration champ d'application TestTravailleurDomicileMatieresPremieresAveugleBrancheFournisseurComplete:
+  cas champ d'application TravailleurDomicileMatieresPremieres
+
+champ d'application TestTravailleurDomicileMatieresPremieresAveugleBrancheFournisseurComplete:
+  # Cas d'essai synthétique (Article L7412-2) : Matières vendues par un fournisseur indiqué par le donneur, auquel le travailleur est tenu de s'adresser : branche 2 complète, qualité conservée.
+  définition cas.date_d_application égal à |2008-05-01|
+  définition cas.fournit_tout_ou_partie_des_matieres_premieres_en_meme_temps_que_le_travail égal à Présent contenu vrai
+  définition cas.matieres_vendues_par_donneur_d_ouvrage égal à Présent contenu faux
+  définition cas.donneur_d_ouvrage_acquiert_ensuite_l_objet_fabrique égal à Présent contenu faux
+  définition cas.matieres_vendues_par_un_fournisseur égal à Présent contenu vrai
+  définition cas.fournisseur_indique_par_le_donneur_d_ouvrage égal à Présent contenu vrai
+  définition cas.travailleur_tenu_de_s_adresser_a_ce_fournisseur égal à Présent contenu vrai
+  assertion (cas.conservation_de_la_qualite_de_travailleur_a_domicile = (QualiteConservee))
+
+#[test]
+déclaration champ d'application TestTravailleurDomicileMatieresPremieresAveugleFournisseurNonTenu:
+  cas champ d'application TravailleurDomicileMatieresPremieres
+
+champ d'application TestTravailleurDomicileMatieresPremieresAveugleFournisseurNonTenu:
+  # Cas d'essai synthétique (Article L7412-2) : Fournisseur indiqué mais le travailleur n'est pas tenu de s'adresser à lui : la branche 2 échoue, hors champ.
+  définition cas.date_d_application égal à |2008-05-01|
+  définition cas.fournit_tout_ou_partie_des_matieres_premieres_en_meme_temps_que_le_travail égal à Présent contenu vrai
+  définition cas.matieres_vendues_par_donneur_d_ouvrage égal à Présent contenu faux
+  définition cas.donneur_d_ouvrage_acquiert_ensuite_l_objet_fabrique égal à Présent contenu faux
+  définition cas.matieres_vendues_par_un_fournisseur égal à Présent contenu vrai
+  définition cas.fournisseur_indique_par_le_donneur_d_ouvrage égal à Présent contenu vrai
+  définition cas.travailleur_tenu_de_s_adresser_a_ce_fournisseur égal à Présent contenu faux
+  assertion (cas.conservation_de_la_qualite_de_travailleur_a_domicile = (HorsChamp))
+
+#[test]
+déclaration champ d'application TestTravailleurDomicileMatieresPremieresAveuglePasDeFournitureDeMatieres:
+  cas champ d'application TravailleurDomicileMatieresPremieres
+
+champ d'application TestTravailleurDomicileMatieresPremieresAveuglePasDeFournitureDeMatieres:
+  # Cas d'essai synthétique (Article L7412-2) : La personne ne fournit aucune matière première : l'article ne conserve pas la qualité, même si les branches de vente sont réunies.
+  définition cas.date_d_application égal à |2008-05-01|
+  définition cas.fournit_tout_ou_partie_des_matieres_premieres_en_meme_temps_que_le_travail égal à Présent contenu faux
+  définition cas.matieres_vendues_par_donneur_d_ouvrage égal à Présent contenu vrai
+  définition cas.donneur_d_ouvrage_acquiert_ensuite_l_objet_fabrique égal à Présent contenu vrai
+  définition cas.matieres_vendues_par_un_fournisseur égal à Présent contenu faux
+  définition cas.fournisseur_indique_par_le_donneur_d_ouvrage égal à Présent contenu faux
+  définition cas.travailleur_tenu_de_s_adresser_a_ce_fournisseur égal à Présent contenu faux
+  assertion (cas.conservation_de_la_qualite_de_travailleur_a_domicile = (HorsChamp))
+
+#[test]
+déclaration champ d'application TestTravailleurDomicileMatieresPremieresAveugleFournitureInconnueBrancheComplete:
+  cas champ d'application TravailleurDomicileMatieresPremieres
+
+champ d'application TestTravailleurDomicileMatieresPremieresAveugleFournitureInconnueBrancheComplete:
+  # Cas d'essai synthétique (Article L7412-2) : Fourniture non reçue mais branche 1 complète : la qualité ne peut pas encore être tranchée.
+  définition cas.date_d_application égal à |2008-05-01|
+  définition cas.fournit_tout_ou_partie_des_matieres_premieres_en_meme_temps_que_le_travail égal à Absent
+  définition cas.matieres_vendues_par_donneur_d_ouvrage égal à Présent contenu vrai
+  définition cas.donneur_d_ouvrage_acquiert_ensuite_l_objet_fabrique égal à Présent contenu vrai
+  définition cas.matieres_vendues_par_un_fournisseur égal à Présent contenu faux
+  définition cas.fournisseur_indique_par_le_donneur_d_ouvrage égal à Présent contenu faux
+  définition cas.travailleur_tenu_de_s_adresser_a_ce_fournisseur égal à Présent contenu faux
+  assertion (cas.conservation_de_la_qualite_de_travailleur_a_domicile = (QualiteAQualifier))
+
+#[test]
+déclaration champ d'application TestTravailleurDomicileMatieresPremieresAveugleFournitureInconnueBranchesEcartees:
+  cas champ d'application TravailleurDomicileMatieresPremieres
+
+champ d'application TestTravailleurDomicileMatieresPremieresAveugleFournitureInconnueBranchesEcartees:
+  # Cas d'essai synthétique (Article L7412-2) : Fourniture non reçue mais les deux branches sont écartées par un fait faux : hors champ, sans attendre la fourniture.
+  définition cas.date_d_application égal à |2008-05-01|
+  définition cas.fournit_tout_ou_partie_des_matieres_premieres_en_meme_temps_que_le_travail égal à Absent
+  définition cas.matieres_vendues_par_donneur_d_ouvrage égal à Présent contenu faux
+  définition cas.donneur_d_ouvrage_acquiert_ensuite_l_objet_fabrique égal à Présent contenu faux
+  définition cas.matieres_vendues_par_un_fournisseur égal à Présent contenu faux
+  définition cas.fournisseur_indique_par_le_donneur_d_ouvrage égal à Présent contenu faux
+  définition cas.travailleur_tenu_de_s_adresser_a_ce_fournisseur égal à Présent contenu faux
+  assertion (cas.conservation_de_la_qualite_de_travailleur_a_domicile = (HorsChamp))
+
+#[test]
+déclaration champ d'application TestTravailleurDomicileMatieresPremieresAveugleBranche1InconnueBranche2Ecartee:
+  cas champ d'application TravailleurDomicileMatieresPremieres
+
+champ d'application TestTravailleurDomicileMatieresPremieresAveugleBranche1InconnueBranche2Ecartee:
+  # Cas d'essai synthétique (Article L7412-2) : Fourniture vraie, une branche écartée mais un fait de la branche 1 inconnu : la branche 1 peut encore être complète, donc à qualifier.
+  définition cas.date_d_application égal à |2008-05-01|
+  définition cas.fournit_tout_ou_partie_des_matieres_premieres_en_meme_temps_que_le_travail égal à Présent contenu vrai
+  définition cas.matieres_vendues_par_donneur_d_ouvrage égal à Présent contenu vrai
+  définition cas.donneur_d_ouvrage_acquiert_ensuite_l_objet_fabrique égal à Absent
+  définition cas.matieres_vendues_par_un_fournisseur égal à Présent contenu faux
+  définition cas.fournisseur_indique_par_le_donneur_d_ouvrage égal à Présent contenu faux
+  définition cas.travailleur_tenu_de_s_adresser_a_ce_fournisseur égal à Présent contenu faux
+  assertion (cas.conservation_de_la_qualite_de_travailleur_a_domicile = (QualiteAQualifier))
+
+```
