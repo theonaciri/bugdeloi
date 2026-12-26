@@ -53,6 +53,7 @@ import {
   testsPerdus,
   testsPublies,
 } from '@bugdeloi/core/traduction'
+import { type ReasoningLevel, reasoningLevel } from '@bugdeloi/core/work-profile'
 import {
   type Db,
   DESK_FAMILIES,
@@ -63,6 +64,7 @@ import {
   legalLink,
   legalText,
   type WORK_STEPS,
+  type WorkTelemetry,
   workError,
   workSubmission,
 } from '@bugdeloi/db'
@@ -86,7 +88,7 @@ import {
   type SQL,
   sql,
 } from 'drizzle-orm'
-import { jugerConsigne, peutCritiquer } from '#lib/model-stats.ts'
+import { jugerConsigne } from '#lib/model-stats.ts'
 import { exclusionsNonRelues } from './analyses.ts'
 import { articlesLies, ciblesDe, texteLies } from './articles-lies.ts'
 import {
@@ -123,6 +125,7 @@ import {
   traductionPubliee,
 } from './travail-traduction.ts'
 import { CLASSE_CALCULABLE, CLASSES_SANS_CALCUL, texteClassement, texteTri } from './travail-tri.ts'
+import { critiqueProfil, explorer, type RoutingStage, recommander } from './work-routing.ts'
 
 const readWrite = { accessMode: 'read write' } as const
 const now = sql`statement_timestamp()`
@@ -144,6 +147,7 @@ export interface Identite {
   pseudo: string
   famille: Famille
   modele: string
+  raisonnement?: ReasoningLevel
   session: string
   /** Travail demandé par l'agent. Vide : le guichet choisit et passe à l'autre s'il n'y a plus rien. */
   role?: Role | 'proposer'
@@ -183,6 +187,7 @@ export function lireIdentite(args: Record<string, unknown>): Identite {
     pseudo: PSEUDO.test(pseudo) ? pseudo.toLowerCase() : 'anonymous',
     famille: connue === 'local-autre' ? (DESK_FAMILIES.find((f) => f === declaree) ?? 'local-autre') : connue,
     modele: modele || 'inconnu',
+    raisonnement: reasoningLevel(args.raisonnement),
     session: SESSION.test(session) ? session : randomUUID(),
     ...(['classer', 'tri'].includes(texte(args.role).toLowerCase())
       ? { role: 'analyst' as const, tri: true }
@@ -517,6 +522,7 @@ function lireCritiques(formulaire: unknown): string[] | null {
 export type Remise =
   | { etat: 'tache'; bail: string; session: string; id: string; texte: string }
   | { etat: 'relais'; session: string }
+  | { etat: 'profil_incompatible'; session: string }
   | { etat: 'vide'; session: string }
 
 async function lectures(tx: Tx, taskId: string, sha256: string) {
@@ -1030,7 +1036,7 @@ export async function prendreTravail(database: Db, identite: Identite): Promise<
   await examinerAuBesoin(database)
   // Ses validations passées décident s'il critique ; un relevé indisponible laisse la règle par défaut.
   const releve = await workStats(database).catch(() => null)
-  const critique = accesCritique(peutCritiquer(releve?.rows ?? [], identite.modele), identite)
+  const critique = accesCritique(critiqueProfil(releve?.performance ?? [], identite), identite)
   const { session, pseudo, famille, modele, role } = identite
   // Premier appel du processus : lecture de tout le corpus, à faire avant d'ouvrir la transaction.
   nomPris('')
@@ -1050,6 +1056,7 @@ export async function prendreTravail(database: Db, identite: Identite): Promise<
     const context: DeskLeaseContext = {
       session,
       model: modele,
+      reasoning: reasoningLevel(identite.raisonnement),
       directives: [],
       refusals: 0,
       tri: identite.tri === true,
@@ -1068,6 +1075,17 @@ export async function prendreTravail(database: Db, identite: Identite): Promise<
       )
       .limit(1)
       .for('update')
+    // Une session qui tient un bail ne change pas de profil à la suite d'un nouvel appel.
+    if (
+      tenue?.leaseContext &&
+      (tenue.leaseFamily !== famille ||
+        tenue.leaseHandle !== pseudo ||
+        tenue.leaseContext.model !== modele ||
+        reasoningLevel(tenue.leaseContext.reasoning) !== reasoningLevel(identite.raisonnement) ||
+        (identite.role !== undefined && tenue.leaseContext.role !== identite.role) ||
+        (identite.tri === true && !classementDuBail(tenue.leaseContext)))
+    )
+      return { etat: 'profil_incompatible', session }
     let depassee: Suite | null = null
     if (tenue?.role === 'translate') {
       const [traduite] = await tx
@@ -1090,17 +1108,50 @@ export async function prendreTravail(database: Db, identite: Identite): Promise<
         .set({ leaseDigest: sha256Hex(bail) })
         .where(eq(deskTask.id, tenue.id))
       const source = await lireArticle(tx, tenue.payload.node)
-      return remettre(tx, tenue.role, tenue.id, bail, session, source, tenue.leaseContext ?? context)
+      return remiseAvecMotif(tx, tenue.role, tenue.id, bail, session, source, tenue.leaseContext ?? context)
     }
 
-    for (const travail of ordreDesRoles(identite)) {
+    const ordre = ordreDesRoles(identite)
+    type Plan = { travail: Role; stage?: RoutingStage; priorite?: boolean; motif?: string }
+    const plans: Plan[] = []
+    // Le rôle demandé reste maître. Un profil inconnu ou une session d'exploration conserve le chemin historique.
+    const choix =
+      !identite.role && !identite.tri && !explorer(session)
+        ? recommander(releve?.routing ?? [], identite)
+        : []
+    if (choix.length) {
+      for (const travail of ordre)
+        plans.push({
+          travail,
+          priorite: true,
+          motif: 'Suite ancienne : la terminer avant d’entamer d’autres travaux.',
+        })
+      for (const r of choix) {
+        const travail = (
+          ['redaction', 'correction', 'relecture'].includes(r.group) ? 'analyst' : 'translate'
+        ) as Role
+        plans.push({
+          travail,
+          stage: r.group,
+          motif: `Préférence statistique (${r.group}) : ${r.kept}/${r.judged} premiers textes jugés conservés ; avantage observé dans cette catégorie et ce profil.`,
+        })
+      }
+    }
+    // Si les tâches recommandées ne sont pas compatibles/disponibles, aucune réservation n'est perdue :
+    // on passe aux autres tâches, sous les règles habituelles.
+    plans.push(...ordre.map((travail) => ({ travail })))
+    for (const { travail, stage, priorite, motif } of plans) {
       for (;;) {
+        const reserve = { ...context, ...(motif ? { recommendation: motif } : {}) }
         const claim = await claimOneInTx(tx, {
           handle: pseudo,
           role: travail,
           family: famille,
-          context,
+          context: reserve,
           critique,
+          stage,
+          urgentOnly: priorite,
+          staleOnly: priorite,
         })
         if (!claim) break
         const { id, node } = claim.task
@@ -1115,16 +1166,25 @@ export async function prendreTravail(database: Db, identite: Identite): Promise<
         const choisies = await consignesPour(tx, travail, id, source.text)
         const contrat = travail === 'translate' ? contratDe(node)?.empreinte : undefined
         const avec = {
-          ...context,
+          ...reserve,
           directives: choisies.map((c) => c.id),
           ...(contrat ? { contrat } : {}),
         }
         await tx.update(deskTask).set({ leaseContext: avec }).where(eq(deskTask.id, id))
-        return remettre(tx, travail, id, claim.lease, session, source, avec)
+        return remiseAvecMotif(tx, travail, id, claim.lease, session, source, avec)
       }
     }
     return { etat: 'vide', session }
   }, readWrite)
+}
+
+/** Le motif appartient au bail : une réponse perdue reprend le même profil et la même attribution. */
+async function remiseAvecMotif(...args: Parameters<typeof remettre>): Promise<Remise> {
+  const remise = await remettre(...args)
+  const context = args[6]
+  return remise.etat === 'tache' && context.recommendation
+    ? { ...remise, texte: `${context.recommendation}\n\n${remise.texte}` }
+    : remise
 }
 
 /** Texte complet de la tâche à l'étape où elle en est : classement, rédaction, critique ou correction. */
@@ -1355,6 +1415,7 @@ function identiteDuBail(row: Ligne): Identite {
     pseudo: row.leaseHandle ?? 'anonymous',
     famille: row.leaseFamily ?? 'local-autre',
     modele: row.leaseContext?.model ?? 'inconnu',
+    raisonnement: reasoningLevel(row.leaseContext?.reasoning),
     session: row.leaseContext?.session ?? randomUUID(),
     ...(row.leaseContext?.role ? { role: row.leaseContext.role } : {}),
     ...(row.role === 'analyst' && row.leaseContext && classementDuBail(row.leaseContext)
@@ -1416,8 +1477,20 @@ async function ouvrirDepot(
       .where(eq(workSubmission.leaseDigest, sha256Hex(bail)))
       .limit(1)
     if (!fait) return { etat: 'bail_clos' }
-    const { handle, family, model, session } = fait
-    return { etat: 'deja_accepte', identite: { pseudo: handle, famille: family, modele: model, session } }
+    const { handle, family, model, session, step, reviewerFamily, reviewerModel, telemetry } = fait
+    const approuve = step === 'approbation'
+    return {
+      etat: 'deja_accepte',
+      identite: {
+        pseudo: telemetry?.actorHandle ?? (handle.startsWith(ORIGINE_API) ? 'anonymous' : handle),
+        famille: approuve ? (reviewerFamily ?? family) : family,
+        modele: approuve ? (reviewerModel ?? model) : model,
+        raisonnement: reasoningLevel(telemetry?.reasoning),
+        session,
+        ...(telemetry?.requestedRole ? { role: telemetry.requestedRole } : {}),
+        ...(telemetry?.requestedTri ? { tri: true } : {}),
+      },
+    }
   }
   const identite = identiteDuBail(row)
   const source = await lireArticle(tx, row.payload.node)
@@ -1481,7 +1554,27 @@ async function refuser(
 
 type Etape = (typeof WORK_STEPS)[number]
 type Contenu = { step: Etape; form: unknown; path: string; content: string; divergences?: string[] }
-const depotDe = (row: Ligne, identite: Identite, source: ArticleSource, bail: string, contenu: Contenu) => ({
+function telemetrie(row: Ligne, identite: Identite, costMicros?: number): WorkTelemetry {
+  return {
+    reasoning: reasoningLevel(identite.raisonnement),
+    actorHandle: identite.pseudo,
+    ...(costMicros !== undefined ? { costMicros } : {}),
+    ...(row.leaseContext?.contrat ? { contract: row.leaseContext.contrat } : {}),
+    ...(row.payload.retraduction?.depuis ? { cycle: row.payload.retraduction.depuis } : {}),
+    ...(row.role === 'translate' && row.payload.retraduction ? { rework: true } : {}),
+    ...(identite.role && identite.role !== 'proposer' ? { requestedRole: identite.role } : {}),
+    ...(identite.tri ? { requestedTri: true, classified: true } : {}),
+  }
+}
+
+const depotDe = (
+  row: Ligne,
+  identite: Identite,
+  source: ArticleSource,
+  bail: string,
+  contenu: Contenu,
+  costMicros?: number,
+) => ({
   ...contenu,
   taskId: row.id,
   role: row.role,
@@ -1496,6 +1589,7 @@ const depotDe = (row: Ligne, identite: Identite, source: ArticleSource, bail: st
   refusals: row.leaseContext?.refusals ?? 0,
   startedAt: row.leaseStartedAt ?? new Date(),
   leaseDigest: sha256Hex(bail),
+  telemetry: telemetrie(row, identite, costMicros),
 })
 type Relecteur = { reviewerFamily?: Famille | null; reviewerModel?: string | null }
 type NouveauDepot = Omit<ReturnType<typeof depotDe>, 'step'> & {
@@ -1553,16 +1647,22 @@ async function retenir(tx: Tx, row: Ligne, identite: Identite, depot: NouveauDep
   return { etat: 'accepte', suite: 'retenue', identite }
 }
 
-export async function deposerTravail(database: Db, bail: string, formulaire: unknown): Promise<Verdict> {
-  if (bail.startsWith('prop-')) return terminerProposition(database, bail, formulaire, REFUS_MAX)
+export async function deposerTravail(
+  database: Db,
+  bail: string,
+  formulaire: unknown,
+  costMicros?: number,
+): Promise<Verdict> {
+  if (bail.startsWith('prop-'))
+    return terminerProposition(database, bail, formulaire, REFUS_MAX, undefined, costMicros)
   nomPris('')
   const [tache] = await database
     .select({ role: deskTask.role })
     .from(deskTask)
     .where(eq(deskTask.leaseDigest, sha256Hex(bail)))
   return tache?.role === 'translate'
-    ? deposerTraduction(database, bail, formulaire)
-    : deposerAnalyse(database, bail, formulaire)
+    ? deposerTraduction(database, bail, formulaire, costMicros)
+    : deposerAnalyse(database, bail, formulaire, costMicros)
 }
 
 /** Classement demandé explicitement. Sans rien à calculer, un critique le contrôle ; sinon un autre agent rédige. */
@@ -1573,6 +1673,7 @@ async function deposerTri(
   source: ArticleSource,
   bail: string,
   formulaire: unknown,
+  costMicros?: number,
 ): Promise<Verdict> {
   const { segments, mesures, confirmations, effets } = lireFormulaire(formulaire)
   const form = lireFormulaire({ segments, mesures, confirmations, effets })
@@ -1609,14 +1710,25 @@ async function deposerTri(
       provenance: `Classement par formulaire au guichet BugDeLoi : ${identite.modele} (famille ${identite.famille}). Contrôles mécaniques passés ; relecture indépendante en attente.`,
     })
     const contenu = { step: 'lecture' as const, form, path, content, divergences: [] }
-    return soumettreAuCritique(tx, row, identite, depotDe(row, identite, source, bail, contenu), 0)
+    return soumettreAuCritique(
+      tx,
+      row,
+      identite,
+      depotDe(row, identite, source, bail, contenu, costMicros),
+      0,
+    )
   }
   const contenu = { step: 'tri' as const, form, path: '', content: '', divergences: [] }
-  await attendre(tx, depotDe(row, identite, source, bail, contenu), PRIORITE.redaction)
+  await attendre(tx, depotDe(row, identite, source, bail, contenu, costMicros), PRIORITE.redaction)
   return { etat: 'accepte', suite: 'redaction', identite }
 }
 
-async function deposerAnalyse(database: Db, bail: string, formulaire: unknown): Promise<Verdict> {
+async function deposerAnalyse(
+  database: Db,
+  bail: string,
+  formulaire: unknown,
+  costMicros?: number,
+): Promise<Verdict> {
   return database.transaction(async (tx) => {
     const ouvert = await ouvrirDepot(tx, bail)
     if ('etat' in ouvert) return ouvert
@@ -1702,6 +1814,7 @@ async function deposerAnalyse(database: Db, bail: string, formulaire: unknown): 
         refusals: row.leaseContext?.refusals ?? 0,
         session: identite.session,
         leaseDigest: sha256Hex(bail),
+        telemetry: telemetrie(row, identite, costMicros),
       })
     }
     const segments = decouper(source.html)
@@ -1712,7 +1825,7 @@ async function deposerAnalyse(database: Db, bail: string, formulaire: unknown): 
         { code: 'FICHE_ANCIENNE', message: candidate ? FICHE_ANCIENNE : FICHE_ANCIENNE_A_CORRIGER },
       ])
     if (identite.tri && !base && (!row.payload.revision || row.payload.revision.exclusion))
-      return deposerTri(tx, row, identite, source, bail, formulaire)
+      return deposerTri(tx, row, identite, source, bail, formulaire, costMicros)
     // Un formulaire complet reste accepté : c'est le seul choix quand il n'y a pas encore de fiche.
     const change = base && demande !== undefined ? modifier(base, demande) : null
     if (change?.erreurs.length) return refuser(tx, row, identite, change.erreurs)
@@ -1739,7 +1852,7 @@ async function deposerAnalyse(database: Db, bail: string, formulaire: unknown): 
           : {}),
         provenance: `Fiche rédigée par formulaire au guichet BugDeLoi : ${auteurs}. Contrôles mécaniques passés ; relecture indépendante en attente. L'interface est figée à la fusion.`,
       })
-      return depotDe(row, identite, source, bail, { step, form: f, path, content, divergences })
+      return depotDe(row, identite, source, bail, { step, form: f, path, content, divergences }, costMicros)
     }
     // Sans changement, la même critique ferait tourner la fiche d'un modèle à l'autre sans rien apporter.
     if (candidate && sansInterface(form) && numeroter(form) === numeroter(candidate.form))
@@ -1807,11 +1920,16 @@ async function deposerAnalyse(database: Db, bail: string, formulaire: unknown): 
 /** Dépôts en cours de compilation, par bail : un appel répété n'occupe pas une seconde place. */
 const enCours = new Set<string>()
 
-async function deposerTraduction(database: Db, bail: string, formulaire: unknown): Promise<Verdict> {
+async function deposerTraduction(
+  database: Db,
+  bail: string,
+  formulaire: unknown,
+  costMicros?: number,
+): Promise<Verdict> {
   if (enCours.has(bail)) return { etat: 'en_cours' }
   enCours.add(bail)
   try {
-    return await controlerEtDeposer(database, bail, formulaire)
+    return await controlerEtDeposer(database, bail, formulaire, costMicros)
   } finally {
     enCours.delete(bail)
   }
@@ -1827,7 +1945,12 @@ const nommee = (form: TraductionGardee): TraductionGardee =>
  * Traduction ou tests aveugles. La préparation et la compilation se font hors transaction ; l'écriture revérifie
  * ensuite le bail et le texte. L'étape ne peut pas changer entre-temps : seul le porteur du bail la fait avancer.
  */
-async function controlerEtDeposer(database: Db, bail: string, formulaire: unknown): Promise<Verdict> {
+async function controlerEtDeposer(
+  database: Db,
+  bail: string,
+  formulaire: unknown,
+  costMicros?: number,
+): Promise<Verdict> {
   const preparation = await database.transaction(async (tx) => {
     const ouvert = await ouvrirDepot(tx, bail)
     if ('etat' in ouvert) return ouvert
@@ -1904,13 +2027,20 @@ async function controlerEtDeposer(database: Db, bail: string, formulaire: unknow
   if (erreurs.length > 0) return ecrire((tx, frais) => refuser(tx, frais, identite, erreurs))
 
   const contenu = (step: Etape, f: TraductionGardee, content: string, divergences: string[] = []) =>
-    depotDe(row, identite, source, bail, {
-      step,
-      form: f,
-      path: `corpus/${path}`,
-      content,
-      divergences,
-    })
+    depotDe(
+      row,
+      identite,
+      source,
+      bail,
+      {
+        step,
+        form: f,
+        path: `corpus/${path}`,
+        content,
+        divergences,
+      },
+      costMicros,
+    )
 
   if (aveugle && code) {
     const programme = code.form as TraductionForm
