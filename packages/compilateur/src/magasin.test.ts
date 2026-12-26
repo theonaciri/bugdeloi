@@ -141,6 +141,15 @@ describe.skipIf(!url)('file et journal', async () => {
     expect((await m.sql`select etat from regle where article = 'H'`).map((x) => x.etat)).toEqual(['admise'])
     expect((await m.sql`select 1 from travail where article = 'H' and fini is null`).length).toBe(0)
   })
+  test('deux vérifications créées dans la même milliseconde gardent leur ordre', async () => {
+    const r = await m.deposer('rapport', { n: 5 })
+    const [a, b] = [await verification('J', 1), await verification('J', 2)]
+    await m.sql`update travail set cree = '2026-01-01 00:00:00.000100+00' where cle = ${a.cle}`
+    await m.sql`update travail set cree = '2026-01-01 00:00:00.000500+00' where cle = ${b.cle}`
+    expect(await m.conclure(a, r, [])).toBe(true)
+    expect(await m.conclure(b, r, [verdict('r', 'admise')])).toBe(true)
+    expect((await m.sql`select etat from regle where article = 'J'`).map((x) => x.etat)).toEqual(['admise'])
+  })
   test('deux conclusions simultanées du même travail : une seule compte', async () => {
     const r = await m.deposer('rapport', { n: 4 })
     const t = await verification('I', 1)

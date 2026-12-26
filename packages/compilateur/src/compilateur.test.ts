@@ -1006,6 +1006,16 @@ describe('essais à l’aveugle et états', () => {
         const a = await analyser({ segments: [], faits: [], regles: [juste, fausse] })
         expect(a.anomalies.map((x) => [x.type, x.regles])).toEqual([['CONFLIT', ['juste', 'fausse']]])
       })
+      test('« son indemnité » et « leur indemnité » ne se contredisent pas', async () => {
+        const regle = (cle: string, effet: string, mesure: string): Regle => ({
+          ...juste,
+          cle,
+          effet: c(effet),
+          calcul: { mesure: c(mesure) },
+        })
+        const regles = [regle('un', 'son indemnité', '10 euros'), regle('deux', 'leur indemnité', '20 euros')]
+        expect((await analyser({ segments: [], faits: [], regles })).anomalies).toEqual([])
+      })
       test('un essai n’établit rien pour la voisine qui ne s’applique pas dans ce cas', () => {
         const faits = [fait('f', 'caisse nationale', 'oui_non')]
         const si = (r: Regle, v: boolean): Regle => ({ ...r, si: v ? { vrai: 'f' } : { non: { vrai: 'f' } } })

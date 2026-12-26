@@ -339,14 +339,14 @@ const memes = (a: Regle, b: Regle) =>
   a.effet.s === b.effet.s &&
   essentiel(a.effet.t) === essentiel(b.effet.t) &&
   (a.effet.n ?? 1) === (b.effet.n ?? 1)
-/** « Le conseil comporte 33 membres » et « conseil comporte 33 membres » parlent du même effet. */
+/**
+ * « Le conseil comporte 33 membres » et « conseil comporte 33 membres » parlent du même effet. Seul l'article défini s'efface :
+ * « son indemnité » et « leur indemnité » visent deux personnes.
+ */
 const essentiel = (t: string) =>
   t
     .toLowerCase()
-    .replace(
-      /^(?:(?:le|la|les|un|une|des|du|de|au|aux|ce|cet|cette|ces|son|sa|ses|leur|leurs)\s+|[ld]')+/u,
-      '',
-    )
+    .replace(/^(?:(?:le|la|les)\s+|l')/u, '')
     .replace(/[\s.,;:]+$/u, '')
 const OPPOSES: [string, string][] = [
   ['obligation', 'interdiction'],

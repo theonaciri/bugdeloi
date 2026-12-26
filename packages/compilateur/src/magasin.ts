@@ -112,10 +112,12 @@ export async function ouvrir(url: string, schema = 'compilateur') {
       const article = t.article
       await tx`select pg_advisory_xact_lock(hashtext(${`compilateur ${article}`}))`
       const [mien] =
-        await tx`select cree from travail where cle = ${t.cle} and jeton = ${t.jeton} and fini is null for update`
+        await tx`select 1 from travail where cle = ${t.cle} and jeton = ${t.jeton} and fini is null for update`
       if (!mien) return false
+      // Dates comparées dans PostgreSQL : une date JavaScript perd les microsecondes, et l'ancien paraissait plus récent.
       const [plusRecent] = await tx`select 1 from travail where article = ${article} and genre = ${t.genre}
-        and cle <> ${t.cle} and fini is not null and sortie is not null and cree > ${mien.cree} limit 1`
+        and cle <> ${t.cle} and fini is not null and sortie is not null
+        and cree > (select cree from travail where cle = ${t.cle}) limit 1`
       await tx`update travail set fini = now(), sortie = ${rapport}, bail = null where cle = ${t.cle}`
       if (plusRecent) return false
       await tx`insert into journal (type, article, sujet, donnees) values ('verification', ${article}, null, ${json(note)})`
