@@ -1,0 +1,452 @@
+#### Article L2524-9|LEGIARTI000006902425
+
+Lorsque la cour supérieure d'arbitrage prononce l'annulation en tout ou partie d'une sentence arbitrale, elle renvoie l'affaire aux parties qui désignent, si elles en sont d'accord, un nouvel arbitre. Lorsque, à la suite d'un nouveau pourvoi, la nouvelle sentence est annulée par la cour, celle-ci désigne l'un de ses rapporteurs pour procéder à une instruction complémentaire. Elle rend, dans les quinze jours suivant le deuxième arrêt d'annulation, après avoir pris connaissance de l'enquête, et avec les mêmes pouvoirs qu'un arbitre, une sentence arbitrale qui ne peut faire l'objet d'aucun recours.
+
+Interface `TravailL2524_9CourSupérieureArbitrage@v1`. Version applicable à compter du 2008-05-01, sans date de fin connue.
+
+```catala
+déclaration énumération TravailL2524_9Annulation:
+  -- AucuneAnnulation
+  -- AnnulationTotale
+  -- AnnulationPartielle
+  -- AnnulationInconnue
+
+déclaration énumération TravailL2524_9DeuxièmeAnnulation:
+  -- DeuxièmeAnnulationPrononcée contenu date
+  -- AucuneDeuxièmeAnnulation
+  -- DateDuDeuxièmeArrêtInconnue
+
+déclaration énumération TravailL2524_9LectureDuDélai:
+  -- JourDeLArrêtNonCompté
+  -- JourDeLArrêtCompté
+  -- LectureNonQualifiée
+
+déclaration énumération TravailL2524_9DésignationDuNouvelArbitre:
+  -- NouvelArbitreÀDésigner
+  -- AucunNouvelArbitreFauteDAccord
+  -- DésignationDuNouvelArbitreÀQualifier
+  -- DésignationSansObjet
+
+déclaration énumération TravailL2524_9DésignationDuRapporteur:
+  -- RapporteurÀDésigner
+  -- AucunRapporteurÀDésigner
+
+déclaration énumération TravailL2524_9Échéance:
+  -- ÉchéanceConnue contenu date
+  -- ÉchéanceIndéterminée
+  -- SansÉchéance
+
+déclaration champ d'application TravailL2524_9CourSupérieureArbitrage:
+  entrée date_d_application contenu date
+  entrée annulation_de_la_première_sentence contenu TravailL2524_9Annulation
+  entrée accord_des_parties_pour_un_nouvel_arbitre contenu optionnel de booléen
+  entrée deuxième_annulation contenu TravailL2524_9DeuxièmeAnnulation
+  entrée lecture_du_décompte_du_délai contenu TravailL2524_9LectureDuDélai
+  résultat renvoi_aux_parties contenu optionnel de booléen
+  résultat désignation_du_nouvel_arbitre contenu TravailL2524_9DésignationDuNouvelArbitre
+  résultat désignation_du_rapporteur contenu TravailL2524_9DésignationDuRapporteur
+  résultat échéance_de_la_sentence contenu TravailL2524_9Échéance
+  interne accord_vrai contenu booléen
+  interne accord_faux contenu booléen
+
+champ d'application TravailL2524_9CourSupérieureArbitrage:
+  # Article L2524-9, LEGIARTI000006902425 : début de validité de la version.
+  assertion date_d_application >= |2008-05-01|
+
+  # Article L2524-9, A1 : Renvoi aux parties si annulation totale ou partielle, non si aucune, absent si inconnu.
+  définition renvoi_aux_parties égal à
+    selon annulation_de_la_première_sentence sous forme
+    -- AnnulationTotale : Présent contenu vrai
+    -- AnnulationPartielle : Présent contenu vrai
+    -- AucuneAnnulation : Présent contenu faux
+    -- AnnulationInconnue : Absent
+
+  # Article L2524-9, A1 : Accord des parties établi.
+  définition accord_vrai égal à
+    accord_des_parties_pour_un_nouvel_arbitre = Présent contenu vrai
+
+  # Article L2524-9, A1 : Désaccord des parties établi.
+  définition accord_faux égal à
+    accord_des_parties_pour_un_nouvel_arbitre = Présent contenu faux
+
+  # Article L2524-9, A1 : Nouvel arbitre : sans objet sans annulation, à désigner si accord, aucun faute d'accord, à qualifier si annulation ou accord inconnu.
+  définition désignation_du_nouvel_arbitre égal à
+    selon annulation_de_la_première_sentence sous forme
+    -- AucuneAnnulation : DésignationSansObjet
+    -- AnnulationInconnue : DésignationDuNouvelArbitreÀQualifier
+    -- n'importe quel : (si accord_vrai alors NouvelArbitreÀDésigner sinon si accord_faux alors AucunNouvelArbitreFauteDAccord sinon DésignationDuNouvelArbitreÀQualifier)
+
+  # Article L2524-9, A2 : Rapporteur à désigner dès la deuxième annulation établie.
+  définition désignation_du_rapporteur égal à
+    selon deuxième_annulation sous forme
+    -- AucuneDeuxièmeAnnulation : AucunRapporteurÀDésigner
+    -- n'importe quel : RapporteurÀDésigner
+
+  # Article L2524-9, A3 : Échéance quinze jours suivant le deuxième arrêt : +15 jour non compté, +14 jour compté, indéterminée si date ou lecture manque, sans échéance sans deuxième annulation.
+  définition échéance_de_la_sentence égal à
+    selon deuxième_annulation sous forme
+    -- AucuneDeuxièmeAnnulation : SansÉchéance
+    -- DateDuDeuxièmeArrêtInconnue : ÉchéanceIndéterminée
+    # Article L2524-9, A3 : Échéance quinze jours suivant le deuxième arrêt : +15 jour non compté, +14 jour compté, indéterminée si date ou lecture manque, sans échéance sans deuxième annulation.
+    -- DeuxièmeAnnulationPrononcée contenu d : (selon lecture_du_décompte_du_délai sous forme -- JourDeLArrêtNonCompté : ÉchéanceConnue contenu (Date.ajout_arrondi_inférieur de d, 15 jour) -- JourDeLArrêtCompté : ÉchéanceConnue contenu (Date.ajout_arrondi_inférieur de d, 14 jour) -- LectureNonQualifiée : ÉchéanceIndéterminée)
+```
+
+```catala
+#[test]
+déclaration champ d'application TestTravailL2524_9CourSupérieureArbitrageAnnulationTotaleAccord:
+  cas champ d'application TravailL2524_9CourSupérieureArbitrage
+
+champ d'application TestTravailL2524_9CourSupérieureArbitrageAnnulationTotaleAccord:
+  # Cas d'essai synthétique (Article L2524-9) : Renvoi et nouvel arbitre à désigner, pas de deuxième annulation.
+  définition cas.date_d_application égal à |2008-05-01|
+  définition cas.annulation_de_la_première_sentence égal à AnnulationTotale
+  définition cas.accord_des_parties_pour_un_nouvel_arbitre égal à Présent contenu vrai
+  définition cas.deuxième_annulation égal à AucuneDeuxièmeAnnulation
+  définition cas.lecture_du_décompte_du_délai égal à LectureNonQualifiée
+  assertion (cas.renvoi_aux_parties = (Présent contenu vrai))
+  assertion (cas.échéance_de_la_sentence = (SansÉchéance))
+  assertion (cas.désignation_du_rapporteur = (AucunRapporteurÀDésigner))
+  assertion (cas.désignation_du_nouvel_arbitre = (NouvelArbitreÀDésigner))
+
+#[test]
+déclaration champ d'application TestTravailL2524_9CourSupérieureArbitrageAnnulationPartielleSansAccord:
+  cas champ d'application TravailL2524_9CourSupérieureArbitrage
+
+champ d'application TestTravailL2524_9CourSupérieureArbitrageAnnulationPartielleSansAccord:
+  # Cas d'essai synthétique (Article L2524-9) : Partielle même conséquence de renvoi, pas d'accord : aucun nouvel arbitre.
+  définition cas.date_d_application égal à |2008-05-01|
+  définition cas.annulation_de_la_première_sentence égal à AnnulationPartielle
+  définition cas.accord_des_parties_pour_un_nouvel_arbitre égal à Présent contenu faux
+  définition cas.deuxième_annulation égal à AucuneDeuxièmeAnnulation
+  définition cas.lecture_du_décompte_du_délai égal à JourDeLArrêtNonCompté
+  assertion (cas.renvoi_aux_parties = (Présent contenu vrai))
+  assertion (cas.échéance_de_la_sentence = (SansÉchéance))
+  assertion (cas.désignation_du_rapporteur = (AucunRapporteurÀDésigner))
+  assertion (cas.désignation_du_nouvel_arbitre = (AucunNouvelArbitreFauteDAccord))
+
+#[test]
+déclaration champ d'application TestTravailL2524_9CourSupérieureArbitrageAucuneAnnulation:
+  cas champ d'application TravailL2524_9CourSupérieureArbitrage
+
+champ d'application TestTravailL2524_9CourSupérieureArbitrageAucuneAnnulation:
+  # Cas d'essai synthétique (Article L2524-9) : Pas d'annulation : pas de renvoi, désignation sans objet.
+  définition cas.date_d_application égal à |2008-05-01|
+  définition cas.annulation_de_la_première_sentence égal à AucuneAnnulation
+  définition cas.accord_des_parties_pour_un_nouvel_arbitre égal à Absent
+  définition cas.deuxième_annulation égal à AucuneDeuxièmeAnnulation
+  définition cas.lecture_du_décompte_du_délai égal à JourDeLArrêtCompté
+  assertion (cas.renvoi_aux_parties = (Présent contenu faux))
+  assertion (cas.échéance_de_la_sentence = (SansÉchéance))
+  assertion (cas.désignation_du_rapporteur = (AucunRapporteurÀDésigner))
+  assertion (cas.désignation_du_nouvel_arbitre = (DésignationSansObjet))
+
+#[test]
+déclaration champ d'application TestTravailL2524_9CourSupérieureArbitrageAnnulationInconnue:
+  cas champ d'application TravailL2524_9CourSupérieureArbitrage
+
+champ d'application TestTravailL2524_9CourSupérieureArbitrageAnnulationInconnue:
+  # Cas d'essai synthétique (Article L2524-9) : Fait inconnu : renvoi absent, désignation à qualifier.
+  définition cas.date_d_application égal à |2008-05-01|
+  définition cas.annulation_de_la_première_sentence égal à AnnulationInconnue
+  définition cas.accord_des_parties_pour_un_nouvel_arbitre égal à Présent contenu vrai
+  définition cas.deuxième_annulation égal à AucuneDeuxièmeAnnulation
+  définition cas.lecture_du_décompte_du_délai égal à LectureNonQualifiée
+  assertion (cas.renvoi_aux_parties = (Absent))
+  assertion (cas.échéance_de_la_sentence = (SansÉchéance))
+  assertion (cas.désignation_du_rapporteur = (AucunRapporteurÀDésigner))
+  assertion (cas.désignation_du_nouvel_arbitre = (DésignationDuNouvelArbitreÀQualifier))
+
+#[test]
+déclaration champ d'application TestTravailL2524_9CourSupérieureArbitrageAccordInconnu:
+  cas champ d'application TravailL2524_9CourSupérieureArbitrage
+
+champ d'application TestTravailL2524_9CourSupérieureArbitrageAccordInconnu:
+  # Cas d'essai synthétique (Article L2524-9) : Annulation établie, accord inconnu : à qualifier.
+  définition cas.date_d_application égal à |2008-05-01|
+  définition cas.annulation_de_la_première_sentence égal à AnnulationTotale
+  définition cas.accord_des_parties_pour_un_nouvel_arbitre égal à Absent
+  définition cas.deuxième_annulation égal à AucuneDeuxièmeAnnulation
+  définition cas.lecture_du_décompte_du_délai égal à LectureNonQualifiée
+  assertion (cas.renvoi_aux_parties = (Présent contenu vrai))
+  assertion (cas.échéance_de_la_sentence = (SansÉchéance))
+  assertion (cas.désignation_du_rapporteur = (AucunRapporteurÀDésigner))
+  assertion (cas.désignation_du_nouvel_arbitre = (DésignationDuNouvelArbitreÀQualifier))
+
+#[test]
+déclaration champ d'application TestTravailL2524_9CourSupérieureArbitrageDeuxiemeAnnulationJourNonCompte:
+  cas champ d'application TravailL2524_9CourSupérieureArbitrage
+
+champ d'application TestTravailL2524_9CourSupérieureArbitrageDeuxiemeAnnulationJourNonCompte:
+  # Cas d'essai synthétique (Article L2524-9) : Arrêt 10 janv + 15 jours = 25 janv, rapporteur à désigner.
+  définition cas.date_d_application égal à |2008-05-01|
+  définition cas.annulation_de_la_première_sentence égal à AnnulationTotale
+  définition cas.accord_des_parties_pour_un_nouvel_arbitre égal à Présent contenu vrai
+  définition cas.deuxième_annulation égal à DeuxièmeAnnulationPrononcée contenu |2026-01-10|
+  définition cas.lecture_du_décompte_du_délai égal à JourDeLArrêtNonCompté
+  assertion (cas.renvoi_aux_parties = (Présent contenu vrai))
+  assertion (cas.échéance_de_la_sentence = (ÉchéanceConnue contenu |2026-01-25|))
+  assertion (cas.désignation_du_rapporteur = (RapporteurÀDésigner))
+  assertion (cas.désignation_du_nouvel_arbitre = (NouvelArbitreÀDésigner))
+
+#[test]
+déclaration champ d'application TestTravailL2524_9CourSupérieureArbitrageDeuxiemeAnnulationJourCompte:
+  cas champ d'application TravailL2524_9CourSupérieureArbitrage
+
+champ d'application TestTravailL2524_9CourSupérieureArbitrageDeuxiemeAnnulationJourCompte:
+  # Cas d'essai synthétique (Article L2524-9) : Arrêt compté : +14 jours = 24 janv.
+  définition cas.date_d_application égal à |2008-05-01|
+  définition cas.annulation_de_la_première_sentence égal à AnnulationPartielle
+  définition cas.accord_des_parties_pour_un_nouvel_arbitre égal à Présent contenu vrai
+  définition cas.deuxième_annulation égal à DeuxièmeAnnulationPrononcée contenu |2026-01-10|
+  définition cas.lecture_du_décompte_du_délai égal à JourDeLArrêtCompté
+  assertion (cas.renvoi_aux_parties = (Présent contenu vrai))
+  assertion (cas.échéance_de_la_sentence = (ÉchéanceConnue contenu |2026-01-24|))
+  assertion (cas.désignation_du_rapporteur = (RapporteurÀDésigner))
+  assertion (cas.désignation_du_nouvel_arbitre = (NouvelArbitreÀDésigner))
+
+#[test]
+déclaration champ d'application TestTravailL2524_9CourSupérieureArbitrageLectureNonQualifiee:
+  cas champ d'application TravailL2524_9CourSupérieureArbitrage
+
+champ d'application TestTravailL2524_9CourSupérieureArbitrageLectureNonQualifiee:
+  # Cas d'essai synthétique (Article L2524-9) : Décompte non tranché : échéance indéterminée, rapporteur quand même.
+  définition cas.date_d_application égal à |2008-05-01|
+  définition cas.annulation_de_la_première_sentence égal à AnnulationTotale
+  définition cas.accord_des_parties_pour_un_nouvel_arbitre égal à Présent contenu vrai
+  définition cas.deuxième_annulation égal à DeuxièmeAnnulationPrononcée contenu |2026-01-10|
+  définition cas.lecture_du_décompte_du_délai égal à LectureNonQualifiée
+  assertion (cas.renvoi_aux_parties = (Présent contenu vrai))
+  assertion (cas.échéance_de_la_sentence = (ÉchéanceIndéterminée))
+  assertion (cas.désignation_du_rapporteur = (RapporteurÀDésigner))
+  assertion (cas.désignation_du_nouvel_arbitre = (NouvelArbitreÀDésigner))
+
+#[test]
+déclaration champ d'application TestTravailL2524_9CourSupérieureArbitrageDateDeuxiemeInconnue:
+  cas champ d'application TravailL2524_9CourSupérieureArbitrage
+
+champ d'application TestTravailL2524_9CourSupérieureArbitrageDateDeuxiemeInconnue:
+  # Cas d'essai synthétique (Article L2524-9) : Deuxième annulation établie date inconnue : rapporteur oui, échéance indéterminée.
+  définition cas.date_d_application égal à |2008-05-01|
+  définition cas.annulation_de_la_première_sentence égal à AnnulationTotale
+  définition cas.accord_des_parties_pour_un_nouvel_arbitre égal à Présent contenu faux
+  définition cas.deuxième_annulation égal à DateDuDeuxièmeArrêtInconnue
+  définition cas.lecture_du_décompte_du_délai égal à JourDeLArrêtNonCompté
+  assertion (cas.renvoi_aux_parties = (Présent contenu vrai))
+  assertion (cas.échéance_de_la_sentence = (ÉchéanceIndéterminée))
+  assertion (cas.désignation_du_rapporteur = (RapporteurÀDésigner))
+  assertion (cas.désignation_du_nouvel_arbitre = (AucunNouvelArbitreFauteDAccord))
+
+#[test]
+déclaration champ d'application TestTravailL2524_9CourSupérieureArbitrageEcheanceFinDeMois:
+  cas champ d'application TravailL2524_9CourSupérieureArbitrage
+
+champ d'application TestTravailL2524_9CourSupérieureArbitrageEcheanceFinDeMois:
+  # Cas d'essai synthétique (Article L2524-9) : Arrêt 20 janv + 15 jours = 4 fév.
+  définition cas.date_d_application égal à |2008-05-01|
+  définition cas.annulation_de_la_première_sentence égal à AnnulationTotale
+  définition cas.accord_des_parties_pour_un_nouvel_arbitre égal à Présent contenu vrai
+  définition cas.deuxième_annulation égal à DeuxièmeAnnulationPrononcée contenu |2026-01-20|
+  définition cas.lecture_du_décompte_du_délai égal à JourDeLArrêtNonCompté
+  assertion (cas.renvoi_aux_parties = (Présent contenu vrai))
+  assertion (cas.échéance_de_la_sentence = (ÉchéanceConnue contenu |2026-02-04|))
+  assertion (cas.désignation_du_rapporteur = (RapporteurÀDésigner))
+  assertion (cas.désignation_du_nouvel_arbitre = (NouvelArbitreÀDésigner))
+
+```
+
+Les tests suivants viennent d'un second agent, qui n'avait que le texte et l'interface.
+
+```catala
+#[test]
+déclaration champ d'application TestTravailL2524_9CourSupérieureArbitrageAveugleAnnulationTotaleAccordSansDeuxieme:
+  cas champ d'application TravailL2524_9CourSupérieureArbitrage
+
+champ d'application TestTravailL2524_9CourSupérieureArbitrageAveugleAnnulationTotaleAccordSansDeuxieme:
+  # Cas d'essai synthétique (Article L2524-9) : Annulation totale avec accord des parties, pas de deuxième annulation : renvoi aux parties, nouvel arbitre à désigner, pas de rapporteur, pas d'échéance (texte : premier alinéa, et la deuxième phrase ne s'applique qu'après un nouveau pourvoi).
+  définition cas.date_d_application égal à |2008-05-01|
+  définition cas.annulation_de_la_première_sentence égal à AnnulationTotale
+  définition cas.accord_des_parties_pour_un_nouvel_arbitre égal à Présent contenu vrai
+  définition cas.deuxième_annulation égal à AucuneDeuxièmeAnnulation
+  définition cas.lecture_du_décompte_du_délai égal à LectureNonQualifiée
+  assertion (cas.renvoi_aux_parties = (Présent contenu vrai))
+  assertion (cas.désignation_du_nouvel_arbitre = (NouvelArbitreÀDésigner))
+  assertion (cas.désignation_du_rapporteur = (AucunRapporteurÀDésigner))
+  assertion (cas.échéance_de_la_sentence = (SansÉchéance))
+
+#[test]
+déclaration champ d'application TestTravailL2524_9CourSupérieureArbitrageAveugleAnnulationPartielleSansAccord:
+  cas champ d'application TravailL2524_9CourSupérieureArbitrage
+
+champ d'application TestTravailL2524_9CourSupérieureArbitrageAveugleAnnulationPartielleSansAccord:
+  # Cas d'essai synthétique (Article L2524-9) : Annulation partielle (en tout ou partie) sans accord : renvoi aux parties, mais aucun nouvel arbitre désigné par cet article.
+  définition cas.date_d_application égal à |2008-05-01|
+  définition cas.annulation_de_la_première_sentence égal à AnnulationPartielle
+  définition cas.accord_des_parties_pour_un_nouvel_arbitre égal à Présent contenu faux
+  définition cas.deuxième_annulation égal à AucuneDeuxièmeAnnulation
+  définition cas.lecture_du_décompte_du_délai égal à LectureNonQualifiée
+  assertion (cas.renvoi_aux_parties = (Présent contenu vrai))
+  assertion (cas.désignation_du_nouvel_arbitre = (AucunNouvelArbitreFauteDAccord))
+  assertion (cas.désignation_du_rapporteur = (AucunRapporteurÀDésigner))
+  assertion (cas.échéance_de_la_sentence = (SansÉchéance))
+
+#[test]
+déclaration champ d'application TestTravailL2524_9CourSupérieureArbitrageAveugleAucuneAnnulationHorsChamp:
+  cas champ d'application TravailL2524_9CourSupérieureArbitrage
+
+champ d'application TestTravailL2524_9CourSupérieureArbitrageAveugleAucuneAnnulationHorsChamp:
+  # Cas d'essai synthétique (Article L2524-9) : Pas d'annulation : pas de renvoi (fait connu, faux), désignation sans objet, aucun rapporteur, pas d'échéance.
+  définition cas.date_d_application égal à |2008-05-01|
+  définition cas.annulation_de_la_première_sentence égal à AucuneAnnulation
+  définition cas.accord_des_parties_pour_un_nouvel_arbitre égal à Absent
+  définition cas.deuxième_annulation égal à AucuneDeuxièmeAnnulation
+  définition cas.lecture_du_décompte_du_délai égal à LectureNonQualifiée
+  assertion (cas.renvoi_aux_parties = (Présent contenu faux))
+  assertion (cas.désignation_du_nouvel_arbitre = (DésignationSansObjet))
+  assertion (cas.désignation_du_rapporteur = (AucunRapporteurÀDésigner))
+  assertion (cas.échéance_de_la_sentence = (SansÉchéance))
+
+#[test]
+déclaration champ d'application TestTravailL2524_9CourSupérieureArbitrageAveugleAnnulationEtAccordInconnus:
+  cas champ d'application TravailL2524_9CourSupérieureArbitrage
+
+champ d'application TestTravailL2524_9CourSupérieureArbitrageAveugleAnnulationEtAccordInconnus:
+  # Cas d'essai synthétique (Article L2524-9) : Annulation inconnue et accord omis (Absent) : le renvoi reste inconnu, la désignation est à qualifier, jamais tranchée en faux.
+  définition cas.date_d_application égal à |2008-05-01|
+  définition cas.annulation_de_la_première_sentence égal à AnnulationInconnue
+  définition cas.accord_des_parties_pour_un_nouvel_arbitre égal à Absent
+  définition cas.deuxième_annulation égal à AucuneDeuxièmeAnnulation
+  définition cas.lecture_du_décompte_du_délai égal à LectureNonQualifiée
+  assertion (cas.renvoi_aux_parties = (Absent))
+  assertion (cas.désignation_du_nouvel_arbitre = (DésignationDuNouvelArbitreÀQualifier))
+  assertion (cas.désignation_du_rapporteur = (AucunRapporteurÀDésigner))
+  assertion (cas.échéance_de_la_sentence = (SansÉchéance))
+
+#[test]
+déclaration champ d'application TestTravailL2524_9CourSupérieureArbitrageAveugleAnnulationTotaleAccordInconnu:
+  cas champ d'application TravailL2524_9CourSupérieureArbitrage
+
+champ d'application TestTravailL2524_9CourSupérieureArbitrageAveugleAnnulationTotaleAccordInconnu:
+  # Cas d'essai synthétique (Article L2524-9) : Annulation totale, accord omis (Absent) : la désignation du nouvel arbitre est à qualifier car l'accord des parties est inconnu.
+  définition cas.date_d_application égal à |2008-05-01|
+  définition cas.annulation_de_la_première_sentence égal à AnnulationTotale
+  définition cas.accord_des_parties_pour_un_nouvel_arbitre égal à Absent
+  définition cas.deuxième_annulation égal à AucuneDeuxièmeAnnulation
+  définition cas.lecture_du_décompte_du_délai égal à LectureNonQualifiée
+  assertion (cas.renvoi_aux_parties = (Présent contenu vrai))
+  assertion (cas.désignation_du_nouvel_arbitre = (DésignationDuNouvelArbitreÀQualifier))
+  assertion (cas.désignation_du_rapporteur = (AucunRapporteurÀDésigner))
+  assertion (cas.échéance_de_la_sentence = (SansÉchéance))
+
+#[test]
+déclaration champ d'application TestTravailL2524_9CourSupérieureArbitrageAveugleDeuxiemeArretNonCompte15Jours:
+  cas champ d'application TravailL2524_9CourSupérieureArbitrage
+
+champ d'application TestTravailL2524_9CourSupérieureArbitrageAveugleDeuxiemeArretNonCompte15Jours:
+  # Cas d'essai synthétique (Article L2524-9) : Deuxième arrêt le 10 janvier 2026, jour de l'arrêt non compté : 10 + 15 = 25 janvier. Rapporteur désigné, échéance connue.
+  définition cas.date_d_application égal à |2008-05-01|
+  définition cas.annulation_de_la_première_sentence égal à AnnulationTotale
+  définition cas.accord_des_parties_pour_un_nouvel_arbitre égal à Présent contenu vrai
+  définition cas.deuxième_annulation égal à DeuxièmeAnnulationPrononcée contenu |2026-01-10|
+  définition cas.lecture_du_décompte_du_délai égal à JourDeLArrêtNonCompté
+  assertion (cas.renvoi_aux_parties = (Présent contenu vrai))
+  assertion (cas.désignation_du_nouvel_arbitre = (NouvelArbitreÀDésigner))
+  assertion (cas.désignation_du_rapporteur = (RapporteurÀDésigner))
+  assertion (cas.échéance_de_la_sentence = (ÉchéanceConnue contenu |2026-01-25|))
+
+#[test]
+déclaration champ d'application TestTravailL2524_9CourSupérieureArbitrageAveugleDeuxiemeArretCompte14Jours:
+  cas champ d'application TravailL2524_9CourSupérieureArbitrage
+
+champ d'application TestTravailL2524_9CourSupérieureArbitrageAveugleDeuxiemeArretCompte14Jours:
+  # Cas d'essai synthétique (Article L2524-9) : Même arrêt du 10 janvier 2026, jour de l'arrêt compté : 10 + 14 = 24 janvier. Borne d'une lecture différente d'un jour.
+  définition cas.date_d_application égal à |2008-05-01|
+  définition cas.annulation_de_la_première_sentence égal à AnnulationTotale
+  définition cas.accord_des_parties_pour_un_nouvel_arbitre égal à Présent contenu vrai
+  définition cas.deuxième_annulation égal à DeuxièmeAnnulationPrononcée contenu |2026-01-10|
+  définition cas.lecture_du_décompte_du_délai égal à JourDeLArrêtCompté
+  assertion (cas.renvoi_aux_parties = (Présent contenu vrai))
+  assertion (cas.désignation_du_nouvel_arbitre = (NouvelArbitreÀDésigner))
+  assertion (cas.désignation_du_rapporteur = (RapporteurÀDésigner))
+  assertion (cas.échéance_de_la_sentence = (ÉchéanceConnue contenu |2026-01-24|))
+
+#[test]
+déclaration champ d'application TestTravailL2524_9CourSupérieureArbitrageAveugleDeuxiemeArretLectureNonQualifiee:
+  cas champ d'application TravailL2524_9CourSupérieureArbitrage
+
+champ d'application TestTravailL2524_9CourSupérieureArbitrageAveugleDeuxiemeArretLectureNonQualifiee:
+  # Cas d'essai synthétique (Article L2524-9) : Deuxième arrêt connu, décompte non tranché : pas d'échéance calculée, car la date limite dépend du choix de lecture.
+  définition cas.date_d_application égal à |2008-05-01|
+  définition cas.annulation_de_la_première_sentence égal à AnnulationTotale
+  définition cas.accord_des_parties_pour_un_nouvel_arbitre égal à Présent contenu vrai
+  définition cas.deuxième_annulation égal à DeuxièmeAnnulationPrononcée contenu |2026-01-10|
+  définition cas.lecture_du_décompte_du_délai égal à LectureNonQualifiée
+  assertion (cas.renvoi_aux_parties = (Présent contenu vrai))
+  assertion (cas.désignation_du_nouvel_arbitre = (NouvelArbitreÀDésigner))
+  assertion (cas.désignation_du_rapporteur = (RapporteurÀDésigner))
+  assertion (cas.échéance_de_la_sentence = (ÉchéanceIndéterminée))
+
+#[test]
+déclaration champ d'application TestTravailL2524_9CourSupérieureArbitrageAveugleDateDuDeuxiemeArretInconnue:
+  cas champ d'application TravailL2524_9CourSupérieureArbitrage
+
+champ d'application TestTravailL2524_9CourSupérieureArbitrageAveugleDateDuDeuxiemeArretInconnue:
+  # Cas d'essai synthétique (Article L2524-9) : Annulation établie mais date du deuxième arrêt inconnue : le rapporteur est désigné malgré la date inconnue, l'échéance reste indéterminée.
+  définition cas.date_d_application égal à |2008-05-01|
+  définition cas.annulation_de_la_première_sentence égal à AnnulationTotale
+  définition cas.accord_des_parties_pour_un_nouvel_arbitre égal à Présent contenu vrai
+  définition cas.deuxième_annulation égal à DateDuDeuxièmeArrêtInconnue
+  définition cas.lecture_du_décompte_du_délai égal à JourDeLArrêtNonCompté
+  assertion (cas.renvoi_aux_parties = (Présent contenu vrai))
+  assertion (cas.désignation_du_nouvel_arbitre = (NouvelArbitreÀDésigner))
+  assertion (cas.désignation_du_rapporteur = (RapporteurÀDésigner))
+  assertion (cas.échéance_de_la_sentence = (ÉchéanceIndéterminée))
+
+#[test]
+déclaration champ d'application TestTravailL2524_9CourSupérieureArbitrageAveugleFinDAnneeNonCompte:
+  cas champ d'application TravailL2524_9CourSupérieureArbitrage
+
+champ d'application TestTravailL2524_9CourSupérieureArbitrageAveugleFinDAnneeNonCompte:
+  # Cas d'essai synthétique (Article L2524-9) : Deuxième arrêt le 20 décembre 2026 : 20 + 15 = 4 janvier 2027, passage d'année.
+  définition cas.date_d_application égal à |2008-05-01|
+  définition cas.annulation_de_la_première_sentence égal à AnnulationTotale
+  définition cas.accord_des_parties_pour_un_nouvel_arbitre égal à Présent contenu faux
+  définition cas.deuxième_annulation égal à DeuxièmeAnnulationPrononcée contenu |2026-12-20|
+  définition cas.lecture_du_décompte_du_délai égal à JourDeLArrêtNonCompté
+  assertion (cas.renvoi_aux_parties = (Présent contenu vrai))
+  assertion (cas.désignation_du_nouvel_arbitre = (AucunNouvelArbitreFauteDAccord))
+  assertion (cas.désignation_du_rapporteur = (RapporteurÀDésigner))
+  assertion (cas.échéance_de_la_sentence = (ÉchéanceConnue contenu |2027-01-04|))
+
+#[test]
+déclaration champ d'application TestTravailL2524_9CourSupérieureArbitrageAveugleFevrierBissextileNonCompte:
+  cas champ d'application TravailL2524_9CourSupérieureArbitrage
+
+champ d'application TestTravailL2524_9CourSupérieureArbitrageAveugleFevrierBissextileNonCompte:
+  # Cas d'essai synthétique (Article L2524-9) : Deuxième arrêt le 20 février 2028 (année bissextile) : 20 + 15 = 6 mars 2028, car février compte 29 jours.
+  définition cas.date_d_application égal à |2008-05-01|
+  définition cas.annulation_de_la_première_sentence égal à AnnulationPartielle
+  définition cas.accord_des_parties_pour_un_nouvel_arbitre égal à Présent contenu vrai
+  définition cas.deuxième_annulation égal à DeuxièmeAnnulationPrononcée contenu |2028-02-20|
+  définition cas.lecture_du_décompte_du_délai égal à JourDeLArrêtNonCompté
+  assertion (cas.renvoi_aux_parties = (Présent contenu vrai))
+  assertion (cas.désignation_du_nouvel_arbitre = (NouvelArbitreÀDésigner))
+  assertion (cas.désignation_du_rapporteur = (RapporteurÀDésigner))
+  assertion (cas.échéance_de_la_sentence = (ÉchéanceConnue contenu |2028-03-06|))
+
+#[test]
+déclaration champ d'application TestTravailL2524_9CourSupérieureArbitrageAveuglePasDeDeuxiemeAnnulationAvecDecompte:
+  cas champ d'application TravailL2524_9CourSupérieureArbitrage
+
+champ d'application TestTravailL2524_9CourSupérieureArbitrageAveuglePasDeDeuxiemeAnnulationAvecDecompte:
+  # Cas d'essai synthétique (Article L2524-9) : Sans deuxième annulation, le choix de décompte n'a aucun effet : pas d'échéance, pas de rapporteur.
+  définition cas.date_d_application égal à |2008-05-01|
+  définition cas.annulation_de_la_première_sentence égal à AnnulationTotale
+  définition cas.accord_des_parties_pour_un_nouvel_arbitre égal à Présent contenu vrai
+  définition cas.deuxième_annulation égal à AucuneDeuxièmeAnnulation
+  définition cas.lecture_du_décompte_du_délai égal à JourDeLArrêtCompté
+  assertion (cas.renvoi_aux_parties = (Présent contenu vrai))
+  assertion (cas.désignation_du_nouvel_arbitre = (NouvelArbitreÀDésigner))
+  assertion (cas.désignation_du_rapporteur = (AucunRapporteurÀDésigner))
+  assertion (cas.échéance_de_la_sentence = (SansÉchéance))
+
+```

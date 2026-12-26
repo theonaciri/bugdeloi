@@ -1,6 +1,6 @@
 import { expect, test } from 'bun:test'
 import { resolveSandboxImage } from '../packages/runner/src/index.ts'
-import { type Mutant, testSafeguards, waves } from './test-safeguards.ts'
+import { type Mutant, suitSaFiche, testSafeguards, waves } from './test-safeguards.ts'
 
 // Sans image Catala (CI GitHub), le mutant qui modifie une valeur d'oracle n'est pas exécuté ici.
 const withSandbox = await resolveSandboxImage().then(
@@ -55,4 +55,13 @@ test('une vague ne touche jamais deux fois le même fichier, et aucun mutant ne 
   // Le premier de chaque famille et tous les oracles passent seuls.
   for (const id of ['1', '3', '5', '7', '8', '9'])
     expect(v.find((w) => w.some((x) => x.id === id))).toHaveLength(1)
+})
+
+test('l’échantillon écarte une traduction dont la fiche a une version plus récente', () => {
+  const t = (v: number) => `#### Article 1|LEGIARTI000000000001\n\nTexte.\n\nInterface \`Nom@v${v}\`.\n`
+  const fiches = ['LEGIARTI000000000001.md', 'LEGIARTI000000000001.v2.md', 'LEGIARTI000000000002.v3.md']
+  expect(suitSaFiche(t(1), fiches)).toBe(false)
+  expect(suitSaFiche(t(2), fiches)).toBe(true)
+  expect(suitSaFiche(t(1), fiches.slice(0, 1))).toBe(true)
+  expect(suitSaFiche(t(1), [])).toBe(true)
 })

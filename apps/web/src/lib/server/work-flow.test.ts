@@ -150,7 +150,7 @@ describe.skipIf(!reachable)('relevé du flux sur PostgreSQL', () => {
       depot('good', 'translate', 'traduction', 'ecartee', 4, { refusals: 1 }),
       depot('good', 'translate', 'approbation', 'integree', 3, {
         ...approvals,
-        form: { ...code('v1'), aveugles: [testCase] },
+        form: { ...code('v1'), assertions: [], aveugles: [testCase] },
         integratedAt: ago(2),
       }),
       depot('bad', 'translate', 'traduction', 'ecartee', 6),
@@ -161,7 +161,11 @@ describe.skipIf(!reachable)('relevé du flux sur PostgreSQL', () => {
       }),
       depot('bad', 'translate', 'arbitrage', 'integree', 4, {
         ...third,
-        form: code('v2', [testCase]),
+        // Seule l’assertion change, le cas aveugle est conservé.
+        form: {
+          ...code('v1', [testCase]),
+          assertions: [{ condition: 'a >= 0', citation: 'a est positif ou nul.' }],
+        },
         integratedAt: ago(2),
       }),
       depot('changed-test', 'translate', 'traduction', 'ecartee', 6),

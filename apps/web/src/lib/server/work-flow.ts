@@ -37,6 +37,7 @@ const CONTENT_AUTHOR = sql`
     select case when s.family = w.family and s.model = w.model and s.step <> 'approbation'
       and (case when w.role = 'translate' then
         s.form->'regles' = w.form->'regles' and s.form->'internes' = w.form->'internes'
+        and coalesce(s.form->'assertions', '[]') = coalesce(w.form->'assertions', '[]')
         else s.form = w.form end)
       then s.telemetry->>'reasoning' end as reasoning
     from work_submission s
@@ -179,6 +180,7 @@ const BLIND = sql`
       (t.step = 'approbation' and t.reviewer_family is not null and t.reviewer_family <> c.family
         and t.session <> c.session and c.family = t.family and c.model = t.model
         and c.form->'regles' = t.form->'regles' and c.form->'internes' = t.form->'internes'
+        and coalesce(c.form->'assertions', '[]') = coalesce(t.form->'assertions', '[]')
         and jsonb_array_length(case when jsonb_typeof(t.form->'aveugles')='array' then t.form->'aveugles' else '[]'::jsonb end) > 0) as passed,
       (t.step = 'tests' and t.family <> c.family and t.session <> c.session
         and jsonb_array_length(case when jsonb_typeof(t.divergences)='array' then t.divergences else '[]'::jsonb end) > 0) as failed,
@@ -186,6 +188,7 @@ const BLIND = sql`
       (a.step = 'arbitrage' and a.status = 'integree' and
         jsonb_typeof(c.form->'regles') = 'array' and jsonb_typeof(a.form->'regles') = 'array' and
         (c.form->'internes' is distinct from a.form->'internes' or
+          coalesce(c.form->'assertions', '[]') is distinct from coalesce(a.form->'assertions', '[]') or
           (select jsonb_agg(x->'code' order by ord) from jsonb_array_elements(case when jsonb_typeof(c.form->'regles')='array' then c.form->'regles' else '[]'::jsonb end) with ordinality r(x,ord)) is distinct from
           (select jsonb_agg(x->'code' order by ord) from jsonb_array_elements(case when jsonb_typeof(a.form->'regles')='array' then a.form->'regles' else '[]'::jsonb end) with ordinality r(x,ord)))
         and jsonb_typeof(t.form->'tests') = 'array' and jsonb_array_length(case when jsonb_typeof(t.form->'tests')='array' then t.form->'tests' else '[]'::jsonb end) > 0
