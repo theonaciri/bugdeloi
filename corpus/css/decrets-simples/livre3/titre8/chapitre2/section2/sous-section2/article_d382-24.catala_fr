@@ -1,0 +1,360 @@
+#### Article D382-24|LEGIARTI000006736693
+
+L'affiliation au régime particulier prend effet à la date d'effet de l'option telle qu'elle est fixée à l'article D. 382-23. Le droit aux prestations prévues par ledit régime est ouvert dès cette date. Il est subordonné à la justification du paiement des cotisations personnelles exigibles à la date à laquelle les soins sont dispensés.
+
+Interface `CssD382_24@v2`. Version applicable à compter du 2006-11-01, sans date de fin connue.
+
+```catala
+déclaration énumération CssD382_24FaitDaté:
+  -- FaitLe contenu date
+  -- FaitNonAccompli
+  -- FaitÀDateInconnue
+  -- FaitNonRenseigné
+
+déclaration énumération CssD382_24IssueDateDEffetDeLAffiliation:
+  -- DateDEffetDeLAffiliationDéterminé contenu date
+  -- DateDEffetDeLAffiliationHorsChamp
+  -- DateDEffetDeLAffiliationDonnéeManquante
+  -- DateDEffetDeLAffiliationÀQualifier
+
+déclaration énumération CssD382_24IssueConditionsDuDroitAuxPrestationsRemplies:
+  -- ConditionsDuDroitAuxPrestationsRempliesDéterminé contenu booléen
+  -- ConditionsDuDroitAuxPrestationsRempliesHorsChamp
+  -- ConditionsDuDroitAuxPrestationsRempliesDonnéeManquante
+  -- ConditionsDuDroitAuxPrestationsRempliesÀQualifier
+
+déclaration champ d'application CssD382_24:
+  entrée date_d_application contenu date
+  entrée option contenu CssD382_24FaitDaté
+  entrée date_des_soins contenu optionnel de date
+  entrée paiement_des_cotisations_justifie contenu optionnel de booléen
+  entrée date_d_effet_de_l_option contenu optionnel de date
+  résultat date_d_effet_de_l_affiliation contenu CssD382_24IssueDateDEffetDeLAffiliation
+  résultat conditions_du_droit_aux_prestations_remplies contenu CssD382_24IssueConditionsDuDroitAuxPrestationsRemplies
+  interne option_accomplie contenu booléen
+  interne option_non_accomplie contenu booléen
+  interne effet_connu contenu booléen
+  interne effet_date contenu date
+  interne soins_connus contenu booléen
+  interne soins_date contenu date
+  interne paiement_vrai contenu booléen
+  interne paiement_faux contenu booléen
+
+champ d'application CssD382_24:
+  # Article D382-24, LEGIARTI000006736693 : début de validité de la version.
+  assertion date_d_application >= |2006-11-01|
+
+  # Article D382-24, A1 : Option exercée, à date connue ou inconnue.
+  définition option_accomplie égal à
+    selon option sous forme -- FaitLe contenu j : vrai -- FaitÀDateInconnue : vrai -- n'importe quel : faux
+
+  # Article D382-24, A1 : Aucune option exercée.
+  définition option_non_accomplie égal à
+    selon option sous forme -- FaitNonAccompli : vrai -- n'importe quel : faux
+
+  # Article D382-24, A1 : Date d’effet de l’option connue.
+  définition effet_connu égal à
+    selon date_d_effet_de_l_option sous forme -- Présent contenu v : vrai -- Absent : faux
+
+  # Article D382-24, A1 : Date d’effet de l’option.
+  définition effet_date égal à
+    selon date_d_effet_de_l_option sous forme -- Présent contenu v : v -- Absent : date_d_application
+
+  # Article D382-24, A3 : Date des soins connue.
+  définition soins_connus égal à
+    selon date_des_soins sous forme -- Présent contenu v : vrai -- Absent : faux
+
+  # Article D382-24, A3 : Date des soins.
+  définition soins_date égal à
+    selon date_des_soins sous forme -- Présent contenu v : v -- Absent : date_d_application
+
+  # Article D382-24, A3 : Paiement des cotisations exigibles justifié.
+  définition paiement_vrai égal à
+    selon paiement_des_cotisations_justifie sous forme -- Présent contenu v : v -- Absent : faux
+
+  # Article D382-24, A3 : Paiement non justifié de façon établie.
+  définition paiement_faux égal à
+    selon paiement_des_cotisations_justifie sous forme -- Présent contenu v : non v -- Absent : faux
+
+  # Article D382-24, A1 : Affiliation à la date d’effet de l’option.
+  définition date_d_effet_de_l_affiliation égal à
+    si option_non_accomplie alors DateDEffetDeLAffiliationHorsChamp sinon si option_accomplie et effet_connu alors DateDEffetDeLAffiliationDéterminé contenu effet_date sinon DateDEffetDeLAffiliationDonnéeManquante
+
+  # Article D382-24, A2, A3 : Droit dès la date d’effet, subordonné au paiement justifié.
+  définition conditions_du_droit_aux_prestations_remplies égal à
+    si option_non_accomplie alors ConditionsDuDroitAuxPrestationsRempliesHorsChamp sinon si non option_accomplie alors ConditionsDuDroitAuxPrestationsRempliesDonnéeManquante sinon si paiement_faux alors ConditionsDuDroitAuxPrestationsRempliesDéterminé contenu faux sinon si effet_connu et soins_connus et soins_date < effet_date alors ConditionsDuDroitAuxPrestationsRempliesDéterminé contenu faux sinon si effet_connu et soins_connus et soins_date >= effet_date et paiement_vrai alors ConditionsDuDroitAuxPrestationsRempliesDéterminé contenu vrai sinon ConditionsDuDroitAuxPrestationsRempliesDonnéeManquante
+```
+
+```catala
+#[test]
+déclaration champ d'application TestCssD382_24DroitOuvert:
+  cas champ d'application CssD382_24
+
+champ d'application TestCssD382_24DroitOuvert:
+  # Cas d'essai synthétique (Article D382-24) : Soins après la date d’effet, paiement justifié.
+  définition cas.date_d_application égal à |2026-04-10|
+  définition cas.option égal à FaitLe contenu |2026-02-15|
+  définition cas.date_des_soins égal à Présent contenu |2026-04-10|
+  définition cas.paiement_des_cotisations_justifie égal à Présent contenu vrai
+  définition cas.date_d_effet_de_l_option égal à Présent contenu |2026-03-01|
+  assertion (cas.date_d_effet_de_l_affiliation = (DateDEffetDeLAffiliationDéterminé contenu |2026-03-01|))
+  assertion (cas.conditions_du_droit_aux_prestations_remplies = (ConditionsDuDroitAuxPrestationsRempliesDéterminé contenu vrai))
+
+#[test]
+déclaration champ d'application TestCssD382_24SoinsLaVeille:
+  cas champ d'application CssD382_24
+
+champ d'application TestCssD382_24SoinsLaVeille:
+  # Cas d'essai synthétique (Article D382-24) : Veille de la date d’effet : droit non ouvert.
+  définition cas.date_d_application égal à |2026-04-10|
+  définition cas.option égal à FaitLe contenu |2026-02-15|
+  définition cas.date_des_soins égal à Présent contenu |2026-02-28|
+  définition cas.paiement_des_cotisations_justifie égal à Présent contenu vrai
+  définition cas.date_d_effet_de_l_option égal à Présent contenu |2026-03-01|
+  assertion (cas.date_d_effet_de_l_affiliation = (DateDEffetDeLAffiliationDéterminé contenu |2026-03-01|))
+  assertion (cas.conditions_du_droit_aux_prestations_remplies = (ConditionsDuDroitAuxPrestationsRempliesDéterminé contenu faux))
+
+#[test]
+déclaration champ d'application TestCssD382_24SoinsLeJourDEffet:
+  cas champ d'application CssD382_24
+
+champ d'application TestCssD382_24SoinsLeJourDEffet:
+  # Cas d'essai synthétique (Article D382-24) : Le droit est ouvert dès la date d’effet.
+  définition cas.date_d_application égal à |2026-04-10|
+  définition cas.option égal à FaitLe contenu |2026-02-15|
+  définition cas.date_des_soins égal à Présent contenu |2026-03-01|
+  définition cas.paiement_des_cotisations_justifie égal à Présent contenu vrai
+  définition cas.date_d_effet_de_l_option égal à Présent contenu |2026-03-01|
+  assertion (cas.date_d_effet_de_l_affiliation = (DateDEffetDeLAffiliationDéterminé contenu |2026-03-01|))
+  assertion (cas.conditions_du_droit_aux_prestations_remplies = (ConditionsDuDroitAuxPrestationsRempliesDéterminé contenu vrai))
+
+#[test]
+déclaration champ d'application TestCssD382_24SoinsLeLendemain:
+  cas champ d'application CssD382_24
+
+champ d'application TestCssD382_24SoinsLeLendemain:
+  # Cas d'essai synthétique (Article D382-24) : Lendemain de la date d’effet.
+  définition cas.date_d_application égal à |2026-04-10|
+  définition cas.option égal à FaitLe contenu |2026-02-15|
+  définition cas.date_des_soins égal à Présent contenu |2026-03-02|
+  définition cas.paiement_des_cotisations_justifie égal à Présent contenu vrai
+  définition cas.date_d_effet_de_l_option égal à Présent contenu |2026-03-01|
+  assertion (cas.date_d_effet_de_l_affiliation = (DateDEffetDeLAffiliationDéterminé contenu |2026-03-01|))
+  assertion (cas.conditions_du_droit_aux_prestations_remplies = (ConditionsDuDroitAuxPrestationsRempliesDéterminé contenu vrai))
+
+#[test]
+déclaration champ d'application TestCssD382_24PaiementNonJustifié:
+  cas champ d'application CssD382_24
+
+champ d'application TestCssD382_24PaiementNonJustifié:
+  # Cas d'essai synthétique (Article D382-24) : Sans justification, conditions non remplies.
+  définition cas.date_d_application égal à |2026-04-10|
+  définition cas.option égal à FaitLe contenu |2026-02-15|
+  définition cas.date_des_soins égal à Présent contenu |2026-04-10|
+  définition cas.paiement_des_cotisations_justifie égal à Présent contenu faux
+  définition cas.date_d_effet_de_l_option égal à Présent contenu |2026-03-01|
+  assertion (cas.date_d_effet_de_l_affiliation = (DateDEffetDeLAffiliationDéterminé contenu |2026-03-01|))
+  assertion (cas.conditions_du_droit_aux_prestations_remplies = (ConditionsDuDroitAuxPrestationsRempliesDéterminé contenu faux))
+
+#[test]
+déclaration champ d'application TestCssD382_24PaiementInconnu:
+  cas champ d'application CssD382_24
+
+champ d'application TestCssD382_24PaiementInconnu:
+  # Cas d'essai synthétique (Article D382-24) : Justification inconnue après la date d’effet.
+  définition cas.date_d_application égal à |2026-04-10|
+  définition cas.option égal à FaitLe contenu |2026-02-15|
+  définition cas.date_des_soins égal à Présent contenu |2026-04-10|
+  définition cas.paiement_des_cotisations_justifie égal à Absent
+  définition cas.date_d_effet_de_l_option égal à Présent contenu |2026-03-01|
+  assertion (cas.date_d_effet_de_l_affiliation = (DateDEffetDeLAffiliationDéterminé contenu |2026-03-01|))
+  assertion (cas.conditions_du_droit_aux_prestations_remplies = (ConditionsDuDroitAuxPrestationsRempliesDonnéeManquante))
+
+#[test]
+déclaration champ d'application TestCssD382_24EffetInconnuPaiementFaux:
+  cas champ d'application CssD382_24
+
+champ d'application TestCssD382_24EffetInconnuPaiementFaux:
+  # Cas d'essai synthétique (Article D382-24) : Le défaut de justification décide, date inconnue.
+  définition cas.date_d_application égal à |2026-04-10|
+  définition cas.option égal à FaitLe contenu |2026-02-15|
+  définition cas.date_des_soins égal à Présent contenu |2026-04-10|
+  définition cas.paiement_des_cotisations_justifie égal à Présent contenu faux
+  définition cas.date_d_effet_de_l_option égal à Absent
+  assertion (cas.date_d_effet_de_l_affiliation = (DateDEffetDeLAffiliationDonnéeManquante))
+  assertion (cas.conditions_du_droit_aux_prestations_remplies = (ConditionsDuDroitAuxPrestationsRempliesDéterminé contenu faux))
+
+#[test]
+déclaration champ d'application TestCssD382_24EffetInconnuPaiementVrai:
+  cas champ d'application CssD382_24
+
+champ d'application TestCssD382_24EffetInconnuPaiementVrai:
+  # Cas d'essai synthétique (Article D382-24) : Date d’effet inconnue, comparaison impossible.
+  définition cas.date_d_application égal à |2026-04-10|
+  définition cas.option égal à FaitLe contenu |2026-02-15|
+  définition cas.date_des_soins égal à Présent contenu |2026-04-10|
+  définition cas.paiement_des_cotisations_justifie égal à Présent contenu vrai
+  définition cas.date_d_effet_de_l_option égal à Absent
+  assertion (cas.date_d_effet_de_l_affiliation = (DateDEffetDeLAffiliationDonnéeManquante))
+  assertion (cas.conditions_du_droit_aux_prestations_remplies = (ConditionsDuDroitAuxPrestationsRempliesDonnéeManquante))
+
+#[test]
+déclaration champ d'application TestCssD382_24AucuneOption:
+  cas champ d'application CssD382_24
+
+champ d'application TestCssD382_24AucuneOption:
+  # Cas d'essai synthétique (Article D382-24) : Hors champ sans option.
+  définition cas.date_d_application égal à |2026-04-10|
+  définition cas.option égal à FaitNonAccompli
+  définition cas.date_des_soins égal à Présent contenu |2026-04-10|
+  définition cas.paiement_des_cotisations_justifie égal à Présent contenu vrai
+  définition cas.date_d_effet_de_l_option égal à Présent contenu |2026-03-01|
+  assertion (cas.date_d_effet_de_l_affiliation = (DateDEffetDeLAffiliationHorsChamp))
+  assertion (cas.conditions_du_droit_aux_prestations_remplies = (ConditionsDuDroitAuxPrestationsRempliesHorsChamp))
+
+#[test]
+déclaration champ d'application TestCssD382_24OptionInconnue:
+  cas champ d'application CssD382_24
+
+champ d'application TestCssD382_24OptionInconnue:
+  # Cas d'essai synthétique (Article D382-24) : On ignore si l’option a eu lieu, même paiement faux.
+  définition cas.date_d_application égal à |2026-04-10|
+  définition cas.option égal à FaitNonRenseigné
+  définition cas.date_des_soins égal à Présent contenu |2026-04-10|
+  définition cas.paiement_des_cotisations_justifie égal à Présent contenu faux
+  définition cas.date_d_effet_de_l_option égal à Présent contenu |2026-03-01|
+  assertion (cas.date_d_effet_de_l_affiliation = (DateDEffetDeLAffiliationDonnéeManquante))
+  assertion (cas.conditions_du_droit_aux_prestations_remplies = (ConditionsDuDroitAuxPrestationsRempliesDonnéeManquante))
+
+#[test]
+déclaration champ d'application TestCssD382_24OptionDateInconnueEffetConnu:
+  cas champ d'application CssD382_24
+
+champ d'application TestCssD382_24OptionDateInconnueEffetConnu:
+  # Cas d'essai synthétique (Article D382-24) : Affiliation à la date d’effet reçue.
+  définition cas.date_d_application égal à |2026-04-10|
+  définition cas.option égal à FaitÀDateInconnue
+  définition cas.date_des_soins égal à Présent contenu |2026-04-10|
+  définition cas.paiement_des_cotisations_justifie égal à Présent contenu vrai
+  définition cas.date_d_effet_de_l_option égal à Présent contenu |2026-03-01|
+  assertion (cas.date_d_effet_de_l_affiliation = (DateDEffetDeLAffiliationDéterminé contenu |2026-03-01|))
+  assertion (cas.conditions_du_droit_aux_prestations_remplies = (ConditionsDuDroitAuxPrestationsRempliesDéterminé contenu vrai))
+
+#[test]
+déclaration champ d'application TestCssD382_24SoinsInconnus:
+  cas champ d'application CssD382_24
+
+champ d'application TestCssD382_24SoinsInconnus:
+  # Cas d'essai synthétique (Article D382-24) : Date des soins inconnue, paiement justifié.
+  définition cas.date_d_application égal à |2026-04-10|
+  définition cas.option égal à FaitLe contenu |2026-02-15|
+  définition cas.date_des_soins égal à Absent
+  définition cas.paiement_des_cotisations_justifie égal à Présent contenu vrai
+  définition cas.date_d_effet_de_l_option égal à Présent contenu |2026-03-01|
+  assertion (cas.date_d_effet_de_l_affiliation = (DateDEffetDeLAffiliationDéterminé contenu |2026-03-01|))
+  assertion (cas.conditions_du_droit_aux_prestations_remplies = (ConditionsDuDroitAuxPrestationsRempliesDonnéeManquante))
+
+```
+
+Les tests suivants viennent d'un second agent, qui n'avait que le texte et l'interface.
+
+```catala
+#[test]
+déclaration champ d'application TestCssD382_24AveugleVeille:
+  cas champ d'application CssD382_24
+
+champ d'application TestCssD382_24AveugleVeille:
+  # Cas d'essai synthétique (Article D382-24) : Le droit s'ouvre à la date d'effet de l'option si le paiement est justifié.
+  définition cas.date_d_application égal à |2006-11-01|
+  définition cas.option égal à FaitLe contenu |2026-02-15|
+  définition cas.date_des_soins égal à Présent contenu |2026-02-28|
+  définition cas.paiement_des_cotisations_justifie égal à Présent contenu vrai
+  définition cas.date_d_effet_de_l_option égal à Présent contenu |2026-03-01|
+  assertion (cas.date_d_effet_de_l_affiliation = (DateDEffetDeLAffiliationDéterminé contenu |2026-03-01|))
+  assertion (cas.conditions_du_droit_aux_prestations_remplies = (ConditionsDuDroitAuxPrestationsRempliesDéterminé contenu faux))
+
+#[test]
+déclaration champ d'application TestCssD382_24AveugleJour:
+  cas champ d'application CssD382_24
+
+champ d'application TestCssD382_24AveugleJour:
+  # Cas d'essai synthétique (Article D382-24) : Le droit s'ouvre à la date d'effet de l'option si le paiement est justifié.
+  définition cas.date_d_application égal à |2006-11-01|
+  définition cas.option égal à FaitLe contenu |2026-02-15|
+  définition cas.date_des_soins égal à Présent contenu |2026-03-01|
+  définition cas.paiement_des_cotisations_justifie égal à Présent contenu vrai
+  définition cas.date_d_effet_de_l_option égal à Présent contenu |2026-03-01|
+  assertion (cas.date_d_effet_de_l_affiliation = (DateDEffetDeLAffiliationDéterminé contenu |2026-03-01|))
+  assertion (cas.conditions_du_droit_aux_prestations_remplies = (ConditionsDuDroitAuxPrestationsRempliesDéterminé contenu vrai))
+
+#[test]
+déclaration champ d'application TestCssD382_24AveugleLendemain:
+  cas champ d'application CssD382_24
+
+champ d'application TestCssD382_24AveugleLendemain:
+  # Cas d'essai synthétique (Article D382-24) : Le droit s'ouvre à la date d'effet de l'option si le paiement est justifié.
+  définition cas.date_d_application égal à |2006-11-01|
+  définition cas.option égal à FaitLe contenu |2026-02-15|
+  définition cas.date_des_soins égal à Présent contenu |2026-03-02|
+  définition cas.paiement_des_cotisations_justifie égal à Présent contenu vrai
+  définition cas.date_d_effet_de_l_option égal à Présent contenu |2026-03-01|
+  assertion (cas.date_d_effet_de_l_affiliation = (DateDEffetDeLAffiliationDéterminé contenu |2026-03-01|))
+  assertion (cas.conditions_du_droit_aux_prestations_remplies = (ConditionsDuDroitAuxPrestationsRempliesDéterminé contenu vrai))
+
+#[test]
+déclaration champ d'application TestCssD382_24AveuglePaiementNonJustifié:
+  cas champ d'application CssD382_24
+
+champ d'application TestCssD382_24AveuglePaiementNonJustifié:
+  # Cas d'essai synthétique (Article D382-24) : La justification du paiement des cotisations exigibles conditionne le droit.
+  définition cas.date_d_application égal à |2006-11-01|
+  définition cas.option égal à FaitLe contenu |2026-02-15|
+  définition cas.date_des_soins égal à Présent contenu |2026-04-10|
+  définition cas.paiement_des_cotisations_justifie égal à Présent contenu faux
+  définition cas.date_d_effet_de_l_option égal à Présent contenu |2026-03-01|
+  assertion (cas.date_d_effet_de_l_affiliation = (DateDEffetDeLAffiliationDéterminé contenu |2026-03-01|))
+  assertion (cas.conditions_du_droit_aux_prestations_remplies = (ConditionsDuDroitAuxPrestationsRempliesDéterminé contenu faux))
+
+#[test]
+déclaration champ d'application TestCssD382_24AveugleJustificationInconnue:
+  cas champ d'application CssD382_24
+
+champ d'application TestCssD382_24AveugleJustificationInconnue:
+  # Cas d'essai synthétique (Article D382-24) : Après la date d'effet, le droit dépend de la justification inconnue.
+  définition cas.date_d_application égal à |2006-11-01|
+  définition cas.option égal à FaitLe contenu |2026-02-15|
+  définition cas.date_des_soins égal à Présent contenu |2026-04-10|
+  définition cas.paiement_des_cotisations_justifie égal à Absent
+  définition cas.date_d_effet_de_l_option égal à Présent contenu |2026-03-01|
+  assertion (cas.date_d_effet_de_l_affiliation = (DateDEffetDeLAffiliationDéterminé contenu |2026-03-01|))
+  assertion (cas.conditions_du_droit_aux_prestations_remplies = (ConditionsDuDroitAuxPrestationsRempliesDonnéeManquante))
+
+#[test]
+déclaration champ d'application TestCssD382_24AveugleAucuneOption:
+  cas champ d'application CssD382_24
+
+champ d'application TestCssD382_24AveugleAucuneOption:
+  # Cas d'essai synthétique (Article D382-24) : Sans option, l'affiliation à ce régime ne relève pas de l'article.
+  définition cas.date_d_application égal à |2006-11-01|
+  définition cas.option égal à FaitNonAccompli
+  définition cas.date_des_soins égal à Présent contenu |2026-04-10|
+  définition cas.paiement_des_cotisations_justifie égal à Présent contenu vrai
+  définition cas.date_d_effet_de_l_option égal à Absent
+  assertion (cas.date_d_effet_de_l_affiliation = (DateDEffetDeLAffiliationHorsChamp))
+  assertion (cas.conditions_du_droit_aux_prestations_remplies = (ConditionsDuDroitAuxPrestationsRempliesHorsChamp))
+
+#[test]
+déclaration champ d'application TestCssD382_24AveugleOptionInconnue:
+  cas champ d'application CssD382_24
+
+champ d'application TestCssD382_24AveugleOptionInconnue:
+  # Cas d'essai synthétique (Article D382-24) : On ignore si l'option a eu lieu, ce qui détermine le champ.
+  définition cas.date_d_application égal à |2006-11-01|
+  définition cas.option égal à FaitNonRenseigné
+  définition cas.date_des_soins égal à Présent contenu |2026-04-10|
+  définition cas.paiement_des_cotisations_justifie égal à Présent contenu faux
+  définition cas.date_d_effet_de_l_option égal à Présent contenu |2026-03-01|
+  assertion (cas.date_d_effet_de_l_affiliation = (DateDEffetDeLAffiliationDonnéeManquante))
+  assertion (cas.conditions_du_droit_aux_prestations_remplies = (ConditionsDuDroitAuxPrestationsRempliesDonnéeManquante))
+
+```

@@ -1,0 +1,780 @@
+#### Article L133-34|LEGIARTI000027010026
+
+Lorsque la demande de remboursement de la monnaie électronique intervient dans le délai d'un an à compter du terme stipulé au contrat ou dans le cadre d'une résiliation du contrat, le remboursement de la monnaie électronique détenue est total.
+
+Interface `CmfL133_34@v2`. Version applicable à compter du 2013-01-30, sans date de fin connue.
+
+```catala
+déclaration énumération CmfL133_34FaitDaté:
+  -- FaitLe contenu date
+  -- FaitNonAccompli
+  -- FaitÀDateInconnue
+  -- FaitNonRenseigné
+
+déclaration énumération CmfL133_34L13334LectureAjoutUnAn:
+  -- DernierJourDuMoisCible
+  -- PremierJourDuMoisSuivant
+
+déclaration énumération CmfL133_34IssueDateLimiteDuRemboursementTotal:
+  -- DateLimiteDuRemboursementTotalDéterminé contenu date
+  -- DateLimiteDuRemboursementTotalHorsChamp
+  -- DateLimiteDuRemboursementTotalDonnéeManquante
+  -- DateLimiteDuRemboursementTotalÀQualifier
+
+déclaration énumération CmfL133_34IssueRemboursementTotalImposéParL13334:
+  -- RemboursementTotalImposéParL13334Déterminé contenu booléen
+  -- RemboursementTotalImposéParL13334HorsChamp
+  -- RemboursementTotalImposéParL13334DonnéeManquante
+  -- RemboursementTotalImposéParL13334ÀQualifier
+
+déclaration champ d'application CmfL133_34:
+  entrée date_d_application contenu date
+  entrée demande_de_remboursement contenu CmfL133_34FaitDaté
+  entrée terme_stipulé_au_contrat contenu optionnel de booléen
+  entrée date_du_terme_stipulé contenu optionnel de date
+  entrée demande_dans_le_cadre_de_la_résiliation contenu optionnel de booléen
+  entrée appréciation_lecture_1 contenu optionnel de CmfL133_34L13334LectureAjoutUnAn
+  entrée date_d_observation contenu optionnel de date
+  résultat date_limite_du_remboursement_total contenu CmfL133_34IssueDateLimiteDuRemboursementTotal
+  résultat remboursement_total_imposé_par_l133_34 contenu CmfL133_34IssueRemboursementTotalImposéParL13334
+  interne limite_basse contenu optionnel de date
+  interne limite_haute contenu optionnel de date
+  interne demande_future contenu booléen
+  interne dans_délai_certain contenu booléen
+  interne hors_délai_certain contenu booléen
+  interne frontière_lecture contenu booléen
+
+champ d'application CmfL133_34:
+  # Article L133-34, LEGIARTI000027010026 : début de validité de la version.
+  assertion date_d_application >= |2013-01-30|
+
+  # Article L133-34, A1 : Le délai d'un an court à compter du terme stipulé ; le jour anniversaire est inclus. Pour un terme un 29 février, les deux lectures donnent le 28 février et le 1er mars suivants.
+  définition limite_basse égal à
+    selon date_du_terme_stipulé sous forme
+    -- Présent contenu t : Présent contenu (Date.ajout_arrondi_inférieur de t, 1 an)
+    -- Absent : Absent
+
+  # Article L133-34, A1 : Lecture haute du délai d'un an pour un terme un 29 février : le 1er mars suivant ; sinon même jour que la lecture basse.
+  définition limite_haute égal à
+    selon date_du_terme_stipulé sous forme
+    -- Présent contenu t : Présent contenu (Date.ajout_arrondi_supérieur de t, 1 an)
+    -- Absent : Absent
+
+  # Article L133-34, A1 : Une demande datée après la date d'observation n'est pas encore intervenue.
+  définition demande_future égal à
+    selon demande_de_remboursement sous forme
+    -- FaitLe contenu jour_demande :
+      (selon date_d_observation sous forme
+       -- Présent contenu jour_observation : jour_demande > jour_observation
+       -- Absent : faux)
+    -- n'importe quel : faux
+
+  # Article L133-34, A1 : La demande est certainement dans le délai d'un an : terme stipulé, date connue, demande entre le terme et la limite basse incluse.
+  définition dans_délai_certain égal à
+    (selon demande_de_remboursement sous forme
+     -- FaitLe contenu jour_demande :
+       (selon date_du_terme_stipulé sous forme
+        -- Présent contenu t :
+          (selon limite_basse sous forme
+           -- Présent contenu b :
+             terme_stipulé_au_contrat = Présent contenu vrai et jour_demande >= t et jour_demande <= b
+           -- Absent : faux)
+        -- Absent : faux)
+     -- n'importe quel : faux)
+
+  # Article L133-34, A1 : La voie du délai est certainement fermée : aucun terme stipulé, ou demande avant le terme ou après la limite haute.
+  définition hors_délai_certain égal à
+    terme_stipulé_au_contrat = Présent contenu faux ou
+    (selon demande_de_remboursement sous forme
+     -- FaitLe contenu jour_demande :
+       (selon date_du_terme_stipulé sous forme
+        -- Présent contenu t :
+          (selon limite_haute sous forme
+           -- Présent contenu h : jour_demande < t ou jour_demande > h
+           -- Absent : faux)
+        -- Absent : faux)
+     -- n'importe quel : faux)
+
+  # Article L133-34, A1 : Cas frontière du 29 février : la demande est après le 28 février suivant et au plus tard le 1er mars suivant, les deux lectures divergent.
+  définition frontière_lecture égal à
+    (selon demande_de_remboursement sous forme
+     -- FaitLe contenu jour_demande :
+       (selon limite_basse sous forme
+        -- Présent contenu b :
+          (selon limite_haute sous forme
+           -- Présent contenu h :
+             terme_stipulé_au_contrat = Présent contenu vrai et jour_demande > b et jour_demande <= h
+           -- Absent : faux)
+        -- Absent : faux)
+     -- n'importe quel : faux)
+
+  # Article L133-34, A1 : Date limite du remboursement total : hors champ sans terme stipulé, donnée manquante si le terme ou sa date est inconnu, à qualifier si les deux lectures du 29 février divergent sans lecture choisie.
+  définition date_limite_du_remboursement_total égal à
+    selon terme_stipulé_au_contrat sous forme
+    -- Absent : DateLimiteDuRemboursementTotalDonnéeManquante
+    -- Présent contenu stipulé :
+      si non stipulé alors DateLimiteDuRemboursementTotalHorsChamp
+      sinon
+        (selon limite_basse sous forme
+         -- Absent : DateLimiteDuRemboursementTotalDonnéeManquante
+         -- Présent contenu b :
+           (selon limite_haute sous forme
+            -- Absent : DateLimiteDuRemboursementTotalDonnéeManquante
+            -- Présent contenu h :
+              si b = h alors DateLimiteDuRemboursementTotalDéterminé contenu b
+              sinon
+                # Article L133-34, A1 : Date limite du remboursement total : hors champ sans terme stipulé, donnée manquante si le terme ou sa date est inconnu, à qualifier si les deux lectures du 29 février divergent sans lecture choisie.
+                (selon appréciation_lecture_1 sous forme
+                 -- Absent : DateLimiteDuRemboursementTotalÀQualifier
+                 -- Présent contenu lecture :
+                   (selon lecture sous forme
+                    -- DernierJourDuMoisCible : DateLimiteDuRemboursementTotalDéterminé contenu b
+                    -- PremierJourDuMoisSuivant : DateLimiteDuRemboursementTotalDéterminé contenu h))))
+
+  # Article L133-34, A1 : Remboursement total imposé si la demande intervient dans le délai d'un an ou dans le cadre d'une résiliation ; hors champ sans demande ou demande future ; donnée manquante si un fait inconnu peut changer l'issue ; à qualifier au cas frontière du 29 …
+  définition remboursement_total_imposé_par_l133_34 égal à
+    selon demande_de_remboursement sous forme
+    -- FaitNonAccompli : RemboursementTotalImposéParL13334HorsChamp
+    # Article L133-34, A1 : Remboursement total imposé si la demande intervient dans le délai d'un an ou dans le cadre d'une résiliation ; hors champ sans demande ou demande future ; donnée manquante si un fait inconnu peut changer l'issue ; à qualifier au cas frontière du 29 …
+    -- FaitNonRenseigné : RemboursementTotalImposéParL13334DonnéeManquante
+    -- FaitÀDateInconnue :
+      si demande_dans_le_cadre_de_la_résiliation = Présent contenu vrai
+      # Article L133-34, A1 : Remboursement total imposé si la demande intervient dans le délai d'un an ou dans le cadre d'une résiliation ; hors champ sans demande ou demande future ; donnée manquante si un fait inconnu peut changer l'issue ; à qualifier au cas frontière du 29 …
+      alors RemboursementTotalImposéParL13334Déterminé contenu vrai
+      sinon si demande_dans_le_cadre_de_la_résiliation = Présent contenu faux et
+               terme_stipulé_au_contrat = Présent contenu faux
+      # Article L133-34, A1 : Remboursement total imposé si la demande intervient dans le délai d'un an ou dans le cadre d'une résiliation ; hors champ sans demande ou demande future ; donnée manquante si un fait inconnu peut changer l'issue ; à qualifier au cas frontière du 29 …
+      alors RemboursementTotalImposéParL13334Déterminé contenu faux
+      sinon RemboursementTotalImposéParL13334DonnéeManquante
+    -- FaitLe contenu jour_demande :
+      # Article L133-34, A1 : Remboursement total imposé si la demande intervient dans le délai d'un an ou dans le cadre d'une résiliation ; hors champ sans demande ou demande future ; donnée manquante si un fait inconnu peut changer l'issue ; à qualifier au cas frontière du 29 …
+      si demande_future alors RemboursementTotalImposéParL13334HorsChamp
+      sinon si demande_dans_le_cadre_de_la_résiliation = Présent contenu vrai ou dans_délai_certain
+      alors RemboursementTotalImposéParL13334Déterminé contenu vrai
+      sinon si demande_dans_le_cadre_de_la_résiliation = Présent contenu faux et hors_délai_certain
+      # Article L133-34, A1 : Remboursement total imposé si la demande intervient dans le délai d'un an ou dans le cadre d'une résiliation ; hors champ sans demande ou demande future ; donnée manquante si un fait inconnu peut changer l'issue ; à qualifier au cas frontière du 29 …
+      alors RemboursementTotalImposéParL13334Déterminé contenu faux
+      sinon si demande_dans_le_cadre_de_la_résiliation = Présent contenu faux et frontière_lecture
+      alors
+        # Article L133-34, A1 : Remboursement total imposé si la demande intervient dans le délai d'un an ou dans le cadre d'une résiliation ; hors champ sans demande ou demande future ; donnée manquante si un fait inconnu peut changer l'issue ; à qualifier au cas frontière du 29 …
+        (selon appréciation_lecture_1 sous forme
+         -- Absent : RemboursementTotalImposéParL13334ÀQualifier
+         -- Présent contenu lecture :
+           (selon lecture sous forme
+            # Article L133-34, A1 : Remboursement total imposé si la demande intervient dans le délai d'un an ou dans le cadre d'une résiliation ; hors champ sans demande ou demande future ; donnée manquante si un fait inconnu peut changer l'issue ; à qualifier au cas frontière du 29 …
+            -- DernierJourDuMoisCible : RemboursementTotalImposéParL13334Déterminé contenu faux
+            -- PremierJourDuMoisSuivant : RemboursementTotalImposéParL13334Déterminé contenu vrai))
+      sinon RemboursementTotalImposéParL13334DonnéeManquante
+```
+
+```catala
+#[test]
+déclaration champ d'application TestCmfL133_34DemandeDansLeDélai:
+  cas champ d'application CmfL133_34
+
+champ d'application TestCmfL133_34DemandeDansLeDélai:
+  # Cas d'essai synthétique (Article L133-34) : Terme 15/03/2023, demande 10/03/2024 : dans l'année, total.
+  définition cas.date_d_application égal à |2013-01-30|
+  définition cas.demande_de_remboursement égal à FaitLe contenu |2024-03-10|
+  définition cas.terme_stipulé_au_contrat égal à Présent contenu vrai
+  définition cas.date_du_terme_stipulé égal à Présent contenu |2023-03-15|
+  définition cas.demande_dans_le_cadre_de_la_résiliation égal à Présent contenu faux
+  définition cas.appréciation_lecture_1 égal à Absent
+  définition cas.date_d_observation égal à Absent
+  assertion (cas.date_limite_du_remboursement_total = (DateLimiteDuRemboursementTotalDéterminé contenu |2024-03-15|))
+  assertion (cas.remboursement_total_imposé_par_l133_34 = (RemboursementTotalImposéParL13334Déterminé contenu vrai))
+
+#[test]
+déclaration champ d'application TestCmfL133_34DemandeLeJourDuTerme:
+  cas champ d'application CmfL133_34
+
+champ d'application TestCmfL133_34DemandeLeJourDuTerme:
+  # Cas d'essai synthétique (Article L133-34) : Demande le jour même du terme : délai ouvert.
+  définition cas.date_d_application égal à |2013-01-30|
+  définition cas.demande_de_remboursement égal à FaitLe contenu |2023-03-15|
+  définition cas.terme_stipulé_au_contrat égal à Présent contenu vrai
+  définition cas.date_du_terme_stipulé égal à Présent contenu |2023-03-15|
+  définition cas.demande_dans_le_cadre_de_la_résiliation égal à Présent contenu faux
+  définition cas.appréciation_lecture_1 égal à Absent
+  définition cas.date_d_observation égal à Absent
+  assertion (cas.date_limite_du_remboursement_total = (DateLimiteDuRemboursementTotalDéterminé contenu |2024-03-15|))
+  assertion (cas.remboursement_total_imposé_par_l133_34 = (RemboursementTotalImposéParL13334Déterminé contenu vrai))
+
+#[test]
+déclaration champ d'application TestCmfL133_34DemandeLaVeilleDuTerme:
+  cas champ d'application CmfL133_34
+
+champ d'application TestCmfL133_34DemandeLaVeilleDuTerme:
+  # Cas d'essai synthétique (Article L133-34) : Demande avant le terme, sans résiliation : pas total imposé.
+  définition cas.date_d_application égal à |2013-01-30|
+  définition cas.demande_de_remboursement égal à FaitLe contenu |2023-03-14|
+  définition cas.terme_stipulé_au_contrat égal à Présent contenu vrai
+  définition cas.date_du_terme_stipulé égal à Présent contenu |2023-03-15|
+  définition cas.demande_dans_le_cadre_de_la_résiliation égal à Présent contenu faux
+  définition cas.appréciation_lecture_1 égal à Absent
+  définition cas.date_d_observation égal à Absent
+  assertion (cas.date_limite_du_remboursement_total = (DateLimiteDuRemboursementTotalDéterminé contenu |2024-03-15|))
+  assertion (cas.remboursement_total_imposé_par_l133_34 = (RemboursementTotalImposéParL13334Déterminé contenu faux))
+
+#[test]
+déclaration champ d'application TestCmfL133_34DemandeAuJourLimite:
+  cas champ d'application CmfL133_34
+
+champ d'application TestCmfL133_34DemandeAuJourLimite:
+  # Cas d'essai synthétique (Article L133-34) : Jour anniversaire inclus.
+  définition cas.date_d_application égal à |2013-01-30|
+  définition cas.demande_de_remboursement égal à FaitLe contenu |2024-03-15|
+  définition cas.terme_stipulé_au_contrat égal à Présent contenu vrai
+  définition cas.date_du_terme_stipulé égal à Présent contenu |2023-03-15|
+  définition cas.demande_dans_le_cadre_de_la_résiliation égal à Présent contenu faux
+  définition cas.appréciation_lecture_1 égal à Absent
+  définition cas.date_d_observation égal à Absent
+  assertion (cas.date_limite_du_remboursement_total = (DateLimiteDuRemboursementTotalDéterminé contenu |2024-03-15|))
+  assertion (cas.remboursement_total_imposé_par_l133_34 = (RemboursementTotalImposéParL13334Déterminé contenu vrai))
+
+#[test]
+déclaration champ d'application TestCmfL133_34DemandeLeLendemainDeLaLimite:
+  cas champ d'application CmfL133_34
+
+champ d'application TestCmfL133_34DemandeLeLendemainDeLaLimite:
+  # Cas d'essai synthétique (Article L133-34) : Après l'année, sans résiliation : faux.
+  définition cas.date_d_application égal à |2013-01-30|
+  définition cas.demande_de_remboursement égal à FaitLe contenu |2024-03-16|
+  définition cas.terme_stipulé_au_contrat égal à Présent contenu vrai
+  définition cas.date_du_terme_stipulé égal à Présent contenu |2023-03-15|
+  définition cas.demande_dans_le_cadre_de_la_résiliation égal à Présent contenu faux
+  définition cas.appréciation_lecture_1 égal à Absent
+  définition cas.date_d_observation égal à Absent
+  assertion (cas.date_limite_du_remboursement_total = (DateLimiteDuRemboursementTotalDéterminé contenu |2024-03-15|))
+  assertion (cas.remboursement_total_imposé_par_l133_34 = (RemboursementTotalImposéParL13334Déterminé contenu faux))
+
+#[test]
+déclaration champ d'application TestCmfL133_34RésiliationAprèsLeDélai:
+  cas champ d'application CmfL133_34
+
+champ d'application TestCmfL133_34RésiliationAprèsLeDélai:
+  # Cas d'essai synthétique (Article L133-34) : Résiliation : total même après le délai.
+  définition cas.date_d_application égal à |2013-01-30|
+  définition cas.demande_de_remboursement égal à FaitLe contenu |2024-06-01|
+  définition cas.terme_stipulé_au_contrat égal à Présent contenu vrai
+  définition cas.date_du_terme_stipulé égal à Présent contenu |2023-03-15|
+  définition cas.demande_dans_le_cadre_de_la_résiliation égal à Présent contenu vrai
+  définition cas.appréciation_lecture_1 égal à Absent
+  définition cas.date_d_observation égal à Absent
+  assertion (cas.date_limite_du_remboursement_total = (DateLimiteDuRemboursementTotalDéterminé contenu |2024-03-15|))
+  assertion (cas.remboursement_total_imposé_par_l133_34 = (RemboursementTotalImposéParL13334Déterminé contenu vrai))
+
+#[test]
+déclaration champ d'application TestCmfL133_34AucuneDemande:
+  cas champ d'application CmfL133_34
+
+champ d'application TestCmfL133_34AucuneDemande:
+  # Cas d'essai synthétique (Article L133-34) : Sans demande, hors champ même avec résiliation.
+  définition cas.date_d_application égal à |2013-01-30|
+  définition cas.demande_de_remboursement égal à FaitNonAccompli
+  définition cas.terme_stipulé_au_contrat égal à Présent contenu vrai
+  définition cas.date_du_terme_stipulé égal à Présent contenu |2023-03-15|
+  définition cas.demande_dans_le_cadre_de_la_résiliation égal à Présent contenu vrai
+  définition cas.appréciation_lecture_1 égal à Absent
+  définition cas.date_d_observation égal à Absent
+  assertion (cas.date_limite_du_remboursement_total = (DateLimiteDuRemboursementTotalDéterminé contenu |2024-03-15|))
+  assertion (cas.remboursement_total_imposé_par_l133_34 = (RemboursementTotalImposéParL13334HorsChamp))
+
+#[test]
+déclaration champ d'application TestCmfL133_34DemandeNonRenseignée:
+  cas champ d'application CmfL133_34
+
+champ d'application TestCmfL133_34DemandeNonRenseignée:
+  # Cas d'essai synthétique (Article L133-34) : Existence de la demande inconnue : donnée manquante.
+  définition cas.date_d_application égal à |2013-01-30|
+  définition cas.demande_de_remboursement égal à FaitNonRenseigné
+  définition cas.terme_stipulé_au_contrat égal à Présent contenu vrai
+  définition cas.date_du_terme_stipulé égal à Présent contenu |2023-03-15|
+  définition cas.demande_dans_le_cadre_de_la_résiliation égal à Présent contenu faux
+  définition cas.appréciation_lecture_1 égal à Absent
+  définition cas.date_d_observation égal à Absent
+  assertion (cas.date_limite_du_remboursement_total = (DateLimiteDuRemboursementTotalDéterminé contenu |2024-03-15|))
+  assertion (cas.remboursement_total_imposé_par_l133_34 = (RemboursementTotalImposéParL13334DonnéeManquante))
+
+#[test]
+déclaration champ d'application TestCmfL133_34DemandeÀDateInconnue:
+  cas champ d'application CmfL133_34
+
+champ d'application TestCmfL133_34DemandeÀDateInconnue:
+  # Cas d'essai synthétique (Article L133-34) : Date inconnue, sans résiliation : donnée manquante.
+  définition cas.date_d_application égal à |2013-01-30|
+  définition cas.demande_de_remboursement égal à FaitÀDateInconnue
+  définition cas.terme_stipulé_au_contrat égal à Présent contenu vrai
+  définition cas.date_du_terme_stipulé égal à Présent contenu |2023-03-15|
+  définition cas.demande_dans_le_cadre_de_la_résiliation égal à Présent contenu faux
+  définition cas.appréciation_lecture_1 égal à Absent
+  définition cas.date_d_observation égal à Absent
+  assertion (cas.date_limite_du_remboursement_total = (DateLimiteDuRemboursementTotalDéterminé contenu |2024-03-15|))
+  assertion (cas.remboursement_total_imposé_par_l133_34 = (RemboursementTotalImposéParL13334DonnéeManquante))
+
+#[test]
+déclaration champ d'application TestCmfL133_34DateInconnueEtRésiliation:
+  cas champ d'application CmfL133_34
+
+champ d'application TestCmfL133_34DateInconnueEtRésiliation:
+  # Cas d'essai synthétique (Article L133-34) : Résiliation connue : total quelle que soit la date.
+  définition cas.date_d_application égal à |2013-01-30|
+  définition cas.demande_de_remboursement égal à FaitÀDateInconnue
+  définition cas.terme_stipulé_au_contrat égal à Présent contenu vrai
+  définition cas.date_du_terme_stipulé égal à Présent contenu |2023-03-15|
+  définition cas.demande_dans_le_cadre_de_la_résiliation égal à Présent contenu vrai
+  définition cas.appréciation_lecture_1 égal à Absent
+  définition cas.date_d_observation égal à Absent
+  assertion (cas.date_limite_du_remboursement_total = (DateLimiteDuRemboursementTotalDéterminé contenu |2024-03-15|))
+  assertion (cas.remboursement_total_imposé_par_l133_34 = (RemboursementTotalImposéParL13334Déterminé contenu vrai))
+
+#[test]
+déclaration champ d'application TestCmfL133_34SansTermeNiRésiliation:
+  cas champ d'application CmfL133_34
+
+champ d'application TestCmfL133_34SansTermeNiRésiliation:
+  # Cas d'essai synthétique (Article L133-34) : Aucune voie ouverte : limite hors champ, faux.
+  définition cas.date_d_application égal à |2013-01-30|
+  définition cas.demande_de_remboursement égal à FaitLe contenu |2024-03-10|
+  définition cas.terme_stipulé_au_contrat égal à Présent contenu faux
+  définition cas.date_du_terme_stipulé égal à Absent
+  définition cas.demande_dans_le_cadre_de_la_résiliation égal à Présent contenu faux
+  définition cas.appréciation_lecture_1 égal à Absent
+  définition cas.date_d_observation égal à Absent
+  assertion (cas.date_limite_du_remboursement_total = (DateLimiteDuRemboursementTotalHorsChamp))
+  assertion (cas.remboursement_total_imposé_par_l133_34 = (RemboursementTotalImposéParL13334Déterminé contenu faux))
+
+#[test]
+déclaration champ d'application TestCmfL133_34SansTermeDateInconnue:
+  cas champ d'application CmfL133_34
+
+champ d'application TestCmfL133_34SansTermeDateInconnue:
+  # Cas d'essai synthétique (Article L133-34) : Ni terme ni résiliation : faux certain quelle que soit la date.
+  définition cas.date_d_application égal à |2013-01-30|
+  définition cas.demande_de_remboursement égal à FaitÀDateInconnue
+  définition cas.terme_stipulé_au_contrat égal à Présent contenu faux
+  définition cas.date_du_terme_stipulé égal à Absent
+  définition cas.demande_dans_le_cadre_de_la_résiliation égal à Présent contenu faux
+  définition cas.appréciation_lecture_1 égal à Absent
+  définition cas.date_d_observation égal à Absent
+  assertion (cas.date_limite_du_remboursement_total = (DateLimiteDuRemboursementTotalHorsChamp))
+  assertion (cas.remboursement_total_imposé_par_l133_34 = (RemboursementTotalImposéParL13334Déterminé contenu faux))
+
+#[test]
+déclaration champ d'application TestCmfL133_34TermeInconnuDemandeAvantDate:
+  cas champ d'application CmfL133_34
+
+champ d'application TestCmfL133_34TermeInconnuDemandeAvantDate:
+  # Cas d'essai synthétique (Article L133-34) : Stipulation inconnue mais demande avant la date du terme éventuel et sans résiliation : faux certain, limite donnée manquante.
+  définition cas.date_d_application égal à |2013-01-30|
+  définition cas.demande_de_remboursement égal à FaitLe contenu |2023-03-14|
+  définition cas.terme_stipulé_au_contrat égal à Absent
+  définition cas.date_du_terme_stipulé égal à Présent contenu |2023-03-15|
+  définition cas.demande_dans_le_cadre_de_la_résiliation égal à Présent contenu faux
+  définition cas.appréciation_lecture_1 égal à Absent
+  définition cas.date_d_observation égal à Absent
+  assertion (cas.date_limite_du_remboursement_total = (DateLimiteDuRemboursementTotalDonnéeManquante))
+  assertion (cas.remboursement_total_imposé_par_l133_34 = (RemboursementTotalImposéParL13334Déterminé contenu faux))
+
+#[test]
+déclaration champ d'application TestCmfL133_34TermeInconnuDemandeDansFenêtre:
+  cas champ d'application CmfL133_34
+
+champ d'application TestCmfL133_34TermeInconnuDemandeDansFenêtre:
+  # Cas d'essai synthétique (Article L133-34) : Si terme stipulé, dans le délai ; sinon faux : donnée manquante.
+  définition cas.date_d_application égal à |2013-01-30|
+  définition cas.demande_de_remboursement égal à FaitLe contenu |2024-03-10|
+  définition cas.terme_stipulé_au_contrat égal à Absent
+  définition cas.date_du_terme_stipulé égal à Présent contenu |2023-03-15|
+  définition cas.demande_dans_le_cadre_de_la_résiliation égal à Présent contenu faux
+  définition cas.appréciation_lecture_1 égal à Absent
+  définition cas.date_d_observation égal à Absent
+  assertion (cas.date_limite_du_remboursement_total = (DateLimiteDuRemboursementTotalDonnéeManquante))
+  assertion (cas.remboursement_total_imposé_par_l133_34 = (RemboursementTotalImposéParL13334DonnéeManquante))
+
+#[test]
+déclaration champ d'application TestCmfL133_34DateDuTermeInconnue:
+  cas champ d'application CmfL133_34
+
+champ d'application TestCmfL133_34DateDuTermeInconnue:
+  # Cas d'essai synthétique (Article L133-34) : Terme stipulé sans date : limite et issue données manquantes.
+  définition cas.date_d_application égal à |2013-01-30|
+  définition cas.demande_de_remboursement égal à FaitLe contenu |2024-03-10|
+  définition cas.terme_stipulé_au_contrat égal à Présent contenu vrai
+  définition cas.date_du_terme_stipulé égal à Absent
+  définition cas.demande_dans_le_cadre_de_la_résiliation égal à Présent contenu faux
+  définition cas.appréciation_lecture_1 égal à Absent
+  définition cas.date_d_observation égal à Absent
+  assertion (cas.date_limite_du_remboursement_total = (DateLimiteDuRemboursementTotalDonnéeManquante))
+  assertion (cas.remboursement_total_imposé_par_l133_34 = (RemboursementTotalImposéParL13334DonnéeManquante))
+
+#[test]
+déclaration champ d'application TestCmfL133_34RésiliationInconnueDansLeDélai:
+  cas champ d'application CmfL133_34
+
+champ d'application TestCmfL133_34RésiliationInconnueDansLeDélai:
+  # Cas d'essai synthétique (Article L133-34) : Délai certain : total même si la résiliation est inconnue.
+  définition cas.date_d_application égal à |2013-01-30|
+  définition cas.demande_de_remboursement égal à FaitLe contenu |2024-03-10|
+  définition cas.terme_stipulé_au_contrat égal à Présent contenu vrai
+  définition cas.date_du_terme_stipulé égal à Présent contenu |2023-03-15|
+  définition cas.demande_dans_le_cadre_de_la_résiliation égal à Absent
+  définition cas.appréciation_lecture_1 égal à Absent
+  définition cas.date_d_observation égal à Absent
+  assertion (cas.date_limite_du_remboursement_total = (DateLimiteDuRemboursementTotalDéterminé contenu |2024-03-15|))
+  assertion (cas.remboursement_total_imposé_par_l133_34 = (RemboursementTotalImposéParL13334Déterminé contenu vrai))
+
+#[test]
+déclaration champ d'application TestCmfL133_34RésiliationInconnueHorsDélai:
+  cas champ d'application CmfL133_34
+
+champ d'application TestCmfL133_34RésiliationInconnueHorsDélai:
+  # Cas d'essai synthétique (Article L133-34) : Hors délai mais résiliation inconnue pourrait ouvrir le total : donnée manquante.
+  définition cas.date_d_application égal à |2013-01-30|
+  définition cas.demande_de_remboursement égal à FaitLe contenu |2024-03-16|
+  définition cas.terme_stipulé_au_contrat égal à Présent contenu vrai
+  définition cas.date_du_terme_stipulé égal à Présent contenu |2023-03-15|
+  définition cas.demande_dans_le_cadre_de_la_résiliation égal à Absent
+  définition cas.appréciation_lecture_1 égal à Absent
+  définition cas.date_d_observation égal à Absent
+  assertion (cas.date_limite_du_remboursement_total = (DateLimiteDuRemboursementTotalDéterminé contenu |2024-03-15|))
+  assertion (cas.remboursement_total_imposé_par_l133_34 = (RemboursementTotalImposéParL13334DonnéeManquante))
+
+#[test]
+déclaration champ d'application TestCmfL133_34N29FévrierDemande28Février:
+  cas champ d'application CmfL133_34
+
+champ d'application TestCmfL133_34N29FévrierDemande28Février:
+  # Cas d'essai synthétique (Article L133-34) : Les deux lectures incluent le 28/02/2025 : vrai, limite à qualifier.
+  définition cas.date_d_application égal à |2013-01-30|
+  définition cas.demande_de_remboursement égal à FaitLe contenu |2025-02-28|
+  définition cas.terme_stipulé_au_contrat égal à Présent contenu vrai
+  définition cas.date_du_terme_stipulé égal à Présent contenu |2024-02-29|
+  définition cas.demande_dans_le_cadre_de_la_résiliation égal à Présent contenu faux
+  définition cas.appréciation_lecture_1 égal à Absent
+  définition cas.date_d_observation égal à Absent
+  assertion (cas.date_limite_du_remboursement_total = (DateLimiteDuRemboursementTotalÀQualifier))
+  assertion (cas.remboursement_total_imposé_par_l133_34 = (RemboursementTotalImposéParL13334Déterminé contenu vrai))
+
+#[test]
+déclaration champ d'application TestCmfL133_34N29FévrierDemande1erMarsSansLecture:
+  cas champ d'application CmfL133_34
+
+champ d'application TestCmfL133_34N29FévrierDemande1erMarsSansLecture:
+  # Cas d'essai synthétique (Article L133-34) : Lectures divergentes : à qualifier.
+  définition cas.date_d_application égal à |2013-01-30|
+  définition cas.demande_de_remboursement égal à FaitLe contenu |2025-03-01|
+  définition cas.terme_stipulé_au_contrat égal à Présent contenu vrai
+  définition cas.date_du_terme_stipulé égal à Présent contenu |2024-02-29|
+  définition cas.demande_dans_le_cadre_de_la_résiliation égal à Présent contenu faux
+  définition cas.appréciation_lecture_1 égal à Absent
+  définition cas.date_d_observation égal à Absent
+  assertion (cas.date_limite_du_remboursement_total = (DateLimiteDuRemboursementTotalÀQualifier))
+  assertion (cas.remboursement_total_imposé_par_l133_34 = (RemboursementTotalImposéParL13334ÀQualifier))
+
+#[test]
+déclaration champ d'application TestCmfL133_34N29FévrierDemande2Mars:
+  cas champ d'application CmfL133_34
+
+champ d'application TestCmfL133_34N29FévrierDemande2Mars:
+  # Cas d'essai synthétique (Article L133-34) : Les deux lectures excluent : faux, limite à qualifier.
+  définition cas.date_d_application égal à |2013-01-30|
+  définition cas.demande_de_remboursement égal à FaitLe contenu |2025-03-02|
+  définition cas.terme_stipulé_au_contrat égal à Présent contenu vrai
+  définition cas.date_du_terme_stipulé égal à Présent contenu |2024-02-29|
+  définition cas.demande_dans_le_cadre_de_la_résiliation égal à Présent contenu faux
+  définition cas.appréciation_lecture_1 égal à Absent
+  définition cas.date_d_observation égal à Absent
+  assertion (cas.date_limite_du_remboursement_total = (DateLimiteDuRemboursementTotalÀQualifier))
+  assertion (cas.remboursement_total_imposé_par_l133_34 = (RemboursementTotalImposéParL13334Déterminé contenu faux))
+
+#[test]
+déclaration champ d'application TestCmfL133_34N29FévrierLectureDernierJour:
+  cas champ d'application CmfL133_34
+
+champ d'application TestCmfL133_34N29FévrierLectureDernierJour:
+  # Cas d'essai synthétique (Article L133-34) : Lecture 28 février : limite 28/02/2025, demande du 01/03 exclue.
+  définition cas.date_d_application égal à |2013-01-30|
+  définition cas.demande_de_remboursement égal à FaitLe contenu |2025-03-01|
+  définition cas.terme_stipulé_au_contrat égal à Présent contenu vrai
+  définition cas.date_du_terme_stipulé égal à Présent contenu |2024-02-29|
+  définition cas.demande_dans_le_cadre_de_la_résiliation égal à Présent contenu faux
+  définition cas.appréciation_lecture_1 égal à Présent contenu DernierJourDuMoisCible
+  définition cas.date_d_observation égal à Absent
+  assertion (cas.date_limite_du_remboursement_total = (DateLimiteDuRemboursementTotalDéterminé contenu |2025-02-28|))
+  assertion (cas.remboursement_total_imposé_par_l133_34 = (RemboursementTotalImposéParL13334Déterminé contenu faux))
+
+#[test]
+déclaration champ d'application TestCmfL133_34N29FévrierLecturePremierJour:
+  cas champ d'application CmfL133_34
+
+champ d'application TestCmfL133_34N29FévrierLecturePremierJour:
+  # Cas d'essai synthétique (Article L133-34) : Lecture 1er mars : limite 01/03/2025, demande incluse.
+  définition cas.date_d_application égal à |2013-01-30|
+  définition cas.demande_de_remboursement égal à FaitLe contenu |2025-03-01|
+  définition cas.terme_stipulé_au_contrat égal à Présent contenu vrai
+  définition cas.date_du_terme_stipulé égal à Présent contenu |2024-02-29|
+  définition cas.demande_dans_le_cadre_de_la_résiliation égal à Présent contenu faux
+  définition cas.appréciation_lecture_1 égal à Présent contenu PremierJourDuMoisSuivant
+  définition cas.date_d_observation égal à Absent
+  assertion (cas.date_limite_du_remboursement_total = (DateLimiteDuRemboursementTotalDéterminé contenu |2025-03-01|))
+  assertion (cas.remboursement_total_imposé_par_l133_34 = (RemboursementTotalImposéParL13334Déterminé contenu vrai))
+
+#[test]
+déclaration champ d'application TestCmfL133_34DemandeFuture:
+  cas champ d'application CmfL133_34
+
+champ d'application TestCmfL133_34DemandeFuture:
+  # Cas d'essai synthétique (Article L133-34) : Demande après l'observation : pas encore intervenue, hors champ.
+  définition cas.date_d_application égal à |2013-01-30|
+  définition cas.demande_de_remboursement égal à FaitLe contenu |2026-03-01|
+  définition cas.terme_stipulé_au_contrat égal à Présent contenu vrai
+  définition cas.date_du_terme_stipulé égal à Présent contenu |2026-01-01|
+  définition cas.demande_dans_le_cadre_de_la_résiliation égal à Présent contenu faux
+  définition cas.appréciation_lecture_1 égal à Absent
+  définition cas.date_d_observation égal à Présent contenu |2026-02-01|
+  assertion (cas.date_limite_du_remboursement_total = (DateLimiteDuRemboursementTotalDéterminé contenu |2027-01-01|))
+  assertion (cas.remboursement_total_imposé_par_l133_34 = (RemboursementTotalImposéParL13334HorsChamp))
+
+#[test]
+déclaration champ d'application TestCmfL133_34DemandeLeJourDObservation:
+  cas champ d'application CmfL133_34
+
+champ d'application TestCmfL133_34DemandeLeJourDObservation:
+  # Cas d'essai synthétique (Article L133-34) : Demande intervenue le jour d'observation, dans le délai : vrai.
+  définition cas.date_d_application égal à |2013-01-30|
+  définition cas.demande_de_remboursement égal à FaitLe contenu |2026-03-01|
+  définition cas.terme_stipulé_au_contrat égal à Présent contenu vrai
+  définition cas.date_du_terme_stipulé égal à Présent contenu |2026-01-01|
+  définition cas.demande_dans_le_cadre_de_la_résiliation égal à Présent contenu faux
+  définition cas.appréciation_lecture_1 égal à Absent
+  définition cas.date_d_observation égal à Présent contenu |2026-03-01|
+  assertion (cas.date_limite_du_remboursement_total = (DateLimiteDuRemboursementTotalDéterminé contenu |2027-01-01|))
+  assertion (cas.remboursement_total_imposé_par_l133_34 = (RemboursementTotalImposéParL13334Déterminé contenu vrai))
+
+```
+
+Les tests suivants viennent d'un second agent, qui n'avait que le texte et l'interface.
+
+```catala
+#[test]
+déclaration champ d'application TestCmfL133_34AveugleAvantDébut:
+  cas champ d'application CmfL133_34
+
+champ d'application TestCmfL133_34AveugleAvantDébut:
+  # Cas d'essai synthétique (Article L133-34) : La veille du terme est hors du délai et aucune résiliation ne s'applique.
+  définition cas.date_d_application égal à |2013-01-30|
+  définition cas.demande_de_remboursement égal à FaitLe contenu |2023-03-14|
+  définition cas.terme_stipulé_au_contrat égal à Présent contenu vrai
+  définition cas.date_du_terme_stipulé égal à Présent contenu |2023-03-15|
+  définition cas.demande_dans_le_cadre_de_la_résiliation égal à Présent contenu faux
+  définition cas.appréciation_lecture_1 égal à Absent
+  définition cas.date_d_observation égal à Présent contenu |2025-01-01|
+  assertion (cas.date_limite_du_remboursement_total = (DateLimiteDuRemboursementTotalDéterminé contenu |2024-03-15|))
+  assertion (cas.remboursement_total_imposé_par_l133_34 = (RemboursementTotalImposéParL13334Déterminé contenu faux))
+
+#[test]
+déclaration champ d'application TestCmfL133_34AveugleDébutInclus:
+  cas champ d'application CmfL133_34
+
+champ d'application TestCmfL133_34AveugleDébutInclus:
+  # Cas d'essai synthétique (Article L133-34) : Le jour du terme est inclus dans le délai.
+  définition cas.date_d_application égal à |2013-01-30|
+  définition cas.demande_de_remboursement égal à FaitLe contenu |2023-03-15|
+  définition cas.terme_stipulé_au_contrat égal à Présent contenu vrai
+  définition cas.date_du_terme_stipulé égal à Présent contenu |2023-03-15|
+  définition cas.demande_dans_le_cadre_de_la_résiliation égal à Présent contenu faux
+  définition cas.appréciation_lecture_1 égal à Absent
+  définition cas.date_d_observation égal à Présent contenu |2025-01-01|
+  assertion (cas.date_limite_du_remboursement_total = (DateLimiteDuRemboursementTotalDéterminé contenu |2024-03-15|))
+  assertion (cas.remboursement_total_imposé_par_l133_34 = (RemboursementTotalImposéParL13334Déterminé contenu vrai))
+
+#[test]
+déclaration champ d'application TestCmfL133_34AveugleAprèsDébut:
+  cas champ d'application CmfL133_34
+
+champ d'application TestCmfL133_34AveugleAprèsDébut:
+  # Cas d'essai synthétique (Article L133-34) : Le lendemain du terme est dans le délai.
+  définition cas.date_d_application égal à |2013-01-30|
+  définition cas.demande_de_remboursement égal à FaitLe contenu |2023-03-16|
+  définition cas.terme_stipulé_au_contrat égal à Présent contenu vrai
+  définition cas.date_du_terme_stipulé égal à Présent contenu |2023-03-15|
+  définition cas.demande_dans_le_cadre_de_la_résiliation égal à Présent contenu faux
+  définition cas.appréciation_lecture_1 égal à Absent
+  définition cas.date_d_observation égal à Présent contenu |2025-01-01|
+  assertion (cas.date_limite_du_remboursement_total = (DateLimiteDuRemboursementTotalDéterminé contenu |2024-03-15|))
+  assertion (cas.remboursement_total_imposé_par_l133_34 = (RemboursementTotalImposéParL13334Déterminé contenu vrai))
+
+#[test]
+déclaration champ d'application TestCmfL133_34AveugleAvantLimite:
+  cas champ d'application CmfL133_34
+
+champ d'application TestCmfL133_34AveugleAvantLimite:
+  # Cas d'essai synthétique (Article L133-34) : La veille de l'anniversaire est dans le délai.
+  définition cas.date_d_application égal à |2013-01-30|
+  définition cas.demande_de_remboursement égal à FaitLe contenu |2024-03-14|
+  définition cas.terme_stipulé_au_contrat égal à Présent contenu vrai
+  définition cas.date_du_terme_stipulé égal à Présent contenu |2023-03-15|
+  définition cas.demande_dans_le_cadre_de_la_résiliation égal à Présent contenu faux
+  définition cas.appréciation_lecture_1 égal à Absent
+  définition cas.date_d_observation égal à Présent contenu |2025-01-01|
+  assertion (cas.date_limite_du_remboursement_total = (DateLimiteDuRemboursementTotalDéterminé contenu |2024-03-15|))
+  assertion (cas.remboursement_total_imposé_par_l133_34 = (RemboursementTotalImposéParL13334Déterminé contenu vrai))
+
+#[test]
+déclaration champ d'application TestCmfL133_34AveugleLimiteIncluse:
+  cas champ d'application CmfL133_34
+
+champ d'application TestCmfL133_34AveugleLimiteIncluse:
+  # Cas d'essai synthétique (Article L133-34) : Le jour anniversaire est inclus.
+  définition cas.date_d_application égal à |2013-01-30|
+  définition cas.demande_de_remboursement égal à FaitLe contenu |2024-03-15|
+  définition cas.terme_stipulé_au_contrat égal à Présent contenu vrai
+  définition cas.date_du_terme_stipulé égal à Présent contenu |2023-03-15|
+  définition cas.demande_dans_le_cadre_de_la_résiliation égal à Présent contenu faux
+  définition cas.appréciation_lecture_1 égal à Absent
+  définition cas.date_d_observation égal à Présent contenu |2025-01-01|
+  assertion (cas.date_limite_du_remboursement_total = (DateLimiteDuRemboursementTotalDéterminé contenu |2024-03-15|))
+  assertion (cas.remboursement_total_imposé_par_l133_34 = (RemboursementTotalImposéParL13334Déterminé contenu vrai))
+
+#[test]
+déclaration champ d'application TestCmfL133_34AveugleAprèsLimite:
+  cas champ d'application CmfL133_34
+
+champ d'application TestCmfL133_34AveugleAprèsLimite:
+  # Cas d'essai synthétique (Article L133-34) : Le lendemain de l'anniversaire est hors du délai.
+  définition cas.date_d_application égal à |2013-01-30|
+  définition cas.demande_de_remboursement égal à FaitLe contenu |2024-03-16|
+  définition cas.terme_stipulé_au_contrat égal à Présent contenu vrai
+  définition cas.date_du_terme_stipulé égal à Présent contenu |2023-03-15|
+  définition cas.demande_dans_le_cadre_de_la_résiliation égal à Présent contenu faux
+  définition cas.appréciation_lecture_1 égal à Absent
+  définition cas.date_d_observation égal à Présent contenu |2025-01-01|
+  assertion (cas.date_limite_du_remboursement_total = (DateLimiteDuRemboursementTotalDéterminé contenu |2024-03-15|))
+  assertion (cas.remboursement_total_imposé_par_l133_34 = (RemboursementTotalImposéParL13334Déterminé contenu faux))
+
+#[test]
+déclaration champ d'application TestCmfL133_34AveugleRésiliationHorsDélai:
+  cas champ d'application CmfL133_34
+
+champ d'application TestCmfL133_34AveugleRésiliationHorsDélai:
+  # Cas d'essai synthétique (Article L133-34) : La résiliation ouvre une voie indépendante du délai.
+  définition cas.date_d_application égal à |2013-01-30|
+  définition cas.demande_de_remboursement égal à FaitLe contenu |2024-06-01|
+  définition cas.terme_stipulé_au_contrat égal à Présent contenu vrai
+  définition cas.date_du_terme_stipulé égal à Présent contenu |2023-03-15|
+  définition cas.demande_dans_le_cadre_de_la_résiliation égal à Présent contenu vrai
+  définition cas.appréciation_lecture_1 égal à Absent
+  définition cas.date_d_observation égal à Présent contenu |2024-06-01|
+  assertion (cas.remboursement_total_imposé_par_l133_34 = (RemboursementTotalImposéParL13334Déterminé contenu vrai))
+
+#[test]
+déclaration champ d'application TestCmfL133_34AveugleDateInconnue:
+  cas champ d'application CmfL133_34
+
+champ d'application TestCmfL133_34AveugleDateInconnue:
+  # Cas d'essai synthétique (Article L133-34) : Sans résiliation et avec un terme stipulé, une date de demande inconnue ne permet pas de déterminer si elle tombe dans le délai.
+  définition cas.date_d_application égal à |2013-01-30|
+  définition cas.demande_de_remboursement égal à FaitÀDateInconnue
+  définition cas.terme_stipulé_au_contrat égal à Présent contenu vrai
+  définition cas.date_du_terme_stipulé égal à Présent contenu |2023-03-15|
+  définition cas.demande_dans_le_cadre_de_la_résiliation égal à Présent contenu faux
+  définition cas.appréciation_lecture_1 égal à Absent
+  définition cas.date_d_observation égal à Présent contenu |2025-01-01|
+  assertion (cas.remboursement_total_imposé_par_l133_34 = (RemboursementTotalImposéParL13334DonnéeManquante))
+
+#[test]
+déclaration champ d'application TestCmfL133_34AveugleAucuneDemande:
+  cas champ d'application CmfL133_34
+
+champ d'application TestCmfL133_34AveugleAucuneDemande:
+  # Cas d'essai synthétique (Article L133-34) : Sans demande accomplie, l'article ne règle pas le remboursement.
+  définition cas.date_d_application égal à |2013-01-30|
+  définition cas.demande_de_remboursement égal à FaitNonAccompli
+  définition cas.terme_stipulé_au_contrat égal à Absent
+  définition cas.date_du_terme_stipulé égal à Absent
+  définition cas.demande_dans_le_cadre_de_la_résiliation égal à Présent contenu vrai
+  définition cas.appréciation_lecture_1 égal à Absent
+  définition cas.date_d_observation égal à Absent
+  assertion (cas.remboursement_total_imposé_par_l133_34 = (RemboursementTotalImposéParL13334HorsChamp))
+
+#[test]
+déclaration champ d'application TestCmfL133_34AveugleDemandeFuture:
+  cas champ d'application CmfL133_34
+
+champ d'application TestCmfL133_34AveugleDemandeFuture:
+  # Cas d'essai synthétique (Article L133-34) : Une demande postérieure à la date d'observation n'est pas encore intervenue, même dans le cadre d'une résiliation.
+  définition cas.date_d_application égal à |2013-01-30|
+  définition cas.demande_de_remboursement égal à FaitLe contenu |2026-03-01|
+  définition cas.terme_stipulé_au_contrat égal à Absent
+  définition cas.date_du_terme_stipulé égal à Absent
+  définition cas.demande_dans_le_cadre_de_la_résiliation égal à Présent contenu vrai
+  définition cas.appréciation_lecture_1 égal à Absent
+  définition cas.date_d_observation égal à Présent contenu |2026-02-01|
+  assertion (cas.remboursement_total_imposé_par_l133_34 = (RemboursementTotalImposéParL13334HorsChamp))
+
+#[test]
+déclaration champ d'application TestCmfL133_34AveugleAucunTermeDateInconnue:
+  cas champ d'application CmfL133_34
+
+champ d'application TestCmfL133_34AveugleAucunTermeDateInconnue:
+  # Cas d'essai synthétique (Article L133-34) : Sans terme stipulé ni résiliation, aucune voie ne s'applique quelle que soit la date de la demande accomplie.
+  définition cas.date_d_application égal à |2013-01-30|
+  définition cas.demande_de_remboursement égal à FaitÀDateInconnue
+  définition cas.terme_stipulé_au_contrat égal à Présent contenu faux
+  définition cas.date_du_terme_stipulé égal à Absent
+  définition cas.demande_dans_le_cadre_de_la_résiliation égal à Présent contenu faux
+  définition cas.appréciation_lecture_1 égal à Absent
+  définition cas.date_d_observation égal à Présent contenu |2025-01-01|
+  assertion (cas.date_limite_du_remboursement_total = (DateLimiteDuRemboursementTotalHorsChamp))
+  assertion (cas.remboursement_total_imposé_par_l133_34 = (RemboursementTotalImposéParL13334Déterminé contenu faux))
+
+#[test]
+déclaration champ d'application TestCmfL133_34AveugleJourBissextileLectureAbsente:
+  cas champ d'application CmfL133_34
+
+champ d'application TestCmfL133_34AveugleJourBissextileLectureAbsente:
+  # Cas d'essai synthétique (Article L133-34) : Le 1er mars est inclus ou exclu selon la lecture de l'anniversaire du 29 février.
+  définition cas.date_d_application égal à |2013-01-30|
+  définition cas.demande_de_remboursement égal à FaitLe contenu |2025-03-01|
+  définition cas.terme_stipulé_au_contrat égal à Présent contenu vrai
+  définition cas.date_du_terme_stipulé égal à Présent contenu |2024-02-29|
+  définition cas.demande_dans_le_cadre_de_la_résiliation égal à Présent contenu faux
+  définition cas.appréciation_lecture_1 égal à Absent
+  définition cas.date_d_observation égal à Présent contenu |2025-03-01|
+  assertion (cas.date_limite_du_remboursement_total = (DateLimiteDuRemboursementTotalÀQualifier))
+  assertion (cas.remboursement_total_imposé_par_l133_34 = (RemboursementTotalImposéParL13334ÀQualifier))
+
+#[test]
+déclaration champ d'application TestCmfL133_34AveugleJourBissextileLecture1:
+  cas champ d'application CmfL133_34
+
+champ d'application TestCmfL133_34AveugleJourBissextileLecture1:
+  # Cas d'essai synthétique (Article L133-34) : La date limite et le résultat suivent la lecture choisie.
+  définition cas.date_d_application égal à |2013-01-30|
+  définition cas.demande_de_remboursement égal à FaitLe contenu |2025-03-01|
+  définition cas.terme_stipulé_au_contrat égal à Présent contenu vrai
+  définition cas.date_du_terme_stipulé égal à Présent contenu |2024-02-29|
+  définition cas.demande_dans_le_cadre_de_la_résiliation égal à Présent contenu faux
+  définition cas.appréciation_lecture_1 égal à Présent contenu DernierJourDuMoisCible
+  définition cas.date_d_observation égal à Présent contenu |2025-03-01|
+  assertion (cas.date_limite_du_remboursement_total = (DateLimiteDuRemboursementTotalDéterminé contenu |2025-02-28|))
+  assertion (cas.remboursement_total_imposé_par_l133_34 = (RemboursementTotalImposéParL13334Déterminé contenu faux))
+
+#[test]
+déclaration champ d'application TestCmfL133_34AveugleJourBissextileLecture2:
+  cas champ d'application CmfL133_34
+
+champ d'application TestCmfL133_34AveugleJourBissextileLecture2:
+  # Cas d'essai synthétique (Article L133-34) : La date limite et le résultat suivent la lecture choisie.
+  définition cas.date_d_application égal à |2013-01-30|
+  définition cas.demande_de_remboursement égal à FaitLe contenu |2025-03-01|
+  définition cas.terme_stipulé_au_contrat égal à Présent contenu vrai
+  définition cas.date_du_terme_stipulé égal à Présent contenu |2024-02-29|
+  définition cas.demande_dans_le_cadre_de_la_résiliation égal à Présent contenu faux
+  définition cas.appréciation_lecture_1 égal à Présent contenu PremierJourDuMoisSuivant
+  définition cas.date_d_observation égal à Présent contenu |2025-03-01|
+  assertion (cas.date_limite_du_remboursement_total = (DateLimiteDuRemboursementTotalDéterminé contenu |2025-03-01|))
+  assertion (cas.remboursement_total_imposé_par_l133_34 = (RemboursementTotalImposéParL13334Déterminé contenu vrai))
+
+```
