@@ -29,3 +29,9 @@ sont la mesure principale. Les règles « sous réserve » sont comptées à par
 | Coût             | coût connu par article inférieur à l'analyse seule de l'ancien guichet (0,080 $)                      |
 
 Un critère manqué est annoncé comme tel. Une seule version du code passe l'épreuve ; toute correction qui suit demande un nouveau tirage.
+
+**Version éprouvée.** Version 20 du compilateur, commit `d2e18048ca23750866a7d567bc2bbfa1b15b562b` (PR #1342), relue par google et openai.
+Auteur : Sonnet 5.6 (anthropic). Essayeur : Gemini Neon (google). Questions : Astra (openai). Inscrit le 26/12/2026, avant le passage.
+
+**Ce qui a changé depuis l'écriture du protocole.** Le code seulement : treize relectures adverses ont fait passer les contrôles de la
+version 8 à la version 20, sur les articles de réglage. L'échantillon, les mesures et les seuils ci-dessus n'ont pas bougé.
