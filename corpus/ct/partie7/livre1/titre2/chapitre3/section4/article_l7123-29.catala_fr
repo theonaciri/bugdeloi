@@ -1,0 +1,415 @@
+#### Article L7123-29|LEGIARTI000006904629
+
+Le fait, pour toute personne exploitant une agence de mannequins, de ne pas justifier d'une garantie financière, en méconnaissance des dispositions de l'article L. 7123-19, est puni d'un emprisonnement de six mois et d'une amende de 75 000 euros.
+
+Interface `RepressionL7123_29@v1`. Version applicable à compter du 2008-05-01, sans date de fin connue.
+
+```catala
+déclaration énumération SituationJustificationL7123_29:
+  -- SituationJustificationGarantieExistanteEtProduite
+  -- SituationJustificationGarantieExistanteNonProduite
+  -- SituationJustificationGarantieInexistante
+  -- SituationJustificationInconnue
+
+déclaration énumération LectureDeJustifierL7123_29:
+  -- LectureDeJustifierPreuve
+  -- LectureDeJustifierExistence
+
+déclaration énumération InfractionL7123_29:
+  -- InfractionL7123_29HorsChamp
+  -- InfractionL7123_29NonConstituée
+  -- InfractionL7123_29Constituée
+  -- InfractionL7123_29ÀQualifier
+  -- InfractionL7123_29DonnéeManquante
+
+déclaration champ d'application RepressionL7123_29:
+  entrée date_d_application contenu date
+  entrée exploite_une_agence_de_mannequins contenu optionnel de booléen
+  entrée soumis_à_l_obligation_de_garantie_financière_de_L7123_19 contenu optionnel de booléen
+  entrée situation_de_justification contenu SituationJustificationL7123_29
+  entrée appréciation_lecture_de_justifier contenu optionnel de LectureDeJustifierL7123_29
+  résultat infraction_constituée contenu InfractionL7123_29
+  résultat emprisonnement_encouru contenu optionnel de durée
+  résultat amende_encourue contenu optionnel de argent
+
+champ d'application RepressionL7123_29:
+  # Article L7123-29, LEGIARTI000006904629 : début de validité de la version.
+  assertion date_d_application >= |2008-05-01|
+
+  # Article L7123-29, A1 : Table de priorité : hors champ, données manquantes, non soumis, situation, lecture de justifier.
+  définition infraction_constituée égal à
+    si exploite_une_agence_de_mannequins = Présent contenu faux alors InfractionL7123_29HorsChamp
+    sinon si exploite_une_agence_de_mannequins = Absent alors InfractionL7123_29DonnéeManquante
+    # Article L7123-29, A1 : Table de priorité : hors champ, données manquantes, non soumis, situation, lecture de justifier.
+    sinon si soumis_à_l_obligation_de_garantie_financière_de_L7123_19 = Présent contenu faux alors InfractionL7123_29NonConstituée
+    sinon si soumis_à_l_obligation_de_garantie_financière_de_L7123_19 = Absent alors InfractionL7123_29DonnéeManquante
+    sinon si situation_de_justification = SituationJustificationInconnue alors InfractionL7123_29DonnéeManquante
+    # Article L7123-29, A1 : Table de priorité : hors champ, données manquantes, non soumis, situation, lecture de justifier.
+    sinon si situation_de_justification = SituationJustificationGarantieExistanteEtProduite alors InfractionL7123_29NonConstituée
+    sinon si situation_de_justification = SituationJustificationGarantieInexistante alors InfractionL7123_29Constituée
+    sinon (selon appréciation_lecture_de_justifier sous forme
+      # Article L7123-29, A1 : Table de priorité : hors champ, données manquantes, non soumis, situation, lecture de justifier.
+      -- Présent contenu l : (si l = LectureDeJustifierPreuve alors InfractionL7123_29Constituée sinon InfractionL7123_29NonConstituée)
+      -- Absent : InfractionL7123_29ÀQualifier)
+
+  # Article L7123-29, A1 : Six mois si constituée seulement.
+  définition emprisonnement_encouru égal à
+    si infraction_constituée = InfractionL7123_29Constituée alors Présent contenu 6 mois sinon Absent
+
+  # Article L7123-29, A1 : 75 000 euros si constituée seulement.
+  définition amende_encourue égal à
+    si infraction_constituée = InfractionL7123_29Constituée alors Présent contenu 75 000 € sinon Absent
+```
+
+```catala
+#[test]
+déclaration champ d'application TestRepressionL7123_29GarantieInexistante:
+  cas champ d'application RepressionL7123_29
+
+champ d'application TestRepressionL7123_29GarantieInexistante:
+  # Cas d'essai synthétique (Article L7123-29) : Constituée, peines cumulatives.
+  définition cas.date_d_application égal à |2008-05-01|
+  définition cas.exploite_une_agence_de_mannequins égal à Présent contenu vrai
+  définition cas.soumis_à_l_obligation_de_garantie_financière_de_L7123_19 égal à Présent contenu vrai
+  définition cas.situation_de_justification égal à SituationJustificationGarantieInexistante
+  définition cas.appréciation_lecture_de_justifier égal à Absent
+  assertion (cas.amende_encourue = (Présent contenu 75 000 €))
+  assertion (cas.emprisonnement_encouru = (Présent contenu 6 mois))
+  assertion (cas.infraction_constituée = (InfractionL7123_29Constituée))
+
+#[test]
+déclaration champ d'application TestRepressionL7123_29Produite:
+  cas champ d'application RepressionL7123_29
+
+champ d'application TestRepressionL7123_29Produite:
+  # Cas d'essai synthétique (Article L7123-29) : Non constituée.
+  définition cas.date_d_application égal à |2008-05-01|
+  définition cas.exploite_une_agence_de_mannequins égal à Présent contenu vrai
+  définition cas.soumis_à_l_obligation_de_garantie_financière_de_L7123_19 égal à Présent contenu vrai
+  définition cas.situation_de_justification égal à SituationJustificationGarantieExistanteEtProduite
+  définition cas.appréciation_lecture_de_justifier égal à Absent
+  assertion (cas.amende_encourue = (Absent))
+  assertion (cas.emprisonnement_encouru = (Absent))
+  assertion (cas.infraction_constituée = (InfractionL7123_29NonConstituée))
+
+#[test]
+déclaration champ d'application TestRepressionL7123_29ExistanteNonProduiteSansLecture:
+  cas champ d'application RepressionL7123_29
+
+champ d'application TestRepressionL7123_29ExistanteNonProduiteSansLecture:
+  # Cas d'essai synthétique (Article L7123-29) : Divergence : à qualifier.
+  définition cas.date_d_application égal à |2008-05-01|
+  définition cas.exploite_une_agence_de_mannequins égal à Présent contenu vrai
+  définition cas.soumis_à_l_obligation_de_garantie_financière_de_L7123_19 égal à Présent contenu vrai
+  définition cas.situation_de_justification égal à SituationJustificationGarantieExistanteNonProduite
+  définition cas.appréciation_lecture_de_justifier égal à Absent
+  assertion (cas.amende_encourue = (Absent))
+  assertion (cas.emprisonnement_encouru = (Absent))
+  assertion (cas.infraction_constituée = (InfractionL7123_29ÀQualifier))
+
+#[test]
+déclaration champ d'application TestRepressionL7123_29NonProduiteLecturePreuve:
+  cas champ d'application RepressionL7123_29
+
+champ d'application TestRepressionL7123_29NonProduiteLecturePreuve:
+  # Cas d'essai synthétique (Article L7123-29) : Constituée.
+  définition cas.date_d_application égal à |2008-05-01|
+  définition cas.exploite_une_agence_de_mannequins égal à Présent contenu vrai
+  définition cas.soumis_à_l_obligation_de_garantie_financière_de_L7123_19 égal à Présent contenu vrai
+  définition cas.situation_de_justification égal à SituationJustificationGarantieExistanteNonProduite
+  définition cas.appréciation_lecture_de_justifier égal à Présent contenu LectureDeJustifierPreuve
+  assertion (cas.amende_encourue = (Présent contenu 75 000 €))
+  assertion (cas.emprisonnement_encouru = (Présent contenu 6 mois))
+  assertion (cas.infraction_constituée = (InfractionL7123_29Constituée))
+
+#[test]
+déclaration champ d'application TestRepressionL7123_29NonProduiteLectureExistence:
+  cas champ d'application RepressionL7123_29
+
+champ d'application TestRepressionL7123_29NonProduiteLectureExistence:
+  # Cas d'essai synthétique (Article L7123-29) : Non constituée.
+  définition cas.date_d_application égal à |2008-05-01|
+  définition cas.exploite_une_agence_de_mannequins égal à Présent contenu vrai
+  définition cas.soumis_à_l_obligation_de_garantie_financière_de_L7123_19 égal à Présent contenu vrai
+  définition cas.situation_de_justification égal à SituationJustificationGarantieExistanteNonProduite
+  définition cas.appréciation_lecture_de_justifier égal à Présent contenu LectureDeJustifierExistence
+  assertion (cas.amende_encourue = (Absent))
+  assertion (cas.emprisonnement_encouru = (Absent))
+  assertion (cas.infraction_constituée = (InfractionL7123_29NonConstituée))
+
+#[test]
+déclaration champ d'application TestRepressionL7123_29SituationInconnue:
+  cas champ d'application RepressionL7123_29
+
+champ d'application TestRepressionL7123_29SituationInconnue:
+  # Cas d'essai synthétique (Article L7123-29) : Donnée manquante.
+  définition cas.date_d_application égal à |2008-05-01|
+  définition cas.exploite_une_agence_de_mannequins égal à Présent contenu vrai
+  définition cas.soumis_à_l_obligation_de_garantie_financière_de_L7123_19 égal à Présent contenu vrai
+  définition cas.situation_de_justification égal à SituationJustificationInconnue
+  définition cas.appréciation_lecture_de_justifier égal à Absent
+  assertion (cas.amende_encourue = (Absent))
+  assertion (cas.emprisonnement_encouru = (Absent))
+  assertion (cas.infraction_constituée = (InfractionL7123_29DonnéeManquante))
+
+#[test]
+déclaration champ d'application TestRepressionL7123_29NonExploitant:
+  cas champ d'application RepressionL7123_29
+
+champ d'application TestRepressionL7123_29NonExploitant:
+  # Cas d'essai synthétique (Article L7123-29) : Hors champ.
+  définition cas.date_d_application égal à |2008-05-01|
+  définition cas.exploite_une_agence_de_mannequins égal à Présent contenu faux
+  définition cas.soumis_à_l_obligation_de_garantie_financière_de_L7123_19 égal à Présent contenu vrai
+  définition cas.situation_de_justification égal à SituationJustificationGarantieInexistante
+  définition cas.appréciation_lecture_de_justifier égal à Absent
+  assertion (cas.amende_encourue = (Absent))
+  assertion (cas.emprisonnement_encouru = (Absent))
+  assertion (cas.infraction_constituée = (InfractionL7123_29HorsChamp))
+
+#[test]
+déclaration champ d'application TestRepressionL7123_29NonExploitantSoumisInconnu:
+  cas champ d'application RepressionL7123_29
+
+champ d'application TestRepressionL7123_29NonExploitantSoumisInconnu:
+  # Cas d'essai synthétique (Article L7123-29) : Hors champ décide malgré inconnue.
+  définition cas.date_d_application égal à |2008-05-01|
+  définition cas.exploite_une_agence_de_mannequins égal à Présent contenu faux
+  définition cas.soumis_à_l_obligation_de_garantie_financière_de_L7123_19 égal à Absent
+  définition cas.situation_de_justification égal à SituationJustificationGarantieInexistante
+  définition cas.appréciation_lecture_de_justifier égal à Absent
+  assertion (cas.amende_encourue = (Absent))
+  assertion (cas.emprisonnement_encouru = (Absent))
+  assertion (cas.infraction_constituée = (InfractionL7123_29HorsChamp))
+
+#[test]
+déclaration champ d'application TestRepressionL7123_29ExploitationInconnue:
+  cas champ d'application RepressionL7123_29
+
+champ d'application TestRepressionL7123_29ExploitationInconnue:
+  # Cas d'essai synthétique (Article L7123-29) : Donnée manquante.
+  définition cas.date_d_application égal à |2008-05-01|
+  définition cas.exploite_une_agence_de_mannequins égal à Absent
+  définition cas.soumis_à_l_obligation_de_garantie_financière_de_L7123_19 égal à Présent contenu vrai
+  définition cas.situation_de_justification égal à SituationJustificationGarantieInexistante
+  définition cas.appréciation_lecture_de_justifier égal à Absent
+  assertion (cas.amende_encourue = (Absent))
+  assertion (cas.emprisonnement_encouru = (Absent))
+  assertion (cas.infraction_constituée = (InfractionL7123_29DonnéeManquante))
+
+#[test]
+déclaration champ d'application TestRepressionL7123_29ExploitationInconnueNonSoumis:
+  cas champ d'application RepressionL7123_29
+
+champ d'application TestRepressionL7123_29ExploitationInconnueNonSoumis:
+  # Cas d'essai synthétique (Article L7123-29) : Priorité table : donnée manquante.
+  définition cas.date_d_application égal à |2008-05-01|
+  définition cas.exploite_une_agence_de_mannequins égal à Absent
+  définition cas.soumis_à_l_obligation_de_garantie_financière_de_L7123_19 égal à Présent contenu faux
+  définition cas.situation_de_justification égal à SituationJustificationGarantieInexistante
+  définition cas.appréciation_lecture_de_justifier égal à Absent
+  assertion (cas.amende_encourue = (Absent))
+  assertion (cas.emprisonnement_encouru = (Absent))
+  assertion (cas.infraction_constituée = (InfractionL7123_29DonnéeManquante))
+
+#[test]
+déclaration champ d'application TestRepressionL7123_29NonSoumis:
+  cas champ d'application RepressionL7123_29
+
+champ d'application TestRepressionL7123_29NonSoumis:
+  # Cas d'essai synthétique (Article L7123-29) : Non constituée même garantie inexistante.
+  définition cas.date_d_application égal à |2008-05-01|
+  définition cas.exploite_une_agence_de_mannequins égal à Présent contenu vrai
+  définition cas.soumis_à_l_obligation_de_garantie_financière_de_L7123_19 égal à Présent contenu faux
+  définition cas.situation_de_justification égal à SituationJustificationGarantieInexistante
+  définition cas.appréciation_lecture_de_justifier égal à Absent
+  assertion (cas.amende_encourue = (Absent))
+  assertion (cas.emprisonnement_encouru = (Absent))
+  assertion (cas.infraction_constituée = (InfractionL7123_29NonConstituée))
+
+#[test]
+déclaration champ d'application TestRepressionL7123_29NonSoumisSituationInconnue:
+  cas champ d'application RepressionL7123_29
+
+champ d'application TestRepressionL7123_29NonSoumisSituationInconnue:
+  # Cas d'essai synthétique (Article L7123-29) : Non constituée décide.
+  définition cas.date_d_application égal à |2008-05-01|
+  définition cas.exploite_une_agence_de_mannequins égal à Présent contenu vrai
+  définition cas.soumis_à_l_obligation_de_garantie_financière_de_L7123_19 égal à Présent contenu faux
+  définition cas.situation_de_justification égal à SituationJustificationInconnue
+  définition cas.appréciation_lecture_de_justifier égal à Absent
+  assertion (cas.amende_encourue = (Absent))
+  assertion (cas.emprisonnement_encouru = (Absent))
+  assertion (cas.infraction_constituée = (InfractionL7123_29NonConstituée))
+
+#[test]
+déclaration champ d'application TestRepressionL7123_29SoumissionInconnue:
+  cas champ d'application RepressionL7123_29
+
+champ d'application TestRepressionL7123_29SoumissionInconnue:
+  # Cas d'essai synthétique (Article L7123-29) : Donnée manquante.
+  définition cas.date_d_application égal à |2008-05-01|
+  définition cas.exploite_une_agence_de_mannequins égal à Présent contenu vrai
+  définition cas.soumis_à_l_obligation_de_garantie_financière_de_L7123_19 égal à Absent
+  définition cas.situation_de_justification égal à SituationJustificationGarantieInexistante
+  définition cas.appréciation_lecture_de_justifier égal à Absent
+  assertion (cas.amende_encourue = (Absent))
+  assertion (cas.emprisonnement_encouru = (Absent))
+  assertion (cas.infraction_constituée = (InfractionL7123_29DonnéeManquante))
+
+#[test]
+déclaration champ d'application TestRepressionL7123_29ProduiteLecturePreuve:
+  cas champ d'application RepressionL7123_29
+
+champ d'application TestRepressionL7123_29ProduiteLecturePreuve:
+  # Cas d'essai synthétique (Article L7123-29) : Lectures concordent hors cas divergent : non constituée.
+  définition cas.date_d_application égal à |2008-05-01|
+  définition cas.exploite_une_agence_de_mannequins égal à Présent contenu vrai
+  définition cas.soumis_à_l_obligation_de_garantie_financière_de_L7123_19 égal à Présent contenu vrai
+  définition cas.situation_de_justification égal à SituationJustificationGarantieExistanteEtProduite
+  définition cas.appréciation_lecture_de_justifier égal à Présent contenu LectureDeJustifierPreuve
+  assertion (cas.amende_encourue = (Absent))
+  assertion (cas.emprisonnement_encouru = (Absent))
+  assertion (cas.infraction_constituée = (InfractionL7123_29NonConstituée))
+
+```
+
+Les tests suivants viennent d'un second agent, qui n'avait que le texte et l'interface.
+
+```catala
+#[test]
+déclaration champ d'application TestRepressionL7123_29AveugleConstitueGarantieInexistante:
+  cas champ d'application RepressionL7123_29
+
+champ d'application TestRepressionL7123_29AveugleConstitueGarantieInexistante:
+  # Cas d'essai synthétique (Article L7123-29) : Agence soumise à la garantie, qui n'en a aucune : délit constitué, six mois et 75 000 € encourus.
+  définition cas.date_d_application égal à |2008-05-01|
+  définition cas.exploite_une_agence_de_mannequins égal à Présent contenu vrai
+  définition cas.soumis_à_l_obligation_de_garantie_financière_de_L7123_19 égal à Présent contenu vrai
+  définition cas.situation_de_justification égal à SituationJustificationGarantieInexistante
+  définition cas.appréciation_lecture_de_justifier égal à Absent
+  assertion (cas.infraction_constituée = (InfractionL7123_29Constituée))
+  assertion (cas.emprisonnement_encouru = (Présent contenu 6 mois))
+  assertion (cas.amende_encourue = (Présent contenu 75 000 €))
+
+#[test]
+déclaration champ d'application TestRepressionL7123_29AveugleGarantieProduiteNonConstituee:
+  cas champ d'application RepressionL7123_29
+
+champ d'application TestRepressionL7123_29AveugleGarantieProduiteNonConstituee:
+  # Cas d'essai synthétique (Article L7123-29) : Garantie existante et produite : aucune justification manquante, pas de délit, aucune peine encourue.
+  définition cas.date_d_application égal à |2008-05-01|
+  définition cas.exploite_une_agence_de_mannequins égal à Présent contenu vrai
+  définition cas.soumis_à_l_obligation_de_garantie_financière_de_L7123_19 égal à Présent contenu vrai
+  définition cas.situation_de_justification égal à SituationJustificationGarantieExistanteEtProduite
+  définition cas.appréciation_lecture_de_justifier égal à Absent
+  assertion (cas.infraction_constituée = (InfractionL7123_29NonConstituée))
+  assertion (cas.emprisonnement_encouru = (Absent))
+  assertion (cas.amende_encourue = (Absent))
+
+#[test]
+déclaration champ d'application TestRepressionL7123_29AveugleHorsChampNonExploitant:
+  cas champ d'application RepressionL7123_29
+
+champ d'application TestRepressionL7123_29AveugleHorsChampNonExploitant:
+  # Cas d'essai synthétique (Article L7123-29) : La personne n'exploite pas d'agence de mannequins : hors champ, même sans garantie.
+  définition cas.date_d_application égal à |2008-05-01|
+  définition cas.exploite_une_agence_de_mannequins égal à Présent contenu faux
+  définition cas.soumis_à_l_obligation_de_garantie_financière_de_L7123_19 égal à Présent contenu vrai
+  définition cas.situation_de_justification égal à SituationJustificationGarantieInexistante
+  définition cas.appréciation_lecture_de_justifier égal à Absent
+  assertion (cas.infraction_constituée = (InfractionL7123_29HorsChamp))
+  assertion (cas.emprisonnement_encouru = (Absent))
+  assertion (cas.amende_encourue = (Absent))
+
+#[test]
+déclaration champ d'application TestRepressionL7123_29AveugleNonSoumisALaGarantie:
+  cas champ d'application RepressionL7123_29
+
+champ d'application TestRepressionL7123_29AveugleNonSoumisALaGarantie:
+  # Cas d'essai synthétique (Article L7123-29) : Agence non soumise à l'obligation de l'article L. 7123-19 : pas de délit, même sans garantie.
+  définition cas.date_d_application égal à |2008-05-01|
+  définition cas.exploite_une_agence_de_mannequins égal à Présent contenu vrai
+  définition cas.soumis_à_l_obligation_de_garantie_financière_de_L7123_19 égal à Présent contenu faux
+  définition cas.situation_de_justification égal à SituationJustificationGarantieInexistante
+  définition cas.appréciation_lecture_de_justifier égal à Absent
+  assertion (cas.infraction_constituée = (InfractionL7123_29NonConstituée))
+  assertion (cas.emprisonnement_encouru = (Absent))
+  assertion (cas.amende_encourue = (Absent))
+
+#[test]
+déclaration champ d'application TestRepressionL7123_29AveugleSituationInconnue:
+  cas champ d'application RepressionL7123_29
+
+champ d'application TestRepressionL7123_29AveugleSituationInconnue:
+  # Cas d'essai synthétique (Article L7123-29) : État de la garantie inconnu : la sortie reste indéterminée, on ne suppose ni délit ni absence de délit.
+  définition cas.date_d_application égal à |2008-05-01|
+  définition cas.exploite_une_agence_de_mannequins égal à Présent contenu vrai
+  définition cas.soumis_à_l_obligation_de_garantie_financière_de_L7123_19 égal à Présent contenu vrai
+  définition cas.situation_de_justification égal à SituationJustificationInconnue
+  définition cas.appréciation_lecture_de_justifier égal à Absent
+  assertion (cas.infraction_constituée = (InfractionL7123_29DonnéeManquante))
+  assertion (cas.emprisonnement_encouru = (Absent))
+  assertion (cas.amende_encourue = (Absent))
+
+#[test]
+déclaration champ d'application TestRepressionL7123_29AveugleNonProduiteLecturePreuve:
+  cas champ d'application RepressionL7123_29
+
+champ d'application TestRepressionL7123_29AveugleNonProduiteLecturePreuve:
+  # Cas d'essai synthétique (Article L7123-29) : Garantie existante mais non produite, lecture « preuve » retenue : le délit est constitué.
+  définition cas.date_d_application égal à |2008-05-01|
+  définition cas.exploite_une_agence_de_mannequins égal à Présent contenu vrai
+  définition cas.soumis_à_l_obligation_de_garantie_financière_de_L7123_19 égal à Présent contenu vrai
+  définition cas.situation_de_justification égal à SituationJustificationGarantieExistanteNonProduite
+  définition cas.appréciation_lecture_de_justifier égal à Présent contenu LectureDeJustifierPreuve
+  assertion (cas.infraction_constituée = (InfractionL7123_29Constituée))
+  assertion (cas.emprisonnement_encouru = (Présent contenu 6 mois))
+  assertion (cas.amende_encourue = (Présent contenu 75 000 €))
+
+#[test]
+déclaration champ d'application TestRepressionL7123_29AveugleNonProduiteLectureExistence:
+  cas champ d'application RepressionL7123_29
+
+champ d'application TestRepressionL7123_29AveugleNonProduiteLectureExistence:
+  # Cas d'essai synthétique (Article L7123-29) : Garantie existante mais non produite, lecture « existence » retenue : aucun manquement établi.
+  définition cas.date_d_application égal à |2008-05-01|
+  définition cas.exploite_une_agence_de_mannequins égal à Présent contenu vrai
+  définition cas.soumis_à_l_obligation_de_garantie_financière_de_L7123_19 égal à Présent contenu vrai
+  définition cas.situation_de_justification égal à SituationJustificationGarantieExistanteNonProduite
+  définition cas.appréciation_lecture_de_justifier égal à Présent contenu LectureDeJustifierExistence
+  assertion (cas.infraction_constituée = (InfractionL7123_29NonConstituée))
+  assertion (cas.emprisonnement_encouru = (Absent))
+  assertion (cas.amende_encourue = (Absent))
+
+#[test]
+déclaration champ d'application TestRepressionL7123_29AveugleNonProduiteLectureNonChoisie:
+  cas champ d'application RepressionL7123_29
+
+champ d'application TestRepressionL7123_29AveugleNonProduiteLectureNonChoisie:
+  # Cas d'essai synthétique (Article L7123-29) : Garantie existante mais non produite, lecture non choisie : la sortie reste à qualifier, sans délit ferme.
+  définition cas.date_d_application égal à |2008-05-01|
+  définition cas.exploite_une_agence_de_mannequins égal à Présent contenu vrai
+  définition cas.soumis_à_l_obligation_de_garantie_financière_de_L7123_19 égal à Présent contenu vrai
+  définition cas.situation_de_justification égal à SituationJustificationGarantieExistanteNonProduite
+  définition cas.appréciation_lecture_de_justifier égal à Absent
+  assertion (cas.infraction_constituée = (InfractionL7123_29ÀQualifier))
+  assertion (cas.emprisonnement_encouru = (Absent))
+  assertion (cas.amende_encourue = (Absent))
+
+#[test]
+déclaration champ d'application TestRepressionL7123_29AveugleExploitationInconnue:
+  cas champ d'application RepressionL7123_29
+
+champ d'application TestRepressionL7123_29AveugleExploitationInconnue:
+  # Cas d'essai synthétique (Article L7123-29) : Qualité d'exploitant non établie : donnée manquante, on ne suppose pas le délit.
+  définition cas.date_d_application égal à |2008-05-01|
+  définition cas.exploite_une_agence_de_mannequins égal à Absent
+  définition cas.soumis_à_l_obligation_de_garantie_financière_de_L7123_19 égal à Présent contenu vrai
+  définition cas.situation_de_justification égal à SituationJustificationGarantieInexistante
+  définition cas.appréciation_lecture_de_justifier égal à Absent
+  assertion (cas.infraction_constituée = (InfractionL7123_29DonnéeManquante))
+  assertion (cas.emprisonnement_encouru = (Absent))
+  assertion (cas.amende_encourue = (Absent))
+
+```
