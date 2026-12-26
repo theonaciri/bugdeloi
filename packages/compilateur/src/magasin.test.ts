@@ -91,16 +91,70 @@ describe.skipIf(!url)('file et journal', async () => {
     for (const x of ['journal', 'artefact'])
       expect(m.sql.unsafe(`delete from ${x}`).execute()).rejects.toThrow('ajout seul')
   })
+  const verdict = (cle: string, etat: 'admise' | 'contestee') => ({ cle, etat, motifs: [], empreinte: 'e' })
+  /** Une vérification neuve de cet article, prise pour `bailMs`. */
+  const verification = async (article: string, n: number, bailMs?: number) => {
+    await m.demander('verifier', article, 'calcul', { n })
+    await m.sql`update travail set priorite = 1000 where article = ${article} and fini is null`
+    const t = await m.prendre(['verifier'], 99, bailMs)
+    if (t?.article !== article) throw new Error('travail attendu')
+    return t
+  }
   test('un état ne change pas sans trace', async () => {
     const r = await m.deposer('rapport', {})
-    const j = (etat: 'admise' | 'contestee') => [{ cle: 'r', etat, motifs: [], empreinte: 'e' }]
-    await m.etablir('A', r, j('contestee'))
-    await m.etablir('A', r, j('admise'))
-    await m.etablir('A', r, j('admise'))
-    await m.perimer('A', ['r'], 'texte modifié')
-    await m.etablir('A', r, [])
+    const etablir = async (n: number, l: ReturnType<typeof verdict>[]) =>
+      expect(await m.conclure(await verification('E', n), r, l)).toBe(true)
+    await etablir(1, [verdict('r', 'contestee')])
+    await etablir(2, [verdict('r', 'admise')])
+    await etablir(3, [verdict('r', 'admise')])
+    await m.perimer('E', ['r'], 'texte modifié')
+    await etablir(4, [])
     const l =
-      await m.sql`select type, donnees->>'vers' as v from journal where article = 'A' and sujet = 'r' order by id`
+      await m.sql`select type, donnees->>'vers' as v from journal where article = 'E' and sujet = 'r' order by id`
     expect(l.map((x) => x.v ?? x.type)).toEqual(['contestee', 'admise', 'perimee', 'retiree'])
+  })
+  // Issue #1455 : un travail repris établissait ses états avant de découvrir que son jeton ne valait plus rien.
+  test('une vérification au bail repris ne touche ni aux règles ni au journal', async () => {
+    const [ancien, recent] = [await m.deposer('rapport', { n: 1 }), await m.deposer('rapport', { n: 2 })]
+    const t1 = await verification('G', 1, 300)
+    await Bun.sleep(350)
+    const t2 = await m.prendre(['verifier'], 99)
+    if (t2?.cle !== t1.cle) throw new Error('reprise attendue')
+    expect(await m.conclure(t2, recent, [verdict('r', 'contestee')])).toBe(true)
+    const t3 = await verification('G', 3)
+    expect(await m.conclure(t3, recent, [verdict('r', 'admise'), verdict('s', 'admise')])).toBe(true)
+    const photo = async () =>
+      JSON.stringify([
+        await m.sql`select cle, etat, rapport from regle where article = 'G' order by cle`,
+        await m.sql`select id from journal where article = 'G' order by id`,
+      ])
+    const avant = await photo()
+    expect(await m.conclure(t1, ancien, [])).toBe(false)
+    expect(await photo()).toBe(avant)
+  })
+  test('une vérification valable, mais dépassée par une plus récente, se termine sans rien établir', async () => {
+    const r = await m.deposer('rapport', { n: 3 })
+    const lente = await verification('H', 1)
+    const rapide = await verification('H', 2)
+    expect(await m.conclure(rapide, r, [verdict('r', 'admise')])).toBe(true)
+    expect(await m.conclure(lente, r, [])).toBe(false)
+    expect((await m.sql`select etat from regle where article = 'H'`).map((x) => x.etat)).toEqual(['admise'])
+    expect((await m.sql`select 1 from travail where article = 'H' and fini is null`).length).toBe(0)
+  })
+  test('deux vérifications créées dans la même milliseconde gardent leur ordre', async () => {
+    const r = await m.deposer('rapport', { n: 5 })
+    const [a, b] = [await verification('J', 1), await verification('J', 2)]
+    await m.sql`update travail set cree = '2026-01-01 00:00:00.000100+00' where cle = ${a.cle}`
+    await m.sql`update travail set cree = '2026-01-01 00:00:00.000500+00' where cle = ${b.cle}`
+    expect(await m.conclure(a, r, [])).toBe(true)
+    expect(await m.conclure(b, r, [verdict('r', 'admise')])).toBe(true)
+    expect((await m.sql`select etat from regle where article = 'J'`).map((x) => x.etat)).toEqual(['admise'])
+  })
+  test('deux conclusions simultanées du même travail : une seule compte', async () => {
+    const r = await m.deposer('rapport', { n: 4 })
+    const t = await verification('I', 1)
+    const l = await Promise.all([1, 2, 3].map(() => m.conclure(t, r, [verdict('r', 'admise')])))
+    expect(l.filter(Boolean)).toHaveLength(1)
+    expect((await m.sql`select 1 from journal where article = 'I' and type = 'verification'`).length).toBe(1)
   })
 })

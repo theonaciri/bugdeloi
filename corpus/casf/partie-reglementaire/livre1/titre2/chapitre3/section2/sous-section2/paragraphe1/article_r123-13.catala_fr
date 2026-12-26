@@ -1,0 +1,257 @@
+#### Article R123-13|LEGIARTI000006904996
+
+Si le remplacement d'un membre du conseil d'administration a lieu avant la date du renouvellement du conseil, les fonctions du nouveau membre expirent à la date où auraient cessé celles du membre remplacé.
+
+Interface `RemplacementMembreConseilR123_13@v1`. Version applicable à compter du 2004-10-26, sans date de fin connue.
+
+```catala
+déclaration énumération RemplacementMembreR123_13:
+  -- PasDeRemplacement
+  -- RemplacementLe contenu date
+  -- RemplacementDeDateInconnue
+  -- RemplacementIndéterminé
+
+déclaration énumération ÉchéanceFonctionsNouveauMembreR123_13:
+  -- ÉchéanceFixéeLe contenu date
+  -- HorsChamp
+  -- ÉchéanceIndéterminée
+
+déclaration champ d'application RemplacementMembreConseilR123_13:
+  entrée date_d_application contenu date
+  entrée remplacement contenu RemplacementMembreR123_13
+  entrée date_de_renouvellement_du_conseil contenu optionnel de date
+  entrée date_de_cessation_hypothétique_du_membre_remplacé contenu optionnel de date
+  résultat échéance_des_fonctions_du_nouveau_membre contenu ÉchéanceFonctionsNouveauMembreR123_13
+
+champ d'application RemplacementMembreConseilR123_13:
+  # Article R123-13, LEGIARTI000006904996 : début de validité de la version.
+  assertion date_d_application >= |2004-10-26|
+
+  # Article R123-13, A1 : Remplacement strictement avant le renouvellement : expiration à la date hypothétique de cessation du remplacé ; pas de remplacement ou remplacement le jour du renouvellement ou après : hors champ ; date nécessaire inconnue : indéterminée.
+  définition échéance_des_fonctions_du_nouveau_membre égal à
+    si date_d_application < |2004-10-26| alors HorsChamp
+    sinon (selon remplacement sous forme
+      -- PasDeRemplacement : HorsChamp
+      -- RemplacementIndéterminé : ÉchéanceIndéterminée
+      -- RemplacementDeDateInconnue : ÉchéanceIndéterminée
+      -- RemplacementLe contenu d :
+         (selon date_de_renouvellement_du_conseil sous forme
+           -- Présent contenu r :
+              si d >= r alors HorsChamp
+              sinon (selon date_de_cessation_hypothétique_du_membre_remplacé sous forme
+                -- Présent contenu c : ÉchéanceFixéeLe contenu c
+                -- Absent : ÉchéanceIndéterminée)
+           -- Absent : ÉchéanceIndéterminée))
+```
+
+```catala
+#[test]
+déclaration champ d'application TestRemplacementMembreConseilR123_13RemplacementAvantRenouvellement:
+  cas champ d'application RemplacementMembreConseilR123_13
+
+champ d'application TestRemplacementMembreConseilR123_13RemplacementAvantRenouvellement:
+  # Cas d'essai synthétique (Article R123-13) : 10 mars avant 30 juin : expiration à la cessation hypothétique reçue.
+  définition cas.date_d_application égal à |2004-10-26|
+  définition cas.remplacement égal à RemplacementLe contenu |2026-03-10|
+  définition cas.date_de_renouvellement_du_conseil égal à Présent contenu |2026-06-30|
+  définition cas.date_de_cessation_hypothétique_du_membre_remplacé égal à Présent contenu |2026-06-30|
+  assertion (cas.échéance_des_fonctions_du_nouveau_membre = (ÉchéanceFixéeLe contenu |2026-06-30|))
+
+#[test]
+déclaration champ d'application TestRemplacementMembreConseilR123_13VeilleDuRenouvellement:
+  cas champ d'application RemplacementMembreConseilR123_13
+
+champ d'application TestRemplacementMembreConseilR123_13VeilleDuRenouvellement:
+  # Cas d'essai synthétique (Article R123-13) : 29 juin strictement avant 30 juin : condition remplie, cessation distincte du renouvellement respectée.
+  définition cas.date_d_application égal à |2004-10-26|
+  définition cas.remplacement égal à RemplacementLe contenu |2026-06-29|
+  définition cas.date_de_renouvellement_du_conseil égal à Présent contenu |2026-06-30|
+  définition cas.date_de_cessation_hypothétique_du_membre_remplacé égal à Présent contenu |2026-09-15|
+  assertion (cas.échéance_des_fonctions_du_nouveau_membre = (ÉchéanceFixéeLe contenu |2026-09-15|))
+
+#[test]
+déclaration champ d'application TestRemplacementMembreConseilR123_13JourDuRenouvellement:
+  cas champ d'application RemplacementMembreConseilR123_13
+
+champ d'application TestRemplacementMembreConseilR123_13JourDuRenouvellement:
+  # Cas d'essai synthétique (Article R123-13) : Avant est strict : le jour même est hors champ.
+  définition cas.date_d_application égal à |2004-10-26|
+  définition cas.remplacement égal à RemplacementLe contenu |2026-06-30|
+  définition cas.date_de_renouvellement_du_conseil égal à Présent contenu |2026-06-30|
+  définition cas.date_de_cessation_hypothétique_du_membre_remplacé égal à Présent contenu |2026-06-30|
+  assertion (cas.échéance_des_fonctions_du_nouveau_membre = (HorsChamp))
+
+#[test]
+déclaration champ d'application TestRemplacementMembreConseilR123_13AprèsRenouvellementCessationAbsente:
+  cas champ d'application RemplacementMembreConseilR123_13
+
+champ d'application TestRemplacementMembreConseilR123_13AprèsRenouvellementCessationAbsente:
+  # Cas d'essai synthétique (Article R123-13) : Exclusion établie, cessation inconnue indifférente.
+  définition cas.date_d_application égal à |2004-10-26|
+  définition cas.remplacement égal à RemplacementLe contenu |2026-07-01|
+  définition cas.date_de_renouvellement_du_conseil égal à Présent contenu |2026-06-30|
+  définition cas.date_de_cessation_hypothétique_du_membre_remplacé égal à Absent
+  assertion (cas.échéance_des_fonctions_du_nouveau_membre = (HorsChamp))
+
+#[test]
+déclaration champ d'application TestRemplacementMembreConseilR123_13PasDeRemplacementDatesAbsentes:
+  cas champ d'application RemplacementMembreConseilR123_13
+
+champ d'application TestRemplacementMembreConseilR123_13PasDeRemplacementDatesAbsentes:
+  # Cas d'essai synthétique (Article R123-13) : Aucun remplacement : hors champ quelles que soient les dates inconnues.
+  définition cas.date_d_application égal à |2004-10-26|
+  définition cas.remplacement égal à PasDeRemplacement
+  définition cas.date_de_renouvellement_du_conseil égal à Absent
+  définition cas.date_de_cessation_hypothétique_du_membre_remplacé égal à Absent
+  assertion (cas.échéance_des_fonctions_du_nouveau_membre = (HorsChamp))
+
+#[test]
+déclaration champ d'application TestRemplacementMembreConseilR123_13RemplacementIndéterminé:
+  cas champ d'application RemplacementMembreConseilR123_13
+
+champ d'application TestRemplacementMembreConseilR123_13RemplacementIndéterminé:
+  # Cas d'essai synthétique (Article R123-13) : On ne sait pas s'il a eu lieu : indéterminée.
+  définition cas.date_d_application égal à |2004-10-26|
+  définition cas.remplacement égal à RemplacementIndéterminé
+  définition cas.date_de_renouvellement_du_conseil égal à Présent contenu |2026-06-30|
+  définition cas.date_de_cessation_hypothétique_du_membre_remplacé égal à Présent contenu |2026-06-30|
+  assertion (cas.échéance_des_fonctions_du_nouveau_membre = (ÉchéanceIndéterminée))
+
+#[test]
+déclaration champ d'application TestRemplacementMembreConseilR123_13RemplacementDateInconnue:
+  cas champ d'application RemplacementMembreConseilR123_13
+
+champ d'application TestRemplacementMembreConseilR123_13RemplacementDateInconnue:
+  # Cas d'essai synthétique (Article R123-13) : Remplacement sans date : comparaison impossible.
+  définition cas.date_d_application égal à |2004-10-26|
+  définition cas.remplacement égal à RemplacementDeDateInconnue
+  définition cas.date_de_renouvellement_du_conseil égal à Présent contenu |2026-06-30|
+  définition cas.date_de_cessation_hypothétique_du_membre_remplacé égal à Absent
+  assertion (cas.échéance_des_fonctions_du_nouveau_membre = (ÉchéanceIndéterminée))
+
+#[test]
+déclaration champ d'application TestRemplacementMembreConseilR123_13RenouvellementAbsent:
+  cas champ d'application RemplacementMembreConseilR123_13
+
+champ d'application TestRemplacementMembreConseilR123_13RenouvellementAbsent:
+  # Cas d'essai synthétique (Article R123-13) : Borne de comparaison non reçue : indéterminée.
+  définition cas.date_d_application égal à |2004-10-26|
+  définition cas.remplacement égal à RemplacementLe contenu |2026-03-10|
+  définition cas.date_de_renouvellement_du_conseil égal à Absent
+  définition cas.date_de_cessation_hypothétique_du_membre_remplacé égal à Présent contenu |2026-06-30|
+  assertion (cas.échéance_des_fonctions_du_nouveau_membre = (ÉchéanceIndéterminée))
+
+#[test]
+déclaration champ d'application TestRemplacementMembreConseilR123_13CessationAbsenteAvantRenouvellement:
+  cas champ d'application RemplacementMembreConseilR123_13
+
+champ d'application TestRemplacementMembreConseilR123_13CessationAbsenteAvantRenouvellement:
+  # Cas d'essai synthétique (Article R123-13) : Condition remplie mais date d'expiration non reçue : indéterminée, pas le renouvellement par défaut.
+  définition cas.date_d_application égal à |2004-10-26|
+  définition cas.remplacement égal à RemplacementLe contenu |2026-03-10|
+  définition cas.date_de_renouvellement_du_conseil égal à Présent contenu |2026-06-30|
+  définition cas.date_de_cessation_hypothétique_du_membre_remplacé égal à Absent
+  assertion (cas.échéance_des_fonctions_du_nouveau_membre = (ÉchéanceIndéterminée))
+
+```
+
+Les tests suivants viennent d'un second agent, qui n'avait que le texte et l'interface.
+
+```catala
+#[test]
+déclaration champ d'application TestRemplacementMembreConseilR123_13AveugleRemplacementLaVeilleDuRenouvellement:
+  cas champ d'application RemplacementMembreConseilR123_13
+
+champ d'application TestRemplacementMembreConseilR123_13AveugleRemplacementLaVeilleDuRenouvellement:
+  # Cas d'essai synthétique (Article R123-13) : Remplacement le 29 juin, renouvellement le 30 juin : avant strictement, l'expiration est la date de cessation hypothétique reçue (15 septembre), et non la date de renouvellement.
+  définition cas.date_d_application égal à |2004-10-26|
+  définition cas.remplacement égal à RemplacementLe contenu |2026-06-29|
+  définition cas.date_de_renouvellement_du_conseil égal à Présent contenu |2026-06-30|
+  définition cas.date_de_cessation_hypothétique_du_membre_remplacé égal à Présent contenu |2026-09-15|
+  assertion (cas.échéance_des_fonctions_du_nouveau_membre = (ÉchéanceFixéeLe contenu |2026-09-15|))
+
+#[test]
+déclaration champ d'application TestRemplacementMembreConseilR123_13AveugleRemplacementLeJourDuRenouvellement:
+  cas champ d'application RemplacementMembreConseilR123_13
+
+champ d'application TestRemplacementMembreConseilR123_13AveugleRemplacementLeJourDuRenouvellement:
+  # Cas d'essai synthétique (Article R123-13) : Remplacement le jour même du renouvellement : la condition 'avant' n'est pas remplie, hors champ.
+  définition cas.date_d_application égal à |2004-10-26|
+  définition cas.remplacement égal à RemplacementLe contenu |2026-06-30|
+  définition cas.date_de_renouvellement_du_conseil égal à Présent contenu |2026-06-30|
+  définition cas.date_de_cessation_hypothétique_du_membre_remplacé égal à Présent contenu |2026-09-15|
+  assertion (cas.échéance_des_fonctions_du_nouveau_membre = (HorsChamp))
+
+#[test]
+déclaration champ d'application TestRemplacementMembreConseilR123_13AveugleRemplacementLeLendemainDuRenouvellement:
+  cas champ d'application RemplacementMembreConseilR123_13
+
+champ d'application TestRemplacementMembreConseilR123_13AveugleRemplacementLeLendemainDuRenouvellement:
+  # Cas d'essai synthétique (Article R123-13) : Remplacement le 1er juillet, après le renouvellement : hors champ.
+  définition cas.date_d_application égal à |2004-10-26|
+  définition cas.remplacement égal à RemplacementLe contenu |2026-07-01|
+  définition cas.date_de_renouvellement_du_conseil égal à Présent contenu |2026-06-30|
+  définition cas.date_de_cessation_hypothétique_du_membre_remplacé égal à Présent contenu |2026-09-15|
+  assertion (cas.échéance_des_fonctions_du_nouveau_membre = (HorsChamp))
+
+#[test]
+déclaration champ d'application TestRemplacementMembreConseilR123_13AveuglePasDeRemplacement:
+  cas champ d'application RemplacementMembreConseilR123_13
+
+champ d'application TestRemplacementMembreConseilR123_13AveuglePasDeRemplacement:
+  # Cas d'essai synthétique (Article R123-13) : Aucun remplacement : l'article ne s'applique pas.
+  définition cas.date_d_application égal à |2004-10-26|
+  définition cas.remplacement égal à PasDeRemplacement
+  définition cas.date_de_renouvellement_du_conseil égal à Présent contenu |2026-06-30|
+  définition cas.date_de_cessation_hypothétique_du_membre_remplacé égal à Présent contenu |2026-09-15|
+  assertion (cas.échéance_des_fonctions_du_nouveau_membre = (HorsChamp))
+
+#[test]
+déclaration champ d'application TestRemplacementMembreConseilR123_13AveugleDateDeRemplacementInconnue:
+  cas champ d'application RemplacementMembreConseilR123_13
+
+champ d'application TestRemplacementMembreConseilR123_13AveugleDateDeRemplacementInconnue:
+  # Cas d'essai synthétique (Article R123-13) : Remplacement intervenu sans date reçue : l'échéance reste indéterminée.
+  définition cas.date_d_application égal à |2004-10-26|
+  définition cas.remplacement égal à RemplacementDeDateInconnue
+  définition cas.date_de_renouvellement_du_conseil égal à Présent contenu |2026-06-30|
+  définition cas.date_de_cessation_hypothétique_du_membre_remplacé égal à Présent contenu |2026-09-15|
+  assertion (cas.échéance_des_fonctions_du_nouveau_membre = (ÉchéanceIndéterminée))
+
+#[test]
+déclaration champ d'application TestRemplacementMembreConseilR123_13AveugleRemplacementIndetermine:
+  cas champ d'application RemplacementMembreConseilR123_13
+
+champ d'application TestRemplacementMembreConseilR123_13AveugleRemplacementIndetermine:
+  # Cas d'essai synthétique (Article R123-13) : On ne sait pas si le remplacement a eu lieu : l'échéance reste indéterminée, ni fixée ni hors champ.
+  définition cas.date_d_application égal à |2004-10-26|
+  définition cas.remplacement égal à RemplacementIndéterminé
+  définition cas.date_de_renouvellement_du_conseil égal à Présent contenu |2026-06-30|
+  définition cas.date_de_cessation_hypothétique_du_membre_remplacé égal à Présent contenu |2026-09-15|
+  assertion (cas.échéance_des_fonctions_du_nouveau_membre = (ÉchéanceIndéterminée))
+
+#[test]
+déclaration champ d'application TestRemplacementMembreConseilR123_13AveugleDateDeRenouvellementAbsente:
+  cas champ d'application RemplacementMembreConseilR123_13
+
+champ d'application TestRemplacementMembreConseilR123_13AveugleDateDeRenouvellementAbsente:
+  # Cas d'essai synthétique (Article R123-13) : Remplacement daté mais date de renouvellement non reçue : la condition ne peut pas être vérifiée, l'échéance reste indéterminée.
+  définition cas.date_d_application égal à |2004-10-26|
+  définition cas.remplacement égal à RemplacementLe contenu |2026-03-10|
+  définition cas.date_de_renouvellement_du_conseil égal à Absent
+  définition cas.date_de_cessation_hypothétique_du_membre_remplacé égal à Présent contenu |2026-09-15|
+  assertion (cas.échéance_des_fonctions_du_nouveau_membre = (ÉchéanceIndéterminée))
+
+#[test]
+déclaration champ d'application TestRemplacementMembreConseilR123_13AveugleDateDeCessationAbsente:
+  cas champ d'application RemplacementMembreConseilR123_13
+
+champ d'application TestRemplacementMembreConseilR123_13AveugleDateDeCessationAbsente:
+  # Cas d'essai synthétique (Article R123-13) : Remplacement avant le renouvellement sans date de cessation reçue : l'échéance reste indéterminée.
+  définition cas.date_d_application égal à |2004-10-26|
+  définition cas.remplacement égal à RemplacementLe contenu |2026-03-10|
+  définition cas.date_de_renouvellement_du_conseil égal à Présent contenu |2026-06-30|
+  définition cas.date_de_cessation_hypothétique_du_membre_remplacé égal à Absent
+  assertion (cas.échéance_des_fonctions_du_nouveau_membre = (ÉchéanceIndéterminée))
+
+```
