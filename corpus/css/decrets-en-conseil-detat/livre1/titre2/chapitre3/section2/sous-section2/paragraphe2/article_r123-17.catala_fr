@@ -1,0 +1,668 @@
+#### Article R123-17|LEGIARTI000006746869
+
+Le conseil d'administration se réunit au moins trois fois par an, sur convocation de son président. Il est réuni en session extraordinaire à la demande soit du ministre chargé de la sécurité sociale ou du ministre chargé de l'agriculture, soit de la majorité de ses membres, soit du directeur de l'école.
+
+Interface `RéunionsConseilAdministrationEnsR123_17@v1`. Version applicable à compter du 2004-10-13, sans date de fin connue.
+
+```catala
+déclaration énumération BilanRéunionsR123_17:
+  -- MinimumTroisRéunionsAtteintR123_17
+  -- MinimumTroisRéunionsNonAtteintPériodeCloseR123_17
+  -- MinimumTroisRéunionsPériodeEnCoursR123_17
+  -- BilanRéunionsDonnéesManquantesR123_17
+
+déclaration énumération OrigineSessionExtraordinaireR123_17:
+  -- SessionExtraordinaireRequiseParMinistreR123_17
+  -- SessionExtraordinaireRequiseParDirecteurR123_17
+  -- SessionExtraordinaireRequiseParMajoritéDesMembresR123_17
+  -- SessionExtraordinaireNonRequiseR123_17
+  -- SessionExtraordinaireDonnéesManquantesR123_17
+
+déclaration champ d'application RéunionsConseilAdministrationEnsR123_17:
+  entrée date_d_application contenu date
+  entrée date_d_évaluation contenu date
+  entrée date_de_début_de_la_période_annuelle_examinée contenu date
+  entrée date_de_fin_de_la_période_annuelle_examinée contenu date
+  entrée dates_des_réunions_tenues_dans_la_période contenu liste de date
+  entrée ministre_sécurité_sociale_demande_session_extraordinaire contenu optionnel de booléen
+  entrée ministre_agriculture_demande_session_extraordinaire contenu optionnel de booléen
+  entrée directeur_de_l_école_demande_session_extraordinaire contenu optionnel de booléen
+  entrée nombre_de_membres_du_conseil_demandant_la_session contenu optionnel de entier
+  entrée effectif_total_des_membres_du_conseil contenu optionnel de entier
+  résultat bilan_du_minimum_de_trois_réunions contenu BilanRéunionsR123_17
+  résultat nombre_de_réunions_tenues_dans_la_période contenu optionnel de entier
+  résultat session_extraordinaire_requise contenu OrigineSessionExtraordinaireR123_17
+  interne cohérent contenu booléen
+  interne ministre_demande contenu booléen
+  interne directeur_demande contenu booléen
+  interne majorité contenu booléen
+  interne manquantes contenu booléen
+
+champ d'application RéunionsConseilAdministrationEnsR123_17:
+  # Article R123-17, LEGIARTI000006746869 : début de validité de la version.
+  assertion date_d_application >= |2004-10-13|
+
+  # Article R123-17, A1.1 : Cohérence: période ordonnée, évaluation dans ou après le début, réunions dans la période et pas après l'évaluation.
+  définition cohérent égal à date_de_début_de_la_période_annuelle_examinée <= date_de_fin_de_la_période_annuelle_examinée et date_d_évaluation >= date_de_début_de_la_période_annuelle_examinée et (pour tout d parmi dates_des_réunions_tenues_dans_la_période on a d >= date_de_début_de_la_période_annuelle_examinée et d <= date_de_fin_de_la_période_annuelle_examinée et d <= date_d_évaluation)
+
+  # Article R123-17, A1.1 : Nombre de réunions si cohérent, sinon absent.
+  définition nombre_de_réunions_tenues_dans_la_période égal à si cohérent alors Présent contenu (nombre de dates_des_réunions_tenues_dans_la_période) sinon Absent
+
+  # Article R123-17, A1.1 : Au moins trois: atteint; moins de trois: en cours jusqu'au jour de fin inclus, non atteint après.
+  définition bilan_du_minimum_de_trois_réunions égal à si non cohérent alors BilanRéunionsDonnéesManquantesR123_17 sinon si nombre de dates_des_réunions_tenues_dans_la_période >= 3 alors MinimumTroisRéunionsAtteintR123_17 sinon si date_d_évaluation <= date_de_fin_de_la_période_annuelle_examinée alors MinimumTroisRéunionsPériodeEnCoursR123_17 sinon MinimumTroisRéunionsNonAtteintPériodeCloseR123_17
+
+  # Article R123-17, A1.2 : ministre_demande: vrai seulement si présent et vrai.
+  définition ministre_demande égal à selon ministre_sécurité_sociale_demande_session_extraordinaire sous forme
+    -- Présent contenu v : v
+    -- Absent : faux
+
+  # Article R123-17, A1.2 : Directeur: vrai seulement si présent et vrai.
+  définition directeur_demande égal à selon directeur_de_l_école_demande_session_extraordinaire sous forme
+    -- Présent contenu v : v
+    -- Absent : faux
+
+  # Article R123-17, A1.2 : Majorité stricte des membres: 2 fois les demandeurs dépasse l'effectif total positif.
+  définition majorité égal à selon nombre_de_membres_du_conseil_demandant_la_session sous forme
+    -- Présent contenu demandeurs : (selon effectif_total_des_membres_du_conseil sous forme
+        -- Présent contenu effectif : effectif > 0 et 2 * demandeurs > effectif
+        -- Absent : faux)
+    -- Absent : faux
+
+  # Article R123-17, A1.2 : Données manquantes si un fait de demande ou un effectif est absent, ou effectif non positif.
+  définition manquantes égal à (selon ministre_sécurité_sociale_demande_session_extraordinaire sous forme -- Présent contenu v : faux -- Absent : vrai) ou (selon ministre_agriculture_demande_session_extraordinaire sous forme -- Présent contenu v : faux -- Absent : vrai) ou (selon directeur_de_l_école_demande_session_extraordinaire sous forme -- Présent contenu v : faux -- Absent : vrai) ou (selon nombre_de_membres_du_conseil_demandant_la_session sous forme -- Présent contenu v : faux -- Absent : vrai) ou (selon effectif_total_des_membres_du_conseil sous forme -- Présent contenu effectif : effectif <= 0 -- Absent : vrai)
+
+  # Article R123-17, A1.2 : Session requise par ministre (sécurité sociale ou agriculture), sinon directeur, sinon majorité; sinon données manquantes ou non requise. Ministre agriculture intégré via manquantes et règle ci-dessous.
+  définition session_extraordinaire_requise égal à si ministre_demande ou (selon ministre_agriculture_demande_session_extraordinaire sous forme -- Présent contenu v : v -- Absent : faux) alors SessionExtraordinaireRequiseParMinistreR123_17 sinon si directeur_demande alors SessionExtraordinaireRequiseParDirecteurR123_17 sinon si majorité alors SessionExtraordinaireRequiseParMajoritéDesMembresR123_17 sinon si manquantes alors SessionExtraordinaireDonnéesManquantesR123_17 sinon SessionExtraordinaireNonRequiseR123_17
+```
+
+```catala
+#[test]
+déclaration champ d'application TestRéunionsConseilAdministrationEnsR123_17TroisRéunionsPériodeClose:
+  cas champ d'application RéunionsConseilAdministrationEnsR123_17
+
+champ d'application TestRéunionsConseilAdministrationEnsR123_17TroisRéunionsPériodeClose:
+  # Cas d'essai synthétique (Article R123-17) : Au moins trois, borne incluse
+  définition cas.date_d_application égal à |2004-10-13|
+  définition cas.date_d_évaluation égal à |2026-01-15|
+  définition cas.date_de_début_de_la_période_annuelle_examinée égal à |2025-01-01|
+  définition cas.date_de_fin_de_la_période_annuelle_examinée égal à |2025-12-31|
+  définition cas.dates_des_réunions_tenues_dans_la_période égal à [|2025-02-01|; |2025-06-01|; |2025-11-01|]
+  définition cas.ministre_sécurité_sociale_demande_session_extraordinaire égal à Présent contenu faux
+  définition cas.ministre_agriculture_demande_session_extraordinaire égal à Présent contenu faux
+  définition cas.directeur_de_l_école_demande_session_extraordinaire égal à Présent contenu faux
+  définition cas.nombre_de_membres_du_conseil_demandant_la_session égal à Présent contenu 0
+  définition cas.effectif_total_des_membres_du_conseil égal à Présent contenu 10
+  assertion (cas.session_extraordinaire_requise = (SessionExtraordinaireNonRequiseR123_17))
+  assertion (cas.bilan_du_minimum_de_trois_réunions = (MinimumTroisRéunionsAtteintR123_17))
+  assertion (cas.nombre_de_réunions_tenues_dans_la_période = (Présent contenu 3))
+
+#[test]
+déclaration champ d'application TestRéunionsConseilAdministrationEnsR123_17DeuxRéunionsPériodeClose:
+  cas champ d'application RéunionsConseilAdministrationEnsR123_17
+
+champ d'application TestRéunionsConseilAdministrationEnsR123_17DeuxRéunionsPériodeClose:
+  # Cas d'essai synthétique (Article R123-17) : Moins de trois après fin: non atteint
+  définition cas.date_d_application égal à |2004-10-13|
+  définition cas.date_d_évaluation égal à |2026-01-01|
+  définition cas.date_de_début_de_la_période_annuelle_examinée égal à |2025-01-01|
+  définition cas.date_de_fin_de_la_période_annuelle_examinée égal à |2025-12-31|
+  définition cas.dates_des_réunions_tenues_dans_la_période égal à [|2025-02-01|; |2025-06-01|]
+  définition cas.ministre_sécurité_sociale_demande_session_extraordinaire égal à Présent contenu faux
+  définition cas.ministre_agriculture_demande_session_extraordinaire égal à Présent contenu faux
+  définition cas.directeur_de_l_école_demande_session_extraordinaire égal à Présent contenu faux
+  définition cas.nombre_de_membres_du_conseil_demandant_la_session égal à Présent contenu 0
+  définition cas.effectif_total_des_membres_du_conseil égal à Présent contenu 10
+  assertion (cas.session_extraordinaire_requise = (SessionExtraordinaireNonRequiseR123_17))
+  assertion (cas.bilan_du_minimum_de_trois_réunions = (MinimumTroisRéunionsNonAtteintPériodeCloseR123_17))
+  assertion (cas.nombre_de_réunions_tenues_dans_la_période = (Présent contenu 2))
+
+#[test]
+déclaration champ d'application TestRéunionsConseilAdministrationEnsR123_17DeuxRéunionsEnCours:
+  cas champ d'application RéunionsConseilAdministrationEnsR123_17
+
+champ d'application TestRéunionsConseilAdministrationEnsR123_17DeuxRéunionsEnCours:
+  # Cas d'essai synthétique (Article R123-17) : Évaluation avant fin: encore possible
+  définition cas.date_d_application égal à |2004-10-13|
+  définition cas.date_d_évaluation égal à |2025-06-15|
+  définition cas.date_de_début_de_la_période_annuelle_examinée égal à |2025-01-01|
+  définition cas.date_de_fin_de_la_période_annuelle_examinée égal à |2025-12-31|
+  définition cas.dates_des_réunions_tenues_dans_la_période égal à [|2025-02-01|; |2025-06-01|]
+  définition cas.ministre_sécurité_sociale_demande_session_extraordinaire égal à Présent contenu faux
+  définition cas.ministre_agriculture_demande_session_extraordinaire égal à Présent contenu faux
+  définition cas.directeur_de_l_école_demande_session_extraordinaire égal à Présent contenu faux
+  définition cas.nombre_de_membres_du_conseil_demandant_la_session égal à Présent contenu 0
+  définition cas.effectif_total_des_membres_du_conseil égal à Présent contenu 10
+  assertion (cas.session_extraordinaire_requise = (SessionExtraordinaireNonRequiseR123_17))
+  assertion (cas.bilan_du_minimum_de_trois_réunions = (MinimumTroisRéunionsPériodeEnCoursR123_17))
+  assertion (cas.nombre_de_réunions_tenues_dans_la_période = (Présent contenu 2))
+
+#[test]
+déclaration champ d'application TestRéunionsConseilAdministrationEnsR123_17DeuxRéunionsJourDeFin:
+  cas champ d'application RéunionsConseilAdministrationEnsR123_17
+
+champ d'application TestRéunionsConseilAdministrationEnsR123_17DeuxRéunionsJourDeFin:
+  # Cas d'essai synthétique (Article R123-17) : Évaluation le jour de fin: pas encore close
+  définition cas.date_d_application égal à |2004-10-13|
+  définition cas.date_d_évaluation égal à |2025-12-31|
+  définition cas.date_de_début_de_la_période_annuelle_examinée égal à |2025-01-01|
+  définition cas.date_de_fin_de_la_période_annuelle_examinée égal à |2025-12-31|
+  définition cas.dates_des_réunions_tenues_dans_la_période égal à [|2025-02-01|; |2025-12-31|]
+  définition cas.ministre_sécurité_sociale_demande_session_extraordinaire égal à Présent contenu faux
+  définition cas.ministre_agriculture_demande_session_extraordinaire égal à Présent contenu faux
+  définition cas.directeur_de_l_école_demande_session_extraordinaire égal à Présent contenu faux
+  définition cas.nombre_de_membres_du_conseil_demandant_la_session égal à Présent contenu 0
+  définition cas.effectif_total_des_membres_du_conseil égal à Présent contenu 10
+  assertion (cas.session_extraordinaire_requise = (SessionExtraordinaireNonRequiseR123_17))
+  assertion (cas.bilan_du_minimum_de_trois_réunions = (MinimumTroisRéunionsPériodeEnCoursR123_17))
+  assertion (cas.nombre_de_réunions_tenues_dans_la_période = (Présent contenu 2))
+
+#[test]
+déclaration champ d'application TestRéunionsConseilAdministrationEnsR123_17TroisRéunionsEnCours:
+  cas champ d'application RéunionsConseilAdministrationEnsR123_17
+
+champ d'application TestRéunionsConseilAdministrationEnsR123_17TroisRéunionsEnCours:
+  # Cas d'essai synthétique (Article R123-17) : Minimum déjà atteint avant la fin
+  définition cas.date_d_application égal à |2004-10-13|
+  définition cas.date_d_évaluation égal à |2025-06-15|
+  définition cas.date_de_début_de_la_période_annuelle_examinée égal à |2025-01-01|
+  définition cas.date_de_fin_de_la_période_annuelle_examinée égal à |2025-12-31|
+  définition cas.dates_des_réunions_tenues_dans_la_période égal à [|2025-02-01|; |2025-03-01|; |2025-06-01|]
+  définition cas.ministre_sécurité_sociale_demande_session_extraordinaire égal à Présent contenu faux
+  définition cas.ministre_agriculture_demande_session_extraordinaire égal à Présent contenu faux
+  définition cas.directeur_de_l_école_demande_session_extraordinaire égal à Présent contenu faux
+  définition cas.nombre_de_membres_du_conseil_demandant_la_session égal à Présent contenu 0
+  définition cas.effectif_total_des_membres_du_conseil égal à Présent contenu 10
+  assertion (cas.session_extraordinaire_requise = (SessionExtraordinaireNonRequiseR123_17))
+  assertion (cas.bilan_du_minimum_de_trois_réunions = (MinimumTroisRéunionsAtteintR123_17))
+  assertion (cas.nombre_de_réunions_tenues_dans_la_période = (Présent contenu 3))
+
+#[test]
+déclaration champ d'application TestRéunionsConseilAdministrationEnsR123_17ZéroRéunionClose:
+  cas champ d'application RéunionsConseilAdministrationEnsR123_17
+
+champ d'application TestRéunionsConseilAdministrationEnsR123_17ZéroRéunionClose:
+  # Cas d'essai synthétique (Article R123-17) : Aucune réunion, période close
+  définition cas.date_d_application égal à |2004-10-13|
+  définition cas.date_d_évaluation égal à |2026-02-01|
+  définition cas.date_de_début_de_la_période_annuelle_examinée égal à |2025-01-01|
+  définition cas.date_de_fin_de_la_période_annuelle_examinée égal à |2025-12-31|
+  définition cas.dates_des_réunions_tenues_dans_la_période égal à []
+  définition cas.ministre_sécurité_sociale_demande_session_extraordinaire égal à Présent contenu faux
+  définition cas.ministre_agriculture_demande_session_extraordinaire égal à Présent contenu faux
+  définition cas.directeur_de_l_école_demande_session_extraordinaire égal à Présent contenu faux
+  définition cas.nombre_de_membres_du_conseil_demandant_la_session égal à Présent contenu 0
+  définition cas.effectif_total_des_membres_du_conseil égal à Présent contenu 10
+  assertion (cas.session_extraordinaire_requise = (SessionExtraordinaireNonRequiseR123_17))
+  assertion (cas.bilan_du_minimum_de_trois_réunions = (MinimumTroisRéunionsNonAtteintPériodeCloseR123_17))
+  assertion (cas.nombre_de_réunions_tenues_dans_la_période = (Présent contenu 0))
+
+#[test]
+déclaration champ d'application TestRéunionsConseilAdministrationEnsR123_17RéunionHorsPériode:
+  cas champ d'application RéunionsConseilAdministrationEnsR123_17
+
+champ d'application TestRéunionsConseilAdministrationEnsR123_17RéunionHorsPériode:
+  # Cas d'essai synthétique (Article R123-17) : Date hors bornes: bilan incohérent, nombre absent
+  définition cas.date_d_application égal à |2004-10-13|
+  définition cas.date_d_évaluation égal à |2026-01-15|
+  définition cas.date_de_début_de_la_période_annuelle_examinée égal à |2025-01-01|
+  définition cas.date_de_fin_de_la_période_annuelle_examinée égal à |2025-12-31|
+  définition cas.dates_des_réunions_tenues_dans_la_période égal à [|2025-02-01|; |2026-01-05|]
+  définition cas.ministre_sécurité_sociale_demande_session_extraordinaire égal à Présent contenu faux
+  définition cas.ministre_agriculture_demande_session_extraordinaire égal à Présent contenu faux
+  définition cas.directeur_de_l_école_demande_session_extraordinaire égal à Présent contenu faux
+  définition cas.nombre_de_membres_du_conseil_demandant_la_session égal à Présent contenu 0
+  définition cas.effectif_total_des_membres_du_conseil égal à Présent contenu 10
+  assertion (cas.session_extraordinaire_requise = (SessionExtraordinaireNonRequiseR123_17))
+  assertion (cas.bilan_du_minimum_de_trois_réunions = (BilanRéunionsDonnéesManquantesR123_17))
+  assertion (cas.nombre_de_réunions_tenues_dans_la_période = (Absent))
+
+#[test]
+déclaration champ d'application TestRéunionsConseilAdministrationEnsR123_17RéunionAprèsÉvaluation:
+  cas champ d'application RéunionsConseilAdministrationEnsR123_17
+
+champ d'application TestRéunionsConseilAdministrationEnsR123_17RéunionAprèsÉvaluation:
+  # Cas d'essai synthétique (Article R123-17) : Réunion future par rapport à l'évaluation: incohérent
+  définition cas.date_d_application égal à |2004-10-13|
+  définition cas.date_d_évaluation égal à |2025-06-15|
+  définition cas.date_de_début_de_la_période_annuelle_examinée égal à |2025-01-01|
+  définition cas.date_de_fin_de_la_période_annuelle_examinée égal à |2025-12-31|
+  définition cas.dates_des_réunions_tenues_dans_la_période égal à [|2025-02-01|; |2025-09-01|]
+  définition cas.ministre_sécurité_sociale_demande_session_extraordinaire égal à Présent contenu faux
+  définition cas.ministre_agriculture_demande_session_extraordinaire égal à Présent contenu faux
+  définition cas.directeur_de_l_école_demande_session_extraordinaire égal à Présent contenu faux
+  définition cas.nombre_de_membres_du_conseil_demandant_la_session égal à Présent contenu 0
+  définition cas.effectif_total_des_membres_du_conseil égal à Présent contenu 10
+  assertion (cas.session_extraordinaire_requise = (SessionExtraordinaireNonRequiseR123_17))
+  assertion (cas.bilan_du_minimum_de_trois_réunions = (BilanRéunionsDonnéesManquantesR123_17))
+  assertion (cas.nombre_de_réunions_tenues_dans_la_période = (Absent))
+
+#[test]
+déclaration champ d'application TestRéunionsConseilAdministrationEnsR123_17PériodeInversée:
+  cas champ d'application RéunionsConseilAdministrationEnsR123_17
+
+champ d'application TestRéunionsConseilAdministrationEnsR123_17PériodeInversée:
+  # Cas d'essai synthétique (Article R123-17) : Début après fin: incohérent
+  définition cas.date_d_application égal à |2004-10-13|
+  définition cas.date_d_évaluation égal à |2025-06-15|
+  définition cas.date_de_début_de_la_période_annuelle_examinée égal à |2025-12-31|
+  définition cas.date_de_fin_de_la_période_annuelle_examinée égal à |2025-01-01|
+  définition cas.dates_des_réunions_tenues_dans_la_période égal à []
+  définition cas.ministre_sécurité_sociale_demande_session_extraordinaire égal à Présent contenu faux
+  définition cas.ministre_agriculture_demande_session_extraordinaire égal à Présent contenu faux
+  définition cas.directeur_de_l_école_demande_session_extraordinaire égal à Présent contenu faux
+  définition cas.nombre_de_membres_du_conseil_demandant_la_session égal à Présent contenu 0
+  définition cas.effectif_total_des_membres_du_conseil égal à Présent contenu 10
+  assertion (cas.session_extraordinaire_requise = (SessionExtraordinaireNonRequiseR123_17))
+  assertion (cas.bilan_du_minimum_de_trois_réunions = (BilanRéunionsDonnéesManquantesR123_17))
+  assertion (cas.nombre_de_réunions_tenues_dans_la_période = (Absent))
+
+#[test]
+déclaration champ d'application TestRéunionsConseilAdministrationEnsR123_17ÉvaluationAvantDébut:
+  cas champ d'application RéunionsConseilAdministrationEnsR123_17
+
+champ d'application TestRéunionsConseilAdministrationEnsR123_17ÉvaluationAvantDébut:
+  # Cas d'essai synthétique (Article R123-17) : Évaluation avant la période: incohérent
+  définition cas.date_d_application égal à |2004-10-13|
+  définition cas.date_d_évaluation égal à |2024-12-31|
+  définition cas.date_de_début_de_la_période_annuelle_examinée égal à |2025-01-01|
+  définition cas.date_de_fin_de_la_période_annuelle_examinée égal à |2025-12-31|
+  définition cas.dates_des_réunions_tenues_dans_la_période égal à []
+  définition cas.ministre_sécurité_sociale_demande_session_extraordinaire égal à Présent contenu faux
+  définition cas.ministre_agriculture_demande_session_extraordinaire égal à Présent contenu faux
+  définition cas.directeur_de_l_école_demande_session_extraordinaire égal à Présent contenu faux
+  définition cas.nombre_de_membres_du_conseil_demandant_la_session égal à Présent contenu 0
+  définition cas.effectif_total_des_membres_du_conseil égal à Présent contenu 10
+  assertion (cas.session_extraordinaire_requise = (SessionExtraordinaireNonRequiseR123_17))
+  assertion (cas.bilan_du_minimum_de_trois_réunions = (BilanRéunionsDonnéesManquantesR123_17))
+  assertion (cas.nombre_de_réunions_tenues_dans_la_période = (Absent))
+
+#[test]
+déclaration champ d'application TestRéunionsConseilAdministrationEnsR123_17MinistreSécuritéSociale:
+  cas champ d'application RéunionsConseilAdministrationEnsR123_17
+
+champ d'application TestRéunionsConseilAdministrationEnsR123_17MinistreSécuritéSociale:
+  # Cas d'essai synthétique (Article R123-17) : Demande ministérielle établie suffit, autres inconnues
+  définition cas.date_d_application égal à |2004-10-13|
+  définition cas.date_d_évaluation égal à |2026-01-15|
+  définition cas.date_de_début_de_la_période_annuelle_examinée égal à |2025-01-01|
+  définition cas.date_de_fin_de_la_période_annuelle_examinée égal à |2025-12-31|
+  définition cas.dates_des_réunions_tenues_dans_la_période égal à [|2025-02-01|; |2025-06-01|; |2025-11-01|]
+  définition cas.ministre_sécurité_sociale_demande_session_extraordinaire égal à Présent contenu vrai
+  définition cas.ministre_agriculture_demande_session_extraordinaire égal à Absent
+  définition cas.directeur_de_l_école_demande_session_extraordinaire égal à Absent
+  définition cas.nombre_de_membres_du_conseil_demandant_la_session égal à Absent
+  définition cas.effectif_total_des_membres_du_conseil égal à Absent
+  assertion (cas.session_extraordinaire_requise = (SessionExtraordinaireRequiseParMinistreR123_17))
+  assertion (cas.bilan_du_minimum_de_trois_réunions = (MinimumTroisRéunionsAtteintR123_17))
+  assertion (cas.nombre_de_réunions_tenues_dans_la_période = (Présent contenu 3))
+
+#[test]
+déclaration champ d'application TestRéunionsConseilAdministrationEnsR123_17MinistreAgriculture:
+  cas champ d'application RéunionsConseilAdministrationEnsR123_17
+
+champ d'application TestRéunionsConseilAdministrationEnsR123_17MinistreAgriculture:
+  # Cas d'essai synthétique (Article R123-17) : L'autre ministre aussi
+  définition cas.date_d_application égal à |2004-10-13|
+  définition cas.date_d_évaluation égal à |2026-01-15|
+  définition cas.date_de_début_de_la_période_annuelle_examinée égal à |2025-01-01|
+  définition cas.date_de_fin_de_la_période_annuelle_examinée égal à |2025-12-31|
+  définition cas.dates_des_réunions_tenues_dans_la_période égal à [|2025-02-01|; |2025-06-01|; |2025-11-01|]
+  définition cas.ministre_sécurité_sociale_demande_session_extraordinaire égal à Présent contenu faux
+  définition cas.ministre_agriculture_demande_session_extraordinaire égal à Présent contenu vrai
+  définition cas.directeur_de_l_école_demande_session_extraordinaire égal à Présent contenu faux
+  définition cas.nombre_de_membres_du_conseil_demandant_la_session égal à Présent contenu 0
+  définition cas.effectif_total_des_membres_du_conseil égal à Présent contenu 10
+  assertion (cas.session_extraordinaire_requise = (SessionExtraordinaireRequiseParMinistreR123_17))
+  assertion (cas.bilan_du_minimum_de_trois_réunions = (MinimumTroisRéunionsAtteintR123_17))
+  assertion (cas.nombre_de_réunions_tenues_dans_la_période = (Présent contenu 3))
+
+#[test]
+déclaration champ d'application TestRéunionsConseilAdministrationEnsR123_17DirecteurDemande:
+  cas champ d'application RéunionsConseilAdministrationEnsR123_17
+
+champ d'application TestRéunionsConseilAdministrationEnsR123_17DirecteurDemande:
+  # Cas d'essai synthétique (Article R123-17) : Directeur de l'école
+  définition cas.date_d_application égal à |2004-10-13|
+  définition cas.date_d_évaluation égal à |2026-01-15|
+  définition cas.date_de_début_de_la_période_annuelle_examinée égal à |2025-01-01|
+  définition cas.date_de_fin_de_la_période_annuelle_examinée égal à |2025-12-31|
+  définition cas.dates_des_réunions_tenues_dans_la_période égal à [|2025-02-01|; |2025-06-01|; |2025-11-01|]
+  définition cas.ministre_sécurité_sociale_demande_session_extraordinaire égal à Présent contenu faux
+  définition cas.ministre_agriculture_demande_session_extraordinaire égal à Présent contenu faux
+  définition cas.directeur_de_l_école_demande_session_extraordinaire égal à Présent contenu vrai
+  définition cas.nombre_de_membres_du_conseil_demandant_la_session égal à Présent contenu 0
+  définition cas.effectif_total_des_membres_du_conseil égal à Présent contenu 10
+  assertion (cas.session_extraordinaire_requise = (SessionExtraordinaireRequiseParDirecteurR123_17))
+  assertion (cas.bilan_du_minimum_de_trois_réunions = (MinimumTroisRéunionsAtteintR123_17))
+  assertion (cas.nombre_de_réunions_tenues_dans_la_période = (Présent contenu 3))
+
+#[test]
+déclaration champ d'application TestRéunionsConseilAdministrationEnsR123_17MajoritéStricte:
+  cas champ d'application RéunionsConseilAdministrationEnsR123_17
+
+champ d'application TestRéunionsConseilAdministrationEnsR123_17MajoritéStricte:
+  # Cas d'essai synthétique (Article R123-17) : 6 demandeurs sur 10: plus de la moitié
+  définition cas.date_d_application égal à |2004-10-13|
+  définition cas.date_d_évaluation égal à |2026-01-15|
+  définition cas.date_de_début_de_la_période_annuelle_examinée égal à |2025-01-01|
+  définition cas.date_de_fin_de_la_période_annuelle_examinée égal à |2025-12-31|
+  définition cas.dates_des_réunions_tenues_dans_la_période égal à [|2025-02-01|; |2025-06-01|; |2025-11-01|]
+  définition cas.ministre_sécurité_sociale_demande_session_extraordinaire égal à Présent contenu faux
+  définition cas.ministre_agriculture_demande_session_extraordinaire égal à Présent contenu faux
+  définition cas.directeur_de_l_école_demande_session_extraordinaire égal à Présent contenu faux
+  définition cas.nombre_de_membres_du_conseil_demandant_la_session égal à Présent contenu 6
+  définition cas.effectif_total_des_membres_du_conseil égal à Présent contenu 10
+  assertion (cas.session_extraordinaire_requise = (SessionExtraordinaireRequiseParMajoritéDesMembresR123_17))
+  assertion (cas.bilan_du_minimum_de_trois_réunions = (MinimumTroisRéunionsAtteintR123_17))
+  assertion (cas.nombre_de_réunions_tenues_dans_la_période = (Présent contenu 3))
+
+#[test]
+déclaration champ d'application TestRéunionsConseilAdministrationEnsR123_17MoitiéExactePasMajorité:
+  cas champ d'application RéunionsConseilAdministrationEnsR123_17
+
+champ d'application TestRéunionsConseilAdministrationEnsR123_17MoitiéExactePasMajorité:
+  # Cas d'essai synthétique (Article R123-17) : 5 sur 10: pas strictement plus de la moitié
+  définition cas.date_d_application égal à |2004-10-13|
+  définition cas.date_d_évaluation égal à |2026-01-15|
+  définition cas.date_de_début_de_la_période_annuelle_examinée égal à |2025-01-01|
+  définition cas.date_de_fin_de_la_période_annuelle_examinée égal à |2025-12-31|
+  définition cas.dates_des_réunions_tenues_dans_la_période égal à [|2025-02-01|; |2025-06-01|; |2025-11-01|]
+  définition cas.ministre_sécurité_sociale_demande_session_extraordinaire égal à Présent contenu faux
+  définition cas.ministre_agriculture_demande_session_extraordinaire égal à Présent contenu faux
+  définition cas.directeur_de_l_école_demande_session_extraordinaire égal à Présent contenu faux
+  définition cas.nombre_de_membres_du_conseil_demandant_la_session égal à Présent contenu 5
+  définition cas.effectif_total_des_membres_du_conseil égal à Présent contenu 10
+  assertion (cas.session_extraordinaire_requise = (SessionExtraordinaireNonRequiseR123_17))
+  assertion (cas.bilan_du_minimum_de_trois_réunions = (MinimumTroisRéunionsAtteintR123_17))
+  assertion (cas.nombre_de_réunions_tenues_dans_la_période = (Présent contenu 3))
+
+#[test]
+déclaration champ d'application TestRéunionsConseilAdministrationEnsR123_17MajoritéEffectifImpair:
+  cas champ d'application RéunionsConseilAdministrationEnsR123_17
+
+champ d'application TestRéunionsConseilAdministrationEnsR123_17MajoritéEffectifImpair:
+  # Cas d'essai synthétique (Article R123-17) : 6 sur 11: majorité
+  définition cas.date_d_application égal à |2004-10-13|
+  définition cas.date_d_évaluation égal à |2026-01-15|
+  définition cas.date_de_début_de_la_période_annuelle_examinée égal à |2025-01-01|
+  définition cas.date_de_fin_de_la_période_annuelle_examinée égal à |2025-12-31|
+  définition cas.dates_des_réunions_tenues_dans_la_période égal à [|2025-02-01|; |2025-06-01|; |2025-11-01|]
+  définition cas.ministre_sécurité_sociale_demande_session_extraordinaire égal à Présent contenu faux
+  définition cas.ministre_agriculture_demande_session_extraordinaire égal à Présent contenu faux
+  définition cas.directeur_de_l_école_demande_session_extraordinaire égal à Présent contenu faux
+  définition cas.nombre_de_membres_du_conseil_demandant_la_session égal à Présent contenu 6
+  définition cas.effectif_total_des_membres_du_conseil égal à Présent contenu 11
+  assertion (cas.session_extraordinaire_requise = (SessionExtraordinaireRequiseParMajoritéDesMembresR123_17))
+  assertion (cas.bilan_du_minimum_de_trois_réunions = (MinimumTroisRéunionsAtteintR123_17))
+  assertion (cas.nombre_de_réunions_tenues_dans_la_période = (Présent contenu 3))
+
+#[test]
+déclaration champ d'application TestRéunionsConseilAdministrationEnsR123_17DemandeMinistérielleInconnue:
+  cas champ d'application RéunionsConseilAdministrationEnsR123_17
+
+champ d'application TestRéunionsConseilAdministrationEnsR123_17DemandeMinistérielleInconnue:
+  # Cas d'essai synthétique (Article R123-17) : Un fait absent et rien d'établi: données manquantes, pas non requise
+  définition cas.date_d_application égal à |2004-10-13|
+  définition cas.date_d_évaluation égal à |2026-01-15|
+  définition cas.date_de_début_de_la_période_annuelle_examinée égal à |2025-01-01|
+  définition cas.date_de_fin_de_la_période_annuelle_examinée égal à |2025-12-31|
+  définition cas.dates_des_réunions_tenues_dans_la_période égal à [|2025-02-01|; |2025-06-01|; |2025-11-01|]
+  définition cas.ministre_sécurité_sociale_demande_session_extraordinaire égal à Absent
+  définition cas.ministre_agriculture_demande_session_extraordinaire égal à Présent contenu faux
+  définition cas.directeur_de_l_école_demande_session_extraordinaire égal à Présent contenu faux
+  définition cas.nombre_de_membres_du_conseil_demandant_la_session égal à Présent contenu 0
+  définition cas.effectif_total_des_membres_du_conseil égal à Présent contenu 10
+  assertion (cas.session_extraordinaire_requise = (SessionExtraordinaireDonnéesManquantesR123_17))
+  assertion (cas.bilan_du_minimum_de_trois_réunions = (MinimumTroisRéunionsAtteintR123_17))
+  assertion (cas.nombre_de_réunions_tenues_dans_la_période = (Présent contenu 3))
+
+#[test]
+déclaration champ d'application TestRéunionsConseilAdministrationEnsR123_17EffectifAbsent:
+  cas champ d'application RéunionsConseilAdministrationEnsR123_17
+
+champ d'application TestRéunionsConseilAdministrationEnsR123_17EffectifAbsent:
+  # Cas d'essai synthétique (Article R123-17) : Majorité invérifiable: données manquantes
+  définition cas.date_d_application égal à |2004-10-13|
+  définition cas.date_d_évaluation égal à |2026-01-15|
+  définition cas.date_de_début_de_la_période_annuelle_examinée égal à |2025-01-01|
+  définition cas.date_de_fin_de_la_période_annuelle_examinée égal à |2025-12-31|
+  définition cas.dates_des_réunions_tenues_dans_la_période égal à [|2025-02-01|; |2025-06-01|; |2025-11-01|]
+  définition cas.ministre_sécurité_sociale_demande_session_extraordinaire égal à Présent contenu faux
+  définition cas.ministre_agriculture_demande_session_extraordinaire égal à Présent contenu faux
+  définition cas.directeur_de_l_école_demande_session_extraordinaire égal à Présent contenu faux
+  définition cas.nombre_de_membres_du_conseil_demandant_la_session égal à Présent contenu 6
+  définition cas.effectif_total_des_membres_du_conseil égal à Absent
+  assertion (cas.session_extraordinaire_requise = (SessionExtraordinaireDonnéesManquantesR123_17))
+  assertion (cas.bilan_du_minimum_de_trois_réunions = (MinimumTroisRéunionsAtteintR123_17))
+  assertion (cas.nombre_de_réunions_tenues_dans_la_période = (Présent contenu 3))
+
+#[test]
+déclaration champ d'application TestRéunionsConseilAdministrationEnsR123_17EffectifNulIncohérent:
+  cas champ d'application RéunionsConseilAdministrationEnsR123_17
+
+champ d'application TestRéunionsConseilAdministrationEnsR123_17EffectifNulIncohérent:
+  # Cas d'essai synthétique (Article R123-17) : Effectif total nul: majorité inconcluable
+  définition cas.date_d_application égal à |2004-10-13|
+  définition cas.date_d_évaluation égal à |2026-01-15|
+  définition cas.date_de_début_de_la_période_annuelle_examinée égal à |2025-01-01|
+  définition cas.date_de_fin_de_la_période_annuelle_examinée égal à |2025-12-31|
+  définition cas.dates_des_réunions_tenues_dans_la_période égal à [|2025-02-01|; |2025-06-01|; |2025-11-01|]
+  définition cas.ministre_sécurité_sociale_demande_session_extraordinaire égal à Présent contenu faux
+  définition cas.ministre_agriculture_demande_session_extraordinaire égal à Présent contenu faux
+  définition cas.directeur_de_l_école_demande_session_extraordinaire égal à Présent contenu faux
+  définition cas.nombre_de_membres_du_conseil_demandant_la_session égal à Présent contenu 0
+  définition cas.effectif_total_des_membres_du_conseil égal à Présent contenu 0
+  assertion (cas.session_extraordinaire_requise = (SessionExtraordinaireDonnéesManquantesR123_17))
+  assertion (cas.bilan_du_minimum_de_trois_réunions = (MinimumTroisRéunionsAtteintR123_17))
+  assertion (cas.nombre_de_réunions_tenues_dans_la_période = (Présent contenu 3))
+
+#[test]
+déclaration champ d'application TestRéunionsConseilAdministrationEnsR123_17PrioritéMinistreSurDirecteur:
+  cas champ d'application RéunionsConseilAdministrationEnsR123_17
+
+champ d'application TestRéunionsConseilAdministrationEnsR123_17PrioritéMinistreSurDirecteur:
+  # Cas d'essai synthétique (Article R123-17) : Deux causes établies: première cause selon la fiche
+  définition cas.date_d_application égal à |2004-10-13|
+  définition cas.date_d_évaluation égal à |2026-01-15|
+  définition cas.date_de_début_de_la_période_annuelle_examinée égal à |2025-01-01|
+  définition cas.date_de_fin_de_la_période_annuelle_examinée égal à |2025-12-31|
+  définition cas.dates_des_réunions_tenues_dans_la_période égal à [|2025-02-01|; |2025-06-01|; |2025-11-01|]
+  définition cas.ministre_sécurité_sociale_demande_session_extraordinaire égal à Présent contenu vrai
+  définition cas.ministre_agriculture_demande_session_extraordinaire égal à Présent contenu faux
+  définition cas.directeur_de_l_école_demande_session_extraordinaire égal à Présent contenu vrai
+  définition cas.nombre_de_membres_du_conseil_demandant_la_session égal à Présent contenu 9
+  définition cas.effectif_total_des_membres_du_conseil égal à Présent contenu 10
+  assertion (cas.session_extraordinaire_requise = (SessionExtraordinaireRequiseParMinistreR123_17))
+  assertion (cas.bilan_du_minimum_de_trois_réunions = (MinimumTroisRéunionsAtteintR123_17))
+  assertion (cas.nombre_de_réunions_tenues_dans_la_période = (Présent contenu 3))
+
+```
+
+Les tests suivants viennent d'un second agent, qui n'avait que le texte et l'interface.
+
+```catala
+#[test]
+déclaration champ d'application TestRéunionsConseilAdministrationEnsR123_17AveugleDeuxRéunionsClôture:
+  cas champ d'application RéunionsConseilAdministrationEnsR123_17
+
+champ d'application TestRéunionsConseilAdministrationEnsR123_17AveugleDeuxRéunionsClôture:
+  # Cas d'essai synthétique (Article R123-17) : Deux réunions sur une période close sont en dessous du minimum de trois.
+  définition cas.date_d_application égal à |2004-10-13|
+  définition cas.date_d_évaluation égal à |2027-01-01|
+  définition cas.date_de_début_de_la_période_annuelle_examinée égal à |2026-01-01|
+  définition cas.date_de_fin_de_la_période_annuelle_examinée égal à |2026-12-31|
+  définition cas.dates_des_réunions_tenues_dans_la_période égal à [|2026-03-01|; |2026-06-01|]
+  définition cas.ministre_sécurité_sociale_demande_session_extraordinaire égal à Présent contenu faux
+  définition cas.ministre_agriculture_demande_session_extraordinaire égal à Présent contenu faux
+  définition cas.directeur_de_l_école_demande_session_extraordinaire égal à Présent contenu faux
+  définition cas.nombre_de_membres_du_conseil_demandant_la_session égal à Présent contenu 4
+  définition cas.effectif_total_des_membres_du_conseil égal à Présent contenu 10
+  assertion (cas.bilan_du_minimum_de_trois_réunions = (MinimumTroisRéunionsNonAtteintPériodeCloseR123_17))
+  assertion (cas.nombre_de_réunions_tenues_dans_la_période = (Présent contenu 2))
+
+#[test]
+déclaration champ d'application TestRéunionsConseilAdministrationEnsR123_17AveugleTroisRéunions:
+  cas champ d'application RéunionsConseilAdministrationEnsR123_17
+
+champ d'application TestRéunionsConseilAdministrationEnsR123_17AveugleTroisRéunions:
+  # Cas d'essai synthétique (Article R123-17) : Trois réunions atteignent le minimum inclusif.
+  définition cas.date_d_application égal à |2004-10-13|
+  définition cas.date_d_évaluation égal à |2027-01-01|
+  définition cas.date_de_début_de_la_période_annuelle_examinée égal à |2026-01-01|
+  définition cas.date_de_fin_de_la_période_annuelle_examinée égal à |2026-12-31|
+  définition cas.dates_des_réunions_tenues_dans_la_période égal à [|2026-03-01|; |2026-06-01|; |2026-10-01|]
+  définition cas.ministre_sécurité_sociale_demande_session_extraordinaire égal à Présent contenu faux
+  définition cas.ministre_agriculture_demande_session_extraordinaire égal à Présent contenu faux
+  définition cas.directeur_de_l_école_demande_session_extraordinaire égal à Présent contenu faux
+  définition cas.nombre_de_membres_du_conseil_demandant_la_session égal à Présent contenu 4
+  définition cas.effectif_total_des_membres_du_conseil égal à Présent contenu 10
+  assertion (cas.bilan_du_minimum_de_trois_réunions = (MinimumTroisRéunionsAtteintR123_17))
+  assertion (cas.nombre_de_réunions_tenues_dans_la_période = (Présent contenu 3))
+
+#[test]
+déclaration champ d'application TestRéunionsConseilAdministrationEnsR123_17AveugleQuatreRéunions:
+  cas champ d'application RéunionsConseilAdministrationEnsR123_17
+
+champ d'application TestRéunionsConseilAdministrationEnsR123_17AveugleQuatreRéunions:
+  # Cas d'essai synthétique (Article R123-17) : Quatre réunions dépassent le minimum de trois.
+  définition cas.date_d_application égal à |2004-10-13|
+  définition cas.date_d_évaluation égal à |2027-01-01|
+  définition cas.date_de_début_de_la_période_annuelle_examinée égal à |2026-01-01|
+  définition cas.date_de_fin_de_la_période_annuelle_examinée égal à |2026-12-31|
+  définition cas.dates_des_réunions_tenues_dans_la_période égal à [|2026-03-01|; |2026-06-01|; |2026-09-01|; |2026-12-01|]
+  définition cas.ministre_sécurité_sociale_demande_session_extraordinaire égal à Présent contenu faux
+  définition cas.ministre_agriculture_demande_session_extraordinaire égal à Présent contenu faux
+  définition cas.directeur_de_l_école_demande_session_extraordinaire égal à Présent contenu faux
+  définition cas.nombre_de_membres_du_conseil_demandant_la_session égal à Présent contenu 4
+  définition cas.effectif_total_des_membres_du_conseil égal à Présent contenu 10
+  assertion (cas.bilan_du_minimum_de_trois_réunions = (MinimumTroisRéunionsAtteintR123_17))
+  assertion (cas.nombre_de_réunions_tenues_dans_la_période = (Présent contenu 4))
+
+#[test]
+déclaration champ d'application TestRéunionsConseilAdministrationEnsR123_17AveuglePériodeEnCours:
+  cas champ d'application RéunionsConseilAdministrationEnsR123_17
+
+champ d'application TestRéunionsConseilAdministrationEnsR123_17AveuglePériodeEnCours:
+  # Cas d'essai synthétique (Article R123-17) : Deux réunions au dernier jour ne permettent pas encore de conclure que le minimum n'est pas atteint.
+  définition cas.date_d_application égal à |2004-10-13|
+  définition cas.date_d_évaluation égal à |2026-12-31|
+  définition cas.date_de_début_de_la_période_annuelle_examinée égal à |2026-01-01|
+  définition cas.date_de_fin_de_la_période_annuelle_examinée égal à |2026-12-31|
+  définition cas.dates_des_réunions_tenues_dans_la_période égal à [|2026-03-01|; |2026-06-01|]
+  définition cas.ministre_sécurité_sociale_demande_session_extraordinaire égal à Présent contenu faux
+  définition cas.ministre_agriculture_demande_session_extraordinaire égal à Présent contenu faux
+  définition cas.directeur_de_l_école_demande_session_extraordinaire égal à Présent contenu faux
+  définition cas.nombre_de_membres_du_conseil_demandant_la_session égal à Présent contenu 4
+  définition cas.effectif_total_des_membres_du_conseil égal à Présent contenu 10
+  assertion (cas.bilan_du_minimum_de_trois_réunions = (MinimumTroisRéunionsPériodeEnCoursR123_17))
+
+#[test]
+déclaration champ d'application TestRéunionsConseilAdministrationEnsR123_17AveugleMinistre:
+  cas champ d'application RéunionsConseilAdministrationEnsR123_17
+
+champ d'application TestRéunionsConseilAdministrationEnsR123_17AveugleMinistre:
+  # Cas d'essai synthétique (Article R123-17) : La demande du ministre suffit à requérir une session extraordinaire.
+  définition cas.date_d_application égal à |2004-10-13|
+  définition cas.date_d_évaluation égal à |2027-01-01|
+  définition cas.date_de_début_de_la_période_annuelle_examinée égal à |2026-01-01|
+  définition cas.date_de_fin_de_la_période_annuelle_examinée égal à |2026-12-31|
+  définition cas.dates_des_réunions_tenues_dans_la_période égal à [|2026-03-01|; |2026-06-01|; |2026-10-01|]
+  définition cas.ministre_sécurité_sociale_demande_session_extraordinaire égal à Présent contenu vrai
+  définition cas.ministre_agriculture_demande_session_extraordinaire égal à Présent contenu faux
+  définition cas.directeur_de_l_école_demande_session_extraordinaire égal à Présent contenu faux
+  définition cas.nombre_de_membres_du_conseil_demandant_la_session égal à Présent contenu 4
+  définition cas.effectif_total_des_membres_du_conseil égal à Présent contenu 10
+  assertion (cas.session_extraordinaire_requise = (SessionExtraordinaireRequiseParMinistreR123_17))
+
+#[test]
+déclaration champ d'application TestRéunionsConseilAdministrationEnsR123_17AveugleDirecteur:
+  cas champ d'application RéunionsConseilAdministrationEnsR123_17
+
+champ d'application TestRéunionsConseilAdministrationEnsR123_17AveugleDirecteur:
+  # Cas d'essai synthétique (Article R123-17) : La demande du directeur suffit à requérir une session extraordinaire.
+  définition cas.date_d_application égal à |2004-10-13|
+  définition cas.date_d_évaluation égal à |2027-01-01|
+  définition cas.date_de_début_de_la_période_annuelle_examinée égal à |2026-01-01|
+  définition cas.date_de_fin_de_la_période_annuelle_examinée égal à |2026-12-31|
+  définition cas.dates_des_réunions_tenues_dans_la_période égal à [|2026-03-01|; |2026-06-01|; |2026-10-01|]
+  définition cas.ministre_sécurité_sociale_demande_session_extraordinaire égal à Présent contenu faux
+  définition cas.ministre_agriculture_demande_session_extraordinaire égal à Présent contenu faux
+  définition cas.directeur_de_l_école_demande_session_extraordinaire égal à Présent contenu vrai
+  définition cas.nombre_de_membres_du_conseil_demandant_la_session égal à Présent contenu 4
+  définition cas.effectif_total_des_membres_du_conseil égal à Présent contenu 10
+  assertion (cas.session_extraordinaire_requise = (SessionExtraordinaireRequiseParDirecteurR123_17))
+
+#[test]
+déclaration champ d'application TestRéunionsConseilAdministrationEnsR123_17AveugleMajoritéStricte:
+  cas champ d'application RéunionsConseilAdministrationEnsR123_17
+
+champ d'application TestRéunionsConseilAdministrationEnsR123_17AveugleMajoritéStricte:
+  # Cas d'essai synthétique (Article R123-17) : Six membres sur dix constituent une majorité des membres.
+  définition cas.date_d_application égal à |2004-10-13|
+  définition cas.date_d_évaluation égal à |2027-01-01|
+  définition cas.date_de_début_de_la_période_annuelle_examinée égal à |2026-01-01|
+  définition cas.date_de_fin_de_la_période_annuelle_examinée égal à |2026-12-31|
+  définition cas.dates_des_réunions_tenues_dans_la_période égal à [|2026-03-01|; |2026-06-01|; |2026-10-01|]
+  définition cas.ministre_sécurité_sociale_demande_session_extraordinaire égal à Présent contenu faux
+  définition cas.ministre_agriculture_demande_session_extraordinaire égal à Présent contenu faux
+  définition cas.directeur_de_l_école_demande_session_extraordinaire égal à Présent contenu faux
+  définition cas.nombre_de_membres_du_conseil_demandant_la_session égal à Présent contenu 6
+  définition cas.effectif_total_des_membres_du_conseil égal à Présent contenu 10
+  assertion (cas.session_extraordinaire_requise = (SessionExtraordinaireRequiseParMajoritéDesMembresR123_17))
+
+#[test]
+déclaration champ d'application TestRéunionsConseilAdministrationEnsR123_17AveugleMoitié:
+  cas champ d'application RéunionsConseilAdministrationEnsR123_17
+
+champ d'application TestRéunionsConseilAdministrationEnsR123_17AveugleMoitié:
+  # Cas d'essai synthétique (Article R123-17) : Cinq membres sur dix ne constituent pas une majorité stricte.
+  définition cas.date_d_application égal à |2004-10-13|
+  définition cas.date_d_évaluation égal à |2027-01-01|
+  définition cas.date_de_début_de_la_période_annuelle_examinée égal à |2026-01-01|
+  définition cas.date_de_fin_de_la_période_annuelle_examinée égal à |2026-12-31|
+  définition cas.dates_des_réunions_tenues_dans_la_période égal à [|2026-03-01|; |2026-06-01|; |2026-10-01|]
+  définition cas.ministre_sécurité_sociale_demande_session_extraordinaire égal à Présent contenu faux
+  définition cas.ministre_agriculture_demande_session_extraordinaire égal à Présent contenu faux
+  définition cas.directeur_de_l_école_demande_session_extraordinaire égal à Présent contenu faux
+  définition cas.nombre_de_membres_du_conseil_demandant_la_session égal à Présent contenu 5
+  définition cas.effectif_total_des_membres_du_conseil égal à Présent contenu 10
+  assertion (cas.session_extraordinaire_requise = (SessionExtraordinaireNonRequiseR123_17))
+
+#[test]
+déclaration champ d'application TestRéunionsConseilAdministrationEnsR123_17AveugleDemandeInconnue:
+  cas champ d'application RéunionsConseilAdministrationEnsR123_17
+
+champ d'application TestRéunionsConseilAdministrationEnsR123_17AveugleDemandeInconnue:
+  # Cas d'essai synthétique (Article R123-17) : Sans majorité établie, une demande ministérielle inconnue empêche de conclure.
+  définition cas.date_d_application égal à |2004-10-13|
+  définition cas.date_d_évaluation égal à |2027-01-01|
+  définition cas.date_de_début_de_la_période_annuelle_examinée égal à |2026-01-01|
+  définition cas.date_de_fin_de_la_période_annuelle_examinée égal à |2026-12-31|
+  définition cas.dates_des_réunions_tenues_dans_la_période égal à [|2026-03-01|; |2026-06-01|; |2026-10-01|]
+  définition cas.ministre_sécurité_sociale_demande_session_extraordinaire égal à Absent
+  définition cas.ministre_agriculture_demande_session_extraordinaire égal à Présent contenu faux
+  définition cas.directeur_de_l_école_demande_session_extraordinaire égal à Présent contenu faux
+  définition cas.nombre_de_membres_du_conseil_demandant_la_session égal à Présent contenu 4
+  définition cas.effectif_total_des_membres_du_conseil égal à Présent contenu 10
+  assertion (cas.session_extraordinaire_requise = (SessionExtraordinaireDonnéesManquantesR123_17))
+
+#[test]
+déclaration champ d'application TestRéunionsConseilAdministrationEnsR123_17AveugleRéunionFuture:
+  cas champ d'application RéunionsConseilAdministrationEnsR123_17
+
+champ d'application TestRéunionsConseilAdministrationEnsR123_17AveugleRéunionFuture:
+  # Cas d'essai synthétique (Article R123-17) : Une réunion future dans la liste des réunions tenues rend les données incohérentes.
+  définition cas.date_d_application égal à |2004-10-13|
+  définition cas.date_d_évaluation égal à |2026-05-01|
+  définition cas.date_de_début_de_la_période_annuelle_examinée égal à |2026-01-01|
+  définition cas.date_de_fin_de_la_période_annuelle_examinée égal à |2026-12-31|
+  définition cas.dates_des_réunions_tenues_dans_la_période égal à [|2026-03-01|; |2026-06-01|; |2026-10-01|]
+  définition cas.ministre_sécurité_sociale_demande_session_extraordinaire égal à Présent contenu faux
+  définition cas.ministre_agriculture_demande_session_extraordinaire égal à Présent contenu faux
+  définition cas.directeur_de_l_école_demande_session_extraordinaire égal à Présent contenu faux
+  définition cas.nombre_de_membres_du_conseil_demandant_la_session égal à Présent contenu 4
+  définition cas.effectif_total_des_membres_du_conseil égal à Présent contenu 10
+  assertion (cas.bilan_du_minimum_de_trois_réunions = (BilanRéunionsDonnéesManquantesR123_17))
+  assertion (cas.nombre_de_réunions_tenues_dans_la_période = (Absent))
+
+```

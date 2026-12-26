@@ -1,0 +1,441 @@
+#### Article R162-14|LEGIARTI000006747534
+
+La commission départementale ou la commission nationale ne peut statuer qu'à parité des membres représentant les organismes d'assurance maladie, d'une part, et les organisations syndicales, d'autre part, et si la moitié de ses membres titulaires sont présents ou remplacés par leurs suppléants.
+
+Interface `CssR162_14@v1`. Version applicable à compter du 1985-12-21, sans date de fin connue.
+
+```catala
+déclaration énumération CssR162_14Issue:
+  -- CssR162_14DélibérationValide
+  -- CssR162_14DélibérationInvalide
+  -- CssR162_14DélibérationÀQualifier
+
+déclaration champ d'application CssR162_14:
+  entrée date_d_application contenu date
+  entrée titulaires_assurance_maladie contenu entier
+  entrée titulaires_organisations_syndicales contenu entier
+  entrée présents_ou_suppléés_assurance_maladie contenu entier
+  entrée présents_ou_suppléés_organisations_syndicales contenu entier
+  entrée appréciation_parité_sur_les_membres_présents contenu optionnel de booléen
+  résultat issue contenu CssR162_14Issue
+  interne données_incohérentes contenu booléen
+  interne quorum_atteint contenu booléen
+  interne parité_titulaires contenu booléen
+  interne parité_présents contenu booléen
+
+champ d'application CssR162_14:
+  # Article R162-14, LEGIARTI000006747534 : début de validité de la version.
+  assertion date_d_application >= |1985-12-21|
+
+  # Article R162-14, A1 : Les données sont incohérentes si un effectif est négatif ou si les présents ou remplacés d'un collège dépassent ses titulaires, un suppléant n'ajoutant pas de siège.
+  définition données_incohérentes égal à
+    titulaires_assurance_maladie < 0 ou titulaires_organisations_syndicales < 0 ou présents_ou_suppléés_assurance_maladie < 0 ou présents_ou_suppléés_organisations_syndicales < 0 ou présents_ou_suppléés_assurance_maladie > titulaires_assurance_maladie ou présents_ou_suppléés_organisations_syndicales > titulaires_organisations_syndicales
+
+  # Article R162-14, A1 : Le quorum exige au moins un titulaire, au moins un présent ou remplacé, et des présents ou remplacés atteignant la moitié des titulaires.
+  définition quorum_atteint égal à
+    titulaires_assurance_maladie + titulaires_organisations_syndicales > 0 et présents_ou_suppléés_assurance_maladie + présents_ou_suppléés_organisations_syndicales > 0 et 2 * (présents_ou_suppléés_assurance_maladie + présents_ou_suppléés_organisations_syndicales) >= titulaires_assurance_maladie + titulaires_organisations_syndicales
+
+  # Article R162-14, A1 : La parité des titulaires compare les deux collèges de titulaires.
+  définition parité_titulaires égal à titulaires_assurance_maladie = titulaires_organisations_syndicales
+
+  # Article R162-14, A1 : La parité des présents compare les présents ou remplacés des deux collèges.
+  définition parité_présents égal à présents_ou_suppléés_assurance_maladie = présents_ou_suppléés_organisations_syndicales
+
+  # Article R162-14, A1 : Délibération valide seulement si quorum et parité retenue sont réunis ; invalide si le quorum manque ou si les deux parités font défaut ; à qualifier si les données sont incohérentes ou si les parités divergent sans appréciation tranchant la lecture.
+  définition issue égal à
+    si données_incohérentes alors CssR162_14DélibérationÀQualifier
+    sinon si non quorum_atteint alors CssR162_14DélibérationInvalide
+    # Article R162-14, A1 : Délibération valide seulement si quorum et parité retenue sont réunis ; invalide si le quorum manque ou si les deux parités font défaut ; à qualifier si les données sont incohérentes ou si les parités divergent sans appréciation tranchant la lecture.
+    sinon si parité_titulaires et parité_présents alors CssR162_14DélibérationValide
+    sinon si non parité_titulaires et non parité_présents alors CssR162_14DélibérationInvalide
+    sinon (selon appréciation_parité_sur_les_membres_présents sous forme
+    # Article R162-14, A1 : Délibération valide seulement si quorum et parité retenue sont réunis ; invalide si le quorum manque ou si les deux parités font défaut ; à qualifier si les données sont incohérentes ou si les parités divergent sans appréciation tranchant la lecture.
+    -- Présent contenu sur_présents : (si sur_présents alors (si parité_présents alors CssR162_14DélibérationValide sinon CssR162_14DélibérationInvalide) sinon (si parité_titulaires alors CssR162_14DélibérationValide sinon CssR162_14DélibérationInvalide))
+    -- Absent : CssR162_14DélibérationÀQualifier)
+```
+
+```catala
+#[test]
+déclaration champ d'application TestCssR162_14CasConcordant:
+  cas champ d'application CssR162_14
+
+champ d'application TestCssR162_14CasConcordant:
+  # Cas d'essai synthétique (Article R162-14) : 10 titulaires à parité, 6 présents à parité : valide.
+  définition cas.date_d_application égal à |1985-12-21|
+  définition cas.titulaires_assurance_maladie égal à 5
+  définition cas.titulaires_organisations_syndicales égal à 5
+  définition cas.présents_ou_suppléés_assurance_maladie égal à 3
+  définition cas.présents_ou_suppléés_organisations_syndicales égal à 3
+  définition cas.appréciation_parité_sur_les_membres_présents égal à Absent
+  assertion (cas.issue = (CssR162_14DélibérationValide))
+
+#[test]
+déclaration champ d'application TestCssR162_14MoitiéExacte:
+  cas champ d'application CssR162_14
+
+champ d'application TestCssR162_14MoitiéExacte:
+  # Cas d'essai synthétique (Article R162-14) : 8 titulaires, 4 présents à parité : la moitié exacte suffit.
+  définition cas.date_d_application égal à |1985-12-21|
+  définition cas.titulaires_assurance_maladie égal à 4
+  définition cas.titulaires_organisations_syndicales égal à 4
+  définition cas.présents_ou_suppléés_assurance_maladie égal à 2
+  définition cas.présents_ou_suppléés_organisations_syndicales égal à 2
+  définition cas.appréciation_parité_sur_les_membres_présents égal à Absent
+  assertion (cas.issue = (CssR162_14DélibérationValide))
+
+#[test]
+déclaration champ d'application TestCssR162_14SousLaMoitié:
+  cas champ d'application CssR162_14
+
+champ d'application TestCssR162_14SousLaMoitié:
+  # Cas d'essai synthétique (Article R162-14) : 10 titulaires, 4 présents à parité : moins de la moitié, invalide malgré la parité.
+  définition cas.date_d_application égal à |1985-12-21|
+  définition cas.titulaires_assurance_maladie égal à 5
+  définition cas.titulaires_organisations_syndicales égal à 5
+  définition cas.présents_ou_suppléés_assurance_maladie égal à 2
+  définition cas.présents_ou_suppléés_organisations_syndicales égal à 2
+  définition cas.appréciation_parité_sur_les_membres_présents égal à Absent
+  assertion (cas.issue = (CssR162_14DélibérationInvalide))
+
+#[test]
+déclaration champ d'application TestCssR162_14DivergenceSansAppréciation:
+  cas champ d'application CssR162_14
+
+champ d'application TestCssR162_14DivergenceSansAppréciation:
+  # Cas d'essai synthétique (Article R162-14) : 5 et 5 titulaires, 4 et 3 présents : parités divergentes, à qualifier.
+  définition cas.date_d_application égal à |1985-12-21|
+  définition cas.titulaires_assurance_maladie égal à 5
+  définition cas.titulaires_organisations_syndicales égal à 5
+  définition cas.présents_ou_suppléés_assurance_maladie égal à 4
+  définition cas.présents_ou_suppléés_organisations_syndicales égal à 3
+  définition cas.appréciation_parité_sur_les_membres_présents égal à Absent
+  assertion (cas.issue = (CssR162_14DélibérationÀQualifier))
+
+#[test]
+déclaration champ d'application TestCssR162_14DivergenceParitéTitulaires:
+  cas champ d'application CssR162_14
+
+champ d'application TestCssR162_14DivergenceParitéTitulaires:
+  # Cas d'essai synthétique (Article R162-14) : Même cas, lecture parité des titulaires : valide.
+  définition cas.date_d_application égal à |1985-12-21|
+  définition cas.titulaires_assurance_maladie égal à 5
+  définition cas.titulaires_organisations_syndicales égal à 5
+  définition cas.présents_ou_suppléés_assurance_maladie égal à 4
+  définition cas.présents_ou_suppléés_organisations_syndicales égal à 3
+  définition cas.appréciation_parité_sur_les_membres_présents égal à Présent contenu faux
+  assertion (cas.issue = (CssR162_14DélibérationValide))
+
+#[test]
+déclaration champ d'application TestCssR162_14DivergenceParitéPrésents:
+  cas champ d'application CssR162_14
+
+champ d'application TestCssR162_14DivergenceParitéPrésents:
+  # Cas d'essai synthétique (Article R162-14) : Même cas, lecture parité des présents : invalide.
+  définition cas.date_d_application égal à |1985-12-21|
+  définition cas.titulaires_assurance_maladie égal à 5
+  définition cas.titulaires_organisations_syndicales égal à 5
+  définition cas.présents_ou_suppléés_assurance_maladie égal à 4
+  définition cas.présents_ou_suppléés_organisations_syndicales égal à 3
+  définition cas.appréciation_parité_sur_les_membres_présents égal à Présent contenu vrai
+  assertion (cas.issue = (CssR162_14DélibérationInvalide))
+
+#[test]
+déclaration champ d'application TestCssR162_14DivergenceInverseSansAppréciation:
+  cas champ d'application CssR162_14
+
+champ d'application TestCssR162_14DivergenceInverseSansAppréciation:
+  # Cas d'essai synthétique (Article R162-14) : Titulaires 6 et 4, présents 3 et 3 : parité des présents seule, à qualifier.
+  définition cas.date_d_application égal à |1985-12-21|
+  définition cas.titulaires_assurance_maladie égal à 6
+  définition cas.titulaires_organisations_syndicales égal à 4
+  définition cas.présents_ou_suppléés_assurance_maladie égal à 3
+  définition cas.présents_ou_suppléés_organisations_syndicales égal à 3
+  définition cas.appréciation_parité_sur_les_membres_présents égal à Absent
+  assertion (cas.issue = (CssR162_14DélibérationÀQualifier))
+
+#[test]
+déclaration champ d'application TestCssR162_14DivergenceInverseLecturePrésents:
+  cas champ d'application CssR162_14
+
+champ d'application TestCssR162_14DivergenceInverseLecturePrésents:
+  # Cas d'essai synthétique (Article R162-14) : Titulaires 6 et 4, présents 3 et 3, lecture présents : valide.
+  définition cas.date_d_application égal à |1985-12-21|
+  définition cas.titulaires_assurance_maladie égal à 6
+  définition cas.titulaires_organisations_syndicales égal à 4
+  définition cas.présents_ou_suppléés_assurance_maladie égal à 3
+  définition cas.présents_ou_suppléés_organisations_syndicales égal à 3
+  définition cas.appréciation_parité_sur_les_membres_présents égal à Présent contenu vrai
+  assertion (cas.issue = (CssR162_14DélibérationValide))
+
+#[test]
+déclaration champ d'application TestCssR162_14DivergenceInverseLectureTitulaires:
+  cas champ d'application CssR162_14
+
+champ d'application TestCssR162_14DivergenceInverseLectureTitulaires:
+  # Cas d'essai synthétique (Article R162-14) : Titulaires 6 et 4, présents 3 et 3, lecture titulaires : invalide.
+  définition cas.date_d_application égal à |1985-12-21|
+  définition cas.titulaires_assurance_maladie égal à 6
+  définition cas.titulaires_organisations_syndicales égal à 4
+  définition cas.présents_ou_suppléés_assurance_maladie égal à 3
+  définition cas.présents_ou_suppléés_organisations_syndicales égal à 3
+  définition cas.appréciation_parité_sur_les_membres_présents égal à Présent contenu faux
+  assertion (cas.issue = (CssR162_14DélibérationInvalide))
+
+#[test]
+déclaration champ d'application TestCssR162_14AucuneParité:
+  cas champ d'application CssR162_14
+
+champ d'application TestCssR162_14AucuneParité:
+  # Cas d'essai synthétique (Article R162-14) : Titulaires 6 et 4, présents 4 et 2 : aucune parité, invalide quelle que soit la lecture.
+  définition cas.date_d_application égal à |1985-12-21|
+  définition cas.titulaires_assurance_maladie égal à 6
+  définition cas.titulaires_organisations_syndicales égal à 4
+  définition cas.présents_ou_suppléés_assurance_maladie égal à 4
+  définition cas.présents_ou_suppléés_organisations_syndicales égal à 2
+  définition cas.appréciation_parité_sur_les_membres_présents égal à Absent
+  assertion (cas.issue = (CssR162_14DélibérationInvalide))
+
+#[test]
+déclaration champ d'application TestCssR162_14AucunPrésent:
+  cas champ d'application CssR162_14
+
+champ d'application TestCssR162_14AucunPrésent:
+  # Cas d'essai synthétique (Article R162-14) : Aucun présent ni suppléé : invalide malgré des parités formelles.
+  définition cas.date_d_application égal à |1985-12-21|
+  définition cas.titulaires_assurance_maladie égal à 5
+  définition cas.titulaires_organisations_syndicales égal à 5
+  définition cas.présents_ou_suppléés_assurance_maladie égal à 0
+  définition cas.présents_ou_suppléés_organisations_syndicales égal à 0
+  définition cas.appréciation_parité_sur_les_membres_présents égal à Absent
+  assertion (cas.issue = (CssR162_14DélibérationInvalide))
+
+#[test]
+déclaration champ d'application TestCssR162_14AucunTitulaire:
+  cas champ d'application CssR162_14
+
+champ d'application TestCssR162_14AucunTitulaire:
+  # Cas d'essai synthétique (Article R162-14) : Commission vide : invalide.
+  définition cas.date_d_application égal à |1985-12-21|
+  définition cas.titulaires_assurance_maladie égal à 0
+  définition cas.titulaires_organisations_syndicales égal à 0
+  définition cas.présents_ou_suppléés_assurance_maladie égal à 0
+  définition cas.présents_ou_suppléés_organisations_syndicales égal à 0
+  définition cas.appréciation_parité_sur_les_membres_présents égal à Absent
+  assertion (cas.issue = (CssR162_14DélibérationInvalide))
+
+#[test]
+déclaration champ d'application TestCssR162_14CollègeVide:
+  cas champ d'application CssR162_14
+
+champ d'application TestCssR162_14CollègeVide:
+  # Cas d'essai synthétique (Article R162-14) : Un collège sans titulaire, présents d'un seul côté : invalide.
+  définition cas.date_d_application égal à |1985-12-21|
+  définition cas.titulaires_assurance_maladie égal à 4
+  définition cas.titulaires_organisations_syndicales égal à 0
+  définition cas.présents_ou_suppléés_assurance_maladie égal à 2
+  définition cas.présents_ou_suppléés_organisations_syndicales égal à 0
+  définition cas.appréciation_parité_sur_les_membres_présents égal à Absent
+  assertion (cas.issue = (CssR162_14DélibérationInvalide))
+
+#[test]
+déclaration champ d'application TestCssR162_14PrésentsSupérieursTitulaires:
+  cas champ d'application CssR162_14
+
+champ d'application TestCssR162_14PrésentsSupérieursTitulaires:
+  # Cas d'essai synthétique (Article R162-14) : Un titulaire par collège mais deux présents chacun : données incohérentes, à qualifier, quorum non calculé.
+  définition cas.date_d_application égal à |1985-12-21|
+  définition cas.titulaires_assurance_maladie égal à 1
+  définition cas.titulaires_organisations_syndicales égal à 1
+  définition cas.présents_ou_suppléés_assurance_maladie égal à 2
+  définition cas.présents_ou_suppléés_organisations_syndicales égal à 2
+  définition cas.appréciation_parité_sur_les_membres_présents égal à Absent
+  assertion (cas.issue = (CssR162_14DélibérationÀQualifier))
+
+#[test]
+déclaration champ d'application TestCssR162_14EffectifNégatif:
+  cas champ d'application CssR162_14
+
+champ d'application TestCssR162_14EffectifNégatif:
+  # Cas d'essai synthétique (Article R162-14) : Effectif négatif : données incohérentes, à qualifier.
+  définition cas.date_d_application égal à |1985-12-21|
+  définition cas.titulaires_assurance_maladie égal à 5
+  définition cas.titulaires_organisations_syndicales égal à 5
+  définition cas.présents_ou_suppléés_assurance_maladie égal à -1
+  définition cas.présents_ou_suppléés_organisations_syndicales égal à 3
+  définition cas.appréciation_parité_sur_les_membres_présents égal à Absent
+  assertion (cas.issue = (CssR162_14DélibérationÀQualifier))
+
+#[test]
+déclaration champ d'application TestCssR162_14QuorumImpairAtteint:
+  cas champ d'application CssR162_14
+
+champ d'application TestCssR162_14QuorumImpairAtteint:
+  # Cas d'essai synthétique (Article R162-14) : 9 titulaires, 5 présents : moitié dépassée mais aucune parité, invalide.
+  définition cas.date_d_application égal à |1985-12-21|
+  définition cas.titulaires_assurance_maladie égal à 5
+  définition cas.titulaires_organisations_syndicales égal à 4
+  définition cas.présents_ou_suppléés_assurance_maladie égal à 3
+  définition cas.présents_ou_suppléés_organisations_syndicales égal à 2
+  définition cas.appréciation_parité_sur_les_membres_présents égal à Absent
+  assertion (cas.issue = (CssR162_14DélibérationInvalide))
+
+#[test]
+déclaration champ d'application TestCssR162_14TousPrésentsParité:
+  cas champ d'application CssR162_14
+
+champ d'application TestCssR162_14TousPrésentsParité:
+  # Cas d'essai synthétique (Article R162-14) : Tous les titulaires présents à parité : valide.
+  définition cas.date_d_application égal à |1985-12-21|
+  définition cas.titulaires_assurance_maladie égal à 5
+  définition cas.titulaires_organisations_syndicales égal à 5
+  définition cas.présents_ou_suppléés_assurance_maladie égal à 5
+  définition cas.présents_ou_suppléés_organisations_syndicales égal à 5
+  définition cas.appréciation_parité_sur_les_membres_présents égal à Absent
+  assertion (cas.issue = (CssR162_14DélibérationValide))
+
+```
+
+Les tests suivants viennent d'un second agent, qui n'avait que le texte et l'interface.
+
+```catala
+#[test]
+déclaration champ d'application TestCssR162_14AveugleMoitiéExacte:
+  cas champ d'application CssR162_14
+
+champ d'application TestCssR162_14AveugleMoitiéExacte:
+  # Cas d'essai synthétique (Article R162-14) : Quatre membres sur huit, deux de chaque collège : seuil et parité sont atteints.
+  définition cas.date_d_application égal à |1985-12-21|
+  définition cas.titulaires_assurance_maladie égal à 4
+  définition cas.titulaires_organisations_syndicales égal à 4
+  définition cas.présents_ou_suppléés_assurance_maladie égal à 2
+  définition cas.présents_ou_suppléés_organisations_syndicales égal à 2
+  définition cas.appréciation_parité_sur_les_membres_présents égal à Absent
+  assertion (cas.issue = (CssR162_14DélibérationValide))
+
+#[test]
+déclaration champ d'application TestCssR162_14AveugleSousMoitié:
+  cas champ d'application CssR162_14
+
+champ d'application TestCssR162_14AveugleSousMoitié:
+  # Cas d'essai synthétique (Article R162-14) : Trois membres sur huit : la moitié n'est pas atteinte.
+  définition cas.date_d_application égal à |1985-12-21|
+  définition cas.titulaires_assurance_maladie égal à 4
+  définition cas.titulaires_organisations_syndicales égal à 4
+  définition cas.présents_ou_suppléés_assurance_maladie égal à 2
+  définition cas.présents_ou_suppléés_organisations_syndicales égal à 1
+  définition cas.appréciation_parité_sur_les_membres_présents égal à Absent
+  assertion (cas.issue = (CssR162_14DélibérationInvalide))
+
+#[test]
+déclaration champ d'application TestCssR162_14AveugleAuDessusMoitié:
+  cas champ d'application CssR162_14
+
+champ d'application TestCssR162_14AveugleAuDessusMoitié:
+  # Cas d'essai synthétique (Article R162-14) : Cinq membres sur huit, parité de composition retenue : le seuil est dépassé.
+  définition cas.date_d_application égal à |1985-12-21|
+  définition cas.titulaires_assurance_maladie égal à 4
+  définition cas.titulaires_organisations_syndicales égal à 4
+  définition cas.présents_ou_suppléés_assurance_maladie égal à 3
+  définition cas.présents_ou_suppléés_organisations_syndicales égal à 2
+  définition cas.appréciation_parité_sur_les_membres_présents égal à Présent contenu faux
+  assertion (cas.issue = (CssR162_14DélibérationValide))
+
+#[test]
+déclaration champ d'application TestCssR162_14AveuglePrésentsÀParité:
+  cas champ d'application CssR162_14
+
+champ d'application TestCssR162_14AveuglePrésentsÀParité:
+  # Cas d'essai synthétique (Article R162-14) : Six présents sur huit à parité suffisent dans les deux lectures.
+  définition cas.date_d_application égal à |1985-12-21|
+  définition cas.titulaires_assurance_maladie égal à 4
+  définition cas.titulaires_organisations_syndicales égal à 4
+  définition cas.présents_ou_suppléés_assurance_maladie égal à 3
+  définition cas.présents_ou_suppléés_organisations_syndicales égal à 3
+  définition cas.appréciation_parité_sur_les_membres_présents égal à Absent
+  assertion (cas.issue = (CssR162_14DélibérationValide))
+
+#[test]
+déclaration champ d'application TestCssR162_14AveugleLectureNonChoisie:
+  cas champ d'application CssR162_14
+
+champ d'application TestCssR162_14AveugleLectureNonChoisie:
+  # Cas d'essai synthétique (Article R162-14) : Cinq présents, deux et trois, sont sans parité mais les titulaires sont à parité.
+  définition cas.date_d_application égal à |1985-12-21|
+  définition cas.titulaires_assurance_maladie égal à 4
+  définition cas.titulaires_organisations_syndicales égal à 4
+  définition cas.présents_ou_suppléés_assurance_maladie égal à 3
+  définition cas.présents_ou_suppléés_organisations_syndicales égal à 2
+  définition cas.appréciation_parité_sur_les_membres_présents égal à Absent
+  assertion (cas.issue = (CssR162_14DélibérationÀQualifier))
+
+#[test]
+déclaration champ d'application TestCssR162_14AveugleLecturePrésents:
+  cas champ d'application CssR162_14
+
+champ d'application TestCssR162_14AveugleLecturePrésents:
+  # Cas d'essai synthétique (Article R162-14) : La parité des présents est absente.
+  définition cas.date_d_application égal à |1985-12-21|
+  définition cas.titulaires_assurance_maladie égal à 4
+  définition cas.titulaires_organisations_syndicales égal à 4
+  définition cas.présents_ou_suppléés_assurance_maladie égal à 3
+  définition cas.présents_ou_suppléés_organisations_syndicales égal à 2
+  définition cas.appréciation_parité_sur_les_membres_présents égal à Présent contenu vrai
+  assertion (cas.issue = (CssR162_14DélibérationInvalide))
+
+#[test]
+déclaration champ d'application TestCssR162_14AveugleLectureTitulaires:
+  cas champ d'application CssR162_14
+
+champ d'application TestCssR162_14AveugleLectureTitulaires:
+  # Cas d'essai synthétique (Article R162-14) : La parité des titulaires est satisfaite.
+  définition cas.date_d_application égal à |1985-12-21|
+  définition cas.titulaires_assurance_maladie égal à 4
+  définition cas.titulaires_organisations_syndicales égal à 4
+  définition cas.présents_ou_suppléés_assurance_maladie égal à 3
+  définition cas.présents_ou_suppléés_organisations_syndicales égal à 2
+  définition cas.appréciation_parité_sur_les_membres_présents égal à Présent contenu faux
+  assertion (cas.issue = (CssR162_14DélibérationValide))
+
+#[test]
+déclaration champ d'application TestCssR162_14AveugleTotalImpairSousMoitié:
+  cas champ d'application CssR162_14
+
+champ d'application TestCssR162_14AveugleTotalImpairSousMoitié:
+  # Cas d'essai synthétique (Article R162-14) : Quatre sur neuf est inférieur à la moitié.
+  définition cas.date_d_application égal à |1985-12-21|
+  définition cas.titulaires_assurance_maladie égal à 4
+  définition cas.titulaires_organisations_syndicales égal à 5
+  définition cas.présents_ou_suppléés_assurance_maladie égal à 2
+  définition cas.présents_ou_suppléés_organisations_syndicales égal à 2
+  définition cas.appréciation_parité_sur_les_membres_présents égal à Absent
+  assertion (cas.issue = (CssR162_14DélibérationInvalide))
+
+#[test]
+déclaration champ d'application TestCssR162_14AveugleTotalImpairAuDessus:
+  cas champ d'application CssR162_14
+
+champ d'application TestCssR162_14AveugleTotalImpairAuDessus:
+  # Cas d'essai synthétique (Article R162-14) : Cinq sur neuf atteint la moitié, avec parité des présents retenue.
+  définition cas.date_d_application égal à |1985-12-21|
+  définition cas.titulaires_assurance_maladie égal à 4
+  définition cas.titulaires_organisations_syndicales égal à 5
+  définition cas.présents_ou_suppléés_assurance_maladie égal à 2
+  définition cas.présents_ou_suppléés_organisations_syndicales égal à 3
+  définition cas.appréciation_parité_sur_les_membres_présents égal à Présent contenu faux
+  assertion (cas.issue = (CssR162_14DélibérationInvalide))
+
+#[test]
+déclaration champ d'application TestCssR162_14AveugleAucunPrésent:
+  cas champ d'application CssR162_14
+
+champ d'application TestCssR162_14AveugleAucunPrésent:
+  # Cas d'essai synthétique (Article R162-14) : Sans membre présent ni suppléé la commission ne peut statuer.
+  définition cas.date_d_application égal à |1985-12-21|
+  définition cas.titulaires_assurance_maladie égal à 4
+  définition cas.titulaires_organisations_syndicales égal à 4
+  définition cas.présents_ou_suppléés_assurance_maladie égal à 0
+  définition cas.présents_ou_suppléés_organisations_syndicales égal à 0
+  définition cas.appréciation_parité_sur_les_membres_présents égal à Absent
+  assertion (cas.issue = (CssR162_14DélibérationInvalide))
+
+```
