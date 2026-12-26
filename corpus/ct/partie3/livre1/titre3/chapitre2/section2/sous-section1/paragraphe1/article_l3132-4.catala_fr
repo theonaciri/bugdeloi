@@ -1,0 +1,534 @@
+#### Article L3132-4|LEGIARTI000006902583
+
+En cas de travaux urgents dont l'exécution immédiate est nécessaire pour organiser des mesures de sauvetage, pour prévenir des accidents imminents ou réparer des accidents survenus au matériel, aux installations ou aux bâtiments de l'établissement, le repos hebdomadaire peut être suspendu pour le personnel nécessaire à l'exécution de ces travaux. Cette faculté de suspension s'applique non seulement aux salariés de l'entreprise où les travaux urgents sont nécessaires mais aussi à ceux d'une autre entreprise faisant les réparations pour le compte de la première. Chaque salarié de cette seconde entreprise, de même que chaque salarié de l'entreprise où sont réalisés les travaux, affecté habituellement aux travaux d'entretien et de réparation, bénéficie d'un repos compensateur d'une durée égale au repos supprimé.
+
+Interface `TravailL3132_4TravauxUrgents@v2`. Version applicable à compter du 2008-05-01, sans date de fin connue.
+
+```catala
+déclaration énumération TravailL3132_4Entreprise:
+  -- EntrepriseOùLesTravauxSontRéalisés
+  -- EntrepriseDeRéparationPourLeCompte
+  -- AutreEntreprise
+
+déclaration énumération TravailL3132_4Suspension:
+  -- SuspensionAutorisée
+  -- SuspensionNonAutorisée
+  -- SuspensionIndéterminée
+
+déclaration énumération TravailL3132_4LectureDeLAffectation:
+  -- AffectationQualifieLesDeuxEntreprises
+  -- AffectationQualifieLaSeuleEntrepriseDesTravaux
+
+déclaration énumération TravailL3132_4ReposCompensateur:
+  -- ReposCompensateurDû contenu durée
+  -- AucunReposCompensateur
+  -- ReposCompensateurÀQualifier
+  -- ReposCompensateurInconnu
+  -- ReposCompensateurHorsChamp
+
+déclaration champ d'application TravailL3132_4TravauxUrgents:
+  entrée date_d_application contenu date
+  entrée appréciation_travaux_urgents_et_exécution_immédiate_nécessaire contenu optionnel de booléen
+  entrée salarié_nécessaire_à_l_exécution_des_travaux contenu optionnel de booléen
+  entrée entreprise_du_salarié contenu TravailL3132_4Entreprise
+  entrée affecté_habituellement_aux_travaux_d_entretien_et_de_réparation contenu optionnel de booléen
+  entrée durée_du_repos_hebdomadaire_supprimé contenu optionnel de durée
+  entrée appréciation_portée_de_l_affectation_habituelle contenu optionnel de TravailL3132_4LectureDeLAffectation
+  résultat suspension_du_repos_hebdomadaire contenu TravailL3132_4Suspension
+  résultat repos_compensateur_dû contenu TravailL3132_4ReposCompensateur
+  interne droit_au_repos_établi contenu booléen
+  interne droit_au_repos_exclu contenu booléen
+  interne droit_au_repos_à_qualifier contenu booléen
+
+champ d'application TravailL3132_4TravauxUrgents:
+  # Article L3132-4, LEGIARTI000006902583 : début de validité de la version.
+  assertion date_d_application >= |2008-05-01|
+
+  # Article L3132-4, A1, A2 : Suspension autorisée seulement pour travaux urgents qualifiés, salarié nécessaire, et salarié de l'une des deux entreprises visées ; exclue si une condition est écartée ou autre entreprise ; sinon indéterminée.
+  définition suspension_du_repos_hebdomadaire égal à
+    si entreprise_du_salarié = AutreEntreprise alors SuspensionNonAutorisée
+    sinon si appréciation_travaux_urgents_et_exécution_immédiate_nécessaire = Présent contenu faux ou salarié_nécessaire_à_l_exécution_des_travaux = Présent contenu faux alors SuspensionNonAutorisée
+    sinon si appréciation_travaux_urgents_et_exécution_immédiate_nécessaire = Présent contenu vrai et salarié_nécessaire_à_l_exécution_des_travaux = Présent contenu vrai alors SuspensionAutorisée
+    sinon SuspensionIndéterminée
+
+  # Article L3132-4, A3 : Droit établi : affecté habituellement dans l'entreprise des travaux ; dans l'entreprise de réparation, affecté habituellement ou lecture B qui ne demande pas l'affectation.
+  définition droit_au_repos_établi égal à
+    (entreprise_du_salarié = EntrepriseOùLesTravauxSontRéalisés et affecté_habituellement_aux_travaux_d_entretien_et_de_réparation = Présent contenu vrai)
+    ou (entreprise_du_salarié = EntrepriseDeRéparationPourLeCompte et (affecté_habituellement_aux_travaux_d_entretien_et_de_réparation = Présent contenu vrai ou appréciation_portée_de_l_affectation_habituelle = Présent contenu AffectationQualifieLaSeuleEntrepriseDesTravaux))
+
+  # Article L3132-4, A3 : Droit exclu : non affecté dans l'entreprise des travaux (deux lectures), ou non affecté dans l'entreprise de réparation sous la lecture A.
+  définition droit_au_repos_exclu égal à
+    (entreprise_du_salarié = EntrepriseOùLesTravauxSontRéalisés et affecté_habituellement_aux_travaux_d_entretien_et_de_réparation = Présent contenu faux)
+    ou (entreprise_du_salarié = EntrepriseDeRéparationPourLeCompte et affecté_habituellement_aux_travaux_d_entretien_et_de_réparation = Présent contenu faux et appréciation_portée_de_l_affectation_habituelle = Présent contenu AffectationQualifieLesDeuxEntreprises)
+
+  # Article L3132-4, A3 : Divergence des lectures : salarié de réparation non affecté habituellement et lecture non choisie.
+  définition droit_au_repos_à_qualifier égal à
+    entreprise_du_salarié = EntrepriseDeRéparationPourLeCompte et affecté_habituellement_aux_travaux_d_entretien_et_de_réparation = Présent contenu faux et appréciation_portée_de_l_affectation_habituelle = Absent
+
+  # Article L3132-4, A3 : Repos compensateur égal au repos supprimé quand le droit est établi ; hors champ pour une autre entreprise ; aucun si exclu ; à qualifier si les lectures divergent ; inconnu si une donnée décisive manque.
+  définition repos_compensateur_dû égal à
+    si entreprise_du_salarié = AutreEntreprise alors ReposCompensateurHorsChamp
+    sinon si droit_au_repos_exclu alors AucunReposCompensateur
+    sinon si droit_au_repos_à_qualifier alors ReposCompensateurÀQualifier
+    sinon si droit_au_repos_établi alors
+      (selon durée_du_repos_hebdomadaire_supprimé sous forme
+       -- Présent contenu durée_supprimée : ReposCompensateurDû contenu durée_supprimée
+       -- Absent : ReposCompensateurInconnu)
+    sinon ReposCompensateurInconnu
+```
+
+```catala
+#[test]
+déclaration champ d'application TestTravailL3132_4TravauxUrgentsCasCourantEntrepriseDesTravaux:
+  cas champ d'application TravailL3132_4TravauxUrgents
+
+champ d'application TestTravailL3132_4TravauxUrgentsCasCourantEntrepriseDesTravaux:
+  # Cas d'essai synthétique (Article L3132-4) : Travaux urgents, salarié nécessaire et affecté habituellement : suspension autorisée, repos compensateur égal au repos supprimé (1 jour).
+  définition cas.date_d_application égal à |2008-05-01|
+  définition cas.appréciation_travaux_urgents_et_exécution_immédiate_nécessaire égal à Présent contenu vrai
+  définition cas.salarié_nécessaire_à_l_exécution_des_travaux égal à Présent contenu vrai
+  définition cas.entreprise_du_salarié égal à EntrepriseOùLesTravauxSontRéalisés
+  définition cas.affecté_habituellement_aux_travaux_d_entretien_et_de_réparation égal à Présent contenu vrai
+  définition cas.durée_du_repos_hebdomadaire_supprimé égal à Présent contenu 1 jour
+  définition cas.appréciation_portée_de_l_affectation_habituelle égal à Absent
+  assertion (cas.repos_compensateur_dû = (ReposCompensateurDû contenu 1 jour))
+  assertion (cas.suspension_du_repos_hebdomadaire = (SuspensionAutorisée))
+
+#[test]
+déclaration champ d'application TestTravailL3132_4TravauxUrgentsEntrepriseDeRéparationAffecté:
+  cas champ d'application TravailL3132_4TravauxUrgents
+
+champ d'application TestTravailL3132_4TravauxUrgentsEntrepriseDeRéparationAffecté:
+  # Cas d'essai synthétique (Article L3132-4) : A2 étend la faculté à l'entreprise de réparation ; affecté habituellement, le repos est dû dans les deux lectures.
+  définition cas.date_d_application égal à |2008-05-01|
+  définition cas.appréciation_travaux_urgents_et_exécution_immédiate_nécessaire égal à Présent contenu vrai
+  définition cas.salarié_nécessaire_à_l_exécution_des_travaux égal à Présent contenu vrai
+  définition cas.entreprise_du_salarié égal à EntrepriseDeRéparationPourLeCompte
+  définition cas.affecté_habituellement_aux_travaux_d_entretien_et_de_réparation égal à Présent contenu vrai
+  définition cas.durée_du_repos_hebdomadaire_supprimé égal à Présent contenu 2 jour
+  définition cas.appréciation_portée_de_l_affectation_habituelle égal à Absent
+  assertion (cas.repos_compensateur_dû = (ReposCompensateurDû contenu 2 jour))
+  assertion (cas.suspension_du_repos_hebdomadaire = (SuspensionAutorisée))
+
+#[test]
+déclaration champ d'application TestTravailL3132_4TravauxUrgentsRéparationNonAffectéLectureA:
+  cas champ d'application TravailL3132_4TravauxUrgents
+
+champ d'application TestTravailL3132_4TravauxUrgentsRéparationNonAffectéLectureA:
+  # Cas d'essai synthétique (Article L3132-4) : Lecture A : l'affectation qualifie les deux entreprises, donc aucun repos pour le salarié de réparation non affecté.
+  définition cas.date_d_application égal à |2008-05-01|
+  définition cas.appréciation_travaux_urgents_et_exécution_immédiate_nécessaire égal à Présent contenu vrai
+  définition cas.salarié_nécessaire_à_l_exécution_des_travaux égal à Présent contenu vrai
+  définition cas.entreprise_du_salarié égal à EntrepriseDeRéparationPourLeCompte
+  définition cas.affecté_habituellement_aux_travaux_d_entretien_et_de_réparation égal à Présent contenu faux
+  définition cas.durée_du_repos_hebdomadaire_supprimé égal à Présent contenu 1 jour
+  définition cas.appréciation_portée_de_l_affectation_habituelle égal à Présent contenu AffectationQualifieLesDeuxEntreprises
+  assertion (cas.repos_compensateur_dû = (AucunReposCompensateur))
+  assertion (cas.suspension_du_repos_hebdomadaire = (SuspensionAutorisée))
+
+#[test]
+déclaration champ d'application TestTravailL3132_4TravauxUrgentsRéparationNonAffectéLectureB:
+  cas champ d'application TravailL3132_4TravauxUrgents
+
+champ d'application TestTravailL3132_4TravauxUrgentsRéparationNonAffectéLectureB:
+  # Cas d'essai synthétique (Article L3132-4) : Lecture B : l'affectation ne qualifie que l'entreprise des travaux, donc repos dû au salarié de réparation même non affecté.
+  définition cas.date_d_application égal à |2008-05-01|
+  définition cas.appréciation_travaux_urgents_et_exécution_immédiate_nécessaire égal à Présent contenu vrai
+  définition cas.salarié_nécessaire_à_l_exécution_des_travaux égal à Présent contenu vrai
+  définition cas.entreprise_du_salarié égal à EntrepriseDeRéparationPourLeCompte
+  définition cas.affecté_habituellement_aux_travaux_d_entretien_et_de_réparation égal à Présent contenu faux
+  définition cas.durée_du_repos_hebdomadaire_supprimé égal à Présent contenu 1 jour
+  définition cas.appréciation_portée_de_l_affectation_habituelle égal à Présent contenu AffectationQualifieLaSeuleEntrepriseDesTravaux
+  assertion (cas.repos_compensateur_dû = (ReposCompensateurDû contenu 1 jour))
+  assertion (cas.suspension_du_repos_hebdomadaire = (SuspensionAutorisée))
+
+#[test]
+déclaration champ d'application TestTravailL3132_4TravauxUrgentsRéparationNonAffectéSansLecture:
+  cas champ d'application TravailL3132_4TravauxUrgents
+
+champ d'application TestTravailL3132_4TravauxUrgentsRéparationNonAffectéSansLecture:
+  # Cas d'essai synthétique (Article L3132-4) : Sans lecture choisie, les deux lectures divergent : à qualifier, pas de choix silencieux.
+  définition cas.date_d_application égal à |2008-05-01|
+  définition cas.appréciation_travaux_urgents_et_exécution_immédiate_nécessaire égal à Présent contenu vrai
+  définition cas.salarié_nécessaire_à_l_exécution_des_travaux égal à Présent contenu vrai
+  définition cas.entreprise_du_salarié égal à EntrepriseDeRéparationPourLeCompte
+  définition cas.affecté_habituellement_aux_travaux_d_entretien_et_de_réparation égal à Présent contenu faux
+  définition cas.durée_du_repos_hebdomadaire_supprimé égal à Présent contenu 1 jour
+  définition cas.appréciation_portée_de_l_affectation_habituelle égal à Absent
+  assertion (cas.repos_compensateur_dû = (ReposCompensateurÀQualifier))
+  assertion (cas.suspension_du_repos_hebdomadaire = (SuspensionAutorisée))
+
+#[test]
+déclaration champ d'application TestTravailL3132_4TravauxUrgentsTravauxNonAffecté:
+  cas champ d'application TravailL3132_4TravauxUrgents
+
+champ d'application TestTravailL3132_4TravauxUrgentsTravauxNonAffecté:
+  # Cas d'essai synthétique (Article L3132-4) : Salarié de l'entreprise des travaux non affecté habituellement : aucun repos dans les deux lectures, même sans lecture choisie.
+  définition cas.date_d_application égal à |2008-05-01|
+  définition cas.appréciation_travaux_urgents_et_exécution_immédiate_nécessaire égal à Présent contenu vrai
+  définition cas.salarié_nécessaire_à_l_exécution_des_travaux égal à Présent contenu vrai
+  définition cas.entreprise_du_salarié égal à EntrepriseOùLesTravauxSontRéalisés
+  définition cas.affecté_habituellement_aux_travaux_d_entretien_et_de_réparation égal à Présent contenu faux
+  définition cas.durée_du_repos_hebdomadaire_supprimé égal à Présent contenu 1 jour
+  définition cas.appréciation_portée_de_l_affectation_habituelle égal à Absent
+  assertion (cas.repos_compensateur_dû = (AucunReposCompensateur))
+  assertion (cas.suspension_du_repos_hebdomadaire = (SuspensionAutorisée))
+
+#[test]
+déclaration champ d'application TestTravailL3132_4TravauxUrgentsAutreEntreprise:
+  cas champ d'application TravailL3132_4TravauxUrgents
+
+champ d'application TestTravailL3132_4TravauxUrgentsAutreEntreprise:
+  # Cas d'essai synthétique (Article L3132-4) : Entreprise tierce non visée par A2 ni A3 : suspension non autorisée et repos hors champ, même si tout le reste est acquis.
+  définition cas.date_d_application égal à |2008-05-01|
+  définition cas.appréciation_travaux_urgents_et_exécution_immédiate_nécessaire égal à Présent contenu vrai
+  définition cas.salarié_nécessaire_à_l_exécution_des_travaux égal à Présent contenu vrai
+  définition cas.entreprise_du_salarié égal à AutreEntreprise
+  définition cas.affecté_habituellement_aux_travaux_d_entretien_et_de_réparation égal à Présent contenu vrai
+  définition cas.durée_du_repos_hebdomadaire_supprimé égal à Présent contenu 1 jour
+  définition cas.appréciation_portée_de_l_affectation_habituelle égal à Absent
+  assertion (cas.repos_compensateur_dû = (ReposCompensateurHorsChamp))
+  assertion (cas.suspension_du_repos_hebdomadaire = (SuspensionNonAutorisée))
+
+#[test]
+déclaration champ d'application TestTravailL3132_4TravauxUrgentsTravauxNonUrgents:
+  cas champ d'application TravailL3132_4TravauxUrgents
+
+champ d'application TestTravailL3132_4TravauxUrgentsTravauxNonUrgents:
+  # Cas d'essai synthétique (Article L3132-4) : Qualification d'urgence écartée : suspension non autorisée ; le repos effectivement supprimé reste dû à l'affecté habituel.
+  définition cas.date_d_application égal à |2008-05-01|
+  définition cas.appréciation_travaux_urgents_et_exécution_immédiate_nécessaire égal à Présent contenu faux
+  définition cas.salarié_nécessaire_à_l_exécution_des_travaux égal à Présent contenu vrai
+  définition cas.entreprise_du_salarié égal à EntrepriseOùLesTravauxSontRéalisés
+  définition cas.affecté_habituellement_aux_travaux_d_entretien_et_de_réparation égal à Présent contenu vrai
+  définition cas.durée_du_repos_hebdomadaire_supprimé égal à Présent contenu 1 jour
+  définition cas.appréciation_portée_de_l_affectation_habituelle égal à Absent
+  assertion (cas.repos_compensateur_dû = (ReposCompensateurDû contenu 1 jour))
+  assertion (cas.suspension_du_repos_hebdomadaire = (SuspensionNonAutorisée))
+
+#[test]
+déclaration champ d'application TestTravailL3132_4TravauxUrgentsSalariéNonNécessaire:
+  cas champ d'application TravailL3132_4TravauxUrgents
+
+champ d'application TestTravailL3132_4TravauxUrgentsSalariéNonNécessaire:
+  # Cas d'essai synthétique (Article L3132-4) : La suspension ne vise que le personnel nécessaire : salarié non nécessaire, non autorisée.
+  définition cas.date_d_application égal à |2008-05-01|
+  définition cas.appréciation_travaux_urgents_et_exécution_immédiate_nécessaire égal à Présent contenu vrai
+  définition cas.salarié_nécessaire_à_l_exécution_des_travaux égal à Présent contenu faux
+  définition cas.entreprise_du_salarié égal à EntrepriseOùLesTravauxSontRéalisés
+  définition cas.affecté_habituellement_aux_travaux_d_entretien_et_de_réparation égal à Présent contenu vrai
+  définition cas.durée_du_repos_hebdomadaire_supprimé égal à Présent contenu 1 jour
+  définition cas.appréciation_portée_de_l_affectation_habituelle égal à Absent
+  assertion (cas.repos_compensateur_dû = (ReposCompensateurDû contenu 1 jour))
+  assertion (cas.suspension_du_repos_hebdomadaire = (SuspensionNonAutorisée))
+
+#[test]
+déclaration champ d'application TestTravailL3132_4TravauxUrgentsUrgenceInconnue:
+  cas champ d'application TravailL3132_4TravauxUrgents
+
+champ d'application TestTravailL3132_4TravauxUrgentsUrgenceInconnue:
+  # Cas d'essai synthétique (Article L3132-4) : Qualification des travaux inconnue : suspension indéterminée, jamais présumée autorisée.
+  définition cas.date_d_application égal à |2008-05-01|
+  définition cas.appréciation_travaux_urgents_et_exécution_immédiate_nécessaire égal à Absent
+  définition cas.salarié_nécessaire_à_l_exécution_des_travaux égal à Présent contenu vrai
+  définition cas.entreprise_du_salarié égal à EntrepriseOùLesTravauxSontRéalisés
+  définition cas.affecté_habituellement_aux_travaux_d_entretien_et_de_réparation égal à Présent contenu vrai
+  définition cas.durée_du_repos_hebdomadaire_supprimé égal à Présent contenu 1 jour
+  définition cas.appréciation_portée_de_l_affectation_habituelle égal à Absent
+  assertion (cas.repos_compensateur_dû = (ReposCompensateurDû contenu 1 jour))
+  assertion (cas.suspension_du_repos_hebdomadaire = (SuspensionIndéterminée))
+
+#[test]
+déclaration champ d'application TestTravailL3132_4TravauxUrgentsNécessitéInconnueExclusionParEntreprise:
+  cas champ d'application TravailL3132_4TravauxUrgents
+
+champ d'application TestTravailL3132_4TravauxUrgentsNécessitéInconnueExclusionParEntreprise:
+  # Cas d'essai synthétique (Article L3132-4) : Autre entreprise : l'exclusion décide même si la nécessité du salarié est inconnue.
+  définition cas.date_d_application égal à |2008-05-01|
+  définition cas.appréciation_travaux_urgents_et_exécution_immédiate_nécessaire égal à Absent
+  définition cas.salarié_nécessaire_à_l_exécution_des_travaux égal à Absent
+  définition cas.entreprise_du_salarié égal à AutreEntreprise
+  définition cas.affecté_habituellement_aux_travaux_d_entretien_et_de_réparation égal à Présent contenu vrai
+  définition cas.durée_du_repos_hebdomadaire_supprimé égal à Présent contenu 1 jour
+  définition cas.appréciation_portée_de_l_affectation_habituelle égal à Absent
+  assertion (cas.repos_compensateur_dû = (ReposCompensateurHorsChamp))
+  assertion (cas.suspension_du_repos_hebdomadaire = (SuspensionNonAutorisée))
+
+#[test]
+déclaration champ d'application TestTravailL3132_4TravauxUrgentsDuréeSuppriméeInconnue:
+  cas champ d'application TravailL3132_4TravauxUrgents
+
+champ d'application TestTravailL3132_4TravauxUrgentsDuréeSuppriméeInconnue:
+  # Cas d'essai synthétique (Article L3132-4) : Droit établi mais durée du repos supprimé inconnue : repos inconnu, pas un zéro inventé.
+  définition cas.date_d_application égal à |2008-05-01|
+  définition cas.appréciation_travaux_urgents_et_exécution_immédiate_nécessaire égal à Présent contenu vrai
+  définition cas.salarié_nécessaire_à_l_exécution_des_travaux égal à Présent contenu vrai
+  définition cas.entreprise_du_salarié égal à EntrepriseOùLesTravauxSontRéalisés
+  définition cas.affecté_habituellement_aux_travaux_d_entretien_et_de_réparation égal à Présent contenu vrai
+  définition cas.durée_du_repos_hebdomadaire_supprimé égal à Absent
+  définition cas.appréciation_portée_de_l_affectation_habituelle égal à Absent
+  assertion (cas.repos_compensateur_dû = (ReposCompensateurInconnu))
+  assertion (cas.suspension_du_repos_hebdomadaire = (SuspensionAutorisée))
+
+#[test]
+déclaration champ d'application TestTravailL3132_4TravauxUrgentsAffectationInconnueEntrepriseDesTravaux:
+  cas champ d'application TravailL3132_4TravauxUrgents
+
+champ d'application TestTravailL3132_4TravauxUrgentsAffectationInconnueEntrepriseDesTravaux:
+  # Cas d'essai synthétique (Article L3132-4) : Affectation inconnue là où elle conditionne le droit dans les deux lectures : repos inconnu.
+  définition cas.date_d_application égal à |2008-05-01|
+  définition cas.appréciation_travaux_urgents_et_exécution_immédiate_nécessaire égal à Présent contenu vrai
+  définition cas.salarié_nécessaire_à_l_exécution_des_travaux égal à Présent contenu vrai
+  définition cas.entreprise_du_salarié égal à EntrepriseOùLesTravauxSontRéalisés
+  définition cas.affecté_habituellement_aux_travaux_d_entretien_et_de_réparation égal à Absent
+  définition cas.durée_du_repos_hebdomadaire_supprimé égal à Présent contenu 1 jour
+  définition cas.appréciation_portée_de_l_affectation_habituelle égal à Absent
+  assertion (cas.repos_compensateur_dû = (ReposCompensateurInconnu))
+  assertion (cas.suspension_du_repos_hebdomadaire = (SuspensionAutorisée))
+
+#[test]
+déclaration champ d'application TestTravailL3132_4TravauxUrgentsRéparationAffectationInconnueLectureB:
+  cas champ d'application TravailL3132_4TravauxUrgents
+
+champ d'application TestTravailL3132_4TravauxUrgentsRéparationAffectationInconnueLectureB:
+  # Cas d'essai synthétique (Article L3132-4) : Lecture B : l'affectation du salarié de réparation est indifférente, repos dû malgré l'inconnue.
+  définition cas.date_d_application égal à |2008-05-01|
+  définition cas.appréciation_travaux_urgents_et_exécution_immédiate_nécessaire égal à Présent contenu vrai
+  définition cas.salarié_nécessaire_à_l_exécution_des_travaux égal à Présent contenu vrai
+  définition cas.entreprise_du_salarié égal à EntrepriseDeRéparationPourLeCompte
+  définition cas.affecté_habituellement_aux_travaux_d_entretien_et_de_réparation égal à Absent
+  définition cas.durée_du_repos_hebdomadaire_supprimé égal à Présent contenu 1 jour
+  définition cas.appréciation_portée_de_l_affectation_habituelle égal à Présent contenu AffectationQualifieLaSeuleEntrepriseDesTravaux
+  assertion (cas.repos_compensateur_dû = (ReposCompensateurDû contenu 1 jour))
+  assertion (cas.suspension_du_repos_hebdomadaire = (SuspensionAutorisée))
+
+#[test]
+déclaration champ d'application TestTravailL3132_4TravauxUrgentsRéparationAffectationInconnueSansLecture:
+  cas champ d'application TravailL3132_4TravauxUrgents
+
+champ d'application TestTravailL3132_4TravauxUrgentsRéparationAffectationInconnueSansLecture:
+  # Cas d'essai synthétique (Article L3132-4) : Affectation et lecture inconnues : le résultat peut changer, repos inconnu.
+  définition cas.date_d_application égal à |2008-05-01|
+  définition cas.appréciation_travaux_urgents_et_exécution_immédiate_nécessaire égal à Présent contenu vrai
+  définition cas.salarié_nécessaire_à_l_exécution_des_travaux égal à Présent contenu vrai
+  définition cas.entreprise_du_salarié égal à EntrepriseDeRéparationPourLeCompte
+  définition cas.affecté_habituellement_aux_travaux_d_entretien_et_de_réparation égal à Absent
+  définition cas.durée_du_repos_hebdomadaire_supprimé égal à Présent contenu 1 jour
+  définition cas.appréciation_portée_de_l_affectation_habituelle égal à Absent
+  assertion (cas.repos_compensateur_dû = (ReposCompensateurInconnu))
+  assertion (cas.suspension_du_repos_hebdomadaire = (SuspensionAutorisée))
+
+```
+
+Les tests suivants viennent d'un second agent, qui n'avait que le texte et l'interface.
+
+```catala
+#[test]
+déclaration champ d'application TestTravailL3132_4TravauxUrgentsAveugleReposEntrepriseReparationAffecte:
+  cas champ d'application TravailL3132_4TravauxUrgents
+
+champ d'application TestTravailL3132_4TravauxUrgentsAveugleReposEntrepriseReparationAffecte:
+  # Cas d'essai synthétique (Article L3132-4) : Salarié de l'entreprise de réparation, nécessaire, affecté habituellement : suspension autorisée (2e phrase et 1re) et repos compensateur égal au repos supprimé (3e phrase).
+  définition cas.date_d_application égal à |2008-05-01|
+  définition cas.appréciation_travaux_urgents_et_exécution_immédiate_nécessaire égal à Présent contenu vrai
+  définition cas.salarié_nécessaire_à_l_exécution_des_travaux égal à Présent contenu vrai
+  définition cas.entreprise_du_salarié égal à EntrepriseDeRéparationPourLeCompte
+  définition cas.affecté_habituellement_aux_travaux_d_entretien_et_de_réparation égal à Présent contenu vrai
+  définition cas.durée_du_repos_hebdomadaire_supprimé égal à Présent contenu 1 jour
+  définition cas.appréciation_portée_de_l_affectation_habituelle égal à Absent
+  assertion (cas.suspension_du_repos_hebdomadaire = (SuspensionAutorisée))
+  assertion (cas.repos_compensateur_dû = (ReposCompensateurDû contenu 1 jour))
+
+#[test]
+déclaration champ d'application TestTravailL3132_4TravauxUrgentsAveugleReposEntrepriseTravauxAffecte:
+  cas champ d'application TravailL3132_4TravauxUrgents
+
+champ d'application TestTravailL3132_4TravauxUrgentsAveugleReposEntrepriseTravauxAffecte:
+  # Cas d'essai synthétique (Article L3132-4) : Salarié de l'entreprise où sont réalisés les travaux, nécessaire, affecté habituellement : suspension autorisée et repos compensateur égal au repos supprimé.
+  définition cas.date_d_application égal à |2008-05-01|
+  définition cas.appréciation_travaux_urgents_et_exécution_immédiate_nécessaire égal à Présent contenu vrai
+  définition cas.salarié_nécessaire_à_l_exécution_des_travaux égal à Présent contenu vrai
+  définition cas.entreprise_du_salarié égal à EntrepriseOùLesTravauxSontRéalisés
+  définition cas.affecté_habituellement_aux_travaux_d_entretien_et_de_réparation égal à Présent contenu vrai
+  définition cas.durée_du_repos_hebdomadaire_supprimé égal à Présent contenu 1 jour
+  définition cas.appréciation_portée_de_l_affectation_habituelle égal à Absent
+  assertion (cas.suspension_du_repos_hebdomadaire = (SuspensionAutorisée))
+  assertion (cas.repos_compensateur_dû = (ReposCompensateurDû contenu 1 jour))
+
+#[test]
+déclaration champ d'application TestTravailL3132_4TravauxUrgentsAveugleSalariéNonNécessaire:
+  cas champ d'application TravailL3132_4TravauxUrgents
+
+champ d'application TestTravailL3132_4TravauxUrgentsAveugleSalariéNonNécessaire:
+  # Cas d'essai synthétique (Article L3132-4) : Salarié non nécessaire à l'exécution des travaux : la faculté de suspension ne s'applique pas. Le repos compensateur ne dépend pas de la nécessité.
+  définition cas.date_d_application égal à |2008-05-01|
+  définition cas.appréciation_travaux_urgents_et_exécution_immédiate_nécessaire égal à Présent contenu vrai
+  définition cas.salarié_nécessaire_à_l_exécution_des_travaux égal à Présent contenu faux
+  définition cas.entreprise_du_salarié égal à EntrepriseOùLesTravauxSontRéalisés
+  définition cas.affecté_habituellement_aux_travaux_d_entretien_et_de_réparation égal à Présent contenu vrai
+  définition cas.durée_du_repos_hebdomadaire_supprimé égal à Présent contenu 1 jour
+  définition cas.appréciation_portée_de_l_affectation_habituelle égal à Absent
+  assertion (cas.suspension_du_repos_hebdomadaire = (SuspensionNonAutorisée))
+  assertion (cas.repos_compensateur_dû = (ReposCompensateurDû contenu 1 jour))
+
+#[test]
+déclaration champ d'application TestTravailL3132_4TravauxUrgentsAveugleQualificationInconnue:
+  cas champ d'application TravailL3132_4TravauxUrgents
+
+champ d'application TestTravailL3132_4TravauxUrgentsAveugleQualificationInconnue:
+  # Cas d'essai synthétique (Article L3132-4) : Qualification des travaux urgents non reçue : la suspension ne peut être tranchée, il faut le signaler sans conclure.
+  définition cas.date_d_application égal à |2008-05-01|
+  définition cas.appréciation_travaux_urgents_et_exécution_immédiate_nécessaire égal à Absent
+  définition cas.salarié_nécessaire_à_l_exécution_des_travaux égal à Présent contenu vrai
+  définition cas.entreprise_du_salarié égal à EntrepriseDeRéparationPourLeCompte
+  définition cas.affecté_habituellement_aux_travaux_d_entretien_et_de_réparation égal à Présent contenu vrai
+  définition cas.durée_du_repos_hebdomadaire_supprimé égal à Présent contenu 1 jour
+  définition cas.appréciation_portée_de_l_affectation_habituelle égal à Absent
+  assertion (cas.suspension_du_repos_hebdomadaire = (SuspensionIndéterminée))
+  assertion (cas.repos_compensateur_dû = (ReposCompensateurDû contenu 1 jour))
+
+#[test]
+déclaration champ d'application TestTravailL3132_4TravauxUrgentsAveugleAutreEntrepriseHorsChamp:
+  cas champ d'application TravailL3132_4TravauxUrgents
+
+champ d'application TestTravailL3132_4TravauxUrgentsAveugleAutreEntrepriseHorsChamp:
+  # Cas d'essai synthétique (Article L3132-4) : Salarié d'une autre entreprise que celles visées : pas de suspension et repos compensateur hors champ de la phrase, même si la qualification est acquise.
+  définition cas.date_d_application égal à |2008-05-01|
+  définition cas.appréciation_travaux_urgents_et_exécution_immédiate_nécessaire égal à Présent contenu vrai
+  définition cas.salarié_nécessaire_à_l_exécution_des_travaux égal à Présent contenu vrai
+  définition cas.entreprise_du_salarié égal à AutreEntreprise
+  définition cas.affecté_habituellement_aux_travaux_d_entretien_et_de_réparation égal à Présent contenu vrai
+  définition cas.durée_du_repos_hebdomadaire_supprimé égal à Présent contenu 1 jour
+  définition cas.appréciation_portée_de_l_affectation_habituelle égal à Absent
+  assertion (cas.suspension_du_repos_hebdomadaire = (SuspensionNonAutorisée))
+  assertion (cas.repos_compensateur_dû = (ReposCompensateurHorsChamp))
+
+#[test]
+déclaration champ d'application TestTravailL3132_4TravauxUrgentsAveugleAutreEntrepriseQualificationAbsente:
+  cas champ d'application TravailL3132_4TravauxUrgents
+
+champ d'application TestTravailL3132_4TravauxUrgentsAveugleAutreEntrepriseQualificationAbsente:
+  # Cas d'essai synthétique (Article L3132-4) : Entreprise tierce : la suspension est exclue quelle que soit la qualification, même inconnue.
+  définition cas.date_d_application égal à |2008-05-01|
+  définition cas.appréciation_travaux_urgents_et_exécution_immédiate_nécessaire égal à Absent
+  définition cas.salarié_nécessaire_à_l_exécution_des_travaux égal à Absent
+  définition cas.entreprise_du_salarié égal à AutreEntreprise
+  définition cas.affecté_habituellement_aux_travaux_d_entretien_et_de_réparation égal à Absent
+  définition cas.durée_du_repos_hebdomadaire_supprimé égal à Absent
+  définition cas.appréciation_portée_de_l_affectation_habituelle égal à Absent
+  assertion (cas.suspension_du_repos_hebdomadaire = (SuspensionNonAutorisée))
+  assertion (cas.repos_compensateur_dû = (ReposCompensateurHorsChamp))
+
+#[test]
+déclaration champ d'application TestTravailL3132_4TravauxUrgentsAveugleReparationNonAffecteLectureA:
+  cas champ d'application TravailL3132_4TravauxUrgents
+
+champ d'application TestTravailL3132_4TravauxUrgentsAveugleReparationNonAffecteLectureA:
+  # Cas d'essai synthétique (Article L3132-4) : Salarié de l'entreprise de réparation non affecté habituellement, lecture où le participe vaut pour les deux entreprises : aucun repos compensateur. La suspension reste autorisée.
+  définition cas.date_d_application égal à |2008-05-01|
+  définition cas.appréciation_travaux_urgents_et_exécution_immédiate_nécessaire égal à Présent contenu vrai
+  définition cas.salarié_nécessaire_à_l_exécution_des_travaux égal à Présent contenu vrai
+  définition cas.entreprise_du_salarié égal à EntrepriseDeRéparationPourLeCompte
+  définition cas.affecté_habituellement_aux_travaux_d_entretien_et_de_réparation égal à Présent contenu faux
+  définition cas.durée_du_repos_hebdomadaire_supprimé égal à Présent contenu 1 jour
+  définition cas.appréciation_portée_de_l_affectation_habituelle égal à Présent contenu AffectationQualifieLesDeuxEntreprises
+  assertion (cas.suspension_du_repos_hebdomadaire = (SuspensionAutorisée))
+  assertion (cas.repos_compensateur_dû = (AucunReposCompensateur))
+
+#[test]
+déclaration champ d'application TestTravailL3132_4TravauxUrgentsAveugleReparationNonAffecteLectureB:
+  cas champ d'application TravailL3132_4TravauxUrgents
+
+champ d'application TestTravailL3132_4TravauxUrgentsAveugleReparationNonAffecteLectureB:
+  # Cas d'essai synthétique (Article L3132-4) : Même salarié, lecture où le participe ne vaut que pour l'entreprise des travaux : tout salarié de l'entreprise de réparation a droit au repos.
+  définition cas.date_d_application égal à |2008-05-01|
+  définition cas.appréciation_travaux_urgents_et_exécution_immédiate_nécessaire égal à Présent contenu vrai
+  définition cas.salarié_nécessaire_à_l_exécution_des_travaux égal à Présent contenu vrai
+  définition cas.entreprise_du_salarié égal à EntrepriseDeRéparationPourLeCompte
+  définition cas.affecté_habituellement_aux_travaux_d_entretien_et_de_réparation égal à Présent contenu faux
+  définition cas.durée_du_repos_hebdomadaire_supprimé égal à Présent contenu 1 jour
+  définition cas.appréciation_portée_de_l_affectation_habituelle égal à Présent contenu AffectationQualifieLaSeuleEntrepriseDesTravaux
+  assertion (cas.suspension_du_repos_hebdomadaire = (SuspensionAutorisée))
+  assertion (cas.repos_compensateur_dû = (ReposCompensateurDû contenu 1 jour))
+
+#[test]
+déclaration champ d'application TestTravailL3132_4TravauxUrgentsAveugleReparationNonAffecteLectureAbsente:
+  cas champ d'application TravailL3132_4TravauxUrgents
+
+champ d'application TestTravailL3132_4TravauxUrgentsAveugleReparationNonAffecteLectureAbsente:
+  # Cas d'essai synthétique (Article L3132-4) : Salarié de l'entreprise de réparation non affecté, lecture non choisie : le texte ne tranche pas, le résultat reste à qualifier.
+  définition cas.date_d_application égal à |2008-05-01|
+  définition cas.appréciation_travaux_urgents_et_exécution_immédiate_nécessaire égal à Présent contenu vrai
+  définition cas.salarié_nécessaire_à_l_exécution_des_travaux égal à Présent contenu vrai
+  définition cas.entreprise_du_salarié égal à EntrepriseDeRéparationPourLeCompte
+  définition cas.affecté_habituellement_aux_travaux_d_entretien_et_de_réparation égal à Présent contenu faux
+  définition cas.durée_du_repos_hebdomadaire_supprimé égal à Présent contenu 1 jour
+  définition cas.appréciation_portée_de_l_affectation_habituelle égal à Absent
+  assertion (cas.suspension_du_repos_hebdomadaire = (SuspensionAutorisée))
+  assertion (cas.repos_compensateur_dû = (ReposCompensateurÀQualifier))
+
+#[test]
+déclaration champ d'application TestTravailL3132_4TravauxUrgentsAveugleTravauxNonAffecteLectureB:
+  cas champ d'application TravailL3132_4TravauxUrgents
+
+champ d'application TestTravailL3132_4TravauxUrgentsAveugleTravauxNonAffecteLectureB:
+  # Cas d'essai synthétique (Article L3132-4) : Salarié de l'entreprise des travaux non affecté : aucune lecture ne lui donne de repos, la lecture B ne vise que l'entreprise de réparation.
+  définition cas.date_d_application égal à |2008-05-01|
+  définition cas.appréciation_travaux_urgents_et_exécution_immédiate_nécessaire égal à Présent contenu vrai
+  définition cas.salarié_nécessaire_à_l_exécution_des_travaux égal à Présent contenu vrai
+  définition cas.entreprise_du_salarié égal à EntrepriseOùLesTravauxSontRéalisés
+  définition cas.affecté_habituellement_aux_travaux_d_entretien_et_de_réparation égal à Présent contenu faux
+  définition cas.durée_du_repos_hebdomadaire_supprimé égal à Présent contenu 1 jour
+  définition cas.appréciation_portée_de_l_affectation_habituelle égal à Présent contenu AffectationQualifieLaSeuleEntrepriseDesTravaux
+  assertion (cas.suspension_du_repos_hebdomadaire = (SuspensionAutorisée))
+  assertion (cas.repos_compensateur_dû = (AucunReposCompensateur))
+
+#[test]
+déclaration champ d'application TestTravailL3132_4TravauxUrgentsAveugleDuréeInconnueAffecté:
+  cas champ d'application TravailL3132_4TravauxUrgents
+
+champ d'application TestTravailL3132_4TravauxUrgentsAveugleDuréeInconnueAffecté:
+  # Cas d'essai synthétique (Article L3132-4) : Salarié des travaux affecté habituellement, durée supprimée non reçue : le repos dû ne peut être chiffré, il est inconnu.
+  définition cas.date_d_application égal à |2008-05-01|
+  définition cas.appréciation_travaux_urgents_et_exécution_immédiate_nécessaire égal à Présent contenu vrai
+  définition cas.salarié_nécessaire_à_l_exécution_des_travaux égal à Présent contenu vrai
+  définition cas.entreprise_du_salarié égal à EntrepriseOùLesTravauxSontRéalisés
+  définition cas.affecté_habituellement_aux_travaux_d_entretien_et_de_réparation égal à Présent contenu vrai
+  définition cas.durée_du_repos_hebdomadaire_supprimé égal à Absent
+  définition cas.appréciation_portée_de_l_affectation_habituelle égal à Absent
+  assertion (cas.suspension_du_repos_hebdomadaire = (SuspensionAutorisée))
+  assertion (cas.repos_compensateur_dû = (ReposCompensateurInconnu))
+
+#[test]
+déclaration champ d'application TestTravailL3132_4TravauxUrgentsAveugleDuréeInconnueNonAffecté:
+  cas champ d'application TravailL3132_4TravauxUrgents
+
+champ d'application TestTravailL3132_4TravauxUrgentsAveugleDuréeInconnueNonAffecté:
+  # Cas d'essai synthétique (Article L3132-4) : Salarié des travaux non affecté : aucun repos quelle que soit la durée, donc une durée absente ne change pas le résultat.
+  définition cas.date_d_application égal à |2008-05-01|
+  définition cas.appréciation_travaux_urgents_et_exécution_immédiate_nécessaire égal à Présent contenu vrai
+  définition cas.salarié_nécessaire_à_l_exécution_des_travaux égal à Présent contenu vrai
+  définition cas.entreprise_du_salarié égal à EntrepriseOùLesTravauxSontRéalisés
+  définition cas.affecté_habituellement_aux_travaux_d_entretien_et_de_réparation égal à Présent contenu faux
+  définition cas.durée_du_repos_hebdomadaire_supprimé égal à Absent
+  définition cas.appréciation_portée_de_l_affectation_habituelle égal à Absent
+  assertion (cas.suspension_du_repos_hebdomadaire = (SuspensionAutorisée))
+  assertion (cas.repos_compensateur_dû = (AucunReposCompensateur))
+
+#[test]
+déclaration champ d'application TestTravailL3132_4TravauxUrgentsAveugleSuspensionIrreguliereReposDu:
+  cas champ d'application TravailL3132_4TravauxUrgents
+
+champ d'application TestTravailL3132_4TravauxUrgentsAveugleSuspensionIrreguliereReposDu:
+  # Cas d'essai synthétique (Article L3132-4) : Qualification non acquise, suspension non autorisée ; le repos déjà supprimé reste dû à un salarié affecté de l'entreprise de réparation.
+  définition cas.date_d_application égal à |2008-05-01|
+  définition cas.appréciation_travaux_urgents_et_exécution_immédiate_nécessaire égal à Présent contenu faux
+  définition cas.salarié_nécessaire_à_l_exécution_des_travaux égal à Présent contenu vrai
+  définition cas.entreprise_du_salarié égal à EntrepriseDeRéparationPourLeCompte
+  définition cas.affecté_habituellement_aux_travaux_d_entretien_et_de_réparation égal à Présent contenu vrai
+  définition cas.durée_du_repos_hebdomadaire_supprimé égal à Présent contenu 2 jour
+  définition cas.appréciation_portée_de_l_affectation_habituelle égal à Absent
+  assertion (cas.suspension_du_repos_hebdomadaire = (SuspensionNonAutorisée))
+  assertion (cas.repos_compensateur_dû = (ReposCompensateurDû contenu 2 jour))
+
+```

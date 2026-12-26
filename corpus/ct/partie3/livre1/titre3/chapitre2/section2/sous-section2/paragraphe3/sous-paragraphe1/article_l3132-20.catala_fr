@@ -1,0 +1,593 @@
+#### Article L3132-20|LEGIARTI000006902599
+
+Lorsqu'il est établi que le repos simultané, le dimanche, de tous les salariés d'un établissement serait préjudiciable au public ou compromettrait le fonctionnement normal de cet établissement, le repos peut être autorisé par le préfet, soit toute l'année, soit à certaines époques de l'année seulement suivant l'une des modalités suivantes : 1° Un autre jour que le dimanche à tous les salariés de l'établissement ; 2° Du dimanche midi au lundi midi ; 3° Le dimanche après-midi avec un repos compensateur d'une journée par roulement et par quinzaine ; 4° Par roulement à tout ou partie des salariés.
+
+Interface `DerogationReposDominicalPrefet@v2`. Version applicable à compter du 2008-05-01, sans date de fin connue.
+
+```catala
+déclaration énumération DerogationReposDominicalPrefetModalite:
+  -- UnAutreJourQueLeDimanche
+  -- DuDimancheMidiAuLundiMidi
+  -- DimancheApresMidiAvecReposCompensateur
+  -- ParRoulement
+
+déclaration énumération DerogationReposDominicalPrefetDecompteReposCompensateur:
+  -- ParGroupeDeRoulement
+  -- ParSalarie
+
+déclaration énumération DerogationReposDominicalPrefetSortDerogation:
+  -- NonEtablie
+  -- ÀQualifier
+  -- Etablie
+
+déclaration champ d'application DerogationReposDominicalPrefet:
+  entrée date_d_application contenu date
+  entrée appréciation_repos_simultane_prejudiciable_au_public contenu optionnel de booléen
+  entrée appréciation_fonctionnement_normal_compromis contenu optionnel de booléen
+  entrée modalite contenu DerogationReposDominicalPrefetModalite
+  entrée nombre_de_roulements contenu entier
+  entrée nombre_de_quinzaines contenu entier
+  entrée nombre_total_de_salaries_concernes contenu optionnel de entier
+  entrée appréciation_decompte_du_repos_compensateur contenu optionnel de DerogationReposDominicalPrefetDecompteReposCompensateur
+  résultat derogation contenu DerogationReposDominicalPrefetSortDerogation
+  résultat duree_repos_hebdomadaire contenu optionnel de durée
+  résultat jours_repos_compensateur contenu optionnel de entier
+  interne motif_public contenu booléen
+  interne motif_fonctionnement contenu booléen
+  interne deux_motifs_faux contenu booléen
+  interne lecture_groupe contenu booléen
+  interne lecture_salarie contenu booléen
+
+champ d'application DerogationReposDominicalPrefet:
+  # Article L3132-20, LEGIARTI000006902599 : début de validité de la version.
+  assertion date_d_application >= |2008-05-01|
+
+  # Article L3132-20, A1 : Motif préjudiciable au public établi.
+  définition motif_public égal à
+    appréciation_repos_simultane_prejudiciable_au_public = Présent contenu vrai
+
+  # Article L3132-20, A1 : Motif fonctionnement normal compromis établi.
+  définition motif_fonctionnement égal à
+    appréciation_fonctionnement_normal_compromis = Présent contenu vrai
+
+  # Article L3132-20, A1 : Les deux motifs écartés.
+  définition deux_motifs_faux égal à
+    appréciation_repos_simultane_prejudiciable_au_public = Présent contenu faux et appréciation_fonctionnement_normal_compromis = Présent contenu faux
+
+  # Article L3132-20, A4 : Lecture par groupe de roulement.
+  définition lecture_groupe égal à
+    appréciation_decompte_du_repos_compensateur = Présent contenu ParGroupeDeRoulement
+
+  # Article L3132-20, A4 : Lecture par salarié.
+  définition lecture_salarie égal à
+    appréciation_decompte_du_repos_compensateur = Présent contenu ParSalarie
+
+  # Article L3132-20, A1 : Dérogation établie si un motif, non établie si les deux faux, sinon à qualifier.
+  définition derogation égal à
+    si motif_public ou motif_fonctionnement alors Etablie
+    sinon si deux_motifs_faux alors NonEtablie
+    sinon ÀQualifier
+
+  # Article L3132-20, A3 : Durée midi à midi : 24 heures, un jour ; autres modalités non fixées par cet article.
+  définition duree_repos_hebdomadaire égal à
+    si modalite = DuDimancheMidiAuLundiMidi alors Présent contenu 1 jour sinon Absent
+
+  # Article L3132-20, A4 : Repos compensateur modalité 3 : roulements ou salariés, fois quinzaines, selon lecture ; sinon absent.
+  définition jours_repos_compensateur égal à
+    si modalite != DimancheApresMidiAvecReposCompensateur alors Absent
+    sinon si lecture_groupe alors Présent contenu (nombre_de_roulements * nombre_de_quinzaines)
+    sinon si lecture_salarie alors (selon nombre_total_de_salaries_concernes sous forme -- Présent contenu n : Présent contenu (n * nombre_de_quinzaines) -- Absent : Absent)
+    sinon Absent
+```
+
+```catala
+#[test]
+déclaration champ d'application TestDerogationReposDominicalPrefetPrejudiciablePublic:
+  cas champ d'application DerogationReposDominicalPrefet
+
+champ d'application TestDerogationReposDominicalPrefetPrejudiciablePublic:
+  # Cas d'essai synthétique (Article L3132-20) : Un motif établi suffit (ou) : dérogation établie, modalité 1 sans durée calculée.
+  définition cas.date_d_application égal à |2008-05-01|
+  définition cas.appréciation_repos_simultane_prejudiciable_au_public égal à Présent contenu vrai
+  définition cas.appréciation_fonctionnement_normal_compromis égal à Présent contenu faux
+  définition cas.modalite égal à UnAutreJourQueLeDimanche
+  définition cas.nombre_de_roulements égal à 0
+  définition cas.nombre_de_quinzaines égal à 0
+  définition cas.nombre_total_de_salaries_concernes égal à Absent
+  définition cas.appréciation_decompte_du_repos_compensateur égal à Absent
+  assertion (cas.derogation = (Etablie))
+  assertion (cas.duree_repos_hebdomadaire = (Absent))
+  assertion (cas.jours_repos_compensateur = (Absent))
+
+#[test]
+déclaration champ d'application TestDerogationReposDominicalPrefetFonctionnementCompromis:
+  cas champ d'application DerogationReposDominicalPrefet
+
+champ d'application TestDerogationReposDominicalPrefetFonctionnementCompromis:
+  # Cas d'essai synthétique (Article L3132-20) : Second motif seul : établie.
+  définition cas.date_d_application égal à |2008-05-01|
+  définition cas.appréciation_repos_simultane_prejudiciable_au_public égal à Présent contenu faux
+  définition cas.appréciation_fonctionnement_normal_compromis égal à Présent contenu vrai
+  définition cas.modalite égal à ParRoulement
+  définition cas.nombre_de_roulements égal à 2
+  définition cas.nombre_de_quinzaines égal à 1
+  définition cas.nombre_total_de_salaries_concernes égal à Présent contenu 10
+  définition cas.appréciation_decompte_du_repos_compensateur égal à Absent
+  assertion (cas.derogation = (Etablie))
+  assertion (cas.duree_repos_hebdomadaire = (Absent))
+  assertion (cas.jours_repos_compensateur = (Absent))
+
+#[test]
+déclaration champ d'application TestDerogationReposDominicalPrefetDeuxMotifsFaux:
+  cas champ d'application DerogationReposDominicalPrefet
+
+champ d'application TestDerogationReposDominicalPrefetDeuxMotifsFaux:
+  # Cas d'essai synthétique (Article L3132-20) : Aucun motif : non établie.
+  définition cas.date_d_application égal à |2008-05-01|
+  définition cas.appréciation_repos_simultane_prejudiciable_au_public égal à Présent contenu faux
+  définition cas.appréciation_fonctionnement_normal_compromis égal à Présent contenu faux
+  définition cas.modalite égal à UnAutreJourQueLeDimanche
+  définition cas.nombre_de_roulements égal à 0
+  définition cas.nombre_de_quinzaines égal à 0
+  définition cas.nombre_total_de_salaries_concernes égal à Absent
+  définition cas.appréciation_decompte_du_repos_compensateur égal à Absent
+  assertion (cas.derogation = (NonEtablie))
+  assertion (cas.duree_repos_hebdomadaire = (Absent))
+  assertion (cas.jours_repos_compensateur = (Absent))
+
+#[test]
+déclaration champ d'application TestDerogationReposDominicalPrefetMotifAbsentAutreFaux:
+  cas champ d'application DerogationReposDominicalPrefet
+
+champ d'application TestDerogationReposDominicalPrefetMotifAbsentAutreFaux:
+  # Cas d'essai synthétique (Article L3132-20) : Un absent, un faux : à qualifier, absent ne vaut pas faux.
+  définition cas.date_d_application égal à |2008-05-01|
+  définition cas.appréciation_repos_simultane_prejudiciable_au_public égal à Absent
+  définition cas.appréciation_fonctionnement_normal_compromis égal à Présent contenu faux
+  définition cas.modalite égal à UnAutreJourQueLeDimanche
+  définition cas.nombre_de_roulements égal à 0
+  définition cas.nombre_de_quinzaines égal à 0
+  définition cas.nombre_total_de_salaries_concernes égal à Absent
+  définition cas.appréciation_decompte_du_repos_compensateur égal à Absent
+  assertion (cas.derogation = (ÀQualifier))
+  assertion (cas.duree_repos_hebdomadaire = (Absent))
+  assertion (cas.jours_repos_compensateur = (Absent))
+
+#[test]
+déclaration champ d'application TestDerogationReposDominicalPrefetMotifVraiAutreAbsent:
+  cas champ d'application DerogationReposDominicalPrefet
+
+champ d'application TestDerogationReposDominicalPrefetMotifVraiAutreAbsent:
+  # Cas d'essai synthétique (Article L3132-20) : Un vrai, un absent : établie, le ou est rempli.
+  définition cas.date_d_application égal à |2008-05-01|
+  définition cas.appréciation_repos_simultane_prejudiciable_au_public égal à Présent contenu vrai
+  définition cas.appréciation_fonctionnement_normal_compromis égal à Absent
+  définition cas.modalite égal à DuDimancheMidiAuLundiMidi
+  définition cas.nombre_de_roulements égal à 0
+  définition cas.nombre_de_quinzaines égal à 0
+  définition cas.nombre_total_de_salaries_concernes égal à Absent
+  définition cas.appréciation_decompte_du_repos_compensateur égal à Absent
+  assertion (cas.derogation = (Etablie))
+  assertion (cas.duree_repos_hebdomadaire = (Présent contenu 1 jour))
+  assertion (cas.jours_repos_compensateur = (Absent))
+
+#[test]
+déclaration champ d'application TestDerogationReposDominicalPrefetDimancheMidiLundiMidi:
+  cas champ d'application DerogationReposDominicalPrefet
+
+champ d'application TestDerogationReposDominicalPrefetDimancheMidiLundiMidi:
+  # Cas d'essai synthétique (Article L3132-20) : Midi à midi : 24 heures soit 1 jour.
+  définition cas.date_d_application égal à |2008-05-01|
+  définition cas.appréciation_repos_simultane_prejudiciable_au_public égal à Présent contenu vrai
+  définition cas.appréciation_fonctionnement_normal_compromis égal à Présent contenu vrai
+  définition cas.modalite égal à DuDimancheMidiAuLundiMidi
+  définition cas.nombre_de_roulements égal à 0
+  définition cas.nombre_de_quinzaines égal à 0
+  définition cas.nombre_total_de_salaries_concernes égal à Absent
+  définition cas.appréciation_decompte_du_repos_compensateur égal à Absent
+  assertion (cas.derogation = (Etablie))
+  assertion (cas.duree_repos_hebdomadaire = (Présent contenu 1 jour))
+  assertion (cas.jours_repos_compensateur = (Absent))
+
+#[test]
+déclaration champ d'application TestDerogationReposDominicalPrefetCompensateurParGroupe:
+  cas champ d'application DerogationReposDominicalPrefet
+
+champ d'application TestDerogationReposDominicalPrefetCompensateurParGroupe:
+  # Cas d'essai synthétique (Article L3132-20) : 2 roulements, 1 quinzaine, par groupe : 2 journées.
+  définition cas.date_d_application égal à |2008-05-01|
+  définition cas.appréciation_repos_simultane_prejudiciable_au_public égal à Présent contenu vrai
+  définition cas.appréciation_fonctionnement_normal_compromis égal à Présent contenu faux
+  définition cas.modalite égal à DimancheApresMidiAvecReposCompensateur
+  définition cas.nombre_de_roulements égal à 2
+  définition cas.nombre_de_quinzaines égal à 1
+  définition cas.nombre_total_de_salaries_concernes égal à Présent contenu 10
+  définition cas.appréciation_decompte_du_repos_compensateur égal à Présent contenu ParGroupeDeRoulement
+  assertion (cas.derogation = (Etablie))
+  assertion (cas.duree_repos_hebdomadaire = (Absent))
+  assertion (cas.jours_repos_compensateur = (Présent contenu 2))
+
+#[test]
+déclaration champ d'application TestDerogationReposDominicalPrefetCompensateurParSalarie:
+  cas champ d'application DerogationReposDominicalPrefet
+
+champ d'application TestDerogationReposDominicalPrefetCompensateurParSalarie:
+  # Cas d'essai synthétique (Article L3132-20) : 10 salariés concernés, 1 quinzaine, par salarié : 10 journées.
+  définition cas.date_d_application égal à |2008-05-01|
+  définition cas.appréciation_repos_simultane_prejudiciable_au_public égal à Présent contenu vrai
+  définition cas.appréciation_fonctionnement_normal_compromis égal à Présent contenu faux
+  définition cas.modalite égal à DimancheApresMidiAvecReposCompensateur
+  définition cas.nombre_de_roulements égal à 2
+  définition cas.nombre_de_quinzaines égal à 1
+  définition cas.nombre_total_de_salaries_concernes égal à Présent contenu 10
+  définition cas.appréciation_decompte_du_repos_compensateur égal à Présent contenu ParSalarie
+  assertion (cas.derogation = (Etablie))
+  assertion (cas.duree_repos_hebdomadaire = (Absent))
+  assertion (cas.jours_repos_compensateur = (Présent contenu 10))
+
+#[test]
+déclaration champ d'application TestDerogationReposDominicalPrefetCompensateurPlusieursQuinzainesGroupe:
+  cas champ d'application DerogationReposDominicalPrefet
+
+champ d'application TestDerogationReposDominicalPrefetCompensateurPlusieursQuinzainesGroupe:
+  # Cas d'essai synthétique (Article L3132-20) : 3 roulements, 4 quinzaines par groupe : 12.
+  définition cas.date_d_application égal à |2008-05-01|
+  définition cas.appréciation_repos_simultane_prejudiciable_au_public égal à Présent contenu vrai
+  définition cas.appréciation_fonctionnement_normal_compromis égal à Présent contenu faux
+  définition cas.modalite égal à DimancheApresMidiAvecReposCompensateur
+  définition cas.nombre_de_roulements égal à 3
+  définition cas.nombre_de_quinzaines égal à 4
+  définition cas.nombre_total_de_salaries_concernes égal à Présent contenu 30
+  définition cas.appréciation_decompte_du_repos_compensateur égal à Présent contenu ParGroupeDeRoulement
+  assertion (cas.derogation = (Etablie))
+  assertion (cas.duree_repos_hebdomadaire = (Absent))
+  assertion (cas.jours_repos_compensateur = (Présent contenu 12))
+
+#[test]
+déclaration champ d'application TestDerogationReposDominicalPrefetCompensateurPlusieursQuinzainesSalarie:
+  cas champ d'application DerogationReposDominicalPrefet
+
+champ d'application TestDerogationReposDominicalPrefetCompensateurPlusieursQuinzainesSalarie:
+  # Cas d'essai synthétique (Article L3132-20) : 30 salariés, 4 quinzaines par salarié : 120.
+  définition cas.date_d_application égal à |2008-05-01|
+  définition cas.appréciation_repos_simultane_prejudiciable_au_public égal à Présent contenu vrai
+  définition cas.appréciation_fonctionnement_normal_compromis égal à Présent contenu faux
+  définition cas.modalite égal à DimancheApresMidiAvecReposCompensateur
+  définition cas.nombre_de_roulements égal à 3
+  définition cas.nombre_de_quinzaines égal à 4
+  définition cas.nombre_total_de_salaries_concernes égal à Présent contenu 30
+  définition cas.appréciation_decompte_du_repos_compensateur égal à Présent contenu ParSalarie
+  assertion (cas.derogation = (Etablie))
+  assertion (cas.duree_repos_hebdomadaire = (Absent))
+  assertion (cas.jours_repos_compensateur = (Présent contenu 120))
+
+#[test]
+déclaration champ d'application TestDerogationReposDominicalPrefetCompensateurSansLecture:
+  cas champ d'application DerogationReposDominicalPrefet
+
+champ d'application TestDerogationReposDominicalPrefetCompensateurSansLecture:
+  # Cas d'essai synthétique (Article L3132-20) : Sans choix de décompte : absent, pas de lecture imposée.
+  définition cas.date_d_application égal à |2008-05-01|
+  définition cas.appréciation_repos_simultane_prejudiciable_au_public égal à Présent contenu vrai
+  définition cas.appréciation_fonctionnement_normal_compromis égal à Présent contenu faux
+  définition cas.modalite égal à DimancheApresMidiAvecReposCompensateur
+  définition cas.nombre_de_roulements égal à 2
+  définition cas.nombre_de_quinzaines égal à 1
+  définition cas.nombre_total_de_salaries_concernes égal à Présent contenu 10
+  définition cas.appréciation_decompte_du_repos_compensateur égal à Absent
+  assertion (cas.derogation = (Etablie))
+  assertion (cas.duree_repos_hebdomadaire = (Absent))
+  assertion (cas.jours_repos_compensateur = (Absent))
+
+#[test]
+déclaration champ d'application TestDerogationReposDominicalPrefetParSalarieSansEffectif:
+  cas champ d'application DerogationReposDominicalPrefet
+
+champ d'application TestDerogationReposDominicalPrefetParSalarieSansEffectif:
+  # Cas d'essai synthétique (Article L3132-20) : Lecture par salarié sans total : absent.
+  définition cas.date_d_application égal à |2008-05-01|
+  définition cas.appréciation_repos_simultane_prejudiciable_au_public égal à Présent contenu vrai
+  définition cas.appréciation_fonctionnement_normal_compromis égal à Présent contenu faux
+  définition cas.modalite égal à DimancheApresMidiAvecReposCompensateur
+  définition cas.nombre_de_roulements égal à 2
+  définition cas.nombre_de_quinzaines égal à 1
+  définition cas.nombre_total_de_salaries_concernes égal à Absent
+  définition cas.appréciation_decompte_du_repos_compensateur égal à Présent contenu ParSalarie
+  assertion (cas.derogation = (Etablie))
+  assertion (cas.duree_repos_hebdomadaire = (Absent))
+  assertion (cas.jours_repos_compensateur = (Absent))
+
+#[test]
+déclaration champ d'application TestDerogationReposDominicalPrefetAutreModalitePasCompensateur:
+  cas champ d'application DerogationReposDominicalPrefet
+
+champ d'application TestDerogationReposDominicalPrefetAutreModalitePasCompensateur:
+  # Cas d'essai synthétique (Article L3132-20) : Modalité roulement : pas de repos compensateur calculé.
+  définition cas.date_d_application égal à |2008-05-01|
+  définition cas.appréciation_repos_simultane_prejudiciable_au_public égal à Présent contenu vrai
+  définition cas.appréciation_fonctionnement_normal_compromis égal à Présent contenu faux
+  définition cas.modalite égal à ParRoulement
+  définition cas.nombre_de_roulements égal à 2
+  définition cas.nombre_de_quinzaines égal à 4
+  définition cas.nombre_total_de_salaries_concernes égal à Présent contenu 10
+  définition cas.appréciation_decompte_du_repos_compensateur égal à Présent contenu ParSalarie
+  assertion (cas.derogation = (Etablie))
+  assertion (cas.duree_repos_hebdomadaire = (Absent))
+  assertion (cas.jours_repos_compensateur = (Absent))
+
+#[test]
+déclaration champ d'application TestDerogationReposDominicalPrefetZeroQuinzaine:
+  cas champ d'application DerogationReposDominicalPrefet
+
+champ d'application TestDerogationReposDominicalPrefetZeroQuinzaine:
+  # Cas d'essai synthétique (Article L3132-20) : Zéro quinzaine : zéro journée.
+  définition cas.date_d_application égal à |2008-05-01|
+  définition cas.appréciation_repos_simultane_prejudiciable_au_public égal à Présent contenu vrai
+  définition cas.appréciation_fonctionnement_normal_compromis égal à Présent contenu faux
+  définition cas.modalite égal à DimancheApresMidiAvecReposCompensateur
+  définition cas.nombre_de_roulements égal à 2
+  définition cas.nombre_de_quinzaines égal à 0
+  définition cas.nombre_total_de_salaries_concernes égal à Présent contenu 10
+  définition cas.appréciation_decompte_du_repos_compensateur égal à Présent contenu ParGroupeDeRoulement
+  assertion (cas.derogation = (Etablie))
+  assertion (cas.duree_repos_hebdomadaire = (Absent))
+  assertion (cas.jours_repos_compensateur = (Présent contenu 0))
+
+```
+
+Les tests suivants viennent d'un second agent, qui n'avait que le texte et l'interface.
+
+```catala
+#[test]
+déclaration champ d'application TestDerogationReposDominicalPrefetAveugleModalite2UneAppreciationVraie:
+  cas champ d'application DerogationReposDominicalPrefet
+
+champ d'application TestDerogationReposDominicalPrefetAveugleModalite2UneAppreciationVraie:
+  # Cas d'essai synthétique (Article L3132-20) : Modalité 2° (dimanche midi au lundi midi) : une seule appréciation établie suffit à établir la dérogation ; la durée de repos vaut 24 heures, écrite 1 jour faute d'heure en Catala.
+  définition cas.date_d_application égal à |2008-05-01|
+  définition cas.appréciation_repos_simultane_prejudiciable_au_public égal à Présent contenu vrai
+  définition cas.appréciation_fonctionnement_normal_compromis égal à Présent contenu faux
+  définition cas.modalite égal à DuDimancheMidiAuLundiMidi
+  définition cas.nombre_de_roulements égal à 1
+  définition cas.nombre_de_quinzaines égal à 1
+  définition cas.nombre_total_de_salaries_concernes égal à Absent
+  définition cas.appréciation_decompte_du_repos_compensateur égal à Absent
+  assertion (cas.derogation = (Etablie))
+  assertion (cas.duree_repos_hebdomadaire = (Présent contenu 1 jour))
+  assertion (cas.jours_repos_compensateur = (Absent))
+
+#[test]
+déclaration champ d'application TestDerogationReposDominicalPrefetAveugleSeuleLaSecondeAppreciationVraie:
+  cas champ d'application DerogationReposDominicalPrefet
+
+champ d'application TestDerogationReposDominicalPrefetAveugleSeuleLaSecondeAppreciationVraie:
+  # Cas d'essai synthétique (Article L3132-20) : L'alternative « ou » du texte : la seconde appréciation seule, vraie, suffit à établir la dérogation.
+  définition cas.date_d_application égal à |2008-05-01|
+  définition cas.appréciation_repos_simultane_prejudiciable_au_public égal à Présent contenu faux
+  définition cas.appréciation_fonctionnement_normal_compromis égal à Présent contenu vrai
+  définition cas.modalite égal à ParRoulement
+  définition cas.nombre_de_roulements égal à 1
+  définition cas.nombre_de_quinzaines égal à 1
+  définition cas.nombre_total_de_salaries_concernes égal à Absent
+  définition cas.appréciation_decompte_du_repos_compensateur égal à Absent
+  assertion (cas.derogation = (Etablie))
+  assertion (cas.duree_repos_hebdomadaire = (Absent))
+  assertion (cas.jours_repos_compensateur = (Absent))
+
+#[test]
+déclaration champ d'application TestDerogationReposDominicalPrefetAveugleDeuxAppreciationsFausses:
+  cas champ d'application DerogationReposDominicalPrefet
+
+champ d'application TestDerogationReposDominicalPrefetAveugleDeuxAppreciationsFausses:
+  # Cas d'essai synthétique (Article L3132-20) : Les deux appréciations sont fausses : la condition légale n'est pas établie, la dérogation est refusée d'office.
+  définition cas.date_d_application égal à |2008-05-01|
+  définition cas.appréciation_repos_simultane_prejudiciable_au_public égal à Présent contenu faux
+  définition cas.appréciation_fonctionnement_normal_compromis égal à Présent contenu faux
+  définition cas.modalite égal à DuDimancheMidiAuLundiMidi
+  définition cas.nombre_de_roulements égal à 1
+  définition cas.nombre_de_quinzaines égal à 1
+  définition cas.nombre_total_de_salaries_concernes égal à Absent
+  définition cas.appréciation_decompte_du_repos_compensateur égal à Absent
+  assertion (cas.derogation = (NonEtablie))
+  assertion (cas.duree_repos_hebdomadaire = (Présent contenu 1 jour))
+  assertion (cas.jours_repos_compensateur = (Absent))
+
+#[test]
+déclaration champ d'application TestDerogationReposDominicalPrefetAveugleUneAbsenteUneFausse:
+  cas champ d'application DerogationReposDominicalPrefet
+
+champ d'application TestDerogationReposDominicalPrefetAveugleUneAbsenteUneFausse:
+  # Cas d'essai synthétique (Article L3132-20) : Une appréciation inconnue et l'autre fausse : rien n'est établi et tout n'est pas écarté, donc à qualifier et non refusé.
+  définition cas.date_d_application égal à |2008-05-01|
+  définition cas.appréciation_repos_simultane_prejudiciable_au_public égal à Absent
+  définition cas.appréciation_fonctionnement_normal_compromis égal à Présent contenu faux
+  définition cas.modalite égal à ParRoulement
+  définition cas.nombre_de_roulements égal à 1
+  définition cas.nombre_de_quinzaines égal à 1
+  définition cas.nombre_total_de_salaries_concernes égal à Absent
+  définition cas.appréciation_decompte_du_repos_compensateur égal à Absent
+  assertion (cas.derogation = (ÀQualifier))
+  assertion (cas.duree_repos_hebdomadaire = (Absent))
+  assertion (cas.jours_repos_compensateur = (Absent))
+
+#[test]
+déclaration champ d'application TestDerogationReposDominicalPrefetAveugleUneAbsenteUneVraie:
+  cas champ d'application DerogationReposDominicalPrefet
+
+champ d'application TestDerogationReposDominicalPrefetAveugleUneAbsenteUneVraie:
+  # Cas d'essai synthétique (Article L3132-20) : Une appréciation vraie établit la dérogation même si l'autre est inconnue.
+  définition cas.date_d_application égal à |2008-05-01|
+  définition cas.appréciation_repos_simultane_prejudiciable_au_public égal à Absent
+  définition cas.appréciation_fonctionnement_normal_compromis égal à Présent contenu vrai
+  définition cas.modalite égal à ParRoulement
+  définition cas.nombre_de_roulements égal à 1
+  définition cas.nombre_de_quinzaines égal à 1
+  définition cas.nombre_total_de_salaries_concernes égal à Absent
+  définition cas.appréciation_decompte_du_repos_compensateur égal à Absent
+  assertion (cas.derogation = (Etablie))
+  assertion (cas.duree_repos_hebdomadaire = (Absent))
+  assertion (cas.jours_repos_compensateur = (Absent))
+
+#[test]
+déclaration champ d'application TestDerogationReposDominicalPrefetAveugleLesDeuxAppreciationsInconnues:
+  cas champ d'application DerogationReposDominicalPrefet
+
+champ d'application TestDerogationReposDominicalPrefetAveugleLesDeuxAppreciationsInconnues:
+  # Cas d'essai synthétique (Article L3132-20) : Aucune appréciation donnée : la sortie reste à qualifier, sans être tenue pour établie ni refusée.
+  définition cas.date_d_application égal à |2008-05-01|
+  définition cas.appréciation_repos_simultane_prejudiciable_au_public égal à Absent
+  définition cas.appréciation_fonctionnement_normal_compromis égal à Absent
+  définition cas.modalite égal à UnAutreJourQueLeDimanche
+  définition cas.nombre_de_roulements égal à 1
+  définition cas.nombre_de_quinzaines égal à 1
+  définition cas.nombre_total_de_salaries_concernes égal à Absent
+  définition cas.appréciation_decompte_du_repos_compensateur égal à Absent
+  assertion (cas.derogation = (ÀQualifier))
+  assertion (cas.duree_repos_hebdomadaire = (Absent))
+  assertion (cas.jours_repos_compensateur = (Absent))
+
+#[test]
+déclaration champ d'application TestDerogationReposDominicalPrefetAveugleModalite1SansDuree:
+  cas champ d'application DerogationReposDominicalPrefet
+
+champ d'application TestDerogationReposDominicalPrefetAveugleModalite1SansDuree:
+  # Cas d'essai synthétique (Article L3132-20) : Modalité 1° : le texte ne fixe pas la durée totale du repos, donc aucune durée n'est calculée même si la dérogation est établie.
+  définition cas.date_d_application égal à |2008-05-01|
+  définition cas.appréciation_repos_simultane_prejudiciable_au_public égal à Présent contenu vrai
+  définition cas.appréciation_fonctionnement_normal_compromis égal à Absent
+  définition cas.modalite égal à UnAutreJourQueLeDimanche
+  définition cas.nombre_de_roulements égal à 1
+  définition cas.nombre_de_quinzaines égal à 1
+  définition cas.nombre_total_de_salaries_concernes égal à Absent
+  définition cas.appréciation_decompte_du_repos_compensateur égal à Absent
+  assertion (cas.derogation = (Etablie))
+  assertion (cas.duree_repos_hebdomadaire = (Absent))
+  assertion (cas.jours_repos_compensateur = (Absent))
+
+#[test]
+déclaration champ d'application TestDerogationReposDominicalPrefetAveugleModalite4RoulementSansDuree:
+  cas champ d'application DerogationReposDominicalPrefet
+
+champ d'application TestDerogationReposDominicalPrefetAveugleModalite4RoulementSansDuree:
+  # Cas d'essai synthétique (Article L3132-20) : Modalité 4° : organisation par roulement sans durée propre ; aucune durée ni jour compensateur n'est calculé.
+  définition cas.date_d_application égal à |2008-05-01|
+  définition cas.appréciation_repos_simultane_prejudiciable_au_public égal à Présent contenu vrai
+  définition cas.appréciation_fonctionnement_normal_compromis égal à Absent
+  définition cas.modalite égal à ParRoulement
+  définition cas.nombre_de_roulements égal à 3
+  définition cas.nombre_de_quinzaines égal à 4
+  définition cas.nombre_total_de_salaries_concernes égal à Absent
+  définition cas.appréciation_decompte_du_repos_compensateur égal à Absent
+  assertion (cas.derogation = (Etablie))
+  assertion (cas.duree_repos_hebdomadaire = (Absent))
+  assertion (cas.jours_repos_compensateur = (Absent))
+
+#[test]
+déclaration champ d'application TestDerogationReposDominicalPrefetAveugleCompensateurGroupeBorneMinimale:
+  cas champ d'application DerogationReposDominicalPrefet
+
+champ d'application TestDerogationReposDominicalPrefetAveugleCompensateurGroupeBorneMinimale:
+  # Cas d'essai synthétique (Article L3132-20) : Modalité 3°, lecture par groupe : un roulement sur une quinzaine donne une seule journée de repos compensateur.
+  définition cas.date_d_application égal à |2008-05-01|
+  définition cas.appréciation_repos_simultane_prejudiciable_au_public égal à Présent contenu vrai
+  définition cas.appréciation_fonctionnement_normal_compromis égal à Absent
+  définition cas.modalite égal à DimancheApresMidiAvecReposCompensateur
+  définition cas.nombre_de_roulements égal à 1
+  définition cas.nombre_de_quinzaines égal à 1
+  définition cas.nombre_total_de_salaries_concernes égal à Absent
+  définition cas.appréciation_decompte_du_repos_compensateur égal à Présent contenu ParGroupeDeRoulement
+  assertion (cas.derogation = (Etablie))
+  assertion (cas.duree_repos_hebdomadaire = (Absent))
+  assertion (cas.jours_repos_compensateur = (Présent contenu 1))
+
+#[test]
+déclaration champ d'application TestDerogationReposDominicalPrefetAveugleCompensateurGroupeMultiplication:
+  cas champ d'application DerogationReposDominicalPrefet
+
+champ d'application TestDerogationReposDominicalPrefetAveugleCompensateurGroupeMultiplication:
+  # Cas d'essai synthétique (Article L3132-20) : Modalité 3°, lecture par groupe : 3 roulements sur 4 quinzaines font 3 × 4 = 12 journées.
+  définition cas.date_d_application égal à |2008-05-01|
+  définition cas.appréciation_repos_simultane_prejudiciable_au_public égal à Présent contenu vrai
+  définition cas.appréciation_fonctionnement_normal_compromis égal à Absent
+  définition cas.modalite égal à DimancheApresMidiAvecReposCompensateur
+  définition cas.nombre_de_roulements égal à 3
+  définition cas.nombre_de_quinzaines égal à 4
+  définition cas.nombre_total_de_salaries_concernes égal à Absent
+  définition cas.appréciation_decompte_du_repos_compensateur égal à Présent contenu ParGroupeDeRoulement
+  assertion (cas.derogation = (Etablie))
+  assertion (cas.duree_repos_hebdomadaire = (Absent))
+  assertion (cas.jours_repos_compensateur = (Présent contenu 12))
+
+#[test]
+déclaration champ d'application TestDerogationReposDominicalPrefetAveugleCompensateurSalarieGroupesInegaux:
+  cas champ d'application DerogationReposDominicalPrefet
+
+champ d'application TestDerogationReposDominicalPrefetAveugleCompensateurSalarieGroupesInegaux:
+  # Cas d'essai synthétique (Article L3132-20) : Modalité 3°, lecture par salarié : groupes de 3 et 7 salariés, soit 10 salariés concernés, sur 1 quinzaine : 10 × 1 = 10 journées.
+  définition cas.date_d_application égal à |2008-05-01|
+  définition cas.appréciation_repos_simultane_prejudiciable_au_public égal à Présent contenu vrai
+  définition cas.appréciation_fonctionnement_normal_compromis égal à Absent
+  définition cas.modalite égal à DimancheApresMidiAvecReposCompensateur
+  définition cas.nombre_de_roulements égal à 2
+  définition cas.nombre_de_quinzaines égal à 1
+  définition cas.nombre_total_de_salaries_concernes égal à Présent contenu 10
+  définition cas.appréciation_decompte_du_repos_compensateur égal à Présent contenu ParSalarie
+  assertion (cas.derogation = (Etablie))
+  assertion (cas.duree_repos_hebdomadaire = (Absent))
+  assertion (cas.jours_repos_compensateur = (Présent contenu 10))
+
+#[test]
+déclaration champ d'application TestDerogationReposDominicalPrefetAveugleCompensateurSalarieMultiplication:
+  cas champ d'application DerogationReposDominicalPrefet
+
+champ d'application TestDerogationReposDominicalPrefetAveugleCompensateurSalarieMultiplication:
+  # Cas d'essai synthétique (Article L3132-20) : Modalité 3°, lecture par salarié : 30 salariés concernés sur 4 quinzaines : 30 × 4 = 120 journées.
+  définition cas.date_d_application égal à |2008-05-01|
+  définition cas.appréciation_repos_simultane_prejudiciable_au_public égal à Présent contenu vrai
+  définition cas.appréciation_fonctionnement_normal_compromis égal à Absent
+  définition cas.modalite égal à DimancheApresMidiAvecReposCompensateur
+  définition cas.nombre_de_roulements égal à 3
+  définition cas.nombre_de_quinzaines égal à 4
+  définition cas.nombre_total_de_salaries_concernes égal à Présent contenu 30
+  définition cas.appréciation_decompte_du_repos_compensateur égal à Présent contenu ParSalarie
+  assertion (cas.derogation = (Etablie))
+  assertion (cas.duree_repos_hebdomadaire = (Absent))
+  assertion (cas.jours_repos_compensateur = (Présent contenu 120))
+
+#[test]
+déclaration champ d'application TestDerogationReposDominicalPrefetAveugleCompensateurSansChoixDeLecture:
+  cas champ d'application DerogationReposDominicalPrefet
+
+champ d'application TestDerogationReposDominicalPrefetAveugleCompensateurSansChoixDeLecture:
+  # Cas d'essai synthétique (Article L3132-20) : Modalité 3° sans choix de lecture : le texte admet deux lectures, la fiche ne tranche pas et la sortie reste absente.
+  définition cas.date_d_application égal à |2008-05-01|
+  définition cas.appréciation_repos_simultane_prejudiciable_au_public égal à Présent contenu vrai
+  définition cas.appréciation_fonctionnement_normal_compromis égal à Absent
+  définition cas.modalite égal à DimancheApresMidiAvecReposCompensateur
+  définition cas.nombre_de_roulements égal à 3
+  définition cas.nombre_de_quinzaines égal à 4
+  définition cas.nombre_total_de_salaries_concernes égal à Absent
+  définition cas.appréciation_decompte_du_repos_compensateur égal à Absent
+  assertion (cas.derogation = (Etablie))
+  assertion (cas.duree_repos_hebdomadaire = (Absent))
+  assertion (cas.jours_repos_compensateur = (Absent))
+
+#[test]
+déclaration champ d'application TestDerogationReposDominicalPrefetAveugleCompensateurSalarieSansTotal:
+  cas champ d'application DerogationReposDominicalPrefet
+
+champ d'application TestDerogationReposDominicalPrefetAveugleCompensateurSalarieSansTotal:
+  # Cas d'essai synthétique (Article L3132-20) : Lecture par salarié sans nombre total de salariés concernés : la fiche n'invente pas d'effectif, la sortie reste absente.
+  définition cas.date_d_application égal à |2008-05-01|
+  définition cas.appréciation_repos_simultane_prejudiciable_au_public égal à Présent contenu vrai
+  définition cas.appréciation_fonctionnement_normal_compromis égal à Absent
+  définition cas.modalite égal à DimancheApresMidiAvecReposCompensateur
+  définition cas.nombre_de_roulements égal à 3
+  définition cas.nombre_de_quinzaines égal à 4
+  définition cas.nombre_total_de_salaries_concernes égal à Absent
+  définition cas.appréciation_decompte_du_repos_compensateur égal à Présent contenu ParSalarie
+  assertion (cas.derogation = (Etablie))
+  assertion (cas.duree_repos_hebdomadaire = (Absent))
+  assertion (cas.jours_repos_compensateur = (Absent))
+
+```
