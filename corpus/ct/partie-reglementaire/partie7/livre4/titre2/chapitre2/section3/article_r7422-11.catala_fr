@@ -1,0 +1,356 @@
+#### Article R7422-11|LEGIARTI000018520967
+
+Pour l'application des majorations mentionnées à l'article R. 7422-10, les jours de la semaine autres que les dimanches et les jours de fêtes légales sont considérés comme jours ouvrables. Dans le cas d'exécution d'heures supplémentaires, le pourcentage correspondant aux frais d'atelier porte sur le tarif normal, à l'exclusion de la majoration appliquée au titre des heures supplémentaires.
+
+Interface `TravailDomicileR7422_11@v1`. Version applicable à compter du 2008-05-01, sans date de fin connue.
+
+```catala
+déclaration énumération ÉtatAssietteFraisR7422_11:
+  -- AssietteR7422_11FixéeAuTarifNormal
+  -- AssietteR7422_11NonFixéeSansHeuresSupplémentaires
+  -- AssietteR7422_11Inconnue
+
+déclaration champ d'application TravailDomicileR7422_11:
+  entrée date_d_application contenu date
+  entrée dimanche contenu optionnel de booléen
+  entrée fête_légale contenu optionnel de booléen
+  entrée heures_supplémentaires_exécutées contenu optionnel de booléen
+  entrée tarif_normal contenu optionnel de argent
+  résultat jour_ouvrable contenu optionnel de booléen
+  résultat assiette_des_frais_d_atelier contenu optionnel de argent
+  résultat état_de_l_assiette_des_frais_d_atelier contenu ÉtatAssietteFraisR7422_11
+
+champ d'application TravailDomicileR7422_11:
+  # Article R7422-11, LEGIARTI000018520967 : début de validité de la version.
+  assertion date_d_application >= |2008-05-01|
+
+  # Article R7422-11, A1 : Pour les majorations de R. 7422-10, les jours autres que les dimanches et les jours de fêtes légales sont jours ouvrables.
+  définition jour_ouvrable égal à
+    selon dimanche sous forme
+    -- Présent contenu est_dimanche :
+      (si est_dimanche alors Présent contenu faux
+       sinon
+         (selon fête_légale sous forme
+          -- Présent contenu est_fête : Présent contenu (non est_fête)
+          -- Absent : Absent))
+    -- Absent :
+      (selon fête_légale sous forme
+       -- Présent contenu est_fête :
+         (si est_fête alors Présent contenu faux sinon Absent)
+       -- Absent : Absent)
+
+  # Article R7422-11, A2 : En cas d'heures supplémentaires, le pourcentage des frais d'atelier porte sur le tarif normal, à l'exclusion de la majoration pour heures supplémentaires.
+  définition assiette_des_frais_d_atelier égal à
+    selon heures_supplémentaires_exécutées sous forme
+    -- Présent contenu exécutées :
+      (si exécutées alors tarif_normal sinon Absent)
+    -- Absent : Absent
+
+  # Article R7422-11, A2 : Sans heures supplémentaires, la phrase ne fixe aucune assiette ; exécution ou tarif inconnu laisse l'assiette inconnue.
+  définition état_de_l_assiette_des_frais_d_atelier égal à
+    selon heures_supplémentaires_exécutées sous forme
+    -- Présent contenu exécutées :
+      # Article R7422-11, A2 : Sans heures supplémentaires, la phrase ne fixe aucune assiette ; exécution ou tarif inconnu laisse l'assiette inconnue.
+      (si non exécutées alors AssietteR7422_11NonFixéeSansHeuresSupplémentaires
+       sinon
+         (selon tarif_normal sous forme
+          # Article R7422-11, A2 : Sans heures supplémentaires, la phrase ne fixe aucune assiette ; exécution ou tarif inconnu laisse l'assiette inconnue.
+          -- Présent contenu tarif : AssietteR7422_11FixéeAuTarifNormal
+          -- Absent : AssietteR7422_11Inconnue))
+    -- Absent : AssietteR7422_11Inconnue
+```
+
+```catala
+#[test]
+déclaration champ d'application TestTravailDomicileR7422_11JourOrdinaireHeuresSupTarifReçu:
+  cas champ d'application TravailDomicileR7422_11
+
+champ d'application TestTravailDomicileR7422_11JourOrdinaireHeuresSupTarifReçu:
+  # Cas d'essai synthétique (Article R7422-11) : Ni dimanche ni fête légale : ouvrable. Heures supplémentaires : assiette égale au tarif normal reçu.
+  définition cas.date_d_application égal à |2008-05-01|
+  définition cas.dimanche égal à Présent contenu faux
+  définition cas.fête_légale égal à Présent contenu faux
+  définition cas.heures_supplémentaires_exécutées égal à Présent contenu vrai
+  définition cas.tarif_normal égal à Présent contenu 100 €
+  assertion (cas.jour_ouvrable = (Présent contenu vrai))
+  assertion (cas.assiette_des_frais_d_atelier = (Présent contenu 100 €))
+  assertion (cas.état_de_l_assiette_des_frais_d_atelier = (AssietteR7422_11FixéeAuTarifNormal))
+
+#[test]
+déclaration champ d'application TestTravailDomicileR7422_11Dimanche:
+  cas champ d'application TravailDomicileR7422_11
+
+champ d'application TestTravailDomicileR7422_11Dimanche:
+  # Cas d'essai synthétique (Article R7422-11) : Le dimanche est exclu des jours ouvrables.
+  définition cas.date_d_application égal à |2008-05-01|
+  définition cas.dimanche égal à Présent contenu vrai
+  définition cas.fête_légale égal à Présent contenu faux
+  définition cas.heures_supplémentaires_exécutées égal à Présent contenu faux
+  définition cas.tarif_normal égal à Présent contenu 100 €
+  assertion (cas.jour_ouvrable = (Présent contenu faux))
+  assertion (cas.assiette_des_frais_d_atelier = (Absent))
+  assertion (cas.état_de_l_assiette_des_frais_d_atelier = (AssietteR7422_11NonFixéeSansHeuresSupplémentaires))
+
+#[test]
+déclaration champ d'application TestTravailDomicileR7422_11FêteLégale:
+  cas champ d'application TravailDomicileR7422_11
+
+champ d'application TestTravailDomicileR7422_11FêteLégale:
+  # Cas d'essai synthétique (Article R7422-11) : Un jour de fête légale est exclu des jours ouvrables.
+  définition cas.date_d_application égal à |2008-05-01|
+  définition cas.dimanche égal à Présent contenu faux
+  définition cas.fête_légale égal à Présent contenu vrai
+  définition cas.heures_supplémentaires_exécutées égal à Présent contenu faux
+  définition cas.tarif_normal égal à Absent
+  assertion (cas.jour_ouvrable = (Présent contenu faux))
+  assertion (cas.assiette_des_frais_d_atelier = (Absent))
+  assertion (cas.état_de_l_assiette_des_frais_d_atelier = (AssietteR7422_11NonFixéeSansHeuresSupplémentaires))
+
+#[test]
+déclaration champ d'application TestTravailDomicileR7422_11DimancheFêteInconnue:
+  cas champ d'application TravailDomicileR7422_11
+
+champ d'application TestTravailDomicileR7422_11DimancheFêteInconnue:
+  # Cas d'essai synthétique (Article R7422-11) : Exclusion connue du dimanche malgré la fête inconnue : non ouvrable.
+  définition cas.date_d_application égal à |2008-05-01|
+  définition cas.dimanche égal à Présent contenu vrai
+  définition cas.fête_légale égal à Absent
+  définition cas.heures_supplémentaires_exécutées égal à Présent contenu vrai
+  définition cas.tarif_normal égal à Présent contenu 100 €
+  assertion (cas.jour_ouvrable = (Présent contenu faux))
+  assertion (cas.assiette_des_frais_d_atelier = (Présent contenu 100 €))
+  assertion (cas.état_de_l_assiette_des_frais_d_atelier = (AssietteR7422_11FixéeAuTarifNormal))
+
+#[test]
+déclaration champ d'application TestTravailDomicileR7422_11FêteLégaleDimancheInconnu:
+  cas champ d'application TravailDomicileR7422_11
+
+champ d'application TestTravailDomicileR7422_11FêteLégaleDimancheInconnu:
+  # Cas d'essai synthétique (Article R7422-11) : Exclusion connue de la fête légale malgré le dimanche inconnu : non ouvrable.
+  définition cas.date_d_application égal à |2008-05-01|
+  définition cas.dimanche égal à Absent
+  définition cas.fête_légale égal à Présent contenu vrai
+  définition cas.heures_supplémentaires_exécutées égal à Présent contenu vrai
+  définition cas.tarif_normal égal à Absent
+  assertion (cas.jour_ouvrable = (Présent contenu faux))
+  assertion (cas.assiette_des_frais_d_atelier = (Absent))
+  assertion (cas.état_de_l_assiette_des_frais_d_atelier = (AssietteR7422_11Inconnue))
+
+#[test]
+déclaration champ d'application TestTravailDomicileR7422_11DimancheInconnuFêteExclue:
+  cas champ d'application TravailDomicileR7422_11
+
+champ d'application TestTravailDomicileR7422_11DimancheInconnuFêteExclue:
+  # Cas d'essai synthétique (Article R7422-11) : Aucune exclusion connue et un fait manquant : jour ouvrable inconnu, jamais non.
+  définition cas.date_d_application égal à |2008-05-01|
+  définition cas.dimanche égal à Absent
+  définition cas.fête_légale égal à Présent contenu faux
+  définition cas.heures_supplémentaires_exécutées égal à Présent contenu vrai
+  définition cas.tarif_normal égal à Présent contenu 100 €
+  assertion (cas.jour_ouvrable = (Absent))
+  assertion (cas.assiette_des_frais_d_atelier = (Présent contenu 100 €))
+  assertion (cas.état_de_l_assiette_des_frais_d_atelier = (AssietteR7422_11FixéeAuTarifNormal))
+
+#[test]
+déclaration champ d'application TestTravailDomicileR7422_11DeuxFaitsDeCalendrierInconnus:
+  cas champ d'application TravailDomicileR7422_11
+
+champ d'application TestTravailDomicileR7422_11DeuxFaitsDeCalendrierInconnus:
+  # Cas d'essai synthétique (Article R7422-11) : Dimanche et fête inconnus : caractère ouvrable inconnu.
+  définition cas.date_d_application égal à |2008-05-01|
+  définition cas.dimanche égal à Absent
+  définition cas.fête_légale égal à Absent
+  définition cas.heures_supplémentaires_exécutées égal à Absent
+  définition cas.tarif_normal égal à Présent contenu 100 €
+  assertion (cas.jour_ouvrable = (Absent))
+  assertion (cas.assiette_des_frais_d_atelier = (Absent))
+  assertion (cas.état_de_l_assiette_des_frais_d_atelier = (AssietteR7422_11Inconnue))
+
+#[test]
+déclaration champ d'application TestTravailDomicileR7422_11HeuresSupSansTarif:
+  cas champ d'application TravailDomicileR7422_11
+
+champ d'application TestTravailDomicileR7422_11HeuresSupSansTarif:
+  # Cas d'essai synthétique (Article R7422-11) : Exécution certaine mais tarif normal non reçu : assiette inconnue.
+  définition cas.date_d_application égal à |2008-05-01|
+  définition cas.dimanche égal à Présent contenu faux
+  définition cas.fête_légale égal à Présent contenu faux
+  définition cas.heures_supplémentaires_exécutées égal à Présent contenu vrai
+  définition cas.tarif_normal égal à Absent
+  assertion (cas.jour_ouvrable = (Présent contenu vrai))
+  assertion (cas.assiette_des_frais_d_atelier = (Absent))
+  assertion (cas.état_de_l_assiette_des_frais_d_atelier = (AssietteR7422_11Inconnue))
+
+#[test]
+déclaration champ d'application TestTravailDomicileR7422_11PasDHeuresSupSansTarif:
+  cas champ d'application TravailDomicileR7422_11
+
+champ d'application TestTravailDomicileR7422_11PasDHeuresSupSansTarif:
+  # Cas d'essai synthétique (Article R7422-11) : Sans heures supplémentaires, aucune assiette n'est fixée, même sans tarif.
+  définition cas.date_d_application égal à |2008-05-01|
+  définition cas.dimanche égal à Présent contenu faux
+  définition cas.fête_légale égal à Présent contenu faux
+  définition cas.heures_supplémentaires_exécutées égal à Présent contenu faux
+  définition cas.tarif_normal égal à Absent
+  assertion (cas.jour_ouvrable = (Présent contenu vrai))
+  assertion (cas.assiette_des_frais_d_atelier = (Absent))
+  assertion (cas.état_de_l_assiette_des_frais_d_atelier = (AssietteR7422_11NonFixéeSansHeuresSupplémentaires))
+
+#[test]
+déclaration champ d'application TestTravailDomicileR7422_11ExécutionInconnueTarifReçu:
+  cas champ d'application TravailDomicileR7422_11
+
+champ d'application TestTravailDomicileR7422_11ExécutionInconnueTarifReçu:
+  # Cas d'essai synthétique (Article R7422-11) : Exécution inconnue : assiette inconnue malgré le tarif reçu.
+  définition cas.date_d_application égal à |2008-05-01|
+  définition cas.dimanche égal à Présent contenu faux
+  définition cas.fête_légale égal à Présent contenu faux
+  définition cas.heures_supplémentaires_exécutées égal à Absent
+  définition cas.tarif_normal égal à Présent contenu 100 €
+  assertion (cas.jour_ouvrable = (Présent contenu vrai))
+  assertion (cas.assiette_des_frais_d_atelier = (Absent))
+  assertion (cas.état_de_l_assiette_des_frais_d_atelier = (AssietteR7422_11Inconnue))
+
+```
+
+Les tests suivants viennent d'un second agent, qui n'avait que le texte et l'interface.
+
+```catala
+#[test]
+déclaration champ d'application TestTravailDomicileR7422_11AveugleJourOrdinaireHeuresSupAbsentes:
+  cas champ d'application TravailDomicileR7422_11
+
+champ d'application TestTravailDomicileR7422_11AveugleJourOrdinaireHeuresSupAbsentes:
+  # Cas d'essai synthétique (Article R7422-11) : Ni dimanche ni fête légale connus : le jour est ouvrable. Aucune heure sup : la seconde phrase ne fixe rien.
+  définition cas.date_d_application égal à |2008-05-01|
+  définition cas.dimanche égal à Présent contenu faux
+  définition cas.fête_légale égal à Présent contenu faux
+  définition cas.heures_supplémentaires_exécutées égal à Présent contenu faux
+  définition cas.tarif_normal égal à Absent
+  assertion (cas.jour_ouvrable = (Présent contenu vrai))
+  assertion (cas.assiette_des_frais_d_atelier = (Absent))
+  assertion (cas.état_de_l_assiette_des_frais_d_atelier = (AssietteR7422_11NonFixéeSansHeuresSupplémentaires))
+
+#[test]
+déclaration champ d'application TestTravailDomicileR7422_11AveugleDimancheFêteInconnue:
+  cas champ d'application TravailDomicileR7422_11
+
+champ d'application TestTravailDomicileR7422_11AveugleDimancheFêteInconnue:
+  # Cas d'essai synthétique (Article R7422-11) : Un dimanche est exclu ; une exclusion connue l'emporte sur un fait inconnu.
+  définition cas.date_d_application égal à |2008-05-01|
+  définition cas.dimanche égal à Présent contenu vrai
+  définition cas.fête_légale égal à Absent
+  définition cas.heures_supplémentaires_exécutées égal à Absent
+  définition cas.tarif_normal égal à Absent
+  assertion (cas.jour_ouvrable = (Présent contenu faux))
+
+#[test]
+déclaration champ d'application TestTravailDomicileR7422_11AveugleFêteLégaleDimancheInconnu:
+  cas champ d'application TravailDomicileR7422_11
+
+champ d'application TestTravailDomicileR7422_11AveugleFêteLégaleDimancheInconnu:
+  # Cas d'essai synthétique (Article R7422-11) : Une fête légale est exclue même si le dimanche est inconnu.
+  définition cas.date_d_application égal à |2008-05-01|
+  définition cas.dimanche égal à Absent
+  définition cas.fête_légale égal à Présent contenu vrai
+  définition cas.heures_supplémentaires_exécutées égal à Absent
+  définition cas.tarif_normal égal à Absent
+  assertion (cas.jour_ouvrable = (Présent contenu faux))
+
+#[test]
+déclaration champ d'application TestTravailDomicileR7422_11AveugleDimancheEtFêteInconnus:
+  cas champ d'application TravailDomicileR7422_11
+
+champ d'application TestTravailDomicileR7422_11AveugleDimancheEtFêteInconnus:
+  # Cas d'essai synthétique (Article R7422-11) : Aucune exclusion connue et deux faits manquants : le caractère du jour est inconnu, pas non ouvrable.
+  définition cas.date_d_application égal à |2008-05-01|
+  définition cas.dimanche égal à Absent
+  définition cas.fête_légale égal à Absent
+  définition cas.heures_supplémentaires_exécutées égal à Absent
+  définition cas.tarif_normal égal à Absent
+  assertion (cas.jour_ouvrable = (Absent))
+
+#[test]
+déclaration champ d'application TestTravailDomicileR7422_11AveugleUnSeulFaitConnuNonExclu:
+  cas champ d'application TravailDomicileR7422_11
+
+champ d'application TestTravailDomicileR7422_11AveugleUnSeulFaitConnuNonExclu:
+  # Cas d'essai synthétique (Article R7422-11) : Dimanche faux mais fête inconnue : le jour ne peut pas être établi comme ouvrable.
+  définition cas.date_d_application égal à |2008-05-01|
+  définition cas.dimanche égal à Présent contenu faux
+  définition cas.fête_légale égal à Absent
+  définition cas.heures_supplémentaires_exécutées égal à Absent
+  définition cas.tarif_normal égal à Absent
+  assertion (cas.jour_ouvrable = (Absent))
+
+#[test]
+déclaration champ d'application TestTravailDomicileR7422_11AveugleHeuresSupAvecTarifNormal:
+  cas champ d'application TravailDomicileR7422_11
+
+champ d'application TestTravailDomicileR7422_11AveugleHeuresSupAvecTarifNormal:
+  # Cas d'essai synthétique (Article R7422-11) : Heures sup exécutées et tarif reçu : l'assiette est le tarif normal, sans soustraction.
+  définition cas.date_d_application égal à |2008-05-01|
+  définition cas.dimanche égal à Absent
+  définition cas.fête_légale égal à Absent
+  définition cas.heures_supplémentaires_exécutées égal à Présent contenu vrai
+  définition cas.tarif_normal égal à Présent contenu 1 200 €
+  assertion (cas.assiette_des_frais_d_atelier = (Présent contenu 1 200 €))
+  assertion (cas.état_de_l_assiette_des_frais_d_atelier = (AssietteR7422_11FixéeAuTarifNormal))
+
+#[test]
+déclaration champ d'application TestTravailDomicileR7422_11AveugleHeuresSupSansTarifNormal:
+  cas champ d'application TravailDomicileR7422_11
+
+champ d'application TestTravailDomicileR7422_11AveugleHeuresSupSansTarifNormal:
+  # Cas d'essai synthétique (Article R7422-11) : Heures sup exécutées mais tarif non reçu : l'assiette est inconnue.
+  définition cas.date_d_application égal à |2008-05-01|
+  définition cas.dimanche égal à Absent
+  définition cas.fête_légale égal à Absent
+  définition cas.heures_supplémentaires_exécutées égal à Présent contenu vrai
+  définition cas.tarif_normal égal à Absent
+  assertion (cas.assiette_des_frais_d_atelier = (Absent))
+  assertion (cas.état_de_l_assiette_des_frais_d_atelier = (AssietteR7422_11Inconnue))
+
+#[test]
+déclaration champ d'application TestTravailDomicileR7422_11AveugleExécutionInconnueTarifReçu:
+  cas champ d'application TravailDomicileR7422_11
+
+champ d'application TestTravailDomicileR7422_11AveugleExécutionInconnueTarifReçu:
+  # Cas d'essai synthétique (Article R7422-11) : Sans savoir si des heures sup ont été exécutées, l'assiette reste inconnue malgré le tarif.
+  définition cas.date_d_application égal à |2008-05-01|
+  définition cas.dimanche égal à Absent
+  définition cas.fête_légale égal à Absent
+  définition cas.heures_supplémentaires_exécutées égal à Absent
+  définition cas.tarif_normal égal à Présent contenu 1 200 €
+  assertion (cas.assiette_des_frais_d_atelier = (Absent))
+  assertion (cas.état_de_l_assiette_des_frais_d_atelier = (AssietteR7422_11Inconnue))
+
+#[test]
+déclaration champ d'application TestTravailDomicileR7422_11AveuglePasDHeuresSupTarifAbsent:
+  cas champ d'application TravailDomicileR7422_11
+
+champ d'application TestTravailDomicileR7422_11AveuglePasDHeuresSupTarifAbsent:
+  # Cas d'essai synthétique (Article R7422-11) : Sans heures sup, la seconde phrase ne s'applique pas, même si le tarif est absent.
+  définition cas.date_d_application égal à |2008-05-01|
+  définition cas.dimanche égal à Absent
+  définition cas.fête_légale égal à Absent
+  définition cas.heures_supplémentaires_exécutées égal à Présent contenu faux
+  définition cas.tarif_normal égal à Absent
+  assertion (cas.assiette_des_frais_d_atelier = (Absent))
+  assertion (cas.état_de_l_assiette_des_frais_d_atelier = (AssietteR7422_11NonFixéeSansHeuresSupplémentaires))
+
+#[test]
+déclaration champ d'application TestTravailDomicileR7422_11AveuglePasDHeuresSupTarifReçu:
+  cas champ d'application TravailDomicileR7422_11
+
+champ d'application TestTravailDomicileR7422_11AveuglePasDHeuresSupTarifReçu:
+  # Cas d'essai synthétique (Article R7422-11) : Sans heures sup, le tarif reçu ne crée aucune assiette : la phrase ne s'applique pas.
+  définition cas.date_d_application égal à |2008-05-01|
+  définition cas.dimanche égal à Absent
+  définition cas.fête_légale égal à Absent
+  définition cas.heures_supplémentaires_exécutées égal à Présent contenu faux
+  définition cas.tarif_normal égal à Présent contenu 1 200 €
+  assertion (cas.assiette_des_frais_d_atelier = (Absent))
+  assertion (cas.état_de_l_assiette_des_frais_d_atelier = (AssietteR7422_11NonFixéeSansHeuresSupplémentaires))
+
+```
