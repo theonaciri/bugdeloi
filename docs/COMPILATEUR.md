@@ -17,9 +17,9 @@ L'unité de travail est la **règle**, pas l'article. Une règle douteuse ne blo
 
 Une proposition a trois listes ([contrat.ts](../packages/compilateur/src/contrat.ts)). Tout champ inconnu est refusé.
 
-| Élément   | Contenu                                                                                                                                   |
-| --------- | ----------------------------------------------------------------------------------------------------------------------------------------- |
-| `segment` | Passage du découpage officiel et sa lecture : `regle`, `sans_effet`, `ambigu`, `non_formalisable`, avec le motif                          |
+| Élément   | Contenu                                                                                                                                    |
+| --------- | ------------------------------------------------------------------------------------------------------------------------------------------ |
+| `segment` | Passage du découpage officiel et sa lecture : `regle`, `sans_effet`, `ambigu`, `non_formalisable`, avec le motif                           |
 | `fait`    | Donnée fournie par l'appelant : citation exacte, nature (`oui_non`, `montant`, `taux`, `nombre` et son unité, `date`), appréciation ou non |
 | `regle`   | Genre, effet cité, destinataire cité, condition, exceptions citées, calcul et sa borne, incertitudes                                       |
 
@@ -34,15 +34,15 @@ posent souvent une), le texte est **ambigu** (deux lectures écrites, règle jam
 
 ## États d'une règle
 
-| État         | Sens                                                                                           | Sortie                                |
-| ------------ | ---------------------------------------------------------------------------------------------- | ------------------------------------- |
-| `refusee`    | Un contrôle sans modèle échoue                                                                 | reprise, deux fois au plus            |
-| `ambigue`    | Deux lectures du texte changent la réponse                                                     | décision d'interprétation, hors chaîne |
-| `contestee`  | Un essai indépendant, ou une autre règle, la contredit                                         | reprise, puis arbitrage               |
-| `dependance` | Un renvoi ne mène à aucune version lue de LEGI, ou une note de LEGI n'est pas lue               | source ajoutée                        |
-| `a_eprouver` | Rien ne la contredit, mais un de ses éléments n'est mis en jeu par aucun essai indépendant       | complément d'essais, une fois         |
-| `admise`     | Tous les critères ci-dessous                                                                   | lot publié                            |
-| `perimee`    | Sa source, un renvoi ou un contrôle a changé                                                   | nouvelle proposition                  |
+| État         | Sens                                                                                       | Sortie                                 |
+| ------------ | ------------------------------------------------------------------------------------------ | -------------------------------------- |
+| `refusee`    | Un contrôle sans modèle échoue                                                             | reprise, deux fois au plus             |
+| `ambigue`    | Deux lectures du texte changent la réponse                                                 | décision d'interprétation, hors chaîne |
+| `contestee`  | Un essai indépendant, ou une autre règle, la contredit                                     | reprise, puis arbitrage                |
+| `dependance` | Un renvoi ne mène à aucune version lue de LEGI, ou une note de LEGI n'est pas lue          | source ajoutée                         |
+| `a_eprouver` | Rien ne la contredit, mais un de ses éléments n'est mis en jeu par aucun essai indépendant | complément d'essais, une fois          |
+| `admise`     | Tous les critères ci-dessous                                                               | lot publié                             |
+| `perimee`    | Sa source, un renvoi ou un contrôle a changé                                               | nouvelle proposition                   |
 
 Le travail passe par une seule file persistante (`proposer`, `eprouver`, `verifier`, `reparer`). La clé d'un travail est l'empreinte
 de son entrée : le demander deux fois ne le crée qu'une fois. Trop de vérifications en attente ferment les nouvelles propositions.
