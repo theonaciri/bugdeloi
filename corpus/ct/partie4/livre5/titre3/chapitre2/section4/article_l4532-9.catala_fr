@@ -1,0 +1,617 @@
+#### Article L4532-9|LEGIARTI000006903271
+
+Sur les chantiers soumis à l'obligation d'établir un plan général de coordination, chaque entreprise, y compris les entreprises sous-traitantes, appelée à intervenir à un moment quelconque des travaux, établit, avant le début des travaux, un plan particulier de sécurité et de protection de la santé. Ce plan est communiqué au coordonnateur. Toute entreprise appelée à exécuter seule des travaux dont la durée et le volume prévus excèdent certains seuils établit également ce plan. Elle le communique au maître d'ouvrage.
+
+Interface `PpspsL4532_9@v1`. Version applicable à compter du 2008-05-01, sans date de fin connue.
+
+```catala
+déclaration énumération PpspsL4532_9PortéeDuChamp:
+  -- ConditionsCumulatives
+  -- CasAutonome
+
+déclaration énumération PpspsL4532_9Obligation:
+  -- Requis
+  -- NonRequis
+  -- ÀQualifier
+
+déclaration énumération PpspsL4532_9ÉtablissementDuPlan:
+  -- PlanNonÉtabli
+  -- PlanÉtabli contenu date
+  -- ÉtablissementInconnu
+
+déclaration énumération PpspsL4532_9DébutDesTravaux:
+  -- DébutConnu contenu date
+  -- DébutInconnu
+
+déclaration champ d'application PpspsL4532_9:
+  entrée date_d_application contenu date
+  entrée chantier_soumis_au_plan_général_de_coordination contenu booléen
+  entrée entreprise_appelée_à_intervenir_à_un_moment_quelconque_des_travaux contenu booléen
+  entrée entreprise_appelée_à_exécuter_seule_des_travaux contenu booléen
+  entrée durée_prévue_excède_le_seuil contenu booléen
+  entrée volume_prévu_excède_le_seuil contenu booléen
+  entrée appréciation_portée_des_deux_dernières_phrases contenu optionnel de PpspsL4532_9PortéeDuChamp
+  entrée établissement_du_plan contenu PpspsL4532_9ÉtablissementDuPlan
+  entrée début_des_travaux contenu PpspsL4532_9DébutDesTravaux
+  résultat obligation_de_plan contenu PpspsL4532_9Obligation
+  résultat communication_au_coordonnateur_requise contenu booléen
+  résultat communication_au_maître_d_ouvrage contenu PpspsL4532_9Obligation
+  résultat plan_établi_avant_le_début_des_travaux contenu optionnel de booléen
+  interne cas_intervenante contenu booléen
+  interne cas_seule_seuils contenu booléen
+  interne requis_conditions_cumulatives contenu booléen
+  interne requis_cas_autonome contenu booléen
+  interne maître_conditions_cumulatives contenu booléen
+
+champ d'application PpspsL4532_9:
+  # Article L4532-9, LEGIARTI000006903271 : début de validité de la version.
+  assertion date_d_application >= |2008-05-01|
+
+  # Article L4532-9, A1.1 : Première phrase : chantier soumis au plan général et entreprise appelée à intervenir, sous-traitante comprise.
+  définition cas_intervenante égal à chantier_soumis_au_plan_général_de_coordination et entreprise_appelée_à_intervenir_à_un_moment_quelconque_des_travaux
+
+  # Article L4532-9, A2.1 : Troisième phrase : entreprise seule et durée et volume excédant tous deux les seuils.
+  définition cas_seule_seuils égal à entreprise_appelée_à_exécuter_seule_des_travaux et durée_prévue_excède_le_seuil et volume_prévu_excède_le_seuil
+
+  # Article L4532-9, A1.1, A2.1 : Lecture cumulative : la condition du plan général gouverne aussi le cas de l'entreprise seule.
+  définition requis_conditions_cumulatives égal à cas_intervenante ou (chantier_soumis_au_plan_général_de_coordination et cas_seule_seuils)
+
+  # Article L4532-9, A1.1, A2.1 : Lecture autonome : le cas de l'entreprise seule vaut sans plan général.
+  définition requis_cas_autonome égal à cas_intervenante ou cas_seule_seuils
+
+  # Article L4532-9, A2.2 : Communication au maître d'ouvrage en lecture cumulative : seulement sur chantier coordonné.
+  définition maître_conditions_cumulatives égal à chantier_soumis_au_plan_général_de_coordination et cas_seule_seuils
+
+  # Article L4532-9, A1.1, A2.1 : Obligation de plan selon la lecture reçue ; sans choix, requis si les deux lectures l'exigent, non requis si aucune, à qualifier si elles divergent.
+  définition obligation_de_plan égal à
+    selon appréciation_portée_des_deux_dernières_phrases sous forme
+    -- Présent contenu lecture_portée :
+      (selon lecture_portée sous forme
+       -- ConditionsCumulatives : (si requis_conditions_cumulatives alors Requis sinon NonRequis)
+       -- CasAutonome : (si requis_cas_autonome alors Requis sinon NonRequis))
+    -- Absent :
+      (si requis_conditions_cumulatives et requis_cas_autonome alors Requis sinon si non requis_conditions_cumulatives et non requis_cas_autonome alors NonRequis sinon ÀQualifier)
+
+  # Article L4532-9, A1.2 : Le plan de la première phrase est communiqué au coordonnateur, dans les deux lectures.
+  définition communication_au_coordonnateur_requise égal à cas_intervenante
+
+  # Article L4532-9, A2.2 : Communication au maître d'ouvrage selon la même lecture de portée.
+  définition communication_au_maître_d_ouvrage égal à
+    selon appréciation_portée_des_deux_dernières_phrases sous forme
+    -- Présent contenu lecture_portée :
+      (selon lecture_portée sous forme
+       -- ConditionsCumulatives : (si maître_conditions_cumulatives alors Requis sinon NonRequis)
+       -- CasAutonome : (si cas_seule_seuils alors Requis sinon NonRequis))
+    -- Absent :
+      (si maître_conditions_cumulatives et cas_seule_seuils alors Requis sinon si non maître_conditions_cumulatives et non cas_seule_seuils alors NonRequis sinon ÀQualifier)
+
+  # Article L4532-9, A1.1 : Plan établi avant le début des travaux, strictement ; non établi vaut faux, dates inconnues valent absent.
+  définition plan_établi_avant_le_début_des_travaux égal à
+    selon établissement_du_plan sous forme
+    -- PlanNonÉtabli : Présent contenu faux
+    -- ÉtablissementInconnu : Absent
+    -- PlanÉtabli contenu date_du_plan :
+      (selon début_des_travaux sous forme
+       -- DébutConnu contenu date_de_début : Présent contenu (date_du_plan < date_de_début)
+       -- DébutInconnu : Absent)
+```
+
+```catala
+#[test]
+déclaration champ d'application TestPpspsL4532_9IntervenanteChantierCoordonné:
+  cas champ d'application PpspsL4532_9
+
+champ d'application TestPpspsL4532_9IntervenanteChantierCoordonné:
+  # Cas d'essai synthétique (Article L4532-9) : Chantier soumis, entreprise intervenante : plan requis, communiqué au coordonnateur, établi avant le début.
+  définition cas.date_d_application égal à |2008-05-01|
+  définition cas.chantier_soumis_au_plan_général_de_coordination égal à vrai
+  définition cas.entreprise_appelée_à_intervenir_à_un_moment_quelconque_des_travaux égal à vrai
+  définition cas.entreprise_appelée_à_exécuter_seule_des_travaux égal à faux
+  définition cas.durée_prévue_excède_le_seuil égal à faux
+  définition cas.volume_prévu_excède_le_seuil égal à faux
+  définition cas.appréciation_portée_des_deux_dernières_phrases égal à Absent
+  définition cas.établissement_du_plan égal à PlanÉtabli contenu |2026-03-01|
+  définition cas.début_des_travaux égal à DébutConnu contenu |2026-03-10|
+  assertion (cas.obligation_de_plan = (Requis))
+  assertion (cas.communication_au_maître_d_ouvrage = (NonRequis))
+  assertion (cas.communication_au_coordonnateur_requise = (vrai))
+  assertion (cas.plan_établi_avant_le_début_des_travaux = (Présent contenu vrai))
+
+#[test]
+déclaration champ d'application TestPpspsL4532_9SeuleSeuilsSansLecture:
+  cas champ d'application PpspsL4532_9
+
+champ d'application TestPpspsL4532_9SeuleSeuilsSansLecture:
+  # Cas d'essai synthétique (Article L4532-9) : Entreprise seule au-dessus des seuils, chantier non coordonné, lecture non choisie : à qualifier.
+  définition cas.date_d_application égal à |2008-05-01|
+  définition cas.chantier_soumis_au_plan_général_de_coordination égal à faux
+  définition cas.entreprise_appelée_à_intervenir_à_un_moment_quelconque_des_travaux égal à faux
+  définition cas.entreprise_appelée_à_exécuter_seule_des_travaux égal à vrai
+  définition cas.durée_prévue_excède_le_seuil égal à vrai
+  définition cas.volume_prévu_excède_le_seuil égal à vrai
+  définition cas.appréciation_portée_des_deux_dernières_phrases égal à Absent
+  définition cas.établissement_du_plan égal à PlanÉtabli contenu |2026-03-01|
+  définition cas.début_des_travaux égal à DébutConnu contenu |2026-03-10|
+  assertion (cas.obligation_de_plan = (ÀQualifier))
+  assertion (cas.communication_au_maître_d_ouvrage = (ÀQualifier))
+  assertion (cas.communication_au_coordonnateur_requise = (faux))
+  assertion (cas.plan_établi_avant_le_début_des_travaux = (Présent contenu vrai))
+
+#[test]
+déclaration champ d'application TestPpspsL4532_9SeuleSeuilsLectureCumulative:
+  cas champ d'application PpspsL4532_9
+
+champ d'application TestPpspsL4532_9SeuleSeuilsLectureCumulative:
+  # Cas d'essai synthétique (Article L4532-9) : Lecture cumulative : non requis sans plan général.
+  définition cas.date_d_application égal à |2008-05-01|
+  définition cas.chantier_soumis_au_plan_général_de_coordination égal à faux
+  définition cas.entreprise_appelée_à_intervenir_à_un_moment_quelconque_des_travaux égal à faux
+  définition cas.entreprise_appelée_à_exécuter_seule_des_travaux égal à vrai
+  définition cas.durée_prévue_excède_le_seuil égal à vrai
+  définition cas.volume_prévu_excède_le_seuil égal à vrai
+  définition cas.appréciation_portée_des_deux_dernières_phrases égal à Présent contenu ConditionsCumulatives
+  définition cas.établissement_du_plan égal à PlanÉtabli contenu |2026-03-01|
+  définition cas.début_des_travaux égal à DébutConnu contenu |2026-03-10|
+  assertion (cas.obligation_de_plan = (NonRequis))
+  assertion (cas.communication_au_maître_d_ouvrage = (NonRequis))
+  assertion (cas.communication_au_coordonnateur_requise = (faux))
+  assertion (cas.plan_établi_avant_le_début_des_travaux = (Présent contenu vrai))
+
+#[test]
+déclaration champ d'application TestPpspsL4532_9SeuleSeuilsLectureAutonome:
+  cas champ d'application PpspsL4532_9
+
+champ d'application TestPpspsL4532_9SeuleSeuilsLectureAutonome:
+  # Cas d'essai synthétique (Article L4532-9) : Lecture autonome : requis, communiqué au maître d'ouvrage.
+  définition cas.date_d_application égal à |2008-05-01|
+  définition cas.chantier_soumis_au_plan_général_de_coordination égal à faux
+  définition cas.entreprise_appelée_à_intervenir_à_un_moment_quelconque_des_travaux égal à faux
+  définition cas.entreprise_appelée_à_exécuter_seule_des_travaux égal à vrai
+  définition cas.durée_prévue_excède_le_seuil égal à vrai
+  définition cas.volume_prévu_excède_le_seuil égal à vrai
+  définition cas.appréciation_portée_des_deux_dernières_phrases égal à Présent contenu CasAutonome
+  définition cas.établissement_du_plan égal à PlanÉtabli contenu |2026-03-01|
+  définition cas.début_des_travaux égal à DébutConnu contenu |2026-03-10|
+  assertion (cas.obligation_de_plan = (Requis))
+  assertion (cas.communication_au_maître_d_ouvrage = (Requis))
+  assertion (cas.communication_au_coordonnateur_requise = (faux))
+  assertion (cas.plan_établi_avant_le_début_des_travaux = (Présent contenu vrai))
+
+#[test]
+déclaration champ d'application TestPpspsL4532_9UnSeulSeuilDépassé:
+  cas champ d'application PpspsL4532_9
+
+champ d'application TestPpspsL4532_9UnSeulSeuilDépassé:
+  # Cas d'essai synthétique (Article L4532-9) : Durée seule au-dessus du seuil : les deux critères sont cumulatifs, non requis.
+  définition cas.date_d_application égal à |2008-05-01|
+  définition cas.chantier_soumis_au_plan_général_de_coordination égal à faux
+  définition cas.entreprise_appelée_à_intervenir_à_un_moment_quelconque_des_travaux égal à faux
+  définition cas.entreprise_appelée_à_exécuter_seule_des_travaux égal à vrai
+  définition cas.durée_prévue_excède_le_seuil égal à vrai
+  définition cas.volume_prévu_excède_le_seuil égal à faux
+  définition cas.appréciation_portée_des_deux_dernières_phrases égal à Absent
+  définition cas.établissement_du_plan égal à PlanÉtabli contenu |2026-03-01|
+  définition cas.début_des_travaux égal à DébutConnu contenu |2026-03-10|
+  assertion (cas.obligation_de_plan = (NonRequis))
+  assertion (cas.communication_au_maître_d_ouvrage = (NonRequis))
+  assertion (cas.communication_au_coordonnateur_requise = (faux))
+  assertion (cas.plan_établi_avant_le_début_des_travaux = (Présent contenu vrai))
+
+#[test]
+déclaration champ d'application TestPpspsL4532_9SeuleChantierCoordonné:
+  cas champ d'application PpspsL4532_9
+
+champ d'application TestPpspsL4532_9SeuleChantierCoordonné:
+  # Cas d'essai synthétique (Article L4532-9) : Chantier coordonné et entreprise seule au-dessus des seuils : requis dans les deux lectures, maître d'ouvrage.
+  définition cas.date_d_application égal à |2008-05-01|
+  définition cas.chantier_soumis_au_plan_général_de_coordination égal à vrai
+  définition cas.entreprise_appelée_à_intervenir_à_un_moment_quelconque_des_travaux égal à faux
+  définition cas.entreprise_appelée_à_exécuter_seule_des_travaux égal à vrai
+  définition cas.durée_prévue_excède_le_seuil égal à vrai
+  définition cas.volume_prévu_excède_le_seuil égal à vrai
+  définition cas.appréciation_portée_des_deux_dernières_phrases égal à Absent
+  définition cas.établissement_du_plan égal à PlanÉtabli contenu |2026-03-01|
+  définition cas.début_des_travaux égal à DébutConnu contenu |2026-03-10|
+  assertion (cas.obligation_de_plan = (Requis))
+  assertion (cas.communication_au_maître_d_ouvrage = (Requis))
+  assertion (cas.communication_au_coordonnateur_requise = (faux))
+  assertion (cas.plan_établi_avant_le_début_des_travaux = (Présent contenu vrai))
+
+#[test]
+déclaration champ d'application TestPpspsL4532_9PlanLeJourDuDébut:
+  cas champ d'application PpspsL4532_9
+
+champ d'application TestPpspsL4532_9PlanLeJourDuDébut:
+  # Cas d'essai synthétique (Article L4532-9) : Plan établi le jour même du début : pas « avant », faux.
+  définition cas.date_d_application égal à |2008-05-01|
+  définition cas.chantier_soumis_au_plan_général_de_coordination égal à vrai
+  définition cas.entreprise_appelée_à_intervenir_à_un_moment_quelconque_des_travaux égal à vrai
+  définition cas.entreprise_appelée_à_exécuter_seule_des_travaux égal à faux
+  définition cas.durée_prévue_excède_le_seuil égal à faux
+  définition cas.volume_prévu_excède_le_seuil égal à faux
+  définition cas.appréciation_portée_des_deux_dernières_phrases égal à Absent
+  définition cas.établissement_du_plan égal à PlanÉtabli contenu |2026-03-10|
+  définition cas.début_des_travaux égal à DébutConnu contenu |2026-03-10|
+  assertion (cas.obligation_de_plan = (Requis))
+  assertion (cas.communication_au_maître_d_ouvrage = (NonRequis))
+  assertion (cas.communication_au_coordonnateur_requise = (vrai))
+  assertion (cas.plan_établi_avant_le_début_des_travaux = (Présent contenu faux))
+
+#[test]
+déclaration champ d'application TestPpspsL4532_9PlanNonÉtabli:
+  cas champ d'application PpspsL4532_9
+
+champ d'application TestPpspsL4532_9PlanNonÉtabli:
+  # Cas d'essai synthétique (Article L4532-9) : Plan non établi : avant le début vaut faux, pas inconnu.
+  définition cas.date_d_application égal à |2008-05-01|
+  définition cas.chantier_soumis_au_plan_général_de_coordination égal à vrai
+  définition cas.entreprise_appelée_à_intervenir_à_un_moment_quelconque_des_travaux égal à vrai
+  définition cas.entreprise_appelée_à_exécuter_seule_des_travaux égal à faux
+  définition cas.durée_prévue_excède_le_seuil égal à faux
+  définition cas.volume_prévu_excède_le_seuil égal à faux
+  définition cas.appréciation_portée_des_deux_dernières_phrases égal à Absent
+  définition cas.établissement_du_plan égal à PlanNonÉtabli
+  définition cas.début_des_travaux égal à DébutConnu contenu |2026-03-10|
+  assertion (cas.obligation_de_plan = (Requis))
+  assertion (cas.communication_au_maître_d_ouvrage = (NonRequis))
+  assertion (cas.communication_au_coordonnateur_requise = (vrai))
+  assertion (cas.plan_établi_avant_le_début_des_travaux = (Présent contenu faux))
+
+#[test]
+déclaration champ d'application TestPpspsL4532_9ÉtablissementInconnu:
+  cas champ d'application PpspsL4532_9
+
+champ d'application TestPpspsL4532_9ÉtablissementInconnu:
+  # Cas d'essai synthétique (Article L4532-9) : Établissement inconnu : contrôle absent.
+  définition cas.date_d_application égal à |2008-05-01|
+  définition cas.chantier_soumis_au_plan_général_de_coordination égal à vrai
+  définition cas.entreprise_appelée_à_intervenir_à_un_moment_quelconque_des_travaux égal à vrai
+  définition cas.entreprise_appelée_à_exécuter_seule_des_travaux égal à faux
+  définition cas.durée_prévue_excède_le_seuil égal à faux
+  définition cas.volume_prévu_excède_le_seuil égal à faux
+  définition cas.appréciation_portée_des_deux_dernières_phrases égal à Absent
+  définition cas.établissement_du_plan égal à ÉtablissementInconnu
+  définition cas.début_des_travaux égal à DébutConnu contenu |2026-03-10|
+  assertion (cas.obligation_de_plan = (Requis))
+  assertion (cas.communication_au_maître_d_ouvrage = (NonRequis))
+  assertion (cas.communication_au_coordonnateur_requise = (vrai))
+  assertion (cas.plan_établi_avant_le_début_des_travaux = (Absent))
+
+#[test]
+déclaration champ d'application TestPpspsL4532_9DébutInconnu:
+  cas champ d'application PpspsL4532_9
+
+champ d'application TestPpspsL4532_9DébutInconnu:
+  # Cas d'essai synthétique (Article L4532-9) : Plan établi mais début inconnu : contrôle absent.
+  définition cas.date_d_application égal à |2008-05-01|
+  définition cas.chantier_soumis_au_plan_général_de_coordination égal à vrai
+  définition cas.entreprise_appelée_à_intervenir_à_un_moment_quelconque_des_travaux égal à vrai
+  définition cas.entreprise_appelée_à_exécuter_seule_des_travaux égal à faux
+  définition cas.durée_prévue_excède_le_seuil égal à faux
+  définition cas.volume_prévu_excède_le_seuil égal à faux
+  définition cas.appréciation_portée_des_deux_dernières_phrases égal à Absent
+  définition cas.établissement_du_plan égal à PlanÉtabli contenu |2026-03-01|
+  définition cas.début_des_travaux égal à DébutInconnu
+  assertion (cas.obligation_de_plan = (Requis))
+  assertion (cas.communication_au_maître_d_ouvrage = (NonRequis))
+  assertion (cas.communication_au_coordonnateur_requise = (vrai))
+  assertion (cas.plan_établi_avant_le_début_des_travaux = (Absent))
+
+#[test]
+déclaration champ d'application TestPpspsL4532_9AucunCas:
+  cas champ d'application PpspsL4532_9
+
+champ d'application TestPpspsL4532_9AucunCas:
+  # Cas d'essai synthétique (Article L4532-9) : Chantier coordonné mais entreprise ni intervenante ni seule au-dessus des seuils : non requis.
+  définition cas.date_d_application égal à |2008-05-01|
+  définition cas.chantier_soumis_au_plan_général_de_coordination égal à vrai
+  définition cas.entreprise_appelée_à_intervenir_à_un_moment_quelconque_des_travaux égal à faux
+  définition cas.entreprise_appelée_à_exécuter_seule_des_travaux égal à faux
+  définition cas.durée_prévue_excède_le_seuil égal à vrai
+  définition cas.volume_prévu_excède_le_seuil égal à vrai
+  définition cas.appréciation_portée_des_deux_dernières_phrases égal à Absent
+  définition cas.établissement_du_plan égal à PlanÉtabli contenu |2026-03-01|
+  définition cas.début_des_travaux égal à DébutConnu contenu |2026-03-10|
+  assertion (cas.obligation_de_plan = (NonRequis))
+  assertion (cas.communication_au_maître_d_ouvrage = (NonRequis))
+  assertion (cas.communication_au_coordonnateur_requise = (faux))
+  assertion (cas.plan_établi_avant_le_début_des_travaux = (Présent contenu vrai))
+
+```
+
+Les tests suivants viennent d'un second agent, qui n'avait que le texte et l'interface.
+
+```catala
+#[test]
+déclaration champ d'application TestPpspsL4532_9AveugleCoordonneIntervenante:
+  cas champ d'application PpspsL4532_9
+
+champ d'application TestPpspsL4532_9AveugleCoordonneIntervenante:
+  # Cas d'essai synthétique (Article L4532-9) : Chantier coordonné, entreprise intervenante, plan établi avant le début : plan requis, communication au coordonnateur, aucune communication au maître d'ouvrage (ni seule ni au-dessus des seuils).
+  définition cas.date_d_application égal à |2008-05-01|
+  définition cas.chantier_soumis_au_plan_général_de_coordination égal à vrai
+  définition cas.entreprise_appelée_à_intervenir_à_un_moment_quelconque_des_travaux égal à vrai
+  définition cas.entreprise_appelée_à_exécuter_seule_des_travaux égal à faux
+  définition cas.durée_prévue_excède_le_seuil égal à faux
+  définition cas.volume_prévu_excède_le_seuil égal à faux
+  définition cas.appréciation_portée_des_deux_dernières_phrases égal à Absent
+  définition cas.établissement_du_plan égal à PlanÉtabli contenu |2026-02-15|
+  définition cas.début_des_travaux égal à DébutConnu contenu |2026-03-01|
+  assertion (cas.obligation_de_plan = (Requis))
+  assertion (cas.communication_au_coordonnateur_requise = (vrai))
+  assertion (cas.communication_au_maître_d_ouvrage = (NonRequis))
+  assertion (cas.plan_établi_avant_le_début_des_travaux = (Présent contenu vrai))
+
+#[test]
+déclaration champ d'application TestPpspsL4532_9AveuglePlanDateEgaleDebut:
+  cas champ d'application PpspsL4532_9
+
+champ d'application TestPpspsL4532_9AveuglePlanDateEgaleDebut:
+  # Cas d'essai synthétique (Article L4532-9) : Plan établi le jour même du début : l'égalité vaut faux, le texte dit « avant ».
+  définition cas.date_d_application égal à |2008-05-01|
+  définition cas.chantier_soumis_au_plan_général_de_coordination égal à vrai
+  définition cas.entreprise_appelée_à_intervenir_à_un_moment_quelconque_des_travaux égal à vrai
+  définition cas.entreprise_appelée_à_exécuter_seule_des_travaux égal à faux
+  définition cas.durée_prévue_excède_le_seuil égal à faux
+  définition cas.volume_prévu_excède_le_seuil égal à faux
+  définition cas.appréciation_portée_des_deux_dernières_phrases égal à Absent
+  définition cas.établissement_du_plan égal à PlanÉtabli contenu |2026-03-01|
+  définition cas.début_des_travaux égal à DébutConnu contenu |2026-03-01|
+  assertion (cas.plan_établi_avant_le_début_des_travaux = (Présent contenu faux))
+
+#[test]
+déclaration champ d'application TestPpspsL4532_9AveuglePlanVeilleDuDebut:
+  cas champ d'application PpspsL4532_9
+
+champ d'application TestPpspsL4532_9AveuglePlanVeilleDuDebut:
+  # Cas d'essai synthétique (Article L4532-9) : Plan établi la veille du début : avant le début, donc vrai.
+  définition cas.date_d_application égal à |2008-05-01|
+  définition cas.chantier_soumis_au_plan_général_de_coordination égal à vrai
+  définition cas.entreprise_appelée_à_intervenir_à_un_moment_quelconque_des_travaux égal à vrai
+  définition cas.entreprise_appelée_à_exécuter_seule_des_travaux égal à faux
+  définition cas.durée_prévue_excède_le_seuil égal à faux
+  définition cas.volume_prévu_excède_le_seuil égal à faux
+  définition cas.appréciation_portée_des_deux_dernières_phrases égal à Absent
+  définition cas.établissement_du_plan égal à PlanÉtabli contenu |2026-02-28|
+  définition cas.début_des_travaux égal à DébutConnu contenu |2026-03-01|
+  assertion (cas.plan_établi_avant_le_début_des_travaux = (Présent contenu vrai))
+
+#[test]
+déclaration champ d'application TestPpspsL4532_9AveuglePlanLendemainDuDebut:
+  cas champ d'application PpspsL4532_9
+
+champ d'application TestPpspsL4532_9AveuglePlanLendemainDuDebut:
+  # Cas d'essai synthétique (Article L4532-9) : Plan établi le lendemain du début : après le début, donc faux.
+  définition cas.date_d_application égal à |2008-05-01|
+  définition cas.chantier_soumis_au_plan_général_de_coordination égal à vrai
+  définition cas.entreprise_appelée_à_intervenir_à_un_moment_quelconque_des_travaux égal à vrai
+  définition cas.entreprise_appelée_à_exécuter_seule_des_travaux égal à faux
+  définition cas.durée_prévue_excède_le_seuil égal à faux
+  définition cas.volume_prévu_excède_le_seuil égal à faux
+  définition cas.appréciation_portée_des_deux_dernières_phrases égal à Absent
+  définition cas.établissement_du_plan égal à PlanÉtabli contenu |2026-03-02|
+  définition cas.début_des_travaux égal à DébutConnu contenu |2026-03-01|
+  assertion (cas.plan_établi_avant_le_début_des_travaux = (Présent contenu faux))
+
+#[test]
+déclaration champ d'application TestPpspsL4532_9AveugleDebutInconnu:
+  cas champ d'application PpspsL4532_9
+
+champ d'application TestPpspsL4532_9AveugleDebutInconnu:
+  # Cas d'essai synthétique (Article L4532-9) : Date de début inconnue : le contrôle de l'échéance reste inconnu, sans conclure à faux ; l'obligation, elle, est connue.
+  définition cas.date_d_application égal à |2008-05-01|
+  définition cas.chantier_soumis_au_plan_général_de_coordination égal à vrai
+  définition cas.entreprise_appelée_à_intervenir_à_un_moment_quelconque_des_travaux égal à vrai
+  définition cas.entreprise_appelée_à_exécuter_seule_des_travaux égal à faux
+  définition cas.durée_prévue_excède_le_seuil égal à faux
+  définition cas.volume_prévu_excède_le_seuil égal à faux
+  définition cas.appréciation_portée_des_deux_dernières_phrases égal à Absent
+  définition cas.établissement_du_plan égal à PlanÉtabli contenu |2026-02-15|
+  définition cas.début_des_travaux égal à DébutInconnu
+  assertion (cas.obligation_de_plan = (Requis))
+  assertion (cas.plan_établi_avant_le_début_des_travaux = (Absent))
+
+#[test]
+déclaration champ d'application TestPpspsL4532_9AveuglePlanNonEtabli:
+  cas champ d'application PpspsL4532_9
+
+champ d'application TestPpspsL4532_9AveuglePlanNonEtabli:
+  # Cas d'essai synthétique (Article L4532-9) : Plan non établi alors que l'obligation s'applique : le contrôle de l'échéance donne faux.
+  définition cas.date_d_application égal à |2008-05-01|
+  définition cas.chantier_soumis_au_plan_général_de_coordination égal à vrai
+  définition cas.entreprise_appelée_à_intervenir_à_un_moment_quelconque_des_travaux égal à vrai
+  définition cas.entreprise_appelée_à_exécuter_seule_des_travaux égal à faux
+  définition cas.durée_prévue_excède_le_seuil égal à faux
+  définition cas.volume_prévu_excède_le_seuil égal à faux
+  définition cas.appréciation_portée_des_deux_dernières_phrases égal à Absent
+  définition cas.établissement_du_plan égal à PlanNonÉtabli
+  définition cas.début_des_travaux égal à DébutConnu contenu |2026-03-01|
+  assertion (cas.obligation_de_plan = (Requis))
+  assertion (cas.plan_établi_avant_le_début_des_travaux = (Présent contenu faux))
+
+#[test]
+déclaration champ d'application TestPpspsL4532_9AveugleEtablissementInconnu:
+  cas champ d'application PpspsL4532_9
+
+champ d'application TestPpspsL4532_9AveugleEtablissementInconnu:
+  # Cas d'essai synthétique (Article L4532-9) : Date d'établissement inconnue : le contrôle est inconnu, pas faux.
+  définition cas.date_d_application égal à |2008-05-01|
+  définition cas.chantier_soumis_au_plan_général_de_coordination égal à vrai
+  définition cas.entreprise_appelée_à_intervenir_à_un_moment_quelconque_des_travaux égal à vrai
+  définition cas.entreprise_appelée_à_exécuter_seule_des_travaux égal à faux
+  définition cas.durée_prévue_excède_le_seuil égal à faux
+  définition cas.volume_prévu_excède_le_seuil égal à faux
+  définition cas.appréciation_portée_des_deux_dernières_phrases égal à Absent
+  définition cas.établissement_du_plan égal à ÉtablissementInconnu
+  définition cas.début_des_travaux égal à DébutConnu contenu |2026-03-01|
+  assertion (cas.plan_établi_avant_le_début_des_travaux = (Absent))
+
+#[test]
+déclaration champ d'application TestPpspsL4532_9AveugleSeuleDepasseLesDeuxSeuilsNonCoordonne:
+  cas champ d'application PpspsL4532_9
+
+champ d'application TestPpspsL4532_9AveugleSeuleDepasseLesDeuxSeuilsNonCoordonne:
+  # Cas d'essai synthétique (Article L4532-9) : Chantier non coordonné, entreprise seule au-dessus des deux seuils, lecture non choisie : les lectures divergent, l'obligation reste à qualifier.
+  définition cas.date_d_application égal à |2008-05-01|
+  définition cas.chantier_soumis_au_plan_général_de_coordination égal à faux
+  définition cas.entreprise_appelée_à_intervenir_à_un_moment_quelconque_des_travaux égal à faux
+  définition cas.entreprise_appelée_à_exécuter_seule_des_travaux égal à vrai
+  définition cas.durée_prévue_excède_le_seuil égal à vrai
+  définition cas.volume_prévu_excède_le_seuil égal à vrai
+  définition cas.appréciation_portée_des_deux_dernières_phrases égal à Absent
+  définition cas.établissement_du_plan égal à PlanÉtabli contenu |2026-02-15|
+  définition cas.début_des_travaux égal à DébutConnu contenu |2026-03-01|
+  assertion (cas.obligation_de_plan = (ÀQualifier))
+  assertion (cas.communication_au_coordonnateur_requise = (faux))
+  assertion (cas.communication_au_maître_d_ouvrage = (ÀQualifier))
+  assertion (cas.plan_établi_avant_le_début_des_travaux = (Présent contenu vrai))
+
+#[test]
+déclaration champ d'application TestPpspsL4532_9AveuglePorteeConditionsCumulatives:
+  cas champ d'application PpspsL4532_9
+
+champ d'application TestPpspsL4532_9AveuglePorteeConditionsCumulatives:
+  # Cas d'essai synthétique (Article L4532-9) : Même cas, portée choisie « conditions cumulatives » : le chantier non coordonné exclut l'entreprise seule, donc non requis.
+  définition cas.date_d_application égal à |2008-05-01|
+  définition cas.chantier_soumis_au_plan_général_de_coordination égal à faux
+  définition cas.entreprise_appelée_à_intervenir_à_un_moment_quelconque_des_travaux égal à faux
+  définition cas.entreprise_appelée_à_exécuter_seule_des_travaux égal à vrai
+  définition cas.durée_prévue_excède_le_seuil égal à vrai
+  définition cas.volume_prévu_excède_le_seuil égal à vrai
+  définition cas.appréciation_portée_des_deux_dernières_phrases égal à Présent contenu ConditionsCumulatives
+  définition cas.établissement_du_plan égal à PlanÉtabli contenu |2026-02-15|
+  définition cas.début_des_travaux égal à DébutConnu contenu |2026-03-01|
+  assertion (cas.obligation_de_plan = (NonRequis))
+  assertion (cas.communication_au_maître_d_ouvrage = (NonRequis))
+
+#[test]
+déclaration champ d'application TestPpspsL4532_9AveuglePorteeCasAutonome:
+  cas champ d'application PpspsL4532_9
+
+champ d'application TestPpspsL4532_9AveuglePorteeCasAutonome:
+  # Cas d'essai synthétique (Article L4532-9) : Même cas, portée choisie « cas autonome » : l'entreprise seule au-dessus des deux seuils doit le plan, et l'envoie au maître d'ouvrage.
+  définition cas.date_d_application égal à |2008-05-01|
+  définition cas.chantier_soumis_au_plan_général_de_coordination égal à faux
+  définition cas.entreprise_appelée_à_intervenir_à_un_moment_quelconque_des_travaux égal à faux
+  définition cas.entreprise_appelée_à_exécuter_seule_des_travaux égal à vrai
+  définition cas.durée_prévue_excède_le_seuil égal à vrai
+  définition cas.volume_prévu_excède_le_seuil égal à vrai
+  définition cas.appréciation_portée_des_deux_dernières_phrases égal à Présent contenu CasAutonome
+  définition cas.établissement_du_plan égal à PlanÉtabli contenu |2026-02-15|
+  définition cas.début_des_travaux égal à DébutConnu contenu |2026-03-01|
+  assertion (cas.obligation_de_plan = (Requis))
+  assertion (cas.communication_au_maître_d_ouvrage = (Requis))
+
+#[test]
+déclaration champ d'application TestPpspsL4532_9AveugleDureeSeuleDepasse:
+  cas champ d'application PpspsL4532_9
+
+champ d'application TestPpspsL4532_9AveugleDureeSeuleDepasse:
+  # Cas d'essai synthétique (Article L4532-9) : Seule la durée dépasse le seuil, le volume non : les deux critères sont cumulatifs, donc non requis sous les deux lectures.
+  définition cas.date_d_application égal à |2008-05-01|
+  définition cas.chantier_soumis_au_plan_général_de_coordination égal à faux
+  définition cas.entreprise_appelée_à_intervenir_à_un_moment_quelconque_des_travaux égal à faux
+  définition cas.entreprise_appelée_à_exécuter_seule_des_travaux égal à vrai
+  définition cas.durée_prévue_excède_le_seuil égal à vrai
+  définition cas.volume_prévu_excède_le_seuil égal à faux
+  définition cas.appréciation_portée_des_deux_dernières_phrases égal à Absent
+  définition cas.établissement_du_plan égal à PlanÉtabli contenu |2026-02-15|
+  définition cas.début_des_travaux égal à DébutConnu contenu |2026-03-01|
+  assertion (cas.obligation_de_plan = (NonRequis))
+  assertion (cas.communication_au_maître_d_ouvrage = (NonRequis))
+
+#[test]
+déclaration champ d'application TestPpspsL4532_9AveugleVolumeSeulDepasse:
+  cas champ d'application PpspsL4532_9
+
+champ d'application TestPpspsL4532_9AveugleVolumeSeulDepasse:
+  # Cas d'essai synthétique (Article L4532-9) : Seul le volume dépasse le seuil, la durée non : non requis sous les deux lectures.
+  définition cas.date_d_application égal à |2008-05-01|
+  définition cas.chantier_soumis_au_plan_général_de_coordination égal à faux
+  définition cas.entreprise_appelée_à_intervenir_à_un_moment_quelconque_des_travaux égal à faux
+  définition cas.entreprise_appelée_à_exécuter_seule_des_travaux égal à vrai
+  définition cas.durée_prévue_excède_le_seuil égal à faux
+  définition cas.volume_prévu_excède_le_seuil égal à vrai
+  définition cas.appréciation_portée_des_deux_dernières_phrases égal à Absent
+  définition cas.établissement_du_plan égal à PlanÉtabli contenu |2026-02-15|
+  définition cas.début_des_travaux égal à DébutConnu contenu |2026-03-01|
+  assertion (cas.obligation_de_plan = (NonRequis))
+  assertion (cas.communication_au_maître_d_ouvrage = (NonRequis))
+
+#[test]
+déclaration champ d'application TestPpspsL4532_9AveugleHorsChampAucuneCondition:
+  cas champ d'application PpspsL4532_9
+
+champ d'application TestPpspsL4532_9AveugleHorsChampAucuneCondition:
+  # Cas d'essai synthétique (Article L4532-9) : Chantier non coordonné, entreprise ni intervenante ni seule : aucune obligation, aucune communication au coordonnateur.
+  définition cas.date_d_application égal à |2008-05-01|
+  définition cas.chantier_soumis_au_plan_général_de_coordination égal à faux
+  définition cas.entreprise_appelée_à_intervenir_à_un_moment_quelconque_des_travaux égal à faux
+  définition cas.entreprise_appelée_à_exécuter_seule_des_travaux égal à faux
+  définition cas.durée_prévue_excède_le_seuil égal à faux
+  définition cas.volume_prévu_excède_le_seuil égal à faux
+  définition cas.appréciation_portée_des_deux_dernières_phrases égal à Absent
+  définition cas.établissement_du_plan égal à PlanÉtabli contenu |2026-02-15|
+  définition cas.début_des_travaux égal à DébutConnu contenu |2026-03-01|
+  assertion (cas.obligation_de_plan = (NonRequis))
+  assertion (cas.communication_au_coordonnateur_requise = (faux))
+  assertion (cas.communication_au_maître_d_ouvrage = (NonRequis))
+
+#[test]
+déclaration champ d'application TestPpspsL4532_9AveugleIntervenanteSansChantierCoordonne:
+  cas champ d'application PpspsL4532_9
+
+champ d'application TestPpspsL4532_9AveugleIntervenanteSansChantierCoordonne:
+  # Cas d'essai synthétique (Article L4532-9) : Entreprise intervenante sur un chantier non soumis au plan général : la première phrase ne s'applique pas, donc aucune obligation.
+  définition cas.date_d_application égal à |2008-05-01|
+  définition cas.chantier_soumis_au_plan_général_de_coordination égal à faux
+  définition cas.entreprise_appelée_à_intervenir_à_un_moment_quelconque_des_travaux égal à vrai
+  définition cas.entreprise_appelée_à_exécuter_seule_des_travaux égal à faux
+  définition cas.durée_prévue_excède_le_seuil égal à faux
+  définition cas.volume_prévu_excède_le_seuil égal à faux
+  définition cas.appréciation_portée_des_deux_dernières_phrases égal à Absent
+  définition cas.établissement_du_plan égal à PlanÉtabli contenu |2026-02-15|
+  définition cas.début_des_travaux égal à DébutConnu contenu |2026-03-01|
+  assertion (cas.obligation_de_plan = (NonRequis))
+  assertion (cas.communication_au_coordonnateur_requise = (faux))
+  assertion (cas.communication_au_maître_d_ouvrage = (NonRequis))
+
+#[test]
+déclaration champ d'application TestPpspsL4532_9AveugleCoordonneSeuleDepasse:
+  cas champ d'application PpspsL4532_9
+
+champ d'application TestPpspsL4532_9AveugleCoordonneSeuleDepasse:
+  # Cas d'essai synthétique (Article L4532-9) : Chantier coordonné, entreprise seule au-dessus des deux seuils : requis sous les deux lectures ; pas d'intervention, donc aucune communication au coordonnateur.
+  définition cas.date_d_application égal à |2008-05-01|
+  définition cas.chantier_soumis_au_plan_général_de_coordination égal à vrai
+  définition cas.entreprise_appelée_à_intervenir_à_un_moment_quelconque_des_travaux égal à faux
+  définition cas.entreprise_appelée_à_exécuter_seule_des_travaux égal à vrai
+  définition cas.durée_prévue_excède_le_seuil égal à vrai
+  définition cas.volume_prévu_excède_le_seuil égal à vrai
+  définition cas.appréciation_portée_des_deux_dernières_phrases égal à Absent
+  définition cas.établissement_du_plan égal à PlanÉtabli contenu |2026-02-15|
+  définition cas.début_des_travaux égal à DébutConnu contenu |2026-03-01|
+  assertion (cas.obligation_de_plan = (Requis))
+  assertion (cas.communication_au_coordonnateur_requise = (faux))
+  assertion (cas.communication_au_maître_d_ouvrage = (Requis))
+  assertion (cas.plan_établi_avant_le_début_des_travaux = (Présent contenu vrai))
+
+#[test]
+déclaration champ d'application TestPpspsL4532_9AveugleCoordonneSeuleDureeSeule:
+  cas champ d'application PpspsL4532_9
+
+champ d'application TestPpspsL4532_9AveugleCoordonneSeuleDureeSeule:
+  # Cas d'essai synthétique (Article L4532-9) : Chantier coordonné, entreprise seule dont seule la durée dépasse : les seuils étant cumulatifs, non requis sous les deux lectures.
+  définition cas.date_d_application égal à |2008-05-01|
+  définition cas.chantier_soumis_au_plan_général_de_coordination égal à vrai
+  définition cas.entreprise_appelée_à_intervenir_à_un_moment_quelconque_des_travaux égal à faux
+  définition cas.entreprise_appelée_à_exécuter_seule_des_travaux égal à vrai
+  définition cas.durée_prévue_excède_le_seuil égal à vrai
+  définition cas.volume_prévu_excède_le_seuil égal à faux
+  définition cas.appréciation_portée_des_deux_dernières_phrases égal à Absent
+  définition cas.établissement_du_plan égal à PlanÉtabli contenu |2026-02-15|
+  définition cas.début_des_travaux égal à DébutConnu contenu |2026-03-01|
+  assertion (cas.obligation_de_plan = (NonRequis))
+  assertion (cas.communication_au_maître_d_ouvrage = (NonRequis))
+
+```

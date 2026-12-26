@@ -1,0 +1,211 @@
+#### Article L5134-107|LEGIARTI000006903653
+
+Par dérogation aux dispositions de l'article L. 1243-2, la méconnaissance par l'employeur des dispositions relatives à la rupture du contrat de travail à durée déterminée prévues par la présente sous-section ouvre droit pour le salarié à des dommages et intérêts correspondant au préjudice subi. Il en est de même lorsque la rupture du contrat intervient suite au non-respect de la convention mentionnée à l'article L. 5134-101 ayant entraîné sa dénonciation.
+
+Interface `DommagesRuptureCddAdulteRelais@v1`. Version applicable à compter du 2008-05-01, sans date de fin connue.
+
+```catala
+déclaration énumération IssueDommagesRupture:
+  -- AucunDroitAuTitreDuPrésentArticle
+  -- DroitMontantConnu
+  -- DroitMontantInconnu
+
+déclaration champ d'application DommagesRuptureCddAdulteRelais:
+  entrée date_d_application contenu date
+  entrée appréciation_méconnaissance_par_l_employeur_des_dispositions_de_rupture_du_cdd contenu booléen
+  entrée appréciation_rupture_consécutive_à_la_dénonciation_de_la_convention_pour_manquement contenu booléen
+  entrée préjudice_subi contenu optionnel de argent
+  résultat issue_dommages contenu IssueDommagesRupture
+  résultat montant_dommages contenu optionnel de argent
+
+champ d'application DommagesRuptureCddAdulteRelais:
+  # Article L5134-107, LEGIARTI000006903653 : début de validité de la version.
+  assertion date_d_application >= |2008-05-01|
+
+  # Article L5134-107, A1, A2 : Droit à dommages et intérêts ouvert si méconnaissance par l'employeur des dispositions de rupture du CDD de la sous-section, ou rupture suite au non-respect de la convention L. 5134-101 ayant entraîné sa dénonciation ; montant connu seulement si le …
+  définition issue_dommages égal à
+    si non (appréciation_méconnaissance_par_l_employeur_des_dispositions_de_rupture_du_cdd ou appréciation_rupture_consécutive_à_la_dénonciation_de_la_convention_pour_manquement) alors AucunDroitAuTitreDuPrésentArticle sinon (selon préjudice_subi sous forme
+      -- Présent contenu p : DroitMontantConnu
+      -- Absent : DroitMontantInconnu)
+
+  # Article L5134-107, A1, A2 : Dommages et intérêts correspondant au préjudice subi, sans plafond ni minimum ; absent hors droit ouvert ou préjudice inconnu.
+  définition montant_dommages égal à
+    si (appréciation_méconnaissance_par_l_employeur_des_dispositions_de_rupture_du_cdd ou appréciation_rupture_consécutive_à_la_dénonciation_de_la_convention_pour_manquement) alors préjudice_subi sinon Absent
+```
+
+```catala
+#[test]
+déclaration champ d'application TestDommagesRuptureCddAdulteRelaisMeconnaissancePrejudiceConnu:
+  cas champ d'application DommagesRuptureCddAdulteRelais
+
+champ d'application TestDommagesRuptureCddAdulteRelaisMeconnaissancePrejudiceConnu:
+  # Cas d'essai synthétique (Article L5134-107) : Méconnaissance établie, préjudice de 2 500 € : droit ouvert, montant égal au préjudice.
+  définition cas.date_d_application égal à |2026-03-01|
+  définition cas.appréciation_méconnaissance_par_l_employeur_des_dispositions_de_rupture_du_cdd égal à vrai
+  définition cas.appréciation_rupture_consécutive_à_la_dénonciation_de_la_convention_pour_manquement égal à faux
+  définition cas.préjudice_subi égal à Présent contenu 2 500 €
+  assertion (cas.issue_dommages = (DroitMontantConnu))
+  assertion (cas.montant_dommages = (Présent contenu 2 500 €))
+
+#[test]
+déclaration champ d'application TestDommagesRuptureCddAdulteRelaisDenonciationConventionSeule:
+  cas champ d'application DommagesRuptureCddAdulteRelais
+
+champ d'application TestDommagesRuptureCddAdulteRelaisDenonciationConventionSeule:
+  # Cas d'essai synthétique (Article L5134-107) : Seule la rupture consécutive à la dénonciation pour manquement : même droit, il en est de même.
+  définition cas.date_d_application égal à |2026-03-01|
+  définition cas.appréciation_méconnaissance_par_l_employeur_des_dispositions_de_rupture_du_cdd égal à faux
+  définition cas.appréciation_rupture_consécutive_à_la_dénonciation_de_la_convention_pour_manquement égal à vrai
+  définition cas.préjudice_subi égal à Présent contenu 2 500 €
+  assertion (cas.issue_dommages = (DroitMontantConnu))
+  assertion (cas.montant_dommages = (Présent contenu 2 500 €))
+
+#[test]
+déclaration champ d'application TestDommagesRuptureCddAdulteRelaisDeuxCasReunis:
+  cas champ d'application DommagesRuptureCddAdulteRelais
+
+champ d'application TestDommagesRuptureCddAdulteRelaisDeuxCasReunis:
+  # Cas d'essai synthétique (Article L5134-107) : Les deux cas d'ouverture réunis : un seul droit, montant égal au préjudice, pas doublé.
+  définition cas.date_d_application égal à |2026-03-01|
+  définition cas.appréciation_méconnaissance_par_l_employeur_des_dispositions_de_rupture_du_cdd égal à vrai
+  définition cas.appréciation_rupture_consécutive_à_la_dénonciation_de_la_convention_pour_manquement égal à vrai
+  définition cas.préjudice_subi égal à Présent contenu 2 500 €
+  assertion (cas.issue_dommages = (DroitMontantConnu))
+  assertion (cas.montant_dommages = (Présent contenu 2 500 €))
+
+#[test]
+déclaration champ d'application TestDommagesRuptureCddAdulteRelaisAucunCasAucunDroit:
+  cas champ d'application DommagesRuptureCddAdulteRelais
+
+champ d'application TestDommagesRuptureCddAdulteRelaisAucunCasAucunDroit:
+  # Cas d'essai synthétique (Article L5134-107) : Aucun des deux cas : aucun droit au titre du présent article, montant absent même si un préjudice est chiffré.
+  définition cas.date_d_application égal à |2026-03-01|
+  définition cas.appréciation_méconnaissance_par_l_employeur_des_dispositions_de_rupture_du_cdd égal à faux
+  définition cas.appréciation_rupture_consécutive_à_la_dénonciation_de_la_convention_pour_manquement égal à faux
+  définition cas.préjudice_subi égal à Présent contenu 2 500 €
+  assertion (cas.issue_dommages = (AucunDroitAuTitreDuPrésentArticle))
+  assertion (cas.montant_dommages = (Absent))
+
+#[test]
+déclaration champ d'application TestDommagesRuptureCddAdulteRelaisDroitOuvertPrejudiceInconnu:
+  cas champ d'application DommagesRuptureCddAdulteRelais
+
+champ d'application TestDommagesRuptureCddAdulteRelaisDroitOuvertPrejudiceInconnu:
+  # Cas d'essai synthétique (Article L5134-107) : Droit ouvert mais préjudice non établi : droit acquis, montant inconnu, jamais zéro par défaut.
+  définition cas.date_d_application égal à |2026-03-01|
+  définition cas.appréciation_méconnaissance_par_l_employeur_des_dispositions_de_rupture_du_cdd égal à vrai
+  définition cas.appréciation_rupture_consécutive_à_la_dénonciation_de_la_convention_pour_manquement égal à faux
+  définition cas.préjudice_subi égal à Absent
+  assertion (cas.issue_dommages = (DroitMontantInconnu))
+  assertion (cas.montant_dommages = (Absent))
+
+#[test]
+déclaration champ d'application TestDommagesRuptureCddAdulteRelaisPrejudiceNulConnu:
+  cas champ d'application DommagesRuptureCddAdulteRelais
+
+champ d'application TestDommagesRuptureCddAdulteRelaisPrejudiceNulConnu:
+  # Cas d'essai synthétique (Article L5134-107) : Préjudice établi à zéro : droit ouvert à montant connu nul, distinct du préjudice inconnu.
+  définition cas.date_d_application égal à |2026-03-01|
+  définition cas.appréciation_méconnaissance_par_l_employeur_des_dispositions_de_rupture_du_cdd égal à vrai
+  définition cas.appréciation_rupture_consécutive_à_la_dénonciation_de_la_convention_pour_manquement égal à faux
+  définition cas.préjudice_subi égal à Présent contenu 0 €
+  assertion (cas.issue_dommages = (DroitMontantConnu))
+  assertion (cas.montant_dommages = (Présent contenu 0 €))
+
+#[test]
+déclaration champ d'application TestDommagesRuptureCddAdulteRelaisPrejudiceEleveSansPlafond:
+  cas champ d'application DommagesRuptureCddAdulteRelais
+
+champ d'application TestDommagesRuptureCddAdulteRelaisPrejudiceEleveSansPlafond:
+  # Cas d'essai synthétique (Article L5134-107) : Préjudice de 100 000 € : aucun plafond dans le texte, montant intégral.
+  définition cas.date_d_application égal à |2026-03-01|
+  définition cas.appréciation_méconnaissance_par_l_employeur_des_dispositions_de_rupture_du_cdd égal à vrai
+  définition cas.appréciation_rupture_consécutive_à_la_dénonciation_de_la_convention_pour_manquement égal à faux
+  définition cas.préjudice_subi égal à Présent contenu 100 000 €
+  assertion (cas.issue_dommages = (DroitMontantConnu))
+  assertion (cas.montant_dommages = (Présent contenu 100 000 €))
+
+```
+
+Les tests suivants viennent d'un second agent, qui n'avait que le texte et l'interface.
+
+```catala
+#[test]
+déclaration champ d'application TestDommagesRuptureCddAdulteRelaisAveugleMeconnaissanceEmployeurPrejudiceConnu:
+  cas champ d'application DommagesRuptureCddAdulteRelais
+
+champ d'application TestDommagesRuptureCddAdulteRelaisAveugleMeconnaissanceEmployeurPrejudiceConnu:
+  # Cas d'essai synthétique (Article L5134-107) : La méconnaissance par l'employeur des règles de rupture ouvre droit à des dommages égaux au préjudice subi (1re phrase).
+  définition cas.date_d_application égal à |2008-05-01|
+  définition cas.appréciation_méconnaissance_par_l_employeur_des_dispositions_de_rupture_du_cdd égal à vrai
+  définition cas.appréciation_rupture_consécutive_à_la_dénonciation_de_la_convention_pour_manquement égal à faux
+  définition cas.préjudice_subi égal à Présent contenu 1 500 €
+  assertion (cas.issue_dommages = (DroitMontantConnu))
+  assertion (cas.montant_dommages = (Présent contenu 1 500 €))
+
+#[test]
+déclaration champ d'application TestDommagesRuptureCddAdulteRelaisAveugleRuptureSuiteDenonciationConvention:
+  cas champ d'application DommagesRuptureCddAdulteRelais
+
+champ d'application TestDommagesRuptureCddAdulteRelaisAveugleRuptureSuiteDenonciationConvention:
+  # Cas d'essai synthétique (Article L5134-107) : Rupture consécutive à la dénonciation de la convention pour non-respect : même droit, seconde phrase, sans méconnaissance de l'employeur.
+  définition cas.date_d_application égal à |2008-05-01|
+  définition cas.appréciation_méconnaissance_par_l_employeur_des_dispositions_de_rupture_du_cdd égal à faux
+  définition cas.appréciation_rupture_consécutive_à_la_dénonciation_de_la_convention_pour_manquement égal à vrai
+  définition cas.préjudice_subi égal à Présent contenu 800 €
+  assertion (cas.issue_dommages = (DroitMontantConnu))
+  assertion (cas.montant_dommages = (Présent contenu 800 €))
+
+#[test]
+déclaration champ d'application TestDommagesRuptureCddAdulteRelaisAveugleAucunFondementDuPresentArticle:
+  cas champ d'application DommagesRuptureCddAdulteRelais
+
+champ d'application TestDommagesRuptureCddAdulteRelaisAveugleAucunFondementDuPresentArticle:
+  # Cas d'essai synthétique (Article L5134-107) : Ni méconnaissance ni rupture consécutive à la dénonciation : l'article n'ouvre aucun droit, même si un préjudice est indiqué ; aucun montant au titre de cet article.
+  définition cas.date_d_application égal à |2008-05-01|
+  définition cas.appréciation_méconnaissance_par_l_employeur_des_dispositions_de_rupture_du_cdd égal à faux
+  définition cas.appréciation_rupture_consécutive_à_la_dénonciation_de_la_convention_pour_manquement égal à faux
+  définition cas.préjudice_subi égal à Présent contenu 1 500 €
+  assertion (cas.issue_dommages = (AucunDroitAuTitreDuPrésentArticle))
+  assertion (cas.montant_dommages = (Absent))
+
+#[test]
+déclaration champ d'application TestDommagesRuptureCddAdulteRelaisAveugleDroitPrejudiceInconnu:
+  cas champ d'application DommagesRuptureCddAdulteRelais
+
+champ d'application TestDommagesRuptureCddAdulteRelaisAveugleDroitPrejudiceInconnu:
+  # Cas d'essai synthétique (Article L5134-107) : Droit acquis mais préjudice non encore établi : le droit est ouvert, le montant reste inconnu.
+  définition cas.date_d_application égal à |2008-05-01|
+  définition cas.appréciation_méconnaissance_par_l_employeur_des_dispositions_de_rupture_du_cdd égal à vrai
+  définition cas.appréciation_rupture_consécutive_à_la_dénonciation_de_la_convention_pour_manquement égal à faux
+  définition cas.préjudice_subi égal à Absent
+  assertion (cas.issue_dommages = (DroitMontantInconnu))
+  assertion (cas.montant_dommages = (Absent))
+
+#[test]
+déclaration champ d'application TestDommagesRuptureCddAdulteRelaisAveugleDeuxFondementsMemeMontant:
+  cas champ d'application DommagesRuptureCddAdulteRelais
+
+champ d'application TestDommagesRuptureCddAdulteRelaisAveugleDeuxFondementsMemeMontant:
+  # Cas d'essai synthétique (Article L5134-107) : Les deux cas d'ouverture valent ensemble : le montant n'est pas doublé, il reste égal au préjudice subi.
+  définition cas.date_d_application égal à |2008-05-01|
+  définition cas.appréciation_méconnaissance_par_l_employeur_des_dispositions_de_rupture_du_cdd égal à vrai
+  définition cas.appréciation_rupture_consécutive_à_la_dénonciation_de_la_convention_pour_manquement égal à vrai
+  définition cas.préjudice_subi égal à Présent contenu 2 000 €
+  assertion (cas.issue_dommages = (DroitMontantConnu))
+  assertion (cas.montant_dommages = (Présent contenu 2 000 €))
+
+#[test]
+déclaration champ d'application TestDommagesRuptureCddAdulteRelaisAveuglePrejudiceNulDroitOuvert:
+  cas champ d'application DommagesRuptureCddAdulteRelais
+
+champ d'application TestDommagesRuptureCddAdulteRelaisAveuglePrejudiceNulDroitOuvert:
+  # Cas d'essai synthétique (Article L5134-107) : Préjudice nul mais démontré : le droit est ouvert et le montant vaut 0 €, il n'est pas confondu avec un préjudice inconnu.
+  définition cas.date_d_application égal à |2008-05-01|
+  définition cas.appréciation_méconnaissance_par_l_employeur_des_dispositions_de_rupture_du_cdd égal à vrai
+  définition cas.appréciation_rupture_consécutive_à_la_dénonciation_de_la_convention_pour_manquement égal à faux
+  définition cas.préjudice_subi égal à Présent contenu 0 €
+  assertion (cas.issue_dommages = (DroitMontantConnu))
+  assertion (cas.montant_dommages = (Présent contenu 0 €))
+
+```

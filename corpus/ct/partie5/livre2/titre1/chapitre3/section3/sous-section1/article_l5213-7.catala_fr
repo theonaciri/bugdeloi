@@ -1,0 +1,410 @@
+#### Article L5213-7|LEGIARTI000006903705
+
+Le salaire des bénéficiaires mentionnés à l'article L. 5212-13 ne peut être inférieur à celui qui résulte de l'application des dispositions légales ou des stipulations de la convention ou de l'accord collectif de travail.
+
+Interface `TravailL5213_7@v1`. Version applicable à compter du 2008-05-01, sans date de fin connue.
+
+```catala
+déclaration énumération TravailL5213_7QualitéDuSalarié:
+  -- BénéficiaireL5212_13
+  -- AutreSalarié
+  -- QualitéNonQualifiée
+
+déclaration énumération TravailL5213_7SalaireConventionnel:
+  -- PasDeConventionOuAccord
+  -- ConventionÀUnMontant contenu argent
+  -- MontantConventionnelNonQualifié
+
+déclaration énumération TravailL5213_7Issue:
+  -- HorsChamp
+  -- SalaireConforme
+  -- SalaireInférieurAuMinimum
+  -- IssueNonQualifiée
+
+déclaration champ d'application TravailL5213_7:
+  entrée date_d_application contenu date
+  entrée qualité_du_salarié contenu TravailL5213_7QualitéDuSalarié
+  entrée salaire_versé contenu optionnel de argent
+  entrée salaire_résultant_des_dispositions_légales contenu optionnel de argent
+  entrée salaire_conventionnel contenu TravailL5213_7SalaireConventionnel
+  résultat issue_au_regard_de_l_article contenu TravailL5213_7Issue
+  interne inferieur_certain contenu booléen
+  interne conforme_certain contenu booléen
+
+champ d'application TravailL5213_7:
+  # Article L5213-7, LEGIARTI000006903705 : début de validité de la version.
+  assertion date_d_application >= |2008-05-01|
+
+  # Article L5213-7, A1 : Inférieur à coup sûr si le salaire versé connu est sous le minimum légal connu ou sous le montant conventionnel connu : une autre référence inconnue ne peut pas relever ce constat.
+  définition inferieur_certain égal à selon salaire_versé sous forme -- Présent contenu verse : ((selon salaire_résultant_des_dispositions_légales sous forme -- Présent contenu legal : verse < legal -- Absent : faux) ou (selon salaire_conventionnel sous forme -- ConventionÀUnMontant contenu conv : verse < conv -- n'importe quel : faux)) -- Absent : faux
+
+  # Article L5213-7, A1 : Conforme à coup sûr si le salaire versé connu atteint le minimum légal connu et, quand une convention s'applique à montant connu, aussi ce montant ; pas de convention, le seul plancher légal suffit.
+  définition conforme_certain égal à selon salaire_versé sous forme -- Présent contenu verse : ((selon salaire_résultant_des_dispositions_légales sous forme -- Présent contenu legal : verse >= legal -- Absent : faux) et (selon salaire_conventionnel sous forme -- PasDeConventionOuAccord : vrai -- ConventionÀUnMontant contenu conv : verse >= conv -- MontantConventionnelNonQualifié : faux)) -- Absent : faux
+
+  # Article L5213-7, A1 : Autre salarié hors champ ; qualité non qualifiée, issue non qualifiée ; bénéficiaire : inférieur certain, puis conforme certain, sinon issue non qualifiée quand une donnée manquante peut encore changer le résultat.
+  définition issue_au_regard_de_l_article égal à
+    selon qualité_du_salarié sous forme
+    -- AutreSalarié : HorsChamp
+    -- QualitéNonQualifiée : IssueNonQualifiée
+    # Article L5213-7, A1 : Autre salarié hors champ ; qualité non qualifiée, issue non qualifiée ; bénéficiaire : inférieur certain, puis conforme certain, sinon issue non qualifiée quand une donnée manquante peut encore changer le résultat.
+    -- BénéficiaireL5212_13 : si inferieur_certain alors SalaireInférieurAuMinimum sinon si conforme_certain alors SalaireConforme sinon IssueNonQualifiée
+```
+
+```catala
+#[test]
+déclaration champ d'application TestTravailL5213_7ÉgalAuPlancherLégal:
+  cas champ d'application TravailL5213_7
+
+champ d'application TestTravailL5213_7ÉgalAuPlancherLégal:
+  # Cas d'essai synthétique (Article L5213-7) : Versé égal au minimum légal, pas de convention : conforme, inférieur est strict.
+  définition cas.date_d_application égal à |2008-05-01|
+  définition cas.qualité_du_salarié égal à BénéficiaireL5212_13
+  définition cas.salaire_versé égal à Présent contenu 1000 €
+  définition cas.salaire_résultant_des_dispositions_légales égal à Présent contenu 1000 €
+  définition cas.salaire_conventionnel égal à PasDeConventionOuAccord
+  assertion (cas.issue_au_regard_de_l_article = (SalaireConforme))
+
+#[test]
+déclaration champ d'application TestTravailL5213_7JusteSousLePlancher:
+  cas champ d'application TravailL5213_7
+
+champ d'application TestTravailL5213_7JusteSousLePlancher:
+  # Cas d'essai synthétique (Article L5213-7) : 999 contre 1000 légal : inférieur.
+  définition cas.date_d_application égal à |2008-05-01|
+  définition cas.qualité_du_salarié égal à BénéficiaireL5212_13
+  définition cas.salaire_versé égal à Présent contenu 999 €
+  définition cas.salaire_résultant_des_dispositions_légales égal à Présent contenu 1000 €
+  définition cas.salaire_conventionnel égal à PasDeConventionOuAccord
+  assertion (cas.issue_au_regard_de_l_article = (SalaireInférieurAuMinimum))
+
+#[test]
+déclaration champ d'application TestTravailL5213_7AuDessusDuPlancher:
+  cas champ d'application TravailL5213_7
+
+champ d'application TestTravailL5213_7AuDessusDuPlancher:
+  # Cas d'essai synthétique (Article L5213-7) : 1100 contre 1000 : conforme.
+  définition cas.date_d_application égal à |2008-05-01|
+  définition cas.qualité_du_salarié égal à BénéficiaireL5212_13
+  définition cas.salaire_versé égal à Présent contenu 1100 €
+  définition cas.salaire_résultant_des_dispositions_légales égal à Présent contenu 1000 €
+  définition cas.salaire_conventionnel égal à PasDeConventionOuAccord
+  assertion (cas.issue_au_regard_de_l_article = (SalaireConforme))
+
+#[test]
+déclaration champ d'application TestTravailL5213_7ConventionPlusÉlevéeRespectée:
+  cas champ d'application TravailL5213_7
+
+champ d'application TestTravailL5213_7ConventionPlusÉlevéeRespectée:
+  # Cas d'essai synthétique (Article L5213-7) : Légal 1000, conventionnel 1200, versé 1200 : conforme au plus élevé des deux.
+  définition cas.date_d_application égal à |2008-05-01|
+  définition cas.qualité_du_salarié égal à BénéficiaireL5212_13
+  définition cas.salaire_versé égal à Présent contenu 1200 €
+  définition cas.salaire_résultant_des_dispositions_légales égal à Présent contenu 1000 €
+  définition cas.salaire_conventionnel égal à ConventionÀUnMontant contenu 1200 €
+  assertion (cas.issue_au_regard_de_l_article = (SalaireConforme))
+
+#[test]
+déclaration champ d'application TestTravailL5213_7ConventionPlusÉlevéeViolée:
+  cas champ d'application TravailL5213_7
+
+champ d'application TestTravailL5213_7ConventionPlusÉlevéeViolée:
+  # Cas d'essai synthétique (Article L5213-7) : Légal 1000, conventionnel 1200, versé 1100 : inférieur malgré le respect du légal.
+  définition cas.date_d_application égal à |2008-05-01|
+  définition cas.qualité_du_salarié égal à BénéficiaireL5212_13
+  définition cas.salaire_versé égal à Présent contenu 1100 €
+  définition cas.salaire_résultant_des_dispositions_légales égal à Présent contenu 1000 €
+  définition cas.salaire_conventionnel égal à ConventionÀUnMontant contenu 1200 €
+  assertion (cas.issue_au_regard_de_l_article = (SalaireInférieurAuMinimum))
+
+#[test]
+déclaration champ d'application TestTravailL5213_7ConventionPlusBasse:
+  cas champ d'application TravailL5213_7
+
+champ d'application TestTravailL5213_7ConventionPlusBasse:
+  # Cas d'essai synthétique (Article L5213-7) : Légal 1000, conventionnel 900, versé 950 : inférieur au légal, la convention basse n'écarte pas la loi.
+  définition cas.date_d_application égal à |2008-05-01|
+  définition cas.qualité_du_salarié égal à BénéficiaireL5212_13
+  définition cas.salaire_versé égal à Présent contenu 950 €
+  définition cas.salaire_résultant_des_dispositions_légales égal à Présent contenu 1000 €
+  définition cas.salaire_conventionnel égal à ConventionÀUnMontant contenu 900 €
+  assertion (cas.issue_au_regard_de_l_article = (SalaireInférieurAuMinimum))
+
+#[test]
+déclaration champ d'application TestTravailL5213_7ConventionBasseVerséAuLégal:
+  cas champ d'application TravailL5213_7
+
+champ d'application TestTravailL5213_7ConventionBasseVerséAuLégal:
+  # Cas d'essai synthétique (Article L5213-7) : Légal 1000, conventionnel 900, versé 1000 : conforme.
+  définition cas.date_d_application égal à |2008-05-01|
+  définition cas.qualité_du_salarié égal à BénéficiaireL5212_13
+  définition cas.salaire_versé égal à Présent contenu 1000 €
+  définition cas.salaire_résultant_des_dispositions_légales égal à Présent contenu 1000 €
+  définition cas.salaire_conventionnel égal à ConventionÀUnMontant contenu 900 €
+  assertion (cas.issue_au_regard_de_l_article = (SalaireConforme))
+
+#[test]
+déclaration champ d'application TestTravailL5213_7AutreSalarié:
+  cas champ d'application TravailL5213_7
+
+champ d'application TestTravailL5213_7AutreSalarié:
+  # Cas d'essai synthétique (Article L5213-7) : Hors champ même sous les minima.
+  définition cas.date_d_application égal à |2008-05-01|
+  définition cas.qualité_du_salarié égal à AutreSalarié
+  définition cas.salaire_versé égal à Présent contenu 500 €
+  définition cas.salaire_résultant_des_dispositions_légales égal à Présent contenu 1000 €
+  définition cas.salaire_conventionnel égal à PasDeConventionOuAccord
+  assertion (cas.issue_au_regard_de_l_article = (HorsChamp))
+
+#[test]
+déclaration champ d'application TestTravailL5213_7QualitéNonQualifiée:
+  cas champ d'application TravailL5213_7
+
+champ d'application TestTravailL5213_7QualitéNonQualifiée:
+  # Cas d'essai synthétique (Article L5213-7) : Qualité inconnue : issue non qualifiée même salaire bas.
+  définition cas.date_d_application égal à |2008-05-01|
+  définition cas.qualité_du_salarié égal à QualitéNonQualifiée
+  définition cas.salaire_versé égal à Présent contenu 500 €
+  définition cas.salaire_résultant_des_dispositions_légales égal à Présent contenu 1000 €
+  définition cas.salaire_conventionnel égal à PasDeConventionOuAccord
+  assertion (cas.issue_au_regard_de_l_article = (IssueNonQualifiée))
+
+#[test]
+déclaration champ d'application TestTravailL5213_7QualitéNonQualifiéeSalaireHaut:
+  cas champ d'application TravailL5213_7
+
+champ d'application TestTravailL5213_7QualitéNonQualifiéeSalaireHaut:
+  # Cas d'essai synthétique (Article L5213-7) : Qualité inconnue et salaire au-dessus des minima : toujours non qualifiée, hors champ ou conforme selon la qualité.
+  définition cas.date_d_application égal à |2008-05-01|
+  définition cas.qualité_du_salarié égal à QualitéNonQualifiée
+  définition cas.salaire_versé égal à Présent contenu 2000 €
+  définition cas.salaire_résultant_des_dispositions_légales égal à Présent contenu 1000 €
+  définition cas.salaire_conventionnel égal à ConventionÀUnMontant contenu 1200 €
+  assertion (cas.issue_au_regard_de_l_article = (IssueNonQualifiée))
+
+#[test]
+déclaration champ d'application TestTravailL5213_7VerséInconnu:
+  cas champ d'application TravailL5213_7
+
+champ d'application TestTravailL5213_7VerséInconnu:
+  # Cas d'essai synthétique (Article L5213-7) : Salaire versé absent : non qualifiée.
+  définition cas.date_d_application égal à |2008-05-01|
+  définition cas.qualité_du_salarié égal à BénéficiaireL5212_13
+  définition cas.salaire_versé égal à Absent
+  définition cas.salaire_résultant_des_dispositions_légales égal à Présent contenu 1000 €
+  définition cas.salaire_conventionnel égal à PasDeConventionOuAccord
+  assertion (cas.issue_au_regard_de_l_article = (IssueNonQualifiée))
+
+#[test]
+déclaration champ d'application TestTravailL5213_7LégalInconnuSansConvention:
+  cas champ d'application TravailL5213_7
+
+champ d'application TestTravailL5213_7LégalInconnuSansConvention:
+  # Cas d'essai synthétique (Article L5213-7) : Minimum légal absent, pas de convention : non qualifiée.
+  définition cas.date_d_application égal à |2008-05-01|
+  définition cas.qualité_du_salarié égal à BénéficiaireL5212_13
+  définition cas.salaire_versé égal à Présent contenu 1000 €
+  définition cas.salaire_résultant_des_dispositions_légales égal à Absent
+  définition cas.salaire_conventionnel égal à PasDeConventionOuAccord
+  assertion (cas.issue_au_regard_de_l_article = (IssueNonQualifiée))
+
+#[test]
+déclaration champ d'application TestTravailL5213_7ConventionnelNonQualifiéConformeAuLégal:
+  cas champ d'application TravailL5213_7
+
+champ d'application TestTravailL5213_7ConventionnelNonQualifiéConformeAuLégal:
+  # Cas d'essai synthétique (Article L5213-7) : Versé au plancher légal mais montant conventionnel non qualifié : peut être sous la convention, non qualifiée.
+  définition cas.date_d_application égal à |2008-05-01|
+  définition cas.qualité_du_salarié égal à BénéficiaireL5212_13
+  définition cas.salaire_versé égal à Présent contenu 1000 €
+  définition cas.salaire_résultant_des_dispositions_légales égal à Présent contenu 1000 €
+  définition cas.salaire_conventionnel égal à MontantConventionnelNonQualifié
+  assertion (cas.issue_au_regard_de_l_article = (IssueNonQualifiée))
+
+#[test]
+déclaration champ d'application TestTravailL5213_7InférieurCertainMalgréConventionInconnue:
+  cas champ d'application TravailL5213_7
+
+champ d'application TestTravailL5213_7InférieurCertainMalgréConventionInconnue:
+  # Cas d'essai synthétique (Article L5213-7) : Versé 900 sous le légal 1000, conventionnel non qualifié : inférieur à coup sûr.
+  définition cas.date_d_application égal à |2008-05-01|
+  définition cas.qualité_du_salarié égal à BénéficiaireL5212_13
+  définition cas.salaire_versé égal à Présent contenu 900 €
+  définition cas.salaire_résultant_des_dispositions_légales égal à Présent contenu 1000 €
+  définition cas.salaire_conventionnel égal à MontantConventionnelNonQualifié
+  assertion (cas.issue_au_regard_de_l_article = (SalaireInférieurAuMinimum))
+
+#[test]
+déclaration champ d'application TestTravailL5213_7InférieurCertainMalgréLégalInconnu:
+  cas champ d'application TravailL5213_7
+
+champ d'application TestTravailL5213_7InférieurCertainMalgréLégalInconnu:
+  # Cas d'essai synthétique (Article L5213-7) : Versé 900 sous le conventionnel 1200, légal inconnu : inférieur à coup sûr.
+  définition cas.date_d_application égal à |2008-05-01|
+  définition cas.qualité_du_salarié égal à BénéficiaireL5212_13
+  définition cas.salaire_versé égal à Présent contenu 900 €
+  définition cas.salaire_résultant_des_dispositions_légales égal à Absent
+  définition cas.salaire_conventionnel égal à ConventionÀUnMontant contenu 1200 €
+  assertion (cas.issue_au_regard_de_l_article = (SalaireInférieurAuMinimum))
+
+#[test]
+déclaration champ d'application TestTravailL5213_7ConformeImpossibleLégalInconnu:
+  cas champ d'application TravailL5213_7
+
+champ d'application TestTravailL5213_7ConformeImpossibleLégalInconnu:
+  # Cas d'essai synthétique (Article L5213-7) : Versé au-dessus du conventionnel mais légal inconnu : non qualifiée.
+  définition cas.date_d_application égal à |2008-05-01|
+  définition cas.qualité_du_salarié égal à BénéficiaireL5212_13
+  définition cas.salaire_versé égal à Présent contenu 1300 €
+  définition cas.salaire_résultant_des_dispositions_légales égal à Absent
+  définition cas.salaire_conventionnel égal à ConventionÀUnMontant contenu 1200 €
+  assertion (cas.issue_au_regard_de_l_article = (IssueNonQualifiée))
+
+```
+
+Les tests suivants viennent d'un second agent, qui n'avait que le texte et l'interface.
+
+```catala
+#[test]
+déclaration champ d'application TestTravailL5213_7AveugleAutreSalarieHorsChamp:
+  cas champ d'application TravailL5213_7
+
+champ d'application TestTravailL5213_7AveugleAutreSalarieHorsChamp:
+  # Cas d'essai synthétique (Article L5213-7) : Un salarié qui n'est pas bénéficiaire de L. 5212-13 n'entre pas dans le texte : hors champ, même si le salaire est inférieur aux minima.
+  définition cas.date_d_application égal à |2008-05-01|
+  définition cas.qualité_du_salarié égal à TravailL5213_7QualitéDuSalarié.AutreSalarié
+  définition cas.salaire_versé égal à Présent contenu 900 €
+  définition cas.salaire_résultant_des_dispositions_légales égal à Présent contenu 1200 €
+  définition cas.salaire_conventionnel égal à TravailL5213_7SalaireConventionnel.PasDeConventionOuAccord
+  assertion (cas.issue_au_regard_de_l_article = (TravailL5213_7Issue.HorsChamp))
+
+#[test]
+déclaration champ d'application TestTravailL5213_7AveugleBeneficiaireBorneExacteLegale:
+  cas champ d'application TravailL5213_7
+
+champ d'application TestTravailL5213_7AveugleBeneficiaireBorneExacteLegale:
+  # Cas d'essai synthétique (Article L5213-7) : Bénéficiaire, salaire versé égal au minimum légal : la borne est incluse, conforme.
+  définition cas.date_d_application égal à |2008-05-01|
+  définition cas.qualité_du_salarié égal à TravailL5213_7QualitéDuSalarié.BénéficiaireL5212_13
+  définition cas.salaire_versé égal à Présent contenu 1200 €
+  définition cas.salaire_résultant_des_dispositions_légales égal à Présent contenu 1200 €
+  définition cas.salaire_conventionnel égal à TravailL5213_7SalaireConventionnel.PasDeConventionOuAccord
+  assertion (cas.issue_au_regard_de_l_article = (TravailL5213_7Issue.SalaireConforme))
+
+#[test]
+déclaration champ d'application TestTravailL5213_7AveugleBeneficiaireJusteAuDessusLegale:
+  cas champ d'application TravailL5213_7
+
+champ d'application TestTravailL5213_7AveugleBeneficiaireJusteAuDessusLegale:
+  # Cas d'essai synthétique (Article L5213-7) : Un centime au-dessus du minimum légal : conforme.
+  définition cas.date_d_application égal à |2008-05-01|
+  définition cas.qualité_du_salarié égal à TravailL5213_7QualitéDuSalarié.BénéficiaireL5212_13
+  définition cas.salaire_versé égal à Présent contenu 1200,01 €
+  définition cas.salaire_résultant_des_dispositions_légales égal à Présent contenu 1200 €
+  définition cas.salaire_conventionnel égal à TravailL5213_7SalaireConventionnel.PasDeConventionOuAccord
+  assertion (cas.issue_au_regard_de_l_article = (TravailL5213_7Issue.SalaireConforme))
+
+#[test]
+déclaration champ d'application TestTravailL5213_7AveugleBeneficiaireJusteEnDessousLegale:
+  cas champ d'application TravailL5213_7
+
+champ d'application TestTravailL5213_7AveugleBeneficiaireJusteEnDessousLegale:
+  # Cas d'essai synthétique (Article L5213-7) : Un centime en dessous du minimum légal : inférieur au minimum.
+  définition cas.date_d_application égal à |2008-05-01|
+  définition cas.qualité_du_salarié égal à TravailL5213_7QualitéDuSalarié.BénéficiaireL5212_13
+  définition cas.salaire_versé égal à Présent contenu 1199,99 €
+  définition cas.salaire_résultant_des_dispositions_légales égal à Présent contenu 1200 €
+  définition cas.salaire_conventionnel égal à TravailL5213_7SalaireConventionnel.PasDeConventionOuAccord
+  assertion (cas.issue_au_regard_de_l_article = (TravailL5213_7Issue.SalaireInférieurAuMinimum))
+
+#[test]
+déclaration champ d'application TestTravailL5213_7AveugleConventionPlusEleveeQueLoi:
+  cas champ d'application TravailL5213_7
+
+champ d'application TestTravailL5213_7AveugleConventionPlusEleveeQueLoi:
+  # Cas d'essai synthétique (Article L5213-7) : Convention à 1300 €, loi à 1200 € : le plancher est le plus élevé, 1300 €. Salaire de 1250 € : inférieur.
+  définition cas.date_d_application égal à |2008-05-01|
+  définition cas.qualité_du_salarié égal à TravailL5213_7QualitéDuSalarié.BénéficiaireL5212_13
+  définition cas.salaire_versé égal à Présent contenu 1250 €
+  définition cas.salaire_résultant_des_dispositions_légales égal à Présent contenu 1200 €
+  définition cas.salaire_conventionnel égal à TravailL5213_7SalaireConventionnel.ConventionÀUnMontant contenu 1300 €
+  assertion (cas.issue_au_regard_de_l_article = (TravailL5213_7Issue.SalaireInférieurAuMinimum))
+
+#[test]
+déclaration champ d'application TestTravailL5213_7AveugleConventionPlusEleveeBorneExacte:
+  cas champ d'application TravailL5213_7
+
+champ d'application TestTravailL5213_7AveugleConventionPlusEleveeBorneExacte:
+  # Cas d'essai synthétique (Article L5213-7) : Même cas, salaire égal à la convention (1300 €) : conforme, borne incluse.
+  définition cas.date_d_application égal à |2008-05-01|
+  définition cas.qualité_du_salarié égal à TravailL5213_7QualitéDuSalarié.BénéficiaireL5212_13
+  définition cas.salaire_versé égal à Présent contenu 1300 €
+  définition cas.salaire_résultant_des_dispositions_légales égal à Présent contenu 1200 €
+  définition cas.salaire_conventionnel égal à TravailL5213_7SalaireConventionnel.ConventionÀUnMontant contenu 1300 €
+  assertion (cas.issue_au_regard_de_l_article = (TravailL5213_7Issue.SalaireConforme))
+
+#[test]
+déclaration champ d'application TestTravailL5213_7AveugleConventionMoinsEleveeQueLoi:
+  cas champ d'application TravailL5213_7
+
+champ d'application TestTravailL5213_7AveugleConventionMoinsEleveeQueLoi:
+  # Cas d'essai synthétique (Article L5213-7) : Convention à 1100 €, loi à 1200 € : le plancher est le plus élevé, 1200 €. Salaire à 1200 € : conforme ; à 1150 € : inférieur.
+  définition cas.date_d_application égal à |2008-05-01|
+  définition cas.qualité_du_salarié égal à TravailL5213_7QualitéDuSalarié.BénéficiaireL5212_13
+  définition cas.salaire_versé égal à Présent contenu 1200 €
+  définition cas.salaire_résultant_des_dispositions_légales égal à Présent contenu 1200 €
+  définition cas.salaire_conventionnel égal à TravailL5213_7SalaireConventionnel.ConventionÀUnMontant contenu 1100 €
+  assertion (cas.issue_au_regard_de_l_article = (TravailL5213_7Issue.SalaireConforme))
+
+#[test]
+déclaration champ d'application TestTravailL5213_7AveugleConventionMoinsEleveeVerséInferieur:
+  cas champ d'application TravailL5213_7
+
+champ d'application TestTravailL5213_7AveugleConventionMoinsEleveeVerséInferieur:
+  # Cas d'essai synthétique (Article L5213-7) : Même cas, salaire à 1150 € : inférieur au minimum légal de 1200 €, même si la convention est à 1100 €.
+  définition cas.date_d_application égal à |2008-05-01|
+  définition cas.qualité_du_salarié égal à TravailL5213_7QualitéDuSalarié.BénéficiaireL5212_13
+  définition cas.salaire_versé égal à Présent contenu 1150 €
+  définition cas.salaire_résultant_des_dispositions_légales égal à Présent contenu 1200 €
+  définition cas.salaire_conventionnel égal à TravailL5213_7SalaireConventionnel.ConventionÀUnMontant contenu 1100 €
+  assertion (cas.issue_au_regard_de_l_article = (TravailL5213_7Issue.SalaireInférieurAuMinimum))
+
+#[test]
+déclaration champ d'application TestTravailL5213_7AveugleSalaireVerseInconnu:
+  cas champ d'application TravailL5213_7
+
+champ d'application TestTravailL5213_7AveugleSalaireVerseInconnu:
+  # Cas d'essai synthétique (Article L5213-7) : Salaire versé inconnu : la conformité ne peut pas être établie, issue non qualifiée.
+  définition cas.date_d_application égal à |2008-05-01|
+  définition cas.qualité_du_salarié égal à TravailL5213_7QualitéDuSalarié.BénéficiaireL5212_13
+  définition cas.salaire_versé égal à Absent
+  définition cas.salaire_résultant_des_dispositions_légales égal à Présent contenu 1200 €
+  définition cas.salaire_conventionnel égal à TravailL5213_7SalaireConventionnel.PasDeConventionOuAccord
+  assertion (cas.issue_au_regard_de_l_article = (TravailL5213_7Issue.IssueNonQualifiée))
+
+#[test]
+déclaration champ d'application TestTravailL5213_7AveugleMontantConventionnelNonQualifie:
+  cas champ d'application TravailL5213_7
+
+champ d'application TestTravailL5213_7AveugleMontantConventionnelNonQualifie:
+  # Cas d'essai synthétique (Article L5213-7) : Une convention s'applique mais son montant n'est pas connu : issue non qualifiée, même si le salaire dépasse le minimum légal.
+  définition cas.date_d_application égal à |2008-05-01|
+  définition cas.qualité_du_salarié égal à TravailL5213_7QualitéDuSalarié.BénéficiaireL5212_13
+  définition cas.salaire_versé égal à Présent contenu 1500 €
+  définition cas.salaire_résultant_des_dispositions_légales égal à Présent contenu 1200 €
+  définition cas.salaire_conventionnel égal à TravailL5213_7SalaireConventionnel.MontantConventionnelNonQualifié
+  assertion (cas.issue_au_regard_de_l_article = (TravailL5213_7Issue.IssueNonQualifiée))
+
+#[test]
+déclaration champ d'application TestTravailL5213_7AveugleQualiteNonQualifiee:
+  cas champ d'application TravailL5213_7
+
+champ d'application TestTravailL5213_7AveugleQualiteNonQualifiee:
+  # Cas d'essai synthétique (Article L5213-7) : La qualité du salarié n'est pas établie : issue non qualifiée, quels que soient les montants.
+  définition cas.date_d_application égal à |2008-05-01|
+  définition cas.qualité_du_salarié égal à TravailL5213_7QualitéDuSalarié.QualitéNonQualifiée
+  définition cas.salaire_versé égal à Présent contenu 900 €
+  définition cas.salaire_résultant_des_dispositions_légales égal à Présent contenu 1200 €
+  définition cas.salaire_conventionnel égal à TravailL5213_7SalaireConventionnel.PasDeConventionOuAccord
+  assertion (cas.issue_au_regard_de_l_article = (TravailL5213_7Issue.IssueNonQualifiée))
+
+```
