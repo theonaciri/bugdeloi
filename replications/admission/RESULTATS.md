@@ -73,6 +73,15 @@ refusées et lues ici ont aussi un défaut annoncé, ainsi que 3 des 6 fusionné
 Quatre de ces six familles se règlent par construction, sans relecture par un modèle. La donnée d'entrée mal définie est la plus difficile :
 elle touche au sens des mots.
 
+## B. Une cause dans l'outil : les assertions
+
+Cinquante fiches sur 571 demandent d'écrire une assertion dans la traduction, par exemple « la demande ne précède pas l'engagement ».
+**Aucune des 571 traductions n'en contient une**, hors la date de version. (Repérage par mots, une ou deux fiches en trop.)
+
+La cause n'est pas le modèle. Le formulaire de traduction n'avait pas de champ pour les assertions avant le 26/12/2026 à 11:58 UTC (#1418) ;
+les 571 ont été déposées avant 02:00 UTC. Relire et refuser ces traductions une par une ne pouvait donc rien améliorer. Les traductions
+plus anciennes, déjà intégrées, sont passées par le même formulaire.
+
 ## B. Étape 3 : corrections
 
 Pas commencées.
