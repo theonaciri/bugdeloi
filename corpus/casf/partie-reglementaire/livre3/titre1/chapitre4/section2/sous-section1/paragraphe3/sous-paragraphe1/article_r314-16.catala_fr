@@ -1,0 +1,278 @@
+#### Article R314-16|LEGIARTI000006906783
+
+Au sein de la section d'exploitation du budget général, et au sein des budgets principal et annexes lorsqu'ils existent, les propositions de dépenses et de recettes distinguent : 1° D'une part les montants relatifs à la poursuite des missions de l'établissement ou du service, dans les conditions résultant du budget exécutoire de l'année précédente ; 2° D'autre part les mesures nouvelles portant, au delà des sommes mentionnées au 1° , majoration ou minoration des prévisions de dépenses et de recettes.
+
+Interface `RépartitionPropositionBudgétaireR314_16@v2`. Version applicable à compter du 2004-10-26, sans date de fin connue.
+
+```catala
+déclaration champ d'application RépartitionPropositionBudgétaireR314_16:
+  entrée date_d_application contenu date
+  entrée dépenses_de_poursuite_des_missions contenu optionnel de argent
+  entrée recettes_de_poursuite_des_missions contenu optionnel de argent
+  entrée dépenses_proposées contenu optionnel de argent
+  entrée recettes_proposées contenu optionnel de argent
+  résultat poursuite_des_missions_dépenses contenu optionnel de argent
+  résultat mesures_nouvelles_dépenses contenu optionnel de argent
+  résultat poursuite_des_missions_recettes contenu optionnel de argent
+  résultat mesures_nouvelles_recettes contenu optionnel de argent
+
+champ d'application RépartitionPropositionBudgétaireR314_16:
+  # Article R314-16, LEGIARTI000006906783 : début de validité de la version.
+  assertion date_d_application >= |2004-10-26|
+
+  # Article R314-16, A2 : Montant de poursuite des missions en dépenses, tel que reçu.
+  définition poursuite_des_missions_dépenses égal à
+    dépenses_de_poursuite_des_missions
+
+  # Article R314-16, A2 : Montant de poursuite des missions en recettes, tel que reçu.
+  définition poursuite_des_missions_recettes égal à
+    recettes_de_poursuite_des_missions
+
+  # Article R314-16, A3 : Mesures nouvelles en dépenses : écart signé entre proposition et poursuite, majoration positive, minoration négative, indéterminé si un montant est inconnu.
+  définition mesures_nouvelles_dépenses égal à
+    selon dépenses_proposées sous forme
+    -- Présent contenu propose : (selon dépenses_de_poursuite_des_missions sous forme
+        -- Présent contenu poursuite : Présent contenu (propose - poursuite)
+        -- Absent : Absent)
+    -- Absent : Absent
+
+  # Article R314-16, A3 : Mesures nouvelles en recettes : écart signé entre proposition et poursuite, indéterminé si un montant est inconnu.
+  définition mesures_nouvelles_recettes égal à
+    selon recettes_proposées sous forme
+    -- Présent contenu propose : (selon recettes_de_poursuite_des_missions sous forme
+        -- Présent contenu poursuite : Présent contenu (propose - poursuite)
+        -- Absent : Absent)
+    -- Absent : Absent
+```
+
+```catala
+#[test]
+déclaration champ d'application TestRépartitionPropositionBudgétaireR314_16MajorationDépensesEtRecettes:
+  cas champ d'application RépartitionPropositionBudgétaireR314_16
+
+champ d'application TestRépartitionPropositionBudgétaireR314_16MajorationDépensesEtRecettes:
+  # Cas d'essai synthétique (Article R314-16) : Proposition au-delà de la poursuite : mesures nouvelles positives.
+  définition cas.date_d_application égal à |2004-10-26|
+  définition cas.dépenses_de_poursuite_des_missions égal à Présent contenu 1000 €
+  définition cas.recettes_de_poursuite_des_missions égal à Présent contenu 900 €
+  définition cas.dépenses_proposées égal à Présent contenu 1200 €
+  définition cas.recettes_proposées égal à Présent contenu 950 €
+  assertion (cas.mesures_nouvelles_recettes = (Présent contenu 50 €))
+  assertion (cas.mesures_nouvelles_dépenses = (Présent contenu 200 €))
+  assertion (cas.poursuite_des_missions_recettes = (Présent contenu 900 €))
+  assertion (cas.poursuite_des_missions_dépenses = (Présent contenu 1000 €))
+
+#[test]
+déclaration champ d'application TestRépartitionPropositionBudgétaireR314_16MinorationDépenses:
+  cas champ d'application RépartitionPropositionBudgétaireR314_16
+
+champ d'application TestRépartitionPropositionBudgétaireR314_16MinorationDépenses:
+  # Cas d'essai synthétique (Article R314-16) : Proposition inférieure à la poursuite : mesure nouvelle négative, la poursuite n'est pas réduite.
+  définition cas.date_d_application égal à |2004-10-26|
+  définition cas.dépenses_de_poursuite_des_missions égal à Présent contenu 1000 €
+  définition cas.recettes_de_poursuite_des_missions égal à Présent contenu 900 €
+  définition cas.dépenses_proposées égal à Présent contenu 800 €
+  définition cas.recettes_proposées égal à Présent contenu 900 €
+  assertion (cas.mesures_nouvelles_recettes = (Présent contenu 0 €))
+  assertion (cas.mesures_nouvelles_dépenses = (Présent contenu -200 €))
+  assertion (cas.poursuite_des_missions_recettes = (Présent contenu 900 €))
+  assertion (cas.poursuite_des_missions_dépenses = (Présent contenu 1000 €))
+
+#[test]
+déclaration champ d'application TestRépartitionPropositionBudgétaireR314_16AucuneMesureNouvelle:
+  cas champ d'application RépartitionPropositionBudgétaireR314_16
+
+champ d'application TestRépartitionPropositionBudgétaireR314_16AucuneMesureNouvelle:
+  # Cas d'essai synthétique (Article R314-16) : Proposition égale à la poursuite : écart nul, pas absent.
+  définition cas.date_d_application égal à |2004-10-26|
+  définition cas.dépenses_de_poursuite_des_missions égal à Présent contenu 1000 €
+  définition cas.recettes_de_poursuite_des_missions égal à Présent contenu 900 €
+  définition cas.dépenses_proposées égal à Présent contenu 1000 €
+  définition cas.recettes_proposées égal à Présent contenu 900 €
+  assertion (cas.mesures_nouvelles_recettes = (Présent contenu 0 €))
+  assertion (cas.mesures_nouvelles_dépenses = (Présent contenu 0 €))
+  assertion (cas.poursuite_des_missions_recettes = (Présent contenu 900 €))
+  assertion (cas.poursuite_des_missions_dépenses = (Présent contenu 1000 €))
+
+#[test]
+déclaration champ d'application TestRépartitionPropositionBudgétaireR314_16MinorationRecettesMajorationDépenses:
+  cas champ d'application RépartitionPropositionBudgétaireR314_16
+
+champ d'application TestRépartitionPropositionBudgétaireR314_16MinorationRecettesMajorationDépenses:
+  # Cas d'essai synthétique (Article R314-16) : Signes indépendants entre dépenses et recettes.
+  définition cas.date_d_application égal à |2004-10-26|
+  définition cas.dépenses_de_poursuite_des_missions égal à Présent contenu 1000 €
+  définition cas.recettes_de_poursuite_des_missions égal à Présent contenu 900 €
+  définition cas.dépenses_proposées égal à Présent contenu 1100 €
+  définition cas.recettes_proposées égal à Présent contenu 700 €
+  assertion (cas.mesures_nouvelles_recettes = (Présent contenu -200 €))
+  assertion (cas.mesures_nouvelles_dépenses = (Présent contenu 100 €))
+  assertion (cas.poursuite_des_missions_recettes = (Présent contenu 900 €))
+  assertion (cas.poursuite_des_missions_dépenses = (Présent contenu 1000 €))
+
+#[test]
+déclaration champ d'application TestRépartitionPropositionBudgétaireR314_16PoursuiteDépensesInconnue:
+  cas champ d'application RépartitionPropositionBudgétaireR314_16
+
+champ d'application TestRépartitionPropositionBudgétaireR314_16PoursuiteDépensesInconnue:
+  # Cas d'essai synthétique (Article R314-16) : Poursuite inconnue : ni poursuite ni écart en dépenses, recettes inchangées.
+  définition cas.date_d_application égal à |2004-10-26|
+  définition cas.dépenses_de_poursuite_des_missions égal à Absent
+  définition cas.recettes_de_poursuite_des_missions égal à Présent contenu 900 €
+  définition cas.dépenses_proposées égal à Présent contenu 1200 €
+  définition cas.recettes_proposées égal à Présent contenu 950 €
+  assertion (cas.mesures_nouvelles_recettes = (Présent contenu 50 €))
+  assertion (cas.mesures_nouvelles_dépenses = (Absent))
+  assertion (cas.poursuite_des_missions_recettes = (Présent contenu 900 €))
+  assertion (cas.poursuite_des_missions_dépenses = (Absent))
+
+#[test]
+déclaration champ d'application TestRépartitionPropositionBudgétaireR314_16PropositionDépensesInconnue:
+  cas champ d'application RépartitionPropositionBudgétaireR314_16
+
+champ d'application TestRépartitionPropositionBudgétaireR314_16PropositionDépensesInconnue:
+  # Cas d'essai synthétique (Article R314-16) : Proposition inconnue : écart indéterminé, poursuite connue conservée.
+  définition cas.date_d_application égal à |2004-10-26|
+  définition cas.dépenses_de_poursuite_des_missions égal à Présent contenu 1000 €
+  définition cas.recettes_de_poursuite_des_missions égal à Présent contenu 900 €
+  définition cas.dépenses_proposées égal à Absent
+  définition cas.recettes_proposées égal à Présent contenu 950 €
+  assertion (cas.mesures_nouvelles_recettes = (Présent contenu 50 €))
+  assertion (cas.mesures_nouvelles_dépenses = (Absent))
+  assertion (cas.poursuite_des_missions_recettes = (Présent contenu 900 €))
+  assertion (cas.poursuite_des_missions_dépenses = (Présent contenu 1000 €))
+
+#[test]
+déclaration champ d'application TestRépartitionPropositionBudgétaireR314_16ToutInconnu:
+  cas champ d'application RépartitionPropositionBudgétaireR314_16
+
+champ d'application TestRépartitionPropositionBudgétaireR314_16ToutInconnu:
+  # Cas d'essai synthétique (Article R314-16) : Aucun montant reçu : tout est absent, jamais zéro par défaut.
+  définition cas.date_d_application égal à |2004-10-26|
+  définition cas.dépenses_de_poursuite_des_missions égal à Absent
+  définition cas.recettes_de_poursuite_des_missions égal à Absent
+  définition cas.dépenses_proposées égal à Absent
+  définition cas.recettes_proposées égal à Absent
+  assertion (cas.mesures_nouvelles_recettes = (Absent))
+  assertion (cas.mesures_nouvelles_dépenses = (Absent))
+  assertion (cas.poursuite_des_missions_recettes = (Absent))
+  assertion (cas.poursuite_des_missions_dépenses = (Absent))
+
+#[test]
+déclaration champ d'application TestRépartitionPropositionBudgétaireR314_16PoursuiteNullePropositionPositive:
+  cas champ d'application RépartitionPropositionBudgétaireR314_16
+
+champ d'application TestRépartitionPropositionBudgétaireR314_16PoursuiteNullePropositionPositive:
+  # Cas d'essai synthétique (Article R314-16) : Poursuite nulle établie : toute la proposition est mesure nouvelle.
+  définition cas.date_d_application égal à |2004-10-26|
+  définition cas.dépenses_de_poursuite_des_missions égal à Présent contenu 0 €
+  définition cas.recettes_de_poursuite_des_missions égal à Présent contenu 0 €
+  définition cas.dépenses_proposées égal à Présent contenu 500 €
+  définition cas.recettes_proposées égal à Présent contenu 300 €
+  assertion (cas.mesures_nouvelles_recettes = (Présent contenu 300 €))
+  assertion (cas.mesures_nouvelles_dépenses = (Présent contenu 500 €))
+  assertion (cas.poursuite_des_missions_recettes = (Présent contenu 0 €))
+  assertion (cas.poursuite_des_missions_dépenses = (Présent contenu 0 €))
+
+```
+
+Les tests suivants viennent d'un second agent, qui n'avait que le texte et l'interface.
+
+```catala
+#[test]
+déclaration champ d'application TestRépartitionPropositionBudgétaireR314_16AveugleMajorationCourante:
+  cas champ d'application RépartitionPropositionBudgétaireR314_16
+
+champ d'application TestRépartitionPropositionBudgétaireR314_16AveugleMajorationCourante:
+  # Cas d'essai synthétique (Article R314-16) : Poursuite de 1000 € en dépenses, proposition de 1200 € : la poursuite reste 1000 € et la majoration (mesure nouvelle) vaut 200 €. Recettes : 800 € reconduites et 800 € proposées, aucune mesure nouvelle.
+  définition cas.date_d_application égal à |2004-10-26|
+  définition cas.dépenses_de_poursuite_des_missions égal à Présent contenu 1000 €
+  définition cas.recettes_de_poursuite_des_missions égal à Présent contenu 800 €
+  définition cas.dépenses_proposées égal à Présent contenu 1200 €
+  définition cas.recettes_proposées égal à Présent contenu 800 €
+  assertion (cas.poursuite_des_missions_dépenses = (Présent contenu 1000 €))
+  assertion (cas.mesures_nouvelles_dépenses = (Présent contenu 200 €))
+  assertion (cas.poursuite_des_missions_recettes = (Présent contenu 800 €))
+  assertion (cas.mesures_nouvelles_recettes = (Présent contenu 0 €))
+
+#[test]
+déclaration champ d'application TestRépartitionPropositionBudgétaireR314_16AveugleMinorationEnDepenses:
+  cas champ d'application RépartitionPropositionBudgétaireR314_16
+
+champ d'application TestRépartitionPropositionBudgétaireR314_16AveugleMinorationEnDepenses:
+  # Cas d'essai synthétique (Article R314-16) : Proposition de 900 € pour une poursuite de 1000 € : le 2° vise aussi les minorations, donc la mesure nouvelle vaut -100 €.
+  définition cas.date_d_application égal à |2004-10-26|
+  définition cas.dépenses_de_poursuite_des_missions égal à Présent contenu 1000 €
+  définition cas.recettes_de_poursuite_des_missions égal à Présent contenu 800 €
+  définition cas.dépenses_proposées égal à Présent contenu 900 €
+  définition cas.recettes_proposées égal à Présent contenu 800 €
+  assertion (cas.poursuite_des_missions_dépenses = (Présent contenu 1000 €))
+  assertion (cas.mesures_nouvelles_dépenses = (Présent contenu -100 €))
+  assertion (cas.poursuite_des_missions_recettes = (Présent contenu 800 €))
+  assertion (cas.mesures_nouvelles_recettes = (Présent contenu 0 €))
+
+#[test]
+déclaration champ d'application TestRépartitionPropositionBudgétaireR314_16AveuglePropositionEgaleALaPoursuite:
+  cas champ d'application RépartitionPropositionBudgétaireR314_16
+
+champ d'application TestRépartitionPropositionBudgétaireR314_16AveuglePropositionEgaleALaPoursuite:
+  # Cas d'essai synthétique (Article R314-16) : Borne exacte : proposition égale à la poursuite, donc aucune mesure nouvelle (0 €), ni majoration ni minoration.
+  définition cas.date_d_application égal à |2004-10-26|
+  définition cas.dépenses_de_poursuite_des_missions égal à Présent contenu 1000 €
+  définition cas.recettes_de_poursuite_des_missions égal à Présent contenu 800 €
+  définition cas.dépenses_proposées égal à Présent contenu 1000 €
+  définition cas.recettes_proposées égal à Présent contenu 800 €
+  assertion (cas.poursuite_des_missions_dépenses = (Présent contenu 1000 €))
+  assertion (cas.mesures_nouvelles_dépenses = (Présent contenu 0 €))
+  assertion (cas.poursuite_des_missions_recettes = (Présent contenu 800 €))
+  assertion (cas.mesures_nouvelles_recettes = (Présent contenu 0 €))
+
+#[test]
+déclaration champ d'application TestRépartitionPropositionBudgétaireR314_16AveuglePoursuiteDepensesInconnue:
+  cas champ d'application RépartitionPropositionBudgétaireR314_16
+
+champ d'application TestRépartitionPropositionBudgétaireR314_16AveuglePoursuiteDepensesInconnue:
+  # Cas d'essai synthétique (Article R314-16) : Montant de la poursuite en dépenses non reçu : la poursuite et la mesure nouvelle en dépenses sont inconnues (jamais zéro) ; les recettes restent calculées.
+  définition cas.date_d_application égal à |2004-10-26|
+  définition cas.dépenses_de_poursuite_des_missions égal à Absent
+  définition cas.recettes_de_poursuite_des_missions égal à Présent contenu 800 €
+  définition cas.dépenses_proposées égal à Présent contenu 1200 €
+  définition cas.recettes_proposées égal à Présent contenu 900 €
+  assertion (cas.poursuite_des_missions_dépenses = (Absent))
+  assertion (cas.mesures_nouvelles_dépenses = (Absent))
+  assertion (cas.poursuite_des_missions_recettes = (Présent contenu 800 €))
+  assertion (cas.mesures_nouvelles_recettes = (Présent contenu 100 €))
+
+#[test]
+déclaration champ d'application TestRépartitionPropositionBudgétaireR314_16AveuglePropositionDepensesInconnue:
+  cas champ d'application RépartitionPropositionBudgétaireR314_16
+
+champ d'application TestRépartitionPropositionBudgétaireR314_16AveuglePropositionDepensesInconnue:
+  # Cas d'essai synthétique (Article R314-16) : Proposition en dépenses non reçue : la poursuite reste connue (1000 €), mais la mesure nouvelle en dépenses est inconnue.
+  définition cas.date_d_application égal à |2004-10-26|
+  définition cas.dépenses_de_poursuite_des_missions égal à Présent contenu 1000 €
+  définition cas.recettes_de_poursuite_des_missions égal à Présent contenu 800 €
+  définition cas.dépenses_proposées égal à Absent
+  définition cas.recettes_proposées égal à Présent contenu 800 €
+  assertion (cas.poursuite_des_missions_dépenses = (Présent contenu 1000 €))
+  assertion (cas.mesures_nouvelles_dépenses = (Absent))
+  assertion (cas.poursuite_des_missions_recettes = (Présent contenu 800 €))
+  assertion (cas.mesures_nouvelles_recettes = (Présent contenu 0 €))
+
+#[test]
+déclaration champ d'application TestRépartitionPropositionBudgétaireR314_16AveugleToutInconnu:
+  cas champ d'application RépartitionPropositionBudgétaireR314_16
+
+champ d'application TestRépartitionPropositionBudgétaireR314_16AveugleToutInconnu:
+  # Cas d'essai synthétique (Article R314-16) : Aucun montant reçu : chaque sortie est Absent, aucune n'est réputée nulle.
+  définition cas.date_d_application égal à |2004-10-26|
+  définition cas.dépenses_de_poursuite_des_missions égal à Absent
+  définition cas.recettes_de_poursuite_des_missions égal à Absent
+  définition cas.dépenses_proposées égal à Absent
+  définition cas.recettes_proposées égal à Absent
+  assertion (cas.poursuite_des_missions_dépenses = (Absent))
+  assertion (cas.mesures_nouvelles_dépenses = (Absent))
+  assertion (cas.poursuite_des_missions_recettes = (Absent))
+  assertion (cas.mesures_nouvelles_recettes = (Absent))
+
+```
