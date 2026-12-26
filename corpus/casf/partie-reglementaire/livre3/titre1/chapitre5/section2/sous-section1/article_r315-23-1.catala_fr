@@ -1,0 +1,666 @@
+#### Article R315-23-1|LEGIARTI000006907180
+
+Le conseil d'administration se réunit sur convocation de son président ou, en cas d'absence ou d'empêchement de celui-ci, de son vice-président. Le règlement intérieur de chaque établissement fixe le nombre des séances du conseil d'administration qui ne peut être inférieur à quatre séances par an ainsi que les modalités de convocation de ses membres. En dehors des séances prévues dans le règlement intérieur, le conseil est réuni sur demande écrite soit des deux tiers de ses membres, soit du directeur. L'ordre du jour est arrêté par le président ou, en cas d'absence ou d'empêchement de celui-ci, par le vice-président et adressé au moins sept jours à l'avance, sauf cas d'urgence, à l'ensemble des membres du conseil ainsi qu'aux personnes habituellement convoquées à titre consultatif.
+
+Interface `ConseilAdministrationÉtablissementPublicR315_23_1@v1`. Version applicable à compter du 2005-10-07, sans date de fin connue.
+
+```catala
+déclaration énumération R315_23_1NombreDeSéances:
+  -- NombreDeSéancesConforme
+  -- NombreDeSéancesInsuffisant
+  -- NombreDeSéancesÀQualifier
+
+déclaration énumération R315_23_1OrdreDuJour:
+  -- OrdreDuJourAdresséÀTemps
+  -- OrdreDuJourAdresséTardivement
+  -- OrdreDuJourNonAdressé
+  -- OrdreDuJourNonSoumisAuDélaiEnCasDUrgence
+  -- OrdreDuJourÀQualifier
+
+déclaration énumération R315_23_1EnvoiDeLOrdreDuJour:
+  -- EnvoiFait contenu date
+  -- EnvoiNonFait
+  -- DateDEnvoiInconnue
+
+déclaration énumération R315_23_1RéunionSurDemande:
+  -- RéunionDueÀLaDemandeDuDirecteur
+  -- RéunionDueÀLaDemandeDesMembres
+  -- RéunionNonDue
+  -- RéunionÀQualifier
+
+déclaration champ d'application ConseilAdministrationÉtablissementPublicR315_23_1:
+  entrée date_d_application contenu date
+  entrée nombre_de_séances_annuelles_du_règlement_intérieur contenu optionnel de entier
+  entrée date_de_la_séance contenu optionnel de date
+  entrée envoi_de_l_ordre_du_jour contenu R315_23_1EnvoiDeLOrdreDuJour
+  entrée cas_d_urgence contenu booléen
+  entrée demande_écrite_du_directeur contenu booléen
+  entrée nombre_de_membres_demandeurs contenu optionnel de entier
+  entrée nombre_de_membres_du_conseil contenu optionnel de entier
+  résultat nombre_de_séances_annuelles contenu R315_23_1NombreDeSéances
+  résultat délai_de_communication_de_l_ordre_du_jour contenu R315_23_1OrdreDuJour
+  résultat réunion_sur_demande contenu R315_23_1RéunionSurDemande
+
+champ d'application ConseilAdministrationÉtablissementPublicR315_23_1:
+  # Article R315-23-1, LEGIARTI000006907180 : début de validité de la version.
+  assertion date_d_application >= |2005-10-07|
+
+  # Article R315-23-1, A2 : Le règlement intérieur ne peut fixer moins de quatre séances par an ; nombre inconnu = à qualifier.
+  définition nombre_de_séances_annuelles égal à
+    selon nombre_de_séances_annuelles_du_règlement_intérieur sous forme
+    -- Absent : NombreDeSéancesÀQualifier
+    # Article R315-23-1, A2 : Le règlement intérieur ne peut fixer moins de quatre séances par an ; nombre inconnu = à qualifier.
+    -- Présent contenu nb : si nb >= 4 alors NombreDeSéancesConforme sinon NombreDeSéancesInsuffisant
+
+  # Article R315-23-1, A4 : Ordre du jour adressé au moins sept jours avant la séance, borne incluse, sauf cas d'urgence qui écarte le délai mais pas l'envoi ; date inconnue sans urgence = à qualifier.
+  définition délai_de_communication_de_l_ordre_du_jour égal à
+    selon envoi_de_l_ordre_du_jour sous forme
+    -- EnvoiNonFait : OrdreDuJourNonAdressé
+    -- DateDEnvoiInconnue :
+      si cas_d_urgence alors OrdreDuJourNonSoumisAuDélaiEnCasDUrgence
+      sinon OrdreDuJourÀQualifier
+    -- EnvoiFait contenu envoi :
+      si cas_d_urgence alors OrdreDuJourNonSoumisAuDélaiEnCasDUrgence
+      sinon (selon date_de_la_séance sous forme
+        -- Absent : OrdreDuJourÀQualifier
+        -- Présent contenu séance :
+          # Article R315-23-1, A4 : Ordre du jour adressé au moins sept jours avant la séance, borne incluse, sauf cas d'urgence qui écarte le délai mais pas l'envoi ; date inconnue sans urgence = à qualifier.
+          si séance - envoi >= 7 jour alors OrdreDuJourAdresséÀTemps
+          sinon OrdreDuJourAdresséTardivement)
+
+  # Article R315-23-1, A3 : Réunion due sur demande écrite du directeur, ou d'au moins deux tiers des membres (3×demandeurs ≥ 2×membres) ; compte inconnu sans directeur = à qualifier.
+  définition réunion_sur_demande égal à
+    si demande_écrite_du_directeur alors RéunionDueÀLaDemandeDuDirecteur
+    sinon (selon nombre_de_membres_demandeurs sous forme
+      -- Absent : RéunionÀQualifier
+      -- Présent contenu demandeurs : (selon nombre_de_membres_du_conseil sous forme
+          -- Absent : RéunionÀQualifier
+          -- Présent contenu membres :
+            # Article R315-23-1, A3 : Réunion due sur demande écrite du directeur, ou d'au moins deux tiers des membres (3×demandeurs ≥ 2×membres) ; compte inconnu sans directeur = à qualifier.
+            si 3 * demandeurs >= 2 * membres alors RéunionDueÀLaDemandeDesMembres
+            sinon RéunionNonDue))
+```
+
+```catala
+#[test]
+déclaration champ d'application TestConseilAdministrationÉtablissementPublicR315_23_1BornesExactes:
+  cas champ d'application ConseilAdministrationÉtablissementPublicR315_23_1
+
+champ d'application TestConseilAdministrationÉtablissementPublicR315_23_1BornesExactes:
+  # Cas d'essai synthétique (Article R315-23-1) : 4 séances conforme ; envoi 7 jours avant à temps ; 2/3 exacts : réunion due.
+  définition cas.date_d_application égal à |2005-10-07|
+  définition cas.nombre_de_séances_annuelles_du_règlement_intérieur égal à Présent contenu 4
+  définition cas.date_de_la_séance égal à Présent contenu |2026-03-08|
+  définition cas.envoi_de_l_ordre_du_jour égal à EnvoiFait contenu |2026-03-01|
+  définition cas.cas_d_urgence égal à faux
+  définition cas.demande_écrite_du_directeur égal à faux
+  définition cas.nombre_de_membres_demandeurs égal à Présent contenu 2
+  définition cas.nombre_de_membres_du_conseil égal à Présent contenu 3
+  assertion (cas.réunion_sur_demande = (RéunionDueÀLaDemandeDesMembres))
+  assertion (cas.nombre_de_séances_annuelles = (NombreDeSéancesConforme))
+  assertion (cas.délai_de_communication_de_l_ordre_du_jour = (OrdreDuJourAdresséÀTemps))
+
+#[test]
+déclaration champ d'application TestConseilAdministrationÉtablissementPublicR315_23_1TroisSéances:
+  cas champ d'application ConseilAdministrationÉtablissementPublicR315_23_1
+
+champ d'application TestConseilAdministrationÉtablissementPublicR315_23_1TroisSéances:
+  # Cas d'essai synthétique (Article R315-23-1) : 3 < 4 : insuffisant.
+  définition cas.date_d_application égal à |2005-10-07|
+  définition cas.nombre_de_séances_annuelles_du_règlement_intérieur égal à Présent contenu 3
+  définition cas.date_de_la_séance égal à Présent contenu |2026-03-08|
+  définition cas.envoi_de_l_ordre_du_jour égal à EnvoiFait contenu |2026-03-01|
+  définition cas.cas_d_urgence égal à faux
+  définition cas.demande_écrite_du_directeur égal à faux
+  définition cas.nombre_de_membres_demandeurs égal à Présent contenu 2
+  définition cas.nombre_de_membres_du_conseil égal à Présent contenu 3
+  assertion (cas.réunion_sur_demande = (RéunionDueÀLaDemandeDesMembres))
+  assertion (cas.nombre_de_séances_annuelles = (NombreDeSéancesInsuffisant))
+  assertion (cas.délai_de_communication_de_l_ordre_du_jour = (OrdreDuJourAdresséÀTemps))
+
+#[test]
+déclaration champ d'application TestConseilAdministrationÉtablissementPublicR315_23_1SéancesInconnues:
+  cas champ d'application ConseilAdministrationÉtablissementPublicR315_23_1
+
+champ d'application TestConseilAdministrationÉtablissementPublicR315_23_1SéancesInconnues:
+  # Cas d'essai synthétique (Article R315-23-1) : Nombre absent : à qualifier, jamais insuffisant.
+  définition cas.date_d_application égal à |2005-10-07|
+  définition cas.nombre_de_séances_annuelles_du_règlement_intérieur égal à Absent
+  définition cas.date_de_la_séance égal à Présent contenu |2026-03-08|
+  définition cas.envoi_de_l_ordre_du_jour égal à EnvoiFait contenu |2026-03-01|
+  définition cas.cas_d_urgence égal à faux
+  définition cas.demande_écrite_du_directeur égal à faux
+  définition cas.nombre_de_membres_demandeurs égal à Présent contenu 2
+  définition cas.nombre_de_membres_du_conseil égal à Présent contenu 3
+  assertion (cas.réunion_sur_demande = (RéunionDueÀLaDemandeDesMembres))
+  assertion (cas.nombre_de_séances_annuelles = (NombreDeSéancesÀQualifier))
+  assertion (cas.délai_de_communication_de_l_ordre_du_jour = (OrdreDuJourAdresséÀTemps))
+
+#[test]
+déclaration champ d'application TestConseilAdministrationÉtablissementPublicR315_23_1SixJours:
+  cas champ d'application ConseilAdministrationÉtablissementPublicR315_23_1
+
+champ d'application TestConseilAdministrationÉtablissementPublicR315_23_1SixJours:
+  # Cas d'essai synthétique (Article R315-23-1) : Envoi 6 jours avant : tardivement.
+  définition cas.date_d_application égal à |2005-10-07|
+  définition cas.nombre_de_séances_annuelles_du_règlement_intérieur égal à Présent contenu 4
+  définition cas.date_de_la_séance égal à Présent contenu |2026-03-08|
+  définition cas.envoi_de_l_ordre_du_jour égal à EnvoiFait contenu |2026-03-02|
+  définition cas.cas_d_urgence égal à faux
+  définition cas.demande_écrite_du_directeur égal à faux
+  définition cas.nombre_de_membres_demandeurs égal à Présent contenu 2
+  définition cas.nombre_de_membres_du_conseil égal à Présent contenu 3
+  assertion (cas.réunion_sur_demande = (RéunionDueÀLaDemandeDesMembres))
+  assertion (cas.nombre_de_séances_annuelles = (NombreDeSéancesConforme))
+  assertion (cas.délai_de_communication_de_l_ordre_du_jour = (OrdreDuJourAdresséTardivement))
+
+#[test]
+déclaration champ d'application TestConseilAdministrationÉtablissementPublicR315_23_1EnvoiAprèsSéance:
+  cas champ d'application ConseilAdministrationÉtablissementPublicR315_23_1
+
+champ d'application TestConseilAdministrationÉtablissementPublicR315_23_1EnvoiAprèsSéance:
+  # Cas d'essai synthétique (Article R315-23-1) : Envoi postérieur à la séance : tardivement.
+  définition cas.date_d_application égal à |2005-10-07|
+  définition cas.nombre_de_séances_annuelles_du_règlement_intérieur égal à Présent contenu 4
+  définition cas.date_de_la_séance égal à Présent contenu |2026-03-08|
+  définition cas.envoi_de_l_ordre_du_jour égal à EnvoiFait contenu |2026-03-09|
+  définition cas.cas_d_urgence égal à faux
+  définition cas.demande_écrite_du_directeur égal à faux
+  définition cas.nombre_de_membres_demandeurs égal à Présent contenu 2
+  définition cas.nombre_de_membres_du_conseil égal à Présent contenu 3
+  assertion (cas.réunion_sur_demande = (RéunionDueÀLaDemandeDesMembres))
+  assertion (cas.nombre_de_séances_annuelles = (NombreDeSéancesConforme))
+  assertion (cas.délai_de_communication_de_l_ordre_du_jour = (OrdreDuJourAdresséTardivement))
+
+#[test]
+déclaration champ d'application TestConseilAdministrationÉtablissementPublicR315_23_1UrgenceVeille:
+  cas champ d'application ConseilAdministrationÉtablissementPublicR315_23_1
+
+champ d'application TestConseilAdministrationÉtablissementPublicR315_23_1UrgenceVeille:
+  # Cas d'essai synthétique (Article R315-23-1) : Urgence : délai de 7 jours écarté même pour un envoi la veille.
+  définition cas.date_d_application égal à |2005-10-07|
+  définition cas.nombre_de_séances_annuelles_du_règlement_intérieur égal à Présent contenu 4
+  définition cas.date_de_la_séance égal à Présent contenu |2026-03-08|
+  définition cas.envoi_de_l_ordre_du_jour égal à EnvoiFait contenu |2026-03-07|
+  définition cas.cas_d_urgence égal à vrai
+  définition cas.demande_écrite_du_directeur égal à faux
+  définition cas.nombre_de_membres_demandeurs égal à Présent contenu 2
+  définition cas.nombre_de_membres_du_conseil égal à Présent contenu 3
+  assertion (cas.réunion_sur_demande = (RéunionDueÀLaDemandeDesMembres))
+  assertion (cas.nombre_de_séances_annuelles = (NombreDeSéancesConforme))
+  assertion (cas.délai_de_communication_de_l_ordre_du_jour = (OrdreDuJourNonSoumisAuDélaiEnCasDUrgence))
+
+#[test]
+déclaration champ d'application TestConseilAdministrationÉtablissementPublicR315_23_1UrgenceSansEnvoi:
+  cas champ d'application ConseilAdministrationÉtablissementPublicR315_23_1
+
+champ d'application TestConseilAdministrationÉtablissementPublicR315_23_1UrgenceSansEnvoi:
+  # Cas d'essai synthétique (Article R315-23-1) : L'urgence écarte le délai, pas l'obligation d'adresser : non adressé.
+  définition cas.date_d_application égal à |2005-10-07|
+  définition cas.nombre_de_séances_annuelles_du_règlement_intérieur égal à Présent contenu 4
+  définition cas.date_de_la_séance égal à Présent contenu |2026-03-08|
+  définition cas.envoi_de_l_ordre_du_jour égal à EnvoiNonFait
+  définition cas.cas_d_urgence égal à vrai
+  définition cas.demande_écrite_du_directeur égal à faux
+  définition cas.nombre_de_membres_demandeurs égal à Présent contenu 2
+  définition cas.nombre_de_membres_du_conseil égal à Présent contenu 3
+  assertion (cas.réunion_sur_demande = (RéunionDueÀLaDemandeDesMembres))
+  assertion (cas.nombre_de_séances_annuelles = (NombreDeSéancesConforme))
+  assertion (cas.délai_de_communication_de_l_ordre_du_jour = (OrdreDuJourNonAdressé))
+
+#[test]
+déclaration champ d'application TestConseilAdministrationÉtablissementPublicR315_23_1NonAdressé:
+  cas champ d'application ConseilAdministrationÉtablissementPublicR315_23_1
+
+champ d'application TestConseilAdministrationÉtablissementPublicR315_23_1NonAdressé:
+  # Cas d'essai synthétique (Article R315-23-1) : Aucun envoi : non adressé.
+  définition cas.date_d_application égal à |2005-10-07|
+  définition cas.nombre_de_séances_annuelles_du_règlement_intérieur égal à Présent contenu 4
+  définition cas.date_de_la_séance égal à Présent contenu |2026-03-08|
+  définition cas.envoi_de_l_ordre_du_jour égal à EnvoiNonFait
+  définition cas.cas_d_urgence égal à faux
+  définition cas.demande_écrite_du_directeur égal à faux
+  définition cas.nombre_de_membres_demandeurs égal à Présent contenu 2
+  définition cas.nombre_de_membres_du_conseil égal à Présent contenu 3
+  assertion (cas.réunion_sur_demande = (RéunionDueÀLaDemandeDesMembres))
+  assertion (cas.nombre_de_séances_annuelles = (NombreDeSéancesConforme))
+  assertion (cas.délai_de_communication_de_l_ordre_du_jour = (OrdreDuJourNonAdressé))
+
+#[test]
+déclaration champ d'application TestConseilAdministrationÉtablissementPublicR315_23_1DateEnvoiInconnue:
+  cas champ d'application ConseilAdministrationÉtablissementPublicR315_23_1
+
+champ d'application TestConseilAdministrationÉtablissementPublicR315_23_1DateEnvoiInconnue:
+  # Cas d'essai synthétique (Article R315-23-1) : Date d'envoi inconnue sans urgence : à qualifier.
+  définition cas.date_d_application égal à |2005-10-07|
+  définition cas.nombre_de_séances_annuelles_du_règlement_intérieur égal à Présent contenu 4
+  définition cas.date_de_la_séance égal à Présent contenu |2026-03-08|
+  définition cas.envoi_de_l_ordre_du_jour égal à DateDEnvoiInconnue
+  définition cas.cas_d_urgence égal à faux
+  définition cas.demande_écrite_du_directeur égal à faux
+  définition cas.nombre_de_membres_demandeurs égal à Présent contenu 2
+  définition cas.nombre_de_membres_du_conseil égal à Présent contenu 3
+  assertion (cas.réunion_sur_demande = (RéunionDueÀLaDemandeDesMembres))
+  assertion (cas.nombre_de_séances_annuelles = (NombreDeSéancesConforme))
+  assertion (cas.délai_de_communication_de_l_ordre_du_jour = (OrdreDuJourÀQualifier))
+
+#[test]
+déclaration champ d'application TestConseilAdministrationÉtablissementPublicR315_23_1UrgenceDateEnvoiInconnue:
+  cas champ d'application ConseilAdministrationÉtablissementPublicR315_23_1
+
+champ d'application TestConseilAdministrationÉtablissementPublicR315_23_1UrgenceDateEnvoiInconnue:
+  # Cas d'essai synthétique (Article R315-23-1) : Urgence : le délai est écarté, la date d'envoi inconnue ne change rien.
+  définition cas.date_d_application égal à |2005-10-07|
+  définition cas.nombre_de_séances_annuelles_du_règlement_intérieur égal à Présent contenu 4
+  définition cas.date_de_la_séance égal à Présent contenu |2026-03-08|
+  définition cas.envoi_de_l_ordre_du_jour égal à DateDEnvoiInconnue
+  définition cas.cas_d_urgence égal à vrai
+  définition cas.demande_écrite_du_directeur égal à faux
+  définition cas.nombre_de_membres_demandeurs égal à Présent contenu 2
+  définition cas.nombre_de_membres_du_conseil égal à Présent contenu 3
+  assertion (cas.réunion_sur_demande = (RéunionDueÀLaDemandeDesMembres))
+  assertion (cas.nombre_de_séances_annuelles = (NombreDeSéancesConforme))
+  assertion (cas.délai_de_communication_de_l_ordre_du_jour = (OrdreDuJourNonSoumisAuDélaiEnCasDUrgence))
+
+#[test]
+déclaration champ d'application TestConseilAdministrationÉtablissementPublicR315_23_1SéanceInconnue:
+  cas champ d'application ConseilAdministrationÉtablissementPublicR315_23_1
+
+champ d'application TestConseilAdministrationÉtablissementPublicR315_23_1SéanceInconnue:
+  # Cas d'essai synthétique (Article R315-23-1) : Envoi fait mais date de séance inconnue : à qualifier.
+  définition cas.date_d_application égal à |2005-10-07|
+  définition cas.nombre_de_séances_annuelles_du_règlement_intérieur égal à Présent contenu 4
+  définition cas.date_de_la_séance égal à Absent
+  définition cas.envoi_de_l_ordre_du_jour égal à EnvoiFait contenu |2026-03-01|
+  définition cas.cas_d_urgence égal à faux
+  définition cas.demande_écrite_du_directeur égal à faux
+  définition cas.nombre_de_membres_demandeurs égal à Présent contenu 2
+  définition cas.nombre_de_membres_du_conseil égal à Présent contenu 3
+  assertion (cas.réunion_sur_demande = (RéunionDueÀLaDemandeDesMembres))
+  assertion (cas.nombre_de_séances_annuelles = (NombreDeSéancesConforme))
+  assertion (cas.délai_de_communication_de_l_ordre_du_jour = (OrdreDuJourÀQualifier))
+
+#[test]
+déclaration champ d'application TestConseilAdministrationÉtablissementPublicR315_23_1DirecteurSeul:
+  cas champ d'application ConseilAdministrationÉtablissementPublicR315_23_1
+
+champ d'application TestConseilAdministrationÉtablissementPublicR315_23_1DirecteurSeul:
+  # Cas d'essai synthétique (Article R315-23-1) : Demande écrite du directeur : réunion due même sans membre demandeur.
+  définition cas.date_d_application égal à |2005-10-07|
+  définition cas.nombre_de_séances_annuelles_du_règlement_intérieur égal à Présent contenu 4
+  définition cas.date_de_la_séance égal à Présent contenu |2026-03-08|
+  définition cas.envoi_de_l_ordre_du_jour égal à EnvoiFait contenu |2026-03-01|
+  définition cas.cas_d_urgence égal à faux
+  définition cas.demande_écrite_du_directeur égal à vrai
+  définition cas.nombre_de_membres_demandeurs égal à Présent contenu 0
+  définition cas.nombre_de_membres_du_conseil égal à Présent contenu 3
+  assertion (cas.réunion_sur_demande = (RéunionDueÀLaDemandeDuDirecteur))
+  assertion (cas.nombre_de_séances_annuelles = (NombreDeSéancesConforme))
+  assertion (cas.délai_de_communication_de_l_ordre_du_jour = (OrdreDuJourAdresséÀTemps))
+
+#[test]
+déclaration champ d'application TestConseilAdministrationÉtablissementPublicR315_23_1DirecteurComptesInconnus:
+  cas champ d'application ConseilAdministrationÉtablissementPublicR315_23_1
+
+champ d'application TestConseilAdministrationÉtablissementPublicR315_23_1DirecteurComptesInconnus:
+  # Cas d'essai synthétique (Article R315-23-1) : Directeur demandeur : due certaine malgré comptes inconnus.
+  définition cas.date_d_application égal à |2005-10-07|
+  définition cas.nombre_de_séances_annuelles_du_règlement_intérieur égal à Présent contenu 4
+  définition cas.date_de_la_séance égal à Présent contenu |2026-03-08|
+  définition cas.envoi_de_l_ordre_du_jour égal à EnvoiFait contenu |2026-03-01|
+  définition cas.cas_d_urgence égal à faux
+  définition cas.demande_écrite_du_directeur égal à vrai
+  définition cas.nombre_de_membres_demandeurs égal à Absent
+  définition cas.nombre_de_membres_du_conseil égal à Absent
+  assertion (cas.réunion_sur_demande = (RéunionDueÀLaDemandeDuDirecteur))
+  assertion (cas.nombre_de_séances_annuelles = (NombreDeSéancesConforme))
+  assertion (cas.délai_de_communication_de_l_ordre_du_jour = (OrdreDuJourAdresséÀTemps))
+
+#[test]
+déclaration champ d'application TestConseilAdministrationÉtablissementPublicR315_23_1MoitiéDesMembres:
+  cas champ d'application ConseilAdministrationÉtablissementPublicR315_23_1
+
+champ d'application TestConseilAdministrationÉtablissementPublicR315_23_1MoitiéDesMembres:
+  # Cas d'essai synthétique (Article R315-23-1) : 2 sur 4 : moins des deux tiers, non due.
+  définition cas.date_d_application égal à |2005-10-07|
+  définition cas.nombre_de_séances_annuelles_du_règlement_intérieur égal à Présent contenu 4
+  définition cas.date_de_la_séance égal à Présent contenu |2026-03-08|
+  définition cas.envoi_de_l_ordre_du_jour égal à EnvoiFait contenu |2026-03-01|
+  définition cas.cas_d_urgence égal à faux
+  définition cas.demande_écrite_du_directeur égal à faux
+  définition cas.nombre_de_membres_demandeurs égal à Présent contenu 2
+  définition cas.nombre_de_membres_du_conseil égal à Présent contenu 4
+  assertion (cas.réunion_sur_demande = (RéunionNonDue))
+  assertion (cas.nombre_de_séances_annuelles = (NombreDeSéancesConforme))
+  assertion (cas.délai_de_communication_de_l_ordre_du_jour = (OrdreDuJourAdresséÀTemps))
+
+#[test]
+déclaration champ d'application TestConseilAdministrationÉtablissementPublicR315_23_1TroisSurQuatre:
+  cas champ d'application ConseilAdministrationÉtablissementPublicR315_23_1
+
+champ d'application TestConseilAdministrationÉtablissementPublicR315_23_1TroisSurQuatre:
+  # Cas d'essai synthétique (Article R315-23-1) : 3 sur 4 ≥ 2/3 : due.
+  définition cas.date_d_application égal à |2005-10-07|
+  définition cas.nombre_de_séances_annuelles_du_règlement_intérieur égal à Présent contenu 4
+  définition cas.date_de_la_séance égal à Présent contenu |2026-03-08|
+  définition cas.envoi_de_l_ordre_du_jour égal à EnvoiFait contenu |2026-03-01|
+  définition cas.cas_d_urgence égal à faux
+  définition cas.demande_écrite_du_directeur égal à faux
+  définition cas.nombre_de_membres_demandeurs égal à Présent contenu 3
+  définition cas.nombre_de_membres_du_conseil égal à Présent contenu 4
+  assertion (cas.réunion_sur_demande = (RéunionDueÀLaDemandeDesMembres))
+  assertion (cas.nombre_de_séances_annuelles = (NombreDeSéancesConforme))
+  assertion (cas.délai_de_communication_de_l_ordre_du_jour = (OrdreDuJourAdresséÀTemps))
+
+#[test]
+déclaration champ d'application TestConseilAdministrationÉtablissementPublicR315_23_1DemandeursInconnus:
+  cas champ d'application ConseilAdministrationÉtablissementPublicR315_23_1
+
+champ d'application TestConseilAdministrationÉtablissementPublicR315_23_1DemandeursInconnus:
+  # Cas d'essai synthétique (Article R315-23-1) : Nombre de demandeurs absent sans directeur : à qualifier.
+  définition cas.date_d_application égal à |2005-10-07|
+  définition cas.nombre_de_séances_annuelles_du_règlement_intérieur égal à Présent contenu 4
+  définition cas.date_de_la_séance égal à Présent contenu |2026-03-08|
+  définition cas.envoi_de_l_ordre_du_jour égal à EnvoiFait contenu |2026-03-01|
+  définition cas.cas_d_urgence égal à faux
+  définition cas.demande_écrite_du_directeur égal à faux
+  définition cas.nombre_de_membres_demandeurs égal à Absent
+  définition cas.nombre_de_membres_du_conseil égal à Présent contenu 3
+  assertion (cas.réunion_sur_demande = (RéunionÀQualifier))
+  assertion (cas.nombre_de_séances_annuelles = (NombreDeSéancesConforme))
+  assertion (cas.délai_de_communication_de_l_ordre_du_jour = (OrdreDuJourAdresséÀTemps))
+
+#[test]
+déclaration champ d'application TestConseilAdministrationÉtablissementPublicR315_23_1ConseilInconnu:
+  cas champ d'application ConseilAdministrationÉtablissementPublicR315_23_1
+
+champ d'application TestConseilAdministrationÉtablissementPublicR315_23_1ConseilInconnu:
+  # Cas d'essai synthétique (Article R315-23-1) : Effectif du conseil absent : à qualifier.
+  définition cas.date_d_application égal à |2005-10-07|
+  définition cas.nombre_de_séances_annuelles_du_règlement_intérieur égal à Présent contenu 4
+  définition cas.date_de_la_séance égal à Présent contenu |2026-03-08|
+  définition cas.envoi_de_l_ordre_du_jour égal à EnvoiFait contenu |2026-03-01|
+  définition cas.cas_d_urgence égal à faux
+  définition cas.demande_écrite_du_directeur égal à faux
+  définition cas.nombre_de_membres_demandeurs égal à Présent contenu 2
+  définition cas.nombre_de_membres_du_conseil égal à Absent
+  assertion (cas.réunion_sur_demande = (RéunionÀQualifier))
+  assertion (cas.nombre_de_séances_annuelles = (NombreDeSéancesConforme))
+  assertion (cas.délai_de_communication_de_l_ordre_du_jour = (OrdreDuJourAdresséÀTemps))
+
+#[test]
+déclaration champ d'application TestConseilAdministrationÉtablissementPublicR315_23_1ZéroDemandeur:
+  cas champ d'application ConseilAdministrationÉtablissementPublicR315_23_1
+
+champ d'application TestConseilAdministrationÉtablissementPublicR315_23_1ZéroDemandeur:
+  # Cas d'essai synthétique (Article R315-23-1) : Aucun demandeur, pas de directeur : non due.
+  définition cas.date_d_application égal à |2005-10-07|
+  définition cas.nombre_de_séances_annuelles_du_règlement_intérieur égal à Présent contenu 4
+  définition cas.date_de_la_séance égal à Présent contenu |2026-03-08|
+  définition cas.envoi_de_l_ordre_du_jour égal à EnvoiFait contenu |2026-03-01|
+  définition cas.cas_d_urgence égal à faux
+  définition cas.demande_écrite_du_directeur égal à faux
+  définition cas.nombre_de_membres_demandeurs égal à Présent contenu 0
+  définition cas.nombre_de_membres_du_conseil égal à Présent contenu 3
+  assertion (cas.réunion_sur_demande = (RéunionNonDue))
+  assertion (cas.nombre_de_séances_annuelles = (NombreDeSéancesConforme))
+  assertion (cas.délai_de_communication_de_l_ordre_du_jour = (OrdreDuJourAdresséÀTemps))
+
+```
+
+Les tests suivants viennent d'un second agent, qui n'avait que le texte et l'interface.
+
+```catala
+#[test]
+déclaration champ d'application TestConseilAdministrationÉtablissementPublicR315_23_1AveugleQuatreSéancesBorneIncluse:
+  cas champ d'application ConseilAdministrationÉtablissementPublicR315_23_1
+
+champ d'application TestConseilAdministrationÉtablissementPublicR315_23_1AveugleQuatreSéancesBorneIncluse:
+  # Cas d'essai synthétique (Article R315-23-1) : Le règlement fixe 4 séances par an : au moins quatre, la borne est conforme. Pas d'envoi ni de demande : la date de séance et la réunion restent sans objet ici.
+  définition cas.date_d_application égal à |2005-10-07|
+  définition cas.nombre_de_séances_annuelles_du_règlement_intérieur égal à Présent contenu 4
+  définition cas.date_de_la_séance égal à Absent
+  définition cas.envoi_de_l_ordre_du_jour égal à EnvoiNonFait
+  définition cas.cas_d_urgence égal à faux
+  définition cas.demande_écrite_du_directeur égal à faux
+  définition cas.nombre_de_membres_demandeurs égal à Absent
+  définition cas.nombre_de_membres_du_conseil égal à Absent
+  assertion (cas.nombre_de_séances_annuelles = (NombreDeSéancesConforme))
+  assertion (cas.délai_de_communication_de_l_ordre_du_jour = (OrdreDuJourNonAdressé))
+  assertion (cas.réunion_sur_demande = (RéunionÀQualifier))
+
+#[test]
+déclaration champ d'application TestConseilAdministrationÉtablissementPublicR315_23_1AveugleTroisSéancesJusteEnDessous:
+  cas champ d'application ConseilAdministrationÉtablissementPublicR315_23_1
+
+champ d'application TestConseilAdministrationÉtablissementPublicR315_23_1AveugleTroisSéancesJusteEnDessous:
+  # Cas d'essai synthétique (Article R315-23-1) : Le règlement fixe 3 séances : en dessous de quatre, le nombre est insuffisant.
+  définition cas.date_d_application égal à |2005-10-07|
+  définition cas.nombre_de_séances_annuelles_du_règlement_intérieur égal à Présent contenu 3
+  définition cas.date_de_la_séance égal à Absent
+  définition cas.envoi_de_l_ordre_du_jour égal à EnvoiNonFait
+  définition cas.cas_d_urgence égal à faux
+  définition cas.demande_écrite_du_directeur égal à faux
+  définition cas.nombre_de_membres_demandeurs égal à Absent
+  définition cas.nombre_de_membres_du_conseil égal à Absent
+  assertion (cas.nombre_de_séances_annuelles = (NombreDeSéancesInsuffisant))
+  assertion (cas.délai_de_communication_de_l_ordre_du_jour = (OrdreDuJourNonAdressé))
+  assertion (cas.réunion_sur_demande = (RéunionÀQualifier))
+
+#[test]
+déclaration champ d'application TestConseilAdministrationÉtablissementPublicR315_23_1AveugleNombreDeSéancesInconnu:
+  cas champ d'application ConseilAdministrationÉtablissementPublicR315_23_1
+
+champ d'application TestConseilAdministrationÉtablissementPublicR315_23_1AveugleNombreDeSéancesInconnu:
+  # Cas d'essai synthétique (Article R315-23-1) : Le nombre fixé par le règlement intérieur n'est pas reçu : le verdict reste à qualifier, il n'est pas réduit à insuffisant.
+  définition cas.date_d_application égal à |2005-10-07|
+  définition cas.nombre_de_séances_annuelles_du_règlement_intérieur égal à Absent
+  définition cas.date_de_la_séance égal à Absent
+  définition cas.envoi_de_l_ordre_du_jour égal à EnvoiNonFait
+  définition cas.cas_d_urgence égal à faux
+  définition cas.demande_écrite_du_directeur égal à faux
+  définition cas.nombre_de_membres_demandeurs égal à Absent
+  définition cas.nombre_de_membres_du_conseil égal à Absent
+  assertion (cas.nombre_de_séances_annuelles = (NombreDeSéancesÀQualifier))
+  assertion (cas.délai_de_communication_de_l_ordre_du_jour = (OrdreDuJourNonAdressé))
+  assertion (cas.réunion_sur_demande = (RéunionÀQualifier))
+
+#[test]
+déclaration champ d'application TestConseilAdministrationÉtablissementPublicR315_23_1AveugleEnvoiÀSeptJoursPile:
+  cas champ d'application ConseilAdministrationÉtablissementPublicR315_23_1
+
+champ d'application TestConseilAdministrationÉtablissementPublicR315_23_1AveugleEnvoiÀSeptJoursPile:
+  # Cas d'essai synthétique (Article R315-23-1) : Envoi le 1er mars, séance le 8 mars : sept jours exactement, la borne est incluse, le délai est respecté.
+  définition cas.date_d_application égal à |2005-10-07|
+  définition cas.nombre_de_séances_annuelles_du_règlement_intérieur égal à Présent contenu 4
+  définition cas.date_de_la_séance égal à Présent contenu |2026-03-08|
+  définition cas.envoi_de_l_ordre_du_jour égal à EnvoiFait contenu |2026-03-01|
+  définition cas.cas_d_urgence égal à faux
+  définition cas.demande_écrite_du_directeur égal à faux
+  définition cas.nombre_de_membres_demandeurs égal à Absent
+  définition cas.nombre_de_membres_du_conseil égal à Absent
+  assertion (cas.nombre_de_séances_annuelles = (NombreDeSéancesConforme))
+  assertion (cas.délai_de_communication_de_l_ordre_du_jour = (OrdreDuJourAdresséÀTemps))
+  assertion (cas.réunion_sur_demande = (RéunionÀQualifier))
+
+#[test]
+déclaration champ d'application TestConseilAdministrationÉtablissementPublicR315_23_1AveugleEnvoiÀSixJoursLaVeilleDeLaBorne:
+  cas champ d'application ConseilAdministrationÉtablissementPublicR315_23_1
+
+champ d'application TestConseilAdministrationÉtablissementPublicR315_23_1AveugleEnvoiÀSixJoursLaVeilleDeLaBorne:
+  # Cas d'essai synthétique (Article R315-23-1) : Envoi le 1er mars, séance le 7 mars : six jours, en dessous de sept, le délai n'est pas respecté.
+  définition cas.date_d_application égal à |2005-10-07|
+  définition cas.nombre_de_séances_annuelles_du_règlement_intérieur égal à Présent contenu 4
+  définition cas.date_de_la_séance égal à Présent contenu |2026-03-07|
+  définition cas.envoi_de_l_ordre_du_jour égal à EnvoiFait contenu |2026-03-01|
+  définition cas.cas_d_urgence égal à faux
+  définition cas.demande_écrite_du_directeur égal à faux
+  définition cas.nombre_de_membres_demandeurs égal à Absent
+  définition cas.nombre_de_membres_du_conseil égal à Absent
+  assertion (cas.nombre_de_séances_annuelles = (NombreDeSéancesConforme))
+  assertion (cas.délai_de_communication_de_l_ordre_du_jour = (OrdreDuJourAdresséTardivement))
+  assertion (cas.réunion_sur_demande = (RéunionÀQualifier))
+
+#[test]
+déclaration champ d'application TestConseilAdministrationÉtablissementPublicR315_23_1AveugleEnvoiÀHuitJoursLeLendemainDeLaBorne:
+  cas champ d'application ConseilAdministrationÉtablissementPublicR315_23_1
+
+champ d'application TestConseilAdministrationÉtablissementPublicR315_23_1AveugleEnvoiÀHuitJoursLeLendemainDeLaBorne:
+  # Cas d'essai synthétique (Article R315-23-1) : Envoi le 1er mars, séance le 9 mars : huit jours, au-delà de sept, le délai est respecté.
+  définition cas.date_d_application égal à |2005-10-07|
+  définition cas.nombre_de_séances_annuelles_du_règlement_intérieur égal à Présent contenu 4
+  définition cas.date_de_la_séance égal à Présent contenu |2026-03-09|
+  définition cas.envoi_de_l_ordre_du_jour égal à EnvoiFait contenu |2026-03-01|
+  définition cas.cas_d_urgence égal à faux
+  définition cas.demande_écrite_du_directeur égal à faux
+  définition cas.nombre_de_membres_demandeurs égal à Absent
+  définition cas.nombre_de_membres_du_conseil égal à Absent
+  assertion (cas.nombre_de_séances_annuelles = (NombreDeSéancesConforme))
+  assertion (cas.délai_de_communication_de_l_ordre_du_jour = (OrdreDuJourAdresséÀTemps))
+  assertion (cas.réunion_sur_demande = (RéunionÀQualifier))
+
+#[test]
+déclaration champ d'application TestConseilAdministrationÉtablissementPublicR315_23_1AveugleUrgenceÉcarteLeDélai:
+  cas champ d'application ConseilAdministrationÉtablissementPublicR315_23_1
+
+champ d'application TestConseilAdministrationÉtablissementPublicR315_23_1AveugleUrgenceÉcarteLeDélai:
+  # Cas d'essai synthétique (Article R315-23-1) : Envoi deux jours avant la séance, pour cas d'urgence : le délai de sept jours ne s'applique pas.
+  définition cas.date_d_application égal à |2005-10-07|
+  définition cas.nombre_de_séances_annuelles_du_règlement_intérieur égal à Présent contenu 4
+  définition cas.date_de_la_séance égal à Présent contenu |2026-03-08|
+  définition cas.envoi_de_l_ordre_du_jour égal à EnvoiFait contenu |2026-03-06|
+  définition cas.cas_d_urgence égal à vrai
+  définition cas.demande_écrite_du_directeur égal à faux
+  définition cas.nombre_de_membres_demandeurs égal à Absent
+  définition cas.nombre_de_membres_du_conseil égal à Absent
+  assertion (cas.nombre_de_séances_annuelles = (NombreDeSéancesConforme))
+  assertion (cas.délai_de_communication_de_l_ordre_du_jour = (OrdreDuJourNonSoumisAuDélaiEnCasDUrgence))
+  assertion (cas.réunion_sur_demande = (RéunionÀQualifier))
+
+#[test]
+déclaration champ d'application TestConseilAdministrationÉtablissementPublicR315_23_1AveugleOrdreDuJourNonEnvoyé:
+  cas champ d'application ConseilAdministrationÉtablissementPublicR315_23_1
+
+champ d'application TestConseilAdministrationÉtablissementPublicR315_23_1AveugleOrdreDuJourNonEnvoyé:
+  # Cas d'essai synthétique (Article R315-23-1) : Aucun envoi, sans urgence : l'ordre du jour n'a pas été adressé.
+  définition cas.date_d_application égal à |2005-10-07|
+  définition cas.nombre_de_séances_annuelles_du_règlement_intérieur égal à Présent contenu 4
+  définition cas.date_de_la_séance égal à Présent contenu |2026-03-08|
+  définition cas.envoi_de_l_ordre_du_jour égal à EnvoiNonFait
+  définition cas.cas_d_urgence égal à faux
+  définition cas.demande_écrite_du_directeur égal à faux
+  définition cas.nombre_de_membres_demandeurs égal à Absent
+  définition cas.nombre_de_membres_du_conseil égal à Absent
+  assertion (cas.nombre_de_séances_annuelles = (NombreDeSéancesConforme))
+  assertion (cas.délai_de_communication_de_l_ordre_du_jour = (OrdreDuJourNonAdressé))
+  assertion (cas.réunion_sur_demande = (RéunionÀQualifier))
+
+#[test]
+déclaration champ d'application TestConseilAdministrationÉtablissementPublicR315_23_1AveugleDateDEnvoiInconnue:
+  cas champ d'application ConseilAdministrationÉtablissementPublicR315_23_1
+
+champ d'application TestConseilAdministrationÉtablissementPublicR315_23_1AveugleDateDEnvoiInconnue:
+  # Cas d'essai synthétique (Article R315-23-1) : Envoi déclaré sans date connue : le délai ne peut pas être vérifié, l'ordre du jour reste à qualifier.
+  définition cas.date_d_application égal à |2005-10-07|
+  définition cas.nombre_de_séances_annuelles_du_règlement_intérieur égal à Présent contenu 4
+  définition cas.date_de_la_séance égal à Présent contenu |2026-03-08|
+  définition cas.envoi_de_l_ordre_du_jour égal à DateDEnvoiInconnue
+  définition cas.cas_d_urgence égal à faux
+  définition cas.demande_écrite_du_directeur égal à faux
+  définition cas.nombre_de_membres_demandeurs égal à Absent
+  définition cas.nombre_de_membres_du_conseil égal à Absent
+  assertion (cas.nombre_de_séances_annuelles = (NombreDeSéancesConforme))
+  assertion (cas.délai_de_communication_de_l_ordre_du_jour = (OrdreDuJourÀQualifier))
+  assertion (cas.réunion_sur_demande = (RéunionÀQualifier))
+
+#[test]
+déclaration champ d'application TestConseilAdministrationÉtablissementPublicR315_23_1AveugleEnvoiFaitSéanceNonDatée:
+  cas champ d'application ConseilAdministrationÉtablissementPublicR315_23_1
+
+champ d'application TestConseilAdministrationÉtablissementPublicR315_23_1AveugleEnvoiFaitSéanceNonDatée:
+  # Cas d'essai synthétique (Article R315-23-1) : Envoi daté mais séance sans date connue : le délai ne peut pas être calculé, l'ordre du jour reste à qualifier.
+  définition cas.date_d_application égal à |2005-10-07|
+  définition cas.nombre_de_séances_annuelles_du_règlement_intérieur égal à Présent contenu 4
+  définition cas.date_de_la_séance égal à Absent
+  définition cas.envoi_de_l_ordre_du_jour égal à EnvoiFait contenu |2026-03-01|
+  définition cas.cas_d_urgence égal à faux
+  définition cas.demande_écrite_du_directeur égal à faux
+  définition cas.nombre_de_membres_demandeurs égal à Absent
+  définition cas.nombre_de_membres_du_conseil égal à Absent
+  assertion (cas.nombre_de_séances_annuelles = (NombreDeSéancesConforme))
+  assertion (cas.délai_de_communication_de_l_ordre_du_jour = (OrdreDuJourÀQualifier))
+  assertion (cas.réunion_sur_demande = (RéunionÀQualifier))
+
+#[test]
+déclaration champ d'application TestConseilAdministrationÉtablissementPublicR315_23_1AveugleDemandeDuDirecteurPrioritaire:
+  cas champ d'application ConseilAdministrationÉtablissementPublicR315_23_1
+
+champ d'application TestConseilAdministrationÉtablissementPublicR315_23_1AveugleDemandeDuDirecteurPrioritaire:
+  # Cas d'essai synthétique (Article R315-23-1) : Demande écrite du directeur : la réunion est due à sa demande, quel que soit le nombre de membres.
+  définition cas.date_d_application égal à |2005-10-07|
+  définition cas.nombre_de_séances_annuelles_du_règlement_intérieur égal à Présent contenu 4
+  définition cas.date_de_la_séance égal à Absent
+  définition cas.envoi_de_l_ordre_du_jour égal à EnvoiNonFait
+  définition cas.cas_d_urgence égal à faux
+  définition cas.demande_écrite_du_directeur égal à vrai
+  définition cas.nombre_de_membres_demandeurs égal à Présent contenu 0
+  définition cas.nombre_de_membres_du_conseil égal à Présent contenu 9
+  assertion (cas.nombre_de_séances_annuelles = (NombreDeSéancesConforme))
+  assertion (cas.délai_de_communication_de_l_ordre_du_jour = (OrdreDuJourNonAdressé))
+  assertion (cas.réunion_sur_demande = (RéunionDueÀLaDemandeDuDirecteur))
+
+#[test]
+déclaration champ d'application TestConseilAdministrationÉtablissementPublicR315_23_1AveugleDeuxTiersExactementDesMembres:
+  cas champ d'application ConseilAdministrationÉtablissementPublicR315_23_1
+
+champ d'application TestConseilAdministrationÉtablissementPublicR315_23_1AveugleDeuxTiersExactementDesMembres:
+  # Cas d'essai synthétique (Article R315-23-1) : Deux membres sur trois demandent la réunion : 2 × 3 = 3 × 2, la borne des deux tiers est incluse.
+  définition cas.date_d_application égal à |2005-10-07|
+  définition cas.nombre_de_séances_annuelles_du_règlement_intérieur égal à Présent contenu 4
+  définition cas.date_de_la_séance égal à Absent
+  définition cas.envoi_de_l_ordre_du_jour égal à EnvoiNonFait
+  définition cas.cas_d_urgence égal à faux
+  définition cas.demande_écrite_du_directeur égal à faux
+  définition cas.nombre_de_membres_demandeurs égal à Présent contenu 2
+  définition cas.nombre_de_membres_du_conseil égal à Présent contenu 3
+  assertion (cas.nombre_de_séances_annuelles = (NombreDeSéancesConforme))
+  assertion (cas.délai_de_communication_de_l_ordre_du_jour = (OrdreDuJourNonAdressé))
+  assertion (cas.réunion_sur_demande = (RéunionDueÀLaDemandeDesMembres))
+
+#[test]
+déclaration champ d'application TestConseilAdministrationÉtablissementPublicR315_23_1AveugleTroisMembresSurCinqSousLesDeuxTiers:
+  cas champ d'application ConseilAdministrationÉtablissementPublicR315_23_1
+
+champ d'application TestConseilAdministrationÉtablissementPublicR315_23_1AveugleTroisMembresSurCinqSousLesDeuxTiers:
+  # Cas d'essai synthétique (Article R315-23-1) : Trois membres sur cinq font 60 %, en dessous des deux tiers : la réunion n'est pas due.
+  définition cas.date_d_application égal à |2005-10-07|
+  définition cas.nombre_de_séances_annuelles_du_règlement_intérieur égal à Présent contenu 4
+  définition cas.date_de_la_séance égal à Absent
+  définition cas.envoi_de_l_ordre_du_jour égal à EnvoiNonFait
+  définition cas.cas_d_urgence égal à faux
+  définition cas.demande_écrite_du_directeur égal à faux
+  définition cas.nombre_de_membres_demandeurs égal à Présent contenu 3
+  définition cas.nombre_de_membres_du_conseil égal à Présent contenu 5
+  assertion (cas.nombre_de_séances_annuelles = (NombreDeSéancesConforme))
+  assertion (cas.délai_de_communication_de_l_ordre_du_jour = (OrdreDuJourNonAdressé))
+  assertion (cas.réunion_sur_demande = (RéunionNonDue))
+
+#[test]
+déclaration champ d'application TestConseilAdministrationÉtablissementPublicR315_23_1AveugleNombreDeMembresDemandeursInconnu:
+  cas champ d'application ConseilAdministrationÉtablissementPublicR315_23_1
+
+champ d'application TestConseilAdministrationÉtablissementPublicR315_23_1AveugleNombreDeMembresDemandeursInconnu:
+  # Cas d'essai synthétique (Article R315-23-1) : Ni demande du directeur, ni nombre de membres demandeurs connu : la réunion reste à qualifier.
+  définition cas.date_d_application égal à |2005-10-07|
+  définition cas.nombre_de_séances_annuelles_du_règlement_intérieur égal à Présent contenu 4
+  définition cas.date_de_la_séance égal à Absent
+  définition cas.envoi_de_l_ordre_du_jour égal à EnvoiNonFait
+  définition cas.cas_d_urgence égal à faux
+  définition cas.demande_écrite_du_directeur égal à faux
+  définition cas.nombre_de_membres_demandeurs égal à Absent
+  définition cas.nombre_de_membres_du_conseil égal à Présent contenu 3
+  assertion (cas.nombre_de_séances_annuelles = (NombreDeSéancesConforme))
+  assertion (cas.délai_de_communication_de_l_ordre_du_jour = (OrdreDuJourNonAdressé))
+  assertion (cas.réunion_sur_demande = (RéunionÀQualifier))
+
+```

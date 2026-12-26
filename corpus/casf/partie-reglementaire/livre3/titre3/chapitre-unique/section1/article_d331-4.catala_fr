@@ -1,0 +1,255 @@
+#### Article D331-4|LEGIARTI000006907238
+
+Le préfet fixe la périodicité des réunions du conseil. L'ordre du jour est porté à la connaissance de ses membres huit jours au moins avant chaque séance. Lors de la première réunion de chaque année, le conseil examine les résultats des mesures prises et propose, compte tenu des suggestions des différents services concourant à la protection de l'enfance, les modalités selon lesquelles s'organisera leur collaboration, notamment dans le domaine de l'information des familles et du signalement des enfants en danger.
+
+Interface `ConseilDépartementalEnfanceD331_4@v1`. Version applicable à compter du 2004-10-26, sans date de fin connue.
+
+```catala
+déclaration énumération D331_4Communication:
+  -- CommunicationFaite contenu date
+  -- CommunicationNonFaite
+  -- DateDeCommunicationInconnue
+
+déclaration énumération D331_4OrdreDuJour:
+  -- OrdreDuJourCommuniquéÀTemps
+  -- OrdreDuJourCommuniquéTardivement
+  -- OrdreDuJourNonCommuniqué
+  -- OrdreDuJourÀQualifier
+
+déclaration champ d'application ConseilDépartementalEnfanceD331_4:
+  entrée date_d_application contenu date
+  entrée date_de_la_séance contenu optionnel de date
+  entrée communication_de_l_ordre_du_jour contenu D331_4Communication
+  résultat délai_de_communication_de_l_ordre_du_jour contenu D331_4OrdreDuJour
+
+champ d'application ConseilDépartementalEnfanceD331_4:
+  # Article D331-4, LEGIARTI000006907238 : début de validité de la version.
+  assertion date_d_application >= |2004-10-26|
+
+  # Article D331-4, A2 : Ordre du jour porté à la connaissance des membres huit jours au moins avant la séance, borne incluse ; non communiqué si la communication n'a pas été faite ; à qualifier si la date de communication ou de séance est inconnue alors qu'elle déciderait.
+  définition délai_de_communication_de_l_ordre_du_jour égal à
+    selon communication_de_l_ordre_du_jour sous forme
+    -- CommunicationNonFaite : OrdreDuJourNonCommuniqué
+    -- DateDeCommunicationInconnue : OrdreDuJourÀQualifier
+    -- CommunicationFaite contenu d : (selon date_de_la_séance sous forme
+      # Article D331-4, A2 : Ordre du jour porté à la connaissance des membres huit jours au moins avant la séance, borne incluse ; non communiqué si la communication n'a pas été faite ; à qualifier si la date de communication ou de séance est inconnue alors qu'elle déciderait.
+      -- Présent contenu s : si Date.ajout_arrondi_inférieur de d, 8 jour <= s alors OrdreDuJourCommuniquéÀTemps sinon OrdreDuJourCommuniquéTardivement
+      -- Absent : OrdreDuJourÀQualifier)
+```
+
+```catala
+#[test]
+déclaration champ d'application TestConseilDépartementalEnfanceD331_4ExactementHuitJours:
+  cas champ d'application ConseilDépartementalEnfanceD331_4
+
+champ d'application TestConseilDépartementalEnfanceD331_4ExactementHuitJours:
+  # Cas d'essai synthétique (Article D331-4) : Séance 20 mars, communication 12 mars : huit jours au moins, borne incluse.
+  définition cas.date_d_application égal à |2004-10-26|
+  définition cas.date_de_la_séance égal à Présent contenu |2026-03-20|
+  définition cas.communication_de_l_ordre_du_jour égal à CommunicationFaite contenu |2026-03-12|
+  assertion (cas.délai_de_communication_de_l_ordre_du_jour = (OrdreDuJourCommuniquéÀTemps))
+
+#[test]
+déclaration champ d'application TestConseilDépartementalEnfanceD331_4SeptJours:
+  cas champ d'application ConseilDépartementalEnfanceD331_4
+
+champ d'application TestConseilDépartementalEnfanceD331_4SeptJours:
+  # Cas d'essai synthétique (Article D331-4) : Communication 13 mars pour séance 20 mars : tardif.
+  définition cas.date_d_application égal à |2004-10-26|
+  définition cas.date_de_la_séance égal à Présent contenu |2026-03-20|
+  définition cas.communication_de_l_ordre_du_jour égal à CommunicationFaite contenu |2026-03-13|
+  assertion (cas.délai_de_communication_de_l_ordre_du_jour = (OrdreDuJourCommuniquéTardivement))
+
+#[test]
+déclaration champ d'application TestConseilDépartementalEnfanceD331_4NeufJours:
+  cas champ d'application ConseilDépartementalEnfanceD331_4
+
+champ d'application TestConseilDépartementalEnfanceD331_4NeufJours:
+  # Cas d'essai synthétique (Article D331-4) : Communication 11 mars : à temps.
+  définition cas.date_d_application égal à |2004-10-26|
+  définition cas.date_de_la_séance égal à Présent contenu |2026-03-20|
+  définition cas.communication_de_l_ordre_du_jour égal à CommunicationFaite contenu |2026-03-11|
+  assertion (cas.délai_de_communication_de_l_ordre_du_jour = (OrdreDuJourCommuniquéÀTemps))
+
+#[test]
+déclaration champ d'application TestConseilDépartementalEnfanceD331_4JourMême:
+  cas champ d'application ConseilDépartementalEnfanceD331_4
+
+champ d'application TestConseilDépartementalEnfanceD331_4JourMême:
+  # Cas d'essai synthétique (Article D331-4) : Communication le jour de la séance : tardif.
+  définition cas.date_d_application égal à |2004-10-26|
+  définition cas.date_de_la_séance égal à Présent contenu |2026-03-20|
+  définition cas.communication_de_l_ordre_du_jour égal à CommunicationFaite contenu |2026-03-20|
+  assertion (cas.délai_de_communication_de_l_ordre_du_jour = (OrdreDuJourCommuniquéTardivement))
+
+#[test]
+déclaration champ d'application TestConseilDépartementalEnfanceD331_4AprèsLaSéance:
+  cas champ d'application ConseilDépartementalEnfanceD331_4
+
+champ d'application TestConseilDépartementalEnfanceD331_4AprèsLaSéance:
+  # Cas d'essai synthétique (Article D331-4) : Communication après la séance : tardif.
+  définition cas.date_d_application égal à |2004-10-26|
+  définition cas.date_de_la_séance égal à Présent contenu |2026-03-20|
+  définition cas.communication_de_l_ordre_du_jour égal à CommunicationFaite contenu |2026-03-21|
+  assertion (cas.délai_de_communication_de_l_ordre_du_jour = (OrdreDuJourCommuniquéTardivement))
+
+#[test]
+déclaration champ d'application TestConseilDépartementalEnfanceD331_4NonCommuniqué:
+  cas champ d'application ConseilDépartementalEnfanceD331_4
+
+champ d'application TestConseilDépartementalEnfanceD331_4NonCommuniqué:
+  # Cas d'essai synthétique (Article D331-4) : Communication non faite : non communiqué.
+  définition cas.date_d_application égal à |2004-10-26|
+  définition cas.date_de_la_séance égal à Présent contenu |2026-03-20|
+  définition cas.communication_de_l_ordre_du_jour égal à CommunicationNonFaite
+  assertion (cas.délai_de_communication_de_l_ordre_du_jour = (OrdreDuJourNonCommuniqué))
+
+#[test]
+déclaration champ d'application TestConseilDépartementalEnfanceD331_4DateInconnue:
+  cas champ d'application ConseilDépartementalEnfanceD331_4
+
+champ d'application TestConseilDépartementalEnfanceD331_4DateInconnue:
+  # Cas d'essai synthétique (Article D331-4) : Date de communication inconnue : à qualifier.
+  définition cas.date_d_application égal à |2004-10-26|
+  définition cas.date_de_la_séance égal à Présent contenu |2026-03-20|
+  définition cas.communication_de_l_ordre_du_jour égal à DateDeCommunicationInconnue
+  assertion (cas.délai_de_communication_de_l_ordre_du_jour = (OrdreDuJourÀQualifier))
+
+#[test]
+déclaration champ d'application TestConseilDépartementalEnfanceD331_4SéanceInconnueCommunicationFaite:
+  cas champ d'application ConseilDépartementalEnfanceD331_4
+
+champ d'application TestConseilDépartementalEnfanceD331_4SéanceInconnueCommunicationFaite:
+  # Cas d'essai synthétique (Article D331-4) : Date de séance inconnue : impossible de mesurer les huit jours.
+  définition cas.date_d_application égal à |2004-10-26|
+  définition cas.date_de_la_séance égal à Absent
+  définition cas.communication_de_l_ordre_du_jour égal à CommunicationFaite contenu |2026-03-12|
+  assertion (cas.délai_de_communication_de_l_ordre_du_jour = (OrdreDuJourÀQualifier))
+
+#[test]
+déclaration champ d'application TestConseilDépartementalEnfanceD331_4SéanceInconnueNonCommuniqué:
+  cas champ d'application ConseilDépartementalEnfanceD331_4
+
+champ d'application TestConseilDépartementalEnfanceD331_4SéanceInconnueNonCommuniqué:
+  # Cas d'essai synthétique (Article D331-4) : Communication non faite tranche malgré la séance inconnue.
+  définition cas.date_d_application égal à |2004-10-26|
+  définition cas.date_de_la_séance égal à Absent
+  définition cas.communication_de_l_ordre_du_jour égal à CommunicationNonFaite
+  assertion (cas.délai_de_communication_de_l_ordre_du_jour = (OrdreDuJourNonCommuniqué))
+
+#[test]
+déclaration champ d'application TestConseilDépartementalEnfanceD331_4HuitJoursFinDeMois:
+  cas champ d'application ConseilDépartementalEnfanceD331_4
+
+champ d'application TestConseilDépartementalEnfanceD331_4HuitJoursFinDeMois:
+  # Cas d'essai synthétique (Article D331-4) : Séance 5 mars, communication 25 février 2026 : huit jours exactement.
+  définition cas.date_d_application égal à |2004-10-26|
+  définition cas.date_de_la_séance égal à Présent contenu |2026-03-05|
+  définition cas.communication_de_l_ordre_du_jour égal à CommunicationFaite contenu |2026-02-25|
+  assertion (cas.délai_de_communication_de_l_ordre_du_jour = (OrdreDuJourCommuniquéÀTemps))
+
+#[test]
+déclaration champ d'application TestConseilDépartementalEnfanceD331_4SeptJoursFinDeMois:
+  cas champ d'application ConseilDépartementalEnfanceD331_4
+
+champ d'application TestConseilDépartementalEnfanceD331_4SeptJoursFinDeMois:
+  # Cas d'essai synthétique (Article D331-4) : Séance 5 mars, communication 26 février : sept jours, tardif.
+  définition cas.date_d_application égal à |2004-10-26|
+  définition cas.date_de_la_séance égal à Présent contenu |2026-03-05|
+  définition cas.communication_de_l_ordre_du_jour égal à CommunicationFaite contenu |2026-02-26|
+  assertion (cas.délai_de_communication_de_l_ordre_du_jour = (OrdreDuJourCommuniquéTardivement))
+
+```
+
+Les tests suivants viennent d'un second agent, qui n'avait que le texte et l'interface.
+
+```catala
+#[test]
+déclaration champ d'application TestConseilDépartementalEnfanceD331_4AveugleHuitJoursExactsATemps:
+  cas champ d'application ConseilDépartementalEnfanceD331_4
+
+champ d'application TestConseilDépartementalEnfanceD331_4AveugleHuitJoursExactsATemps:
+  # Cas d'essai synthétique (Article D331-4) : Ordre du jour communiqué le 1er mars, séance le 9 mars : 8 jours exactement, « huit jours au moins » est respecté : communiqué à temps.
+  définition cas.date_d_application égal à |2004-10-26|
+  définition cas.date_de_la_séance égal à Présent contenu |2026-03-09|
+  définition cas.communication_de_l_ordre_du_jour égal à CommunicationFaite contenu |2026-03-01|
+  assertion (cas.délai_de_communication_de_l_ordre_du_jour = (OrdreDuJourCommuniquéÀTemps))
+
+#[test]
+déclaration champ d'application TestConseilDépartementalEnfanceD331_4AveugleSeptJoursTardivement:
+  cas champ d'application ConseilDépartementalEnfanceD331_4
+
+champ d'application TestConseilDépartementalEnfanceD331_4AveugleSeptJoursTardivement:
+  # Cas d'essai synthétique (Article D331-4) : 7 jours seulement, juste en dessous de huit : communiqué tardivement.
+  définition cas.date_d_application égal à |2004-10-26|
+  définition cas.date_de_la_séance égal à Présent contenu |2026-03-08|
+  définition cas.communication_de_l_ordre_du_jour égal à CommunicationFaite contenu |2026-03-01|
+  assertion (cas.délai_de_communication_de_l_ordre_du_jour = (OrdreDuJourCommuniquéTardivement))
+
+#[test]
+déclaration champ d'application TestConseilDépartementalEnfanceD331_4AveugleNeufJoursATemps:
+  cas champ d'application ConseilDépartementalEnfanceD331_4
+
+champ d'application TestConseilDépartementalEnfanceD331_4AveugleNeufJoursATemps:
+  # Cas d'essai synthétique (Article D331-4) : 9 jours, juste au-dessus de huit : communiqué à temps.
+  définition cas.date_d_application égal à |2004-10-26|
+  définition cas.date_de_la_séance égal à Présent contenu |2026-03-10|
+  définition cas.communication_de_l_ordre_du_jour égal à CommunicationFaite contenu |2026-03-01|
+  assertion (cas.délai_de_communication_de_l_ordre_du_jour = (OrdreDuJourCommuniquéÀTemps))
+
+#[test]
+déclaration champ d'application TestConseilDépartementalEnfanceD331_4AveugleMemeJourTardivement:
+  cas champ d'application ConseilDépartementalEnfanceD331_4
+
+champ d'application TestConseilDépartementalEnfanceD331_4AveugleMemeJourTardivement:
+  # Cas d'essai synthétique (Article D331-4) : Communication le jour de la séance : zéro jour de délai, tardivement.
+  définition cas.date_d_application égal à |2004-10-26|
+  définition cas.date_de_la_séance égal à Présent contenu |2026-03-01|
+  définition cas.communication_de_l_ordre_du_jour égal à CommunicationFaite contenu |2026-03-01|
+  assertion (cas.délai_de_communication_de_l_ordre_du_jour = (OrdreDuJourCommuniquéTardivement))
+
+#[test]
+déclaration champ d'application TestConseilDépartementalEnfanceD331_4AveugleCommunicationApresSeanceTardivement:
+  cas champ d'application ConseilDépartementalEnfanceD331_4
+
+champ d'application TestConseilDépartementalEnfanceD331_4AveugleCommunicationApresSeanceTardivement:
+  # Cas d'essai synthétique (Article D331-4) : Communication datée après la séance : le délai n'est pas respecté, tardivement.
+  définition cas.date_d_application égal à |2004-10-26|
+  définition cas.date_de_la_séance égal à Présent contenu |2026-03-09|
+  définition cas.communication_de_l_ordre_du_jour égal à CommunicationFaite contenu |2026-03-10|
+  assertion (cas.délai_de_communication_de_l_ordre_du_jour = (OrdreDuJourCommuniquéTardivement))
+
+#[test]
+déclaration champ d'application TestConseilDépartementalEnfanceD331_4AveugleNonCommunique:
+  cas champ d'application ConseilDépartementalEnfanceD331_4
+
+champ d'application TestConseilDépartementalEnfanceD331_4AveugleNonCommunique:
+  # Cas d'essai synthétique (Article D331-4) : Aucune communication de l'ordre du jour : non communiqué, même si la séance a une date.
+  définition cas.date_d_application égal à |2004-10-26|
+  définition cas.date_de_la_séance égal à Présent contenu |2026-03-09|
+  définition cas.communication_de_l_ordre_du_jour égal à CommunicationNonFaite
+  assertion (cas.délai_de_communication_de_l_ordre_du_jour = (OrdreDuJourNonCommuniqué))
+
+#[test]
+déclaration champ d'application TestConseilDépartementalEnfanceD331_4AveugleDateDeCommunicationInconnueAQualifier:
+  cas champ d'application ConseilDépartementalEnfanceD331_4
+
+champ d'application TestConseilDépartementalEnfanceD331_4AveugleDateDeCommunicationInconnueAQualifier:
+  # Cas d'essai synthétique (Article D331-4) : Date de communication inconnue : à qualifier, et non non communiqué.
+  définition cas.date_d_application égal à |2004-10-26|
+  définition cas.date_de_la_séance égal à Présent contenu |2026-03-09|
+  définition cas.communication_de_l_ordre_du_jour égal à DateDeCommunicationInconnue
+  assertion (cas.délai_de_communication_de_l_ordre_du_jour = (OrdreDuJourÀQualifier))
+
+#[test]
+déclaration champ d'application TestConseilDépartementalEnfanceD331_4AveugleDateDeSeanceInconnueAQualifier:
+  cas champ d'application ConseilDépartementalEnfanceD331_4
+
+champ d'application TestConseilDépartementalEnfanceD331_4AveugleDateDeSeanceInconnueAQualifier:
+  # Cas d'essai synthétique (Article D331-4) : Communication faite le 1er mars mais date de séance absente : le délai ne peut pas être vérifié, à qualifier.
+  définition cas.date_d_application égal à |2004-10-26|
+  définition cas.date_de_la_séance égal à Absent
+  définition cas.communication_de_l_ordre_du_jour égal à CommunicationFaite contenu |2026-03-01|
+  assertion (cas.délai_de_communication_de_l_ordre_du_jour = (OrdreDuJourÀQualifier))
+
+```
