@@ -1,0 +1,366 @@
+#### Article R422-14|LEGIARTI000006907623
+
+L'ancienneté est décomptée à partir de la date à laquelle le contrat initial a pris effet, même si, depuis lors, l'engagement a été renouvelé. Cette ancienneté est calculée en tenant compte, au moment de l'octroi du congé, des services accomplis auprès de la collectivité territoriale et de ses établissements publics à caractère administratif, y compris les services accomplis avant une interruption de fonction sous réserve que la durée de l'interruption n'ait pas été supérieure à trois mois si elle a été volontaire ou à un an si elle a été involontaire. En cas de licenciement pour faute lourde, aucune indemnité de congé payé n'est due.
+
+Interface `ActionSocialeR422_14@v2`. Version applicable à compter du 2007-01-01, sans date de fin connue.
+
+```catala
+déclaration énumération ActionSocialeR422_14Interruption:
+  -- AucuneInterruption
+  -- InterruptionVolontaire contenu durée
+  -- InterruptionInvolontaire contenu durée
+  -- InterruptionNonQualifiée
+
+déclaration énumération ActionSocialeR422_14Ancienneté:
+  -- ServicesAntérieursRetenus
+  -- ServicesAntérieursÉcartés
+  -- AnciennetéÀQualifier
+
+déclaration énumération ActionSocialeR422_14Rupture:
+  -- LicenciementPourFauteLourde
+  -- AutreRupture
+  -- RuptureNonQualifiée
+
+déclaration énumération ActionSocialeR422_14Indemnité:
+  -- IndemnitéNonRégléeParLArticle
+  -- IndemnitéNonDue
+  -- IndemnitéÀQualifier
+
+déclaration champ d'application ActionSocialeR422_14:
+  entrée date_d_application contenu date
+  entrée interruption_de_fonction contenu ActionSocialeR422_14Interruption
+  entrée motif_de_la_rupture contenu ActionSocialeR422_14Rupture
+  résultat prise_en_compte_des_services_antérieurs contenu ActionSocialeR422_14Ancienneté
+  résultat indemnité_de_congé_payé contenu ActionSocialeR422_14Indemnité
+  interne durée_interruption_valeur contenu durée
+  interne fin_interruption contenu date
+  interne borne_volontaire contenu date
+  interne borne_involontaire contenu date
+
+champ d'application ActionSocialeR422_14:
+  # Article R422-14, LEGIARTI000006907623 : début de validité de la version.
+  assertion date_d_application >= |2007-01-01|
+
+  # Article R422-14, A1.2 : Durée de l'interruption reçue, zéro quand il n'y en a pas ou qu'elle n'est pas qualifiée, ces cas étant tranchés par la variante elle-même.
+  définition durée_interruption_valeur égal à
+    selon interruption_de_fonction sous forme
+    -- InterruptionVolontaire contenu d : d
+    -- InterruptionInvolontaire contenu d : d
+    # Article R422-14, A1.2 : Durée de l'interruption reçue, zéro quand il n'y en a pas ou qu'elle n'est pas qualifiée, ces cas étant tranchés par la variante elle-même.
+    -- n'importe quel : 0 jour
+
+  # Article R422-14, A1.2 : Fin de l'interruption rapportée à la date d'application pour comparer des durées d'unités mixtes par des dates.
+  définition fin_interruption égal à Date.ajout_arrondi_inférieur de date_d_application, durée_interruption_valeur
+
+  # Article R422-14, A1.2 : Borne de trois mois rapportée à la même date de référence.
+  définition borne_volontaire égal à Date.ajout_arrondi_inférieur de date_d_application, 3 mois
+
+  # Article R422-14, A1.2 : Borne d'un an rapportée à la même date de référence.
+  définition borne_involontaire égal à Date.ajout_arrondi_inférieur de date_d_application, 1 an
+
+  # Article R422-14, A1.1, A1.2 : Sans interruption, les services antérieurs sont retenus ; après interruption volontaire, ils le sont si sa durée n'est pas supérieure à trois mois, borne incluse ; après interruption involontaire, si elle n'est pas supérieure à un an, borne incluse ; …
+  définition prise_en_compte_des_services_antérieurs égal à
+    selon interruption_de_fonction sous forme
+    -- AucuneInterruption : ServicesAntérieursRetenus
+    -- InterruptionVolontaire contenu d : (si fin_interruption <= borne_volontaire alors ServicesAntérieursRetenus sinon ServicesAntérieursÉcartés)
+    -- InterruptionInvolontaire contenu d : (si fin_interruption <= borne_involontaire alors ServicesAntérieursRetenus sinon ServicesAntérieursÉcartés)
+    -- InterruptionNonQualifiée : AnciennetéÀQualifier
+
+  # Article R422-14, A2 : En cas de licenciement pour faute lourde, aucune indemnité de congé payé n'est due ; pour une autre rupture, l'article ne règle pas l'indemnité sans l'accorder ; rupture non qualifiée, indemnité à qualifier.
+  définition indemnité_de_congé_payé égal à
+    selon motif_de_la_rupture sous forme
+    -- LicenciementPourFauteLourde : IndemnitéNonDue
+    -- AutreRupture : IndemnitéNonRégléeParLArticle
+    -- RuptureNonQualifiée : IndemnitéÀQualifier
+```
+
+```catala
+#[test]
+déclaration champ d'application TestActionSocialeR422_14AucuneInterruptionAutreRupture:
+  cas champ d'application ActionSocialeR422_14
+
+champ d'application TestActionSocialeR422_14AucuneInterruptionAutreRupture:
+  # Cas d'essai synthétique (Article R422-14) : Sans interruption, les services sont retenus ; hors faute lourde, l'article ne règle pas l'indemnité.
+  définition cas.date_d_application égal à |2007-01-01|
+  définition cas.interruption_de_fonction égal à AucuneInterruption
+  définition cas.motif_de_la_rupture égal à AutreRupture
+  assertion (cas.prise_en_compte_des_services_antérieurs = (ServicesAntérieursRetenus))
+  assertion (cas.indemnité_de_congé_payé = (IndemnitéNonRégléeParLArticle))
+
+#[test]
+déclaration champ d'application TestActionSocialeR422_14VolontaireDeuxMois:
+  cas champ d'application ActionSocialeR422_14
+
+champ d'application TestActionSocialeR422_14VolontaireDeuxMois:
+  # Cas d'essai synthétique (Article R422-14) : Interruption volontaire de deux mois, sous le seuil de trois mois : services antérieurs retenus.
+  définition cas.date_d_application égal à |2007-01-01|
+  définition cas.interruption_de_fonction égal à InterruptionVolontaire contenu 2 mois
+  définition cas.motif_de_la_rupture égal à AutreRupture
+  assertion (cas.prise_en_compte_des_services_antérieurs = (ServicesAntérieursRetenus))
+  assertion (cas.indemnité_de_congé_payé = (IndemnitéNonRégléeParLArticle))
+
+#[test]
+déclaration champ d'application TestActionSocialeR422_14VolontaireTroisMoisExacts:
+  cas champ d'application ActionSocialeR422_14
+
+champ d'application TestActionSocialeR422_14VolontaireTroisMoisExacts:
+  # Cas d'essai synthétique (Article R422-14) : Interruption volontaire de trois mois exactement : elle n'est pas supérieure à trois mois, services retenus.
+  définition cas.date_d_application égal à |2007-01-01|
+  définition cas.interruption_de_fonction égal à InterruptionVolontaire contenu 3 mois
+  définition cas.motif_de_la_rupture égal à AutreRupture
+  assertion (cas.prise_en_compte_des_services_antérieurs = (ServicesAntérieursRetenus))
+  assertion (cas.indemnité_de_congé_payé = (IndemnitéNonRégléeParLArticle))
+
+#[test]
+déclaration champ d'application TestActionSocialeR422_14VolontaireQuatreMois:
+  cas champ d'application ActionSocialeR422_14
+
+champ d'application TestActionSocialeR422_14VolontaireQuatreMois:
+  # Cas d'essai synthétique (Article R422-14) : Interruption volontaire de quatre mois, supérieure à trois mois : services antérieurs écartés.
+  définition cas.date_d_application égal à |2007-01-01|
+  définition cas.interruption_de_fonction égal à InterruptionVolontaire contenu 4 mois
+  définition cas.motif_de_la_rupture égal à AutreRupture
+  assertion (cas.prise_en_compte_des_services_antérieurs = (ServicesAntérieursÉcartés))
+  assertion (cas.indemnité_de_congé_payé = (IndemnitéNonRégléeParLArticle))
+
+#[test]
+déclaration champ d'application TestActionSocialeR422_14InvolontaireOnzeMois:
+  cas champ d'application ActionSocialeR422_14
+
+champ d'application TestActionSocialeR422_14InvolontaireOnzeMois:
+  # Cas d'essai synthétique (Article R422-14) : Interruption involontaire de onze mois, sous le seuil d'un an : services antérieurs retenus.
+  définition cas.date_d_application égal à |2007-01-01|
+  définition cas.interruption_de_fonction égal à InterruptionInvolontaire contenu 11 mois
+  définition cas.motif_de_la_rupture égal à AutreRupture
+  assertion (cas.prise_en_compte_des_services_antérieurs = (ServicesAntérieursRetenus))
+  assertion (cas.indemnité_de_congé_payé = (IndemnitéNonRégléeParLArticle))
+
+#[test]
+déclaration champ d'application TestActionSocialeR422_14InvolontaireUnAnExact:
+  cas champ d'application ActionSocialeR422_14
+
+champ d'application TestActionSocialeR422_14InvolontaireUnAnExact:
+  # Cas d'essai synthétique (Article R422-14) : Interruption involontaire d'un an exactement : elle n'est pas supérieure à un an, services retenus.
+  définition cas.date_d_application égal à |2007-01-01|
+  définition cas.interruption_de_fonction égal à InterruptionInvolontaire contenu 1 an
+  définition cas.motif_de_la_rupture égal à AutreRupture
+  assertion (cas.prise_en_compte_des_services_antérieurs = (ServicesAntérieursRetenus))
+  assertion (cas.indemnité_de_congé_payé = (IndemnitéNonRégléeParLArticle))
+
+#[test]
+déclaration champ d'application TestActionSocialeR422_14InvolontaireTreizeMois:
+  cas champ d'application ActionSocialeR422_14
+
+champ d'application TestActionSocialeR422_14InvolontaireTreizeMois:
+  # Cas d'essai synthétique (Article R422-14) : Interruption involontaire de treize mois, supérieure à un an : services antérieurs écartés.
+  définition cas.date_d_application égal à |2007-01-01|
+  définition cas.interruption_de_fonction égal à InterruptionInvolontaire contenu 13 mois
+  définition cas.motif_de_la_rupture égal à AutreRupture
+  assertion (cas.prise_en_compte_des_services_antérieurs = (ServicesAntérieursÉcartés))
+  assertion (cas.indemnité_de_congé_payé = (IndemnitéNonRégléeParLArticle))
+
+#[test]
+déclaration champ d'application TestActionSocialeR422_14InterruptionNonQualifiée:
+  cas champ d'application ActionSocialeR422_14
+
+champ d'application TestActionSocialeR422_14InterruptionNonQualifiée:
+  # Cas d'essai synthétique (Article R422-14) : La nature de l'interruption n'est pas qualifiée : impossible de choisir entre les seuils de trois mois et d'un an, ancienneté à qualifier.
+  définition cas.date_d_application égal à |2007-01-01|
+  définition cas.interruption_de_fonction égal à InterruptionNonQualifiée
+  définition cas.motif_de_la_rupture égal à AutreRupture
+  assertion (cas.prise_en_compte_des_services_antérieurs = (AnciennetéÀQualifier))
+  assertion (cas.indemnité_de_congé_payé = (IndemnitéNonRégléeParLArticle))
+
+#[test]
+déclaration champ d'application TestActionSocialeR422_14FauteLourde:
+  cas champ d'application ActionSocialeR422_14
+
+champ d'application TestActionSocialeR422_14FauteLourde:
+  # Cas d'essai synthétique (Article R422-14) : Licenciement pour faute lourde : aucune indemnité de congé payé n'est due, même sans interruption.
+  définition cas.date_d_application égal à |2007-01-01|
+  définition cas.interruption_de_fonction égal à AucuneInterruption
+  définition cas.motif_de_la_rupture égal à LicenciementPourFauteLourde
+  assertion (cas.prise_en_compte_des_services_antérieurs = (ServicesAntérieursRetenus))
+  assertion (cas.indemnité_de_congé_payé = (IndemnitéNonDue))
+
+#[test]
+déclaration champ d'application TestActionSocialeR422_14RuptureNonQualifiée:
+  cas champ d'application ActionSocialeR422_14
+
+champ d'application TestActionSocialeR422_14RuptureNonQualifiée:
+  # Cas d'essai synthétique (Article R422-14) : Le motif de rupture n'est pas qualifié : on ne sait pas s'il s'agit d'une faute lourde, indemnité à qualifier.
+  définition cas.date_d_application égal à |2007-01-01|
+  définition cas.interruption_de_fonction égal à AucuneInterruption
+  définition cas.motif_de_la_rupture égal à RuptureNonQualifiée
+  assertion (cas.prise_en_compte_des_services_antérieurs = (ServicesAntérieursRetenus))
+  assertion (cas.indemnité_de_congé_payé = (IndemnitéÀQualifier))
+
+#[test]
+déclaration champ d'application TestActionSocialeR422_14VolontaireTroisMoisBorne:
+  cas champ d'application ActionSocialeR422_14
+
+champ d'application TestActionSocialeR422_14VolontaireTroisMoisBorne:
+  # Cas d'essai synthétique (Article R422-14) : Interruption volontaire d'exactement trois mois : non supérieure à trois mois, retenus.
+  définition cas.date_d_application égal à |2007-01-01|
+  définition cas.interruption_de_fonction égal à InterruptionVolontaire contenu 3 mois
+  définition cas.motif_de_la_rupture égal à AutreRupture
+  assertion (cas.prise_en_compte_des_services_antérieurs = (ServicesAntérieursRetenus))
+  assertion (cas.indemnité_de_congé_payé = (IndemnitéNonRégléeParLArticle))
+
+#[test]
+déclaration champ d'application TestActionSocialeR422_14InvolontaireSixMois:
+  cas champ d'application ActionSocialeR422_14
+
+champ d'application TestActionSocialeR422_14InvolontaireSixMois:
+  # Cas d'essai synthétique (Article R422-14) : Interruption involontaire de six mois, sous un an : retenus, là où une volontaire serait écartée.
+  définition cas.date_d_application égal à |2007-01-01|
+  définition cas.interruption_de_fonction égal à InterruptionInvolontaire contenu 6 mois
+  définition cas.motif_de_la_rupture égal à AutreRupture
+  assertion (cas.prise_en_compte_des_services_antérieurs = (ServicesAntérieursRetenus))
+  assertion (cas.indemnité_de_congé_payé = (IndemnitéNonRégléeParLArticle))
+
+#[test]
+déclaration champ d'application TestActionSocialeR422_14InvolontaireUnAnBorne:
+  cas champ d'application ActionSocialeR422_14
+
+champ d'application TestActionSocialeR422_14InvolontaireUnAnBorne:
+  # Cas d'essai synthétique (Article R422-14) : Interruption involontaire d'exactement un an : non supérieure à un an, retenus.
+  définition cas.date_d_application égal à |2007-01-01|
+  définition cas.interruption_de_fonction égal à InterruptionInvolontaire contenu 1 an
+  définition cas.motif_de_la_rupture égal à AutreRupture
+  assertion (cas.prise_en_compte_des_services_antérieurs = (ServicesAntérieursRetenus))
+  assertion (cas.indemnité_de_congé_payé = (IndemnitéNonRégléeParLArticle))
+
+#[test]
+déclaration champ d'application TestActionSocialeR422_14FauteLourdeEtInterruptionLongue:
+  cas champ d'application ActionSocialeR422_14
+
+champ d'application TestActionSocialeR422_14FauteLourdeEtInterruptionLongue:
+  # Cas d'essai synthétique (Article R422-14) : Faute lourde et interruption volontaire de quatre mois : indemnité non due et services écartés, les deux règles jouent.
+  définition cas.date_d_application égal à |2007-01-01|
+  définition cas.interruption_de_fonction égal à InterruptionVolontaire contenu 4 mois
+  définition cas.motif_de_la_rupture égal à LicenciementPourFauteLourde
+  assertion (cas.prise_en_compte_des_services_antérieurs = (ServicesAntérieursÉcartés))
+  assertion (cas.indemnité_de_congé_payé = (IndemnitéNonDue))
+
+#[test]
+déclaration champ d'application TestActionSocialeR422_14AveugleAucuneInterruptionAutreRupture:
+  cas champ d'application ActionSocialeR422_14
+
+champ d'application TestActionSocialeR422_14AveugleAucuneInterruptionAutreRupture:
+  # Cas d'essai synthétique (Article R422-14) : Pas d'interruption, rupture autre que faute lourde : services antérieurs retenus, l'article n'écarte pas l'indemnité.
+  définition cas.date_d_application égal à |2007-01-01|
+  définition cas.interruption_de_fonction égal à AucuneInterruption
+  définition cas.motif_de_la_rupture égal à AutreRupture
+  assertion (cas.prise_en_compte_des_services_antérieurs = (ServicesAntérieursRetenus))
+  assertion (cas.indemnité_de_congé_payé = (IndemnitéNonRégléeParLArticle))
+
+#[test]
+déclaration champ d'application TestActionSocialeR422_14VolontaireTroisMoisExact:
+  cas champ d'application ActionSocialeR422_14
+
+champ d'application TestActionSocialeR422_14VolontaireTroisMoisExact:
+  # Cas d'essai synthétique (Article R422-14) : Interruption volontaire de trois mois exactement : non supérieure à trois mois, services retenus.
+  définition cas.date_d_application égal à |2007-01-01|
+  définition cas.interruption_de_fonction égal à InterruptionVolontaire contenu 3 mois
+  définition cas.motif_de_la_rupture égal à AutreRupture
+  assertion (cas.prise_en_compte_des_services_antérieurs = (ServicesAntérieursRetenus))
+  assertion (cas.indemnité_de_congé_payé = (IndemnitéNonRégléeParLArticle))
+
+#[test]
+déclaration champ d'application TestActionSocialeR422_14VolontaireTroisMoisPlusUnJour:
+  cas champ d'application ActionSocialeR422_14
+
+champ d'application TestActionSocialeR422_14VolontaireTroisMoisPlusUnJour:
+  # Cas d'essai synthétique (Article R422-14) : Interruption volontaire dépassant trois mois d'un jour : services écartés.
+  définition cas.date_d_application égal à |2007-01-01|
+  définition cas.interruption_de_fonction égal à InterruptionVolontaire contenu (3 mois + 1 jour)
+  définition cas.motif_de_la_rupture égal à AutreRupture
+  assertion (cas.prise_en_compte_des_services_antérieurs = (ServicesAntérieursÉcartés))
+  assertion (cas.indemnité_de_congé_payé = (IndemnitéNonRégléeParLArticle))
+
+#[test]
+déclaration champ d'application TestActionSocialeR422_14VolontaireSixMoisEcartes:
+  cas champ d'application ActionSocialeR422_14
+
+champ d'application TestActionSocialeR422_14VolontaireSixMoisEcartes:
+  # Cas d'essai synthétique (Article R422-14) : Interruption volontaire de six mois : au-delà de trois mois, services écartés.
+  définition cas.date_d_application égal à |2007-01-01|
+  définition cas.interruption_de_fonction égal à InterruptionVolontaire contenu 6 mois
+  définition cas.motif_de_la_rupture égal à AutreRupture
+  assertion (cas.prise_en_compte_des_services_antérieurs = (ServicesAntérieursÉcartés))
+  assertion (cas.indemnité_de_congé_payé = (IndemnitéNonRégléeParLArticle))
+
+#[test]
+déclaration champ d'application TestActionSocialeR422_14InvolontaireSixMoisRetenus:
+  cas champ d'application ActionSocialeR422_14
+
+champ d'application TestActionSocialeR422_14InvolontaireSixMoisRetenus:
+  # Cas d'essai synthétique (Article R422-14) : Interruption involontaire de six mois : la limite est d'un an, services retenus. Distingue la limite de la volontaire.
+  définition cas.date_d_application égal à |2007-01-01|
+  définition cas.interruption_de_fonction égal à InterruptionInvolontaire contenu 6 mois
+  définition cas.motif_de_la_rupture égal à AutreRupture
+  assertion (cas.prise_en_compte_des_services_antérieurs = (ServicesAntérieursRetenus))
+  assertion (cas.indemnité_de_congé_payé = (IndemnitéNonRégléeParLArticle))
+
+#[test]
+déclaration champ d'application TestActionSocialeR422_14InvolontaireUnAnPlusUnJour:
+  cas champ d'application ActionSocialeR422_14
+
+champ d'application TestActionSocialeR422_14InvolontaireUnAnPlusUnJour:
+  # Cas d'essai synthétique (Article R422-14) : Interruption involontaire dépassant un an d'un jour : services écartés.
+  définition cas.date_d_application égal à |2007-01-01|
+  définition cas.interruption_de_fonction égal à InterruptionInvolontaire contenu (1 an + 1 jour)
+  définition cas.motif_de_la_rupture égal à AutreRupture
+  assertion (cas.prise_en_compte_des_services_antérieurs = (ServicesAntérieursÉcartés))
+  assertion (cas.indemnité_de_congé_payé = (IndemnitéNonRégléeParLArticle))
+
+#[test]
+déclaration champ d'application TestActionSocialeR422_14InterruptionNonQualifiee:
+  cas champ d'application ActionSocialeR422_14
+
+champ d'application TestActionSocialeR422_14InterruptionNonQualifiee:
+  # Cas d'essai synthétique (Article R422-14) : Nature et durée de l'interruption non qualifiées : ancienneté à qualifier.
+  définition cas.date_d_application égal à |2007-01-01|
+  définition cas.interruption_de_fonction égal à InterruptionNonQualifiée
+  définition cas.motif_de_la_rupture égal à AutreRupture
+  assertion (cas.prise_en_compte_des_services_antérieurs = (AnciennetéÀQualifier))
+  assertion (cas.indemnité_de_congé_payé = (IndemnitéNonRégléeParLArticle))
+
+#[test]
+déclaration champ d'application TestActionSocialeR422_14FauteLourdeSansInterruption:
+  cas champ d'application ActionSocialeR422_14
+
+champ d'application TestActionSocialeR422_14FauteLourdeSansInterruption:
+  # Cas d'essai synthétique (Article R422-14) : Licenciement pour faute lourde : aucune indemnité de congé payé n'est due ; services retenus puisqu'il n'y a pas d'interruption.
+  définition cas.date_d_application égal à |2007-01-01|
+  définition cas.interruption_de_fonction égal à AucuneInterruption
+  définition cas.motif_de_la_rupture égal à LicenciementPourFauteLourde
+  assertion (cas.prise_en_compte_des_services_antérieurs = (ServicesAntérieursRetenus))
+  assertion (cas.indemnité_de_congé_payé = (IndemnitéNonDue))
+
+#[test]
+déclaration champ d'application TestActionSocialeR422_14FauteLourdeInterruptionEcartee:
+  cas champ d'application ActionSocialeR422_14
+
+champ d'application TestActionSocialeR422_14FauteLourdeInterruptionEcartee:
+  # Cas d'essai synthétique (Article R422-14) : Faute lourde et interruption volontaire de six mois : services écartés et indemnité non due, les deux sorties sont indépendantes.
+  définition cas.date_d_application égal à |2007-01-01|
+  définition cas.interruption_de_fonction égal à InterruptionVolontaire contenu 6 mois
+  définition cas.motif_de_la_rupture égal à LicenciementPourFauteLourde
+  assertion (cas.prise_en_compte_des_services_antérieurs = (ServicesAntérieursÉcartés))
+  assertion (cas.indemnité_de_congé_payé = (IndemnitéNonDue))
+
+#[test]
+déclaration champ d'application TestActionSocialeR422_14RuptureNonQualifiee:
+  cas champ d'application ActionSocialeR422_14
+
+champ d'application TestActionSocialeR422_14RuptureNonQualifiee:
+  # Cas d'essai synthétique (Article R422-14) : Motif de rupture non qualifié : l'indemnité est à qualifier, l'article ne tranche pas.
+  définition cas.date_d_application égal à |2007-01-01|
+  définition cas.interruption_de_fonction égal à AucuneInterruption
+  définition cas.motif_de_la_rupture égal à RuptureNonQualifiée
+  assertion (cas.prise_en_compte_des_services_antérieurs = (ServicesAntérieursRetenus))
+  assertion (cas.indemnité_de_congé_payé = (IndemnitéÀQualifier))
+
+```
