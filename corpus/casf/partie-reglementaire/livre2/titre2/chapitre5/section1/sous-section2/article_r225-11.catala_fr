@@ -1,0 +1,304 @@
+#### Article R225-11|LEGIARTI000006905486
+
+Les membres titulaires et suppléants de la commission d'agrément sont tenus au secret professionnel sous les peines et dans les conditions prévues par les articles 226-13 et 226-14 du code pénal. Ils ne participent pas aux délibérations concernant la demande de personnes à l'égard desquelles ils ont un lien personnel.
+
+Interface `ParticipationCommissionAgrementR225_11@v1`. Version applicable à compter du 2004-10-26, sans date de fin connue.
+
+```catala
+déclaration énumération ParticipationDeliberationR225_11:
+  -- ParticipationInterdite
+  -- ParticipationNonInterditeParCetArticle
+  -- ParticipationADeterminer
+
+déclaration champ d'application ParticipationCommissionAgrementR225_11:
+  entrée date_d_application contenu date
+  entrée membre_titulaire_ou_suppleant contenu booléen
+  entrée deliberation_concerne_la_demande_d_une_personne contenu booléen
+  entrée appréciation_lien_personnel_avec_le_demandeur contenu optionnel de booléen
+  résultat participation_aux_deliberations contenu ParticipationDeliberationR225_11
+  interne lien_établi contenu booléen
+  interne lien_exclu contenu booléen
+
+champ d'application ParticipationCommissionAgrementR225_11:
+  # Article R225-11, LEGIARTI000006905486 : début de validité de la version.
+  assertion date_d_application >= |2004-10-26|
+
+  # Article R225-11, A1.2 : Lien personnel établi seulement si l'appréciation reçue vaut vrai.
+  définition lien_établi égal à
+    selon appréciation_lien_personnel_avec_le_demandeur sous forme
+    -- Présent contenu v : v
+    -- Absent : faux
+
+  # Article R225-11, A1.2 : Absence de lien établie seulement si l'appréciation vaut faux ; Absent ne vaut jamais aucun lien.
+  définition lien_exclu égal à
+    selon appréciation_lien_personnel_avec_le_demandeur sous forme
+    -- Présent contenu v : non v
+    -- Absent : faux
+
+  # Article R225-11, A1.2 : Non membre ou délibération sans demande d'une personne : participation non interdite par cet article ; membre, demande et lien établi : interdite ; lien exclu : non interdite ; lien non qualifié : à déterminer.
+  définition participation_aux_deliberations égal à
+    si non membre_titulaire_ou_suppleant ou non deliberation_concerne_la_demande_d_une_personne alors ParticipationNonInterditeParCetArticle
+    sinon si lien_établi alors ParticipationInterdite
+    sinon si lien_exclu alors ParticipationNonInterditeParCetArticle
+    sinon ParticipationADeterminer
+```
+
+```catala
+#[test]
+déclaration champ d'application TestParticipationCommissionAgrementR225_11MembreVraiDemandeVraiLienVrai:
+  cas champ d'application ParticipationCommissionAgrementR225_11
+
+champ d'application TestParticipationCommissionAgrementR225_11MembreVraiDemandeVraiLienVrai:
+  # Cas d'essai synthétique (Article R225-11) : Membre, demande d'une personne, lien personnel établi : ils ne participent pas.
+  définition cas.date_d_application égal à |2004-10-26|
+  définition cas.membre_titulaire_ou_suppleant égal à vrai
+  définition cas.deliberation_concerne_la_demande_d_une_personne égal à vrai
+  définition cas.appréciation_lien_personnel_avec_le_demandeur égal à Présent contenu vrai
+  assertion (cas.participation_aux_deliberations = (ParticipationInterdite))
+
+#[test]
+déclaration champ d'application TestParticipationCommissionAgrementR225_11MembreVraiDemandeVraiLienFaux:
+  cas champ d'application ParticipationCommissionAgrementR225_11
+
+champ d'application TestParticipationCommissionAgrementR225_11MembreVraiDemandeVraiLienFaux:
+  # Cas d'essai synthétique (Article R225-11) : Absence de lien établie : pas d'interdiction par cet article.
+  définition cas.date_d_application égal à |2004-10-26|
+  définition cas.membre_titulaire_ou_suppleant égal à vrai
+  définition cas.deliberation_concerne_la_demande_d_une_personne égal à vrai
+  définition cas.appréciation_lien_personnel_avec_le_demandeur égal à Présent contenu faux
+  assertion (cas.participation_aux_deliberations = (ParticipationNonInterditeParCetArticle))
+
+#[test]
+déclaration champ d'application TestParticipationCommissionAgrementR225_11MembreVraiDemandeVraiLienInconnu:
+  cas champ d'application ParticipationCommissionAgrementR225_11
+
+champ d'application TestParticipationCommissionAgrementR225_11MembreVraiDemandeVraiLienInconnu:
+  # Cas d'essai synthétique (Article R225-11) : Lien non qualifié : à déterminer, jamais absence de lien.
+  définition cas.date_d_application égal à |2004-10-26|
+  définition cas.membre_titulaire_ou_suppleant égal à vrai
+  définition cas.deliberation_concerne_la_demande_d_une_personne égal à vrai
+  définition cas.appréciation_lien_personnel_avec_le_demandeur égal à Absent
+  assertion (cas.participation_aux_deliberations = (ParticipationADeterminer))
+
+#[test]
+déclaration champ d'application TestParticipationCommissionAgrementR225_11MembreVraiDemandeFauxLienVrai:
+  cas champ d'application ParticipationCommissionAgrementR225_11
+
+champ d'application TestParticipationCommissionAgrementR225_11MembreVraiDemandeFauxLienVrai:
+  # Cas d'essai synthétique (Article R225-11) : La prohibition ne vise que les membres, pour les délibérations concernant la demande d'une personne.
+  définition cas.date_d_application égal à |2004-10-26|
+  définition cas.membre_titulaire_ou_suppleant égal à vrai
+  définition cas.deliberation_concerne_la_demande_d_une_personne égal à faux
+  définition cas.appréciation_lien_personnel_avec_le_demandeur égal à Présent contenu vrai
+  assertion (cas.participation_aux_deliberations = (ParticipationNonInterditeParCetArticle))
+
+#[test]
+déclaration champ d'application TestParticipationCommissionAgrementR225_11MembreVraiDemandeFauxLienFaux:
+  cas champ d'application ParticipationCommissionAgrementR225_11
+
+champ d'application TestParticipationCommissionAgrementR225_11MembreVraiDemandeFauxLienFaux:
+  # Cas d'essai synthétique (Article R225-11) : La prohibition ne vise que les membres, pour les délibérations concernant la demande d'une personne.
+  définition cas.date_d_application égal à |2004-10-26|
+  définition cas.membre_titulaire_ou_suppleant égal à vrai
+  définition cas.deliberation_concerne_la_demande_d_une_personne égal à faux
+  définition cas.appréciation_lien_personnel_avec_le_demandeur égal à Présent contenu faux
+  assertion (cas.participation_aux_deliberations = (ParticipationNonInterditeParCetArticle))
+
+#[test]
+déclaration champ d'application TestParticipationCommissionAgrementR225_11MembreVraiDemandeFauxLienInconnu:
+  cas champ d'application ParticipationCommissionAgrementR225_11
+
+champ d'application TestParticipationCommissionAgrementR225_11MembreVraiDemandeFauxLienInconnu:
+  # Cas d'essai synthétique (Article R225-11) : La prohibition ne vise que les membres, pour les délibérations concernant la demande d'une personne.
+  définition cas.date_d_application égal à |2004-10-26|
+  définition cas.membre_titulaire_ou_suppleant égal à vrai
+  définition cas.deliberation_concerne_la_demande_d_une_personne égal à faux
+  définition cas.appréciation_lien_personnel_avec_le_demandeur égal à Absent
+  assertion (cas.participation_aux_deliberations = (ParticipationNonInterditeParCetArticle))
+
+#[test]
+déclaration champ d'application TestParticipationCommissionAgrementR225_11MembreFauxDemandeVraiLienVrai:
+  cas champ d'application ParticipationCommissionAgrementR225_11
+
+champ d'application TestParticipationCommissionAgrementR225_11MembreFauxDemandeVraiLienVrai:
+  # Cas d'essai synthétique (Article R225-11) : La prohibition ne vise que les membres, pour les délibérations concernant la demande d'une personne.
+  définition cas.date_d_application égal à |2004-10-26|
+  définition cas.membre_titulaire_ou_suppleant égal à faux
+  définition cas.deliberation_concerne_la_demande_d_une_personne égal à vrai
+  définition cas.appréciation_lien_personnel_avec_le_demandeur égal à Présent contenu vrai
+  assertion (cas.participation_aux_deliberations = (ParticipationNonInterditeParCetArticle))
+
+#[test]
+déclaration champ d'application TestParticipationCommissionAgrementR225_11MembreFauxDemandeVraiLienFaux:
+  cas champ d'application ParticipationCommissionAgrementR225_11
+
+champ d'application TestParticipationCommissionAgrementR225_11MembreFauxDemandeVraiLienFaux:
+  # Cas d'essai synthétique (Article R225-11) : La prohibition ne vise que les membres, pour les délibérations concernant la demande d'une personne.
+  définition cas.date_d_application égal à |2004-10-26|
+  définition cas.membre_titulaire_ou_suppleant égal à faux
+  définition cas.deliberation_concerne_la_demande_d_une_personne égal à vrai
+  définition cas.appréciation_lien_personnel_avec_le_demandeur égal à Présent contenu faux
+  assertion (cas.participation_aux_deliberations = (ParticipationNonInterditeParCetArticle))
+
+#[test]
+déclaration champ d'application TestParticipationCommissionAgrementR225_11MembreFauxDemandeVraiLienInconnu:
+  cas champ d'application ParticipationCommissionAgrementR225_11
+
+champ d'application TestParticipationCommissionAgrementR225_11MembreFauxDemandeVraiLienInconnu:
+  # Cas d'essai synthétique (Article R225-11) : La prohibition ne vise que les membres, pour les délibérations concernant la demande d'une personne.
+  définition cas.date_d_application égal à |2004-10-26|
+  définition cas.membre_titulaire_ou_suppleant égal à faux
+  définition cas.deliberation_concerne_la_demande_d_une_personne égal à vrai
+  définition cas.appréciation_lien_personnel_avec_le_demandeur égal à Absent
+  assertion (cas.participation_aux_deliberations = (ParticipationNonInterditeParCetArticle))
+
+#[test]
+déclaration champ d'application TestParticipationCommissionAgrementR225_11MembreFauxDemandeFauxLienVrai:
+  cas champ d'application ParticipationCommissionAgrementR225_11
+
+champ d'application TestParticipationCommissionAgrementR225_11MembreFauxDemandeFauxLienVrai:
+  # Cas d'essai synthétique (Article R225-11) : La prohibition ne vise que les membres, pour les délibérations concernant la demande d'une personne.
+  définition cas.date_d_application égal à |2004-10-26|
+  définition cas.membre_titulaire_ou_suppleant égal à faux
+  définition cas.deliberation_concerne_la_demande_d_une_personne égal à faux
+  définition cas.appréciation_lien_personnel_avec_le_demandeur égal à Présent contenu vrai
+  assertion (cas.participation_aux_deliberations = (ParticipationNonInterditeParCetArticle))
+
+#[test]
+déclaration champ d'application TestParticipationCommissionAgrementR225_11MembreFauxDemandeFauxLienFaux:
+  cas champ d'application ParticipationCommissionAgrementR225_11
+
+champ d'application TestParticipationCommissionAgrementR225_11MembreFauxDemandeFauxLienFaux:
+  # Cas d'essai synthétique (Article R225-11) : La prohibition ne vise que les membres, pour les délibérations concernant la demande d'une personne.
+  définition cas.date_d_application égal à |2004-10-26|
+  définition cas.membre_titulaire_ou_suppleant égal à faux
+  définition cas.deliberation_concerne_la_demande_d_une_personne égal à faux
+  définition cas.appréciation_lien_personnel_avec_le_demandeur égal à Présent contenu faux
+  assertion (cas.participation_aux_deliberations = (ParticipationNonInterditeParCetArticle))
+
+#[test]
+déclaration champ d'application TestParticipationCommissionAgrementR225_11MembreFauxDemandeFauxLienInconnu:
+  cas champ d'application ParticipationCommissionAgrementR225_11
+
+champ d'application TestParticipationCommissionAgrementR225_11MembreFauxDemandeFauxLienInconnu:
+  # Cas d'essai synthétique (Article R225-11) : La prohibition ne vise que les membres, pour les délibérations concernant la demande d'une personne.
+  définition cas.date_d_application égal à |2004-10-26|
+  définition cas.membre_titulaire_ou_suppleant égal à faux
+  définition cas.deliberation_concerne_la_demande_d_une_personne égal à faux
+  définition cas.appréciation_lien_personnel_avec_le_demandeur égal à Absent
+  assertion (cas.participation_aux_deliberations = (ParticipationNonInterditeParCetArticle))
+
+```
+
+Les tests suivants viennent d'un second agent, qui n'avait que le texte et l'interface.
+
+```catala
+#[test]
+déclaration champ d'application TestParticipationCommissionAgrementR225_11AveugleMembreLienEtabli:
+  cas champ d'application ParticipationCommissionAgrementR225_11
+
+champ d'application TestParticipationCommissionAgrementR225_11AveugleMembreLienEtabli:
+  # Cas d'essai synthétique (Article R225-11) : Membre titulaire, délibération sur la demande d'une personne, lien personnel établi : prohibition de participer.
+  définition cas.date_d_application égal à |2004-10-26|
+  définition cas.membre_titulaire_ou_suppleant égal à vrai
+  définition cas.deliberation_concerne_la_demande_d_une_personne égal à vrai
+  définition cas.appréciation_lien_personnel_avec_le_demandeur égal à Présent contenu vrai
+  assertion (cas.participation_aux_deliberations = (ParticipationInterdite))
+
+#[test]
+déclaration champ d'application TestParticipationCommissionAgrementR225_11AveugleNonMembreMemeLien:
+  cas champ d'application ParticipationCommissionAgrementR225_11
+
+champ d'application TestParticipationCommissionAgrementR225_11AveugleNonMembreMemeLien:
+  # Cas d'essai synthétique (Article R225-11) : Personne non membre : la prohibition ne la vise pas, même avec un lien établi.
+  définition cas.date_d_application égal à |2004-10-26|
+  définition cas.membre_titulaire_ou_suppleant égal à faux
+  définition cas.deliberation_concerne_la_demande_d_une_personne égal à vrai
+  définition cas.appréciation_lien_personnel_avec_le_demandeur égal à Présent contenu vrai
+  assertion (cas.participation_aux_deliberations = (ParticipationNonInterditeParCetArticle))
+
+#[test]
+déclaration champ d'application TestParticipationCommissionAgrementR225_11AveugleDeliberationSansDemande:
+  cas champ d'application ParticipationCommissionAgrementR225_11
+
+champ d'application TestParticipationCommissionAgrementR225_11AveugleDeliberationSansDemande:
+  # Cas d'essai synthétique (Article R225-11) : Délibération ne portant pas sur la demande d'une personne : hors de la prohibition, même avec un lien établi.
+  définition cas.date_d_application égal à |2004-10-26|
+  définition cas.membre_titulaire_ou_suppleant égal à vrai
+  définition cas.deliberation_concerne_la_demande_d_une_personne égal à faux
+  définition cas.appréciation_lien_personnel_avec_le_demandeur égal à Présent contenu vrai
+  assertion (cas.participation_aux_deliberations = (ParticipationNonInterditeParCetArticle))
+
+#[test]
+déclaration champ d'application TestParticipationCommissionAgrementR225_11AveugleLienExclu:
+  cas champ d'application ParticipationCommissionAgrementR225_11
+
+champ d'application TestParticipationCommissionAgrementR225_11AveugleLienExclu:
+  # Cas d'essai synthétique (Article R225-11) : Membre, délibération sur une demande, absence de lien établie : pas de prohibition par cet article.
+  définition cas.date_d_application égal à |2004-10-26|
+  définition cas.membre_titulaire_ou_suppleant égal à vrai
+  définition cas.deliberation_concerne_la_demande_d_une_personne égal à vrai
+  définition cas.appréciation_lien_personnel_avec_le_demandeur égal à Présent contenu faux
+  assertion (cas.participation_aux_deliberations = (ParticipationNonInterditeParCetArticle))
+
+#[test]
+déclaration champ d'application TestParticipationCommissionAgrementR225_11AveugleLienNonQualifie:
+  cas champ d'application ParticipationCommissionAgrementR225_11
+
+champ d'application TestParticipationCommissionAgrementR225_11AveugleLienNonQualifie:
+  # Cas d'essai synthétique (Article R225-11) : Membre, délibération sur une demande, lien non qualifié : le résultat reste à déterminer, il ne vaut ni interdit ni permis.
+  définition cas.date_d_application égal à |2004-10-26|
+  définition cas.membre_titulaire_ou_suppleant égal à vrai
+  définition cas.deliberation_concerne_la_demande_d_une_personne égal à vrai
+  définition cas.appréciation_lien_personnel_avec_le_demandeur égal à Absent
+  assertion (cas.participation_aux_deliberations = (ParticipationADeterminer))
+
+#[test]
+déclaration champ d'application TestParticipationCommissionAgrementR225_11AveugleNonMembreLienNonQualifie:
+  cas champ d'application ParticipationCommissionAgrementR225_11
+
+champ d'application TestParticipationCommissionAgrementR225_11AveugleNonMembreLienNonQualifie:
+  # Cas d'essai synthétique (Article R225-11) : Priorité des règles : personne non membre et lien non qualifié donnent non interdit, pas à déterminer.
+  définition cas.date_d_application égal à |2004-10-26|
+  définition cas.membre_titulaire_ou_suppleant égal à faux
+  définition cas.deliberation_concerne_la_demande_d_une_personne égal à vrai
+  définition cas.appréciation_lien_personnel_avec_le_demandeur égal à Absent
+  assertion (cas.participation_aux_deliberations = (ParticipationNonInterditeParCetArticle))
+
+#[test]
+déclaration champ d'application TestParticipationCommissionAgrementR225_11AveugleDeliberationSansDemandeLienNonQualifie:
+  cas champ d'application ParticipationCommissionAgrementR225_11
+
+champ d'application TestParticipationCommissionAgrementR225_11AveugleDeliberationSansDemandeLienNonQualifie:
+  # Cas d'essai synthétique (Article R225-11) : Délibération hors demande d'une personne avec lien non qualifié : non interdit par cet article.
+  définition cas.date_d_application égal à |2004-10-26|
+  définition cas.membre_titulaire_ou_suppleant égal à vrai
+  définition cas.deliberation_concerne_la_demande_d_une_personne égal à faux
+  définition cas.appréciation_lien_personnel_avec_le_demandeur égal à Absent
+  assertion (cas.participation_aux_deliberations = (ParticipationNonInterditeParCetArticle))
+
+#[test]
+déclaration champ d'application TestParticipationCommissionAgrementR225_11AveugleNonMembreLienEtabliHorsDemande:
+  cas champ d'application ParticipationCommissionAgrementR225_11
+
+champ d'application TestParticipationCommissionAgrementR225_11AveugleNonMembreLienEtabliHorsDemande:
+  # Cas d'essai synthétique (Article R225-11) : Hors champ à trois conditions fausses : personne non membre, délibération hors demande, lien absent.
+  définition cas.date_d_application égal à |2004-10-26|
+  définition cas.membre_titulaire_ou_suppleant égal à faux
+  définition cas.deliberation_concerne_la_demande_d_une_personne égal à faux
+  définition cas.appréciation_lien_personnel_avec_le_demandeur égal à Absent
+  assertion (cas.participation_aux_deliberations = (ParticipationNonInterditeParCetArticle))
+
+#[test]
+déclaration champ d'application TestParticipationCommissionAgrementR225_11AveugleMembreHorsDemandeLienEtabli:
+  cas champ d'application ParticipationCommissionAgrementR225_11
+
+champ d'application TestParticipationCommissionAgrementR225_11AveugleMembreHorsDemandeLienEtabli:
+  # Cas d'essai synthétique (Article R225-11) : Membre avec un lien établi mais délibération hors demande d'une personne : pas de prohibition.
+  définition cas.date_d_application égal à |2004-10-26|
+  définition cas.membre_titulaire_ou_suppleant égal à vrai
+  définition cas.deliberation_concerne_la_demande_d_une_personne égal à faux
+  définition cas.appréciation_lien_personnel_avec_le_demandeur égal à Présent contenu vrai
+  assertion (cas.participation_aux_deliberations = (ParticipationNonInterditeParCetArticle))
+
+```

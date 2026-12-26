@@ -1,0 +1,312 @@
+#### Article R211-9|LEGIARTI000006905368
+
+Le montant des prestations familiales servant de base à la répartition de la charge du fonds spécial entre la Caisse nationale des allocations familiales et la Caisse centrale de mutualité sociale agricole est fixé pour chacun de ces organismes par les ministres chargés de la famille et de la sécurité sociale, au plus tard le 30 juin de chaque année, après consultation de ces organismes.
+
+Interface `FixationDesMontantsR211_9@v1`. Version applicable à compter du 2005-12-30, sans date de fin connue.
+
+```catala
+déclaration énumération R211_9Fixation:
+  -- R211_9FixationFaite contenu date
+  -- R211_9FixationNonFaite
+  -- R211_9DateDeFixationInconnue
+
+déclaration énumération R211_9ÉtatDeLaFixation:
+  -- R211_9DansLeDélai
+  -- R211_9HorsDélai
+  -- R211_9DélaiEnCours
+  -- R211_9DélaiExpiréSansFixation
+  -- R211_9ÀQualifier
+
+déclaration champ d'application FixationDesMontantsR211_9:
+  entrée date_d_application contenu date
+  entrée année_de_fixation contenu entier
+  entrée date_d_évaluation contenu date
+  entrée fixation_des_ministres contenu R211_9Fixation
+  résultat date_limite_de_fixation contenu date
+  résultat état_de_la_fixation contenu R211_9ÉtatDeLaFixation
+  interne écart_années contenu entier
+  interne date_dans_l_année_visée contenu date
+  interne écart_mois contenu entier
+  interne date_en_juin contenu date
+
+champ d'application FixationDesMontantsR211_9:
+  # Article R211-9, LEGIARTI000006905368 : début de validité de la version.
+  assertion date_d_application >= |2005-12-30|
+
+  # Article R211-9, A1 : Écart entre l'année de fixation et l'année d'évaluation.
+  définition écart_années égal à
+    année_de_fixation - Date.accès_année de date_d_évaluation
+
+  # Article R211-9, A1 : Même jour reporté dans l'année de fixation.
+  définition date_dans_l_année_visée égal à
+    Date.ajout_arrondi_inférieur de date_d_évaluation, (écart_années * 1 an)
+
+  # Article R211-9, A1 : Écart de mois pour atteindre juin, mois de la limite fixée par le texte.
+  définition écart_mois égal à
+    6 - Date.accès_mois de date_dans_l_année_visée
+
+  # Article R211-9, A1 : Un jour de juin de l'année de fixation.
+  définition date_en_juin égal à
+    Date.ajout_arrondi_inférieur de date_dans_l_année_visée, (écart_mois * 1 mois)
+
+  # Article R211-9, A1 : La fixation intervient au plus tard le 30 juin de chaque année : dernier jour de juin de l'année de fixation.
+  définition date_limite_de_fixation égal à
+    Date.dernier_jour_du_mois de date_en_juin
+
+  # Article R211-9, A1 : État de la fixation : faite au plus tard le 30 juin, dans le délai ; faite après, hors délai ; non faite, délai en cours jusqu'au 30 juin inclus puis expiré ; date inconnue ou postérieure à l'évaluation, à qualifier.
+  définition état_de_la_fixation égal à
+    selon fixation_des_ministres sous forme
+    -- R211_9FixationFaite contenu date_fixation :
+      # Article R211-9, A1 : État de la fixation : faite au plus tard le 30 juin, dans le délai ; faite après, hors délai ; non faite, délai en cours jusqu'au 30 juin inclus puis expiré ; date inconnue ou postérieure à l'évaluation, à qualifier.
+      si date_fixation > date_d_évaluation alors R211_9ÀQualifier
+      sinon si date_fixation <= date_limite_de_fixation alors R211_9DansLeDélai
+      sinon R211_9HorsDélai
+    # Article R211-9, A1 : État de la fixation : faite au plus tard le 30 juin, dans le délai ; faite après, hors délai ; non faite, délai en cours jusqu'au 30 juin inclus puis expiré ; date inconnue ou postérieure à l'évaluation, à qualifier.
+    -- R211_9FixationNonFaite :
+      si date_d_évaluation <= date_limite_de_fixation alors R211_9DélaiEnCours
+      sinon R211_9DélaiExpiréSansFixation
+    # Article R211-9, A1 : État de la fixation : faite au plus tard le 30 juin, dans le délai ; faite après, hors délai ; non faite, délai en cours jusqu'au 30 juin inclus puis expiré ; date inconnue ou postérieure à l'évaluation, à qualifier.
+    -- R211_9DateDeFixationInconnue : R211_9ÀQualifier
+```
+
+```catala
+#[test]
+déclaration champ d'application TestFixationDesMontantsR211_9FixationLe30Juin:
+  cas champ d'application FixationDesMontantsR211_9
+
+champ d'application TestFixationDesMontantsR211_9FixationLe30Juin:
+  # Cas d'essai synthétique (Article R211-9) : Borne inclusive : fixation au 30 juin, dans le délai.
+  définition cas.date_d_application égal à |2005-12-30|
+  définition cas.année_de_fixation égal à 2026
+  définition cas.date_d_évaluation égal à |2026-07-01|
+  définition cas.fixation_des_ministres égal à R211_9FixationFaite contenu |2026-06-30|
+  assertion (cas.état_de_la_fixation = (R211_9DansLeDélai))
+  assertion (cas.date_limite_de_fixation = (|2026-06-30|))
+
+#[test]
+déclaration champ d'application TestFixationDesMontantsR211_9FixationLe1erJuillet:
+  cas champ d'application FixationDesMontantsR211_9
+
+champ d'application TestFixationDesMontantsR211_9FixationLe1erJuillet:
+  # Cas d'essai synthétique (Article R211-9) : Le lendemain de la limite : hors délai.
+  définition cas.date_d_application égal à |2005-12-30|
+  définition cas.année_de_fixation égal à 2026
+  définition cas.date_d_évaluation égal à |2026-07-02|
+  définition cas.fixation_des_ministres égal à R211_9FixationFaite contenu |2026-07-01|
+  assertion (cas.état_de_la_fixation = (R211_9HorsDélai))
+  assertion (cas.date_limite_de_fixation = (|2026-06-30|))
+
+#[test]
+déclaration champ d'application TestFixationDesMontantsR211_9FixationLaVeille:
+  cas champ d'application FixationDesMontantsR211_9
+
+champ d'application TestFixationDesMontantsR211_9FixationLaVeille:
+  # Cas d'essai synthétique (Article R211-9) : Fixation le 29 juin constatée le jour même : dans le délai.
+  définition cas.date_d_application égal à |2005-12-30|
+  définition cas.année_de_fixation égal à 2026
+  définition cas.date_d_évaluation égal à |2026-06-29|
+  définition cas.fixation_des_ministres égal à R211_9FixationFaite contenu |2026-06-29|
+  assertion (cas.état_de_la_fixation = (R211_9DansLeDélai))
+  assertion (cas.date_limite_de_fixation = (|2026-06-30|))
+
+#[test]
+déclaration champ d'application TestFixationDesMontantsR211_9NonFaiteLe30Juin:
+  cas champ d'application FixationDesMontantsR211_9
+
+champ d'application TestFixationDesMontantsR211_9NonFaiteLe30Juin:
+  # Cas d'essai synthétique (Article R211-9) : Pas encore de fixation le jour limite : délai encore en cours.
+  définition cas.date_d_application égal à |2005-12-30|
+  définition cas.année_de_fixation égal à 2026
+  définition cas.date_d_évaluation égal à |2026-06-30|
+  définition cas.fixation_des_ministres égal à R211_9FixationNonFaite
+  assertion (cas.état_de_la_fixation = (R211_9DélaiEnCours))
+  assertion (cas.date_limite_de_fixation = (|2026-06-30|))
+
+#[test]
+déclaration champ d'application TestFixationDesMontantsR211_9NonFaiteLe1erJuillet:
+  cas champ d'application FixationDesMontantsR211_9
+
+champ d'application TestFixationDesMontantsR211_9NonFaiteLe1erJuillet:
+  # Cas d'essai synthétique (Article R211-9) : Pas de fixation après la limite : délai expiré sans fixation.
+  définition cas.date_d_application égal à |2005-12-30|
+  définition cas.année_de_fixation égal à 2026
+  définition cas.date_d_évaluation égal à |2026-07-01|
+  définition cas.fixation_des_ministres égal à R211_9FixationNonFaite
+  assertion (cas.état_de_la_fixation = (R211_9DélaiExpiréSansFixation))
+  assertion (cas.date_limite_de_fixation = (|2026-06-30|))
+
+#[test]
+déclaration champ d'application TestFixationDesMontantsR211_9DateInconnueAvantLimite:
+  cas champ d'application FixationDesMontantsR211_9
+
+champ d'application TestFixationDesMontantsR211_9DateInconnueAvantLimite:
+  # Cas d'essai synthétique (Article R211-9) : Existence ou date de fixation inconnue : à qualifier, jamais dans le délai.
+  définition cas.date_d_application égal à |2005-12-30|
+  définition cas.année_de_fixation égal à 2026
+  définition cas.date_d_évaluation égal à |2026-03-01|
+  définition cas.fixation_des_ministres égal à R211_9DateDeFixationInconnue
+  assertion (cas.état_de_la_fixation = (R211_9ÀQualifier))
+  assertion (cas.date_limite_de_fixation = (|2026-06-30|))
+
+#[test]
+déclaration champ d'application TestFixationDesMontantsR211_9DateInconnueAprèsLimite:
+  cas champ d'application FixationDesMontantsR211_9
+
+champ d'application TestFixationDesMontantsR211_9DateInconnueAprèsLimite:
+  # Cas d'essai synthétique (Article R211-9) : Inconnue après la limite : à qualifier, pas expiré sans fixation.
+  définition cas.date_d_application égal à |2005-12-30|
+  définition cas.année_de_fixation égal à 2026
+  définition cas.date_d_évaluation égal à |2026-09-01|
+  définition cas.fixation_des_ministres égal à R211_9DateDeFixationInconnue
+  assertion (cas.état_de_la_fixation = (R211_9ÀQualifier))
+  assertion (cas.date_limite_de_fixation = (|2026-06-30|))
+
+#[test]
+déclaration champ d'application TestFixationDesMontantsR211_9FixationFuture:
+  cas champ d'application FixationDesMontantsR211_9
+
+champ d'application TestFixationDesMontantsR211_9FixationFuture:
+  # Cas d'essai synthétique (Article R211-9) : Fixation datée après l'évaluation : fait pas encore advenu, à qualifier.
+  définition cas.date_d_application égal à |2005-12-30|
+  définition cas.année_de_fixation égal à 2026
+  définition cas.date_d_évaluation égal à |2026-05-01|
+  définition cas.fixation_des_ministres égal à R211_9FixationFaite contenu |2026-06-01|
+  assertion (cas.état_de_la_fixation = (R211_9ÀQualifier))
+  assertion (cas.date_limite_de_fixation = (|2026-06-30|))
+
+#[test]
+déclaration champ d'application TestFixationDesMontantsR211_9AnnéeSuivante:
+  cas champ d'application FixationDesMontantsR211_9
+
+champ d'application TestFixationDesMontantsR211_9AnnéeSuivante:
+  # Cas d'essai synthétique (Article R211-9) : Année de fixation 2027 évaluée en 2026 : limite le 30 juin 2027, délai en cours.
+  définition cas.date_d_application égal à |2005-12-30|
+  définition cas.année_de_fixation égal à 2027
+  définition cas.date_d_évaluation égal à |2026-01-15|
+  définition cas.fixation_des_ministres égal à R211_9FixationNonFaite
+  assertion (cas.état_de_la_fixation = (R211_9DélaiEnCours))
+  assertion (cas.date_limite_de_fixation = (|2027-06-30|))
+
+#[test]
+déclaration champ d'application TestFixationDesMontantsR211_9ÉvaluationBissextile:
+  cas champ d'application FixationDesMontantsR211_9
+
+champ d'application TestFixationDesMontantsR211_9ÉvaluationBissextile:
+  # Cas d'essai synthétique (Article R211-9) : Évaluation un 29 février, année visée suivante : limite toujours le 30 juin de l'année visée.
+  définition cas.date_d_application égal à |2005-12-30|
+  définition cas.année_de_fixation égal à 2025
+  définition cas.date_d_évaluation égal à |2024-02-29|
+  définition cas.fixation_des_ministres égal à R211_9FixationNonFaite
+  assertion (cas.état_de_la_fixation = (R211_9DélaiEnCours))
+  assertion (cas.date_limite_de_fixation = (|2025-06-30|))
+
+```
+
+Les tests suivants viennent d'un second agent, qui n'avait que le texte et l'interface.
+
+```catala
+#[test]
+déclaration champ d'application TestFixationDesMontantsR211_9AveugleFixationDansLeDelaiCourant:
+  cas champ d'application FixationDesMontantsR211_9
+
+champ d'application TestFixationDesMontantsR211_9AveugleFixationDansLeDelaiCourant:
+  # Cas d'essai synthétique (Article R211-9) : Année 2026 : limite le 30 juin 2026. Fixation le 15 juin 2026, avant la limite : dans le délai.
+  définition cas.date_d_application égal à |2005-12-30|
+  définition cas.année_de_fixation égal à 2026
+  définition cas.date_d_évaluation égal à |2026-07-01|
+  définition cas.fixation_des_ministres égal à R211_9FixationFaite contenu |2026-06-15|
+  assertion (cas.date_limite_de_fixation = (|2026-06-30|))
+  assertion (cas.état_de_la_fixation = (R211_9DansLeDélai))
+
+#[test]
+déclaration champ d'application TestFixationDesMontantsR211_9AveugleFixationLeJourDeLaLimite:
+  cas champ d'application FixationDesMontantsR211_9
+
+champ d'application TestFixationDesMontantsR211_9AveugleFixationLeJourDeLaLimite:
+  # Cas d'essai synthétique (Article R211-9) : Le texte dit « au plus tard le 30 juin » : une fixation le 30 juin même est dans le délai.
+  définition cas.date_d_application égal à |2005-12-30|
+  définition cas.année_de_fixation égal à 2026
+  définition cas.date_d_évaluation égal à |2026-07-01|
+  définition cas.fixation_des_ministres égal à R211_9FixationFaite contenu |2026-06-30|
+  assertion (cas.date_limite_de_fixation = (|2026-06-30|))
+  assertion (cas.état_de_la_fixation = (R211_9DansLeDélai))
+
+#[test]
+déclaration champ d'application TestFixationDesMontantsR211_9AveugleFixationLeLendemainDeLaLimite:
+  cas champ d'application FixationDesMontantsR211_9
+
+champ d'application TestFixationDesMontantsR211_9AveugleFixationLeLendemainDeLaLimite:
+  # Cas d'essai synthétique (Article R211-9) : Une fixation le 1er juillet 2026 est après le 30 juin : hors délai.
+  définition cas.date_d_application égal à |2005-12-30|
+  définition cas.année_de_fixation égal à 2026
+  définition cas.date_d_évaluation égal à |2026-07-02|
+  définition cas.fixation_des_ministres égal à R211_9FixationFaite contenu |2026-07-01|
+  assertion (cas.date_limite_de_fixation = (|2026-06-30|))
+  assertion (cas.état_de_la_fixation = (R211_9HorsDélai))
+
+#[test]
+déclaration champ d'application TestFixationDesMontantsR211_9AveugleNonFixeeEvaluationLeJourDeLaLimite:
+  cas champ d'application FixationDesMontantsR211_9
+
+champ d'application TestFixationDesMontantsR211_9AveugleNonFixeeEvaluationLeJourDeLaLimite:
+  # Cas d'essai synthétique (Article R211-9) : Pas d'acte, évaluation le 30 juin 2026 : la limite est inclusive, le délai court encore.
+  définition cas.date_d_application égal à |2005-12-30|
+  définition cas.année_de_fixation égal à 2026
+  définition cas.date_d_évaluation égal à |2026-06-30|
+  définition cas.fixation_des_ministres égal à R211_9FixationNonFaite
+  assertion (cas.date_limite_de_fixation = (|2026-06-30|))
+  assertion (cas.état_de_la_fixation = (R211_9DélaiEnCours))
+
+#[test]
+déclaration champ d'application TestFixationDesMontantsR211_9AveugleNonFixeeEvaluationLeLendemain:
+  cas champ d'application FixationDesMontantsR211_9
+
+champ d'application TestFixationDesMontantsR211_9AveugleNonFixeeEvaluationLeLendemain:
+  # Cas d'essai synthétique (Article R211-9) : Pas d'acte, évaluation le 1er juillet 2026 : le délai est expiré sans fixation.
+  définition cas.date_d_application égal à |2005-12-30|
+  définition cas.année_de_fixation égal à 2026
+  définition cas.date_d_évaluation égal à |2026-07-01|
+  définition cas.fixation_des_ministres égal à R211_9FixationNonFaite
+  assertion (cas.date_limite_de_fixation = (|2026-06-30|))
+  assertion (cas.état_de_la_fixation = (R211_9DélaiExpiréSansFixation))
+
+#[test]
+déclaration champ d'application TestFixationDesMontantsR211_9AveugleDateDeFixationInconnue:
+  cas champ d'application FixationDesMontantsR211_9
+
+champ d'application TestFixationDesMontantsR211_9AveugleDateDeFixationInconnue:
+  # Cas d'essai synthétique (Article R211-9) : Existence ou date de l'acte non reçue : à qualifier, quelle que soit la date d'évaluation.
+  définition cas.date_d_application égal à |2005-12-30|
+  définition cas.année_de_fixation égal à 2026
+  définition cas.date_d_évaluation égal à |2026-03-01|
+  définition cas.fixation_des_ministres égal à R211_9DateDeFixationInconnue
+  assertion (cas.date_limite_de_fixation = (|2026-06-30|))
+  assertion (cas.état_de_la_fixation = (R211_9ÀQualifier))
+
+#[test]
+déclaration champ d'application TestFixationDesMontantsR211_9AveugleLimiteSuitLAnneeDeFixation:
+  cas champ d'application FixationDesMontantsR211_9
+
+champ d'application TestFixationDesMontantsR211_9AveugleLimiteSuitLAnneeDeFixation:
+  # Cas d'essai synthétique (Article R211-9) : La limite se calcule sur l'année reçue : pour 2027, fixation le 30 juin 2027 reste dans le délai.
+  définition cas.date_d_application égal à |2005-12-30|
+  définition cas.année_de_fixation égal à 2027
+  définition cas.date_d_évaluation égal à |2027-07-01|
+  définition cas.fixation_des_ministres égal à R211_9FixationFaite contenu |2027-06-30|
+  assertion (cas.date_limite_de_fixation = (|2027-06-30|))
+  assertion (cas.état_de_la_fixation = (R211_9DansLeDélai))
+
+#[test]
+déclaration champ d'application TestFixationDesMontantsR211_9AveugleFixationTardiveDUneAnneePrecedente:
+  cas champ d'application FixationDesMontantsR211_9
+
+champ d'application TestFixationDesMontantsR211_9AveugleFixationTardiveDUneAnneePrecedente:
+  # Cas d'essai synthétique (Article R211-9) : Pour 2027, un acte daté du 1er juillet 2027 est hors délai, même si l'évaluation est postérieure.
+  définition cas.date_d_application égal à |2005-12-30|
+  définition cas.année_de_fixation égal à 2027
+  définition cas.date_d_évaluation égal à |2027-08-01|
+  définition cas.fixation_des_ministres égal à R211_9FixationFaite contenu |2027-07-01|
+  assertion (cas.date_limite_de_fixation = (|2027-06-30|))
+  assertion (cas.état_de_la_fixation = (R211_9HorsDélai))
+
+```

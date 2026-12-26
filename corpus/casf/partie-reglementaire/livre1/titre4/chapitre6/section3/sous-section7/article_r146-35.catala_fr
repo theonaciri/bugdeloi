@@ -1,0 +1,916 @@
+#### Article R146-35|LEGIARTI000006905193
+
+La personne qualifiée peut avoir accès au dossier relatif à la personne handicapée détenu par la maison départementale des personnes handicapées, à l'exclusion des documents médicaux. Elle est tenue au secret professionnel dans les conditions prévues aux articles 226-13 et 226-14 du code pénal. Elle dispose de deux mois pour effectuer sa mission de conciliation, pendant lesquels le délai de recours contentieux est suspendu. La mission est close par la production d'un rapport de mission notifié au demandeur et à la maison départementale des personnes handicapées. Cette notification met fin à la suspension des délais de recours. Les constatations de la personne qualifiée et les déclarations qu'elle recueille ne peuvent être ni produites ni invoquées dans la suite de la procédure sans l'accord des parties, ni, en tout état de cause, dans une autre instance.
+
+Interface `ConciliationR146_35@v2`. Version applicable à compter du 2005-12-20, sans date de fin connue.
+
+```catala
+déclaration énumération ConciliationR146_35Document:
+  -- DocumentMédical
+  -- DocumentNonMédical
+  -- NatureDuDocumentInconnue
+
+déclaration énumération ConciliationR146_35Accès:
+  -- AccèsAutorisé
+  -- AccèsExclu
+  -- AccèsIndéterminé
+
+déclaration énumération ConciliationR146_35Notification:
+  -- RapportNonProduit
+  -- NotifiéAuDemandeurEtÀLaMaison contenu date
+  -- NotifiéAuDemandeurSeul contenu date
+  -- NotifiéÀLaMaisonSeule contenu date
+  -- NotificationInconnue
+
+déclaration énumération ConciliationR146_35Mission:
+  -- MissionEnCours
+  -- MissionClose
+  -- NotificationPartielle
+  -- MissionInconnue
+
+déclaration énumération ConciliationR146_35FinDeSuspension:
+  -- SuspensionEnCours
+  -- SuspensionTerminéeLe contenu date
+  -- FinDeSuspensionÀQualifier
+  -- FinDeSuspensionInconnue
+
+déclaration énumération ConciliationR146_35Accord:
+  -- AccordDesParties
+  -- DésaccordDesParties
+  -- AccordInconnu
+
+déclaration énumération ConciliationR146_35Instance:
+  -- DansLaMêmeProcédure
+  -- DansUneAutreInstance
+  -- InstanceInconnue
+
+déclaration énumération ConciliationR146_35Usage:
+  -- UsageAutorisé
+  -- UsageInterdit
+  -- UsageIndéterminé
+
+déclaration énumération ConciliationR146_35LectureDeuxMois:
+  -- QuantièmeRaccourciAuDernierJour
+  -- QuantièmeDébordantSurLeMoisSuivant
+  -- ComptageNonChoisi
+
+déclaration énumération ConciliationR146_35LectureSuspension:
+  -- JusquÀLaNotification
+  -- AuPlusTardÀLExpirationDesDeuxMois
+  -- SuspensionNonChoisie
+
+déclaration champ d'application ConciliationR146_35:
+  entrée date_d_application contenu date
+  entrée date_de_début_de_la_mission contenu date
+  entrée document_demandé contenu ConciliationR146_35Document
+  entrée notification_du_rapport contenu ConciliationR146_35Notification
+  entrée accord_des_parties contenu ConciliationR146_35Accord
+  entrée instance_de_l_usage contenu ConciliationR146_35Instance
+  entrée appréciation_comptage_des_deux_mois contenu ConciliationR146_35LectureDeuxMois
+  entrée appréciation_fin_de_la_suspension contenu ConciliationR146_35LectureSuspension
+  résultat accès_au_document contenu ConciliationR146_35Accès
+  résultat date_limite_de_la_mission contenu optionnel de date
+  résultat issue_de_la_mission contenu ConciliationR146_35Mission
+  résultat fin_de_la_suspension contenu ConciliationR146_35FinDeSuspension
+  résultat usage_des_constatations contenu ConciliationR146_35Usage
+  interne limite_a contenu date
+  interne limite_b contenu date
+  interne écart_quantième contenu entier
+
+champ d'application ConciliationR146_35:
+  # Article R146-35, LEGIARTI000006905193 : début de validité de la version.
+  assertion date_d_application >= |2005-12-20|
+
+  # Article R146-35, A1.1 : Accès au dossier à l'exclusion des documents médicaux ; nature inconnue indéterminée.
+  définition accès_au_document égal à
+    selon document_demandé sous forme
+    -- DocumentNonMédical : AccèsAutorisé
+    -- DocumentMédical : AccèsExclu
+    -- NatureDuDocumentInconnue : AccèsIndéterminé
+
+  # Article R146-35, A1.3 : Candidate A : deux mois quantième raccourci au dernier jour du mois cible.
+  définition limite_a égal à Date.ajout_arrondi_inférieur de date_de_début_de_la_mission, 2 mois
+
+  # Article R146-35, A1.3 : Candidate B : deux mois quantième débordant sur le mois suivant.
+  définition limite_b égal à
+    si écart_quantième = 0 alors limite_a
+    sinon si écart_quantième = 1 alors Date.ajout_arrondi_inférieur de limite_a, 1 jour
+    # Article R146-35, A1.3 : Candidate B : deux mois quantième débordant sur le mois suivant.
+    sinon si écart_quantième = 2 alors Date.ajout_arrondi_inférieur de limite_a, 2 jour
+    sinon Date.ajout_arrondi_inférieur de limite_a, 3 jour
+
+  # Article R146-35, A1.3 : Écart entre le quantième du début et celui de la candidate A, nul si le quantième existe dans le mois cible.
+  définition écart_quantième égal à Date.accès_jour de date_de_début_de_la_mission - Date.accès_jour de limite_a
+
+  # Article R146-35, A1.3 : Date limite selon le comptage choisi ; sans choix, présente seulement si les candidates coïncident.
+  définition date_limite_de_la_mission égal à
+    selon appréciation_comptage_des_deux_mois sous forme
+    -- QuantièmeRaccourciAuDernierJour : Présent contenu limite_a
+    -- QuantièmeDébordantSurLeMoisSuivant : Présent contenu limite_b
+    -- ComptageNonChoisi : si limite_a = limite_b alors Présent contenu limite_a sinon Absent
+
+  # Article R146-35, A1.4 : Mission close par notification aux deux destinataires ; un seul : partielle ; inconnue : inconnue.
+  définition issue_de_la_mission égal à
+    selon notification_du_rapport sous forme
+    -- RapportNonProduit : MissionEnCours
+    -- NotifiéAuDemandeurEtÀLaMaison contenu jour_notif : MissionClose
+    -- NotifiéAuDemandeurSeul contenu jour_notif : NotificationPartielle
+    -- NotifiéÀLaMaisonSeule contenu jour_notif : NotificationPartielle
+    -- NotificationInconnue : MissionInconnue
+
+  # Article R146-35, A1.3, A1.5 : Suspension pendant les deux mois, notification complète y met fin ; lectures divergentes sans choix : à qualifier.
+  définition fin_de_la_suspension égal à
+    selon notification_du_rapport sous forme
+    -- NotificationInconnue : FinDeSuspensionInconnue
+    -- RapportNonProduit : (selon appréciation_fin_de_la_suspension sous forme
+      -- JusquÀLaNotification : SuspensionEnCours
+      -- SuspensionNonChoisie : FinDeSuspensionÀQualifier
+      -- AuPlusTardÀLExpirationDesDeuxMois : (selon date_limite_de_la_mission sous forme
+        -- Absent : FinDeSuspensionÀQualifier
+        -- Présent contenu limite : SuspensionTerminéeLe contenu limite))
+    -- NotifiéAuDemandeurSeul contenu jour_notif : (selon appréciation_fin_de_la_suspension sous forme
+      -- JusquÀLaNotification : SuspensionEnCours
+      -- SuspensionNonChoisie : FinDeSuspensionÀQualifier
+      -- AuPlusTardÀLExpirationDesDeuxMois : (selon date_limite_de_la_mission sous forme
+        -- Absent : FinDeSuspensionÀQualifier
+        -- Présent contenu limite : SuspensionTerminéeLe contenu limite))
+    -- NotifiéÀLaMaisonSeule contenu jour_notif : (selon appréciation_fin_de_la_suspension sous forme
+      -- JusquÀLaNotification : SuspensionEnCours
+      -- SuspensionNonChoisie : FinDeSuspensionÀQualifier
+      -- AuPlusTardÀLExpirationDesDeuxMois : (selon date_limite_de_la_mission sous forme
+        -- Absent : FinDeSuspensionÀQualifier
+        -- Présent contenu limite : SuspensionTerminéeLe contenu limite))
+    -- NotifiéAuDemandeurEtÀLaMaison contenu jour_notif :
+      selon appréciation_fin_de_la_suspension sous forme
+      -- JusquÀLaNotification : SuspensionTerminéeLe contenu jour_notif
+      -- AuPlusTardÀLExpirationDesDeuxMois :
+        si jour_notif <= limite_a alors SuspensionTerminéeLe contenu jour_notif
+        sinon (selon appréciation_comptage_des_deux_mois sous forme
+        -- QuantièmeRaccourciAuDernierJour : SuspensionTerminéeLe contenu limite_a
+        -- QuantièmeDébordantSurLeMoisSuivant : si jour_notif <= limite_b alors SuspensionTerminéeLe contenu jour_notif sinon SuspensionTerminéeLe contenu limite_b
+        -- ComptageNonChoisi : si limite_a = limite_b alors SuspensionTerminéeLe contenu limite_a sinon FinDeSuspensionÀQualifier)
+      -- SuspensionNonChoisie :
+        (selon appréciation_comptage_des_deux_mois sous forme
+        -- QuantièmeDébordantSurLeMoisSuivant : si jour_notif <= limite_b alors SuspensionTerminéeLe contenu jour_notif sinon FinDeSuspensionÀQualifier
+        -- n'importe quel : si jour_notif <= limite_a alors SuspensionTerminéeLe contenu jour_notif sinon FinDeSuspensionÀQualifier)
+
+  # Article R146-35, A1.6 : Usage interdit sans accord et en tout état de cause dans une autre instance ; autorisé avec accord dans la même procédure ; sinon indéterminé.
+  définition usage_des_constatations égal à
+    si accord_des_parties = DésaccordDesParties ou instance_de_l_usage = DansUneAutreInstance alors UsageInterdit
+    sinon si accord_des_parties = AccordDesParties et instance_de_l_usage = DansLaMêmeProcédure alors UsageAutorisé
+    sinon UsageIndéterminé
+```
+
+```catala
+#[test]
+déclaration champ d'application TestConciliationR146_35CasCourantConcordant:
+  cas champ d'application ConciliationR146_35
+
+champ d'application TestConciliationR146_35CasCourantConcordant:
+  # Cas d'essai synthétique (Article R146-35) : Notification avant la limite : les deux lectures de suspension concordent.
+  définition cas.date_d_application égal à |2026-05-01|
+  définition cas.date_de_début_de_la_mission égal à |2026-01-10|
+  définition cas.document_demandé égal à DocumentNonMédical
+  définition cas.notification_du_rapport égal à NotifiéAuDemandeurEtÀLaMaison contenu |2026-02-20|
+  définition cas.accord_des_parties égal à AccordDesParties
+  définition cas.instance_de_l_usage égal à DansLaMêmeProcédure
+  définition cas.appréciation_comptage_des_deux_mois égal à ComptageNonChoisi
+  définition cas.appréciation_fin_de_la_suspension égal à SuspensionNonChoisie
+  assertion (cas.accès_au_document = (AccèsAutorisé))
+  assertion (cas.issue_de_la_mission = (MissionClose))
+  assertion (cas.fin_de_la_suspension = (SuspensionTerminéeLe contenu |2026-02-20|))
+  assertion (cas.usage_des_constatations = (UsageAutorisé))
+  assertion (cas.date_limite_de_la_mission = (Présent contenu |2026-03-10|))
+
+#[test]
+déclaration champ d'application TestConciliationR146_35DocumentMédicalExclu:
+  cas champ d'application ConciliationR146_35
+
+champ d'application TestConciliationR146_35DocumentMédicalExclu:
+  # Cas d'essai synthétique (Article R146-35) : Accès au dossier à l'exclusion des documents médicaux.
+  définition cas.date_d_application égal à |2026-05-01|
+  définition cas.date_de_début_de_la_mission égal à |2026-01-10|
+  définition cas.document_demandé égal à DocumentMédical
+  définition cas.notification_du_rapport égal à NotifiéAuDemandeurEtÀLaMaison contenu |2026-02-20|
+  définition cas.accord_des_parties égal à AccordDesParties
+  définition cas.instance_de_l_usage égal à DansLaMêmeProcédure
+  définition cas.appréciation_comptage_des_deux_mois égal à ComptageNonChoisi
+  définition cas.appréciation_fin_de_la_suspension égal à SuspensionNonChoisie
+  assertion (cas.accès_au_document = (AccèsExclu))
+  assertion (cas.issue_de_la_mission = (MissionClose))
+  assertion (cas.fin_de_la_suspension = (SuspensionTerminéeLe contenu |2026-02-20|))
+  assertion (cas.usage_des_constatations = (UsageAutorisé))
+  assertion (cas.date_limite_de_la_mission = (Présent contenu |2026-03-10|))
+
+#[test]
+déclaration champ d'application TestConciliationR146_35NatureInconnue:
+  cas champ d'application ConciliationR146_35
+
+champ d'application TestConciliationR146_35NatureInconnue:
+  # Cas d'essai synthétique (Article R146-35) : Nature inconnue : accès indéterminé, jamais autorisé.
+  définition cas.date_d_application égal à |2026-05-01|
+  définition cas.date_de_début_de_la_mission égal à |2026-01-10|
+  définition cas.document_demandé égal à NatureDuDocumentInconnue
+  définition cas.notification_du_rapport égal à NotifiéAuDemandeurEtÀLaMaison contenu |2026-02-20|
+  définition cas.accord_des_parties égal à AccordDesParties
+  définition cas.instance_de_l_usage égal à DansLaMêmeProcédure
+  définition cas.appréciation_comptage_des_deux_mois égal à ComptageNonChoisi
+  définition cas.appréciation_fin_de_la_suspension égal à SuspensionNonChoisie
+  assertion (cas.accès_au_document = (AccèsIndéterminé))
+  assertion (cas.issue_de_la_mission = (MissionClose))
+  assertion (cas.fin_de_la_suspension = (SuspensionTerminéeLe contenu |2026-02-20|))
+  assertion (cas.usage_des_constatations = (UsageAutorisé))
+  assertion (cas.date_limite_de_la_mission = (Présent contenu |2026-03-10|))
+
+#[test]
+déclaration champ d'application TestConciliationR146_35NotificationAprèsLimiteNonChoisie:
+  cas champ d'application ConciliationR146_35
+
+champ d'application TestConciliationR146_35NotificationAprèsLimiteNonChoisie:
+  # Cas d'essai synthétique (Article R146-35) : Début 10 janv., limite 10 mars, notification 20 avr. : lectures divergentes.
+  définition cas.date_d_application égal à |2026-05-01|
+  définition cas.date_de_début_de_la_mission égal à |2026-01-10|
+  définition cas.document_demandé égal à DocumentNonMédical
+  définition cas.notification_du_rapport égal à NotifiéAuDemandeurEtÀLaMaison contenu |2026-04-20|
+  définition cas.accord_des_parties égal à AccordDesParties
+  définition cas.instance_de_l_usage égal à DansLaMêmeProcédure
+  définition cas.appréciation_comptage_des_deux_mois égal à ComptageNonChoisi
+  définition cas.appréciation_fin_de_la_suspension égal à SuspensionNonChoisie
+  assertion (cas.accès_au_document = (AccèsAutorisé))
+  assertion (cas.issue_de_la_mission = (MissionClose))
+  assertion (cas.fin_de_la_suspension = (FinDeSuspensionÀQualifier))
+  assertion (cas.usage_des_constatations = (UsageAutorisé))
+  assertion (cas.date_limite_de_la_mission = (Présent contenu |2026-03-10|))
+
+#[test]
+déclaration champ d'application TestConciliationR146_35NotificationAprèsLimiteJusquÀNotification:
+  cas champ d'application ConciliationR146_35
+
+champ d'application TestConciliationR146_35NotificationAprèsLimiteJusquÀNotification:
+  # Cas d'essai synthétique (Article R146-35) : Lecture jusqu'à la notification : fin le 20 avril.
+  définition cas.date_d_application égal à |2026-05-01|
+  définition cas.date_de_début_de_la_mission égal à |2026-01-10|
+  définition cas.document_demandé égal à DocumentNonMédical
+  définition cas.notification_du_rapport égal à NotifiéAuDemandeurEtÀLaMaison contenu |2026-04-20|
+  définition cas.accord_des_parties égal à AccordDesParties
+  définition cas.instance_de_l_usage égal à DansLaMêmeProcédure
+  définition cas.appréciation_comptage_des_deux_mois égal à ComptageNonChoisi
+  définition cas.appréciation_fin_de_la_suspension égal à JusquÀLaNotification
+  assertion (cas.accès_au_document = (AccèsAutorisé))
+  assertion (cas.issue_de_la_mission = (MissionClose))
+  assertion (cas.fin_de_la_suspension = (SuspensionTerminéeLe contenu |2026-04-20|))
+  assertion (cas.usage_des_constatations = (UsageAutorisé))
+  assertion (cas.date_limite_de_la_mission = (Présent contenu |2026-03-10|))
+
+#[test]
+déclaration champ d'application TestConciliationR146_35NotificationAprèsLimitePlafonnée:
+  cas champ d'application ConciliationR146_35
+
+champ d'application TestConciliationR146_35NotificationAprèsLimitePlafonnée:
+  # Cas d'essai synthétique (Article R146-35) : Lecture plafonnée aux deux mois : fin le 10 mars.
+  définition cas.date_d_application égal à |2026-05-01|
+  définition cas.date_de_début_de_la_mission égal à |2026-01-10|
+  définition cas.document_demandé égal à DocumentNonMédical
+  définition cas.notification_du_rapport égal à NotifiéAuDemandeurEtÀLaMaison contenu |2026-04-20|
+  définition cas.accord_des_parties égal à AccordDesParties
+  définition cas.instance_de_l_usage égal à DansLaMêmeProcédure
+  définition cas.appréciation_comptage_des_deux_mois égal à ComptageNonChoisi
+  définition cas.appréciation_fin_de_la_suspension égal à AuPlusTardÀLExpirationDesDeuxMois
+  assertion (cas.accès_au_document = (AccèsAutorisé))
+  assertion (cas.issue_de_la_mission = (MissionClose))
+  assertion (cas.fin_de_la_suspension = (SuspensionTerminéeLe contenu |2026-03-10|))
+  assertion (cas.usage_des_constatations = (UsageAutorisé))
+  assertion (cas.date_limite_de_la_mission = (Présent contenu |2026-03-10|))
+
+#[test]
+déclaration champ d'application TestConciliationR146_35NotificationAuJourLimite:
+  cas champ d'application ConciliationR146_35
+
+champ d'application TestConciliationR146_35NotificationAuJourLimite:
+  # Cas d'essai synthétique (Article R146-35) : Notification le 10 mars : concordance au jour limite.
+  définition cas.date_d_application égal à |2026-05-01|
+  définition cas.date_de_début_de_la_mission égal à |2026-01-10|
+  définition cas.document_demandé égal à DocumentNonMédical
+  définition cas.notification_du_rapport égal à NotifiéAuDemandeurEtÀLaMaison contenu |2026-03-10|
+  définition cas.accord_des_parties égal à AccordDesParties
+  définition cas.instance_de_l_usage égal à DansLaMêmeProcédure
+  définition cas.appréciation_comptage_des_deux_mois égal à ComptageNonChoisi
+  définition cas.appréciation_fin_de_la_suspension égal à SuspensionNonChoisie
+  assertion (cas.accès_au_document = (AccèsAutorisé))
+  assertion (cas.issue_de_la_mission = (MissionClose))
+  assertion (cas.fin_de_la_suspension = (SuspensionTerminéeLe contenu |2026-03-10|))
+  assertion (cas.usage_des_constatations = (UsageAutorisé))
+  assertion (cas.date_limite_de_la_mission = (Présent contenu |2026-03-10|))
+
+#[test]
+déclaration champ d'application TestConciliationR146_35RapportNonProduitNonChoisie:
+  cas champ d'application ConciliationR146_35
+
+champ d'application TestConciliationR146_35RapportNonProduitNonChoisie:
+  # Cas d'essai synthétique (Article R146-35) : Sans notification, lectures divergentes : à qualifier.
+  définition cas.date_d_application égal à |2026-05-01|
+  définition cas.date_de_début_de_la_mission égal à |2026-01-10|
+  définition cas.document_demandé égal à DocumentNonMédical
+  définition cas.notification_du_rapport égal à RapportNonProduit
+  définition cas.accord_des_parties égal à AccordDesParties
+  définition cas.instance_de_l_usage égal à DansLaMêmeProcédure
+  définition cas.appréciation_comptage_des_deux_mois égal à ComptageNonChoisi
+  définition cas.appréciation_fin_de_la_suspension égal à SuspensionNonChoisie
+  assertion (cas.accès_au_document = (AccèsAutorisé))
+  assertion (cas.issue_de_la_mission = (MissionEnCours))
+  assertion (cas.fin_de_la_suspension = (FinDeSuspensionÀQualifier))
+  assertion (cas.usage_des_constatations = (UsageAutorisé))
+  assertion (cas.date_limite_de_la_mission = (Présent contenu |2026-03-10|))
+
+#[test]
+déclaration champ d'application TestConciliationR146_35RapportNonProduitJusquÀNotification:
+  cas champ d'application ConciliationR146_35
+
+champ d'application TestConciliationR146_35RapportNonProduitJusquÀNotification:
+  # Cas d'essai synthétique (Article R146-35) : Seule la notification met fin : suspension en cours.
+  définition cas.date_d_application égal à |2026-05-01|
+  définition cas.date_de_début_de_la_mission égal à |2026-01-10|
+  définition cas.document_demandé égal à DocumentNonMédical
+  définition cas.notification_du_rapport égal à RapportNonProduit
+  définition cas.accord_des_parties égal à AccordDesParties
+  définition cas.instance_de_l_usage égal à DansLaMêmeProcédure
+  définition cas.appréciation_comptage_des_deux_mois égal à ComptageNonChoisi
+  définition cas.appréciation_fin_de_la_suspension égal à JusquÀLaNotification
+  assertion (cas.accès_au_document = (AccèsAutorisé))
+  assertion (cas.issue_de_la_mission = (MissionEnCours))
+  assertion (cas.fin_de_la_suspension = (SuspensionEnCours))
+  assertion (cas.usage_des_constatations = (UsageAutorisé))
+  assertion (cas.date_limite_de_la_mission = (Présent contenu |2026-03-10|))
+
+#[test]
+déclaration champ d'application TestConciliationR146_35RapportNonProduitPlafonnée:
+  cas champ d'application ConciliationR146_35
+
+champ d'application TestConciliationR146_35RapportNonProduitPlafonnée:
+  # Cas d'essai synthétique (Article R146-35) : Suspension bornée aux deux mois : terminée le 10 mars même sans notification.
+  définition cas.date_d_application égal à |2026-05-01|
+  définition cas.date_de_début_de_la_mission égal à |2026-01-10|
+  définition cas.document_demandé égal à DocumentNonMédical
+  définition cas.notification_du_rapport égal à RapportNonProduit
+  définition cas.accord_des_parties égal à AccordDesParties
+  définition cas.instance_de_l_usage égal à DansLaMêmeProcédure
+  définition cas.appréciation_comptage_des_deux_mois égal à ComptageNonChoisi
+  définition cas.appréciation_fin_de_la_suspension égal à AuPlusTardÀLExpirationDesDeuxMois
+  assertion (cas.accès_au_document = (AccèsAutorisé))
+  assertion (cas.issue_de_la_mission = (MissionEnCours))
+  assertion (cas.fin_de_la_suspension = (SuspensionTerminéeLe contenu |2026-03-10|))
+  assertion (cas.usage_des_constatations = (UsageAutorisé))
+  assertion (cas.date_limite_de_la_mission = (Présent contenu |2026-03-10|))
+
+#[test]
+déclaration champ d'application TestConciliationR146_35NotificationPartielleDemandeur:
+  cas champ d'application ConciliationR146_35
+
+champ d'application TestConciliationR146_35NotificationPartielleDemandeur:
+  # Cas d'essai synthétique (Article R146-35) : Un seul destinataire ne clôt pas la mission.
+  définition cas.date_d_application égal à |2026-05-01|
+  définition cas.date_de_début_de_la_mission égal à |2026-01-10|
+  définition cas.document_demandé égal à DocumentNonMédical
+  définition cas.notification_du_rapport égal à NotifiéAuDemandeurSeul contenu |2026-02-20|
+  définition cas.accord_des_parties égal à AccordDesParties
+  définition cas.instance_de_l_usage égal à DansLaMêmeProcédure
+  définition cas.appréciation_comptage_des_deux_mois égal à ComptageNonChoisi
+  définition cas.appréciation_fin_de_la_suspension égal à JusquÀLaNotification
+  assertion (cas.accès_au_document = (AccèsAutorisé))
+  assertion (cas.issue_de_la_mission = (NotificationPartielle))
+  assertion (cas.fin_de_la_suspension = (SuspensionEnCours))
+  assertion (cas.usage_des_constatations = (UsageAutorisé))
+  assertion (cas.date_limite_de_la_mission = (Présent contenu |2026-03-10|))
+
+#[test]
+déclaration champ d'application TestConciliationR146_35NotificationPartielleMaison:
+  cas champ d'application ConciliationR146_35
+
+champ d'application TestConciliationR146_35NotificationPartielleMaison:
+  # Cas d'essai synthétique (Article R146-35) : Idem pour la maison seule.
+  définition cas.date_d_application égal à |2026-05-01|
+  définition cas.date_de_début_de_la_mission égal à |2026-01-10|
+  définition cas.document_demandé égal à DocumentNonMédical
+  définition cas.notification_du_rapport égal à NotifiéÀLaMaisonSeule contenu |2026-02-20|
+  définition cas.accord_des_parties égal à AccordDesParties
+  définition cas.instance_de_l_usage égal à DansLaMêmeProcédure
+  définition cas.appréciation_comptage_des_deux_mois égal à ComptageNonChoisi
+  définition cas.appréciation_fin_de_la_suspension égal à AuPlusTardÀLExpirationDesDeuxMois
+  assertion (cas.accès_au_document = (AccèsAutorisé))
+  assertion (cas.issue_de_la_mission = (NotificationPartielle))
+  assertion (cas.fin_de_la_suspension = (SuspensionTerminéeLe contenu |2026-03-10|))
+  assertion (cas.usage_des_constatations = (UsageAutorisé))
+  assertion (cas.date_limite_de_la_mission = (Présent contenu |2026-03-10|))
+
+#[test]
+déclaration champ d'application TestConciliationR146_35NotificationInconnue:
+  cas champ d'application ConciliationR146_35
+
+champ d'application TestConciliationR146_35NotificationInconnue:
+  # Cas d'essai synthétique (Article R146-35) : Notification inconnue : mission et fin inconnues.
+  définition cas.date_d_application égal à |2026-05-01|
+  définition cas.date_de_début_de_la_mission égal à |2026-01-10|
+  définition cas.document_demandé égal à DocumentNonMédical
+  définition cas.notification_du_rapport égal à NotificationInconnue
+  définition cas.accord_des_parties égal à AccordDesParties
+  définition cas.instance_de_l_usage égal à DansLaMêmeProcédure
+  définition cas.appréciation_comptage_des_deux_mois égal à ComptageNonChoisi
+  définition cas.appréciation_fin_de_la_suspension égal à SuspensionNonChoisie
+  assertion (cas.accès_au_document = (AccèsAutorisé))
+  assertion (cas.issue_de_la_mission = (MissionInconnue))
+  assertion (cas.fin_de_la_suspension = (FinDeSuspensionInconnue))
+  assertion (cas.usage_des_constatations = (UsageAutorisé))
+  assertion (cas.date_limite_de_la_mission = (Présent contenu |2026-03-10|))
+
+#[test]
+déclaration champ d'application TestConciliationR146_35FinDeMoisComptageNonChoisi:
+  cas champ d'application ConciliationR146_35
+
+champ d'application TestConciliationR146_35FinDeMoisComptageNonChoisi:
+  # Cas d'essai synthétique (Article R146-35) : Début 31 déc. : A 28 févr., B 3 mars, limite absente sans choix.
+  définition cas.date_d_application égal à |2026-05-01|
+  définition cas.date_de_début_de_la_mission égal à |2026-12-31|
+  définition cas.document_demandé égal à DocumentNonMédical
+  définition cas.notification_du_rapport égal à RapportNonProduit
+  définition cas.accord_des_parties égal à AccordDesParties
+  définition cas.instance_de_l_usage égal à DansLaMêmeProcédure
+  définition cas.appréciation_comptage_des_deux_mois égal à ComptageNonChoisi
+  définition cas.appréciation_fin_de_la_suspension égal à AuPlusTardÀLExpirationDesDeuxMois
+  assertion (cas.accès_au_document = (AccèsAutorisé))
+  assertion (cas.issue_de_la_mission = (MissionEnCours))
+  assertion (cas.fin_de_la_suspension = (FinDeSuspensionÀQualifier))
+  assertion (cas.usage_des_constatations = (UsageAutorisé))
+  assertion (cas.date_limite_de_la_mission = (Absent))
+
+#[test]
+déclaration champ d'application TestConciliationR146_35FinDeMoisRaccourci:
+  cas champ d'application ConciliationR146_35
+
+champ d'application TestConciliationR146_35FinDeMoisRaccourci:
+  # Cas d'essai synthétique (Article R146-35) : Quantième raccourci au dernier jour : 28 février 2027.
+  définition cas.date_d_application égal à |2026-05-01|
+  définition cas.date_de_début_de_la_mission égal à |2026-12-31|
+  définition cas.document_demandé égal à DocumentNonMédical
+  définition cas.notification_du_rapport égal à RapportNonProduit
+  définition cas.accord_des_parties égal à AccordDesParties
+  définition cas.instance_de_l_usage égal à DansLaMêmeProcédure
+  définition cas.appréciation_comptage_des_deux_mois égal à QuantièmeRaccourciAuDernierJour
+  définition cas.appréciation_fin_de_la_suspension égal à AuPlusTardÀLExpirationDesDeuxMois
+  assertion (cas.accès_au_document = (AccèsAutorisé))
+  assertion (cas.issue_de_la_mission = (MissionEnCours))
+  assertion (cas.fin_de_la_suspension = (SuspensionTerminéeLe contenu |2027-02-28|))
+  assertion (cas.usage_des_constatations = (UsageAutorisé))
+  assertion (cas.date_limite_de_la_mission = (Présent contenu |2027-02-28|))
+
+#[test]
+déclaration champ d'application TestConciliationR146_35FinDeMoisDébordant:
+  cas champ d'application ConciliationR146_35
+
+champ d'application TestConciliationR146_35FinDeMoisDébordant:
+  # Cas d'essai synthétique (Article R146-35) : Quantième débordant : 3 mars 2027.
+  définition cas.date_d_application égal à |2026-05-01|
+  définition cas.date_de_début_de_la_mission égal à |2026-12-31|
+  définition cas.document_demandé égal à DocumentNonMédical
+  définition cas.notification_du_rapport égal à RapportNonProduit
+  définition cas.accord_des_parties égal à AccordDesParties
+  définition cas.instance_de_l_usage égal à DansLaMêmeProcédure
+  définition cas.appréciation_comptage_des_deux_mois égal à QuantièmeDébordantSurLeMoisSuivant
+  définition cas.appréciation_fin_de_la_suspension égal à AuPlusTardÀLExpirationDesDeuxMois
+  assertion (cas.accès_au_document = (AccèsAutorisé))
+  assertion (cas.issue_de_la_mission = (MissionEnCours))
+  assertion (cas.fin_de_la_suspension = (SuspensionTerminéeLe contenu |2027-03-03|))
+  assertion (cas.usage_des_constatations = (UsageAutorisé))
+  assertion (cas.date_limite_de_la_mission = (Présent contenu |2027-03-03|))
+
+#[test]
+déclaration champ d'application TestConciliationR146_35NotificationEntreAEtBDébordantChoisi:
+  cas champ d'application ConciliationR146_35
+
+champ d'application TestConciliationR146_35NotificationEntreAEtBDébordantChoisi:
+  # Cas d'essai synthétique (Article R146-35) : Notification 1er mars, limite B 3 mars : suspension non choisie mais concordante.
+  définition cas.date_d_application égal à |2026-05-01|
+  définition cas.date_de_début_de_la_mission égal à |2026-12-31|
+  définition cas.document_demandé égal à DocumentNonMédical
+  définition cas.notification_du_rapport égal à NotifiéAuDemandeurEtÀLaMaison contenu |2027-03-01|
+  définition cas.accord_des_parties égal à AccordDesParties
+  définition cas.instance_de_l_usage égal à DansLaMêmeProcédure
+  définition cas.appréciation_comptage_des_deux_mois égal à QuantièmeDébordantSurLeMoisSuivant
+  définition cas.appréciation_fin_de_la_suspension égal à SuspensionNonChoisie
+  assertion (cas.accès_au_document = (AccèsAutorisé))
+  assertion (cas.issue_de_la_mission = (MissionClose))
+  assertion (cas.fin_de_la_suspension = (SuspensionTerminéeLe contenu |2027-03-01|))
+  assertion (cas.usage_des_constatations = (UsageAutorisé))
+  assertion (cas.date_limite_de_la_mission = (Présent contenu |2027-03-03|))
+
+#[test]
+déclaration champ d'application TestConciliationR146_35DésaccordMêmeProcédure:
+  cas champ d'application ConciliationR146_35
+
+champ d'application TestConciliationR146_35DésaccordMêmeProcédure:
+  # Cas d'essai synthétique (Article R146-35) : Sans accord des parties : usage interdit.
+  définition cas.date_d_application égal à |2026-05-01|
+  définition cas.date_de_début_de_la_mission égal à |2026-01-10|
+  définition cas.document_demandé égal à DocumentNonMédical
+  définition cas.notification_du_rapport égal à NotifiéAuDemandeurEtÀLaMaison contenu |2026-02-20|
+  définition cas.accord_des_parties égal à DésaccordDesParties
+  définition cas.instance_de_l_usage égal à DansLaMêmeProcédure
+  définition cas.appréciation_comptage_des_deux_mois égal à ComptageNonChoisi
+  définition cas.appréciation_fin_de_la_suspension égal à SuspensionNonChoisie
+  assertion (cas.accès_au_document = (AccèsAutorisé))
+  assertion (cas.issue_de_la_mission = (MissionClose))
+  assertion (cas.fin_de_la_suspension = (SuspensionTerminéeLe contenu |2026-02-20|))
+  assertion (cas.usage_des_constatations = (UsageInterdit))
+  assertion (cas.date_limite_de_la_mission = (Présent contenu |2026-03-10|))
+
+#[test]
+déclaration champ d'application TestConciliationR146_35AccordAutreInstance:
+  cas champ d'application ConciliationR146_35
+
+champ d'application TestConciliationR146_35AccordAutreInstance:
+  # Cas d'essai synthétique (Article R146-35) : En tout état de cause interdit dans une autre instance, même avec accord.
+  définition cas.date_d_application égal à |2026-05-01|
+  définition cas.date_de_début_de_la_mission égal à |2026-01-10|
+  définition cas.document_demandé égal à DocumentNonMédical
+  définition cas.notification_du_rapport égal à NotifiéAuDemandeurEtÀLaMaison contenu |2026-02-20|
+  définition cas.accord_des_parties égal à AccordDesParties
+  définition cas.instance_de_l_usage égal à DansUneAutreInstance
+  définition cas.appréciation_comptage_des_deux_mois égal à ComptageNonChoisi
+  définition cas.appréciation_fin_de_la_suspension égal à SuspensionNonChoisie
+  assertion (cas.accès_au_document = (AccèsAutorisé))
+  assertion (cas.issue_de_la_mission = (MissionClose))
+  assertion (cas.fin_de_la_suspension = (SuspensionTerminéeLe contenu |2026-02-20|))
+  assertion (cas.usage_des_constatations = (UsageInterdit))
+  assertion (cas.date_limite_de_la_mission = (Présent contenu |2026-03-10|))
+
+#[test]
+déclaration champ d'application TestConciliationR146_35AccordInconnuAutreInstance:
+  cas champ d'application ConciliationR146_35
+
+champ d'application TestConciliationR146_35AccordInconnuAutreInstance:
+  # Cas d'essai synthétique (Article R146-35) : Autre instance : interdit même accord inconnu.
+  définition cas.date_d_application égal à |2026-05-01|
+  définition cas.date_de_début_de_la_mission égal à |2026-01-10|
+  définition cas.document_demandé égal à DocumentNonMédical
+  définition cas.notification_du_rapport égal à NotifiéAuDemandeurEtÀLaMaison contenu |2026-02-20|
+  définition cas.accord_des_parties égal à AccordInconnu
+  définition cas.instance_de_l_usage égal à DansUneAutreInstance
+  définition cas.appréciation_comptage_des_deux_mois égal à ComptageNonChoisi
+  définition cas.appréciation_fin_de_la_suspension égal à SuspensionNonChoisie
+  assertion (cas.accès_au_document = (AccèsAutorisé))
+  assertion (cas.issue_de_la_mission = (MissionClose))
+  assertion (cas.fin_de_la_suspension = (SuspensionTerminéeLe contenu |2026-02-20|))
+  assertion (cas.usage_des_constatations = (UsageInterdit))
+  assertion (cas.date_limite_de_la_mission = (Présent contenu |2026-03-10|))
+
+#[test]
+déclaration champ d'application TestConciliationR146_35AccordInconnuMêmeProcédure:
+  cas champ d'application ConciliationR146_35
+
+champ d'application TestConciliationR146_35AccordInconnuMêmeProcédure:
+  # Cas d'essai synthétique (Article R146-35) : Accord inconnu : usage indéterminé.
+  définition cas.date_d_application égal à |2026-05-01|
+  définition cas.date_de_début_de_la_mission égal à |2026-01-10|
+  définition cas.document_demandé égal à DocumentNonMédical
+  définition cas.notification_du_rapport égal à NotifiéAuDemandeurEtÀLaMaison contenu |2026-02-20|
+  définition cas.accord_des_parties égal à AccordInconnu
+  définition cas.instance_de_l_usage égal à DansLaMêmeProcédure
+  définition cas.appréciation_comptage_des_deux_mois égal à ComptageNonChoisi
+  définition cas.appréciation_fin_de_la_suspension égal à SuspensionNonChoisie
+  assertion (cas.accès_au_document = (AccèsAutorisé))
+  assertion (cas.issue_de_la_mission = (MissionClose))
+  assertion (cas.fin_de_la_suspension = (SuspensionTerminéeLe contenu |2026-02-20|))
+  assertion (cas.usage_des_constatations = (UsageIndéterminé))
+  assertion (cas.date_limite_de_la_mission = (Présent contenu |2026-03-10|))
+
+#[test]
+déclaration champ d'application TestConciliationR146_35AccordInstanceInconnue:
+  cas champ d'application ConciliationR146_35
+
+champ d'application TestConciliationR146_35AccordInstanceInconnue:
+  # Cas d'essai synthétique (Article R146-35) : Instance inconnue avec accord : indéterminé.
+  définition cas.date_d_application égal à |2026-05-01|
+  définition cas.date_de_début_de_la_mission égal à |2026-01-10|
+  définition cas.document_demandé égal à DocumentNonMédical
+  définition cas.notification_du_rapport égal à NotifiéAuDemandeurEtÀLaMaison contenu |2026-02-20|
+  définition cas.accord_des_parties égal à AccordDesParties
+  définition cas.instance_de_l_usage égal à InstanceInconnue
+  définition cas.appréciation_comptage_des_deux_mois égal à ComptageNonChoisi
+  définition cas.appréciation_fin_de_la_suspension égal à SuspensionNonChoisie
+  assertion (cas.accès_au_document = (AccèsAutorisé))
+  assertion (cas.issue_de_la_mission = (MissionClose))
+  assertion (cas.fin_de_la_suspension = (SuspensionTerminéeLe contenu |2026-02-20|))
+  assertion (cas.usage_des_constatations = (UsageIndéterminé))
+  assertion (cas.date_limite_de_la_mission = (Présent contenu |2026-03-10|))
+
+#[test]
+déclaration champ d'application TestConciliationR146_35DésaccordInstanceInconnue:
+  cas champ d'application ConciliationR146_35
+
+champ d'application TestConciliationR146_35DésaccordInstanceInconnue:
+  # Cas d'essai synthétique (Article R146-35) : Désaccord : interdit quelle que soit l'instance.
+  définition cas.date_d_application égal à |2026-05-01|
+  définition cas.date_de_début_de_la_mission égal à |2026-01-10|
+  définition cas.document_demandé égal à DocumentNonMédical
+  définition cas.notification_du_rapport égal à NotifiéAuDemandeurEtÀLaMaison contenu |2026-02-20|
+  définition cas.accord_des_parties égal à DésaccordDesParties
+  définition cas.instance_de_l_usage égal à InstanceInconnue
+  définition cas.appréciation_comptage_des_deux_mois égal à ComptageNonChoisi
+  définition cas.appréciation_fin_de_la_suspension égal à SuspensionNonChoisie
+  assertion (cas.accès_au_document = (AccèsAutorisé))
+  assertion (cas.issue_de_la_mission = (MissionClose))
+  assertion (cas.fin_de_la_suspension = (SuspensionTerminéeLe contenu |2026-02-20|))
+  assertion (cas.usage_des_constatations = (UsageInterdit))
+  assertion (cas.date_limite_de_la_mission = (Présent contenu |2026-03-10|))
+
+```
+
+Les tests suivants viennent d'un second agent, qui n'avait que le texte et l'interface.
+
+```catala
+#[test]
+déclaration champ d'application TestConciliationR146_35AveugleCasCourantNotificationAvantLimite:
+  cas champ d'application ConciliationR146_35
+
+champ d'application TestConciliationR146_35AveugleCasCourantNotificationAvantLimite:
+  # Cas d'essai synthétique (Article R146-35) : Mission début 10 janvier 2026, rapport notifié aux deux destinataires le 20 février : mission close, suspension terminée le 20 février, usage autorisé (accord, même procédure).
+  définition cas.date_d_application égal à |2005-12-20|
+  définition cas.date_de_début_de_la_mission égal à |2026-01-10|
+  définition cas.document_demandé égal à DocumentNonMédical
+  définition cas.notification_du_rapport égal à NotifiéAuDemandeurEtÀLaMaison contenu |2026-02-20|
+  définition cas.accord_des_parties égal à AccordDesParties
+  définition cas.instance_de_l_usage égal à DansLaMêmeProcédure
+  définition cas.appréciation_comptage_des_deux_mois égal à ComptageNonChoisi
+  définition cas.appréciation_fin_de_la_suspension égal à SuspensionNonChoisie
+  assertion (cas.accès_au_document = (AccèsAutorisé))
+  assertion (cas.date_limite_de_la_mission = (Présent contenu |2026-03-10|))
+  assertion (cas.issue_de_la_mission = (MissionClose))
+  assertion (cas.fin_de_la_suspension = (SuspensionTerminéeLe contenu |2026-02-20|))
+  assertion (cas.usage_des_constatations = (UsageAutorisé))
+
+#[test]
+déclaration champ d'application TestConciliationR146_35AveugleNotificationApresLimiteJusquANotification:
+  cas champ d'application ConciliationR146_35
+
+champ d'application TestConciliationR146_35AveugleNotificationApresLimiteJusquANotification:
+  # Cas d'essai synthétique (Article R146-35) : Notification le 20 avril, après la limite du 10 mars, lecture 'jusqu'à la notification' : la suspension prend fin à la notification.
+  définition cas.date_d_application égal à |2005-12-20|
+  définition cas.date_de_début_de_la_mission égal à |2026-01-10|
+  définition cas.document_demandé égal à DocumentNonMédical
+  définition cas.notification_du_rapport égal à NotifiéAuDemandeurEtÀLaMaison contenu |2026-04-20|
+  définition cas.accord_des_parties égal à AccordDesParties
+  définition cas.instance_de_l_usage égal à DansLaMêmeProcédure
+  définition cas.appréciation_comptage_des_deux_mois égal à ComptageNonChoisi
+  définition cas.appréciation_fin_de_la_suspension égal à JusquÀLaNotification
+  assertion (cas.date_limite_de_la_mission = (Présent contenu |2026-03-10|))
+  assertion (cas.issue_de_la_mission = (MissionClose))
+  assertion (cas.fin_de_la_suspension = (SuspensionTerminéeLe contenu |2026-04-20|))
+
+#[test]
+déclaration champ d'application TestConciliationR146_35AveugleNotificationApresLimiteExpiration:
+  cas champ d'application ConciliationR146_35
+
+champ d'application TestConciliationR146_35AveugleNotificationApresLimiteExpiration:
+  # Cas d'essai synthétique (Article R146-35) : Même notification tardive, lecture 'au plus tard à l'expiration des deux mois' : la suspension prend fin le 10 mars.
+  définition cas.date_d_application égal à |2005-12-20|
+  définition cas.date_de_début_de_la_mission égal à |2026-01-10|
+  définition cas.document_demandé égal à DocumentNonMédical
+  définition cas.notification_du_rapport égal à NotifiéAuDemandeurEtÀLaMaison contenu |2026-04-20|
+  définition cas.accord_des_parties égal à AccordDesParties
+  définition cas.instance_de_l_usage égal à DansLaMêmeProcédure
+  définition cas.appréciation_comptage_des_deux_mois égal à ComptageNonChoisi
+  définition cas.appréciation_fin_de_la_suspension égal à AuPlusTardÀLExpirationDesDeuxMois
+  assertion (cas.date_limite_de_la_mission = (Présent contenu |2026-03-10|))
+  assertion (cas.fin_de_la_suspension = (SuspensionTerminéeLe contenu |2026-03-10|))
+
+#[test]
+déclaration champ d'application TestConciliationR146_35AveugleNotificationApresLimiteSansLecture:
+  cas champ d'application ConciliationR146_35
+
+champ d'application TestConciliationR146_35AveugleNotificationApresLimiteSansLecture:
+  # Cas d'essai synthétique (Article R146-35) : Même notification tardive, lecture de la fin non choisie : les deux lectures divergent, fin à qualifier.
+  définition cas.date_d_application égal à |2005-12-20|
+  définition cas.date_de_début_de_la_mission égal à |2026-01-10|
+  définition cas.document_demandé égal à DocumentNonMédical
+  définition cas.notification_du_rapport égal à NotifiéAuDemandeurEtÀLaMaison contenu |2026-04-20|
+  définition cas.accord_des_parties égal à AccordDesParties
+  définition cas.instance_de_l_usage égal à DansLaMêmeProcédure
+  définition cas.appréciation_comptage_des_deux_mois égal à ComptageNonChoisi
+  définition cas.appréciation_fin_de_la_suspension égal à SuspensionNonChoisie
+  assertion (cas.fin_de_la_suspension = (FinDeSuspensionÀQualifier))
+
+#[test]
+déclaration champ d'application TestConciliationR146_35AveugleRapportNonProduitExpiration:
+  cas champ d'application ConciliationR146_35
+
+champ d'application TestConciliationR146_35AveugleRapportNonProduitExpiration:
+  # Cas d'essai synthétique (Article R146-35) : Rapport non produit, lecture 'au plus tard à l'expiration des deux mois' : la suspension prend fin le 10 mars, mission encore en cours.
+  définition cas.date_d_application égal à |2005-12-20|
+  définition cas.date_de_début_de_la_mission égal à |2026-01-10|
+  définition cas.document_demandé égal à DocumentNonMédical
+  définition cas.notification_du_rapport égal à RapportNonProduit
+  définition cas.accord_des_parties égal à AccordDesParties
+  définition cas.instance_de_l_usage égal à DansLaMêmeProcédure
+  définition cas.appréciation_comptage_des_deux_mois égal à ComptageNonChoisi
+  définition cas.appréciation_fin_de_la_suspension égal à AuPlusTardÀLExpirationDesDeuxMois
+  assertion (cas.issue_de_la_mission = (MissionEnCours))
+  assertion (cas.fin_de_la_suspension = (SuspensionTerminéeLe contenu |2026-03-10|))
+
+#[test]
+déclaration champ d'application TestConciliationR146_35AveugleRapportNonProduitJusquANotification:
+  cas champ d'application ConciliationR146_35
+
+champ d'application TestConciliationR146_35AveugleRapportNonProduitJusquANotification:
+  # Cas d'essai synthétique (Article R146-35) : Rapport non produit, lecture 'jusqu'à la notification' : la suspension se poursuit.
+  définition cas.date_d_application égal à |2005-12-20|
+  définition cas.date_de_début_de_la_mission égal à |2026-01-10|
+  définition cas.document_demandé égal à DocumentNonMédical
+  définition cas.notification_du_rapport égal à RapportNonProduit
+  définition cas.accord_des_parties égal à AccordDesParties
+  définition cas.instance_de_l_usage égal à DansLaMêmeProcédure
+  définition cas.appréciation_comptage_des_deux_mois égal à ComptageNonChoisi
+  définition cas.appréciation_fin_de_la_suspension égal à JusquÀLaNotification
+  assertion (cas.issue_de_la_mission = (MissionEnCours))
+  assertion (cas.fin_de_la_suspension = (SuspensionEnCours))
+
+#[test]
+déclaration champ d'application TestConciliationR146_35AveugleRapportNonProduitSansLecture:
+  cas champ d'application ConciliationR146_35
+
+champ d'application TestConciliationR146_35AveugleRapportNonProduitSansLecture:
+  # Cas d'essai synthétique (Article R146-35) : Rapport non produit, lecture de la fin non choisie : fin à qualifier.
+  définition cas.date_d_application égal à |2005-12-20|
+  définition cas.date_de_début_de_la_mission égal à |2026-01-10|
+  définition cas.document_demandé égal à DocumentNonMédical
+  définition cas.notification_du_rapport égal à RapportNonProduit
+  définition cas.accord_des_parties égal à AccordDesParties
+  définition cas.instance_de_l_usage égal à DansLaMêmeProcédure
+  définition cas.appréciation_comptage_des_deux_mois égal à ComptageNonChoisi
+  définition cas.appréciation_fin_de_la_suspension égal à SuspensionNonChoisie
+  assertion (cas.fin_de_la_suspension = (FinDeSuspensionÀQualifier))
+
+#[test]
+déclaration champ d'application TestConciliationR146_35AveugleNotificationPartielle:
+  cas champ d'application ConciliationR146_35
+
+champ d'application TestConciliationR146_35AveugleNotificationPartielle:
+  # Cas d'essai synthétique (Article R146-35) : Notification à un seul destinataire : la mission n'est pas close, et la suspension continue (lecture jusqu'à la notification).
+  définition cas.date_d_application égal à |2005-12-20|
+  définition cas.date_de_début_de_la_mission égal à |2026-01-10|
+  définition cas.document_demandé égal à DocumentNonMédical
+  définition cas.notification_du_rapport égal à NotifiéAuDemandeurSeul contenu |2026-02-01|
+  définition cas.accord_des_parties égal à AccordDesParties
+  définition cas.instance_de_l_usage égal à DansLaMêmeProcédure
+  définition cas.appréciation_comptage_des_deux_mois égal à ComptageNonChoisi
+  définition cas.appréciation_fin_de_la_suspension égal à JusquÀLaNotification
+  assertion (cas.issue_de_la_mission = (NotificationPartielle))
+  assertion (cas.fin_de_la_suspension = (SuspensionEnCours))
+
+#[test]
+déclaration champ d'application TestConciliationR146_35AveugleFinDeMoisComptageNonChoisi:
+  cas champ d'application ConciliationR146_35
+
+champ d'application TestConciliationR146_35AveugleFinDeMoisComptageNonChoisi:
+  # Cas d'essai synthétique (Article R146-35) : Début le 31 décembre 2026 : sans lecture du comptage, la date limite est absente (les deux lectures divergent) ; fin à qualifier sous la lecture 'expiration'.
+  définition cas.date_d_application égal à |2005-12-20|
+  définition cas.date_de_début_de_la_mission égal à |2026-12-31|
+  définition cas.document_demandé égal à DocumentNonMédical
+  définition cas.notification_du_rapport égal à RapportNonProduit
+  définition cas.accord_des_parties égal à AccordDesParties
+  définition cas.instance_de_l_usage égal à DansLaMêmeProcédure
+  définition cas.appréciation_comptage_des_deux_mois égal à ComptageNonChoisi
+  définition cas.appréciation_fin_de_la_suspension égal à AuPlusTardÀLExpirationDesDeuxMois
+  assertion (cas.date_limite_de_la_mission = (Absent))
+  assertion (cas.fin_de_la_suspension = (FinDeSuspensionÀQualifier))
+
+#[test]
+déclaration champ d'application TestConciliationR146_35AveugleFinDeMoisRaccourci:
+  cas champ d'application ConciliationR146_35
+
+champ d'application TestConciliationR146_35AveugleFinDeMoisRaccourci:
+  # Cas d'essai synthétique (Article R146-35) : Début le 31 décembre 2026, comptage raccourci au dernier jour : limite le 28 février 2027.
+  définition cas.date_d_application égal à |2005-12-20|
+  définition cas.date_de_début_de_la_mission égal à |2026-12-31|
+  définition cas.document_demandé égal à DocumentNonMédical
+  définition cas.notification_du_rapport égal à RapportNonProduit
+  définition cas.accord_des_parties égal à AccordDesParties
+  définition cas.instance_de_l_usage égal à DansLaMêmeProcédure
+  définition cas.appréciation_comptage_des_deux_mois égal à QuantièmeRaccourciAuDernierJour
+  définition cas.appréciation_fin_de_la_suspension égal à AuPlusTardÀLExpirationDesDeuxMois
+  assertion (cas.date_limite_de_la_mission = (Présent contenu |2027-02-28|))
+  assertion (cas.fin_de_la_suspension = (SuspensionTerminéeLe contenu |2027-02-28|))
+
+#[test]
+déclaration champ d'application TestConciliationR146_35AveugleFinDeMoisDebordant:
+  cas champ d'application ConciliationR146_35
+
+champ d'application TestConciliationR146_35AveugleFinDeMoisDebordant:
+  # Cas d'essai synthétique (Article R146-35) : Même début, comptage débordant sur le mois suivant : limite le 3 mars 2027.
+  définition cas.date_d_application égal à |2005-12-20|
+  définition cas.date_de_début_de_la_mission égal à |2026-12-31|
+  définition cas.document_demandé égal à DocumentNonMédical
+  définition cas.notification_du_rapport égal à RapportNonProduit
+  définition cas.accord_des_parties égal à AccordDesParties
+  définition cas.instance_de_l_usage égal à DansLaMêmeProcédure
+  définition cas.appréciation_comptage_des_deux_mois égal à QuantièmeDébordantSurLeMoisSuivant
+  définition cas.appréciation_fin_de_la_suspension égal à AuPlusTardÀLExpirationDesDeuxMois
+  assertion (cas.date_limite_de_la_mission = (Présent contenu |2027-03-03|))
+  assertion (cas.fin_de_la_suspension = (SuspensionTerminéeLe contenu |2027-03-03|))
+
+#[test]
+déclaration champ d'application TestConciliationR146_35AveugleDocumentMedicalExclu:
+  cas champ d'application ConciliationR146_35
+
+champ d'application TestConciliationR146_35AveugleDocumentMedicalExclu:
+  # Cas d'essai synthétique (Article R146-35) : Document médical : accès exclu.
+  définition cas.date_d_application égal à |2005-12-20|
+  définition cas.date_de_début_de_la_mission égal à |2026-01-10|
+  définition cas.document_demandé égal à DocumentMédical
+  définition cas.notification_du_rapport égal à RapportNonProduit
+  définition cas.accord_des_parties égal à AccordDesParties
+  définition cas.instance_de_l_usage égal à DansLaMêmeProcédure
+  définition cas.appréciation_comptage_des_deux_mois égal à ComptageNonChoisi
+  définition cas.appréciation_fin_de_la_suspension égal à SuspensionNonChoisie
+  assertion (cas.accès_au_document = (AccèsExclu))
+
+#[test]
+déclaration champ d'application TestConciliationR146_35AveugleNatureDocumentInconnue:
+  cas champ d'application ConciliationR146_35
+
+champ d'application TestConciliationR146_35AveugleNatureDocumentInconnue:
+  # Cas d'essai synthétique (Article R146-35) : Nature du document inconnue : accès indéterminé, jamais autorisé.
+  définition cas.date_d_application égal à |2005-12-20|
+  définition cas.date_de_début_de_la_mission égal à |2026-01-10|
+  définition cas.document_demandé égal à NatureDuDocumentInconnue
+  définition cas.notification_du_rapport égal à RapportNonProduit
+  définition cas.accord_des_parties égal à AccordDesParties
+  définition cas.instance_de_l_usage égal à DansLaMêmeProcédure
+  définition cas.appréciation_comptage_des_deux_mois égal à ComptageNonChoisi
+  définition cas.appréciation_fin_de_la_suspension égal à SuspensionNonChoisie
+  assertion (cas.accès_au_document = (AccèsIndéterminé))
+
+#[test]
+déclaration champ d'application TestConciliationR146_35AveugleNotificationInconnue:
+  cas champ d'application ConciliationR146_35
+
+champ d'application TestConciliationR146_35AveugleNotificationInconnue:
+  # Cas d'essai synthétique (Article R146-35) : Notification de date inconnue : mission inconnue, fin de suspension inconnue.
+  définition cas.date_d_application égal à |2005-12-20|
+  définition cas.date_de_début_de_la_mission égal à |2026-01-10|
+  définition cas.document_demandé égal à DocumentNonMédical
+  définition cas.notification_du_rapport égal à NotificationInconnue
+  définition cas.accord_des_parties égal à AccordDesParties
+  définition cas.instance_de_l_usage égal à DansLaMêmeProcédure
+  définition cas.appréciation_comptage_des_deux_mois égal à ComptageNonChoisi
+  définition cas.appréciation_fin_de_la_suspension égal à SuspensionNonChoisie
+  assertion (cas.issue_de_la_mission = (MissionInconnue))
+  assertion (cas.fin_de_la_suspension = (FinDeSuspensionInconnue))
+
+#[test]
+déclaration champ d'application TestConciliationR146_35AveugleUsageDesaccordMemeProcedure:
+  cas champ d'application ConciliationR146_35
+
+champ d'application TestConciliationR146_35AveugleUsageDesaccordMemeProcedure:
+  # Cas d'essai synthétique (Article R146-35) : Désaccord des parties : usage interdit même dans la même procédure.
+  définition cas.date_d_application égal à |2005-12-20|
+  définition cas.date_de_début_de_la_mission égal à |2026-01-10|
+  définition cas.document_demandé égal à DocumentNonMédical
+  définition cas.notification_du_rapport égal à RapportNonProduit
+  définition cas.accord_des_parties égal à DésaccordDesParties
+  définition cas.instance_de_l_usage égal à DansLaMêmeProcédure
+  définition cas.appréciation_comptage_des_deux_mois égal à ComptageNonChoisi
+  définition cas.appréciation_fin_de_la_suspension égal à SuspensionNonChoisie
+  assertion (cas.usage_des_constatations = (UsageInterdit))
+
+#[test]
+déclaration champ d'application TestConciliationR146_35AveugleUsageAccordAutreInstance:
+  cas champ d'application ConciliationR146_35
+
+champ d'application TestConciliationR146_35AveugleUsageAccordAutreInstance:
+  # Cas d'essai synthétique (Article R146-35) : Accord des parties mais autre instance : usage interdit en tout état de cause.
+  définition cas.date_d_application égal à |2005-12-20|
+  définition cas.date_de_début_de_la_mission égal à |2026-01-10|
+  définition cas.document_demandé égal à DocumentNonMédical
+  définition cas.notification_du_rapport égal à RapportNonProduit
+  définition cas.accord_des_parties égal à AccordDesParties
+  définition cas.instance_de_l_usage égal à DansUneAutreInstance
+  définition cas.appréciation_comptage_des_deux_mois égal à ComptageNonChoisi
+  définition cas.appréciation_fin_de_la_suspension égal à SuspensionNonChoisie
+  assertion (cas.usage_des_constatations = (UsageInterdit))
+
+#[test]
+déclaration champ d'application TestConciliationR146_35AveugleUsageAccordInstanceInconnue:
+  cas champ d'application ConciliationR146_35
+
+champ d'application TestConciliationR146_35AveugleUsageAccordInstanceInconnue:
+  # Cas d'essai synthétique (Article R146-35) : Accord des parties, instance inconnue : usage indéterminé.
+  définition cas.date_d_application égal à |2005-12-20|
+  définition cas.date_de_début_de_la_mission égal à |2026-01-10|
+  définition cas.document_demandé égal à DocumentNonMédical
+  définition cas.notification_du_rapport égal à RapportNonProduit
+  définition cas.accord_des_parties égal à AccordDesParties
+  définition cas.instance_de_l_usage égal à InstanceInconnue
+  définition cas.appréciation_comptage_des_deux_mois égal à ComptageNonChoisi
+  définition cas.appréciation_fin_de_la_suspension égal à SuspensionNonChoisie
+  assertion (cas.usage_des_constatations = (UsageIndéterminé))
+
+```
