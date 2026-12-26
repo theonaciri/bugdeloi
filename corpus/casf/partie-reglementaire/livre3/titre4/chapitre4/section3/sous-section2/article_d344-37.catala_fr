@@ -1,0 +1,316 @@
+#### Article D344-37|LEGIARTI000006907317
+
+Le pensionnaire d'un foyer-logement pour personnes handicapées doit pouvoir disposer librement chaque mois pour son entretien : 1° S'il ne travaille pas, de ressources au moins égales au montant de l'allocation aux adultes handicapés ; 2° S'il travaille, s'il bénéficie d'une aide aux travailleurs privés d'emploi, s'il effectue un stage de formation professionnelle ou de rééducation professionnelle, du minimum fixé au 2° de l'article D. 344-35 majoré de 75 % du montant mensuel de l'allocation aux adultes handicapés.
+
+Interface `MinimumDeRessourcesFoyerLogementD344_37@v1`. Version applicable à compter du 2004-10-26, sans date de fin connue.
+
+```catala
+déclaration énumération D344_37Situation:
+  -- SansActivitéProfessionnelle
+  -- AvecActivitéOuAideOuStage
+
+déclaration énumération D344_37Ressources:
+  -- MinimumRequisAtteint
+  -- MinimumRequisNonAtteint
+  -- MinimumRequisÀQualifier
+
+déclaration champ d'application MinimumDeRessourcesFoyerLogementD344_37:
+  entrée date_d_application contenu date
+  entrée situation_du_pensionnaire contenu D344_37Situation
+  entrée montant_mensuel_de_l_allocation_aux_adultes_handicapés contenu optionnel de argent
+  entrée minimum_fixé_au_2_ème_de_l_article_D_344_35 contenu optionnel de argent
+  entrée ressources_disponibles_pour_l_entretien contenu optionnel de argent
+  résultat minimum_mensuel_requis contenu optionnel de argent
+  résultat ressources_suffisantes contenu D344_37Ressources
+
+champ d'application MinimumDeRessourcesFoyerLogementD344_37:
+  # Article D344-37, LEGIARTI000006907317 : début de validité de la version.
+  assertion date_d_application >= |2004-10-26|
+
+  # Article D344-37, A2, A3 : Sans activité : minimum égal à l'AAH mensuelle. Avec activité, aide ou stage : minimum D.344-35 2° majoré de 75 % de l'AAH. Absent si un montant nécessaire est inconnu.
+  définition minimum_mensuel_requis égal à
+    selon situation_du_pensionnaire sous forme
+    -- SansActivitéProfessionnelle :
+      (selon montant_mensuel_de_l_allocation_aux_adultes_handicapés sous forme
+       -- Présent contenu aah : Présent contenu aah
+       -- Absent : Absent)
+    -- AvecActivitéOuAideOuStage :
+      # Article D344-37, A2, A3 : Sans activité : minimum égal à l'AAH mensuelle. Avec activité, aide ou stage : minimum D.344-35 2° majoré de 75 % de l'AAH. Absent si un montant nécessaire est inconnu.
+      (selon minimum_fixé_au_2_ème_de_l_article_D_344_35 sous forme
+       -- Absent : Absent
+       -- Présent contenu seuil :
+         (selon montant_mensuel_de_l_allocation_aux_adultes_handicapés sous forme
+          -- Absent : Absent
+          # Article D344-37, A2, A3 : Sans activité : minimum égal à l'AAH mensuelle. Avec activité, aide ou stage : minimum D.344-35 2° majoré de 75 % de l'AAH. Absent si un montant nécessaire est inconnu.
+          -- Présent contenu aah : Présent contenu (seuil + aah * 0,75)))
+
+  # Article D344-37, A1, A2, A3 : Ressources au moins égales au minimum : atteint, borne incluse ; en dessous : non atteint ; donnée absente : à qualifier.
+  définition ressources_suffisantes égal à
+    selon ressources_disponibles_pour_l_entretien sous forme
+    -- Absent : MinimumRequisÀQualifier
+    -- Présent contenu ressources :
+      (selon minimum_mensuel_requis sous forme
+       -- Absent : MinimumRequisÀQualifier
+       -- Présent contenu seuil :
+         (si ressources >= seuil alors MinimumRequisAtteint sinon MinimumRequisNonAtteint))
+```
+
+```catala
+#[test]
+déclaration champ d'application TestMinimumDeRessourcesFoyerLogementD344_37SansActivitéBorneExacte:
+  cas champ d'application MinimumDeRessourcesFoyerLogementD344_37
+
+champ d'application TestMinimumDeRessourcesFoyerLogementD344_37SansActivitéBorneExacte:
+  # Cas d'essai synthétique (Article D344-37) : Ressources égales à l'AAH : au moins égales, atteint.
+  définition cas.date_d_application égal à |2004-10-26|
+  définition cas.situation_du_pensionnaire égal à SansActivitéProfessionnelle
+  définition cas.montant_mensuel_de_l_allocation_aux_adultes_handicapés égal à Présent contenu 1 000 €
+  définition cas.minimum_fixé_au_2_ème_de_l_article_D_344_35 égal à Absent
+  définition cas.ressources_disponibles_pour_l_entretien égal à Présent contenu 1 000 €
+  assertion (cas.minimum_mensuel_requis = (Présent contenu 1 000 €))
+  assertion (cas.ressources_suffisantes = (MinimumRequisAtteint))
+
+#[test]
+déclaration champ d'application TestMinimumDeRessourcesFoyerLogementD344_37SansActivitéUnCentimeDessous:
+  cas champ d'application MinimumDeRessourcesFoyerLogementD344_37
+
+champ d'application TestMinimumDeRessourcesFoyerLogementD344_37SansActivitéUnCentimeDessous:
+  # Cas d'essai synthétique (Article D344-37) : 999,99 < 1 000 : non atteint.
+  définition cas.date_d_application égal à |2004-10-26|
+  définition cas.situation_du_pensionnaire égal à SansActivitéProfessionnelle
+  définition cas.montant_mensuel_de_l_allocation_aux_adultes_handicapés égal à Présent contenu 1 000 €
+  définition cas.minimum_fixé_au_2_ème_de_l_article_D_344_35 égal à Absent
+  définition cas.ressources_disponibles_pour_l_entretien égal à Présent contenu 999,99 €
+  assertion (cas.minimum_mensuel_requis = (Présent contenu 1 000 €))
+  assertion (cas.ressources_suffisantes = (MinimumRequisNonAtteint))
+
+#[test]
+déclaration champ d'application TestMinimumDeRessourcesFoyerLogementD344_37SansActivitéAuDessus:
+  cas champ d'application MinimumDeRessourcesFoyerLogementD344_37
+
+champ d'application TestMinimumDeRessourcesFoyerLogementD344_37SansActivitéAuDessus:
+  # Cas d'essai synthétique (Article D344-37) : Ressources supérieures à l'AAH : atteint.
+  définition cas.date_d_application égal à |2004-10-26|
+  définition cas.situation_du_pensionnaire égal à SansActivitéProfessionnelle
+  définition cas.montant_mensuel_de_l_allocation_aux_adultes_handicapés égal à Présent contenu 1 000 €
+  définition cas.minimum_fixé_au_2_ème_de_l_article_D_344_35 égal à Absent
+  définition cas.ressources_disponibles_pour_l_entretien égal à Présent contenu 1 200 €
+  assertion (cas.minimum_mensuel_requis = (Présent contenu 1 000 €))
+  assertion (cas.ressources_suffisantes = (MinimumRequisAtteint))
+
+#[test]
+déclaration champ d'application TestMinimumDeRessourcesFoyerLogementD344_37SansActivitéMinimumD344Inconnu:
+  cas champ d'application MinimumDeRessourcesFoyerLogementD344_37
+
+champ d'application TestMinimumDeRessourcesFoyerLogementD344_37SansActivitéMinimumD344Inconnu:
+  # Cas d'essai synthétique (Article D344-37) : Le minimum D.344-35 ne sert pas dans la branche sans activité : son absence ne bloque pas.
+  définition cas.date_d_application égal à |2004-10-26|
+  définition cas.situation_du_pensionnaire égal à SansActivitéProfessionnelle
+  définition cas.montant_mensuel_de_l_allocation_aux_adultes_handicapés égal à Présent contenu 1 000 €
+  définition cas.minimum_fixé_au_2_ème_de_l_article_D_344_35 égal à Absent
+  définition cas.ressources_disponibles_pour_l_entretien égal à Présent contenu 1 000 €
+  assertion (cas.minimum_mensuel_requis = (Présent contenu 1 000 €))
+  assertion (cas.ressources_suffisantes = (MinimumRequisAtteint))
+
+#[test]
+déclaration champ d'application TestMinimumDeRessourcesFoyerLogementD344_37AvecActivitéCalcul:
+  cas champ d'application MinimumDeRessourcesFoyerLogementD344_37
+
+champ d'application TestMinimumDeRessourcesFoyerLogementD344_37AvecActivitéCalcul:
+  # Cas d'essai synthétique (Article D344-37) : 200 + 75 % de 1 000 = 950, ressources égales : atteint.
+  définition cas.date_d_application égal à |2004-10-26|
+  définition cas.situation_du_pensionnaire égal à AvecActivitéOuAideOuStage
+  définition cas.montant_mensuel_de_l_allocation_aux_adultes_handicapés égal à Présent contenu 1 000 €
+  définition cas.minimum_fixé_au_2_ème_de_l_article_D_344_35 égal à Présent contenu 200 €
+  définition cas.ressources_disponibles_pour_l_entretien égal à Présent contenu 950 €
+  assertion (cas.minimum_mensuel_requis = (Présent contenu 950 €))
+  assertion (cas.ressources_suffisantes = (MinimumRequisAtteint))
+
+#[test]
+déclaration champ d'application TestMinimumDeRessourcesFoyerLogementD344_37AvecActivitéUnCentimeDessous:
+  cas champ d'application MinimumDeRessourcesFoyerLogementD344_37
+
+champ d'application TestMinimumDeRessourcesFoyerLogementD344_37AvecActivitéUnCentimeDessous:
+  # Cas d'essai synthétique (Article D344-37) : 949,99 < 950 : non atteint.
+  définition cas.date_d_application égal à |2004-10-26|
+  définition cas.situation_du_pensionnaire égal à AvecActivitéOuAideOuStage
+  définition cas.montant_mensuel_de_l_allocation_aux_adultes_handicapés égal à Présent contenu 1 000 €
+  définition cas.minimum_fixé_au_2_ème_de_l_article_D_344_35 égal à Présent contenu 200 €
+  définition cas.ressources_disponibles_pour_l_entretien égal à Présent contenu 949,99 €
+  assertion (cas.minimum_mensuel_requis = (Présent contenu 950 €))
+  assertion (cas.ressources_suffisantes = (MinimumRequisNonAtteint))
+
+#[test]
+déclaration champ d'application TestMinimumDeRessourcesFoyerLogementD344_37AvecActivitéArrondi:
+  cas champ d'application MinimumDeRessourcesFoyerLogementD344_37
+
+champ d'application TestMinimumDeRessourcesFoyerLogementD344_37AvecActivitéArrondi:
+  # Cas d'essai synthétique (Article D344-37) : 75 % de 1 001 = 750,75 ; plus 200 = 950,75.
+  définition cas.date_d_application égal à |2004-10-26|
+  définition cas.situation_du_pensionnaire égal à AvecActivitéOuAideOuStage
+  définition cas.montant_mensuel_de_l_allocation_aux_adultes_handicapés égal à Présent contenu 1 001 €
+  définition cas.minimum_fixé_au_2_ème_de_l_article_D_344_35 égal à Présent contenu 200 €
+  définition cas.ressources_disponibles_pour_l_entretien égal à Présent contenu 950,75 €
+  assertion (cas.minimum_mensuel_requis = (Présent contenu 950,75 €))
+  assertion (cas.ressources_suffisantes = (MinimumRequisAtteint))
+
+#[test]
+déclaration champ d'application TestMinimumDeRessourcesFoyerLogementD344_37AahInconnueSansActivité:
+  cas champ d'application MinimumDeRessourcesFoyerLogementD344_37
+
+champ d'application TestMinimumDeRessourcesFoyerLogementD344_37AahInconnueSansActivité:
+  # Cas d'essai synthétique (Article D344-37) : AAH absente : minimum inconnu, à qualifier même avec de grosses ressources.
+  définition cas.date_d_application égal à |2004-10-26|
+  définition cas.situation_du_pensionnaire égal à SansActivitéProfessionnelle
+  définition cas.montant_mensuel_de_l_allocation_aux_adultes_handicapés égal à Absent
+  définition cas.minimum_fixé_au_2_ème_de_l_article_D_344_35 égal à Absent
+  définition cas.ressources_disponibles_pour_l_entretien égal à Présent contenu 5 000 €
+  assertion (cas.minimum_mensuel_requis = (Absent))
+  assertion (cas.ressources_suffisantes = (MinimumRequisÀQualifier))
+
+#[test]
+déclaration champ d'application TestMinimumDeRessourcesFoyerLogementD344_37AahInconnueAvecActivité:
+  cas champ d'application MinimumDeRessourcesFoyerLogementD344_37
+
+champ d'application TestMinimumDeRessourcesFoyerLogementD344_37AahInconnueAvecActivité:
+  # Cas d'essai synthétique (Article D344-37) : Majoration incalculable sans AAH : absent, à qualifier.
+  définition cas.date_d_application égal à |2004-10-26|
+  définition cas.situation_du_pensionnaire égal à AvecActivitéOuAideOuStage
+  définition cas.montant_mensuel_de_l_allocation_aux_adultes_handicapés égal à Absent
+  définition cas.minimum_fixé_au_2_ème_de_l_article_D_344_35 égal à Présent contenu 200 €
+  définition cas.ressources_disponibles_pour_l_entretien égal à Présent contenu 5 000 €
+  assertion (cas.minimum_mensuel_requis = (Absent))
+  assertion (cas.ressources_suffisantes = (MinimumRequisÀQualifier))
+
+#[test]
+déclaration champ d'application TestMinimumDeRessourcesFoyerLogementD344_37MinimumD344InconnuAvecActivité:
+  cas champ d'application MinimumDeRessourcesFoyerLogementD344_37
+
+champ d'application TestMinimumDeRessourcesFoyerLogementD344_37MinimumD344InconnuAvecActivité:
+  # Cas d'essai synthétique (Article D344-37) : Minimum de renvoi absent : absent, à qualifier.
+  définition cas.date_d_application égal à |2004-10-26|
+  définition cas.situation_du_pensionnaire égal à AvecActivitéOuAideOuStage
+  définition cas.montant_mensuel_de_l_allocation_aux_adultes_handicapés égal à Présent contenu 1 000 €
+  définition cas.minimum_fixé_au_2_ème_de_l_article_D_344_35 égal à Absent
+  définition cas.ressources_disponibles_pour_l_entretien égal à Présent contenu 5 000 €
+  assertion (cas.minimum_mensuel_requis = (Absent))
+  assertion (cas.ressources_suffisantes = (MinimumRequisÀQualifier))
+
+#[test]
+déclaration champ d'application TestMinimumDeRessourcesFoyerLogementD344_37RessourcesInconnues:
+  cas champ d'application MinimumDeRessourcesFoyerLogementD344_37
+
+champ d'application TestMinimumDeRessourcesFoyerLogementD344_37RessourcesInconnues:
+  # Cas d'essai synthétique (Article D344-37) : Minimum connu mais ressources absentes : à qualifier.
+  définition cas.date_d_application égal à |2004-10-26|
+  définition cas.situation_du_pensionnaire égal à SansActivitéProfessionnelle
+  définition cas.montant_mensuel_de_l_allocation_aux_adultes_handicapés égal à Présent contenu 1 000 €
+  définition cas.minimum_fixé_au_2_ème_de_l_article_D_344_35 égal à Absent
+  définition cas.ressources_disponibles_pour_l_entretien égal à Absent
+  assertion (cas.minimum_mensuel_requis = (Présent contenu 1 000 €))
+  assertion (cas.ressources_suffisantes = (MinimumRequisÀQualifier))
+
+#[test]
+déclaration champ d'application TestMinimumDeRessourcesFoyerLogementD344_37RessourcesNulles:
+  cas champ d'application MinimumDeRessourcesFoyerLogementD344_37
+
+champ d'application TestMinimumDeRessourcesFoyerLogementD344_37RessourcesNulles:
+  # Cas d'essai synthétique (Article D344-37) : Zéro ressource sous un minimum positif : non atteint.
+  définition cas.date_d_application égal à |2004-10-26|
+  définition cas.situation_du_pensionnaire égal à SansActivitéProfessionnelle
+  définition cas.montant_mensuel_de_l_allocation_aux_adultes_handicapés égal à Présent contenu 1 000 €
+  définition cas.minimum_fixé_au_2_ème_de_l_article_D_344_35 égal à Absent
+  définition cas.ressources_disponibles_pour_l_entretien égal à Présent contenu 0 €
+  assertion (cas.minimum_mensuel_requis = (Présent contenu 1 000 €))
+  assertion (cas.ressources_suffisantes = (MinimumRequisNonAtteint))
+
+```
+
+Les tests suivants viennent d'un second agent, qui n'avait que le texte et l'interface.
+
+```catala
+#[test]
+déclaration champ d'application TestMinimumDeRessourcesFoyerLogementD344_37AveugleSansActiviteEgalALAah:
+  cas champ d'application MinimumDeRessourcesFoyerLogementD344_37
+
+champ d'application TestMinimumDeRessourcesFoyerLogementD344_37AveugleSansActiviteEgalALAah:
+  # Cas d'essai synthétique (Article D344-37) : Sans activité, ressources égales à l'AAH : au moins égales, minimum atteint (borne incluse).
+  définition cas.date_d_application égal à |2004-10-26|
+  définition cas.situation_du_pensionnaire égal à SansActivitéProfessionnelle
+  définition cas.montant_mensuel_de_l_allocation_aux_adultes_handicapés égal à Présent contenu 1 000 €
+  définition cas.minimum_fixé_au_2_ème_de_l_article_D_344_35 égal à Présent contenu 300 €
+  définition cas.ressources_disponibles_pour_l_entretien égal à Présent contenu 1 000 €
+  assertion (cas.minimum_mensuel_requis = (Présent contenu 1 000 €))
+  assertion (cas.ressources_suffisantes = (MinimumRequisAtteint))
+
+#[test]
+déclaration champ d'application TestMinimumDeRessourcesFoyerLogementD344_37AveugleSansActiviteJusteEnDessous:
+  cas champ d'application MinimumDeRessourcesFoyerLogementD344_37
+
+champ d'application TestMinimumDeRessourcesFoyerLogementD344_37AveugleSansActiviteJusteEnDessous:
+  # Cas d'essai synthétique (Article D344-37) : Sans activité, ressources de 999,99 € : juste sous l'AAH, minimum non atteint.
+  définition cas.date_d_application égal à |2004-10-26|
+  définition cas.situation_du_pensionnaire égal à SansActivitéProfessionnelle
+  définition cas.montant_mensuel_de_l_allocation_aux_adultes_handicapés égal à Présent contenu 1 000 €
+  définition cas.minimum_fixé_au_2_ème_de_l_article_D_344_35 égal à Présent contenu 300 €
+  définition cas.ressources_disponibles_pour_l_entretien égal à Présent contenu 999,99 €
+  assertion (cas.minimum_mensuel_requis = (Présent contenu 1 000 €))
+  assertion (cas.ressources_suffisantes = (MinimumRequisNonAtteint))
+
+#[test]
+déclaration champ d'application TestMinimumDeRessourcesFoyerLogementD344_37AveugleAvecActiviteEgalAuMinimumMajore:
+  cas champ d'application MinimumDeRessourcesFoyerLogementD344_37
+
+champ d'application TestMinimumDeRessourcesFoyerLogementD344_37AveugleAvecActiviteEgalAuMinimumMajore:
+  # Cas d'essai synthétique (Article D344-37) : Avec activité : minimum = 300 € + 75 % de 1 000 € = 1 050 € ; ressources égales, atteint.
+  définition cas.date_d_application égal à |2004-10-26|
+  définition cas.situation_du_pensionnaire égal à AvecActivitéOuAideOuStage
+  définition cas.montant_mensuel_de_l_allocation_aux_adultes_handicapés égal à Présent contenu 1 000 €
+  définition cas.minimum_fixé_au_2_ème_de_l_article_D_344_35 égal à Présent contenu 300 €
+  définition cas.ressources_disponibles_pour_l_entretien égal à Présent contenu 1 050 €
+  assertion (cas.minimum_mensuel_requis = (Présent contenu 1 050 €))
+  assertion (cas.ressources_suffisantes = (MinimumRequisAtteint))
+
+#[test]
+déclaration champ d'application TestMinimumDeRessourcesFoyerLogementD344_37AveugleAvecActiviteJusteEnDessousDuMajore:
+  cas champ d'application MinimumDeRessourcesFoyerLogementD344_37
+
+champ d'application TestMinimumDeRessourcesFoyerLogementD344_37AveugleAvecActiviteJusteEnDessousDuMajore:
+  # Cas d'essai synthétique (Article D344-37) : Avec activité : 1 049,99 € sous le minimum majoré de 1 050 € : non atteint.
+  définition cas.date_d_application égal à |2004-10-26|
+  définition cas.situation_du_pensionnaire égal à AvecActivitéOuAideOuStage
+  définition cas.montant_mensuel_de_l_allocation_aux_adultes_handicapés égal à Présent contenu 1 000 €
+  définition cas.minimum_fixé_au_2_ème_de_l_article_D_344_35 égal à Présent contenu 300 €
+  définition cas.ressources_disponibles_pour_l_entretien égal à Présent contenu 1 049,99 €
+  assertion (cas.minimum_mensuel_requis = (Présent contenu 1 050 €))
+  assertion (cas.ressources_suffisantes = (MinimumRequisNonAtteint))
+
+#[test]
+déclaration champ d'application TestMinimumDeRessourcesFoyerLogementD344_37AveugleRessourcesInconnues:
+  cas champ d'application MinimumDeRessourcesFoyerLogementD344_37
+
+champ d'application TestMinimumDeRessourcesFoyerLogementD344_37AveugleRessourcesInconnues:
+  # Cas d'essai synthétique (Article D344-37) : Ressources non connues : minimum requis calculé, verdict à qualifier.
+  définition cas.date_d_application égal à |2004-10-26|
+  définition cas.situation_du_pensionnaire égal à SansActivitéProfessionnelle
+  définition cas.montant_mensuel_de_l_allocation_aux_adultes_handicapés égal à Présent contenu 1 000 €
+  définition cas.minimum_fixé_au_2_ème_de_l_article_D_344_35 égal à Présent contenu 300 €
+  définition cas.ressources_disponibles_pour_l_entretien égal à Absent
+  assertion (cas.minimum_mensuel_requis = (Présent contenu 1 000 €))
+  assertion (cas.ressources_suffisantes = (MinimumRequisÀQualifier))
+
+#[test]
+déclaration champ d'application TestMinimumDeRessourcesFoyerLogementD344_37AveugleAahInconnue:
+  cas champ d'application MinimumDeRessourcesFoyerLogementD344_37
+
+champ d'application TestMinimumDeRessourcesFoyerLogementD344_37AveugleAahInconnue:
+  # Cas d'essai synthétique (Article D344-37) : AAH non connue : minimum requis absent, verdict à qualifier, même si les ressources sont élevées.
+  définition cas.date_d_application égal à |2004-10-26|
+  définition cas.situation_du_pensionnaire égal à AvecActivitéOuAideOuStage
+  définition cas.montant_mensuel_de_l_allocation_aux_adultes_handicapés égal à Absent
+  définition cas.minimum_fixé_au_2_ème_de_l_article_D_344_35 égal à Présent contenu 300 €
+  définition cas.ressources_disponibles_pour_l_entretien égal à Présent contenu 1 000 €
+  assertion (cas.minimum_mensuel_requis = (Absent))
+  assertion (cas.ressources_suffisantes = (MinimumRequisÀQualifier))
+
+```

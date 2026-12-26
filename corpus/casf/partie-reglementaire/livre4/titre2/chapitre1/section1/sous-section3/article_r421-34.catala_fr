@@ -1,0 +1,536 @@
+#### Article R421-34|LEGIARTI000006907516
+
+La commission se réunit sur convocation de son président et au moins une fois par an. Elle émet ses avis à la majorité des membres présents ; en cas de partage égal des voix, la voix du président est prépondérante. La commission établit son règlement intérieur.
+
+Interface `AvisCommissionParitaireDépartementale@v2`. Version applicable à compter du 2007-01-01, sans date de fin connue.
+
+```catala
+déclaration énumération AvisCommissionParitaireDépartementaleBaseMajorité:
+  -- MajoritéDesVotants
+  -- MajoritéDesPrésents
+
+déclaration énumération AvisCommissionParitaireDépartementaleRésultat:
+  -- AvisAdopté
+  -- AvisNonAdopté
+  -- AvisÀQualifier
+
+déclaration champ d'application AvisCommissionParitaireDépartementale:
+  entrée date_d_application contenu date
+  entrée nombre_de_réunions_dans_l_année contenu entier
+  entrée membres_présents contenu entier
+  entrée voix_pour contenu entier
+  entrée voix_contre contenu entier
+  entrée le_président_a_voté_pour contenu optionnel de booléen
+  entrée appréciation_base_de_la_majorité contenu optionnel de AvisCommissionParitaireDépartementaleBaseMajorité
+  résultat réunion_annuelle_tenue contenu booléen
+  résultat majorité_des_présents_atteinte contenu booléen
+  résultat partage_égal_des_voix contenu booléen
+  résultat avis contenu AvisCommissionParitaireDépartementaleRésultat
+
+champ d'application AvisCommissionParitaireDépartementale:
+  # Article R421-34, LEGIARTI000006907516 : début de validité de la version.
+  assertion date_d_application >= |2007-01-01|
+
+  # Article R421-34, A1 : La commission se réunit au moins une fois par an.
+  définition réunion_annuelle_tenue égal à
+    nombre_de_réunions_dans_l_année >= 1
+
+  # Article R421-34, A2 : Majorité des membres présents : strictement plus de la moitié des présents.
+  définition majorité_des_présents_atteinte égal à
+    2 * voix_pour > membres_présents
+
+  # Article R421-34, A2 : Partage égal des voix : autant de voix pour que contre.
+  définition partage_égal_des_voix égal à
+    voix_pour = voix_contre
+
+  # Article R421-34, A2 : Avis à la majorité, base votants ou présents selon la lecture retenue ; sans lecture, avis commun ou à qualifier si les lectures divergent ; en cas de partage égal, la voix du président est prépondérante, à qualifier s'il n'a pas exprimé de suffrage.
+  définition avis égal à
+    si majorité_des_présents_atteinte alors AvisAdopté
+    sinon si voix_pour < voix_contre alors AvisNonAdopté
+    sinon si partage_égal_des_voix alors
+      (selon le_président_a_voté_pour sous forme
+        -- Présent contenu président_pour :
+          si président_pour alors AvisAdopté sinon AvisNonAdopté
+        -- Absent : AvisÀQualifier)
+    sinon (selon appréciation_base_de_la_majorité sous forme
+      -- Présent contenu base : (selon base sous forme
+          -- MajoritéDesVotants : AvisAdopté
+          -- MajoritéDesPrésents : AvisNonAdopté)
+      -- Absent : AvisÀQualifier)
+```
+
+```catala
+#[test]
+déclaration champ d'application TestAvisCommissionParitaireDépartementaleMajoritéClaire:
+  cas champ d'application AvisCommissionParitaireDépartementale
+
+champ d'application TestAvisCommissionParitaireDépartementaleMajoritéClaire:
+  # Cas d'essai synthétique (Article R421-34) : 6 pour, 4 contre, 10 présents : majorité des présents, adopté sans lecture.
+  définition cas.date_d_application égal à |2007-01-01|
+  définition cas.nombre_de_réunions_dans_l_année égal à 1
+  définition cas.membres_présents égal à 10
+  définition cas.voix_pour égal à 6
+  définition cas.voix_contre égal à 4
+  définition cas.le_président_a_voté_pour égal à Présent contenu vrai
+  définition cas.appréciation_base_de_la_majorité égal à Absent
+  assertion (cas.avis = (AvisAdopté))
+  assertion (cas.partage_égal_des_voix = (faux))
+  assertion (cas.réunion_annuelle_tenue = (vrai))
+  assertion (cas.majorité_des_présents_atteinte = (vrai))
+
+#[test]
+déclaration champ d'application TestAvisCommissionParitaireDépartementaleAucuneRéunion:
+  cas champ d'application AvisCommissionParitaireDépartementale
+
+champ d'application TestAvisCommissionParitaireDépartementaleAucuneRéunion:
+  # Cas d'essai synthétique (Article R421-34) : 0 réunion : réunion annuelle non tenue.
+  définition cas.date_d_application égal à |2007-01-01|
+  définition cas.nombre_de_réunions_dans_l_année égal à 0
+  définition cas.membres_présents égal à 10
+  définition cas.voix_pour égal à 6
+  définition cas.voix_contre égal à 4
+  définition cas.le_président_a_voté_pour égal à Présent contenu vrai
+  définition cas.appréciation_base_de_la_majorité égal à Absent
+  assertion (cas.avis = (AvisAdopté))
+  assertion (cas.partage_égal_des_voix = (faux))
+  assertion (cas.réunion_annuelle_tenue = (faux))
+  assertion (cas.majorité_des_présents_atteinte = (vrai))
+
+#[test]
+déclaration champ d'application TestAvisCommissionParitaireDépartementaleDeuxRéunions:
+  cas champ d'application AvisCommissionParitaireDépartementale
+
+champ d'application TestAvisCommissionParitaireDépartementaleDeuxRéunions:
+  # Cas d'essai synthétique (Article R421-34) : 2 réunions : tenue.
+  définition cas.date_d_application égal à |2007-01-01|
+  définition cas.nombre_de_réunions_dans_l_année égal à 2
+  définition cas.membres_présents égal à 10
+  définition cas.voix_pour égal à 6
+  définition cas.voix_contre égal à 4
+  définition cas.le_président_a_voté_pour égal à Présent contenu vrai
+  définition cas.appréciation_base_de_la_majorité égal à Absent
+  assertion (cas.avis = (AvisAdopté))
+  assertion (cas.partage_égal_des_voix = (faux))
+  assertion (cas.réunion_annuelle_tenue = (vrai))
+  assertion (cas.majorité_des_présents_atteinte = (vrai))
+
+#[test]
+déclaration champ d'application TestAvisCommissionParitaireDépartementaleMinorité:
+  cas champ d'application AvisCommissionParitaireDépartementale
+
+champ d'application TestAvisCommissionParitaireDépartementaleMinorité:
+  # Cas d'essai synthétique (Article R421-34) : 4 pour, 6 contre : non adopté dans les deux lectures.
+  définition cas.date_d_application égal à |2007-01-01|
+  définition cas.nombre_de_réunions_dans_l_année égal à 1
+  définition cas.membres_présents égal à 10
+  définition cas.voix_pour égal à 4
+  définition cas.voix_contre égal à 6
+  définition cas.le_président_a_voté_pour égal à Présent contenu faux
+  définition cas.appréciation_base_de_la_majorité égal à Absent
+  assertion (cas.avis = (AvisNonAdopté))
+  assertion (cas.partage_égal_des_voix = (faux))
+  assertion (cas.réunion_annuelle_tenue = (vrai))
+  assertion (cas.majorité_des_présents_atteinte = (faux))
+
+#[test]
+déclaration champ d'application TestAvisCommissionParitaireDépartementalePartagePrésidentPour:
+  cas champ d'application AvisCommissionParitaireDépartementale
+
+champ d'application TestAvisCommissionParitaireDépartementalePartagePrésidentPour:
+  # Cas d'essai synthétique (Article R421-34) : 5-5, voix du président prépondérante pour : adopté.
+  définition cas.date_d_application égal à |2007-01-01|
+  définition cas.nombre_de_réunions_dans_l_année égal à 1
+  définition cas.membres_présents égal à 10
+  définition cas.voix_pour égal à 5
+  définition cas.voix_contre égal à 5
+  définition cas.le_président_a_voté_pour égal à Présent contenu vrai
+  définition cas.appréciation_base_de_la_majorité égal à Absent
+  assertion (cas.avis = (AvisAdopté))
+  assertion (cas.partage_égal_des_voix = (vrai))
+  assertion (cas.réunion_annuelle_tenue = (vrai))
+  assertion (cas.majorité_des_présents_atteinte = (faux))
+
+#[test]
+déclaration champ d'application TestAvisCommissionParitaireDépartementalePartagePrésidentContre:
+  cas champ d'application AvisCommissionParitaireDépartementale
+
+champ d'application TestAvisCommissionParitaireDépartementalePartagePrésidentContre:
+  # Cas d'essai synthétique (Article R421-34) : 5-5, président contre : non adopté.
+  définition cas.date_d_application égal à |2007-01-01|
+  définition cas.nombre_de_réunions_dans_l_année égal à 1
+  définition cas.membres_présents égal à 10
+  définition cas.voix_pour égal à 5
+  définition cas.voix_contre égal à 5
+  définition cas.le_président_a_voté_pour égal à Présent contenu faux
+  définition cas.appréciation_base_de_la_majorité égal à Absent
+  assertion (cas.avis = (AvisNonAdopté))
+  assertion (cas.partage_égal_des_voix = (vrai))
+  assertion (cas.réunion_annuelle_tenue = (vrai))
+  assertion (cas.majorité_des_présents_atteinte = (faux))
+
+#[test]
+déclaration champ d'application TestAvisCommissionParitaireDépartementalePartagePrésidentSansSuffrage:
+  cas champ d'application AvisCommissionParitaireDépartementale
+
+champ d'application TestAvisCommissionParitaireDépartementalePartagePrésidentSansSuffrage:
+  # Cas d'essai synthétique (Article R421-34) : 5-5, président sans suffrage exprimé : à qualifier.
+  définition cas.date_d_application égal à |2007-01-01|
+  définition cas.nombre_de_réunions_dans_l_année égal à 1
+  définition cas.membres_présents égal à 10
+  définition cas.voix_pour égal à 5
+  définition cas.voix_contre égal à 5
+  définition cas.le_président_a_voté_pour égal à Absent
+  définition cas.appréciation_base_de_la_majorité égal à Absent
+  assertion (cas.avis = (AvisÀQualifier))
+  assertion (cas.partage_égal_des_voix = (vrai))
+  assertion (cas.réunion_annuelle_tenue = (vrai))
+  assertion (cas.majorité_des_présents_atteinte = (faux))
+
+#[test]
+déclaration champ d'application TestAvisCommissionParitaireDépartementaleAbstentionsSansLecture:
+  cas champ d'application AvisCommissionParitaireDépartementale
+
+champ d'application TestAvisCommissionParitaireDépartementaleAbstentionsSansLecture:
+  # Cas d'essai synthétique (Article R421-34) : 4 pour, 2 contre, 10 présents : votants adopté, présents non, à qualifier sans lecture.
+  définition cas.date_d_application égal à |2007-01-01|
+  définition cas.nombre_de_réunions_dans_l_année égal à 1
+  définition cas.membres_présents égal à 10
+  définition cas.voix_pour égal à 4
+  définition cas.voix_contre égal à 2
+  définition cas.le_président_a_voté_pour égal à Présent contenu vrai
+  définition cas.appréciation_base_de_la_majorité égal à Absent
+  assertion (cas.avis = (AvisÀQualifier))
+  assertion (cas.partage_égal_des_voix = (faux))
+  assertion (cas.réunion_annuelle_tenue = (vrai))
+  assertion (cas.majorité_des_présents_atteinte = (faux))
+
+#[test]
+déclaration champ d'application TestAvisCommissionParitaireDépartementaleAbstentionsLectureVotants:
+  cas champ d'application AvisCommissionParitaireDépartementale
+
+champ d'application TestAvisCommissionParitaireDépartementaleAbstentionsLectureVotants:
+  # Cas d'essai synthétique (Article R421-34) : Même vote, lecture votants : adopté.
+  définition cas.date_d_application égal à |2007-01-01|
+  définition cas.nombre_de_réunions_dans_l_année égal à 1
+  définition cas.membres_présents égal à 10
+  définition cas.voix_pour égal à 4
+  définition cas.voix_contre égal à 2
+  définition cas.le_président_a_voté_pour égal à Présent contenu vrai
+  définition cas.appréciation_base_de_la_majorité égal à Présent contenu MajoritéDesVotants
+  assertion (cas.avis = (AvisAdopté))
+  assertion (cas.partage_égal_des_voix = (faux))
+  assertion (cas.réunion_annuelle_tenue = (vrai))
+  assertion (cas.majorité_des_présents_atteinte = (faux))
+
+#[test]
+déclaration champ d'application TestAvisCommissionParitaireDépartementaleAbstentionsLecturePrésents:
+  cas champ d'application AvisCommissionParitaireDépartementale
+
+champ d'application TestAvisCommissionParitaireDépartementaleAbstentionsLecturePrésents:
+  # Cas d'essai synthétique (Article R421-34) : Même vote, lecture présents : 4 n'est pas la majorité de 10, non adopté.
+  définition cas.date_d_application égal à |2007-01-01|
+  définition cas.nombre_de_réunions_dans_l_année égal à 1
+  définition cas.membres_présents égal à 10
+  définition cas.voix_pour égal à 4
+  définition cas.voix_contre égal à 2
+  définition cas.le_président_a_voté_pour égal à Présent contenu vrai
+  définition cas.appréciation_base_de_la_majorité égal à Présent contenu MajoritéDesPrésents
+  assertion (cas.avis = (AvisNonAdopté))
+  assertion (cas.partage_égal_des_voix = (faux))
+  assertion (cas.réunion_annuelle_tenue = (vrai))
+  assertion (cas.majorité_des_présents_atteinte = (faux))
+
+#[test]
+déclaration champ d'application TestAvisCommissionParitaireDépartementaleMoitiéExacteDesPrésents:
+  cas champ d'application AvisCommissionParitaireDépartementale
+
+champ d'application TestAvisCommissionParitaireDépartementaleMoitiéExacteDesPrésents:
+  # Cas d'essai synthétique (Article R421-34) : 5 pour, 0 contre, 10 présents : pas de majorité des présents (2×5 non > 10), divergence.
+  définition cas.date_d_application égal à |2007-01-01|
+  définition cas.nombre_de_réunions_dans_l_année égal à 1
+  définition cas.membres_présents égal à 10
+  définition cas.voix_pour égal à 5
+  définition cas.voix_contre égal à 0
+  définition cas.le_président_a_voté_pour égal à Présent contenu vrai
+  définition cas.appréciation_base_de_la_majorité égal à Absent
+  assertion (cas.avis = (AvisÀQualifier))
+  assertion (cas.partage_égal_des_voix = (faux))
+  assertion (cas.réunion_annuelle_tenue = (vrai))
+  assertion (cas.majorité_des_présents_atteinte = (faux))
+
+#[test]
+déclaration champ d'application TestAvisCommissionParitaireDépartementalePartageAvecAbstentionsPrésidentPour:
+  cas champ d'application AvisCommissionParitaireDépartementale
+
+champ d'application TestAvisCommissionParitaireDépartementalePartageAvecAbstentionsPrésidentPour:
+  # Cas d'essai synthétique (Article R421-34) : 3-3, 10 présents, président pour : partage égal, arbitrage présidentiel.
+  définition cas.date_d_application égal à |2007-01-01|
+  définition cas.nombre_de_réunions_dans_l_année égal à 1
+  définition cas.membres_présents égal à 10
+  définition cas.voix_pour égal à 3
+  définition cas.voix_contre égal à 3
+  définition cas.le_président_a_voté_pour égal à Présent contenu vrai
+  définition cas.appréciation_base_de_la_majorité égal à Absent
+  assertion (cas.avis = (AvisAdopté))
+  assertion (cas.partage_égal_des_voix = (vrai))
+  assertion (cas.réunion_annuelle_tenue = (vrai))
+  assertion (cas.majorité_des_présents_atteinte = (faux))
+
+#[test]
+déclaration champ d'application TestAvisCommissionParitaireDépartementaleAucunSuffrage:
+  cas champ d'application AvisCommissionParitaireDépartementale
+
+champ d'application TestAvisCommissionParitaireDépartementaleAucunSuffrage:
+  # Cas d'essai synthétique (Article R421-34) : 0-0, président sans suffrage : partage sans arbitrage possible, à qualifier.
+  définition cas.date_d_application égal à |2007-01-01|
+  définition cas.nombre_de_réunions_dans_l_année égal à 1
+  définition cas.membres_présents égal à 10
+  définition cas.voix_pour égal à 0
+  définition cas.voix_contre égal à 0
+  définition cas.le_président_a_voté_pour égal à Absent
+  définition cas.appréciation_base_de_la_majorité égal à Absent
+  assertion (cas.avis = (AvisÀQualifier))
+  assertion (cas.partage_égal_des_voix = (vrai))
+  assertion (cas.réunion_annuelle_tenue = (vrai))
+  assertion (cas.majorité_des_présents_atteinte = (faux))
+
+#[test]
+déclaration champ d'application TestAvisCommissionParitaireDépartementaleMajoritéMalgréAbstentions:
+  cas champ d'application AvisCommissionParitaireDépartementale
+
+champ d'application TestAvisCommissionParitaireDépartementaleMajoritéMalgréAbstentions:
+  # Cas d'essai synthétique (Article R421-34) : 6 pour, 1 contre, 10 présents : majorité des présents atteinte, adopté.
+  définition cas.date_d_application égal à |2007-01-01|
+  définition cas.nombre_de_réunions_dans_l_année égal à 1
+  définition cas.membres_présents égal à 10
+  définition cas.voix_pour égal à 6
+  définition cas.voix_contre égal à 1
+  définition cas.le_président_a_voté_pour égal à Présent contenu vrai
+  définition cas.appréciation_base_de_la_majorité égal à Absent
+  assertion (cas.avis = (AvisAdopté))
+  assertion (cas.partage_égal_des_voix = (faux))
+  assertion (cas.réunion_annuelle_tenue = (vrai))
+  assertion (cas.majorité_des_présents_atteinte = (vrai))
+
+```
+
+Les tests suivants viennent d'un second agent, qui n'avait que le texte et l'interface.
+
+```catala
+#[test]
+déclaration champ d'application TestAvisCommissionParitaireDépartementaleAveugleCasCourantAdopte:
+  cas champ d'application AvisCommissionParitaireDépartementale
+
+champ d'application TestAvisCommissionParitaireDépartementaleAveugleCasCourantAdopte:
+  # Cas d'essai synthétique (Article R421-34) : 10 présents, 6 pour, 2 contre : 6 > 2 (votants) et 12 > 10 (présents), l'avis est adopté dans les deux lectures ; réunion tenue.
+  définition cas.date_d_application égal à |2007-01-01|
+  définition cas.nombre_de_réunions_dans_l_année égal à 2
+  définition cas.membres_présents égal à 10
+  définition cas.voix_pour égal à 6
+  définition cas.voix_contre égal à 2
+  définition cas.le_président_a_voté_pour égal à Absent
+  définition cas.appréciation_base_de_la_majorité égal à Absent
+  assertion (cas.réunion_annuelle_tenue = (vrai))
+  assertion (cas.majorité_des_présents_atteinte = (vrai))
+  assertion (cas.partage_égal_des_voix = (faux))
+  assertion (cas.avis = (AvisAdopté))
+
+#[test]
+déclaration champ d'application TestAvisCommissionParitaireDépartementaleAveugleLectureNonChoisieDivergente:
+  cas champ d'application AvisCommissionParitaireDépartementale
+
+champ d'application TestAvisCommissionParitaireDépartementaleAveugleLectureNonChoisieDivergente:
+  # Cas d'essai synthétique (Article R421-34) : 10 présents, 4 pour, 2 contre, 4 abstentions : adopté par les votants (4 > 2), non adopté par les présents (8 n'est pas > 10) ; lecture non choisie, à qualifier.
+  définition cas.date_d_application égal à |2007-01-01|
+  définition cas.nombre_de_réunions_dans_l_année égal à 1
+  définition cas.membres_présents égal à 10
+  définition cas.voix_pour égal à 4
+  définition cas.voix_contre égal à 2
+  définition cas.le_président_a_voté_pour égal à Absent
+  définition cas.appréciation_base_de_la_majorité égal à Absent
+  assertion (cas.réunion_annuelle_tenue = (vrai))
+  assertion (cas.majorité_des_présents_atteinte = (faux))
+  assertion (cas.partage_égal_des_voix = (faux))
+  assertion (cas.avis = (AvisÀQualifier))
+
+#[test]
+déclaration champ d'application TestAvisCommissionParitaireDépartementaleAveugleLectureVotantsChoisie:
+  cas champ d'application AvisCommissionParitaireDépartementale
+
+champ d'application TestAvisCommissionParitaireDépartementaleAveugleLectureVotantsChoisie:
+  # Cas d'essai synthétique (Article R421-34) : Même cas, lecture des suffrages exprimés retenue : adopté (4 > 2).
+  définition cas.date_d_application égal à |2007-01-01|
+  définition cas.nombre_de_réunions_dans_l_année égal à 1
+  définition cas.membres_présents égal à 10
+  définition cas.voix_pour égal à 4
+  définition cas.voix_contre égal à 2
+  définition cas.le_président_a_voté_pour égal à Absent
+  définition cas.appréciation_base_de_la_majorité égal à Présent contenu MajoritéDesVotants
+  assertion (cas.réunion_annuelle_tenue = (vrai))
+  assertion (cas.majorité_des_présents_atteinte = (faux))
+  assertion (cas.partage_égal_des_voix = (faux))
+  assertion (cas.avis = (AvisAdopté))
+
+#[test]
+déclaration champ d'application TestAvisCommissionParitaireDépartementaleAveugleLecturePresentsChoisie:
+  cas champ d'application AvisCommissionParitaireDépartementale
+
+champ d'application TestAvisCommissionParitaireDépartementaleAveugleLecturePresentsChoisie:
+  # Cas d'essai synthétique (Article R421-34) : Même cas, lecture des membres présents retenue : non adopté (8 n'est pas > 10).
+  définition cas.date_d_application égal à |2007-01-01|
+  définition cas.nombre_de_réunions_dans_l_année égal à 1
+  définition cas.membres_présents égal à 10
+  définition cas.voix_pour égal à 4
+  définition cas.voix_contre égal à 2
+  définition cas.le_président_a_voté_pour égal à Absent
+  définition cas.appréciation_base_de_la_majorité égal à Présent contenu MajoritéDesPrésents
+  assertion (cas.réunion_annuelle_tenue = (vrai))
+  assertion (cas.majorité_des_présents_atteinte = (faux))
+  assertion (cas.partage_égal_des_voix = (faux))
+  assertion (cas.avis = (AvisNonAdopté))
+
+#[test]
+déclaration champ d'application TestAvisCommissionParitaireDépartementaleAveugleReunionZeroNonTenue:
+  cas champ d'application AvisCommissionParitaireDépartementale
+
+champ d'application TestAvisCommissionParitaireDépartementaleAveugleReunionZeroNonTenue:
+  # Cas d'essai synthétique (Article R421-34) : Aucune réunion dans l'année : réunion non tenue ; l'avis ne dépend pas de ce contrôle (6 > 2 dans les deux lectures).
+  définition cas.date_d_application égal à |2007-01-01|
+  définition cas.nombre_de_réunions_dans_l_année égal à 0
+  définition cas.membres_présents égal à 10
+  définition cas.voix_pour égal à 6
+  définition cas.voix_contre égal à 2
+  définition cas.le_président_a_voté_pour égal à Absent
+  définition cas.appréciation_base_de_la_majorité égal à Absent
+  assertion (cas.réunion_annuelle_tenue = (faux))
+  assertion (cas.majorité_des_présents_atteinte = (vrai))
+  assertion (cas.partage_égal_des_voix = (faux))
+  assertion (cas.avis = (AvisAdopté))
+
+#[test]
+déclaration champ d'application TestAvisCommissionParitaireDépartementaleAveugleReunionUneBorne:
+  cas champ d'application AvisCommissionParitaireDépartementale
+
+champ d'application TestAvisCommissionParitaireDépartementaleAveugleReunionUneBorne:
+  # Cas d'essai synthétique (Article R421-34) : Une seule réunion : borne exacte, réunion tenue.
+  définition cas.date_d_application égal à |2007-01-01|
+  définition cas.nombre_de_réunions_dans_l_année égal à 1
+  définition cas.membres_présents égal à 10
+  définition cas.voix_pour égal à 6
+  définition cas.voix_contre égal à 2
+  définition cas.le_président_a_voté_pour égal à Absent
+  définition cas.appréciation_base_de_la_majorité égal à Absent
+  assertion (cas.réunion_annuelle_tenue = (vrai))
+  assertion (cas.majorité_des_présents_atteinte = (vrai))
+  assertion (cas.partage_égal_des_voix = (faux))
+  assertion (cas.avis = (AvisAdopté))
+
+#[test]
+déclaration champ d'application TestAvisCommissionParitaireDépartementaleAveuglePartagePresidentPour:
+  cas champ d'application AvisCommissionParitaireDépartementale
+
+champ d'application TestAvisCommissionParitaireDépartementaleAveuglePartagePresidentPour:
+  # Cas d'essai synthétique (Article R421-34) : 6 présents, 3 pour, 3 contre : partage ; le président a voté pour, donc adopté dans les deux lectures (6 n'est pas > 6, partage tranché par le président).
+  définition cas.date_d_application égal à |2007-01-01|
+  définition cas.nombre_de_réunions_dans_l_année égal à 1
+  définition cas.membres_présents égal à 6
+  définition cas.voix_pour égal à 3
+  définition cas.voix_contre égal à 3
+  définition cas.le_président_a_voté_pour égal à Présent contenu vrai
+  définition cas.appréciation_base_de_la_majorité égal à Absent
+  assertion (cas.réunion_annuelle_tenue = (vrai))
+  assertion (cas.majorité_des_présents_atteinte = (faux))
+  assertion (cas.partage_égal_des_voix = (vrai))
+  assertion (cas.avis = (AvisAdopté))
+
+#[test]
+déclaration champ d'application TestAvisCommissionParitaireDépartementaleAveuglePartagePresidentContre:
+  cas champ d'application AvisCommissionParitaireDépartementale
+
+champ d'application TestAvisCommissionParitaireDépartementaleAveuglePartagePresidentContre:
+  # Cas d'essai synthétique (Article R421-34) : Même partage, le président a voté contre : non adopté dans les deux lectures.
+  définition cas.date_d_application égal à |2007-01-01|
+  définition cas.nombre_de_réunions_dans_l_année égal à 1
+  définition cas.membres_présents égal à 6
+  définition cas.voix_pour égal à 3
+  définition cas.voix_contre égal à 3
+  définition cas.le_président_a_voté_pour égal à Présent contenu faux
+  définition cas.appréciation_base_de_la_majorité égal à Absent
+  assertion (cas.réunion_annuelle_tenue = (vrai))
+  assertion (cas.majorité_des_présents_atteinte = (faux))
+  assertion (cas.partage_égal_des_voix = (vrai))
+  assertion (cas.avis = (AvisNonAdopté))
+
+#[test]
+déclaration champ d'application TestAvisCommissionParitaireDépartementaleAveuglePartagePresidentAbsent:
+  cas champ d'application AvisCommissionParitaireDépartementale
+
+champ d'application TestAvisCommissionParitaireDépartementaleAveuglePartagePresidentAbsent:
+  # Cas d'essai synthétique (Article R421-34) : Même partage, le président n'a pas voté : l'arbitrage manque, donc à qualifier.
+  définition cas.date_d_application égal à |2007-01-01|
+  définition cas.nombre_de_réunions_dans_l_année égal à 1
+  définition cas.membres_présents égal à 6
+  définition cas.voix_pour égal à 3
+  définition cas.voix_contre égal à 3
+  définition cas.le_président_a_voté_pour égal à Absent
+  définition cas.appréciation_base_de_la_majorité égal à Absent
+  assertion (cas.réunion_annuelle_tenue = (vrai))
+  assertion (cas.majorité_des_présents_atteinte = (faux))
+  assertion (cas.partage_égal_des_voix = (vrai))
+  assertion (cas.avis = (AvisÀQualifier))
+
+#[test]
+déclaration champ d'application TestAvisCommissionParitaireDépartementaleAveugleMajoritePresentsMoitieExacte:
+  cas champ d'application AvisCommissionParitaireDépartementale
+
+champ d'application TestAvisCommissionParitaireDépartementaleAveugleMajoritePresentsMoitieExacte:
+  # Cas d'essai synthétique (Article R421-34) : 10 présents, 5 pour : la moitié exacte n'est pas une majorité (10 n'est pas > 10) ; lecture présents retenue : non adopté.
+  définition cas.date_d_application égal à |2007-01-01|
+  définition cas.nombre_de_réunions_dans_l_année égal à 1
+  définition cas.membres_présents égal à 10
+  définition cas.voix_pour égal à 5
+  définition cas.voix_contre égal à 4
+  définition cas.le_président_a_voté_pour égal à Absent
+  définition cas.appréciation_base_de_la_majorité égal à Présent contenu MajoritéDesPrésents
+  assertion (cas.réunion_annuelle_tenue = (vrai))
+  assertion (cas.majorité_des_présents_atteinte = (faux))
+  assertion (cas.partage_égal_des_voix = (faux))
+  assertion (cas.avis = (AvisNonAdopté))
+
+#[test]
+déclaration champ d'application TestAvisCommissionParitaireDépartementaleAveugleMajoritePresentsJusteAuDessus:
+  cas champ d'application AvisCommissionParitaireDépartementale
+
+champ d'application TestAvisCommissionParitaireDépartementaleAveugleMajoritePresentsJusteAuDessus:
+  # Cas d'essai synthétique (Article R421-34) : 10 présents, 6 pour, 3 contre : 12 > 10, majorité des présents atteinte ; les deux lectures donnent adopté.
+  définition cas.date_d_application égal à |2007-01-01|
+  définition cas.nombre_de_réunions_dans_l_année égal à 1
+  définition cas.membres_présents égal à 10
+  définition cas.voix_pour égal à 6
+  définition cas.voix_contre égal à 3
+  définition cas.le_président_a_voté_pour égal à Absent
+  définition cas.appréciation_base_de_la_majorité égal à Absent
+  assertion (cas.réunion_annuelle_tenue = (vrai))
+  assertion (cas.majorité_des_présents_atteinte = (vrai))
+  assertion (cas.partage_égal_des_voix = (faux))
+  assertion (cas.avis = (AvisAdopté))
+
+#[test]
+déclaration champ d'application TestAvisCommissionParitaireDépartementaleAveugleRejetNetDesDeuxLectures:
+  cas champ d'application AvisCommissionParitaireDépartementale
+
+champ d'application TestAvisCommissionParitaireDépartementaleAveugleRejetNetDesDeuxLectures:
+  # Cas d'essai synthétique (Article R421-34) : 10 présents, 2 pour, 6 contre, 2 abstentions : non adopté dans les deux lectures, pas d'ambiguïté.
+  définition cas.date_d_application égal à |2007-01-01|
+  définition cas.nombre_de_réunions_dans_l_année égal à 1
+  définition cas.membres_présents égal à 10
+  définition cas.voix_pour égal à 2
+  définition cas.voix_contre égal à 6
+  définition cas.le_président_a_voté_pour égal à Absent
+  définition cas.appréciation_base_de_la_majorité égal à Absent
+  assertion (cas.réunion_annuelle_tenue = (vrai))
+  assertion (cas.majorité_des_présents_atteinte = (faux))
+  assertion (cas.partage_égal_des_voix = (faux))
+  assertion (cas.avis = (AvisNonAdopté))
+
+```
