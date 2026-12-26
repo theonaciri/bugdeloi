@@ -1,0 +1,226 @@
+#### Article L263-1|LEGIARTI000006824633
+
+Toute personne qui exige ou accepte un versement en violation des dispositions des articles L. 261-12, L. 261-15 et L. 262-8 est punie d'un emprisonnement de deux ans et d'une amende de 9 000 euros ou de l'une de ces deux peines seulement. Ne sont pas considérés comme des versements au sens du présent article les dépôts de fonds effectués sur un compte bancaire ouvert au nom du déposant et dont celui-ci peut à tout moment disposer sans restriction d'aucune sorte.
+
+Interface `VersementIrrégulierL263_1@v1`. Version applicable à compter du 2006-07-16, sans date de fin connue.
+
+```catala
+déclaration structure PeinesEncouruesL263_1:
+  donnée emprisonnement_maximal contenu durée
+  donnée amende_maximale contenu argent
+  donnée une_seule_des_deux_peines_possible contenu booléen
+
+déclaration énumération PeineL263_1:
+  -- AucunePeineParCetArticle
+  -- PeinesEncourues contenu PeinesEncouruesL263_1
+  -- PeineÀQualifierL263_1
+  -- PeineInconnueL263_1
+
+déclaration champ d'application VersementIrrégulierL263_1:
+  entrée date_d_application contenu date
+  entrée dépôt_sur_compte_ouvert_au_nom_du_déposant_et_librement_disponible contenu optionnel de booléen
+  entrée appréciation_versement_exigé_ou_accepté_en_violation contenu optionnel de booléen
+  résultat peine contenu PeineL263_1
+  interne dépôt_exclu contenu booléen
+  interne dépôt_absent contenu booléen
+  interne violation_absente contenu booléen
+  interne violation_à_qualifier contenu booléen
+
+champ d'application VersementIrrégulierL263_1:
+  # Article L263-1, LEGIARTI000006824633 : début de validité de la version.
+  assertion date_d_application >= |2006-07-16|
+
+  # Article L263-1, A1, A2 : Le dépôt sur un compte ouvert au nom du déposant et librement disponible n'est pas un versement au sens de l'article.
+  définition dépôt_exclu égal à
+    selon dépôt_sur_compte_ouvert_au_nom_du_déposant_et_librement_disponible sous forme
+    -- Présent contenu valeur : valeur
+    -- Absent : faux
+
+  # Article L263-1, A1, A2 : La nature du dépôt est inconnue quand elle n'est pas reçue.
+  définition dépôt_absent égal à
+    selon dépôt_sur_compte_ouvert_au_nom_du_déposant_et_librement_disponible sous forme
+    -- Présent contenu valeur : faux
+    -- Absent : vrai
+
+  # Article L263-1, A1, A2 : L'absence de versement exigé ou accepté en violation est établie quand l'appréciation est fausse.
+  définition violation_absente égal à
+    selon appréciation_versement_exigé_ou_accepté_en_violation sous forme
+    -- Présent contenu valeur : non valeur
+    -- Absent : faux
+
+  # Article L263-1, A1, A2 : La violation reste à qualifier quand l'appréciation n'est pas reçue.
+  définition violation_à_qualifier égal à
+    selon appréciation_versement_exigé_ou_accepté_en_violation sous forme
+    -- Présent contenu valeur : faux
+    -- Absent : vrai
+
+  # Article L263-1, A1, A2 : Dépôt librement disponible ou absence de violation : aucune peine par cet article. Dépôt inconnu sans absence de violation établie : peine inconnue. Violation à qualifier : peine à qualifier. Sinon deux ans et 9 000 euros, ou l'une des deux peines seulement.
+  définition peine égal à
+    si dépôt_exclu ou violation_absente alors AucunePeineParCetArticle
+    sinon si dépôt_absent alors PeineInconnueL263_1
+    # Article L263-1, A1, A2 : Dépôt librement disponible ou absence de violation : aucune peine par cet article. Dépôt inconnu sans absence de violation établie : peine inconnue. Violation à qualifier : peine à qualifier. Sinon deux ans et 9 000 euros, ou l'une des deux peines seulement.
+    sinon si violation_à_qualifier alors PeineÀQualifierL263_1
+    sinon PeinesEncourues contenu PeinesEncouruesL263_1 { -- emprisonnement_maximal: 2 an -- amende_maximale: 9 000 € -- une_seule_des_deux_peines_possible: vrai }
+```
+
+```catala
+#[test]
+déclaration champ d'application TestVersementIrrégulierL263_1ViolationÉtablie:
+  cas champ d'application VersementIrrégulierL263_1
+
+champ d'application TestVersementIrrégulierL263_1ViolationÉtablie:
+  # Cas d'essai synthétique (Article L263-1) : Versement exigé ou accepté en violation, pas un dépôt libre : deux ans et 9 000 euros, ou une seule peine.
+  définition cas.date_d_application égal à |2006-07-16|
+  définition cas.dépôt_sur_compte_ouvert_au_nom_du_déposant_et_librement_disponible égal à Présent contenu faux
+  définition cas.appréciation_versement_exigé_ou_accepté_en_violation égal à Présent contenu vrai
+  assertion (cas.peine = (PeinesEncourues contenu PeinesEncouruesL263_1 { -- emprisonnement_maximal: 2 an -- amende_maximale: 9 000 € -- une_seule_des_deux_peines_possible: vrai }))
+
+#[test]
+déclaration champ d'application TestVersementIrrégulierL263_1DépôtLibreExclu:
+  cas champ d'application VersementIrrégulierL263_1
+
+champ d'application TestVersementIrrégulierL263_1DépôtLibreExclu:
+  # Cas d'essai synthétique (Article L263-1) : Dépôt sur compte au nom du déposant librement disponible : pas un versement au sens de l'article.
+  définition cas.date_d_application égal à |2006-07-16|
+  définition cas.dépôt_sur_compte_ouvert_au_nom_du_déposant_et_librement_disponible égal à Présent contenu vrai
+  définition cas.appréciation_versement_exigé_ou_accepté_en_violation égal à Présent contenu vrai
+  assertion (cas.peine = (AucunePeineParCetArticle))
+
+#[test]
+déclaration champ d'application TestVersementIrrégulierL263_1DépôtLibreViolationInconnue:
+  cas champ d'application VersementIrrégulierL263_1
+
+champ d'application TestVersementIrrégulierL263_1DépôtLibreViolationInconnue:
+  # Cas d'essai synthétique (Article L263-1) : Exclusion établie, violation inconnue : aucune peine, l'exclusion décide.
+  définition cas.date_d_application égal à |2006-07-16|
+  définition cas.dépôt_sur_compte_ouvert_au_nom_du_déposant_et_librement_disponible égal à Présent contenu vrai
+  définition cas.appréciation_versement_exigé_ou_accepté_en_violation égal à Absent
+  assertion (cas.peine = (AucunePeineParCetArticle))
+
+#[test]
+déclaration champ d'application TestVersementIrrégulierL263_1PasDeViolation:
+  cas champ d'application VersementIrrégulierL263_1
+
+champ d'application TestVersementIrrégulierL263_1PasDeViolation:
+  # Cas d'essai synthétique (Article L263-1) : Appréciation fausse : aucune peine même si le dépôt n'est pas libre.
+  définition cas.date_d_application égal à |2006-07-16|
+  définition cas.dépôt_sur_compte_ouvert_au_nom_du_déposant_et_librement_disponible égal à Présent contenu faux
+  définition cas.appréciation_versement_exigé_ou_accepté_en_violation égal à Présent contenu faux
+  assertion (cas.peine = (AucunePeineParCetArticle))
+
+#[test]
+déclaration champ d'application TestVersementIrrégulierL263_1PasDeViolationDépôtInconnu:
+  cas champ d'application VersementIrrégulierL263_1
+
+champ d'application TestVersementIrrégulierL263_1PasDeViolationDépôtInconnu:
+  # Cas d'essai synthétique (Article L263-1) : Absence de violation établie, dépôt inconnu : aucune peine.
+  définition cas.date_d_application égal à |2006-07-16|
+  définition cas.dépôt_sur_compte_ouvert_au_nom_du_déposant_et_librement_disponible égal à Absent
+  définition cas.appréciation_versement_exigé_ou_accepté_en_violation égal à Présent contenu faux
+  assertion (cas.peine = (AucunePeineParCetArticle))
+
+#[test]
+déclaration champ d'application TestVersementIrrégulierL263_1DépôtInconnuViolationÉtablie:
+  cas champ d'application VersementIrrégulierL263_1
+
+champ d'application TestVersementIrrégulierL263_1DépôtInconnuViolationÉtablie:
+  # Cas d'essai synthétique (Article L263-1) : Violation établie mais nature du dépôt inconnue : peine inconnue, l'exclusion pourrait s'appliquer.
+  définition cas.date_d_application égal à |2006-07-16|
+  définition cas.dépôt_sur_compte_ouvert_au_nom_du_déposant_et_librement_disponible égal à Absent
+  définition cas.appréciation_versement_exigé_ou_accepté_en_violation égal à Présent contenu vrai
+  assertion (cas.peine = (PeineInconnueL263_1))
+
+#[test]
+déclaration champ d'application TestVersementIrrégulierL263_1ToutInconnu:
+  cas champ d'application VersementIrrégulierL263_1
+
+champ d'application TestVersementIrrégulierL263_1ToutInconnu:
+  # Cas d'essai synthétique (Article L263-1) : Dépôt et violation inconnus : peine inconnue.
+  définition cas.date_d_application égal à |2006-07-16|
+  définition cas.dépôt_sur_compte_ouvert_au_nom_du_déposant_et_librement_disponible égal à Absent
+  définition cas.appréciation_versement_exigé_ou_accepté_en_violation égal à Absent
+  assertion (cas.peine = (PeineInconnueL263_1))
+
+#[test]
+déclaration champ d'application TestVersementIrrégulierL263_1ViolationÀQualifier:
+  cas champ d'application VersementIrrégulierL263_1
+
+champ d'application TestVersementIrrégulierL263_1ViolationÀQualifier:
+  # Cas d'essai synthétique (Article L263-1) : Pas un dépôt libre, violation non appréciée : peine à qualifier.
+  définition cas.date_d_application égal à |2006-07-16|
+  définition cas.dépôt_sur_compte_ouvert_au_nom_du_déposant_et_librement_disponible égal à Présent contenu faux
+  définition cas.appréciation_versement_exigé_ou_accepté_en_violation égal à Absent
+  assertion (cas.peine = (PeineÀQualifierL263_1))
+
+```
+
+Les tests suivants viennent d'un second agent, qui n'avait que le texte et l'interface.
+
+```catala
+#[test]
+déclaration champ d'application TestVersementIrrégulierL263_1AveugleVersementIrrégulier:
+  cas champ d'application VersementIrrégulierL263_1
+
+champ d'application TestVersementIrrégulierL263_1AveugleVersementIrrégulier:
+  # Cas d'essai synthétique (Article L263-1) : Les peines prévues peuvent être prononcées ensemble ou isolément.
+  définition cas.date_d_application égal à |2006-07-16|
+  définition cas.dépôt_sur_compte_ouvert_au_nom_du_déposant_et_librement_disponible égal à Présent contenu faux
+  définition cas.appréciation_versement_exigé_ou_accepté_en_violation égal à Présent contenu vrai
+  assertion (cas.peine = (PeinesEncourues contenu PeinesEncouruesL263_1 { -- emprisonnement_maximal: 2 an -- amende_maximale: 9 000 € -- une_seule_des_deux_peines_possible: vrai }))
+
+#[test]
+déclaration champ d'application TestVersementIrrégulierL263_1AveugleDépôtLibreExclu:
+  cas champ d'application VersementIrrégulierL263_1
+
+champ d'application TestVersementIrrégulierL263_1AveugleDépôtLibreExclu:
+  # Cas d'essai synthétique (Article L263-1) : Le dépôt disponible sans restriction n'est pas un versement au sens de l'article.
+  définition cas.date_d_application égal à |2006-07-16|
+  définition cas.dépôt_sur_compte_ouvert_au_nom_du_déposant_et_librement_disponible égal à Présent contenu vrai
+  définition cas.appréciation_versement_exigé_ou_accepté_en_violation égal à Présent contenu vrai
+  assertion (cas.peine = (AucunePeineParCetArticle))
+
+#[test]
+déclaration champ d'application TestVersementIrrégulierL263_1AveugleAbsenceDeViolation:
+  cas champ d'application VersementIrrégulierL263_1
+
+champ d'application TestVersementIrrégulierL263_1AveugleAbsenceDeViolation:
+  # Cas d'essai synthétique (Article L263-1) : Sans versement exigé ou accepté en violation, la peine ne découle pas de cet article.
+  définition cas.date_d_application égal à |2006-07-16|
+  définition cas.dépôt_sur_compte_ouvert_au_nom_du_déposant_et_librement_disponible égal à Présent contenu faux
+  définition cas.appréciation_versement_exigé_ou_accepté_en_violation égal à Présent contenu faux
+  assertion (cas.peine = (AucunePeineParCetArticle))
+
+#[test]
+déclaration champ d'application TestVersementIrrégulierL263_1AveugleDépôtInconnu:
+  cas champ d'application VersementIrrégulierL263_1
+
+champ d'application TestVersementIrrégulierL263_1AveugleDépôtInconnu:
+  # Cas d'essai synthétique (Article L263-1) : L'exclusion peut changer l'issue.
+  définition cas.date_d_application égal à |2006-07-16|
+  définition cas.dépôt_sur_compte_ouvert_au_nom_du_déposant_et_librement_disponible égal à Absent
+  définition cas.appréciation_versement_exigé_ou_accepté_en_violation égal à Présent contenu vrai
+  assertion (cas.peine = (PeineInconnueL263_1))
+
+#[test]
+déclaration champ d'application TestVersementIrrégulierL263_1AveugleViolationInconnue:
+  cas champ d'application VersementIrrégulierL263_1
+
+champ d'application TestVersementIrrégulierL263_1AveugleViolationInconnue:
+  # Cas d'essai synthétique (Article L263-1) : La qualification de violation manque.
+  définition cas.date_d_application égal à |2006-07-16|
+  définition cas.dépôt_sur_compte_ouvert_au_nom_du_déposant_et_librement_disponible égal à Présent contenu faux
+  définition cas.appréciation_versement_exigé_ou_accepté_en_violation égal à Absent
+  assertion (cas.peine = (PeineÀQualifierL263_1))
+
+#[test]
+déclaration champ d'application TestVersementIrrégulierL263_1AveugleExclusionCertaine:
+  cas champ d'application VersementIrrégulierL263_1
+
+champ d'application TestVersementIrrégulierL263_1AveugleExclusionCertaine:
+  # Cas d'essai synthétique (Article L263-1) : L'exclusion établie suffit même si la violation est inconnue.
+  définition cas.date_d_application égal à |2006-07-16|
+  définition cas.dépôt_sur_compte_ouvert_au_nom_du_déposant_et_librement_disponible égal à Présent contenu vrai
+  définition cas.appréciation_versement_exigé_ou_accepté_en_violation égal à Absent
+  assertion (cas.peine = (AucunePeineParCetArticle))
+
+```

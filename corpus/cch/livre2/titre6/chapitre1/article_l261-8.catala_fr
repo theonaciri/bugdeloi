@@ -1,0 +1,525 @@
+#### Article L261-8|LEGIARTI000006824594
+
+Ainsi qu'il est dit à l'article 2380 du code civil : "Dans le cas de vente d'un immeuble à construire conclue à terme conformément à l'article 1601-2, le privilège du vendeur ou celui du prêteur de deniers prend rang à la date de l'acte de vente si l'inscription est prise avant l'expiration d'un délai de deux mois à compter de la constatation par acte authentique de l'achèvement de l'immeuble."
+
+Interface `RangDuPrivilègeVenteÀTermeL261_8@v1`. Version applicable à compter du 2006-07-16, sans date de fin connue.
+
+```catala
+déclaration énumération JourDÉchéanceL261_8:
+  -- InscriptionLeJourDÉchéanceDansLeDélai
+  -- InscriptionLeJourDÉchéanceHorsDélai
+
+déclaration énumération FinDeMoisL261_8:
+  -- DernierJourDuMoisL261_8
+  -- PremierJourDuMoisSuivantL261_8
+
+déclaration énumération RangDuPrivilègeL261_8:
+  -- RangÀLaDateDeLActe contenu date
+  -- RangNonAcquisParCetArticle
+  -- HorsChampL261_8
+  -- RangInconnu
+  -- RangÀQualifier
+
+déclaration champ d'application RangDuPrivilègeVenteÀTermeL261_8:
+  entrée date_d_application contenu date
+  entrée vente_à_terme_conforme_à_l_article_1601_2 contenu booléen
+  entrée privilège_du_vendeur_ou_du_prêteur_de_deniers contenu booléen
+  entrée date_de_l_acte_de_vente contenu date
+  entrée date_de_constatation_de_l_achèvement contenu optionnel de date
+  entrée date_de_l_inscription contenu optionnel de date
+  entrée appréciation_jour_d_échéance contenu optionnel de JourDÉchéanceL261_8
+  entrée appréciation_règle_de_fin_de_mois contenu optionnel de FinDeMoisL261_8
+  résultat rang_du_privilège contenu RangDuPrivilègeL261_8
+  interne code_dernier_jour contenu entier
+  interne code_premier_jour contenu entier
+  interne code_retenu contenu entier
+
+champ d'application RangDuPrivilègeVenteÀTermeL261_8:
+  # Article L261-8, LEGIARTI000006824594 : début de validité de la version.
+  assertion date_d_application >= |2006-07-16|
+
+  # Article L261-8, A2 : Issue codée (0 rang, 1 non acquis, 2 à qualifier) avec échéance ramenée au dernier jour du mois.
+  définition code_dernier_jour égal à
+    selon date_de_constatation_de_l_achèvement sous forme
+    -- Absent : 2
+    -- Présent contenu constatation : (selon date_de_l_inscription sous forme
+        # Article L261-8, A2 : Issue codée (0 rang, 1 non acquis, 2 à qualifier) avec échéance ramenée au dernier jour du mois.
+        -- Absent : 2
+        -- Présent contenu inscription : si inscription < Date.ajout_arrondi_inférieur de constatation, 2 mois alors 0
+            sinon si inscription > Date.ajout_arrondi_inférieur de constatation, 2 mois alors 1
+            sinon (selon appréciation_jour_d_échéance sous forme
+              # Article L261-8, A2 : Issue codée (0 rang, 1 non acquis, 2 à qualifier) avec échéance ramenée au dernier jour du mois.
+              -- Présent contenu lecture : si lecture = InscriptionLeJourDÉchéanceDansLeDélai alors 0 sinon 1
+              -- Absent : 2))
+
+  # Article L261-8, A2 : Issue codée avec échéance reportée au premier jour du mois suivant.
+  définition code_premier_jour égal à
+    selon date_de_constatation_de_l_achèvement sous forme
+    -- Absent : 2
+    -- Présent contenu constatation : (selon date_de_l_inscription sous forme
+        # Article L261-8, A2 : Issue codée avec échéance reportée au premier jour du mois suivant.
+        -- Absent : 2
+        -- Présent contenu inscription : si inscription < Date.ajout_arrondi_supérieur de constatation, 2 mois alors 0
+            sinon si inscription > Date.ajout_arrondi_supérieur de constatation, 2 mois alors 1
+            sinon (selon appréciation_jour_d_échéance sous forme
+              # Article L261-8, A2 : Issue codée avec échéance reportée au premier jour du mois suivant.
+              -- Présent contenu lecture : si lecture = InscriptionLeJourDÉchéanceDansLeDélai alors 0 sinon 1
+              -- Absent : 2))
+
+  # Article L261-8, A2 : Code retenu selon la règle de fin de mois reçue; sans lecture, seulement si les deux codes coïncident, sinon 2.
+  définition code_retenu égal à
+    selon appréciation_règle_de_fin_de_mois sous forme
+    -- Présent contenu regle : si regle = DernierJourDuMoisL261_8 alors code_dernier_jour sinon code_premier_jour
+    # Article L261-8, A2 : Code retenu selon la règle de fin de mois reçue; sans lecture, seulement si les deux codes coïncident, sinon 2.
+    -- Absent : si code_dernier_jour = code_premier_jour alors code_dernier_jour sinon 2
+
+  # Article L261-8, A1, A2 : Hors champ si vente non conforme ou autre privilège; inconnu si une date manque; sinon rang à la date de l'acte, non acquis, ou à qualifier selon le code.
+  définition rang_du_privilège égal à
+    si non vente_à_terme_conforme_à_l_article_1601_2 ou non privilège_du_vendeur_ou_du_prêteur_de_deniers alors HorsChampL261_8
+    sinon selon date_de_constatation_de_l_achèvement sous forme
+    -- Absent : RangInconnu
+    -- Présent contenu constatation : (selon date_de_l_inscription sous forme
+        -- Absent : RangInconnu
+        # Article L261-8, A1, A2 : Hors champ si vente non conforme ou autre privilège; inconnu si une date manque; sinon rang à la date de l'acte, non acquis, ou à qualifier selon le code.
+        -- Présent contenu inscription : si code_retenu = 0 alors RangÀLaDateDeLActe contenu date_de_l_acte_de_vente sinon si code_retenu = 1 alors RangNonAcquisParCetArticle sinon RangÀQualifier)
+```
+
+```catala
+#[test]
+déclaration champ d'application TestRangDuPrivilègeVenteÀTermeL261_8InscriptionAvantÉchéance:
+  cas champ d'application RangDuPrivilègeVenteÀTermeL261_8
+
+champ d'application TestRangDuPrivilègeVenteÀTermeL261_8InscriptionAvantÉchéance:
+  # Cas d'essai synthétique (Article L261-8) : C 10 mars, E 10 mai, I 9 mai: rang à l'acte dans toutes lectures
+  définition cas.date_d_application égal à |2006-07-16|
+  définition cas.vente_à_terme_conforme_à_l_article_1601_2 égal à vrai
+  définition cas.privilège_du_vendeur_ou_du_prêteur_de_deniers égal à vrai
+  définition cas.date_de_l_acte_de_vente égal à |2007-01-15|
+  définition cas.date_de_constatation_de_l_achèvement égal à Présent contenu |2007-03-10|
+  définition cas.date_de_l_inscription égal à Présent contenu |2007-05-09|
+  définition cas.appréciation_jour_d_échéance égal à Absent
+  définition cas.appréciation_règle_de_fin_de_mois égal à Absent
+  assertion (cas.rang_du_privilège = (RangÀLaDateDeLActe contenu |2007-01-15|))
+
+#[test]
+déclaration champ d'application TestRangDuPrivilègeVenteÀTermeL261_8InscriptionAprèsÉchéance:
+  cas champ d'application RangDuPrivilègeVenteÀTermeL261_8
+
+champ d'application TestRangDuPrivilègeVenteÀTermeL261_8InscriptionAprèsÉchéance:
+  # Cas d'essai synthétique (Article L261-8) : I 11 mai > E: rang non acquis par cet article
+  définition cas.date_d_application égal à |2006-07-16|
+  définition cas.vente_à_terme_conforme_à_l_article_1601_2 égal à vrai
+  définition cas.privilège_du_vendeur_ou_du_prêteur_de_deniers égal à vrai
+  définition cas.date_de_l_acte_de_vente égal à |2007-01-15|
+  définition cas.date_de_constatation_de_l_achèvement égal à Présent contenu |2007-03-10|
+  définition cas.date_de_l_inscription égal à Présent contenu |2007-05-11|
+  définition cas.appréciation_jour_d_échéance égal à Absent
+  définition cas.appréciation_règle_de_fin_de_mois égal à Absent
+  assertion (cas.rang_du_privilège = (RangNonAcquisParCetArticle))
+
+#[test]
+déclaration champ d'application TestRangDuPrivilègeVenteÀTermeL261_8JourÉchéanceDansDélai:
+  cas champ d'application RangDuPrivilègeVenteÀTermeL261_8
+
+champ d'application TestRangDuPrivilègeVenteÀTermeL261_8JourÉchéanceDansDélai:
+  # Cas d'essai synthétique (Article L261-8) : I=E avec appréciation dans le délai
+  définition cas.date_d_application égal à |2006-07-16|
+  définition cas.vente_à_terme_conforme_à_l_article_1601_2 égal à vrai
+  définition cas.privilège_du_vendeur_ou_du_prêteur_de_deniers égal à vrai
+  définition cas.date_de_l_acte_de_vente égal à |2007-01-15|
+  définition cas.date_de_constatation_de_l_achèvement égal à Présent contenu |2007-03-10|
+  définition cas.date_de_l_inscription égal à Présent contenu |2007-05-10|
+  définition cas.appréciation_jour_d_échéance égal à Présent contenu InscriptionLeJourDÉchéanceDansLeDélai
+  définition cas.appréciation_règle_de_fin_de_mois égal à Absent
+  assertion (cas.rang_du_privilège = (RangÀLaDateDeLActe contenu |2007-01-15|))
+
+#[test]
+déclaration champ d'application TestRangDuPrivilègeVenteÀTermeL261_8JourÉchéanceHorsDélai:
+  cas champ d'application RangDuPrivilègeVenteÀTermeL261_8
+
+champ d'application TestRangDuPrivilègeVenteÀTermeL261_8JourÉchéanceHorsDélai:
+  # Cas d'essai synthétique (Article L261-8) : I=E avec appréciation hors délai (avant l'expiration strict)
+  définition cas.date_d_application égal à |2006-07-16|
+  définition cas.vente_à_terme_conforme_à_l_article_1601_2 égal à vrai
+  définition cas.privilège_du_vendeur_ou_du_prêteur_de_deniers égal à vrai
+  définition cas.date_de_l_acte_de_vente égal à |2007-01-15|
+  définition cas.date_de_constatation_de_l_achèvement égal à Présent contenu |2007-03-10|
+  définition cas.date_de_l_inscription égal à Présent contenu |2007-05-10|
+  définition cas.appréciation_jour_d_échéance égal à Présent contenu InscriptionLeJourDÉchéanceHorsDélai
+  définition cas.appréciation_règle_de_fin_de_mois égal à Absent
+  assertion (cas.rang_du_privilège = (RangNonAcquisParCetArticle))
+
+#[test]
+déclaration champ d'application TestRangDuPrivilègeVenteÀTermeL261_8JourÉchéanceSansAppréciation:
+  cas champ d'application RangDuPrivilègeVenteÀTermeL261_8
+
+champ d'application TestRangDuPrivilègeVenteÀTermeL261_8JourÉchéanceSansAppréciation:
+  # Cas d'essai synthétique (Article L261-8) : I=E sans lecture: à qualifier
+  définition cas.date_d_application égal à |2006-07-16|
+  définition cas.vente_à_terme_conforme_à_l_article_1601_2 égal à vrai
+  définition cas.privilège_du_vendeur_ou_du_prêteur_de_deniers égal à vrai
+  définition cas.date_de_l_acte_de_vente égal à |2007-01-15|
+  définition cas.date_de_constatation_de_l_achèvement égal à Présent contenu |2007-03-10|
+  définition cas.date_de_l_inscription égal à Présent contenu |2007-05-10|
+  définition cas.appréciation_jour_d_échéance égal à Absent
+  définition cas.appréciation_règle_de_fin_de_mois égal à Absent
+  assertion (cas.rang_du_privilège = (RangÀQualifier))
+
+#[test]
+déclaration champ d'application TestRangDuPrivilègeVenteÀTermeL261_8VenteNonConforme:
+  cas champ d'application RangDuPrivilègeVenteÀTermeL261_8
+
+champ d'application TestRangDuPrivilègeVenteÀTermeL261_8VenteNonConforme:
+  # Cas d'essai synthétique (Article L261-8) : Hors champ même inscription rapide
+  définition cas.date_d_application égal à |2006-07-16|
+  définition cas.vente_à_terme_conforme_à_l_article_1601_2 égal à faux
+  définition cas.privilège_du_vendeur_ou_du_prêteur_de_deniers égal à vrai
+  définition cas.date_de_l_acte_de_vente égal à |2007-01-15|
+  définition cas.date_de_constatation_de_l_achèvement égal à Présent contenu |2007-03-10|
+  définition cas.date_de_l_inscription égal à Présent contenu |2007-03-11|
+  définition cas.appréciation_jour_d_échéance égal à Absent
+  définition cas.appréciation_règle_de_fin_de_mois égal à Absent
+  assertion (cas.rang_du_privilège = (HorsChampL261_8))
+
+#[test]
+déclaration champ d'application TestRangDuPrivilègeVenteÀTermeL261_8AutrePrivilège:
+  cas champ d'application RangDuPrivilègeVenteÀTermeL261_8
+
+champ d'application TestRangDuPrivilègeVenteÀTermeL261_8AutrePrivilège:
+  # Cas d'essai synthétique (Article L261-8) : Privilège ni vendeur ni prêteur: hors champ
+  définition cas.date_d_application égal à |2006-07-16|
+  définition cas.vente_à_terme_conforme_à_l_article_1601_2 égal à vrai
+  définition cas.privilège_du_vendeur_ou_du_prêteur_de_deniers égal à faux
+  définition cas.date_de_l_acte_de_vente égal à |2007-01-15|
+  définition cas.date_de_constatation_de_l_achèvement égal à Présent contenu |2007-03-10|
+  définition cas.date_de_l_inscription égal à Présent contenu |2007-03-11|
+  définition cas.appréciation_jour_d_échéance égal à Absent
+  définition cas.appréciation_règle_de_fin_de_mois égal à Absent
+  assertion (cas.rang_du_privilège = (HorsChampL261_8))
+
+#[test]
+déclaration champ d'application TestRangDuPrivilègeVenteÀTermeL261_8ConstatationAbsente:
+  cas champ d'application RangDuPrivilègeVenteÀTermeL261_8
+
+champ d'application TestRangDuPrivilègeVenteÀTermeL261_8ConstatationAbsente:
+  # Cas d'essai synthétique (Article L261-8) : C inconnue: rang inconnu
+  définition cas.date_d_application égal à |2006-07-16|
+  définition cas.vente_à_terme_conforme_à_l_article_1601_2 égal à vrai
+  définition cas.privilège_du_vendeur_ou_du_prêteur_de_deniers égal à vrai
+  définition cas.date_de_l_acte_de_vente égal à |2007-01-15|
+  définition cas.date_de_constatation_de_l_achèvement égal à Absent
+  définition cas.date_de_l_inscription égal à Présent contenu |2007-05-09|
+  définition cas.appréciation_jour_d_échéance égal à Absent
+  définition cas.appréciation_règle_de_fin_de_mois égal à Absent
+  assertion (cas.rang_du_privilège = (RangInconnu))
+
+#[test]
+déclaration champ d'application TestRangDuPrivilègeVenteÀTermeL261_8InscriptionAbsente:
+  cas champ d'application RangDuPrivilègeVenteÀTermeL261_8
+
+champ d'application TestRangDuPrivilègeVenteÀTermeL261_8InscriptionAbsente:
+  # Cas d'essai synthétique (Article L261-8) : I inconnue: rang inconnu
+  définition cas.date_d_application égal à |2006-07-16|
+  définition cas.vente_à_terme_conforme_à_l_article_1601_2 égal à vrai
+  définition cas.privilège_du_vendeur_ou_du_prêteur_de_deniers égal à vrai
+  définition cas.date_de_l_acte_de_vente égal à |2007-01-15|
+  définition cas.date_de_constatation_de_l_achèvement égal à Présent contenu |2007-03-10|
+  définition cas.date_de_l_inscription égal à Absent
+  définition cas.appréciation_jour_d_échéance égal à Absent
+  définition cas.appréciation_règle_de_fin_de_mois égal à Absent
+  assertion (cas.rang_du_privilège = (RangInconnu))
+
+#[test]
+déclaration champ d'application TestRangDuPrivilègeVenteÀTermeL261_8HorsChampDatesAbsentes:
+  cas champ d'application RangDuPrivilègeVenteÀTermeL261_8
+
+champ d'application TestRangDuPrivilègeVenteÀTermeL261_8HorsChampDatesAbsentes:
+  # Cas d'essai synthétique (Article L261-8) : Exclusion établie décide même sans dates
+  définition cas.date_d_application égal à |2006-07-16|
+  définition cas.vente_à_terme_conforme_à_l_article_1601_2 égal à faux
+  définition cas.privilège_du_vendeur_ou_du_prêteur_de_deniers égal à faux
+  définition cas.date_de_l_acte_de_vente égal à |2007-01-15|
+  définition cas.date_de_constatation_de_l_achèvement égal à Absent
+  définition cas.date_de_l_inscription égal à Absent
+  définition cas.appréciation_jour_d_échéance égal à Absent
+  définition cas.appréciation_règle_de_fin_de_mois égal à Absent
+  assertion (cas.rang_du_privilège = (HorsChampL261_8))
+
+#[test]
+déclaration champ d'application TestRangDuPrivilègeVenteÀTermeL261_8FinDeMoisDernierJour:
+  cas champ d'application RangDuPrivilègeVenteÀTermeL261_8
+
+champ d'application TestRangDuPrivilègeVenteÀTermeL261_8FinDeMoisDernierJour:
+  # Cas d'essai synthétique (Article L261-8) : C 31 déc 2007, E 29 fév 2008 lecture dernier jour, I 1er mars: après E, non acquis
+  définition cas.date_d_application égal à |2006-07-16|
+  définition cas.vente_à_terme_conforme_à_l_article_1601_2 égal à vrai
+  définition cas.privilège_du_vendeur_ou_du_prêteur_de_deniers égal à vrai
+  définition cas.date_de_l_acte_de_vente égal à |2007-01-15|
+  définition cas.date_de_constatation_de_l_achèvement égal à Présent contenu |2007-12-31|
+  définition cas.date_de_l_inscription égal à Présent contenu |2008-03-01|
+  définition cas.appréciation_jour_d_échéance égal à Présent contenu InscriptionLeJourDÉchéanceDansLeDélai
+  définition cas.appréciation_règle_de_fin_de_mois égal à Présent contenu DernierJourDuMoisL261_8
+  assertion (cas.rang_du_privilège = (RangNonAcquisParCetArticle))
+
+#[test]
+déclaration champ d'application TestRangDuPrivilègeVenteÀTermeL261_8FinDeMoisPremierJourSuivant:
+  cas champ d'application RangDuPrivilègeVenteÀTermeL261_8
+
+champ d'application TestRangDuPrivilègeVenteÀTermeL261_8FinDeMoisPremierJourSuivant:
+  # Cas d'essai synthétique (Article L261-8) : Même cas, E 1er mars, I=E dans le délai: rang
+  définition cas.date_d_application égal à |2006-07-16|
+  définition cas.vente_à_terme_conforme_à_l_article_1601_2 égal à vrai
+  définition cas.privilège_du_vendeur_ou_du_prêteur_de_deniers égal à vrai
+  définition cas.date_de_l_acte_de_vente égal à |2007-01-15|
+  définition cas.date_de_constatation_de_l_achèvement égal à Présent contenu |2007-12-31|
+  définition cas.date_de_l_inscription égal à Présent contenu |2008-03-01|
+  définition cas.appréciation_jour_d_échéance égal à Présent contenu InscriptionLeJourDÉchéanceDansLeDélai
+  définition cas.appréciation_règle_de_fin_de_mois égal à Présent contenu PremierJourDuMoisSuivantL261_8
+  assertion (cas.rang_du_privilège = (RangÀLaDateDeLActe contenu |2007-01-15|))
+
+#[test]
+déclaration champ d'application TestRangDuPrivilègeVenteÀTermeL261_8FinDeMoisSansLectureInscription1erMars:
+  cas champ d'application RangDuPrivilègeVenteÀTermeL261_8
+
+champ d'application TestRangDuPrivilègeVenteÀTermeL261_8FinDeMoisSansLectureInscription1erMars:
+  # Cas d'essai synthétique (Article L261-8) : Non acquis ou jour d'échéance selon lecture: à qualifier
+  définition cas.date_d_application égal à |2006-07-16|
+  définition cas.vente_à_terme_conforme_à_l_article_1601_2 égal à vrai
+  définition cas.privilège_du_vendeur_ou_du_prêteur_de_deniers égal à vrai
+  définition cas.date_de_l_acte_de_vente égal à |2007-01-15|
+  définition cas.date_de_constatation_de_l_achèvement égal à Présent contenu |2007-12-31|
+  définition cas.date_de_l_inscription égal à Présent contenu |2008-03-01|
+  définition cas.appréciation_jour_d_échéance égal à Présent contenu InscriptionLeJourDÉchéanceDansLeDélai
+  définition cas.appréciation_règle_de_fin_de_mois égal à Absent
+  assertion (cas.rang_du_privilège = (RangÀQualifier))
+
+#[test]
+déclaration champ d'application TestRangDuPrivilègeVenteÀTermeL261_8FinDeMoisSansLectureInscription28Fév:
+  cas champ d'application RangDuPrivilègeVenteÀTermeL261_8
+
+champ d'application TestRangDuPrivilègeVenteÀTermeL261_8FinDeMoisSansLectureInscription28Fév:
+  # Cas d'essai synthétique (Article L261-8) : Avant les deux E possibles (29 fév et 1er mars): rang certain
+  définition cas.date_d_application égal à |2006-07-16|
+  définition cas.vente_à_terme_conforme_à_l_article_1601_2 égal à vrai
+  définition cas.privilège_du_vendeur_ou_du_prêteur_de_deniers égal à vrai
+  définition cas.date_de_l_acte_de_vente égal à |2007-01-15|
+  définition cas.date_de_constatation_de_l_achèvement égal à Présent contenu |2007-12-31|
+  définition cas.date_de_l_inscription égal à Présent contenu |2008-02-28|
+  définition cas.appréciation_jour_d_échéance égal à Absent
+  définition cas.appréciation_règle_de_fin_de_mois égal à Absent
+  assertion (cas.rang_du_privilège = (RangÀLaDateDeLActe contenu |2007-01-15|))
+
+#[test]
+déclaration champ d'application TestRangDuPrivilègeVenteÀTermeL261_8FinDeMoisSansLectureInscription2Mars:
+  cas champ d'application RangDuPrivilègeVenteÀTermeL261_8
+
+champ d'application TestRangDuPrivilègeVenteÀTermeL261_8FinDeMoisSansLectureInscription2Mars:
+  # Cas d'essai synthétique (Article L261-8) : Après les deux E: non acquis certain
+  définition cas.date_d_application égal à |2006-07-16|
+  définition cas.vente_à_terme_conforme_à_l_article_1601_2 égal à vrai
+  définition cas.privilège_du_vendeur_ou_du_prêteur_de_deniers égal à vrai
+  définition cas.date_de_l_acte_de_vente égal à |2007-01-15|
+  définition cas.date_de_constatation_de_l_achèvement égal à Présent contenu |2007-12-31|
+  définition cas.date_de_l_inscription égal à Présent contenu |2008-03-02|
+  définition cas.appréciation_jour_d_échéance égal à Absent
+  définition cas.appréciation_règle_de_fin_de_mois égal à Absent
+  assertion (cas.rang_du_privilège = (RangNonAcquisParCetArticle))
+
+#[test]
+déclaration champ d'application TestRangDuPrivilègeVenteÀTermeL261_8Inscription29FévJourDansDélaiSansLectureFin:
+  cas champ d'application RangDuPrivilègeVenteÀTermeL261_8
+
+champ d'application TestRangDuPrivilègeVenteÀTermeL261_8Inscription29FévJourDansDélaiSansLectureFin:
+  # Cas d'essai synthétique (Article L261-8) : I=E_inf dans le délai et I < E_sup: rang dans les deux lectures
+  définition cas.date_d_application égal à |2006-07-16|
+  définition cas.vente_à_terme_conforme_à_l_article_1601_2 égal à vrai
+  définition cas.privilège_du_vendeur_ou_du_prêteur_de_deniers égal à vrai
+  définition cas.date_de_l_acte_de_vente égal à |2007-01-15|
+  définition cas.date_de_constatation_de_l_achèvement égal à Présent contenu |2007-12-31|
+  définition cas.date_de_l_inscription égal à Présent contenu |2008-02-29|
+  définition cas.appréciation_jour_d_échéance égal à Présent contenu InscriptionLeJourDÉchéanceDansLeDélai
+  définition cas.appréciation_règle_de_fin_de_mois égal à Absent
+  assertion (cas.rang_du_privilège = (RangÀLaDateDeLActe contenu |2007-01-15|))
+
+#[test]
+déclaration champ d'application TestRangDuPrivilègeVenteÀTermeL261_8Inscription29FévJourHorsDélaiSansLectureFin:
+  cas champ d'application RangDuPrivilègeVenteÀTermeL261_8
+
+champ d'application TestRangDuPrivilègeVenteÀTermeL261_8Inscription29FévJourHorsDélaiSansLectureFin:
+  # Cas d'essai synthétique (Article L261-8) : I=E_inf hors délai mais I < E_sup: lectures divergentes, à qualifier
+  définition cas.date_d_application égal à |2006-07-16|
+  définition cas.vente_à_terme_conforme_à_l_article_1601_2 égal à vrai
+  définition cas.privilège_du_vendeur_ou_du_prêteur_de_deniers égal à vrai
+  définition cas.date_de_l_acte_de_vente égal à |2007-01-15|
+  définition cas.date_de_constatation_de_l_achèvement égal à Présent contenu |2007-12-31|
+  définition cas.date_de_l_inscription égal à Présent contenu |2008-02-29|
+  définition cas.appréciation_jour_d_échéance égal à Présent contenu InscriptionLeJourDÉchéanceHorsDélai
+  définition cas.appréciation_règle_de_fin_de_mois égal à Absent
+  assertion (cas.rang_du_privilège = (RangÀQualifier))
+
+```
+
+Les tests suivants viennent d'un second agent, qui n'avait que le texte et l'interface.
+
+```catala
+#[test]
+déclaration champ d'application TestRangDuPrivilègeVenteÀTermeL261_8AveugleAvantÉchéance:
+  cas champ d'application RangDuPrivilègeVenteÀTermeL261_8
+
+champ d'application TestRangDuPrivilègeVenteÀTermeL261_8AveugleAvantÉchéance:
+  # Cas d'essai synthétique (Article L261-8) : L'inscription le 9 mai précède l'expiration du délai de deux mois suivant la constatation du 10 mars (A2).
+  définition cas.date_d_application égal à |2006-07-16|
+  définition cas.vente_à_terme_conforme_à_l_article_1601_2 égal à vrai
+  définition cas.privilège_du_vendeur_ou_du_prêteur_de_deniers égal à vrai
+  définition cas.date_de_l_acte_de_vente égal à |2007-01-15|
+  définition cas.date_de_constatation_de_l_achèvement égal à Présent contenu |2007-03-10|
+  définition cas.date_de_l_inscription égal à Présent contenu |2007-05-09|
+  définition cas.appréciation_jour_d_échéance égal à Absent
+  définition cas.appréciation_règle_de_fin_de_mois égal à Absent
+  assertion (cas.rang_du_privilège = (RangÀLaDateDeLActe contenu |2007-01-15|))
+
+#[test]
+déclaration champ d'application TestRangDuPrivilègeVenteÀTermeL261_8AveugleÉchéanceLectureInclusive:
+  cas champ d'application RangDuPrivilègeVenteÀTermeL261_8
+
+champ d'application TestRangDuPrivilègeVenteÀTermeL261_8AveugleÉchéanceLectureInclusive:
+  # Cas d'essai synthétique (Article L261-8) : Le jour de l'échéance, dans la lecture qui inclut ce jour, le privilège prend rang à la date de l'acte (A2).
+  définition cas.date_d_application égal à |2006-07-16|
+  définition cas.vente_à_terme_conforme_à_l_article_1601_2 égal à vrai
+  définition cas.privilège_du_vendeur_ou_du_prêteur_de_deniers égal à vrai
+  définition cas.date_de_l_acte_de_vente égal à |2007-01-15|
+  définition cas.date_de_constatation_de_l_achèvement égal à Présent contenu |2007-03-10|
+  définition cas.date_de_l_inscription égal à Présent contenu |2007-05-10|
+  définition cas.appréciation_jour_d_échéance égal à Présent contenu InscriptionLeJourDÉchéanceDansLeDélai
+  définition cas.appréciation_règle_de_fin_de_mois égal à Absent
+  assertion (cas.rang_du_privilège = (RangÀLaDateDeLActe contenu |2007-01-15|))
+
+#[test]
+déclaration champ d'application TestRangDuPrivilègeVenteÀTermeL261_8AveugleÉchéanceLectureExclusive:
+  cas champ d'application RangDuPrivilègeVenteÀTermeL261_8
+
+champ d'application TestRangDuPrivilègeVenteÀTermeL261_8AveugleÉchéanceLectureExclusive:
+  # Cas d'essai synthétique (Article L261-8) : Le jour de l'échéance, dans la lecture qui exclut ce jour, le rang à la date de l'acte n'est pas acquis par ce texte (A2).
+  définition cas.date_d_application égal à |2006-07-16|
+  définition cas.vente_à_terme_conforme_à_l_article_1601_2 égal à vrai
+  définition cas.privilège_du_vendeur_ou_du_prêteur_de_deniers égal à vrai
+  définition cas.date_de_l_acte_de_vente égal à |2007-01-15|
+  définition cas.date_de_constatation_de_l_achèvement égal à Présent contenu |2007-03-10|
+  définition cas.date_de_l_inscription égal à Présent contenu |2007-05-10|
+  définition cas.appréciation_jour_d_échéance égal à Présent contenu InscriptionLeJourDÉchéanceHorsDélai
+  définition cas.appréciation_règle_de_fin_de_mois égal à Absent
+  assertion (cas.rang_du_privilège = (RangNonAcquisParCetArticle))
+
+#[test]
+déclaration champ d'application TestRangDuPrivilègeVenteÀTermeL261_8AveugleÉchéanceNonQualifiée:
+  cas champ d'application RangDuPrivilègeVenteÀTermeL261_8
+
+champ d'application TestRangDuPrivilègeVenteÀTermeL261_8AveugleÉchéanceNonQualifiée:
+  # Cas d'essai synthétique (Article L261-8) : Le résultat dépend de la lecture du jour d'échéance (A2).
+  définition cas.date_d_application égal à |2006-07-16|
+  définition cas.vente_à_terme_conforme_à_l_article_1601_2 égal à vrai
+  définition cas.privilège_du_vendeur_ou_du_prêteur_de_deniers égal à vrai
+  définition cas.date_de_l_acte_de_vente égal à |2007-01-15|
+  définition cas.date_de_constatation_de_l_achèvement égal à Présent contenu |2007-03-10|
+  définition cas.date_de_l_inscription égal à Présent contenu |2007-05-10|
+  définition cas.appréciation_jour_d_échéance égal à Absent
+  définition cas.appréciation_règle_de_fin_de_mois égal à Absent
+  assertion (cas.rang_du_privilège = (RangÀQualifier))
+
+#[test]
+déclaration champ d'application TestRangDuPrivilègeVenteÀTermeL261_8AveugleAprèsÉchéance:
+  cas champ d'application RangDuPrivilègeVenteÀTermeL261_8
+
+champ d'application TestRangDuPrivilègeVenteÀTermeL261_8AveugleAprèsÉchéance:
+  # Cas d'essai synthétique (Article L261-8) : L'inscription le 11 mai est postérieure au délai de deux mois ; le texte ne fixe pas ici un autre rang (A2).
+  définition cas.date_d_application égal à |2006-07-16|
+  définition cas.vente_à_terme_conforme_à_l_article_1601_2 égal à vrai
+  définition cas.privilège_du_vendeur_ou_du_prêteur_de_deniers égal à vrai
+  définition cas.date_de_l_acte_de_vente égal à |2007-01-15|
+  définition cas.date_de_constatation_de_l_achèvement égal à Présent contenu |2007-03-10|
+  définition cas.date_de_l_inscription égal à Présent contenu |2007-05-11|
+  définition cas.appréciation_jour_d_échéance égal à Absent
+  définition cas.appréciation_règle_de_fin_de_mois égal à Absent
+  assertion (cas.rang_du_privilège = (RangNonAcquisParCetArticle))
+
+#[test]
+déclaration champ d'application TestRangDuPrivilègeVenteÀTermeL261_8AveugleInscriptionInconnue:
+  cas champ d'application RangDuPrivilègeVenteÀTermeL261_8
+
+champ d'application TestRangDuPrivilègeVenteÀTermeL261_8AveugleInscriptionInconnue:
+  # Cas d'essai synthétique (Article L261-8) : La date d'inscription est nécessaire à la comparaison avec le délai (A2).
+  définition cas.date_d_application égal à |2006-07-16|
+  définition cas.vente_à_terme_conforme_à_l_article_1601_2 égal à vrai
+  définition cas.privilège_du_vendeur_ou_du_prêteur_de_deniers égal à vrai
+  définition cas.date_de_l_acte_de_vente égal à |2007-01-15|
+  définition cas.date_de_constatation_de_l_achèvement égal à Présent contenu |2007-03-10|
+  définition cas.date_de_l_inscription égal à Absent
+  définition cas.appréciation_jour_d_échéance égal à Absent
+  définition cas.appréciation_règle_de_fin_de_mois égal à Absent
+  assertion (cas.rang_du_privilège = (RangInconnu))
+
+#[test]
+déclaration champ d'application TestRangDuPrivilègeVenteÀTermeL261_8AveugleVenteHorsChamp:
+  cas champ d'application RangDuPrivilègeVenteÀTermeL261_8
+
+champ d'application TestRangDuPrivilègeVenteÀTermeL261_8AveugleVenteHorsChamp:
+  # Cas d'essai synthétique (Article L261-8) : Le texte vise la vente à terme conforme à l'article 1601-2 (A2).
+  définition cas.date_d_application égal à |2006-07-16|
+  définition cas.vente_à_terme_conforme_à_l_article_1601_2 égal à faux
+  définition cas.privilège_du_vendeur_ou_du_prêteur_de_deniers égal à vrai
+  définition cas.date_de_l_acte_de_vente égal à |2007-01-15|
+  définition cas.date_de_constatation_de_l_achèvement égal à Présent contenu |2007-03-10|
+  définition cas.date_de_l_inscription égal à Présent contenu |2007-05-09|
+  définition cas.appréciation_jour_d_échéance égal à Absent
+  définition cas.appréciation_règle_de_fin_de_mois égal à Absent
+  assertion (cas.rang_du_privilège = (HorsChampL261_8))
+
+#[test]
+déclaration champ d'application TestRangDuPrivilègeVenteÀTermeL261_8AveugleAvantConstatation:
+  cas champ d'application RangDuPrivilègeVenteÀTermeL261_8
+
+champ d'application TestRangDuPrivilègeVenteÀTermeL261_8AveugleAvantConstatation:
+  # Cas d'essai synthétique (Article L261-8) : Une inscription antérieure à la constatation reste avant l'expiration des deux mois courant de celle-ci (A2).
+  définition cas.date_d_application égal à |2006-07-16|
+  définition cas.vente_à_terme_conforme_à_l_article_1601_2 égal à vrai
+  définition cas.privilège_du_vendeur_ou_du_prêteur_de_deniers égal à vrai
+  définition cas.date_de_l_acte_de_vente égal à |2007-01-15|
+  définition cas.date_de_constatation_de_l_achèvement égal à Présent contenu |2007-03-10|
+  définition cas.date_de_l_inscription égal à Présent contenu |2007-03-09|
+  définition cas.appréciation_jour_d_échéance égal à Absent
+  définition cas.appréciation_règle_de_fin_de_mois égal à Absent
+  assertion (cas.rang_du_privilège = (RangÀLaDateDeLActe contenu |2007-01-15|))
+
+#[test]
+déclaration champ d'application TestRangDuPrivilègeVenteÀTermeL261_8AveugleJourDeConstatation:
+  cas champ d'application RangDuPrivilègeVenteÀTermeL261_8
+
+champ d'application TestRangDuPrivilègeVenteÀTermeL261_8AveugleJourDeConstatation:
+  # Cas d'essai synthétique (Article L261-8) : Une inscription le jour de la constatation intervient avant l'expiration du délai de deux mois (A2).
+  définition cas.date_d_application égal à |2006-07-16|
+  définition cas.vente_à_terme_conforme_à_l_article_1601_2 égal à vrai
+  définition cas.privilège_du_vendeur_ou_du_prêteur_de_deniers égal à vrai
+  définition cas.date_de_l_acte_de_vente égal à |2007-01-15|
+  définition cas.date_de_constatation_de_l_achèvement égal à Présent contenu |2007-03-10|
+  définition cas.date_de_l_inscription égal à Présent contenu |2007-03-10|
+  définition cas.appréciation_jour_d_échéance égal à Absent
+  définition cas.appréciation_règle_de_fin_de_mois égal à Absent
+  assertion (cas.rang_du_privilège = (RangÀLaDateDeLActe contenu |2007-01-15|))
+
+#[test]
+déclaration champ d'application TestRangDuPrivilègeVenteÀTermeL261_8AveugleLendemainConstatation:
+  cas champ d'application RangDuPrivilègeVenteÀTermeL261_8
+
+champ d'application TestRangDuPrivilègeVenteÀTermeL261_8AveugleLendemainConstatation:
+  # Cas d'essai synthétique (Article L261-8) : Une inscription le lendemain de la constatation intervient avant l'expiration du délai de deux mois (A2).
+  définition cas.date_d_application égal à |2006-07-16|
+  définition cas.vente_à_terme_conforme_à_l_article_1601_2 égal à vrai
+  définition cas.privilège_du_vendeur_ou_du_prêteur_de_deniers égal à vrai
+  définition cas.date_de_l_acte_de_vente égal à |2007-01-15|
+  définition cas.date_de_constatation_de_l_achèvement égal à Présent contenu |2007-03-10|
+  définition cas.date_de_l_inscription égal à Présent contenu |2007-03-11|
+  définition cas.appréciation_jour_d_échéance égal à Absent
+  définition cas.appréciation_règle_de_fin_de_mois égal à Absent
+  assertion (cas.rang_du_privilège = (RangÀLaDateDeLActe contenu |2007-01-15|))
+
+```
