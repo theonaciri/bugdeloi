@@ -1,0 +1,362 @@
+#### Article Annexe II : Tableau n° 80|LEGIARTI000006746401
+
+KERATOCONJONCTIVITES VIRALES Date de création : 23 juin 1985. DÉSIGNATION DES MALADIES DÉLAI de prise en charge LISTE LIMITATIVE DES TRAVAUX SUSCEPTIBLES de provoquer ces maladies A. - Kératite nummulaire sous-épithéliale. 21 jours Tous travaux effectués par le personnel de soins et assimilé, de laboratoire, de service et d'entretien mettant au contact direct ou indirect de malades porteurs de ces affections. B. - Kératite superficielle ulcéreuse avec conjonctivite associée. 21 jours C. - Conjonctivite hémorragique. 21 jours D. - Conjonctivite œdémateuse avec chémosis. 21 jours E. - Conjonctivite folliculaire avec ou sans participation cornéenne. 21 jours
+
+Interface `MaladieProfessionnelleTableau80@v1`. Version applicable à compter du 1985-12-21, sans date de fin connue.
+
+```catala
+déclaration énumération MaladieProfessionnelleTableau80Affection:
+  -- KératiteNummulaireSousÉpithéliale
+  -- KératiteSuperficielleUlcéreuseAvecConjonctivite
+  -- ConjonctiviteHémorragique
+  -- ConjonctiviteŒdémateuseAvecChémosis
+  -- ConjonctiviteFolliculaireAvecOuSansParticipationCornéenne
+
+déclaration énumération MaladieProfessionnelleTableau80RésultatDuDélai:
+  -- Respecté
+  -- Expiré
+  -- ÀQualifier
+  -- Inconnu
+  -- SansObjet
+
+déclaration champ d'application MaladieProfessionnelleTableau80:
+  entrée date_d_application contenu date
+  entrée affection_constatée contenu MaladieProfessionnelleTableau80Affection
+  entrée date_de_première_constatation_médicale contenu date
+  entrée exposition_encore_en_cours contenu booléen
+  entrée fin_d_exposition contenu optionnel de date
+  entrée appréciation_exposition_à_l_agent contenu booléen
+  résultat délai_de_prise_en_charge contenu durée
+  résultat délai_respecté contenu MaladieProfessionnelleTableau80RésultatDuDélai
+  interne écart_jours contenu optionnel de entier
+
+champ d'application MaladieProfessionnelleTableau80:
+  # Article Annexe II : Tableau n° 80, LEGIARTI000006746401 : début de validité de la version.
+  assertion date_d_application >= |1985-12-21|
+
+  # Article Annexe II : Tableau n° 80, A7, A10, A12, A14, A16 : sans effet : affection_constatée car les cinq affections A à E portent le même délai de 21 jours ; le délai de prise en charge est de 21 jours.
+  définition délai_de_prise_en_charge égal à 21 jour
+
+  # Article Annexe II : Tableau n° 80, A7 : Écart en jours entre la fin d'exposition et la première constatation médicale, Absent si la fin n'est pas reçue.
+  définition écart_jours égal à
+    selon fin_d_exposition sous forme
+    -- Présent contenu fin : Présent contenu (entier de ((date_de_première_constatation_médicale - fin) / 1 jour))
+    -- Absent : Absent
+
+  # Article Annexe II : Tableau n° 80, A3, A4, A5 : sans effet : date_d_application car la version applicable est reçue ; sans exposition aux travaux limitatifs le délai est sans objet, exposition en cours à qualifier, fin inconnue inconnue, écart de 21 jours à qualifier car le décompte n'est pas tranché, …
+  définition délai_respecté égal à
+    si non appréciation_exposition_à_l_agent alors MaladieProfessionnelleTableau80RésultatDuDélai.SansObjet
+    sinon si exposition_encore_en_cours alors MaladieProfessionnelleTableau80RésultatDuDélai.ÀQualifier
+    sinon (selon écart_jours sous forme
+      # Article Annexe II : Tableau n° 80, A3, A4, A5 : sans effet : date_d_application car la version applicable est reçue ; sans exposition aux travaux limitatifs le délai est sans objet, exposition en cours à qualifier, fin inconnue inconnue, écart de 21 jours à qualifier car le décompte n'est pas tranché, …
+      -- Absent : MaladieProfessionnelleTableau80RésultatDuDélai.Inconnu
+      -- Présent contenu j : (si j <= 20 alors MaladieProfessionnelleTableau80RésultatDuDélai.Respecté sinon si j = 21 alors MaladieProfessionnelleTableau80RésultatDuDélai.ÀQualifier sinon MaladieProfessionnelleTableau80RésultatDuDélai.Expiré))
+```
+
+```catala
+#[test]
+déclaration champ d'application TestMaladieProfessionnelleTableau80VingtièmeJour:
+  cas champ d'application MaladieProfessionnelleTableau80
+
+champ d'application TestMaladieProfessionnelleTableau80VingtièmeJour:
+  # Cas d'essai synthétique (Article Annexe II : Tableau n° 80) : Fin le 1er janvier, constatation le 21 : écart 20, respecté dans les deux décomptes.
+  définition cas.date_d_application égal à |1985-12-21|
+  définition cas.affection_constatée égal à MaladieProfessionnelleTableau80Affection.KératiteNummulaireSousÉpithéliale
+  définition cas.date_de_première_constatation_médicale égal à |2026-01-21|
+  définition cas.exposition_encore_en_cours égal à faux
+  définition cas.fin_d_exposition égal à Présent contenu |2026-01-01|
+  définition cas.appréciation_exposition_à_l_agent égal à vrai
+  assertion (cas.délai_respecté = (MaladieProfessionnelleTableau80RésultatDuDélai.Respecté))
+  assertion (cas.délai_de_prise_en_charge = (21 jour))
+
+#[test]
+déclaration champ d'application TestMaladieProfessionnelleTableau80VingtEtUnièmeJour:
+  cas champ d'application MaladieProfessionnelleTableau80
+
+champ d'application TestMaladieProfessionnelleTableau80VingtEtUnièmeJour:
+  # Cas d'essai synthétique (Article Annexe II : Tableau n° 80) : Écart 21 : respecté si le décompte part du lendemain, expiré si le jour de fin compte ; à qualifier.
+  définition cas.date_d_application égal à |1985-12-21|
+  définition cas.affection_constatée égal à MaladieProfessionnelleTableau80Affection.KératiteNummulaireSousÉpithéliale
+  définition cas.date_de_première_constatation_médicale égal à |2026-01-22|
+  définition cas.exposition_encore_en_cours égal à faux
+  définition cas.fin_d_exposition égal à Présent contenu |2026-01-01|
+  définition cas.appréciation_exposition_à_l_agent égal à vrai
+  assertion (cas.délai_respecté = (MaladieProfessionnelleTableau80RésultatDuDélai.ÀQualifier))
+  assertion (cas.délai_de_prise_en_charge = (21 jour))
+
+#[test]
+déclaration champ d'application TestMaladieProfessionnelleTableau80VingtDeuxièmeJour:
+  cas champ d'application MaladieProfessionnelleTableau80
+
+champ d'application TestMaladieProfessionnelleTableau80VingtDeuxièmeJour:
+  # Cas d'essai synthétique (Article Annexe II : Tableau n° 80) : Écart 22 : expiré dans les deux décomptes.
+  définition cas.date_d_application égal à |1985-12-21|
+  définition cas.affection_constatée égal à MaladieProfessionnelleTableau80Affection.KératiteNummulaireSousÉpithéliale
+  définition cas.date_de_première_constatation_médicale égal à |2026-01-23|
+  définition cas.exposition_encore_en_cours égal à faux
+  définition cas.fin_d_exposition égal à Présent contenu |2026-01-01|
+  définition cas.appréciation_exposition_à_l_agent égal à vrai
+  assertion (cas.délai_respecté = (MaladieProfessionnelleTableau80RésultatDuDélai.Expiré))
+  assertion (cas.délai_de_prise_en_charge = (21 jour))
+
+#[test]
+déclaration champ d'application TestMaladieProfessionnelleTableau80ConstatationLeJourDeFin:
+  cas champ d'application MaladieProfessionnelleTableau80
+
+champ d'application TestMaladieProfessionnelleTableau80ConstatationLeJourDeFin:
+  # Cas d'essai synthétique (Article Annexe II : Tableau n° 80) : Écart 0 : respecté.
+  définition cas.date_d_application égal à |1985-12-21|
+  définition cas.affection_constatée égal à MaladieProfessionnelleTableau80Affection.KératiteNummulaireSousÉpithéliale
+  définition cas.date_de_première_constatation_médicale égal à |2026-01-01|
+  définition cas.exposition_encore_en_cours égal à faux
+  définition cas.fin_d_exposition égal à Présent contenu |2026-01-01|
+  définition cas.appréciation_exposition_à_l_agent égal à vrai
+  assertion (cas.délai_respecté = (MaladieProfessionnelleTableau80RésultatDuDélai.Respecté))
+  assertion (cas.délai_de_prise_en_charge = (21 jour))
+
+#[test]
+déclaration champ d'application TestMaladieProfessionnelleTableau80ConstatationAvantLaFin:
+  cas champ d'application MaladieProfessionnelleTableau80
+
+champ d'application TestMaladieProfessionnelleTableau80ConstatationAvantLaFin:
+  # Cas d'essai synthétique (Article Annexe II : Tableau n° 80) : Constatation pendant l'exposition : respecté.
+  définition cas.date_d_application égal à |1985-12-21|
+  définition cas.affection_constatée égal à MaladieProfessionnelleTableau80Affection.KératiteNummulaireSousÉpithéliale
+  définition cas.date_de_première_constatation_médicale égal à |2025-12-15|
+  définition cas.exposition_encore_en_cours égal à faux
+  définition cas.fin_d_exposition égal à Présent contenu |2026-01-01|
+  définition cas.appréciation_exposition_à_l_agent égal à vrai
+  assertion (cas.délai_respecté = (MaladieProfessionnelleTableau80RésultatDuDélai.Respecté))
+  assertion (cas.délai_de_prise_en_charge = (21 jour))
+
+#[test]
+déclaration champ d'application TestMaladieProfessionnelleTableau80LongtempsAprès:
+  cas champ d'application MaladieProfessionnelleTableau80
+
+champ d'application TestMaladieProfessionnelleTableau80LongtempsAprès:
+  # Cas d'essai synthétique (Article Annexe II : Tableau n° 80) : Écart de plus d'un an : expiré.
+  définition cas.date_d_application égal à |1985-12-21|
+  définition cas.affection_constatée égal à MaladieProfessionnelleTableau80Affection.KératiteNummulaireSousÉpithéliale
+  définition cas.date_de_première_constatation_médicale égal à |2027-02-01|
+  définition cas.exposition_encore_en_cours égal à faux
+  définition cas.fin_d_exposition égal à Présent contenu |2026-01-01|
+  définition cas.appréciation_exposition_à_l_agent égal à vrai
+  assertion (cas.délai_respecté = (MaladieProfessionnelleTableau80RésultatDuDélai.Expiré))
+  assertion (cas.délai_de_prise_en_charge = (21 jour))
+
+#[test]
+déclaration champ d'application TestMaladieProfessionnelleTableau80ExpositionEnCours:
+  cas champ d'application MaladieProfessionnelleTableau80
+
+champ d'application TestMaladieProfessionnelleTableau80ExpositionEnCours:
+  # Cas d'essai synthétique (Article Annexe II : Tableau n° 80) : Exposition non cessée : le texte ne dit pas si le délai court, à qualifier.
+  définition cas.date_d_application égal à |1985-12-21|
+  définition cas.affection_constatée égal à MaladieProfessionnelleTableau80Affection.KératiteNummulaireSousÉpithéliale
+  définition cas.date_de_première_constatation_médicale égal à |2026-01-21|
+  définition cas.exposition_encore_en_cours égal à vrai
+  définition cas.fin_d_exposition égal à Absent
+  définition cas.appréciation_exposition_à_l_agent égal à vrai
+  assertion (cas.délai_respecté = (MaladieProfessionnelleTableau80RésultatDuDélai.ÀQualifier))
+  assertion (cas.délai_de_prise_en_charge = (21 jour))
+
+#[test]
+déclaration champ d'application TestMaladieProfessionnelleTableau80FinInconnue:
+  cas champ d'application MaladieProfessionnelleTableau80
+
+champ d'application TestMaladieProfessionnelleTableau80FinInconnue:
+  # Cas d'essai synthétique (Article Annexe II : Tableau n° 80) : Exposition cessée mais date de fin non reçue : inconnu, jamais expiré.
+  définition cas.date_d_application égal à |1985-12-21|
+  définition cas.affection_constatée égal à MaladieProfessionnelleTableau80Affection.KératiteNummulaireSousÉpithéliale
+  définition cas.date_de_première_constatation_médicale égal à |2026-01-21|
+  définition cas.exposition_encore_en_cours égal à faux
+  définition cas.fin_d_exposition égal à Absent
+  définition cas.appréciation_exposition_à_l_agent égal à vrai
+  assertion (cas.délai_respecté = (MaladieProfessionnelleTableau80RésultatDuDélai.Inconnu))
+  assertion (cas.délai_de_prise_en_charge = (21 jour))
+
+#[test]
+déclaration champ d'application TestMaladieProfessionnelleTableau80SansExposition:
+  cas champ d'application MaladieProfessionnelleTableau80
+
+champ d'application TestMaladieProfessionnelleTableau80SansExposition:
+  # Cas d'essai synthétique (Article Annexe II : Tableau n° 80) : Travaux hors liste limitative : délai sans objet malgré un écart de 10 jours.
+  définition cas.date_d_application égal à |1985-12-21|
+  définition cas.affection_constatée égal à MaladieProfessionnelleTableau80Affection.KératiteNummulaireSousÉpithéliale
+  définition cas.date_de_première_constatation_médicale égal à |2026-01-11|
+  définition cas.exposition_encore_en_cours égal à faux
+  définition cas.fin_d_exposition égal à Présent contenu |2026-01-01|
+  définition cas.appréciation_exposition_à_l_agent égal à faux
+  assertion (cas.délai_respecté = (MaladieProfessionnelleTableau80RésultatDuDélai.SansObjet))
+  assertion (cas.délai_de_prise_en_charge = (21 jour))
+
+#[test]
+déclaration champ d'application TestMaladieProfessionnelleTableau80SansExpositionEnCours:
+  cas champ d'application MaladieProfessionnelleTableau80
+
+champ d'application TestMaladieProfessionnelleTableau80SansExpositionEnCours:
+  # Cas d'essai synthétique (Article Annexe II : Tableau n° 80) : Exclusion établie : sans objet même si l'exposition est dite en cours.
+  définition cas.date_d_application égal à |1985-12-21|
+  définition cas.affection_constatée égal à MaladieProfessionnelleTableau80Affection.KératiteNummulaireSousÉpithéliale
+  définition cas.date_de_première_constatation_médicale égal à |2026-01-21|
+  définition cas.exposition_encore_en_cours égal à vrai
+  définition cas.fin_d_exposition égal à Absent
+  définition cas.appréciation_exposition_à_l_agent égal à faux
+  assertion (cas.délai_respecté = (MaladieProfessionnelleTableau80RésultatDuDélai.SansObjet))
+  assertion (cas.délai_de_prise_en_charge = (21 jour))
+
+#[test]
+déclaration champ d'application TestMaladieProfessionnelleTableau80AffectionBMêmeDélai:
+  cas champ d'application MaladieProfessionnelleTableau80
+
+champ d'application TestMaladieProfessionnelleTableau80AffectionBMêmeDélai:
+  # Cas d'essai synthétique (Article Annexe II : Tableau n° 80) : Kératite superficielle ulcéreuse : même délai de 21 jours, écart 20 respecté.
+  définition cas.date_d_application égal à |1985-12-21|
+  définition cas.affection_constatée égal à MaladieProfessionnelleTableau80Affection.KératiteSuperficielleUlcéreuseAvecConjonctivite
+  définition cas.date_de_première_constatation_médicale égal à |2026-01-21|
+  définition cas.exposition_encore_en_cours égal à faux
+  définition cas.fin_d_exposition égal à Présent contenu |2026-01-01|
+  définition cas.appréciation_exposition_à_l_agent égal à vrai
+  assertion (cas.délai_respecté = (MaladieProfessionnelleTableau80RésultatDuDélai.Respecté))
+  assertion (cas.délai_de_prise_en_charge = (21 jour))
+
+#[test]
+déclaration champ d'application TestMaladieProfessionnelleTableau80AffectionEBorne:
+  cas champ d'application MaladieProfessionnelleTableau80
+
+champ d'application TestMaladieProfessionnelleTableau80AffectionEBorne:
+  # Cas d'essai synthétique (Article Annexe II : Tableau n° 80) : Conjonctivite folliculaire : écart 21 à qualifier comme les autres.
+  définition cas.date_d_application égal à |1985-12-21|
+  définition cas.affection_constatée égal à MaladieProfessionnelleTableau80Affection.ConjonctiviteFolliculaireAvecOuSansParticipationCornéenne
+  définition cas.date_de_première_constatation_médicale égal à |2026-01-22|
+  définition cas.exposition_encore_en_cours égal à faux
+  définition cas.fin_d_exposition égal à Présent contenu |2026-01-01|
+  définition cas.appréciation_exposition_à_l_agent égal à vrai
+  assertion (cas.délai_respecté = (MaladieProfessionnelleTableau80RésultatDuDélai.ÀQualifier))
+  assertion (cas.délai_de_prise_en_charge = (21 jour))
+
+#[test]
+déclaration champ d'application TestMaladieProfessionnelleTableau80AffectionCExpiré:
+  cas champ d'application MaladieProfessionnelleTableau80
+
+champ d'application TestMaladieProfessionnelleTableau80AffectionCExpiré:
+  # Cas d'essai synthétique (Article Annexe II : Tableau n° 80) : Conjonctivite hémorragique : écart 22 expiré.
+  définition cas.date_d_application égal à |1985-12-21|
+  définition cas.affection_constatée égal à MaladieProfessionnelleTableau80Affection.ConjonctiviteHémorragique
+  définition cas.date_de_première_constatation_médicale égal à |2026-01-23|
+  définition cas.exposition_encore_en_cours égal à faux
+  définition cas.fin_d_exposition égal à Présent contenu |2026-01-01|
+  définition cas.appréciation_exposition_à_l_agent égal à vrai
+  assertion (cas.délai_respecté = (MaladieProfessionnelleTableau80RésultatDuDélai.Expiré))
+  assertion (cas.délai_de_prise_en_charge = (21 jour))
+
+#[test]
+déclaration champ d'application TestMaladieProfessionnelleTableau80AffectionDRespecté:
+  cas champ d'application MaladieProfessionnelleTableau80
+
+champ d'application TestMaladieProfessionnelleTableau80AffectionDRespecté:
+  # Cas d'essai synthétique (Article Annexe II : Tableau n° 80) : Conjonctivite œdémateuse : écart 5 respecté.
+  définition cas.date_d_application égal à |1985-12-21|
+  définition cas.affection_constatée égal à MaladieProfessionnelleTableau80Affection.ConjonctiviteŒdémateuseAvecChémosis
+  définition cas.date_de_première_constatation_médicale égal à |2026-01-06|
+  définition cas.exposition_encore_en_cours égal à faux
+  définition cas.fin_d_exposition égal à Présent contenu |2026-01-01|
+  définition cas.appréciation_exposition_à_l_agent égal à vrai
+  assertion (cas.délai_respecté = (MaladieProfessionnelleTableau80RésultatDuDélai.Respecté))
+  assertion (cas.délai_de_prise_en_charge = (21 jour))
+
+```
+
+Les tests suivants viennent d'un second agent, qui n'avait que le texte et l'interface.
+
+```catala
+#[test]
+déclaration champ d'application TestMaladieProfessionnelleTableau80AveugleAvantLimite:
+  cas champ d'application MaladieProfessionnelleTableau80
+
+champ d'application TestMaladieProfessionnelleTableau80AveugleAvantLimite:
+  # Cas d'essai synthétique (Article Annexe II : Tableau n° 80) : Vingt jours après la fin, les deux décomptes restent dans le délai.
+  définition cas.date_d_application égal à |1985-12-21|
+  définition cas.affection_constatée égal à KératiteNummulaireSousÉpithéliale
+  définition cas.date_de_première_constatation_médicale égal à |2020-01-21|
+  définition cas.exposition_encore_en_cours égal à faux
+  définition cas.fin_d_exposition égal à Présent contenu |2020-01-01|
+  définition cas.appréciation_exposition_à_l_agent égal à vrai
+  assertion (cas.délai_de_prise_en_charge = (21 jour))
+  assertion (cas.délai_respecté = (Respecté))
+
+#[test]
+déclaration champ d'application TestMaladieProfessionnelleTableau80AveugleLimiteDiscutée:
+  cas champ d'application MaladieProfessionnelleTableau80
+
+champ d'application TestMaladieProfessionnelleTableau80AveugleLimiteDiscutée:
+  # Cas d'essai synthétique (Article Annexe II : Tableau n° 80) : À vingt et un jours les deux lectures du décompte divergent.
+  définition cas.date_d_application égal à |1985-12-21|
+  définition cas.affection_constatée égal à KératiteNummulaireSousÉpithéliale
+  définition cas.date_de_première_constatation_médicale égal à |2020-01-22|
+  définition cas.exposition_encore_en_cours égal à faux
+  définition cas.fin_d_exposition égal à Présent contenu |2020-01-01|
+  définition cas.appréciation_exposition_à_l_agent égal à vrai
+  assertion (cas.délai_de_prise_en_charge = (21 jour))
+  assertion (cas.délai_respecté = (ÀQualifier))
+
+#[test]
+déclaration champ d'application TestMaladieProfessionnelleTableau80AveugleAprèsLimite:
+  cas champ d'application MaladieProfessionnelleTableau80
+
+champ d'application TestMaladieProfessionnelleTableau80AveugleAprèsLimite:
+  # Cas d'essai synthétique (Article Annexe II : Tableau n° 80) : Vingt-deux jours dépassent les deux décomptes.
+  définition cas.date_d_application égal à |1985-12-21|
+  définition cas.affection_constatée égal à KératiteNummulaireSousÉpithéliale
+  définition cas.date_de_première_constatation_médicale égal à |2020-01-23|
+  définition cas.exposition_encore_en_cours égal à faux
+  définition cas.fin_d_exposition égal à Présent contenu |2020-01-01|
+  définition cas.appréciation_exposition_à_l_agent égal à vrai
+  assertion (cas.délai_de_prise_en_charge = (21 jour))
+  assertion (cas.délai_respecté = (Expiré))
+
+#[test]
+déclaration champ d'application TestMaladieProfessionnelleTableau80AveugleFinInconnue:
+  cas champ d'application MaladieProfessionnelleTableau80
+
+champ d'application TestMaladieProfessionnelleTableau80AveugleFinInconnue:
+  # Cas d'essai synthétique (Article Annexe II : Tableau n° 80) : La date de fin manque.
+  définition cas.date_d_application égal à |1985-12-21|
+  définition cas.affection_constatée égal à KératiteNummulaireSousÉpithéliale
+  définition cas.date_de_première_constatation_médicale égal à |2020-01-21|
+  définition cas.exposition_encore_en_cours égal à faux
+  définition cas.fin_d_exposition égal à Absent
+  définition cas.appréciation_exposition_à_l_agent égal à vrai
+  assertion (cas.délai_de_prise_en_charge = (21 jour))
+  assertion (cas.délai_respecté = (Inconnu))
+
+#[test]
+déclaration champ d'application TestMaladieProfessionnelleTableau80AveugleSansExposition:
+  cas champ d'application MaladieProfessionnelleTableau80
+
+champ d'application TestMaladieProfessionnelleTableau80AveugleSansExposition:
+  # Cas d'essai synthétique (Article Annexe II : Tableau n° 80) : Le travail visé n'a pas exposé la personne.
+  définition cas.date_d_application égal à |1985-12-21|
+  définition cas.affection_constatée égal à KératiteNummulaireSousÉpithéliale
+  définition cas.date_de_première_constatation_médicale égal à |2020-01-21|
+  définition cas.exposition_encore_en_cours égal à faux
+  définition cas.fin_d_exposition égal à Présent contenu |2020-01-01|
+  définition cas.appréciation_exposition_à_l_agent égal à faux
+  assertion (cas.délai_de_prise_en_charge = (21 jour))
+  assertion (cas.délai_respecté = (SansObjet))
+
+#[test]
+déclaration champ d'application TestMaladieProfessionnelleTableau80AveugleExpositionEnCours:
+  cas champ d'application MaladieProfessionnelleTableau80
+
+champ d'application TestMaladieProfessionnelleTableau80AveugleExpositionEnCours:
+  # Cas d'essai synthétique (Article Annexe II : Tableau n° 80) : La lecture applicable à une exposition non terminée est à qualifier.
+  définition cas.date_d_application égal à |1985-12-21|
+  définition cas.affection_constatée égal à KératiteNummulaireSousÉpithéliale
+  définition cas.date_de_première_constatation_médicale égal à |2020-01-21|
+  définition cas.exposition_encore_en_cours égal à vrai
+  définition cas.fin_d_exposition égal à Absent
+  définition cas.appréciation_exposition_à_l_agent égal à vrai
+  assertion (cas.délai_de_prise_en_charge = (21 jour))
+  assertion (cas.délai_respecté = (ÀQualifier))
+
+```
