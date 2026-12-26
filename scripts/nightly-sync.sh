@@ -25,10 +25,10 @@ safe_url() { printf '%s' "${DATABASE_URL%%\?*}" | sed -E 's#(://[^:/@]*):[^@]*@#
 
 INGEST=("$BUN" packages/ingest/src/cli.ts legi --incremental --reproject)
 SWEEP=("$BUN" packages/sweep/src/cli.ts run)
-# Détecteurs de texte à la demande, rapides (moins de 2 s chacun), relancés chaque nuit : un constat qui
+# Détecteurs de texte à la demande, relancés chaque nuit : un constat qui
 # n'est plus produit sur une source couverte est retiré (`withdrawn`, motif `source_change`). Un passage
 # par détecteur : l'échec de l'un (constat protégé disparu après une montée de version) ne bloque pas l'autre.
-SWEEP_TEXTE=(renvoi-subdivision decret-attendu)
+SWEEP_TEXTE=(renvoi-subdivision decret-attendu renvoi-temporel)
 
 if [[ "$DRY_RUN" == 1 ]]; then
   log "DRY-RUN : aucune commande exécutée, base intacte"

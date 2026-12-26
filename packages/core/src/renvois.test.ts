@@ -1,5 +1,5 @@
 import { expect, test } from 'bun:test'
-import { articlesNommes, type Cible, estCitee, resoudre } from './renvois.ts'
+import { articlesNommes, type Cible, estCitee, resoudre, subdivisionTemporelleALire } from './renvois.ts'
 
 test('chaque article nommé garde son préfixe, son astérisque et son suffixe', () => {
   const cas: [string, string[]][] = [
@@ -53,4 +53,22 @@ test('aucun identifiant n’est attribué au moindre doute', () => {
   expect(lire('4', "l'article 4 B.", cible('4'))).toBeNull()
   expect(lire('4', "l'article 4 de la loi n° 78-17", cible('4'))).toBeNull()
   expect(lire('4', "l'article 4, dans sa rédaction antérieure", cible('4'))).toBeNull()
+})
+
+test('une subdivision temporelle incertaine ne dégrade pas les références sans alinéa', () => {
+  const text = 'Les articles R. 742-6 (2e, 3e, 4e, 5e et 7e alinéa) et R. 742-7 sont applicables.'
+  expect(subdivisionTemporelleALire('R742-6', text, '1988-07-01', '2019-01-01')).toBe(true)
+  expect(subdivisionTemporelleALire('R742-7', text, '1988-07-01', '2019-01-01')).toBe(false)
+  expect(subdivisionTemporelleALire('R742-6', text, '2020-07-01', '2019-01-01')).toBe(false)
+  expect(
+    subdivisionTemporelleALire('R742-6', "au deuxième alinéa de l'article R. 742-6", '1988-07-01', null),
+  ).toBe(true)
+  expect(
+    subdivisionTemporelleALire(
+      'R742-7',
+      'aux 2e alinéas des articles R. 742-6 et R. 742-7',
+      '1988-07-01',
+      '2019-01-01',
+    ),
+  ).toBe(true)
 })

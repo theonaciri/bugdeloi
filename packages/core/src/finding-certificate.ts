@@ -69,6 +69,8 @@ export function findingEvidence(certificate: Record<string, unknown>) {
       ...locations.map((loc) => object(loc).excerpt),
       object(proof.previous).text,
       object(proof.duplicate).text,
+      object(proof.ordinal_anchor).text,
+      object(proof.current_ordinal).text,
     ].flatMap((value) =>
       typeof value === 'string' && value ? [{ before: '', marked: value, after: '' }] : [],
     ),

@@ -7,7 +7,7 @@
  * erreur de compréhension reste possible : la seconde lecture et la relecture s'en chargent.
  */
 import { CODES, legifranceArticleUrl, normalizeLegalText } from './legi.ts'
-import { articlesNommes, type Cible, estCitee, resoudre } from './renvois.ts'
+import { articlesNommes, type Cible, estCitee, resoudre, subdivisionTemporelleALire } from './renvois.ts'
 
 /**
  * `effet` : le passage change le droit sans rien calculer (obligation, assimilation, extension à d'autres personnes…).
@@ -1305,6 +1305,8 @@ export function rendre(
         const texte = segments.find((s) => s.id === e.segment)?.texte ?? ''
         const cibles = articlesNommes(a).map((n) => {
           const cible = resoudre(n, texte, source.textId, options.cibles ?? [])
+          if (cible && subdivisionTemporelleALire(n, texte, source.dateDebut, cible.dateDebut))
+            return n + ' : renvoi non résolu (identité temporelle de subdivision à vérifier)'
           return cible
             ? `${cible.num} = ${cible.legiarti}${cible.dateDebut ? `, version du ${cible.dateDebut}` : ''}`
             : `${n} : renvoi non résolu`
