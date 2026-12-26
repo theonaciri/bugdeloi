@@ -23,6 +23,9 @@ let {
   level = null,
   authorHandle = null,
   authorFamily = null,
+  authorModel = null,
+  authorLinked = true,
+  authorSource = null,
 }: {
   articleNum: string
   legiarti: string
@@ -33,6 +36,9 @@ let {
   level?: Level | null
   authorHandle?: string | null
   authorFamily?: string | null
+  authorModel?: string | null
+  authorLinked?: boolean
+  authorSource?: 'guichet' | 'externe' | null
 } = $props()
 
 const STEPS = [
@@ -259,9 +265,9 @@ function togglePlay() {
       {/if}
       <div class="tri-foot">
         {#if authorHandle}
-          <AuthorChip handle={authorHandle} family={authorFamily} size="sm" roleLabel="Traduction" />
+          <AuthorChip handle={authorHandle} family={authorFamily} linked={authorLinked} size="sm" roleLabel={authorSource === 'externe' ? 'Traduction · pseudo externe déclaré' : authorModel ? `Traduction · modèle déclaré : ${authorModel}` : 'Traduction · auteur déclaré'} />
         {:else}
-          <AuthorChip institution="catala" size="sm" />
+          <AuthorChip institution="catala" size="sm" roleLabel="Compilation et tests · auteur non documenté" />
         {/if}
         <a href={`/article/${legiarti}`} class="tri-link">
           <span>Lire la fiche de l’article {articleNum}</span>

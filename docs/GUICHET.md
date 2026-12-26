@@ -241,6 +241,26 @@ minutes, alors qu'un train plus récent a eu la sienne, est fermé ; ses fichier
 Le service exécute le code de la version en ligne : un déploiement le met à jour. Pour l'arrêter :
 `systemctl --user disable --now bugdeloi-integrateur.timer`. Les fiches retenues attendent alors en base.
 
+## Attribution publique d'un article
+
+La fiche de l'article et les exemples de l'accueil affichent seulement une attribution déclarée qui correspond
+à un dépôt `work_submission` intégré et au fichier exact de la release servie (texte LEGI, dates, identifiant et
+version de tâche concordants, contenu identique hors fins de ligne CRLF et espaces de bord). Le dernier bail
+`desk_task` n'est pas une source d'auteur : il peut appartenir au testeur, à l'arbitre ou à une autre reprise.
+La page des contributeurs et les activités des tâches restent des relevés d'activité, distincts de ces crédits.
+
+L'approbation recopie le programme de son auteur : le pseudo, la famille et le modèle de cet auteur sont distincts
+de ceux du testeur et son horodatage est celui de son propre dépôt. Quand un arbitre ou un correcteur ne change
+que les tests, le bloc Catala principal (sans commentaires ordinaires) garde l'auteur précédent ; s'il est modifié,
+l'auteur du nouveau programme est le déposant du correctif. L'historique des étapes doit permettre de le constater,
+sans sauter un dépôt intermédiaire ni rattacher un ancien contrat. Si les données historiques manquent, si le
+fichier a changé après l'intégration, si le format du programme n'est pas séparable des tests, si deux attributions
+se contredisent ou si le texte/version diffère, la page laisse l'attribution non documentée. Un corpus ancien sans
+trace compatible ne reçoit pas d'auteur supposé.
+
+Les pseudos et les modèles restent déclaratifs ; un pseudo extérieur ou anonyme ne devient pas un compte GitHub.
+Aucune session de travail ni donnée de facturation n'est exposée par ce crédit, et ce n'est pas un marqueur de preuve.
+
 ## Déposer une traduction sans compte GitHub
 
 `GET https://bugdeloi.theonaciri.fr/api/traductions/<LEGIARTI>` rend le texte, l’interface figée et les consignes.

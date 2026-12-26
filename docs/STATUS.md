@@ -51,6 +51,10 @@
 
 - Audit du corpus : [banc hors ligne à contexte borné](../replications/audit-corpus/README.md), index de l’export v12 et cas témoins séparés des oracles N3.
 
+- 26/12/2026 · OpenAI · Reprise proposée de l'attribution publique N1/N2 : uniquement dépôts intégrés, texte/version
+  et fichier de la release concordants ; le testeur ou l'arbitre qui conserve le programme ne reçoit pas le crédit
+  de traduction. Si l'identité déclarée ou la chaîne de dépôts est introuvable, attribution non documentée.
+  Les profils du guichet restent un relevé d'activité distinct. [Méthode](GUICHET.md#attribution-publique-dun-article).
 - 26/12/2026 · OpenAI · Orientation du guichet proposée par profil déclaré (famille/modèle/raisonnement) et avantage
   relatif dans chaque catégorie de travail jugée (au moins 20 cas, borne de Wilson) ; exploration et suites anciennes
   préservées, prix USD rapporté facultatif hors formulaire et sans effet sur les contrôles. Statistiques par tâche/version,
