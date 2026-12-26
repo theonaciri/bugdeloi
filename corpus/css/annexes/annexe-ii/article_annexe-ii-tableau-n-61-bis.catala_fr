@@ -1,0 +1,728 @@
+#### Article Annexe II : Tableau n° 61 bis|LEGIARTI000017730277
+
+Cancer broncho-pulmonaire provoqué par l'inhalation de poussières ou fumées renfermant du cadmium DÉSIGNATION des maladies DÉLAI de prise en charge LISTE LIMITATIVE des principaux travaux susceptibles de provoquer ces maladies Cancer broncho-pulmonaire primitif. 40 ans (sous réserve d'une durée d'exposition de 10 ans). Fabrication d'accumulateurs et de piles électriques au nickel-cadmium. Récupération de matières métalliques recyclables contenant du cadmium.
+
+Interface `MaladieProfessionnelleTableau61Bis@v1`. Version applicable à compter du 2007-12-16, sans date de fin connue.
+
+```catala
+déclaration énumération LectureAjoutQuaranteAns:
+  -- DernierJourDuMoisCible
+  -- PremierJourDuMoisSuivant
+  -- LectureNonChoisie
+
+déclaration énumération Tableau61BisRésultatDuDélai:
+  -- Respecté
+  -- Expiré
+  -- ÀQualifier
+  -- Inconnu
+  -- ExpositionNonÉtablie
+  -- ExpositionInsuffisante
+  -- SansObjet
+
+déclaration champ d'application MaladieProfessionnelleTableau61Bis:
+  entrée date_d_application contenu date
+  entrée appréciation_maladie_conforme_à_la_désignation contenu booléen
+  entrée date_de_première_constatation_médicale contenu date
+  entrée exposition_encore_en_cours contenu booléen
+  entrée fin_d_exposition contenu optionnel de date
+  entrée durée_d_exposition contenu durée
+  entrée appréciation_exposition_au_cadmium contenu booléen
+  entrée appréciation_lecture_de_l_ajout_de_quarante_ans contenu LectureAjoutQuaranteAns
+  résultat délai_de_prise_en_charge contenu durée
+  résultat délai_respecté contenu Tableau61BisRésultatDuDélai
+  interne fin_connue contenu booléen
+  interne limite_basse contenu date
+  interne limite_haute contenu date
+
+champ d'application MaladieProfessionnelleTableau61Bis:
+  # Article Annexe II : Tableau n° 61 bis, LEGIARTI000017730277 : début de validité de la version.
+  assertion date_d_application >= |2007-12-16|
+
+  # Article Annexe II : Tableau n° 61 bis, A9 : Délai de prise en charge de quarante ans.
+  définition délai_de_prise_en_charge égal à
+    40 an
+
+  # Article Annexe II : Tableau n° 61 bis, A9 : Fin d'exposition reçue.
+  définition fin_connue égal à
+    selon fin_d_exposition sous forme
+    -- Présent contenu d : vrai
+    -- Absent : faux
+
+  # Article Annexe II : Tableau n° 61 bis, A9 : Date limite basse : fin d'exposition plus quarante ans, quantième ramené au dernier jour du mois cible si absent.
+  définition limite_basse égal à
+    selon fin_d_exposition sous forme
+    -- Présent contenu d : Date.ajout_arrondi_inférieur de d, 40 an
+    -- Absent : date_de_première_constatation_médicale
+
+  # Article Annexe II : Tableau n° 61 bis, A9 : Date limite haute : fin d'exposition plus quarante ans, reportée au premier jour du mois suivant si le quantième est absent.
+  définition limite_haute égal à
+    selon fin_d_exposition sous forme
+    -- Présent contenu d : Date.ajout_arrondi_supérieur de d, 40 an
+    -- Absent : date_de_première_constatation_médicale
+
+  # Article Annexe II : Tableau n° 61 bis, A9, A10 : Ordre du tableau : maladie hors désignation sans objet, exposition non établie, exposition de moins de dix ans insuffisante, exposition en cours à qualifier, fin inconnue inconnue, sinon constatation au plus tard quarante ans après la fin d'exposition …
+  définition délai_respecté égal à
+    si non appréciation_maladie_conforme_à_la_désignation alors SansObjet
+    sinon si non appréciation_exposition_au_cadmium alors ExpositionNonÉtablie
+    # Article Annexe II : Tableau n° 61 bis, A9, A10 : Ordre du tableau : maladie hors désignation sans objet, exposition non établie, exposition de moins de dix ans insuffisante, exposition en cours à qualifier, fin inconnue inconnue, sinon constatation au plus tard quarante ans après la fin d'exposition …
+    sinon si durée_d_exposition < 10 an alors ExpositionInsuffisante
+    sinon si exposition_encore_en_cours alors ÀQualifier
+    sinon si non fin_connue alors Inconnu
+    sinon si date_de_première_constatation_médicale > date_d_application alors ÀQualifier
+    sinon si appréciation_lecture_de_l_ajout_de_quarante_ans = DernierJourDuMoisCible et date_de_première_constatation_médicale <= limite_basse alors Respecté
+    sinon si appréciation_lecture_de_l_ajout_de_quarante_ans = DernierJourDuMoisCible alors Expiré
+    sinon si appréciation_lecture_de_l_ajout_de_quarante_ans = PremierJourDuMoisSuivant et date_de_première_constatation_médicale <= limite_haute alors Respecté
+    sinon si appréciation_lecture_de_l_ajout_de_quarante_ans = PremierJourDuMoisSuivant alors Expiré
+    sinon si date_de_première_constatation_médicale <= limite_basse alors Respecté
+    sinon si date_de_première_constatation_médicale > limite_haute alors Expiré
+    sinon ÀQualifier
+```
+
+```catala
+#[test]
+déclaration champ d'application TestMaladieProfessionnelleTableau61BisBorneQuaranteAns:
+  cas champ d'application MaladieProfessionnelleTableau61Bis
+
+champ d'application TestMaladieProfessionnelleTableau61BisBorneQuaranteAns:
+  # Cas d'essai synthétique (Article Annexe II : Tableau n° 61 bis) : Fin 15 janv 2020, constatation 15 janv 2060 exactement quarante ans : respecté, exposition dix ans exactement.
+  définition cas.date_d_application égal à |2060-01-15|
+  définition cas.appréciation_maladie_conforme_à_la_désignation égal à vrai
+  définition cas.date_de_première_constatation_médicale égal à |2060-01-15|
+  définition cas.exposition_encore_en_cours égal à faux
+  définition cas.fin_d_exposition égal à Présent contenu |2020-01-15|
+  définition cas.durée_d_exposition égal à 10 an
+  définition cas.appréciation_exposition_au_cadmium égal à vrai
+  définition cas.appréciation_lecture_de_l_ajout_de_quarante_ans égal à LectureNonChoisie
+  assertion (cas.délai_de_prise_en_charge = (40 an))
+  assertion (cas.délai_respecté = (Respecté))
+
+#[test]
+déclaration champ d'application TestMaladieProfessionnelleTableau61BisLendemainBorne:
+  cas champ d'application MaladieProfessionnelleTableau61Bis
+
+champ d'application TestMaladieProfessionnelleTableau61BisLendemainBorne:
+  # Cas d'essai synthétique (Article Annexe II : Tableau n° 61 bis) : Constatation 16 janv 2060, après quarante ans : expiré.
+  définition cas.date_d_application égal à |2060-01-16|
+  définition cas.appréciation_maladie_conforme_à_la_désignation égal à vrai
+  définition cas.date_de_première_constatation_médicale égal à |2060-01-16|
+  définition cas.exposition_encore_en_cours égal à faux
+  définition cas.fin_d_exposition égal à Présent contenu |2020-01-15|
+  définition cas.durée_d_exposition égal à 10 an
+  définition cas.appréciation_exposition_au_cadmium égal à vrai
+  définition cas.appréciation_lecture_de_l_ajout_de_quarante_ans égal à LectureNonChoisie
+  assertion (cas.délai_de_prise_en_charge = (40 an))
+  assertion (cas.délai_respecté = (Expiré))
+
+#[test]
+déclaration champ d'application TestMaladieProfessionnelleTableau61BisVeilleBorne:
+  cas champ d'application MaladieProfessionnelleTableau61Bis
+
+champ d'application TestMaladieProfessionnelleTableau61BisVeilleBorne:
+  # Cas d'essai synthétique (Article Annexe II : Tableau n° 61 bis) : Constatation 14 janv 2060 : respecté.
+  définition cas.date_d_application égal à |2060-01-14|
+  définition cas.appréciation_maladie_conforme_à_la_désignation égal à vrai
+  définition cas.date_de_première_constatation_médicale égal à |2060-01-14|
+  définition cas.exposition_encore_en_cours égal à faux
+  définition cas.fin_d_exposition égal à Présent contenu |2020-01-15|
+  définition cas.durée_d_exposition égal à 10 an
+  définition cas.appréciation_exposition_au_cadmium égal à vrai
+  définition cas.appréciation_lecture_de_l_ajout_de_quarante_ans égal à LectureNonChoisie
+  assertion (cas.délai_de_prise_en_charge = (40 an))
+  assertion (cas.délai_respecté = (Respecté))
+
+#[test]
+déclaration champ d'application TestMaladieProfessionnelleTableau61BisExpositionNeufAns:
+  cas champ d'application MaladieProfessionnelleTableau61Bis
+
+champ d'application TestMaladieProfessionnelleTableau61BisExpositionNeufAns:
+  # Cas d'essai synthétique (Article Annexe II : Tableau n° 61 bis) : Durée d'exposition de neuf ans, sous la réserve de dix ans : insuffisante.
+  définition cas.date_d_application égal à |2060-01-15|
+  définition cas.appréciation_maladie_conforme_à_la_désignation égal à vrai
+  définition cas.date_de_première_constatation_médicale égal à |2060-01-15|
+  définition cas.exposition_encore_en_cours égal à faux
+  définition cas.fin_d_exposition égal à Présent contenu |2020-01-15|
+  définition cas.durée_d_exposition égal à 9 an
+  définition cas.appréciation_exposition_au_cadmium égal à vrai
+  définition cas.appréciation_lecture_de_l_ajout_de_quarante_ans égal à LectureNonChoisie
+  assertion (cas.délai_de_prise_en_charge = (40 an))
+  assertion (cas.délai_respecté = (ExpositionInsuffisante))
+
+#[test]
+déclaration champ d'application TestMaladieProfessionnelleTableau61BisExpositionOnzeAns:
+  cas champ d'application MaladieProfessionnelleTableau61Bis
+
+champ d'application TestMaladieProfessionnelleTableau61BisExpositionOnzeAns:
+  # Cas d'essai synthétique (Article Annexe II : Tableau n° 61 bis) : Onze ans d'exposition, constatation dans le délai : respecté.
+  définition cas.date_d_application égal à |2060-01-15|
+  définition cas.appréciation_maladie_conforme_à_la_désignation égal à vrai
+  définition cas.date_de_première_constatation_médicale égal à |2060-01-15|
+  définition cas.exposition_encore_en_cours égal à faux
+  définition cas.fin_d_exposition égal à Présent contenu |2020-01-15|
+  définition cas.durée_d_exposition égal à 11 an
+  définition cas.appréciation_exposition_au_cadmium égal à vrai
+  définition cas.appréciation_lecture_de_l_ajout_de_quarante_ans égal à LectureNonChoisie
+  assertion (cas.délai_de_prise_en_charge = (40 an))
+  assertion (cas.délai_respecté = (Respecté))
+
+#[test]
+déclaration champ d'application TestMaladieProfessionnelleTableau61BisMaladieHorsDésignation:
+  cas champ d'application MaladieProfessionnelleTableau61Bis
+
+champ d'application TestMaladieProfessionnelleTableau61BisMaladieHorsDésignation:
+  # Cas d'essai synthétique (Article Annexe II : Tableau n° 61 bis) : Maladie non conforme à la désignation : sans objet.
+  définition cas.date_d_application égal à |2060-01-15|
+  définition cas.appréciation_maladie_conforme_à_la_désignation égal à faux
+  définition cas.date_de_première_constatation_médicale égal à |2060-01-15|
+  définition cas.exposition_encore_en_cours égal à faux
+  définition cas.fin_d_exposition égal à Présent contenu |2020-01-15|
+  définition cas.durée_d_exposition égal à 10 an
+  définition cas.appréciation_exposition_au_cadmium égal à vrai
+  définition cas.appréciation_lecture_de_l_ajout_de_quarante_ans égal à LectureNonChoisie
+  assertion (cas.délai_de_prise_en_charge = (40 an))
+  assertion (cas.délai_respecté = (SansObjet))
+
+#[test]
+déclaration champ d'application TestMaladieProfessionnelleTableau61BisExpositionNonÉtablie:
+  cas champ d'application MaladieProfessionnelleTableau61Bis
+
+champ d'application TestMaladieProfessionnelleTableau61BisExpositionNonÉtablie:
+  # Cas d'essai synthétique (Article Annexe II : Tableau n° 61 bis) : Exposition au cadmium par les travaux listés non établie.
+  définition cas.date_d_application égal à |2060-01-15|
+  définition cas.appréciation_maladie_conforme_à_la_désignation égal à vrai
+  définition cas.date_de_première_constatation_médicale égal à |2060-01-15|
+  définition cas.exposition_encore_en_cours égal à faux
+  définition cas.fin_d_exposition égal à Présent contenu |2020-01-15|
+  définition cas.durée_d_exposition égal à 10 an
+  définition cas.appréciation_exposition_au_cadmium égal à faux
+  définition cas.appréciation_lecture_de_l_ajout_de_quarante_ans égal à LectureNonChoisie
+  assertion (cas.délai_de_prise_en_charge = (40 an))
+  assertion (cas.délai_respecté = (ExpositionNonÉtablie))
+
+#[test]
+déclaration champ d'application TestMaladieProfessionnelleTableau61BisExpositionEnCours:
+  cas champ d'application MaladieProfessionnelleTableau61Bis
+
+champ d'application TestMaladieProfessionnelleTableau61BisExpositionEnCours:
+  # Cas d'essai synthétique (Article Annexe II : Tableau n° 61 bis) : Exposition encore en cours : point de départ non acquis, à qualifier.
+  définition cas.date_d_application égal à |2060-01-15|
+  définition cas.appréciation_maladie_conforme_à_la_désignation égal à vrai
+  définition cas.date_de_première_constatation_médicale égal à |2060-01-15|
+  définition cas.exposition_encore_en_cours égal à vrai
+  définition cas.fin_d_exposition égal à Présent contenu |2020-01-15|
+  définition cas.durée_d_exposition égal à 10 an
+  définition cas.appréciation_exposition_au_cadmium égal à vrai
+  définition cas.appréciation_lecture_de_l_ajout_de_quarante_ans égal à LectureNonChoisie
+  assertion (cas.délai_de_prise_en_charge = (40 an))
+  assertion (cas.délai_respecté = (ÀQualifier))
+
+#[test]
+déclaration champ d'application TestMaladieProfessionnelleTableau61BisFinInconnue:
+  cas champ d'application MaladieProfessionnelleTableau61Bis
+
+champ d'application TestMaladieProfessionnelleTableau61BisFinInconnue:
+  # Cas d'essai synthétique (Article Annexe II : Tableau n° 61 bis) : Fin d'exposition non reçue : inconnu.
+  définition cas.date_d_application égal à |2060-01-15|
+  définition cas.appréciation_maladie_conforme_à_la_désignation égal à vrai
+  définition cas.date_de_première_constatation_médicale égal à |2060-01-15|
+  définition cas.exposition_encore_en_cours égal à faux
+  définition cas.fin_d_exposition égal à Absent
+  définition cas.durée_d_exposition égal à 10 an
+  définition cas.appréciation_exposition_au_cadmium égal à vrai
+  définition cas.appréciation_lecture_de_l_ajout_de_quarante_ans égal à LectureNonChoisie
+  assertion (cas.délai_de_prise_en_charge = (40 an))
+  assertion (cas.délai_respecté = (Inconnu))
+
+#[test]
+déclaration champ d'application TestMaladieProfessionnelleTableau61BisN29FévrierLectureBasse:
+  cas champ d'application MaladieProfessionnelleTableau61Bis
+
+champ d'application TestMaladieProfessionnelleTableau61BisN29FévrierLectureBasse:
+  # Cas d'essai synthétique (Article Annexe II : Tableau n° 61 bis) : Fin 29 fév 2060, lecture dernier jour : limite 28 fév 2100, constatation ce jour respectée.
+  définition cas.date_d_application égal à |2100-02-28|
+  définition cas.appréciation_maladie_conforme_à_la_désignation égal à vrai
+  définition cas.date_de_première_constatation_médicale égal à |2100-02-28|
+  définition cas.exposition_encore_en_cours égal à faux
+  définition cas.fin_d_exposition égal à Présent contenu |2060-02-29|
+  définition cas.durée_d_exposition égal à 10 an
+  définition cas.appréciation_exposition_au_cadmium égal à vrai
+  définition cas.appréciation_lecture_de_l_ajout_de_quarante_ans égal à DernierJourDuMoisCible
+  assertion (cas.délai_de_prise_en_charge = (40 an))
+  assertion (cas.délai_respecté = (Respecté))
+
+#[test]
+déclaration champ d'application TestMaladieProfessionnelleTableau61BisN29FévrierLectureBasseExpiré:
+  cas champ d'application MaladieProfessionnelleTableau61Bis
+
+champ d'application TestMaladieProfessionnelleTableau61BisN29FévrierLectureBasseExpiré:
+  # Cas d'essai synthétique (Article Annexe II : Tableau n° 61 bis) : Lecture dernier jour, constatation 1er mars 2100 : expiré.
+  définition cas.date_d_application égal à |2100-03-01|
+  définition cas.appréciation_maladie_conforme_à_la_désignation égal à vrai
+  définition cas.date_de_première_constatation_médicale égal à |2100-03-01|
+  définition cas.exposition_encore_en_cours égal à faux
+  définition cas.fin_d_exposition égal à Présent contenu |2060-02-29|
+  définition cas.durée_d_exposition égal à 10 an
+  définition cas.appréciation_exposition_au_cadmium égal à vrai
+  définition cas.appréciation_lecture_de_l_ajout_de_quarante_ans égal à DernierJourDuMoisCible
+  assertion (cas.délai_de_prise_en_charge = (40 an))
+  assertion (cas.délai_respecté = (Expiré))
+
+#[test]
+déclaration champ d'application TestMaladieProfessionnelleTableau61BisN29FévrierLectureHaute:
+  cas champ d'application MaladieProfessionnelleTableau61Bis
+
+champ d'application TestMaladieProfessionnelleTableau61BisN29FévrierLectureHaute:
+  # Cas d'essai synthétique (Article Annexe II : Tableau n° 61 bis) : Lecture premier jour du mois suivant : limite 1er mars 2100, constatation ce jour respectée.
+  définition cas.date_d_application égal à |2100-03-01|
+  définition cas.appréciation_maladie_conforme_à_la_désignation égal à vrai
+  définition cas.date_de_première_constatation_médicale égal à |2100-03-01|
+  définition cas.exposition_encore_en_cours égal à faux
+  définition cas.fin_d_exposition égal à Présent contenu |2060-02-29|
+  définition cas.durée_d_exposition égal à 10 an
+  définition cas.appréciation_exposition_au_cadmium égal à vrai
+  définition cas.appréciation_lecture_de_l_ajout_de_quarante_ans égal à PremierJourDuMoisSuivant
+  assertion (cas.délai_de_prise_en_charge = (40 an))
+  assertion (cas.délai_respecté = (Respecté))
+
+#[test]
+déclaration champ d'application TestMaladieProfessionnelleTableau61BisN29FévrierSansLectureDivergent:
+  cas champ d'application MaladieProfessionnelleTableau61Bis
+
+champ d'application TestMaladieProfessionnelleTableau61BisN29FévrierSansLectureDivergent:
+  # Cas d'essai synthétique (Article Annexe II : Tableau n° 61 bis) : Sans lecture, constatation 1er mars 2100 entre les deux limites : à qualifier.
+  définition cas.date_d_application égal à |2100-03-01|
+  définition cas.appréciation_maladie_conforme_à_la_désignation égal à vrai
+  définition cas.date_de_première_constatation_médicale égal à |2100-03-01|
+  définition cas.exposition_encore_en_cours égal à faux
+  définition cas.fin_d_exposition égal à Présent contenu |2060-02-29|
+  définition cas.durée_d_exposition égal à 10 an
+  définition cas.appréciation_exposition_au_cadmium égal à vrai
+  définition cas.appréciation_lecture_de_l_ajout_de_quarante_ans égal à LectureNonChoisie
+  assertion (cas.délai_de_prise_en_charge = (40 an))
+  assertion (cas.délai_respecté = (ÀQualifier))
+
+#[test]
+déclaration champ d'application TestMaladieProfessionnelleTableau61BisN29FévrierSansLectureAvant:
+  cas champ d'application MaladieProfessionnelleTableau61Bis
+
+champ d'application TestMaladieProfessionnelleTableau61BisN29FévrierSansLectureAvant:
+  # Cas d'essai synthétique (Article Annexe II : Tableau n° 61 bis) : Sans lecture, constatation 28 fév 2100 au plus tard aux deux limites : respecté.
+  définition cas.date_d_application égal à |2100-02-28|
+  définition cas.appréciation_maladie_conforme_à_la_désignation égal à vrai
+  définition cas.date_de_première_constatation_médicale égal à |2100-02-28|
+  définition cas.exposition_encore_en_cours égal à faux
+  définition cas.fin_d_exposition égal à Présent contenu |2060-02-29|
+  définition cas.durée_d_exposition égal à 10 an
+  définition cas.appréciation_exposition_au_cadmium égal à vrai
+  définition cas.appréciation_lecture_de_l_ajout_de_quarante_ans égal à LectureNonChoisie
+  assertion (cas.délai_de_prise_en_charge = (40 an))
+  assertion (cas.délai_respecté = (Respecté))
+
+#[test]
+déclaration champ d'application TestMaladieProfessionnelleTableau61BisJourAnniversaire40Ans:
+  cas champ d'application MaladieProfessionnelleTableau61Bis
+
+champ d'application TestMaladieProfessionnelleTableau61BisJourAnniversaire40Ans:
+  # Cas d'essai synthétique (Article Annexe II : Tableau n° 61 bis) : Constatation quarante ans jour pour jour après la fin d'exposition : borne incluse, respecté.
+  définition cas.date_d_application égal à |2060-01-15|
+  définition cas.appréciation_maladie_conforme_à_la_désignation égal à vrai
+  définition cas.date_de_première_constatation_médicale égal à |2060-01-15|
+  définition cas.exposition_encore_en_cours égal à faux
+  définition cas.fin_d_exposition égal à Présent contenu |2020-01-15|
+  définition cas.durée_d_exposition égal à 10 an
+  définition cas.appréciation_exposition_au_cadmium égal à vrai
+  définition cas.appréciation_lecture_de_l_ajout_de_quarante_ans égal à LectureNonChoisie
+  assertion (cas.délai_de_prise_en_charge = (40 an))
+  assertion (cas.délai_respecté = (Respecté))
+
+#[test]
+déclaration champ d'application TestMaladieProfessionnelleTableau61BisLendemainDes40Ans:
+  cas champ d'application MaladieProfessionnelleTableau61Bis
+
+champ d'application TestMaladieProfessionnelleTableau61BisLendemainDes40Ans:
+  # Cas d'essai synthétique (Article Annexe II : Tableau n° 61 bis) : Un jour après l'anniversaire des quarante ans : expiré.
+  définition cas.date_d_application égal à |2060-01-16|
+  définition cas.appréciation_maladie_conforme_à_la_désignation égal à vrai
+  définition cas.date_de_première_constatation_médicale égal à |2060-01-16|
+  définition cas.exposition_encore_en_cours égal à faux
+  définition cas.fin_d_exposition égal à Présent contenu |2020-01-15|
+  définition cas.durée_d_exposition égal à 10 an
+  définition cas.appréciation_exposition_au_cadmium égal à vrai
+  définition cas.appréciation_lecture_de_l_ajout_de_quarante_ans égal à LectureNonChoisie
+  assertion (cas.délai_de_prise_en_charge = (40 an))
+  assertion (cas.délai_respecté = (Expiré))
+
+#[test]
+déclaration champ d'application TestMaladieProfessionnelleTableau61BisVeilleDes40Ans:
+  cas champ d'application MaladieProfessionnelleTableau61Bis
+
+champ d'application TestMaladieProfessionnelleTableau61BisVeilleDes40Ans:
+  # Cas d'essai synthétique (Article Annexe II : Tableau n° 61 bis) : Un jour avant l'anniversaire : respecté.
+  définition cas.date_d_application égal à |2060-01-14|
+  définition cas.appréciation_maladie_conforme_à_la_désignation égal à vrai
+  définition cas.date_de_première_constatation_médicale égal à |2060-01-14|
+  définition cas.exposition_encore_en_cours égal à faux
+  définition cas.fin_d_exposition égal à Présent contenu |2020-01-15|
+  définition cas.durée_d_exposition égal à 10 an
+  définition cas.appréciation_exposition_au_cadmium égal à vrai
+  définition cas.appréciation_lecture_de_l_ajout_de_quarante_ans égal à LectureNonChoisie
+  assertion (cas.délai_de_prise_en_charge = (40 an))
+  assertion (cas.délai_respecté = (Respecté))
+
+#[test]
+déclaration champ d'application TestMaladieProfessionnelleTableau61BisExposition9Ans:
+  cas champ d'application MaladieProfessionnelleTableau61Bis
+
+champ d'application TestMaladieProfessionnelleTableau61BisExposition9Ans:
+  # Cas d'essai synthétique (Article Annexe II : Tableau n° 61 bis) : Neuf ans d'exposition, sous la réserve de dix ans : insuffisante.
+  définition cas.date_d_application égal à |2060-01-15|
+  définition cas.appréciation_maladie_conforme_à_la_désignation égal à vrai
+  définition cas.date_de_première_constatation_médicale égal à |2060-01-15|
+  définition cas.exposition_encore_en_cours égal à faux
+  définition cas.fin_d_exposition égal à Présent contenu |2020-01-15|
+  définition cas.durée_d_exposition égal à 9 an
+  définition cas.appréciation_exposition_au_cadmium égal à vrai
+  définition cas.appréciation_lecture_de_l_ajout_de_quarante_ans égal à LectureNonChoisie
+  assertion (cas.délai_de_prise_en_charge = (40 an))
+  assertion (cas.délai_respecté = (ExpositionInsuffisante))
+
+#[test]
+déclaration champ d'application TestMaladieProfessionnelleTableau61BisExposition10AnsExacts:
+  cas champ d'application MaladieProfessionnelleTableau61Bis
+
+champ d'application TestMaladieProfessionnelleTableau61BisExposition10AnsExacts:
+  # Cas d'essai synthétique (Article Annexe II : Tableau n° 61 bis) : Dix ans exactement remplissent la réserve, constatation à l'anniversaire : respecté.
+  définition cas.date_d_application égal à |2060-01-15|
+  définition cas.appréciation_maladie_conforme_à_la_désignation égal à vrai
+  définition cas.date_de_première_constatation_médicale égal à |2060-01-15|
+  définition cas.exposition_encore_en_cours égal à faux
+  définition cas.fin_d_exposition égal à Présent contenu |2020-01-15|
+  définition cas.durée_d_exposition égal à 10 an
+  définition cas.appréciation_exposition_au_cadmium égal à vrai
+  définition cas.appréciation_lecture_de_l_ajout_de_quarante_ans égal à LectureNonChoisie
+  assertion (cas.délai_de_prise_en_charge = (40 an))
+  assertion (cas.délai_respecté = (Respecté))
+
+#[test]
+déclaration champ d'application TestMaladieProfessionnelleTableau61BisFinExpositionInconnue:
+  cas champ d'application MaladieProfessionnelleTableau61Bis
+
+champ d'application TestMaladieProfessionnelleTableau61BisFinExpositionInconnue:
+  # Cas d'essai synthétique (Article Annexe II : Tableau n° 61 bis) : Fin d'exposition absente : inconnu.
+  définition cas.date_d_application égal à |2060-01-15|
+  définition cas.appréciation_maladie_conforme_à_la_désignation égal à vrai
+  définition cas.date_de_première_constatation_médicale égal à |2060-01-15|
+  définition cas.exposition_encore_en_cours égal à faux
+  définition cas.fin_d_exposition égal à Absent
+  définition cas.durée_d_exposition égal à 10 an
+  définition cas.appréciation_exposition_au_cadmium égal à vrai
+  définition cas.appréciation_lecture_de_l_ajout_de_quarante_ans égal à LectureNonChoisie
+  assertion (cas.délai_de_prise_en_charge = (40 an))
+  assertion (cas.délai_respecté = (Inconnu))
+
+#[test]
+déclaration champ d'application TestMaladieProfessionnelleTableau61BisInsuffisantePrimeSurEnCours:
+  cas champ d'application MaladieProfessionnelleTableau61Bis
+
+champ d'application TestMaladieProfessionnelleTableau61BisInsuffisantePrimeSurEnCours:
+  # Cas d'essai synthétique (Article Annexe II : Tableau n° 61 bis) : Exposition insuffisante établie, même si encore en cours : insuffisante.
+  définition cas.date_d_application égal à |2060-01-15|
+  définition cas.appréciation_maladie_conforme_à_la_désignation égal à vrai
+  définition cas.date_de_première_constatation_médicale égal à |2060-01-15|
+  définition cas.exposition_encore_en_cours égal à vrai
+  définition cas.fin_d_exposition égal à Présent contenu |2020-01-15|
+  définition cas.durée_d_exposition égal à 9 an
+  définition cas.appréciation_exposition_au_cadmium égal à vrai
+  définition cas.appréciation_lecture_de_l_ajout_de_quarante_ans égal à LectureNonChoisie
+  assertion (cas.délai_de_prise_en_charge = (40 an))
+  assertion (cas.délai_respecté = (ExpositionInsuffisante))
+
+#[test]
+déclaration champ d'application TestMaladieProfessionnelleTableau61BisQuantièmeAbsentConstatation1erMarsSansLecture:
+  cas champ d'application MaladieProfessionnelleTableau61Bis
+
+champ d'application TestMaladieProfessionnelleTableau61BisQuantièmeAbsentConstatation1erMarsSansLecture:
+  # Cas d'essai synthétique (Article Annexe II : Tableau n° 61 bis) : Fin 29 février 2060, constatation 1er mars 2100 sans lecture choisie : à qualifier.
+  définition cas.date_d_application égal à |2100-03-01|
+  définition cas.appréciation_maladie_conforme_à_la_désignation égal à vrai
+  définition cas.date_de_première_constatation_médicale égal à |2100-03-01|
+  définition cas.exposition_encore_en_cours égal à faux
+  définition cas.fin_d_exposition égal à Présent contenu |2060-02-29|
+  définition cas.durée_d_exposition égal à 10 an
+  définition cas.appréciation_exposition_au_cadmium égal à vrai
+  définition cas.appréciation_lecture_de_l_ajout_de_quarante_ans égal à LectureNonChoisie
+  assertion (cas.délai_de_prise_en_charge = (40 an))
+  assertion (cas.délai_respecté = (ÀQualifier))
+
+#[test]
+déclaration champ d'application TestMaladieProfessionnelleTableau61BisQuantièmeAbsentLectureDernierJour:
+  cas champ d'application MaladieProfessionnelleTableau61Bis
+
+champ d'application TestMaladieProfessionnelleTableau61BisQuantièmeAbsentLectureDernierJour:
+  # Cas d'essai synthétique (Article Annexe II : Tableau n° 61 bis) : Lecture dernier jour, limite 28 février 2100, constatation 1er mars : expiré.
+  définition cas.date_d_application égal à |2100-03-01|
+  définition cas.appréciation_maladie_conforme_à_la_désignation égal à vrai
+  définition cas.date_de_première_constatation_médicale égal à |2100-03-01|
+  définition cas.exposition_encore_en_cours égal à faux
+  définition cas.fin_d_exposition égal à Présent contenu |2060-02-29|
+  définition cas.durée_d_exposition égal à 10 an
+  définition cas.appréciation_exposition_au_cadmium égal à vrai
+  définition cas.appréciation_lecture_de_l_ajout_de_quarante_ans égal à DernierJourDuMoisCible
+  assertion (cas.délai_de_prise_en_charge = (40 an))
+  assertion (cas.délai_respecté = (Expiré))
+
+#[test]
+déclaration champ d'application TestMaladieProfessionnelleTableau61BisQuantièmeAbsentLecturePremierJour:
+  cas champ d'application MaladieProfessionnelleTableau61Bis
+
+champ d'application TestMaladieProfessionnelleTableau61BisQuantièmeAbsentLecturePremierJour:
+  # Cas d'essai synthétique (Article Annexe II : Tableau n° 61 bis) : Lecture premier jour du mois suivant, limite 1er mars 2100, constatation ce jour : respecté.
+  définition cas.date_d_application égal à |2100-03-01|
+  définition cas.appréciation_maladie_conforme_à_la_désignation égal à vrai
+  définition cas.date_de_première_constatation_médicale égal à |2100-03-01|
+  définition cas.exposition_encore_en_cours égal à faux
+  définition cas.fin_d_exposition égal à Présent contenu |2060-02-29|
+  définition cas.durée_d_exposition égal à 10 an
+  définition cas.appréciation_exposition_au_cadmium égal à vrai
+  définition cas.appréciation_lecture_de_l_ajout_de_quarante_ans égal à PremierJourDuMoisSuivant
+  assertion (cas.délai_de_prise_en_charge = (40 an))
+  assertion (cas.délai_respecté = (Respecté))
+
+#[test]
+déclaration champ d'application TestMaladieProfessionnelleTableau61BisQuantièmeAbsentConstatation28Février:
+  cas champ d'application MaladieProfessionnelleTableau61Bis
+
+champ d'application TestMaladieProfessionnelleTableau61BisQuantièmeAbsentConstatation28Février:
+  # Cas d'essai synthétique (Article Annexe II : Tableau n° 61 bis) : Constatation 28 février 2100, dans les deux lectures : respecté.
+  définition cas.date_d_application égal à |2100-02-28|
+  définition cas.appréciation_maladie_conforme_à_la_désignation égal à vrai
+  définition cas.date_de_première_constatation_médicale égal à |2100-02-28|
+  définition cas.exposition_encore_en_cours égal à faux
+  définition cas.fin_d_exposition égal à Présent contenu |2060-02-29|
+  définition cas.durée_d_exposition égal à 10 an
+  définition cas.appréciation_exposition_au_cadmium égal à vrai
+  définition cas.appréciation_lecture_de_l_ajout_de_quarante_ans égal à LectureNonChoisie
+  assertion (cas.délai_de_prise_en_charge = (40 an))
+  assertion (cas.délai_respecté = (Respecté))
+
+#[test]
+déclaration champ d'application TestMaladieProfessionnelleTableau61BisQuantièmeAbsentConstatation2Mars:
+  cas champ d'application MaladieProfessionnelleTableau61Bis
+
+champ d'application TestMaladieProfessionnelleTableau61BisQuantièmeAbsentConstatation2Mars:
+  # Cas d'essai synthétique (Article Annexe II : Tableau n° 61 bis) : Constatation 2 mars 2100, après les deux limites possibles : expiré.
+  définition cas.date_d_application égal à |2100-03-02|
+  définition cas.appréciation_maladie_conforme_à_la_désignation égal à vrai
+  définition cas.date_de_première_constatation_médicale égal à |2100-03-02|
+  définition cas.exposition_encore_en_cours égal à faux
+  définition cas.fin_d_exposition égal à Présent contenu |2060-02-29|
+  définition cas.durée_d_exposition égal à 10 an
+  définition cas.appréciation_exposition_au_cadmium égal à vrai
+  définition cas.appréciation_lecture_de_l_ajout_de_quarante_ans égal à LectureNonChoisie
+  assertion (cas.délai_de_prise_en_charge = (40 an))
+  assertion (cas.délai_respecté = (Expiré))
+
+#[test]
+déclaration champ d'application TestMaladieProfessionnelleTableau61BisConstatLeJourAnniversaire:
+  cas champ d'application MaladieProfessionnelleTableau61Bis
+
+champ d'application TestMaladieProfessionnelleTableau61BisConstatLeJourAnniversaire:
+  # Cas d'essai synthétique (Article Annexe II : Tableau n° 61 bis) : Fin 15 janvier 2000, constat 15 janvier 2040 : respecté, borne incluse.
+  définition cas.date_d_application égal à |2040-01-15|
+  définition cas.appréciation_maladie_conforme_à_la_désignation égal à vrai
+  définition cas.date_de_première_constatation_médicale égal à |2040-01-15|
+  définition cas.exposition_encore_en_cours égal à faux
+  définition cas.fin_d_exposition égal à Présent contenu |2000-01-15|
+  définition cas.durée_d_exposition égal à 10 an
+  définition cas.appréciation_exposition_au_cadmium égal à vrai
+  définition cas.appréciation_lecture_de_l_ajout_de_quarante_ans égal à LectureNonChoisie
+  assertion (cas.délai_de_prise_en_charge = (40 an))
+  assertion (cas.délai_respecté = (Respecté))
+
+#[test]
+déclaration champ d'application TestMaladieProfessionnelleTableau61BisConstatLaVeilleDeLÉchéance:
+  cas champ d'application MaladieProfessionnelleTableau61Bis
+
+champ d'application TestMaladieProfessionnelleTableau61BisConstatLaVeilleDeLÉchéance:
+  # Cas d'essai synthétique (Article Annexe II : Tableau n° 61 bis) : Fin 15 janvier 2000, constat 14 janvier 2040 : respecté.
+  définition cas.date_d_application égal à |2040-01-14|
+  définition cas.appréciation_maladie_conforme_à_la_désignation égal à vrai
+  définition cas.date_de_première_constatation_médicale égal à |2040-01-14|
+  définition cas.exposition_encore_en_cours égal à faux
+  définition cas.fin_d_exposition égal à Présent contenu |2000-01-15|
+  définition cas.durée_d_exposition égal à 10 an
+  définition cas.appréciation_exposition_au_cadmium égal à vrai
+  définition cas.appréciation_lecture_de_l_ajout_de_quarante_ans égal à LectureNonChoisie
+  assertion (cas.délai_de_prise_en_charge = (40 an))
+  assertion (cas.délai_respecté = (Respecté))
+
+#[test]
+déclaration champ d'application TestMaladieProfessionnelleTableau61BisConstatLeLendemainDeLÉchéance:
+  cas champ d'application MaladieProfessionnelleTableau61Bis
+
+champ d'application TestMaladieProfessionnelleTableau61BisConstatLeLendemainDeLÉchéance:
+  # Cas d'essai synthétique (Article Annexe II : Tableau n° 61 bis) : Fin 15 janvier 2000, constat 16 janvier 2040 : expiré.
+  définition cas.date_d_application égal à |2040-01-16|
+  définition cas.appréciation_maladie_conforme_à_la_désignation égal à vrai
+  définition cas.date_de_première_constatation_médicale égal à |2040-01-16|
+  définition cas.exposition_encore_en_cours égal à faux
+  définition cas.fin_d_exposition égal à Présent contenu |2000-01-15|
+  définition cas.durée_d_exposition égal à 10 an
+  définition cas.appréciation_exposition_au_cadmium égal à vrai
+  définition cas.appréciation_lecture_de_l_ajout_de_quarante_ans égal à LectureNonChoisie
+  assertion (cas.délai_de_prise_en_charge = (40 an))
+  assertion (cas.délai_respecté = (Expiré))
+
+#[test]
+déclaration champ d'application TestMaladieProfessionnelleTableau61BisDuréeDeNeufAnsSousLaRéserve:
+  cas champ d'application MaladieProfessionnelleTableau61Bis
+
+champ d'application TestMaladieProfessionnelleTableau61BisDuréeDeNeufAnsSousLaRéserve:
+  # Cas d'essai synthétique (Article Annexe II : Tableau n° 61 bis) : Neuf ans d'exposition : insuffisante quelle que soit la date.
+  définition cas.date_d_application égal à |2060-01-15|
+  définition cas.appréciation_maladie_conforme_à_la_désignation égal à vrai
+  définition cas.date_de_première_constatation_médicale égal à |2060-01-15|
+  définition cas.exposition_encore_en_cours égal à faux
+  définition cas.fin_d_exposition égal à Présent contenu |2020-01-15|
+  définition cas.durée_d_exposition égal à 9 an
+  définition cas.appréciation_exposition_au_cadmium égal à vrai
+  définition cas.appréciation_lecture_de_l_ajout_de_quarante_ans égal à LectureNonChoisie
+  assertion (cas.délai_de_prise_en_charge = (40 an))
+  assertion (cas.délai_respecté = (ExpositionInsuffisante))
+
+#[test]
+déclaration champ d'application TestMaladieProfessionnelleTableau61BisDuréeDeDixAnsExactement:
+  cas champ d'application MaladieProfessionnelleTableau61Bis
+
+champ d'application TestMaladieProfessionnelleTableau61BisDuréeDeDixAnsExactement:
+  # Cas d'essai synthétique (Article Annexe II : Tableau n° 61 bis) : Dix ans exactement suffisent, constat dans le délai : respecté.
+  définition cas.date_d_application égal à |2010-01-01|
+  définition cas.appréciation_maladie_conforme_à_la_désignation égal à vrai
+  définition cas.date_de_première_constatation_médicale égal à |2010-01-01|
+  définition cas.exposition_encore_en_cours égal à faux
+  définition cas.fin_d_exposition égal à Présent contenu |2000-01-15|
+  définition cas.durée_d_exposition égal à 10 an
+  définition cas.appréciation_exposition_au_cadmium égal à vrai
+  définition cas.appréciation_lecture_de_l_ajout_de_quarante_ans égal à LectureNonChoisie
+  assertion (cas.délai_de_prise_en_charge = (40 an))
+  assertion (cas.délai_respecté = (Respecté))
+
+#[test]
+déclaration champ d'application TestMaladieProfessionnelleTableau61BisExpositionEncoreEnCours:
+  cas champ d'application MaladieProfessionnelleTableau61Bis
+
+champ d'application TestMaladieProfessionnelleTableau61BisExpositionEncoreEnCours:
+  # Cas d'essai synthétique (Article Annexe II : Tableau n° 61 bis) : Exposition non terminée : à qualifier.
+  définition cas.date_d_application égal à |2060-01-15|
+  définition cas.appréciation_maladie_conforme_à_la_désignation égal à vrai
+  définition cas.date_de_première_constatation_médicale égal à |2060-01-15|
+  définition cas.exposition_encore_en_cours égal à vrai
+  définition cas.fin_d_exposition égal à Présent contenu |2020-01-15|
+  définition cas.durée_d_exposition égal à 10 an
+  définition cas.appréciation_exposition_au_cadmium égal à vrai
+  définition cas.appréciation_lecture_de_l_ajout_de_quarante_ans égal à LectureNonChoisie
+  assertion (cas.délai_de_prise_en_charge = (40 an))
+  assertion (cas.délai_respecté = (ÀQualifier))
+
+#[test]
+déclaration champ d'application TestMaladieProfessionnelleTableau61BisFinDExpositionInconnue:
+  cas champ d'application MaladieProfessionnelleTableau61Bis
+
+champ d'application TestMaladieProfessionnelleTableau61BisFinDExpositionInconnue:
+  # Cas d'essai synthétique (Article Annexe II : Tableau n° 61 bis) : Fin d'exposition non reçue : inconnu.
+  définition cas.date_d_application égal à |2060-01-15|
+  définition cas.appréciation_maladie_conforme_à_la_désignation égal à vrai
+  définition cas.date_de_première_constatation_médicale égal à |2060-01-15|
+  définition cas.exposition_encore_en_cours égal à faux
+  définition cas.fin_d_exposition égal à Absent
+  définition cas.durée_d_exposition égal à 10 an
+  définition cas.appréciation_exposition_au_cadmium égal à vrai
+  définition cas.appréciation_lecture_de_l_ajout_de_quarante_ans égal à LectureNonChoisie
+  assertion (cas.délai_de_prise_en_charge = (40 an))
+  assertion (cas.délai_respecté = (Inconnu))
+
+#[test]
+déclaration champ d'application TestMaladieProfessionnelleTableau61BisMaladieHorsDeLaDésignation:
+  cas champ d'application MaladieProfessionnelleTableau61Bis
+
+champ d'application TestMaladieProfessionnelleTableau61BisMaladieHorsDeLaDésignation:
+  # Cas d'essai synthétique (Article Annexe II : Tableau n° 61 bis) : Maladie hors désignation du tableau : sans objet.
+  définition cas.date_d_application égal à |2060-01-15|
+  définition cas.appréciation_maladie_conforme_à_la_désignation égal à faux
+  définition cas.date_de_première_constatation_médicale égal à |2060-01-15|
+  définition cas.exposition_encore_en_cours égal à faux
+  définition cas.fin_d_exposition égal à Présent contenu |2020-01-15|
+  définition cas.durée_d_exposition égal à 10 an
+  définition cas.appréciation_exposition_au_cadmium égal à vrai
+  définition cas.appréciation_lecture_de_l_ajout_de_quarante_ans égal à LectureNonChoisie
+  assertion (cas.délai_de_prise_en_charge = (40 an))
+  assertion (cas.délai_respecté = (SansObjet))
+
+#[test]
+déclaration champ d'application TestMaladieProfessionnelleTableau61BisExpositionAuCadmiumNonÉtablie:
+  cas champ d'application MaladieProfessionnelleTableau61Bis
+
+champ d'application TestMaladieProfessionnelleTableau61BisExpositionAuCadmiumNonÉtablie:
+  # Cas d'essai synthétique (Article Annexe II : Tableau n° 61 bis) : Travaux de la liste limitative non établis : exposition non établie.
+  définition cas.date_d_application égal à |2060-01-15|
+  définition cas.appréciation_maladie_conforme_à_la_désignation égal à vrai
+  définition cas.date_de_première_constatation_médicale égal à |2060-01-15|
+  définition cas.exposition_encore_en_cours égal à faux
+  définition cas.fin_d_exposition égal à Présent contenu |2020-01-15|
+  définition cas.durée_d_exposition égal à 10 an
+  définition cas.appréciation_exposition_au_cadmium égal à faux
+  définition cas.appréciation_lecture_de_l_ajout_de_quarante_ans égal à LectureNonChoisie
+  assertion (cas.délai_de_prise_en_charge = (40 an))
+  assertion (cas.délai_respecté = (ExpositionNonÉtablie))
+
+#[test]
+déclaration champ d'application TestMaladieProfessionnelleTableau61BisN29FévrierLectureNonChoisie:
+  cas champ d'application MaladieProfessionnelleTableau61Bis
+
+champ d'application TestMaladieProfessionnelleTableau61BisN29FévrierLectureNonChoisie:
+  # Cas d'essai synthétique (Article Annexe II : Tableau n° 61 bis) : Fin 29 février 2060, constatation 1er mars 2100 sans lecture : à qualifier.
+  définition cas.date_d_application égal à |2100-03-01|
+  définition cas.appréciation_maladie_conforme_à_la_désignation égal à vrai
+  définition cas.date_de_première_constatation_médicale égal à |2100-03-01|
+  définition cas.exposition_encore_en_cours égal à faux
+  définition cas.fin_d_exposition égal à Présent contenu |2060-02-29|
+  définition cas.durée_d_exposition égal à 10 an
+  définition cas.appréciation_exposition_au_cadmium égal à vrai
+  définition cas.appréciation_lecture_de_l_ajout_de_quarante_ans égal à LectureNonChoisie
+  assertion (cas.délai_de_prise_en_charge = (40 an))
+  assertion (cas.délai_respecté = (ÀQualifier))
+
+#[test]
+déclaration champ d'application TestMaladieProfessionnelleTableau61BisN29FévrierLectureAuDernierJourConstatLeLendemain:
+  cas champ d'application MaladieProfessionnelleTableau61Bis
+
+champ d'application TestMaladieProfessionnelleTableau61BisN29FévrierLectureAuDernierJourConstatLeLendemain:
+  # Cas d'essai synthétique (Article Annexe II : Tableau n° 61 bis) : Lecture dernier jour, limite 28 février 2100, constat 1er mars : expiré.
+  définition cas.date_d_application égal à |2100-03-01|
+  définition cas.appréciation_maladie_conforme_à_la_désignation égal à vrai
+  définition cas.date_de_première_constatation_médicale égal à |2100-03-01|
+  définition cas.exposition_encore_en_cours égal à faux
+  définition cas.fin_d_exposition égal à Présent contenu |2060-02-29|
+  définition cas.durée_d_exposition égal à 10 an
+  définition cas.appréciation_exposition_au_cadmium égal à vrai
+  définition cas.appréciation_lecture_de_l_ajout_de_quarante_ans égal à DernierJourDuMoisCible
+  assertion (cas.délai_de_prise_en_charge = (40 an))
+  assertion (cas.délai_respecté = (Expiré))
+
+#[test]
+déclaration champ d'application TestMaladieProfessionnelleTableau61BisN29FévrierLectureAuPremierJourDuMoisSuivant:
+  cas champ d'application MaladieProfessionnelleTableau61Bis
+
+champ d'application TestMaladieProfessionnelleTableau61BisN29FévrierLectureAuPremierJourDuMoisSuivant:
+  # Cas d'essai synthétique (Article Annexe II : Tableau n° 61 bis) : Lecture premier jour du mois suivant, limite 1er mars 2100, constat ce jour : respecté.
+  définition cas.date_d_application égal à |2100-03-01|
+  définition cas.appréciation_maladie_conforme_à_la_désignation égal à vrai
+  définition cas.date_de_première_constatation_médicale égal à |2100-03-01|
+  définition cas.exposition_encore_en_cours égal à faux
+  définition cas.fin_d_exposition égal à Présent contenu |2060-02-29|
+  définition cas.durée_d_exposition égal à 10 an
+  définition cas.appréciation_exposition_au_cadmium égal à vrai
+  définition cas.appréciation_lecture_de_l_ajout_de_quarante_ans égal à PremierJourDuMoisSuivant
+  assertion (cas.délai_de_prise_en_charge = (40 an))
+  assertion (cas.délai_respecté = (Respecté))
+
+```

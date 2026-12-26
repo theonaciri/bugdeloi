@@ -1,0 +1,293 @@
+#### Article L3253-18-1|LEGIARTI000018050557
+
+Les institutions de garantie mentionnées à l'article L. 3253-14 assurent le règlement des créances impayées des salariés qui exercent ou exerçaient habituellement leur activité sur le territoire français, pour le compte d'un employeur dont le siège social, s'il s'agit d'une personne morale, ou, s'il s'agit d'une personne physique, l'activité ou l'adresse de l'entreprise est situé dans un autre Etat membre de la Communauté européenne ou de l'Espace économique européen, lorsque cet employeur se trouve en état d'insolvabilité.
+
+Interface `GarantieCréancesImpayéesSalariés@v1`. Version applicable à compter du 2008-05-01, sans date de fin connue.
+
+```catala
+déclaration énumération LocalisationEmployeur:
+  -- SiègeSocialDansAutreÉtatMembreEEE
+  -- ActivitéOuAdresseEntrepriseDansAutreÉtatMembreEEE
+  -- EnFrance
+  -- HorsEEE
+  -- LocalisationInconnue
+
+déclaration énumération ÉtatInsolvabilitéEmployeur:
+  -- EnInsolvabilité
+  -- HorsInsolvabilité
+  -- ÉtatInconnu
+
+déclaration énumération ApplicationDeLaGarantie:
+  -- GarantieDue
+  -- GarantieNonDue
+  -- HorsChampSalarié
+  -- HorsChampEmployeur
+  -- ApplicationIndéterminée
+
+déclaration champ d'application GarantieCréancesImpayéesSalariés:
+  entrée date_d_application contenu date
+  entrée salarié_exerce_ou_exerçait_habituellement_activité_en_france contenu booléen
+  entrée localisation_employeur contenu LocalisationEmployeur
+  entrée état_insolvabilité_employeur contenu ÉtatInsolvabilitéEmployeur
+  résultat application_de_la_garantie contenu ApplicationDeLaGarantie
+
+champ d'application GarantieCréancesImpayéesSalariés:
+  # Article L3253-18-1, LEGIARTI000018050557 : début de validité de la version.
+  assertion date_d_application >= |2008-05-01|
+
+  # Article L3253-18-1, A1 : Garantie due si le salarié exerce ou exerçait habituellement en France, si l'employeur est localisé dans un autre État membre selon le critère applicable à sa nature, et s'il est en insolvabilité ; hors champ salarié puis employeur, indéterminée si …
+  définition application_de_la_garantie égal à
+    si non salarié_exerce_ou_exerçait_habituellement_activité_en_france alors HorsChampSalarié
+    sinon si localisation_employeur = EnFrance ou localisation_employeur = HorsEEE alors HorsChampEmployeur
+    sinon si localisation_employeur = LocalisationInconnue ou état_insolvabilité_employeur = ÉtatInconnu alors ApplicationIndéterminée
+    sinon si état_insolvabilité_employeur = HorsInsolvabilité alors GarantieNonDue
+    sinon GarantieDue
+```
+
+```catala
+#[test]
+déclaration champ d'application TestGarantieCréancesImpayéesSalariésPersonneMoraleInsolvable:
+  cas champ d'application GarantieCréancesImpayéesSalariés
+
+champ d'application TestGarantieCréancesImpayéesSalariésPersonneMoraleInsolvable:
+  # Cas d'essai synthétique (Article L3253-18-1) : Siège social dans un autre État membre, salarié en France, insolvabilité : garantie due.
+  définition cas.date_d_application égal à |2008-05-01|
+  définition cas.salarié_exerce_ou_exerçait_habituellement_activité_en_france égal à vrai
+  définition cas.localisation_employeur égal à SiègeSocialDansAutreÉtatMembreEEE
+  définition cas.état_insolvabilité_employeur égal à EnInsolvabilité
+  assertion (cas.application_de_la_garantie = (GarantieDue))
+
+#[test]
+déclaration champ d'application TestGarantieCréancesImpayéesSalariésPersonnePhysiqueInsolvable:
+  cas champ d'application GarantieCréancesImpayéesSalariés
+
+champ d'application TestGarantieCréancesImpayéesSalariésPersonnePhysiqueInsolvable:
+  # Cas d'essai synthétique (Article L3253-18-1) : Activité ou adresse de l'entreprise dans un autre État membre : garantie due, un seul des deux critères suffit.
+  définition cas.date_d_application égal à |2008-05-01|
+  définition cas.salarié_exerce_ou_exerçait_habituellement_activité_en_france égal à vrai
+  définition cas.localisation_employeur égal à ActivitéOuAdresseEntrepriseDansAutreÉtatMembreEEE
+  définition cas.état_insolvabilité_employeur égal à EnInsolvabilité
+  assertion (cas.application_de_la_garantie = (GarantieDue))
+
+#[test]
+déclaration champ d'application TestGarantieCréancesImpayéesSalariésSalariéHorsDeFrance:
+  cas champ d'application GarantieCréancesImpayéesSalariés
+
+champ d'application TestGarantieCréancesImpayéesSalariésSalariéHorsDeFrance:
+  # Cas d'essai synthétique (Article L3253-18-1) : Activité habituelle hors du territoire français : hors champ salarié, même si l'employeur est insolvable dans un autre État membre.
+  définition cas.date_d_application égal à |2008-05-01|
+  définition cas.salarié_exerce_ou_exerçait_habituellement_activité_en_france égal à faux
+  définition cas.localisation_employeur égal à SiègeSocialDansAutreÉtatMembreEEE
+  définition cas.état_insolvabilité_employeur égal à EnInsolvabilité
+  assertion (cas.application_de_la_garantie = (HorsChampSalarié))
+
+#[test]
+déclaration champ d'application TestGarantieCréancesImpayéesSalariésEmployeurEnFrance:
+  cas champ d'application GarantieCréancesImpayéesSalariés
+
+champ d'application TestGarantieCréancesImpayéesSalariésEmployeurEnFrance:
+  # Cas d'essai synthétique (Article L3253-18-1) : Siège en France : cet article ne règle pas le cas, hors champ employeur.
+  définition cas.date_d_application égal à |2008-05-01|
+  définition cas.salarié_exerce_ou_exerçait_habituellement_activité_en_france égal à vrai
+  définition cas.localisation_employeur égal à EnFrance
+  définition cas.état_insolvabilité_employeur égal à EnInsolvabilité
+  assertion (cas.application_de_la_garantie = (HorsChampEmployeur))
+
+#[test]
+déclaration champ d'application TestGarantieCréancesImpayéesSalariésEmployeurHorsEEE:
+  cas champ d'application GarantieCréancesImpayéesSalariés
+
+champ d'application TestGarantieCréancesImpayéesSalariésEmployeurHorsEEE:
+  # Cas d'essai synthétique (Article L3253-18-1) : Employeur hors EEE : hors champ employeur.
+  définition cas.date_d_application égal à |2008-05-01|
+  définition cas.salarié_exerce_ou_exerçait_habituellement_activité_en_france égal à vrai
+  définition cas.localisation_employeur égal à HorsEEE
+  définition cas.état_insolvabilité_employeur égal à EnInsolvabilité
+  assertion (cas.application_de_la_garantie = (HorsChampEmployeur))
+
+#[test]
+déclaration champ d'application TestGarantieCréancesImpayéesSalariésLocalisationInconnue:
+  cas champ d'application GarantieCréancesImpayéesSalariés
+
+champ d'application TestGarantieCréancesImpayéesSalariésLocalisationInconnue:
+  # Cas d'essai synthétique (Article L3253-18-1) : Localisation non établie : indéterminée, jamais non due par défaut.
+  définition cas.date_d_application égal à |2008-05-01|
+  définition cas.salarié_exerce_ou_exerçait_habituellement_activité_en_france égal à vrai
+  définition cas.localisation_employeur égal à LocalisationInconnue
+  définition cas.état_insolvabilité_employeur égal à EnInsolvabilité
+  assertion (cas.application_de_la_garantie = (ApplicationIndéterminée))
+
+#[test]
+déclaration champ d'application TestGarantieCréancesImpayéesSalariésInsolvabilitéInconnue:
+  cas champ d'application GarantieCréancesImpayéesSalariés
+
+champ d'application TestGarantieCréancesImpayéesSalariésInsolvabilitéInconnue:
+  # Cas d'essai synthétique (Article L3253-18-1) : État d'insolvabilité non établi : indéterminée.
+  définition cas.date_d_application égal à |2008-05-01|
+  définition cas.salarié_exerce_ou_exerçait_habituellement_activité_en_france égal à vrai
+  définition cas.localisation_employeur égal à SiègeSocialDansAutreÉtatMembreEEE
+  définition cas.état_insolvabilité_employeur égal à ÉtatInconnu
+  assertion (cas.application_de_la_garantie = (ApplicationIndéterminée))
+
+#[test]
+déclaration champ d'application TestGarantieCréancesImpayéesSalariésHorsInsolvabilité:
+  cas champ d'application GarantieCréancesImpayéesSalariés
+
+champ d'application TestGarantieCréancesImpayéesSalariésHorsInsolvabilité:
+  # Cas d'essai synthétique (Article L3253-18-1) : Employeur dans un autre État membre mais hors insolvabilité : garantie non due.
+  définition cas.date_d_application égal à |2008-05-01|
+  définition cas.salarié_exerce_ou_exerçait_habituellement_activité_en_france égal à vrai
+  définition cas.localisation_employeur égal à SiègeSocialDansAutreÉtatMembreEEE
+  définition cas.état_insolvabilité_employeur égal à HorsInsolvabilité
+  assertion (cas.application_de_la_garantie = (GarantieNonDue))
+
+#[test]
+déclaration champ d'application TestGarantieCréancesImpayéesSalariésHorsChampSalariéPrioritaire:
+  cas champ d'application GarantieCréancesImpayéesSalariés
+
+champ d'application TestGarantieCréancesImpayéesSalariésHorsChampSalariéPrioritaire:
+  # Cas d'essai synthétique (Article L3253-18-1) : Salarié hors de France et localisation inconnue : le hors champ salarié établi décide.
+  définition cas.date_d_application égal à |2008-05-01|
+  définition cas.salarié_exerce_ou_exerçait_habituellement_activité_en_france égal à faux
+  définition cas.localisation_employeur égal à LocalisationInconnue
+  définition cas.état_insolvabilité_employeur égal à ÉtatInconnu
+  assertion (cas.application_de_la_garantie = (HorsChampSalarié))
+
+#[test]
+déclaration champ d'application TestGarantieCréancesImpayéesSalariésHorsChampEmployeurPrioritaire:
+  cas champ d'application GarantieCréancesImpayéesSalariés
+
+champ d'application TestGarantieCréancesImpayéesSalariésHorsChampEmployeurPrioritaire:
+  # Cas d'essai synthétique (Article L3253-18-1) : Employeur en France et insolvabilité inconnue : hors champ employeur établi.
+  définition cas.date_d_application égal à |2008-05-01|
+  définition cas.salarié_exerce_ou_exerçait_habituellement_activité_en_france égal à vrai
+  définition cas.localisation_employeur égal à EnFrance
+  définition cas.état_insolvabilité_employeur égal à ÉtatInconnu
+  assertion (cas.application_de_la_garantie = (HorsChampEmployeur))
+
+```
+
+Les tests suivants viennent d'un second agent, qui n'avait que le texte et l'interface.
+
+```catala
+#[test]
+déclaration champ d'application TestGarantieCréancesImpayéesSalariésAveuglePersonneMoraleSiègeDansUnAutreÉtatInsolvabilité:
+  cas champ d'application GarantieCréancesImpayéesSalariés
+
+champ d'application TestGarantieCréancesImpayéesSalariésAveuglePersonneMoraleSiègeDansUnAutreÉtatInsolvabilité:
+  # Cas d'essai synthétique (Article L3253-18-1) : Salarié habituellement en France, employeur personne morale dont le siège est dans un autre État membre, en insolvabilité : garantie due.
+  définition cas.date_d_application égal à |2008-05-01|
+  définition cas.salarié_exerce_ou_exerçait_habituellement_activité_en_france égal à vrai
+  définition cas.localisation_employeur égal à SiègeSocialDansAutreÉtatMembreEEE
+  définition cas.état_insolvabilité_employeur égal à EnInsolvabilité
+  assertion (cas.application_de_la_garantie = (GarantieDue))
+
+#[test]
+déclaration champ d'application TestGarantieCréancesImpayéesSalariésAveuglePersonnePhysiqueActivitéOuAdresseDansUnAutreÉtat:
+  cas champ d'application GarantieCréancesImpayéesSalariés
+
+champ d'application TestGarantieCréancesImpayéesSalariésAveuglePersonnePhysiqueActivitéOuAdresseDansUnAutreÉtat:
+  # Cas d'essai synthétique (Article L3253-18-1) : Personne physique : une seule des deux localisations suffit (activité ou adresse), ici l'activité seule ; insolvabilité : garantie due.
+  définition cas.date_d_application égal à |2008-05-01|
+  définition cas.salarié_exerce_ou_exerçait_habituellement_activité_en_france égal à vrai
+  définition cas.localisation_employeur égal à ActivitéOuAdresseEntrepriseDansAutreÉtatMembreEEE
+  définition cas.état_insolvabilité_employeur égal à EnInsolvabilité
+  assertion (cas.application_de_la_garantie = (GarantieDue))
+
+#[test]
+déclaration champ d'application TestGarantieCréancesImpayéesSalariésAveugleEmployeurDontLeSiègeEstEnFrance:
+  cas champ d'application GarantieCréancesImpayéesSalariés
+
+champ d'application TestGarantieCréancesImpayéesSalariésAveugleEmployeurDontLeSiègeEstEnFrance:
+  # Cas d'essai synthétique (Article L3253-18-1) : Employeur localisé en France : cet article ne règle pas le cas, même en insolvabilité.
+  définition cas.date_d_application égal à |2008-05-01|
+  définition cas.salarié_exerce_ou_exerçait_habituellement_activité_en_france égal à vrai
+  définition cas.localisation_employeur égal à EnFrance
+  définition cas.état_insolvabilité_employeur égal à EnInsolvabilité
+  assertion (cas.application_de_la_garantie = (HorsChampEmployeur))
+
+#[test]
+déclaration champ d'application TestGarantieCréancesImpayéesSalariésAveugleEmployeurHorsEEE:
+  cas champ d'application GarantieCréancesImpayéesSalariés
+
+champ d'application TestGarantieCréancesImpayéesSalariésAveugleEmployeurHorsEEE:
+  # Cas d'essai synthétique (Article L3253-18-1) : Employeur situé hors de l'EEE : cet article ne règle pas le cas, même en insolvabilité.
+  définition cas.date_d_application égal à |2008-05-01|
+  définition cas.salarié_exerce_ou_exerçait_habituellement_activité_en_france égal à vrai
+  définition cas.localisation_employeur égal à HorsEEE
+  définition cas.état_insolvabilité_employeur égal à EnInsolvabilité
+  assertion (cas.application_de_la_garantie = (HorsChampEmployeur))
+
+#[test]
+déclaration champ d'application TestGarantieCréancesImpayéesSalariésAveugleSalariéNonHabituellementEnFrance:
+  cas champ d'application GarantieCréancesImpayéesSalariés
+
+champ d'application TestGarantieCréancesImpayéesSalariésAveugleSalariéNonHabituellementEnFrance:
+  # Cas d'essai synthétique (Article L3253-18-1) : Le salarié n'exerçait pas habituellement en France : hors champ salarié, quelle que soit la localisation de l'employeur.
+  définition cas.date_d_application égal à |2008-05-01|
+  définition cas.salarié_exerce_ou_exerçait_habituellement_activité_en_france égal à faux
+  définition cas.localisation_employeur égal à SiègeSocialDansAutreÉtatMembreEEE
+  définition cas.état_insolvabilité_employeur égal à EnInsolvabilité
+  assertion (cas.application_de_la_garantie = (HorsChampSalarié))
+
+#[test]
+déclaration champ d'application TestGarantieCréancesImpayéesSalariésAveuglePasDInsolvabilité:
+  cas champ d'application GarantieCréancesImpayéesSalariés
+
+champ d'application TestGarantieCréancesImpayéesSalariésAveuglePasDInsolvabilité:
+  # Cas d'essai synthétique (Article L3253-18-1) : Employeur dans un autre État membre mais hors insolvabilité : garantie non due.
+  définition cas.date_d_application égal à |2008-05-01|
+  définition cas.salarié_exerce_ou_exerçait_habituellement_activité_en_france égal à vrai
+  définition cas.localisation_employeur égal à SiègeSocialDansAutreÉtatMembreEEE
+  définition cas.état_insolvabilité_employeur égal à HorsInsolvabilité
+  assertion (cas.application_de_la_garantie = (GarantieNonDue))
+
+#[test]
+déclaration champ d'application TestGarantieCréancesImpayéesSalariésAveugleInsolvabilitéNonÉtablie:
+  cas champ d'application GarantieCréancesImpayéesSalariés
+
+champ d'application TestGarantieCréancesImpayéesSalariésAveugleInsolvabilitéNonÉtablie:
+  # Cas d'essai synthétique (Article L3253-18-1) : Employeur dans un autre État membre, insolvabilité non qualifiée : application indéterminée.
+  définition cas.date_d_application égal à |2008-05-01|
+  définition cas.salarié_exerce_ou_exerçait_habituellement_activité_en_france égal à vrai
+  définition cas.localisation_employeur égal à SiègeSocialDansAutreÉtatMembreEEE
+  définition cas.état_insolvabilité_employeur égal à ÉtatInconnu
+  assertion (cas.application_de_la_garantie = (ApplicationIndéterminée))
+
+#[test]
+déclaration champ d'application TestGarantieCréancesImpayéesSalariésAveugleLocalisationDeLEmployeurInconnue:
+  cas champ d'application GarantieCréancesImpayéesSalariés
+
+champ d'application TestGarantieCréancesImpayéesSalariésAveugleLocalisationDeLEmployeurInconnue:
+  # Cas d'essai synthétique (Article L3253-18-1) : Localisation non établie, insolvabilité établie : application indéterminée, faute de savoir si l'article s'applique.
+  définition cas.date_d_application égal à |2008-05-01|
+  définition cas.salarié_exerce_ou_exerçait_habituellement_activité_en_france égal à vrai
+  définition cas.localisation_employeur égal à LocalisationInconnue
+  définition cas.état_insolvabilité_employeur égal à EnInsolvabilité
+  assertion (cas.application_de_la_garantie = (ApplicationIndéterminée))
+
+#[test]
+déclaration champ d'application TestGarantieCréancesImpayéesSalariésAveugleSalariéHorsFrancePrimeSurLesInconnues:
+  cas champ d'application GarantieCréancesImpayéesSalariés
+
+champ d'application TestGarantieCréancesImpayéesSalariésAveugleSalariéHorsFrancePrimeSurLesInconnues:
+  # Cas d'essai synthétique (Article L3253-18-1) : Ordre de priorité : le salarié hors de France l'emporte même si la localisation et l'insolvabilité sont inconnues.
+  définition cas.date_d_application égal à |2008-05-01|
+  définition cas.salarié_exerce_ou_exerçait_habituellement_activité_en_france égal à faux
+  définition cas.localisation_employeur égal à LocalisationInconnue
+  définition cas.état_insolvabilité_employeur égal à ÉtatInconnu
+  assertion (cas.application_de_la_garantie = (HorsChampSalarié))
+
+#[test]
+déclaration champ d'application TestGarantieCréancesImpayéesSalariésAveugleEmployeurEnFrancePrimeSurInsolvabilitéInconnue:
+  cas champ d'application GarantieCréancesImpayéesSalariés
+
+champ d'application TestGarantieCréancesImpayéesSalariésAveugleEmployeurEnFrancePrimeSurInsolvabilitéInconnue:
+  # Cas d'essai synthétique (Article L3253-18-1) : Employeur en France : hors champ employeur, l'état d'insolvabilité inconnu ne rend pas la sortie indéterminée.
+  définition cas.date_d_application égal à |2008-05-01|
+  définition cas.salarié_exerce_ou_exerçait_habituellement_activité_en_france égal à vrai
+  définition cas.localisation_employeur égal à EnFrance
+  définition cas.état_insolvabilité_employeur égal à ÉtatInconnu
+  assertion (cas.application_de_la_garantie = (HorsChampEmployeur))
+
+```
