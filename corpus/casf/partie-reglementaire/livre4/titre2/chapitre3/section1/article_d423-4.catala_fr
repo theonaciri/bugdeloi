@@ -1,0 +1,252 @@
+#### Article D423-4|LEGIARTI000018261028
+
+Le montant minimum de l'indemnité de licenciement prévue à l'article L. 423-12 est égal, par année d'ancienneté, à deux dixièmes de la moyenne mensuelle des sommes perçues par l'intéressé au titre des six meilleurs mois consécutifs de salaire versés par l'employeur qui le licencie.
+
+Interface `IndemnitéLicenciementAssistantMaternel@v1`. Version applicable à compter du 2008-05-01, sans date de fin connue.
+
+```catala
+déclaration énumération LectureAncienneté:
+  -- AnnéeIncomplèteProratisée
+  -- AnnéesComplètesSeulement
+  -- LectureNonChoisie
+
+déclaration énumération IssueIndemnitéLicenciement:
+  -- MontantConnu contenu argent
+  -- IndemnitéÀQualifier
+
+déclaration champ d'application IndemnitéLicenciementAssistantMaternel:
+  entrée date_d_application contenu date
+  entrée ancienneté_en_années contenu décimal
+  entrée moyenne_mensuelle_des_six_meilleurs_mois_consécutifs_de_salaire contenu optionnel de argent
+  entrée appréciation_ancienneté_incomplète contenu LectureAncienneté
+  résultat indemnité_si_ancienneté_proratisée contenu optionnel de argent
+  résultat indemnité_si_années_complètes contenu optionnel de argent
+  résultat indemnité_minimale_retenue contenu IssueIndemnitéLicenciement
+
+champ d'application IndemnitéLicenciementAssistantMaternel:
+  # Article D423-4, LEGIARTI000018261028 : début de validité de la version.
+  assertion date_d_application >= |2008-05-01|
+
+  # Article D423-4, A1 : Lecture proratisée : deux dixièmes de la moyenne mensuelle des six meilleurs mois consécutifs, multipliés par l'ancienneté exacte en années ; absent si la moyenne manque.
+  définition indemnité_si_ancienneté_proratisée égal à
+    selon moyenne_mensuelle_des_six_meilleurs_mois_consécutifs_de_salaire sous forme
+    -- Absent : Absent
+    # Article D423-4, A1 : Lecture proratisée : deux dixièmes de la moyenne mensuelle des six meilleurs mois consécutifs, multipliés par l'ancienneté exacte en années ; absent si la moyenne manque.
+    -- Présent contenu moyenne : Présent contenu ((moyenne * 0,2) * ancienneté_en_années)
+
+  # Article D423-4, A1 : Lecture années complètes : deux dixièmes de la moyenne multipliés par les seules années révolues ; absent si la moyenne manque.
+  définition indemnité_si_années_complètes égal à
+    selon moyenne_mensuelle_des_six_meilleurs_mois_consécutifs_de_salaire sous forme
+    -- Absent : Absent
+    # Article D423-4, A1 : Lecture années complètes : deux dixièmes de la moyenne multipliés par les seules années révolues ; absent si la moyenne manque.
+    -- Présent contenu moyenne : Présent contenu ((moyenne * 0,2) * décimal de (entier de ancienneté_en_années))
+
+  # Article D423-4, A1 : Montant retenu selon la lecture choisie ; sans lecture, connu seulement si les deux lectures coïncident ; moyenne absente, à qualifier.
+  définition indemnité_minimale_retenue égal à
+    selon appréciation_ancienneté_incomplète sous forme
+    -- AnnéeIncomplèteProratisée :
+      (selon indemnité_si_ancienneté_proratisée sous forme
+       -- Absent : IndemnitéÀQualifier
+       -- Présent contenu montant : MontantConnu contenu montant)
+    -- AnnéesComplètesSeulement :
+      (selon indemnité_si_années_complètes sous forme
+       -- Absent : IndemnitéÀQualifier
+       -- Présent contenu montant : MontantConnu contenu montant)
+    -- LectureNonChoisie :
+      (selon indemnité_si_ancienneté_proratisée sous forme
+       -- Absent : IndemnitéÀQualifier
+       -- Présent contenu montant_proratisé :
+         (selon indemnité_si_années_complètes sous forme
+          -- Absent : IndemnitéÀQualifier
+          -- Présent contenu montant_complet : (si montant_proratisé = montant_complet alors MontantConnu contenu montant_proratisé sinon IndemnitéÀQualifier)))
+```
+
+```catala
+#[test]
+déclaration champ d'application TestIndemnitéLicenciementAssistantMaternelN25AnsProratisée:
+  cas champ d'application IndemnitéLicenciementAssistantMaternel
+
+champ d'application TestIndemnitéLicenciementAssistantMaternelN25AnsProratisée:
+  # Cas d'essai synthétique (Article D423-4) : 0,2 × 1 000 × 2,5 = 500 en lecture proratisée, 400 en années complètes ; lecture proratisée choisie, 500 retenu.
+  définition cas.date_d_application égal à |2008-05-01|
+  définition cas.ancienneté_en_années égal à 2,5
+  définition cas.moyenne_mensuelle_des_six_meilleurs_mois_consécutifs_de_salaire égal à Présent contenu 1 000 €
+  définition cas.appréciation_ancienneté_incomplète égal à AnnéeIncomplèteProratisée
+  assertion (cas.indemnité_minimale_retenue = (MontantConnu contenu 500 €))
+  assertion (cas.indemnité_si_années_complètes = (Présent contenu 400 €))
+  assertion (cas.indemnité_si_ancienneté_proratisée = (Présent contenu 500 €))
+
+#[test]
+déclaration champ d'application TestIndemnitéLicenciementAssistantMaternelN25AnsAnnéesComplètes:
+  cas champ d'application IndemnitéLicenciementAssistantMaternel
+
+champ d'application TestIndemnitéLicenciementAssistantMaternelN25AnsAnnéesComplètes:
+  # Cas d'essai synthétique (Article D423-4) : Même cas, lecture années complètes choisie : 400 retenu.
+  définition cas.date_d_application égal à |2008-05-01|
+  définition cas.ancienneté_en_années égal à 2,5
+  définition cas.moyenne_mensuelle_des_six_meilleurs_mois_consécutifs_de_salaire égal à Présent contenu 1 000 €
+  définition cas.appréciation_ancienneté_incomplète égal à AnnéesComplètesSeulement
+  assertion (cas.indemnité_minimale_retenue = (MontantConnu contenu 400 €))
+  assertion (cas.indemnité_si_années_complètes = (Présent contenu 400 €))
+  assertion (cas.indemnité_si_ancienneté_proratisée = (Présent contenu 500 €))
+
+#[test]
+déclaration champ d'application TestIndemnitéLicenciementAssistantMaternelN25AnsSansLecture:
+  cas champ d'application IndemnitéLicenciementAssistantMaternel
+
+champ d'application TestIndemnitéLicenciementAssistantMaternelN25AnsSansLecture:
+  # Cas d'essai synthétique (Article D423-4) : Sans lecture choisie, 500 et 400 divergent : à qualifier.
+  définition cas.date_d_application égal à |2008-05-01|
+  définition cas.ancienneté_en_années égal à 2,5
+  définition cas.moyenne_mensuelle_des_six_meilleurs_mois_consécutifs_de_salaire égal à Présent contenu 1 000 €
+  définition cas.appréciation_ancienneté_incomplète égal à LectureNonChoisie
+  assertion (cas.indemnité_minimale_retenue = (IndemnitéÀQualifier))
+  assertion (cas.indemnité_si_années_complètes = (Présent contenu 400 €))
+  assertion (cas.indemnité_si_ancienneté_proratisée = (Présent contenu 500 €))
+
+#[test]
+déclaration champ d'application TestIndemnitéLicenciementAssistantMaternelAnciennetéEntièreSansLecture:
+  cas champ d'application IndemnitéLicenciementAssistantMaternel
+
+champ d'application TestIndemnitéLicenciementAssistantMaternelAnciennetéEntièreSansLecture:
+  # Cas d'essai synthétique (Article D423-4) : 2 ans exactement : les deux lectures donnent 400, montant connu sans choix.
+  définition cas.date_d_application égal à |2008-05-01|
+  définition cas.ancienneté_en_années égal à 2,0
+  définition cas.moyenne_mensuelle_des_six_meilleurs_mois_consécutifs_de_salaire égal à Présent contenu 1 000 €
+  définition cas.appréciation_ancienneté_incomplète égal à LectureNonChoisie
+  assertion (cas.indemnité_minimale_retenue = (MontantConnu contenu 400 €))
+  assertion (cas.indemnité_si_années_complètes = (Présent contenu 400 €))
+  assertion (cas.indemnité_si_ancienneté_proratisée = (Présent contenu 400 €))
+
+#[test]
+déclaration champ d'application TestIndemnitéLicenciementAssistantMaternelMoinsDUnAn:
+  cas champ d'application IndemnitéLicenciementAssistantMaternel
+
+champ d'application TestIndemnitéLicenciementAssistantMaternelMoinsDUnAn:
+  # Cas d'essai synthétique (Article D423-4) : 0,5 an : 100 au prorata, 0 en années complètes ; sans lecture, à qualifier.
+  définition cas.date_d_application égal à |2008-05-01|
+  définition cas.ancienneté_en_années égal à 0,5
+  définition cas.moyenne_mensuelle_des_six_meilleurs_mois_consécutifs_de_salaire égal à Présent contenu 1 000 €
+  définition cas.appréciation_ancienneté_incomplète égal à LectureNonChoisie
+  assertion (cas.indemnité_minimale_retenue = (IndemnitéÀQualifier))
+  assertion (cas.indemnité_si_années_complètes = (Présent contenu 0 €))
+  assertion (cas.indemnité_si_ancienneté_proratisée = (Présent contenu 100 €))
+
+#[test]
+déclaration champ d'application TestIndemnitéLicenciementAssistantMaternelMoyenneAbsente:
+  cas champ d'application IndemnitéLicenciementAssistantMaternel
+
+champ d'application TestIndemnitéLicenciementAssistantMaternelMoyenneAbsente:
+  # Cas d'essai synthétique (Article D423-4) : Moyenne non établie : deux montants absents, retenue à qualifier même lecture choisie.
+  définition cas.date_d_application égal à |2008-05-01|
+  définition cas.ancienneté_en_années égal à 2,5
+  définition cas.moyenne_mensuelle_des_six_meilleurs_mois_consécutifs_de_salaire égal à Absent
+  définition cas.appréciation_ancienneté_incomplète égal à AnnéeIncomplèteProratisée
+  assertion (cas.indemnité_minimale_retenue = (IndemnitéÀQualifier))
+  assertion (cas.indemnité_si_années_complètes = (Absent))
+  assertion (cas.indemnité_si_ancienneté_proratisée = (Absent))
+
+#[test]
+déclaration champ d'application TestIndemnitéLicenciementAssistantMaternelMoyenneImpaireUnAn:
+  cas champ d'application IndemnitéLicenciementAssistantMaternel
+
+champ d'application TestIndemnitéLicenciementAssistantMaternelMoyenneImpaireUnAn:
+  # Cas d'essai synthétique (Article D423-4) : 0,2 × 999 × 1 = 199,80 exactement, les deux lectures coïncident.
+  définition cas.date_d_application égal à |2008-05-01|
+  définition cas.ancienneté_en_années égal à 1,0
+  définition cas.moyenne_mensuelle_des_six_meilleurs_mois_consécutifs_de_salaire égal à Présent contenu 999 €
+  définition cas.appréciation_ancienneté_incomplète égal à LectureNonChoisie
+  assertion (cas.indemnité_minimale_retenue = (MontantConnu contenu 199,80 €))
+  assertion (cas.indemnité_si_années_complètes = (Présent contenu 199,80 €))
+  assertion (cas.indemnité_si_ancienneté_proratisée = (Présent contenu 199,80 €))
+
+```
+
+Les tests suivants viennent d'un second agent, qui n'avait que le texte et l'interface.
+
+```catala
+#[test]
+déclaration champ d'application TestIndemnitéLicenciementAssistantMaternelAveugleCasCourantProratise:
+  cas champ d'application IndemnitéLicenciementAssistantMaternel
+
+champ d'application TestIndemnitéLicenciementAssistantMaternelAveugleCasCourantProratise:
+  # Cas d'essai synthétique (Article D423-4) : Ancienneté de 2,5 ans, moyenne 1 000 €, fraction proratisée : 0,2 × 1 000 × 2,5 = 500 € ; années complètes : 0,2 × 1 000 × 2 = 400 € ; minimum retenu : 500 €.
+  définition cas.date_d_application égal à |2008-05-01|
+  définition cas.ancienneté_en_années égal à 2,5
+  définition cas.moyenne_mensuelle_des_six_meilleurs_mois_consécutifs_de_salaire égal à Présent contenu 1000 €
+  définition cas.appréciation_ancienneté_incomplète égal à AnnéeIncomplèteProratisée
+  assertion (cas.indemnité_si_ancienneté_proratisée = (Présent contenu 500 €))
+  assertion (cas.indemnité_si_années_complètes = (Présent contenu 400 €))
+  assertion (cas.indemnité_minimale_retenue = (MontantConnu contenu 500 €))
+
+#[test]
+déclaration champ d'application TestIndemnitéLicenciementAssistantMaternelAveugleLectureAnneesCompletesSeules:
+  cas champ d'application IndemnitéLicenciementAssistantMaternel
+
+champ d'application TestIndemnitéLicenciementAssistantMaternelAveugleLectureAnneesCompletesSeules:
+  # Cas d'essai synthétique (Article D423-4) : Même cas, lecture « années complètes seules » : la fraction est ignorée, minimum 400 €.
+  définition cas.date_d_application égal à |2008-05-01|
+  définition cas.ancienneté_en_années égal à 2,5
+  définition cas.moyenne_mensuelle_des_six_meilleurs_mois_consécutifs_de_salaire égal à Présent contenu 1000 €
+  définition cas.appréciation_ancienneté_incomplète égal à AnnéesComplètesSeulement
+  assertion (cas.indemnité_si_ancienneté_proratisée = (Présent contenu 500 €))
+  assertion (cas.indemnité_si_années_complètes = (Présent contenu 400 €))
+  assertion (cas.indemnité_minimale_retenue = (MontantConnu contenu 400 €))
+
+#[test]
+déclaration champ d'application TestIndemnitéLicenciementAssistantMaternelAveugleFractionLectureNonChoisieAQualifier:
+  cas champ d'application IndemnitéLicenciementAssistantMaternel
+
+champ d'application TestIndemnitéLicenciementAssistantMaternelAveugleFractionLectureNonChoisieAQualifier:
+  # Cas d'essai synthétique (Article D423-4) : Lecture non choisie, les deux montants diffèrent (500 € et 400 €) : à qualifier, non tranché en silence.
+  définition cas.date_d_application égal à |2008-05-01|
+  définition cas.ancienneté_en_années égal à 2,5
+  définition cas.moyenne_mensuelle_des_six_meilleurs_mois_consécutifs_de_salaire égal à Présent contenu 1000 €
+  définition cas.appréciation_ancienneté_incomplète égal à LectureNonChoisie
+  assertion (cas.indemnité_si_ancienneté_proratisée = (Présent contenu 500 €))
+  assertion (cas.indemnité_si_années_complètes = (Présent contenu 400 €))
+  assertion (cas.indemnité_minimale_retenue = (IndemnitéÀQualifier))
+
+#[test]
+déclaration champ d'application TestIndemnitéLicenciementAssistantMaternelAveugleAncienneteEntiereLecturesConvergent:
+  cas champ d'application IndemnitéLicenciementAssistantMaternel
+
+champ d'application TestIndemnitéLicenciementAssistantMaternelAveugleAncienneteEntiereLecturesConvergent:
+  # Cas d'essai synthétique (Article D423-4) : Ancienneté entière de 2 ans : les deux lectures donnent 400 €, montant connu quelle que soit la lecture.
+  définition cas.date_d_application égal à |2008-05-01|
+  définition cas.ancienneté_en_années égal à 2,0
+  définition cas.moyenne_mensuelle_des_six_meilleurs_mois_consécutifs_de_salaire égal à Présent contenu 1000 €
+  définition cas.appréciation_ancienneté_incomplète égal à LectureNonChoisie
+  assertion (cas.indemnité_si_ancienneté_proratisée = (Présent contenu 400 €))
+  assertion (cas.indemnité_si_années_complètes = (Présent contenu 400 €))
+  assertion (cas.indemnité_minimale_retenue = (MontantConnu contenu 400 €))
+
+#[test]
+déclaration champ d'application TestIndemnitéLicenciementAssistantMaternelAveugleMoyenneAbsenteAQualifier:
+  cas champ d'application IndemnitéLicenciementAssistantMaternel
+
+champ d'application TestIndemnitéLicenciementAssistantMaternelAveugleMoyenneAbsenteAQualifier:
+  # Cas d'essai synthétique (Article D423-4) : Moyenne des six meilleurs mois non établie : les deux montants sont absents, minimum à qualifier.
+  définition cas.date_d_application égal à |2008-05-01|
+  définition cas.ancienneté_en_années égal à 2,5
+  définition cas.moyenne_mensuelle_des_six_meilleurs_mois_consécutifs_de_salaire égal à Absent
+  définition cas.appréciation_ancienneté_incomplète égal à AnnéeIncomplèteProratisée
+  assertion (cas.indemnité_si_ancienneté_proratisée = (Absent))
+  assertion (cas.indemnité_si_années_complètes = (Absent))
+  assertion (cas.indemnité_minimale_retenue = (IndemnitéÀQualifier))
+
+#[test]
+déclaration champ d'application TestIndemnitéLicenciementAssistantMaternelAveugleAncienneteNulleZeroEuro:
+  cas champ d'application IndemnitéLicenciementAssistantMaternel
+
+champ d'application TestIndemnitéLicenciementAssistantMaternelAveugleAncienneteNulleZeroEuro:
+  # Cas d'essai synthétique (Article D423-4) : Ancienneté nulle (borne basse) : 0 € dans les deux lectures, montant connu de 0 €.
+  définition cas.date_d_application égal à |2008-05-01|
+  définition cas.ancienneté_en_années égal à 0,0
+  définition cas.moyenne_mensuelle_des_six_meilleurs_mois_consécutifs_de_salaire égal à Présent contenu 1000 €
+  définition cas.appréciation_ancienneté_incomplète égal à LectureNonChoisie
+  assertion (cas.indemnité_si_ancienneté_proratisée = (Présent contenu 0 €))
+  assertion (cas.indemnité_si_années_complètes = (Présent contenu 0 €))
+  assertion (cas.indemnité_minimale_retenue = (MontantConnu contenu 0 €))
+
+```

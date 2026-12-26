@@ -1,0 +1,181 @@
+#### Article D423-20|LEGIARTI000018261058
+
+Le montant de l'indemnité prévue au premier alinéa de l'article L. 423-28 ne peut être inférieur à 70 % de la rémunération antérieure au départ de l'enfant calculée sur la base du montant du salaire minimum prévu à l'article D. 423-9. La rémunération antérieure est calculée sur la base de la durée moyenne d'accueil de l'enfant au cours des six mois précédant son départ. Le montant de l'indemnité prévue au second alinéa de l'article L. 423-28 ne peut être inférieur à 70 % de la rémunération antérieure à la suspension de fonction calculée sur la base du montant du salaire minimum prévu à l'article D. 423-9. La rémunération antérieure est calculée sur la base de la durée moyenne d'accueil du ou des enfants accueillis au cours des six mois précédant la suspension de fonction.
+
+Interface `IndemnitéFinAccueilD423_20@v1`. Version applicable à compter du 2008-05-01, sans date de fin connue.
+
+```catala
+déclaration énumération IndemnitéFinAccueilD423_20Motif:
+  -- DépartDeLEnfant
+  -- SuspensionDeFonction
+
+déclaration champ d'application IndemnitéFinAccueilD423_20:
+  entrée date_d_application contenu date
+  entrée motif contenu IndemnitéFinAccueilD423_20Motif
+  entrée salaire_minimum_D423_9 contenu argent
+  entrée durée_moyenne_d_accueil_sur_six_mois contenu décimal
+  résultat indemnité_minimale contenu argent
+  interne rémunération_antérieure contenu argent
+
+champ d'application IndemnitéFinAccueilD423_20:
+  # Article D423-20, LEGIARTI000018261058 : début de validité de la version.
+  assertion date_d_application >= |2008-05-01|
+
+  # Article D423-20, A1.2, A2.2 : La rémunération antérieure est calculée sur la base du salaire minimum D. 423-9 et de la durée moyenne d'accueil sur les six mois précédant le départ ou la suspension, faits reçus en entrée.
+  définition rémunération_antérieure égal à salaire_minimum_D423_9 * durée_moyenne_d_accueil_sur_six_mois
+
+  # Article D423-20, A1.1, A2.1 : sans effet : motif car les deux alinéas fixent le même minimum de 70 % avec la même base de calcul, seul l'événement de référence des six mois diffère et il est déjà porté par la durée moyenne reçue. Dans les deux cas, départ de l'enfant comme suspension …
+  définition indemnité_minimale égal à rémunération_antérieure * 0,70
+```
+
+```catala
+#[test]
+déclaration champ d'application TestIndemnitéFinAccueilD423_20DépartCasCourant:
+  cas champ d'application IndemnitéFinAccueilD423_20
+
+champ d'application TestIndemnitéFinAccueilD423_20DépartCasCourant:
+  # Cas d'essai synthétique (Article D423-20) : Salaire minimum 100 €, durée moyenne 10 : rémunération antérieure 1000 €, minimum 70 % soit 700 €.
+  définition cas.date_d_application égal à |2008-05-01|
+  définition cas.motif égal à DépartDeLEnfant
+  définition cas.salaire_minimum_D423_9 égal à 100 €
+  définition cas.durée_moyenne_d_accueil_sur_six_mois égal à 10,0
+  assertion (cas.indemnité_minimale = (700 €))
+
+#[test]
+déclaration champ d'application TestIndemnitéFinAccueilD423_20SuspensionMêmeFormule:
+  cas champ d'application IndemnitéFinAccueilD423_20
+
+champ d'application TestIndemnitéFinAccueilD423_20SuspensionMêmeFormule:
+  # Cas d'essai synthétique (Article D423-20) : Suspension de fonction : même formule au second alinéa, 700 € dans le même cas chiffré.
+  définition cas.date_d_application égal à |2008-05-01|
+  définition cas.motif égal à SuspensionDeFonction
+  définition cas.salaire_minimum_D423_9 égal à 100 €
+  définition cas.durée_moyenne_d_accueil_sur_six_mois égal à 10,0
+  assertion (cas.indemnité_minimale = (700 €))
+
+#[test]
+déclaration champ d'application TestIndemnitéFinAccueilD423_20DuréeMoyenneNulle:
+  cas champ d'application IndemnitéFinAccueilD423_20
+
+champ d'application TestIndemnitéFinAccueilD423_20DuréeMoyenneNulle:
+  # Cas d'essai synthétique (Article D423-20) : Durée moyenne nulle sur six mois : rémunération antérieure nulle, minimum 0 €, pas de plancher inventé.
+  définition cas.date_d_application égal à |2008-05-01|
+  définition cas.motif égal à DépartDeLEnfant
+  définition cas.salaire_minimum_D423_9 égal à 100 €
+  définition cas.durée_moyenne_d_accueil_sur_six_mois égal à 0,0
+  assertion (cas.indemnité_minimale = (0 €))
+
+#[test]
+déclaration champ d'application TestIndemnitéFinAccueilD423_20DuréeFractionnaire:
+  cas champ d'application IndemnitéFinAccueilD423_20
+
+champ d'application TestIndemnitéFinAccueilD423_20DuréeFractionnaire:
+  # Cas d'essai synthétique (Article D423-20) : 80 € fois durée 2,5 : rémunération 200 €, minimum 140 €.
+  définition cas.date_d_application égal à |2008-05-01|
+  définition cas.motif égal à DépartDeLEnfant
+  définition cas.salaire_minimum_D423_9 égal à 80 €
+  définition cas.durée_moyenne_d_accueil_sur_six_mois égal à 2,5
+  assertion (cas.indemnité_minimale = (140 €))
+
+#[test]
+déclaration champ d'application TestIndemnitéFinAccueilD423_20ArrondiAuCentime:
+  cas champ d'application IndemnitéFinAccueilD423_20
+
+champ d'application TestIndemnitéFinAccueilD423_20ArrondiAuCentime:
+  # Cas d'essai synthétique (Article D423-20) : Réfutation de l'arrondi : 10,01 € fois 1 donne 10,01 €, 70 % vaut 7,007 € arrondi au centime à 7,01 €, jamais tronqué à 7,00 €.
+  définition cas.date_d_application égal à |2008-05-01|
+  définition cas.motif égal à SuspensionDeFonction
+  définition cas.salaire_minimum_D423_9 égal à 10,01 €
+  définition cas.durée_moyenne_d_accueil_sur_six_mois égal à 1,0
+  assertion (cas.indemnité_minimale = (7,01 €))
+
+#[test]
+déclaration champ d'application TestIndemnitéFinAccueilD423_20PetitSalaireMinimum:
+  cas champ d'application IndemnitéFinAccueilD423_20
+
+champ d'application TestIndemnitéFinAccueilD423_20PetitSalaireMinimum:
+  # Cas d'essai synthétique (Article D423-20) : Salaire minimum 1 €, durée 1 : minimum 0,70 € exactement, borne des 70 %.
+  définition cas.date_d_application égal à |2008-05-01|
+  définition cas.motif égal à DépartDeLEnfant
+  définition cas.salaire_minimum_D423_9 égal à 1 €
+  définition cas.durée_moyenne_d_accueil_sur_six_mois égal à 1,0
+  assertion (cas.indemnité_minimale = (0,70 €))
+
+```
+
+Les tests suivants viennent d'un second agent, qui n'avait que le texte et l'interface.
+
+```catala
+#[test]
+déclaration champ d'application TestIndemnitéFinAccueilD423_20AveugleDepartCasCourant:
+  cas champ d'application IndemnitéFinAccueilD423_20
+
+champ d'application TestIndemnitéFinAccueilD423_20AveugleDepartCasCourant:
+  # Cas d'essai synthétique (Article D423-20) : Salaire minimum 10 € (synthétique), durée moyenne 2,0 : 0,70 x 10 x 2,0 = 14 €, départ de l'enfant.
+  définition cas.date_d_application égal à |2008-05-01|
+  définition cas.motif égal à DépartDeLEnfant
+  définition cas.salaire_minimum_D423_9 égal à 10 €
+  définition cas.durée_moyenne_d_accueil_sur_six_mois égal à 2,0
+  assertion (cas.indemnité_minimale = (14 €))
+
+#[test]
+déclaration champ d'application TestIndemnitéFinAccueilD423_20AveugleSuspensionMemeFormule:
+  cas champ d'application IndemnitéFinAccueilD423_20
+
+champ d'application TestIndemnitéFinAccueilD423_20AveugleSuspensionMemeFormule:
+  # Cas d'essai synthétique (Article D423-20) : Même calcul pour une suspension de fonction : 0,70 x 10 x 2,0 = 14 €.
+  définition cas.date_d_application égal à |2008-05-01|
+  définition cas.motif égal à SuspensionDeFonction
+  définition cas.salaire_minimum_D423_9 égal à 10 €
+  définition cas.durée_moyenne_d_accueil_sur_six_mois égal à 2,0
+  assertion (cas.indemnité_minimale = (14 €))
+
+#[test]
+déclaration champ d'application TestIndemnitéFinAccueilD423_20AveugleDuree15:
+  cas champ d'application IndemnitéFinAccueilD423_20
+
+champ d'application TestIndemnitéFinAccueilD423_20AveugleDuree15:
+  # Cas d'essai synthétique (Article D423-20) : Durée 1,5 : 0,70 x 10 x 1,5 = 10,50 €, sans arrondi nécessaire.
+  définition cas.date_d_application égal à |2008-05-01|
+  définition cas.motif égal à DépartDeLEnfant
+  définition cas.salaire_minimum_D423_9 égal à 10 €
+  définition cas.durée_moyenne_d_accueil_sur_six_mois égal à 1,5
+  assertion (cas.indemnité_minimale = (10,50 €))
+
+#[test]
+déclaration champ d'application TestIndemnitéFinAccueilD423_20AveugleDureeNulle:
+  cas champ d'application IndemnitéFinAccueilD423_20
+
+champ d'application TestIndemnitéFinAccueilD423_20AveugleDureeNulle:
+  # Cas d'essai synthétique (Article D423-20) : Durée moyenne nulle : indemnité minimale nulle.
+  définition cas.date_d_application égal à |2008-05-01|
+  définition cas.motif égal à SuspensionDeFonction
+  définition cas.salaire_minimum_D423_9 égal à 10 €
+  définition cas.durée_moyenne_d_accueil_sur_six_mois égal à 0,0
+  assertion (cas.indemnité_minimale = (0 €))
+
+#[test]
+déclaration champ d'application TestIndemnitéFinAccueilD423_20AveugleArrondiAuCentime:
+  cas champ d'application IndemnitéFinAccueilD423_20
+
+champ d'application TestIndemnitéFinAccueilD423_20AveugleArrondiAuCentime:
+  # Cas d'essai synthétique (Article D423-20) : Durée 1,33 : 0,70 x 10 x 1,33 = 9,31 € exactement, vérification de la précision au centime.
+  définition cas.date_d_application égal à |2008-05-01|
+  définition cas.motif égal à DépartDeLEnfant
+  définition cas.salaire_minimum_D423_9 égal à 10 €
+  définition cas.durée_moyenne_d_accueil_sur_six_mois égal à 1,33
+  assertion (cas.indemnité_minimale = (9,31 €))
+
+#[test]
+déclaration champ d'application TestIndemnitéFinAccueilD423_20AveugleSalaireMinimumNul:
+  cas champ d'application IndemnitéFinAccueilD423_20
+
+champ d'application TestIndemnitéFinAccueilD423_20AveugleSalaireMinimumNul:
+  # Cas d'essai synthétique (Article D423-20) : Salaire minimum nul (cas synthétique) : indemnité minimale nulle quelle que soit la durée.
+  définition cas.date_d_application égal à |2008-05-01|
+  définition cas.motif égal à SuspensionDeFonction
+  définition cas.salaire_minimum_D423_9 égal à 0 €
+  définition cas.durée_moyenne_d_accueil_sur_six_mois égal à 2,0
+  assertion (cas.indemnité_minimale = (0 €))
+
+```

@@ -1,0 +1,555 @@
+#### Article L143-11-9|LEGIARTI000018124419
+
+L'organisme mentionné à l'article L. 143-11-4 est subrogé dans les droits des salariés pour lesquels il a effectué des avances : a) Pour l'ensemble des créances, lors d'une procédure de sauvegarde ; b) Pour les créances garanties par le privilège prévu aux articles L. 143-10, L. 143-11, L. 742-6 et L. 751-15 et les créances avancées au titre du 3° de l'article L. 143-11-1, lors d'une procédure de redressement ou de liquidation judiciaire. Les autres sommes avancées dans le cadre de ces procédures lui sont remboursées dans les conditions prévues par les dispositions du livre VI du code de commerce pour le règlement des créances nées antérieurement au jugement d'ouverture de la procédure. Il bénéficie alors des privilèges attachés à celle-ci.
+
+Interface `SubrogationOrganismeAvances@v1`. Version applicable à compter du 2008-02-15, sans date de fin connue.
+
+```catala
+déclaration énumération ProcedureCollective:
+  -- Sauvegarde
+  -- Redressement
+  -- LiquidationJudiciaire
+  -- AucuneProcedureCollective
+  -- ProcedureCollectiveInconnue
+
+déclaration énumération EtatAvance:
+  -- AvanceEffectuee
+  -- AucuneAvanceEffectuee
+  -- AvanceInconnue
+
+déclaration énumération QualiteMarin:
+  -- MarinMentionneL742_6
+  -- NonMarinL742_6
+  -- QualiteDeMarinInconnue
+
+déclaration énumération PorteeEnsembleSauvegarde:
+  -- EnsembleLimiteAuxAvances
+  -- EnsembleDesCreancesConcernees
+
+déclaration énumération EtatRegimeAvances:
+  -- RegimeSauvegardeEnsemble
+  -- RegimeRedressementLiquidationCategories
+  -- HorsChampSansProcedure
+  -- HorsChampNonMarinDepuisLe2008_03_01
+  -- RegimeAQualifierLectureEnsemble
+  -- RegimeIndetermineDonneeManquante
+
+déclaration champ d'application SubrogationOrganismeAvances:
+  entrée date_d_application contenu date
+  entrée procedure_concernee contenu ProcedureCollective
+  entrée etat_avance contenu EtatAvance
+  entrée qualite_marin_l742_6 contenu QualiteMarin
+  entrée montant_avance_creances_protegees contenu argent
+  entrée montant_avance_autres_creances contenu argent
+  entrée montant_total_creances_concernees contenu argent
+  entrée appréciation_portee_ensemble_sauvegarde contenu optionnel de PorteeEnsembleSauvegarde
+  résultat etat_du_regime contenu EtatRegimeAvances
+  résultat montant_subroge contenu optionnel de argent
+  résultat montant_remboursable_selon_livre_vi contenu optionnel de argent
+  interne total_avances contenu argent
+  interne hors_champ_non_marin contenu booléen
+  interne donnée_manquante contenu booléen
+  interne lectures_divergent contenu booléen
+
+champ d'application SubrogationOrganismeAvances:
+  # Article L143-11-9, LEGIARTI000018124419 : début de validité de la version.
+  assertion date_d_application >= |2008-02-15|
+
+  # Article L143-11-9, A1 : Total des avances effectuées pour le salarié, toutes catégories.
+  définition total_avances égal à
+    montant_avance_creances_protegees + montant_avance_autres_creances
+
+  # Article L143-11-9, A1 : Note LEGI : à compter du 1er mars 2008 l'article ne demeure en vigueur que pour les marins mentionnés à L742-6.
+  définition hors_champ_non_marin égal à
+    date_d_application >= |2008-03-01| et qualite_marin_l742_6 = NonMarinL742_6
+
+  # Article L143-11-9, A1, A2, A3.1 : Procédure ou avance inconnue, ou qualité de marin inconnue quand elle conditionne le champ : donnée déterminante manquante.
+  définition donnée_manquante égal à
+    procedure_concernee = ProcedureCollectiveInconnue ou etat_avance = AvanceInconnue ou (date_d_application >= |2008-03-01| et qualite_marin_l742_6 = QualiteDeMarinInconnue)
+
+  # Article L143-11-9, A2 : En sauvegarde avec avance effectuée, lecture de l'ensemble non choisie et assiettes différentes : les deux lectures divergent.
+  définition lectures_divergent égal à
+    procedure_concernee = Sauvegarde et etat_avance = AvanceEffectuee et appréciation_portee_ensemble_sauvegarde = Absent et montant_total_creances_concernees != total_avances
+
+  # Article L143-11-9, A1, A2, A3.1, A3.2 : Ordre : exclusion non-marin établie, puis donnée manquante, puis absence de procédure, puis sauvegarde (à qualifier si lectures divergentes), sinon catégories du redressement et de la liquidation.
+  définition etat_du_regime égal à
+    si hors_champ_non_marin alors HorsChampNonMarinDepuisLe2008_03_01
+    sinon si donnée_manquante alors RegimeIndetermineDonneeManquante
+    sinon (selon procedure_concernee sous forme
+      -- AucuneProcedureCollective : HorsChampSansProcedure
+      -- Sauvegarde : (si lectures_divergent alors RegimeAQualifierLectureEnsemble sinon RegimeSauvegardeEnsemble)
+      -- n'importe quel : RegimeRedressementLiquidationCategories)
+
+  # Article L143-11-9, A2, A3.1 : Sauvegarde : ensemble selon la lecture choisie, total des avances si lectures convergentes ou sans avance. Redressement et liquidation : créances protégées et avancées au titre du 3° seulement.
+  définition montant_subroge égal à
+    si hors_champ_non_marin ou donnée_manquante ou procedure_concernee = AucuneProcedureCollective ou lectures_divergent alors Absent
+    sinon (selon procedure_concernee sous forme
+      -- Sauvegarde : (si appréciation_portee_ensemble_sauvegarde = Présent contenu EnsembleDesCreancesConcernees et etat_avance = AvanceEffectuee alors Présent contenu montant_total_creances_concernees sinon Présent contenu total_avances)
+      -- n'importe quel : Présent contenu montant_avance_creances_protegees)
+
+  # Article L143-11-9, A3.2 : Les autres sommes ne relèvent du remboursement livre VI qu'en redressement ou liquidation ; en sauvegarde, rien n'y est affecté.
+  définition montant_remboursable_selon_livre_vi égal à
+    si hors_champ_non_marin ou donnée_manquante ou procedure_concernee = AucuneProcedureCollective ou lectures_divergent alors Absent
+    sinon (selon procedure_concernee sous forme
+      # Article L143-11-9, A3.2 : Les autres sommes ne relèvent du remboursement livre VI qu'en redressement ou liquidation ; en sauvegarde, rien n'y est affecté.
+      -- Sauvegarde : Présent contenu 0 €
+      -- n'importe quel : Présent contenu montant_avance_autres_creances)
+```
+
+```catala
+#[test]
+déclaration champ d'application TestSubrogationOrganismeAvancesSauvegardeLectureAvances:
+  cas champ d'application SubrogationOrganismeAvances
+
+champ d'application TestSubrogationOrganismeAvancesSauvegardeLectureAvances:
+  # Cas d'essai synthétique (Article L143-11-9) : Lecture limitée aux avances : subrogation 4000+2000=6000, rien au livre VI.
+  définition cas.date_d_application égal à |2008-02-15|
+  définition cas.procedure_concernee égal à Sauvegarde
+  définition cas.etat_avance égal à AvanceEffectuee
+  définition cas.qualite_marin_l742_6 égal à NonMarinL742_6
+  définition cas.montant_avance_creances_protegees égal à 4 000 €
+  définition cas.montant_avance_autres_creances égal à 2 000 €
+  définition cas.montant_total_creances_concernees égal à 20 000 €
+  définition cas.appréciation_portee_ensemble_sauvegarde égal à Présent contenu EnsembleLimiteAuxAvances
+  assertion (cas.etat_du_regime = (RegimeSauvegardeEnsemble))
+  assertion (cas.montant_subroge = (Présent contenu 6 000 €))
+  assertion (cas.montant_remboursable_selon_livre_vi = (Présent contenu 0 €))
+
+#[test]
+déclaration champ d'application TestSubrogationOrganismeAvancesSauvegardeLectureCréances:
+  cas champ d'application SubrogationOrganismeAvances
+
+champ d'application TestSubrogationOrganismeAvancesSauvegardeLectureCréances:
+  # Cas d'essai synthétique (Article L143-11-9) : Lecture ensemble des créances concernées : subrogation sur le total 20000.
+  définition cas.date_d_application égal à |2008-02-15|
+  définition cas.procedure_concernee égal à Sauvegarde
+  définition cas.etat_avance égal à AvanceEffectuee
+  définition cas.qualite_marin_l742_6 égal à NonMarinL742_6
+  définition cas.montant_avance_creances_protegees égal à 4 000 €
+  définition cas.montant_avance_autres_creances égal à 2 000 €
+  définition cas.montant_total_creances_concernees égal à 20 000 €
+  définition cas.appréciation_portee_ensemble_sauvegarde égal à Présent contenu EnsembleDesCreancesConcernees
+  assertion (cas.etat_du_regime = (RegimeSauvegardeEnsemble))
+  assertion (cas.montant_subroge = (Présent contenu 20 000 €))
+  assertion (cas.montant_remboursable_selon_livre_vi = (Présent contenu 0 €))
+
+#[test]
+déclaration champ d'application TestSubrogationOrganismeAvancesSauvegardeLecturesDivergentes:
+  cas champ d'application SubrogationOrganismeAvances
+
+champ d'application TestSubrogationOrganismeAvancesSauvegardeLecturesDivergentes:
+  # Cas d'essai synthétique (Article L143-11-9) : Lecture non choisie et 6000 différent de 20000 : à qualifier, aucun montant ferme.
+  définition cas.date_d_application égal à |2008-02-15|
+  définition cas.procedure_concernee égal à Sauvegarde
+  définition cas.etat_avance égal à AvanceEffectuee
+  définition cas.qualite_marin_l742_6 égal à NonMarinL742_6
+  définition cas.montant_avance_creances_protegees égal à 4 000 €
+  définition cas.montant_avance_autres_creances égal à 2 000 €
+  définition cas.montant_total_creances_concernees égal à 20 000 €
+  définition cas.appréciation_portee_ensemble_sauvegarde égal à Absent
+  assertion (cas.etat_du_regime = (RegimeAQualifierLectureEnsemble))
+  assertion (cas.montant_subroge = (Absent))
+  assertion (cas.montant_remboursable_selon_livre_vi = (Absent))
+
+#[test]
+déclaration champ d'application TestSubrogationOrganismeAvancesSauvegardeLecturesConvergentes:
+  cas champ d'application SubrogationOrganismeAvances
+
+champ d'application TestSubrogationOrganismeAvancesSauvegardeLecturesConvergentes:
+  # Cas d'essai synthétique (Article L143-11-9) : Total des créances égal au total des avances 6000 : les deux lectures coïncident, réponse ferme sans choix.
+  définition cas.date_d_application égal à |2008-02-15|
+  définition cas.procedure_concernee égal à Sauvegarde
+  définition cas.etat_avance égal à AvanceEffectuee
+  définition cas.qualite_marin_l742_6 égal à NonMarinL742_6
+  définition cas.montant_avance_creances_protegees égal à 4 000 €
+  définition cas.montant_avance_autres_creances égal à 2 000 €
+  définition cas.montant_total_creances_concernees égal à 6 000 €
+  définition cas.appréciation_portee_ensemble_sauvegarde égal à Absent
+  assertion (cas.etat_du_regime = (RegimeSauvegardeEnsemble))
+  assertion (cas.montant_subroge = (Présent contenu 6 000 €))
+  assertion (cas.montant_remboursable_selon_livre_vi = (Présent contenu 0 €))
+
+#[test]
+déclaration champ d'application TestSubrogationOrganismeAvancesSauvegardeSansAvance:
+  cas champ d'application SubrogationOrganismeAvances
+
+champ d'application TestSubrogationOrganismeAvancesSauvegardeSansAvance:
+  # Cas d'essai synthétique (Article L143-11-9) : Aucune avance : subrogation 0 quelle que soit la lecture, même non choisie.
+  définition cas.date_d_application égal à |2008-02-15|
+  définition cas.procedure_concernee égal à Sauvegarde
+  définition cas.etat_avance égal à AucuneAvanceEffectuee
+  définition cas.qualite_marin_l742_6 égal à NonMarinL742_6
+  définition cas.montant_avance_creances_protegees égal à 0 €
+  définition cas.montant_avance_autres_creances égal à 0 €
+  définition cas.montant_total_creances_concernees égal à 20 000 €
+  définition cas.appréciation_portee_ensemble_sauvegarde égal à Absent
+  assertion (cas.etat_du_regime = (RegimeSauvegardeEnsemble))
+  assertion (cas.montant_subroge = (Présent contenu 0 €))
+  assertion (cas.montant_remboursable_selon_livre_vi = (Présent contenu 0 €))
+
+#[test]
+déclaration champ d'application TestSubrogationOrganismeAvancesRedressementCatégories:
+  cas champ d'application SubrogationOrganismeAvances
+
+champ d'application TestSubrogationOrganismeAvancesRedressementCatégories:
+  # Cas d'essai synthétique (Article L143-11-9) : Redressement : subrogation sur les créances protégées 4000, autres sommes 2000 au livre VI.
+  définition cas.date_d_application égal à |2008-02-15|
+  définition cas.procedure_concernee égal à Redressement
+  définition cas.etat_avance égal à AvanceEffectuee
+  définition cas.qualite_marin_l742_6 égal à NonMarinL742_6
+  définition cas.montant_avance_creances_protegees égal à 4 000 €
+  définition cas.montant_avance_autres_creances égal à 2 000 €
+  définition cas.montant_total_creances_concernees égal à 20 000 €
+  définition cas.appréciation_portee_ensemble_sauvegarde égal à Absent
+  assertion (cas.etat_du_regime = (RegimeRedressementLiquidationCategories))
+  assertion (cas.montant_subroge = (Présent contenu 4 000 €))
+  assertion (cas.montant_remboursable_selon_livre_vi = (Présent contenu 2 000 €))
+
+#[test]
+déclaration champ d'application TestSubrogationOrganismeAvancesLiquidationCatégories:
+  cas champ d'application SubrogationOrganismeAvances
+
+champ d'application TestSubrogationOrganismeAvancesLiquidationCatégories:
+  # Cas d'essai synthétique (Article L143-11-9) : Liquidation judiciaire : même partage qu'en redressement.
+  définition cas.date_d_application égal à |2008-02-15|
+  définition cas.procedure_concernee égal à LiquidationJudiciaire
+  définition cas.etat_avance égal à AvanceEffectuee
+  définition cas.qualite_marin_l742_6 égal à NonMarinL742_6
+  définition cas.montant_avance_creances_protegees égal à 1 500 €
+  définition cas.montant_avance_autres_creances égal à 500 €
+  définition cas.montant_total_creances_concernees égal à 20 000 €
+  définition cas.appréciation_portee_ensemble_sauvegarde égal à Absent
+  assertion (cas.etat_du_regime = (RegimeRedressementLiquidationCategories))
+  assertion (cas.montant_subroge = (Présent contenu 1 500 €))
+  assertion (cas.montant_remboursable_selon_livre_vi = (Présent contenu 500 €))
+
+#[test]
+déclaration champ d'application TestSubrogationOrganismeAvancesAucuneProcédure:
+  cas champ d'application SubrogationOrganismeAvances
+
+champ d'application TestSubrogationOrganismeAvancesAucuneProcédure:
+  # Cas d'essai synthétique (Article L143-11-9) : Sans procédure collective, l'article ne règle pas le cas.
+  définition cas.date_d_application égal à |2008-02-15|
+  définition cas.procedure_concernee égal à AucuneProcedureCollective
+  définition cas.etat_avance égal à AvanceEffectuee
+  définition cas.qualite_marin_l742_6 égal à NonMarinL742_6
+  définition cas.montant_avance_creances_protegees égal à 4 000 €
+  définition cas.montant_avance_autres_creances égal à 2 000 €
+  définition cas.montant_total_creances_concernees égal à 20 000 €
+  définition cas.appréciation_portee_ensemble_sauvegarde égal à Absent
+  assertion (cas.etat_du_regime = (HorsChampSansProcedure))
+  assertion (cas.montant_subroge = (Absent))
+  assertion (cas.montant_remboursable_selon_livre_vi = (Absent))
+
+#[test]
+déclaration champ d'application TestSubrogationOrganismeAvancesProcédureInconnue:
+  cas champ d'application SubrogationOrganismeAvances
+
+champ d'application TestSubrogationOrganismeAvancesProcédureInconnue:
+  # Cas d'essai synthétique (Article L143-11-9) : Procédure inconnue : régime indéterminé, jamais un régime par défaut.
+  définition cas.date_d_application égal à |2008-02-15|
+  définition cas.procedure_concernee égal à ProcedureCollectiveInconnue
+  définition cas.etat_avance égal à AvanceEffectuee
+  définition cas.qualite_marin_l742_6 égal à NonMarinL742_6
+  définition cas.montant_avance_creances_protegees égal à 4 000 €
+  définition cas.montant_avance_autres_creances égal à 2 000 €
+  définition cas.montant_total_creances_concernees égal à 20 000 €
+  définition cas.appréciation_portee_ensemble_sauvegarde égal à Absent
+  assertion (cas.etat_du_regime = (RegimeIndetermineDonneeManquante))
+  assertion (cas.montant_subroge = (Absent))
+  assertion (cas.montant_remboursable_selon_livre_vi = (Absent))
+
+#[test]
+déclaration champ d'application TestSubrogationOrganismeAvancesAvanceInconnue:
+  cas champ d'application SubrogationOrganismeAvances
+
+champ d'application TestSubrogationOrganismeAvancesAvanceInconnue:
+  # Cas d'essai synthétique (Article L143-11-9) : On ignore si des avances ont été effectuées : indéterminé même en sauvegarde.
+  définition cas.date_d_application égal à |2008-02-15|
+  définition cas.procedure_concernee égal à Sauvegarde
+  définition cas.etat_avance égal à AvanceInconnue
+  définition cas.qualite_marin_l742_6 égal à NonMarinL742_6
+  définition cas.montant_avance_creances_protegees égal à 4 000 €
+  définition cas.montant_avance_autres_creances égal à 2 000 €
+  définition cas.montant_total_creances_concernees égal à 20 000 €
+  définition cas.appréciation_portee_ensemble_sauvegarde égal à Absent
+  assertion (cas.etat_du_regime = (RegimeIndetermineDonneeManquante))
+  assertion (cas.montant_subroge = (Absent))
+  assertion (cas.montant_remboursable_selon_livre_vi = (Absent))
+
+#[test]
+déclaration champ d'application TestSubrogationOrganismeAvancesNonMarinVeilleAbrogation:
+  cas champ d'application SubrogationOrganismeAvances
+
+champ d'application TestSubrogationOrganismeAvancesNonMarinVeilleAbrogation:
+  # Cas d'essai synthétique (Article L143-11-9) : Le 2008-02-29, avant le 1er mars 2008, le non-marin reste dans le champ.
+  définition cas.date_d_application égal à |2008-02-29|
+  définition cas.procedure_concernee égal à Redressement
+  définition cas.etat_avance égal à AvanceEffectuee
+  définition cas.qualite_marin_l742_6 égal à NonMarinL742_6
+  définition cas.montant_avance_creances_protegees égal à 4 000 €
+  définition cas.montant_avance_autres_creances égal à 2 000 €
+  définition cas.montant_total_creances_concernees égal à 20 000 €
+  définition cas.appréciation_portee_ensemble_sauvegarde égal à Absent
+  assertion (cas.etat_du_regime = (RegimeRedressementLiquidationCategories))
+  assertion (cas.montant_subroge = (Présent contenu 4 000 €))
+  assertion (cas.montant_remboursable_selon_livre_vi = (Présent contenu 2 000 €))
+
+#[test]
+déclaration champ d'application TestSubrogationOrganismeAvancesNonMarinJourAbrogation:
+  cas champ d'application SubrogationOrganismeAvances
+
+champ d'application TestSubrogationOrganismeAvancesNonMarinJourAbrogation:
+  # Cas d'essai synthétique (Article L143-11-9) : À compter du 2008-03-01, l'article ne demeure que pour les marins L742-6 : non-marin hors champ.
+  définition cas.date_d_application égal à |2008-03-01|
+  définition cas.procedure_concernee égal à Redressement
+  définition cas.etat_avance égal à AvanceEffectuee
+  définition cas.qualite_marin_l742_6 égal à NonMarinL742_6
+  définition cas.montant_avance_creances_protegees égal à 4 000 €
+  définition cas.montant_avance_autres_creances égal à 2 000 €
+  définition cas.montant_total_creances_concernees égal à 20 000 €
+  définition cas.appréciation_portee_ensemble_sauvegarde égal à Absent
+  assertion (cas.etat_du_regime = (HorsChampNonMarinDepuisLe2008_03_01))
+  assertion (cas.montant_subroge = (Absent))
+  assertion (cas.montant_remboursable_selon_livre_vi = (Absent))
+
+#[test]
+déclaration champ d'application TestSubrogationOrganismeAvancesMarinAprèsAbrogation:
+  cas champ d'application SubrogationOrganismeAvances
+
+champ d'application TestSubrogationOrganismeAvancesMarinAprèsAbrogation:
+  # Cas d'essai synthétique (Article L143-11-9) : Marin mentionné à L742-6 après le 2008-03-01 : article maintenu, régime des catégories.
+  définition cas.date_d_application égal à |2008-03-01|
+  définition cas.procedure_concernee égal à LiquidationJudiciaire
+  définition cas.etat_avance égal à AvanceEffectuee
+  définition cas.qualite_marin_l742_6 égal à MarinMentionneL742_6
+  définition cas.montant_avance_creances_protegees égal à 4 000 €
+  définition cas.montant_avance_autres_creances égal à 2 000 €
+  définition cas.montant_total_creances_concernees égal à 20 000 €
+  définition cas.appréciation_portee_ensemble_sauvegarde égal à Absent
+  assertion (cas.etat_du_regime = (RegimeRedressementLiquidationCategories))
+  assertion (cas.montant_subroge = (Présent contenu 4 000 €))
+  assertion (cas.montant_remboursable_selon_livre_vi = (Présent contenu 2 000 €))
+
+#[test]
+déclaration champ d'application TestSubrogationOrganismeAvancesQualitéMarinInconnueAprès:
+  cas champ d'application SubrogationOrganismeAvances
+
+champ d'application TestSubrogationOrganismeAvancesQualitéMarinInconnueAprès:
+  # Cas d'essai synthétique (Article L143-11-9) : Après le 2008-03-01, qualité de marin inconnue : elle peut faire tomber le champ, indéterminé.
+  définition cas.date_d_application égal à |2008-03-01|
+  définition cas.procedure_concernee égal à Redressement
+  définition cas.etat_avance égal à AvanceEffectuee
+  définition cas.qualite_marin_l742_6 égal à QualiteDeMarinInconnue
+  définition cas.montant_avance_creances_protegees égal à 4 000 €
+  définition cas.montant_avance_autres_creances égal à 2 000 €
+  définition cas.montant_total_creances_concernees égal à 20 000 €
+  définition cas.appréciation_portee_ensemble_sauvegarde égal à Absent
+  assertion (cas.etat_du_regime = (RegimeIndetermineDonneeManquante))
+  assertion (cas.montant_subroge = (Absent))
+  assertion (cas.montant_remboursable_selon_livre_vi = (Absent))
+
+#[test]
+déclaration champ d'application TestSubrogationOrganismeAvancesQualitéMarinInconnueAvant:
+  cas champ d'application SubrogationOrganismeAvances
+
+champ d'application TestSubrogationOrganismeAvancesQualitéMarinInconnueAvant:
+  # Cas d'essai synthétique (Article L143-11-9) : Avant le 2008-03-01, la qualité de marin ne conditionne pas le champ : réponse ferme malgré l'inconnue.
+  définition cas.date_d_application égal à |2008-02-15|
+  définition cas.procedure_concernee égal à Redressement
+  définition cas.etat_avance égal à AvanceEffectuee
+  définition cas.qualite_marin_l742_6 égal à QualiteDeMarinInconnue
+  définition cas.montant_avance_creances_protegees égal à 4 000 €
+  définition cas.montant_avance_autres_creances égal à 2 000 €
+  définition cas.montant_total_creances_concernees égal à 20 000 €
+  définition cas.appréciation_portee_ensemble_sauvegarde égal à Absent
+  assertion (cas.etat_du_regime = (RegimeRedressementLiquidationCategories))
+  assertion (cas.montant_subroge = (Présent contenu 4 000 €))
+  assertion (cas.montant_remboursable_selon_livre_vi = (Présent contenu 2 000 €))
+
+#[test]
+déclaration champ d'application TestSubrogationOrganismeAvancesNonMarinProcédureInconnueAprès:
+  cas champ d'application SubrogationOrganismeAvances
+
+champ d'application TestSubrogationOrganismeAvancesNonMarinProcédureInconnueAprès:
+  # Cas d'essai synthétique (Article L143-11-9) : Exclusion établie depuis le 2008-03-01 : elle décide même si la procédure est inconnue.
+  définition cas.date_d_application égal à |2008-06-01|
+  définition cas.procedure_concernee égal à ProcedureCollectiveInconnue
+  définition cas.etat_avance égal à AvanceEffectuee
+  définition cas.qualite_marin_l742_6 égal à NonMarinL742_6
+  définition cas.montant_avance_creances_protegees égal à 4 000 €
+  définition cas.montant_avance_autres_creances égal à 2 000 €
+  définition cas.montant_total_creances_concernees égal à 20 000 €
+  définition cas.appréciation_portee_ensemble_sauvegarde égal à Absent
+  assertion (cas.etat_du_regime = (HorsChampNonMarinDepuisLe2008_03_01))
+  assertion (cas.montant_subroge = (Absent))
+  assertion (cas.montant_remboursable_selon_livre_vi = (Absent))
+
+```
+
+Les tests suivants viennent d'un second agent, qui n'avait que le texte et l'interface.
+
+```catala
+#[test]
+déclaration champ d'application TestSubrogationOrganismeAvancesAveugleSauvegardeLecturesConvergentes:
+  cas champ d'application SubrogationOrganismeAvances
+
+champ d'application TestSubrogationOrganismeAvancesAveugleSauvegardeLecturesConvergentes:
+  # Cas d'essai synthétique (Article L143-11-9) : Sauvegarde avec avance : le total des montants ventilés (6 000 €) est égal au total des créances concernées. Les deux lectures donnent 6 000 € sans choix, le remboursement livre VI est nul.
+  définition cas.date_d_application égal à |2008-02-15|
+  définition cas.procedure_concernee égal à Sauvegarde
+  définition cas.etat_avance égal à AvanceEffectuee
+  définition cas.qualite_marin_l742_6 égal à NonMarinL742_6
+  définition cas.montant_avance_creances_protegees égal à 4 000 €
+  définition cas.montant_avance_autres_creances égal à 2 000 €
+  définition cas.montant_total_creances_concernees égal à 6 000 €
+  définition cas.appréciation_portee_ensemble_sauvegarde égal à Absent
+  assertion (cas.etat_du_regime = (RegimeSauvegardeEnsemble))
+  assertion (cas.montant_subroge = (Présent contenu 6 000 €))
+  assertion (cas.montant_remboursable_selon_livre_vi = (Présent contenu 0 €))
+
+#[test]
+déclaration champ d'application TestSubrogationOrganismeAvancesAveugleSauvegardeLectureDesCréancesConcernées:
+  cas champ d'application SubrogationOrganismeAvances
+
+champ d'application TestSubrogationOrganismeAvancesAveugleSauvegardeLectureDesCréancesConcernées:
+  # Cas d'essai synthétique (Article L143-11-9) : Même avance, lecture ensemble des créances choisie : l'organisme est subrogé pour le total de 20 000 €.
+  définition cas.date_d_application égal à |2008-02-15|
+  définition cas.procedure_concernee égal à Sauvegarde
+  définition cas.etat_avance égal à AvanceEffectuee
+  définition cas.qualite_marin_l742_6 égal à NonMarinL742_6
+  définition cas.montant_avance_creances_protegees égal à 4 000 €
+  définition cas.montant_avance_autres_creances égal à 2 000 €
+  définition cas.montant_total_creances_concernees égal à 20 000 €
+  définition cas.appréciation_portee_ensemble_sauvegarde égal à Présent contenu EnsembleDesCreancesConcernees
+  assertion (cas.etat_du_regime = (RegimeSauvegardeEnsemble))
+  assertion (cas.montant_subroge = (Présent contenu 20 000 €))
+  assertion (cas.montant_remboursable_selon_livre_vi = (Présent contenu 0 €))
+
+#[test]
+déclaration champ d'application TestSubrogationOrganismeAvancesAveugleSauvegardeLecturesDivergentesSansChoix:
+  cas champ d'application SubrogationOrganismeAvances
+
+champ d'application TestSubrogationOrganismeAvancesAveugleSauvegardeLecturesDivergentesSansChoix:
+  # Cas d'essai synthétique (Article L143-11-9) : Même avance, total de 20 000 €, sans lecture choisie : les deux lectures divergent, le régime reste à qualifier et les montants ne sont pas fixés.
+  définition cas.date_d_application égal à |2008-02-15|
+  définition cas.procedure_concernee égal à Sauvegarde
+  définition cas.etat_avance égal à AvanceEffectuee
+  définition cas.qualite_marin_l742_6 égal à NonMarinL742_6
+  définition cas.montant_avance_creances_protegees égal à 4 000 €
+  définition cas.montant_avance_autres_creances égal à 2 000 €
+  définition cas.montant_total_creances_concernees égal à 20 000 €
+  définition cas.appréciation_portee_ensemble_sauvegarde égal à Absent
+  assertion (cas.etat_du_regime = (RegimeAQualifierLectureEnsemble))
+  assertion (cas.montant_subroge = (Absent))
+  assertion (cas.montant_remboursable_selon_livre_vi = (Absent))
+
+#[test]
+déclaration champ d'application TestSubrogationOrganismeAvancesAveugleSauvegardeSansAvance:
+  cas champ d'application SubrogationOrganismeAvances
+
+champ d'application TestSubrogationOrganismeAvancesAveugleSauvegardeSansAvance:
+  # Cas d'essai synthétique (Article L143-11-9) : Aucune avance effectuée en sauvegarde : aucun montant subrogé, la lecture n'a pas d'effet.
+  définition cas.date_d_application égal à |2008-02-15|
+  définition cas.procedure_concernee égal à Sauvegarde
+  définition cas.etat_avance égal à AucuneAvanceEffectuee
+  définition cas.qualite_marin_l742_6 égal à NonMarinL742_6
+  définition cas.montant_avance_creances_protegees égal à 0 €
+  définition cas.montant_avance_autres_creances égal à 0 €
+  définition cas.montant_total_creances_concernees égal à 0 €
+  définition cas.appréciation_portee_ensemble_sauvegarde égal à Absent
+  assertion (cas.etat_du_regime = (RegimeSauvegardeEnsemble))
+  assertion (cas.montant_subroge = (Présent contenu 0 €))
+  assertion (cas.montant_remboursable_selon_livre_vi = (Présent contenu 0 €))
+
+#[test]
+déclaration champ d'application TestSubrogationOrganismeAvancesAveugleRedressementCatégories:
+  cas champ d'application SubrogationOrganismeAvances
+
+champ d'application TestSubrogationOrganismeAvancesAveugleRedressementCatégories:
+  # Cas d'essai synthétique (Article L143-11-9) : Redressement judiciaire avec avance : les créances protégées sont subrogées (4 000 €), les autres sommes sont qualifiées pour le remboursement du livre VI (2 000 €). Le total de 20 000 € n'intervient pas.
+  définition cas.date_d_application égal à |2008-02-15|
+  définition cas.procedure_concernee égal à Redressement
+  définition cas.etat_avance égal à AvanceEffectuee
+  définition cas.qualite_marin_l742_6 égal à NonMarinL742_6
+  définition cas.montant_avance_creances_protegees égal à 4 000 €
+  définition cas.montant_avance_autres_creances égal à 2 000 €
+  définition cas.montant_total_creances_concernees égal à 20 000 €
+  définition cas.appréciation_portee_ensemble_sauvegarde égal à Absent
+  assertion (cas.etat_du_regime = (RegimeRedressementLiquidationCategories))
+  assertion (cas.montant_subroge = (Présent contenu 4 000 €))
+  assertion (cas.montant_remboursable_selon_livre_vi = (Présent contenu 2 000 €))
+
+#[test]
+déclaration champ d'application TestSubrogationOrganismeAvancesAveugleLiquidationMarinCréancesProtégéesNulles:
+  cas champ d'application SubrogationOrganismeAvances
+
+champ d'application TestSubrogationOrganismeAvancesAveugleLiquidationMarinCréancesProtégéesNulles:
+  # Cas d'essai synthétique (Article L143-11-9) : Liquidation judiciaire d'un marin sans créance protégée : zéro est une valeur présente, toute l'avance va au remboursement du livre VI.
+  définition cas.date_d_application égal à |2008-02-15|
+  définition cas.procedure_concernee égal à LiquidationJudiciaire
+  définition cas.etat_avance égal à AvanceEffectuee
+  définition cas.qualite_marin_l742_6 égal à MarinMentionneL742_6
+  définition cas.montant_avance_creances_protegees égal à 0 €
+  définition cas.montant_avance_autres_creances égal à 1 000 €
+  définition cas.montant_total_creances_concernees égal à 1 000 €
+  définition cas.appréciation_portee_ensemble_sauvegarde égal à Absent
+  assertion (cas.etat_du_regime = (RegimeRedressementLiquidationCategories))
+  assertion (cas.montant_subroge = (Présent contenu 0 €))
+  assertion (cas.montant_remboursable_selon_livre_vi = (Présent contenu 1 000 €))
+
+#[test]
+déclaration champ d'application TestSubrogationOrganismeAvancesAveugleAucuneProcédureCollective:
+  cas champ d'application SubrogationOrganismeAvances
+
+champ d'application TestSubrogationOrganismeAvancesAveugleAucuneProcédureCollective:
+  # Cas d'essai synthétique (Article L143-11-9) : Aucune procédure collective : l'article ne règle pas ce cas, hors champ sans montant.
+  définition cas.date_d_application égal à |2008-02-15|
+  définition cas.procedure_concernee égal à AucuneProcedureCollective
+  définition cas.etat_avance égal à AucuneAvanceEffectuee
+  définition cas.qualite_marin_l742_6 égal à NonMarinL742_6
+  définition cas.montant_avance_creances_protegees égal à 0 €
+  définition cas.montant_avance_autres_creances égal à 0 €
+  définition cas.montant_total_creances_concernees égal à 0 €
+  définition cas.appréciation_portee_ensemble_sauvegarde égal à Absent
+  assertion (cas.etat_du_regime = (HorsChampSansProcedure))
+  assertion (cas.montant_subroge = (Absent))
+  assertion (cas.montant_remboursable_selon_livre_vi = (Absent))
+
+#[test]
+déclaration champ d'application TestSubrogationOrganismeAvancesAveugleProcédureInconnue:
+  cas champ d'application SubrogationOrganismeAvances
+
+champ d'application TestSubrogationOrganismeAvancesAveugleProcédureInconnue:
+  # Cas d'essai synthétique (Article L143-11-9) : Procédure non connue : le régime est indéterminé, les montants ventilés sont ignorés.
+  définition cas.date_d_application égal à |2008-02-15|
+  définition cas.procedure_concernee égal à ProcedureCollectiveInconnue
+  définition cas.etat_avance égal à AvanceEffectuee
+  définition cas.qualite_marin_l742_6 égal à NonMarinL742_6
+  définition cas.montant_avance_creances_protegees égal à 4 000 €
+  définition cas.montant_avance_autres_creances égal à 2 000 €
+  définition cas.montant_total_creances_concernees égal à 6 000 €
+  définition cas.appréciation_portee_ensemble_sauvegarde égal à Absent
+  assertion (cas.etat_du_regime = (RegimeIndetermineDonneeManquante))
+  assertion (cas.montant_subroge = (Absent))
+  assertion (cas.montant_remboursable_selon_livre_vi = (Absent))
+
+#[test]
+déclaration champ d'application TestSubrogationOrganismeAvancesAveugleAvanceInconnue:
+  cas champ d'application SubrogationOrganismeAvances
+
+champ d'application TestSubrogationOrganismeAvancesAveugleAvanceInconnue:
+  # Cas d'essai synthétique (Article L143-11-9) : Avance non connue en redressement : le régime est indéterminé, même si les montants valent zéro.
+  définition cas.date_d_application égal à |2008-02-15|
+  définition cas.procedure_concernee égal à Redressement
+  définition cas.etat_avance égal à AvanceInconnue
+  définition cas.qualite_marin_l742_6 égal à NonMarinL742_6
+  définition cas.montant_avance_creances_protegees égal à 0 €
+  définition cas.montant_avance_autres_creances égal à 0 €
+  définition cas.montant_total_creances_concernees égal à 0 €
+  définition cas.appréciation_portee_ensemble_sauvegarde égal à Absent
+  assertion (cas.etat_du_regime = (RegimeIndetermineDonneeManquante))
+  assertion (cas.montant_subroge = (Absent))
+  assertion (cas.montant_remboursable_selon_livre_vi = (Absent))
+
+```

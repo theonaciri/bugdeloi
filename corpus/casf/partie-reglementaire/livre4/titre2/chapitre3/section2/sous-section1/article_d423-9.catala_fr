@@ -1,0 +1,245 @@
+#### Article D423-9|LEGIARTI000018261010
+
+Sans préjudice des indemnités et des fournitures destinées à l'entretien des enfants, la rémunération des assistants maternels ne peut être inférieure à 0,281 fois le montant du salaire minimum de croissance par enfant et par heure d'accueil.
+
+Interface `ActionSocialeD423_9@v1`. Version applicable à compter du 2008-05-01, sans date de fin connue.
+
+```catala
+déclaration énumération ActionSocialeD423_9Issue:
+  -- RémunérationConforme
+  -- RémunérationInférieureAuMinimum
+  -- IssueNonQualifiée
+
+déclaration champ d'application ActionSocialeD423_9:
+  entrée date_d_application contenu date
+  entrée rémunération_horaire_par_enfant contenu optionnel de argent
+  entrée salaire_minimum_de_croissance_horaire contenu optionnel de argent
+  résultat minimum_applicable contenu optionnel de argent
+  résultat issue_au_regard_de_l_article contenu ActionSocialeD423_9Issue
+  interne rémunération_connue contenu booléen
+  interne smic_connu contenu booléen
+  interne rémunération_valeur contenu argent
+  interne smic_valeur contenu argent
+  interne seuil_atteint_exact contenu booléen
+
+champ d'application ActionSocialeD423_9:
+  # Article D423-9, LEGIARTI000018261010 : début de validité de la version.
+  assertion date_d_application >= |2008-05-01|
+
+  # Article D423-9, A1 : La rémunération horaire par enfant est connue si elle est présente.
+  définition rémunération_connue égal à
+    selon rémunération_horaire_par_enfant sous forme
+    -- Présent contenu r : vrai
+    -- Absent : faux
+
+  # Article D423-9, A1 : Le salaire minimum de croissance horaire est connu s'il est présent.
+  définition smic_connu égal à
+    selon salaire_minimum_de_croissance_horaire sous forme
+    -- Présent contenu s : vrai
+    -- Absent : faux
+
+  # Article D423-9, A1 : Valeur de la rémunération reçue, zéro si absente, utilisée seulement quand elle est connue.
+  définition rémunération_valeur égal à
+    selon rémunération_horaire_par_enfant sous forme
+    -- Présent contenu r : r
+    # Article D423-9, A1 : Valeur de la rémunération reçue, zéro si absente, utilisée seulement quand elle est connue.
+    -- Absent : 0 €
+
+  # Article D423-9, A1 : Valeur du SMIC horaire reçu, zéro s'il est absent, utilisée seulement quand il est connu.
+  définition smic_valeur égal à
+    selon salaire_minimum_de_croissance_horaire sous forme
+    -- Présent contenu s : s
+    # Article D423-9, A1 : Valeur du SMIC horaire reçu, zéro s'il est absent, utilisée seulement quand il est connu.
+    -- Absent : 0 €
+
+  # Article D423-9, A1 : Le minimum applicable est 0,281 fois le SMIC horaire, exprimé en argent donc arrondi au centime ; absent si le SMIC est inconnu. Les indemnités d'entretien sont hors de ce calcul.
+  définition minimum_applicable égal à
+    selon salaire_minimum_de_croissance_horaire sous forme
+    -- Présent contenu s : Présent contenu (s * 0,281)
+    -- Absent : Absent
+
+  # Article D423-9, A1 : Comparaison exacte sans arrondi intermédiaire : rémunération ≥ 0,281 x SMIC équivaut à 1000 x rémunération ≥ 281 x SMIC, pour ne pas déclarer conforme une rémunération inférieure au seuil exact mais égale au minimum arrondi.
+  définition seuil_atteint_exact égal à
+    1000,0 * décimal de rémunération_valeur >= 281,0 * décimal de smic_valeur
+
+  # Article D423-9, A1 : Rémunération au moins égale au plancher : conforme ; inférieure : inférieure au minimum ; donnée absente : issue non qualifiée, jamais conforme par défaut.
+  définition issue_au_regard_de_l_article égal à
+    si non rémunération_connue ou non smic_connu alors IssueNonQualifiée
+    sinon (si seuil_atteint_exact alors RémunérationConforme sinon RémunérationInférieureAuMinimum)
+```
+
+```catala
+#[test]
+déclaration champ d'application TestActionSocialeD423_9AuPlancherExact:
+  cas champ d'application ActionSocialeD423_9
+
+champ d'application TestActionSocialeD423_9AuPlancherExact:
+  # Cas d'essai synthétique (Article D423-9) : SMIC 10,00 euros : minimum 2,81 euros ; rémunération 2,81, égale au plancher, n'est pas inférieure, donc conforme.
+  définition cas.date_d_application égal à |2008-05-01|
+  définition cas.rémunération_horaire_par_enfant égal à Présent contenu 2,81 €
+  définition cas.salaire_minimum_de_croissance_horaire égal à Présent contenu 10,00 €
+  assertion (cas.minimum_applicable = (Présent contenu 2,81 €))
+  assertion (cas.issue_au_regard_de_l_article = (RémunérationConforme))
+
+#[test]
+déclaration champ d'application TestActionSocialeD423_9UnCentimeSousLePlancher:
+  cas champ d'application ActionSocialeD423_9
+
+champ d'application TestActionSocialeD423_9UnCentimeSousLePlancher:
+  # Cas d'essai synthétique (Article D423-9) : SMIC 10,00 euros, minimum 2,81 ; rémunération 2,80, inférieure, donc non conforme.
+  définition cas.date_d_application égal à |2008-05-01|
+  définition cas.rémunération_horaire_par_enfant égal à Présent contenu 2,80 €
+  définition cas.salaire_minimum_de_croissance_horaire égal à Présent contenu 10,00 €
+  assertion (cas.minimum_applicable = (Présent contenu 2,81 €))
+  assertion (cas.issue_au_regard_de_l_article = (RémunérationInférieureAuMinimum))
+
+#[test]
+déclaration champ d'application TestActionSocialeD423_9AuDessusDuPlancher:
+  cas champ d'application ActionSocialeD423_9
+
+champ d'application TestActionSocialeD423_9AuDessusDuPlancher:
+  # Cas d'essai synthétique (Article D423-9) : Rémunération 3,00 euros pour un minimum de 2,81 : conforme.
+  définition cas.date_d_application égal à |2008-05-01|
+  définition cas.rémunération_horaire_par_enfant égal à Présent contenu 3,00 €
+  définition cas.salaire_minimum_de_croissance_horaire égal à Présent contenu 10,00 €
+  assertion (cas.minimum_applicable = (Présent contenu 2,81 €))
+  assertion (cas.issue_au_regard_de_l_article = (RémunérationConforme))
+
+#[test]
+déclaration champ d'application TestActionSocialeD423_9ArrondiNeRendPasConforme:
+  cas champ d'application ActionSocialeD423_9
+
+champ d'application TestActionSocialeD423_9ArrondiNeRendPasConforme:
+  # Cas d'essai synthétique (Article D423-9) : SMIC 11,65 euros : seuil exact 3,27365 euros, minimum arrondi 3,27 ; rémunération 3,27 reste inférieure au seuil exact du texte, donc inférieure au minimum.
+  définition cas.date_d_application égal à |2008-05-01|
+  définition cas.rémunération_horaire_par_enfant égal à Présent contenu 3,27 €
+  définition cas.salaire_minimum_de_croissance_horaire égal à Présent contenu 11,65 €
+  assertion (cas.minimum_applicable = (Présent contenu 3,27 €))
+  assertion (cas.issue_au_regard_de_l_article = (RémunérationInférieureAuMinimum))
+
+#[test]
+déclaration champ d'application TestActionSocialeD423_9CentimeAuDessusDuSeuilExact:
+  cas champ d'application ActionSocialeD423_9
+
+champ d'application TestActionSocialeD423_9CentimeAuDessusDuSeuilExact:
+  # Cas d'essai synthétique (Article D423-9) : SMIC 11,65 euros, seuil exact 3,27365 ; rémunération 3,28 le dépasse, donc conforme.
+  définition cas.date_d_application égal à |2008-05-01|
+  définition cas.rémunération_horaire_par_enfant égal à Présent contenu 3,28 €
+  définition cas.salaire_minimum_de_croissance_horaire égal à Présent contenu 11,65 €
+  assertion (cas.minimum_applicable = (Présent contenu 3,27 €))
+  assertion (cas.issue_au_regard_de_l_article = (RémunérationConforme))
+
+#[test]
+déclaration champ d'application TestActionSocialeD423_9RemunerationInconnue:
+  cas champ d'application ActionSocialeD423_9
+
+champ d'application TestActionSocialeD423_9RemunerationInconnue:
+  # Cas d'essai synthétique (Article D423-9) : SMIC connu donc minimum calculable, mais rémunération absente : issue non qualifiée, jamais conforme par défaut.
+  définition cas.date_d_application égal à |2008-05-01|
+  définition cas.rémunération_horaire_par_enfant égal à Absent
+  définition cas.salaire_minimum_de_croissance_horaire égal à Présent contenu 10,00 €
+  assertion (cas.minimum_applicable = (Présent contenu 2,81 €))
+  assertion (cas.issue_au_regard_de_l_article = (IssueNonQualifiée))
+
+#[test]
+déclaration champ d'application TestActionSocialeD423_9SmicInconnu:
+  cas champ d'application ActionSocialeD423_9
+
+champ d'application TestActionSocialeD423_9SmicInconnu:
+  # Cas d'essai synthétique (Article D423-9) : SMIC absent : minimum absent et issue non qualifiée malgré une rémunération élevée.
+  définition cas.date_d_application égal à |2008-05-01|
+  définition cas.rémunération_horaire_par_enfant égal à Présent contenu 20,00 €
+  définition cas.salaire_minimum_de_croissance_horaire égal à Absent
+  assertion (cas.minimum_applicable = (Absent))
+  assertion (cas.issue_au_regard_de_l_article = (IssueNonQualifiée))
+
+#[test]
+déclaration champ d'application TestActionSocialeD423_9ToutInconnu:
+  cas champ d'application ActionSocialeD423_9
+
+champ d'application TestActionSocialeD423_9ToutInconnu:
+  # Cas d'essai synthétique (Article D423-9) : Aucune donnée : minimum absent, issue non qualifiée.
+  définition cas.date_d_application égal à |2008-05-01|
+  définition cas.rémunération_horaire_par_enfant égal à Absent
+  définition cas.salaire_minimum_de_croissance_horaire égal à Absent
+  assertion (cas.minimum_applicable = (Absent))
+  assertion (cas.issue_au_regard_de_l_article = (IssueNonQualifiée))
+
+```
+
+Les tests suivants viennent d'un second agent, qui n'avait que le texte et l'interface.
+
+```catala
+#[test]
+déclaration champ d'application TestActionSocialeD423_9AveugleRémunérationÀLaBorne:
+  cas champ d'application ActionSocialeD423_9
+
+champ d'application TestActionSocialeD423_9AveugleRémunérationÀLaBorne:
+  # Cas d'essai synthétique (Article D423-9) : SMIC horaire de 10 € : plancher 0,281 x 10 € = 2,81 €. Rémunération de 2,81 € : au moins égale, conforme. (Donnée d'essai synthétique : le SMIC n'est pas dans le texte.)
+  définition cas.date_d_application égal à |2008-05-01|
+  définition cas.rémunération_horaire_par_enfant égal à Présent contenu 2,81 €
+  définition cas.salaire_minimum_de_croissance_horaire égal à Présent contenu 10 €
+  assertion (cas.minimum_applicable = (Présent contenu 2,81 €))
+  assertion (cas.issue_au_regard_de_l_article = (RémunérationConforme))
+
+#[test]
+déclaration champ d'application TestActionSocialeD423_9AveugleUnCentimeSousLePlancher:
+  cas champ d'application ActionSocialeD423_9
+
+champ d'application TestActionSocialeD423_9AveugleUnCentimeSousLePlancher:
+  # Cas d'essai synthétique (Article D423-9) : Même plancher de 2,81 € ; rémunération de 2,80 €, inférieure : non conforme.
+  définition cas.date_d_application égal à |2008-05-01|
+  définition cas.rémunération_horaire_par_enfant égal à Présent contenu 2,80 €
+  définition cas.salaire_minimum_de_croissance_horaire égal à Présent contenu 10 €
+  assertion (cas.minimum_applicable = (Présent contenu 2,81 €))
+  assertion (cas.issue_au_regard_de_l_article = (RémunérationInférieureAuMinimum))
+
+#[test]
+déclaration champ d'application TestActionSocialeD423_9AveugleUnCentimeAuDessusDuPlancher:
+  cas champ d'application ActionSocialeD423_9
+
+champ d'application TestActionSocialeD423_9AveugleUnCentimeAuDessusDuPlancher:
+  # Cas d'essai synthétique (Article D423-9) : Même plancher de 2,81 € ; rémunération de 2,82 € : conforme.
+  définition cas.date_d_application égal à |2008-05-01|
+  définition cas.rémunération_horaire_par_enfant égal à Présent contenu 2,82 €
+  définition cas.salaire_minimum_de_croissance_horaire égal à Présent contenu 10 €
+  assertion (cas.minimum_applicable = (Présent contenu 2,81 €))
+  assertion (cas.issue_au_regard_de_l_article = (RémunérationConforme))
+
+#[test]
+déclaration champ d'application TestActionSocialeD423_9AveugleRémunérationNulle:
+  cas champ d'application ActionSocialeD423_9
+
+champ d'application TestActionSocialeD423_9AveugleRémunérationNulle:
+  # Cas d'essai synthétique (Article D423-9) : Rémunération de 0 € avec un SMIC de 10 € : inférieure au plancher.
+  définition cas.date_d_application égal à |2008-05-01|
+  définition cas.rémunération_horaire_par_enfant égal à Présent contenu 0 €
+  définition cas.salaire_minimum_de_croissance_horaire égal à Présent contenu 10 €
+  assertion (cas.minimum_applicable = (Présent contenu 2,81 €))
+  assertion (cas.issue_au_regard_de_l_article = (RémunérationInférieureAuMinimum))
+
+#[test]
+déclaration champ d'application TestActionSocialeD423_9AveugleSMICInconnu:
+  cas champ d'application ActionSocialeD423_9
+
+champ d'application TestActionSocialeD423_9AveugleSMICInconnu:
+  # Cas d'essai synthétique (Article D423-9) : Sans le SMIC horaire, le plancher n'est pas calculable : minimum absent, issue non qualifiée, même si la rémunération est connue.
+  définition cas.date_d_application égal à |2008-05-01|
+  définition cas.rémunération_horaire_par_enfant égal à Présent contenu 3 €
+  définition cas.salaire_minimum_de_croissance_horaire égal à Absent
+  assertion (cas.minimum_applicable = (Absent))
+  assertion (cas.issue_au_regard_de_l_article = (IssueNonQualifiée))
+
+#[test]
+déclaration champ d'application TestActionSocialeD423_9AveugleRémunérationInconnue:
+  cas champ d'application ActionSocialeD423_9
+
+champ d'application TestActionSocialeD423_9AveugleRémunérationInconnue:
+  # Cas d'essai synthétique (Article D423-9) : Le SMIC est connu, mais la rémunération par enfant ne l'est pas : issue non qualifiée, le plancher reste calculé.
+  définition cas.date_d_application égal à |2008-05-01|
+  définition cas.rémunération_horaire_par_enfant égal à Absent
+  définition cas.salaire_minimum_de_croissance_horaire égal à Présent contenu 10 €
+  assertion (cas.minimum_applicable = (Présent contenu 2,81 €))
+  assertion (cas.issue_au_regard_de_l_article = (IssueNonQualifiée))
+
+```
