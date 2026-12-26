@@ -10,7 +10,7 @@ import re, typing, unicodedata
 def normal(s):
     return ''.join(c for c in unicodedata.normalize('NFD',s.lower()) if c.isalnum())
 def incertain(s):
-    return any(x in normal(s) for x in ('donneemanquante','aqualifier','inconnu','indetermine'))
+    return any(x in normal(s) for x in ('donneemanquante','donneesmanquantes','aqualifier','inconnu','indetermine'))
 def abstention(v):
     return any(x in normal(str(v)) for x in ('donneemanquante','donneesmanquantes','aqualifier'))
 def domaine(t):
@@ -70,6 +70,7 @@ for f,x in captures:
                 valeurs=[getattr(a,k).to_json() for a in valides]
                 if not abstention(actuel) or incertain(str(valeurs[0])) or valeurs[0] in ('null','"Absent"'): continue
                 if any(a!=valeurs[0] for a in valeurs): continue
+                if actuel==valeurs[0]: continue
                 situation={k.removesuffix('_in'):v for k,v in json.loads(y.to_json()).items()}
                 ligne=json.dumps([x.fields[champ].removesuffix('_in'),nom,json.loads(actuel),json.loads(valeurs[0]),situation],ensure_ascii=False)
                 if ligne not in vus: print(ligne)

@@ -44,6 +44,16 @@ champ d'application TestCas:
         source.replace('  définition réponse', '  assertion x != Présent contenu faux\n  définition réponse'),
       )
       expect(await verifier(fichier)).toContain('1 rejets, 1 alertes')
+      // La réponse commune est elle-même une abstention, au pluriel : rien n'est caché.
+      await Bun.write(
+        fichier,
+        source
+          .replaceAll('DonnéeManquante', 'DonnéesManquantes')
+          .replace('sinon NonApplicable', 'sinon DonnéesManquantes')
+          .replace('si b alors Oui', 'si non b alors DonnéesManquantes')
+          .replace('assertion cas.réponse = Oui', 'assertion cas.réponse = DonnéesManquantes'),
+      )
+      expect(await verifier(fichier)).toContain('0 alertes')
     } finally {
       await rm(dir, { recursive: true, force: true })
     }
