@@ -2,7 +2,15 @@
 
 Commence ta revue par « Relecture terminée au SHA … » ou « Relecture statique des quatre fiches au SHA … »,
 avec le nombre exact de fichiers lus. S'il en manque un, la PR attend. L'intégrateur du guichet ne fusionne pas sans
-ces mots et ce SHA : un autre commentaire ne vaut pas relecture. Si tu n'as pas pu relire, dis-le sans les employer.
+ces mots et ce SHA : un autre commentaire ne vaut pas relecture. Termine par deux lignes seules :
+
+```
+Défauts : <nombre de remarques en ligne de cette revue>
+BugDeLoi-Local-Review: <ta famille>
+```
+
+Seul le verdict de la famille attendue autorise la fusion : `openai`, ou `anthropic` si OpenAI a écrit une fiche du train. Publie les
+remarques **avec** la revue : si leur nombre diffère de celui annoncé, le train attend. Si tu n'as pas pu relire, dis-le sans les employer.
 
 La garde et les critères de fusion sont décrits dans [la procédure](../notes/review-gate.md).
 

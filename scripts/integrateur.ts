@@ -58,8 +58,10 @@ export interface Train {
   createdAt: number
   /** État de chaque contrôle exigé ; absent : pas encore lancé. */
   checks: Record<string, 'success' | 'failure' | 'pending'>
-  /** Commits relus par un compte du dépôt (l'intégrateur ne dépose jamais de revue). */
+  /** Commits qui portent un verdict signé et complet de la famille attendue (l'intégrateur ne dépose jamais de revue). */
   relectures: string[]
+  /** Familles qui ont écrit les fiches de ce train. */
+  auteurs?: string[]
   /** Une revue demande des changements : seul un humain ou un nouvel avis la lève. */
   bloque: boolean
   /** GitHub n'a pas tout renvoyé (pagination) : aucune décision n'est sûre. */
@@ -111,7 +113,29 @@ export function fichiersRelus({ body, commit }: { body: string; commit: { oid: s
   const nombre = annonce[2] ?? '1'
   return /^\d+$/.test(nombre) ? Number(nombre) : EN_LETTRES.indexOf(nombre.toLowerCase()) + 1
 }
-const ATTEND_RELECTURE = 'relecture en cours'
+/**
+ * Famille dont le verdict décide d'un train : OpenAI (Dot), sauf si elle a écrit une de ses fiches. Toutes les relectures sont déposées
+ * par le même compte GitHub : sans cette signature, l'intégrateur prenait n'importe laquelle pour l'avis attendu (#1652, #1654).
+ */
+export function relecteurAttendu(auteurs: readonly string[]): string | null {
+  return ['openai', 'anthropic'].find((f) => !auteurs.includes(f)) ?? null
+}
+/**
+ * Verdict signé : « Défauts : N » et « BugDeLoi-Local-Review: <famille> », chacun seul sur sa ligne. N doit être le nombre de remarques
+ * réellement publiées avec la revue : une remarque que GitHub a refusée retient ainsi le train au lieu de se perdre.
+ */
+export function verdictSigne(revue: { body: string; comments?: { totalCount: number } }) {
+  const lignes = revue.body.split(/\r?\n/).map((l) => l.trim())
+  const seule = (re: RegExp) => {
+    const trouvees = lignes.flatMap((l) => re.exec(l)?.[1] ?? [])
+    return trouvees.length === 1 ? trouvees[0] : undefined
+  }
+  const famille = seule(/^BugDeLoi-Local-Review: ([a-z-]+)$/)
+  if (!famille) return null
+  const defauts = seule(/^Défauts : (\d{1,3})$/)
+  return { famille, complet: defauts !== undefined && Number(defauts) === revue.comments?.totalCount }
+}
+const ATTEND_RELECTURE = 'verdict signé attendu'
 const CONTROLE_ECHOUE = 'un contrôle exigé a échoué'
 
 /** Que faire d'un train ouvert. Pure : toutes les branches sont testées. */
@@ -282,6 +306,7 @@ type NoeudPr = {
     authorAssociation: string
     author: { login: string } | null
     commit: { oid: string } | null
+    comments?: { totalCount: number }
   }>
   reviewThreads: Page<{
     id: string
@@ -295,7 +320,7 @@ const CHAMPS = `number state headRefOid mergedAt headRefName baseRefName isCross
   commits(last:1){nodes{commit{statusCheckRollup{contexts(first:100){totalCount nodes{__typename
     ... on CheckRun{name status conclusion checkSuite{workflowRun{databaseId}}} ... on StatusContext{context state}}}}}}}
   files(first:100){totalCount nodes{path changeType}}
-  reviews(first:100){totalCount nodes{body state authorAssociation author{login} commit{oid}}}
+  reviews(first:100){totalCount nodes{body state authorAssociation author{login} commit{oid} comments{totalCount}}}
   reviewThreads(first:100){totalCount nodes{id isResolved path comments(first:1){nodes{body author{login}}}}}`
 
 /** PR du dépôt, vers main, dont la branche est un train enregistré. Toute autre PR est ignorée. */
@@ -336,7 +361,12 @@ function branchesOuvertes(prefixe = BRANCHE): string[] {
  * `rendus` : fichiers de ce train déjà rendus au guichet. Si leur retrait n'a pas atteint GitHub, une traduction reprise y
  * figure encore comme fichier modifié : elle doit être retirée, pas prise pour un changement inconnu.
  */
-export function lireTrain(pr: NoeudPr, attendus: string[], rendus: string[] = []): Train {
+export function lireTrain(
+  pr: NoeudPr,
+  attendus: string[],
+  rendus: string[] = [],
+  auteurs: string[] = [],
+): Train {
   const checks: Train['checks'] = {}
   const executions: Record<string, number> = {}
   const contextes = pr.commits.nodes[0]?.commit.statusCheckRollup?.contexts
@@ -368,6 +398,7 @@ export function lireTrain(pr: NoeudPr, attendus: string[], rendus: string[] = []
   const duDepot = pr.reviews.nodes.filter((r) =>
     ['OWNER', 'MEMBER', 'COLLABORATOR'].includes(r.authorAssociation),
   )
+  const attendu = relecteurAttendu(auteurs)
   const avis = new Map<string, string>()
   for (const r of duDepot)
     if (r.state !== 'COMMENTED' && r.state !== 'PENDING') avis.set(r.author?.login ?? '', r.state)
@@ -378,13 +409,21 @@ export function lireTrain(pr: NoeudPr, attendus: string[], rendus: string[] = []
     branch: pr.headRefName,
     createdAt: Date.parse(pr.createdAt),
     checks,
-    relectures: duDepot
-      .filter(
-        (r) =>
-          (r.state === 'COMMENTED' || r.state === 'APPROVED') &&
-          fichiersRelus(r) >= Math.max(1, pr.files.totalCount),
-      )
-      .flatMap((r) => (r.commit ? [r.commit.oid] : [])),
+    // Le dernier verdict signé de la famille attendue sur un commit remplace les précédents, même s'il est incomplet.
+    relectures: [
+      ...new Map(
+        duDepot.flatMap((r) => {
+          const v = verdictSigne(r)
+          if (!r.commit || !v || v.famille !== attendu) return []
+          const valable =
+            (r.state === 'COMMENTED' || r.state === 'APPROVED') &&
+            v.complet &&
+            fichiersRelus(r) >= Math.max(1, pr.files.totalCount)
+          return [[r.commit.oid, valable] as const]
+        }),
+      ),
+    ].flatMap(([oid, valable]) => (valable ? [oid] : [])),
+    auteurs,
     // Le dernier avis tranché de chaque relecteur compte, pas ceux qu'il a remplacés.
     bloque: [...avis.values()].includes('CHANGES_REQUESTED'),
     tronque: pages.some((p) => p.totalCount > p.nodes.length),
@@ -702,6 +741,7 @@ async function etatDuTrain(branche: string, pr: NoeudPr): Promise<Train & { depo
     pr,
     depots.map((d) => d.path),
     rendus.map((d) => d.path),
+    [...new Set(depots.map((d) => d.family))],
   )
   commande(['git', 'fetch', '--quiet', 'origin', train.head], DEPOT, true)
   const changes = depots.filter((d) => {
@@ -912,7 +952,7 @@ async function fusionner(branche: string) {
     relire: () => {
       const pr = lirePr(branche, 15_000)
       if (pr?.state !== 'OPEN' || pr.headRefOid !== train.head || pr.number !== train.number) return false
-      const frais = lireTrain(pr, train.attendus, train.rendus)
+      const frais = lireTrain(pr, train.attendus, train.rendus, train.auteurs)
       return (
         decider({
           ...frais,
@@ -963,7 +1003,7 @@ async function fusionner(branche: string) {
       '--repo',
       REPO,
       '--body',
-      `Décision : fusion au SHA \`${train.head}\`. Motif : \`verify\`, \`corpus-check\` et \`coderabbit-gate\` verts, relecture reçue, aucun fil ouvert.`,
+      `Décision : fusion au SHA \`${train.head}\`. Motif : \`verify\`, \`corpus-check\` et \`coderabbit-gate\` verts, verdict indépendant signé reçu, aucun fil ouvert.`,
     ],
     RACINE,
     true,
@@ -1039,7 +1079,10 @@ export function oublies(trains: Train[], now: number, oubliMs = REGLAGES.oubliMs
  */
 export function toujoursOublie(avant: Train, pr: NoeudPr | undefined): boolean {
   if (pr?.state !== 'OPEN' || pr.headRefOid !== avant.head || pr.reviews.totalCount > 0) return false
-  const decision = decider({ ...lireTrain(pr, avant.attendus, avant.rendus), alteres: avant.alteres })
+  const decision = decider({
+    ...lireTrain(pr, avant.attendus, avant.rendus, avant.auteurs),
+    alteres: avant.alteres,
+  })
   return decision.action === 'attendre' && decision.raison === ATTEND_RELECTURE
 }
 
