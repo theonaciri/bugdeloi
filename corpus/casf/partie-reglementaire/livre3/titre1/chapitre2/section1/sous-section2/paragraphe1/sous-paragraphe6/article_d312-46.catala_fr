@@ -1,0 +1,527 @@
+#### Article D312-46|LEGIARTI000006906370
+
+Le nombre d'enfants ou d'adolescents placés dans une même famille ne peut être supérieur à trois. Les enfants ou adolescents sont logés dans le même domicile que la famille d'accueil et dans des chambres distinctes.
+
+Interface `FamillesAccueilD312_46@v1`. Version applicable à compter du 2005-01-08, sans date de fin connue.
+
+```catala
+déclaration énumération LectureChambresDistinctesD312_46:
+  -- EntreEnfantsD312_46
+  -- ParRapportFamilleD312_46
+
+déclaration énumération ConformitéChambresD312_46:
+  -- NonApplicableD312_46
+  -- ConformeD312_46
+  -- NonConformeD312_46
+  -- ÀQualifierD312_46
+
+déclaration énumération ConformitéPlacementD312_46:
+  -- PlacementNonApplicableD312_46
+  -- PlacementConformeD312_46
+  -- PlacementNonConformeD312_46
+  -- PlacementÀQualifierD312_46
+
+déclaration champ d'application FamillesAccueilD312_46:
+  entrée date_d_application contenu date
+  entrée nombre_enfants_ou_adolescents_placés contenu entier
+  entrée logés_même_domicile_que_famille_d_accueil contenu booléen
+  entrée chaque_enfant_chambre_distincte_autres contenu booléen
+  entrée chambres_enfants_distinctes_famille contenu booléen
+  entrée appréciation_lecture_chambres_distinctes contenu optionnel de LectureChambresDistinctesD312_46
+  résultat nombre_maximal_autorisé contenu entier
+  résultat nombre_conforme contenu booléen
+  résultat conformité_chambres contenu ConformitéChambresD312_46
+  résultat placement_conforme contenu ConformitéPlacementD312_46
+  interne critère_entre_enfants contenu booléen
+  interne critère_par_rapport_famille contenu booléen
+
+champ d'application FamillesAccueilD312_46:
+  # Article D312-46, LEGIARTI000006906370 : début de validité de la version.
+  assertion date_d_application >= |2005-01-08|
+
+  # Article D312-46, A1.1 : Le nombre placé ne peut être supérieur à trois : maximum trois.
+  définition nombre_maximal_autorisé égal à 3
+
+  # Article D312-46, A1.1 : Trois est autorisé, quatre ne l'est pas.
+  définition nombre_conforme égal à
+    nombre_enfants_ou_adolescents_placés <= 3
+
+  # Article D312-46, A1.2 : Lecture entre enfants : avec au plus un enfant placé, la distinction entre enfants ne peut pas échouer ; au-delà, chaque enfant doit avoir une chambre distincte des autres.
+  définition critère_entre_enfants égal à
+    nombre_enfants_ou_adolescents_placés <= 1 ou chaque_enfant_chambre_distincte_autres
+
+  # Article D312-46, A1.2 : Lecture par rapport à la famille : les chambres des enfants sont distinctes de celles de la famille d'accueil.
+  définition critère_par_rapport_famille égal à
+    chambres_enfants_distinctes_famille
+
+  # Article D312-46, A1.2 : Aucun enfant placé : chambres non applicables. Sinon lecture retenue si elle existe ; à défaut, résultat ferme si les deux lectures concordent, à qualifier si elles divergent.
+  définition conformité_chambres égal à
+    si nombre_enfants_ou_adolescents_placés <= 0 alors NonApplicableD312_46
+    sinon (selon appréciation_lecture_chambres_distinctes sous forme
+      -- Présent contenu lecture : (selon lecture sous forme
+        # Article D312-46, A1.2 : Aucun enfant placé : chambres non applicables. Sinon lecture retenue si elle existe ; à défaut, résultat ferme si les deux lectures concordent, à qualifier si elles divergent.
+        -- EntreEnfantsD312_46 : si critère_entre_enfants alors ConformeD312_46 sinon NonConformeD312_46
+        -- ParRapportFamilleD312_46 : si critère_par_rapport_famille alors ConformeD312_46 sinon NonConformeD312_46)
+      -- Absent : si critère_entre_enfants et critère_par_rapport_famille alors ConformeD312_46
+        # Article D312-46, A1.2 : Aucun enfant placé : chambres non applicables. Sinon lecture retenue si elle existe ; à défaut, résultat ferme si les deux lectures concordent, à qualifier si elles divergent.
+        sinon si non critère_entre_enfants et non critère_par_rapport_famille alors NonConformeD312_46
+        sinon ÀQualifierD312_46)
+
+  # Article D312-46, A1.1, A1.2 : Placement : non applicable sans enfant ; non conforme si nombre supérieur à trois, logement hors du domicile de la famille ou chambres non conformes, même si les chambres sont à qualifier ; à qualifier seulement si tout le reste est conforme.
+  définition placement_conforme égal à
+    si nombre_enfants_ou_adolescents_placés <= 0 alors PlacementNonApplicableD312_46
+    sinon si nombre_enfants_ou_adolescents_placés > 3 ou non logés_même_domicile_que_famille_d_accueil ou conformité_chambres = NonConformeD312_46 alors PlacementNonConformeD312_46
+    # Article D312-46, A1.1, A1.2 : Placement : non applicable sans enfant ; non conforme si nombre supérieur à trois, logement hors du domicile de la famille ou chambres non conformes, même si les chambres sont à qualifier ; à qualifier seulement si tout le reste est conforme.
+    sinon si conformité_chambres = ÀQualifierD312_46 alors PlacementÀQualifierD312_46
+    sinon PlacementConformeD312_46
+```
+
+```catala
+#[test]
+déclaration champ d'application TestFamillesAccueilD312_46TroisEnfantsConformes:
+  cas champ d'application FamillesAccueilD312_46
+
+champ d'application TestFamillesAccueilD312_46TroisEnfantsConformes:
+  # Cas d'essai synthétique (Article D312-46) : Borne exacte : trois n'est pas supérieur à trois.
+  définition cas.date_d_application égal à |2005-01-08|
+  définition cas.nombre_enfants_ou_adolescents_placés égal à 3
+  définition cas.logés_même_domicile_que_famille_d_accueil égal à vrai
+  définition cas.chaque_enfant_chambre_distincte_autres égal à vrai
+  définition cas.chambres_enfants_distinctes_famille égal à vrai
+  définition cas.appréciation_lecture_chambres_distinctes égal à Absent
+  assertion (cas.nombre_conforme = (vrai))
+  assertion (cas.placement_conforme = (PlacementConformeD312_46))
+  assertion (cas.conformité_chambres = (ConformeD312_46))
+  assertion (cas.nombre_maximal_autorisé = (3))
+
+#[test]
+déclaration champ d'application TestFamillesAccueilD312_46QuatreEnfants:
+  cas champ d'application FamillesAccueilD312_46
+
+champ d'application TestFamillesAccueilD312_46QuatreEnfants:
+  # Cas d'essai synthétique (Article D312-46) : Quatre est supérieur à trois, même si les chambres sont conformes.
+  définition cas.date_d_application égal à |2005-01-08|
+  définition cas.nombre_enfants_ou_adolescents_placés égal à 4
+  définition cas.logés_même_domicile_que_famille_d_accueil égal à vrai
+  définition cas.chaque_enfant_chambre_distincte_autres égal à vrai
+  définition cas.chambres_enfants_distinctes_famille égal à vrai
+  définition cas.appréciation_lecture_chambres_distinctes égal à Absent
+  assertion (cas.nombre_conforme = (faux))
+  assertion (cas.placement_conforme = (PlacementNonConformeD312_46))
+  assertion (cas.conformité_chambres = (ConformeD312_46))
+  assertion (cas.nombre_maximal_autorisé = (3))
+
+#[test]
+déclaration champ d'application TestFamillesAccueilD312_46AucunEnfant:
+  cas champ d'application FamillesAccueilD312_46
+
+champ d'application TestFamillesAccueilD312_46AucunEnfant:
+  # Cas d'essai synthétique (Article D312-46) : Aucun placement : chambres et placement non applicables, nombre conforme.
+  définition cas.date_d_application égal à |2005-01-08|
+  définition cas.nombre_enfants_ou_adolescents_placés égal à 0
+  définition cas.logés_même_domicile_que_famille_d_accueil égal à vrai
+  définition cas.chaque_enfant_chambre_distincte_autres égal à faux
+  définition cas.chambres_enfants_distinctes_famille égal à faux
+  définition cas.appréciation_lecture_chambres_distinctes égal à Absent
+  assertion (cas.nombre_conforme = (vrai))
+  assertion (cas.placement_conforme = (PlacementNonApplicableD312_46))
+  assertion (cas.conformité_chambres = (NonApplicableD312_46))
+  assertion (cas.nombre_maximal_autorisé = (3))
+
+#[test]
+déclaration champ d'application TestFamillesAccueilD312_46AucunEnfantHorsDomicile:
+  cas champ d'application FamillesAccueilD312_46
+
+champ d'application TestFamillesAccueilD312_46AucunEnfantHorsDomicile:
+  # Cas d'essai synthétique (Article D312-46) : Sans enfant placé, le domicile ne rend pas le placement non conforme.
+  définition cas.date_d_application égal à |2005-01-08|
+  définition cas.nombre_enfants_ou_adolescents_placés égal à 0
+  définition cas.logés_même_domicile_que_famille_d_accueil égal à faux
+  définition cas.chaque_enfant_chambre_distincte_autres égal à faux
+  définition cas.chambres_enfants_distinctes_famille égal à faux
+  définition cas.appréciation_lecture_chambres_distinctes égal à Absent
+  assertion (cas.nombre_conforme = (vrai))
+  assertion (cas.placement_conforme = (PlacementNonApplicableD312_46))
+  assertion (cas.conformité_chambres = (NonApplicableD312_46))
+  assertion (cas.nombre_maximal_autorisé = (3))
+
+#[test]
+déclaration champ d'application TestFamillesAccueilD312_46NombreNégatif:
+  cas champ d'application FamillesAccueilD312_46
+
+champ d'application TestFamillesAccueilD312_46NombreNégatif:
+  # Cas d'essai synthétique (Article D312-46) : Un nombre négatif ne désigne aucun placement réel : non applicable.
+  définition cas.date_d_application égal à |2005-01-08|
+  définition cas.nombre_enfants_ou_adolescents_placés égal à -1
+  définition cas.logés_même_domicile_que_famille_d_accueil égal à vrai
+  définition cas.chaque_enfant_chambre_distincte_autres égal à faux
+  définition cas.chambres_enfants_distinctes_famille égal à faux
+  définition cas.appréciation_lecture_chambres_distinctes égal à Absent
+  assertion (cas.nombre_conforme = (vrai))
+  assertion (cas.placement_conforme = (PlacementNonApplicableD312_46))
+  assertion (cas.conformité_chambres = (NonApplicableD312_46))
+  assertion (cas.nombre_maximal_autorisé = (3))
+
+#[test]
+déclaration champ d'application TestFamillesAccueilD312_46UnEnfantChambresDistinctes:
+  cas champ d'application FamillesAccueilD312_46
+
+champ d'application TestFamillesAccueilD312_46UnEnfantChambresDistinctes:
+  # Cas d'essai synthétique (Article D312-46) : Un seul enfant, chambre distincte de la famille : conforme dans les deux lectures.
+  définition cas.date_d_application égal à |2005-01-08|
+  définition cas.nombre_enfants_ou_adolescents_placés égal à 1
+  définition cas.logés_même_domicile_que_famille_d_accueil égal à vrai
+  définition cas.chaque_enfant_chambre_distincte_autres égal à faux
+  définition cas.chambres_enfants_distinctes_famille égal à vrai
+  définition cas.appréciation_lecture_chambres_distinctes égal à Absent
+  assertion (cas.nombre_conforme = (vrai))
+  assertion (cas.placement_conforme = (PlacementConformeD312_46))
+  assertion (cas.conformité_chambres = (ConformeD312_46))
+  assertion (cas.nombre_maximal_autorisé = (3))
+
+#[test]
+déclaration champ d'application TestFamillesAccueilD312_46UnEnfantChambreFamille:
+  cas champ d'application FamillesAccueilD312_46
+
+champ d'application TestFamillesAccueilD312_46UnEnfantChambreFamille:
+  # Cas d'essai synthétique (Article D312-46) : Un enfant : lecture entre enfants conforme, lecture famille non conforme, sans lecture retenue à qualifier.
+  définition cas.date_d_application égal à |2005-01-08|
+  définition cas.nombre_enfants_ou_adolescents_placés égal à 1
+  définition cas.logés_même_domicile_que_famille_d_accueil égal à vrai
+  définition cas.chaque_enfant_chambre_distincte_autres égal à faux
+  définition cas.chambres_enfants_distinctes_famille égal à faux
+  définition cas.appréciation_lecture_chambres_distinctes égal à Absent
+  assertion (cas.nombre_conforme = (vrai))
+  assertion (cas.placement_conforme = (PlacementÀQualifierD312_46))
+  assertion (cas.conformité_chambres = (ÀQualifierD312_46))
+  assertion (cas.nombre_maximal_autorisé = (3))
+
+#[test]
+déclaration champ d'application TestFamillesAccueilD312_46UnEnfantLectureEntreEnfants:
+  cas champ d'application FamillesAccueilD312_46
+
+champ d'application TestFamillesAccueilD312_46UnEnfantLectureEntreEnfants:
+  # Cas d'essai synthétique (Article D312-46) : Lecture entre enfants retenue : un enfant ne peut pas échouer la distinction.
+  définition cas.date_d_application égal à |2005-01-08|
+  définition cas.nombre_enfants_ou_adolescents_placés égal à 1
+  définition cas.logés_même_domicile_que_famille_d_accueil égal à vrai
+  définition cas.chaque_enfant_chambre_distincte_autres égal à faux
+  définition cas.chambres_enfants_distinctes_famille égal à faux
+  définition cas.appréciation_lecture_chambres_distinctes égal à Présent contenu EntreEnfantsD312_46
+  assertion (cas.nombre_conforme = (vrai))
+  assertion (cas.placement_conforme = (PlacementConformeD312_46))
+  assertion (cas.conformité_chambres = (ConformeD312_46))
+  assertion (cas.nombre_maximal_autorisé = (3))
+
+#[test]
+déclaration champ d'application TestFamillesAccueilD312_46UnEnfantLectureFamille:
+  cas champ d'application FamillesAccueilD312_46
+
+champ d'application TestFamillesAccueilD312_46UnEnfantLectureFamille:
+  # Cas d'essai synthétique (Article D312-46) : Lecture famille retenue : chambre non distincte de la famille, non conforme.
+  définition cas.date_d_application égal à |2005-01-08|
+  définition cas.nombre_enfants_ou_adolescents_placés égal à 1
+  définition cas.logés_même_domicile_que_famille_d_accueil égal à vrai
+  définition cas.chaque_enfant_chambre_distincte_autres égal à vrai
+  définition cas.chambres_enfants_distinctes_famille égal à faux
+  définition cas.appréciation_lecture_chambres_distinctes égal à Présent contenu ParRapportFamilleD312_46
+  assertion (cas.nombre_conforme = (vrai))
+  assertion (cas.placement_conforme = (PlacementNonConformeD312_46))
+  assertion (cas.conformité_chambres = (NonConformeD312_46))
+  assertion (cas.nombre_maximal_autorisé = (3))
+
+#[test]
+déclaration champ d'application TestFamillesAccueilD312_46DivergenceChambrePartagée:
+  cas champ d'application FamillesAccueilD312_46
+
+champ d'application TestFamillesAccueilD312_46DivergenceChambrePartagée:
+  # Cas d'essai synthétique (Article D312-46) : Deux enfants partagent une chambre distincte de la famille : lectures divergentes.
+  définition cas.date_d_application égal à |2005-01-08|
+  définition cas.nombre_enfants_ou_adolescents_placés égal à 2
+  définition cas.logés_même_domicile_que_famille_d_accueil égal à vrai
+  définition cas.chaque_enfant_chambre_distincte_autres égal à faux
+  définition cas.chambres_enfants_distinctes_famille égal à vrai
+  définition cas.appréciation_lecture_chambres_distinctes égal à Absent
+  assertion (cas.nombre_conforme = (vrai))
+  assertion (cas.placement_conforme = (PlacementÀQualifierD312_46))
+  assertion (cas.conformité_chambres = (ÀQualifierD312_46))
+  assertion (cas.nombre_maximal_autorisé = (3))
+
+#[test]
+déclaration champ d'application TestFamillesAccueilD312_46DivergenceInverse:
+  cas champ d'application FamillesAccueilD312_46
+
+champ d'application TestFamillesAccueilD312_46DivergenceInverse:
+  # Cas d'essai synthétique (Article D312-46) : Chaque enfant a sa chambre mais pas distincte de la famille : lectures divergentes.
+  définition cas.date_d_application égal à |2005-01-08|
+  définition cas.nombre_enfants_ou_adolescents_placés égal à 2
+  définition cas.logés_même_domicile_que_famille_d_accueil égal à vrai
+  définition cas.chaque_enfant_chambre_distincte_autres égal à vrai
+  définition cas.chambres_enfants_distinctes_famille égal à faux
+  définition cas.appréciation_lecture_chambres_distinctes égal à Absent
+  assertion (cas.nombre_conforme = (vrai))
+  assertion (cas.placement_conforme = (PlacementÀQualifierD312_46))
+  assertion (cas.conformité_chambres = (ÀQualifierD312_46))
+  assertion (cas.nombre_maximal_autorisé = (3))
+
+#[test]
+déclaration champ d'application TestFamillesAccueilD312_46DivergenceLectureEntre:
+  cas champ d'application FamillesAccueilD312_46
+
+champ d'application TestFamillesAccueilD312_46DivergenceLectureEntre:
+  # Cas d'essai synthétique (Article D312-46) : Lecture entre enfants : chambre partagée, non conforme.
+  définition cas.date_d_application égal à |2005-01-08|
+  définition cas.nombre_enfants_ou_adolescents_placés égal à 2
+  définition cas.logés_même_domicile_que_famille_d_accueil égal à vrai
+  définition cas.chaque_enfant_chambre_distincte_autres égal à faux
+  définition cas.chambres_enfants_distinctes_famille égal à vrai
+  définition cas.appréciation_lecture_chambres_distinctes égal à Présent contenu EntreEnfantsD312_46
+  assertion (cas.nombre_conforme = (vrai))
+  assertion (cas.placement_conforme = (PlacementNonConformeD312_46))
+  assertion (cas.conformité_chambres = (NonConformeD312_46))
+  assertion (cas.nombre_maximal_autorisé = (3))
+
+#[test]
+déclaration champ d'application TestFamillesAccueilD312_46DivergenceLectureFamille:
+  cas champ d'application FamillesAccueilD312_46
+
+champ d'application TestFamillesAccueilD312_46DivergenceLectureFamille:
+  # Cas d'essai synthétique (Article D312-46) : Lecture famille : chambre distincte de la famille, conforme.
+  définition cas.date_d_application égal à |2005-01-08|
+  définition cas.nombre_enfants_ou_adolescents_placés égal à 2
+  définition cas.logés_même_domicile_que_famille_d_accueil égal à vrai
+  définition cas.chaque_enfant_chambre_distincte_autres égal à faux
+  définition cas.chambres_enfants_distinctes_famille égal à vrai
+  définition cas.appréciation_lecture_chambres_distinctes égal à Présent contenu ParRapportFamilleD312_46
+  assertion (cas.nombre_conforme = (vrai))
+  assertion (cas.placement_conforme = (PlacementConformeD312_46))
+  assertion (cas.conformité_chambres = (ConformeD312_46))
+  assertion (cas.nombre_maximal_autorisé = (3))
+
+#[test]
+déclaration champ d'application TestFamillesAccueilD312_46DeuxCritèresFaux:
+  cas champ d'application FamillesAccueilD312_46
+
+champ d'application TestFamillesAccueilD312_46DeuxCritèresFaux:
+  # Cas d'essai synthétique (Article D312-46) : Chambre partagée et non distincte de la famille : non conforme sans lecture retenue.
+  définition cas.date_d_application égal à |2005-01-08|
+  définition cas.nombre_enfants_ou_adolescents_placés égal à 2
+  définition cas.logés_même_domicile_que_famille_d_accueil égal à vrai
+  définition cas.chaque_enfant_chambre_distincte_autres égal à faux
+  définition cas.chambres_enfants_distinctes_famille égal à faux
+  définition cas.appréciation_lecture_chambres_distinctes égal à Absent
+  assertion (cas.nombre_conforme = (vrai))
+  assertion (cas.placement_conforme = (PlacementNonConformeD312_46))
+  assertion (cas.conformité_chambres = (NonConformeD312_46))
+  assertion (cas.nombre_maximal_autorisé = (3))
+
+#[test]
+déclaration champ d'application TestFamillesAccueilD312_46HorsDomicile:
+  cas champ d'application FamillesAccueilD312_46
+
+champ d'application TestFamillesAccueilD312_46HorsDomicile:
+  # Cas d'essai synthétique (Article D312-46) : Logement hors du domicile de la famille : placement non conforme même si chambres conformes.
+  définition cas.date_d_application égal à |2005-01-08|
+  définition cas.nombre_enfants_ou_adolescents_placés égal à 2
+  définition cas.logés_même_domicile_que_famille_d_accueil égal à faux
+  définition cas.chaque_enfant_chambre_distincte_autres égal à vrai
+  définition cas.chambres_enfants_distinctes_famille égal à vrai
+  définition cas.appréciation_lecture_chambres_distinctes égal à Absent
+  assertion (cas.nombre_conforme = (vrai))
+  assertion (cas.placement_conforme = (PlacementNonConformeD312_46))
+  assertion (cas.conformité_chambres = (ConformeD312_46))
+  assertion (cas.nombre_maximal_autorisé = (3))
+
+#[test]
+déclaration champ d'application TestFamillesAccueilD312_46HorsDomicileEtÀQualifier:
+  cas champ d'application FamillesAccueilD312_46
+
+champ d'application TestFamillesAccueilD312_46HorsDomicileEtÀQualifier:
+  # Cas d'essai synthétique (Article D312-46) : Le domicile tranche : placement non conforme malgré des chambres à qualifier.
+  définition cas.date_d_application égal à |2005-01-08|
+  définition cas.nombre_enfants_ou_adolescents_placés égal à 2
+  définition cas.logés_même_domicile_que_famille_d_accueil égal à faux
+  définition cas.chaque_enfant_chambre_distincte_autres égal à faux
+  définition cas.chambres_enfants_distinctes_famille égal à vrai
+  définition cas.appréciation_lecture_chambres_distinctes égal à Absent
+  assertion (cas.nombre_conforme = (vrai))
+  assertion (cas.placement_conforme = (PlacementNonConformeD312_46))
+  assertion (cas.conformité_chambres = (ÀQualifierD312_46))
+  assertion (cas.nombre_maximal_autorisé = (3))
+
+#[test]
+déclaration champ d'application TestFamillesAccueilD312_46QuatreEtÀQualifier:
+  cas champ d'application FamillesAccueilD312_46
+
+champ d'application TestFamillesAccueilD312_46QuatreEtÀQualifier:
+  # Cas d'essai synthétique (Article D312-46) : Le dépassement du nombre tranche : placement non conforme malgré des chambres à qualifier.
+  définition cas.date_d_application égal à |2005-01-08|
+  définition cas.nombre_enfants_ou_adolescents_placés égal à 4
+  définition cas.logés_même_domicile_que_famille_d_accueil égal à vrai
+  définition cas.chaque_enfant_chambre_distincte_autres égal à faux
+  définition cas.chambres_enfants_distinctes_famille égal à vrai
+  définition cas.appréciation_lecture_chambres_distinctes égal à Absent
+  assertion (cas.nombre_conforme = (faux))
+  assertion (cas.placement_conforme = (PlacementNonConformeD312_46))
+  assertion (cas.conformité_chambres = (ÀQualifierD312_46))
+  assertion (cas.nombre_maximal_autorisé = (3))
+
+```
+
+Les tests suivants viennent d'un second agent, qui n'avait que le texte et l'interface.
+
+```catala
+#[test]
+déclaration champ d'application TestFamillesAccueilD312_46AveugleTroisEnfantsConformes:
+  cas champ d'application FamillesAccueilD312_46
+
+champ d'application TestFamillesAccueilD312_46AveugleTroisEnfantsConformes:
+  # Cas d'essai synthétique (Article D312-46) : Trois enfants placés, même domicile, chambres distinctes dans les deux lectures : 3 est autorisé (seuil inclusif), le placement est conforme sans lecture choisie.
+  définition cas.date_d_application égal à |2005-01-08|
+  définition cas.nombre_enfants_ou_adolescents_placés égal à 3
+  définition cas.logés_même_domicile_que_famille_d_accueil égal à vrai
+  définition cas.chaque_enfant_chambre_distincte_autres égal à vrai
+  définition cas.chambres_enfants_distinctes_famille égal à vrai
+  définition cas.appréciation_lecture_chambres_distinctes égal à Absent
+  assertion (cas.nombre_maximal_autorisé = (3))
+  assertion (cas.nombre_conforme = (vrai))
+  assertion (cas.conformité_chambres = (ConformeD312_46))
+  assertion (cas.placement_conforme = (PlacementConformeD312_46))
+
+#[test]
+déclaration champ d'application TestFamillesAccueilD312_46AveugleQuatreEnfantsAuDessusDuSeuil:
+  cas champ d'application FamillesAccueilD312_46
+
+champ d'application TestFamillesAccueilD312_46AveugleQuatreEnfantsAuDessusDuSeuil:
+  # Cas d'essai synthétique (Article D312-46) : Quatre enfants placés, sinon conformes : 4 dépasse le seuil de trois, le placement est non conforme, les chambres restant conformes.
+  définition cas.date_d_application égal à |2005-01-08|
+  définition cas.nombre_enfants_ou_adolescents_placés égal à 4
+  définition cas.logés_même_domicile_que_famille_d_accueil égal à vrai
+  définition cas.chaque_enfant_chambre_distincte_autres égal à vrai
+  définition cas.chambres_enfants_distinctes_famille égal à vrai
+  définition cas.appréciation_lecture_chambres_distinctes égal à Absent
+  assertion (cas.nombre_maximal_autorisé = (3))
+  assertion (cas.nombre_conforme = (faux))
+  assertion (cas.conformité_chambres = (ConformeD312_46))
+  assertion (cas.placement_conforme = (PlacementNonConformeD312_46))
+
+#[test]
+déclaration champ d'application TestFamillesAccueilD312_46AveugleAucunEnfantPlacé:
+  cas champ d'application FamillesAccueilD312_46
+
+champ d'application TestFamillesAccueilD312_46AveugleAucunEnfantPlacé:
+  # Cas d'essai synthétique (Article D312-46) : Aucun enfant : l'article ne s'applique pas, mais le nombre maximal reste 3 et la conformité du nombre reste vraie.
+  définition cas.date_d_application égal à |2005-01-08|
+  définition cas.nombre_enfants_ou_adolescents_placés égal à 0
+  définition cas.logés_même_domicile_que_famille_d_accueil égal à vrai
+  définition cas.chaque_enfant_chambre_distincte_autres égal à vrai
+  définition cas.chambres_enfants_distinctes_famille égal à vrai
+  définition cas.appréciation_lecture_chambres_distinctes égal à Absent
+  assertion (cas.nombre_maximal_autorisé = (3))
+  assertion (cas.nombre_conforme = (vrai))
+  assertion (cas.conformité_chambres = (NonApplicableD312_46))
+  assertion (cas.placement_conforme = (PlacementNonApplicableD312_46))
+
+#[test]
+déclaration champ d'application TestFamillesAccueilD312_46AveugleUnEnfantDistinctionEntreEnfantsSansObjet:
+  cas champ d'application FamillesAccueilD312_46
+
+champ d'application TestFamillesAccueilD312_46AveugleUnEnfantDistinctionEntreEnfantsSansObjet:
+  # Cas d'essai synthétique (Article D312-46) : Un seul enfant : la distinction entre enfants ne peut pas échouer (vrai même si l'entrée vaut faux), les deux lectures concordent, le placement est conforme.
+  définition cas.date_d_application égal à |2005-01-08|
+  définition cas.nombre_enfants_ou_adolescents_placés égal à 1
+  définition cas.logés_même_domicile_que_famille_d_accueil égal à vrai
+  définition cas.chaque_enfant_chambre_distincte_autres égal à faux
+  définition cas.chambres_enfants_distinctes_famille égal à vrai
+  définition cas.appréciation_lecture_chambres_distinctes égal à Absent
+  assertion (cas.nombre_maximal_autorisé = (3))
+  assertion (cas.nombre_conforme = (vrai))
+  assertion (cas.conformité_chambres = (ConformeD312_46))
+  assertion (cas.placement_conforme = (PlacementConformeD312_46))
+
+#[test]
+déclaration champ d'application TestFamillesAccueilD312_46AveugleDeuxEnfantsLecturesDivergentesSansChoix:
+  cas champ d'application FamillesAccueilD312_46
+
+champ d'application TestFamillesAccueilD312_46AveugleDeuxEnfantsLecturesDivergentesSansChoix:
+  # Cas d'essai synthétique (Article D312-46) : Deux enfants qui partagent une chambre mais sont dans une chambre distincte de la famille : les lectures divergent, aucune lecture n'est retenue, la conformité reste à qualifier.
+  définition cas.date_d_application égal à |2005-01-08|
+  définition cas.nombre_enfants_ou_adolescents_placés égal à 2
+  définition cas.logés_même_domicile_que_famille_d_accueil égal à vrai
+  définition cas.chaque_enfant_chambre_distincte_autres égal à faux
+  définition cas.chambres_enfants_distinctes_famille égal à vrai
+  définition cas.appréciation_lecture_chambres_distinctes égal à Absent
+  assertion (cas.nombre_maximal_autorisé = (3))
+  assertion (cas.nombre_conforme = (vrai))
+  assertion (cas.conformité_chambres = (ÀQualifierD312_46))
+  assertion (cas.placement_conforme = (PlacementÀQualifierD312_46))
+
+#[test]
+déclaration champ d'application TestFamillesAccueilD312_46AveugleDeuxEnfantsLectureEntreEnfantsRetenue:
+  cas champ d'application FamillesAccueilD312_46
+
+champ d'application TestFamillesAccueilD312_46AveugleDeuxEnfantsLectureEntreEnfantsRetenue:
+  # Cas d'essai synthétique (Article D312-46) : Même cas, lecture entre enfants retenue : les enfants partagent une chambre, donc non conforme.
+  définition cas.date_d_application égal à |2005-01-08|
+  définition cas.nombre_enfants_ou_adolescents_placés égal à 2
+  définition cas.logés_même_domicile_que_famille_d_accueil égal à vrai
+  définition cas.chaque_enfant_chambre_distincte_autres égal à faux
+  définition cas.chambres_enfants_distinctes_famille égal à vrai
+  définition cas.appréciation_lecture_chambres_distinctes égal à Présent contenu EntreEnfantsD312_46
+  assertion (cas.nombre_maximal_autorisé = (3))
+  assertion (cas.nombre_conforme = (vrai))
+  assertion (cas.conformité_chambres = (NonConformeD312_46))
+  assertion (cas.placement_conforme = (PlacementNonConformeD312_46))
+
+#[test]
+déclaration champ d'application TestFamillesAccueilD312_46AveugleDeuxEnfantsLectureParRapportÀLaFamilleRetenue:
+  cas champ d'application FamillesAccueilD312_46
+
+champ d'application TestFamillesAccueilD312_46AveugleDeuxEnfantsLectureParRapportÀLaFamilleRetenue:
+  # Cas d'essai synthétique (Article D312-46) : Même cas, lecture par rapport à la famille retenue : les chambres sont distinctes de celles de la famille, donc conforme.
+  définition cas.date_d_application égal à |2005-01-08|
+  définition cas.nombre_enfants_ou_adolescents_placés égal à 2
+  définition cas.logés_même_domicile_que_famille_d_accueil égal à vrai
+  définition cas.chaque_enfant_chambre_distincte_autres égal à faux
+  définition cas.chambres_enfants_distinctes_famille égal à vrai
+  définition cas.appréciation_lecture_chambres_distinctes égal à Présent contenu ParRapportFamilleD312_46
+  assertion (cas.nombre_maximal_autorisé = (3))
+  assertion (cas.nombre_conforme = (vrai))
+  assertion (cas.conformité_chambres = (ConformeD312_46))
+  assertion (cas.placement_conforme = (PlacementConformeD312_46))
+
+#[test]
+déclaration champ d'application TestFamillesAccueilD312_46AveugleHorsDomicilePrimeSurChambresÀQualifier:
+  cas champ d'application FamillesAccueilD312_46
+
+champ d'application TestFamillesAccueilD312_46AveugleHorsDomicilePrimeSurChambresÀQualifier:
+  # Cas d'essai synthétique (Article D312-46) : Deux enfants logés hors du domicile de la famille : le placement est non conforme même si les chambres restent à qualifier.
+  définition cas.date_d_application égal à |2005-01-08|
+  définition cas.nombre_enfants_ou_adolescents_placés égal à 2
+  définition cas.logés_même_domicile_que_famille_d_accueil égal à faux
+  définition cas.chaque_enfant_chambre_distincte_autres égal à faux
+  définition cas.chambres_enfants_distinctes_famille égal à vrai
+  définition cas.appréciation_lecture_chambres_distinctes égal à Absent
+  assertion (cas.nombre_maximal_autorisé = (3))
+  assertion (cas.nombre_conforme = (vrai))
+  assertion (cas.conformité_chambres = (ÀQualifierD312_46))
+  assertion (cas.placement_conforme = (PlacementNonConformeD312_46))
+
+#[test]
+déclaration champ d'application TestFamillesAccueilD312_46AveugleDépassementPrimeSurChambresÀQualifier:
+  cas champ d'application FamillesAccueilD312_46
+
+champ d'application TestFamillesAccueilD312_46AveugleDépassementPrimeSurChambresÀQualifier:
+  # Cas d'essai synthétique (Article D312-46) : Quatre enfants avec lectures divergentes sans choix : le dépassement du seuil rend le placement non conforme, sans attendre la qualification des chambres.
+  définition cas.date_d_application égal à |2005-01-08|
+  définition cas.nombre_enfants_ou_adolescents_placés égal à 4
+  définition cas.logés_même_domicile_que_famille_d_accueil égal à vrai
+  définition cas.chaque_enfant_chambre_distincte_autres égal à faux
+  définition cas.chambres_enfants_distinctes_famille égal à vrai
+  définition cas.appréciation_lecture_chambres_distinctes égal à Absent
+  assertion (cas.nombre_maximal_autorisé = (3))
+  assertion (cas.nombre_conforme = (faux))
+  assertion (cas.conformité_chambres = (ÀQualifierD312_46))
+  assertion (cas.placement_conforme = (PlacementNonConformeD312_46))
+
+```
