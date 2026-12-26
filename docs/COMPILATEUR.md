@@ -1,0 +1,116 @@
+# Le compilateur : une règle, une source, un état
+
+Statut : **prototype isolé**. Rien n'est branché sur la production. Résultats du pilote : [COMPILATEUR-PILOTE.md](COMPILATEUR-PILOTE.md).
+Audit et bascule : [COMPILATEUR-BASCULE.md](COMPILATEUR-BASCULE.md). Code : `packages/compilateur`.
+
+```
+LEGI épinglé ─┬─→ proposer (famille A) ──→ représentation ─→ contrôles ─→ Z3 ─→ Catala engendré ─┐
+              └─→ éprouver (famille B) ──→ essais écrits du seul texte ──────────────────────────┴─→ état de chaque règle
+                                                                                                        │ admise
+                                                                                                        ↓
+                                                                                             lot rejouable, sans base ni modèle
+```
+
+L'unité de travail est la **règle**, pas l'article. Une règle douteuse ne bloque que ce qui dépend d'elle.
+
+## Contrat minimal de la représentation
+
+Une proposition a trois listes ([contrat.ts](../packages/compilateur/src/contrat.ts)). Tout champ inconnu est refusé.
+
+| Élément   | Contenu                                                                                                                                    |
+| --------- | ------------------------------------------------------------------------------------------------------------------------------------------ |
+| `segment` | Passage du découpage officiel et sa lecture : `regle`, `sans_effet`, `ambigu`, `non_formalisable`, avec le motif                           |
+| `fait`    | Donnée fournie par l'appelant : citation exacte, nature (`oui_non`, `montant`, `taux`, `nombre` et son unité, `date`), appréciation ou non |
+| `regle`   | Genre, effet cité, destinataire cité, condition, exceptions citées, calcul et sa borne, incertitudes                                       |
+
+- **Une citation est la seule façon de désigner quelque chose** : `{s: "A2.1", t: "mots exacts", n: rang}`.
+- Les **constantes** ne sont jamais écrites par l'agent : il cite « dix-huit mois », le programme lit le nombre.
+- Les **renvois** ne sont jamais déclarés par l'agent : le programme les relève et les relie à une version de LEGI.
+- Les conditions n'ont que `vrai`, `non`, `et`, `ou`, `cmp` ; les calculs, que `+ - × min max` et le décalage d'une date. Tout ce
+  qui demanderait plus est `non_formalisable` : **ce n'est pas un second Catala**, et cette liste ne doit pas grandir sans mesure.
+
+Trois situations restent distinctes : le segment ne pose **pas de règle** (`sans_effet`, contredit par le programme si ses mots en
+posent souvent une), le texte est **ambigu** (deux lectures écrites, règle jamais admise), le format **ne sait pas** porter la règle.
+
+## États d'une règle
+
+| État         | Sens                                                                                                                | Sortie                                 |
+| ------------ | ------------------------------------------------------------------------------------------------------------------- | -------------------------------------- |
+| `refusee`    | Un contrôle sans modèle échoue                                                                                      | reprise, deux fois au plus             |
+| `ambigue`    | Deux lectures du texte changent la réponse                                                                          | décision d'interprétation, hors chaîne |
+| `contestee`  | Un essai indépendant, ou une autre règle, la contredit                                                              | reprise, puis arbitrage                |
+| `reservee`   | Tous les critères sont réunis, mais une note de LEGI ou un article visé n'a pas été lu. Jamais comptée comme admise | source lue                             |
+| `a_eprouver` | Rien ne la contredit, mais un de ses éléments n'est mis en jeu par aucun essai indépendant                          | complément d'essais, deux fois au plus |
+| `admise`     | Tous les critères ci-dessous                                                                                        | lot publié                             |
+| `perimee`    | Sa source, un renvoi ou un contrôle a changé                                                                        | nouvelle proposition                   |
+
+Le travail passe par une seule file persistante (`proposer`, `eprouver`, `verifier`, `reparer`). La clé d'un travail est l'empreinte
+de son entrée : le demander deux fois ne le crée qu'une fois. Trop de vérifications en attente ferment les nouvelles propositions.
+Un quota atteint reporte le travail sans lui coûter d'essai.
+
+## Critères d'admission
+
+1. Chaque citation est dans le texte, chaque constante est relue, les types et les unités concordent. « Cinq jours ouvrables » n'est
+   pas « cinq jours ».
+2. Dans les segments cités, aucun nombre, aucun « si », « sauf », « sous réserve », « après »… n'est laissé sans règle.
+3. Z3 : la règle peut s'appliquer, peut être écartée, et n'en contredit aucune autre de l'article.
+4. Catala et l'évaluateur, écrits séparément, donnent la même réponse sur chaque situation engendrée (seuils, voisins, inconnues).
+5. Des essais d'une **autre famille**, écrits depuis le seul texte, la voient s'appliquer et, si elle a une condition, être écartée.
+   Ils confirment aussi le genre de l'effet (interdire n'est pas obliger), la personne visée et, pour une valeur, le montant obtenu
+   et le sens de la limite.
+6. **Aucune règle voisine ne passe ces mêmes essais** : une condition ou une exception retirée, une borne décalée, une opération
+   échangée ou une date comptée dans l'autre sens doit être rejetée.
+7. Aucune incertitude n'est déclarée. Si un renvoi n'est pas résolu ou si une note n'est pas lue, la règle reste **sous réserve**.
+
+Un essai montré à l'auteur pour une reprise peut encore le contredire ; il ne compte plus comme accord.
+
+## Ce qu'« admise » ne veut pas dire
+
+- **Pas une preuve de fidélité à la loi.** Z3 et Catala établissent des propriétés du programme. Le lien avec la loi repose sur deux
+  lectures concordantes, qui peuvent partager la même erreur. Le mot « certifié » reste réservé au [noyau](NOYAU.md).
+- Pas un niveau N0 à N4. L'accord de deux modèles n'est pas un marqueur (AGENTS.md §4.2).
+- Un fait `oui_non` porte le sens des mots cités, renvoi compris. La règle ne dit pas s'il est réuni.
+- Une date limite tombant un jour férié, un événement qui n'a pas eu lieu (distinct d'une date inconnue), une liste de personnes, une
+  somme sur plusieurs éléments ne sont pas représentés. La fin de mois suit `Date.ajout_arrondi_inférieur`.
+- Les contradictions sont cherchées entre règles d'un même article dont l'effet cite le même passage. Entre deux alinéas ou deux articles, rien n'est cherché.
+- Une note de LEGI n'est écartée que si elle est vide ou redit la date d'effet déjà connue. Toute autre bloque les règles de l'article.
+- Une citation d'essai répétée dans le segment sans rang est ignorée : elle ne prouve ni n'infirme rien.
+- Un lot prouve qu'il se rejoue, pas qui l'a écrit : les familles et les essais montrés à l'auteur sont déclarés, non attestés.
+- Une anomalie trouvée vaut pour la représentation. C'est un candidat sur la loi, à confronter au texte.
+
+## Invariants
+
+- Le découpage reconstruit tout le texte, sinon l'article est refusé. Un segment sans lecture est un défaut visible.
+- Artefacts immuables, adressés par leur contenu ; journal en ajout seul, imposé par la base.
+- L'auteur et l'essayeur ne sont jamais de la même famille. L'essayeur ne voit que le texte ou, pour un complément, des mots de la loi :
+  ceux de l'effet et ceux à renseigner, sans leur rôle.
+- Un changement d'état et sa trace sont une seule transaction.
+- Un lot se rejoue à l'identique, octet pour octet. Une règle non admise n'y figure que par les mots de la loi et son motif.
+- Ce que Z3 dit impossible est confronté à l'évaluateur sur 1 200 règles tirées au hasard (`logique.hasard.test.ts`). Ce test a
+  montré que la version 8 déclarait mortes des règles valables (dates avant 2020, montants au-delà de 10 millions d'euros).
+- Un essai qui contredit la règle empêche l'admission, même quand on ne sait pas laquelle des deux lectures est en cause.
+  Quand une donnée de l'essai ne se rattache pas, la règle n'attend pas si une façon de la rapprocher redonne la réponse de l'essai.
+- Un essai concordant qui repose sur un fait que la règle ignore empêche l'admission. Chaque mot de condition, et chaque cas joint
+  par « ou », « et » ou une virgule, doit être repris par une règle.
+- Un essai plus précis que la règle ne la confirme pas : chaque mot plein qu'il cite doit être couvert, à sa place dans le texte,
+  par une citation de la règle. « Faute grave du tuteur » ne confirme pas « faute grave ». La personne se compare par son nom et ses
+  compléments, le genre par égalité, et une négation présente d'un seul côté interdit l'accord.
+- Rien ne se perd dans la proposition qui porte l'effet : un mot plein qu'aucune citation ne reprend fait refuser la règle
+  (« sont transmises » sans dire quoi). Ce contrôle ne dépend pas des essais.
+- L'effet cité s'arrête avant la condition : « doit agir si la crue est grave » est refusé comme effet.
+- Un lot se rejoue, il ne prouve pas que tous les essais reçus y figurent : le journal de la base garde la liste complète.
+- Une règle sous réserve reste réservée. `replications/compilateur-pilote/tronquer.ts` retire un mot à chaque citation d'une règle
+  admise et compte celles qui survivent.
+- Dans un lot, l'état et les motifs d'une règle en attente sont annoncés, pas rejoués : seules les règles admises se rejouent.
+- Changer le sens d'un contrôle ou du Catala engendré change `VERSION` : tout est alors recalculé.
+
+## Commandes
+
+```bash
+export PILOTE_DATABASE_URL=…                                  # base isolée, jamais celle du site
+bun replications/compilateur-pilote/lancer.ts                 # vide la file, reprend où elle s'est arrêtée
+bun replications/compilateur-pilote/voir.ts LEGIARTI…         # texte, règles, essais et verdicts d'un article
+bun replications/compilateur-pilote/synthese.ts <nom>         # chiffres tirés du journal
+bun packages/compilateur/src/cli.ts exporter <dossier>        # lot des règles admises
+bun packages/compilateur/src/cli.ts verifier <dossier> [base] # rejoue le lot, ou seulement ce qui diffère de `base`
+```

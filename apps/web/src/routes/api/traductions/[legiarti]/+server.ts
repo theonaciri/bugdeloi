@@ -10,7 +10,7 @@ const headers = { 'cache-control': CACHE.none }
 const LEGIARTI = /^LEGIARTI\d{12}$/
 const PSEUDO = /^[a-z0-9]+(?:-[a-z0-9]+)*$/i
 
-const CHAMPS = ['internes', 'regles', 'tests']
+const CHAMPS = ['internes', 'regles', 'assertions', 'tests']
 const formulaire = (v: unknown): v is Record<string, unknown[]> =>
   !!v &&
   typeof v === 'object' &&
@@ -33,7 +33,8 @@ export const GET: RequestHandler = async ({ params }) => {
         corps: {
           auteur: 'pseudo (lettres, chiffres, tirets)',
           version: 'recopier « version » ci-dessous',
-          traduction: '{ internes, regles, tests }, comme décrit dans les consignes, et rien d’autre',
+          traduction:
+            '{ internes, regles, tests, assertions?: [{ condition, citation }] }, comme décrit dans les consignes',
         },
       },
       ...remise,
