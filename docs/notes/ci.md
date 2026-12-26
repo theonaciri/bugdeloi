@@ -1,0 +1,33 @@
+# CI sans multiplication des machines (#1560)
+
+Chaque PR déclenche toujours les contrôles obligatoires `verify` et `corpus-check`, chacun sur une
+machine. Le commentaire de verdict est un troisième job, sans checkout ni exécution d'un artefact de
+la PR. Les noms de workflows et des contrôles de branche ne changent pas.
+
+Le premier parent du commit de fusion GitHub doit être la base et le second la tête annoncée. Une
+lecture incertaine ou une modification autre que des ajouts autonomes impose le contrôle complet.
+Sur main, la CI générale reste complète ; le contrôle de corpus d'une fusion utilise la dernière
+base réussie (#1527), et la minuterie horaire contrôle toujours tout. Les nouvelles analyses
+et traductions autonomes ne reconstruisent pas les pages d'exemples. Le lot corpus exige les trois
+verdicts (intégrité, traductions, oracles) et leurs codes de sortie, même pour une partie sans texte.
+
+Le gain immédiatement démontrable est le nombre de démarrages : 20 jobs affichés pour les deux
+workflows deviennent 3 (dont le commentaire), sans changer les contrôles utiles : une seule
+installation des dépendances, une seule base PostgreSQL, un seul téléchargement de l'image Catala épinglée.
+Le lot N1 n'exécute aucune traduction ni oracle ; N2 ne teste que les nouvelles traductions.
+Pour le corpus complet, les quatre lots N2 et deux lots N3 restent bornés, mais séquentiels sur la
+même machine ; le staging N2 est réutilisé. Le premier refus ou la première panne arrête le lot.
+Les pages utilisent une base réinitialisée après les tests, dans le même conteneur.
+Les autres changements vérifient tout. Les parties sans travail n'allouent plus de runner.
+
+La suite Bun complète reste obligatoire, même pour un ajout au corpus : des tests lisent des fiches
+et traductions, parfois indirectement. Ne pas déduire l'indépendance d'un test de son nom. Étape
+suivante éventuelle : manifeste exhaustif des dépendances de tests, preuve de la réussite du workflow
+sur un ancêtre de main dont l'arbre hors corpus est identique, exécution des tests dépendant du
+corpus et retour au contrôle complet dès qu'une preuve manque. Aucun cache de verdict n'est
+introduit ici. Le gain de temps réel en CI publique sera mesuré après admission.
+
+Mesure avant changement (#1551, 4 traductions) : 393 s de jobs Vérification, dont 106 s de pages
+vides ; 138 s de jobs corpus. Total 531 s cumulées sur 19 jobs exécutés, hors base sautée.
+#1552 (4 analyses) : 383 s de jobs Vérification, dont 106 s de pages vides.
+Les temps après changement restent à mesurer sur GitHub, à charge comparable.
