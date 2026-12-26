@@ -74,6 +74,27 @@ const tools = [
             enumerations: LISTE,
             structures: LISTE,
             regles: LISTE,
+            assertions: {
+              type: 'array',
+              maxItems: 12,
+              items: {
+                type: 'object',
+                required: ['condition', 'citation'],
+                properties: {
+                  condition: {
+                    type: 'string',
+                    maxLength: 1000,
+                    description: 'Expression booléenne Catala sur les entrées, sans le mot assertion.',
+                  },
+                  citation: {
+                    type: 'string',
+                    minLength: 8,
+                    maxLength: 1200,
+                    description: 'Phrase exacte de la fiche ou de l’article.',
+                  },
+                },
+              },
+            },
             exemples: LISTE,
             ambiguites: LISTE,
             confirmations: { type: 'array', items: { type: 'string' } },
