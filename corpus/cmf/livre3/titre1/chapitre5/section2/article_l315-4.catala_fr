@@ -1,0 +1,503 @@
+#### Article L315-4|LEGIARTI000027005986
+
+Il est interdit à tout émetteur de monnaie électronique qui collecte des fonds de verser sur ces fonds des intérêts, toute rémunération ou tout autre avantage liés à la durée de détention de monnaie électronique.
+
+Interface `CmfL315_4@v2`. Version applicable à compter du 2013-01-30, sans date de fin connue.
+
+```catala
+déclaration énumération CmfL315_4L3154EtatDuFait:
+  -- L3154FaitEtabli
+  -- L3154FaitNonEtabli
+  -- L3154FaitInconnu
+
+déclaration énumération CmfL315_4IssueVersementInterdit:
+  -- VersementInterditDéterminé contenu booléen
+  -- VersementInterditHorsChamp
+  -- VersementInterditDonnéeManquante
+  -- VersementInterditÀQualifier
+
+déclaration énumération CmfL315_4Lecture1:
+  -- SeulementLiesALaDuree
+  -- ToutesRemunerationsInterdites
+
+déclaration champ d'application CmfL315_4:
+  entrée date_d_application contenu date
+  entrée emetteur_de_monnaie_electronique contenu optionnel de CmfL315_4L3154EtatDuFait
+  entrée collecte_des_fonds contenu optionnel de CmfL315_4L3154EtatDuFait
+  entrée interets_ou_remunerations_verses contenu optionnel de argent
+  entrée appreciation_avantage_lie_a_la_duree_de_detention contenu optionnel de booléen
+  entrée interets_ou_remunerations_non_lies_a_la_duree contenu optionnel de argent
+  entrée appréciation_lecture_1 contenu optionnel de CmfL315_4Lecture1
+  résultat versement_interdit contenu CmfL315_4IssueVersementInterdit
+  interne exclusion contenu booléen
+  interne champ_certain contenu booléen
+  interne interdit_certain contenu booléen
+  interne lies_nuls contenu booléen
+  interne avantage_faux contenu booléen
+  interne non_lies_nuls contenu booléen
+  interne non_lies_positifs contenu booléen
+  interne non_lies_connus contenu booléen
+  interne lecture_seulement contenu booléen
+  interne lecture_toutes contenu booléen
+
+champ d'application CmfL315_4:
+  # Article L315-4, LEGIARTI000027005986 : début de validité de la version.
+  assertion date_d_application >= |2013-01-30|
+
+  # Article L315-4, A1 : Émetteur ou collecte non établis, ou montant négatif incohérent.
+  définition exclusion égal à
+    (selon emetteur_de_monnaie_electronique sous forme -- Présent contenu v : v = L3154FaitNonEtabli -- Absent : faux) ou (selon collecte_des_fonds sous forme -- Présent contenu v : v = L3154FaitNonEtabli -- Absent : faux) ou (selon interets_ou_remunerations_verses sous forme -- Présent contenu m : m < 0 € -- Absent : faux) ou (selon interets_ou_remunerations_non_lies_a_la_duree sous forme -- Présent contenu m : m < 0 € -- Absent : faux)
+
+  # Article L315-4, A1 : Émetteur collectant des fonds, les deux faits établis.
+  définition champ_certain égal à
+    (selon emetteur_de_monnaie_electronique sous forme -- Présent contenu v : v = L3154FaitEtabli -- Absent : faux) et (selon collecte_des_fonds sous forme -- Présent contenu v : v = L3154FaitEtabli -- Absent : faux)
+
+  # Article L315-4, A1 : Seuls les versements liés à la durée sont interdits.
+  définition lecture_seulement égal à
+    (selon appréciation_lecture_1 sous forme -- Présent contenu v : v = SeulementLiesALaDuree -- Absent : faux)
+
+  # Article L315-4, A1 : Tout intérêt ou rémunération est interdit.
+  définition lecture_toutes égal à
+    (selon appréciation_lecture_1 sous forme -- Présent contenu v : v = ToutesRemunerationsInterdites -- Absent : faux)
+
+  # Article L315-4, A1 : Intérêts liés positifs, avantage lié, ou rémunération non liée sous la lecture large.
+  définition interdit_certain égal à
+    (selon interets_ou_remunerations_verses sous forme -- Présent contenu m : m > 0 € -- Absent : faux) ou (selon appreciation_avantage_lie_a_la_duree_de_detention sous forme -- Présent contenu v : v -- Absent : faux) ou ((selon interets_ou_remunerations_non_lies_a_la_duree sous forme -- Présent contenu m : m > 0 € -- Absent : faux) et lecture_toutes)
+
+  # Article L315-4, A1 : Aucun intérêt lié à la durée.
+  définition lies_nuls égal à
+    (selon interets_ou_remunerations_verses sous forme -- Présent contenu m : m = 0 € -- Absent : faux)
+
+  # Article L315-4, A1 : Aucun autre avantage lié à la durée.
+  définition avantage_faux égal à
+    (selon appreciation_avantage_lie_a_la_duree_de_detention sous forme -- Présent contenu v : non v -- Absent : faux)
+
+  # Article L315-4, A1 : Aucune rémunération non liée.
+  définition non_lies_nuls égal à
+    (selon interets_ou_remunerations_non_lies_a_la_duree sous forme -- Présent contenu m : m = 0 € -- Absent : faux)
+
+  # Article L315-4, A1 : Rémunération non liée positive.
+  définition non_lies_positifs égal à
+    (selon interets_ou_remunerations_non_lies_a_la_duree sous forme -- Présent contenu m : m > 0 € -- Absent : faux)
+
+  # Article L315-4, A1 : Montant non lié renseigné.
+  définition non_lies_connus égal à
+    (selon interets_ou_remunerations_non_lies_a_la_duree sous forme -- Présent contenu m : vrai -- Absent : faux)
+
+  # Article L315-4, A1 : Hors champ, puis champ inconnu, puis interdiction certaine, puis absence certaine, puis lecture, sinon donnée manquante.
+  définition versement_interdit égal à
+    si exclusion alors VersementInterditHorsChamp sinon si non champ_certain alors VersementInterditDonnéeManquante sinon si interdit_certain alors VersementInterditDéterminé contenu vrai sinon si lies_nuls et avantage_faux et non_lies_nuls alors VersementInterditDéterminé contenu faux sinon si lies_nuls et avantage_faux et non_lies_positifs et lecture_seulement alors VersementInterditDéterminé contenu faux sinon si lies_nuls et avantage_faux et non_lies_positifs alors VersementInterditÀQualifier sinon si lies_nuls et avantage_faux et non non_lies_connus et lecture_seulement alors VersementInterditDéterminé contenu faux sinon VersementInterditDonnéeManquante
+```
+
+```catala
+#[test]
+déclaration champ d'application TestCmfL315_4AucunVersement:
+  cas champ d'application CmfL315_4
+
+champ d'application TestCmfL315_4AucunVersement:
+  # Cas d'essai synthétique (Article L315-4) : Rien de lié ni de non lié.
+  définition cas.date_d_application égal à |2013-01-30|
+  définition cas.emetteur_de_monnaie_electronique égal à Présent contenu L3154FaitEtabli
+  définition cas.collecte_des_fonds égal à Présent contenu L3154FaitEtabli
+  définition cas.interets_ou_remunerations_verses égal à Présent contenu 0 €
+  définition cas.appreciation_avantage_lie_a_la_duree_de_detention égal à Présent contenu faux
+  définition cas.interets_ou_remunerations_non_lies_a_la_duree égal à Présent contenu 0 €
+  définition cas.appréciation_lecture_1 égal à Absent
+  assertion (cas.versement_interdit = (VersementInterditDéterminé contenu faux))
+
+#[test]
+déclaration champ d'application TestCmfL315_4IntérêtsLiésPositifs:
+  cas champ d'application CmfL315_4
+
+champ d'application TestCmfL315_4IntérêtsLiésPositifs:
+  # Cas d'essai synthétique (Article L315-4) : Tout montant positif lié à la durée est interdit.
+  définition cas.date_d_application égal à |2013-01-30|
+  définition cas.emetteur_de_monnaie_electronique égal à Présent contenu L3154FaitEtabli
+  définition cas.collecte_des_fonds égal à Présent contenu L3154FaitEtabli
+  définition cas.interets_ou_remunerations_verses égal à Présent contenu 10 €
+  définition cas.appreciation_avantage_lie_a_la_duree_de_detention égal à Présent contenu faux
+  définition cas.interets_ou_remunerations_non_lies_a_la_duree égal à Présent contenu 0 €
+  définition cas.appréciation_lecture_1 égal à Absent
+  assertion (cas.versement_interdit = (VersementInterditDéterminé contenu vrai))
+
+#[test]
+déclaration champ d'application TestCmfL315_4CentimeLié:
+  cas champ d'application CmfL315_4
+
+champ d'application TestCmfL315_4CentimeLié:
+  # Cas d'essai synthétique (Article L315-4) : Même un centime lié est interdit, sans seuil.
+  définition cas.date_d_application égal à |2013-01-30|
+  définition cas.emetteur_de_monnaie_electronique égal à Présent contenu L3154FaitEtabli
+  définition cas.collecte_des_fonds égal à Présent contenu L3154FaitEtabli
+  définition cas.interets_ou_remunerations_verses égal à Présent contenu 0,01 €
+  définition cas.appreciation_avantage_lie_a_la_duree_de_detention égal à Présent contenu faux
+  définition cas.interets_ou_remunerations_non_lies_a_la_duree égal à Présent contenu 0 €
+  définition cas.appréciation_lecture_1 égal à Absent
+  assertion (cas.versement_interdit = (VersementInterditDéterminé contenu vrai))
+
+#[test]
+déclaration champ d'application TestCmfL315_4AvantageLié:
+  cas champ d'application CmfL315_4
+
+champ d'application TestCmfL315_4AvantageLié:
+  # Cas d'essai synthétique (Article L315-4) : Avantage non monétaire lié à la durée.
+  définition cas.date_d_application égal à |2013-01-30|
+  définition cas.emetteur_de_monnaie_electronique égal à Présent contenu L3154FaitEtabli
+  définition cas.collecte_des_fonds égal à Présent contenu L3154FaitEtabli
+  définition cas.interets_ou_remunerations_verses égal à Présent contenu 0 €
+  définition cas.appreciation_avantage_lie_a_la_duree_de_detention égal à Présent contenu vrai
+  définition cas.interets_ou_remunerations_non_lies_a_la_duree égal à Présent contenu 0 €
+  définition cas.appréciation_lecture_1 égal à Absent
+  assertion (cas.versement_interdit = (VersementInterditDéterminé contenu vrai))
+
+#[test]
+déclaration champ d'application TestCmfL315_4AvantageLiéMontantInconnu:
+  cas champ d'application CmfL315_4
+
+champ d'application TestCmfL315_4AvantageLiéMontantInconnu:
+  # Cas d'essai synthétique (Article L315-4) : L'avantage suffit quel que soit le montant inconnu.
+  définition cas.date_d_application égal à |2013-01-30|
+  définition cas.emetteur_de_monnaie_electronique égal à Présent contenu L3154FaitEtabli
+  définition cas.collecte_des_fonds égal à Présent contenu L3154FaitEtabli
+  définition cas.interets_ou_remunerations_verses égal à Absent
+  définition cas.appreciation_avantage_lie_a_la_duree_de_detention égal à Présent contenu vrai
+  définition cas.interets_ou_remunerations_non_lies_a_la_duree égal à Présent contenu 0 €
+  définition cas.appréciation_lecture_1 égal à Absent
+  assertion (cas.versement_interdit = (VersementInterditDéterminé contenu vrai))
+
+#[test]
+déclaration champ d'application TestCmfL315_4AvantageInconnu:
+  cas champ d'application CmfL315_4
+
+champ d'application TestCmfL315_4AvantageInconnu:
+  # Cas d'essai synthétique (Article L315-4) : L'avantage peut être lié ou non.
+  définition cas.date_d_application égal à |2013-01-30|
+  définition cas.emetteur_de_monnaie_electronique égal à Présent contenu L3154FaitEtabli
+  définition cas.collecte_des_fonds égal à Présent contenu L3154FaitEtabli
+  définition cas.interets_ou_remunerations_verses égal à Présent contenu 0 €
+  définition cas.appreciation_avantage_lie_a_la_duree_de_detention égal à Absent
+  définition cas.interets_ou_remunerations_non_lies_a_la_duree égal à Présent contenu 0 €
+  définition cas.appréciation_lecture_1 égal à Absent
+  assertion (cas.versement_interdit = (VersementInterditDonnéeManquante))
+
+#[test]
+déclaration champ d'application TestCmfL315_4IntérêtsLiésInconnus:
+  cas champ d'application CmfL315_4
+
+champ d'application TestCmfL315_4IntérêtsLiésInconnus:
+  # Cas d'essai synthétique (Article L315-4) : Le montant lié peut être positif ou nul.
+  définition cas.date_d_application égal à |2013-01-30|
+  définition cas.emetteur_de_monnaie_electronique égal à Présent contenu L3154FaitEtabli
+  définition cas.collecte_des_fonds égal à Présent contenu L3154FaitEtabli
+  définition cas.interets_ou_remunerations_verses égal à Absent
+  définition cas.appreciation_avantage_lie_a_la_duree_de_detention égal à Présent contenu faux
+  définition cas.interets_ou_remunerations_non_lies_a_la_duree égal à Présent contenu 0 €
+  définition cas.appréciation_lecture_1 égal à Absent
+  assertion (cas.versement_interdit = (VersementInterditDonnéeManquante))
+
+#[test]
+déclaration champ d'application TestCmfL315_4ÉmetteurInconnu:
+  cas champ d'application CmfL315_4
+
+champ d'application TestCmfL315_4ÉmetteurInconnu:
+  # Cas d'essai synthétique (Article L315-4) : Le champ est inconnu.
+  définition cas.date_d_application égal à |2013-01-30|
+  définition cas.emetteur_de_monnaie_electronique égal à Présent contenu L3154FaitInconnu
+  définition cas.collecte_des_fonds égal à Présent contenu L3154FaitEtabli
+  définition cas.interets_ou_remunerations_verses égal à Présent contenu 0 €
+  définition cas.appreciation_avantage_lie_a_la_duree_de_detention égal à Présent contenu faux
+  définition cas.interets_ou_remunerations_non_lies_a_la_duree égal à Présent contenu 0 €
+  définition cas.appréciation_lecture_1 égal à Absent
+  assertion (cas.versement_interdit = (VersementInterditDonnéeManquante))
+
+#[test]
+déclaration champ d'application TestCmfL315_4CollecteInconnueIntérêtsPositifs:
+  cas champ d'application CmfL315_4
+
+champ d'application TestCmfL315_4CollecteInconnueIntérêtsPositifs:
+  # Cas d'essai synthétique (Article L315-4) : Hors champ ou interdit selon la collecte.
+  définition cas.date_d_application égal à |2013-01-30|
+  définition cas.emetteur_de_monnaie_electronique égal à Présent contenu L3154FaitEtabli
+  définition cas.collecte_des_fonds égal à Absent
+  définition cas.interets_ou_remunerations_verses égal à Présent contenu 10 €
+  définition cas.appreciation_avantage_lie_a_la_duree_de_detention égal à Présent contenu faux
+  définition cas.interets_ou_remunerations_non_lies_a_la_duree égal à Présent contenu 0 €
+  définition cas.appréciation_lecture_1 égal à Absent
+  assertion (cas.versement_interdit = (VersementInterditDonnéeManquante))
+
+#[test]
+déclaration champ d'application TestCmfL315_4NonÉmetteur:
+  cas champ d'application CmfL315_4
+
+champ d'application TestCmfL315_4NonÉmetteur:
+  # Cas d'essai synthétique (Article L315-4) : Hors champ malgré des intérêts positifs.
+  définition cas.date_d_application égal à |2013-01-30|
+  définition cas.emetteur_de_monnaie_electronique égal à Présent contenu L3154FaitNonEtabli
+  définition cas.collecte_des_fonds égal à Présent contenu L3154FaitEtabli
+  définition cas.interets_ou_remunerations_verses égal à Présent contenu 10 €
+  définition cas.appreciation_avantage_lie_a_la_duree_de_detention égal à Présent contenu faux
+  définition cas.interets_ou_remunerations_non_lies_a_la_duree égal à Présent contenu 0 €
+  définition cas.appréciation_lecture_1 égal à Absent
+  assertion (cas.versement_interdit = (VersementInterditHorsChamp))
+
+#[test]
+déclaration champ d'application TestCmfL315_4PasDeCollecte:
+  cas champ d'application CmfL315_4
+
+champ d'application TestCmfL315_4PasDeCollecte:
+  # Cas d'essai synthétique (Article L315-4) : Hors champ si les fonds ne sont pas collectés.
+  définition cas.date_d_application égal à |2013-01-30|
+  définition cas.emetteur_de_monnaie_electronique égal à Présent contenu L3154FaitEtabli
+  définition cas.collecte_des_fonds égal à Présent contenu L3154FaitNonEtabli
+  définition cas.interets_ou_remunerations_verses égal à Présent contenu 10 €
+  définition cas.appreciation_avantage_lie_a_la_duree_de_detention égal à Présent contenu faux
+  définition cas.interets_ou_remunerations_non_lies_a_la_duree égal à Présent contenu 0 €
+  définition cas.appréciation_lecture_1 égal à Absent
+  assertion (cas.versement_interdit = (VersementInterditHorsChamp))
+
+#[test]
+déclaration champ d'application TestCmfL315_4PrimeFixeSansLecture:
+  cas champ d'application CmfL315_4
+
+champ d'application TestCmfL315_4PrimeFixeSansLecture:
+  # Cas d'essai synthétique (Article L315-4) : Les lectures divergent sur une prime indépendante de la durée.
+  définition cas.date_d_application égal à |2013-01-30|
+  définition cas.emetteur_de_monnaie_electronique égal à Présent contenu L3154FaitEtabli
+  définition cas.collecte_des_fonds égal à Présent contenu L3154FaitEtabli
+  définition cas.interets_ou_remunerations_verses égal à Présent contenu 0 €
+  définition cas.appreciation_avantage_lie_a_la_duree_de_detention égal à Présent contenu faux
+  définition cas.interets_ou_remunerations_non_lies_a_la_duree égal à Présent contenu 10 €
+  définition cas.appréciation_lecture_1 égal à Absent
+  assertion (cas.versement_interdit = (VersementInterditÀQualifier))
+
+#[test]
+déclaration champ d'application TestCmfL315_4PrimeFixeLectureÉtroite:
+  cas champ d'application CmfL315_4
+
+champ d'application TestCmfL315_4PrimeFixeLectureÉtroite:
+  # Cas d'essai synthétique (Article L315-4) : Seuls les versements liés sont interdits.
+  définition cas.date_d_application égal à |2013-01-30|
+  définition cas.emetteur_de_monnaie_electronique égal à Présent contenu L3154FaitEtabli
+  définition cas.collecte_des_fonds égal à Présent contenu L3154FaitEtabli
+  définition cas.interets_ou_remunerations_verses égal à Présent contenu 0 €
+  définition cas.appreciation_avantage_lie_a_la_duree_de_detention égal à Présent contenu faux
+  définition cas.interets_ou_remunerations_non_lies_a_la_duree égal à Présent contenu 10 €
+  définition cas.appréciation_lecture_1 égal à Présent contenu SeulementLiesALaDuree
+  assertion (cas.versement_interdit = (VersementInterditDéterminé contenu faux))
+
+#[test]
+déclaration champ d'application TestCmfL315_4PrimeFixeLectureLarge:
+  cas champ d'application CmfL315_4
+
+champ d'application TestCmfL315_4PrimeFixeLectureLarge:
+  # Cas d'essai synthétique (Article L315-4) : Toute rémunération est interdite.
+  définition cas.date_d_application égal à |2013-01-30|
+  définition cas.emetteur_de_monnaie_electronique égal à Présent contenu L3154FaitEtabli
+  définition cas.collecte_des_fonds égal à Présent contenu L3154FaitEtabli
+  définition cas.interets_ou_remunerations_verses égal à Présent contenu 0 €
+  définition cas.appreciation_avantage_lie_a_la_duree_de_detention égal à Présent contenu faux
+  définition cas.interets_ou_remunerations_non_lies_a_la_duree égal à Présent contenu 10 €
+  définition cas.appréciation_lecture_1 égal à Présent contenu ToutesRemunerationsInterdites
+  assertion (cas.versement_interdit = (VersementInterditDéterminé contenu vrai))
+
+#[test]
+déclaration champ d'application TestCmfL315_4NonLiéInconnuLectureÉtroite:
+  cas champ d'application CmfL315_4
+
+champ d'application TestCmfL315_4NonLiéInconnuLectureÉtroite:
+  # Cas d'essai synthétique (Article L315-4) : Sous la lecture étroite, le montant non lié ne change rien.
+  définition cas.date_d_application égal à |2013-01-30|
+  définition cas.emetteur_de_monnaie_electronique égal à Présent contenu L3154FaitEtabli
+  définition cas.collecte_des_fonds égal à Présent contenu L3154FaitEtabli
+  définition cas.interets_ou_remunerations_verses égal à Présent contenu 0 €
+  définition cas.appreciation_avantage_lie_a_la_duree_de_detention égal à Présent contenu faux
+  définition cas.interets_ou_remunerations_non_lies_a_la_duree égal à Absent
+  définition cas.appréciation_lecture_1 égal à Présent contenu SeulementLiesALaDuree
+  assertion (cas.versement_interdit = (VersementInterditDéterminé contenu faux))
+
+#[test]
+déclaration champ d'application TestCmfL315_4MontantNégatif:
+  cas champ d'application CmfL315_4
+
+champ d'application TestCmfL315_4MontantNégatif:
+  # Cas d'essai synthétique (Article L315-4) : Montant versé négatif incohérent.
+  définition cas.date_d_application égal à |2013-01-30|
+  définition cas.emetteur_de_monnaie_electronique égal à Présent contenu L3154FaitEtabli
+  définition cas.collecte_des_fonds égal à Présent contenu L3154FaitEtabli
+  définition cas.interets_ou_remunerations_verses égal à Présent contenu -5 €
+  définition cas.appreciation_avantage_lie_a_la_duree_de_detention égal à Présent contenu faux
+  définition cas.interets_ou_remunerations_non_lies_a_la_duree égal à Présent contenu 0 €
+  définition cas.appréciation_lecture_1 égal à Absent
+  assertion (cas.versement_interdit = (VersementInterditHorsChamp))
+
+```
+
+Les tests suivants viennent d'un second agent, qui n'avait que le texte et l'interface.
+
+```catala
+#[test]
+déclaration champ d'application TestCmfL315_4AveugleAucunVersement:
+  cas champ d'application CmfL315_4
+
+champ d'application TestCmfL315_4AveugleAucunVersement:
+  # Cas d'essai synthétique (Article L315-4) : Sans intérêt ni rémunération versés et sans avantage lié à la durée, l'interdiction de A1 ne s'applique pas.
+  définition cas.date_d_application égal à |2013-01-30|
+  définition cas.emetteur_de_monnaie_electronique égal à Présent contenu CmfL315_4L3154EtatDuFait.L3154FaitEtabli
+  définition cas.collecte_des_fonds égal à Présent contenu CmfL315_4L3154EtatDuFait.L3154FaitEtabli
+  définition cas.interets_ou_remunerations_verses égal à Présent contenu 0 €
+  définition cas.appreciation_avantage_lie_a_la_duree_de_detention égal à Présent contenu faux
+  définition cas.interets_ou_remunerations_non_lies_a_la_duree égal à Présent contenu 0 €
+  définition cas.appréciation_lecture_1 égal à Présent contenu CmfL315_4Lecture1.SeulementLiesALaDuree
+  assertion (cas.versement_interdit = (CmfL315_4IssueVersementInterdit.VersementInterditDéterminé contenu faux))
+
+#[test]
+déclaration champ d'application TestCmfL315_4AveugleMontantJusteAvantZéro:
+  cas champ d'application CmfL315_4
+
+champ d'application TestCmfL315_4AveugleMontantJusteAvantZéro:
+  # Cas d'essai synthétique (Article L315-4) : Un montant versé négatif n'est pas un versement visé par A1 et la fiche le classe hors champ.
+  définition cas.date_d_application égal à |2013-01-30|
+  définition cas.emetteur_de_monnaie_electronique égal à Présent contenu CmfL315_4L3154EtatDuFait.L3154FaitEtabli
+  définition cas.collecte_des_fonds égal à Présent contenu CmfL315_4L3154EtatDuFait.L3154FaitEtabli
+  définition cas.interets_ou_remunerations_verses égal à Présent contenu -0,01 €
+  définition cas.appreciation_avantage_lie_a_la_duree_de_detention égal à Présent contenu faux
+  définition cas.interets_ou_remunerations_non_lies_a_la_duree égal à Présent contenu 0 €
+  définition cas.appréciation_lecture_1 égal à Présent contenu CmfL315_4Lecture1.SeulementLiesALaDuree
+  assertion (cas.versement_interdit = (CmfL315_4IssueVersementInterdit.VersementInterditHorsChamp))
+
+#[test]
+déclaration champ d'application TestCmfL315_4AveugleMontantExactementZéro:
+  cas champ d'application CmfL315_4
+
+champ d'application TestCmfL315_4AveugleMontantExactementZéro:
+  # Cas d'essai synthétique (Article L315-4) : Aucun intérêt lié n'est versé ; en l'absence d'avantage lié, ce cas n'est pas interdit par A1.
+  définition cas.date_d_application égal à |2013-01-30|
+  définition cas.emetteur_de_monnaie_electronique égal à Présent contenu CmfL315_4L3154EtatDuFait.L3154FaitEtabli
+  définition cas.collecte_des_fonds égal à Présent contenu CmfL315_4L3154EtatDuFait.L3154FaitEtabli
+  définition cas.interets_ou_remunerations_verses égal à Présent contenu 0 €
+  définition cas.appreciation_avantage_lie_a_la_duree_de_detention égal à Présent contenu faux
+  définition cas.interets_ou_remunerations_non_lies_a_la_duree égal à Présent contenu 0 €
+  définition cas.appréciation_lecture_1 égal à Présent contenu CmfL315_4Lecture1.SeulementLiesALaDuree
+  assertion (cas.versement_interdit = (CmfL315_4IssueVersementInterdit.VersementInterditDéterminé contenu faux))
+
+#[test]
+déclaration champ d'application TestCmfL315_4AveugleMontantJusteAprèsZéro:
+  cas champ d'application CmfL315_4
+
+champ d'application TestCmfL315_4AveugleMontantJusteAprèsZéro:
+  # Cas d'essai synthétique (Article L315-4) : Tout montant positif d'intérêts ou rémunération liés à la durée est visé, sans seuil minimal.
+  définition cas.date_d_application égal à |2013-01-30|
+  définition cas.emetteur_de_monnaie_electronique égal à Présent contenu CmfL315_4L3154EtatDuFait.L3154FaitEtabli
+  définition cas.collecte_des_fonds égal à Présent contenu CmfL315_4L3154EtatDuFait.L3154FaitEtabli
+  définition cas.interets_ou_remunerations_verses égal à Présent contenu 0,01 €
+  définition cas.appreciation_avantage_lie_a_la_duree_de_detention égal à Présent contenu faux
+  définition cas.interets_ou_remunerations_non_lies_a_la_duree égal à Présent contenu 0 €
+  définition cas.appréciation_lecture_1 égal à Présent contenu CmfL315_4Lecture1.SeulementLiesALaDuree
+  assertion (cas.versement_interdit = (CmfL315_4IssueVersementInterdit.VersementInterditDéterminé contenu vrai))
+
+#[test]
+déclaration champ d'application TestCmfL315_4AveugleAvantageLiéMalgréMontantInconnu:
+  cas champ d'application CmfL315_4
+
+champ d'application TestCmfL315_4AveugleAvantageLiéMalgréMontantInconnu:
+  # Cas d'essai synthétique (Article L315-4) : Le versement d'un autre avantage lié à la durée suffit à déclencher l'interdiction, même si le montant d'intérêts est inconnu.
+  définition cas.date_d_application égal à |2013-01-30|
+  définition cas.emetteur_de_monnaie_electronique égal à Présent contenu CmfL315_4L3154EtatDuFait.L3154FaitEtabli
+  définition cas.collecte_des_fonds égal à Présent contenu CmfL315_4L3154EtatDuFait.L3154FaitEtabli
+  définition cas.interets_ou_remunerations_verses égal à Absent
+  définition cas.appreciation_avantage_lie_a_la_duree_de_detention égal à Présent contenu vrai
+  définition cas.interets_ou_remunerations_non_lies_a_la_duree égal à Absent
+  définition cas.appréciation_lecture_1 égal à Présent contenu CmfL315_4Lecture1.SeulementLiesALaDuree
+  assertion (cas.versement_interdit = (CmfL315_4IssueVersementInterdit.VersementInterditDéterminé contenu vrai))
+
+#[test]
+déclaration champ d'application TestCmfL315_4AveugleÉmetteurHorsChamp:
+  cas champ d'application CmfL315_4
+
+champ d'application TestCmfL315_4AveugleÉmetteurHorsChamp:
+  # Cas d'essai synthétique (Article L315-4) : A1 vise un émetteur de monnaie électronique ; lorsque ce fait n'est pas établi, l'interdiction est hors champ même si un versement lié est indiqué.
+  définition cas.date_d_application égal à |2013-01-30|
+  définition cas.emetteur_de_monnaie_electronique égal à Présent contenu CmfL315_4L3154EtatDuFait.L3154FaitNonEtabli
+  définition cas.collecte_des_fonds égal à Présent contenu CmfL315_4L3154EtatDuFait.L3154FaitEtabli
+  définition cas.interets_ou_remunerations_verses égal à Présent contenu 1 €
+  définition cas.appreciation_avantage_lie_a_la_duree_de_detention égal à Présent contenu faux
+  définition cas.interets_ou_remunerations_non_lies_a_la_duree égal à Présent contenu 0 €
+  définition cas.appréciation_lecture_1 égal à Présent contenu CmfL315_4Lecture1.SeulementLiesALaDuree
+  assertion (cas.versement_interdit = (CmfL315_4IssueVersementInterdit.VersementInterditHorsChamp))
+
+#[test]
+déclaration champ d'application TestCmfL315_4AveugleCollecteNonÉtablie:
+  cas champ d'application CmfL315_4
+
+champ d'application TestCmfL315_4AveugleCollecteNonÉtablie:
+  # Cas d'essai synthétique (Article L315-4) : A1 vise l'émetteur qui collecte des fonds ; sans collecte établie, l'interdiction est hors champ.
+  définition cas.date_d_application égal à |2013-01-30|
+  définition cas.emetteur_de_monnaie_electronique égal à Présent contenu CmfL315_4L3154EtatDuFait.L3154FaitEtabli
+  définition cas.collecte_des_fonds égal à Présent contenu CmfL315_4L3154EtatDuFait.L3154FaitNonEtabli
+  définition cas.interets_ou_remunerations_verses égal à Présent contenu 1 €
+  définition cas.appreciation_avantage_lie_a_la_duree_de_detention égal à Présent contenu faux
+  définition cas.interets_ou_remunerations_non_lies_a_la_duree égal à Présent contenu 0 €
+  définition cas.appréciation_lecture_1 égal à Présent contenu CmfL315_4Lecture1.SeulementLiesALaDuree
+  assertion (cas.versement_interdit = (CmfL315_4IssueVersementInterdit.VersementInterditHorsChamp))
+
+#[test]
+déclaration champ d'application TestCmfL315_4AveugleMontantLiéInconnu:
+  cas champ d'application CmfL315_4
+
+champ d'application TestCmfL315_4AveugleMontantLiéInconnu:
+  # Cas d'essai synthétique (Article L315-4) : Émetteur et collecte sont établis, l'avantage lié est absent de la qualification de fait, et l'existence d'un versement lié reste inconnue.
+  définition cas.date_d_application égal à |2013-01-30|
+  définition cas.emetteur_de_monnaie_electronique égal à Présent contenu CmfL315_4L3154EtatDuFait.L3154FaitEtabli
+  définition cas.collecte_des_fonds égal à Présent contenu CmfL315_4L3154EtatDuFait.L3154FaitEtabli
+  définition cas.interets_ou_remunerations_verses égal à Absent
+  définition cas.appreciation_avantage_lie_a_la_duree_de_detention égal à Présent contenu faux
+  définition cas.interets_ou_remunerations_non_lies_a_la_duree égal à Présent contenu 0 €
+  définition cas.appréciation_lecture_1 égal à Présent contenu CmfL315_4Lecture1.SeulementLiesALaDuree
+  assertion (cas.versement_interdit = (CmfL315_4IssueVersementInterdit.VersementInterditDonnéeManquante))
+
+#[test]
+déclaration champ d'application TestCmfL315_4AveugleRémunérationNonLiéeLectureLimitée:
+  cas champ d'application CmfL315_4
+
+champ d'application TestCmfL315_4AveugleRémunérationNonLiéeLectureLimitée:
+  # Cas d'essai synthétique (Article L315-4) : Sous la lecture qui limite l'interdiction aux rémunérations liées à la durée, la rémunération fixe non liée n'est pas interdite par cet article.
+  définition cas.date_d_application égal à |2013-01-30|
+  définition cas.emetteur_de_monnaie_electronique égal à Présent contenu CmfL315_4L3154EtatDuFait.L3154FaitEtabli
+  définition cas.collecte_des_fonds égal à Présent contenu CmfL315_4L3154EtatDuFait.L3154FaitEtabli
+  définition cas.interets_ou_remunerations_verses égal à Présent contenu 0 €
+  définition cas.appreciation_avantage_lie_a_la_duree_de_detention égal à Présent contenu faux
+  définition cas.interets_ou_remunerations_non_lies_a_la_duree égal à Présent contenu 10 €
+  définition cas.appréciation_lecture_1 égal à Présent contenu CmfL315_4Lecture1.SeulementLiesALaDuree
+  assertion (cas.versement_interdit = (CmfL315_4IssueVersementInterdit.VersementInterditDéterminé contenu faux))
+
+#[test]
+déclaration champ d'application TestCmfL315_4AveugleRémunérationNonLiéeLectureLarge:
+  cas champ d'application CmfL315_4
+
+champ d'application TestCmfL315_4AveugleRémunérationNonLiéeLectureLarge:
+  # Cas d'essai synthétique (Article L315-4) : Sous la lecture où toute rémunération est interdite, la rémunération non liée à la durée déclenche l'interdiction.
+  définition cas.date_d_application égal à |2013-01-30|
+  définition cas.emetteur_de_monnaie_electronique égal à Présent contenu CmfL315_4L3154EtatDuFait.L3154FaitEtabli
+  définition cas.collecte_des_fonds égal à Présent contenu CmfL315_4L3154EtatDuFait.L3154FaitEtabli
+  définition cas.interets_ou_remunerations_verses égal à Présent contenu 0 €
+  définition cas.appreciation_avantage_lie_a_la_duree_de_detention égal à Présent contenu faux
+  définition cas.interets_ou_remunerations_non_lies_a_la_duree égal à Présent contenu 10 €
+  définition cas.appréciation_lecture_1 égal à Présent contenu CmfL315_4Lecture1.ToutesRemunerationsInterdites
+  assertion (cas.versement_interdit = (CmfL315_4IssueVersementInterdit.VersementInterditDéterminé contenu vrai))
+
+#[test]
+déclaration champ d'application TestCmfL315_4AveugleLectureNonChoisie:
+  cas champ d'application CmfL315_4
+
+champ d'application TestCmfL315_4AveugleLectureNonChoisie:
+  # Cas d'essai synthétique (Article L315-4) : Quand la rémunération fixe non liée est positive, les deux lectures produisent des réponses différentes ; sans choix, le résultat reste à qualifier.
+  définition cas.date_d_application égal à |2013-01-30|
+  définition cas.emetteur_de_monnaie_electronique égal à Présent contenu CmfL315_4L3154EtatDuFait.L3154FaitEtabli
+  définition cas.collecte_des_fonds égal à Présent contenu CmfL315_4L3154EtatDuFait.L3154FaitEtabli
+  définition cas.interets_ou_remunerations_verses égal à Présent contenu 0 €
+  définition cas.appreciation_avantage_lie_a_la_duree_de_detention égal à Présent contenu faux
+  définition cas.interets_ou_remunerations_non_lies_a_la_duree égal à Présent contenu 10 €
+  définition cas.appréciation_lecture_1 égal à Absent
+  assertion (cas.versement_interdit = (CmfL315_4IssueVersementInterdit.VersementInterditÀQualifier))
+
+```
