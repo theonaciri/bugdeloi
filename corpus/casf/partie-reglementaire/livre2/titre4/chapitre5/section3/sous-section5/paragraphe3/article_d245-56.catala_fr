@@ -1,0 +1,577 @@
+#### Article D245-56|LEGIARTI000006905881
+
+L'aménagement du véhicule doit être effectué au plus tard dans les douze mois suivant la notification de la décision d'attribution.
+
+Interface `DélaiAménagementVéhiculeD245_56@v1`. Version applicable à compter du 2005-12-20, sans date de fin connue.
+
+```catala
+déclaration énumération LectureAjoutDouzeMois:
+  -- DernierJourDuMoisCible
+  -- PremierJourDuMoisSuivant
+  -- LectureNonChoisie
+
+déclaration énumération AchèvementAménagement:
+  -- NonAchevé
+  -- AchevéLe contenu date
+  -- DateD_AchèvementInconnue
+
+déclaration énumération DateLimiteAménagement:
+  -- DateLimiteConnue contenu date
+  -- DateLimiteÀQualifier
+
+déclaration énumération RespectDuDélai:
+  -- DélaiEnCours
+  -- DélaiRespecté
+  -- DélaiDépassé
+  -- DélaiÀQualifier
+
+déclaration champ d'application DélaiAménagementVéhiculeD245_56:
+  entrée date_d_application contenu date
+  entrée date_de_notification_de_la_décision_d_attribution contenu optionnel de date
+  entrée achèvement_de_l_aménagement contenu AchèvementAménagement
+  entrée appréciation_lecture_de_l_ajout_de_douze_mois contenu LectureAjoutDouzeMois
+  résultat date_limite_d_aménagement contenu DateLimiteAménagement
+  résultat respect_du_délai contenu RespectDuDélai
+  interne limite_basse contenu optionnel de date
+  interne veille_limite contenu optionnel de date
+  interne quantieme_absent contenu booléen
+  interne limite_retenue contenu optionnel de date
+  interne limite_haute contenu optionnel de date
+  interne notification_connue contenu booléen
+  interne acheve contenu booléen
+  interne achevement_inconnu contenu booléen
+  interne date_comparee contenu optionnel de date
+  interne comparee_dans_basse contenu booléen
+  interne comparee_apres_haute contenu booléen
+
+champ d'application DélaiAménagementVéhiculeD245_56:
+  # Article D245-56, LEGIARTI000006905881 : début de validité de la version.
+  assertion date_d_application >= |2005-12-20|
+
+  # Article D245-56, A1 : Douze mois après la notification, au même quantième ou, s'il n'existe pas dans le mois cible, au dernier jour de ce mois : c'est la borne basse des lectures possibles.
+  définition limite_basse égal à
+    selon date_de_notification_de_la_décision_d_attribution sous forme
+    -- Présent contenu notification : Présent contenu (Date.ajout_arrondi_inférieur de notification, 12 mois)
+    -- Absent : Absent
+
+  # Article D245-56, A1 : Douze mois après la veille de la notification : si cette date égale la borne basse, le quantième de la notification n'existe pas douze mois plus tard, comme un 29 février suivi d'une année non bissextile.
+  définition veille_limite égal à
+    selon date_de_notification_de_la_décision_d_attribution sous forme
+    -- Présent contenu notification : Présent contenu (Date.ajout_arrondi_inférieur de (Date.soustraction_arrondi_inférieur de notification, 1 jour), 12 mois)
+    -- Absent : Absent
+
+  # Article D245-56, A1 : Le quantième est absent douze mois plus tard exactement quand l'ajout de douze mois à la notification et à sa veille donne la même date, l'arrondi inférieur ayant rabattu le quantième manquant.
+  définition quantieme_absent égal à
+    selon limite_basse sous forme
+    -- Présent contenu basse : (selon veille_limite sous forme
+      -- Présent contenu veille : basse = veille
+      -- Absent : faux)
+    -- Absent : faux
+
+  # Article D245-56, A1 : La limite retenue est le même quantième douze mois plus tard ; si ce quantième n'existe pas, elle suit la lecture choisie, dernier jour du mois cible ou premier jour du mois suivant, et reste indéterminée sans lecture choisie ou sans notification.
+  définition limite_retenue égal à
+    selon limite_basse sous forme
+    -- Présent contenu basse : (si non quantieme_absent alors Présent contenu basse
+      sinon (selon appréciation_lecture_de_l_ajout_de_douze_mois sous forme
+        -- DernierJourDuMoisCible : Présent contenu basse
+        # Article D245-56, A1 : La limite retenue est le même quantième douze mois plus tard ; si ce quantième n'existe pas, elle suit la lecture choisie, dernier jour du mois cible ou premier jour du mois suivant, et reste indéterminée sans lecture choisie ou sans notification.
+        -- PremierJourDuMoisSuivant : Présent contenu (Date.ajout_arrondi_inférieur de basse, 1 jour)
+        -- LectureNonChoisie : Absent))
+    -- Absent : Absent
+
+  # Article D245-56, A1 : La borne haute des lectures du quantième absent est le premier jour du mois suivant, un jour après le dernier jour du mois cible ; sans quantième absent, les deux bornes coïncident.
+  définition limite_haute égal à
+    selon limite_basse sous forme
+    -- Présent contenu basse : (si quantieme_absent alors Présent contenu (Date.ajout_arrondi_inférieur de basse, 1 jour) sinon Présent contenu basse)
+    -- Absent : Absent
+
+  # Article D245-56, A1 : La notification est connue seulement si sa date est reçue ; sans elle, aucun délai de douze mois ne peut commencer.
+  définition notification_connue égal à
+    selon date_de_notification_de_la_décision_d_attribution sous forme
+    -- Présent contenu notification : vrai
+    -- Absent : faux
+
+  # Article D245-56, A1 : L'aménagement est achevé seulement dans l'état achevé à une date connue ; non achevé et date inconnue sont deux états distincts.
+  définition acheve égal à
+    selon achèvement_de_l_aménagement sous forme
+    -- AchevéLe contenu achevement : vrai
+    -- n'importe quel : faux
+
+  # Article D245-56, A1 : Une date d'achèvement inconnue ne vaut ni achèvement ni non-achèvement : elle rend le respect du délai indéterminable.
+  définition achevement_inconnu égal à
+    selon achèvement_de_l_aménagement sous forme
+    -- DateD_AchèvementInconnue : vrai
+    -- n'importe quel : faux
+
+  # Article D245-56, A1 : La date comparée à la limite est la date d'achèvement si elle est connue, la date d'évaluation si l'aménagement n'est pas achevé, et absente si la date d'achèvement est inconnue.
+  définition date_comparee égal à
+    selon achèvement_de_l_aménagement sous forme
+    -- AchevéLe contenu achevement : Présent contenu achevement
+    -- NonAchevé : Présent contenu date_d_application
+    -- DateD_AchèvementInconnue : Absent
+
+  # Article D245-56, A1 : Une date comparée au plus tard à la borne basse respecte le délai dans les deux lectures du quantième absent, même sans lecture choisie.
+  définition comparee_dans_basse égal à
+    selon date_comparee sous forme
+    -- Présent contenu comparee : (selon limite_basse sous forme
+      -- Présent contenu basse : comparee <= basse
+      -- Absent : faux)
+    -- Absent : faux
+
+  # Article D245-56, A1 : Une date comparée après la borne haute dépasse le délai dans les deux lectures du quantième absent, même sans lecture choisie.
+  définition comparee_apres_haute égal à
+    selon date_comparee sous forme
+    -- Présent contenu comparee : (selon limite_haute sous forme
+      -- Présent contenu haute : comparee > haute
+      -- Absent : faux)
+    -- Absent : faux
+
+  # Article D245-56, A1 : La date limite d'aménagement est la limite retenue lorsqu'elle est déterminée, et à qualifier lorsque la notification manque ou que le quantième absent n'a pas de lecture choisie.
+  définition date_limite_d_aménagement égal à
+    selon limite_retenue sous forme
+    -- Présent contenu limite : DateLimiteConnue contenu limite
+    -- Absent : DateLimiteÀQualifier
+
+  # Article D245-56, A1 : Avec une limite déterminée, achevé au plus tard ce jour respecte le délai et non achevé le délai court jusqu'à ce jour inclus ; sans lecture choisie du quantième absent, le résultat certain commun aux deux lectures est conservé avant la borne basse et …
+  définition respect_du_délai égal à
+    selon limite_retenue sous forme
+    -- Présent contenu limite : (selon achèvement_de_l_aménagement sous forme
+      -- NonAchevé : (si date_d_application <= limite alors DélaiEnCours sinon DélaiDépassé)
+      -- AchevéLe contenu achevement : (si achevement <= limite alors DélaiRespecté sinon DélaiDépassé)
+      -- DateD_AchèvementInconnue : DélaiÀQualifier)
+    -- Absent : (si non notification_connue ou achevement_inconnu alors DélaiÀQualifier
+      sinon (si comparee_dans_basse alors (si acheve alors DélaiRespecté sinon DélaiEnCours)
+      sinon (si comparee_apres_haute alors DélaiDépassé sinon DélaiÀQualifier)))
+```
+
+```catala
+#[test]
+déclaration champ d'application TestDélaiAménagementVéhiculeD245_56AcheveLeJourLimite:
+  cas champ d'application DélaiAménagementVéhiculeD245_56
+
+champ d'application TestDélaiAménagementVéhiculeD245_56AcheveLeJourLimite:
+  # Cas d'essai synthétique (Article D245-56) : Notification le 15 janvier 2024, limite le 15 janvier 2025 comprise : un achèvement ce jour-là respecte les douze mois.
+  définition cas.date_d_application égal à |2026-01-01|
+  définition cas.date_de_notification_de_la_décision_d_attribution égal à Présent contenu |2024-01-15|
+  définition cas.achèvement_de_l_aménagement égal à AchevéLe contenu |2025-01-15|
+  définition cas.appréciation_lecture_de_l_ajout_de_douze_mois égal à LectureNonChoisie
+  assertion (cas.date_limite_d_aménagement = (DateLimiteConnue contenu |2025-01-15|))
+  assertion (cas.respect_du_délai = (DélaiRespecté))
+
+#[test]
+déclaration champ d'application TestDélaiAménagementVéhiculeD245_56AcheveLeLendemain:
+  cas champ d'application DélaiAménagementVéhiculeD245_56
+
+champ d'application TestDélaiAménagementVéhiculeD245_56AcheveLeLendemain:
+  # Cas d'essai synthétique (Article D245-56) : Achèvement le 16 janvier 2025, un jour après la limite du 15 janvier 2025 : délai dépassé.
+  définition cas.date_d_application égal à |2026-01-01|
+  définition cas.date_de_notification_de_la_décision_d_attribution égal à Présent contenu |2024-01-15|
+  définition cas.achèvement_de_l_aménagement égal à AchevéLe contenu |2025-01-16|
+  définition cas.appréciation_lecture_de_l_ajout_de_douze_mois égal à LectureNonChoisie
+  assertion (cas.date_limite_d_aménagement = (DateLimiteConnue contenu |2025-01-15|))
+  assertion (cas.respect_du_délai = (DélaiDépassé))
+
+#[test]
+déclaration champ d'application TestDélaiAménagementVéhiculeD245_56NonAcheveJourLimite:
+  cas champ d'application DélaiAménagementVéhiculeD245_56
+
+champ d'application TestDélaiAménagementVéhiculeD245_56NonAcheveJourLimite:
+  # Cas d'essai synthétique (Article D245-56) : Non achevé le jour même de la limite, le 15 janvier 2025 : le délai est encore en cours, borne incluse.
+  définition cas.date_d_application égal à |2025-01-15|
+  définition cas.date_de_notification_de_la_décision_d_attribution égal à Présent contenu |2024-01-15|
+  définition cas.achèvement_de_l_aménagement égal à NonAchevé
+  définition cas.appréciation_lecture_de_l_ajout_de_douze_mois égal à LectureNonChoisie
+  assertion (cas.date_limite_d_aménagement = (DateLimiteConnue contenu |2025-01-15|))
+  assertion (cas.respect_du_délai = (DélaiEnCours))
+
+#[test]
+déclaration champ d'application TestDélaiAménagementVéhiculeD245_56NonAcheveLendemainLimite:
+  cas champ d'application DélaiAménagementVéhiculeD245_56
+
+champ d'application TestDélaiAménagementVéhiculeD245_56NonAcheveLendemainLimite:
+  # Cas d'essai synthétique (Article D245-56) : Non achevé le 16 janvier 2025 alors que la limite était le 15 : le délai est dépassé sans achèvement.
+  définition cas.date_d_application égal à |2025-01-16|
+  définition cas.date_de_notification_de_la_décision_d_attribution égal à Présent contenu |2024-01-15|
+  définition cas.achèvement_de_l_aménagement égal à NonAchevé
+  définition cas.appréciation_lecture_de_l_ajout_de_douze_mois égal à LectureNonChoisie
+  assertion (cas.date_limite_d_aménagement = (DateLimiteConnue contenu |2025-01-15|))
+  assertion (cas.respect_du_délai = (DélaiDépassé))
+
+#[test]
+déclaration champ d'application TestDélaiAménagementVéhiculeD245_56N29FevrierDernierJour:
+  cas champ d'application DélaiAménagementVéhiculeD245_56
+
+champ d'application TestDélaiAménagementVéhiculeD245_56N29FevrierDernierJour:
+  # Cas d'essai synthétique (Article D245-56) : Notification le 29 février 2024, lecture dernier jour du mois cible : limite le 28 février 2025, achèvement ce jour respecté.
+  définition cas.date_d_application égal à |2026-01-01|
+  définition cas.date_de_notification_de_la_décision_d_attribution égal à Présent contenu |2024-02-29|
+  définition cas.achèvement_de_l_aménagement égal à AchevéLe contenu |2025-02-28|
+  définition cas.appréciation_lecture_de_l_ajout_de_douze_mois égal à DernierJourDuMoisCible
+  assertion (cas.date_limite_d_aménagement = (DateLimiteConnue contenu |2025-02-28|))
+  assertion (cas.respect_du_délai = (DélaiRespecté))
+
+#[test]
+déclaration champ d'application TestDélaiAménagementVéhiculeD245_56N29FevrierPremierMars:
+  cas champ d'application DélaiAménagementVéhiculeD245_56
+
+champ d'application TestDélaiAménagementVéhiculeD245_56N29FevrierPremierMars:
+  # Cas d'essai synthétique (Article D245-56) : Notification le 29 février 2024, lecture premier jour du mois suivant : limite le 1er mars 2025, achèvement ce jour respecté.
+  définition cas.date_d_application égal à |2026-01-01|
+  définition cas.date_de_notification_de_la_décision_d_attribution égal à Présent contenu |2024-02-29|
+  définition cas.achèvement_de_l_aménagement égal à AchevéLe contenu |2025-03-01|
+  définition cas.appréciation_lecture_de_l_ajout_de_douze_mois égal à PremierJourDuMoisSuivant
+  assertion (cas.date_limite_d_aménagement = (DateLimiteConnue contenu |2025-03-01|))
+  assertion (cas.respect_du_délai = (DélaiRespecté))
+
+#[test]
+déclaration champ d'application TestDélaiAménagementVéhiculeD245_56N29FevrierSansLecture:
+  cas champ d'application DélaiAménagementVéhiculeD245_56
+
+champ d'application TestDélaiAménagementVéhiculeD245_56N29FevrierSansLecture:
+  # Cas d'essai synthétique (Article D245-56) : Notification le 29 février 2024 sans lecture choisie, achevé le 28 février 2025 : limite à qualifier mais respect certain, les deux lectures donnant respecté.
+  définition cas.date_d_application égal à |2026-01-01|
+  définition cas.date_de_notification_de_la_décision_d_attribution égal à Présent contenu |2024-02-29|
+  définition cas.achèvement_de_l_aménagement égal à AchevéLe contenu |2025-02-28|
+  définition cas.appréciation_lecture_de_l_ajout_de_douze_mois égal à LectureNonChoisie
+  assertion (cas.date_limite_d_aménagement = (DateLimiteÀQualifier))
+  assertion (cas.respect_du_délai = (DélaiRespecté))
+
+#[test]
+déclaration champ d'application TestDélaiAménagementVéhiculeD245_56N28FevrierQuantiemeExiste:
+  cas champ d'application DélaiAménagementVéhiculeD245_56
+
+champ d'application TestDélaiAménagementVéhiculeD245_56N28FevrierQuantiemeExiste:
+  # Cas d'essai synthétique (Article D245-56) : Notification le 28 février 2024 : le quantième existe en 2025, limite le 28 février 2025 sans lecture à choisir.
+  définition cas.date_d_application égal à |2026-01-01|
+  définition cas.date_de_notification_de_la_décision_d_attribution égal à Présent contenu |2024-02-28|
+  définition cas.achèvement_de_l_aménagement égal à AchevéLe contenu |2025-03-01|
+  définition cas.appréciation_lecture_de_l_ajout_de_douze_mois égal à LectureNonChoisie
+  assertion (cas.date_limite_d_aménagement = (DateLimiteConnue contenu |2025-02-28|))
+  assertion (cas.respect_du_délai = (DélaiDépassé))
+
+#[test]
+déclaration champ d'application TestDélaiAménagementVéhiculeD245_56NotificationAbsente:
+  cas champ d'application DélaiAménagementVéhiculeD245_56
+
+champ d'application TestDélaiAménagementVéhiculeD245_56NotificationAbsente:
+  # Cas d'essai synthétique (Article D245-56) : Sans date de notification établie, aucune limite de douze mois ne peut être calculée : tout est à qualifier.
+  définition cas.date_d_application égal à |2026-01-01|
+  définition cas.date_de_notification_de_la_décision_d_attribution égal à Absent
+  définition cas.achèvement_de_l_aménagement égal à NonAchevé
+  définition cas.appréciation_lecture_de_l_ajout_de_douze_mois égal à LectureNonChoisie
+  assertion (cas.date_limite_d_aménagement = (DateLimiteÀQualifier))
+  assertion (cas.respect_du_délai = (DélaiÀQualifier))
+
+#[test]
+déclaration champ d'application TestDélaiAménagementVéhiculeD245_56AchevementDateInconnue:
+  cas champ d'application DélaiAménagementVéhiculeD245_56
+
+champ d'application TestDélaiAménagementVéhiculeD245_56AchevementDateInconnue:
+  # Cas d'essai synthétique (Article D245-56) : Limite connue le 15 janvier 2025 mais date d'achèvement inconnue : le respect du délai est à qualifier, jamais présumé.
+  définition cas.date_d_application égal à |2026-01-01|
+  définition cas.date_de_notification_de_la_décision_d_attribution égal à Présent contenu |2024-01-15|
+  définition cas.achèvement_de_l_aménagement égal à DateD_AchèvementInconnue
+  définition cas.appréciation_lecture_de_l_ajout_de_douze_mois égal à LectureNonChoisie
+  assertion (cas.date_limite_d_aménagement = (DateLimiteConnue contenu |2025-01-15|))
+  assertion (cas.respect_du_délai = (DélaiÀQualifier))
+
+#[test]
+déclaration champ d'application TestDélaiAménagementVéhiculeD245_56N31AoutMemeQuantieme:
+  cas champ d'application DélaiAménagementVéhiculeD245_56
+
+champ d'application TestDélaiAménagementVéhiculeD245_56N31AoutMemeQuantieme:
+  # Cas d'essai synthétique (Article D245-56) : Notification le 31 août 2024 : douze mois plus tard le 31 août 2025 existe, achèvement la veille respecté.
+  définition cas.date_d_application égal à |2026-01-01|
+  définition cas.date_de_notification_de_la_décision_d_attribution égal à Présent contenu |2024-08-31|
+  définition cas.achèvement_de_l_aménagement égal à AchevéLe contenu |2025-08-30|
+  définition cas.appréciation_lecture_de_l_ajout_de_douze_mois égal à LectureNonChoisie
+  assertion (cas.date_limite_d_aménagement = (DateLimiteConnue contenu |2025-08-31|))
+  assertion (cas.respect_du_délai = (DélaiRespecté))
+
+#[test]
+déclaration champ d'application TestDélaiAménagementVéhiculeD245_56AchevéAvantLimite:
+  cas champ d'application DélaiAménagementVéhiculeD245_56
+
+champ d'application TestDélaiAménagementVéhiculeD245_56AchevéAvantLimite:
+  # Cas d'essai synthétique (Article D245-56) : Notification 15/01/2024, limite 15/01/2025, achevé 10/01/2025 : respecté, avant l'échéance des douze mois.
+  définition cas.date_d_application égal à |2026-01-01|
+  définition cas.date_de_notification_de_la_décision_d_attribution égal à Présent contenu |2024-01-15|
+  définition cas.achèvement_de_l_aménagement égal à AchevéLe contenu |2025-01-10|
+  définition cas.appréciation_lecture_de_l_ajout_de_douze_mois égal à LectureNonChoisie
+  assertion (cas.date_limite_d_aménagement = (DateLimiteConnue contenu |2025-01-15|))
+  assertion (cas.respect_du_délai = (DélaiRespecté))
+
+#[test]
+déclaration champ d'application TestDélaiAménagementVéhiculeD245_56AchevéLeJourLimite:
+  cas champ d'application DélaiAménagementVéhiculeD245_56
+
+champ d'application TestDélaiAménagementVéhiculeD245_56AchevéLeJourLimite:
+  # Cas d'essai synthétique (Article D245-56) : Borne incluse : achevé le 15/01/2025, jour limite des douze mois, respecté.
+  définition cas.date_d_application égal à |2026-01-01|
+  définition cas.date_de_notification_de_la_décision_d_attribution égal à Présent contenu |2024-01-15|
+  définition cas.achèvement_de_l_aménagement égal à AchevéLe contenu |2025-01-15|
+  définition cas.appréciation_lecture_de_l_ajout_de_douze_mois égal à LectureNonChoisie
+  assertion (cas.date_limite_d_aménagement = (DateLimiteConnue contenu |2025-01-15|))
+  assertion (cas.respect_du_délai = (DélaiRespecté))
+
+#[test]
+déclaration champ d'application TestDélaiAménagementVéhiculeD245_56AchevéLendemainLimite:
+  cas champ d'application DélaiAménagementVéhiculeD245_56
+
+champ d'application TestDélaiAménagementVéhiculeD245_56AchevéLendemainLimite:
+  # Cas d'essai synthétique (Article D245-56) : Achevé le 16/01/2025, lendemain de la limite : délai de douze mois dépassé.
+  définition cas.date_d_application égal à |2026-01-01|
+  définition cas.date_de_notification_de_la_décision_d_attribution égal à Présent contenu |2024-01-15|
+  définition cas.achèvement_de_l_aménagement égal à AchevéLe contenu |2025-01-16|
+  définition cas.appréciation_lecture_de_l_ajout_de_douze_mois égal à LectureNonChoisie
+  assertion (cas.date_limite_d_aménagement = (DateLimiteConnue contenu |2025-01-15|))
+  assertion (cas.respect_du_délai = (DélaiDépassé))
+
+#[test]
+déclaration champ d'application TestDélaiAménagementVéhiculeD245_56NonAchevéAvantLimiteEnCours:
+  cas champ d'application DélaiAménagementVéhiculeD245_56
+
+champ d'application TestDélaiAménagementVéhiculeD245_56NonAchevéAvantLimiteEnCours:
+  # Cas d'essai synthétique (Article D245-56) : Non achevé au 14/01/2025, limite 15/01/2025 : délai encore en cours.
+  définition cas.date_d_application égal à |2025-01-14|
+  définition cas.date_de_notification_de_la_décision_d_attribution égal à Présent contenu |2024-01-15|
+  définition cas.achèvement_de_l_aménagement égal à NonAchevé
+  définition cas.appréciation_lecture_de_l_ajout_de_douze_mois égal à LectureNonChoisie
+  assertion (cas.date_limite_d_aménagement = (DateLimiteConnue contenu |2025-01-15|))
+  assertion (cas.respect_du_délai = (DélaiEnCours))
+
+#[test]
+déclaration champ d'application TestDélaiAménagementVéhiculeD245_56NonAchevéJourLimiteEnCours:
+  cas champ d'application DélaiAménagementVéhiculeD245_56
+
+champ d'application TestDélaiAménagementVéhiculeD245_56NonAchevéJourLimiteEnCours:
+  # Cas d'essai synthétique (Article D245-56) : Non achevé le jour limite même, 15/01/2025 : encore en cours, le jour est compris dans les douze mois.
+  définition cas.date_d_application égal à |2025-01-15|
+  définition cas.date_de_notification_de_la_décision_d_attribution égal à Présent contenu |2024-01-15|
+  définition cas.achèvement_de_l_aménagement égal à NonAchevé
+  définition cas.appréciation_lecture_de_l_ajout_de_douze_mois égal à LectureNonChoisie
+  assertion (cas.date_limite_d_aménagement = (DateLimiteConnue contenu |2025-01-15|))
+  assertion (cas.respect_du_délai = (DélaiEnCours))
+
+#[test]
+déclaration champ d'application TestDélaiAménagementVéhiculeD245_56NonAchevéAprèsLimiteDépassé:
+  cas champ d'application DélaiAménagementVéhiculeD245_56
+
+champ d'application TestDélaiAménagementVéhiculeD245_56NonAchevéAprèsLimiteDépassé:
+  # Cas d'essai synthétique (Article D245-56) : Non achevé le 16/01/2025 après la limite du 15 : délai expiré, dépassé.
+  définition cas.date_d_application égal à |2025-01-16|
+  définition cas.date_de_notification_de_la_décision_d_attribution égal à Présent contenu |2024-01-15|
+  définition cas.achèvement_de_l_aménagement égal à NonAchevé
+  définition cas.appréciation_lecture_de_l_ajout_de_douze_mois égal à LectureNonChoisie
+  assertion (cas.date_limite_d_aménagement = (DateLimiteConnue contenu |2025-01-15|))
+  assertion (cas.respect_du_délai = (DélaiDépassé))
+
+#[test]
+déclaration champ d'application TestDélaiAménagementVéhiculeD245_56NotificationAbsenteÀQualifier:
+  cas champ d'application DélaiAménagementVéhiculeD245_56
+
+champ d'application TestDélaiAménagementVéhiculeD245_56NotificationAbsenteÀQualifier:
+  # Cas d'essai synthétique (Article D245-56) : Sans date de notification, ni limite ni respect des douze mois ne se calculent : à qualifier.
+  définition cas.date_d_application égal à |2026-01-01|
+  définition cas.date_de_notification_de_la_décision_d_attribution égal à Absent
+  définition cas.achèvement_de_l_aménagement égal à NonAchevé
+  définition cas.appréciation_lecture_de_l_ajout_de_douze_mois égal à LectureNonChoisie
+  assertion (cas.date_limite_d_aménagement = (DateLimiteÀQualifier))
+  assertion (cas.respect_du_délai = (DélaiÀQualifier))
+
+#[test]
+déclaration champ d'application TestDélaiAménagementVéhiculeD245_56AchèvementInconnuÀQualifier:
+  cas champ d'application DélaiAménagementVéhiculeD245_56
+
+champ d'application TestDélaiAménagementVéhiculeD245_56AchèvementInconnuÀQualifier:
+  # Cas d'essai synthétique (Article D245-56) : Limite connue le 15/01/2025 mais date d'achèvement inconnue : respect à qualifier, jamais présumé.
+  définition cas.date_d_application égal à |2026-01-01|
+  définition cas.date_de_notification_de_la_décision_d_attribution égal à Présent contenu |2024-01-15|
+  définition cas.achèvement_de_l_aménagement égal à DateD_AchèvementInconnue
+  définition cas.appréciation_lecture_de_l_ajout_de_douze_mois égal à LectureNonChoisie
+  assertion (cas.date_limite_d_aménagement = (DateLimiteConnue contenu |2025-01-15|))
+  assertion (cas.respect_du_délai = (DélaiÀQualifier))
+
+#[test]
+déclaration champ d'application TestDélaiAménagementVéhiculeD245_56N29FévrierLectureDernierJour:
+  cas champ d'application DélaiAménagementVéhiculeD245_56
+
+champ d'application TestDélaiAménagementVéhiculeD245_56N29FévrierLectureDernierJour:
+  # Cas d'essai synthétique (Article D245-56) : Notification 29/02/2024, lecture dernier jour du mois cible : limite 28/02/2025 ; achevé ce jour-là, respecté.
+  définition cas.date_d_application égal à |2026-01-01|
+  définition cas.date_de_notification_de_la_décision_d_attribution égal à Présent contenu |2024-02-29|
+  définition cas.achèvement_de_l_aménagement égal à AchevéLe contenu |2025-02-28|
+  définition cas.appréciation_lecture_de_l_ajout_de_douze_mois égal à DernierJourDuMoisCible
+  assertion (cas.date_limite_d_aménagement = (DateLimiteConnue contenu |2025-02-28|))
+  assertion (cas.respect_du_délai = (DélaiRespecté))
+
+#[test]
+déclaration champ d'application TestDélaiAménagementVéhiculeD245_56N29FévrierLecturePremierJour:
+  cas champ d'application DélaiAménagementVéhiculeD245_56
+
+champ d'application TestDélaiAménagementVéhiculeD245_56N29FévrierLecturePremierJour:
+  # Cas d'essai synthétique (Article D245-56) : Notification 29/02/2024, lecture premier jour du mois suivant : limite 01/03/2025 ; achevé ce jour-là, respecté.
+  définition cas.date_d_application égal à |2026-01-01|
+  définition cas.date_de_notification_de_la_décision_d_attribution égal à Présent contenu |2024-02-29|
+  définition cas.achèvement_de_l_aménagement égal à AchevéLe contenu |2025-03-01|
+  définition cas.appréciation_lecture_de_l_ajout_de_douze_mois égal à PremierJourDuMoisSuivant
+  assertion (cas.date_limite_d_aménagement = (DateLimiteConnue contenu |2025-03-01|))
+  assertion (cas.respect_du_délai = (DélaiRespecté))
+
+#[test]
+déclaration champ d'application TestDélaiAménagementVéhiculeD245_56N29FévrierSansLectureAchevéEntreLesLectures:
+  cas champ d'application DélaiAménagementVéhiculeD245_56
+
+champ d'application TestDélaiAménagementVéhiculeD245_56N29FévrierSansLectureAchevéEntreLesLectures:
+  # Cas d'essai synthétique (Article D245-56) : Achevé le 01/03/2025 sans lecture choisie : respecté dans une lecture, dépassé dans l'autre ; limite et respect à qualifier.
+  définition cas.date_d_application égal à |2026-01-01|
+  définition cas.date_de_notification_de_la_décision_d_attribution égal à Présent contenu |2024-02-29|
+  définition cas.achèvement_de_l_aménagement égal à AchevéLe contenu |2025-03-01|
+  définition cas.appréciation_lecture_de_l_ajout_de_douze_mois égal à LectureNonChoisie
+  assertion (cas.date_limite_d_aménagement = (DateLimiteÀQualifier))
+  assertion (cas.respect_du_délai = (DélaiÀQualifier))
+
+#[test]
+déclaration champ d'application TestDélaiAménagementVéhiculeD245_56N29FévrierSansLectureAchevéAvantLesDeux:
+  cas champ d'application DélaiAménagementVéhiculeD245_56
+
+champ d'application TestDélaiAménagementVéhiculeD245_56N29FévrierSansLectureAchevéAvantLesDeux:
+  # Cas d'essai synthétique (Article D245-56) : Achevé le 27/02/2025 sans lecture choisie : les deux lectures donnent respecté, même si la limite reste à qualifier.
+  définition cas.date_d_application égal à |2026-01-01|
+  définition cas.date_de_notification_de_la_décision_d_attribution égal à Présent contenu |2024-02-29|
+  définition cas.achèvement_de_l_aménagement égal à AchevéLe contenu |2025-02-27|
+  définition cas.appréciation_lecture_de_l_ajout_de_douze_mois égal à LectureNonChoisie
+  assertion (cas.date_limite_d_aménagement = (DateLimiteÀQualifier))
+  assertion (cas.respect_du_délai = (DélaiRespecté))
+
+#[test]
+déclaration champ d'application TestDélaiAménagementVéhiculeD245_56N29FévrierSansLectureAchevéAprèsLesDeux:
+  cas champ d'application DélaiAménagementVéhiculeD245_56
+
+champ d'application TestDélaiAménagementVéhiculeD245_56N29FévrierSansLectureAchevéAprèsLesDeux:
+  # Cas d'essai synthétique (Article D245-56) : Achevé le 02/03/2025 sans lecture choisie : dépassé dans les deux lectures du quantième absent.
+  définition cas.date_d_application égal à |2026-01-01|
+  définition cas.date_de_notification_de_la_décision_d_attribution égal à Présent contenu |2024-02-29|
+  définition cas.achèvement_de_l_aménagement égal à AchevéLe contenu |2025-03-02|
+  définition cas.appréciation_lecture_de_l_ajout_de_douze_mois égal à LectureNonChoisie
+  assertion (cas.date_limite_d_aménagement = (DateLimiteÀQualifier))
+  assertion (cas.respect_du_délai = (DélaiDépassé))
+
+#[test]
+déclaration champ d'application TestDélaiAménagementVéhiculeD245_56N29FévrierSansLectureNonAchevéEntre:
+  cas champ d'application DélaiAménagementVéhiculeD245_56
+
+champ d'application TestDélaiAménagementVéhiculeD245_56N29FévrierSansLectureNonAchevéEntre:
+  # Cas d'essai synthétique (Article D245-56) : Non achevé le 01/03/2025 sans lecture choisie : en cours ou dépassé selon la lecture, donc à qualifier.
+  définition cas.date_d_application égal à |2025-03-01|
+  définition cas.date_de_notification_de_la_décision_d_attribution égal à Présent contenu |2024-02-29|
+  définition cas.achèvement_de_l_aménagement égal à NonAchevé
+  définition cas.appréciation_lecture_de_l_ajout_de_douze_mois égal à LectureNonChoisie
+  assertion (cas.date_limite_d_aménagement = (DateLimiteÀQualifier))
+  assertion (cas.respect_du_délai = (DélaiÀQualifier))
+
+#[test]
+déclaration champ d'application TestDélaiAménagementVéhiculeD245_56N31JanvierLimite31JanvierSuivant:
+  cas champ d'application DélaiAménagementVéhiculeD245_56
+
+champ d'application TestDélaiAménagementVéhiculeD245_56N31JanvierLimite31JanvierSuivant:
+  # Cas d'essai synthétique (Article D245-56) : Notification 31/01/2024 : quantième existant douze mois plus tard, limite 31/01/2025, achevé ce jour respecté.
+  définition cas.date_d_application égal à |2026-01-01|
+  définition cas.date_de_notification_de_la_décision_d_attribution égal à Présent contenu |2024-01-31|
+  définition cas.achèvement_de_l_aménagement égal à AchevéLe contenu |2025-01-31|
+  définition cas.appréciation_lecture_de_l_ajout_de_douze_mois égal à LectureNonChoisie
+  assertion (cas.date_limite_d_aménagement = (DateLimiteConnue contenu |2025-01-31|))
+  assertion (cas.respect_du_délai = (DélaiRespecté))
+
+#[test]
+déclaration champ d'application TestDélaiAménagementVéhiculeD245_56CourantAchevementDansLeDelai:
+  cas champ d'application DélaiAménagementVéhiculeD245_56
+
+champ d'application TestDélaiAménagementVéhiculeD245_56CourantAchevementDansLeDelai:
+  # Cas d'essai synthétique (Article D245-56) : Notification le 15 janvier 2024, achevé le 1er juin 2024 : limite le 15 janvier 2025, délai respecté.
+  définition cas.date_d_application égal à |2026-01-01|
+  définition cas.date_de_notification_de_la_décision_d_attribution égal à Présent contenu |2024-01-15|
+  définition cas.achèvement_de_l_aménagement égal à AchevéLe contenu |2024-06-01|
+  définition cas.appréciation_lecture_de_l_ajout_de_douze_mois égal à LectureNonChoisie
+  assertion (cas.date_limite_d_aménagement = (DateLimiteConnue contenu |2025-01-15|))
+  assertion (cas.respect_du_délai = (DélaiRespecté))
+
+#[test]
+déclaration champ d'application TestDélaiAménagementVéhiculeD245_56BorneAchevementLeJourLimite:
+  cas champ d'application DélaiAménagementVéhiculeD245_56
+
+champ d'application TestDélaiAménagementVéhiculeD245_56BorneAchevementLeJourLimite:
+  # Cas d'essai synthétique (Article D245-56) : Achevé le jour même de la limite, 15 janvier 2025 : la borne des douze mois est incluse, délai respecté.
+  définition cas.date_d_application égal à |2026-01-01|
+  définition cas.date_de_notification_de_la_décision_d_attribution égal à Présent contenu |2024-01-15|
+  définition cas.achèvement_de_l_aménagement égal à AchevéLe contenu |2025-01-15|
+  définition cas.appréciation_lecture_de_l_ajout_de_douze_mois égal à LectureNonChoisie
+  assertion (cas.date_limite_d_aménagement = (DateLimiteConnue contenu |2025-01-15|))
+  assertion (cas.respect_du_délai = (DélaiRespecté))
+
+#[test]
+déclaration champ d'application TestDélaiAménagementVéhiculeD245_56BorneAchevementLaVeilleDeLaLimite:
+  cas champ d'application DélaiAménagementVéhiculeD245_56
+
+champ d'application TestDélaiAménagementVéhiculeD245_56BorneAchevementLaVeilleDeLaLimite:
+  # Cas d'essai synthétique (Article D245-56) : Achevé la veille de la limite, 14 janvier 2025 : délai de douze mois respecté.
+  définition cas.date_d_application égal à |2026-01-01|
+  définition cas.date_de_notification_de_la_décision_d_attribution égal à Présent contenu |2024-01-15|
+  définition cas.achèvement_de_l_aménagement égal à AchevéLe contenu |2025-01-14|
+  définition cas.appréciation_lecture_de_l_ajout_de_douze_mois égal à LectureNonChoisie
+  assertion (cas.date_limite_d_aménagement = (DateLimiteConnue contenu |2025-01-15|))
+  assertion (cas.respect_du_délai = (DélaiRespecté))
+
+#[test]
+déclaration champ d'application TestDélaiAménagementVéhiculeD245_56BorneAchevementLeLendemainDeLaLimite:
+  cas champ d'application DélaiAménagementVéhiculeD245_56
+
+champ d'application TestDélaiAménagementVéhiculeD245_56BorneAchevementLeLendemainDeLaLimite:
+  # Cas d'essai synthétique (Article D245-56) : Achevé le lendemain de la limite, 16 janvier 2025 : délai de douze mois dépassé.
+  définition cas.date_d_application égal à |2026-01-01|
+  définition cas.date_de_notification_de_la_décision_d_attribution égal à Présent contenu |2024-01-15|
+  définition cas.achèvement_de_l_aménagement égal à AchevéLe contenu |2025-01-16|
+  définition cas.appréciation_lecture_de_l_ajout_de_douze_mois égal à LectureNonChoisie
+  assertion (cas.date_limite_d_aménagement = (DateLimiteConnue contenu |2025-01-15|))
+  assertion (cas.respect_du_délai = (DélaiDépassé))
+
+#[test]
+déclaration champ d'application TestDélaiAménagementVéhiculeD245_56FinDeMoisLectureDernierJour:
+  cas champ d'application DélaiAménagementVéhiculeD245_56
+
+champ d'application TestDélaiAménagementVéhiculeD245_56FinDeMoisLectureDernierJour:
+  # Cas d'essai synthétique (Article D245-56) : Notification le 29 février 2024, lecture du dernier jour du mois cible : limite le 28 février 2025 ; achevé ce jour-là, délai respecté.
+  définition cas.date_d_application égal à |2026-01-01|
+  définition cas.date_de_notification_de_la_décision_d_attribution égal à Présent contenu |2024-02-29|
+  définition cas.achèvement_de_l_aménagement égal à AchevéLe contenu |2025-02-28|
+  définition cas.appréciation_lecture_de_l_ajout_de_douze_mois égal à DernierJourDuMoisCible
+  assertion (cas.date_limite_d_aménagement = (DateLimiteConnue contenu |2025-02-28|))
+  assertion (cas.respect_du_délai = (DélaiRespecté))
+
+#[test]
+déclaration champ d'application TestDélaiAménagementVéhiculeD245_56FinDeMoisLecturePremierJourSuivant:
+  cas champ d'application DélaiAménagementVéhiculeD245_56
+
+champ d'application TestDélaiAménagementVéhiculeD245_56FinDeMoisLecturePremierJourSuivant:
+  # Cas d'essai synthétique (Article D245-56) : Notification le 29 février 2024, lecture du premier jour du mois suivant : limite le 1er mars 2025 ; achevé le 28 février 2025, délai respecté.
+  définition cas.date_d_application égal à |2026-01-01|
+  définition cas.date_de_notification_de_la_décision_d_attribution égal à Présent contenu |2024-02-29|
+  définition cas.achèvement_de_l_aménagement égal à AchevéLe contenu |2025-02-28|
+  définition cas.appréciation_lecture_de_l_ajout_de_douze_mois égal à PremierJourDuMoisSuivant
+  assertion (cas.date_limite_d_aménagement = (DateLimiteConnue contenu |2025-03-01|))
+  assertion (cas.respect_du_délai = (DélaiRespecté))
+
+#[test]
+déclaration champ d'application TestDélaiAménagementVéhiculeD245_56FinDeMoisLectureNonChoisie:
+  cas champ d'application DélaiAménagementVéhiculeD245_56
+
+champ d'application TestDélaiAménagementVéhiculeD245_56FinDeMoisLectureNonChoisie:
+  # Cas d'essai synthétique (Article D245-56) : Notification le 29 février 2024 sans lecture choisie, achevé le 1er mars 2025 entre les deux lectures : la limite reste à qualifier, donc le délai aussi.
+  définition cas.date_d_application égal à |2026-01-01|
+  définition cas.date_de_notification_de_la_décision_d_attribution égal à Présent contenu |2024-02-29|
+  définition cas.achèvement_de_l_aménagement égal à AchevéLe contenu |2025-03-01|
+  définition cas.appréciation_lecture_de_l_ajout_de_douze_mois égal à LectureNonChoisie
+  assertion (cas.date_limite_d_aménagement = (DateLimiteÀQualifier))
+  assertion (cas.respect_du_délai = (DélaiÀQualifier))
+
+```
