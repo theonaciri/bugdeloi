@@ -1,0 +1,483 @@
+#### Article L2422-3|LEGIARTI000006902360
+
+La réintégration d'un représentant des salariés au conseil de surveillance ou d'administration d'une entreprise du secteur public dans son emploi ou un emploi équivalent emporte réintégration dans son mandat, sauf en cas de renouvellement général du conseil dans lequel il siégeait. Son remplaçant cesse alors d'être membre de ce conseil.
+
+Interface `RéintégrationMandatL2422_3@v1`. Version applicable à compter du 2008-05-01, sans date de fin connue.
+
+```catala
+déclaration énumération RéintégrationMandatL2422_3LectureDuAlors:
+  -- AlorsSurRéintégrationMandat
+  -- AlorsSurRéintégrationEmploi
+
+déclaration énumération RéintégrationMandatL2422_3EffetSurMandat:
+  -- MandatRéintégré
+  -- MandatNonRéintégréRenouvellement
+  -- MandatAucunEffet
+  -- MandatSansObjet
+
+déclaration énumération RéintégrationMandatL2422_3SortDuRemplaçant:
+  -- RemplaçantCesse
+  -- RemplaçantResteMembre
+  -- RemplaçantÀQualifier
+  -- RemplaçantSansObjet
+  -- AucunRemplaçant
+
+déclaration champ d'application RéintégrationMandatL2422_3:
+  entrée date_d_application contenu date
+  entrée représentant_des_salariés_au_conseil contenu booléen
+  entrée entreprise_du_secteur_public contenu booléen
+  entrée réintégré_dans_son_emploi contenu booléen
+  entrée appréciation_emploi_équivalent contenu booléen
+  entrée renouvellement_général_du_conseil contenu booléen
+  entrée remplaçant_membre_du_conseil contenu booléen
+  entrée lecture_du_alors contenu optionnel de RéintégrationMandatL2422_3LectureDuAlors
+  résultat effet_sur_mandat contenu RéintégrationMandatL2422_3EffetSurMandat
+  résultat sort_du_remplaçant contenu RéintégrationMandatL2422_3SortDuRemplaçant
+  interne dans_le_champ contenu booléen
+  interne réintégration_déclenchante contenu booléen
+
+champ d'application RéintégrationMandatL2422_3:
+  # Article L2422-3, LEGIARTI000006902360 : début de validité de la version.
+  assertion date_d_application >= |2008-05-01|
+
+  # Article L2422-3, A1.1 : Champ : représentant des salariés au conseil d'une entreprise du secteur public.
+  définition dans_le_champ égal à représentant_des_salariés_au_conseil et entreprise_du_secteur_public
+
+  # Article L2422-3, A1.1 : Fait déclencheur : réintégration dans son emploi ou dans un emploi équivalent apprécié comme tel.
+  définition réintégration_déclenchante égal à réintégré_dans_son_emploi ou appréciation_emploi_équivalent
+
+  # Article L2422-3, A1.1 : Hors champ sans objet ; sans réintégration aucun effet ; réintégration emporte le mandat sauf renouvellement général du conseil.
+  définition effet_sur_mandat égal à
+    si non dans_le_champ alors MandatSansObjet
+    sinon si non réintégration_déclenchante alors MandatAucunEffet
+    sinon si renouvellement_général_du_conseil alors MandatNonRéintégréRenouvellement
+    sinon MandatRéintégré
+
+  # Article L2422-3, A1.2 : Hors champ sans objet ; sans remplaçant membre aucun remplaçant ; sans réintégration il reste membre ; réintégration sans renouvellement il cesse ; avec renouvellement, sort selon la lecture de « alors » ou à qualifier.
+  définition sort_du_remplaçant égal à
+    si non dans_le_champ alors RemplaçantSansObjet
+    sinon si non remplaçant_membre_du_conseil alors AucunRemplaçant
+    sinon si non réintégration_déclenchante alors RemplaçantResteMembre
+    sinon si non renouvellement_général_du_conseil alors RemplaçantCesse
+    sinon (selon lecture_du_alors sous forme
+      -- Présent contenu l : (selon l sous forme
+        -- AlorsSurRéintégrationMandat : RemplaçantResteMembre
+        -- AlorsSurRéintégrationEmploi : RemplaçantCesse)
+      -- Absent : RemplaçantÀQualifier)
+```
+
+```catala
+#[test]
+déclaration champ d'application TestRéintégrationMandatL2422_3RéintégrationComplète:
+  cas champ d'application RéintégrationMandatL2422_3
+
+champ d'application TestRéintégrationMandatL2422_3RéintégrationComplète:
+  # Cas d'essai synthétique (Article L2422-3) : Emploi retrouvé, pas de renouvellement : mandat réintégré, remplaçant cesse.
+  définition cas.date_d_application égal à |2008-05-01|
+  définition cas.représentant_des_salariés_au_conseil égal à vrai
+  définition cas.entreprise_du_secteur_public égal à vrai
+  définition cas.réintégré_dans_son_emploi égal à vrai
+  définition cas.appréciation_emploi_équivalent égal à faux
+  définition cas.renouvellement_général_du_conseil égal à faux
+  définition cas.remplaçant_membre_du_conseil égal à vrai
+  définition cas.lecture_du_alors égal à Absent
+  assertion (cas.effet_sur_mandat = (MandatRéintégré))
+  assertion (cas.sort_du_remplaçant = (RemplaçantCesse))
+
+#[test]
+déclaration champ d'application TestRéintégrationMandatL2422_3EmploiÉquivalentSeul:
+  cas champ d'application RéintégrationMandatL2422_3
+
+champ d'application TestRéintégrationMandatL2422_3EmploiÉquivalentSeul:
+  # Cas d'essai synthétique (Article L2422-3) : Réintégration dans un emploi équivalent : même effet.
+  définition cas.date_d_application égal à |2008-05-01|
+  définition cas.représentant_des_salariés_au_conseil égal à vrai
+  définition cas.entreprise_du_secteur_public égal à vrai
+  définition cas.réintégré_dans_son_emploi égal à faux
+  définition cas.appréciation_emploi_équivalent égal à vrai
+  définition cas.renouvellement_général_du_conseil égal à faux
+  définition cas.remplaçant_membre_du_conseil égal à vrai
+  définition cas.lecture_du_alors égal à Absent
+  assertion (cas.effet_sur_mandat = (MandatRéintégré))
+  assertion (cas.sort_du_remplaçant = (RemplaçantCesse))
+
+#[test]
+déclaration champ d'application TestRéintégrationMandatL2422_3PasDeRéintégration:
+  cas champ d'application RéintégrationMandatL2422_3
+
+champ d'application TestRéintégrationMandatL2422_3PasDeRéintégration:
+  # Cas d'essai synthétique (Article L2422-3) : Sans réintégration : aucun effet, remplaçant reste membre.
+  définition cas.date_d_application égal à |2008-05-01|
+  définition cas.représentant_des_salariés_au_conseil égal à vrai
+  définition cas.entreprise_du_secteur_public égal à vrai
+  définition cas.réintégré_dans_son_emploi égal à faux
+  définition cas.appréciation_emploi_équivalent égal à faux
+  définition cas.renouvellement_général_du_conseil égal à faux
+  définition cas.remplaçant_membre_du_conseil égal à vrai
+  définition cas.lecture_du_alors égal à Absent
+  assertion (cas.effet_sur_mandat = (MandatAucunEffet))
+  assertion (cas.sort_du_remplaçant = (RemplaçantResteMembre))
+
+#[test]
+déclaration champ d'application TestRéintégrationMandatL2422_3PasDeRéintégrationAvecRenouvellement:
+  cas champ d'application RéintégrationMandatL2422_3
+
+champ d'application TestRéintégrationMandatL2422_3PasDeRéintégrationAvecRenouvellement:
+  # Cas d'essai synthétique (Article L2422-3) : Le renouvellement seul ne change rien sans réintégration.
+  définition cas.date_d_application égal à |2008-05-01|
+  définition cas.représentant_des_salariés_au_conseil égal à vrai
+  définition cas.entreprise_du_secteur_public égal à vrai
+  définition cas.réintégré_dans_son_emploi égal à faux
+  définition cas.appréciation_emploi_équivalent égal à faux
+  définition cas.renouvellement_général_du_conseil égal à vrai
+  définition cas.remplaçant_membre_du_conseil égal à vrai
+  définition cas.lecture_du_alors égal à Absent
+  assertion (cas.effet_sur_mandat = (MandatAucunEffet))
+  assertion (cas.sort_du_remplaçant = (RemplaçantResteMembre))
+
+#[test]
+déclaration champ d'application TestRéintégrationMandatL2422_3RenouvellementLectureMandat:
+  cas champ d'application RéintégrationMandatL2422_3
+
+champ d'application TestRéintégrationMandatL2422_3RenouvellementLectureMandat:
+  # Cas d'essai synthétique (Article L2422-3) : Renouvellement général, « alors » sur le mandat : mandat non réintégré, remplaçant reste.
+  définition cas.date_d_application égal à |2008-05-01|
+  définition cas.représentant_des_salariés_au_conseil égal à vrai
+  définition cas.entreprise_du_secteur_public égal à vrai
+  définition cas.réintégré_dans_son_emploi égal à vrai
+  définition cas.appréciation_emploi_équivalent égal à faux
+  définition cas.renouvellement_général_du_conseil égal à vrai
+  définition cas.remplaçant_membre_du_conseil égal à vrai
+  définition cas.lecture_du_alors égal à Présent contenu AlorsSurRéintégrationMandat
+  assertion (cas.effet_sur_mandat = (MandatNonRéintégréRenouvellement))
+  assertion (cas.sort_du_remplaçant = (RemplaçantResteMembre))
+
+#[test]
+déclaration champ d'application TestRéintégrationMandatL2422_3RenouvellementLectureEmploi:
+  cas champ d'application RéintégrationMandatL2422_3
+
+champ d'application TestRéintégrationMandatL2422_3RenouvellementLectureEmploi:
+  # Cas d'essai synthétique (Article L2422-3) : Renouvellement général, « alors » sur l'emploi : mandat non réintégré, remplaçant cesse.
+  définition cas.date_d_application égal à |2008-05-01|
+  définition cas.représentant_des_salariés_au_conseil égal à vrai
+  définition cas.entreprise_du_secteur_public égal à vrai
+  définition cas.réintégré_dans_son_emploi égal à vrai
+  définition cas.appréciation_emploi_équivalent égal à faux
+  définition cas.renouvellement_général_du_conseil égal à vrai
+  définition cas.remplaçant_membre_du_conseil égal à vrai
+  définition cas.lecture_du_alors égal à Présent contenu AlorsSurRéintégrationEmploi
+  assertion (cas.effet_sur_mandat = (MandatNonRéintégréRenouvellement))
+  assertion (cas.sort_du_remplaçant = (RemplaçantCesse))
+
+#[test]
+déclaration champ d'application TestRéintégrationMandatL2422_3RenouvellementSansLecture:
+  cas champ d'application RéintégrationMandatL2422_3
+
+champ d'application TestRéintégrationMandatL2422_3RenouvellementSansLecture:
+  # Cas d'essai synthétique (Article L2422-3) : Lectures divergentes non tranchées : remplaçant à qualifier, mandat certain.
+  définition cas.date_d_application égal à |2008-05-01|
+  définition cas.représentant_des_salariés_au_conseil égal à vrai
+  définition cas.entreprise_du_secteur_public égal à vrai
+  définition cas.réintégré_dans_son_emploi égal à vrai
+  définition cas.appréciation_emploi_équivalent égal à faux
+  définition cas.renouvellement_général_du_conseil égal à vrai
+  définition cas.remplaçant_membre_du_conseil égal à vrai
+  définition cas.lecture_du_alors égal à Absent
+  assertion (cas.effet_sur_mandat = (MandatNonRéintégréRenouvellement))
+  assertion (cas.sort_du_remplaçant = (RemplaçantÀQualifier))
+
+#[test]
+déclaration champ d'application TestRéintégrationMandatL2422_3HorsChampNonReprésentant:
+  cas champ d'application RéintégrationMandatL2422_3
+
+champ d'application TestRéintégrationMandatL2422_3HorsChampNonReprésentant:
+  # Cas d'essai synthétique (Article L2422-3) : Pas représentant des salariés au conseil : sans objet des deux côtés.
+  définition cas.date_d_application égal à |2008-05-01|
+  définition cas.représentant_des_salariés_au_conseil égal à faux
+  définition cas.entreprise_du_secteur_public égal à vrai
+  définition cas.réintégré_dans_son_emploi égal à vrai
+  définition cas.appréciation_emploi_équivalent égal à faux
+  définition cas.renouvellement_général_du_conseil égal à faux
+  définition cas.remplaçant_membre_du_conseil égal à vrai
+  définition cas.lecture_du_alors égal à Absent
+  assertion (cas.effet_sur_mandat = (MandatSansObjet))
+  assertion (cas.sort_du_remplaçant = (RemplaçantSansObjet))
+
+#[test]
+déclaration champ d'application TestRéintégrationMandatL2422_3HorsChampSecteurPrivé:
+  cas champ d'application RéintégrationMandatL2422_3
+
+champ d'application TestRéintégrationMandatL2422_3HorsChampSecteurPrivé:
+  # Cas d'essai synthétique (Article L2422-3) : Entreprise hors secteur public : sans objet même réintégré.
+  définition cas.date_d_application égal à |2008-05-01|
+  définition cas.représentant_des_salariés_au_conseil égal à vrai
+  définition cas.entreprise_du_secteur_public égal à faux
+  définition cas.réintégré_dans_son_emploi égal à vrai
+  définition cas.appréciation_emploi_équivalent égal à faux
+  définition cas.renouvellement_général_du_conseil égal à faux
+  définition cas.remplaçant_membre_du_conseil égal à vrai
+  définition cas.lecture_du_alors égal à Absent
+  assertion (cas.effet_sur_mandat = (MandatSansObjet))
+  assertion (cas.sort_du_remplaçant = (RemplaçantSansObjet))
+
+#[test]
+déclaration champ d'application TestRéintégrationMandatL2422_3HorsChampCompletRenouvellement:
+  cas champ d'application RéintégrationMandatL2422_3
+
+champ d'application TestRéintégrationMandatL2422_3HorsChampCompletRenouvellement:
+  # Cas d'essai synthétique (Article L2422-3) : Hors champ, le renouvellement ne crée aucun effet.
+  définition cas.date_d_application égal à |2008-05-01|
+  définition cas.représentant_des_salariés_au_conseil égal à faux
+  définition cas.entreprise_du_secteur_public égal à faux
+  définition cas.réintégré_dans_son_emploi égal à vrai
+  définition cas.appréciation_emploi_équivalent égal à vrai
+  définition cas.renouvellement_général_du_conseil égal à vrai
+  définition cas.remplaçant_membre_du_conseil égal à vrai
+  définition cas.lecture_du_alors égal à Absent
+  assertion (cas.effet_sur_mandat = (MandatSansObjet))
+  assertion (cas.sort_du_remplaçant = (RemplaçantSansObjet))
+
+#[test]
+déclaration champ d'application TestRéintégrationMandatL2422_3AucunRemplaçant:
+  cas champ d'application RéintégrationMandatL2422_3
+
+champ d'application TestRéintégrationMandatL2422_3AucunRemplaçant:
+  # Cas d'essai synthétique (Article L2422-3) : Réintégration sans remplaçant membre : mandat réintégré, aucun remplaçant.
+  définition cas.date_d_application égal à |2008-05-01|
+  définition cas.représentant_des_salariés_au_conseil égal à vrai
+  définition cas.entreprise_du_secteur_public égal à vrai
+  définition cas.réintégré_dans_son_emploi égal à vrai
+  définition cas.appréciation_emploi_équivalent égal à faux
+  définition cas.renouvellement_général_du_conseil égal à faux
+  définition cas.remplaçant_membre_du_conseil égal à faux
+  définition cas.lecture_du_alors égal à Absent
+  assertion (cas.effet_sur_mandat = (MandatRéintégré))
+  assertion (cas.sort_du_remplaçant = (AucunRemplaçant))
+
+#[test]
+déclaration champ d'application TestRéintégrationMandatL2422_3AucunRemplaçantRenouvellement:
+  cas champ d'application RéintégrationMandatL2422_3
+
+champ d'application TestRéintégrationMandatL2422_3AucunRemplaçantRenouvellement:
+  # Cas d'essai synthétique (Article L2422-3) : Renouvellement sans remplaçant : mandat écarté, aucun remplaçant, pas d'ambiguïté.
+  définition cas.date_d_application égal à |2008-05-01|
+  définition cas.représentant_des_salariés_au_conseil égal à vrai
+  définition cas.entreprise_du_secteur_public égal à vrai
+  définition cas.réintégré_dans_son_emploi égal à vrai
+  définition cas.appréciation_emploi_équivalent égal à faux
+  définition cas.renouvellement_général_du_conseil égal à vrai
+  définition cas.remplaçant_membre_du_conseil égal à faux
+  définition cas.lecture_du_alors égal à Absent
+  assertion (cas.effet_sur_mandat = (MandatNonRéintégréRenouvellement))
+  assertion (cas.sort_du_remplaçant = (AucunRemplaçant))
+
+#[test]
+déclaration champ d'application TestRéintégrationMandatL2422_3LectureSansRenouvellementIndifférente:
+  cas champ d'application RéintégrationMandatL2422_3
+
+champ d'application TestRéintégrationMandatL2422_3LectureSansRenouvellementIndifférente:
+  # Cas d'essai synthétique (Article L2422-3) : Sans renouvellement, les lectures concordent : remplaçant cesse.
+  définition cas.date_d_application égal à |2008-05-01|
+  définition cas.représentant_des_salariés_au_conseil égal à vrai
+  définition cas.entreprise_du_secteur_public égal à vrai
+  définition cas.réintégré_dans_son_emploi égal à vrai
+  définition cas.appréciation_emploi_équivalent égal à faux
+  définition cas.renouvellement_général_du_conseil égal à faux
+  définition cas.remplaçant_membre_du_conseil égal à vrai
+  définition cas.lecture_du_alors égal à Présent contenu AlorsSurRéintégrationMandat
+  assertion (cas.effet_sur_mandat = (MandatRéintégré))
+  assertion (cas.sort_du_remplaçant = (RemplaçantCesse))
+
+#[test]
+déclaration champ d'application TestRéintégrationMandatL2422_3LectureSansRéintégrationIndifférente:
+  cas champ d'application RéintégrationMandatL2422_3
+
+champ d'application TestRéintégrationMandatL2422_3LectureSansRéintégrationIndifférente:
+  # Cas d'essai synthétique (Article L2422-3) : Sans réintégration, la lecture ne fait pas cesser le remplaçant.
+  définition cas.date_d_application égal à |2008-05-01|
+  définition cas.représentant_des_salariés_au_conseil égal à vrai
+  définition cas.entreprise_du_secteur_public égal à vrai
+  définition cas.réintégré_dans_son_emploi égal à faux
+  définition cas.appréciation_emploi_équivalent égal à faux
+  définition cas.renouvellement_général_du_conseil égal à vrai
+  définition cas.remplaçant_membre_du_conseil égal à vrai
+  définition cas.lecture_du_alors égal à Présent contenu AlorsSurRéintégrationEmploi
+  assertion (cas.effet_sur_mandat = (MandatAucunEffet))
+  assertion (cas.sort_du_remplaçant = (RemplaçantResteMembre))
+
+```
+
+Les tests suivants viennent d'un second agent, qui n'avait que le texte et l'interface.
+
+```catala
+#[test]
+déclaration champ d'application TestRéintégrationMandatL2422_3AveugleRetourSansRenouvellement:
+  cas champ d'application RéintégrationMandatL2422_3
+
+champ d'application TestRéintégrationMandatL2422_3AveugleRetourSansRenouvellement:
+  # Cas d'essai synthétique (Article L2422-3) : Le représentant est réintégré dans son emploi et le conseil n’a pas été renouvelé en entier; le mandat revient et son remplaçant cesse d’être membre.
+  définition cas.date_d_application égal à |2008-05-01|
+  définition cas.représentant_des_salariés_au_conseil égal à vrai
+  définition cas.entreprise_du_secteur_public égal à vrai
+  définition cas.réintégré_dans_son_emploi égal à vrai
+  définition cas.appréciation_emploi_équivalent égal à faux
+  définition cas.renouvellement_général_du_conseil égal à faux
+  définition cas.remplaçant_membre_du_conseil égal à vrai
+  définition cas.lecture_du_alors égal à Absent
+  assertion (cas.effet_sur_mandat = (MandatRéintégré))
+  assertion (cas.sort_du_remplaçant = (RemplaçantCesse))
+
+#[test]
+déclaration champ d'application TestRéintégrationMandatL2422_3AveugleEmploiEquivalent:
+  cas champ d'application RéintégrationMandatL2422_3
+
+champ d'application TestRéintégrationMandatL2422_3AveugleEmploiEquivalent:
+  # Cas d'essai synthétique (Article L2422-3) : La réintégration a lieu dans un emploi équivalent; A1 traite cette situation comme la réintégration dans l’emploi.
+  définition cas.date_d_application égal à |2008-05-01|
+  définition cas.représentant_des_salariés_au_conseil égal à vrai
+  définition cas.entreprise_du_secteur_public égal à vrai
+  définition cas.réintégré_dans_son_emploi égal à faux
+  définition cas.appréciation_emploi_équivalent égal à vrai
+  définition cas.renouvellement_général_du_conseil égal à faux
+  définition cas.remplaçant_membre_du_conseil égal à vrai
+  définition cas.lecture_du_alors égal à Absent
+  assertion (cas.effet_sur_mandat = (MandatRéintégré))
+  assertion (cas.sort_du_remplaçant = (RemplaçantCesse))
+
+#[test]
+déclaration champ d'application TestRéintégrationMandatL2422_3AveugleRenouvellementSansLecture:
+  cas champ d'application RéintégrationMandatL2422_3
+
+champ d'application TestRéintégrationMandatL2422_3AveugleRenouvellementSansLecture:
+  # Cas d'essai synthétique (Article L2422-3) : Le conseil a connu un renouvellement général : le mandat n’est pas réintégré; sans choix sur « alors », le sort du remplaçant reste à qualifier.
+  définition cas.date_d_application égal à |2008-05-01|
+  définition cas.représentant_des_salariés_au_conseil égal à vrai
+  définition cas.entreprise_du_secteur_public égal à vrai
+  définition cas.réintégré_dans_son_emploi égal à vrai
+  définition cas.appréciation_emploi_équivalent égal à faux
+  définition cas.renouvellement_général_du_conseil égal à vrai
+  définition cas.remplaçant_membre_du_conseil égal à vrai
+  définition cas.lecture_du_alors égal à Absent
+  assertion (cas.effet_sur_mandat = (MandatNonRéintégréRenouvellement))
+  assertion (cas.sort_du_remplaçant = (RemplaçantÀQualifier))
+
+#[test]
+déclaration champ d'application TestRéintégrationMandatL2422_3AveugleAlorsMandat:
+  cas champ d'application RéintégrationMandatL2422_3
+
+champ d'application TestRéintégrationMandatL2422_3AveugleAlorsMandat:
+  # Cas d'essai synthétique (Article L2422-3) : Si « alors » vise la réintégration dans le mandat, le renouvellement général empêche le retour au mandat et le remplaçant reste membre.
+  définition cas.date_d_application égal à |2008-05-01|
+  définition cas.représentant_des_salariés_au_conseil égal à vrai
+  définition cas.entreprise_du_secteur_public égal à vrai
+  définition cas.réintégré_dans_son_emploi égal à vrai
+  définition cas.appréciation_emploi_équivalent égal à faux
+  définition cas.renouvellement_général_du_conseil égal à vrai
+  définition cas.remplaçant_membre_du_conseil égal à vrai
+  définition cas.lecture_du_alors égal à Présent contenu AlorsSurRéintégrationMandat
+  assertion (cas.effet_sur_mandat = (MandatNonRéintégréRenouvellement))
+  assertion (cas.sort_du_remplaçant = (RemplaçantResteMembre))
+
+#[test]
+déclaration champ d'application TestRéintégrationMandatL2422_3AveugleAlorsEmploi:
+  cas champ d'application RéintégrationMandatL2422_3
+
+champ d'application TestRéintégrationMandatL2422_3AveugleAlorsEmploi:
+  # Cas d'essai synthétique (Article L2422-3) : Si « alors » vise la réintégration dans l’emploi, le remplaçant cesse même si le renouvellement général empêche le retour au mandat.
+  définition cas.date_d_application égal à |2008-05-01|
+  définition cas.représentant_des_salariés_au_conseil égal à vrai
+  définition cas.entreprise_du_secteur_public égal à vrai
+  définition cas.réintégré_dans_son_emploi égal à vrai
+  définition cas.appréciation_emploi_équivalent égal à faux
+  définition cas.renouvellement_général_du_conseil égal à vrai
+  définition cas.remplaçant_membre_du_conseil égal à vrai
+  définition cas.lecture_du_alors égal à Présent contenu AlorsSurRéintégrationEmploi
+  assertion (cas.effet_sur_mandat = (MandatNonRéintégréRenouvellement))
+  assertion (cas.sort_du_remplaçant = (RemplaçantCesse))
+
+#[test]
+déclaration champ d'application TestRéintégrationMandatL2422_3AveugleLectureSansImpact:
+  cas champ d'application RéintégrationMandatL2422_3
+
+champ d'application TestRéintégrationMandatL2422_3AveugleLectureSansImpact:
+  # Cas d'essai synthétique (Article L2422-3) : Sans renouvellement général, les deux lectures de « alors » concordent : le remplaçant cesse d’être membre.
+  définition cas.date_d_application égal à |2008-05-01|
+  définition cas.représentant_des_salariés_au_conseil égal à vrai
+  définition cas.entreprise_du_secteur_public égal à vrai
+  définition cas.réintégré_dans_son_emploi égal à vrai
+  définition cas.appréciation_emploi_équivalent égal à faux
+  définition cas.renouvellement_général_du_conseil égal à faux
+  définition cas.remplaçant_membre_du_conseil égal à vrai
+  définition cas.lecture_du_alors égal à Absent
+  assertion (cas.effet_sur_mandat = (MandatRéintégré))
+  assertion (cas.sort_du_remplaçant = (RemplaçantCesse))
+
+#[test]
+déclaration champ d'application TestRéintégrationMandatL2422_3AveuglePasReintegreEmploi:
+  cas champ d'application RéintégrationMandatL2422_3
+
+champ d'application TestRéintégrationMandatL2422_3AveuglePasReintegreEmploi:
+  # Cas d'essai synthétique (Article L2422-3) : Sans réintégration dans l’emploi ni dans un emploi équivalent, la première phrase ne déclenche aucun effet sur le mandat; le remplaçant reste membre.
+  définition cas.date_d_application égal à |2008-05-01|
+  définition cas.représentant_des_salariés_au_conseil égal à vrai
+  définition cas.entreprise_du_secteur_public égal à vrai
+  définition cas.réintégré_dans_son_emploi égal à faux
+  définition cas.appréciation_emploi_équivalent égal à faux
+  définition cas.renouvellement_général_du_conseil égal à vrai
+  définition cas.remplaçant_membre_du_conseil égal à vrai
+  définition cas.lecture_du_alors égal à Absent
+  assertion (cas.effet_sur_mandat = (MandatAucunEffet))
+  assertion (cas.sort_du_remplaçant = (RemplaçantResteMembre))
+
+#[test]
+déclaration champ d'application TestRéintégrationMandatL2422_3AveugleAucunRemplacant:
+  cas champ d'application RéintégrationMandatL2422_3
+
+champ d'application TestRéintégrationMandatL2422_3AveugleAucunRemplacant:
+  # Cas d'essai synthétique (Article L2422-3) : Le mandat est réintégré, mais aucun remplaçant n’est membre du conseil; la seconde conséquence n’a personne à viser.
+  définition cas.date_d_application égal à |2008-05-01|
+  définition cas.représentant_des_salariés_au_conseil égal à vrai
+  définition cas.entreprise_du_secteur_public égal à vrai
+  définition cas.réintégré_dans_son_emploi égal à vrai
+  définition cas.appréciation_emploi_équivalent égal à faux
+  définition cas.renouvellement_général_du_conseil égal à faux
+  définition cas.remplaçant_membre_du_conseil égal à faux
+  définition cas.lecture_du_alors égal à Absent
+  assertion (cas.effet_sur_mandat = (MandatRéintégré))
+  assertion (cas.sort_du_remplaçant = (AucunRemplaçant))
+
+#[test]
+déclaration champ d'application TestRéintégrationMandatL2422_3AveuglePasRepresentant:
+  cas champ d'application RéintégrationMandatL2422_3
+
+champ d'application TestRéintégrationMandatL2422_3AveuglePasRepresentant:
+  # Cas d'essai synthétique (Article L2422-3) : La personne n’est pas un représentant des salariés au conseil; l’article est hors champ.
+  définition cas.date_d_application égal à |2008-05-01|
+  définition cas.représentant_des_salariés_au_conseil égal à faux
+  définition cas.entreprise_du_secteur_public égal à vrai
+  définition cas.réintégré_dans_son_emploi égal à vrai
+  définition cas.appréciation_emploi_équivalent égal à faux
+  définition cas.renouvellement_général_du_conseil égal à faux
+  définition cas.remplaçant_membre_du_conseil égal à vrai
+  définition cas.lecture_du_alors égal à Absent
+  assertion (cas.effet_sur_mandat = (MandatSansObjet))
+  assertion (cas.sort_du_remplaçant = (RemplaçantSansObjet))
+
+#[test]
+déclaration champ d'application TestRéintégrationMandatL2422_3AveugleHorsSecteurPublic:
+  cas champ d'application RéintégrationMandatL2422_3
+
+champ d'application TestRéintégrationMandatL2422_3AveugleHorsSecteurPublic:
+  # Cas d'essai synthétique (Article L2422-3) : L’entreprise n’appartient pas au secteur public, condition de champ de l’article.
+  définition cas.date_d_application égal à |2008-05-01|
+  définition cas.représentant_des_salariés_au_conseil égal à vrai
+  définition cas.entreprise_du_secteur_public égal à faux
+  définition cas.réintégré_dans_son_emploi égal à vrai
+  définition cas.appréciation_emploi_équivalent égal à faux
+  définition cas.renouvellement_général_du_conseil égal à faux
+  définition cas.remplaçant_membre_du_conseil égal à vrai
+  définition cas.lecture_du_alors égal à Absent
+  assertion (cas.effet_sur_mandat = (MandatSansObjet))
+  assertion (cas.sort_du_remplaçant = (RemplaçantSansObjet))
+
+```
