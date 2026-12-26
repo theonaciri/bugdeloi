@@ -1,0 +1,542 @@
+#### Article L2141-3|LEGIARTI000006901604
+
+Tout membre d'un syndicat professionnel peut s'en retirer à tout instant, même en présence d'une clause contraire. Le syndicat peut réclamer la cotisation correspondant aux six mois qui suivent le retrait d'adhésion.
+
+Interface `CotisationAprèsRetrait@v1`. Version applicable à compter du 2008-05-01, sans date de fin connue.
+
+```catala
+déclaration énumération CotisationAprèsRetraitPériodicité:
+  -- Mensuelle
+  -- Trimestrielle
+  -- Semestrielle
+  -- Annuelle
+  -- AutrePériodicité
+
+déclaration énumération CotisationAprèsRetraitMontantRéclamable:
+  -- MontantDéterminé contenu argent
+  -- ÀQualifier
+  -- PériodicitéNonConvertie
+
+déclaration énumération CotisationAprèsRetraitLectureFinDeMois:
+  -- DernierJourDuMois
+  -- PremierJourDuMoisSuivant
+
+déclaration énumération CotisationAprèsRetraitFinDePériode:
+  -- FinDéterminée contenu date
+  -- FinÀQualifier
+  -- DateDuRetraitInconnue
+
+déclaration champ d'application CotisationAprèsRetrait:
+  entrée date_d_application contenu date
+  entrée date_du_retrait contenu optionnel de date
+  entrée montant_d_une_cotisation contenu argent
+  entrée périodicité_de_la_cotisation contenu CotisationAprèsRetraitPériodicité
+  entrée cotisations_déjà_payées_au_titre_des_six_mois contenu argent
+  entrée lecture_déduction_des_cotisations_payées contenu optionnel de booléen
+  entrée lecture_fin_de_mois contenu optionnel de CotisationAprèsRetraitLectureFinDeMois
+  résultat fin_de_la_période_de_réclamation contenu CotisationAprèsRetraitFinDePériode
+  résultat montant_réclamable contenu CotisationAprèsRetraitMontantRéclamable
+  interne cotisation_six_mois contenu argent
+
+champ d'application CotisationAprèsRetrait:
+  # Article L2141-3, LEGIARTI000006901604 : début de validité de la version.
+  assertion date_d_application >= |2008-05-01|
+
+  # Article L2141-3, A2 : Cotisation des six mois selon périodicité: 6, 2, 1 ou 0,5 cotisation; autre périodicité mise à zéro ici, traitée à part.
+  définition cotisation_six_mois égal à selon périodicité_de_la_cotisation sous forme
+    -- Mensuelle : montant_d_une_cotisation * 6,0
+    -- Trimestrielle : montant_d_une_cotisation * 2,0
+    -- Semestrielle : montant_d_une_cotisation
+    # Article L2141-3, A2 : Cotisation des six mois selon périodicité: 6, 2, 1 ou 0,5 cotisation; autre périodicité mise à zéro ici, traitée à part.
+    -- Annuelle : montant_d_une_cotisation * 0,5
+    -- AutrePériodicité : 0 €
+
+  # Article L2141-3, A2 : Fin des six mois: inconnue sans date de retrait; lecture de fin de mois reçue ou accord des lectures, sinon à qualifier.
+  définition fin_de_la_période_de_réclamation égal à
+    selon date_du_retrait sous forme
+    -- Absent : DateDuRetraitInconnue
+    -- Présent contenu retrait : (selon lecture_fin_de_mois sous forme
+        # Article L2141-3, A2 : Fin des six mois: inconnue sans date de retrait; lecture de fin de mois reçue ou accord des lectures, sinon à qualifier.
+        -- Présent contenu lecture : si lecture = DernierJourDuMois alors FinDéterminée contenu (Date.ajout_arrondi_inférieur de retrait, 6 mois) sinon FinDéterminée contenu (Date.ajout_arrondi_supérieur de retrait, 6 mois)
+        -- Absent : si Date.ajout_arrondi_inférieur de retrait, 6 mois = Date.ajout_arrondi_supérieur de retrait, 6 mois alors FinDéterminée contenu (Date.ajout_arrondi_inférieur de retrait, 6 mois) sinon FinÀQualifier)
+
+  # Article L2141-3, A2 : Montant réclamable: périodicité non convertible dite; déduction selon lecture reçue, plancher zéro; sans lecture et déjà payé non nul: à qualifier.
+  définition montant_réclamable égal à
+    si périodicité_de_la_cotisation = AutrePériodicité alors PériodicitéNonConvertie
+    sinon selon lecture_déduction_des_cotisations_payées sous forme
+    -- Présent contenu déduction : si déduction alors MontantDéterminé contenu (Argent.positif de (cotisation_six_mois - cotisations_déjà_payées_au_titre_des_six_mois)) sinon MontantDéterminé contenu cotisation_six_mois
+    # Article L2141-3, A2 : Montant réclamable: périodicité non convertible dite; déduction selon lecture reçue, plancher zéro; sans lecture et déjà payé non nul: à qualifier.
+    -- Absent : si cotisations_déjà_payées_au_titre_des_six_mois = 0 € alors MontantDéterminé contenu cotisation_six_mois sinon ÀQualifier
+```
+
+```catala
+#[test]
+déclaration champ d'application TestCotisationAprèsRetraitMensuelleSixCotisations:
+  cas champ d'application CotisationAprèsRetrait
+
+champ d'application TestCotisationAprèsRetraitMensuelleSixCotisations:
+  # Cas d'essai synthétique (Article L2141-3) : 20 € mensuel: 6 x 20 = 120; fin 15 sept
+  définition cas.date_d_application égal à |2008-05-01|
+  définition cas.date_du_retrait égal à Présent contenu |2026-03-15|
+  définition cas.montant_d_une_cotisation égal à 20 €
+  définition cas.périodicité_de_la_cotisation égal à Mensuelle
+  définition cas.cotisations_déjà_payées_au_titre_des_six_mois égal à 0 €
+  définition cas.lecture_déduction_des_cotisations_payées égal à Absent
+  définition cas.lecture_fin_de_mois égal à Absent
+  assertion (cas.montant_réclamable = (MontantDéterminé contenu 120 €))
+  assertion (cas.fin_de_la_période_de_réclamation = (FinDéterminée contenu |2026-09-15|))
+
+#[test]
+déclaration champ d'application TestCotisationAprèsRetraitTrimestrielleDeuxCotisations:
+  cas champ d'application CotisationAprèsRetrait
+
+champ d'application TestCotisationAprèsRetraitTrimestrielleDeuxCotisations:
+  # Cas d'essai synthétique (Article L2141-3) : 60 € trimestriel: 2 x 60 = 120
+  définition cas.date_d_application égal à |2008-05-01|
+  définition cas.date_du_retrait égal à Présent contenu |2026-03-15|
+  définition cas.montant_d_une_cotisation égal à 60 €
+  définition cas.périodicité_de_la_cotisation égal à Trimestrielle
+  définition cas.cotisations_déjà_payées_au_titre_des_six_mois égal à 0 €
+  définition cas.lecture_déduction_des_cotisations_payées égal à Absent
+  définition cas.lecture_fin_de_mois égal à Absent
+  assertion (cas.montant_réclamable = (MontantDéterminé contenu 120 €))
+  assertion (cas.fin_de_la_période_de_réclamation = (FinDéterminée contenu |2026-09-15|))
+
+#[test]
+déclaration champ d'application TestCotisationAprèsRetraitSemestrielleUneCotisation:
+  cas champ d'application CotisationAprèsRetrait
+
+champ d'application TestCotisationAprèsRetraitSemestrielleUneCotisation:
+  # Cas d'essai synthétique (Article L2141-3) : 120 € semestriel: 120
+  définition cas.date_d_application égal à |2008-05-01|
+  définition cas.date_du_retrait égal à Présent contenu |2026-03-15|
+  définition cas.montant_d_une_cotisation égal à 120 €
+  définition cas.périodicité_de_la_cotisation égal à Semestrielle
+  définition cas.cotisations_déjà_payées_au_titre_des_six_mois égal à 0 €
+  définition cas.lecture_déduction_des_cotisations_payées égal à Absent
+  définition cas.lecture_fin_de_mois égal à Absent
+  assertion (cas.montant_réclamable = (MontantDéterminé contenu 120 €))
+  assertion (cas.fin_de_la_période_de_réclamation = (FinDéterminée contenu |2026-09-15|))
+
+#[test]
+déclaration champ d'application TestCotisationAprèsRetraitAnnuelleMoitié:
+  cas champ d'application CotisationAprèsRetrait
+
+champ d'application TestCotisationAprèsRetraitAnnuelleMoitié:
+  # Cas d'essai synthétique (Article L2141-3) : 240 € annuel: moitié = 120
+  définition cas.date_d_application égal à |2008-05-01|
+  définition cas.date_du_retrait égal à Présent contenu |2026-03-15|
+  définition cas.montant_d_une_cotisation égal à 240 €
+  définition cas.périodicité_de_la_cotisation égal à Annuelle
+  définition cas.cotisations_déjà_payées_au_titre_des_six_mois égal à 0 €
+  définition cas.lecture_déduction_des_cotisations_payées égal à Absent
+  définition cas.lecture_fin_de_mois égal à Absent
+  assertion (cas.montant_réclamable = (MontantDéterminé contenu 120 €))
+  assertion (cas.fin_de_la_période_de_réclamation = (FinDéterminée contenu |2026-09-15|))
+
+#[test]
+déclaration champ d'application TestCotisationAprèsRetraitAutrePériodicitéNonConvertie:
+  cas champ d'application CotisationAprèsRetrait
+
+champ d'application TestCotisationAprèsRetraitAutrePériodicitéNonConvertie:
+  # Cas d'essai synthétique (Article L2141-3) : Aucune conversion énoncée pour autre périodicité
+  définition cas.date_d_application égal à |2008-05-01|
+  définition cas.date_du_retrait égal à Présent contenu |2026-03-15|
+  définition cas.montant_d_une_cotisation égal à 10 €
+  définition cas.périodicité_de_la_cotisation égal à AutrePériodicité
+  définition cas.cotisations_déjà_payées_au_titre_des_six_mois égal à 0 €
+  définition cas.lecture_déduction_des_cotisations_payées égal à Absent
+  définition cas.lecture_fin_de_mois égal à Absent
+  assertion (cas.montant_réclamable = (PériodicitéNonConvertie))
+  assertion (cas.fin_de_la_période_de_réclamation = (FinDéterminée contenu |2026-09-15|))
+
+#[test]
+déclaration champ d'application TestCotisationAprèsRetraitDéductionLectureVraie:
+  cas champ d'application CotisationAprèsRetrait
+
+champ d'application TestCotisationAprèsRetraitDéductionLectureVraie:
+  # Cas d'essai synthétique (Article L2141-3) : Exemple analyse: 120 - 100 déjà payés = 20
+  définition cas.date_d_application égal à |2008-05-01|
+  définition cas.date_du_retrait égal à Présent contenu |2026-03-15|
+  définition cas.montant_d_une_cotisation égal à 240 €
+  définition cas.périodicité_de_la_cotisation égal à Annuelle
+  définition cas.cotisations_déjà_payées_au_titre_des_six_mois égal à 100 €
+  définition cas.lecture_déduction_des_cotisations_payées égal à Présent contenu vrai
+  définition cas.lecture_fin_de_mois égal à Absent
+  assertion (cas.montant_réclamable = (MontantDéterminé contenu 20 €))
+  assertion (cas.fin_de_la_période_de_réclamation = (FinDéterminée contenu |2026-09-15|))
+
+#[test]
+déclaration champ d'application TestCotisationAprèsRetraitSansDéductionLectureFausse:
+  cas champ d'application CotisationAprèsRetrait
+
+champ d'application TestCotisationAprèsRetraitSansDéductionLectureFausse:
+  # Cas d'essai synthétique (Article L2141-3) : Lecture brute: 120 malgré 100 payés
+  définition cas.date_d_application égal à |2008-05-01|
+  définition cas.date_du_retrait égal à Présent contenu |2026-03-15|
+  définition cas.montant_d_une_cotisation égal à 240 €
+  définition cas.périodicité_de_la_cotisation égal à Annuelle
+  définition cas.cotisations_déjà_payées_au_titre_des_six_mois égal à 100 €
+  définition cas.lecture_déduction_des_cotisations_payées égal à Présent contenu faux
+  définition cas.lecture_fin_de_mois égal à Absent
+  assertion (cas.montant_réclamable = (MontantDéterminé contenu 120 €))
+  assertion (cas.fin_de_la_période_de_réclamation = (FinDéterminée contenu |2026-09-15|))
+
+#[test]
+déclaration champ d'application TestCotisationAprèsRetraitDéductionSansLecturePayé:
+  cas champ d'application CotisationAprèsRetrait
+
+champ d'application TestCotisationAprèsRetraitDéductionSansLecturePayé:
+  # Cas d'essai synthétique (Article L2141-3) : Ambiguïté non tranchée et payé non nul: à qualifier
+  définition cas.date_d_application égal à |2008-05-01|
+  définition cas.date_du_retrait égal à Présent contenu |2026-03-15|
+  définition cas.montant_d_une_cotisation égal à 240 €
+  définition cas.périodicité_de_la_cotisation égal à Annuelle
+  définition cas.cotisations_déjà_payées_au_titre_des_six_mois égal à 100 €
+  définition cas.lecture_déduction_des_cotisations_payées égal à Absent
+  définition cas.lecture_fin_de_mois égal à Absent
+  assertion (cas.montant_réclamable = (ÀQualifier))
+  assertion (cas.fin_de_la_période_de_réclamation = (FinDéterminée contenu |2026-09-15|))
+
+#[test]
+déclaration champ d'application TestCotisationAprèsRetraitDéjàPayéSupérieurAuBrut:
+  cas champ d'application CotisationAprèsRetrait
+
+champ d'application TestCotisationAprèsRetraitDéjàPayéSupérieurAuBrut:
+  # Cas d'essai synthétique (Article L2141-3) : Déduction plancher zéro, pas de réclamation négative
+  définition cas.date_d_application égal à |2008-05-01|
+  définition cas.date_du_retrait égal à Présent contenu |2026-03-15|
+  définition cas.montant_d_une_cotisation égal à 240 €
+  définition cas.périodicité_de_la_cotisation égal à Annuelle
+  définition cas.cotisations_déjà_payées_au_titre_des_six_mois égal à 150 €
+  définition cas.lecture_déduction_des_cotisations_payées égal à Présent contenu vrai
+  définition cas.lecture_fin_de_mois égal à Absent
+  assertion (cas.montant_réclamable = (MontantDéterminé contenu 0 €))
+  assertion (cas.fin_de_la_période_de_réclamation = (FinDéterminée contenu |2026-09-15|))
+
+#[test]
+déclaration champ d'application TestCotisationAprèsRetraitRetraitInconnuMontantCalculable:
+  cas champ d'application CotisationAprèsRetrait
+
+champ d'application TestCotisationAprèsRetraitRetraitInconnuMontantCalculable:
+  # Cas d'essai synthétique (Article L2141-3) : Fin inconnue mais montant indépendant de la date
+  définition cas.date_d_application égal à |2008-05-01|
+  définition cas.date_du_retrait égal à Absent
+  définition cas.montant_d_une_cotisation égal à 20 €
+  définition cas.périodicité_de_la_cotisation égal à Mensuelle
+  définition cas.cotisations_déjà_payées_au_titre_des_six_mois égal à 0 €
+  définition cas.lecture_déduction_des_cotisations_payées égal à Absent
+  définition cas.lecture_fin_de_mois égal à Absent
+  assertion (cas.montant_réclamable = (MontantDéterminé contenu 120 €))
+  assertion (cas.fin_de_la_période_de_réclamation = (DateDuRetraitInconnue))
+
+#[test]
+déclaration champ d'application TestCotisationAprèsRetraitFinDeMoisDernierJour:
+  cas champ d'application CotisationAprèsRetrait
+
+champ d'application TestCotisationAprèsRetraitFinDeMoisDernierJour:
+  # Cas d'essai synthétique (Article L2141-3) : 31 août + 6 mois lecture dernier jour: 28 fév 2027
+  définition cas.date_d_application égal à |2008-05-01|
+  définition cas.date_du_retrait égal à Présent contenu |2026-08-31|
+  définition cas.montant_d_une_cotisation égal à 20 €
+  définition cas.périodicité_de_la_cotisation égal à Mensuelle
+  définition cas.cotisations_déjà_payées_au_titre_des_six_mois égal à 0 €
+  définition cas.lecture_déduction_des_cotisations_payées égal à Absent
+  définition cas.lecture_fin_de_mois égal à Présent contenu DernierJourDuMois
+  assertion (cas.montant_réclamable = (MontantDéterminé contenu 120 €))
+  assertion (cas.fin_de_la_période_de_réclamation = (FinDéterminée contenu |2027-02-28|))
+
+#[test]
+déclaration champ d'application TestCotisationAprèsRetraitFinDeMoisPremierJourSuivant:
+  cas champ d'application CotisationAprèsRetrait
+
+champ d'application TestCotisationAprèsRetraitFinDeMoisPremierJourSuivant:
+  # Cas d'essai synthétique (Article L2141-3) : Lecture reportée: 1er mars 2027
+  définition cas.date_d_application égal à |2008-05-01|
+  définition cas.date_du_retrait égal à Présent contenu |2026-08-31|
+  définition cas.montant_d_une_cotisation égal à 20 €
+  définition cas.périodicité_de_la_cotisation égal à Mensuelle
+  définition cas.cotisations_déjà_payées_au_titre_des_six_mois égal à 0 €
+  définition cas.lecture_déduction_des_cotisations_payées égal à Absent
+  définition cas.lecture_fin_de_mois égal à Présent contenu PremierJourDuMoisSuivant
+  assertion (cas.montant_réclamable = (MontantDéterminé contenu 120 €))
+  assertion (cas.fin_de_la_période_de_réclamation = (FinDéterminée contenu |2027-03-01|))
+
+#[test]
+déclaration champ d'application TestCotisationAprèsRetraitFinDeMoisSansLecture:
+  cas champ d'application CotisationAprèsRetrait
+
+champ d'application TestCotisationAprèsRetraitFinDeMoisSansLecture:
+  # Cas d'essai synthétique (Article L2141-3) : Quantième absent sans lecture: fin à qualifier, montant déterminé
+  définition cas.date_d_application égal à |2008-05-01|
+  définition cas.date_du_retrait égal à Présent contenu |2026-08-31|
+  définition cas.montant_d_une_cotisation égal à 20 €
+  définition cas.périodicité_de_la_cotisation égal à Mensuelle
+  définition cas.cotisations_déjà_payées_au_titre_des_six_mois égal à 0 €
+  définition cas.lecture_déduction_des_cotisations_payées égal à Absent
+  définition cas.lecture_fin_de_mois égal à Absent
+  assertion (cas.montant_réclamable = (MontantDéterminé contenu 120 €))
+  assertion (cas.fin_de_la_période_de_réclamation = (FinÀQualifier))
+
+#[test]
+déclaration champ d'application TestCotisationAprèsRetraitN29AoûtSansLecture:
+  cas champ d'application CotisationAprèsRetrait
+
+champ d'application TestCotisationAprèsRetraitN29AoûtSansLecture:
+  # Cas d'essai synthétique (Article L2141-3) : 29 août + 6 mois: 28 fév ou 1er mars, à qualifier
+  définition cas.date_d_application égal à |2008-05-01|
+  définition cas.date_du_retrait égal à Présent contenu |2026-08-29|
+  définition cas.montant_d_une_cotisation égal à 20 €
+  définition cas.périodicité_de_la_cotisation égal à Mensuelle
+  définition cas.cotisations_déjà_payées_au_titre_des_six_mois égal à 0 €
+  définition cas.lecture_déduction_des_cotisations_payées égal à Absent
+  définition cas.lecture_fin_de_mois égal à Absent
+  assertion (cas.montant_réclamable = (MontantDéterminé contenu 120 €))
+  assertion (cas.fin_de_la_période_de_réclamation = (FinÀQualifier))
+
+#[test]
+déclaration champ d'application TestCotisationAprèsRetraitN28AoûtSansLecture:
+  cas champ d'application CotisationAprèsRetrait
+
+champ d'application TestCotisationAprèsRetraitN28AoûtSansLecture:
+  # Cas d'essai synthétique (Article L2141-3) : 28 fév existe: lectures concordantes
+  définition cas.date_d_application égal à |2008-05-01|
+  définition cas.date_du_retrait égal à Présent contenu |2026-08-28|
+  définition cas.montant_d_une_cotisation égal à 20 €
+  définition cas.périodicité_de_la_cotisation égal à Mensuelle
+  définition cas.cotisations_déjà_payées_au_titre_des_six_mois égal à 0 €
+  définition cas.lecture_déduction_des_cotisations_payées égal à Absent
+  définition cas.lecture_fin_de_mois égal à Absent
+  assertion (cas.montant_réclamable = (MontantDéterminé contenu 120 €))
+  assertion (cas.fin_de_la_période_de_réclamation = (FinDéterminée contenu |2027-02-28|))
+
+```
+
+Les tests suivants viennent d'un second agent, qui n'avait que le texte et l'interface.
+
+```catala
+#[test]
+déclaration champ d'application TestCotisationAprèsRetraitAveugleMensuelleSixMois:
+  cas champ d'application CotisationAprèsRetrait
+
+champ d'application TestCotisationAprèsRetraitAveugleMensuelleSixMois:
+  # Cas d'essai synthétique (Article L2141-3) : Six cotisations mensuelles de 25 € correspondent à 150 €; six mois après le retrait du 15 mars est le 15 septembre.
+  définition cas.date_d_application égal à |2008-05-01|
+  définition cas.date_du_retrait égal à Présent contenu |2026-03-15|
+  définition cas.montant_d_une_cotisation égal à 25 €
+  définition cas.périodicité_de_la_cotisation égal à Mensuelle
+  définition cas.cotisations_déjà_payées_au_titre_des_six_mois égal à 0 €
+  définition cas.lecture_déduction_des_cotisations_payées égal à Absent
+  définition cas.lecture_fin_de_mois égal à Absent
+  assertion (cas.fin_de_la_période_de_réclamation = (FinDéterminée contenu |2026-09-15|))
+  assertion (cas.montant_réclamable = (MontantDéterminé contenu 150 €))
+
+#[test]
+déclaration champ d'application TestCotisationAprèsRetraitAveugleRetraitVeille:
+  cas champ d'application CotisationAprèsRetrait
+
+champ d'application TestCotisationAprèsRetraitAveugleRetraitVeille:
+  # Cas d'essai synthétique (Article L2141-3) : Le retrait du 14 mars ouvre six mois jusqu'au 14 septembre; la date de fin suit le jour du retrait.
+  définition cas.date_d_application égal à |2008-05-01|
+  définition cas.date_du_retrait égal à Présent contenu |2026-03-14|
+  définition cas.montant_d_une_cotisation égal à 25 €
+  définition cas.périodicité_de_la_cotisation égal à Mensuelle
+  définition cas.cotisations_déjà_payées_au_titre_des_six_mois égal à 0 €
+  définition cas.lecture_déduction_des_cotisations_payées égal à Absent
+  définition cas.lecture_fin_de_mois égal à Absent
+  assertion (cas.fin_de_la_période_de_réclamation = (FinDéterminée contenu |2026-09-14|))
+  assertion (cas.montant_réclamable = (MontantDéterminé contenu 150 €))
+
+#[test]
+déclaration champ d'application TestCotisationAprèsRetraitAveugleRetraitLendemain:
+  cas champ d'application CotisationAprèsRetrait
+
+champ d'application TestCotisationAprèsRetraitAveugleRetraitLendemain:
+  # Cas d'essai synthétique (Article L2141-3) : Le retrait du 16 mars ouvre six mois jusqu'au 16 septembre; la date de fin suit le jour du retrait.
+  définition cas.date_d_application égal à |2008-05-01|
+  définition cas.date_du_retrait égal à Présent contenu |2026-03-16|
+  définition cas.montant_d_une_cotisation égal à 25 €
+  définition cas.périodicité_de_la_cotisation égal à Mensuelle
+  définition cas.cotisations_déjà_payées_au_titre_des_six_mois égal à 0 €
+  définition cas.lecture_déduction_des_cotisations_payées égal à Absent
+  définition cas.lecture_fin_de_mois égal à Absent
+  assertion (cas.fin_de_la_période_de_réclamation = (FinDéterminée contenu |2026-09-16|))
+  assertion (cas.montant_réclamable = (MontantDéterminé contenu 150 €))
+
+#[test]
+déclaration champ d'application TestCotisationAprèsRetraitAveugleTrimestrielle:
+  cas champ d'application CotisationAprèsRetrait
+
+champ d'application TestCotisationAprèsRetraitAveugleTrimestrielle:
+  # Cas d'essai synthétique (Article L2141-3) : Deux cotisations trimestrielles de 90 € correspondent aux six mois.
+  définition cas.date_d_application égal à |2008-05-01|
+  définition cas.date_du_retrait égal à Présent contenu |2026-03-15|
+  définition cas.montant_d_une_cotisation égal à 90 €
+  définition cas.périodicité_de_la_cotisation égal à Trimestrielle
+  définition cas.cotisations_déjà_payées_au_titre_des_six_mois égal à 0 €
+  définition cas.lecture_déduction_des_cotisations_payées égal à Absent
+  définition cas.lecture_fin_de_mois égal à Absent
+  assertion (cas.fin_de_la_période_de_réclamation = (FinDéterminée contenu |2026-09-15|))
+  assertion (cas.montant_réclamable = (MontantDéterminé contenu 180 €))
+
+#[test]
+déclaration champ d'application TestCotisationAprèsRetraitAveugleSemestrielle:
+  cas champ d'application CotisationAprèsRetrait
+
+champ d'application TestCotisationAprèsRetraitAveugleSemestrielle:
+  # Cas d'essai synthétique (Article L2141-3) : Une cotisation semestrielle de 220 € correspond aux six mois.
+  définition cas.date_d_application égal à |2008-05-01|
+  définition cas.date_du_retrait égal à Présent contenu |2026-03-15|
+  définition cas.montant_d_une_cotisation égal à 220 €
+  définition cas.périodicité_de_la_cotisation égal à Semestrielle
+  définition cas.cotisations_déjà_payées_au_titre_des_six_mois égal à 0 €
+  définition cas.lecture_déduction_des_cotisations_payées égal à Absent
+  définition cas.lecture_fin_de_mois égal à Absent
+  assertion (cas.fin_de_la_période_de_réclamation = (FinDéterminée contenu |2026-09-15|))
+  assertion (cas.montant_réclamable = (MontantDéterminé contenu 220 €))
+
+#[test]
+déclaration champ d'application TestCotisationAprèsRetraitAveugleAnnuelleMoitié:
+  cas champ d'application CotisationAprèsRetrait
+
+champ d'application TestCotisationAprèsRetraitAveugleAnnuelleMoitié:
+  # Cas d'essai synthétique (Article L2141-3) : La moitié de la cotisation annuelle de 240 € correspond aux six mois, soit 120 €.
+  définition cas.date_d_application égal à |2008-05-01|
+  définition cas.date_du_retrait égal à Présent contenu |2026-03-15|
+  définition cas.montant_d_une_cotisation égal à 240 €
+  définition cas.périodicité_de_la_cotisation égal à Annuelle
+  définition cas.cotisations_déjà_payées_au_titre_des_six_mois égal à 0 €
+  définition cas.lecture_déduction_des_cotisations_payées égal à Absent
+  définition cas.lecture_fin_de_mois égal à Absent
+  assertion (cas.fin_de_la_période_de_réclamation = (FinDéterminée contenu |2026-09-15|))
+  assertion (cas.montant_réclamable = (MontantDéterminé contenu 120 €))
+
+#[test]
+déclaration champ d'application TestCotisationAprèsRetraitAveugleDateInconnue:
+  cas champ d'application CotisationAprèsRetrait
+
+champ d'application TestCotisationAprèsRetraitAveugleDateInconnue:
+  # Cas d'essai synthétique (Article L2141-3) : Une date de retrait inconnue empêche de dater la fin, mais ne change pas le montant des six cotisations mensuelles.
+  définition cas.date_d_application égal à |2008-05-01|
+  définition cas.date_du_retrait égal à Absent
+  définition cas.montant_d_une_cotisation égal à 25 €
+  définition cas.périodicité_de_la_cotisation égal à Mensuelle
+  définition cas.cotisations_déjà_payées_au_titre_des_six_mois égal à 0 €
+  définition cas.lecture_déduction_des_cotisations_payées égal à Absent
+  définition cas.lecture_fin_de_mois égal à Absent
+  assertion (cas.fin_de_la_période_de_réclamation = (DateDuRetraitInconnue))
+  assertion (cas.montant_réclamable = (MontantDéterminé contenu 150 €))
+
+#[test]
+déclaration champ d'application TestCotisationAprèsRetraitAveuglePériodicitéAutre:
+  cas champ d'application CotisationAprèsRetrait
+
+champ d'application TestCotisationAprèsRetraitAveuglePériodicitéAutre:
+  # Cas d'essai synthétique (Article L2141-3) : Le texte et l'interface ne convertissent pas une périodicité autre que mensuelle, trimestrielle, semestrielle ou annuelle.
+  définition cas.date_d_application égal à |2008-05-01|
+  définition cas.date_du_retrait égal à Présent contenu |2026-03-15|
+  définition cas.montant_d_une_cotisation égal à 25 €
+  définition cas.périodicité_de_la_cotisation égal à AutrePériodicité
+  définition cas.cotisations_déjà_payées_au_titre_des_six_mois égal à 0 €
+  définition cas.lecture_déduction_des_cotisations_payées égal à Absent
+  définition cas.lecture_fin_de_mois égal à Absent
+  assertion (cas.fin_de_la_période_de_réclamation = (FinDéterminée contenu |2026-09-15|))
+  assertion (cas.montant_réclamable = (PériodicitéNonConvertie))
+
+#[test]
+déclaration champ d'application TestCotisationAprèsRetraitAveugleCotisationPayéeDéduite:
+  cas champ d'application CotisationAprèsRetrait
+
+champ d'application TestCotisationAprèsRetraitAveugleCotisationPayéeDéduite:
+  # Cas d'essai synthétique (Article L2141-3) : Sous la lecture qui déduit les 100 € déjà payés, le montant réclamable est 120 € moins 100 €, soit 20 €.
+  définition cas.date_d_application égal à |2008-05-01|
+  définition cas.date_du_retrait égal à Présent contenu |2026-03-15|
+  définition cas.montant_d_une_cotisation égal à 240 €
+  définition cas.périodicité_de_la_cotisation égal à Annuelle
+  définition cas.cotisations_déjà_payées_au_titre_des_six_mois égal à 100 €
+  définition cas.lecture_déduction_des_cotisations_payées égal à Présent contenu vrai
+  définition cas.lecture_fin_de_mois égal à Absent
+  assertion (cas.fin_de_la_période_de_réclamation = (FinDéterminée contenu |2026-09-15|))
+  assertion (cas.montant_réclamable = (MontantDéterminé contenu 20 €))
+
+#[test]
+déclaration champ d'application TestCotisationAprèsRetraitAveugleCotisationPayéeNonDéduite:
+  cas champ d'application CotisationAprèsRetrait
+
+champ d'application TestCotisationAprèsRetraitAveugleCotisationPayéeNonDéduite:
+  # Cas d'essai synthétique (Article L2141-3) : Sous la lecture sans déduction, le syndicat peut réclamer le montant correspondant aux six mois, soit 120 €.
+  définition cas.date_d_application égal à |2008-05-01|
+  définition cas.date_du_retrait égal à Présent contenu |2026-03-15|
+  définition cas.montant_d_une_cotisation égal à 240 €
+  définition cas.périodicité_de_la_cotisation égal à Annuelle
+  définition cas.cotisations_déjà_payées_au_titre_des_six_mois égal à 100 €
+  définition cas.lecture_déduction_des_cotisations_payées égal à Présent contenu faux
+  définition cas.lecture_fin_de_mois égal à Absent
+  assertion (cas.fin_de_la_période_de_réclamation = (FinDéterminée contenu |2026-09-15|))
+  assertion (cas.montant_réclamable = (MontantDéterminé contenu 120 €))
+
+#[test]
+déclaration champ d'application TestCotisationAprèsRetraitAveugleDéductionÀQualifier:
+  cas champ d'application CotisationAprèsRetrait
+
+champ d'application TestCotisationAprèsRetraitAveugleDéductionÀQualifier:
+  # Cas d'essai synthétique (Article L2141-3) : Avec 100 € déjà payés et sans choix de lecture, le texte ne tranche pas entre 20 € et 120 €.
+  définition cas.date_d_application égal à |2008-05-01|
+  définition cas.date_du_retrait égal à Présent contenu |2026-03-15|
+  définition cas.montant_d_une_cotisation égal à 240 €
+  définition cas.périodicité_de_la_cotisation égal à Annuelle
+  définition cas.cotisations_déjà_payées_au_titre_des_six_mois égal à 100 €
+  définition cas.lecture_déduction_des_cotisations_payées égal à Absent
+  définition cas.lecture_fin_de_mois égal à Absent
+  assertion (cas.fin_de_la_période_de_réclamation = (FinDéterminée contenu |2026-09-15|))
+  assertion (cas.montant_réclamable = (ÀQualifier))
+
+#[test]
+déclaration champ d'application TestCotisationAprèsRetraitAveugleFinFévrier:
+  cas champ d'application CotisationAprèsRetrait
+
+champ d'application TestCotisationAprèsRetraitAveugleFinFévrier:
+  # Cas d'essai synthétique (Article L2141-3) : Six mois après le 31 août, la lecture retenue arrête la période au dernier jour de février.
+  définition cas.date_d_application égal à |2008-05-01|
+  définition cas.date_du_retrait égal à Présent contenu |2026-08-31|
+  définition cas.montant_d_une_cotisation égal à 10 €
+  définition cas.périodicité_de_la_cotisation égal à Mensuelle
+  définition cas.cotisations_déjà_payées_au_titre_des_six_mois égal à 0 €
+  définition cas.lecture_déduction_des_cotisations_payées égal à Absent
+  définition cas.lecture_fin_de_mois égal à Présent contenu DernierJourDuMois
+  assertion (cas.fin_de_la_période_de_réclamation = (FinDéterminée contenu |2027-02-28|))
+  assertion (cas.montant_réclamable = (MontantDéterminé contenu 60 €))
+
+#[test]
+déclaration champ d'application TestCotisationAprèsRetraitAveugleDébutMars:
+  cas champ d'application CotisationAprèsRetrait
+
+champ d'application TestCotisationAprèsRetraitAveugleDébutMars:
+  # Cas d'essai synthétique (Article L2141-3) : Selon l'autre lecture, la période se clôt le premier jour du mois suivant.
+  définition cas.date_d_application égal à |2008-05-01|
+  définition cas.date_du_retrait égal à Présent contenu |2026-08-31|
+  définition cas.montant_d_une_cotisation égal à 10 €
+  définition cas.périodicité_de_la_cotisation égal à Mensuelle
+  définition cas.cotisations_déjà_payées_au_titre_des_six_mois égal à 0 €
+  définition cas.lecture_déduction_des_cotisations_payées égal à Absent
+  définition cas.lecture_fin_de_mois égal à Présent contenu PremierJourDuMoisSuivant
+  assertion (cas.fin_de_la_période_de_réclamation = (FinDéterminée contenu |2027-03-01|))
+  assertion (cas.montant_réclamable = (MontantDéterminé contenu 60 €))
+
+#[test]
+déclaration champ d'application TestCotisationAprèsRetraitAveugleFinDeMoisQualifiée:
+  cas champ d'application CotisationAprèsRetrait
+
+champ d'application TestCotisationAprèsRetraitAveugleFinDeMoisQualifiée:
+  # Cas d'essai synthétique (Article L2141-3) : Sans choix, les deux fins possibles après le 31 août divergent.
+  définition cas.date_d_application égal à |2008-05-01|
+  définition cas.date_du_retrait égal à Présent contenu |2026-08-31|
+  définition cas.montant_d_une_cotisation égal à 10 €
+  définition cas.périodicité_de_la_cotisation égal à Mensuelle
+  définition cas.cotisations_déjà_payées_au_titre_des_six_mois égal à 0 €
+  définition cas.lecture_déduction_des_cotisations_payées égal à Absent
+  définition cas.lecture_fin_de_mois égal à Absent
+  assertion (cas.fin_de_la_période_de_réclamation = (FinÀQualifier))
+  assertion (cas.montant_réclamable = (MontantDéterminé contenu 60 €))
+
+```
