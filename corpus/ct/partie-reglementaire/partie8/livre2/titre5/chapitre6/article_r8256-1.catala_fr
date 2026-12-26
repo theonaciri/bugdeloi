@@ -1,0 +1,478 @@
+#### Article R8256-1|LEGIARTI000018520540
+
+Le fait d'engager ou de conserver à son service un étranger dans une catégorie professionnelle, une profession ou une zone géographique autres que celles mentionnées, le cas échéant, sur le titre de travail mentionné au premier alinéa de l'article L. 8251-1, en méconnaissance du second alinéa de ce même article, est puni de l'amende prévue pour les contraventions de la cinquième classe. La récidive est réprimée conformément aux articles 132-11 et 132-15 du code pénal.
+
+Interface `TravailR8256_1@v1`. Version applicable à compter du 2008-05-01, sans date de fin connue.
+
+```catala
+déclaration énumération TravailR8256_1Conformite:
+  -- TitreConforme
+  -- TitreDifferent
+  -- TitreSansMention
+  -- TitreInconnu
+
+déclaration énumération TravailR8256_1Qualification:
+  -- ContraventionCinquiemeClasse
+  -- AbsenceDeContravention
+  -- AQualifier
+  -- DonneeInconnue
+
+déclaration champ d'application TravailR8256_1:
+  entrée date_d_application contenu date
+  entrée salarie_etranger contenu booléen
+  entrée engage_ou_conserve contenu booléen
+  entrée categorie_professionnelle contenu TravailR8256_1Conformite
+  entrée profession contenu TravailR8256_1Conformite
+  entrée zone_geographique contenu TravailR8256_1Conformite
+  entrée appréciation_absence_de_mention_vaut_autorisation contenu optionnel de booléen
+  entrée récidive contenu booléen
+  résultat qualification contenu TravailR8256_1Qualification
+  résultat récidive_réprimée_selon_132_11_et_132_15 contenu booléen
+
+champ d'application TravailR8256_1:
+  # Article R8256-1, LEGIARTI000018520540 : début de validité de la version.
+  assertion date_d_application >= |2008-05-01|
+
+  # Article R8256-1, A1 : Engager ou conserver un étranger dans une catégorie, une profession ou une zone autres que celles mentionnées sur le titre de travail est puni de l'amende des contraventions de la cinquième classe ; le silence du titre, « le cas échéant », dépend de la …
+  définition qualification égal à
+    si non salarie_etranger ou non engage_ou_conserve alors
+      AbsenceDeContravention
+    sinon si categorie_professionnelle = TitreDifferent
+       ou profession = TitreDifferent
+       ou zone_geographique = TitreDifferent alors
+      ContraventionCinquiemeClasse
+    sinon si categorie_professionnelle = TitreInconnu
+       ou profession = TitreInconnu
+       ou zone_geographique = TitreInconnu alors
+      DonneeInconnue
+    sinon si categorie_professionnelle = TitreSansMention
+       ou profession = TitreSansMention
+       ou zone_geographique = TitreSansMention alors
+      (selon appréciation_absence_de_mention_vaut_autorisation sous forme
+       -- Présent contenu lecture :
+         (si lecture alors AbsenceDeContravention
+          sinon ContraventionCinquiemeClasse)
+       -- Absent : AQualifier)
+    sinon
+      AbsenceDeContravention
+
+  # Article R8256-1, A2 : La récidive, caractérisation reçue en entrée, est réprimée conformément aux articles 132-11 et 132-15 du code pénal, sans calcul du quantum ici.
+  définition récidive_réprimée_selon_132_11_et_132_15 égal à
+    récidive
+```
+
+```catala
+#[test]
+déclaration champ d'application TestTravailR8256_1ToutConforme:
+  cas champ d'application TravailR8256_1
+
+champ d'application TestTravailR8256_1ToutConforme:
+  # Cas d'essai synthétique (Article R8256-1) : Activité conforme aux trois mentions du titre : aucune contravention.
+  définition cas.date_d_application égal à |2008-05-01|
+  définition cas.salarie_etranger égal à vrai
+  définition cas.engage_ou_conserve égal à vrai
+  définition cas.categorie_professionnelle égal à TitreConforme
+  définition cas.profession égal à TitreConforme
+  définition cas.zone_geographique égal à TitreConforme
+  définition cas.appréciation_absence_de_mention_vaut_autorisation égal à Absent
+  définition cas.récidive égal à faux
+  assertion (cas.qualification = (AbsenceDeContravention))
+  assertion (cas.récidive_réprimée_selon_132_11_et_132_15 = (faux))
+
+#[test]
+déclaration champ d'application TestTravailR8256_1ProfessionDifférente:
+  cas champ d'application TravailR8256_1
+
+champ d'application TestTravailR8256_1ProfessionDifférente:
+  # Cas d'essai synthétique (Article R8256-1) : Profession autre que celle mentionnée : contravention de cinquième classe.
+  définition cas.date_d_application égal à |2008-05-01|
+  définition cas.salarie_etranger égal à vrai
+  définition cas.engage_ou_conserve égal à vrai
+  définition cas.categorie_professionnelle égal à TitreConforme
+  définition cas.profession égal à TitreDifferent
+  définition cas.zone_geographique égal à TitreConforme
+  définition cas.appréciation_absence_de_mention_vaut_autorisation égal à Absent
+  définition cas.récidive égal à faux
+  assertion (cas.qualification = (ContraventionCinquiemeClasse))
+  assertion (cas.récidive_réprimée_selon_132_11_et_132_15 = (faux))
+
+#[test]
+déclaration champ d'application TestTravailR8256_1ZoneDifférenteAvecRécidive:
+  cas champ d'application TravailR8256_1
+
+champ d'application TestTravailR8256_1ZoneDifférenteAvecRécidive:
+  # Cas d'essai synthétique (Article R8256-1) : Zone autre que celle mentionnée et récidive caractérisée : contravention, récidive renvoyée au code pénal.
+  définition cas.date_d_application égal à |2008-05-01|
+  définition cas.salarie_etranger égal à vrai
+  définition cas.engage_ou_conserve égal à vrai
+  définition cas.categorie_professionnelle égal à TitreConforme
+  définition cas.profession égal à TitreConforme
+  définition cas.zone_geographique égal à TitreDifferent
+  définition cas.appréciation_absence_de_mention_vaut_autorisation égal à Absent
+  définition cas.récidive égal à vrai
+  assertion (cas.qualification = (ContraventionCinquiemeClasse))
+  assertion (cas.récidive_réprimée_selon_132_11_et_132_15 = (vrai))
+
+#[test]
+déclaration champ d'application TestTravailR8256_1CatégorieDifférenteMalgréInconnu:
+  cas champ d'application TravailR8256_1
+
+champ d'application TestTravailR8256_1CatégorieDifférenteMalgréInconnu:
+  # Cas d'essai synthétique (Article R8256-1) : Une dimension différente établie décide malgré une autre inconnue.
+  définition cas.date_d_application égal à |2008-05-01|
+  définition cas.salarie_etranger égal à vrai
+  définition cas.engage_ou_conserve égal à vrai
+  définition cas.categorie_professionnelle égal à TitreDifferent
+  définition cas.profession égal à TitreInconnu
+  définition cas.zone_geographique égal à TitreConforme
+  définition cas.appréciation_absence_de_mention_vaut_autorisation égal à Absent
+  définition cas.récidive égal à faux
+  assertion (cas.qualification = (ContraventionCinquiemeClasse))
+  assertion (cas.récidive_réprimée_selon_132_11_et_132_15 = (faux))
+
+#[test]
+déclaration champ d'application TestTravailR8256_1DimensionInconnue:
+  cas champ d'application TravailR8256_1
+
+champ d'application TestTravailR8256_1DimensionInconnue:
+  # Cas d'essai synthétique (Article R8256-1) : Comparaison non établie et aucune dimension différente : donnée inconnue, jamais absence.
+  définition cas.date_d_application égal à |2008-05-01|
+  définition cas.salarie_etranger égal à vrai
+  définition cas.engage_ou_conserve égal à vrai
+  définition cas.categorie_professionnelle égal à TitreConforme
+  définition cas.profession égal à TitreInconnu
+  définition cas.zone_geographique égal à TitreConforme
+  définition cas.appréciation_absence_de_mention_vaut_autorisation égal à Absent
+  définition cas.récidive égal à faux
+  assertion (cas.qualification = (DonneeInconnue))
+  assertion (cas.récidive_réprimée_selon_132_11_et_132_15 = (faux))
+
+#[test]
+déclaration champ d'application TestTravailR8256_1InconnuAvantAmbiguïté:
+  cas champ d'application TravailR8256_1
+
+champ d'application TestTravailR8256_1InconnuAvantAmbiguïté:
+  # Cas d'essai synthétique (Article R8256-1) : Inconnu et sans mention coexistent : la donnée doit être établie avant la lecture.
+  définition cas.date_d_application égal à |2008-05-01|
+  définition cas.salarie_etranger égal à vrai
+  définition cas.engage_ou_conserve égal à vrai
+  définition cas.categorie_professionnelle égal à TitreSansMention
+  définition cas.profession égal à TitreInconnu
+  définition cas.zone_geographique égal à TitreConforme
+  définition cas.appréciation_absence_de_mention_vaut_autorisation égal à Absent
+  définition cas.récidive égal à faux
+  assertion (cas.qualification = (DonneeInconnue))
+  assertion (cas.récidive_réprimée_selon_132_11_et_132_15 = (faux))
+
+#[test]
+déclaration champ d'application TestTravailR8256_1SansMentionLectureNonChoisie:
+  cas champ d'application TravailR8256_1
+
+champ d'application TestTravailR8256_1SansMentionLectureNonChoisie:
+  # Cas d'essai synthétique (Article R8256-1) : Zone sans mention, lectures divergentes sur « le cas échéant » : à qualifier.
+  définition cas.date_d_application égal à |2008-05-01|
+  définition cas.salarie_etranger égal à vrai
+  définition cas.engage_ou_conserve égal à vrai
+  définition cas.categorie_professionnelle égal à TitreConforme
+  définition cas.profession égal à TitreConforme
+  définition cas.zone_geographique égal à TitreSansMention
+  définition cas.appréciation_absence_de_mention_vaut_autorisation égal à Absent
+  définition cas.récidive égal à faux
+  assertion (cas.qualification = (AQualifier))
+  assertion (cas.récidive_réprimée_selon_132_11_et_132_15 = (faux))
+
+#[test]
+déclaration champ d'application TestTravailR8256_1SansMentionVautAutorisation:
+  cas champ d'application TravailR8256_1
+
+champ d'application TestTravailR8256_1SansMentionVautAutorisation:
+  # Cas d'essai synthétique (Article R8256-1) : Lecture reçue : le silence du titre ne restreint pas la dimension.
+  définition cas.date_d_application égal à |2008-05-01|
+  définition cas.salarie_etranger égal à vrai
+  définition cas.engage_ou_conserve égal à vrai
+  définition cas.categorie_professionnelle égal à TitreConforme
+  définition cas.profession égal à TitreConforme
+  définition cas.zone_geographique égal à TitreSansMention
+  définition cas.appréciation_absence_de_mention_vaut_autorisation égal à Présent contenu vrai
+  définition cas.récidive égal à faux
+  assertion (cas.qualification = (AbsenceDeContravention))
+  assertion (cas.récidive_réprimée_selon_132_11_et_132_15 = (faux))
+
+#[test]
+déclaration champ d'application TestTravailR8256_1SansMentionNeVautPasAutorisation:
+  cas champ d'application TravailR8256_1
+
+champ d'application TestTravailR8256_1SansMentionNeVautPasAutorisation:
+  # Cas d'essai synthétique (Article R8256-1) : Lecture reçue : seules les mentions autorisent, la dimension sans mention établit la contravention.
+  définition cas.date_d_application égal à |2008-05-01|
+  définition cas.salarie_etranger égal à vrai
+  définition cas.engage_ou_conserve égal à vrai
+  définition cas.categorie_professionnelle égal à TitreConforme
+  définition cas.profession égal à TitreConforme
+  définition cas.zone_geographique égal à TitreSansMention
+  définition cas.appréciation_absence_de_mention_vaut_autorisation égal à Présent contenu faux
+  définition cas.récidive égal à faux
+  assertion (cas.qualification = (ContraventionCinquiemeClasse))
+  assertion (cas.récidive_réprimée_selon_132_11_et_132_15 = (faux))
+
+#[test]
+déclaration champ d'application TestTravailR8256_1SalariéNonÉtranger:
+  cas champ d'application TravailR8256_1
+
+champ d'application TestTravailR8256_1SalariéNonÉtranger:
+  # Cas d'essai synthétique (Article R8256-1) : Hors champ : la personne n'est pas un étranger, même avec une profession différente.
+  définition cas.date_d_application égal à |2008-05-01|
+  définition cas.salarie_etranger égal à faux
+  définition cas.engage_ou_conserve égal à vrai
+  définition cas.categorie_professionnelle égal à TitreConforme
+  définition cas.profession égal à TitreDifferent
+  définition cas.zone_geographique égal à TitreConforme
+  définition cas.appréciation_absence_de_mention_vaut_autorisation égal à Absent
+  définition cas.récidive égal à faux
+  assertion (cas.qualification = (AbsenceDeContravention))
+  assertion (cas.récidive_réprimée_selon_132_11_et_132_15 = (faux))
+
+#[test]
+déclaration champ d'application TestTravailR8256_1NiEngagéNiConservé:
+  cas champ d'application TravailR8256_1
+
+champ d'application TestTravailR8256_1NiEngagéNiConservé:
+  # Cas d'essai synthétique (Article R8256-1) : Hors champ : l'employeur n'a ni engagé ni conservé la personne.
+  définition cas.date_d_application égal à |2008-05-01|
+  définition cas.salarie_etranger égal à vrai
+  définition cas.engage_ou_conserve égal à faux
+  définition cas.categorie_professionnelle égal à TitreConforme
+  définition cas.profession égal à TitreDifferent
+  définition cas.zone_geographique égal à TitreConforme
+  définition cas.appréciation_absence_de_mention_vaut_autorisation égal à Absent
+  définition cas.récidive égal à faux
+  assertion (cas.qualification = (AbsenceDeContravention))
+  assertion (cas.récidive_réprimée_selon_132_11_et_132_15 = (faux))
+
+```
+
+Les tests suivants viennent d'un second agent, qui n'avait que le texte et l'interface.
+
+```catala
+#[test]
+déclaration champ d'application TestTravailR8256_1AveugleCasCourantContravention:
+  cas champ d'application TravailR8256_1
+
+champ d'application TestTravailR8256_1AveugleCasCourantContravention:
+  # Cas d'essai synthétique (Article R8256-1) : Étranger engagé, une dimension de l'activité hors des mentions du titre : contravention de cinquième classe.
+  définition cas.date_d_application égal à |2008-05-01|
+  définition cas.salarie_etranger égal à vrai
+  définition cas.engage_ou_conserve égal à vrai
+  définition cas.categorie_professionnelle égal à TitreConforme
+  définition cas.profession égal à TitreDifferent
+  définition cas.zone_geographique égal à TitreConforme
+  définition cas.appréciation_absence_de_mention_vaut_autorisation égal à Absent
+  définition cas.récidive égal à faux
+  assertion (cas.qualification = (ContraventionCinquiemeClasse))
+  assertion (cas.récidive_réprimée_selon_132_11_et_132_15 = (faux))
+
+#[test]
+déclaration champ d'application TestTravailR8256_1AveugleToutesDimensionsConformes:
+  cas champ d'application TravailR8256_1
+
+champ d'application TestTravailR8256_1AveugleToutesDimensionsConformes:
+  # Cas d'essai synthétique (Article R8256-1) : Activité conforme au titre sur les trois dimensions : aucune contravention.
+  définition cas.date_d_application égal à |2008-05-01|
+  définition cas.salarie_etranger égal à vrai
+  définition cas.engage_ou_conserve égal à vrai
+  définition cas.categorie_professionnelle égal à TitreConforme
+  définition cas.profession égal à TitreConforme
+  définition cas.zone_geographique égal à TitreConforme
+  définition cas.appréciation_absence_de_mention_vaut_autorisation égal à Absent
+  définition cas.récidive égal à faux
+  assertion (cas.qualification = (AbsenceDeContravention))
+  assertion (cas.récidive_réprimée_selon_132_11_et_132_15 = (faux))
+
+#[test]
+déclaration champ d'application TestTravailR8256_1AveugleHorsChampNonEtranger:
+  cas champ d'application TravailR8256_1
+
+champ d'application TestTravailR8256_1AveugleHorsChampNonEtranger:
+  # Cas d'essai synthétique (Article R8256-1) : Personne non étrangère : le texte ne vise pas l'emploi, même si l'activité diffère du titre.
+  définition cas.date_d_application égal à |2008-05-01|
+  définition cas.salarie_etranger égal à faux
+  définition cas.engage_ou_conserve égal à vrai
+  définition cas.categorie_professionnelle égal à TitreDifferent
+  définition cas.profession égal à TitreDifferent
+  définition cas.zone_geographique égal à TitreDifferent
+  définition cas.appréciation_absence_de_mention_vaut_autorisation égal à Absent
+  définition cas.récidive égal à faux
+  assertion (cas.qualification = (AbsenceDeContravention))
+  assertion (cas.récidive_réprimée_selon_132_11_et_132_15 = (faux))
+
+#[test]
+déclaration champ d'application TestTravailR8256_1AveugleHorsChampNonEngagement:
+  cas champ d'application TravailR8256_1
+
+champ d'application TestTravailR8256_1AveugleHorsChampNonEngagement:
+  # Cas d'essai synthétique (Article R8256-1) : Ni engagement ni maintien à son service : la modalité du texte n'est pas réalisée.
+  définition cas.date_d_application égal à |2008-05-01|
+  définition cas.salarie_etranger égal à vrai
+  définition cas.engage_ou_conserve égal à faux
+  définition cas.categorie_professionnelle égal à TitreDifferent
+  définition cas.profession égal à TitreDifferent
+  définition cas.zone_geographique égal à TitreDifferent
+  définition cas.appréciation_absence_de_mention_vaut_autorisation égal à Absent
+  définition cas.récidive égal à faux
+  assertion (cas.qualification = (AbsenceDeContravention))
+  assertion (cas.récidive_réprimée_selon_132_11_et_132_15 = (faux))
+
+#[test]
+déclaration champ d'application TestTravailR8256_1AveugleDonneeInconnueSeule:
+  cas champ d'application TravailR8256_1
+
+champ d'application TestTravailR8256_1AveugleDonneeInconnueSeule:
+  # Cas d'essai synthétique (Article R8256-1) : Une dimension non établie et les autres conformes : donnée inconnue, pas de conclusion.
+  définition cas.date_d_application égal à |2008-05-01|
+  définition cas.salarie_etranger égal à vrai
+  définition cas.engage_ou_conserve égal à vrai
+  définition cas.categorie_professionnelle égal à TitreConforme
+  définition cas.profession égal à TitreInconnu
+  définition cas.zone_geographique égal à TitreConforme
+  définition cas.appréciation_absence_de_mention_vaut_autorisation égal à Absent
+  définition cas.récidive égal à faux
+  assertion (cas.qualification = (DonneeInconnue))
+  assertion (cas.récidive_réprimée_selon_132_11_et_132_15 = (faux))
+
+#[test]
+déclaration champ d'application TestTravailR8256_1AveugleTitreDifferentPrimeSurInconnu:
+  cas champ d'application TravailR8256_1
+
+champ d'application TestTravailR8256_1AveugleTitreDifferentPrimeSurInconnu:
+  # Cas d'essai synthétique (Article R8256-1) : Une dimension établie hors titre suffit, même si une autre dimension est inconnue.
+  définition cas.date_d_application égal à |2008-05-01|
+  définition cas.salarie_etranger égal à vrai
+  définition cas.engage_ou_conserve égal à vrai
+  définition cas.categorie_professionnelle égal à TitreConforme
+  définition cas.profession égal à TitreInconnu
+  définition cas.zone_geographique égal à TitreDifferent
+  définition cas.appréciation_absence_de_mention_vaut_autorisation égal à Absent
+  définition cas.récidive égal à faux
+  assertion (cas.qualification = (ContraventionCinquiemeClasse))
+  assertion (cas.récidive_réprimée_selon_132_11_et_132_15 = (faux))
+
+#[test]
+déclaration champ d'application TestTravailR8256_1AveugleSansMentionLectureAbsente:
+  cas champ d'application TravailR8256_1
+
+champ d'application TestTravailR8256_1AveugleSansMentionLectureAbsente:
+  # Cas d'essai synthétique (Article R8256-1) : Dimension sans mention, lecture non choisie : la qualification reste à faire.
+  définition cas.date_d_application égal à |2008-05-01|
+  définition cas.salarie_etranger égal à vrai
+  définition cas.engage_ou_conserve égal à vrai
+  définition cas.categorie_professionnelle égal à TitreConforme
+  définition cas.profession égal à TitreConforme
+  définition cas.zone_geographique égal à TitreSansMention
+  définition cas.appréciation_absence_de_mention_vaut_autorisation égal à Absent
+  définition cas.récidive égal à faux
+  assertion (cas.qualification = (AQualifier))
+  assertion (cas.récidive_réprimée_selon_132_11_et_132_15 = (faux))
+
+#[test]
+déclaration champ d'application TestTravailR8256_1AveugleSansMentionLectureVrai:
+  cas champ d'application TravailR8256_1
+
+champ d'application TestTravailR8256_1AveugleSansMentionLectureVrai:
+  # Cas d'essai synthétique (Article R8256-1) : Le silence du titre ne restreint pas la dimension : pas de contravention.
+  définition cas.date_d_application égal à |2008-05-01|
+  définition cas.salarie_etranger égal à vrai
+  définition cas.engage_ou_conserve égal à vrai
+  définition cas.categorie_professionnelle égal à TitreConforme
+  définition cas.profession égal à TitreConforme
+  définition cas.zone_geographique égal à TitreSansMention
+  définition cas.appréciation_absence_de_mention_vaut_autorisation égal à Présent contenu vrai
+  définition cas.récidive égal à faux
+  assertion (cas.qualification = (AbsenceDeContravention))
+  assertion (cas.récidive_réprimée_selon_132_11_et_132_15 = (faux))
+
+#[test]
+déclaration champ d'application TestTravailR8256_1AveugleSansMentionLectureFaux:
+  cas champ d'application TravailR8256_1
+
+champ d'application TestTravailR8256_1AveugleSansMentionLectureFaux:
+  # Cas d'essai synthétique (Article R8256-1) : Seules les mentions du titre autorisent : la dimension non mentionnée établit la contravention.
+  définition cas.date_d_application égal à |2008-05-01|
+  définition cas.salarie_etranger égal à vrai
+  définition cas.engage_ou_conserve égal à vrai
+  définition cas.categorie_professionnelle égal à TitreConforme
+  définition cas.profession égal à TitreConforme
+  définition cas.zone_geographique égal à TitreSansMention
+  définition cas.appréciation_absence_de_mention_vaut_autorisation égal à Présent contenu faux
+  définition cas.récidive égal à faux
+  assertion (cas.qualification = (ContraventionCinquiemeClasse))
+  assertion (cas.récidive_réprimée_selon_132_11_et_132_15 = (faux))
+
+#[test]
+déclaration champ d'application TestTravailR8256_1AveugleTitreAbsentLectureAbsente:
+  cas champ d'application TravailR8256_1
+
+champ d'application TestTravailR8256_1AveugleTitreAbsentLectureAbsente:
+  # Cas d'essai synthétique (Article R8256-1) : Titre absent : toutes dimensions sans mention, lecture non choisie : à qualifier.
+  définition cas.date_d_application égal à |2008-05-01|
+  définition cas.salarie_etranger égal à vrai
+  définition cas.engage_ou_conserve égal à vrai
+  définition cas.categorie_professionnelle égal à TitreSansMention
+  définition cas.profession égal à TitreSansMention
+  définition cas.zone_geographique égal à TitreSansMention
+  définition cas.appréciation_absence_de_mention_vaut_autorisation égal à Absent
+  définition cas.récidive égal à faux
+  assertion (cas.qualification = (AQualifier))
+  assertion (cas.récidive_réprimée_selon_132_11_et_132_15 = (faux))
+
+#[test]
+déclaration champ d'application TestTravailR8256_1AveugleInconnuPrimeSurLectureFaux:
+  cas champ d'application TravailR8256_1
+
+champ d'application TestTravailR8256_1AveugleInconnuPrimeSurLectureFaux:
+  # Cas d'essai synthétique (Article R8256-1) : Une donnée inconnue passe avant l'application de la lecture : pas de contravention tant qu'elle n'est pas établie.
+  définition cas.date_d_application égal à |2008-05-01|
+  définition cas.salarie_etranger égal à vrai
+  définition cas.engage_ou_conserve égal à vrai
+  définition cas.categorie_professionnelle égal à TitreConforme
+  définition cas.profession égal à TitreInconnu
+  définition cas.zone_geographique égal à TitreSansMention
+  définition cas.appréciation_absence_de_mention_vaut_autorisation égal à Présent contenu faux
+  définition cas.récidive égal à faux
+  assertion (cas.qualification = (DonneeInconnue))
+  assertion (cas.récidive_réprimée_selon_132_11_et_132_15 = (faux))
+
+#[test]
+déclaration champ d'application TestTravailR8256_1AveugleDifferePrimeSurLectureAbsente:
+  cas champ d'application TravailR8256_1
+
+champ d'application TestTravailR8256_1AveugleDifferePrimeSurLectureAbsente:
+  # Cas d'essai synthétique (Article R8256-1) : Une dimension hors titre établit la contravention avant l'examen de la mention absente.
+  définition cas.date_d_application égal à |2008-05-01|
+  définition cas.salarie_etranger égal à vrai
+  définition cas.engage_ou_conserve égal à vrai
+  définition cas.categorie_professionnelle égal à TitreDifferent
+  définition cas.profession égal à TitreConforme
+  définition cas.zone_geographique égal à TitreSansMention
+  définition cas.appréciation_absence_de_mention_vaut_autorisation égal à Absent
+  définition cas.récidive égal à faux
+  assertion (cas.qualification = (ContraventionCinquiemeClasse))
+  assertion (cas.récidive_réprimée_selon_132_11_et_132_15 = (faux))
+
+#[test]
+déclaration champ d'application TestTravailR8256_1AveugleRecidiveRenvoi132:
+  cas champ d'application TravailR8256_1
+
+champ d'application TestTravailR8256_1AveugleRecidiveRenvoi132:
+  # Cas d'essai synthétique (Article R8256-1) : Contravention constatée et récidive déclarée : le renvoi au code pénal est vrai, sans calcul de peine.
+  définition cas.date_d_application égal à |2008-05-01|
+  définition cas.salarie_etranger égal à vrai
+  définition cas.engage_ou_conserve égal à vrai
+  définition cas.categorie_professionnelle égal à TitreConforme
+  définition cas.profession égal à TitreDifferent
+  définition cas.zone_geographique égal à TitreConforme
+  définition cas.appréciation_absence_de_mention_vaut_autorisation égal à Absent
+  définition cas.récidive égal à vrai
+  assertion (cas.qualification = (ContraventionCinquiemeClasse))
+  assertion (cas.récidive_réprimée_selon_132_11_et_132_15 = (vrai))
+
+```

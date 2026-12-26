@@ -1,0 +1,306 @@
+#### Article R7421-3|LEGIARTI000018521001
+
+Les inscriptions relatives à chaque travail sont portées sous un numéro d'ordre qui figure sur tous les exemplaires du bulletin ou carnet.
+
+Interface `BulletinCarnetNuméroDOrdreR7421_3@v1`. Version applicable à compter du 2008-05-01, sans date de fin connue.
+
+```catala
+déclaration énumération ÉtatInscriptionR7421_3:
+  -- InscriptionHorsChampR7421_3
+  -- InscriptionConformeR7421_3
+  -- InscriptionNonConformeR7421_3
+  -- InscriptionDonnéesInconnuesR7421_3
+
+déclaration champ d'application BulletinCarnetNuméroDOrdreR7421_3:
+  entrée date_d_application contenu date
+  entrée inscription_relative_à_un_travail contenu optionnel de booléen
+  entrée inscription_portée_sous_un_numéro_d_ordre contenu optionnel de booléen
+  entrée numéro_d_ordre_figurant_sur_tous_les_exemplaires contenu optionnel de booléen
+  résultat conformité_inscription_numéro_d_ordre contenu ÉtatInscriptionR7421_3
+  interne relatif_faux contenu booléen
+  interne relatif_inconnu contenu booléen
+  interne numero_absent_exemplaires contenu booléen
+  interne pas_de_numero contenu booléen
+  interne forme_inconnue contenu booléen
+
+champ d'application BulletinCarnetNuméroDOrdreR7421_3:
+  # Article R7421-3, LEGIARTI000018521001 : début de validité de la version.
+  assertion date_d_application >= |2008-05-01|
+
+  # Article R7421-3, A1 : Inscription non relative à un travail : hors champ.
+  définition relatif_faux égal à
+    (selon inscription_relative_à_un_travail sous forme
+    -- Présent contenu v : non v
+    -- Absent : faux)
+
+  # Article R7421-3, A1 : Relation au travail non reçue.
+  définition relatif_inconnu égal à
+    (selon inscription_relative_à_un_travail sous forme
+    -- Présent contenu v : faux
+    -- Absent : vrai)
+
+  # Article R7421-3, A1 : Numéro ne figurant pas sur tous les exemplaires : violation établie.
+  définition numero_absent_exemplaires égal à
+    (selon numéro_d_ordre_figurant_sur_tous_les_exemplaires sous forme
+    -- Présent contenu v : non v
+    -- Absent : faux)
+
+  # Article R7421-3, A1 : Inscription portée sous aucun numéro d'ordre : violation établie.
+  définition pas_de_numero égal à
+    (selon inscription_portée_sous_un_numéro_d_ordre sous forme
+    -- Présent contenu v : non v
+    -- Absent : faux)
+
+  # Article R7421-3, A1 : Une des deux exigences de forme non reçue.
+  définition forme_inconnue égal à
+    (selon inscription_portée_sous_un_numéro_d_ordre sous forme
+    -- Présent contenu v : faux
+    -- Absent : vrai) ou (selon numéro_d_ordre_figurant_sur_tous_les_exemplaires sous forme
+    -- Présent contenu v : faux
+    -- Absent : vrai)
+
+  # Article R7421-3, A1 : Hors champ prioritaire, puis inconnu sur la relation, puis défaut établi, puis donnée inconnue, sinon conforme.
+  définition conformité_inscription_numéro_d_ordre égal à
+    si relatif_faux alors InscriptionHorsChampR7421_3
+    sinon si relatif_inconnu alors InscriptionDonnéesInconnuesR7421_3
+    # Article R7421-3, A1 : Hors champ prioritaire, puis inconnu sur la relation, puis défaut établi, puis donnée inconnue, sinon conforme.
+    sinon si numero_absent_exemplaires ou pas_de_numero alors InscriptionNonConformeR7421_3
+    sinon si forme_inconnue alors InscriptionDonnéesInconnuesR7421_3
+    sinon InscriptionConformeR7421_3
+```
+
+```catala
+#[test]
+déclaration champ d'application TestBulletinCarnetNuméroDOrdreR7421_3Conforme:
+  cas champ d'application BulletinCarnetNuméroDOrdreR7421_3
+
+champ d'application TestBulletinCarnetNuméroDOrdreR7421_3Conforme:
+  # Cas d'essai synthétique (Article R7421-3) : Numéro porté et présent sur tous les exemplaires.
+  définition cas.date_d_application égal à |2008-05-01|
+  définition cas.inscription_relative_à_un_travail égal à Présent contenu vrai
+  définition cas.inscription_portée_sous_un_numéro_d_ordre égal à Présent contenu vrai
+  définition cas.numéro_d_ordre_figurant_sur_tous_les_exemplaires égal à Présent contenu vrai
+  assertion (cas.conformité_inscription_numéro_d_ordre = (InscriptionConformeR7421_3))
+
+#[test]
+déclaration champ d'application TestBulletinCarnetNuméroDOrdreR7421_3HorsChamp:
+  cas champ d'application BulletinCarnetNuméroDOrdreR7421_3
+
+champ d'application TestBulletinCarnetNuméroDOrdreR7421_3HorsChamp:
+  # Cas d'essai synthétique (Article R7421-3) : Inscription non relative à un travail, même forme parfaite.
+  définition cas.date_d_application égal à |2008-05-01|
+  définition cas.inscription_relative_à_un_travail égal à Présent contenu faux
+  définition cas.inscription_portée_sous_un_numéro_d_ordre égal à Présent contenu vrai
+  définition cas.numéro_d_ordre_figurant_sur_tous_les_exemplaires égal à Présent contenu vrai
+  assertion (cas.conformité_inscription_numéro_d_ordre = (InscriptionHorsChampR7421_3))
+
+#[test]
+déclaration champ d'application TestBulletinCarnetNuméroDOrdreR7421_3HorsChampPrioritaire:
+  cas champ d'application BulletinCarnetNuméroDOrdreR7421_3
+
+champ d'application TestBulletinCarnetNuméroDOrdreR7421_3HorsChampPrioritaire:
+  # Cas d'essai synthétique (Article R7421-3) : Hors champ même si les autres faits sont inconnus.
+  définition cas.date_d_application égal à |2008-05-01|
+  définition cas.inscription_relative_à_un_travail égal à Présent contenu faux
+  définition cas.inscription_portée_sous_un_numéro_d_ordre égal à Absent
+  définition cas.numéro_d_ordre_figurant_sur_tous_les_exemplaires égal à Absent
+  assertion (cas.conformité_inscription_numéro_d_ordre = (InscriptionHorsChampR7421_3))
+
+#[test]
+déclaration champ d'application TestBulletinCarnetNuméroDOrdreR7421_3RelationInconnue:
+  cas champ d'application BulletinCarnetNuméroDOrdreR7421_3
+
+champ d'application TestBulletinCarnetNuméroDOrdreR7421_3RelationInconnue:
+  # Cas d'essai synthétique (Article R7421-3) : Relation non reçue : inconnu, jamais hors champ.
+  définition cas.date_d_application égal à |2008-05-01|
+  définition cas.inscription_relative_à_un_travail égal à Absent
+  définition cas.inscription_portée_sous_un_numéro_d_ordre égal à Présent contenu vrai
+  définition cas.numéro_d_ordre_figurant_sur_tous_les_exemplaires égal à Présent contenu vrai
+  assertion (cas.conformité_inscription_numéro_d_ordre = (InscriptionDonnéesInconnuesR7421_3))
+
+#[test]
+déclaration champ d'application TestBulletinCarnetNuméroDOrdreR7421_3PasSurTousExemplaires:
+  cas champ d'application BulletinCarnetNuméroDOrdreR7421_3
+
+champ d'application TestBulletinCarnetNuméroDOrdreR7421_3PasSurTousExemplaires:
+  # Cas d'essai synthétique (Article R7421-3) : Numéro absent d'au moins un exemplaire : non conforme.
+  définition cas.date_d_application égal à |2008-05-01|
+  définition cas.inscription_relative_à_un_travail égal à Présent contenu vrai
+  définition cas.inscription_portée_sous_un_numéro_d_ordre égal à Présent contenu vrai
+  définition cas.numéro_d_ordre_figurant_sur_tous_les_exemplaires égal à Présent contenu faux
+  assertion (cas.conformité_inscription_numéro_d_ordre = (InscriptionNonConformeR7421_3))
+
+#[test]
+déclaration champ d'application TestBulletinCarnetNuméroDOrdreR7421_3AucunNuméro:
+  cas champ d'application BulletinCarnetNuméroDOrdreR7421_3
+
+champ d'application TestBulletinCarnetNuméroDOrdreR7421_3AucunNuméro:
+  # Cas d'essai synthétique (Article R7421-3) : Inscription sans numéro d'ordre : non conforme.
+  définition cas.date_d_application égal à |2008-05-01|
+  définition cas.inscription_relative_à_un_travail égal à Présent contenu vrai
+  définition cas.inscription_portée_sous_un_numéro_d_ordre égal à Présent contenu faux
+  définition cas.numéro_d_ordre_figurant_sur_tous_les_exemplaires égal à Présent contenu faux
+  assertion (cas.conformité_inscription_numéro_d_ordre = (InscriptionNonConformeR7421_3))
+
+#[test]
+déclaration champ d'application TestBulletinCarnetNuméroDOrdreR7421_3AucunNuméroMaisExemplairesVrais:
+  cas champ d'application BulletinCarnetNuméroDOrdreR7421_3
+
+champ d'application TestBulletinCarnetNuméroDOrdreR7421_3AucunNuméroMaisExemplairesVrais:
+  # Cas d'essai synthétique (Article R7421-3) : Faits incompatibles reçus : le défaut de numéro décide.
+  définition cas.date_d_application égal à |2008-05-01|
+  définition cas.inscription_relative_à_un_travail égal à Présent contenu vrai
+  définition cas.inscription_portée_sous_un_numéro_d_ordre égal à Présent contenu faux
+  définition cas.numéro_d_ordre_figurant_sur_tous_les_exemplaires égal à Présent contenu vrai
+  assertion (cas.conformité_inscription_numéro_d_ordre = (InscriptionNonConformeR7421_3))
+
+#[test]
+déclaration champ d'application TestBulletinCarnetNuméroDOrdreR7421_3DéfautÉtabliAutreInconnu:
+  cas champ d'application BulletinCarnetNuméroDOrdreR7421_3
+
+champ d'application TestBulletinCarnetNuméroDOrdreR7421_3DéfautÉtabliAutreInconnu:
+  # Cas d'essai synthétique (Article R7421-3) : Défaut établi sur les exemplaires, portage inconnu : non conforme, pas inconnu.
+  définition cas.date_d_application égal à |2008-05-01|
+  définition cas.inscription_relative_à_un_travail égal à Présent contenu vrai
+  définition cas.inscription_portée_sous_un_numéro_d_ordre égal à Absent
+  définition cas.numéro_d_ordre_figurant_sur_tous_les_exemplaires égal à Présent contenu faux
+  assertion (cas.conformité_inscription_numéro_d_ordre = (InscriptionNonConformeR7421_3))
+
+#[test]
+déclaration champ d'application TestBulletinCarnetNuméroDOrdreR7421_3PortageInconnu:
+  cas champ d'application BulletinCarnetNuméroDOrdreR7421_3
+
+champ d'application TestBulletinCarnetNuméroDOrdreR7421_3PortageInconnu:
+  # Cas d'essai synthétique (Article R7421-3) : Portage non reçu, exemplaires vrais : inconnu.
+  définition cas.date_d_application égal à |2008-05-01|
+  définition cas.inscription_relative_à_un_travail égal à Présent contenu vrai
+  définition cas.inscription_portée_sous_un_numéro_d_ordre égal à Absent
+  définition cas.numéro_d_ordre_figurant_sur_tous_les_exemplaires égal à Présent contenu vrai
+  assertion (cas.conformité_inscription_numéro_d_ordre = (InscriptionDonnéesInconnuesR7421_3))
+
+#[test]
+déclaration champ d'application TestBulletinCarnetNuméroDOrdreR7421_3ExemplairesInconnus:
+  cas champ d'application BulletinCarnetNuméroDOrdreR7421_3
+
+champ d'application TestBulletinCarnetNuméroDOrdreR7421_3ExemplairesInconnus:
+  # Cas d'essai synthétique (Article R7421-3) : Exemplaires non reçus, portage vrai : inconnu.
+  définition cas.date_d_application égal à |2008-05-01|
+  définition cas.inscription_relative_à_un_travail égal à Présent contenu vrai
+  définition cas.inscription_portée_sous_un_numéro_d_ordre égal à Présent contenu vrai
+  définition cas.numéro_d_ordre_figurant_sur_tous_les_exemplaires égal à Absent
+  assertion (cas.conformité_inscription_numéro_d_ordre = (InscriptionDonnéesInconnuesR7421_3))
+
+#[test]
+déclaration champ d'application TestBulletinCarnetNuméroDOrdreR7421_3ToutInconnuForme:
+  cas champ d'application BulletinCarnetNuméroDOrdreR7421_3
+
+champ d'application TestBulletinCarnetNuméroDOrdreR7421_3ToutInconnuForme:
+  # Cas d'essai synthétique (Article R7421-3) : Les deux exigences inconnues : inconnu.
+  définition cas.date_d_application égal à |2008-05-01|
+  définition cas.inscription_relative_à_un_travail égal à Présent contenu vrai
+  définition cas.inscription_portée_sous_un_numéro_d_ordre égal à Absent
+  définition cas.numéro_d_ordre_figurant_sur_tous_les_exemplaires égal à Absent
+  assertion (cas.conformité_inscription_numéro_d_ordre = (InscriptionDonnéesInconnuesR7421_3))
+
+```
+
+Les tests suivants viennent d'un second agent, qui n'avait que le texte et l'interface.
+
+```catala
+#[test]
+déclaration champ d'application TestBulletinCarnetNuméroDOrdreR7421_3AveugleConformeComplet:
+  cas champ d'application BulletinCarnetNuméroDOrdreR7421_3
+
+champ d'application TestBulletinCarnetNuméroDOrdreR7421_3AveugleConformeComplet:
+  # Cas d'essai synthétique (Article R7421-3) : Inscription relative à un travail, portée sous un numéro d'ordre figurant sur tous les exemplaires : conforme.
+  définition cas.date_d_application égal à |2008-05-01|
+  définition cas.inscription_relative_à_un_travail égal à Présent contenu vrai
+  définition cas.inscription_portée_sous_un_numéro_d_ordre égal à Présent contenu vrai
+  définition cas.numéro_d_ordre_figurant_sur_tous_les_exemplaires égal à Présent contenu vrai
+  assertion (cas.conformité_inscription_numéro_d_ordre = (InscriptionConformeR7421_3))
+
+#[test]
+déclaration champ d'application TestBulletinCarnetNuméroDOrdreR7421_3AveugleHorsChampSeul:
+  cas champ d'application BulletinCarnetNuméroDOrdreR7421_3
+
+champ d'application TestBulletinCarnetNuméroDOrdreR7421_3AveugleHorsChampSeul:
+  # Cas d'essai synthétique (Article R7421-3) : Inscription non relative à un travail : hors du champ de l'article, les autres faits n'entrent pas en compte.
+  définition cas.date_d_application égal à |2008-05-01|
+  définition cas.inscription_relative_à_un_travail égal à Présent contenu faux
+  définition cas.inscription_portée_sous_un_numéro_d_ordre égal à Absent
+  définition cas.numéro_d_ordre_figurant_sur_tous_les_exemplaires égal à Absent
+  assertion (cas.conformité_inscription_numéro_d_ordre = (InscriptionHorsChampR7421_3))
+
+#[test]
+déclaration champ d'application TestBulletinCarnetNuméroDOrdreR7421_3AveugleHorsChampPrimeSurDefaut:
+  cas champ d'application BulletinCarnetNuméroDOrdreR7421_3
+
+champ d'application TestBulletinCarnetNuméroDOrdreR7421_3AveugleHorsChampPrimeSurDefaut:
+  # Cas d'essai synthétique (Article R7421-3) : Inscription non relative à un travail avec les deux autres faits faux : hors champ l'emporte, aucune non-conformité.
+  définition cas.date_d_application égal à |2008-05-01|
+  définition cas.inscription_relative_à_un_travail égal à Présent contenu faux
+  définition cas.inscription_portée_sous_un_numéro_d_ordre égal à Présent contenu faux
+  définition cas.numéro_d_ordre_figurant_sur_tous_les_exemplaires égal à Présent contenu faux
+  assertion (cas.conformité_inscription_numéro_d_ordre = (InscriptionHorsChampR7421_3))
+
+#[test]
+déclaration champ d'application TestBulletinCarnetNuméroDOrdreR7421_3AveugleNumeroAbsentDUnExemplaire:
+  cas champ d'application BulletinCarnetNuméroDOrdreR7421_3
+
+champ d'application TestBulletinCarnetNuméroDOrdreR7421_3AveugleNumeroAbsentDUnExemplaire:
+  # Cas d'essai synthétique (Article R7421-3) : Relative au travail, portée sous un numéro, mais le numéro ne figure pas sur tous les exemplaires : non conforme (défaut établi).
+  définition cas.date_d_application égal à |2008-05-01|
+  définition cas.inscription_relative_à_un_travail égal à Présent contenu vrai
+  définition cas.inscription_portée_sous_un_numéro_d_ordre égal à Présent contenu vrai
+  définition cas.numéro_d_ordre_figurant_sur_tous_les_exemplaires égal à Présent contenu faux
+  assertion (cas.conformité_inscription_numéro_d_ordre = (InscriptionNonConformeR7421_3))
+
+#[test]
+déclaration champ d'application TestBulletinCarnetNuméroDOrdreR7421_3AveugleNonPorteeSousNumero:
+  cas champ d'application BulletinCarnetNuméroDOrdreR7421_3
+
+champ d'application TestBulletinCarnetNuméroDOrdreR7421_3AveugleNonPorteeSousNumero:
+  # Cas d'essai synthétique (Article R7421-3) : Relative au travail, aucun numéro d'ordre : non conforme, même si la condition sur les exemplaires est reçue vraie.
+  définition cas.date_d_application égal à |2008-05-01|
+  définition cas.inscription_relative_à_un_travail égal à Présent contenu vrai
+  définition cas.inscription_portée_sous_un_numéro_d_ordre égal à Présent contenu faux
+  définition cas.numéro_d_ordre_figurant_sur_tous_les_exemplaires égal à Présent contenu vrai
+  assertion (cas.conformité_inscription_numéro_d_ordre = (InscriptionNonConformeR7421_3))
+
+#[test]
+déclaration champ d'application TestBulletinCarnetNuméroDOrdreR7421_3AveugleDefautPrimeSurInconnu:
+  cas champ d'application BulletinCarnetNuméroDOrdreR7421_3
+
+champ d'application TestBulletinCarnetNuméroDOrdreR7421_3AveugleDefautPrimeSurInconnu:
+  # Cas d'essai synthétique (Article R7421-3) : Un défaut établi (numéro absent d'un exemplaire) l'emporte sur un fait non reçu (portée sous numéro inconnue).
+  définition cas.date_d_application égal à |2008-05-01|
+  définition cas.inscription_relative_à_un_travail égal à Présent contenu vrai
+  définition cas.inscription_portée_sous_un_numéro_d_ordre égal à Absent
+  définition cas.numéro_d_ordre_figurant_sur_tous_les_exemplaires égal à Présent contenu faux
+  assertion (cas.conformité_inscription_numéro_d_ordre = (InscriptionNonConformeR7421_3))
+
+#[test]
+déclaration champ d'application TestBulletinCarnetNuméroDOrdreR7421_3AveugleInconnuSansDefaut:
+  cas champ d'application BulletinCarnetNuméroDOrdreR7421_3
+
+champ d'application TestBulletinCarnetNuméroDOrdreR7421_3AveugleInconnuSansDefaut:
+  # Cas d'essai synthétique (Article R7421-3) : Pas de défaut reçu, mais un fait sur la portée sous numéro n'est pas reçu : données inconnues, pas conforme.
+  définition cas.date_d_application égal à |2008-05-01|
+  définition cas.inscription_relative_à_un_travail égal à Présent contenu vrai
+  définition cas.inscription_portée_sous_un_numéro_d_ordre égal à Absent
+  définition cas.numéro_d_ordre_figurant_sur_tous_les_exemplaires égal à Présent contenu vrai
+  assertion (cas.conformité_inscription_numéro_d_ordre = (InscriptionDonnéesInconnuesR7421_3))
+
+#[test]
+déclaration champ d'application TestBulletinCarnetNuméroDOrdreR7421_3AveugleRelativeInconnue:
+  cas champ d'application BulletinCarnetNuméroDOrdreR7421_3
+
+champ d'application TestBulletinCarnetNuméroDOrdreR7421_3AveugleRelativeInconnue:
+  # Cas d'essai synthétique (Article R7421-3) : Le fait de savoir si l'inscription concerne un travail n'est pas reçu : données inconnues, quels que soient les autres faits reçus.
+  définition cas.date_d_application égal à |2008-05-01|
+  définition cas.inscription_relative_à_un_travail égal à Absent
+  définition cas.inscription_portée_sous_un_numéro_d_ordre égal à Présent contenu vrai
+  définition cas.numéro_d_ordre_figurant_sur_tous_les_exemplaires égal à Présent contenu vrai
+  assertion (cas.conformité_inscription_numéro_d_ordre = (InscriptionDonnéesInconnuesR7421_3))
+
+```
