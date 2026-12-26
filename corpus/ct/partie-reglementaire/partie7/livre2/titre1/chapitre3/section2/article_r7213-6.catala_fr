@@ -1,0 +1,540 @@
+#### Article R7213-6|LEGIARTI000018521408
+
+L'employeur peut imposer à un concierge d'immeuble à usage d'habitation un congé annuel d'une durée supérieure à celle du congé légal auquel peut prétendre l'intéressé. Dans ce cas, l'employeur verse à l'intéressé, pendant toute la durée du repos supplémentaire, une indemnité qui ne peut être inférieure aux sommes qui seraient dues pour un même temps de congé légal. Ce temps de repos supplémentaire et l'indemnité correspondante ne peuvent être imputés sur les congés légaux à venir et sur les indemnités correspondantes.
+
+Interface `ConciergeImmeubleHabitationCongéR7213_6@v1`. Version applicable à compter du 2008-05-01, sans date de fin connue.
+
+```catala
+déclaration énumération ConciergeR7213_6Qualification:
+  -- R7213_6ConciergeDImmeubleÀUsageDHabitation
+  -- R7213_6AutrePersonne
+  -- R7213_6QualificationInconnue
+
+déclaration énumération ConciergeR7213_6CongéImposé:
+  -- R7213_6ImposéAvecDurée contenu durée
+  -- R7213_6AucunCongéImposé
+  -- R7213_6ImpositionInconnue
+
+déclaration énumération ConciergeR7213_6Issue:
+  -- R7213_6ImpositionExclue
+  -- R7213_6PasDeReposSupplémentaire
+  -- R7213_6IndemnitéConformeAuPlancher
+  -- R7213_6IndemnitéInférieureAuPlancher
+  -- R7213_6DonnéeInconnue
+
+déclaration énumération ConciergeR7213_6Imputation:
+  -- R7213_6ImputationInterdite
+  -- R7213_6ImputationSansObjet
+  -- R7213_6ImputationInconnue
+
+déclaration champ d'application ConciergeImmeubleHabitationCongéR7213_6:
+  entrée date_d_application contenu date
+  entrée qualification_de_l'intéressé contenu ConciergeR7213_6Qualification
+  entrée congé_annuel_imposé contenu ConciergeR7213_6CongéImposé
+  entrée durée_du_congé_légal_auquel_l'intéressé_peut_prétendre contenu optionnel de durée
+  entrée sommes_dues_pour_un_même_temps_de_congé_légal contenu optionnel de argent
+  entrée indemnité_versée_pendant_le_repos_supplémentaire contenu optionnel de argent
+  résultat durée_du_repos_supplémentaire contenu optionnel de durée
+  résultat indemnité_minimale_requise contenu optionnel de argent
+  résultat issue_au_regard_de_l'article contenu ConciergeR7213_6Issue
+  résultat imputation_sur_les_congés_légaux_à_venir contenu ConciergeR7213_6Imputation
+  interne écart_des_durées contenu optionnel de durée
+  interne écart_positif contenu booléen
+  interne écart_nul contenu booléen
+  interne repos_supplémentaire_établi contenu booléen
+  interne pas_de_repos_supplémentaire contenu booléen
+
+champ d'application ConciergeImmeubleHabitationCongéR7213_6:
+  # Article R7213-6, LEGIARTI000018521408 : début de validité de la version.
+  assertion date_d_application >= |2008-05-01|
+
+  # Article R7213-6, A1 : Écart entre congé imposé et congé légal quand les deux durées sont connues : différence si imposé supérieur, durée nulle sinon ; absent si imposition absente, inconnue ou durée légale inconnue.
+  définition écart_des_durées égal à
+    selon congé_annuel_imposé sous forme
+    -- R7213_6ImposéAvecDurée contenu imposée : (selon durée_du_congé_légal_auquel_l'intéressé_peut_prétendre sous forme
+      # Article R7213-6, A1 : Écart entre congé imposé et congé légal quand les deux durées sont connues : différence si imposé supérieur, durée nulle sinon ; absent si imposition absente, inconnue ou durée légale inconnue.
+      -- Présent contenu légale : (si imposée > légale alors Présent contenu (imposée - légale) sinon Présent contenu 0 jour)
+      -- Absent : Absent)
+    -- n'importe quel : Absent
+
+  # Article R7213-6, A1 : Écart strictement positif établi.
+  définition écart_positif égal à
+    selon écart_des_durées sous forme
+    -- Présent contenu écart : écart > 0 jour
+    -- Absent : faux
+
+  # Article R7213-6, A1 : Écart nul établi, congé imposé n'excédant pas le légal.
+  définition écart_nul égal à
+    selon écart_des_durées sous forme
+    -- Présent contenu écart : écart = 0 jour
+    -- Absent : faux
+
+  # Article R7213-6, A1, A2 : Repos supplémentaire établi : concierge d'immeuble à usage d'habitation, écart positif, version applicable depuis le 2008-05-01.
+  définition repos_supplémentaire_établi égal à
+    date_d_application >= |2008-05-01| et qualification_de_l'intéressé = R7213_6ConciergeDImmeubleÀUsageDHabitation et écart_positif
+
+  # Article R7213-6, A1 : Pas de repos supplémentaire : aucun congé imposé ou écart nul établi.
+  définition pas_de_repos_supplémentaire égal à
+    congé_annuel_imposé = R7213_6AucunCongéImposé ou écart_nul
+
+  # Article R7213-6, A1 : Durée du repos supplémentaire : écart quand repos établi ou écart nul, absent pour autre personne, avant la version, ou quand le dépassement n'est pas établi.
+  définition durée_du_repos_supplémentaire égal à
+    si date_d_application < |2008-05-01| ou qualification_de_l'intéressé = R7213_6AutrePersonne alors Absent
+    sinon si repos_supplémentaire_établi ou écart_nul alors écart_des_durées
+    sinon Absent
+
+  # Article R7213-6, A2 : Plancher : sommes dues pour un même temps de congé légal quand le repos supplémentaire est établi, absent sinon.
+  définition indemnité_minimale_requise égal à
+    si repos_supplémentaire_établi alors sommes_dues_pour_un_même_temps_de_congé_légal sinon Absent
+
+  # Article R7213-6, A1, A2 : Issue : autre personne exclue ; pas de repos supplémentaire si aucun congé ou pas de dépassement ; repos établi, conformité selon plancher et versement connus ; sinon donnée inconnue.
+  définition issue_au_regard_de_l'article égal à
+    si date_d_application < |2008-05-01| alors R7213_6DonnéeInconnue
+    sinon si qualification_de_l'intéressé = R7213_6AutrePersonne alors R7213_6ImpositionExclue
+    # Article R7213-6, A1, A2 : Issue : autre personne exclue ; pas de repos supplémentaire si aucun congé ou pas de dépassement ; repos établi, conformité selon plancher et versement connus ; sinon donnée inconnue.
+    sinon si pas_de_repos_supplémentaire alors R7213_6PasDeReposSupplémentaire
+    sinon si repos_supplémentaire_établi alors (selon sommes_dues_pour_un_même_temps_de_congé_légal sous forme
+      -- Présent contenu plancher : (selon indemnité_versée_pendant_le_repos_supplémentaire sous forme
+        # Article R7213-6, A1, A2 : Issue : autre personne exclue ; pas de repos supplémentaire si aucun congé ou pas de dépassement ; repos établi, conformité selon plancher et versement connus ; sinon donnée inconnue.
+        -- Présent contenu versée : (si versée >= plancher alors R7213_6IndemnitéConformeAuPlancher sinon R7213_6IndemnitéInférieureAuPlancher)
+        -- Absent : R7213_6DonnéeInconnue)
+      -- Absent : R7213_6DonnéeInconnue)
+    # Article R7213-6, A1, A2 : Issue : autre personne exclue ; pas de repos supplémentaire si aucun congé ou pas de dépassement ; repos établi, conformité selon plancher et versement connus ; sinon donnée inconnue.
+    sinon R7213_6DonnéeInconnue
+
+  # Article R7213-6, A3 : Imputation sur les congés légaux à venir interdite si repos supplémentaire établi, sans objet si autre personne ou pas de repos, inconnue sinon.
+  définition imputation_sur_les_congés_légaux_à_venir égal à
+    si date_d_application < |2008-05-01| alors R7213_6ImputationInconnue
+    sinon si qualification_de_l'intéressé = R7213_6AutrePersonne ou pas_de_repos_supplémentaire alors R7213_6ImputationSansObjet
+    # Article R7213-6, A3 : Imputation sur les congés légaux à venir interdite si repos supplémentaire établi, sans objet si autre personne ou pas de repos, inconnue sinon.
+    sinon si repos_supplémentaire_établi alors R7213_6ImputationInterdite
+    sinon R7213_6ImputationInconnue
+```
+
+```catala
+#[test]
+déclaration champ d'application TestConciergeImmeubleHabitationCongéR7213_6ReposSupplémentaireIndemnitéAuPlancher:
+  cas champ d'application ConciergeImmeubleHabitationCongéR7213_6
+
+champ d'application TestConciergeImmeubleHabitationCongéR7213_6ReposSupplémentaireIndemnitéAuPlancher:
+  # Cas d'essai synthétique (Article R7213-6) : Concierge, congé imposé 35 jours contre légal 30 : repos supplémentaire 5 jours, plancher 500 € atteint exactement, imputation interdite.
+  définition cas.date_d_application égal à |2008-05-01|
+  définition cas.qualification_de_l'intéressé égal à R7213_6ConciergeDImmeubleÀUsageDHabitation
+  définition cas.congé_annuel_imposé égal à R7213_6ImposéAvecDurée contenu 35 jour
+  définition cas.durée_du_congé_légal_auquel_l'intéressé_peut_prétendre égal à Présent contenu 30 jour
+  définition cas.sommes_dues_pour_un_même_temps_de_congé_légal égal à Présent contenu 500 €
+  définition cas.indemnité_versée_pendant_le_repos_supplémentaire égal à Présent contenu 500 €
+  assertion (cas.indemnité_minimale_requise = (Présent contenu 500 €))
+  assertion (cas.issue_au_regard_de_l'article = (R7213_6IndemnitéConformeAuPlancher))
+  assertion (cas.durée_du_repos_supplémentaire = (Présent contenu 5 jour))
+  assertion (cas.imputation_sur_les_congés_légaux_à_venir = (R7213_6ImputationInterdite))
+
+#[test]
+déclaration champ d'application TestConciergeImmeubleHabitationCongéR7213_6IndemnitéAuDessusDuPlancher:
+  cas champ d'application ConciergeImmeubleHabitationCongéR7213_6
+
+champ d'application TestConciergeImmeubleHabitationCongéR7213_6IndemnitéAuDessusDuPlancher:
+  # Cas d'essai synthétique (Article R7213-6) : Indemnité versée 600 € supérieure au plancher de 500 € : conforme, le texte fixe un minimum pas un montant exact.
+  définition cas.date_d_application égal à |2008-05-01|
+  définition cas.qualification_de_l'intéressé égal à R7213_6ConciergeDImmeubleÀUsageDHabitation
+  définition cas.congé_annuel_imposé égal à R7213_6ImposéAvecDurée contenu 35 jour
+  définition cas.durée_du_congé_légal_auquel_l'intéressé_peut_prétendre égal à Présent contenu 30 jour
+  définition cas.sommes_dues_pour_un_même_temps_de_congé_légal égal à Présent contenu 500 €
+  définition cas.indemnité_versée_pendant_le_repos_supplémentaire égal à Présent contenu 600 €
+  assertion (cas.indemnité_minimale_requise = (Présent contenu 500 €))
+  assertion (cas.issue_au_regard_de_l'article = (R7213_6IndemnitéConformeAuPlancher))
+  assertion (cas.durée_du_repos_supplémentaire = (Présent contenu 5 jour))
+  assertion (cas.imputation_sur_les_congés_légaux_à_venir = (R7213_6ImputationInterdite))
+
+#[test]
+déclaration champ d'application TestConciergeImmeubleHabitationCongéR7213_6IndemnitéSousLePlancher:
+  cas champ d'application ConciergeImmeubleHabitationCongéR7213_6
+
+champ d'application TestConciergeImmeubleHabitationCongéR7213_6IndemnitéSousLePlancher:
+  # Cas d'essai synthétique (Article R7213-6) : Indemnité versée 499 € inférieure aux 500 € dus pour même temps : inférieure au plancher, imputation toujours interdite.
+  définition cas.date_d_application égal à |2008-05-01|
+  définition cas.qualification_de_l'intéressé égal à R7213_6ConciergeDImmeubleÀUsageDHabitation
+  définition cas.congé_annuel_imposé égal à R7213_6ImposéAvecDurée contenu 35 jour
+  définition cas.durée_du_congé_légal_auquel_l'intéressé_peut_prétendre égal à Présent contenu 30 jour
+  définition cas.sommes_dues_pour_un_même_temps_de_congé_légal égal à Présent contenu 500 €
+  définition cas.indemnité_versée_pendant_le_repos_supplémentaire égal à Présent contenu 499 €
+  assertion (cas.indemnité_minimale_requise = (Présent contenu 500 €))
+  assertion (cas.issue_au_regard_de_l'article = (R7213_6IndemnitéInférieureAuPlancher))
+  assertion (cas.durée_du_repos_supplémentaire = (Présent contenu 5 jour))
+  assertion (cas.imputation_sur_les_congés_légaux_à_venir = (R7213_6ImputationInterdite))
+
+#[test]
+déclaration champ d'application TestConciergeImmeubleHabitationCongéR7213_6SommesDuesInconnues:
+  cas champ d'application ConciergeImmeubleHabitationCongéR7213_6
+
+champ d'application TestConciergeImmeubleHabitationCongéR7213_6SommesDuesInconnues:
+  # Cas d'essai synthétique (Article R7213-6) : Repos supplémentaire établi mais sommes dues inconnues : durée 5 jours et imputation interdite fermes, plancher absent et issue inconnue.
+  définition cas.date_d_application égal à |2008-05-01|
+  définition cas.qualification_de_l'intéressé égal à R7213_6ConciergeDImmeubleÀUsageDHabitation
+  définition cas.congé_annuel_imposé égal à R7213_6ImposéAvecDurée contenu 35 jour
+  définition cas.durée_du_congé_légal_auquel_l'intéressé_peut_prétendre égal à Présent contenu 30 jour
+  définition cas.sommes_dues_pour_un_même_temps_de_congé_légal égal à Absent
+  définition cas.indemnité_versée_pendant_le_repos_supplémentaire égal à Présent contenu 500 €
+  assertion (cas.indemnité_minimale_requise = (Absent))
+  assertion (cas.issue_au_regard_de_l'article = (R7213_6DonnéeInconnue))
+  assertion (cas.durée_du_repos_supplémentaire = (Présent contenu 5 jour))
+  assertion (cas.imputation_sur_les_congés_légaux_à_venir = (R7213_6ImputationInterdite))
+
+#[test]
+déclaration champ d'application TestConciergeImmeubleHabitationCongéR7213_6IndemnitéVerséeInconnue:
+  cas champ d'application ConciergeImmeubleHabitationCongéR7213_6
+
+champ d'application TestConciergeImmeubleHabitationCongéR7213_6IndemnitéVerséeInconnue:
+  # Cas d'essai synthétique (Article R7213-6) : Plancher connu 500 € mais versement inconnu : conformité inconnue, durée et interdiction d'imputer fermes.
+  définition cas.date_d_application égal à |2008-05-01|
+  définition cas.qualification_de_l'intéressé égal à R7213_6ConciergeDImmeubleÀUsageDHabitation
+  définition cas.congé_annuel_imposé égal à R7213_6ImposéAvecDurée contenu 35 jour
+  définition cas.durée_du_congé_légal_auquel_l'intéressé_peut_prétendre égal à Présent contenu 30 jour
+  définition cas.sommes_dues_pour_un_même_temps_de_congé_légal égal à Présent contenu 500 €
+  définition cas.indemnité_versée_pendant_le_repos_supplémentaire égal à Absent
+  assertion (cas.indemnité_minimale_requise = (Présent contenu 500 €))
+  assertion (cas.issue_au_regard_de_l'article = (R7213_6DonnéeInconnue))
+  assertion (cas.durée_du_repos_supplémentaire = (Présent contenu 5 jour))
+  assertion (cas.imputation_sur_les_congés_légaux_à_venir = (R7213_6ImputationInterdite))
+
+#[test]
+déclaration champ d'application TestConciergeImmeubleHabitationCongéR7213_6CongéImposéÉgalAuLégal:
+  cas champ d'application ConciergeImmeubleHabitationCongéR7213_6
+
+champ d'application TestConciergeImmeubleHabitationCongéR7213_6CongéImposéÉgalAuLégal:
+  # Cas d'essai synthétique (Article R7213-6) : Congé imposé 30 jours égal au légal : pas de repos supplémentaire, durée nulle, plancher absent, imputation sans objet.
+  définition cas.date_d_application égal à |2008-05-01|
+  définition cas.qualification_de_l'intéressé égal à R7213_6ConciergeDImmeubleÀUsageDHabitation
+  définition cas.congé_annuel_imposé égal à R7213_6ImposéAvecDurée contenu 30 jour
+  définition cas.durée_du_congé_légal_auquel_l'intéressé_peut_prétendre égal à Présent contenu 30 jour
+  définition cas.sommes_dues_pour_un_même_temps_de_congé_légal égal à Présent contenu 500 €
+  définition cas.indemnité_versée_pendant_le_repos_supplémentaire égal à Présent contenu 500 €
+  assertion (cas.indemnité_minimale_requise = (Absent))
+  assertion (cas.issue_au_regard_de_l'article = (R7213_6PasDeReposSupplémentaire))
+  assertion (cas.durée_du_repos_supplémentaire = (Présent contenu 0 jour))
+  assertion (cas.imputation_sur_les_congés_légaux_à_venir = (R7213_6ImputationSansObjet))
+
+#[test]
+déclaration champ d'application TestConciergeImmeubleHabitationCongéR7213_6CongéImposéInférieurAuLégal:
+  cas champ d'application ConciergeImmeubleHabitationCongéR7213_6
+
+champ d'application TestConciergeImmeubleHabitationCongéR7213_6CongéImposéInférieurAuLégal:
+  # Cas d'essai synthétique (Article R7213-6) : Congé imposé 20 jours inférieur au légal 30 : aucun dépassement, pas de repos supplémentaire.
+  définition cas.date_d_application égal à |2008-05-01|
+  définition cas.qualification_de_l'intéressé égal à R7213_6ConciergeDImmeubleÀUsageDHabitation
+  définition cas.congé_annuel_imposé égal à R7213_6ImposéAvecDurée contenu 20 jour
+  définition cas.durée_du_congé_légal_auquel_l'intéressé_peut_prétendre égal à Présent contenu 30 jour
+  définition cas.sommes_dues_pour_un_même_temps_de_congé_légal égal à Présent contenu 500 €
+  définition cas.indemnité_versée_pendant_le_repos_supplémentaire égal à Présent contenu 500 €
+  assertion (cas.indemnité_minimale_requise = (Absent))
+  assertion (cas.issue_au_regard_de_l'article = (R7213_6PasDeReposSupplémentaire))
+  assertion (cas.durée_du_repos_supplémentaire = (Présent contenu 0 jour))
+  assertion (cas.imputation_sur_les_congés_légaux_à_venir = (R7213_6ImputationSansObjet))
+
+#[test]
+déclaration champ d'application TestConciergeImmeubleHabitationCongéR7213_6AucunCongéImposé:
+  cas champ d'application ConciergeImmeubleHabitationCongéR7213_6
+
+champ d'application TestConciergeImmeubleHabitationCongéR7213_6AucunCongéImposé:
+  # Cas d'essai synthétique (Article R7213-6) : Aucun congé imposé : pas de repos supplémentaire, durées et plancher absents, imputation sans objet.
+  définition cas.date_d_application égal à |2008-05-01|
+  définition cas.qualification_de_l'intéressé égal à R7213_6ConciergeDImmeubleÀUsageDHabitation
+  définition cas.congé_annuel_imposé égal à R7213_6AucunCongéImposé
+  définition cas.durée_du_congé_légal_auquel_l'intéressé_peut_prétendre égal à Présent contenu 30 jour
+  définition cas.sommes_dues_pour_un_même_temps_de_congé_légal égal à Présent contenu 500 €
+  définition cas.indemnité_versée_pendant_le_repos_supplémentaire égal à Présent contenu 500 €
+  assertion (cas.indemnité_minimale_requise = (Absent))
+  assertion (cas.issue_au_regard_de_l'article = (R7213_6PasDeReposSupplémentaire))
+  assertion (cas.durée_du_repos_supplémentaire = (Absent))
+  assertion (cas.imputation_sur_les_congés_légaux_à_venir = (R7213_6ImputationSansObjet))
+
+#[test]
+déclaration champ d'application TestConciergeImmeubleHabitationCongéR7213_6AutrePersonneDépassement:
+  cas champ d'application ConciergeImmeubleHabitationCongéR7213_6
+
+champ d'application TestConciergeImmeubleHabitationCongéR7213_6AutrePersonneDépassement:
+  # Cas d'essai synthétique (Article R7213-6) : Autre personne que concierge d'immeuble à usage d'habitation : imposition exclue par cet article malgré un dépassement allégué, exclusion décide.
+  définition cas.date_d_application égal à |2008-05-01|
+  définition cas.qualification_de_l'intéressé égal à R7213_6AutrePersonne
+  définition cas.congé_annuel_imposé égal à R7213_6ImposéAvecDurée contenu 35 jour
+  définition cas.durée_du_congé_légal_auquel_l'intéressé_peut_prétendre égal à Présent contenu 30 jour
+  définition cas.sommes_dues_pour_un_même_temps_de_congé_légal égal à Présent contenu 500 €
+  définition cas.indemnité_versée_pendant_le_repos_supplémentaire égal à Présent contenu 500 €
+  assertion (cas.indemnité_minimale_requise = (Absent))
+  assertion (cas.issue_au_regard_de_l'article = (R7213_6ImpositionExclue))
+  assertion (cas.durée_du_repos_supplémentaire = (Absent))
+  assertion (cas.imputation_sur_les_congés_légaux_à_venir = (R7213_6ImputationSansObjet))
+
+#[test]
+déclaration champ d'application TestConciergeImmeubleHabitationCongéR7213_6QualificationInconnueDépassement:
+  cas champ d'application ConciergeImmeubleHabitationCongéR7213_6
+
+champ d'application TestConciergeImmeubleHabitationCongéR7213_6QualificationInconnueDépassement:
+  # Cas d'essai synthétique (Article R7213-6) : Qualification inconnue avec dépassement possible : donnée inconnue partout, on ne peut établir le repos supplémentaire.
+  définition cas.date_d_application égal à |2008-05-01|
+  définition cas.qualification_de_l'intéressé égal à R7213_6QualificationInconnue
+  définition cas.congé_annuel_imposé égal à R7213_6ImposéAvecDurée contenu 35 jour
+  définition cas.durée_du_congé_légal_auquel_l'intéressé_peut_prétendre égal à Présent contenu 30 jour
+  définition cas.sommes_dues_pour_un_même_temps_de_congé_légal égal à Présent contenu 500 €
+  définition cas.indemnité_versée_pendant_le_repos_supplémentaire égal à Présent contenu 500 €
+  assertion (cas.indemnité_minimale_requise = (Absent))
+  assertion (cas.issue_au_regard_de_l'article = (R7213_6DonnéeInconnue))
+  assertion (cas.durée_du_repos_supplémentaire = (Absent))
+  assertion (cas.imputation_sur_les_congés_légaux_à_venir = (R7213_6ImputationInconnue))
+
+#[test]
+déclaration champ d'application TestConciergeImmeubleHabitationCongéR7213_6QualificationInconnueSansDépassement:
+  cas champ d'application ConciergeImmeubleHabitationCongéR7213_6
+
+champ d'application TestConciergeImmeubleHabitationCongéR7213_6QualificationInconnueSansDépassement:
+  # Cas d'essai synthétique (Article R7213-6) : Qualification inconnue mais congé imposé 30 jours égal au légal : aucun dépassement sous aucune qualification, pas de repos supplémentaire ferme.
+  définition cas.date_d_application égal à |2008-05-01|
+  définition cas.qualification_de_l'intéressé égal à R7213_6QualificationInconnue
+  définition cas.congé_annuel_imposé égal à R7213_6ImposéAvecDurée contenu 30 jour
+  définition cas.durée_du_congé_légal_auquel_l'intéressé_peut_prétendre égal à Présent contenu 30 jour
+  définition cas.sommes_dues_pour_un_même_temps_de_congé_légal égal à Présent contenu 500 €
+  définition cas.indemnité_versée_pendant_le_repos_supplémentaire égal à Présent contenu 500 €
+  assertion (cas.indemnité_minimale_requise = (Absent))
+  assertion (cas.issue_au_regard_de_l'article = (R7213_6PasDeReposSupplémentaire))
+  assertion (cas.durée_du_repos_supplémentaire = (Présent contenu 0 jour))
+  assertion (cas.imputation_sur_les_congés_légaux_à_venir = (R7213_6ImputationSansObjet))
+
+#[test]
+déclaration champ d'application TestConciergeImmeubleHabitationCongéR7213_6ImpositionInconnue:
+  cas champ d'application ConciergeImmeubleHabitationCongéR7213_6
+
+champ d'application TestConciergeImmeubleHabitationCongéR7213_6ImpositionInconnue:
+  # Cas d'essai synthétique (Article R7213-6) : Imposition du congé inconnue chez un concierge : donnée inconnue, inconnu ne vaut pas aucun congé.
+  définition cas.date_d_application égal à |2008-05-01|
+  définition cas.qualification_de_l'intéressé égal à R7213_6ConciergeDImmeubleÀUsageDHabitation
+  définition cas.congé_annuel_imposé égal à R7213_6ImpositionInconnue
+  définition cas.durée_du_congé_légal_auquel_l'intéressé_peut_prétendre égal à Présent contenu 30 jour
+  définition cas.sommes_dues_pour_un_même_temps_de_congé_légal égal à Présent contenu 500 €
+  définition cas.indemnité_versée_pendant_le_repos_supplémentaire égal à Présent contenu 500 €
+  assertion (cas.indemnité_minimale_requise = (Absent))
+  assertion (cas.issue_au_regard_de_l'article = (R7213_6DonnéeInconnue))
+  assertion (cas.durée_du_repos_supplémentaire = (Absent))
+  assertion (cas.imputation_sur_les_congés_légaux_à_venir = (R7213_6ImputationInconnue))
+
+#[test]
+déclaration champ d'application TestConciergeImmeubleHabitationCongéR7213_6DuréeLégaleInconnue:
+  cas champ d'application ConciergeImmeubleHabitationCongéR7213_6
+
+champ d'application TestConciergeImmeubleHabitationCongéR7213_6DuréeLégaleInconnue:
+  # Cas d'essai synthétique (Article R7213-6) : Durée du congé légal inconnue : dépassement non établissable, donnée inconnue.
+  définition cas.date_d_application égal à |2008-05-01|
+  définition cas.qualification_de_l'intéressé égal à R7213_6ConciergeDImmeubleÀUsageDHabitation
+  définition cas.congé_annuel_imposé égal à R7213_6ImposéAvecDurée contenu 35 jour
+  définition cas.durée_du_congé_légal_auquel_l'intéressé_peut_prétendre égal à Absent
+  définition cas.sommes_dues_pour_un_même_temps_de_congé_légal égal à Présent contenu 500 €
+  définition cas.indemnité_versée_pendant_le_repos_supplémentaire égal à Présent contenu 500 €
+  assertion (cas.indemnité_minimale_requise = (Absent))
+  assertion (cas.issue_au_regard_de_l'article = (R7213_6DonnéeInconnue))
+  assertion (cas.durée_du_repos_supplémentaire = (Absent))
+  assertion (cas.imputation_sur_les_congés_légaux_à_venir = (R7213_6ImputationInconnue))
+
+```
+
+Les tests suivants viennent d'un second agent, qui n'avait que le texte et l'interface.
+
+```catala
+#[test]
+déclaration champ d'application TestConciergeImmeubleHabitationCongéR7213_6AveugleImpositionSupérieureIndemnitéAuPlancher:
+  cas champ d'application ConciergeImmeubleHabitationCongéR7213_6
+
+champ d'application TestConciergeImmeubleHabitationCongéR7213_6AveugleImpositionSupérieureIndemnitéAuPlancher:
+  # Cas d'essai synthétique (Article R7213-6) : Concierge, congé imposé de 30 jours pour un congé légal de 24 jours : repos supplémentaire de 6 jours. Indemnité de 600 € égale aux sommes dues (600 €) : conforme au plancher. Imputation interdite.
+  définition cas.date_d_application égal à |2008-05-01|
+  définition cas.qualification_de_l'intéressé égal à R7213_6ConciergeDImmeubleÀUsageDHabitation
+  définition cas.congé_annuel_imposé égal à R7213_6ImposéAvecDurée contenu 30 jour
+  définition cas.durée_du_congé_légal_auquel_l'intéressé_peut_prétendre égal à Présent contenu 24 jour
+  définition cas.sommes_dues_pour_un_même_temps_de_congé_légal égal à Présent contenu 600 €
+  définition cas.indemnité_versée_pendant_le_repos_supplémentaire égal à Présent contenu 600 €
+  assertion (cas.durée_du_repos_supplémentaire = (Présent contenu 6 jour))
+  assertion (cas.indemnité_minimale_requise = (Présent contenu 600 €))
+  assertion (cas.issue_au_regard_de_l'article = (R7213_6IndemnitéConformeAuPlancher))
+  assertion (cas.imputation_sur_les_congés_légaux_à_venir = (R7213_6ImputationInterdite))
+
+#[test]
+déclaration champ d'application TestConciergeImmeubleHabitationCongéR7213_6AveugleIndemnitéSousLePlancher:
+  cas champ d'application ConciergeImmeubleHabitationCongéR7213_6
+
+champ d'application TestConciergeImmeubleHabitationCongéR7213_6AveugleIndemnitéSousLePlancher:
+  # Cas d'essai synthétique (Article R7213-6) : Mêmes données, indemnité de 500 € inférieure aux 600 € dus : ne respecte pas le plancher.
+  définition cas.date_d_application égal à |2008-05-01|
+  définition cas.qualification_de_l'intéressé égal à R7213_6ConciergeDImmeubleÀUsageDHabitation
+  définition cas.congé_annuel_imposé égal à R7213_6ImposéAvecDurée contenu 30 jour
+  définition cas.durée_du_congé_légal_auquel_l'intéressé_peut_prétendre égal à Présent contenu 24 jour
+  définition cas.sommes_dues_pour_un_même_temps_de_congé_légal égal à Présent contenu 600 €
+  définition cas.indemnité_versée_pendant_le_repos_supplémentaire égal à Présent contenu 500 €
+  assertion (cas.durée_du_repos_supplémentaire = (Présent contenu 6 jour))
+  assertion (cas.indemnité_minimale_requise = (Présent contenu 600 €))
+  assertion (cas.issue_au_regard_de_l'article = (R7213_6IndemnitéInférieureAuPlancher))
+  assertion (cas.imputation_sur_les_congés_légaux_à_venir = (R7213_6ImputationInterdite))
+
+#[test]
+déclaration champ d'application TestConciergeImmeubleHabitationCongéR7213_6AveugleIndemnitéJusteSousLePlancher:
+  cas champ d'application ConciergeImmeubleHabitationCongéR7213_6
+
+champ d'application TestConciergeImmeubleHabitationCongéR7213_6AveugleIndemnitéJusteSousLePlancher:
+  # Cas d'essai synthétique (Article R7213-6) : Borne juste en dessous : 599,99 € versés pour 600 € dus, donc inférieur au plancher.
+  définition cas.date_d_application égal à |2008-05-01|
+  définition cas.qualification_de_l'intéressé égal à R7213_6ConciergeDImmeubleÀUsageDHabitation
+  définition cas.congé_annuel_imposé égal à R7213_6ImposéAvecDurée contenu 30 jour
+  définition cas.durée_du_congé_légal_auquel_l'intéressé_peut_prétendre égal à Présent contenu 24 jour
+  définition cas.sommes_dues_pour_un_même_temps_de_congé_légal égal à Présent contenu 600 €
+  définition cas.indemnité_versée_pendant_le_repos_supplémentaire égal à Présent contenu 599,99 €
+  assertion (cas.issue_au_regard_de_l'article = (R7213_6IndemnitéInférieureAuPlancher))
+
+#[test]
+déclaration champ d'application TestConciergeImmeubleHabitationCongéR7213_6AveugleCongéÉgalAuLégalPasDeRepos:
+  cas champ d'application ConciergeImmeubleHabitationCongéR7213_6
+
+champ d'application TestConciergeImmeubleHabitationCongéR7213_6AveugleCongéÉgalAuLégalPasDeRepos:
+  # Cas d'essai synthétique (Article R7213-6) : Borne d'égalité : 24 jours imposés pour 24 jours légaux, aucun repos supplémentaire, durée nulle, imputation sans objet.
+  définition cas.date_d_application égal à |2008-05-01|
+  définition cas.qualification_de_l'intéressé égal à R7213_6ConciergeDImmeubleÀUsageDHabitation
+  définition cas.congé_annuel_imposé égal à R7213_6ImposéAvecDurée contenu 24 jour
+  définition cas.durée_du_congé_légal_auquel_l'intéressé_peut_prétendre égal à Présent contenu 24 jour
+  définition cas.sommes_dues_pour_un_même_temps_de_congé_légal égal à Absent
+  définition cas.indemnité_versée_pendant_le_repos_supplémentaire égal à Absent
+  assertion (cas.durée_du_repos_supplémentaire = (Présent contenu 0 jour))
+  assertion (cas.indemnité_minimale_requise = (Absent))
+  assertion (cas.issue_au_regard_de_l'article = (R7213_6PasDeReposSupplémentaire))
+  assertion (cas.imputation_sur_les_congés_légaux_à_venir = (R7213_6ImputationSansObjet))
+
+#[test]
+déclaration champ d'application TestConciergeImmeubleHabitationCongéR7213_6AveugleCongéInférieurAuLégal:
+  cas champ d'application ConciergeImmeubleHabitationCongéR7213_6
+
+champ d'application TestConciergeImmeubleHabitationCongéR7213_6AveugleCongéInférieurAuLégal:
+  # Cas d'essai synthétique (Article R7213-6) : 20 jours imposés pour 24 jours légaux : aucun dépassement, pas de repos supplémentaire.
+  définition cas.date_d_application égal à |2008-05-01|
+  définition cas.qualification_de_l'intéressé égal à R7213_6ConciergeDImmeubleÀUsageDHabitation
+  définition cas.congé_annuel_imposé égal à R7213_6ImposéAvecDurée contenu 20 jour
+  définition cas.durée_du_congé_légal_auquel_l'intéressé_peut_prétendre égal à Présent contenu 24 jour
+  définition cas.sommes_dues_pour_un_même_temps_de_congé_légal égal à Absent
+  définition cas.indemnité_versée_pendant_le_repos_supplémentaire égal à Absent
+  assertion (cas.durée_du_repos_supplémentaire = (Présent contenu 0 jour))
+  assertion (cas.issue_au_regard_de_l'article = (R7213_6PasDeReposSupplémentaire))
+  assertion (cas.imputation_sur_les_congés_légaux_à_venir = (R7213_6ImputationSansObjet))
+
+#[test]
+déclaration champ d'application TestConciergeImmeubleHabitationCongéR7213_6AveugleAucunCongéImposé:
+  cas champ d'application ConciergeImmeubleHabitationCongéR7213_6
+
+champ d'application TestConciergeImmeubleHabitationCongéR7213_6AveugleAucunCongéImposé:
+  # Cas d'essai synthétique (Article R7213-6) : L'employeur n'a imposé aucun congé sous cet article : pas de repos supplémentaire, imputation sans objet.
+  définition cas.date_d_application égal à |2008-05-01|
+  définition cas.qualification_de_l'intéressé égal à R7213_6ConciergeDImmeubleÀUsageDHabitation
+  définition cas.congé_annuel_imposé égal à R7213_6AucunCongéImposé
+  définition cas.durée_du_congé_légal_auquel_l'intéressé_peut_prétendre égal à Présent contenu 24 jour
+  définition cas.sommes_dues_pour_un_même_temps_de_congé_légal égal à Absent
+  définition cas.indemnité_versée_pendant_le_repos_supplémentaire égal à Absent
+  assertion (cas.issue_au_regard_de_l'article = (R7213_6PasDeReposSupplémentaire))
+  assertion (cas.durée_du_repos_supplémentaire = (Absent))
+  assertion (cas.indemnité_minimale_requise = (Absent))
+  assertion (cas.imputation_sur_les_congés_légaux_à_venir = (R7213_6ImputationSansObjet))
+
+#[test]
+déclaration champ d'application TestConciergeImmeubleHabitationCongéR7213_6AveugleAutrePersonneHorsChamp:
+  cas champ d'application ConciergeImmeubleHabitationCongéR7213_6
+
+champ d'application TestConciergeImmeubleHabitationCongéR7213_6AveugleAutrePersonneHorsChamp:
+  # Cas d'essai synthétique (Article R7213-6) : La personne n'est pas un concierge d'immeuble à usage d'habitation : imposition exclue, quelles que soient les durées et sommes.
+  définition cas.date_d_application égal à |2008-05-01|
+  définition cas.qualification_de_l'intéressé égal à R7213_6AutrePersonne
+  définition cas.congé_annuel_imposé égal à R7213_6ImposéAvecDurée contenu 30 jour
+  définition cas.durée_du_congé_légal_auquel_l'intéressé_peut_prétendre égal à Présent contenu 24 jour
+  définition cas.sommes_dues_pour_un_même_temps_de_congé_légal égal à Présent contenu 600 €
+  définition cas.indemnité_versée_pendant_le_repos_supplémentaire égal à Présent contenu 500 €
+  assertion (cas.issue_au_regard_de_l'article = (R7213_6ImpositionExclue))
+  assertion (cas.durée_du_repos_supplémentaire = (Absent))
+  assertion (cas.indemnité_minimale_requise = (Absent))
+  assertion (cas.imputation_sur_les_congés_légaux_à_venir = (R7213_6ImputationSansObjet))
+
+#[test]
+déclaration champ d'application TestConciergeImmeubleHabitationCongéR7213_6AveugleDuréeLégaleInconnue:
+  cas champ d'application ConciergeImmeubleHabitationCongéR7213_6
+
+champ d'application TestConciergeImmeubleHabitationCongéR7213_6AveugleDuréeLégaleInconnue:
+  # Cas d'essai synthétique (Article R7213-6) : Durée du congé légal de référence inconnue : impossible de conclure, donnée inconnue et imputation inconnue.
+  définition cas.date_d_application égal à |2008-05-01|
+  définition cas.qualification_de_l'intéressé égal à R7213_6ConciergeDImmeubleÀUsageDHabitation
+  définition cas.congé_annuel_imposé égal à R7213_6ImposéAvecDurée contenu 30 jour
+  définition cas.durée_du_congé_légal_auquel_l'intéressé_peut_prétendre égal à Absent
+  définition cas.sommes_dues_pour_un_même_temps_de_congé_légal égal à Présent contenu 600 €
+  définition cas.indemnité_versée_pendant_le_repos_supplémentaire égal à Présent contenu 600 €
+  assertion (cas.issue_au_regard_de_l'article = (R7213_6DonnéeInconnue))
+  assertion (cas.durée_du_repos_supplémentaire = (Absent))
+  assertion (cas.indemnité_minimale_requise = (Absent))
+  assertion (cas.imputation_sur_les_congés_légaux_à_venir = (R7213_6ImputationInconnue))
+
+#[test]
+déclaration champ d'application TestConciergeImmeubleHabitationCongéR7213_6AveugleSommesDuesInconnues:
+  cas champ d'application ConciergeImmeubleHabitationCongéR7213_6
+
+champ d'application TestConciergeImmeubleHabitationCongéR7213_6AveugleSommesDuesInconnues:
+  # Cas d'essai synthétique (Article R7213-6) : Sommes dues inconnues : la conformité au plancher ne peut pas être établie, donnée inconnue ; la durée du repos reste calculable.
+  définition cas.date_d_application égal à |2008-05-01|
+  définition cas.qualification_de_l'intéressé égal à R7213_6ConciergeDImmeubleÀUsageDHabitation
+  définition cas.congé_annuel_imposé égal à R7213_6ImposéAvecDurée contenu 30 jour
+  définition cas.durée_du_congé_légal_auquel_l'intéressé_peut_prétendre égal à Présent contenu 24 jour
+  définition cas.sommes_dues_pour_un_même_temps_de_congé_légal égal à Absent
+  définition cas.indemnité_versée_pendant_le_repos_supplémentaire égal à Présent contenu 500 €
+  assertion (cas.issue_au_regard_de_l'article = (R7213_6DonnéeInconnue))
+  assertion (cas.durée_du_repos_supplémentaire = (Présent contenu 6 jour))
+  assertion (cas.indemnité_minimale_requise = (Absent))
+  assertion (cas.imputation_sur_les_congés_légaux_à_venir = (R7213_6ImputationInterdite))
+
+#[test]
+déclaration champ d'application TestConciergeImmeubleHabitationCongéR7213_6AveugleQualificationInconnueImpositionSupérieurePossible:
+  cas champ d'application ConciergeImmeubleHabitationCongéR7213_6
+
+champ d'application TestConciergeImmeubleHabitationCongéR7213_6AveugleQualificationInconnueImpositionSupérieurePossible:
+  # Cas d'essai synthétique (Article R7213-6) : Qualification inconnue avec un congé imposé de 30 jours pour 24 jours légaux : le dépassement n'est pas établi, donnée inconnue, imputation inconnue.
+  définition cas.date_d_application égal à |2008-05-01|
+  définition cas.qualification_de_l'intéressé égal à R7213_6QualificationInconnue
+  définition cas.congé_annuel_imposé égal à R7213_6ImposéAvecDurée contenu 30 jour
+  définition cas.durée_du_congé_légal_auquel_l'intéressé_peut_prétendre égal à Présent contenu 24 jour
+  définition cas.sommes_dues_pour_un_même_temps_de_congé_légal égal à Présent contenu 600 €
+  définition cas.indemnité_versée_pendant_le_repos_supplémentaire égal à Présent contenu 600 €
+  assertion (cas.issue_au_regard_de_l'article = (R7213_6DonnéeInconnue))
+  assertion (cas.durée_du_repos_supplémentaire = (Absent))
+  assertion (cas.indemnité_minimale_requise = (Absent))
+  assertion (cas.imputation_sur_les_congés_légaux_à_venir = (R7213_6ImputationInconnue))
+
+#[test]
+déclaration champ d'application TestConciergeImmeubleHabitationCongéR7213_6AveugleImpositionInconnue:
+  cas champ d'application ConciergeImmeubleHabitationCongéR7213_6
+
+champ d'application TestConciergeImmeubleHabitationCongéR7213_6AveugleImpositionInconnue:
+  # Cas d'essai synthétique (Article R7213-6) : Congé imposé inconnu : aucune conclusion, donnée inconnue et imputation inconnue.
+  définition cas.date_d_application égal à |2008-05-01|
+  définition cas.qualification_de_l'intéressé égal à R7213_6ConciergeDImmeubleÀUsageDHabitation
+  définition cas.congé_annuel_imposé égal à R7213_6ImpositionInconnue
+  définition cas.durée_du_congé_légal_auquel_l'intéressé_peut_prétendre égal à Présent contenu 24 jour
+  définition cas.sommes_dues_pour_un_même_temps_de_congé_légal égal à Présent contenu 600 €
+  définition cas.indemnité_versée_pendant_le_repos_supplémentaire égal à Présent contenu 600 €
+  assertion (cas.issue_au_regard_de_l'article = (R7213_6DonnéeInconnue))
+  assertion (cas.durée_du_repos_supplémentaire = (Absent))
+  assertion (cas.indemnité_minimale_requise = (Absent))
+  assertion (cas.imputation_sur_les_congés_légaux_à_venir = (R7213_6ImputationInconnue))
+
+#[test]
+déclaration champ d'application TestConciergeImmeubleHabitationCongéR7213_6AveugleQualificationInconnueCongéNonDépassant:
+  cas champ d'application ConciergeImmeubleHabitationCongéR7213_6
+
+champ d'application TestConciergeImmeubleHabitationCongéR7213_6AveugleQualificationInconnueCongéNonDépassant:
+  # Cas d'essai synthétique (Article R7213-6) : Qualification inconnue mais congé de 20 jours pour 24 jours légaux : aucun dépassement sous aucune qualification, pas de repos supplémentaire.
+  définition cas.date_d_application égal à |2008-05-01|
+  définition cas.qualification_de_l'intéressé égal à R7213_6QualificationInconnue
+  définition cas.congé_annuel_imposé égal à R7213_6ImposéAvecDurée contenu 20 jour
+  définition cas.durée_du_congé_légal_auquel_l'intéressé_peut_prétendre égal à Présent contenu 24 jour
+  définition cas.sommes_dues_pour_un_même_temps_de_congé_légal égal à Absent
+  définition cas.indemnité_versée_pendant_le_repos_supplémentaire égal à Absent
+  assertion (cas.durée_du_repos_supplémentaire = (Présent contenu 0 jour))
+  assertion (cas.issue_au_regard_de_l'article = (R7213_6PasDeReposSupplémentaire))
+  assertion (cas.imputation_sur_les_congés_légaux_à_venir = (R7213_6ImputationSansObjet))
+
+```
