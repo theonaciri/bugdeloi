@@ -184,7 +184,8 @@ Un motif ne s'imbrique pas : `-- Présent contenu Oui :` est refusé. Écris `x 
 **Durées** : Catala 1.3.2 ne compare pas des jours à des mois ou des années ; `d >= 3 an` échoue à
 l'exécution si `d` est exprimée en jours. Quand deux dates sont connues, compare les dates
 (`fin >= Date.ajout_arrondi_inférieur de début, 3 an`). Quand l'interface ne donne qu'une durée, écris dans
-la prose du fichier qu'elle se fournit en mois ou en années.
+la prose du fichier qu'elle se fournit en mois ou en années. Une nouvelle fiche le dit dans le sens de l'entrée : le guichet refuse
+une durée reçue sans unité (issue #1479).
 Une échéance sans quantième (31 janvier plus un mois) est ramenée au dernier jour du mois par
 `Date.ajout_arrondi_inférieur` : 28 ou 29 février. `date -d` déborde au 2 ou 3 mars : n'en tire pas la valeur
 attendue d'un test.

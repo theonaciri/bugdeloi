@@ -795,6 +795,13 @@ function controlerEffets(form: FicheForm, segments: Segment[]): Erreur[] {
   return erreurs
 }
 
+/** Une durée reçue se compte en jours (ou semaines) ou en mois (ou années) : Catala n'ordonne pas les uns par rapport aux autres. */
+export function uniteDeDuree(sens: string): 'jours' | 'mois' | null {
+  const jours = /(?<![\p{L}])(?:jours?|semaines?)(?![\p{L}])/iu.test(sens)
+  const mois = /(?<![\p{L}])(?:mois|trimestres?|semestres?|ans?|années?)(?![\p{L}])/iu.test(sens)
+  return jours === mois ? null : jours ? 'jours' : 'mois'
+}
+
 export function controler(form: FicheForm, segments: Segment[], mesures: Mesure[]): Erreur[] {
   const erreurs = [...controlerClassement(form, segments, mesures), ...controlerEffets(form, segments)]
   const refuse = (code: string, message: string) => erreurs.push({ code, message })
@@ -890,6 +897,11 @@ export function controler(form: FicheForm, segments: Segment[], mesures: Mesure[
       else if (nomReserve(c.nom)) refuse('NOM_RESERVE', motReserve(c.nom))
       else if (noms.has(nom)) refuse('NOM_DOUBLE', `« ${nom} » est donné deux fois.`)
       noms.add(nom)
+      if (liste === 'entrée' && lireType(c.type, connus)?.base === 'durée' && !uniteDeDuree(c.sens))
+        refuse(
+          'DUREE_SANS_UNITE',
+          `L'entrée « ${c.nom} » : dis dans « sens » en quoi cette durée se compte, « en jours » ou « en mois ou en années », jamais les deux. Catala s'arrête quand il compare des jours à des mois, et 90 jours ne font pas toujours trois mois. Si le texte fait courir la durée d'un événement, reçois plutôt les dates.`,
+        )
       verifieType(`${liste} ${c.nom}`, c.type, undefined, c)
       if (c.sens.length < 10)
         refuse(
