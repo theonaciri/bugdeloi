@@ -56,6 +56,8 @@ test('des ajouts autonomes sont annoncés, tout le reste demande le contrôle co
 })
 
 test('un ajout qui déclare ou utilise un module peut toucher les autres', () => {
+  for (const cache of ['\ufeff', '\u00a0', '\u200b', 'ok\r'])
+    expect(ajouts({}, { [article]: `${cache}> Module Faux\n` })).toBeNull()
   for (const ligne of [
     '> Module Noyau_ir',
     '> Usage de Noyau_ir',
@@ -80,7 +82,7 @@ test('un seul contrôle en échec, même tué, fait échouer le lot, et tous les
 })
 
 /** Réunit des verdicts écrits par les machines, comme le contrôle exigé. */
-function reunir(ecrits: Record<string, [string, string, number]>, attendus: string[]) {
+function reunir(ecrits: Record<string, [string, string, number]>, attendus: string[], resultats = '') {
   const d = mkdtempSync(join(tmpdir(), 'bdl-verdicts-'))
   try {
     for (const [nom, [verdict, etape, code]] of Object.entries(ecrits))
@@ -89,7 +91,7 @@ function reunir(ecrits: Record<string, [string, string, number]>, attendus: stri
     const r = Bun.spawnSync(
       ['bash', join(import.meta.dir, 'check-corpus-ci.sh'), 'verdict', d, ...attendus],
       {
-        env: { ...process.env, GITHUB_OUTPUT: sortie },
+        env: { ...process.env, GITHUB_OUTPUT: sortie, RESULTATS: resultats },
       },
     )
     const lu = new Map(
@@ -128,6 +130,15 @@ test('un refus, une panne ou une machine muette ne passent jamais', () => {
   // Le refus dit quoi corriger : il passe avant la panne.
   expect(reunir({ i: ['FAULT', 'docker', 125], t: refus }, ['i', 't', 'o']).verdict).toBe('REJECTED')
   expect(reunir({ t: refus }, ['i', 't', 'o']).verdict).toBe('REJECTED')
+  // Verdict et code contradictoires, ou code mal écrit : jamais un succès.
+  for (const faux of [
+    ['REJECTED', 'x', 0],
+    ['FAULT', 'x', 0],
+    ['REJECTED', 'x', '00'],
+  ] as [string, string, number][])
+    expect(reunir({ i: fiches, t: faux }, ['i', 't'])).toMatchObject({ code: 2, verdict: 'FAULT' })
+  expect(reunir({ i: fiches }, ['i'], 'success failure success')).toMatchObject({ code: 2, verdict: 'FAULT' })
+  expect(reunir({ i: fiches }, ['i'], 'success success success').code).toBe(0)
   expect(reunir({}, ['i']).code).toBe(2)
   expect(reunir({ i: rien, t: rien }, ['i', 't']).code).toBe(2)
 })

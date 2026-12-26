@@ -245,7 +245,7 @@ export function waves(mutants: Mutant[]): Mutant[][] {
   const shared: Mutant[][] = []
   for (const mutant of mutants) {
     // Les messages d'oracle ne nomment pas tous leur fichier : ces mutants restent seuls.
-    if (!seen.has(mutant.family) || mutant.family === 'oracle') {
+    if (!seen.has(mutant.family) || mutant.family === 'oracle' || mutant.check !== 'corpus') {
       seen.add(mutant.family)
       alone.push([mutant])
       continue

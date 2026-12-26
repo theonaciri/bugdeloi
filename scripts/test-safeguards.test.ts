@@ -43,6 +43,7 @@ test('une vague ne touche jamais deux fois le même fichier, et aucun mutant ne 
     m('7', 'oracle', 'o'),
     m('8', 'oracle', 'o'),
   ]
+  l.push({ ...m('9', 'constante', 'd'), check: 'oracles' })
   const v = waves(l)
   expect(
     v
@@ -52,6 +53,6 @@ test('une vague ne touche jamais deux fois le même fichier, et aucun mutant ne 
   ).toEqual(l.map((x) => x.id))
   for (const w of v) expect(new Set(w.map((x) => x.file)).size).toBe(w.length)
   // Le premier de chaque famille et tous les oracles passent seuls.
-  for (const id of ['1', '3', '5', '7', '8'])
+  for (const id of ['1', '3', '5', '7', '8', '9'])
     expect(v.find((w) => w.some((x) => x.id === id))).toHaveLength(1)
 })

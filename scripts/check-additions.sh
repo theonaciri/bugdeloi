@@ -13,7 +13,9 @@ while IFS= read -r -d '' meta && IFS= read -r -d '' path; do
   [[ $path =~ ^corpus/(cgi|css|cch|ct|casf|cr|ccons|cmf)/[A-Za-z0-9_./-]+/article_[A-Za-z0-9_.-]+\.catala_fr$ && $path != *..* ]] || exit 1
   # `git show` échoue si l'objet manque : le contrôle complet prend alors le relais.
   contenu=$(git show "HEAD:$path")
-  grep -qE '^[[:space:]]*>' <<< "$contenu" && exit 1
+  grep -qaE '^[[:space:]]*>' <<< "$contenu" && exit 1
+  # Un caractère invisible devant le chevron, ou un retour chariot seul, ne doit pas cacher une directive.
+  LC_ALL=C grep -qaiE '>[[:space:]]*(Module|Usage|Using|Inclusion|Include)' <<< "$contenu" && exit 1
   fichiers+=("${path#corpus/}")
 done < <(git diff --raw -z --no-renames "${1:?base}" HEAD -- || printf 'echec\0echec\0')
 ((vus > 0))

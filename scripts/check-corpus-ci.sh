@@ -41,7 +41,11 @@ if [[ $partie == verdict ]]; then
     fi
     { read -r verdict && read -r step && read -r status; } < "$dossier/$attendue"
     printf '%s : %s (%s, code %s)\n' "$attendue" "$verdict" "$step" "$status"
-    if [[ $status != 0 ]]; then
+    # Un verdict qui n'accepte ni ne passe son tour est un échec, quel que soit le code écrit à côté.
+    if [[ ! $status =~ ^(0|[1-9][0-9]*)$ || ( $status == 0 && $verdict != ACCEPTED* && $verdict != SKIPPED ) ]]; then
+      printf 'Verdict de %s illisible ou contradictoire.\n' "$attendue"
+      [[ -n $retenu ]] || retenu=$(printf 'FAULT\nCI · verdict contradictoire : %s\n2\n' "$attendue")
+    elif [[ $status != 0 ]]; then
       [[ -n $retenu && $verdict != REJECTED ]] || retenu=$(< "$dossier/$attendue")
       # Le premier refus l'emporte.
       [[ $verdict == REJECTED ]] && break
@@ -50,6 +54,10 @@ if [[ $partie == verdict ]]; then
       retenu_ok=$(< "$dossier/$attendue")
     fi
   done
+  # GitHub sait qu'une machine a échoué même si elle avait déjà écrit un verdict favorable.
+  if [[ -z $retenu && -n ${RESULTATS:-} && $RESULTATS =~ (failure|cancelled|skipped) ]]; then
+    retenu=$(printf 'FAULT\nCI · machine en échec après son verdict\n2\n')
+  fi
   final=${retenu:-${retenu_ok:-$(printf 'FAULT\nCI · aucun verdict\n2\n')}}
   { read -r verdict && read -r step && read -r status; read -r excerpt || true; } <<< "$final"
   printf 'verdict=%s\nstep=%s\nstatus=%s\nexcerpt=%s\n' "$verdict" "$step" "$status" "${excerpt:-}" >> "${GITHUB_OUTPUT:-/dev/stdout}"
