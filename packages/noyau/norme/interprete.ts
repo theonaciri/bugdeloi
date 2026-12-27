@@ -1,0 +1,301 @@
+/**
+ * Interprète de référence. Il répond séparément à deux questions : la norme s'applique-t-elle, et l'acte observé la respecte-t-il ? Une donnée inconnue
+ * reste inconnue jusqu'au résultat, sauf si elle ne peut rien y changer.
+ */
+import type { Acte, Delai, Document, Duree, Expression, Formule, Noeud } from './format.ts'
+import {
+  ajouterMois,
+  compare,
+  divise,
+  ecrireJour,
+  fois,
+  lireJour,
+  lireQ,
+  moins,
+  plus,
+  type Q,
+  q,
+} from './nombre.ts'
+
+/** Ce qui a été observé. Un fait absent de cette table est inconnu : jamais faux, jamais nul. */
+export type Observation =
+  | { etat: 'survenu'; date: string | null }
+  | { etat: 'non_survenu' }
+  /** L'acte est projeté. Il n'a pas eu lieu, et son auteur demande ce qu'il lui manque. */
+  | { etat: 'envisage' }
+  | { quantite: string }
+  | { valeur: string }
+  | { juge: boolean }
+export interface Question {
+  /** Jour de l'observation. */
+  au: string
+  /** Disposition pour l'application de laquelle on interroge la norme. `null` : non dite. */
+  disposition: string | null
+  faits: Record<string, Observation>
+}
+
+export type Applicabilite = 'applicable' | 'non_applicable' | 'hors_champ' | 'indetermine'
+export type Conformite = 'conforme' | 'non_conforme' | 'pas_encore_exigible' | 'indetermine' | 'non_pertinent'
+export interface Reponse {
+  applicabilite: Applicabilite
+  conformite: Conformite
+  /** Terme calculé, pour une obligation qui en a un. */
+  echeance: string | null
+  /** Valeur exacte, pour un nœud « valeur » applicable. */
+  valeur: Q | null
+  /** Pour un acte envisagé : le préalable est-il satisfait ? Ce n'est jamais un constat de violation. */
+  prealable: 'satisfait' | 'non_satisfait' | 'indetermine' | null
+  /** Ce que la norme décide, et pour qui. Sans cela, changer de personne ou de cible ne changerait aucune réponse. */
+  decision: string
+}
+
+type Vrai = boolean | null
+const et = (l: Vrai[]): Vrai => (l.includes(false) ? false : l.includes(null) ? null : true)
+const ou = (l: Vrai[]): Vrai => (l.includes(true) ? true : l.includes(null) ? null : false)
+const non = (x: Vrai): Vrai => (x === null ? null : !x)
+
+export function interroger(d: Document, question: Question): Map<string, Reponse> {
+  const au = lireJour(question.au)
+  if (au === null) throw new RangeError(`date « ${question.au} » illisible`)
+  const faits = new Map(d.faits.map((f) => [f.id, f]))
+  const noeuds = new Map(d.noeuds.map((n) => [n.id, n]))
+  for (const [id, o] of Object.entries(question.faits)) {
+    const f = faits.get(id)
+    const cle = { evenement: 'etat', quantite: 'quantite', etat: 'valeur', appreciation: 'juge' } as const
+    if (!f || !(cle[f.genre] in o))
+      throw new RangeError(`« ${id} » : fait inconnu ou observation d'un autre genre`)
+    if (f.genre === 'etat' && 'valeur' in o && !f.valeurs.some((v) => v.id === o.valeur))
+      throw new RangeError(`« ${id} » : état « ${o.valeur} » inconnu`)
+    if ('quantite' in o && !lireQ(o.quantite)) throw new RangeError(`« ${id} » : quantité illisible`)
+    if ('etat' in o && o.etat === 'survenu' && o.date !== null) {
+      const j = lireJour(o.date)
+      if (j === null || j > au)
+        throw new RangeError(`« ${id} » : date illisible ou postérieure à l'observation`)
+    }
+  }
+
+  /** `jour` nul : l'événement a eu lieu, à une date inconnue. */
+  const evenement = (id: string): { eu: Vrai; jour: number | null; envisage: boolean } => {
+    const o = question.faits[id]
+    if (!o || !('etat' in o)) return { eu: null, jour: null, envisage: false }
+    if (o.etat === 'survenu')
+      return { eu: true, jour: o.date === null ? null : lireJour(o.date), envisage: false }
+    return { eu: false, jour: null, envisage: o.etat === 'envisage' }
+  }
+  const precede = (a: string, b: string): Vrai => {
+    const [x, y] = [evenement(a), evenement(b)]
+    if (x.eu === false || y.eu === false) return false
+    if (!x.eu || !y.eu || x.jour === null || y.jour === null || x.jour === y.jour) return null
+    return x.jour < y.jour
+  }
+
+  const reponses = new Map<string, Reponse>()
+  const calculer = (e: Expression): Q | null => {
+    if (e.op === 'constante') return lireQ(e.valeur)
+    if (e.op === 'quantite') {
+      const o = question.faits[e.fait]
+      return o && 'quantite' in o ? lireQ(o.quantite) : null
+    }
+    if (e.op === 'resultat') return repondre(e.noeud).valeur
+    if (e.op === 'selon') {
+      for (const c of e.cas) {
+        const v = verite(c.si)
+        if (v === null) return null
+        if (v) return calculer(c.alors)
+      }
+      return e.sinon && calculer(e.sinon)
+    }
+    if (e.op === 'bareme') {
+      const base = calculer(e.base)
+      if (!base) return null
+      let [total, bas] = [q(0n), q(0n)]
+      for (const t of e.tranches) {
+        const haut = t.jusqua && lireQ(t.jusqua.valeur)
+        const taux = t.taux ? lireQ(t.taux.valeur) : q(0n)
+        if (!taux || (t.jusqua && !haut)) return null
+        const fin = haut && compare(haut, base) < 0 ? haut : base
+        if (compare(fin, bas) > 0) total = plus(total, fois(moins(fin, bas), taux))
+        if (haut) bas = haut
+      }
+      return total
+    }
+    if (e.op === 'arrondi') {
+      const [x, pas] = [calculer(e.de), lireQ(e.pas.valeur)]
+      const r = x && pas && divise(x, pas)
+      if (!r || !pas) return null
+      // Plancher de r + 1/2, ou plafond de r - 1/2 : seul le milieu exact distingue les deux.
+      const plancher = (y: Q) => y.n / y.d - (y.n < 0n && y.n % y.d ? 1n : 0n)
+      const k = e.demi === 'haut' ? plancher(plus(r, q(1n, 2n))) : -plancher(moins(q(1n, 2n), r))
+      return fois(q(k), pas)
+    }
+    const [a, b] = [calculer(e.a), calculer(e.b)]
+    if (!a || !b) return null
+    if (e.op === 'plus') return plus(a, b)
+    if (e.op === 'moins') return moins(a, b)
+    if (e.op === 'fois') return fois(a, b)
+    if (e.op === 'divise') return divise(a, b)
+    return compare(a, b) < 0 === (e.op === 'min') ? a : b
+  }
+  const verite = (f: Formule): Vrai => {
+    if (f.op === 'survenu') return evenement(f.fait).eu
+    if (f.op === 'est') {
+      const o = question.faits[f.fait]
+      return o && 'valeur' in o ? o.valeur === f.valeur : null
+    }
+    if (f.op === 'apprecie') {
+      const o = question.faits[f.fait]
+      return o && 'juge' in o ? o.juge : null
+    }
+    if (f.op === 'avant') return precede(f.a, f.b)
+    if (f.op === 'compare') {
+      const [a, b] = [calculer(f.a), calculer(f.b)]
+      if (!a || !b) return null
+      const c = compare(a, b)
+      return { '<': c < 0, '<=': c <= 0, '=': c === 0, '>=': c >= 0, '>': c > 0 }[f.cmp]
+    }
+    if (f.op === 'decide') {
+      const r = repondre(f.noeud)
+      // Hors du champ d'une norme, elle ne dit rien : ce n'est pas un « non ».
+      if (f.resultat === 'applicable')
+        return r.applicabilite === 'applicable' ? true : r.applicabilite === 'non_applicable' ? false : null
+      return r.conformite === 'conforme' ? true : r.conformite === 'non_conforme' ? false : null
+    }
+    if (f.op === 'non') return non(verite(f.de))
+    return (f.op === 'et' ? et : ou)(f.liste.map(verite))
+  }
+
+  const appliquer = (n: Noeud): Applicabilite => {
+    const champ = et(
+      n.champ.map((c) => {
+        if (c.genre === 'universel') return true
+        if (c.genre === 'condition') return verite(c.si)
+        return question.disposition === null ? null : c.liste.some((x) => x.ref === question.disposition)
+      }),
+    )
+    const conditions = [
+      ...n.exceptions.map((e) => non(verite(e.si))),
+      ...(n.genre === 'obligation' && n.declencheur ? [verite(n.declencheur.si)] : []),
+      ...(n.genre === 'permission' && n.condition ? [verite(n.condition.si)] : []),
+      ...(n.genre === 'definition' ? [verite(n.si)] : []),
+    ]
+    if (champ === false) return 'hors_champ'
+    // Une exception certaine ne conclut que si l'on est certain d'être dans le champ.
+    if (champ === null) return 'indetermine'
+    const c = et(conditions)
+    return c === null ? 'indetermine' : c ? 'applicable' : 'non_applicable'
+  }
+
+  const terme = (depuis: string, d: Duree): number | null => {
+    const j = evenement(depuis).jour
+    const v = lireQ(d.valeur)
+    if (j === null || !v) return null
+    const k = Number(v.n)
+    return d.unite === 'jour' ? j + k : ajouterMois(j, d.unite === 'an' ? 12 * k : k)
+  }
+  /** Un objet de l'acte, face au délai. */
+  const tenir = (accompli: string, delai: Delai | null): Conformite => {
+    const x = evenement(accompli)
+    if (!delai) return x.eu ? 'conforme' : 'indetermine'
+    if (delai.genre === 'pendant') {
+      const [fin, c] = [terme(delai.depuis, delai.duree), evenement(delai.cesse)]
+      if (x.eu === false) return 'non_conforme'
+      if (!x.eu || fin === null || c.eu === null) return 'indetermine'
+      if (!c.eu) return 'conforme'
+      if (c.jour !== null) return c.jour >= fin ? 'conforme' : 'non_conforme'
+      return au < fin ? 'non_conforme' : 'indetermine'
+    }
+    if (delai.genre === 'aussitot') {
+      const e = evenement(delai.evenement)
+      if (x.eu === null || e.eu === null) return 'indetermine'
+      if (!e.eu) return x.eu ? 'indetermine' : 'pas_encore_exigible'
+      // Le jour même, ou à une date inconnue, le texte ne permet pas de dire qu'il est trop tard.
+      if (!x.eu) return e.jour !== null && au > e.jour ? 'non_conforme' : 'indetermine'
+      return x.jour !== null && e.jour !== null && x.jour <= e.jour ? 'conforme' : 'indetermine'
+    }
+    if (delai.genre === 'avant') {
+      const e = evenement(delai.evenement)
+      if (x.eu === null || e.eu === null) return 'indetermine'
+      if (!e.eu) return x.eu ? 'conforme' : 'pas_encore_exigible'
+      if (!x.eu) return 'non_conforme'
+      const p = precede(accompli, delai.evenement)
+      return p === null ? 'indetermine' : p ? 'conforme' : 'non_conforme'
+    }
+    const [fin, debut] = [terme(delai.depuis, delai.duree), evenement(delai.depuis)]
+    if (x.eu === null || fin === null || debut.jour === null) return 'indetermine'
+    if (!x.eu) return au > fin ? 'non_conforme' : 'pas_encore_exigible'
+    if (x.jour === null) return au <= fin ? 'conforme' : 'indetermine'
+    // Accompli avant même le point de départ : le texte ne dit pas si cela compte.
+    if (x.jour < debut.jour) return 'indetermine'
+    return x.jour <= fin ? 'conforme' : 'non_conforme'
+  }
+  const reunir = (mode: Acte['mode'], l: Conformite[]): Conformite => {
+    const ordre: Conformite[] =
+      mode === 'tous'
+        ? ['non_conforme', 'indetermine', 'pas_encore_exigible', 'conforme']
+        : ['conforme', 'indetermine', 'pas_encore_exigible', 'non_conforme']
+    return ordre.find((c) => l.includes(c)) ?? 'indetermine'
+  }
+
+  const decider = (n: Noeud): string => {
+    if (n.genre === 'assimilation') return `${n.source} assimilé à ${n.cible}`
+    if (n.genre === 'definition') return `définit ${n.concept}`
+    if (n.genre === 'valeur') return `${n.concept}, valeur ${n.borne} en ${n.unite}`
+    const objets = n.acte.objets.map((o) => o.concept).join(n.acte.mode === 'tous' ? ' et ' : ' ou ')
+    const suite = n.genre === 'prealable' ? ` après ${n.prealable}, ${n.consequence.genre}` : ''
+    const [qui, pour] = [n.acte.sujet ?? 'personne non dite', n.acte.destinataire]
+    return `${n.genre} de ${qui} sur ${objets}${pour ? ` pour ${pour}` : ''}${suite}`
+  }
+  const repondre = (id: string): Reponse => {
+    const deja = reponses.get(id)
+    if (deja) return deja
+    const n = noeuds.get(id)
+    if (!n) throw new RangeError(`nœud « ${id} » inconnu`)
+    const applicabilite = appliquer(n)
+    const r: Reponse = {
+      applicabilite,
+      conformite: 'non_pertinent',
+      echeance: null,
+      valeur: null,
+      prealable: null,
+      decision: decider(n),
+    }
+    if (applicabilite === 'indetermine' && 'acte' in n) r.conformite = 'indetermine'
+    if (applicabilite === 'applicable') {
+      if (n.genre === 'valeur') r.valeur = calculer(n.expression)
+      if (n.genre === 'obligation') {
+        r.conformite = reunir(
+          n.acte.mode,
+          n.acte.objets.map((o) => tenir(o.accompli, n.delai)),
+        )
+        const fin = n.delai && 'duree' in n.delai ? terme(n.delai.depuis, n.delai.duree) : null
+        r.echeance = fin === null ? null : ecrireJour(fin)
+      }
+      if (n.genre === 'interdiction' || n.genre === 'permission' || n.genre === 'prealable') {
+        const l = n.acte.objets.map((o) => evenement(o.accompli))
+        const eu = (n.acte.mode === 'tous' && n.genre !== 'interdiction' ? et : ou)(l.map((x) => x.eu))
+        if (n.genre === 'interdiction')
+          r.conformite = eu === null ? 'indetermine' : eu ? 'non_conforme' : 'conforme'
+        if (n.genre === 'permission')
+          r.conformite = eu === null ? 'indetermine' : eu ? 'conforme' : 'non_pertinent'
+        if (n.genre === 'prealable') {
+          const a = evenement(n.prealable)
+          if (eu === null) r.conformite = 'indetermine'
+          if (eu) {
+            const p = et(
+              n.acte.objets.flatMap((o) =>
+                evenement(o.accompli).eu ? [precede(n.prealable, o.accompli)] : [],
+              ),
+            )
+            r.conformite = p === null ? 'indetermine' : p ? 'conforme' : 'non_conforme'
+          }
+          if (l.some((x) => x.envisage))
+            r.prealable = a.eu === null ? 'indetermine' : a.eu ? 'satisfait' : 'non_satisfait'
+        }
+      }
+    }
+    reponses.set(id, r)
+    return r
+  }
+  for (const n of d.noeuds) repondre(n.id)
+  return reponses
+}
