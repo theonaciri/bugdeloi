@@ -1,39 +1,81 @@
 #!/usr/bin/env bun
 /**
- * Rejuge les mêmes propositions et les mêmes essais avec les contrôles d'une version du compilateur. Aucun modèle, aucune base.
- *   bun comparer-controles.ts <dossier du dépôt à la version voulue> [clé des états attendus, v21 ou v22]
- * Les réponses et les états obtenus sont dans mesure-controles.json. Sans clé, les états sont seulement affichés.
+ * Rejuge les mêmes propositions et les mêmes essais avec les contrôles de la version 21 ou 22 du compilateur. Aucun modèle, aucune base.
+ *   bun comparer-controles.ts <dossier du dépôt au SHA de cette version> v21|v22
+ * Le rejeu échoue s'il est incomplet : lot changé, cas ou règle manquants ou en trop, version ou code différents, écart d'état.
  */
 import { resolve } from 'node:path'
 
-const [depot = '.', cle] = process.argv.slice(2)
-const { verifier, VERSION } = (await import(resolve(depot, 'packages/compilateur/src/index.ts'))) as {
+const LOT = '8200354264f05aa1822ee943cec31e28f8b2e3ade23e919984ec46426642c9ce'
+const ATTENDU = { muse: { cas: 14, regles: 30 }, deepseek: { cas: 13, regles: 27 } } as const
+/** Empreinte de `packages/compilateur/src` au SHA de chaque version : un numéro de version ne suffit pas. */
+const CODE = {
+  v21: { version: '21', arbre: '0bb1ed3e08bcf485090f19370bc953093b2928c1' },
+  v22: { version: '22', arbre: '757020946987613cdb303944c34534e61ce83de2' },
+} as const
+
+const echouer = (message: string): never => {
+  console.error(`Rejeu refusé : ${message}`)
+  process.exit(2)
+}
+const [depot, cle] = process.argv.slice(2)
+if (!depot || (cle !== 'v21' && cle !== 'v22')) echouer('usage : comparer-controles.ts <dépôt> v21|v22')
+const code = CODE[cle as keyof typeof CODE]
+const racine = resolve(depot as string)
+const git = (...x: string[]) =>
+  Bun.spawnSync(['git', '-C', racine, ...x])
+    .stdout.toString()
+    .trim()
+if (git('rev-parse', 'HEAD:packages/compilateur/src') !== code.arbre)
+  echouer(`le code de ${racine} n'est pas celui de la mesure ${cle}`)
+if (git('status', '--porcelain', '--', 'packages/compilateur/src')) echouer('code modifié dans ce dossier')
+const { verifier, VERSION } = (await import(resolve(racine, 'packages/compilateur/src/index.ts'))) as {
   verifier: (...x: unknown[]) => Promise<{ jugements: { cle: string; etat: string }[] }>
   VERSION: string
 }
+if (VERSION !== code.version) echouer(`version ${VERSION}, attendue ${code.version}`)
+
+const brut = await Bun.file(new URL('mesure-controles.json', import.meta.url)).text()
+const empreinte = new Bun.CryptoHasher('sha256').update(brut).digest('hex')
+if (empreinte !== LOT) echouer(`lot différent de celui qui a été mesuré (${empreinte})`)
 interface Cas {
-  essayeur: string
-  source: { num: string }
-  proposition: unknown
+  essayeur: keyof typeof ATTENDU
+  source: { legiarti: string; num: string }
+  proposition: { regles: { cle: string }[] }
   essais: unknown[]
   reveles: number[]
   etats: Record<string, Record<string, string>>
 }
-const { cas } = (await Bun.file(new URL('mesure-controles.json', import.meta.url)).json()) as { cas: Cas[] }
-const comptes: Record<string, Record<string, number>> = {}
-let ecarts = 0
-for (const c of cas) {
-  const { jugements } = await verifier(c.source, c.proposition, c.essais, c.reveles)
-  for (const j of jugements) {
-    comptes[c.essayeur] ??= {}
-    const n = comptes[c.essayeur] as Record<string, number>
-    n[j.etat] = (n[j.etat] ?? 0) + 1
-    const attendu = cle ? c.etats[cle]?.[j.cle] : j.etat
-    if (attendu !== j.etat) {
-      ecarts++
-      console.log(`${c.essayeur} ${c.source.num} ${j.cle} : ${attendu} attendu, ${j.etat} obtenu`)
-    }
-  }
+const { cas } = JSON.parse(brut) as { cas: Cas[] }
+if (new Set(cas.map((c) => `${c.essayeur} ${c.source.legiarti}`)).size !== cas.length)
+  echouer('cas en double')
+for (const [e, n] of Object.entries(ATTENDU)) {
+  const siens = cas.filter((c) => c.essayeur === e)
+  const regles = siens.reduce((s, c) => s + c.proposition.regles.length, 0)
+  if (siens.length !== n.cas || regles !== n.regles) echouer(`${e} : ${siens.length} cas et ${regles} règles`)
 }
-console.log(`version ${VERSION}`, JSON.stringify(comptes), `${ecarts} écart(s)`)
-process.exit(ecarts ? 1 : 0)
+
+const comptes: Record<string, Record<string, number>> = {}
+const ecarts: string[] = []
+for (const c of cas) {
+  const attendus = c.etats[cle as string] ?? echouer(`${c.source.num} : aucun état ${cle}`)
+  const { jugements } = await verifier(c.source, c.proposition, c.essais, c.reveles)
+  const obtenus = new Map(jugements.map((j) => [j.cle, j.etat]))
+  if (obtenus.size !== jugements.length) ecarts.push(`${c.essayeur} ${c.source.num} : règle jugée deux fois`)
+  // Dans les deux sens : une règle attendue que rien n'a jugée est un écart, une règle en trop aussi.
+  for (const r of new Set([
+    ...Object.keys(attendus),
+    ...obtenus.keys(),
+    ...c.proposition.regles.map((x) => x.cle),
+  ]))
+    if (!attendus[r] || attendus[r] !== obtenus.get(r))
+      ecarts.push(
+        `${c.essayeur} ${c.source.num} ${r} : ${attendus[r] ?? 'rien'} attendu, ${obtenus.get(r) ?? 'rien'} obtenu`,
+      )
+  comptes[c.essayeur] ??= {}
+  const n = comptes[c.essayeur] as Record<string, number>
+  for (const etat of obtenus.values()) n[etat] = (n[etat] ?? 0) + 1
+}
+for (const e of ecarts) console.log(e)
+console.log(`${cle}, ${cas.length} cas`, JSON.stringify(comptes), `${ecarts.length} écart(s)`)
+process.exit(ecarts.length ? 1 : 0)

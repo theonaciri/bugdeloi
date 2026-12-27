@@ -129,17 +129,36 @@ ailleurs, l'essai garde son poids. Le gros du gain doit venir de la consigne don
 
 - Aucune altération n'échange encore l'objet ou ne réunit deux actes.
 - **La forme ne démontre pas « un effet, un acte ».** Elle écarte les fragments et les doubles visibles. Le reste repose sur la seconde lecture : si les deux
-  modèles se trompent de la même façon, la règle passe. Mesures sur les 14 articles de réglage,
-  le 27/12/2026 : 5 règles admises sur 30 avec Muse comme essayeur, 3 sur 27 avec DeepSeek. **À réponses identiques, les contrôles de la version 21 en admettent autant : 5 et
-  3.** La baisse par rapport aux 10 à 12 règles d'avant ne vient donc pas des nouveaux contrôles. Il reste l'essayeur, qui a changé, et le nouveau format demandé à
-  l'auteur : cette mesure ne les sépare pas. Données et rejeu :
-  `bun replications/compilateur-pilote/comparer-controles.ts . v22` (Podman requis pour Catala).
+  modèles se trompent de la même façon, la règle passe. Voir la mesure ci-dessous.
 - Lieu, moment, manière et acteur ne sont pas encore relus par l'essayeur.
 - Un lot de version 21 se rejoue avec le code de la version 21, dans un autre dossier, sans toucher au dossier courant qui contient le lot :
 
 ```bash
 git worktree add ../compilateur-v21 845a45bff && (cd ../compilateur-v21 && bun install --frozen-lockfile)
 bun ../compilateur-v21/packages/compilateur/src/cli.ts verifier "$PWD/replications/compilateur-pilote/lot-epreuve"
+```
+
+### Effet des contrôles, à réponses identiques
+
+Mesure du 27/12/2026 sur 14 articles de réglage : les mêmes propositions et les mêmes essais, rejugés avec les contrôles des versions 21 et 22.
+
+| Essayeur | Cas | Règles | Admises en 21 | Admises en 22 | Dans les deux | Perdues | Nouvelles |
+| -------- | --: | -----: | ------------: | ------------: | ------------: | ------: | --------: |
+| Muse     |  14 |     30 |             5 |             5 |             3 |       2 |         2 |
+| DeepSeek |  13 |     27 |             3 |             3 |             2 |       1 |         1 |
+
+- **Les totaux sont égaux, pas les règles.** La version 22 perd L132-12 (dans les deux lots) et l'assimilation du débiteur de R246-1 ; elle gagne R821-3 (dans les deux
+  lots) et l'interrogation de la Banque de France de R131-44. Les contrôles changent donc la sélection.
+- **Ce que cela permet de dire :** sur ces réponses, le nombre d'admissions ne baisse pas avec les nouveaux contrôles. Les versions 20 et 21 en admettaient 10 à 12 sur les mêmes
+  articles, avec un autre essayeur et des propositions écrites au format précédent. Cet écart peut venir de l'essayeur, du format, ou de l'effet des contrôles sur ces anciennes
+  réponses. La mesure ne les sépare pas.
+- DeepSeek n'a que 13 cas : un article n'a pas été mené au bout.
+- Rejeu, qui échoue si le lot, le code ou une règle diffère (Podman requis pour Catala) :
+
+```bash
+git worktree add ../compilateur-v22 d4bde84c && (cd ../compilateur-v22 && bun install --frozen-lockfile)
+bun replications/compilateur-pilote/comparer-controles.ts ../compilateur-v22 v22
+bun replications/compilateur-pilote/comparer-controles.ts ../compilateur-v21 v21
 ```
 
 La version 22 ne sera pas éprouvée avant que ces points soient fermés, sur un nouveau tirage.
