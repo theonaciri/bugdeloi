@@ -496,6 +496,17 @@ describe('certificat', () => {
     expect(await motif(epingler('L213-1', ['1° Le taux ;', '2° Le délai.']))).toBe(
       'grandeur_absente_du_renvoi',
     )
+    // #1665 : le montant n'est que dans le « b) » extérieur au 2°.
+    const hors = 'b) Le montant est fixé par décret.'
+    for (const l of [
+      ['a) Les catégories :', '1° La première ;', '2° La seconde.', hors],
+      ['a) Les catégories :', '1° La première ;', '2° Les personnes :', 'a) Adultes ;', 'b) Mineurs.', hors],
+      ['a) Les catégories :', '1° La première ;', '2° La seconde.', hors.replace('b)', 'aa)')],
+      ['1° La première ;', '2° La seconde.', hors.replace('b)', 'aa)')],
+    ])
+      expect(await motif(epingler('L213-1', l))).toBe('renvoi_non_resolu')
+    const dedans = ['1° La première ;', '2° Les suivantes :', 'a) Le délai ;', 'b) Le montant.']
+    expect(await motif(epingler('L213-1', dedans))).toBe('certifié')
     expect(await motif({ ...loi, date_debut: '2010-01-01', date_fin: '2015-01-01' })).toBe(
       'renvoi_non_resolu',
     )

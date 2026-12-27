@@ -63,7 +63,8 @@ function sousListe(lignes: string[], debut: number, suite: string[], forme: Titr
   let precedent = forme === ROMAIN && autre === NUMERO ? rang(titres[0] ?? '', autre) - 1 : 0
   return titres.every((l) => {
     const n = rang(l, autre)
-    const suit = n === 1 || (n > 1 && n === precedent + 1) || (n === precedent && !autre.sur.test(l))
+    // Un titre seulement possible (« aa) ») n'ouvre ni ne continue une liste ; il peut suivre son numéro (« 1° bis »).
+    const suit = autre.sur.test(l) ? n === 1 || (n > 1 && n === precedent + 1) : n > 0 && n === precedent
     precedent = n
     return suit
   })
