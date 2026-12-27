@@ -125,19 +125,22 @@ s'abstient, et le taux de reconnaissance baisse. Ce taux n'est jamais une raison
 
 ## Contre-exemples historiques
 
-| Défaut relevé en revue                                                         | Ce qui l'empêche                                                    |
-| ------------------------------------------------------------------------------ | ------------------------------------------------------------------- |
-| #1204, R221-3 : deux élus au même poste, âge en années révolues                | `unicité.relative`, date de naissance comparée à tous les ex æquo   |
-| #1204, R221-3 : élu sans aucun suffrage au troisième tour                      | essai Catala « sans suffrage exprimé »                              |
-| #1205, R224-5 : visa autorisé par une entente ou un envoi postérieur           | primitive `autorisation` : chaque préalable daté précède l'acte     |
-| #1205, R224-5 : une seule date pour deux destinataires                         | un délai par destinataire                                           |
-| R200-3, R224-5 : « non respecté » alors que le délai court encore              | réponse `EnCours`, distincte de `Dépassé`                           |
-| Bornes incluses ou exclues par erreur                                          | obligations `borne` et altérations refusées                         |
-| Renvoi à une version abrogée ou à une subdivision disparue                     | `renvoi_non_resolu` (R731-19 et D6322-79 citent un article disparu) |
-| D2135-34 (revue de #1214) : le « II » visé est abrogé                          | `localiser` lit la subdivision dans la version visée                |
-| L224-70 (revue de #1214) : alinéa général après le « 4° » final                | `localiser` refuse un dernier numéro suivi d'un alinéa sans titre   |
-| Revue de #1214 : « uniquement sur demande », « tous les deux jours »           | lexique fermé                                                       |
-| Revue de #1214 : acte le jour même du départ                                   | réponse `OrdreDuJourÀÉtablir`                                       |
-| Revue de #1222 : « entraîne le retrait de l'agrément et son auteur… »          | vocabulaire fermé des faits, verbes conjugués comptés               |
-| Revue de #1222 : « L. 1 undecies », « et suivants », « au I bis des articles » | vocabulaire fermé des faits                                         |
-| Revue de #1214 : texte et empreinte falsifiés ensemble                         | `confronter`                                                        |
+| Défaut relevé en revue                                                         | Ce qui l'empêche                                                           |
+| ------------------------------------------------------------------------------ | -------------------------------------------------------------------------- |
+| #1204, R221-3 : deux élus au même poste, âge en années révolues                | `unicité.relative`, date de naissance comparée à tous les ex æquo          |
+| #1204, R221-3 : élu sans aucun suffrage au troisième tour                      | essai Catala « sans suffrage exprimé »                                     |
+| #1205, R224-5 : visa autorisé par une entente ou un envoi postérieur           | primitive `autorisation` : chaque préalable daté précède l'acte            |
+| #1205, R224-5 : une seule date pour deux destinataires                         | un délai par destinataire                                                  |
+| R200-3, R224-5 : « non respecté » alors que le délai court encore              | réponse `EnCours`, distincte de `Dépassé`                                  |
+| Bornes incluses ou exclues par erreur                                          | obligations `borne` et altérations refusées                                |
+| Renvoi à une version abrogée ou à une subdivision disparue                     | `renvoi_non_resolu` (R731-19 et D6322-79 citent un article disparu)        |
+| D2135-34 (revue de #1214) : le « II » visé est abrogé                          | `localiser` lit la subdivision dans la version visée                       |
+| L224-70 (revue de #1214) : alinéa général après le « 4° » final                | `localiser` refuse un dernier numéro suivi d'un alinéa sans titre          |
+| R3243-1 (revue de #1664) : le « b) » qui suit un « 2° » du « a) »              | `localiser` exige des sous-titres qui se suivent, sans liste ouverte avant |
+| D331-41 (revue de #1666) : alinéa commun aux 1° et 2° placé avant le 3°        | `localiser` refuse tout numéro suivi d'un alinéa sans titre                |
+| L311-3 CSS (revue de #1214) : deux versions en vigueur à la date d'examen      | `confronter` compare les versions de l'article à cette date                |
+| Revue de #1214 : « uniquement sur demande », « tous les deux jours »           | lexique fermé                                                              |
+| Revue de #1214 : acte le jour même du départ                                   | réponse `OrdreDuJourÀÉtablir`                                              |
+| Revue de #1222 : « entraîne le retrait de l'agrément et son auteur… »          | vocabulaire fermé des faits, verbes conjugués comptés                      |
+| Revue de #1222 : « L. 1 undecies », « et suivants », « au I bis des articles » | vocabulaire fermé des faits                                                |
+| Revue de #1214 : texte et empreinte falsifiés ensemble                         | `confronter`                                                               |

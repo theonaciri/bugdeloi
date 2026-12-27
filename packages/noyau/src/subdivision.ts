@@ -42,6 +42,45 @@ const ETRANGER =
   /^(?:\d+(?: \p{L}+)? ?[.)-]|[A-Z](?: \p{L}+)? ?(?:\.|\)|-)|§|(?:section|chapitre|titre|paragraphe|article)(?!\p{L}))/iu
 const etranger = (l: string) => ETRANGER.test(l) && ![ROMAIN, NUMERO, LETTRE].some((t) => t.sur.test(l))
 
+const ROMAINS = 'I II III IV V VI VII VIII IX X XI XII XIII XIV XV XVI XVII XVIII XIX XX'.split(' ')
+const rang = (l: string, forme: Titre) => {
+  const n = forme.base.exec(l)?.[1] ?? ''
+  if (forme === NUMERO) return Number(n)
+  return forme === LETTRE ? n.charCodeAt(0) - 96 : ROMAINS.indexOf(n) + 1
+}
+
+/**
+ * Les titres d'une autre sorte appartiennent-ils tous au bloc ? Dans « a) 1° … 2° … b) … », le « b) » continue la liste du « a) ».
+ * Il faut qu'aucune liste de cette sorte ne soit ouverte avant celle du titre cherché, et que chaque titre soit le premier de sa
+ * liste ou suive le précédent. Une liste ne recommence pas sans qu'un nouveau numéro l'ouvre.
+ */
+function sousListe(lignes: string[], debut: number, suite: string[], forme: Titre, autre: Titre): boolean {
+  const tous = suite.slice(1).filter((l) => [ROMAIN, NUMERO, LETTRE].some((f) => f.possible.test(l)))
+  const titres = tous.filter((l) => autre.possible.test(l))
+  if (!titres.length) return true
+  // La liste du titre cherché commence au dernier « 1° » (« a) », « I ») qui le précède ; sans lui, au titre lui-même.
+  const ouverture = lignes.findLastIndex(
+    (l, i) => i <= debut && forme.possible.test(l) && rang(l, forme) === 1,
+  )
+  if (lignes.slice(0, ouverture < 0 ? debut : ouverture).some((l) => autre.possible.test(l))) return false
+  // Sous un « I », la liste peut commencer au 2° quand LEGI n'a pas gardé le 1° abrogé.
+  let precedent = forme === ROMAIN && autre === NUMERO ? Number(rang(titres[0] ?? '', autre) === 2) : 0
+  let ouverte = false
+  return tous.every((l, i) => {
+    if (!autre.possible.test(l)) return true
+    const n = rang(l, autre)
+    // « a) b) a) » : une liste ne recommence que juste après le numéro qui la porte (« 1° a) b) 2° a) b) »).
+    const libre = !ouverte || (autre === LETTRE && NUMERO.sur.test(tous[i - 1] ?? ''))
+    ouverte = true
+    // Un titre seulement possible (« aa) ») n'ouvre ni ne continue une liste ; il peut suivre son numéro (« 1° bis »).
+    const suit = autre.sur.test(l)
+      ? (n === 1 && libre) || (n > 1 && n === precedent + 1)
+      : n > 0 && n === precedent && !/^[a-z]{2}/.test(l)
+    precedent = n
+    return suit
+  })
+}
+
 /** Lignes du bloc qui porte `titre`, jusqu'au titre suivant du même rang ou d'un rang supérieur. */
 function bloc(lignes: string[], titre: string, forme: Titre, superieurs: Titre[]): string[] | null {
   const nombre = forme.base.exec(titre)?.[1]
@@ -58,9 +97,10 @@ function bloc(lignes: string[], titre: string, forme: Titre, superieurs: Titre[]
   if (forme === LETTRE && /^1 ?°/.test(lignes[fin] ?? '')) return null
   if (forme === LETTRE && /^[a-z]\) ?\d+ ?°/.test(lignes[debut] ?? '')) return null
   if (suite.slice(1).some(etranger)) return null
-  // Après le dernier numéro d'une liste, un alinéa sans titre peut valoir pour toute la liste : rien ne le rattache au numéro.
-  const dernier = fin < 0 || !forme.possible.test(lignes[fin] ?? '')
-  if (forme !== ROMAIN && dernier && suite.slice(1).some((l) => !numerotee(l))) return null
+  if ([ROMAIN, NUMERO, LETTRE].some((f) => f !== forme && !sousListe(lignes, debut, suite, forme, f)))
+    return null
+  // Un alinéa sans titre après un numéro peut valoir pour toute la liste, ou pour les numéros qui le précèdent (D331-41).
+  if (forme !== ROMAIN && suite.slice(1).some((l) => !numerotee(l))) return null
   // Un titre placé au milieu d'une ligne rend la fin du bloc incertaine.
   // « 1° Un, 2° Deux. » : un numéro que rien n'annonce (« au 2° », « des 1° et 2° ») est un titre.
   return suite.some(

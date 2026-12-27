@@ -16,6 +16,7 @@ import {
   isInForce,
   LEGI_OPEN_END,
   LEGIARTI_RE,
+  NEVER_IN_FORCE_ETATS,
   normalizeLegalText,
   sha256Hex,
 } from '../packages/core/src/legi.ts'
@@ -247,6 +248,7 @@ interface Fiche {
   contentHtml: string
   notaHtml: string | null
   text: { id: string }
+  versions: { id: string; etat: string | null; dateDebut: string | null; dateFin: string | null }[]
 }
 
 /** Ce qui distingue un texte épinglé de celui que LEGI donne. La comparaison ne lit rien de ce que la PR affirme. */
@@ -266,6 +268,22 @@ export function ecarts(t: TexteEpingle, l: Fiche | null, date: string): string[]
     a === b ? [] : [`${nom} : « ${String(a).slice(0, 80)} », LEGI dit « ${String(b).slice(0, 80)} »`],
   )
   if (!isInForce(l, date)) out.push(`pas en vigueur au ${date}`)
+  // La recherche d'homonymes se fait à la date du stock du site : les versions du même article se comparent à la date d'examen.
+  if (!Array.isArray(l.versions)) return [...out, 'le site ne donne pas les versions de l’article']
+  // Une chaîne vide, sans l'article reçu ou aux dates inconnues ne montre pas l'absence de chevauchement.
+  const propre = l.versions.find((v) => v.id === l.id)
+  if (!propre || propre.etat !== l.etat || propre.dateDebut !== l.dateDebut || propre.dateFin !== l.dateFin)
+    out.push('la liste des versions ne contient pas cette version à l’identique')
+  const floues = l.versions.filter(
+    (v) =>
+      v.id !== l.id &&
+      !v.dateDebut &&
+      !(NEVER_IN_FORCE_ETATS as readonly string[]).includes(v.etat ?? '') &&
+      !(v.dateFin && v.dateFin <= date),
+  )
+  if (floues.length) out.push(`versions sans date connue : ${floues.map((v) => v.id).join(', ')}`)
+  const autres = l.versions.filter((v) => v.id !== l.id && isInForce(v, date)).map((v) => v.id)
+  if (autres.length) out.push(`d'autres versions sont en vigueur au ${date} : ${autres.join(', ')}`)
   return out
 }
 

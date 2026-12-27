@@ -496,6 +496,38 @@ describe('certificat', () => {
     expect(await motif(epingler('L213-1', ['1° Le taux ;', '2° Le délai.']))).toBe(
       'grandeur_absente_du_renvoi',
     )
+    // #1665 : le montant n'est que dans le « b) » extérieur au 2°.
+    const hors = 'b) Le montant est fixé par décret.'
+    for (const l of [
+      ['a) Les catégories :', '1° La première ;', '2° La seconde.', hors],
+      ['a) Les catégories :', '1° La première ;', '2° Les personnes :', 'a) Adultes ;', 'b) Mineurs.', hors],
+      ['a) Les catégories :', '1° La première ;', '2° La seconde.', hors.replace('b)', 'aa)')],
+      ['1° La première ;', '2° La seconde.', hors.replace('b)', 'aa)')],
+      ['1° La première ;', '2° Les suivantes :', 'a) Adultes.', hors.replace('b)', 'aa)')],
+      // Une liste qui recommence sans nouveau numéro : rien ne dit que la seconde appartient au 2°.
+      ['1° La première ;', '2° La seconde.', 'a) Adultes ;', 'b) Mineurs.', hors.replace('b)', 'a)')],
+      // D331-41 : l'alinéa commun aux 1° et 2° est placé avant le 3°.
+      [
+        '1° Adultes.',
+        '2° Mineurs.',
+        'Pour ces deux catégories, le montant est fixé par décret.',
+        '3° Autres.',
+      ],
+      // Le « a) » est ouvert dans le II ; la liste du I ne doit pas le cacher.
+      [
+        'I. Un :',
+        '1° Agir.',
+        'II. Deux :',
+        'a) Définir :',
+        '1° Le délai ;',
+        '2° Personnes :',
+        'a) Adultes.',
+        hors,
+      ],
+    ])
+      expect(await motif(epingler('L213-1', l))).toBe('renvoi_non_resolu')
+    const dedans = ['1° La première ;', '2° Les suivantes :', 'a) Le délai ;', 'b) Le montant.']
+    expect(await motif(epingler('L213-1', dedans))).toBe('certifié')
     expect(await motif({ ...loi, date_debut: '2010-01-01', date_fin: '2015-01-01' })).toBe(
       'renvoi_non_resolu',
     )
@@ -521,6 +553,30 @@ describe('certificat', () => {
     expect(
       ok('prévu au b du 1° de', ['1° Fixer :', 'a) Un ;', 'b) Deux.', 'Un décret les fixe.', '2° Agir.']),
     ).toBe(false)
+    // Revue de #1664, réel dans R3243-1 : le « b) » qui suit continue la liste du « a) », pas le 2°.
+    const imbriquee = ['a) Fixer :', '1° Le montant ;', '2° Le taux ;', 'b) Verser la somme.']
+    expect(ok('prévu au 1° de', imbriquee)).toBe(true)
+    expect(ok('prévu au 2° de', imbriquee)).toBe(false)
+    // Revue de #1666 : la sous-liste recommence à « a », ou un chiffre romain est placé sous un numéro.
+    const double = ['a) Fixer :', '1° Un ;', '2° Deux :', 'a) Sous-un ;', 'b) Sous-deux ;', 'b) Verser.']
+    expect(ok('prévu au 2° de', double)).toBe(false)
+    expect(
+      ok(
+        'prévu au 2° de',
+        double.filter((l) => l !== 'b) Sous-deux ;'),
+      ),
+    ).toBe(false)
+    expect(ok('prévu au 1° de', double)).toBe(true)
+    expect(ok('prévu au II de', ['1° Fixer :', 'I. Un ;', 'II. Deux ;', '2° Verser.'])).toBe(false)
+    expect(ok('prévu au I de', ['I. Liste :', '2° Un ;', '3° Deux.', 'II. Suite.'])).toBe(true)
+    expect(ok('prévu au I de', ['I. Liste :', '2° Un ;', '4° Deux.', 'II. Suite.'])).toBe(false)
+    expect(ok('prévu au I de', ['I. Un :', '1° A ;', '2° B.', '1° C.', 'II. Deux.'])).toBe(false)
+    expect(ok('prévu au I de', ['I. Un :', '1° A :', 'a) B ;', 'b) C.', '1° D.', 'II. Deux.'])).toBe(false)
+    expect(ok('prévu au I de', ['I. Liste :', '9° Un.', 'II. Suite.'])).toBe(false)
+    expect(ok('prévu au 2° de', ['1° Un :', 'a) A ;', 'b) B ;', '2° Deux :', 'a) C ;', 'b) D.'])).toBe(true)
+    expect(
+      ok('prévu au I de', ['I.- Un :', '1° A :', 'a) B ;', '2° C :', 'a) D ;', 'b) E.', 'II.- Deux.']),
+    ).toBe(true)
     // Des sous-titres ou des tirets appartiennent bien au dernier numéro.
     expect(ok('prévu au 2° de', ['1° Un ;', '2° Les enfants :', 'a) Mineurs ;', 'b) Infirmes.'])).toBe(true)
   })
