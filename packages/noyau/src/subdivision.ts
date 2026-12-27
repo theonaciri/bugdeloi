@@ -52,10 +52,11 @@ const rang = (l: string, forme: Titre) => {
 /**
  * Les titres d'une autre sorte appartiennent-ils tous au bloc ? Dans « a) 1° … 2° … b) … », le « b) » continue la liste du « a) ».
  * Il faut qu'aucune liste de cette sorte ne soit ouverte avant celle du titre cherché, et que chaque titre soit le premier de sa
- * liste ou suive le précédent.
+ * liste ou suive le précédent. Une liste ne recommence pas sans qu'un nouveau numéro l'ouvre.
  */
 function sousListe(lignes: string[], debut: number, suite: string[], forme: Titre, autre: Titre): boolean {
-  const titres = suite.slice(1).filter((l) => autre.possible.test(l))
+  const tous = suite.slice(1).filter((l) => [ROMAIN, NUMERO, LETTRE].some((f) => f.possible.test(l)))
+  const titres = tous.filter((l) => autre.possible.test(l))
   if (!titres.length) return true
   // La liste du titre cherché commence au dernier « 1° » (« a) », « I ») qui le précède ; sans lui, au titre lui-même.
   const ouverture = lignes.findLastIndex(
@@ -64,11 +65,16 @@ function sousListe(lignes: string[], debut: number, suite: string[], forme: Titr
   if (lignes.slice(0, ouverture < 0 ? debut : ouverture).some((l) => autre.possible.test(l))) return false
   // Sous un « I », la liste peut commencer au 2° quand LEGI n'a pas gardé le 1° abrogé.
   let precedent = forme === ROMAIN && autre === NUMERO ? Number(rang(titres[0] ?? '', autre) === 2) : 0
-  return titres.every((l) => {
+  let ouverte = false
+  return tous.every((l, i) => {
+    if (!autre.possible.test(l)) return true
     const n = rang(l, autre)
+    // « a) b) a) » : une liste ne recommence que juste après le numéro qui la porte (« 1° a) b) 2° a) b) »).
+    const libre = !ouverte || (autre === LETTRE && NUMERO.sur.test(tous[i - 1] ?? ''))
+    ouverte = true
     // Un titre seulement possible (« aa) ») n'ouvre ni ne continue une liste ; il peut suivre son numéro (« 1° bis »).
     const suit = autre.sur.test(l)
-      ? n === 1 || (n > 1 && n === precedent + 1)
+      ? (n === 1 && libre) || (n > 1 && n === precedent + 1)
       : n > 0 && n === precedent && !/^[a-z]{2}/.test(l)
     precedent = n
     return suit

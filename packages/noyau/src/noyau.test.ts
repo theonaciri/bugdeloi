@@ -504,6 +504,8 @@ describe('certificat', () => {
       ['a) Les catégories :', '1° La première ;', '2° La seconde.', hors.replace('b)', 'aa)')],
       ['1° La première ;', '2° La seconde.', hors.replace('b)', 'aa)')],
       ['1° La première ;', '2° Les suivantes :', 'a) Adultes.', hors.replace('b)', 'aa)')],
+      // Une liste qui recommence sans nouveau numéro : rien ne dit que la seconde appartient au 2°.
+      ['1° La première ;', '2° La seconde.', 'a) Adultes ;', 'b) Mineurs.', hors.replace('b)', 'a)')],
       // D331-41 : l'alinéa commun aux 1° et 2° est placé avant le 3°.
       [
         '1° Adultes.',
@@ -568,6 +570,8 @@ describe('certificat', () => {
     expect(ok('prévu au II de', ['1° Fixer :', 'I. Un ;', 'II. Deux ;', '2° Verser.'])).toBe(false)
     expect(ok('prévu au I de', ['I. Liste :', '2° Un ;', '3° Deux.', 'II. Suite.'])).toBe(true)
     expect(ok('prévu au I de', ['I. Liste :', '2° Un ;', '4° Deux.', 'II. Suite.'])).toBe(false)
+    expect(ok('prévu au I de', ['I. Un :', '1° A ;', '2° B.', '1° C.', 'II. Deux.'])).toBe(false)
+    expect(ok('prévu au I de', ['I. Un :', '1° A :', 'a) B ;', 'b) C.', '1° D.', 'II. Deux.'])).toBe(false)
     expect(ok('prévu au I de', ['I. Liste :', '9° Un.', 'II. Suite.'])).toBe(false)
     expect(ok('prévu au 2° de', ['1° Un :', 'a) A ;', 'b) B ;', '2° Deux :', 'a) C ;', 'b) D.'])).toBe(true)
     expect(

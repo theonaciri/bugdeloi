@@ -29,6 +29,7 @@ afterAll(() => {
 const ID = 'LEGIARTI000032807208'
 const lire = (d: string, f: string) => readFileSync(join(d, f), 'utf8')
 const epingle = JSON.parse(lire(PUBLIE, `textes/${ID}.json`)) as TexteEpingle
+const actuelle = { id: ID, etat: 'VIGUEUR', dateDebut: epingle.date_debut, dateFin: '2999-01-01' }
 const legi = {
   id: ID,
   num: epingle.num,
@@ -39,7 +40,7 @@ const legi = {
   contentHtml: `<p><br/>${epingle.alineas.join('</p><p>')}</p>`,
   notaHtml: '\n',
   text: { id: epingle.code },
-  versions: [],
+  versions: [actuelle],
 }
 
 describe('falsifications', () => {
@@ -145,9 +146,19 @@ describe('falsifications', () => {
       dateDebut: '2016-07-01',
       dateFin: '2025-03-01',
     }
-    const chaine = { ...legi, versions: [{ ...legi }, ancien] }
+    const chaine = { ...legi, versions: [actuelle, ancien] }
     expect(ecarts(epingle, chaine, '2025-02-28').join()).toContain('autres versions')
     expect(ecarts(epingle, chaine, '2025-03-01').join()).not.toContain('autres versions')
+    const lire = (versions: (typeof legi)['versions'] | object[], jour = '2026-12-26') =>
+      ecarts(epingle, { ...legi, versions } as typeof legi, jour).join()
+    expect(lire([])).toContain('à l’identique')
+    expect(lire([ancien])).toContain('à l’identique')
+    expect(lire([{ ...actuelle, dateFin: '2027-01-01' }])).toContain('à l’identique')
+    const vide = { id: 'LEGIARTI000000000004', etat: null, dateDebut: null, dateFin: null }
+    expect(lire([actuelle, vide])).toContain('sans date connue')
+    // Ces métadonnées suffisent à exclure un chevauchement.
+    expect(lire([actuelle, { ...vide, dateFin: '2025-03-01' }])).toBe('')
+    expect(lire([actuelle, { ...vide, etat: 'ABROGE_DIFF', dateDebut: '2030-01-01' }])).toBe('')
     const muet = { ...legi, versions: undefined } as unknown as typeof legi
     expect(ecarts(epingle, muet, '2025-03-01').join()).toContain('ne donne pas les versions')
     expect(homonymes(epingle, []).join()).toContain('introuvable')
