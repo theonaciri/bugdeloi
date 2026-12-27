@@ -1,0 +1,391 @@
+#### Article R6523-8|LEGIARTI000018522072
+
+La liste des parrains agréés est arrêtée par le préfet. Elle comporte le nom, le prénom, le métier antérieurement exercé ainsi que la qualification professionnelle de chaque parrain. Elle est tenue à disposition des employeurs à la direction du travail, de l'emploi et de la formation professionnelle et dans chaque mairie.
+
+Interface `ListeParrainsAgréesR6523_8@v1`. Version applicable à compter du 2008-05-01, sans date de fin connue.
+
+L'appelant fournit les inscriptions de la liste, avec l'état de chacune des quatre mentions, et l'état de la mise à disposition aux deux endroits. Les sorties constatent la présence des mentions, pas leur exactitude, et ne disent pas si la liste a été régulièrement arrêtée par le préfet. Une liste sans parrain inscrit donne `StatutMentionsR6523_8SansObjet`, qui ne vaut pas « complètes ».
+
+```catala
+déclaration énumération ÉtatExigenceR6523_8:
+  -- ExigenceR6523_8Présente
+  -- ExigenceR6523_8Manquante
+  -- ExigenceR6523_8Inconnue
+
+déclaration énumération MentionR6523_8:
+  -- MentionR6523_8Nom
+  -- MentionR6523_8Prénom
+  -- MentionR6523_8MétierAntérieurementExercé
+  -- MentionR6523_8QualificationProfessionnelle
+
+déclaration énumération StatutMentionsR6523_8:
+  -- StatutMentionsR6523_8Complètes
+  -- StatutMentionsR6523_8Incomplètes
+  -- StatutMentionsR6523_8ÀQualifier
+  -- StatutMentionsR6523_8SansObjet
+
+déclaration énumération StatutMiseÀDispositionR6523_8:
+  -- StatutMiseÀDispositionR6523_8Conforme
+  -- StatutMiseÀDispositionR6523_8NonConforme
+  -- StatutMiseÀDispositionR6523_8ÀQualifier
+
+déclaration structure ParrainInscritR6523_8:
+  donnée nom contenu ÉtatExigenceR6523_8
+  donnée prénom contenu ÉtatExigenceR6523_8
+  donnée métier_antérieurement_exercé contenu ÉtatExigenceR6523_8
+  donnée qualification_professionnelle contenu ÉtatExigenceR6523_8
+
+déclaration champ d'application ListeParrainsAgréesR6523_8:
+  entrée date_d_application contenu date
+  entrée parrains_inscrits contenu liste de ParrainInscritR6523_8
+  entrée mise_à_disposition_à_la_direction_du_travail_de_l_emploi_et_de_la_formation_professionnelle contenu ÉtatExigenceR6523_8
+  entrée mise_à_disposition_dans_chaque_mairie contenu ÉtatExigenceR6523_8
+  résultat statut_des_mentions contenu StatutMentionsR6523_8
+  résultat statut_de_la_mise_à_disposition contenu StatutMiseÀDispositionR6523_8
+  résultat mentions_manquantes contenu liste de MentionR6523_8
+  résultat mentions_inconnues contenu liste de MentionR6523_8
+  interne mentions_exigées contenu liste de MentionR6523_8
+
+# Article R. 6523-8, deuxième phrase : état de l'une des quatre mentions dans l'inscription d'un parrain.
+déclaration état_de_la_mention_R6523_8 contenu ÉtatExigenceR6523_8
+  dépend de
+    parrain contenu ParrainInscritR6523_8,
+    mention contenu MentionR6523_8
+  égal à
+    selon mention sous forme
+    -- MentionR6523_8Nom : parrain.nom
+    -- MentionR6523_8Prénom : parrain.prénom
+    -- MentionR6523_8MétierAntérieurementExercé : parrain.métier_antérieurement_exercé
+    -- MentionR6523_8QualificationProfessionnelle : parrain.qualification_professionnelle
+
+champ d'application ListeParrainsAgréesR6523_8:
+  # LEGIARTI000018522072, version applicable du 2008-05-01 : la version ne vaut qu'à compter de cette date.
+  assertion date_d_application >= |2008-05-01|
+
+  # Article R. 6523-8, deuxième phrase : « le nom, le prénom, le métier antérieurement exercé ainsi que la qualification professionnelle de chaque parrain ».
+  définition mentions_exigées égal à
+    [MentionR6523_8Nom; MentionR6523_8Prénom; MentionR6523_8MétierAntérieurementExercé;
+     MentionR6523_8QualificationProfessionnelle]
+
+  # Article R. 6523-8, deuxième phrase : mention qui manque chez un parrain au moins.
+  définition mentions_manquantes égal à
+    liste de mention parmi mentions_exigées tel que
+      existe parrain parmi parrains_inscrits tel que
+        (état_de_la_mention_R6523_8 de parrain, mention) = ExigenceR6523_8Manquante
+
+  # Article R. 6523-8, deuxième phrase : mention inconnue chez un parrain au moins.
+  définition mentions_inconnues égal à
+    liste de mention parmi mentions_exigées tel que
+      existe parrain parmi parrains_inscrits tel que
+        (état_de_la_mention_R6523_8 de parrain, mention) = ExigenceR6523_8Inconnue
+
+  # Article R. 6523-8, deuxième phrase : « chaque parrain » ; zéro inscription ne laisse aucune mention à examiner.
+  définition statut_des_mentions sous condition (nombre de parrains_inscrits) = 0
+  conséquence égal à StatutMentionsR6523_8SansObjet
+
+  # Article R. 6523-8, deuxième phrase : au moins une mention manque (plus de zéro).
+  définition statut_des_mentions sous condition (nombre de mentions_manquantes) > 0
+  conséquence égal à StatutMentionsR6523_8Incomplètes
+
+  # Article R. 6523-8, deuxième phrase : zéro mention manquante, mais au moins une inconnue.
+  définition statut_des_mentions sous condition
+    ((nombre de mentions_manquantes) = 0) et ((nombre de mentions_inconnues) > 0)
+  conséquence égal à StatutMentionsR6523_8ÀQualifier
+
+  # Article R. 6523-8, deuxième phrase : au moins un parrain inscrit, zéro mention manquante et zéro inconnue.
+  définition statut_des_mentions sous condition
+    ((nombre de parrains_inscrits) > 0) et ((nombre de mentions_manquantes) = 0) et ((nombre de mentions_inconnues) = 0)
+  conséquence égal à StatutMentionsR6523_8Complètes
+
+  # Article R. 6523-8, troisième phrase : « à la direction du travail, de l'emploi et de la formation professionnelle et dans chaque mairie » ; un seul défaut suffit.
+  définition statut_de_la_mise_à_disposition sous condition
+    (mise_à_disposition_à_la_direction_du_travail_de_l_emploi_et_de_la_formation_professionnelle = ExigenceR6523_8Manquante)
+    ou (mise_à_disposition_dans_chaque_mairie = ExigenceR6523_8Manquante)
+  conséquence égal à StatutMiseÀDispositionR6523_8NonConforme
+
+  # Article R. 6523-8, troisième phrase : les deux mises à disposition sont assurées.
+  définition statut_de_la_mise_à_disposition sous condition
+    (mise_à_disposition_à_la_direction_du_travail_de_l_emploi_et_de_la_formation_professionnelle = ExigenceR6523_8Présente)
+    et (mise_à_disposition_dans_chaque_mairie = ExigenceR6523_8Présente)
+  conséquence égal à StatutMiseÀDispositionR6523_8Conforme
+
+  # Article R. 6523-8, troisième phrase : aucun défaut établi, l'une au moins est inconnue.
+  définition statut_de_la_mise_à_disposition sous condition
+    non (mise_à_disposition_à_la_direction_du_travail_de_l_emploi_et_de_la_formation_professionnelle = ExigenceR6523_8Manquante)
+    et non (mise_à_disposition_dans_chaque_mairie = ExigenceR6523_8Manquante)
+    et ((mise_à_disposition_à_la_direction_du_travail_de_l_emploi_et_de_la_formation_professionnelle = ExigenceR6523_8Inconnue)
+        ou (mise_à_disposition_dans_chaque_mairie = ExigenceR6523_8Inconnue))
+  conséquence égal à StatutMiseÀDispositionR6523_8ÀQualifier
+
+#[test]
+déclaration champ d'application TestR6523_8_Base:
+  cas champ d'application ListeParrainsAgréesR6523_8
+
+champ d'application TestR6523_8_Base:
+  # LEGIARTI000018522072, date de début de la version : le cas s'applique dès le premier jour.
+  définition cas.date_d_application égal à |2008-05-01|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; deux parrains, toutes les mentions, deux mises à disposition.
+  définition cas.parrains_inscrits égal à [ParrainInscritR6523_8 { -- nom: ExigenceR6523_8Présente -- prénom: ExigenceR6523_8Présente -- métier_antérieurement_exercé: ExigenceR6523_8Présente -- qualification_professionnelle: ExigenceR6523_8Présente }; ParrainInscritR6523_8 { -- nom: ExigenceR6523_8Présente -- prénom: ExigenceR6523_8Présente -- métier_antérieurement_exercé: ExigenceR6523_8Présente -- qualification_professionnelle: ExigenceR6523_8Présente }]
+  définition cas.mise_à_disposition_à_la_direction_du_travail_de_l_emploi_et_de_la_formation_professionnelle égal à ExigenceR6523_8Présente
+  définition cas.mise_à_disposition_dans_chaque_mairie égal à ExigenceR6523_8Présente
+  assertion cas.statut_des_mentions = StatutMentionsR6523_8Complètes
+  assertion cas.statut_de_la_mise_à_disposition = StatutMiseÀDispositionR6523_8Conforme
+  assertion cas.mentions_manquantes = []
+  assertion cas.mentions_inconnues = []
+
+#[test]
+déclaration champ d'application TestR6523_8_AucunParrain:
+  cas champ d'application ListeParrainsAgréesR6523_8
+
+champ d'application TestR6523_8_AucunParrain:
+  # LEGIARTI000018522072, date de début de la version : le cas s'applique dès le premier jour.
+  définition cas.date_d_application égal à |2008-05-01|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; aucune inscription : la mise à disposition reste examinée.
+  définition cas.parrains_inscrits égal à []
+  définition cas.mise_à_disposition_à_la_direction_du_travail_de_l_emploi_et_de_la_formation_professionnelle égal à ExigenceR6523_8Présente
+  définition cas.mise_à_disposition_dans_chaque_mairie égal à ExigenceR6523_8Présente
+  assertion cas.statut_des_mentions = StatutMentionsR6523_8SansObjet
+  assertion cas.statut_de_la_mise_à_disposition = StatutMiseÀDispositionR6523_8Conforme
+  assertion cas.mentions_manquantes = []
+  assertion cas.mentions_inconnues = []
+
+#[test]
+déclaration champ d'application TestR6523_8_NomManquant:
+  cas champ d'application ListeParrainsAgréesR6523_8
+
+champ d'application TestR6523_8_NomManquant:
+  # LEGIARTI000018522072, date de début de la version : le cas s'applique dès le premier jour.
+  définition cas.date_d_application égal à |2008-05-01|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; le nom manque chez le second parrain.
+  définition cas.parrains_inscrits égal à [ParrainInscritR6523_8 { -- nom: ExigenceR6523_8Présente -- prénom: ExigenceR6523_8Présente -- métier_antérieurement_exercé: ExigenceR6523_8Présente -- qualification_professionnelle: ExigenceR6523_8Présente }; ParrainInscritR6523_8 { -- nom: ExigenceR6523_8Manquante -- prénom: ExigenceR6523_8Présente -- métier_antérieurement_exercé: ExigenceR6523_8Présente -- qualification_professionnelle: ExigenceR6523_8Présente }]
+  définition cas.mise_à_disposition_à_la_direction_du_travail_de_l_emploi_et_de_la_formation_professionnelle égal à ExigenceR6523_8Présente
+  définition cas.mise_à_disposition_dans_chaque_mairie égal à ExigenceR6523_8Présente
+  assertion cas.statut_des_mentions = StatutMentionsR6523_8Incomplètes
+  assertion cas.statut_de_la_mise_à_disposition = StatutMiseÀDispositionR6523_8Conforme
+  assertion cas.mentions_manquantes = [MentionR6523_8Nom]
+  assertion cas.mentions_inconnues = []
+
+#[test]
+déclaration champ d'application TestR6523_8_PrénomManquant:
+  cas champ d'application ListeParrainsAgréesR6523_8
+
+champ d'application TestR6523_8_PrénomManquant:
+  # LEGIARTI000018522072, date de début de la version : le cas s'applique dès le premier jour.
+  définition cas.date_d_application égal à |2008-05-01|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; le prénom manque.
+  définition cas.parrains_inscrits égal à [ParrainInscritR6523_8 { -- nom: ExigenceR6523_8Présente -- prénom: ExigenceR6523_8Manquante -- métier_antérieurement_exercé: ExigenceR6523_8Présente -- qualification_professionnelle: ExigenceR6523_8Présente }]
+  définition cas.mise_à_disposition_à_la_direction_du_travail_de_l_emploi_et_de_la_formation_professionnelle égal à ExigenceR6523_8Présente
+  définition cas.mise_à_disposition_dans_chaque_mairie égal à ExigenceR6523_8Présente
+  assertion cas.statut_des_mentions = StatutMentionsR6523_8Incomplètes
+  assertion cas.statut_de_la_mise_à_disposition = StatutMiseÀDispositionR6523_8Conforme
+  assertion cas.mentions_manquantes = [MentionR6523_8Prénom]
+  assertion cas.mentions_inconnues = []
+
+#[test]
+déclaration champ d'application TestR6523_8_MétierManquant:
+  cas champ d'application ListeParrainsAgréesR6523_8
+
+champ d'application TestR6523_8_MétierManquant:
+  # LEGIARTI000018522072, date de début de la version : le cas s'applique dès le premier jour.
+  définition cas.date_d_application égal à |2008-05-01|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; le métier antérieurement exercé manque.
+  définition cas.parrains_inscrits égal à [ParrainInscritR6523_8 { -- nom: ExigenceR6523_8Présente -- prénom: ExigenceR6523_8Présente -- métier_antérieurement_exercé: ExigenceR6523_8Manquante -- qualification_professionnelle: ExigenceR6523_8Présente }]
+  définition cas.mise_à_disposition_à_la_direction_du_travail_de_l_emploi_et_de_la_formation_professionnelle égal à ExigenceR6523_8Présente
+  définition cas.mise_à_disposition_dans_chaque_mairie égal à ExigenceR6523_8Présente
+  assertion cas.statut_des_mentions = StatutMentionsR6523_8Incomplètes
+  assertion cas.statut_de_la_mise_à_disposition = StatutMiseÀDispositionR6523_8Conforme
+  assertion cas.mentions_manquantes = [MentionR6523_8MétierAntérieurementExercé]
+  assertion cas.mentions_inconnues = []
+
+#[test]
+déclaration champ d'application TestR6523_8_QualificationManquante:
+  cas champ d'application ListeParrainsAgréesR6523_8
+
+champ d'application TestR6523_8_QualificationManquante:
+  # LEGIARTI000018522072, date de début de la version : le cas s'applique dès le premier jour.
+  définition cas.date_d_application égal à |2008-05-01|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; la qualification professionnelle manque.
+  définition cas.parrains_inscrits égal à [ParrainInscritR6523_8 { -- nom: ExigenceR6523_8Présente -- prénom: ExigenceR6523_8Présente -- métier_antérieurement_exercé: ExigenceR6523_8Présente -- qualification_professionnelle: ExigenceR6523_8Manquante }]
+  définition cas.mise_à_disposition_à_la_direction_du_travail_de_l_emploi_et_de_la_formation_professionnelle égal à ExigenceR6523_8Présente
+  définition cas.mise_à_disposition_dans_chaque_mairie égal à ExigenceR6523_8Présente
+  assertion cas.statut_des_mentions = StatutMentionsR6523_8Incomplètes
+  assertion cas.statut_de_la_mise_à_disposition = StatutMiseÀDispositionR6523_8Conforme
+  assertion cas.mentions_manquantes = [MentionR6523_8QualificationProfessionnelle]
+  assertion cas.mentions_inconnues = []
+
+#[test]
+déclaration champ d'application TestR6523_8_NomInconnu:
+  cas champ d'application ListeParrainsAgréesR6523_8
+
+champ d'application TestR6523_8_NomInconnu:
+  # LEGIARTI000018522072, date de début de la version : le cas s'applique dès le premier jour.
+  définition cas.date_d_application égal à |2008-05-01|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; nom non reçu.
+  définition cas.parrains_inscrits égal à [ParrainInscritR6523_8 { -- nom: ExigenceR6523_8Inconnue -- prénom: ExigenceR6523_8Présente -- métier_antérieurement_exercé: ExigenceR6523_8Présente -- qualification_professionnelle: ExigenceR6523_8Présente }]
+  définition cas.mise_à_disposition_à_la_direction_du_travail_de_l_emploi_et_de_la_formation_professionnelle égal à ExigenceR6523_8Présente
+  définition cas.mise_à_disposition_dans_chaque_mairie égal à ExigenceR6523_8Présente
+  assertion cas.statut_des_mentions = StatutMentionsR6523_8ÀQualifier
+  assertion cas.statut_de_la_mise_à_disposition = StatutMiseÀDispositionR6523_8Conforme
+  assertion cas.mentions_manquantes = []
+  assertion cas.mentions_inconnues = [MentionR6523_8Nom]
+
+#[test]
+déclaration champ d'application TestR6523_8_PrénomInconnu:
+  cas champ d'application ListeParrainsAgréesR6523_8
+
+champ d'application TestR6523_8_PrénomInconnu:
+  # LEGIARTI000018522072, date de début de la version : le cas s'applique dès le premier jour.
+  définition cas.date_d_application égal à |2008-05-01|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; prénom non reçu.
+  définition cas.parrains_inscrits égal à [ParrainInscritR6523_8 { -- nom: ExigenceR6523_8Présente -- prénom: ExigenceR6523_8Inconnue -- métier_antérieurement_exercé: ExigenceR6523_8Présente -- qualification_professionnelle: ExigenceR6523_8Présente }]
+  définition cas.mise_à_disposition_à_la_direction_du_travail_de_l_emploi_et_de_la_formation_professionnelle égal à ExigenceR6523_8Présente
+  définition cas.mise_à_disposition_dans_chaque_mairie égal à ExigenceR6523_8Présente
+  assertion cas.statut_des_mentions = StatutMentionsR6523_8ÀQualifier
+  assertion cas.statut_de_la_mise_à_disposition = StatutMiseÀDispositionR6523_8Conforme
+  assertion cas.mentions_manquantes = []
+  assertion cas.mentions_inconnues = [MentionR6523_8Prénom]
+
+#[test]
+déclaration champ d'application TestR6523_8_MétierInconnu:
+  cas champ d'application ListeParrainsAgréesR6523_8
+
+champ d'application TestR6523_8_MétierInconnu:
+  # LEGIARTI000018522072, date de début de la version : le cas s'applique dès le premier jour.
+  définition cas.date_d_application égal à |2008-05-01|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; métier non reçu.
+  définition cas.parrains_inscrits égal à [ParrainInscritR6523_8 { -- nom: ExigenceR6523_8Présente -- prénom: ExigenceR6523_8Présente -- métier_antérieurement_exercé: ExigenceR6523_8Inconnue -- qualification_professionnelle: ExigenceR6523_8Présente }]
+  définition cas.mise_à_disposition_à_la_direction_du_travail_de_l_emploi_et_de_la_formation_professionnelle égal à ExigenceR6523_8Présente
+  définition cas.mise_à_disposition_dans_chaque_mairie égal à ExigenceR6523_8Présente
+  assertion cas.statut_des_mentions = StatutMentionsR6523_8ÀQualifier
+  assertion cas.statut_de_la_mise_à_disposition = StatutMiseÀDispositionR6523_8Conforme
+  assertion cas.mentions_manquantes = []
+  assertion cas.mentions_inconnues = [MentionR6523_8MétierAntérieurementExercé]
+
+#[test]
+déclaration champ d'application TestR6523_8_QualificationInconnue:
+  cas champ d'application ListeParrainsAgréesR6523_8
+
+champ d'application TestR6523_8_QualificationInconnue:
+  # LEGIARTI000018522072, date de début de la version : le cas s'applique dès le premier jour.
+  définition cas.date_d_application égal à |2008-05-01|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; qualification non reçue.
+  définition cas.parrains_inscrits égal à [ParrainInscritR6523_8 { -- nom: ExigenceR6523_8Présente -- prénom: ExigenceR6523_8Présente -- métier_antérieurement_exercé: ExigenceR6523_8Présente -- qualification_professionnelle: ExigenceR6523_8Inconnue }]
+  définition cas.mise_à_disposition_à_la_direction_du_travail_de_l_emploi_et_de_la_formation_professionnelle égal à ExigenceR6523_8Présente
+  définition cas.mise_à_disposition_dans_chaque_mairie égal à ExigenceR6523_8Présente
+  assertion cas.statut_des_mentions = StatutMentionsR6523_8ÀQualifier
+  assertion cas.statut_de_la_mise_à_disposition = StatutMiseÀDispositionR6523_8Conforme
+  assertion cas.mentions_manquantes = []
+  assertion cas.mentions_inconnues = [MentionR6523_8QualificationProfessionnelle]
+
+#[test]
+déclaration champ d'application TestR6523_8_ManqueEtInconnueMêmeMention:
+  cas champ d'application ListeParrainsAgréesR6523_8
+
+champ d'application TestR6523_8_ManqueEtInconnueMêmeMention:
+  # LEGIARTI000018522072, date de début de la version : le cas s'applique dès le premier jour.
+  définition cas.date_d_application égal à |2008-05-01|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; le prénom manque chez l'un et n'est pas reçu chez l'autre : le manque l'emporte.
+  définition cas.parrains_inscrits égal à [ParrainInscritR6523_8 { -- nom: ExigenceR6523_8Présente -- prénom: ExigenceR6523_8Manquante -- métier_antérieurement_exercé: ExigenceR6523_8Présente -- qualification_professionnelle: ExigenceR6523_8Présente }; ParrainInscritR6523_8 { -- nom: ExigenceR6523_8Présente -- prénom: ExigenceR6523_8Inconnue -- métier_antérieurement_exercé: ExigenceR6523_8Présente -- qualification_professionnelle: ExigenceR6523_8Présente }]
+  définition cas.mise_à_disposition_à_la_direction_du_travail_de_l_emploi_et_de_la_formation_professionnelle égal à ExigenceR6523_8Présente
+  définition cas.mise_à_disposition_dans_chaque_mairie égal à ExigenceR6523_8Présente
+  assertion cas.statut_des_mentions = StatutMentionsR6523_8Incomplètes
+  assertion cas.statut_de_la_mise_à_disposition = StatutMiseÀDispositionR6523_8Conforme
+  assertion cas.mentions_manquantes = [MentionR6523_8Prénom]
+  assertion cas.mentions_inconnues = [MentionR6523_8Prénom]
+
+#[test]
+déclaration champ d'application TestR6523_8_OrdreEtUnicité:
+  cas champ d'application ListeParrainsAgréesR6523_8
+
+champ d'application TestR6523_8_OrdreEtUnicité:
+  # LEGIARTI000018522072, date de début de la version : le cas s'applique dès le premier jour.
+  définition cas.date_d_application égal à |2008-05-01|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; qualification et nom manquent, le nom deux fois : chaque mention une seule fois, dans l'ordre du texte.
+  définition cas.parrains_inscrits égal à [ParrainInscritR6523_8 { -- nom: ExigenceR6523_8Manquante -- prénom: ExigenceR6523_8Présente -- métier_antérieurement_exercé: ExigenceR6523_8Présente -- qualification_professionnelle: ExigenceR6523_8Manquante }; ParrainInscritR6523_8 { -- nom: ExigenceR6523_8Manquante -- prénom: ExigenceR6523_8Présente -- métier_antérieurement_exercé: ExigenceR6523_8Présente -- qualification_professionnelle: ExigenceR6523_8Présente }]
+  définition cas.mise_à_disposition_à_la_direction_du_travail_de_l_emploi_et_de_la_formation_professionnelle égal à ExigenceR6523_8Présente
+  définition cas.mise_à_disposition_dans_chaque_mairie égal à ExigenceR6523_8Présente
+  assertion cas.statut_des_mentions = StatutMentionsR6523_8Incomplètes
+  assertion cas.statut_de_la_mise_à_disposition = StatutMiseÀDispositionR6523_8Conforme
+  assertion cas.mentions_manquantes = [MentionR6523_8Nom; MentionR6523_8QualificationProfessionnelle]
+  assertion cas.mentions_inconnues = []
+
+#[test]
+déclaration champ d'application TestR6523_8_DirectionManquante:
+  cas champ d'application ListeParrainsAgréesR6523_8
+
+champ d'application TestR6523_8_DirectionManquante:
+  # LEGIARTI000018522072, date de début de la version : le cas s'applique dès le premier jour.
+  définition cas.date_d_application égal à |2008-05-01|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; liste non tenue à la direction du travail.
+  définition cas.parrains_inscrits égal à [ParrainInscritR6523_8 { -- nom: ExigenceR6523_8Présente -- prénom: ExigenceR6523_8Présente -- métier_antérieurement_exercé: ExigenceR6523_8Présente -- qualification_professionnelle: ExigenceR6523_8Présente }; ParrainInscritR6523_8 { -- nom: ExigenceR6523_8Présente -- prénom: ExigenceR6523_8Présente -- métier_antérieurement_exercé: ExigenceR6523_8Présente -- qualification_professionnelle: ExigenceR6523_8Présente }]
+  définition cas.mise_à_disposition_à_la_direction_du_travail_de_l_emploi_et_de_la_formation_professionnelle égal à ExigenceR6523_8Manquante
+  définition cas.mise_à_disposition_dans_chaque_mairie égal à ExigenceR6523_8Présente
+  assertion cas.statut_des_mentions = StatutMentionsR6523_8Complètes
+  assertion cas.statut_de_la_mise_à_disposition = StatutMiseÀDispositionR6523_8NonConforme
+  assertion cas.mentions_manquantes = []
+  assertion cas.mentions_inconnues = []
+
+#[test]
+déclaration champ d'application TestR6523_8_MairieManquante:
+  cas champ d'application ListeParrainsAgréesR6523_8
+
+champ d'application TestR6523_8_MairieManquante:
+  # LEGIARTI000018522072, date de début de la version : le cas s'applique dès le premier jour.
+  définition cas.date_d_application égal à |2008-05-01|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; liste absente d'une mairie au moins.
+  définition cas.parrains_inscrits égal à [ParrainInscritR6523_8 { -- nom: ExigenceR6523_8Présente -- prénom: ExigenceR6523_8Présente -- métier_antérieurement_exercé: ExigenceR6523_8Présente -- qualification_professionnelle: ExigenceR6523_8Présente }; ParrainInscritR6523_8 { -- nom: ExigenceR6523_8Présente -- prénom: ExigenceR6523_8Présente -- métier_antérieurement_exercé: ExigenceR6523_8Présente -- qualification_professionnelle: ExigenceR6523_8Présente }]
+  définition cas.mise_à_disposition_à_la_direction_du_travail_de_l_emploi_et_de_la_formation_professionnelle égal à ExigenceR6523_8Présente
+  définition cas.mise_à_disposition_dans_chaque_mairie égal à ExigenceR6523_8Manquante
+  assertion cas.statut_des_mentions = StatutMentionsR6523_8Complètes
+  assertion cas.statut_de_la_mise_à_disposition = StatutMiseÀDispositionR6523_8NonConforme
+  assertion cas.mentions_manquantes = []
+  assertion cas.mentions_inconnues = []
+
+#[test]
+déclaration champ d'application TestR6523_8_DirectionInconnue:
+  cas champ d'application ListeParrainsAgréesR6523_8
+
+champ d'application TestR6523_8_DirectionInconnue:
+  # LEGIARTI000018522072, date de début de la version : le cas s'applique dès le premier jour.
+  définition cas.date_d_application égal à |2008-05-01|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; mise à disposition à la direction non reçue.
+  définition cas.parrains_inscrits égal à [ParrainInscritR6523_8 { -- nom: ExigenceR6523_8Présente -- prénom: ExigenceR6523_8Présente -- métier_antérieurement_exercé: ExigenceR6523_8Présente -- qualification_professionnelle: ExigenceR6523_8Présente }; ParrainInscritR6523_8 { -- nom: ExigenceR6523_8Présente -- prénom: ExigenceR6523_8Présente -- métier_antérieurement_exercé: ExigenceR6523_8Présente -- qualification_professionnelle: ExigenceR6523_8Présente }]
+  définition cas.mise_à_disposition_à_la_direction_du_travail_de_l_emploi_et_de_la_formation_professionnelle égal à ExigenceR6523_8Inconnue
+  définition cas.mise_à_disposition_dans_chaque_mairie égal à ExigenceR6523_8Présente
+  assertion cas.statut_des_mentions = StatutMentionsR6523_8Complètes
+  assertion cas.statut_de_la_mise_à_disposition = StatutMiseÀDispositionR6523_8ÀQualifier
+  assertion cas.mentions_manquantes = []
+  assertion cas.mentions_inconnues = []
+
+#[test]
+déclaration champ d'application TestR6523_8_MairieInconnue:
+  cas champ d'application ListeParrainsAgréesR6523_8
+
+champ d'application TestR6523_8_MairieInconnue:
+  # LEGIARTI000018522072, date de début de la version : le cas s'applique dès le premier jour.
+  définition cas.date_d_application égal à |2008-05-01|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; mise à disposition en mairie non reçue.
+  définition cas.parrains_inscrits égal à [ParrainInscritR6523_8 { -- nom: ExigenceR6523_8Présente -- prénom: ExigenceR6523_8Présente -- métier_antérieurement_exercé: ExigenceR6523_8Présente -- qualification_professionnelle: ExigenceR6523_8Présente }; ParrainInscritR6523_8 { -- nom: ExigenceR6523_8Présente -- prénom: ExigenceR6523_8Présente -- métier_antérieurement_exercé: ExigenceR6523_8Présente -- qualification_professionnelle: ExigenceR6523_8Présente }]
+  définition cas.mise_à_disposition_à_la_direction_du_travail_de_l_emploi_et_de_la_formation_professionnelle égal à ExigenceR6523_8Présente
+  définition cas.mise_à_disposition_dans_chaque_mairie égal à ExigenceR6523_8Inconnue
+  assertion cas.statut_des_mentions = StatutMentionsR6523_8Complètes
+  assertion cas.statut_de_la_mise_à_disposition = StatutMiseÀDispositionR6523_8ÀQualifier
+  assertion cas.mentions_manquantes = []
+  assertion cas.mentions_inconnues = []
+
+#[test]
+déclaration champ d'application TestR6523_8_DéfautMalgréInconnue:
+  cas champ d'application ListeParrainsAgréesR6523_8
+
+champ d'application TestR6523_8_DéfautMalgréInconnue:
+  # LEGIARTI000018522072, date de début de la version : le cas s'applique dès le premier jour.
+  définition cas.date_d_application égal à |2008-05-01|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; un défaut établi suffit, l'autre lieu est inconnu.
+  définition cas.parrains_inscrits égal à [ParrainInscritR6523_8 { -- nom: ExigenceR6523_8Présente -- prénom: ExigenceR6523_8Présente -- métier_antérieurement_exercé: ExigenceR6523_8Présente -- qualification_professionnelle: ExigenceR6523_8Présente }; ParrainInscritR6523_8 { -- nom: ExigenceR6523_8Présente -- prénom: ExigenceR6523_8Présente -- métier_antérieurement_exercé: ExigenceR6523_8Présente -- qualification_professionnelle: ExigenceR6523_8Présente }]
+  définition cas.mise_à_disposition_à_la_direction_du_travail_de_l_emploi_et_de_la_formation_professionnelle égal à ExigenceR6523_8Inconnue
+  définition cas.mise_à_disposition_dans_chaque_mairie égal à ExigenceR6523_8Manquante
+  assertion cas.statut_des_mentions = StatutMentionsR6523_8Complètes
+  assertion cas.statut_de_la_mise_à_disposition = StatutMiseÀDispositionR6523_8NonConforme
+  assertion cas.mentions_manquantes = []
+  assertion cas.mentions_inconnues = []
+```
