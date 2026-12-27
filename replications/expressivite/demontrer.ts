@@ -112,10 +112,41 @@ export function defautCapacite(
     if (x.op === 'selon') return x.cas.every((c) => montant(c.alors)) && (!x.sinon || montant(x.sinon))
     return false
   }
-  const enParts = (e: Expression): boolean =>
-    e.op === 'quantite'
-      ? d.faits.some((f) => f.id === e.fait && f.genre === 'quantite' && f.unite === 'part')
-      : e.op === 'resultat' && d.noeuds.some((n) => n.id === e.noeud && 'unite' in n && n.unite === 'part')
+  /** Faits lus par un nœud, directement ou par les nœuds qu'il cite. */
+  const lusPar = (n: Noeud, vus = new Set<string>()): Set<string> => {
+    const u = usages(n)
+    const faits = new Set([...u.faits].filter((x) => d.faits.some((f) => f.id === x)))
+    vus.add(n.id)
+    for (const id of u.noeuds) {
+      const m = d.noeuds.find((x) => x.id === id)
+      if (m && !vus.has(id)) for (const x of lusPar(m, vus)) faits.add(x)
+    }
+    return faits
+  }
+  /**
+   * Le nœud calcule-t-il un nombre de parts depuis les faits bruts ? Un nombre de parts reçu, sous quelque unité que ce soit, n'est pas un calcul :
+   * aucun fait en parts en amont, et aucune quantité reçue que le résultat recopierait dans tous les cas.
+   */
+  const calculeLesParts = (n: Noeud | undefined): boolean => {
+    if (
+      n?.genre !== 'valeur' ||
+      n.unite !== 'part' ||
+      ['constante', 'quantite', 'resultat'].includes(n.expression.op) ||
+      !usages(n.expression).constantes.length
+    )
+      return false
+    const faits = d.faits.filter((f) => lusPar(n).has(f.id))
+    if (!faits.length || faits.some((f) => f.genre === 'quantite' && f.unite === 'part')) return false
+    return !faits.some((f) => {
+      if (f.genre !== 'quantite') return false
+      const paires = chiffres.flatMap((c) => {
+        const v = valoir(n.expression, c)
+        const recu = lireQ((c.question.faits[f.id] as { quantite?: string } | undefined)?.quantite ?? '')
+        return v && recu ? [compare(v, recu) === 0] : []
+      })
+      return paires.length > 0 && paires.every(Boolean)
+    })
+  }
 
   const essais: Record<Capacite, { absent: string; essayer: (s: Site) => string | null | undefined }> = {
     /** `undefined` : ce n'est pas l'opération cherchée. */
@@ -198,16 +229,15 @@ export function defautCapacite(
       },
     },
     parts: {
-      absent: 'ni nombre de parts calculé, ni division par un nombre de parts',
+      absent:
+        'aucun nombre de parts calculé depuis les faits : diviser par un nombre de parts reçu ne le calcule pas',
       essayer: (s) => {
         const { noeud, e } = s
-        const compteur =
-          noeud.genre === 'valeur' &&
-          noeud.unite === 'part' &&
-          memes(s.chemin, ['expression']) &&
-          !['constante', 'quantite', 'resultat'].includes(e.op) &&
-          usages(e).constantes.length > 0
-        const quotient = e.op === 'divise' && enParts(e.b)
+        const compteur = memes(s.chemin, ['expression']) && calculeLesParts(noeud)
+        const quotient =
+          e.op === 'divise' &&
+          e.b.op === 'resultat' &&
+          calculeLesParts(d.noeuds.find((n) => e.b.op === 'resultat' && n.id === e.b.noeud))
         if (!compteur && !quotient) return
         const place: Site = quotient ? { noeud, chemin: [...s.chemin, 'b'], e: e.b } : s
         const lus = ecrits(chiffres.filter((c) => compte(place, c)).map((c) => valoir(place.e, c)))

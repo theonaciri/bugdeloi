@@ -145,13 +145,13 @@ nœuds témoins ne peut répondre autrement.
 Une étiquette et une valeur ne suffisent pas. L'effet est complet, les deux inventaires lui reconnaissent la capacité, chaque famille attend une valeur, et dans **chacun** des deux encodages
 l'opération figure dans un nœud déclaré pour l'effet, dont le témoin dépend. Les cas la font jouer (`demontrer.ts`).
 
-| Capacité       | Opération cherchée                                                                 | Ce que les cas montrent                                                      |
-| -------------- | ---------------------------------------------------------------------------------- | ---------------------------------------------------------------------------- |
-| `bareme`       | `bareme`, deux tranches et deux taux au moins                                      | des bases dans deux tranches ; aucun taux unique ne donne les mêmes réponses |
-| `arrondi`      | `arrondi`                                                                          | une valeur arrondie vers le haut, une vers le bas, une au milieu exact       |
-| `plafonnement` | `min` avec un montant du texte, ou `max` avec une valeur moins un montant du texte | des cas des deux côtés du plafond. Un plancher à zéro n'est pas un plafond   |
-| `decote`       | montant du texte moins une fraction de l'impôt                                     | une décote partielle, une limitée au montant de l'impôt, une éteinte         |
-| `parts`        | nœud en parts calculé avec des constantes, ou division par un nombre de parts      | aucun nombre de parts fixe ne donne les mêmes réponses                       |
+| Capacité       | Opération cherchée                                                                                            | Ce que les cas montrent                                                      |
+| -------------- | ------------------------------------------------------------------------------------------------------------- | ---------------------------------------------------------------------------- |
+| `bareme`       | `bareme`, deux tranches et deux taux au moins                                                                 | des bases dans deux tranches ; aucun taux unique ne donne les mêmes réponses |
+| `arrondi`      | `arrondi`                                                                                                     | une valeur arrondie vers le haut, une vers le bas, une au milieu exact       |
+| `plafonnement` | `min` avec un montant du texte, ou `max` avec une valeur moins un montant du texte                            | des cas des deux côtés du plafond. Un plancher à zéro n'est pas un plafond   |
+| `decote`       | montant du texte moins une fraction de l'impôt                                                                | une décote partielle, une limitée au montant de l'impôt, une éteinte         |
+| `parts`        | nœud en parts calculé depuis les faits bruts, ou division par ce nœud ; un nombre de parts reçu ne compte pas | aucun nombre de parts fixe ne donne les mêmes réponses                       |
 
 Une écriture équivalente mais différente, comme un barème fait de minimums, n'est pas reconnue : la capacité est dite non démontrée, avec cette raison.
 

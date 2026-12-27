@@ -162,8 +162,29 @@ test('un nombre de parts reçu tel quel, ou toujours le même, ne démontre rien
   const d = impot()
   noeud(d, 'parts').expression = { op: 'quantite', fait: 'enfants_a_charge' }
   expect(juger('parts', 'parts', [foyer('0', '1'), foyer('0', '2')], d)).toContain(
-    'ni nombre de parts calculé',
+    'aucun nombre de parts calculé',
   )
+})
+
+test('diviser par un nombre de parts reçu ne calcule pas les parts', () => {
+  const recevoir = (unite: 'part' | 'nombre', expression: Expression) => {
+    const d = impot()
+    d.faits.push({ id: 'parts_recu', genre: 'quantite', unite, concept: 'nombre_de_parts', passages: [] })
+    noeud(d, 'parts').expression = expression
+    return d
+  }
+  const l = (['1', '2'] as const).map((n) => ({ ...foyer('40000'), parts_recu: { quantite: n } }))
+  const recu: Expression = { op: 'quantite', fait: 'parts_recu' }
+  expect(juger('parts', 'impot_brut', l, recevoir('part', recu))).toContain('aucun nombre de parts calculé')
+  // La même chose sous une autre unité, recopiée par une multiplication par un.
+  const recopie: Expression = {
+    op: 'fois',
+    a: recu,
+    b: { op: 'constante', valeur: '1', unite: 'part', passages: [] },
+  }
+  const d = recevoir('nombre', recopie)
+  expect(juger('parts', 'parts', l, d)).toContain('aucun nombre de parts calculé')
+  expect(juger('parts', 'impot_brut', l, d)).toContain('aucun nombre de parts calculé')
 })
 
 // ─── Cas structurants ───────────────────────────────────────────────────────────────────────────
