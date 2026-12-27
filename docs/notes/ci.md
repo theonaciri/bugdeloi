@@ -31,3 +31,16 @@ Mesure avant changement (#1551, 4 traductions) : 393 s de jobs Vérification, do
 vides ; 138 s de jobs corpus. Total 531 s cumulées sur 19 jobs exécutés, hors base sautée.
 #1552 (4 analyses) : 383 s de jobs Vérification, dont 106 s de pages vides.
 Les temps après changement restent à mesurer sur GitHub, à charge comparable.
+
+## Où va le temps (mesure du 27/12/2026)
+
+Médiane des 40 derniers passages réussis, lue dans l'API GitHub : `verify` 277 s, `corpus-check` 225 s. Dans `verify`, sur
+huit journaux, `bun test` prend 150 s, dont `test-safeguards` 44 s, `tools/bdl` 27 s (surtout des attentes voulues) et le noyau
+21 s ; les pages rendues prennent environ 90 s. Dans `corpus-check`, les quatre lots Catala prennent l'essentiel.
+
+`test-safeguards` passait une grande part de son temps à préparer ses quatre copies du corpus, pas à juger des mutants : Git
+compressait les 19 784 fichiers, puis chaque copie les emportait deux fois. Les copies lisent maintenant les objets du dépôt et sont
+doublées par `cp`. Les mutants, les contrôles et les motifs de rejet sont les mêmes. En local (4 cœurs, trois essais) :
+médiane de 20,6 s à 12,9 s. Le gain en CI reste à lire après fusion.
+
+L'exécution sélective de #1585 n'est pas activée : elle attend sa comparaison en mode ombre sur 20 à 30 PR.
