@@ -29,7 +29,7 @@ const APRES_DET = new RegExp(`(?<![\\p{L}])${DET}\\s*$`, 'iu')
 const INFINITIF = /^\p{L}{2,}(?:er|ir|dre|tre|(?<![ao])ire|ure)$/iu
 /** Verbes conjugués qui annoncent un sujet placé avant eux : le passif, le pronominal et quelques tournures. */
 const SUJET_AVANT =
-  /(?<![\p{L}])(?:est|sont|être|été|sera|seront|se|s'|a lieu|ont lieu|cessent?|entraînent?|comprend|comprennent)(?![\p{L}])/iu
+  /(?<![\p{L}])(?:est|sont|être|été|sera|seront|se|a lieu|ont lieu|cessent?|entraînent?|comprend|comprennent)(?![\p{L}])|(?<![\p{L}])s['’]/iu
 
 /**
  * Passage qui joint un second acte, `null` s'il n'y en a pas. La structure décide, pas une liste de noms :
@@ -132,7 +132,12 @@ export function defautsActe(
     if (!DEBUT_NOM.test(acte.objet.t) && !tete(objet))
       // « Accorde réparation », « donne accès » : un objet complet peut n'avoir aucun article. La forme ne tranche pas.
       doutes.push(`« ${acte.objet.t} » n'a pas de déterminant : rien dans la forme ne dit que c'est l'objet`)
-    if (objet.s === verbe.s && objet.debut < verbe.debut && !SUJET_AVANT.test(acte.verbe.t))
+    if (
+      objet.s === verbe.s &&
+      objet.debut < verbe.debut &&
+      r.genre !== 'statut' &&
+      !SUJET_AVANT.test(acte.verbe.t)
+    )
       return incomplet(`« ${acte.objet.t} » précède un verbe actif : c'est l'acteur, pas l'objet`)
   }
   // Un passage n'a qu'un rôle, destinataire compris.

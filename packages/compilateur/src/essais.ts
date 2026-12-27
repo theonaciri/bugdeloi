@@ -51,10 +51,17 @@ const lireOu = (x: unknown): Citation | null => {
   return lu?.ok ? lu.valeur : null
 }
 
+/** Citation valide, `null` écrit par le lecteur, ou `undefined` : champ absent ou illisible. Le dernier n'est jamais lu comme « aucun ». */
+const lireExplicite = (o: Record<string, unknown>, cle: string): Citation | null | undefined =>
+  o[cle] === null ? null : (lireOu(o[cle]) ?? undefined)
+
+/** Trois réponses explicites, ou aucune lecture : « pas de bénéficiaire » doit être dit, pas déduit d'une citation mal formée. */
 const lireActeLu = (x: unknown): NonNullable<Essai['acte']> | null => {
   if (!x || typeof x !== 'object') return null
   const o = x as Record<string, unknown>
-  return { verbe: lireOu(o.verbe), objet: lireOu(o.objet), beneficiaire: lireOu(o.beneficiaire) }
+  const [verbe, objet, beneficiaire] = ['verbe', 'objet', 'beneficiaire'].map((k) => lireExplicite(o, k))
+  if (verbe === undefined || objet === undefined || beneficiaire === undefined) return null
+  return { verbe, objet, beneficiaire }
 }
 
 export const lireEssais = (x: unknown): Lu<Essai[]> =>
@@ -77,6 +84,8 @@ export const lireEssais = (x: unknown): Lu<Essai[]> =>
         }),
       }))
       if (!lu.ok || (u.attendu !== 'applicable' && u.attendu !== 'non_applicable')) return []
+      // Une personne nommée mais mal citée contredit peut-être la règle : l'essai entier est illisible.
+      if (u.personne && !lireOu(u.personne)) return []
       const r = u.resultat
       return [
         {

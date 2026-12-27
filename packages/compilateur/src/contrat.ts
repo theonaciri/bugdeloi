@@ -65,7 +65,10 @@ export const BORNES = ['exacte', 'minimum', 'maximum'] as const
 export interface Acte {
   /** Verbe plein, avec son auxiliaire ou son modal : « peut être créée », « est notifiée ». */
   verbe: Citation
-  /** Ce sur quoi porte l'acte ; au passif, ce qui est créé, fixé ou notifié. Sans lui, la règle n'est qu'un fragment. */
+  /**
+   * Ce sur quoi porte l'acte. Au passif, ce qui est créé, fixé ou notifié. Pour un statut (« ces articles s'appliquent au recouvrement »), ce dont on
+   * dit quelque chose : ces articles ; « au recouvrement » est le bénéficiaire. Sans objet, la règle n'est qu'un fragment.
+   */
   objet: Citation | null
   /** Celui qui agit, quand ce n'est pas le destinataire : « l'employeur » qui verse, pour un droit du salarié. */
   acteur?: Citation

@@ -8,7 +8,7 @@ import { dependants, rejeter, transposer } from './chaine.ts'
 import { PROPOSER } from './consignes.ts'
 import { type Fait, lireProposition, type Proposition, type Regle, VERSION } from './contrat.ts'
 import { controler as controlerRegles } from './controle.ts'
-import { confronter as confronterEssais, type Essai } from './essais.ts'
+import { confronter as confronterEssais, type Essai, lireEssais } from './essais.ts'
 import { juger } from './etats.ts'
 import { analyser, appliquer, decaler, lireDonnee, monde, situations } from './logique.ts'
 import { verifierLot } from './lot.ts'
@@ -2078,6 +2078,80 @@ describe('un effet, un acte (épreuve du 27/12/2026, #1667)', () => {
       // « Ils » ne nomme rien : doute, pas contradiction.
       const pronom = { verbe: c('publie'), objet: c('les statuts') }
       expect(await juge('publie les statuts', pronom, lu('publie', 'les'))).toBe('a_eprouver')
+    })
+    test('pour un statut, l’objet est ce dont on parle', () => {
+      const t =
+        "Les dispositions s'appliquent au recouvrement. La révision prend effet le premier jour du mois."
+      const g = segmenter(source(t))
+      const verifier = (i: number, effet: string, acte: Record<string, string>) => {
+        const d = (x: string) => ({ s: g[i]?.id ?? '', t: x })
+        const r: Regle = {
+          ...prime,
+          genre: 'statut',
+          effet: d(effet),
+          acte: Object.fromEntries(
+            Object.entries(acte).map(([k, v]) => [k, d(v)]),
+          ) as unknown as Regle['acte'],
+          destinataire: null,
+          si: null,
+          sauf: [],
+          calcul: null,
+        }
+        return controlerRegles({ ...base, faits: [], regles: [r] }, source(t), g)
+          .filter((x) => x.regle)
+          .map((x) => x.message)
+      }
+      const articles = { verbe: "s'appliquent", objet: 'Les dispositions', beneficiaire: 'au recouvrement' }
+      expect(verifier(0, "Les dispositions s'appliquent au recouvrement", articles)).toEqual([])
+      const revision = { verbe: 'prend effet', objet: 'La révision', moment: 'le premier jour du mois' }
+      expect(verifier(1, 'La révision prend effet le premier jour du mois', revision)).toEqual([])
+    })
+    test('une réponse illisible n’est jamais lue comme « aucun » (circuit de lecture réel)', async () => {
+      const s = source(`Le maire ${don}.`)
+      const g = segmenter(s)
+      // Le bénéficiaire est rangé à tort comme lieu : seule la seconde lecture peut le voir.
+      const regle: Regle = {
+        ...prime,
+        genre: 'obligation',
+        effet: c(don),
+        acte: { verbe: c('délivre'), objet: c('une autorisation'), lieu: c('au commerçant') },
+        destinataire: c('Le maire'),
+        si: null,
+        sauf: [],
+        calcul: null,
+      }
+      const p: Proposition = { ...base, faits: [], regles: [regle] }
+      const etatPour = async (acte: unknown, personne: unknown = c('Le maire')) => {
+        const l = lireEssais({
+          essais: [
+            {
+              effet: c(don),
+              situation: [],
+              attendu: 'applicable',
+              resultat: null,
+              genre: 'obligation',
+              personne,
+              acte,
+            },
+          ],
+        })
+        if (!l.ok) throw new Error(l.message)
+        return juger(regle, {
+          proposition: p,
+          diagnostics: controlerRegles(p, s, g),
+          analyse: await analyser(p),
+          resultats: confronterEssais(p, l.valeur, g),
+          catala: new Set([regle.cle]),
+          rejete: () => true,
+        }).etat
+      }
+      const lus = { verbe: c('délivre'), objet: c('une autorisation') }
+      for (const beneficiaire of [{ t: 'au commerçant' }, 'au commerçant', undefined, {}, c('au commerçant')])
+        expect([beneficiaire, await etatPour({ ...lus, beneficiaire })]).toEqual([beneficiaire, 'a_eprouver'])
+      for (const acte of [null, undefined, 'délivre', { verbe: c('délivre') }])
+        expect(await etatPour(acte)).toBe('a_eprouver')
+      // Une personne mal citée rend l'essai illisible.
+      expect(await etatPour({ ...lus, beneficiaire: null }, { t: 'Le maire' })).toBe('a_eprouver')
     })
     test('la négation de l’acte et le possessif se comparent', async () => {
       const nie = 'peut ne pas transmettre le dossier'
