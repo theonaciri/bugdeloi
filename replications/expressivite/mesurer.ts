@@ -1,0 +1,611 @@
+#!/usr/bin/env bun
+/**
+ * Mesure la capacité du format : deux encodages indépendants, tous les cas des deux familles rejoués sur chacun, puis les seuils. Aucun modèle n'est
+ * appelé. Un effet n'est complet que si rien ne manque ; dans le doute il ne l'est pas, avec sa cause.
+ *
+ *   bun replications/expressivite/mesurer.ts controler <encodage.json>
+ *   bun replications/expressivite/mesurer.ts sceller <encodage.json>      inscrit l'empreinte dans engagements.json, avant tout échange
+ *   bun replications/expressivite/mesurer.ts <a.json> <b.json>            écrit rapport.json et rapport.md
+ */
+import { statSync, writeFileSync } from 'node:fs'
+import { join } from 'node:path'
+import type { Document, Passage } from '../../packages/noyau/norme/format.ts'
+import { interroger } from '../../packages/noyau/norme/interprete.ts'
+import { lire, usages } from '../../packages/noyau/norme/lire.ts'
+import { compare, ecrireQ, lireQ, type Q } from '../../packages/noyau/norme/nombre.ts'
+import {
+  type Citation,
+  charger,
+  communs,
+  comparer,
+  doubles,
+  empreinte,
+  empreintesOutillage,
+  enregistrer,
+  ICI,
+  type Lot,
+  lettres,
+  lireJson,
+  rejeterSi,
+  type Schema,
+  situer,
+  type Volet,
+  valider,
+} from './commun.ts'
+import {
+  type Auteur,
+  type Categorie,
+  type EffetManifeste,
+  type Engagements,
+  groupe,
+  type Manifeste,
+  type Politique,
+} from './rapprocher.ts'
+
+export interface Attendu {
+  applicabilite: string | null
+  conformite: string | null
+  valeur: string | null
+  echeance: string | null
+  prealable: string | null
+}
+export interface Cas {
+  id: string
+  effet: string
+  question: { droit: string; au: string; disposition: unknown; faits: Record<string, unknown> }
+  attendu: Attendu
+  sources: Citation[]
+}
+export interface EffetEncode {
+  effet: string
+  statut: 'exprime' | 'partiel' | 'impossible'
+  obstacles: { code: string; detail: string }[]
+  temoin: string | null
+  noeuds: string[]
+  dependances: { texte: string; etat: 'representee' | 'sans_effet' | 'non_resolue'; motif: string }[]
+  reponse_unique: string | null
+}
+export interface Encodage {
+  version: 1
+  manifeste_sha256: string
+  auteur: Auteur
+  documents: { groupe: string; document: unknown }[]
+  effets: EffetEncode[]
+  cas: Cas[]
+}
+
+export const STATUTS = ['complet', 'partiel', 'impossible', 'non_concluant'] as const
+export type Statut = (typeof STATUTS)[number]
+export type Code =
+  | 'inventaire_divergent'
+  | 'encodage_absent'
+  | 'effet_non_traite'
+  | 'document_refuse'
+  | 'statuts_differents'
+  | 'format_insuffisant'
+  | 'noeud_absent'
+  | 'couverture_incomplete'
+  | 'dependance_non_resolue'
+  | 'cas_manquant'
+  | 'cas_invalide'
+  | 'cas_non_discriminant'
+  | 'reponse_inconnue'
+  | 'reponse_differente'
+  | 'echec_technique'
+/** `famille` : l'encodage en cause, `null` si aucun ne l'est seul. */
+export interface Cause {
+  code: Code
+  famille: string | null
+  detail: string
+}
+export interface Rejeu {
+  cas: string
+  auteur: string
+  effet: string
+  encodage: string
+  attendu: Partial<Attendu>
+  obtenu: Partial<Attendu> | null
+  accord: boolean
+  /** Faits posés par le cas que ce document ne consulte pas. */
+  faits_ignores: string[]
+  erreur: string | null
+}
+export interface Mesure {
+  effet: string
+  volet: Volet
+  categories: Categorie[]
+  statut: Statut
+  causes: Cause[]
+}
+export interface Critere {
+  nom: string
+  complets: number
+  total: number
+  seuil: number
+  atteint: boolean
+}
+export interface Rapport {
+  version: 1
+  decision: 'poursuivre' | 'arreter' | 'non_concluant'
+  motifs: string[]
+  criteres: Critere[]
+  comptes: Record<Volet, Record<Statut, number>>
+  causes: Record<string, number>
+  structurants: { article: string; complets: number; total: number; decrits: string }[]
+  capacites: { capacite: string; demontree: boolean; effets: string[] }[]
+  encodages: { famille: string; modele: string; cas: number; documents_refuses: string[] }[]
+  mesures: Mesure[]
+  rejeux: Rejeu[]
+}
+
+const SORTIES = ['applicabilite', 'conformite', 'valeur', 'echeance', 'prealable'] as const
+const INDETERMINES = ['indetermine', 'non_represente']
+
+/** Défauts qui rendent l'encodage entier inutilisable. Un document refusé ou un cas invalide ne touche que ses effets. */
+export function controlerEncodage(x: unknown, m: Manifeste, schema: Schema): string[] {
+  const forme = valider(x, schema)
+  if (forme.length) return forme
+  const e = x as Encodage
+  const [effets, groupes] = [new Set(m.effets.map((f) => f.id)), new Set(m.effets.map((f) => f.groupe))]
+  return [
+    ...doubles(e.effets.map((f) => f.effet)).map((d) => `effet « ${d} » traité deux fois`),
+    ...doubles(e.cas.map((c) => c.id)).map((d) => `cas « ${d} » : identifiant en double`),
+    ...doubles(e.documents.map((d) => d.groupe)).map((d) => `groupe « ${d} » : deux documents`),
+    ...e.effets.filter((f) => !effets.has(f.effet)).map((f) => `effet « ${f.effet} » hors du manifeste`),
+    ...e.cas.filter((c) => !effets.has(c.effet)).map((c) => `cas « ${c.id} » : effet hors du manifeste`),
+    ...e.documents.filter((d) => !groupes.has(d.groupe)).map((d) => `groupe « ${d.groupe} » inconnu`),
+    ...e.effets
+      .filter((f) => (f.statut === 'exprime') !== (f.obstacles.length === 0))
+      .map(
+        (f) => `effet « ${f.effet} » : un obstacle se déclare si, et seulement si, l'effet n'est pas exprimé`,
+      ),
+  ]
+}
+
+/** Document du groupe, ou les raisons du refus. Ses faits doivent être ceux du manifeste, à l'identique. */
+function ouvrir(e: Encodage, g: string, m: Manifeste, lot: Lot): Document | string[] {
+  const d = e.documents.find((x) => x.groupe === g)?.document
+  if (!d) return ['aucun document']
+  const lu = lire(
+    d,
+    lot.articles
+      .filter((a) => groupe(a) === g)
+      .map(({ legiarti, sha256, html, date_debut, date_fin }) => ({
+        legiarti,
+        sha256,
+        html,
+        date_debut,
+        date_fin,
+      })),
+  )
+  if (!lu.ok) return lu.defauts
+  const ecarts = lu.document.faits.flatMap((f) => {
+    const v = m.faits.find((x) => x.groupe === g && x.id === f.id)
+    if (!v) return [`fait « ${f.id} » hors du vocabulaire du manifeste : aucun cas ne peut le renseigner`]
+    const unite = f.genre === 'quantite' ? f.unite : null
+    const valeurs = f.genre === 'etat' ? f.valeurs.map((y) => y.id) : []
+    const memes =
+      v.genre === f.genre &&
+      v.unite === unite &&
+      [...valeurs].sort().join() ===
+        v.valeurs
+          .map((y) => y.id)
+          .sort()
+          .join()
+    return memes ? [] : [`fait « ${f.id} » : genre, unité ou valeurs différents du manifeste`]
+  })
+  return ecarts.length ? ecarts : lu.document
+}
+
+const egal = (cle: (typeof SORTIES)[number], attendu: string, obtenu: string | null) => {
+  if (cle !== 'valeur' || obtenu === null) return attendu === obtenu
+  const [a, b] = [lireQ(attendu), lireQ(obtenu)]
+  return !!a && !!b && compare(a, b) === 0
+}
+export function rejouer(
+  d: Document,
+  temoin: string,
+  c: Cas,
+): Pick<Rejeu, 'obtenu' | 'accord' | 'faits_ignores' | 'erreur'> {
+  const connus = new Set(d.faits.map((f) => f.id))
+  const entrees = Object.entries(c.question.faits)
+  const faits_ignores = entrees.flatMap(([k]) => (connus.has(k) ? [] : [k])).sort(comparer)
+  try {
+    const faits = Object.fromEntries(entrees.filter(([k]) => connus.has(k)))
+    const r = interroger(d, { ...c.question, faits }).get(temoin)
+    if (!r) return { obtenu: null, accord: false, faits_ignores, erreur: `nœud « ${temoin} » absent` }
+    const tout = { ...r, valeur: r.valeur && ecrireQ(r.valeur as Q) }
+    const cles = SORTIES.filter((k) => c.attendu[k] !== null)
+    return {
+      obtenu: Object.fromEntries(cles.map((k) => [k, tout[k]])),
+      accord: cles.every((k) => egal(k, c.attendu[k] as string, tout[k])),
+      faits_ignores,
+      erreur: null,
+    }
+  } catch (e) {
+    return { obtenu: null, accord: false, faits_ignores, erreur: e instanceof Error ? e.message : String(e) }
+  }
+}
+
+/** Un cas mal posé ne prouve rien : fait hors vocabulaire, aucune réponse attendue, source introuvable. */
+function defautCas(c: Cas, f: EffetManifeste, m: Manifeste, lot: Lot): string | null {
+  if (SORTIES.every((k) => c.attendu[k] === null)) return 'aucune réponse attendue'
+  for (const id of Object.keys(c.question.faits))
+    if (!m.faits.some((x) => x.groupe === f.groupe && x.id === id))
+      return `fait « ${id} » hors du vocabulaire`
+  for (const s of c.sources) {
+    const p = situer(lot, s)
+    if (typeof p === 'string') return p
+    if (!lot.articles.some((a) => a.legiarti === s.legiarti && groupe(a) === f.groupe))
+      return `${s.legiarti} : source d'un autre groupe`
+  }
+  return null
+}
+/** Deux cas qui attendent, pour la même sortie, deux réponses déterminées et différentes. */
+const discrimine = (l: Cas[]) =>
+  SORTIES.some(
+    (k) =>
+      new Set(
+        l.flatMap(({ attendu }) => {
+          const v = attendu[k]
+          return v === null || INDETERMINES.includes(v) ? [] : [k === 'valeur' ? ecrireQ(lireQ(v) as Q) : v]
+        }),
+      ).size > 1,
+  )
+
+export function mesurer(
+  encodages: (Encodage | null)[],
+  m: Manifeste,
+  lot: Lot,
+  politique: Politique,
+): Rapport {
+  const presents = encodages
+    .filter((e) => e !== null)
+    .sort((a, b) => comparer(a.auteur.famille, b.auteur.famille))
+  if (new Set(presents.map((e) => e.auteur.famille)).size !== presents.length)
+    rejeterSi(['les deux encodages sont de la même famille'])
+  if (!m.effets.length) rejeterSi(['manifeste sans effet'])
+  const documents = new Map<string, Document | string[]>()
+  for (const e of presents)
+    for (const g of new Set(m.effets.map((f) => f.groupe)))
+      documents.set(`${e.auteur.famille}/${g}`, ouvrir(e, g, m, lot))
+
+  const rejeux: Rejeu[] = []
+  const mesures = m.effets.map((f): Mesure => {
+    const causes: Cause[] = []
+    const dire = (code: Code, famille: string | null, detail: string) =>
+      void causes.push({ code, famille, detail })
+    const finir = (statut: Statut): Mesure => ({
+      effet: f.id,
+      volet: f.volet,
+      categories: f.categories,
+      statut,
+      causes,
+    })
+    if (presents.length < 2) dire('encodage_absent', null, 'deux encodages valides sont nécessaires')
+
+    const cas = presents.flatMap((e) =>
+      e.cas.filter((c) => c.effet === f.id).map((c) => ({ c, auteur: e.auteur.famille })),
+    )
+    const bons = cas.filter(({ c, auteur }) => {
+      const d = defautCas(c, f, m, lot)
+      if (d) dire('cas_invalide', auteur, `${c.id} : ${d}`)
+      return !d
+    })
+    const lignes = presents.map((e) => ({
+      famille: e.auteur.famille,
+      ligne: e.effets.find((x) => x.effet === f.id),
+      document: documents.get(`${e.auteur.famille}/${f.groupe}`) as Document | string[],
+    }))
+    for (const { famille, ligne, document } of lignes) {
+      if (!ligne) {
+        dire('effet_non_traite', famille, 'aucune ligne pour cet effet')
+        continue
+      }
+      for (const r of f.renvois) {
+        const d = ligne.dependances.find((x) => x.texte === r)
+        if (!d) dire('dependance_non_resolue', famille, `renvoi « ${r} » passé sous silence`)
+        else if (d.etat === 'non_resolue') dire('dependance_non_resolue', famille, `${r} : ${d.motif}`)
+      }
+      if (ligne.statut !== 'exprime') {
+        for (const o of ligne.obstacles) dire('format_insuffisant', famille, `${o.code} : ${o.detail}`)
+        continue
+      }
+      if (Array.isArray(document)) {
+        dire('document_refuse', famille, document.slice(0, 5).join(' ; '))
+        continue
+      }
+      const noeuds = document.noeuds.filter((n) => ligne.noeuds.includes(n.id))
+      const temoin = noeuds.find((n) => n.id === ligne.temoin)
+      if (!temoin || noeuds.length !== new Set(ligne.noeuds).size) {
+        dire('noeud_absent', famille, 'témoin ou nœud déclaré absent du document')
+        continue
+      }
+      // Les mots de l'effet doivent être cités par ses nœuds, ou par les faits et concepts qu'ils consultent.
+      const u = usages(noeuds)
+      const cites: Passage[] = [
+        ...u.passages,
+        ...usages(document.faits.filter((x) => u.faits.has(x.id))).passages,
+        ...usages(document.concepts.filter((x) => u.concepts.has(x.id))).passages,
+      ]
+      const [demandes, portes] = [lettres(f.citations), lettres(cites)]
+      const manque = demandes.size - communs(demandes, portes)
+      if (manque) dire('couverture_incomplete', famille, `${manque} lettres sur ${demandes.size} non citées`)
+      for (const { c, auteur } of bons) {
+        const r = rejouer(document, temoin.id, c)
+        const attendu = Object.fromEntries(Object.entries(c.attendu).filter(([, v]) => v !== null))
+        rejeux.push({ cas: c.id, auteur, effet: f.id, encodage: famille, attendu, ...r })
+        if (r.accord) continue
+        const detail = `${c.id} (${auteur}) : attendu ${JSON.stringify(attendu)}, obtenu ${JSON.stringify(r.obtenu)}`
+        if (r.erreur !== null) dire('echec_technique', famille, `${c.id} (${auteur}) : ${r.erreur}`)
+        else if (
+          SORTIES.every((k) => {
+            const [voulu, eu] = [c.attendu[k], r.obtenu?.[k] ?? null]
+            return voulu === null || egal(k, voulu, eu) || eu === null || INDETERMINES.includes(eu)
+          })
+        )
+          dire('reponse_inconnue', famille, detail)
+        else dire('reponse_differente', famille, detail)
+      }
+    }
+    const statuts = lignes.map((l) => l.ligne?.statut)
+    const [s1, s2] = statuts
+    if (statuts.length === 2 && s1 && s2 && s1 !== s2)
+      dire('statuts_differents', null, lignes.map((l) => `${l.famille} : ${l.ligne?.statut}`).join(', '))
+    if (statuts.includes('exprime')) {
+      for (const { famille } of lignes)
+        if (!bons.some((b) => b.auteur === famille)) dire('cas_manquant', famille, 'aucun cas exécutable')
+      const unique = lignes.length > 0 && lignes.every((l) => l.ligne?.reponse_unique)
+      if (!unique && !discrimine(bons.map((b) => b.c)))
+        dire('cas_non_discriminant', null, 'aucun couple de cas aux réponses déterminées et différentes')
+    }
+    if (f.divergence) {
+      const { cause, sans } = f.divergence
+      causes.unshift({ code: 'inventaire_divergent', famille: sans, detail: cause })
+      return finir('non_concluant')
+    }
+    if (!causes.length) return finir('complet')
+    if (s1 !== undefined && s1 === s2 && s1 !== 'exprime') return finir(s1)
+    // Les deux l'expriment et s'accordent sur tous les cas, mais des mots de l'effet ne sont portés par aucun nœud.
+    if (causes.every((c) => c.code === 'couverture_incomplete')) return finir('partiel')
+    return finir('non_concluant')
+  })
+
+  const complet = new Set(mesures.filter((x) => x.statut === 'complet').map((x) => x.effet))
+  const critere = (nom: string, l: { effet: string }[], seuil: number): Critere => {
+    const complets = l.filter((x) => complet.has(x.effet)).length
+    return {
+      nom,
+      complets,
+      total: l.length,
+      seuil,
+      atteint: l.length > 0 && 100 * complets >= seuil * l.length,
+    }
+  }
+  const [connu, fiscal] = [
+    mesures.filter((x) => x.volet === 'connu'),
+    mesures.filter((x) => x.volet === 'fiscal'),
+  ]
+  const effetsDe = (article: string) => {
+    const a = lot.articles.find((x) => `${x.code}-${x.num}` === article)
+    return m.effets.filter((f) => f.legiarti === a?.legiarti)
+  }
+  const structurants = politique.structurants.map(({ article, segments }) => {
+    const l = effetsDe(article)
+    const decrits = l.filter((f) =>
+      f.citations.some((p) => p.legiarti === f.legiarti && segments.includes(p.segment)),
+    )
+    const faits = (x: EffetManifeste[]) => x.filter((f) => complet.has(f.id)).length
+    return { article, complets: faits(l), total: l.length, decrits: `${faits(decrits)}/${decrits.length}` }
+  })
+  // Une capacité ne se démontre que par une valeur calculée, attendue par chaque famille et trouvée par les deux encodages.
+  const capacites = politique.capacites.map((capacite) => {
+    const effets = m.effets
+      .filter((f) => f.volet === 'fiscal' && f.capacites.includes(capacite) && complet.has(f.id))
+      .filter((f) => presents.every((e) => e.cas.some((c) => c.effet === f.id && c.attendu.valeur !== null)))
+      .map((f) => f.id)
+    return { capacite, demontree: effets.length > 0, effets }
+  })
+  const criteres = [
+    critere('ensemble', connu, politique.seuils.ensemble),
+    ...politique.categories.flatMap((c) => {
+      const l = connu.filter((x) => x.categories.includes(c))
+      return l.length ? [critere(`catégorie ${c}`, l, politique.seuils.categorie)] : []
+    }),
+    ...structurants.map((s) => ({
+      nom: `structurant ${s.article}`,
+      complets: s.complets,
+      total: s.total,
+      seuil: 100,
+      atteint: s.total > 0 && s.complets === s.total,
+    })),
+    critere('volet fiscal', fiscal, politique.seuils.fiscal),
+    ...capacites.map((c) => ({
+      nom: `capacité ${c.capacite}`,
+      complets: c.demontree ? 1 : 0,
+      total: 1,
+      seuil: 100,
+      atteint: c.demontree,
+    })),
+  ]
+  const manques = criteres.filter((c) => !c.atteint)
+  const comptes = Object.fromEntries(
+    [
+      ['connu', connu],
+      ['fiscal', fiscal],
+    ].map(([v, l]) => [
+      v,
+      Object.fromEntries(STATUTS.map((s) => [s, (l as Mesure[]).filter((x) => x.statut === s).length])),
+    ]),
+  ) as Rapport['comptes']
+  const causes: Record<string, number> = {}
+  for (const x of mesures)
+    for (const code of new Set(x.causes.map((c) => c.code))) causes[code] = (causes[code] ?? 0) + 1
+  return {
+    version: 1,
+    decision: presents.length < 2 ? 'non_concluant' : manques.length ? 'arreter' : 'poursuivre',
+    motifs:
+      presents.length < 2
+        ? ['un encodage manque ou n’est pas valide']
+        : manques.map((c) => `${c.nom} : ${c.complets}/${c.total}, seuil ${c.seuil} %`),
+    criteres,
+    comptes,
+    causes: Object.fromEntries(Object.entries(causes).sort(([a], [b]) => comparer(a, b))),
+    structurants,
+    capacites,
+    encodages: presents.map((e) => ({
+      famille: e.auteur.famille,
+      modele: e.auteur.modele,
+      cas: e.cas.length,
+      documents_refuses: [...documents]
+        .filter(([k, d]) => k.startsWith(`${e.auteur.famille}/`) && Array.isArray(d))
+        .map(([k]) => k.split('/')[1] ?? ''),
+    })),
+    mesures,
+    rejeux,
+  }
+}
+
+/** Refuse toute pièce qui n'est plus celle qu'on a figée. */
+export function controlerGel(
+  gel: Engagements,
+  m: Manifeste,
+  lu: {
+    manifeste: string
+    encodages: { famille: string; sha256: string }[]
+    outillage: Record<string, string>
+  },
+): void {
+  const defauts: string[] = []
+  if (gel.manifeste !== lu.manifeste) defauts.push('manifeste.json : modifié depuis son gel')
+  for (const f of new Set([...Object.keys(m.outillage), ...Object.keys(lu.outillage)]))
+    if (m.outillage[f] !== lu.outillage[f]) defauts.push(`${f} : modifié depuis le manifeste`)
+  for (const i of m.inventaires)
+    if (!gel.inventaires.some((x) => x.famille === i.famille && x.sha256 === i.sha256))
+      defauts.push(`inventaire ${i.famille} : absent des engagements`)
+  for (const e of lu.encodages)
+    if (!gel.encodages.some((x) => x.famille === e.famille && x.sha256 === e.sha256))
+      defauts.push(`encodage ${e.famille} : absent des engagements, ou modifié depuis`)
+  rejeterSi(defauts)
+}
+
+const TITRES = {
+  poursuivre: 'Poursuivre',
+  arreter: 'Arrêter avant l’étape 2',
+  non_concluant: 'Non concluant',
+}
+export function rediger(r: Rapport): string {
+  const tableau = (tetes: string[], lignes: (string | number)[][]) => [
+    `| ${tetes.join(' | ')} |`,
+    `| ${tetes.map(() => '---').join(' | ')} |`,
+    ...lignes.map((l) => `| ${l.map((x) => String(x).replace(/\|/g, '\\|')).join(' | ')} |`),
+    '',
+  ]
+  return [
+    '# Épreuve d’expressivité : rapport',
+    '',
+    'Écrit par `mesurer.ts`, sans intervention d’un modèle. Une capacité observée du format, pas une preuve de fidélité à la loi.',
+    '',
+    `**Décision : ${TITRES[r.decision]}.**`,
+    '',
+    ...r.motifs.map((m) => `- ${m}`),
+    '',
+    '## Critères',
+    '',
+    ...tableau(
+      ['Critère', 'Complets', 'Total', 'Seuil', 'Atteint'],
+      r.criteres.map((c) => [c.nom, c.complets, c.total, `${c.seuil} %`, c.atteint ? 'oui' : 'non']),
+    ),
+    'Un effet que les deux lectures classent différemment compte dans les deux catégories. Les petits effectifs ne permettent pas d’extrapoler.',
+    '',
+    '## Statuts',
+    '',
+    ...tableau(
+      ['Volet', ...STATUTS],
+      Object.entries(r.comptes).map(([v, c]) => [v, ...STATUTS.map((s) => c[s])]),
+    ),
+    '## Causes',
+    '',
+    'Nombre d’effets touchés. Un effet peut avoir plusieurs causes.',
+    '',
+    ...tableau(['Cause', 'Effets'], Object.entries(r.causes)),
+    '## Cas structurants',
+    '',
+    'Le critère porte sur tous les effets de l’article. La dernière colonne ne compte que le cas décrit par ARCHITECTURE-IR et ne décide de rien.',
+    '',
+    ...tableau(
+      ['Article', 'Complets', 'Total', 'Cas décrit'],
+      r.structurants.map((s) => [s.article, s.complets, s.total, s.decrits]),
+    ),
+    '## Effets non complets',
+    '',
+    ...tableau(
+      ['Effet', 'Statut', 'Causes'],
+      r.mesures
+        .filter((x) => x.statut !== 'complet')
+        .map((x) => [
+          x.effet,
+          x.statut,
+          [...new Set(x.causes.map((c) => (c.famille ? `${c.code} (${c.famille})` : c.code)))].join(', '),
+        ]),
+    ),
+  ]
+    .join('\n')
+    .trimEnd()
+    .concat('\n')
+}
+
+if (import.meta.main) {
+  const ici = (f: string) => join(ICI, f)
+  const args = process.argv.slice(2)
+  const m = lireJson<Manifeste>(ici('manifeste.json'))
+  const gel = lireJson<Engagements>(ici('engagements.json'))
+  const [lot, schema, manifeste] = [
+    lireJson<Lot>(ici('lot.json')),
+    charger('encodage.schema.json'),
+    empreinte(ici('manifeste.json')),
+  ]
+  const commande = args[0] === 'controler' || args[0] === 'sceller' ? args.shift() : null
+  const fichiers = args.map((f) => ({ f, x: lireJson<Encodage>(f), sha256: empreinte(f) }))
+  controlerGel(gel, m, {
+    manifeste,
+    outillage: empreintesOutillage(),
+    encodages: commande ? [] : fichiers.map((e) => ({ famille: e.x.auteur?.famille, sha256: e.sha256 })),
+  })
+  const defauts = (x: Encodage) => [
+    ...controlerEncodage(x, m, schema),
+    ...(x.manifeste_sha256 === manifeste ? [] : ['encodage fait sur un autre manifeste']),
+  ]
+  if (commande) {
+    const e = fichiers[0]
+    if (!e) throw new Error('fichier attendu')
+    rejeterSi(defauts(e.x))
+    const refus = [...new Set(m.effets.map((f) => f.groupe))].flatMap((g) => {
+      const d = ouvrir(e.x, g, m, lot)
+      return Array.isArray(d) ? [`${g} : ${d.join(' ; ')}`] : []
+    })
+    for (const d of refus) console.log('document refusé,', d)
+    for (const r of mesurer([e.x], m, lot, lireJson(ici('politique.json'))).rejeux)
+      if (!r.accord) console.log('cas non tenu,', r.cas, r.erreur ?? JSON.stringify(r.obtenu))
+    const { famille, modele } = e.x.auteur
+    const s = { famille, modele, sha256: e.sha256, octets: statSync(e.f).size, effets: e.x.effets.length }
+    if (commande === 'sceller') {
+      if (gel.encodages.some((y) => y.famille === famille))
+        rejeterSi([`${famille} : encodage déjà scellé, il ne se remplace pas`])
+      gel.encodages.push(s)
+      enregistrer(ici('engagements.json'), gel)
+    }
+    console.log(JSON.stringify(s))
+  } else {
+    const valides = fichiers.map((e) => {
+      const d = defauts(e.x)
+      for (const x of d) console.error(`${e.f} : ${x}`)
+      return d.length ? null : e.x
+    })
+    const r = mesurer(valides, m, lot, lireJson(ici('politique.json')))
+    enregistrer(ici('rapport.json'), r)
+    writeFileSync(ici('rapport.md'), rediger(r))
+    console.log(TITRES[r.decision])
+    if (r.decision !== 'poursuivre') process.exitCode = 1
+  }
+}
