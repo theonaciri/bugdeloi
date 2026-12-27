@@ -174,6 +174,8 @@ export interface Resultat {
   confirme: ('valeur' | 'genre' | 'personne' | 'borne' | 'acte')[]
   /** Faits dont l'essai fait dépendre sa réponse et que la règle ignore, même quand les deux réponses concordent. */
   ignores: string[]
+  /** Un champ illisible ou une citation introuvable : ce résultat n'est jamais une preuve, même pour rejeter une règle voisine. */
+  abime?: boolean
   /** Règles que cet essai contredit ou met en doute sans qu'on sache dire laquelle des deux lectures est en cause. */
   doute: string[]
 }
@@ -269,7 +271,32 @@ const compatible = (f: Fait, v: Donnee) =>
       ? jourDe(v) !== null
       : f.nature !== 'oui_non' && lireDonnee(f, v) !== null)
 
-export function confronter(p: Proposition, essais: Essai[], segments: Segment[]): Resultat[] {
+/**
+ * Champs dont une citation ne se retrouve pas dans le texte : segment inconnu, mots absents, rang impossible, mot coupé, passage répété sans rang.
+ * Bien formée ou non, une citation sans place ne dit rien : elle suit la règle des champs illisibles.
+ */
+export function introuvables(e: Essai, segments: Segment[]): string[] {
+  const perdue = (c: Citation | null | undefined) => !!c && typeof situer(c, segments) === 'string'
+  return [
+    ...(perdue(e.effet) ? ['effet'] : []),
+    ...(e.situation.some((d) => perdue(d.cite)) ? ['situation'] : []),
+    ...(perdue(e.personne) ? ['personne'] : []),
+    ...(e.acte && [e.acte.verbe, e.acte.objet, e.acte.beneficiaire].some(perdue) ? ['acte'] : []),
+  ]
+}
+
+export function confronter(p: Proposition, recus: Essai[], segments: Segment[]): Resultat[] {
+  // Un seul point d'entrée : forme et références sont contrôlées ici, avant toute comparaison.
+  const essais = recus.map((e): Essai => {
+    const abime = [
+      ...new Set([
+        ...(e.illisible ?? []),
+        ...(e.attendu === null ? ['attendu'] : []),
+        ...introuvables(e, segments),
+      ]),
+    ]
+    return abime.length ? { ...e, illisible: abime } : e
+  })
   const place = (c: Citation) => {
     const z = situer(c, segments)
     if (typeof z !== 'string') return { ...z, s: c.s }
@@ -295,18 +322,28 @@ export function confronter(p: Proposition, essais: Essai[], segments: Segment[])
    * qu'il dit lisiblement. Sans réponse, sans effet ou sans situation lisibles, il ne dit rien : il met en doute.
    */
   const degrader = (e: Essai, r: Resultat): Resultat => {
-    const abime = [...(e.illisible ?? []), ...(e.attendu === null ? ['attendu'] : [])]
-    if (!abime.length && r.verdict !== 'invalide') return r
+    const abime = e.illisible ?? []
+    if (!abime.length) return r
     const muet = ['effet', 'situation', 'attendu'].some((c) => abime.includes(c))
-    if (!muet && (r.verdict === 'contraire' || r.verdict === 'condition_absente')) return r
+    if (!muet && (r.verdict === 'contraire' || r.verdict === 'condition_absente'))
+      return { ...r, abime: true }
     const vises = r.regles.length ? r.regles : r.doute
     return {
       ...r,
+      abime: true,
       verdict: r.verdict === 'invalide' ? 'invalide' : 'non_concluant',
       confirme: [],
-      detail: abime.length ? `illisible : ${abime.join(', ')}` : r.detail,
-      // Sans effet reconnaissable, l'essai pouvait viser n'importe quelle règle. S'il était favorable, il n'en retient aucune.
-      doute: vises.length ? vises : e.attendu === 'applicable' ? [] : p.regles.map((x) => x.cle),
+      detail: `illisible ou introuvable : ${abime.join(', ')}`,
+      // Même réponse que la règle, mais un détail abîmé : rien à confirmer, rien à opposer. Sinon, l'essai cache peut-être une objection. Sans effet
+      // reconnaissable, il pouvait viser n'importe quelle règle.
+      doute:
+        !muet && r.verdict === 'accord'
+          ? r.doute
+          : vises.length
+            ? vises
+            : e.attendu === 'applicable'
+              ? []
+              : p.regles.map((x) => x.cle),
     }
   }
   return essais.flatMap((e, i) => [confronterUn(e, i)].flat().map((r) => degrader(e, r)))

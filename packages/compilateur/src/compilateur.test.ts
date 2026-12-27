@@ -6,7 +6,14 @@ import { sha256Hex } from '@bugdeloi/core/legi'
 import { programme } from './catala.ts'
 import { dependants, rejeter, transposer } from './chaine.ts'
 import { PROPOSER } from './consignes.ts'
-import { type Fait, lireProposition, type Proposition, type Regle, VERSION } from './contrat.ts'
+import {
+  type Citation,
+  type Fait,
+  lireProposition,
+  type Proposition,
+  type Regle,
+  VERSION,
+} from './contrat.ts'
 import { controler as controlerRegles } from './controle.ts'
 import { confronter as confronterEssais, type Essai, lireEssais } from './essais.ts'
 import { juger } from './etats.ts'
@@ -2234,14 +2241,36 @@ describe('un effet, un acte (épreuve du 27/12/2026, #1667)', () => {
         ['resultat', [{ valeur: 1 }, true, []]],
         ['borne', [{ type: 'minimum' }, 'min', 3]],
       ]
+      // Références bien formées, mais sans place dans le texte : segment inconnu, mots absents, rang impossible, mot coupé.
+      const perdre = (x: { s: string; t: string }) => [
+        { ...x, s: 'A99' },
+        { ...x, t: `${x.t} absent` },
+        { ...x, n: 9 },
+        { ...x, t: x.t.slice(0, -1) },
+      ]
+      const { verbe, objet, beneficiaire } = regle.acte as {
+        verbe: Citation
+        objet: Citation
+        beneficiaire: Citation
+      }
+      formes[0]?.[1].push(...perdre(regle.effet))
+      formes[1]?.[1].push(...perdre(c('au salarié de nuit')).map((cite) => [{ cite, valeur: false }]))
+      formes[4]?.[1].push(...perdre(employeur))
+      formes[5]?.[1].push(
+        ...perdre(verbe).map((x) => ({ verbe: x, objet, beneficiaire })),
+        ...perdre(objet).map((x) => ({ verbe, objet: x, beneficiaire })),
+        ...perdre(beneficiaire).map((x) => ({ verbe, objet, beneficiaire: x })),
+      )
       const abimer = (e: object) =>
         formes.flatMap(([cle, l]) => l.map((v) => ({ cle, e: { ...e, [cle]: v } })))
       const muets = ['effet', 'situation', 'attendu']
       for (const { cle, e } of abimer(bon)) {
         // Seul, un essai favorable abîmé ne confirme rien, et n'invente aucune contradiction.
         expect([cle, e, await etatPour(e)]).toEqual([cle, e, 'a_eprouver'])
-        // À côté d'un essai entier, il ne contredit pas non plus.
-        expect([cle, e, await etatPour(bon, e)]).not.toEqual([cle, e, 'contestee'])
+        // À côté d'un essai entier, il ne contredit pas. S'il est d'accord avec la règle, un détail abîmé ne la retient pas non plus.
+        const avec = await etatPour(bon, e)
+        expect([cle, e, avec]).toEqual([cle, e, muets.includes(cle) ? avec : 'admise'])
+        expect(avec).not.toBe('contestee')
       }
       // Une objection abîmée retient la règle, et la conteste quand ce qu'elle dit reste lisible.
       for (const { cle, e } of abimer(contre))
@@ -2251,12 +2280,12 @@ describe('un effet, un acte (épreuve du 27/12/2026, #1667)', () => {
           muets.includes(cle) ? 'a_eprouver' : 'contestee',
         ])
       // Relevé par OpenAI : deux essais abîmés ne se complètent pas, quels que soient les champs.
-      const favorables = formes.map(([cle, l]) => ({ ...bon, [cle]: l[0] }))
+      const favorables = formes.flatMap(([cle, l]) => [l[0], l.at(-1)].map((v) => ({ ...bon, [cle]: v })))
       for (const x of favorables) for (const y of favorables) expect(await etatPour(x, y)).toBe('a_eprouver')
       expect(await etatPour(bon, null)).toBe('a_eprouver')
       // Une citation bien formée mais absente du texte ne confirme rien et retient la règle.
       expect(await etatPour(bon, { ...contre, effet: c('verse une prime') })).toBe('a_eprouver')
-    })
+    }, 60_000)
     test('la négation de l’acte et le possessif se comparent', async () => {
       const nie = 'peut ne pas transmettre le dossier'
       const objet = c('le dossier')
