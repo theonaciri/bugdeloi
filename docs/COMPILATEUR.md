@@ -172,7 +172,18 @@ recouvrement de R246-1, les modalités des articles visés de L132-12), 4 nouvel
 
 - **Ce que cela permet de dire :** avec cet essayeur, le nombre d'admissions en version 22 est plus élevé qu'avec Muse (5 sur 30) ou DeepSeek (3 sur 27). Les propositions
   diffèrent aussi d'un passage à l'autre, et il n'y a qu'un passage par essayeur : l'écart n'est pas attribué au seul essayeur.
-- **Ce que cela ne dit pas :** que ces règles sont justes. Elles sont à lire face au texte dans `lecture-reglage.md`, par un lecteur qui n'est pas leur auteur.
+- **Lecture face au texte** des 22 règles admises (`lecture-reglage.md`), par Dot, de la famille OpenAI comme l'essayeur, donc pas un tiers complet
+  ([relecture de #1671](https://github.com/theonaciri/bugdeloi/pull/1671)) :
+
+| Version | Fidèles dans leur périmètre | Douteuses ou incomplètes | Sens faux ou trop large |
+| ------- | --------------------------: | -----------------------: | ----------------------: |
+| 22      |                           5 |                        5 |   1 (assimilation de R246-1) |
+| 21      |                           4 |                        6 | 1 (agrément de L512-5) |
+
+- **Défaut commun en version 22 :** le moment, la manière et la portée sont cités, mais la réponse n'en tient pas compte. Un versement fait après cinq mois donne la même réponse
+  qu'un versement fait après un mois, alors que D634-2-4 fixe trois mois. L'assimilation de R246-1 ne vaut que pour le recouvrement, et la règle ne le demande pas.
+- L'auteur du compilateur avait lu les 11 règles de la version 22 avant Dot. Il n'avait relevé qu'un passage coupé dans R131-44, et il n'avait pas vu l'erreur de R246-1. Une
+  admission ne vaut donc pas lecture, et la lecture de l'auteur ne suffit pas.
 - Ces articles servent à régler le système. Ils ne remplacent pas une épreuve.
 
 ```bash
