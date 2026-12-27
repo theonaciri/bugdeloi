@@ -3,7 +3,73 @@
 26/12/2026. Voir [l'architecture](COMPILATEUR.md) et [la bascule](COMPILATEUR-BASCULE.md). Données et scripts :
 `replications/compilateur-pilote`. Tout vient de vrais appels et du journal ; ce qui manque est dit.
 
-## Verdict
+## Épreuve aveugle du 27/12/2026 : fiable sur ce qu'il dit, couverture insuffisante
+
+Quarante articles jamais vus, seuils fixés le 26/12 avant tout résultat ([protocole](../replications/compilateur-pilote/EPREUVE.md)). Un seul
+passage de la version 21, de 03:35 à 03:41 UTC. Les lectures ont été figées dans un commit avant le calcul du bilan. Rien n'a été corrigé ni relancé.
+Rejeu, sans base ni modèle : `bun packages/compilateur/src/cli.ts verifier replications/compilateur-pilote/lot-epreuve`.
+
+**L'épreuve n'est pas réussie : un critère sur quatre est manqué.** Aucune étape de la [bascule](COMPILATEUR-BASCULE.md) n'est franchie.
+
+| Critère          | Seuil                                                  | Résultat                                     |            |
+| ---------------- | ------------------------------------------------------ | -------------------------------------------- | ---------- |
+| Fiabilité        | fautes ≤ 2 % des réponses, et ≤ celles des fiches      | 0 sur 54 ; fiches : 0 sur 116                | tenu       |
+| Couverture       | au moins la moitié des bonnes réponses des fiches (58) | **54, soit 46,6 %**                          | **manqué** |
+| Reproductibilité | lot rejoué sans écart                                  | 40 articles, 54 règles, 0 écart              | tenu       |
+| Coût             | coût connu par article inférieur à 0,080 $             | 0,037 $ (Gemini, par abonnement, non compté) | tenu       |
+
+**Justesse, abstention, couverture**, sur les 119 questions où les deux clés indépendantes concordent :
+
+| Catégorie de l'article | Articles | Fiches : justes / fausses / abstentions | Règles admises : justes / fausses / abstentions |
+| ---------------------- | -------: | --------------------------------------: | ----------------------------------------------: |
+| Renvoi                 |       15 |                              44 / 0 / 0 |                                     20 / 0 / 24 |
+| Norme simple           |       12 |                              34 / 0 / 2 |                                     21 / 0 / 15 |
+| Condition              |        5 |                              15 / 0 / 0 |                                      2 / 0 / 13 |
+| Délai ou seuil         |        5 |                              14 / 0 / 1 |                                      4 / 0 / 11 |
+| Exception              |        3 |                               9 / 0 / 0 |                                       7 / 0 / 2 |
+| **Total**              |   **40** |                         **116 / 0 / 3** |                                 **54 / 0 / 65** |
+
+Avec les règles « sous réserve », comptées à part : 59 justes, 0 fausse, 60 abstentions.
+
+### Ce que ces chiffres ne disent pas
+
+- **Zéro faute n'est pas une preuve.** Avec 54 réponses, le vrai taux de faute peut encore atteindre 5,4 % (borne à 95 %) ; avec 116, 2,5 %.
+- **L'épreuve ne montre pas que le compilateur est plus fiable que les fiches** : elles n'ont fait aucune faute non plus. L'échantillon ne contient que
+  des fiches déjà fusionnées, et les questions, fermées et sans ambiguïté, sont plus faciles que la recherche de contre-exemples.
+- **Elle juge des fiches, pas des traductions Catala.** Les défauts relevés par ailleurs dans des traductions ne sont pas mesurés ici.
+- **Le coût par bonne réponse n'est pas meilleur.** 0,028 $ connus pour le compilateur ; environ 0,028 $ pour les fiches, à 0,080 $ par article.
+- 41 questions sur 160 sont écartées, dont 35 des 40 qui demandent ce qu'on ne peut pas conclure. Aucun des deux systèmes n'y contredit la première clé.
+- L'auteur et le lecteur sont de la même famille (Anthropic). Le lecteur ne voyait ni le texte ni les réponses.
+- **Le juge d'une troisième famille n'est pas encore passé** : quota épuisé, prévu le 27/12 vers 06:25 UTC. Il lira chaque règle admise face au texte.
+
+### D'où viennent les 65 abstentions
+
+Toutes d'une règle **proposée puis non admise** ; aucune d'une règle admise trop pauvre. Sur 101 règles, 54 sont admises. Seize articles n'en ont aucune.
+
+| Ce qui bloque les 47 autres (premier motif)                                   | Règles | Articles |
+| ----------------------------------------------------------------------------- | -----: | -------: |
+| Un essai dépend de mots, ou d'une personne, que la règle ne porte pas         |     19 |       11 |
+| Un essai révèle une lecture que la règle n'expose pas, ou le texte est ambigu |     14 |        8 |
+| Aucun essai indépendant n'éprouve ce point                                    |      6 |        6 |
+| Une condition du texte n'est reprise par aucune règle                         |      4 |        2 |
+| Renvoi ou note non lus                                                        |      3 |        3 |
+| Un essai contredit la règle                                                   |      1 |        1 |
+
+Les contrôles tiennent : les 163 altérations d'une règle admise (borne, négation, condition ou exception perdue, « et » pour « ou ») sont toutes
+rejetées par les essais d'origine.
+
+### Suite, dans l'ordre
+
+1. **Personnes, objets et conditions nommés une fois**, dans un vocabulaire commun à la règle et aux essais (19 règles). C'est le graphe sémantique minimal
+   de [l'architecture cible](ARCHITECTURE.md). Hypothèse à vérifier sur un
+   lot de réglage : une partie de ces blocages oppose deux formulations du même fait, l'autre une condition réellement oubliée.
+2. **Lectures ouvertes portées par la règle** : l'essai et la règle doivent parler de la même ambiguïté (14 règles).
+3. **Essai complémentaire ciblé** quand un seul point manque (6 règles).
+4. Conditions, délais et seuils : les catégories les moins couvertes (6 bonnes réponses sur 30).
+
+Aucun contrôle n'est relâché pour gagner de la couverture. Une version corrigée demande **un nouveau tirage** : ces 40 articles ne serviront plus.
+
+## Verdict du pilote du 26/12/2026
 
 **L'étape 1 de la bascule (mode ombre) est justifiée. La bascule elle-même ne l'est pas encore.**
 

@@ -1,5 +1,5 @@
 #!/usr/bin/env bun
-/** Chiffres du pilote, tous tirés du journal et des rapports. `synthese.ts <nom>` écrit `resultats-<nom>.json`. */
+/** Chiffres d'un passage, tous tirés du journal et des rapports. `synthese.ts <nom> [échantillon]` écrit `resultats-<nom>.json`. */
 import {
   type Analyse,
   confronter,
@@ -17,7 +17,11 @@ import {
   segmenter,
   segmentsDe,
 } from '@bugdeloi/compilateur'
-import sources from './sources.json'
+
+const sources = (await Bun.file(new URL(`${process.argv[3] ?? 'sources'}.json`, import.meta.url)).json()) as {
+  strate: string
+  source: Source
+}[]
 
 const m = await ouvrir(process.env.PILOTE_DATABASE_URL ?? '')
 const [appels] =
@@ -67,9 +71,7 @@ function* alterer(r: Regle): Generator<[string, Regle]> {
     yield ['exception perdue', { ...r, sauf: r.sauf.filter((_, j) => j !== i) }]
 }
 
-const strates = new Map(
-  (sources as { strate: string; source: Source }[]).map((x) => [x.source.legiarti, x.strate]),
-)
+const strates = new Map(sources.map((x) => [x.source.legiarti, x.strate]))
 const seg = {
   total: 0,
   lus: 0,

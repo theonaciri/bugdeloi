@@ -1,0 +1,154 @@
+#### Article R131-15|LEGIARTI000006678843
+
+Programme engendré par `@bugdeloi/compilateur`. Ne pas modifier : il est régénéré et comparé à chaque contrôle.
+Il dit ce que calcule la représentation, pas que la représentation est fidèle à la loi.
+
+```catala
+déclaration énumération Issue:
+  -- Applicable
+  -- NonApplicable
+  -- DonnéeManquante
+```
+
+```catala
+déclaration champ d'application Regle_interdire_emission:
+  # A1 : a refusé en tout ou en partie le paiement d'un chèque pour défaut de provision suffisante
+  entrée f_refus_paiement contenu optionnel de booléen
+  # A5 : refus de paiement du même chèque lors d'une nouvelle présentation
+  entrée f_nouvelle_presentation contenu optionnel de booléen
+  résultat issue contenu Issue
+
+champ d'application Regle_interdire_emission:
+  # A3.2 : lui interdit
+  définition issue égal à
+    si ((f_refus_paiement = Présent contenu vrai) et (f_nouvelle_presentation = Présent contenu faux)) alors Applicable
+    sinon (si ((f_refus_paiement = Présent contenu faux) ou (f_nouvelle_presentation = Présent contenu vrai)) alors NonApplicable sinon DonnéeManquante)
+```
+
+```catala
+#[test]
+déclaration champ d'application Essais_interdire_emission:
+  résultat r1 contenu Regle_interdire_emission
+  résultat r2 contenu Regle_interdire_emission
+  résultat r3 contenu Regle_interdire_emission
+  résultat r4 contenu Regle_interdire_emission
+  résultat r5 contenu Regle_interdire_emission
+  résultat r6 contenu Regle_interdire_emission
+  résultat r7 contenu Regle_interdire_emission
+  résultat r8 contenu Regle_interdire_emission
+
+champ d'application Essais_interdire_emission:
+  définition r1 égal à résultat de Regle_interdire_emission avec { -- f_refus_paiement: Présent contenu vrai -- f_nouvelle_presentation: Présent contenu faux }
+  assertion r1.issue = Applicable
+  définition r2 égal à résultat de Regle_interdire_emission avec { -- f_refus_paiement: Présent contenu faux -- f_nouvelle_presentation: Présent contenu faux }
+  assertion r2.issue = NonApplicable
+  définition r3 égal à résultat de Regle_interdire_emission avec { -- f_refus_paiement: Absent -- f_nouvelle_presentation: Absent }
+  assertion r3.issue = DonnéeManquante
+  définition r4 égal à résultat de Regle_interdire_emission avec { -- f_refus_paiement: Absent -- f_nouvelle_presentation: Présent contenu faux }
+  assertion r4.issue = DonnéeManquante
+  définition r5 égal à résultat de Regle_interdire_emission avec { -- f_refus_paiement: Présent contenu vrai -- f_nouvelle_presentation: Absent }
+  assertion r5.issue = DonnéeManquante
+  définition r6 égal à résultat de Regle_interdire_emission avec { -- f_refus_paiement: Présent contenu vrai -- f_nouvelle_presentation: Présent contenu vrai }
+  assertion r6.issue = NonApplicable
+  définition r7 égal à résultat de Regle_interdire_emission avec { -- f_refus_paiement: Présent contenu faux -- f_nouvelle_presentation: Absent }
+  assertion r7.issue = NonApplicable
+  définition r8 égal à résultat de Regle_interdire_emission avec { -- f_refus_paiement: Présent contenu faux -- f_nouvelle_presentation: Présent contenu vrai }
+  assertion r8.issue = NonApplicable
+```
+
+```catala
+déclaration champ d'application Regle_terme_interdiction:
+  # A1 : a refusé en tout ou en partie le paiement d'un chèque pour défaut de provision suffisante
+  entrée f_refus_paiement contenu optionnel de booléen
+  # A3.2 : la régularisation effectuée dans les conditions prévues par les articles R. 131-20 à R. 131-22
+  entrée f_regularisation contenu optionnel de booléen
+  # A3.2 : l'injonction
+  entrée f_date_injonction contenu optionnel de date
+  résultat issue contenu Issue
+  résultat valeur contenu optionnel de date
+
+champ d'application Regle_terme_interdiction:
+  # A3.2 : pendant cinq ans à compter de l'injonction
+  définition issue égal à
+    si (((f_refus_paiement = Présent contenu vrai) et (f_regularisation = Présent contenu faux))) alors Applicable
+    sinon (si (((f_refus_paiement = Présent contenu faux) ou (f_regularisation = Présent contenu vrai))) alors NonApplicable sinon DonnéeManquante)
+  définition valeur égal à
+    si issue = Applicable alors (selon f_date_injonction sous forme -- Présent contenu v_date_injonction : (Présent contenu (Date.ajout_arrondi_inférieur de v_date_injonction, 60 mois)) -- Absent : Absent)
+    sinon Absent
+```
+
+```catala
+#[test]
+déclaration champ d'application Essais_terme_interdiction:
+  résultat r1 contenu Regle_terme_interdiction
+  résultat r2 contenu Regle_terme_interdiction
+  résultat r3 contenu Regle_terme_interdiction
+  résultat r4 contenu Regle_terme_interdiction
+  résultat r5 contenu Regle_terme_interdiction
+  résultat r6 contenu Regle_terme_interdiction
+  résultat r7 contenu Regle_terme_interdiction
+  résultat r8 contenu Regle_terme_interdiction
+  résultat r9 contenu Regle_terme_interdiction
+  résultat r10 contenu Regle_terme_interdiction
+
+champ d'application Essais_terme_interdiction:
+  définition r1 égal à résultat de Regle_terme_interdiction avec { -- f_refus_paiement: Présent contenu vrai -- f_regularisation: Présent contenu faux -- f_date_injonction: Présent contenu |1802-10-30| }
+  assertion r1.issue = Applicable
+  assertion r1.valeur = Présent contenu |1807-10-30|
+  définition r2 égal à résultat de Regle_terme_interdiction avec { -- f_refus_paiement: Présent contenu vrai -- f_regularisation: Présent contenu vrai -- f_date_injonction: Présent contenu |1802-10-30| }
+  assertion r2.issue = NonApplicable
+  assertion r2.valeur = Absent
+  définition r3 égal à résultat de Regle_terme_interdiction avec { -- f_refus_paiement: Absent -- f_regularisation: Absent -- f_date_injonction: Absent }
+  assertion r3.issue = DonnéeManquante
+  assertion r3.valeur = Absent
+  définition r4 égal à résultat de Regle_terme_interdiction avec { -- f_refus_paiement: Absent -- f_regularisation: Présent contenu faux -- f_date_injonction: Présent contenu |1802-10-30| }
+  assertion r4.issue = DonnéeManquante
+  assertion r4.valeur = Absent
+  définition r5 égal à résultat de Regle_terme_interdiction avec { -- f_refus_paiement: Présent contenu faux -- f_regularisation: Présent contenu faux -- f_date_injonction: Présent contenu |1802-10-30| }
+  assertion r5.issue = NonApplicable
+  assertion r5.valeur = Absent
+  définition r6 égal à résultat de Regle_terme_interdiction avec { -- f_refus_paiement: Présent contenu vrai -- f_regularisation: Absent -- f_date_injonction: Présent contenu |1802-10-30| }
+  assertion r6.issue = DonnéeManquante
+  assertion r6.valeur = Absent
+  définition r7 égal à résultat de Regle_terme_interdiction avec { -- f_refus_paiement: Présent contenu vrai -- f_regularisation: Présent contenu faux -- f_date_injonction: Absent }
+  assertion r7.issue = Applicable
+  assertion r7.valeur = Absent
+  définition r8 égal à résultat de Regle_terme_interdiction avec { -- f_refus_paiement: Absent -- f_regularisation: Présent contenu vrai -- f_date_injonction: Présent contenu |1802-10-30| }
+  assertion r8.issue = NonApplicable
+  assertion r8.valeur = Absent
+  définition r9 égal à résultat de Regle_terme_interdiction avec { -- f_refus_paiement: Présent contenu faux -- f_regularisation: Présent contenu vrai -- f_date_injonction: Présent contenu |1802-10-30| }
+  assertion r9.issue = NonApplicable
+  assertion r9.valeur = Absent
+  définition r10 égal à résultat de Regle_terme_interdiction avec { -- f_refus_paiement: Présent contenu vrai -- f_regularisation: Présent contenu vrai -- f_date_injonction: Absent }
+  assertion r10.issue = NonApplicable
+  assertion r10.valeur = Absent
+```
+
+```catala
+déclaration champ d'application Regle_pas_de_nouvelle_lettre:
+  # A5 : refus de paiement du même chèque lors d'une nouvelle présentation
+  entrée f_nouvelle_presentation contenu optionnel de booléen
+  résultat issue contenu Issue
+
+champ d'application Regle_pas_de_nouvelle_lettre:
+  # A5 : n'adresse pas de lettre d'injonction
+  définition issue égal à
+    si ((f_nouvelle_presentation = Présent contenu vrai)) alors Applicable
+    sinon (si ((f_nouvelle_presentation = Présent contenu faux)) alors NonApplicable sinon DonnéeManquante)
+```
+
+```catala
+#[test]
+déclaration champ d'application Essais_pas_de_nouvelle_lettre:
+  résultat r1 contenu Regle_pas_de_nouvelle_lettre
+  résultat r2 contenu Regle_pas_de_nouvelle_lettre
+  résultat r3 contenu Regle_pas_de_nouvelle_lettre
+
+champ d'application Essais_pas_de_nouvelle_lettre:
+  définition r1 égal à résultat de Regle_pas_de_nouvelle_lettre avec { -- f_nouvelle_presentation: Présent contenu vrai }
+  assertion r1.issue = Applicable
+  définition r2 égal à résultat de Regle_pas_de_nouvelle_lettre avec { -- f_nouvelle_presentation: Présent contenu faux }
+  assertion r2.issue = NonApplicable
+  définition r3 égal à résultat de Regle_pas_de_nouvelle_lettre avec { -- f_nouvelle_presentation: Absent }
+  assertion r3.issue = DonnéeManquante
+```
