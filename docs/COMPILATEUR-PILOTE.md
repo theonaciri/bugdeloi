@@ -40,7 +40,9 @@ Avec les règles « sous réserve », comptées à part : 59 justes, 0 fausse, 6
 - **Le coût par bonne réponse n'est pas meilleur.** 0,028 $ connus pour le compilateur ; environ 0,028 $ pour les fiches, à 0,080 $ par article.
 - 41 questions sur 160 sont écartées, dont 35 des 40 qui demandent ce qu'on ne peut pas conclure. Aucun des deux systèmes n'y contredit la première clé.
 - L'auteur et le lecteur sont de la même famille (Anthropic). Le lecteur ne voyait ni le texte ni les réponses.
-- **Le juge d'une troisième famille n'est pas encore passé** : quota épuisé, prévu le 27/12 vers 06:25 UTC. Il lira chaque règle admise face au texte.
+- **Les 54 règles admises n'ont pas encore été relues face aux textes par une troisième famille.** Le protocole prévoyait un juge automatique
+  (Astra, OpenAI). Cette lecture est confiée à la revue de la PR du bilan par OpenAI, à la demande du mainteneur le 27/12, après le décompte. Ce
+  relecteur connaît le résultat, au contraire du juge prévu.
 
 ### D'où viennent les 65 abstentions
 
