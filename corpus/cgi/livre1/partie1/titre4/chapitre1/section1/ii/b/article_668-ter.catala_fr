@@ -1,0 +1,187 @@
+#### Article 668 ter|LEGIARTI000018620472
+
+Pour l'application des droits d'enregistrement, les droits du constituant résultant du contrat de fiducie sont réputés porter sur les biens formant le patrimoine fiduciaire. Lors de la transmission de ces droits, les droits de mutation sont exigibles selon la nature des biens et droits transmis.
+
+Interface `TransmissionDroitsFiducie668Ter@v1`. Version applicable à compter du 2008-04-03, sans date de fin connue.
+
+L'appelant dit si les droits présentés sont ceux du constituant et résultent du contrat de fiducie, et s'ils ont été transmis. La fiction de la première phrase ne vaut que pour les droits d'enregistrement. `Mutation668TerNonExigibleParCetArticle` ne dit pas qu'aucun droit n'est dû par ailleurs ; l'article ne fixe ni taux ni assiette.
+
+```catala
+déclaration énumération OrigineDroits668Ter:
+  -- Droits668TerDuConstituantRésultantDuContratDeFiducie
+  -- Droits668TerNeRésultantPasDuContratDeFiducie
+  -- Droits668TerOrigineInconnue
+
+déclaration énumération Transmission668Ter:
+  -- Transmission668TerÉtablie
+  -- Transmission668TerAbsente
+  -- Transmission668TerInconnue
+
+déclaration énumération Objet668Ter:
+  -- Objet668TerBiensDuPatrimoineFiduciaire
+  -- Objet668TerHorsChamp
+  -- Objet668TerInconnu
+
+déclaration énumération Exigibilité668Ter:
+  -- Mutation668TerExigibleSelonNature
+  -- Mutation668TerNonExigibleParCetArticle
+  -- Mutation668TerHorsChamp
+  -- Mutation668TerDonnéeInconnue
+
+déclaration champ d'application TransmissionDroitsFiducie668Ter:
+  entrée date_d_application contenu date
+  entrée origine_des_droits_présentés contenu OrigineDroits668Ter
+  entrée transmission_des_droits_présentés contenu Transmission668Ter
+  résultat objet_des_droits contenu Objet668Ter
+  résultat droits_de_mutation contenu Exigibilité668Ter
+
+champ d'application TransmissionDroitsFiducie668Ter:
+  # LEGIARTI000018620472, version applicable du 2008-04-03 : la version ne vaut qu'à compter de cette date.
+  assertion date_d_application >= |2008-04-03|
+
+  # CGI, article 668 ter, première phrase : les droits du constituant « sont réputés porter sur les biens formant le patrimoine fiduciaire ».
+  définition objet_des_droits égal à
+    selon origine_des_droits_présentés sous forme
+    -- Droits668TerDuConstituantRésultantDuContratDeFiducie : Objet668TerBiensDuPatrimoineFiduciaire
+    -- Droits668TerNeRésultantPasDuContratDeFiducie : Objet668TerHorsChamp
+    -- Droits668TerOrigineInconnue : Objet668TerInconnu
+
+  # CGI, article 668 ter, seconde phrase : « ces droits » sont ceux qui résultent du contrat de fiducie.
+  définition droits_de_mutation sous condition origine_des_droits_présentés = Droits668TerNeRésultantPasDuContratDeFiducie
+  conséquence égal à Mutation668TerHorsChamp
+
+  # CGI, article 668 ter, seconde phrase : « Lors de la transmission de ces droits, les droits de mutation sont exigibles selon la nature des biens et droits transmis ».
+  définition droits_de_mutation sous condition
+    (origine_des_droits_présentés = Droits668TerDuConstituantRésultantDuContratDeFiducie)
+    et (transmission_des_droits_présentés = Transmission668TerÉtablie)
+  conséquence égal à Mutation668TerExigibleSelonNature
+
+  # CGI, article 668 ter, seconde phrase : sans transmission, rien n'est exigible selon cet article, même si l'origine est inconnue.
+  définition droits_de_mutation sous condition
+    non (origine_des_droits_présentés = Droits668TerNeRésultantPasDuContratDeFiducie)
+    et (transmission_des_droits_présentés = Transmission668TerAbsente)
+  conséquence égal à Mutation668TerNonExigibleParCetArticle
+
+  # CGI, article 668 ter, seconde phrase : l'origine des droits ou leur transmission reste inconnue.
+  définition droits_de_mutation sous condition
+    ((origine_des_droits_présentés = Droits668TerOrigineInconnue) et non (transmission_des_droits_présentés = Transmission668TerAbsente))
+    ou ((origine_des_droits_présentés = Droits668TerDuConstituantRésultantDuContratDeFiducie) et (transmission_des_droits_présentés = Transmission668TerInconnue))
+  conséquence égal à Mutation668TerDonnéeInconnue
+
+#[test]
+déclaration champ d'application Test668_ter_Base:
+  cas champ d'application TransmissionDroitsFiducie668Ter
+
+champ d'application Test668_ter_Base:
+  # LEGIARTI000018620472, date de début de la version : le cas s'applique dès le premier jour.
+  définition cas.date_d_application égal à |2008-04-03|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; droits issus du contrat de fiducie, transmis.
+  définition cas.origine_des_droits_présentés égal à Droits668TerDuConstituantRésultantDuContratDeFiducie
+  définition cas.transmission_des_droits_présentés égal à Transmission668TerÉtablie
+  assertion cas.objet_des_droits = Objet668TerBiensDuPatrimoineFiduciaire
+  assertion cas.droits_de_mutation = Mutation668TerExigibleSelonNature
+
+#[test]
+déclaration champ d'application Test668_ter_SansTransmission:
+  cas champ d'application TransmissionDroitsFiducie668Ter
+
+champ d'application Test668_ter_SansTransmission:
+  # LEGIARTI000018620472, date de début de la version : le cas s'applique dès le premier jour.
+  définition cas.date_d_application égal à |2008-04-03|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; droits issus du contrat, non transmis.
+  définition cas.origine_des_droits_présentés égal à Droits668TerDuConstituantRésultantDuContratDeFiducie
+  définition cas.transmission_des_droits_présentés égal à Transmission668TerAbsente
+  assertion cas.objet_des_droits = Objet668TerBiensDuPatrimoineFiduciaire
+  assertion cas.droits_de_mutation = Mutation668TerNonExigibleParCetArticle
+
+#[test]
+déclaration champ d'application Test668_ter_TransmissionInconnue:
+  cas champ d'application TransmissionDroitsFiducie668Ter
+
+champ d'application Test668_ter_TransmissionInconnue:
+  # LEGIARTI000018620472, date de début de la version : le cas s'applique dès le premier jour.
+  définition cas.date_d_application égal à |2008-04-03|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; droits issus du contrat, transmission inconnue.
+  définition cas.origine_des_droits_présentés égal à Droits668TerDuConstituantRésultantDuContratDeFiducie
+  définition cas.transmission_des_droits_présentés égal à Transmission668TerInconnue
+  assertion cas.objet_des_droits = Objet668TerBiensDuPatrimoineFiduciaire
+  assertion cas.droits_de_mutation = Mutation668TerDonnéeInconnue
+
+#[test]
+déclaration champ d'application Test668_ter_AutreOrigine:
+  cas champ d'application TransmissionDroitsFiducie668Ter
+
+champ d'application Test668_ter_AutreOrigine:
+  # LEGIARTI000018620472, date de début de la version : le cas s'applique dès le premier jour.
+  définition cas.date_d_application égal à |2008-04-03|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; droits d'une autre origine, transmis.
+  définition cas.origine_des_droits_présentés égal à Droits668TerNeRésultantPasDuContratDeFiducie
+  définition cas.transmission_des_droits_présentés égal à Transmission668TerÉtablie
+  assertion cas.objet_des_droits = Objet668TerHorsChamp
+  assertion cas.droits_de_mutation = Mutation668TerHorsChamp
+
+#[test]
+déclaration champ d'application Test668_ter_AutreOrigineSansTransmission:
+  cas champ d'application TransmissionDroitsFiducie668Ter
+
+champ d'application Test668_ter_AutreOrigineSansTransmission:
+  # LEGIARTI000018620472, date de début de la version : le cas s'applique dès le premier jour.
+  définition cas.date_d_application égal à |2008-04-03|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; droits d'une autre origine, non transmis.
+  définition cas.origine_des_droits_présentés égal à Droits668TerNeRésultantPasDuContratDeFiducie
+  définition cas.transmission_des_droits_présentés égal à Transmission668TerAbsente
+  assertion cas.objet_des_droits = Objet668TerHorsChamp
+  assertion cas.droits_de_mutation = Mutation668TerHorsChamp
+
+#[test]
+déclaration champ d'application Test668_ter_AutreOrigineInconnue:
+  cas champ d'application TransmissionDroitsFiducie668Ter
+
+champ d'application Test668_ter_AutreOrigineInconnue:
+  # LEGIARTI000018620472, date de début de la version : le cas s'applique dès le premier jour.
+  définition cas.date_d_application égal à |2008-04-03|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; droits d'une autre origine : la transmission inconnue ne change rien.
+  définition cas.origine_des_droits_présentés égal à Droits668TerNeRésultantPasDuContratDeFiducie
+  définition cas.transmission_des_droits_présentés égal à Transmission668TerInconnue
+  assertion cas.objet_des_droits = Objet668TerHorsChamp
+  assertion cas.droits_de_mutation = Mutation668TerHorsChamp
+
+#[test]
+déclaration champ d'application Test668_ter_OrigineInconnue:
+  cas champ d'application TransmissionDroitsFiducie668Ter
+
+champ d'application Test668_ter_OrigineInconnue:
+  # LEGIARTI000018620472, date de début de la version : le cas s'applique dès le premier jour.
+  définition cas.date_d_application égal à |2008-04-03|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; origine inconnue, droits transmis.
+  définition cas.origine_des_droits_présentés égal à Droits668TerOrigineInconnue
+  définition cas.transmission_des_droits_présentés égal à Transmission668TerÉtablie
+  assertion cas.objet_des_droits = Objet668TerInconnu
+  assertion cas.droits_de_mutation = Mutation668TerDonnéeInconnue
+
+#[test]
+déclaration champ d'application Test668_ter_OrigineInconnueSansTransmission:
+  cas champ d'application TransmissionDroitsFiducie668Ter
+
+champ d'application Test668_ter_OrigineInconnueSansTransmission:
+  # LEGIARTI000018620472, date de début de la version : le cas s'applique dès le premier jour.
+  définition cas.date_d_application égal à |2008-04-03|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; origine inconnue, aucune transmission.
+  définition cas.origine_des_droits_présentés égal à Droits668TerOrigineInconnue
+  définition cas.transmission_des_droits_présentés égal à Transmission668TerAbsente
+  assertion cas.objet_des_droits = Objet668TerInconnu
+  assertion cas.droits_de_mutation = Mutation668TerNonExigibleParCetArticle
+
+#[test]
+déclaration champ d'application Test668_ter_ToutInconnu:
+  cas champ d'application TransmissionDroitsFiducie668Ter
+
+champ d'application Test668_ter_ToutInconnu:
+  # LEGIARTI000018620472, date de début de la version : le cas s'applique dès le premier jour.
+  définition cas.date_d_application égal à |2008-04-03|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; origine et transmission inconnues.
+  définition cas.origine_des_droits_présentés égal à Droits668TerOrigineInconnue
+  définition cas.transmission_des_droits_présentés égal à Transmission668TerInconnue
+  assertion cas.objet_des_droits = Objet668TerInconnu
+  assertion cas.droits_de_mutation = Mutation668TerDonnéeInconnue
+```

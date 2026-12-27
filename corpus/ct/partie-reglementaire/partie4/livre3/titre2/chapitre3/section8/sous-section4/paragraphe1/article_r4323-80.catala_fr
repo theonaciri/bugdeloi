@@ -1,0 +1,162 @@
+#### Article R4323-80|LEGIARTI000018531344
+
+Lorsque certaines parties d'un échafaudage ne sont pas prêtes à l'emploi notamment pendant le montage, le démontage ou les transformations, ces parties constituent des zones d'accès limité qui sont équipées de dispositifs évitant que les personnes non autorisées puissent y pénétrer. Les mesures appropriées sont prises pour protéger les travailleurs autorisés à pénétrer dans ces zones.
+
+Interface `ÉchafaudageZoneDAccèsLimitéR4323_80@v1`. Version applicable à compter du 2008-05-01, sans date de fin connue.
+
+L'unité est une zone d'un échafaudage. L'appelant dit si des parties ne sont pas prêtes à l'emploi et donne l'état de chacune des deux exigences : `Établi` (satisfaite), `NonÉtabli` (non satisfaite), `FaitÀQualifier` (non tranchée). Le caractère approprié des mesures est une appréciation reçue.
+
+```catala
+déclaration énumération FaitR4323_80:
+  -- Établi
+  -- NonÉtabli
+  -- FaitÀQualifier
+
+déclaration énumération ProtectionZoneR4323_80:
+  -- ZoneProtégée
+  -- ZoneNonProtégée
+  -- ProtectionÀQualifier
+  -- ProtectionSansObjet
+
+déclaration champ d'application ÉchafaudageZoneDAccèsLimitéR4323_80:
+  entrée date_d_application contenu date
+  entrée parties_non_prêtes_à_l_emploi contenu booléen
+  entrée dispositifs_empêchant_l_accès_des_personnes_non_autorisées contenu FaitR4323_80
+  entrée mesures_appropriées_pour_les_travailleurs_autorisés contenu FaitR4323_80
+  résultat protection_de_la_zone contenu ProtectionZoneR4323_80
+
+champ d'application ÉchafaudageZoneDAccèsLimitéR4323_80:
+  # LEGIARTI000018531344, version applicable du 2008-05-01 : la version ne vaut qu'à compter de cette date.
+  assertion date_d_application >= |2008-05-01|
+
+  # Article R. 4323-80, première phrase : la règle ne vaut que « Lorsque certaines parties d'un échafaudage ne sont pas prêtes à l'emploi ».
+  définition protection_de_la_zone sous condition non parties_non_prêtes_à_l_emploi
+  conséquence égal à ProtectionSansObjet
+
+  # Article R. 4323-80 : « dispositifs évitant que les personnes non autorisées puissent y pénétrer » et « mesures appropriées […] pour protéger les travailleurs autorisés » ; une exigence non satisfaite suffit.
+  définition protection_de_la_zone sous condition
+    parties_non_prêtes_à_l_emploi
+    et ((dispositifs_empêchant_l_accès_des_personnes_non_autorisées = NonÉtabli)
+        ou (mesures_appropriées_pour_les_travailleurs_autorisés = NonÉtabli))
+  conséquence égal à ZoneNonProtégée
+
+  # Article R. 4323-80 : les deux exigences sont satisfaites.
+  définition protection_de_la_zone sous condition
+    parties_non_prêtes_à_l_emploi
+    et (dispositifs_empêchant_l_accès_des_personnes_non_autorisées = Établi)
+    et (mesures_appropriées_pour_les_travailleurs_autorisés = Établi)
+  conséquence égal à ZoneProtégée
+
+  # Article R. 4323-80 : aucune exigence n'est en défaut, l'une au moins n'est pas tranchée.
+  définition protection_de_la_zone sous condition
+    parties_non_prêtes_à_l_emploi
+    et non (dispositifs_empêchant_l_accès_des_personnes_non_autorisées = NonÉtabli)
+    et non (mesures_appropriées_pour_les_travailleurs_autorisés = NonÉtabli)
+    et ((dispositifs_empêchant_l_accès_des_personnes_non_autorisées = FaitÀQualifier)
+        ou (mesures_appropriées_pour_les_travailleurs_autorisés = FaitÀQualifier))
+  conséquence égal à ProtectionÀQualifier
+
+#[test]
+déclaration champ d'application TestR4323_80_Base:
+  cas champ d'application ÉchafaudageZoneDAccèsLimitéR4323_80
+
+champ d'application TestR4323_80_Base:
+  # LEGIARTI000018531344, date de début de la version : le cas s'applique dès le premier jour.
+  définition cas.date_d_application égal à |2008-05-01|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; parties non prêtes, deux exigences satisfaites.
+  définition cas.parties_non_prêtes_à_l_emploi égal à vrai
+  définition cas.dispositifs_empêchant_l_accès_des_personnes_non_autorisées égal à Établi
+  définition cas.mesures_appropriées_pour_les_travailleurs_autorisés égal à Établi
+  assertion cas.protection_de_la_zone = ZoneProtégée
+
+#[test]
+déclaration champ d'application TestR4323_80_SansObjet:
+  cas champ d'application ÉchafaudageZoneDAccèsLimitéR4323_80
+
+champ d'application TestR4323_80_SansObjet:
+  # LEGIARTI000018531344, date de début de la version : le cas s'applique dès le premier jour.
+  définition cas.date_d_application égal à |2008-05-01|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; toutes les parties sont prêtes à l'emploi.
+  définition cas.parties_non_prêtes_à_l_emploi égal à faux
+  définition cas.dispositifs_empêchant_l_accès_des_personnes_non_autorisées égal à NonÉtabli
+  définition cas.mesures_appropriées_pour_les_travailleurs_autorisés égal à Établi
+  assertion cas.protection_de_la_zone = ProtectionSansObjet
+
+#[test]
+déclaration champ d'application TestR4323_80_AccèsPossible:
+  cas champ d'application ÉchafaudageZoneDAccèsLimitéR4323_80
+
+champ d'application TestR4323_80_AccèsPossible:
+  # LEGIARTI000018531344, date de début de la version : le cas s'applique dès le premier jour.
+  définition cas.date_d_application égal à |2008-05-01|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; aucun dispositif contre l'accès.
+  définition cas.parties_non_prêtes_à_l_emploi égal à vrai
+  définition cas.dispositifs_empêchant_l_accès_des_personnes_non_autorisées égal à NonÉtabli
+  définition cas.mesures_appropriées_pour_les_travailleurs_autorisés égal à Établi
+  assertion cas.protection_de_la_zone = ZoneNonProtégée
+
+#[test]
+déclaration champ d'application TestR4323_80_TravailleursNonProtégés:
+  cas champ d'application ÉchafaudageZoneDAccèsLimitéR4323_80
+
+champ d'application TestR4323_80_TravailleursNonProtégés:
+  # LEGIARTI000018531344, date de début de la version : le cas s'applique dès le premier jour.
+  définition cas.date_d_application égal à |2008-05-01|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; aucune mesure appropriée pour les travailleurs autorisés.
+  définition cas.parties_non_prêtes_à_l_emploi égal à vrai
+  définition cas.dispositifs_empêchant_l_accès_des_personnes_non_autorisées égal à Établi
+  définition cas.mesures_appropriées_pour_les_travailleurs_autorisés égal à NonÉtabli
+  assertion cas.protection_de_la_zone = ZoneNonProtégée
+
+#[test]
+déclaration champ d'application TestR4323_80_DispositifsÀQualifier:
+  cas champ d'application ÉchafaudageZoneDAccèsLimitéR4323_80
+
+champ d'application TestR4323_80_DispositifsÀQualifier:
+  # LEGIARTI000018531344, date de début de la version : le cas s'applique dès le premier jour.
+  définition cas.date_d_application égal à |2008-05-01|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; dispositifs non tranchés.
+  définition cas.parties_non_prêtes_à_l_emploi égal à vrai
+  définition cas.dispositifs_empêchant_l_accès_des_personnes_non_autorisées égal à FaitÀQualifier
+  définition cas.mesures_appropriées_pour_les_travailleurs_autorisés égal à Établi
+  assertion cas.protection_de_la_zone = ProtectionÀQualifier
+
+#[test]
+déclaration champ d'application TestR4323_80_MesuresÀQualifier:
+  cas champ d'application ÉchafaudageZoneDAccèsLimitéR4323_80
+
+champ d'application TestR4323_80_MesuresÀQualifier:
+  # LEGIARTI000018531344, date de début de la version : le cas s'applique dès le premier jour.
+  définition cas.date_d_application égal à |2008-05-01|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; mesures non tranchées.
+  définition cas.parties_non_prêtes_à_l_emploi égal à vrai
+  définition cas.dispositifs_empêchant_l_accès_des_personnes_non_autorisées égal à Établi
+  définition cas.mesures_appropriées_pour_les_travailleurs_autorisés égal à FaitÀQualifier
+  assertion cas.protection_de_la_zone = ProtectionÀQualifier
+
+#[test]
+déclaration champ d'application TestR4323_80_DéfautMalgréInconnue:
+  cas champ d'application ÉchafaudageZoneDAccèsLimitéR4323_80
+
+champ d'application TestR4323_80_DéfautMalgréInconnue:
+  # LEGIARTI000018531344, date de début de la version : le cas s'applique dès le premier jour.
+  définition cas.date_d_application égal à |2008-05-01|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; un défaut suffit, l'autre exigence n'est pas tranchée.
+  définition cas.parties_non_prêtes_à_l_emploi égal à vrai
+  définition cas.dispositifs_empêchant_l_accès_des_personnes_non_autorisées égal à FaitÀQualifier
+  définition cas.mesures_appropriées_pour_les_travailleurs_autorisés égal à NonÉtabli
+  assertion cas.protection_de_la_zone = ZoneNonProtégée
+
+#[test]
+déclaration champ d'application TestR4323_80_DéfautAccèsMalgréInconnue:
+  cas champ d'application ÉchafaudageZoneDAccèsLimitéR4323_80
+
+champ d'application TestR4323_80_DéfautAccèsMalgréInconnue:
+  # LEGIARTI000018531344, date de début de la version : le cas s'applique dès le premier jour.
+  définition cas.date_d_application égal à |2008-05-01|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; un défaut suffit, les mesures ne sont pas tranchées.
+  définition cas.parties_non_prêtes_à_l_emploi égal à vrai
+  définition cas.dispositifs_empêchant_l_accès_des_personnes_non_autorisées égal à NonÉtabli
+  définition cas.mesures_appropriées_pour_les_travailleurs_autorisés égal à FaitÀQualifier
+  assertion cas.protection_de_la_zone = ZoneNonProtégée
+```

@@ -1,0 +1,327 @@
+#### Article D245-4|LEGIARTI000018782320
+
+A le droit ou ouvre le droit, à la prestation de compensation, dans les conditions prévues au présent chapitre pour chacun des éléments prévus à l'article L. 245-3, la personne qui présente une difficulté absolue pour la réalisation d'une activité ou une difficulté grave pour la réalisation d'au moins deux activités telles que définies dans le référentiel figurant à l'annexe 2-5 et dans des conditions précisées dans ce référentiel. Les difficultés dans la réalisation de cette ou de ces activités doivent être définitives, ou d'une durée prévisible d'au moins un an.
+
+Interface `CritèresHandicapD245_4@v1`. Version applicable à compter du 2008-05-12, sans date de fin connue.
+
+L'appelant fournit une ligne par activité du référentiel de l'annexe 2-5, avec son degré de difficulté et sa durée prévisible, en mois ou en années. Une liste vide signifie « aucune activité en difficulté ». Les sorties portent sur les seuls critères de cet article, pas sur le droit à la prestation.
+
+```catala
+déclaration énumération DegréDeDifficultéD245_4:
+  -- DifficultéAbsolue
+  -- DifficultéGrave
+  -- DifficultéAutre
+  -- DifficultéInconnue
+
+déclaration énumération DuréeDeLaDifficultéD245_4:
+  -- DifficultéDéfinitive
+  -- DuréePrévisibleConnue contenu durée
+  -- DuréePrévisibleInconnue
+
+déclaration structure ActivitéÉvaluéeD245_4:
+  donnée degré_de_difficulté contenu DegréDeDifficultéD245_4
+  donnée durée_de_la_difficulté contenu DuréeDeLaDifficultéD245_4
+
+déclaration énumération ÉtatCritèresD245_4:
+  -- CritèresRemplis
+  -- CritèresNonRemplis
+  -- CritèresÀQualifier
+
+déclaration champ d'application CritèresHandicapD245_4:
+  entrée date_d_application contenu date
+  entrée activités_évaluées contenu liste de ActivitéÉvaluéeD245_4
+  résultat nombre_d_activités_absolues_durables contenu entier
+  résultat nombre_d_activités_graves_durables contenu entier
+  résultat critères_de_handicap_remplis contenu ÉtatCritèresD245_4
+  interne activités_absolues_possibles contenu entier
+  interne activités_graves_possibles contenu entier
+
+# Vrai si la difficulté est durable, faux si elle est trop courte, Absent si sa durée est inconnue.
+déclaration durable_D245_4 contenu optionnel de booléen
+  dépend de durée_reçue contenu DuréeDeLaDifficultéD245_4
+  égal à
+    selon durée_reçue sous forme
+    -- DifficultéDéfinitive : Présent contenu vrai
+    # Article D. 245-4, seconde phrase : « définitives, ou d'une durée prévisible d'au moins un an ».
+    -- DuréePrévisibleConnue contenu prévisible : Présent contenu (prévisible >= 1 an)
+    -- DuréePrévisibleInconnue : Absent
+
+champ d'application CritèresHandicapD245_4:
+  # LEGIARTI000018782320, version applicable du 2008-05-12 : la version ne vaut qu'à compter de cette date.
+  assertion date_d_application >= |2008-05-12|
+
+  # Article D. 245-4, première phrase : « une difficulté absolue pour la réalisation d'une activité » ; seconde phrase : difficulté durable.
+  définition nombre_d_activités_absolues_durables égal à
+    nombre de (liste de activité parmi activités_évaluées tel que
+      activité.degré_de_difficulté = DifficultéAbsolue et (durable_D245_4 de activité.durée_de_la_difficulté) = Présent contenu vrai)
+
+  # Article D. 245-4, première phrase : « une difficulté grave » ; seconde phrase : difficulté durable.
+  définition nombre_d_activités_graves_durables égal à
+    nombre de (liste de activité parmi activités_évaluées tel que
+      activité.degré_de_difficulté = DifficultéGrave et (durable_D245_4 de activité.durée_de_la_difficulté) = Présent contenu vrai)
+
+  # Article D. 245-4 : meilleur cas, où chaque degré ou durée inconnu serait favorable.
+  définition activités_absolues_possibles égal à
+    nombre de (liste de activité parmi activités_évaluées tel que
+      (activité.degré_de_difficulté = DifficultéAbsolue ou activité.degré_de_difficulté = DifficultéInconnue)
+      et (durable_D245_4 de activité.durée_de_la_difficulté) != Présent contenu faux)
+
+  définition activités_graves_possibles égal à
+    nombre de (liste de activité parmi activités_évaluées tel que
+      (activité.degré_de_difficulté = DifficultéGrave ou activité.degré_de_difficulté = DifficultéInconnue)
+      et (durable_D245_4 de activité.durée_de_la_difficulté) != Présent contenu faux)
+
+  définition critères_de_handicap_remplis égal à
+    # Article D. 245-4, première phrase : 1 difficulté absolue, « ou une difficulté grave pour la réalisation d'au moins deux activités » (2).
+    si nombre_d_activités_absolues_durables >= 1 ou nombre_d_activités_graves_durables >= 2 alors CritèresRemplis
+    # Article D. 245-4, première phrase : mêmes seuils, 1 absolue ou 2 graves, atteints seulement dans le meilleur cas.
+    sinon si activités_absolues_possibles >= 1 ou activités_graves_possibles >= 2 alors CritèresÀQualifier
+    sinon CritèresNonRemplis
+
+#[test]
+déclaration champ d'application TestD245_4_Base:
+  cas champ d'application CritèresHandicapD245_4
+
+champ d'application TestD245_4_Base:
+  # LEGIARTI000018782320, date de début de la version : le cas s'applique dès le premier jour.
+  définition cas.date_d_application égal à |2008-05-12|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; une difficulté absolue définitive.
+  définition cas.activités_évaluées égal à [ActivitéÉvaluéeD245_4 { -- degré_de_difficulté: DifficultéAbsolue -- durée_de_la_difficulté: DifficultéDéfinitive }]
+  assertion cas.nombre_d_activités_absolues_durables = 1
+  assertion cas.nombre_d_activités_graves_durables = 0
+  assertion cas.critères_de_handicap_remplis = CritèresRemplis
+
+#[test]
+déclaration champ d'application TestD245_4_ListeVide:
+  cas champ d'application CritèresHandicapD245_4
+
+champ d'application TestD245_4_ListeVide:
+  # LEGIARTI000018782320, date de début de la version : le cas s'applique dès le premier jour.
+  définition cas.date_d_application égal à |2008-05-12|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; aucune activité en difficulté.
+  définition cas.activités_évaluées égal à []
+  assertion cas.nombre_d_activités_absolues_durables = 0
+  assertion cas.nombre_d_activités_graves_durables = 0
+  assertion cas.critères_de_handicap_remplis = CritèresNonRemplis
+
+#[test]
+déclaration champ d'application TestD245_4_AbsolueOnzeMois:
+  cas champ d'application CritèresHandicapD245_4
+
+champ d'application TestD245_4_AbsolueOnzeMois:
+  # LEGIARTI000018782320, date de début de la version : le cas s'applique dès le premier jour.
+  définition cas.date_d_application égal à |2008-05-12|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; durée d’un mois sous un an.
+  définition cas.activités_évaluées égal à [ActivitéÉvaluéeD245_4 { -- degré_de_difficulté: DifficultéAbsolue -- durée_de_la_difficulté: DuréePrévisibleConnue contenu 11 mois }]
+  assertion cas.nombre_d_activités_absolues_durables = 0
+  assertion cas.nombre_d_activités_graves_durables = 0
+  assertion cas.critères_de_handicap_remplis = CritèresNonRemplis
+
+#[test]
+déclaration champ d'application TestD245_4_AbsolueDouzeMois:
+  cas champ d'application CritèresHandicapD245_4
+
+champ d'application TestD245_4_AbsolueDouzeMois:
+  # LEGIARTI000018782320, date de début de la version : le cas s'applique dès le premier jour.
+  définition cas.date_d_application égal à |2008-05-12|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; un an exactement, en mois.
+  définition cas.activités_évaluées égal à [ActivitéÉvaluéeD245_4 { -- degré_de_difficulté: DifficultéAbsolue -- durée_de_la_difficulté: DuréePrévisibleConnue contenu 12 mois }]
+  assertion cas.nombre_d_activités_absolues_durables = 1
+  assertion cas.nombre_d_activités_graves_durables = 0
+  assertion cas.critères_de_handicap_remplis = CritèresRemplis
+
+#[test]
+déclaration champ d'application TestD245_4_AbsolueUnAn:
+  cas champ d'application CritèresHandicapD245_4
+
+champ d'application TestD245_4_AbsolueUnAn:
+  # LEGIARTI000018782320, date de début de la version : le cas s'applique dès le premier jour.
+  définition cas.date_d_application égal à |2008-05-12|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; un an exactement.
+  définition cas.activités_évaluées égal à [ActivitéÉvaluéeD245_4 { -- degré_de_difficulté: DifficultéAbsolue -- durée_de_la_difficulté: DuréePrévisibleConnue contenu 1 an }]
+  assertion cas.nombre_d_activités_absolues_durables = 1
+  assertion cas.nombre_d_activités_graves_durables = 0
+  assertion cas.critères_de_handicap_remplis = CritèresRemplis
+
+#[test]
+déclaration champ d'application TestD245_4_AbsolueTreizeMois:
+  cas champ d'application CritèresHandicapD245_4
+
+champ d'application TestD245_4_AbsolueTreizeMois:
+  # LEGIARTI000018782320, date de début de la version : le cas s'applique dès le premier jour.
+  définition cas.date_d_application égal à |2008-05-12|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; un mois au-delà d’un an.
+  définition cas.activités_évaluées égal à [ActivitéÉvaluéeD245_4 { -- degré_de_difficulté: DifficultéAbsolue -- durée_de_la_difficulté: DuréePrévisibleConnue contenu 13 mois }]
+  assertion cas.nombre_d_activités_absolues_durables = 1
+  assertion cas.nombre_d_activités_graves_durables = 0
+  assertion cas.critères_de_handicap_remplis = CritèresRemplis
+
+#[test]
+déclaration champ d'application TestD245_4_UneGrave:
+  cas champ d'application CritèresHandicapD245_4
+
+champ d'application TestD245_4_UneGrave:
+  # LEGIARTI000018782320, date de début de la version : le cas s'applique dès le premier jour.
+  définition cas.date_d_application égal à |2008-05-12|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; une seule difficulté grave.
+  définition cas.activités_évaluées égal à [ActivitéÉvaluéeD245_4 { -- degré_de_difficulté: DifficultéGrave -- durée_de_la_difficulté: DifficultéDéfinitive }]
+  assertion cas.nombre_d_activités_absolues_durables = 0
+  assertion cas.nombre_d_activités_graves_durables = 1
+  assertion cas.critères_de_handicap_remplis = CritèresNonRemplis
+
+#[test]
+déclaration champ d'application TestD245_4_DeuxGraves:
+  cas champ d'application CritèresHandicapD245_4
+
+champ d'application TestD245_4_DeuxGraves:
+  # LEGIARTI000018782320, date de début de la version : le cas s'applique dès le premier jour.
+  définition cas.date_d_application égal à |2008-05-12|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; deux difficultés graves durables.
+  définition cas.activités_évaluées égal à [ActivitéÉvaluéeD245_4 { -- degré_de_difficulté: DifficultéGrave -- durée_de_la_difficulté: DifficultéDéfinitive }; ActivitéÉvaluéeD245_4 { -- degré_de_difficulté: DifficultéGrave -- durée_de_la_difficulté: DuréePrévisibleConnue contenu 12 mois }]
+  assertion cas.nombre_d_activités_absolues_durables = 0
+  assertion cas.nombre_d_activités_graves_durables = 2
+  assertion cas.critères_de_handicap_remplis = CritèresRemplis
+
+#[test]
+déclaration champ d'application TestD245_4_TroisGraves:
+  cas champ d'application CritèresHandicapD245_4
+
+champ d'application TestD245_4_TroisGraves:
+  # LEGIARTI000018782320, date de début de la version : le cas s'applique dès le premier jour.
+  définition cas.date_d_application égal à |2008-05-12|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; trois difficultés graves durables.
+  définition cas.activités_évaluées égal à [ActivitéÉvaluéeD245_4 { -- degré_de_difficulté: DifficultéGrave -- durée_de_la_difficulté: DifficultéDéfinitive }; ActivitéÉvaluéeD245_4 { -- degré_de_difficulté: DifficultéGrave -- durée_de_la_difficulté: DuréePrévisibleConnue contenu 2 an }; ActivitéÉvaluéeD245_4 { -- degré_de_difficulté: DifficultéGrave -- durée_de_la_difficulté: DifficultéDéfinitive }]
+  assertion cas.nombre_d_activités_absolues_durables = 0
+  assertion cas.nombre_d_activités_graves_durables = 3
+  assertion cas.critères_de_handicap_remplis = CritèresRemplis
+
+#[test]
+déclaration champ d'application TestD245_4_DeuxGravesDontUneCourte:
+  cas champ d'application CritèresHandicapD245_4
+
+champ d'application TestD245_4_DeuxGravesDontUneCourte:
+  # LEGIARTI000018782320, date de début de la version : le cas s'applique dès le premier jour.
+  définition cas.date_d_application égal à |2008-05-12|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; une des deux est trop courte.
+  définition cas.activités_évaluées égal à [ActivitéÉvaluéeD245_4 { -- degré_de_difficulté: DifficultéGrave -- durée_de_la_difficulté: DifficultéDéfinitive }; ActivitéÉvaluéeD245_4 { -- degré_de_difficulté: DifficultéGrave -- durée_de_la_difficulté: DuréePrévisibleConnue contenu 11 mois }]
+  assertion cas.nombre_d_activités_absolues_durables = 0
+  assertion cas.nombre_d_activités_graves_durables = 1
+  assertion cas.critères_de_handicap_remplis = CritèresNonRemplis
+
+#[test]
+déclaration champ d'application TestD245_4_DeuxGravesEtUneCourte:
+  cas champ d'application CritèresHandicapD245_4
+
+champ d'application TestD245_4_DeuxGravesEtUneCourte:
+  # LEGIARTI000018782320, date de début de la version : le cas s'applique dès le premier jour.
+  définition cas.date_d_application égal à |2008-05-12|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; la troisième, courte, n’empêche rien.
+  définition cas.activités_évaluées égal à [ActivitéÉvaluéeD245_4 { -- degré_de_difficulté: DifficultéGrave -- durée_de_la_difficulté: DifficultéDéfinitive }; ActivitéÉvaluéeD245_4 { -- degré_de_difficulté: DifficultéGrave -- durée_de_la_difficulté: DifficultéDéfinitive }; ActivitéÉvaluéeD245_4 { -- degré_de_difficulté: DifficultéGrave -- durée_de_la_difficulté: DuréePrévisibleConnue contenu 11 mois }]
+  assertion cas.nombre_d_activités_absolues_durables = 0
+  assertion cas.nombre_d_activités_graves_durables = 2
+  assertion cas.critères_de_handicap_remplis = CritèresRemplis
+
+#[test]
+déclaration champ d'application TestD245_4_AutreDegre:
+  cas champ d'application CritèresHandicapD245_4
+
+champ d'application TestD245_4_AutreDegre:
+  # LEGIARTI000018782320, date de début de la version : le cas s'applique dès le premier jour.
+  définition cas.date_d_application égal à |2008-05-12|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; degré ni grave ni absolu.
+  définition cas.activités_évaluées égal à [ActivitéÉvaluéeD245_4 { -- degré_de_difficulté: DifficultéAutre -- durée_de_la_difficulté: DifficultéDéfinitive }; ActivitéÉvaluéeD245_4 { -- degré_de_difficulté: DifficultéAutre -- durée_de_la_difficulté: DifficultéDéfinitive }]
+  assertion cas.nombre_d_activités_absolues_durables = 0
+  assertion cas.nombre_d_activités_graves_durables = 0
+  assertion cas.critères_de_handicap_remplis = CritèresNonRemplis
+
+#[test]
+déclaration champ d'application TestD245_4_AbsolueDureeInconnue:
+  cas champ d'application CritèresHandicapD245_4
+
+champ d'application TestD245_4_AbsolueDureeInconnue:
+  # LEGIARTI000018782320, date de début de la version : le cas s'applique dès le premier jour.
+  définition cas.date_d_application égal à |2008-05-12|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; durée inconnue d’une difficulté absolue.
+  définition cas.activités_évaluées égal à [ActivitéÉvaluéeD245_4 { -- degré_de_difficulté: DifficultéAbsolue -- durée_de_la_difficulté: DuréePrévisibleInconnue }]
+  assertion cas.nombre_d_activités_absolues_durables = 0
+  assertion cas.nombre_d_activités_graves_durables = 0
+  assertion cas.critères_de_handicap_remplis = CritèresÀQualifier
+
+#[test]
+déclaration champ d'application TestD245_4_GraveDureeInconnueSeule:
+  cas champ d'application CritèresHandicapD245_4
+
+champ d'application TestD245_4_GraveDureeInconnueSeule:
+  # LEGIARTI000018782320, date de début de la version : le cas s'applique dès le premier jour.
+  définition cas.date_d_application égal à |2008-05-12|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; une seule grave, durée inconnue : seuil hors d’atteinte.
+  définition cas.activités_évaluées égal à [ActivitéÉvaluéeD245_4 { -- degré_de_difficulté: DifficultéGrave -- durée_de_la_difficulté: DuréePrévisibleInconnue }]
+  assertion cas.nombre_d_activités_absolues_durables = 0
+  assertion cas.nombre_d_activités_graves_durables = 0
+  assertion cas.critères_de_handicap_remplis = CritèresNonRemplis
+
+#[test]
+déclaration champ d'application TestD245_4_DeuxGravesDontUneInconnue:
+  cas champ d'application CritèresHandicapD245_4
+
+champ d'application TestD245_4_DeuxGravesDontUneInconnue:
+  # LEGIARTI000018782320, date de début de la version : le cas s'applique dès le premier jour.
+  définition cas.date_d_application égal à |2008-05-12|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; une grave durable, une grave de durée inconnue.
+  définition cas.activités_évaluées égal à [ActivitéÉvaluéeD245_4 { -- degré_de_difficulté: DifficultéGrave -- durée_de_la_difficulté: DifficultéDéfinitive }; ActivitéÉvaluéeD245_4 { -- degré_de_difficulté: DifficultéGrave -- durée_de_la_difficulté: DuréePrévisibleInconnue }]
+  assertion cas.nombre_d_activités_absolues_durables = 0
+  assertion cas.nombre_d_activités_graves_durables = 1
+  assertion cas.critères_de_handicap_remplis = CritèresÀQualifier
+
+#[test]
+déclaration champ d'application TestD245_4_DegreInconnuDurable:
+  cas champ d'application CritèresHandicapD245_4
+
+champ d'application TestD245_4_DegreInconnuDurable:
+  # LEGIARTI000018782320, date de début de la version : le cas s'applique dès le premier jour.
+  définition cas.date_d_application égal à |2008-05-12|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; degré inconnu, difficulté définitive.
+  définition cas.activités_évaluées égal à [ActivitéÉvaluéeD245_4 { -- degré_de_difficulté: DifficultéInconnue -- durée_de_la_difficulté: DifficultéDéfinitive }]
+  assertion cas.nombre_d_activités_absolues_durables = 0
+  assertion cas.nombre_d_activités_graves_durables = 0
+  assertion cas.critères_de_handicap_remplis = CritèresÀQualifier
+
+#[test]
+déclaration champ d'application TestD245_4_DegreInconnuCourt:
+  cas champ d'application CritèresHandicapD245_4
+
+champ d'application TestD245_4_DegreInconnuCourt:
+  # LEGIARTI000018782320, date de début de la version : le cas s'applique dès le premier jour.
+  définition cas.date_d_application égal à |2008-05-12|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; degré inconnu, mais durée trop courte.
+  définition cas.activités_évaluées égal à [ActivitéÉvaluéeD245_4 { -- degré_de_difficulté: DifficultéInconnue -- durée_de_la_difficulté: DuréePrévisibleConnue contenu 11 mois }]
+  assertion cas.nombre_d_activités_absolues_durables = 0
+  assertion cas.nombre_d_activités_graves_durables = 0
+  assertion cas.critères_de_handicap_remplis = CritèresNonRemplis
+
+#[test]
+déclaration champ d'application TestD245_4_DegreEtDureeInconnus:
+  cas champ d'application CritèresHandicapD245_4
+
+champ d'application TestD245_4_DegreEtDureeInconnus:
+  # LEGIARTI000018782320, date de début de la version : le cas s'applique dès le premier jour.
+  définition cas.date_d_application égal à |2008-05-12|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; degré et durée inconnus.
+  définition cas.activités_évaluées égal à [ActivitéÉvaluéeD245_4 { -- degré_de_difficulté: DifficultéInconnue -- durée_de_la_difficulté: DuréePrévisibleInconnue }]
+  assertion cas.nombre_d_activités_absolues_durables = 0
+  assertion cas.nombre_d_activités_graves_durables = 0
+  assertion cas.critères_de_handicap_remplis = CritèresÀQualifier
+
+#[test]
+déclaration champ d'application TestD245_4_RemplisMalgreInconnue:
+  cas champ d'application CritèresHandicapD245_4
+
+champ d'application TestD245_4_RemplisMalgreInconnue:
+  # LEGIARTI000018782320, date de début de la version : le cas s'applique dès le premier jour.
+  définition cas.date_d_application égal à |2008-05-12|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; critères remplis malgré une activité inconnue.
+  définition cas.activités_évaluées égal à [ActivitéÉvaluéeD245_4 { -- degré_de_difficulté: DifficultéAbsolue -- durée_de_la_difficulté: DifficultéDéfinitive }; ActivitéÉvaluéeD245_4 { -- degré_de_difficulté: DifficultéInconnue -- durée_de_la_difficulté: DuréePrévisibleInconnue }]
+  assertion cas.nombre_d_activités_absolues_durables = 1
+  assertion cas.nombre_d_activités_graves_durables = 0
+  assertion cas.critères_de_handicap_remplis = CritèresRemplis
+```

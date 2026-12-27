@@ -1,0 +1,150 @@
+#### Article D5213-60|LEGIARTI000018525944
+
+Le remboursement de la subvention est exigible en cas d'utilisation à des fins autres que celles pour lesquelles elle a été consentie, de non-exploitation du fonds ou d'abandon non justifié de la profession par l'intéressé.
+
+Interface `RemboursementSubventionD5213_60@v1`. Version applicable à compter du 2008-05-01, sans date de fin connue.
+
+L'appelant dit, pour chacun des trois cas du texte, s'il est établi, écarté ou inconnu (`Absent`). Le caractère injustifié de l'abandon et l'écart avec l'objet de la subvention sont des appréciations reçues. La sortie dit si le remboursement est exigible au titre de cet article ; ni le montant ni les modalités n'y sont fixés.
+
+```catala
+déclaration énumération D5213_60Exigibilité:
+  -- RemboursementExigible
+  -- RemboursementNonExigible
+  -- ExigibilitéÀQualifier
+
+déclaration champ d'application RemboursementSubventionD5213_60:
+  entrée date_d_application contenu date
+  entrée utilisation_à_d_autres_fins contenu optionnel de booléen
+  entrée non_exploitation_du_fonds contenu optionnel de booléen
+  entrée abandon_non_justifié_de_la_profession contenu optionnel de booléen
+  résultat remboursement_exigible contenu D5213_60Exigibilité
+  interne cas_du_texte contenu liste de optionnel de booléen
+
+champ d'application RemboursementSubventionD5213_60:
+  # LEGIARTI000018525944, version applicable du 2008-05-01 : la version ne vaut qu'à compter de cette date.
+  assertion date_d_application >= |2008-05-01|
+
+  # Article D. 5213-60 : utilisation « à des fins autres », « non-exploitation du fonds » ou « abandon non justifié de la profession ».
+  définition cas_du_texte égal à
+    [utilisation_à_d_autres_fins; non_exploitation_du_fonds; abandon_non_justifié_de_la_profession]
+
+  # Article D. 5213-60 : les trois cas sont alternatifs (« ou »), un seul suffit.
+  définition remboursement_exigible sous condition
+    existe cas_reçu parmi cas_du_texte tel que cas_reçu = Présent contenu vrai
+  conséquence égal à RemboursementExigible
+
+  # Article D. 5213-60 : aucun des trois cas n'est réalisé.
+  définition remboursement_exigible sous condition
+    pour tout cas_reçu parmi cas_du_texte on a cas_reçu = Présent contenu faux
+  conséquence égal à RemboursementNonExigible
+
+  # Article D. 5213-60 : aucun cas n'est établi et l'un au moins est inconnu.
+  définition remboursement_exigible sous condition
+    (non (existe cas_reçu parmi cas_du_texte tel que cas_reçu = Présent contenu vrai))
+    et (existe cas_reçu parmi cas_du_texte tel que cas_reçu = Absent)
+  conséquence égal à ExigibilitéÀQualifier
+
+#[test]
+déclaration champ d'application TestD5213_60_Base:
+  cas champ d'application RemboursementSubventionD5213_60
+
+champ d'application TestD5213_60_Base:
+  # LEGIARTI000018525944, date de début de la version : le cas s'applique dès le premier jour.
+  définition cas.date_d_application égal à |2008-05-01|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; aucun des trois cas.
+  définition cas.utilisation_à_d_autres_fins égal à Présent contenu faux
+  définition cas.non_exploitation_du_fonds égal à Présent contenu faux
+  définition cas.abandon_non_justifié_de_la_profession égal à Présent contenu faux
+  assertion cas.remboursement_exigible = RemboursementNonExigible
+
+#[test]
+déclaration champ d'application TestD5213_60_AutresFins:
+  cas champ d'application RemboursementSubventionD5213_60
+
+champ d'application TestD5213_60_AutresFins:
+  # LEGIARTI000018525944, date de début de la version : le cas s'applique dès le premier jour.
+  définition cas.date_d_application égal à |2008-05-01|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; utilisation à d'autres fins, seule.
+  définition cas.utilisation_à_d_autres_fins égal à Présent contenu vrai
+  définition cas.non_exploitation_du_fonds égal à Présent contenu faux
+  définition cas.abandon_non_justifié_de_la_profession égal à Présent contenu faux
+  assertion cas.remboursement_exigible = RemboursementExigible
+
+#[test]
+déclaration champ d'application TestD5213_60_NonExploitation:
+  cas champ d'application RemboursementSubventionD5213_60
+
+champ d'application TestD5213_60_NonExploitation:
+  # LEGIARTI000018525944, date de début de la version : le cas s'applique dès le premier jour.
+  définition cas.date_d_application égal à |2008-05-01|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; fonds non exploité, seul cas.
+  définition cas.utilisation_à_d_autres_fins égal à Présent contenu faux
+  définition cas.non_exploitation_du_fonds égal à Présent contenu vrai
+  définition cas.abandon_non_justifié_de_la_profession égal à Présent contenu faux
+  assertion cas.remboursement_exigible = RemboursementExigible
+
+#[test]
+déclaration champ d'application TestD5213_60_Abandon:
+  cas champ d'application RemboursementSubventionD5213_60
+
+champ d'application TestD5213_60_Abandon:
+  # LEGIARTI000018525944, date de début de la version : le cas s'applique dès le premier jour.
+  définition cas.date_d_application égal à |2008-05-01|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; abandon non justifié, seul cas.
+  définition cas.utilisation_à_d_autres_fins égal à Présent contenu faux
+  définition cas.non_exploitation_du_fonds égal à Présent contenu faux
+  définition cas.abandon_non_justifié_de_la_profession égal à Présent contenu vrai
+  assertion cas.remboursement_exigible = RemboursementExigible
+
+#[test]
+déclaration champ d'application TestD5213_60_AutresFinsInconnues:
+  cas champ d'application RemboursementSubventionD5213_60
+
+champ d'application TestD5213_60_AutresFinsInconnues:
+  # LEGIARTI000018525944, date de début de la version : le cas s'applique dès le premier jour.
+  définition cas.date_d_application égal à |2008-05-01|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; emploi de la subvention inconnu, autres cas écartés.
+  définition cas.utilisation_à_d_autres_fins égal à Absent
+  définition cas.non_exploitation_du_fonds égal à Présent contenu faux
+  définition cas.abandon_non_justifié_de_la_profession égal à Présent contenu faux
+  assertion cas.remboursement_exigible = ExigibilitéÀQualifier
+
+#[test]
+déclaration champ d'application TestD5213_60_ExploitationInconnue:
+  cas champ d'application RemboursementSubventionD5213_60
+
+champ d'application TestD5213_60_ExploitationInconnue:
+  # LEGIARTI000018525944, date de début de la version : le cas s'applique dès le premier jour.
+  définition cas.date_d_application égal à |2008-05-01|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; exploitation du fonds inconnue, autres cas écartés.
+  définition cas.utilisation_à_d_autres_fins égal à Présent contenu faux
+  définition cas.non_exploitation_du_fonds égal à Absent
+  définition cas.abandon_non_justifié_de_la_profession égal à Présent contenu faux
+  assertion cas.remboursement_exigible = ExigibilitéÀQualifier
+
+#[test]
+déclaration champ d'application TestD5213_60_AbandonInconnu:
+  cas champ d'application RemboursementSubventionD5213_60
+
+champ d'application TestD5213_60_AbandonInconnu:
+  # LEGIARTI000018525944, date de début de la version : le cas s'applique dès le premier jour.
+  définition cas.date_d_application égal à |2008-05-01|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; abandon non qualifié, autres cas écartés.
+  définition cas.utilisation_à_d_autres_fins égal à Présent contenu faux
+  définition cas.non_exploitation_du_fonds égal à Présent contenu faux
+  définition cas.abandon_non_justifié_de_la_profession égal à Absent
+  assertion cas.remboursement_exigible = ExigibilitéÀQualifier
+
+#[test]
+déclaration champ d'application TestD5213_60_ÉtabliMalgréInconnues:
+  cas champ d'application RemboursementSubventionD5213_60
+
+champ d'application TestD5213_60_ÉtabliMalgréInconnues:
+  # LEGIARTI000018525944, date de début de la version : le cas s'applique dès le premier jour.
+  définition cas.date_d_application égal à |2008-05-01|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; un cas établi suffit, les deux autres sont inconnus.
+  définition cas.utilisation_à_d_autres_fins égal à Absent
+  définition cas.non_exploitation_du_fonds égal à Présent contenu vrai
+  définition cas.abandon_non_justifié_de_la_profession égal à Absent
+  assertion cas.remboursement_exigible = RemboursementExigible
+```

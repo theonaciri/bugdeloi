@@ -1,0 +1,445 @@
+#### Article R5522-64|LEGIARTI000018524444
+
+Le bénéfice du versement de l'aide au projet initiative-jeune est suspendu par décision du préfet lorsque le projet professionnel n'est plus conforme au projet initial ainsi que dans les cas suivants : 1° En cas d'aide à la création d'entreprise, lorsque l'entreprise a cessé son activité, en cas de procédure de sauvegarde, de redressement ou de liquidation judiciaire, ou si la condition de direction effective de l'entreprise créée ou reprise cesse d'être remplie ; 2° En cas d'aide à la formation en mobilité pour manque d'assiduité à la formation professionnelle prévue.
+
+Interface `SuspensionInitiativeJeuneR5522_64@v1`. Version applicable à compter du 2008-05-01, sans date de fin connue.
+
+L'appelant décrit une seule aide et dit, pour chaque cas du texte, s'il est réalisé, écarté ou inconnu (`Absent`). Le défaut de conformité au projet initial vaut pour les deux aides ; les cas du 1° ne sont lus que pour l'aide à la création d'entreprise, celui du 2° que pour l'aide à la formation en mobilité. La sortie dit qu'un cas de suspension est réuni, pas que le préfet a pris sa décision.
+
+```catala
+déclaration énumération SuspensionInitiativeJeuneR5522_64TypeAide:
+  -- SuspensionInitiativeJeuneR5522_64AideCreation
+  -- SuspensionInitiativeJeuneR5522_64AideFormationMobilite
+
+déclaration énumération SuspensionInitiativeJeuneR5522_64Etat:
+  -- SuspensionInitiativeJeuneR5522_64CasReuni
+  -- SuspensionInitiativeJeuneR5522_64PasDeCasReuni
+  -- SuspensionInitiativeJeuneR5522_64Inconnu
+
+déclaration champ d'application SuspensionInitiativeJeuneR5522_64:
+  entrée date_d_application contenu date
+  entrée type_d_aide contenu SuspensionInitiativeJeuneR5522_64TypeAide
+  entrée appréciation_projet_professionnel_non_conforme_au_projet_initial contenu optionnel de booléen
+  entrée entreprise_a_cesse_son_activite contenu optionnel de booléen
+  entrée procedure_de_sauvegarde_en_cours contenu optionnel de booléen
+  entrée procedure_de_redressement_en_cours contenu optionnel de booléen
+  entrée procedure_de_liquidation_judiciaire_en_cours contenu optionnel de booléen
+  entrée appréciation_condition_de_direction_effective_a_cesse_d_etre_remplie contenu optionnel de booléen
+  entrée appréciation_manque_d_assiduite_a_la_formation_professionnelle_prevue contenu optionnel de booléen
+  résultat cas_de_suspension contenu SuspensionInitiativeJeuneR5522_64Etat
+  interne cas_applicables contenu liste de optionnel de booléen
+
+champ d'application SuspensionInitiativeJeuneR5522_64:
+  # LEGIARTI000018524444, version applicable du 2008-05-01 : la version ne vaut qu'à compter de cette date.
+  assertion date_d_application >= |2008-05-01|
+
+  # Article R. 5522-64, premier membre de phrase et 1° : « En cas d'aide à la création d'entreprise ».
+  définition cas_applicables sous condition type_d_aide = SuspensionInitiativeJeuneR5522_64AideCreation
+  conséquence égal à
+    [appréciation_projet_professionnel_non_conforme_au_projet_initial;
+     entreprise_a_cesse_son_activite;
+     procedure_de_sauvegarde_en_cours;
+     procedure_de_redressement_en_cours;
+     procedure_de_liquidation_judiciaire_en_cours;
+     appréciation_condition_de_direction_effective_a_cesse_d_etre_remplie]
+
+  # Article R. 5522-64, premier membre de phrase et 2° : « En cas d'aide à la formation en mobilité pour manque d'assiduité ».
+  définition cas_applicables sous condition type_d_aide = SuspensionInitiativeJeuneR5522_64AideFormationMobilite
+  conséquence égal à
+    [appréciation_projet_professionnel_non_conforme_au_projet_initial;
+     appréciation_manque_d_assiduite_a_la_formation_professionnelle_prevue]
+
+  # Article R. 5522-64 : « ainsi que dans les cas suivants » ; un seul cas suffit.
+  définition cas_de_suspension sous condition
+    existe cas_reçu parmi cas_applicables tel que cas_reçu = Présent contenu vrai
+  conséquence égal à SuspensionInitiativeJeuneR5522_64CasReuni
+
+  # Article R. 5522-64 : aucun des cas applicables n'est réalisé.
+  définition cas_de_suspension sous condition
+    pour tout cas_reçu parmi cas_applicables on a cas_reçu = Présent contenu faux
+  conséquence égal à SuspensionInitiativeJeuneR5522_64PasDeCasReuni
+
+  # Article R. 5522-64 : aucun cas établi, un cas applicable au moins est inconnu.
+  définition cas_de_suspension sous condition
+    (non (existe cas_reçu parmi cas_applicables tel que cas_reçu = Présent contenu vrai))
+    et (existe cas_reçu parmi cas_applicables tel que cas_reçu = Absent)
+  conséquence égal à SuspensionInitiativeJeuneR5522_64Inconnu
+
+#[test]
+déclaration champ d'application TestR5522_64_Base:
+  cas champ d'application SuspensionInitiativeJeuneR5522_64
+
+champ d'application TestR5522_64_Base:
+  # LEGIARTI000018524444, date de début de la version : le cas s'applique dès le premier jour.
+  définition cas.date_d_application égal à |2008-05-01|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; aide à la création, aucun cas réalisé.
+  définition cas.type_d_aide égal à SuspensionInitiativeJeuneR5522_64AideCreation
+  définition cas.appréciation_projet_professionnel_non_conforme_au_projet_initial égal à Présent contenu faux
+  définition cas.entreprise_a_cesse_son_activite égal à Présent contenu faux
+  définition cas.procedure_de_sauvegarde_en_cours égal à Présent contenu faux
+  définition cas.procedure_de_redressement_en_cours égal à Présent contenu faux
+  définition cas.procedure_de_liquidation_judiciaire_en_cours égal à Présent contenu faux
+  définition cas.appréciation_condition_de_direction_effective_a_cesse_d_etre_remplie égal à Présent contenu faux
+  définition cas.appréciation_manque_d_assiduite_a_la_formation_professionnelle_prevue égal à Présent contenu faux
+  assertion cas.cas_de_suspension = SuspensionInitiativeJeuneR5522_64PasDeCasReuni
+
+#[test]
+déclaration champ d'application TestR5522_64_CréationProjetNonConforme:
+  cas champ d'application SuspensionInitiativeJeuneR5522_64
+
+champ d'application TestR5522_64_CréationProjetNonConforme:
+  # LEGIARTI000018524444, date de début de la version : le cas s'applique dès le premier jour.
+  définition cas.date_d_application égal à |2008-05-01|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; aide à la création, projet non conforme au projet initial.
+  définition cas.type_d_aide égal à SuspensionInitiativeJeuneR5522_64AideCreation
+  définition cas.appréciation_projet_professionnel_non_conforme_au_projet_initial égal à Présent contenu vrai
+  définition cas.entreprise_a_cesse_son_activite égal à Présent contenu faux
+  définition cas.procedure_de_sauvegarde_en_cours égal à Présent contenu faux
+  définition cas.procedure_de_redressement_en_cours égal à Présent contenu faux
+  définition cas.procedure_de_liquidation_judiciaire_en_cours égal à Présent contenu faux
+  définition cas.appréciation_condition_de_direction_effective_a_cesse_d_etre_remplie égal à Présent contenu faux
+  définition cas.appréciation_manque_d_assiduite_a_la_formation_professionnelle_prevue égal à Présent contenu faux
+  assertion cas.cas_de_suspension = SuspensionInitiativeJeuneR5522_64CasReuni
+
+#[test]
+déclaration champ d'application TestR5522_64_CréationCessation:
+  cas champ d'application SuspensionInitiativeJeuneR5522_64
+
+champ d'application TestR5522_64_CréationCessation:
+  # LEGIARTI000018524444, date de début de la version : le cas s'applique dès le premier jour.
+  définition cas.date_d_application égal à |2008-05-01|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; aide à la création, seul cas réalisé : cessation d'activité.
+  définition cas.type_d_aide égal à SuspensionInitiativeJeuneR5522_64AideCreation
+  définition cas.appréciation_projet_professionnel_non_conforme_au_projet_initial égal à Présent contenu faux
+  définition cas.entreprise_a_cesse_son_activite égal à Présent contenu vrai
+  définition cas.procedure_de_sauvegarde_en_cours égal à Présent contenu faux
+  définition cas.procedure_de_redressement_en_cours égal à Présent contenu faux
+  définition cas.procedure_de_liquidation_judiciaire_en_cours égal à Présent contenu faux
+  définition cas.appréciation_condition_de_direction_effective_a_cesse_d_etre_remplie égal à Présent contenu faux
+  définition cas.appréciation_manque_d_assiduite_a_la_formation_professionnelle_prevue égal à Présent contenu faux
+  assertion cas.cas_de_suspension = SuspensionInitiativeJeuneR5522_64CasReuni
+
+#[test]
+déclaration champ d'application TestR5522_64_CréationSauvegarde:
+  cas champ d'application SuspensionInitiativeJeuneR5522_64
+
+champ d'application TestR5522_64_CréationSauvegarde:
+  # LEGIARTI000018524444, date de début de la version : le cas s'applique dès le premier jour.
+  définition cas.date_d_application égal à |2008-05-01|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; aide à la création, seul cas réalisé : procédure de sauvegarde.
+  définition cas.type_d_aide égal à SuspensionInitiativeJeuneR5522_64AideCreation
+  définition cas.appréciation_projet_professionnel_non_conforme_au_projet_initial égal à Présent contenu faux
+  définition cas.entreprise_a_cesse_son_activite égal à Présent contenu faux
+  définition cas.procedure_de_sauvegarde_en_cours égal à Présent contenu vrai
+  définition cas.procedure_de_redressement_en_cours égal à Présent contenu faux
+  définition cas.procedure_de_liquidation_judiciaire_en_cours égal à Présent contenu faux
+  définition cas.appréciation_condition_de_direction_effective_a_cesse_d_etre_remplie égal à Présent contenu faux
+  définition cas.appréciation_manque_d_assiduite_a_la_formation_professionnelle_prevue égal à Présent contenu faux
+  assertion cas.cas_de_suspension = SuspensionInitiativeJeuneR5522_64CasReuni
+
+#[test]
+déclaration champ d'application TestR5522_64_CréationRedressement:
+  cas champ d'application SuspensionInitiativeJeuneR5522_64
+
+champ d'application TestR5522_64_CréationRedressement:
+  # LEGIARTI000018524444, date de début de la version : le cas s'applique dès le premier jour.
+  définition cas.date_d_application égal à |2008-05-01|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; aide à la création, seul cas réalisé : procédure de redressement.
+  définition cas.type_d_aide égal à SuspensionInitiativeJeuneR5522_64AideCreation
+  définition cas.appréciation_projet_professionnel_non_conforme_au_projet_initial égal à Présent contenu faux
+  définition cas.entreprise_a_cesse_son_activite égal à Présent contenu faux
+  définition cas.procedure_de_sauvegarde_en_cours égal à Présent contenu faux
+  définition cas.procedure_de_redressement_en_cours égal à Présent contenu vrai
+  définition cas.procedure_de_liquidation_judiciaire_en_cours égal à Présent contenu faux
+  définition cas.appréciation_condition_de_direction_effective_a_cesse_d_etre_remplie égal à Présent contenu faux
+  définition cas.appréciation_manque_d_assiduite_a_la_formation_professionnelle_prevue égal à Présent contenu faux
+  assertion cas.cas_de_suspension = SuspensionInitiativeJeuneR5522_64CasReuni
+
+#[test]
+déclaration champ d'application TestR5522_64_CréationLiquidation:
+  cas champ d'application SuspensionInitiativeJeuneR5522_64
+
+champ d'application TestR5522_64_CréationLiquidation:
+  # LEGIARTI000018524444, date de début de la version : le cas s'applique dès le premier jour.
+  définition cas.date_d_application égal à |2008-05-01|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; aide à la création, seul cas réalisé : procédure de liquidation judiciaire.
+  définition cas.type_d_aide égal à SuspensionInitiativeJeuneR5522_64AideCreation
+  définition cas.appréciation_projet_professionnel_non_conforme_au_projet_initial égal à Présent contenu faux
+  définition cas.entreprise_a_cesse_son_activite égal à Présent contenu faux
+  définition cas.procedure_de_sauvegarde_en_cours égal à Présent contenu faux
+  définition cas.procedure_de_redressement_en_cours égal à Présent contenu faux
+  définition cas.procedure_de_liquidation_judiciaire_en_cours égal à Présent contenu vrai
+  définition cas.appréciation_condition_de_direction_effective_a_cesse_d_etre_remplie égal à Présent contenu faux
+  définition cas.appréciation_manque_d_assiduite_a_la_formation_professionnelle_prevue égal à Présent contenu faux
+  assertion cas.cas_de_suspension = SuspensionInitiativeJeuneR5522_64CasReuni
+
+#[test]
+déclaration champ d'application TestR5522_64_CréationDirectionEffective:
+  cas champ d'application SuspensionInitiativeJeuneR5522_64
+
+champ d'application TestR5522_64_CréationDirectionEffective:
+  # LEGIARTI000018524444, date de début de la version : le cas s'applique dès le premier jour.
+  définition cas.date_d_application égal à |2008-05-01|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; aide à la création, seul cas réalisé : condition de direction effective perdue.
+  définition cas.type_d_aide égal à SuspensionInitiativeJeuneR5522_64AideCreation
+  définition cas.appréciation_projet_professionnel_non_conforme_au_projet_initial égal à Présent contenu faux
+  définition cas.entreprise_a_cesse_son_activite égal à Présent contenu faux
+  définition cas.procedure_de_sauvegarde_en_cours égal à Présent contenu faux
+  définition cas.procedure_de_redressement_en_cours égal à Présent contenu faux
+  définition cas.procedure_de_liquidation_judiciaire_en_cours égal à Présent contenu faux
+  définition cas.appréciation_condition_de_direction_effective_a_cesse_d_etre_remplie égal à Présent contenu vrai
+  définition cas.appréciation_manque_d_assiduite_a_la_formation_professionnelle_prevue égal à Présent contenu faux
+  assertion cas.cas_de_suspension = SuspensionInitiativeJeuneR5522_64CasReuni
+
+#[test]
+déclaration champ d'application TestR5522_64_CréationCessationInconnue:
+  cas champ d'application SuspensionInitiativeJeuneR5522_64
+
+champ d'application TestR5522_64_CréationCessationInconnue:
+  # LEGIARTI000018524444, date de début de la version : le cas s'applique dès le premier jour.
+  définition cas.date_d_application égal à |2008-05-01|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; aide à la création, seul cas inconnu : cessation d'activité.
+  définition cas.type_d_aide égal à SuspensionInitiativeJeuneR5522_64AideCreation
+  définition cas.appréciation_projet_professionnel_non_conforme_au_projet_initial égal à Présent contenu faux
+  définition cas.entreprise_a_cesse_son_activite égal à Absent
+  définition cas.procedure_de_sauvegarde_en_cours égal à Présent contenu faux
+  définition cas.procedure_de_redressement_en_cours égal à Présent contenu faux
+  définition cas.procedure_de_liquidation_judiciaire_en_cours égal à Présent contenu faux
+  définition cas.appréciation_condition_de_direction_effective_a_cesse_d_etre_remplie égal à Présent contenu faux
+  définition cas.appréciation_manque_d_assiduite_a_la_formation_professionnelle_prevue égal à Présent contenu faux
+  assertion cas.cas_de_suspension = SuspensionInitiativeJeuneR5522_64Inconnu
+
+#[test]
+déclaration champ d'application TestR5522_64_CréationSauvegardeInconnue:
+  cas champ d'application SuspensionInitiativeJeuneR5522_64
+
+champ d'application TestR5522_64_CréationSauvegardeInconnue:
+  # LEGIARTI000018524444, date de début de la version : le cas s'applique dès le premier jour.
+  définition cas.date_d_application égal à |2008-05-01|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; aide à la création, seul cas inconnu : procédure de sauvegarde.
+  définition cas.type_d_aide égal à SuspensionInitiativeJeuneR5522_64AideCreation
+  définition cas.appréciation_projet_professionnel_non_conforme_au_projet_initial égal à Présent contenu faux
+  définition cas.entreprise_a_cesse_son_activite égal à Présent contenu faux
+  définition cas.procedure_de_sauvegarde_en_cours égal à Absent
+  définition cas.procedure_de_redressement_en_cours égal à Présent contenu faux
+  définition cas.procedure_de_liquidation_judiciaire_en_cours égal à Présent contenu faux
+  définition cas.appréciation_condition_de_direction_effective_a_cesse_d_etre_remplie égal à Présent contenu faux
+  définition cas.appréciation_manque_d_assiduite_a_la_formation_professionnelle_prevue égal à Présent contenu faux
+  assertion cas.cas_de_suspension = SuspensionInitiativeJeuneR5522_64Inconnu
+
+#[test]
+déclaration champ d'application TestR5522_64_CréationRedressementInconnu:
+  cas champ d'application SuspensionInitiativeJeuneR5522_64
+
+champ d'application TestR5522_64_CréationRedressementInconnu:
+  # LEGIARTI000018524444, date de début de la version : le cas s'applique dès le premier jour.
+  définition cas.date_d_application égal à |2008-05-01|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; aide à la création, seul cas inconnu : procédure de redressement.
+  définition cas.type_d_aide égal à SuspensionInitiativeJeuneR5522_64AideCreation
+  définition cas.appréciation_projet_professionnel_non_conforme_au_projet_initial égal à Présent contenu faux
+  définition cas.entreprise_a_cesse_son_activite égal à Présent contenu faux
+  définition cas.procedure_de_sauvegarde_en_cours égal à Présent contenu faux
+  définition cas.procedure_de_redressement_en_cours égal à Absent
+  définition cas.procedure_de_liquidation_judiciaire_en_cours égal à Présent contenu faux
+  définition cas.appréciation_condition_de_direction_effective_a_cesse_d_etre_remplie égal à Présent contenu faux
+  définition cas.appréciation_manque_d_assiduite_a_la_formation_professionnelle_prevue égal à Présent contenu faux
+  assertion cas.cas_de_suspension = SuspensionInitiativeJeuneR5522_64Inconnu
+
+#[test]
+déclaration champ d'application TestR5522_64_CréationLiquidationInconnue:
+  cas champ d'application SuspensionInitiativeJeuneR5522_64
+
+champ d'application TestR5522_64_CréationLiquidationInconnue:
+  # LEGIARTI000018524444, date de début de la version : le cas s'applique dès le premier jour.
+  définition cas.date_d_application égal à |2008-05-01|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; aide à la création, seul cas inconnu : procédure de liquidation judiciaire.
+  définition cas.type_d_aide égal à SuspensionInitiativeJeuneR5522_64AideCreation
+  définition cas.appréciation_projet_professionnel_non_conforme_au_projet_initial égal à Présent contenu faux
+  définition cas.entreprise_a_cesse_son_activite égal à Présent contenu faux
+  définition cas.procedure_de_sauvegarde_en_cours égal à Présent contenu faux
+  définition cas.procedure_de_redressement_en_cours égal à Présent contenu faux
+  définition cas.procedure_de_liquidation_judiciaire_en_cours égal à Absent
+  définition cas.appréciation_condition_de_direction_effective_a_cesse_d_etre_remplie égal à Présent contenu faux
+  définition cas.appréciation_manque_d_assiduite_a_la_formation_professionnelle_prevue égal à Présent contenu faux
+  assertion cas.cas_de_suspension = SuspensionInitiativeJeuneR5522_64Inconnu
+
+#[test]
+déclaration champ d'application TestR5522_64_CréationDirectionEffectiveInconnue:
+  cas champ d'application SuspensionInitiativeJeuneR5522_64
+
+champ d'application TestR5522_64_CréationDirectionEffectiveInconnue:
+  # LEGIARTI000018524444, date de début de la version : le cas s'applique dès le premier jour.
+  définition cas.date_d_application égal à |2008-05-01|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; aide à la création, seul cas inconnu : condition de direction effective perdue.
+  définition cas.type_d_aide égal à SuspensionInitiativeJeuneR5522_64AideCreation
+  définition cas.appréciation_projet_professionnel_non_conforme_au_projet_initial égal à Présent contenu faux
+  définition cas.entreprise_a_cesse_son_activite égal à Présent contenu faux
+  définition cas.procedure_de_sauvegarde_en_cours égal à Présent contenu faux
+  définition cas.procedure_de_redressement_en_cours égal à Présent contenu faux
+  définition cas.procedure_de_liquidation_judiciaire_en_cours égal à Présent contenu faux
+  définition cas.appréciation_condition_de_direction_effective_a_cesse_d_etre_remplie égal à Absent
+  définition cas.appréciation_manque_d_assiduite_a_la_formation_professionnelle_prevue égal à Présent contenu faux
+  assertion cas.cas_de_suspension = SuspensionInitiativeJeuneR5522_64Inconnu
+
+#[test]
+déclaration champ d'application TestR5522_64_CréationProjetInconnu:
+  cas champ d'application SuspensionInitiativeJeuneR5522_64
+
+champ d'application TestR5522_64_CréationProjetInconnu:
+  # LEGIARTI000018524444, date de début de la version : le cas s'applique dès le premier jour.
+  définition cas.date_d_application égal à |2008-05-01|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; aide à la création, conformité du projet inconnue.
+  définition cas.type_d_aide égal à SuspensionInitiativeJeuneR5522_64AideCreation
+  définition cas.appréciation_projet_professionnel_non_conforme_au_projet_initial égal à Absent
+  définition cas.entreprise_a_cesse_son_activite égal à Présent contenu faux
+  définition cas.procedure_de_sauvegarde_en_cours égal à Présent contenu faux
+  définition cas.procedure_de_redressement_en_cours égal à Présent contenu faux
+  définition cas.procedure_de_liquidation_judiciaire_en_cours égal à Présent contenu faux
+  définition cas.appréciation_condition_de_direction_effective_a_cesse_d_etre_remplie égal à Présent contenu faux
+  définition cas.appréciation_manque_d_assiduite_a_la_formation_professionnelle_prevue égal à Présent contenu faux
+  assertion cas.cas_de_suspension = SuspensionInitiativeJeuneR5522_64Inconnu
+
+#[test]
+déclaration champ d'application TestR5522_64_CréationÉtabliMalgréInconnue:
+  cas champ d'application SuspensionInitiativeJeuneR5522_64
+
+champ d'application TestR5522_64_CréationÉtabliMalgréInconnue:
+  # LEGIARTI000018524444, date de début de la version : le cas s'applique dès le premier jour.
+  définition cas.date_d_application égal à |2008-05-01|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; un cas établi suffit, un autre est inconnu.
+  définition cas.type_d_aide égal à SuspensionInitiativeJeuneR5522_64AideCreation
+  définition cas.appréciation_projet_professionnel_non_conforme_au_projet_initial égal à Présent contenu faux
+  définition cas.entreprise_a_cesse_son_activite égal à Présent contenu vrai
+  définition cas.procedure_de_sauvegarde_en_cours égal à Présent contenu faux
+  définition cas.procedure_de_redressement_en_cours égal à Présent contenu faux
+  définition cas.procedure_de_liquidation_judiciaire_en_cours égal à Absent
+  définition cas.appréciation_condition_de_direction_effective_a_cesse_d_etre_remplie égal à Présent contenu faux
+  définition cas.appréciation_manque_d_assiduite_a_la_formation_professionnelle_prevue égal à Présent contenu faux
+  assertion cas.cas_de_suspension = SuspensionInitiativeJeuneR5522_64CasReuni
+
+#[test]
+déclaration champ d'application TestR5522_64_CréationManqueDAssiduité:
+  cas champ d'application SuspensionInitiativeJeuneR5522_64
+
+champ d'application TestR5522_64_CréationManqueDAssiduité:
+  # LEGIARTI000018524444, date de début de la version : le cas s'applique dès le premier jour.
+  définition cas.date_d_application égal à |2008-05-01|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; aide à la création : le manque d'assiduité du 2° n'est pas lu.
+  définition cas.type_d_aide égal à SuspensionInitiativeJeuneR5522_64AideCreation
+  définition cas.appréciation_projet_professionnel_non_conforme_au_projet_initial égal à Présent contenu faux
+  définition cas.entreprise_a_cesse_son_activite égal à Présent contenu faux
+  définition cas.procedure_de_sauvegarde_en_cours égal à Présent contenu faux
+  définition cas.procedure_de_redressement_en_cours égal à Présent contenu faux
+  définition cas.procedure_de_liquidation_judiciaire_en_cours égal à Présent contenu faux
+  définition cas.appréciation_condition_de_direction_effective_a_cesse_d_etre_remplie égal à Présent contenu faux
+  définition cas.appréciation_manque_d_assiduite_a_la_formation_professionnelle_prevue égal à Présent contenu vrai
+  assertion cas.cas_de_suspension = SuspensionInitiativeJeuneR5522_64PasDeCasReuni
+
+#[test]
+déclaration champ d'application TestR5522_64_CréationAssiduitéInconnue:
+  cas champ d'application SuspensionInitiativeJeuneR5522_64
+
+champ d'application TestR5522_64_CréationAssiduitéInconnue:
+  # LEGIARTI000018524444, date de début de la version : le cas s'applique dès le premier jour.
+  définition cas.date_d_application égal à |2008-05-01|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; aide à la création : l'assiduité inconnue ne change rien.
+  définition cas.type_d_aide égal à SuspensionInitiativeJeuneR5522_64AideCreation
+  définition cas.appréciation_projet_professionnel_non_conforme_au_projet_initial égal à Présent contenu faux
+  définition cas.entreprise_a_cesse_son_activite égal à Présent contenu faux
+  définition cas.procedure_de_sauvegarde_en_cours égal à Présent contenu faux
+  définition cas.procedure_de_redressement_en_cours égal à Présent contenu faux
+  définition cas.procedure_de_liquidation_judiciaire_en_cours égal à Présent contenu faux
+  définition cas.appréciation_condition_de_direction_effective_a_cesse_d_etre_remplie égal à Présent contenu faux
+  définition cas.appréciation_manque_d_assiduite_a_la_formation_professionnelle_prevue égal à Absent
+  assertion cas.cas_de_suspension = SuspensionInitiativeJeuneR5522_64PasDeCasReuni
+
+#[test]
+déclaration champ d'application TestR5522_64_FormationSansCas:
+  cas champ d'application SuspensionInitiativeJeuneR5522_64
+
+champ d'application TestR5522_64_FormationSansCas:
+  # LEGIARTI000018524444, date de début de la version : le cas s'applique dès le premier jour.
+  définition cas.date_d_application égal à |2008-05-01|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; aide à la formation en mobilité, aucun cas réalisé.
+  définition cas.type_d_aide égal à SuspensionInitiativeJeuneR5522_64AideFormationMobilite
+  définition cas.appréciation_projet_professionnel_non_conforme_au_projet_initial égal à Présent contenu faux
+  définition cas.entreprise_a_cesse_son_activite égal à Présent contenu faux
+  définition cas.procedure_de_sauvegarde_en_cours égal à Présent contenu faux
+  définition cas.procedure_de_redressement_en_cours égal à Présent contenu faux
+  définition cas.procedure_de_liquidation_judiciaire_en_cours égal à Présent contenu faux
+  définition cas.appréciation_condition_de_direction_effective_a_cesse_d_etre_remplie égal à Présent contenu faux
+  définition cas.appréciation_manque_d_assiduite_a_la_formation_professionnelle_prevue égal à Présent contenu faux
+  assertion cas.cas_de_suspension = SuspensionInitiativeJeuneR5522_64PasDeCasReuni
+
+#[test]
+déclaration champ d'application TestR5522_64_FormationManqueDAssiduité:
+  cas champ d'application SuspensionInitiativeJeuneR5522_64
+
+champ d'application TestR5522_64_FormationManqueDAssiduité:
+  # LEGIARTI000018524444, date de début de la version : le cas s'applique dès le premier jour.
+  définition cas.date_d_application égal à |2008-05-01|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; aide à la formation en mobilité, manque d'assiduité.
+  définition cas.type_d_aide égal à SuspensionInitiativeJeuneR5522_64AideFormationMobilite
+  définition cas.appréciation_projet_professionnel_non_conforme_au_projet_initial égal à Présent contenu faux
+  définition cas.entreprise_a_cesse_son_activite égal à Présent contenu faux
+  définition cas.procedure_de_sauvegarde_en_cours égal à Présent contenu faux
+  définition cas.procedure_de_redressement_en_cours égal à Présent contenu faux
+  définition cas.procedure_de_liquidation_judiciaire_en_cours égal à Présent contenu faux
+  définition cas.appréciation_condition_de_direction_effective_a_cesse_d_etre_remplie égal à Présent contenu faux
+  définition cas.appréciation_manque_d_assiduite_a_la_formation_professionnelle_prevue égal à Présent contenu vrai
+  assertion cas.cas_de_suspension = SuspensionInitiativeJeuneR5522_64CasReuni
+
+#[test]
+déclaration champ d'application TestR5522_64_FormationProjetNonConforme:
+  cas champ d'application SuspensionInitiativeJeuneR5522_64
+
+champ d'application TestR5522_64_FormationProjetNonConforme:
+  # LEGIARTI000018524444, date de début de la version : le cas s'applique dès le premier jour.
+  définition cas.date_d_application égal à |2008-05-01|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; aide à la formation en mobilité, projet non conforme au projet initial.
+  définition cas.type_d_aide égal à SuspensionInitiativeJeuneR5522_64AideFormationMobilite
+  définition cas.appréciation_projet_professionnel_non_conforme_au_projet_initial égal à Présent contenu vrai
+  définition cas.entreprise_a_cesse_son_activite égal à Présent contenu faux
+  définition cas.procedure_de_sauvegarde_en_cours égal à Présent contenu faux
+  définition cas.procedure_de_redressement_en_cours égal à Présent contenu faux
+  définition cas.procedure_de_liquidation_judiciaire_en_cours égal à Présent contenu faux
+  définition cas.appréciation_condition_de_direction_effective_a_cesse_d_etre_remplie égal à Présent contenu faux
+  définition cas.appréciation_manque_d_assiduite_a_la_formation_professionnelle_prevue égal à Présent contenu faux
+  assertion cas.cas_de_suspension = SuspensionInitiativeJeuneR5522_64CasReuni
+
+#[test]
+déclaration champ d'application TestR5522_64_FormationAssiduitéInconnue:
+  cas champ d'application SuspensionInitiativeJeuneR5522_64
+
+champ d'application TestR5522_64_FormationAssiduitéInconnue:
+  # LEGIARTI000018524444, date de début de la version : le cas s'applique dès le premier jour.
+  définition cas.date_d_application égal à |2008-05-01|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; aide à la formation en mobilité, assiduité inconnue.
+  définition cas.type_d_aide égal à SuspensionInitiativeJeuneR5522_64AideFormationMobilite
+  définition cas.appréciation_projet_professionnel_non_conforme_au_projet_initial égal à Présent contenu faux
+  définition cas.entreprise_a_cesse_son_activite égal à Présent contenu faux
+  définition cas.procedure_de_sauvegarde_en_cours égal à Présent contenu faux
+  définition cas.procedure_de_redressement_en_cours égal à Présent contenu faux
+  définition cas.procedure_de_liquidation_judiciaire_en_cours égal à Présent contenu faux
+  définition cas.appréciation_condition_de_direction_effective_a_cesse_d_etre_remplie égal à Présent contenu faux
+  définition cas.appréciation_manque_d_assiduite_a_la_formation_professionnelle_prevue égal à Absent
+  assertion cas.cas_de_suspension = SuspensionInitiativeJeuneR5522_64Inconnu
+
+#[test]
+déclaration champ d'application TestR5522_64_FormationCasDuPremier:
+  cas champ d'application SuspensionInitiativeJeuneR5522_64
+
+champ d'application TestR5522_64_FormationCasDuPremier:
+  # LEGIARTI000018524444, date de début de la version : le cas s'applique dès le premier jour.
+  définition cas.date_d_application égal à |2008-05-01|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; aide à la formation en mobilité : les cas du 1° ne sont pas lus.
+  définition cas.type_d_aide égal à SuspensionInitiativeJeuneR5522_64AideFormationMobilite
+  définition cas.appréciation_projet_professionnel_non_conforme_au_projet_initial égal à Présent contenu faux
+  définition cas.entreprise_a_cesse_son_activite égal à Présent contenu vrai
+  définition cas.procedure_de_sauvegarde_en_cours égal à Absent
+  définition cas.procedure_de_redressement_en_cours égal à Présent contenu faux
+  définition cas.procedure_de_liquidation_judiciaire_en_cours égal à Présent contenu faux
+  définition cas.appréciation_condition_de_direction_effective_a_cesse_d_etre_remplie égal à Présent contenu vrai
+  définition cas.appréciation_manque_d_assiduite_a_la_formation_professionnelle_prevue égal à Présent contenu faux
+  assertion cas.cas_de_suspension = SuspensionInitiativeJeuneR5522_64PasDeCasReuni
+```

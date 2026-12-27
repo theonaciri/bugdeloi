@@ -1,0 +1,254 @@
+#### Article R122-10|LEGIARTI000027398582
+
+Les établissements de crédit, La Poste, les établissements de monnaie électronique, les établissements de paiement et les changeurs manuels ne délivrent pas au public, à leurs guichets ou par l'intermédiaire de leurs agents ou des personnes mentionnées à l'article L. 525-8, de billets que leur état physique rend impropres à la circulation. La Banque de France publie un document précisant les caractéristiques physiques qui rendent les billets impropres à la circulation. Ces caractéristiques sont conformes aux normes communes adoptées par la Banque centrale européenne.
+
+Interface `DélivranceBilletsImpropresR122_10@v1`. Version applicable à compter du 2013-05-09, sans date de fin connue.
+
+L'appelant décrit une remise de billets : opérateur, public ou non, mode de remise, et état physique du billet au regard du document que publie la Banque de France ; `Absent` signifie « état non établi ». `DélivranceHorsInterdictionR122_10` signifie que cet article n'interdit pas la délivrance ; il ne dit rien de l'authenticité du billet.
+
+```catala
+déclaration énumération OpérateurR122_10:
+  -- ÉtablissementDeCréditR122_10
+  -- LaPosteR122_10
+  -- ÉtablissementDeMonnaieÉlectroniqueR122_10
+  -- ÉtablissementDePaiementR122_10
+  -- ChangeurManuelR122_10
+  -- AutreOpérateurR122_10
+
+déclaration énumération ModeDeRemiseR122_10:
+  -- AuGuichetR122_10
+  -- ParIntermédiaireAgentR122_10
+  -- ParIntermédiairePersonneL525_8R122_10
+  -- AutreModeR122_10
+
+déclaration énumération IssueDélivranceR122_10:
+  -- DélivranceDeBilletsImpropresInterditeR122_10
+  -- DélivranceHorsInterdictionR122_10
+  -- DélivranceHorsChampR122_10
+  -- DélivranceÀQualifierR122_10
+
+déclaration champ d'application DélivranceBilletsImpropresR122_10:
+  entrée date_d_application contenu date
+  entrée opérateur contenu OpérateurR122_10
+  entrée remise_au_public contenu booléen
+  entrée mode_de_remise contenu ModeDeRemiseR122_10
+  entrée billet_impropre_à_la_circulation contenu optionnel de booléen
+  résultat issue_délivrance contenu IssueDélivranceR122_10
+
+champ d'application DélivranceBilletsImpropresR122_10:
+  # LEGIARTI000027398582, version applicable du 2013-05-09 : la version ne vaut qu'à compter de cette date.
+  assertion date_d_application >= |2013-05-09|
+
+  # Article R. 122-10, première phrase : cinq catégories d'opérateurs, délivrance « au public », « à leurs guichets ou par l'intermédiaire » d'agents ou de personnes désignées.
+  définition issue_délivrance sous condition
+    (opérateur = AutreOpérateurR122_10)
+    ou (non remise_au_public)
+    ou (mode_de_remise = AutreModeR122_10)
+  conséquence égal à DélivranceHorsChampR122_10
+
+  # Article R. 122-10, première phrase : ils « ne délivrent pas […] de billets que leur état physique rend impropres à la circulation ».
+  définition issue_délivrance sous condition
+    non (opérateur = AutreOpérateurR122_10)
+    et remise_au_public
+    et non (mode_de_remise = AutreModeR122_10)
+    et (billet_impropre_à_la_circulation = Présent contenu vrai)
+  conséquence égal à DélivranceDeBilletsImpropresInterditeR122_10
+
+  # Article R. 122-10, première phrase : l'interdiction ne vise pas un billet propre à la circulation.
+  définition issue_délivrance sous condition
+    non (opérateur = AutreOpérateurR122_10)
+    et remise_au_public
+    et non (mode_de_remise = AutreModeR122_10)
+    et (billet_impropre_à_la_circulation = Présent contenu faux)
+  conséquence égal à DélivranceHorsInterdictionR122_10
+
+  # Article R. 122-10, première phrase : l'état physique du billet n'est pas établi.
+  définition issue_délivrance sous condition
+    non (opérateur = AutreOpérateurR122_10)
+    et remise_au_public
+    et non (mode_de_remise = AutreModeR122_10)
+    et (billet_impropre_à_la_circulation = Absent)
+  conséquence égal à DélivranceÀQualifierR122_10
+
+#[test]
+déclaration champ d'application TestR122_10_Base:
+  cas champ d'application DélivranceBilletsImpropresR122_10
+
+champ d'application TestR122_10_Base:
+  # LEGIARTI000027398582, date de début de la version : le cas s'applique dès le premier jour.
+  définition cas.date_d_application égal à |2013-05-09|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; billet impropre délivré au guichet d'un établissement de crédit.
+  définition cas.opérateur égal à ÉtablissementDeCréditR122_10
+  définition cas.remise_au_public égal à vrai
+  définition cas.mode_de_remise égal à AuGuichetR122_10
+  définition cas.billet_impropre_à_la_circulation égal à Présent contenu vrai
+  assertion cas.issue_délivrance = DélivranceDeBilletsImpropresInterditeR122_10
+
+#[test]
+déclaration champ d'application TestR122_10_Poste:
+  cas champ d'application DélivranceBilletsImpropresR122_10
+
+champ d'application TestR122_10_Poste:
+  # LEGIARTI000027398582, date de début de la version : le cas s'applique dès le premier jour.
+  définition cas.date_d_application égal à |2013-05-09|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; La Poste, billet impropre.
+  définition cas.opérateur égal à LaPosteR122_10
+  définition cas.remise_au_public égal à vrai
+  définition cas.mode_de_remise égal à AuGuichetR122_10
+  définition cas.billet_impropre_à_la_circulation égal à Présent contenu vrai
+  assertion cas.issue_délivrance = DélivranceDeBilletsImpropresInterditeR122_10
+
+#[test]
+déclaration champ d'application TestR122_10_MonnaieÉlectronique:
+  cas champ d'application DélivranceBilletsImpropresR122_10
+
+champ d'application TestR122_10_MonnaieÉlectronique:
+  # LEGIARTI000027398582, date de début de la version : le cas s'applique dès le premier jour.
+  définition cas.date_d_application égal à |2013-05-09|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; établissement de monnaie électronique, billet impropre.
+  définition cas.opérateur égal à ÉtablissementDeMonnaieÉlectroniqueR122_10
+  définition cas.remise_au_public égal à vrai
+  définition cas.mode_de_remise égal à AuGuichetR122_10
+  définition cas.billet_impropre_à_la_circulation égal à Présent contenu vrai
+  assertion cas.issue_délivrance = DélivranceDeBilletsImpropresInterditeR122_10
+
+#[test]
+déclaration champ d'application TestR122_10_Paiement:
+  cas champ d'application DélivranceBilletsImpropresR122_10
+
+champ d'application TestR122_10_Paiement:
+  # LEGIARTI000027398582, date de début de la version : le cas s'applique dès le premier jour.
+  définition cas.date_d_application égal à |2013-05-09|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; établissement de paiement, billet impropre.
+  définition cas.opérateur égal à ÉtablissementDePaiementR122_10
+  définition cas.remise_au_public égal à vrai
+  définition cas.mode_de_remise égal à AuGuichetR122_10
+  définition cas.billet_impropre_à_la_circulation égal à Présent contenu vrai
+  assertion cas.issue_délivrance = DélivranceDeBilletsImpropresInterditeR122_10
+
+#[test]
+déclaration champ d'application TestR122_10_Changeur:
+  cas champ d'application DélivranceBilletsImpropresR122_10
+
+champ d'application TestR122_10_Changeur:
+  # LEGIARTI000027398582, date de début de la version : le cas s'applique dès le premier jour.
+  définition cas.date_d_application égal à |2013-05-09|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; changeur manuel, billet impropre.
+  définition cas.opérateur égal à ChangeurManuelR122_10
+  définition cas.remise_au_public égal à vrai
+  définition cas.mode_de_remise égal à AuGuichetR122_10
+  définition cas.billet_impropre_à_la_circulation égal à Présent contenu vrai
+  assertion cas.issue_délivrance = DélivranceDeBilletsImpropresInterditeR122_10
+
+#[test]
+déclaration champ d'application TestR122_10_Agent:
+  cas champ d'application DélivranceBilletsImpropresR122_10
+
+champ d'application TestR122_10_Agent:
+  # LEGIARTI000027398582, date de début de la version : le cas s'applique dès le premier jour.
+  définition cas.date_d_application égal à |2013-05-09|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; billet impropre délivré par un agent.
+  définition cas.opérateur égal à ÉtablissementDeCréditR122_10
+  définition cas.remise_au_public égal à vrai
+  définition cas.mode_de_remise égal à ParIntermédiaireAgentR122_10
+  définition cas.billet_impropre_à_la_circulation égal à Présent contenu vrai
+  assertion cas.issue_délivrance = DélivranceDeBilletsImpropresInterditeR122_10
+
+#[test]
+déclaration champ d'application TestR122_10_PersonneL525_8:
+  cas champ d'application DélivranceBilletsImpropresR122_10
+
+champ d'application TestR122_10_PersonneL525_8:
+  # LEGIARTI000027398582, date de début de la version : le cas s'applique dès le premier jour.
+  définition cas.date_d_application égal à |2013-05-09|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; billet impropre délivré par une personne mentionnée à l'article L. 525-8.
+  définition cas.opérateur égal à ÉtablissementDeCréditR122_10
+  définition cas.remise_au_public égal à vrai
+  définition cas.mode_de_remise égal à ParIntermédiairePersonneL525_8R122_10
+  définition cas.billet_impropre_à_la_circulation égal à Présent contenu vrai
+  assertion cas.issue_délivrance = DélivranceDeBilletsImpropresInterditeR122_10
+
+#[test]
+déclaration champ d'application TestR122_10_BilletPropre:
+  cas champ d'application DélivranceBilletsImpropresR122_10
+
+champ d'application TestR122_10_BilletPropre:
+  # LEGIARTI000027398582, date de début de la version : le cas s'applique dès le premier jour.
+  définition cas.date_d_application égal à |2013-05-09|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; billet propre à la circulation.
+  définition cas.opérateur égal à ÉtablissementDeCréditR122_10
+  définition cas.remise_au_public égal à vrai
+  définition cas.mode_de_remise égal à AuGuichetR122_10
+  définition cas.billet_impropre_à_la_circulation égal à Présent contenu faux
+  assertion cas.issue_délivrance = DélivranceHorsInterdictionR122_10
+
+#[test]
+déclaration champ d'application TestR122_10_ÉtatInconnu:
+  cas champ d'application DélivranceBilletsImpropresR122_10
+
+champ d'application TestR122_10_ÉtatInconnu:
+  # LEGIARTI000027398582, date de début de la version : le cas s'applique dès le premier jour.
+  définition cas.date_d_application égal à |2013-05-09|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; état du billet non établi.
+  définition cas.opérateur égal à ÉtablissementDeCréditR122_10
+  définition cas.remise_au_public égal à vrai
+  définition cas.mode_de_remise égal à AuGuichetR122_10
+  définition cas.billet_impropre_à_la_circulation égal à Absent
+  assertion cas.issue_délivrance = DélivranceÀQualifierR122_10
+
+#[test]
+déclaration champ d'application TestR122_10_AutreOpérateur:
+  cas champ d'application DélivranceBilletsImpropresR122_10
+
+champ d'application TestR122_10_AutreOpérateur:
+  # LEGIARTI000027398582, date de début de la version : le cas s'applique dès le premier jour.
+  définition cas.date_d_application égal à |2013-05-09|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; autre opérateur, billet impropre.
+  définition cas.opérateur égal à AutreOpérateurR122_10
+  définition cas.remise_au_public égal à vrai
+  définition cas.mode_de_remise égal à AuGuichetR122_10
+  définition cas.billet_impropre_à_la_circulation égal à Présent contenu vrai
+  assertion cas.issue_délivrance = DélivranceHorsChampR122_10
+
+#[test]
+déclaration champ d'application TestR122_10_NonPublic:
+  cas champ d'application DélivranceBilletsImpropresR122_10
+
+champ d'application TestR122_10_NonPublic:
+  # LEGIARTI000027398582, date de début de la version : le cas s'applique dès le premier jour.
+  définition cas.date_d_application égal à |2013-05-09|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; remise à une personne autre que le public.
+  définition cas.opérateur égal à ÉtablissementDeCréditR122_10
+  définition cas.remise_au_public égal à faux
+  définition cas.mode_de_remise égal à AuGuichetR122_10
+  définition cas.billet_impropre_à_la_circulation égal à Présent contenu vrai
+  assertion cas.issue_délivrance = DélivranceHorsChampR122_10
+
+#[test]
+déclaration champ d'application TestR122_10_AutreMode:
+  cas champ d'application DélivranceBilletsImpropresR122_10
+
+champ d'application TestR122_10_AutreMode:
+  # LEGIARTI000027398582, date de début de la version : le cas s'applique dès le premier jour.
+  définition cas.date_d_application égal à |2013-05-09|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; autre mode de remise.
+  définition cas.opérateur égal à ÉtablissementDeCréditR122_10
+  définition cas.remise_au_public égal à vrai
+  définition cas.mode_de_remise égal à AutreModeR122_10
+  définition cas.billet_impropre_à_la_circulation égal à Présent contenu vrai
+  assertion cas.issue_délivrance = DélivranceHorsChampR122_10
+
+#[test]
+déclaration champ d'application TestR122_10_AutreOpérateurÉtatInconnu:
+  cas champ d'application DélivranceBilletsImpropresR122_10
+
+champ d'application TestR122_10_AutreOpérateurÉtatInconnu:
+  # LEGIARTI000027398582, date de début de la version : le cas s'applique dès le premier jour.
+  définition cas.date_d_application égal à |2013-05-09|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; autre opérateur : l'état inconnu ne change rien.
+  définition cas.opérateur égal à AutreOpérateurR122_10
+  définition cas.remise_au_public égal à vrai
+  définition cas.mode_de_remise égal à AuGuichetR122_10
+  définition cas.billet_impropre_à_la_circulation égal à Absent
+  assertion cas.issue_délivrance = DélivranceHorsChampR122_10
+```

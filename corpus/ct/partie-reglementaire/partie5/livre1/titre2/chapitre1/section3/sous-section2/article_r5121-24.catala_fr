@@ -1,0 +1,205 @@
+#### Article R5121-24|LEGIARTI000018527184
+
+L'aide de l'Etat est attribuée sous les conditions suivantes : 1° Les actions de formation ont une durée minimale de cinq cents heures ; 2° Les actions concernent des salariés justifiant d'une ancienneté de deux ans dans l'entreprise.
+
+Interface `AideAdaptationSalariésR5121_24@v1`. Version applicable à compter du 2008-05-01, sans date de fin connue.
+
+L'appelant fournit la durée des actions en heures et l'ancienneté du salarié en mois ou en années révolus, jamais en jours. Les sorties disent si les deux conditions du texte sont remplies ; l'attribution et le montant de l'aide relèvent d'autres textes.
+
+```catala
+déclaration énumération ÉtatConditionR5121_24:
+  -- ConditionRemplie
+  -- ConditionNonRemplie
+  -- ConditionÀQualifier
+
+déclaration énumération AttributionAideR5121_24:
+  -- AideAttribuable
+  -- AideNonAttribuable
+  -- AttributionÀQualifier
+
+déclaration champ d'application AideAdaptationSalariésR5121_24:
+  entrée date_d_application contenu date
+  entrée durée_des_actions_de_formation_en_heures contenu optionnel de entier
+  entrée ancienneté_du_salarié_dans_l_entreprise contenu optionnel de durée
+  résultat condition_de_durée_minimale contenu ÉtatConditionR5121_24
+  résultat condition_d_ancienneté_minimale contenu ÉtatConditionR5121_24
+  résultat aide_attribuable contenu AttributionAideR5121_24
+
+champ d'application AideAdaptationSalariésR5121_24:
+  # LEGIARTI000018527184, version applicable du 2008-05-01 : la version ne vaut qu'à compter de cette date.
+  assertion date_d_application >= |2008-05-01|
+
+  # Article R. 5121-24, 1° : « une durée minimale de cinq cents heures ».
+  définition condition_de_durée_minimale égal à
+    selon durée_des_actions_de_formation_en_heures sous forme
+    # Article R. 5121-24, 1° : cinq cents heures, égalité comprise.
+    -- Présent contenu heures : (si heures >= 500 alors ConditionRemplie sinon ConditionNonRemplie)
+    -- Absent : ConditionÀQualifier
+
+  # Article R. 5121-24, 2° : « une ancienneté de deux ans dans l'entreprise ».
+  définition condition_d_ancienneté_minimale égal à
+    selon ancienneté_du_salarié_dans_l_entreprise sous forme
+    # Article R. 5121-24, 2° : deux ans, égalité comprise.
+    -- Présent contenu ancienneté : (si ancienneté >= 2 an alors ConditionRemplie sinon ConditionNonRemplie)
+    -- Absent : ConditionÀQualifier
+
+  # Article R. 5121-24 : « sous les conditions suivantes : 1° […] ; 2° […] », cumulatives.
+  définition aide_attribuable égal à
+    si condition_de_durée_minimale = ConditionNonRemplie ou condition_d_ancienneté_minimale = ConditionNonRemplie alors AideNonAttribuable
+    sinon si condition_de_durée_minimale = ConditionRemplie et condition_d_ancienneté_minimale = ConditionRemplie alors AideAttribuable
+    sinon AttributionÀQualifier
+
+#[test]
+déclaration champ d'application TestR5121_24_Base:
+  cas champ d'application AideAdaptationSalariésR5121_24
+
+champ d'application TestR5121_24_Base:
+  # LEGIARTI000018527184, date de début de la version : le cas s'applique dès le premier jour.
+  définition cas.date_d_application égal à |2008-05-01|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; 500 heures et deux ans, seuils atteints.
+  définition cas.durée_des_actions_de_formation_en_heures égal à Présent contenu 500
+  définition cas.ancienneté_du_salarié_dans_l_entreprise égal à Présent contenu 2 an
+  assertion cas.condition_de_durée_minimale = ConditionRemplie
+  assertion cas.condition_d_ancienneté_minimale = ConditionRemplie
+  assertion cas.aide_attribuable = AideAttribuable
+
+#[test]
+déclaration champ d'application TestR5121_24_Heures499:
+  cas champ d'application AideAdaptationSalariésR5121_24
+
+champ d'application TestR5121_24_Heures499:
+  # LEGIARTI000018527184, date de début de la version : le cas s'applique dès le premier jour.
+  définition cas.date_d_application égal à |2008-05-01|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; une heure sous le seuil.
+  définition cas.durée_des_actions_de_formation_en_heures égal à Présent contenu 499
+  définition cas.ancienneté_du_salarié_dans_l_entreprise égal à Présent contenu 2 an
+  assertion cas.condition_de_durée_minimale = ConditionNonRemplie
+  assertion cas.condition_d_ancienneté_minimale = ConditionRemplie
+  assertion cas.aide_attribuable = AideNonAttribuable
+
+#[test]
+déclaration champ d'application TestR5121_24_Heures501:
+  cas champ d'application AideAdaptationSalariésR5121_24
+
+champ d'application TestR5121_24_Heures501:
+  # LEGIARTI000018527184, date de début de la version : le cas s'applique dès le premier jour.
+  définition cas.date_d_application égal à |2008-05-01|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; une heure au-delà.
+  définition cas.durée_des_actions_de_formation_en_heures égal à Présent contenu 501
+  définition cas.ancienneté_du_salarié_dans_l_entreprise égal à Présent contenu 2 an
+  assertion cas.condition_de_durée_minimale = ConditionRemplie
+  assertion cas.condition_d_ancienneté_minimale = ConditionRemplie
+  assertion cas.aide_attribuable = AideAttribuable
+
+#[test]
+déclaration champ d'application TestR5121_24_HeuresInconnues:
+  cas champ d'application AideAdaptationSalariésR5121_24
+
+champ d'application TestR5121_24_HeuresInconnues:
+  # LEGIARTI000018527184, date de début de la version : le cas s'applique dès le premier jour.
+  définition cas.date_d_application égal à |2008-05-01|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; durée inconnue.
+  définition cas.durée_des_actions_de_formation_en_heures égal à Absent
+  définition cas.ancienneté_du_salarié_dans_l_entreprise égal à Présent contenu 2 an
+  assertion cas.condition_de_durée_minimale = ConditionÀQualifier
+  assertion cas.condition_d_ancienneté_minimale = ConditionRemplie
+  assertion cas.aide_attribuable = AttributionÀQualifier
+
+#[test]
+déclaration champ d'application TestR5121_24_Mois23:
+  cas champ d'application AideAdaptationSalariésR5121_24
+
+champ d'application TestR5121_24_Mois23:
+  # LEGIARTI000018527184, date de début de la version : le cas s'applique dès le premier jour.
+  définition cas.date_d_application égal à |2008-05-01|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; un mois sous deux ans.
+  définition cas.durée_des_actions_de_formation_en_heures égal à Présent contenu 500
+  définition cas.ancienneté_du_salarié_dans_l_entreprise égal à Présent contenu 23 mois
+  assertion cas.condition_de_durée_minimale = ConditionRemplie
+  assertion cas.condition_d_ancienneté_minimale = ConditionNonRemplie
+  assertion cas.aide_attribuable = AideNonAttribuable
+
+#[test]
+déclaration champ d'application TestR5121_24_Mois24:
+  cas champ d'application AideAdaptationSalariésR5121_24
+
+champ d'application TestR5121_24_Mois24:
+  # LEGIARTI000018527184, date de début de la version : le cas s'applique dès le premier jour.
+  définition cas.date_d_application égal à |2008-05-01|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; deux ans, en mois.
+  définition cas.durée_des_actions_de_formation_en_heures égal à Présent contenu 500
+  définition cas.ancienneté_du_salarié_dans_l_entreprise égal à Présent contenu 24 mois
+  assertion cas.condition_de_durée_minimale = ConditionRemplie
+  assertion cas.condition_d_ancienneté_minimale = ConditionRemplie
+  assertion cas.aide_attribuable = AideAttribuable
+
+#[test]
+déclaration champ d'application TestR5121_24_Mois25:
+  cas champ d'application AideAdaptationSalariésR5121_24
+
+champ d'application TestR5121_24_Mois25:
+  # LEGIARTI000018527184, date de début de la version : le cas s'applique dès le premier jour.
+  définition cas.date_d_application égal à |2008-05-01|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; un mois au-delà.
+  définition cas.durée_des_actions_de_formation_en_heures égal à Présent contenu 500
+  définition cas.ancienneté_du_salarié_dans_l_entreprise égal à Présent contenu 25 mois
+  assertion cas.condition_de_durée_minimale = ConditionRemplie
+  assertion cas.condition_d_ancienneté_minimale = ConditionRemplie
+  assertion cas.aide_attribuable = AideAttribuable
+
+#[test]
+déclaration champ d'application TestR5121_24_AncienneteInconnue:
+  cas champ d'application AideAdaptationSalariésR5121_24
+
+champ d'application TestR5121_24_AncienneteInconnue:
+  # LEGIARTI000018527184, date de début de la version : le cas s'applique dès le premier jour.
+  définition cas.date_d_application égal à |2008-05-01|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; ancienneté inconnue.
+  définition cas.durée_des_actions_de_formation_en_heures égal à Présent contenu 500
+  définition cas.ancienneté_du_salarié_dans_l_entreprise égal à Absent
+  assertion cas.condition_de_durée_minimale = ConditionRemplie
+  assertion cas.condition_d_ancienneté_minimale = ConditionÀQualifier
+  assertion cas.aide_attribuable = AttributionÀQualifier
+
+#[test]
+déclaration champ d'application TestR5121_24_RefusEtInconnue:
+  cas champ d'application AideAdaptationSalariésR5121_24
+
+champ d'application TestR5121_24_RefusEtInconnue:
+  # LEGIARTI000018527184, date de début de la version : le cas s'applique dès le premier jour.
+  définition cas.date_d_application égal à |2008-05-01|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; un refus établi l’emporte sur une inconnue.
+  définition cas.durée_des_actions_de_formation_en_heures égal à Présent contenu 499
+  définition cas.ancienneté_du_salarié_dans_l_entreprise égal à Absent
+  assertion cas.condition_de_durée_minimale = ConditionNonRemplie
+  assertion cas.condition_d_ancienneté_minimale = ConditionÀQualifier
+  assertion cas.aide_attribuable = AideNonAttribuable
+
+#[test]
+déclaration champ d'application TestR5121_24_RefusAncienneteEtInconnue:
+  cas champ d'application AideAdaptationSalariésR5121_24
+
+champ d'application TestR5121_24_RefusAncienneteEtInconnue:
+  # LEGIARTI000018527184, date de début de la version : le cas s'applique dès le premier jour.
+  définition cas.date_d_application égal à |2008-05-01|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; un refus établi l’emporte sur une inconnue.
+  définition cas.durée_des_actions_de_formation_en_heures égal à Absent
+  définition cas.ancienneté_du_salarié_dans_l_entreprise égal à Présent contenu 23 mois
+  assertion cas.condition_de_durée_minimale = ConditionÀQualifier
+  assertion cas.condition_d_ancienneté_minimale = ConditionNonRemplie
+  assertion cas.aide_attribuable = AideNonAttribuable
+
+#[test]
+déclaration champ d'application TestR5121_24_DeuxInconnues:
+  cas champ d'application AideAdaptationSalariésR5121_24
+
+champ d'application TestR5121_24_DeuxInconnues:
+  # LEGIARTI000018527184, date de début de la version : le cas s'applique dès le premier jour.
+  définition cas.date_d_application égal à |2008-05-01|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; deux données inconnues.
+  définition cas.durée_des_actions_de_formation_en_heures égal à Absent
+  définition cas.ancienneté_du_salarié_dans_l_entreprise égal à Absent
+  assertion cas.condition_de_durée_minimale = ConditionÀQualifier
+  assertion cas.condition_d_ancienneté_minimale = ConditionÀQualifier
+  assertion cas.aide_attribuable = AttributionÀQualifier
+```

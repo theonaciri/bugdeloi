@@ -1,0 +1,147 @@
+#### Article R474-18|LEGIARTI000020130812
+
+Le silence gardé pendant plus de quatre mois à compter de la date d'accusé de réception du dossier complet par le préfet sur la demande d'agrément vaut décision de rejet de celle-ci.
+
+Interface `AgrementR474_18@v1`. Version applicable à compter du 2009-01-01, sans date de fin connue.
+
+La date limite est la date de l'accusé de réception du dossier complet augmentée de quatre mois ; quand le quantième n'existe pas dans le mois visé, la fiche retient le dernier jour de ce mois. Le texte ne fixe pas ce cas. Le silence doit avoir duré plus de quatre mois : le jour limite ne constate pas encore de rejet.
+
+```catala
+déclaration énumération AgrementR474_18RéponseDuPréfet:
+  -- AucuneRéponse
+  -- RéponseLe contenu date
+  -- RéponseInconnue
+
+déclaration énumération AgrementR474_18Issue:
+  -- RejetTaciteConstaté
+  -- RejetTaciteNonConstaté
+  -- ÀQualifier
+
+déclaration champ d'application AgrementR474_18:
+  entrée date_d_application contenu date
+  entrée date_accusé_réception_dossier_complet contenu date
+  entrée réponse_du_préfet contenu AgrementR474_18RéponseDuPréfet
+  résultat date_limite_de_réponse contenu date
+  résultat rejet_tacite_constaté contenu AgrementR474_18Issue
+
+champ d'application AgrementR474_18:
+  # LEGIARTI000020130812, version applicable du 2009-01-01 : la version ne vaut qu'à compter de cette date.
+  assertion date_d_application >= |2009-01-01|
+
+  date arrondi inférieur
+
+  # Code de l'action sociale et des familles, article R474-18, alinéa 1 : « plus de quatre mois ».
+  définition date_limite_de_réponse égal à date_accusé_réception_dossier_complet + 4 mois
+
+  définition rejet_tacite_constaté égal à
+    si date_d_application <= date_limite_de_réponse alors RejetTaciteNonConstaté
+    sinon selon réponse_du_préfet sous forme
+    -- AucuneRéponse : RejetTaciteConstaté
+    -- RéponseInconnue : ÀQualifier
+    -- RéponseLe contenu d :
+      (si d <= date_limite_de_réponse alors RejetTaciteNonConstaté sinon RejetTaciteConstaté)
+
+#[test]
+déclaration champ d'application TestR474_18Base:
+  cas champ d'application AgrementR474_18
+
+champ d'application TestR474_18Base:
+  # Cas d'essai synthétique : date d'évaluation postérieure au début de la version.
+  définition cas.date_d_application égal à |2026-06-01|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; aucune réponse, évaluation après la date limite.
+  définition cas.date_accusé_réception_dossier_complet égal à |2026-01-10|
+  définition cas.réponse_du_préfet égal à AucuneRéponse
+  assertion cas.date_limite_de_réponse = |2026-05-10|
+  assertion cas.rejet_tacite_constaté = RejetTaciteConstaté
+
+#[test]
+déclaration champ d'application TestR474_18JourLimite:
+  cas champ d'application AgrementR474_18
+
+champ d'application TestR474_18JourLimite:
+  # Cas d'essai synthétique : date d'évaluation postérieure au début de la version.
+  définition cas.date_d_application égal à |2026-06-01|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; évaluation le jour de la date limite.
+  définition cas.date_accusé_réception_dossier_complet égal à |2026-02-01|
+  définition cas.réponse_du_préfet égal à AucuneRéponse
+  assertion cas.date_limite_de_réponse = |2026-06-01|
+  assertion cas.rejet_tacite_constaté = RejetTaciteNonConstaté
+
+#[test]
+déclaration champ d'application TestR474_18LendemainDeLaLimite:
+  cas champ d'application AgrementR474_18
+
+champ d'application TestR474_18LendemainDeLaLimite:
+  # Cas d'essai synthétique : date d'évaluation postérieure au début de la version.
+  définition cas.date_d_application égal à |2026-06-01|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; évaluation le lendemain de la date limite.
+  définition cas.date_accusé_réception_dossier_complet égal à |2026-01-31|
+  définition cas.réponse_du_préfet égal à AucuneRéponse
+  assertion cas.date_limite_de_réponse = |2026-05-31|
+  assertion cas.rejet_tacite_constaté = RejetTaciteConstaté
+
+#[test]
+déclaration champ d'application TestR474_18RéponseLeJourLimite:
+  cas champ d'application AgrementR474_18
+
+champ d'application TestR474_18RéponseLeJourLimite:
+  # Cas d'essai synthétique : date d'évaluation postérieure au début de la version.
+  définition cas.date_d_application égal à |2026-06-01|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; réponse le jour de la date limite.
+  définition cas.date_accusé_réception_dossier_complet égal à |2026-01-10|
+  définition cas.réponse_du_préfet égal à RéponseLe contenu |2026-05-10|
+  assertion cas.date_limite_de_réponse = |2026-05-10|
+  assertion cas.rejet_tacite_constaté = RejetTaciteNonConstaté
+
+#[test]
+déclaration champ d'application TestR474_18RéponseTardive:
+  cas champ d'application AgrementR474_18
+
+champ d'application TestR474_18RéponseTardive:
+  # Cas d'essai synthétique : date d'évaluation postérieure au début de la version.
+  définition cas.date_d_application égal à |2026-06-01|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; réponse le lendemain de la date limite.
+  définition cas.date_accusé_réception_dossier_complet égal à |2026-01-10|
+  définition cas.réponse_du_préfet égal à RéponseLe contenu |2026-05-11|
+  assertion cas.date_limite_de_réponse = |2026-05-10|
+  assertion cas.rejet_tacite_constaté = RejetTaciteConstaté
+
+#[test]
+déclaration champ d'application TestR474_18FinDeMois:
+  cas champ d'application AgrementR474_18
+
+champ d'application TestR474_18FinDeMois:
+  # Cas d'essai synthétique : date d'évaluation postérieure au début de la version.
+  définition cas.date_d_application égal à |2026-06-01|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; le quantième n existe pas quatre mois plus tard.
+  définition cas.date_accusé_réception_dossier_complet égal à |2025-10-31|
+  définition cas.réponse_du_préfet égal à AucuneRéponse
+  assertion cas.date_limite_de_réponse = |2026-02-28|
+  assertion cas.rejet_tacite_constaté = RejetTaciteConstaté
+
+#[test]
+déclaration champ d'application TestR474_18RéponseInconnue:
+  cas champ d'application AgrementR474_18
+
+champ d'application TestR474_18RéponseInconnue:
+  # Cas d'essai synthétique : date d'évaluation postérieure au début de la version.
+  définition cas.date_d_application égal à |2026-06-01|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; réponse inconnue après la date limite.
+  définition cas.date_accusé_réception_dossier_complet égal à |2026-01-10|
+  définition cas.réponse_du_préfet égal à RéponseInconnue
+  assertion cas.date_limite_de_réponse = |2026-05-10|
+  assertion cas.rejet_tacite_constaté = ÀQualifier
+
+#[test]
+déclaration champ d'application TestR474_18InconnueAvantLaLimite:
+  cas champ d'application AgrementR474_18
+
+champ d'application TestR474_18InconnueAvantLaLimite:
+  # Cas d'essai synthétique : date d'évaluation postérieure au début de la version.
+  définition cas.date_d_application égal à |2026-06-01|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; réponse inconnue avant la date limite.
+  définition cas.date_accusé_réception_dossier_complet égal à |2026-03-10|
+  définition cas.réponse_du_préfet égal à RéponseInconnue
+  assertion cas.date_limite_de_réponse = |2026-07-10|
+  assertion cas.rejet_tacite_constaté = RejetTaciteNonConstaté
+```

@@ -1,0 +1,215 @@
+#### Article R4534-20|LEGIARTI000018529288
+
+Le registre d'observations est tenu à la disposition de l'inspection du travail, du médecin du travail, des agents de l'Organisme professionnel de prévention du bâtiment et des travaux publics, du service de prévention des organismes de sécurité sociale, ainsi que des membres du collège interentreprises de sécurité, de santé et des conditions de travail. Il est conservé sur le chantier ou, en cas d'impossibilité, au siège de l'établissement.
+
+Interface `RegistreDObservationsR4534_20@v1`. Version applicable à compter du 2008-05-01, sans date de fin connue.
+
+L'unité est le registre d'observations d'un chantier. `Absent` et `Inconnu` signifient « non établi », jamais « non ». L'impossibilité ne compte que pour une conservation au siège.
+
+```catala
+déclaration énumération LieuDeConservationR4534_20:
+  -- LieuDeConservationR4534_20SurLeChantier
+  -- LieuDeConservationR4534_20AuSiègeDeLÉtablissement
+  -- LieuDeConservationR4534_20Ailleurs
+  -- LieuDeConservationR4534_20Inconnu
+
+déclaration énumération IssueR4534_20:
+  -- IssueR4534_20Conforme
+  -- IssueR4534_20NonConforme
+  -- IssueR4534_20ÀQualifier
+
+déclaration champ d'application RegistreDObservationsR4534_20:
+  entrée date_d_application contenu date
+  entrée registre_à_la_disposition_des_personnes_habilitées contenu optionnel de booléen
+  entrée lieu_de_conservation contenu LieuDeConservationR4534_20
+  entrée conservation_au_siège_justifiée_par_une_impossibilité contenu optionnel de booléen
+  résultat conformité contenu IssueR4534_20
+
+champ d'application RegistreDObservationsR4534_20:
+  # LEGIARTI000018529288, version applicable du 2008-05-01 : la version ne vaut qu'à compter de cette date.
+  assertion date_d_application >= |2008-05-01|
+
+  # Article R. 4534-20 : mise à disposition manquante, autre lieu, ou siège sans impossibilité.
+  définition conformité sous condition
+    registre_à_la_disposition_des_personnes_habilitées = Présent contenu faux
+    ou lieu_de_conservation = LieuDeConservationR4534_20Ailleurs
+    ou (lieu_de_conservation = LieuDeConservationR4534_20AuSiègeDeLÉtablissement
+        et conservation_au_siège_justifiée_par_une_impossibilité = Présent contenu faux)
+  conséquence égal à IssueR4534_20NonConforme
+
+  # Article R. 4534-20 : « conservé sur le chantier ou, en cas d'impossibilité, au siège de l'établissement ».
+  définition conformité sous condition
+    registre_à_la_disposition_des_personnes_habilitées = Présent contenu vrai
+    et (lieu_de_conservation = LieuDeConservationR4534_20SurLeChantier
+        ou (lieu_de_conservation = LieuDeConservationR4534_20AuSiègeDeLÉtablissement
+            et conservation_au_siège_justifiée_par_une_impossibilité = Présent contenu vrai))
+  conséquence égal à IssueR4534_20Conforme
+
+  # Article R. 4534-20 : aucun manquement établi, un fait décisif manque.
+  définition conformité sous condition
+    registre_à_la_disposition_des_personnes_habilitées != Présent contenu faux
+    et lieu_de_conservation != LieuDeConservationR4534_20Ailleurs
+    et (non (lieu_de_conservation = LieuDeConservationR4534_20AuSiègeDeLÉtablissement
+             et conservation_au_siège_justifiée_par_une_impossibilité = Présent contenu faux))
+    et (registre_à_la_disposition_des_personnes_habilitées = Absent
+        ou lieu_de_conservation = LieuDeConservationR4534_20Inconnu
+        ou (lieu_de_conservation = LieuDeConservationR4534_20AuSiègeDeLÉtablissement
+            et conservation_au_siège_justifiée_par_une_impossibilité = Absent))
+  conséquence égal à IssueR4534_20ÀQualifier
+
+#[test]
+déclaration champ d'application TestR4534_20_Base:
+  cas champ d'application RegistreDObservationsR4534_20
+
+champ d'application TestR4534_20_Base:
+  # LEGIARTI000018529288, date de début de la version : le cas s'applique dès le premier jour.
+  définition cas.date_d_application égal à |2008-05-01|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; situation de référence.
+  définition cas.registre_à_la_disposition_des_personnes_habilitées égal à Présent contenu vrai
+  définition cas.lieu_de_conservation égal à LieuDeConservationR4534_20SurLeChantier
+  définition cas.conservation_au_siège_justifiée_par_une_impossibilité égal à Absent
+  assertion cas.conformité = IssueR4534_20Conforme
+
+#[test]
+déclaration champ d'application TestR4534_20_DispositionFaux:
+  cas champ d'application RegistreDObservationsR4534_20
+
+champ d'application TestR4534_20_DispositionFaux:
+  # LEGIARTI000018529288, date de début de la version : le cas s'applique dès le premier jour.
+  définition cas.date_d_application égal à |2008-05-01|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; registre à la disposition des personnes habilitées : non ; les autres entrées sont celles de la référence.
+  définition cas.registre_à_la_disposition_des_personnes_habilitées égal à Présent contenu faux
+  définition cas.lieu_de_conservation égal à LieuDeConservationR4534_20SurLeChantier
+  définition cas.conservation_au_siège_justifiée_par_une_impossibilité égal à Absent
+  assertion cas.conformité = IssueR4534_20NonConforme
+
+#[test]
+déclaration champ d'application TestR4534_20_DispositionNonReçu:
+  cas champ d'application RegistreDObservationsR4534_20
+
+champ d'application TestR4534_20_DispositionNonReçu:
+  # LEGIARTI000018529288, date de début de la version : le cas s'applique dès le premier jour.
+  définition cas.date_d_application égal à |2008-05-01|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; registre à la disposition des personnes habilitées : non reçu ; les autres entrées sont celles de la référence.
+  définition cas.registre_à_la_disposition_des_personnes_habilitées égal à Absent
+  définition cas.lieu_de_conservation égal à LieuDeConservationR4534_20SurLeChantier
+  définition cas.conservation_au_siège_justifiée_par_une_impossibilité égal à Absent
+  assertion cas.conformité = IssueR4534_20ÀQualifier
+
+#[test]
+déclaration champ d'application TestR4534_20_LieuLieuDeConservationAuSiègeDeLÉtablissement:
+  cas champ d'application RegistreDObservationsR4534_20
+
+champ d'application TestR4534_20_LieuLieuDeConservationAuSiègeDeLÉtablissement:
+  # LEGIARTI000018529288, date de début de la version : le cas s'applique dès le premier jour.
+  définition cas.date_d_application égal à |2008-05-01|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; lieu de conservation : LieuDeConservationR4534_20AuSiègeDeLÉtablissement ; les autres entrées sont celles de la référence.
+  définition cas.registre_à_la_disposition_des_personnes_habilitées égal à Présent contenu vrai
+  définition cas.lieu_de_conservation égal à LieuDeConservationR4534_20AuSiègeDeLÉtablissement
+  définition cas.conservation_au_siège_justifiée_par_une_impossibilité égal à Absent
+  assertion cas.conformité = IssueR4534_20ÀQualifier
+
+#[test]
+déclaration champ d'application TestR4534_20_LieuLieuDeConservationAilleurs:
+  cas champ d'application RegistreDObservationsR4534_20
+
+champ d'application TestR4534_20_LieuLieuDeConservationAilleurs:
+  # LEGIARTI000018529288, date de début de la version : le cas s'applique dès le premier jour.
+  définition cas.date_d_application égal à |2008-05-01|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; lieu de conservation : LieuDeConservationR4534_20Ailleurs ; les autres entrées sont celles de la référence.
+  définition cas.registre_à_la_disposition_des_personnes_habilitées égal à Présent contenu vrai
+  définition cas.lieu_de_conservation égal à LieuDeConservationR4534_20Ailleurs
+  définition cas.conservation_au_siège_justifiée_par_une_impossibilité égal à Absent
+  assertion cas.conformité = IssueR4534_20NonConforme
+
+#[test]
+déclaration champ d'application TestR4534_20_LieuLieuDeConservationInconnu:
+  cas champ d'application RegistreDObservationsR4534_20
+
+champ d'application TestR4534_20_LieuLieuDeConservationInconnu:
+  # LEGIARTI000018529288, date de début de la version : le cas s'applique dès le premier jour.
+  définition cas.date_d_application égal à |2008-05-01|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; lieu de conservation : LieuDeConservationR4534_20Inconnu ; les autres entrées sont celles de la référence.
+  définition cas.registre_à_la_disposition_des_personnes_habilitées égal à Présent contenu vrai
+  définition cas.lieu_de_conservation égal à LieuDeConservationR4534_20Inconnu
+  définition cas.conservation_au_siège_justifiée_par_une_impossibilité égal à Absent
+  assertion cas.conformité = IssueR4534_20ÀQualifier
+
+#[test]
+déclaration champ d'application TestR4534_20_ImpossibilitéVrai:
+  cas champ d'application RegistreDObservationsR4534_20
+
+champ d'application TestR4534_20_ImpossibilitéVrai:
+  # LEGIARTI000018529288, date de début de la version : le cas s'applique dès le premier jour.
+  définition cas.date_d_application égal à |2008-05-01|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; impossibilité de conserver sur le chantier : oui ; les autres entrées sont celles de la référence.
+  définition cas.registre_à_la_disposition_des_personnes_habilitées égal à Présent contenu vrai
+  définition cas.lieu_de_conservation égal à LieuDeConservationR4534_20SurLeChantier
+  définition cas.conservation_au_siège_justifiée_par_une_impossibilité égal à Présent contenu vrai
+  assertion cas.conformité = IssueR4534_20Conforme
+
+#[test]
+déclaration champ d'application TestR4534_20_ImpossibilitéFaux:
+  cas champ d'application RegistreDObservationsR4534_20
+
+champ d'application TestR4534_20_ImpossibilitéFaux:
+  # LEGIARTI000018529288, date de début de la version : le cas s'applique dès le premier jour.
+  définition cas.date_d_application égal à |2008-05-01|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; impossibilité de conserver sur le chantier : non ; les autres entrées sont celles de la référence.
+  définition cas.registre_à_la_disposition_des_personnes_habilitées égal à Présent contenu vrai
+  définition cas.lieu_de_conservation égal à LieuDeConservationR4534_20SurLeChantier
+  définition cas.conservation_au_siège_justifiée_par_une_impossibilité égal à Présent contenu faux
+  assertion cas.conformité = IssueR4534_20Conforme
+
+#[test]
+déclaration champ d'application TestR4534_20_SiègeJustifié:
+  cas champ d'application RegistreDObservationsR4534_20
+
+champ d'application TestR4534_20_SiègeJustifié:
+  # LEGIARTI000018529288, date de début de la version : le cas s'applique dès le premier jour.
+  définition cas.date_d_application égal à |2008-05-01|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; lieu de conservation : LieuDeConservationR4534_20AuSiègeDeLÉtablissement ; impossibilité de conserver sur le chantier : oui.
+  définition cas.registre_à_la_disposition_des_personnes_habilitées égal à Présent contenu vrai
+  définition cas.lieu_de_conservation égal à LieuDeConservationR4534_20AuSiègeDeLÉtablissement
+  définition cas.conservation_au_siège_justifiée_par_une_impossibilité égal à Présent contenu vrai
+  assertion cas.conformité = IssueR4534_20Conforme
+
+#[test]
+déclaration champ d'application TestR4534_20_SiègeInjustifié:
+  cas champ d'application RegistreDObservationsR4534_20
+
+champ d'application TestR4534_20_SiègeInjustifié:
+  # LEGIARTI000018529288, date de début de la version : le cas s'applique dès le premier jour.
+  définition cas.date_d_application égal à |2008-05-01|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; lieu de conservation : LieuDeConservationR4534_20AuSiègeDeLÉtablissement ; impossibilité de conserver sur le chantier : non.
+  définition cas.registre_à_la_disposition_des_personnes_habilitées égal à Présent contenu vrai
+  définition cas.lieu_de_conservation égal à LieuDeConservationR4534_20AuSiègeDeLÉtablissement
+  définition cas.conservation_au_siège_justifiée_par_une_impossibilité égal à Présent contenu faux
+  assertion cas.conformité = IssueR4534_20NonConforme
+
+#[test]
+déclaration champ d'application TestR4534_20_AilleursMalgréInconnue:
+  cas champ d'application RegistreDObservationsR4534_20
+
+champ d'application TestR4534_20_AilleursMalgréInconnue:
+  # LEGIARTI000018529288, date de début de la version : le cas s'applique dès le premier jour.
+  définition cas.date_d_application égal à |2008-05-01|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; registre à la disposition des personnes habilitées : non reçu ; lieu de conservation : LieuDeConservationR4534_20Ailleurs.
+  définition cas.registre_à_la_disposition_des_personnes_habilitées égal à Absent
+  définition cas.lieu_de_conservation égal à LieuDeConservationR4534_20Ailleurs
+  définition cas.conservation_au_siège_justifiée_par_une_impossibilité égal à Absent
+  assertion cas.conformité = IssueR4534_20NonConforme
+
+#[test]
+déclaration champ d'application TestR4534_20_RefusMalgréLieuInconnu:
+  cas champ d'application RegistreDObservationsR4534_20
+
+champ d'application TestR4534_20_RefusMalgréLieuInconnu:
+  # LEGIARTI000018529288, date de début de la version : le cas s'applique dès le premier jour.
+  définition cas.date_d_application égal à |2008-05-01|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; registre à la disposition des personnes habilitées : non ; lieu de conservation : LieuDeConservationR4534_20Inconnu.
+  définition cas.registre_à_la_disposition_des_personnes_habilitées égal à Présent contenu faux
+  définition cas.lieu_de_conservation égal à LieuDeConservationR4534_20Inconnu
+  définition cas.conservation_au_siège_justifiée_par_une_impossibilité égal à Absent
+  assertion cas.conformité = IssueR4534_20NonConforme
+```

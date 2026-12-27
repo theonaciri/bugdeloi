@@ -1,0 +1,277 @@
+#### Article R3332-14|LEGIARTI000018533126
+
+L'entreprise tient le registre des comptes administratifs ouverts au nom de chaque adhérent. Ce registre comporte, par adhérent, les sommes affectées au plan d'épargne ainsi que la ventilation des investissements réalisés et les délais d'indisponibilité restant à courir.
+
+Interface `TravailR3332_14@v1`. Version applicable à compter du 2008-05-01, sans date de fin connue.
+
+L'unité est la partie du registre relative à un adhérent. L'appelant constate la tenue du registre et la présence des trois éléments ; `Absent` signifie « constat non reçu ». Ni les montants, ni la ventilation, ni les délais ne sont calculés ou contrôlés ici.
+
+```catala
+déclaration énumération ConformitéR3332_14:
+  -- R3332_14Conforme
+  -- R3332_14Manquante
+  -- R3332_14DonnéeInconnue
+
+déclaration énumération ÉtatRegistreR3332_14:
+  -- R3332_14RegistreRégulier
+  -- R3332_14RegistreIrrégulier
+  -- R3332_14RegistreDonnéeInconnue
+
+déclaration champ d'application TravailR3332_14:
+  entrée date_d_application contenu date
+  entrée entreprise_tient_le_registre_des_comptes_administratifs contenu optionnel de booléen
+  entrée registre_comporte_les_sommes_affectées_au_plan_d_épargne contenu optionnel de booléen
+  entrée registre_comporte_la_ventilation_des_investissements_réalisés contenu optionnel de booléen
+  entrée registre_comporte_les_délais_d_indisponibilité_restant_à_courir contenu optionnel de booléen
+  résultat conformité_de_la_tenue_du_registre contenu ConformitéR3332_14
+  résultat conformité_des_sommes_affectées contenu ConformitéR3332_14
+  résultat conformité_de_la_ventilation_des_investissements contenu ConformitéR3332_14
+  résultat conformité_des_délais_d_indisponibilité_restant_à_courir contenu ConformitéR3332_14
+  résultat registre_global_régulier contenu ÉtatRegistreR3332_14
+  interne constats contenu liste de ConformitéR3332_14
+
+champ d'application TravailR3332_14:
+  # LEGIARTI000018533126, version applicable du 2008-05-01 : la version ne vaut qu'à compter de cette date.
+  assertion date_d_application >= |2008-05-01|
+
+  # Article R. 3332-14, première phrase : « L'entreprise tient le registre ».
+  définition conformité_de_la_tenue_du_registre égal à
+    selon entreprise_tient_le_registre_des_comptes_administratifs sous forme
+    -- Absent : R3332_14DonnéeInconnue
+    -- Présent contenu établi : (si établi alors R3332_14Conforme sinon R3332_14Manquante)
+
+  # Article R. 3332-14, seconde phrase : « les sommes affectées au plan d'épargne ».
+  définition conformité_des_sommes_affectées égal à
+    selon registre_comporte_les_sommes_affectées_au_plan_d_épargne sous forme
+    -- Absent : R3332_14DonnéeInconnue
+    -- Présent contenu établi : (si établi alors R3332_14Conforme sinon R3332_14Manquante)
+
+  # Article R. 3332-14, seconde phrase : « la ventilation des investissements réalisés ».
+  définition conformité_de_la_ventilation_des_investissements égal à
+    selon registre_comporte_la_ventilation_des_investissements_réalisés sous forme
+    -- Absent : R3332_14DonnéeInconnue
+    -- Présent contenu établi : (si établi alors R3332_14Conforme sinon R3332_14Manquante)
+
+  # Article R. 3332-14, seconde phrase : « les délais d'indisponibilité restant à courir ».
+  définition conformité_des_délais_d_indisponibilité_restant_à_courir égal à
+    selon registre_comporte_les_délais_d_indisponibilité_restant_à_courir sous forme
+    -- Absent : R3332_14DonnéeInconnue
+    -- Présent contenu établi : (si établi alors R3332_14Conforme sinon R3332_14Manquante)
+
+  définition constats égal à
+    [conformité_de_la_tenue_du_registre; conformité_des_sommes_affectées;
+     conformité_de_la_ventilation_des_investissements; conformité_des_délais_d_indisponibilité_restant_à_courir]
+
+  # Article R. 3332-14 : la tenue du registre et ses trois éléments se cumulent ; un seul manquant suffit.
+  définition registre_global_régulier sous condition
+    existe constat parmi constats tel que constat = R3332_14Manquante
+  conséquence égal à R3332_14RegistreIrrégulier
+
+  définition registre_global_régulier sous condition
+    pour tout constat parmi constats on a constat = R3332_14Conforme
+  conséquence égal à R3332_14RegistreRégulier
+
+  # Article R. 3332-14 : rien ne manque, un constat au moins n'est pas reçu.
+  définition registre_global_régulier sous condition
+    (non (existe constat parmi constats tel que constat = R3332_14Manquante))
+    et (existe constat parmi constats tel que constat = R3332_14DonnéeInconnue)
+  conséquence égal à R3332_14RegistreDonnéeInconnue
+
+#[test]
+déclaration champ d'application TestR3332_14_Base:
+  cas champ d'application TravailR3332_14
+
+champ d'application TestR3332_14_Base:
+  # LEGIARTI000018533126, date de début de la version : le cas s'applique dès le premier jour.
+  définition cas.date_d_application égal à |2008-05-01|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; situation de référence.
+  définition cas.entreprise_tient_le_registre_des_comptes_administratifs égal à Présent contenu vrai
+  définition cas.registre_comporte_les_sommes_affectées_au_plan_d_épargne égal à Présent contenu vrai
+  définition cas.registre_comporte_la_ventilation_des_investissements_réalisés égal à Présent contenu vrai
+  définition cas.registre_comporte_les_délais_d_indisponibilité_restant_à_courir égal à Présent contenu vrai
+  assertion cas.conformité_de_la_tenue_du_registre = R3332_14Conforme
+  assertion cas.conformité_des_sommes_affectées = R3332_14Conforme
+  assertion cas.conformité_de_la_ventilation_des_investissements = R3332_14Conforme
+  assertion cas.conformité_des_délais_d_indisponibilité_restant_à_courir = R3332_14Conforme
+  assertion cas.registre_global_régulier = R3332_14RegistreRégulier
+
+#[test]
+déclaration champ d'application TestR3332_14_TenueFaux:
+  cas champ d'application TravailR3332_14
+
+champ d'application TestR3332_14_TenueFaux:
+  # LEGIARTI000018533126, date de début de la version : le cas s'applique dès le premier jour.
+  définition cas.date_d_application égal à |2008-05-01|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; registre tenu : non ; les autres entrées sont celles de la référence.
+  définition cas.entreprise_tient_le_registre_des_comptes_administratifs égal à Présent contenu faux
+  définition cas.registre_comporte_les_sommes_affectées_au_plan_d_épargne égal à Présent contenu vrai
+  définition cas.registre_comporte_la_ventilation_des_investissements_réalisés égal à Présent contenu vrai
+  définition cas.registre_comporte_les_délais_d_indisponibilité_restant_à_courir égal à Présent contenu vrai
+  assertion cas.conformité_de_la_tenue_du_registre = R3332_14Manquante
+  assertion cas.conformité_des_sommes_affectées = R3332_14Conforme
+  assertion cas.conformité_de_la_ventilation_des_investissements = R3332_14Conforme
+  assertion cas.conformité_des_délais_d_indisponibilité_restant_à_courir = R3332_14Conforme
+  assertion cas.registre_global_régulier = R3332_14RegistreIrrégulier
+
+#[test]
+déclaration champ d'application TestR3332_14_TenueNonReçu:
+  cas champ d'application TravailR3332_14
+
+champ d'application TestR3332_14_TenueNonReçu:
+  # LEGIARTI000018533126, date de début de la version : le cas s'applique dès le premier jour.
+  définition cas.date_d_application égal à |2008-05-01|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; registre tenu : non reçu ; les autres entrées sont celles de la référence.
+  définition cas.entreprise_tient_le_registre_des_comptes_administratifs égal à Absent
+  définition cas.registre_comporte_les_sommes_affectées_au_plan_d_épargne égal à Présent contenu vrai
+  définition cas.registre_comporte_la_ventilation_des_investissements_réalisés égal à Présent contenu vrai
+  définition cas.registre_comporte_les_délais_d_indisponibilité_restant_à_courir égal à Présent contenu vrai
+  assertion cas.conformité_de_la_tenue_du_registre = R3332_14DonnéeInconnue
+  assertion cas.conformité_des_sommes_affectées = R3332_14Conforme
+  assertion cas.conformité_de_la_ventilation_des_investissements = R3332_14Conforme
+  assertion cas.conformité_des_délais_d_indisponibilité_restant_à_courir = R3332_14Conforme
+  assertion cas.registre_global_régulier = R3332_14RegistreDonnéeInconnue
+
+#[test]
+déclaration champ d'application TestR3332_14_SommesFaux:
+  cas champ d'application TravailR3332_14
+
+champ d'application TestR3332_14_SommesFaux:
+  # LEGIARTI000018533126, date de début de la version : le cas s'applique dès le premier jour.
+  définition cas.date_d_application égal à |2008-05-01|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; sommes affectées au plan : non ; les autres entrées sont celles de la référence.
+  définition cas.entreprise_tient_le_registre_des_comptes_administratifs égal à Présent contenu vrai
+  définition cas.registre_comporte_les_sommes_affectées_au_plan_d_épargne égal à Présent contenu faux
+  définition cas.registre_comporte_la_ventilation_des_investissements_réalisés égal à Présent contenu vrai
+  définition cas.registre_comporte_les_délais_d_indisponibilité_restant_à_courir égal à Présent contenu vrai
+  assertion cas.conformité_de_la_tenue_du_registre = R3332_14Conforme
+  assertion cas.conformité_des_sommes_affectées = R3332_14Manquante
+  assertion cas.conformité_de_la_ventilation_des_investissements = R3332_14Conforme
+  assertion cas.conformité_des_délais_d_indisponibilité_restant_à_courir = R3332_14Conforme
+  assertion cas.registre_global_régulier = R3332_14RegistreIrrégulier
+
+#[test]
+déclaration champ d'application TestR3332_14_SommesNonReçu:
+  cas champ d'application TravailR3332_14
+
+champ d'application TestR3332_14_SommesNonReçu:
+  # LEGIARTI000018533126, date de début de la version : le cas s'applique dès le premier jour.
+  définition cas.date_d_application égal à |2008-05-01|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; sommes affectées au plan : non reçu ; les autres entrées sont celles de la référence.
+  définition cas.entreprise_tient_le_registre_des_comptes_administratifs égal à Présent contenu vrai
+  définition cas.registre_comporte_les_sommes_affectées_au_plan_d_épargne égal à Absent
+  définition cas.registre_comporte_la_ventilation_des_investissements_réalisés égal à Présent contenu vrai
+  définition cas.registre_comporte_les_délais_d_indisponibilité_restant_à_courir égal à Présent contenu vrai
+  assertion cas.conformité_de_la_tenue_du_registre = R3332_14Conforme
+  assertion cas.conformité_des_sommes_affectées = R3332_14DonnéeInconnue
+  assertion cas.conformité_de_la_ventilation_des_investissements = R3332_14Conforme
+  assertion cas.conformité_des_délais_d_indisponibilité_restant_à_courir = R3332_14Conforme
+  assertion cas.registre_global_régulier = R3332_14RegistreDonnéeInconnue
+
+#[test]
+déclaration champ d'application TestR3332_14_VentilationFaux:
+  cas champ d'application TravailR3332_14
+
+champ d'application TestR3332_14_VentilationFaux:
+  # LEGIARTI000018533126, date de début de la version : le cas s'applique dès le premier jour.
+  définition cas.date_d_application égal à |2008-05-01|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; ventilation des investissements : non ; les autres entrées sont celles de la référence.
+  définition cas.entreprise_tient_le_registre_des_comptes_administratifs égal à Présent contenu vrai
+  définition cas.registre_comporte_les_sommes_affectées_au_plan_d_épargne égal à Présent contenu vrai
+  définition cas.registre_comporte_la_ventilation_des_investissements_réalisés égal à Présent contenu faux
+  définition cas.registre_comporte_les_délais_d_indisponibilité_restant_à_courir égal à Présent contenu vrai
+  assertion cas.conformité_de_la_tenue_du_registre = R3332_14Conforme
+  assertion cas.conformité_des_sommes_affectées = R3332_14Conforme
+  assertion cas.conformité_de_la_ventilation_des_investissements = R3332_14Manquante
+  assertion cas.conformité_des_délais_d_indisponibilité_restant_à_courir = R3332_14Conforme
+  assertion cas.registre_global_régulier = R3332_14RegistreIrrégulier
+
+#[test]
+déclaration champ d'application TestR3332_14_VentilationNonReçu:
+  cas champ d'application TravailR3332_14
+
+champ d'application TestR3332_14_VentilationNonReçu:
+  # LEGIARTI000018533126, date de début de la version : le cas s'applique dès le premier jour.
+  définition cas.date_d_application égal à |2008-05-01|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; ventilation des investissements : non reçu ; les autres entrées sont celles de la référence.
+  définition cas.entreprise_tient_le_registre_des_comptes_administratifs égal à Présent contenu vrai
+  définition cas.registre_comporte_les_sommes_affectées_au_plan_d_épargne égal à Présent contenu vrai
+  définition cas.registre_comporte_la_ventilation_des_investissements_réalisés égal à Absent
+  définition cas.registre_comporte_les_délais_d_indisponibilité_restant_à_courir égal à Présent contenu vrai
+  assertion cas.conformité_de_la_tenue_du_registre = R3332_14Conforme
+  assertion cas.conformité_des_sommes_affectées = R3332_14Conforme
+  assertion cas.conformité_de_la_ventilation_des_investissements = R3332_14DonnéeInconnue
+  assertion cas.conformité_des_délais_d_indisponibilité_restant_à_courir = R3332_14Conforme
+  assertion cas.registre_global_régulier = R3332_14RegistreDonnéeInconnue
+
+#[test]
+déclaration champ d'application TestR3332_14_DélaisFaux:
+  cas champ d'application TravailR3332_14
+
+champ d'application TestR3332_14_DélaisFaux:
+  # LEGIARTI000018533126, date de début de la version : le cas s'applique dès le premier jour.
+  définition cas.date_d_application égal à |2008-05-01|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; délais d'indisponibilité : non ; les autres entrées sont celles de la référence.
+  définition cas.entreprise_tient_le_registre_des_comptes_administratifs égal à Présent contenu vrai
+  définition cas.registre_comporte_les_sommes_affectées_au_plan_d_épargne égal à Présent contenu vrai
+  définition cas.registre_comporte_la_ventilation_des_investissements_réalisés égal à Présent contenu vrai
+  définition cas.registre_comporte_les_délais_d_indisponibilité_restant_à_courir égal à Présent contenu faux
+  assertion cas.conformité_de_la_tenue_du_registre = R3332_14Conforme
+  assertion cas.conformité_des_sommes_affectées = R3332_14Conforme
+  assertion cas.conformité_de_la_ventilation_des_investissements = R3332_14Conforme
+  assertion cas.conformité_des_délais_d_indisponibilité_restant_à_courir = R3332_14Manquante
+  assertion cas.registre_global_régulier = R3332_14RegistreIrrégulier
+
+#[test]
+déclaration champ d'application TestR3332_14_DélaisNonReçu:
+  cas champ d'application TravailR3332_14
+
+champ d'application TestR3332_14_DélaisNonReçu:
+  # LEGIARTI000018533126, date de début de la version : le cas s'applique dès le premier jour.
+  définition cas.date_d_application égal à |2008-05-01|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; délais d'indisponibilité : non reçu ; les autres entrées sont celles de la référence.
+  définition cas.entreprise_tient_le_registre_des_comptes_administratifs égal à Présent contenu vrai
+  définition cas.registre_comporte_les_sommes_affectées_au_plan_d_épargne égal à Présent contenu vrai
+  définition cas.registre_comporte_la_ventilation_des_investissements_réalisés égal à Présent contenu vrai
+  définition cas.registre_comporte_les_délais_d_indisponibilité_restant_à_courir égal à Absent
+  assertion cas.conformité_de_la_tenue_du_registre = R3332_14Conforme
+  assertion cas.conformité_des_sommes_affectées = R3332_14Conforme
+  assertion cas.conformité_de_la_ventilation_des_investissements = R3332_14Conforme
+  assertion cas.conformité_des_délais_d_indisponibilité_restant_à_courir = R3332_14DonnéeInconnue
+  assertion cas.registre_global_régulier = R3332_14RegistreDonnéeInconnue
+
+#[test]
+déclaration champ d'application TestR3332_14_ManquantEtInconnu:
+  cas champ d'application TravailR3332_14
+
+champ d'application TestR3332_14_ManquantEtInconnu:
+  # LEGIARTI000018533126, date de début de la version : le cas s'applique dès le premier jour.
+  définition cas.date_d_application égal à |2008-05-01|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; registre tenu : non reçu ; délais d'indisponibilité : non.
+  définition cas.entreprise_tient_le_registre_des_comptes_administratifs égal à Absent
+  définition cas.registre_comporte_les_sommes_affectées_au_plan_d_épargne égal à Présent contenu vrai
+  définition cas.registre_comporte_la_ventilation_des_investissements_réalisés égal à Présent contenu vrai
+  définition cas.registre_comporte_les_délais_d_indisponibilité_restant_à_courir égal à Présent contenu faux
+  assertion cas.conformité_de_la_tenue_du_registre = R3332_14DonnéeInconnue
+  assertion cas.conformité_des_sommes_affectées = R3332_14Conforme
+  assertion cas.conformité_de_la_ventilation_des_investissements = R3332_14Conforme
+  assertion cas.conformité_des_délais_d_indisponibilité_restant_à_courir = R3332_14Manquante
+  assertion cas.registre_global_régulier = R3332_14RegistreIrrégulier
+
+#[test]
+déclaration champ d'application TestR3332_14_ToutInconnu:
+  cas champ d'application TravailR3332_14
+
+champ d'application TestR3332_14_ToutInconnu:
+  # LEGIARTI000018533126, date de début de la version : le cas s'applique dès le premier jour.
+  définition cas.date_d_application égal à |2008-05-01|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; registre tenu : non reçu ; sommes affectées au plan : non reçu ; ventilation des investissements : non reçu ; délais d'indisponibilité : non reçu.
+  définition cas.entreprise_tient_le_registre_des_comptes_administratifs égal à Absent
+  définition cas.registre_comporte_les_sommes_affectées_au_plan_d_épargne égal à Absent
+  définition cas.registre_comporte_la_ventilation_des_investissements_réalisés égal à Absent
+  définition cas.registre_comporte_les_délais_d_indisponibilité_restant_à_courir égal à Absent
+  assertion cas.conformité_de_la_tenue_du_registre = R3332_14DonnéeInconnue
+  assertion cas.conformité_des_sommes_affectées = R3332_14DonnéeInconnue
+  assertion cas.conformité_de_la_ventilation_des_investissements = R3332_14DonnéeInconnue
+  assertion cas.conformité_des_délais_d_indisponibilité_restant_à_courir = R3332_14DonnéeInconnue
+  assertion cas.registre_global_régulier = R3332_14RegistreDonnéeInconnue
+```

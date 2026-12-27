@@ -1,0 +1,367 @@
+#### Article D4711-2|LEGIARTI000018527634
+
+Les attestations, consignes, résultats et rapports relatifs aux vérifications et contrôles mis à la charge de l'employeur au titre de la santé et de la sécurité au travail sont datés. Ils mentionnent l'identité de la personne ou de l'organisme chargé du contrôle ou de la vérification ainsi que celle de la personne qui a réalisé le contrôle ou la vérification.
+
+Interface `MentionsDocumentD4711_2@v1`. Version applicable à compter du 2008-05-01, sans date de fin connue.
+
+L'unité est un document. L'appelant donne son type, dit s'il se rapporte aux vérifications et contrôles mis à la charge de l'employeur, et donne l'état des trois mentions. La sortie porte sur la présence des mentions, pas sur leur exactitude. Une même mention peut établir les deux identités quand la personne chargée du contrôle est celle qui l'a réalisé.
+
+```catala
+déclaration énumération TypeDocumentD4711_2:
+  -- Attestation
+  -- Consigne
+  -- RésultatDeContrôle
+  -- Rapport
+  -- AutreDocument
+  -- TypeInconnu
+
+déclaration énumération ÉtatMentionD4711_2:
+  -- MentionPrésente
+  -- MentionManquante
+  -- MentionInconnue
+
+déclaration énumération ÉtatMentionsD4711_2:
+  -- HorsChamp
+  -- MentionsComplètes
+  -- MentionsIncomplètes
+  -- DonnéeInconnue
+
+déclaration champ d'application MentionsDocumentD4711_2:
+  entrée date_d_application contenu date
+  entrée type_document contenu TypeDocumentD4711_2
+  entrée document_relatif_aux_vérifications_et_contrôles_de_l_employeur contenu optionnel de booléen
+  entrée document_daté contenu ÉtatMentionD4711_2
+  entrée identité_du_responsable_du_contrôle_mentionnée contenu ÉtatMentionD4711_2
+  entrée identité_de_l_auteur_du_contrôle_mentionnée contenu ÉtatMentionD4711_2
+  résultat état_mentions contenu ÉtatMentionsD4711_2
+  interne hors_champ contenu booléen
+  interne champ_inconnu contenu booléen
+  interne mentions contenu liste de ÉtatMentionD4711_2
+
+champ d'application MentionsDocumentD4711_2:
+  # LEGIARTI000018527634, version applicable du 2008-05-01 : la version ne vaut qu'à compter de cette date.
+  assertion date_d_application >= |2008-05-01|
+
+  # Article D. 4711-2, première phrase : « Les attestations, consignes, résultats et rapports relatifs aux vérifications et contrôles ».
+  définition hors_champ égal à
+    type_document = AutreDocument
+    ou document_relatif_aux_vérifications_et_contrôles_de_l_employeur = Présent contenu faux
+
+  définition champ_inconnu égal à
+    (non hors_champ)
+    et (type_document = TypeInconnu
+        ou document_relatif_aux_vérifications_et_contrôles_de_l_employeur = Absent)
+
+  # Article D. 4711-2 : « sont datés », « mentionnent l'identité » du responsable « ainsi que celle » de l'auteur.
+  définition mentions égal à
+    [document_daté; identité_du_responsable_du_contrôle_mentionnée; identité_de_l_auteur_du_contrôle_mentionnée]
+
+  définition état_mentions sous condition hors_champ
+  conséquence égal à HorsChamp
+
+  # Article D. 4711-2 : le document peut encore être hors champ.
+  définition état_mentions sous condition champ_inconnu
+  conséquence égal à DonnéeInconnue
+
+  # Article D. 4711-2 : une mention manquante suffit, même si une autre est inconnue.
+  définition état_mentions sous condition
+    (non hors_champ) et (non champ_inconnu)
+    et (existe mention parmi mentions tel que mention = MentionManquante)
+  conséquence égal à MentionsIncomplètes
+
+  définition état_mentions sous condition
+    (non hors_champ) et (non champ_inconnu)
+    et (pour tout mention parmi mentions on a mention = MentionPrésente)
+  conséquence égal à MentionsComplètes
+
+  définition état_mentions sous condition
+    (non hors_champ) et (non champ_inconnu)
+    et (non (existe mention parmi mentions tel que mention = MentionManquante))
+    et (existe mention parmi mentions tel que mention = MentionInconnue)
+  conséquence égal à DonnéeInconnue
+
+#[test]
+déclaration champ d'application TestD4711_2_Base:
+  cas champ d'application MentionsDocumentD4711_2
+
+champ d'application TestD4711_2_Base:
+  # LEGIARTI000018527634, date de début de la version : le cas s'applique dès le premier jour.
+  définition cas.date_d_application égal à |2008-05-01|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; situation de référence.
+  définition cas.type_document égal à Rapport
+  définition cas.document_relatif_aux_vérifications_et_contrôles_de_l_employeur égal à Présent contenu vrai
+  définition cas.document_daté égal à MentionPrésente
+  définition cas.identité_du_responsable_du_contrôle_mentionnée égal à MentionPrésente
+  définition cas.identité_de_l_auteur_du_contrôle_mentionnée égal à MentionPrésente
+  assertion cas.état_mentions = MentionsComplètes
+
+#[test]
+déclaration champ d'application TestD4711_2_TypeAttestation:
+  cas champ d'application MentionsDocumentD4711_2
+
+champ d'application TestD4711_2_TypeAttestation:
+  # LEGIARTI000018527634, date de début de la version : le cas s'applique dès le premier jour.
+  définition cas.date_d_application égal à |2008-05-01|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; type du document : Attestation ; les autres entrées sont celles de la référence.
+  définition cas.type_document égal à Attestation
+  définition cas.document_relatif_aux_vérifications_et_contrôles_de_l_employeur égal à Présent contenu vrai
+  définition cas.document_daté égal à MentionPrésente
+  définition cas.identité_du_responsable_du_contrôle_mentionnée égal à MentionPrésente
+  définition cas.identité_de_l_auteur_du_contrôle_mentionnée égal à MentionPrésente
+  assertion cas.état_mentions = MentionsComplètes
+
+#[test]
+déclaration champ d'application TestD4711_2_TypeConsigne:
+  cas champ d'application MentionsDocumentD4711_2
+
+champ d'application TestD4711_2_TypeConsigne:
+  # LEGIARTI000018527634, date de début de la version : le cas s'applique dès le premier jour.
+  définition cas.date_d_application égal à |2008-05-01|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; type du document : Consigne ; les autres entrées sont celles de la référence.
+  définition cas.type_document égal à Consigne
+  définition cas.document_relatif_aux_vérifications_et_contrôles_de_l_employeur égal à Présent contenu vrai
+  définition cas.document_daté égal à MentionPrésente
+  définition cas.identité_du_responsable_du_contrôle_mentionnée égal à MentionPrésente
+  définition cas.identité_de_l_auteur_du_contrôle_mentionnée égal à MentionPrésente
+  assertion cas.état_mentions = MentionsComplètes
+
+#[test]
+déclaration champ d'application TestD4711_2_TypeRésultatDeContrôle:
+  cas champ d'application MentionsDocumentD4711_2
+
+champ d'application TestD4711_2_TypeRésultatDeContrôle:
+  # LEGIARTI000018527634, date de début de la version : le cas s'applique dès le premier jour.
+  définition cas.date_d_application égal à |2008-05-01|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; type du document : RésultatDeContrôle ; les autres entrées sont celles de la référence.
+  définition cas.type_document égal à RésultatDeContrôle
+  définition cas.document_relatif_aux_vérifications_et_contrôles_de_l_employeur égal à Présent contenu vrai
+  définition cas.document_daté égal à MentionPrésente
+  définition cas.identité_du_responsable_du_contrôle_mentionnée égal à MentionPrésente
+  définition cas.identité_de_l_auteur_du_contrôle_mentionnée égal à MentionPrésente
+  assertion cas.état_mentions = MentionsComplètes
+
+#[test]
+déclaration champ d'application TestD4711_2_TypeAutreDocument:
+  cas champ d'application MentionsDocumentD4711_2
+
+champ d'application TestD4711_2_TypeAutreDocument:
+  # LEGIARTI000018527634, date de début de la version : le cas s'applique dès le premier jour.
+  définition cas.date_d_application égal à |2008-05-01|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; type du document : AutreDocument ; les autres entrées sont celles de la référence.
+  définition cas.type_document égal à AutreDocument
+  définition cas.document_relatif_aux_vérifications_et_contrôles_de_l_employeur égal à Présent contenu vrai
+  définition cas.document_daté égal à MentionPrésente
+  définition cas.identité_du_responsable_du_contrôle_mentionnée égal à MentionPrésente
+  définition cas.identité_de_l_auteur_du_contrôle_mentionnée égal à MentionPrésente
+  assertion cas.état_mentions = HorsChamp
+
+#[test]
+déclaration champ d'application TestD4711_2_TypeTypeInconnu:
+  cas champ d'application MentionsDocumentD4711_2
+
+champ d'application TestD4711_2_TypeTypeInconnu:
+  # LEGIARTI000018527634, date de début de la version : le cas s'applique dès le premier jour.
+  définition cas.date_d_application égal à |2008-05-01|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; type du document : TypeInconnu ; les autres entrées sont celles de la référence.
+  définition cas.type_document égal à TypeInconnu
+  définition cas.document_relatif_aux_vérifications_et_contrôles_de_l_employeur égal à Présent contenu vrai
+  définition cas.document_daté égal à MentionPrésente
+  définition cas.identité_du_responsable_du_contrôle_mentionnée égal à MentionPrésente
+  définition cas.identité_de_l_auteur_du_contrôle_mentionnée égal à MentionPrésente
+  assertion cas.état_mentions = DonnéeInconnue
+
+#[test]
+déclaration champ d'application TestD4711_2_RelationFaux:
+  cas champ d'application MentionsDocumentD4711_2
+
+champ d'application TestD4711_2_RelationFaux:
+  # LEGIARTI000018527634, date de début de la version : le cas s'applique dès le premier jour.
+  définition cas.date_d_application égal à |2008-05-01|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; document relatif aux vérifications et contrôles : non ; les autres entrées sont celles de la référence.
+  définition cas.type_document égal à Rapport
+  définition cas.document_relatif_aux_vérifications_et_contrôles_de_l_employeur égal à Présent contenu faux
+  définition cas.document_daté égal à MentionPrésente
+  définition cas.identité_du_responsable_du_contrôle_mentionnée égal à MentionPrésente
+  définition cas.identité_de_l_auteur_du_contrôle_mentionnée égal à MentionPrésente
+  assertion cas.état_mentions = HorsChamp
+
+#[test]
+déclaration champ d'application TestD4711_2_RelationNonReçu:
+  cas champ d'application MentionsDocumentD4711_2
+
+champ d'application TestD4711_2_RelationNonReçu:
+  # LEGIARTI000018527634, date de début de la version : le cas s'applique dès le premier jour.
+  définition cas.date_d_application égal à |2008-05-01|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; document relatif aux vérifications et contrôles : non reçu ; les autres entrées sont celles de la référence.
+  définition cas.type_document égal à Rapport
+  définition cas.document_relatif_aux_vérifications_et_contrôles_de_l_employeur égal à Absent
+  définition cas.document_daté égal à MentionPrésente
+  définition cas.identité_du_responsable_du_contrôle_mentionnée égal à MentionPrésente
+  définition cas.identité_de_l_auteur_du_contrôle_mentionnée égal à MentionPrésente
+  assertion cas.état_mentions = DonnéeInconnue
+
+#[test]
+déclaration champ d'application TestD4711_2_DateMentionManquante:
+  cas champ d'application MentionsDocumentD4711_2
+
+champ d'application TestD4711_2_DateMentionManquante:
+  # LEGIARTI000018527634, date de début de la version : le cas s'applique dès le premier jour.
+  définition cas.date_d_application égal à |2008-05-01|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; date du document : MentionManquante ; les autres entrées sont celles de la référence.
+  définition cas.type_document égal à Rapport
+  définition cas.document_relatif_aux_vérifications_et_contrôles_de_l_employeur égal à Présent contenu vrai
+  définition cas.document_daté égal à MentionManquante
+  définition cas.identité_du_responsable_du_contrôle_mentionnée égal à MentionPrésente
+  définition cas.identité_de_l_auteur_du_contrôle_mentionnée égal à MentionPrésente
+  assertion cas.état_mentions = MentionsIncomplètes
+
+#[test]
+déclaration champ d'application TestD4711_2_DateMentionInconnue:
+  cas champ d'application MentionsDocumentD4711_2
+
+champ d'application TestD4711_2_DateMentionInconnue:
+  # LEGIARTI000018527634, date de début de la version : le cas s'applique dès le premier jour.
+  définition cas.date_d_application égal à |2008-05-01|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; date du document : MentionInconnue ; les autres entrées sont celles de la référence.
+  définition cas.type_document égal à Rapport
+  définition cas.document_relatif_aux_vérifications_et_contrôles_de_l_employeur égal à Présent contenu vrai
+  définition cas.document_daté égal à MentionInconnue
+  définition cas.identité_du_responsable_du_contrôle_mentionnée égal à MentionPrésente
+  définition cas.identité_de_l_auteur_du_contrôle_mentionnée égal à MentionPrésente
+  assertion cas.état_mentions = DonnéeInconnue
+
+#[test]
+déclaration champ d'application TestD4711_2_ResponsableMentionManquante:
+  cas champ d'application MentionsDocumentD4711_2
+
+champ d'application TestD4711_2_ResponsableMentionManquante:
+  # LEGIARTI000018527634, date de début de la version : le cas s'applique dès le premier jour.
+  définition cas.date_d_application égal à |2008-05-01|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; identité de la personne ou de l’organisme chargé du contrôle : MentionManquante ; les autres entrées sont celles de la référence.
+  définition cas.type_document égal à Rapport
+  définition cas.document_relatif_aux_vérifications_et_contrôles_de_l_employeur égal à Présent contenu vrai
+  définition cas.document_daté égal à MentionPrésente
+  définition cas.identité_du_responsable_du_contrôle_mentionnée égal à MentionManquante
+  définition cas.identité_de_l_auteur_du_contrôle_mentionnée égal à MentionPrésente
+  assertion cas.état_mentions = MentionsIncomplètes
+
+#[test]
+déclaration champ d'application TestD4711_2_ResponsableMentionInconnue:
+  cas champ d'application MentionsDocumentD4711_2
+
+champ d'application TestD4711_2_ResponsableMentionInconnue:
+  # LEGIARTI000018527634, date de début de la version : le cas s'applique dès le premier jour.
+  définition cas.date_d_application égal à |2008-05-01|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; identité de la personne ou de l’organisme chargé du contrôle : MentionInconnue ; les autres entrées sont celles de la référence.
+  définition cas.type_document égal à Rapport
+  définition cas.document_relatif_aux_vérifications_et_contrôles_de_l_employeur égal à Présent contenu vrai
+  définition cas.document_daté égal à MentionPrésente
+  définition cas.identité_du_responsable_du_contrôle_mentionnée égal à MentionInconnue
+  définition cas.identité_de_l_auteur_du_contrôle_mentionnée égal à MentionPrésente
+  assertion cas.état_mentions = DonnéeInconnue
+
+#[test]
+déclaration champ d'application TestD4711_2_AuteurMentionManquante:
+  cas champ d'application MentionsDocumentD4711_2
+
+champ d'application TestD4711_2_AuteurMentionManquante:
+  # LEGIARTI000018527634, date de début de la version : le cas s'applique dès le premier jour.
+  définition cas.date_d_application égal à |2008-05-01|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; identité de la personne qui a réalisé le contrôle : MentionManquante ; les autres entrées sont celles de la référence.
+  définition cas.type_document égal à Rapport
+  définition cas.document_relatif_aux_vérifications_et_contrôles_de_l_employeur égal à Présent contenu vrai
+  définition cas.document_daté égal à MentionPrésente
+  définition cas.identité_du_responsable_du_contrôle_mentionnée égal à MentionPrésente
+  définition cas.identité_de_l_auteur_du_contrôle_mentionnée égal à MentionManquante
+  assertion cas.état_mentions = MentionsIncomplètes
+
+#[test]
+déclaration champ d'application TestD4711_2_AuteurMentionInconnue:
+  cas champ d'application MentionsDocumentD4711_2
+
+champ d'application TestD4711_2_AuteurMentionInconnue:
+  # LEGIARTI000018527634, date de début de la version : le cas s'applique dès le premier jour.
+  définition cas.date_d_application égal à |2008-05-01|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; identité de la personne qui a réalisé le contrôle : MentionInconnue ; les autres entrées sont celles de la référence.
+  définition cas.type_document égal à Rapport
+  définition cas.document_relatif_aux_vérifications_et_contrôles_de_l_employeur égal à Présent contenu vrai
+  définition cas.document_daté égal à MentionPrésente
+  définition cas.identité_du_responsable_du_contrôle_mentionnée égal à MentionPrésente
+  définition cas.identité_de_l_auteur_du_contrôle_mentionnée égal à MentionInconnue
+  assertion cas.état_mentions = DonnéeInconnue
+
+#[test]
+déclaration champ d'application TestD4711_2_ManquanteEtInconnue:
+  cas champ d'application MentionsDocumentD4711_2
+
+champ d'application TestD4711_2_ManquanteEtInconnue:
+  # LEGIARTI000018527634, date de début de la version : le cas s'applique dès le premier jour.
+  définition cas.date_d_application égal à |2008-05-01|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; date du document : MentionInconnue ; identité de la personne qui a réalisé le contrôle : MentionManquante.
+  définition cas.type_document égal à Rapport
+  définition cas.document_relatif_aux_vérifications_et_contrôles_de_l_employeur égal à Présent contenu vrai
+  définition cas.document_daté égal à MentionInconnue
+  définition cas.identité_du_responsable_du_contrôle_mentionnée égal à MentionPrésente
+  définition cas.identité_de_l_auteur_du_contrôle_mentionnée égal à MentionManquante
+  assertion cas.état_mentions = MentionsIncomplètes
+
+#[test]
+déclaration champ d'application TestD4711_2_TypeInconnuSansRelation:
+  cas champ d'application MentionsDocumentD4711_2
+
+champ d'application TestD4711_2_TypeInconnuSansRelation:
+  # LEGIARTI000018527634, date de début de la version : le cas s'applique dès le premier jour.
+  définition cas.date_d_application égal à |2008-05-01|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; type du document : TypeInconnu ; document relatif aux vérifications et contrôles : non.
+  définition cas.type_document égal à TypeInconnu
+  définition cas.document_relatif_aux_vérifications_et_contrôles_de_l_employeur égal à Présent contenu faux
+  définition cas.document_daté égal à MentionPrésente
+  définition cas.identité_du_responsable_du_contrôle_mentionnée égal à MentionPrésente
+  définition cas.identité_de_l_auteur_du_contrôle_mentionnée égal à MentionPrésente
+  assertion cas.état_mentions = HorsChamp
+
+#[test]
+déclaration champ d'application TestD4711_2_AutreDocumentRelationInconnue:
+  cas champ d'application MentionsDocumentD4711_2
+
+champ d'application TestD4711_2_AutreDocumentRelationInconnue:
+  # LEGIARTI000018527634, date de début de la version : le cas s'applique dès le premier jour.
+  définition cas.date_d_application égal à |2008-05-01|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; type du document : AutreDocument ; document relatif aux vérifications et contrôles : non reçu.
+  définition cas.type_document égal à AutreDocument
+  définition cas.document_relatif_aux_vérifications_et_contrôles_de_l_employeur égal à Absent
+  définition cas.document_daté égal à MentionPrésente
+  définition cas.identité_du_responsable_du_contrôle_mentionnée égal à MentionPrésente
+  définition cas.identité_de_l_auteur_du_contrôle_mentionnée égal à MentionPrésente
+  assertion cas.état_mentions = HorsChamp
+
+#[test]
+déclaration champ d'application TestD4711_2_ChampInconnuEtManquante:
+  cas champ d'application MentionsDocumentD4711_2
+
+champ d'application TestD4711_2_ChampInconnuEtManquante:
+  # LEGIARTI000018527634, date de début de la version : le cas s'applique dès le premier jour.
+  définition cas.date_d_application égal à |2008-05-01|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; document relatif aux vérifications et contrôles : non reçu ; date du document : MentionManquante.
+  définition cas.type_document égal à Rapport
+  définition cas.document_relatif_aux_vérifications_et_contrôles_de_l_employeur égal à Absent
+  définition cas.document_daté égal à MentionManquante
+  définition cas.identité_du_responsable_du_contrôle_mentionnée égal à MentionPrésente
+  définition cas.identité_de_l_auteur_du_contrôle_mentionnée égal à MentionPrésente
+  assertion cas.état_mentions = DonnéeInconnue
+
+#[test]
+déclaration champ d'application TestD4711_2_HorsChampEtManquante:
+  cas champ d'application MentionsDocumentD4711_2
+
+champ d'application TestD4711_2_HorsChampEtManquante:
+  # LEGIARTI000018527634, date de début de la version : le cas s'applique dès le premier jour.
+  définition cas.date_d_application égal à |2008-05-01|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; type du document : AutreDocument ; date du document : MentionManquante.
+  définition cas.type_document égal à AutreDocument
+  définition cas.document_relatif_aux_vérifications_et_contrôles_de_l_employeur égal à Présent contenu vrai
+  définition cas.document_daté égal à MentionManquante
+  définition cas.identité_du_responsable_du_contrôle_mentionnée égal à MentionPrésente
+  définition cas.identité_de_l_auteur_du_contrôle_mentionnée égal à MentionPrésente
+  assertion cas.état_mentions = HorsChamp
+```

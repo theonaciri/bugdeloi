@@ -1,0 +1,189 @@
+#### Article R512-5|LEGIARTI000006684493
+
+Les caisses de crédit agricole mutuel peuvent apporter leurs concours financiers à des usagers qui, n'ayant pas la qualité de sociétaires, relèvent des catégories suivantes : 1° Les entreprises dont l'activité principale concerne la production, le stockage, la transformation ou la commercialisation des produits agricoles ou alimentaires ; 2° Les professions libérales, les titulaires de charges et officiers ministériels, les entreprises commerciales, industrielles, artisanales et de prestation de services ; 3° Les propriétaires, les constructeurs d'immeubles ; 4° Les associations, groupements, sociétés civiles et autres organismes de nature comparable ; 5° Les personnes physiques, quelle que soit leur commune de résidence, pour des prêts destinés à leurs besoins familiaux et à leur logement ; 6° Les personnes morales de droit public, les sociétés d'économie mixte.
+
+Interface `ConcoursCréditAgricoleR512_5@v1`. Version applicable à compter du 2005-08-25, sans date de fin connue.
+
+L'appelant dit si l'usager est sociétaire de la caisse et de quelle catégorie il relève. `ConcoursPermis` signifie que la caisse peut apporter son concours, non qu'elle le doit. Une personne physique n'est visée que pour des prêts destinés à ses besoins familiaux et à son logement : une autre destination est `PersonnePhysiqueAutrePrêt`. `HorsChampSociétaire` ne dit rien des concours aux sociétaires.
+
+```catala
+déclaration énumération CatégorieUsagerR512_5:
+  -- EntrepriseProduitsAgricolesOuAlimentaires
+  -- ProfessionLibéraleChargeOuOfficierMinistériel
+  -- EntrepriseCommercialeIndustrielleArtisanaleOuServices
+  -- PropriétaireOuConstructeurDImmeubles
+  -- AssociationGroupementSociétéCivileOuOrganismeComparable
+  -- PersonnePhysiqueBesoinsFamiliauxOuLogement
+  -- PersonnePhysiqueAutrePrêt
+  -- PersonneMoraleDroitPublicOuSociétéÉconomieMixte
+  -- Aucune
+
+déclaration énumération StatutConcoursR512_5:
+  -- ConcoursPermis
+  -- CatégorieNonPrévue
+  -- HorsChampSociétaire
+
+déclaration champ d'application ConcoursCréditAgricoleR512_5:
+  entrée date_d_application contenu date
+  entrée usager_est_sociétaire contenu booléen
+  entrée appréciation_catégorie_usager contenu CatégorieUsagerR512_5
+  résultat statut_concours contenu StatutConcoursR512_5
+
+champ d'application ConcoursCréditAgricoleR512_5:
+  # LEGIARTI000006684493, version applicable du 2005-08-25 : la version ne vaut qu'à compter de cette date.
+  assertion date_d_application >= |2005-08-25|
+
+  # Article R. 512-5 : l'article vise des usagers « n'ayant pas la qualité de sociétaires ».
+  définition statut_concours sous condition usager_est_sociétaire
+  conséquence égal à HorsChampSociétaire
+
+  # Article R. 512-5, 1° à 6° : l'usager relève d'une des catégories énumérées.
+  définition statut_concours sous condition
+    (non usager_est_sociétaire)
+    et (appréciation_catégorie_usager = EntrepriseProduitsAgricolesOuAlimentaires
+        ou appréciation_catégorie_usager = ProfessionLibéraleChargeOuOfficierMinistériel
+        ou appréciation_catégorie_usager = EntrepriseCommercialeIndustrielleArtisanaleOuServices
+        ou appréciation_catégorie_usager = PropriétaireOuConstructeurDImmeubles
+        ou appréciation_catégorie_usager = AssociationGroupementSociétéCivileOuOrganismeComparable
+        ou appréciation_catégorie_usager = PersonnePhysiqueBesoinsFamiliauxOuLogement
+        ou appréciation_catégorie_usager = PersonneMoraleDroitPublicOuSociétéÉconomieMixte)
+  conséquence égal à ConcoursPermis
+
+  # Article R. 512-5, 5° : « pour des prêts destinés à leurs besoins familiaux et à leur logement » ; et usagers d'aucune catégorie.
+  définition statut_concours sous condition
+    (non usager_est_sociétaire)
+    et (appréciation_catégorie_usager = PersonnePhysiqueAutrePrêt ou appréciation_catégorie_usager = Aucune)
+  conséquence égal à CatégorieNonPrévue
+
+#[test]
+déclaration champ d'application TestR512_5_Base:
+  cas champ d'application ConcoursCréditAgricoleR512_5
+
+champ d'application TestR512_5_Base:
+  # LEGIARTI000006684493, date de début de la version : le cas s'applique dès le premier jour.
+  définition cas.date_d_application égal à |2005-08-25|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; 1°, entreprise de produits agricoles ou alimentaires, non sociétaire.
+  définition cas.usager_est_sociétaire égal à faux
+  définition cas.appréciation_catégorie_usager égal à EntrepriseProduitsAgricolesOuAlimentaires
+  assertion cas.statut_concours = ConcoursPermis
+
+#[test]
+déclaration champ d'application TestR512_5_ProfessionLibérale:
+  cas champ d'application ConcoursCréditAgricoleR512_5
+
+champ d'application TestR512_5_ProfessionLibérale:
+  # LEGIARTI000006684493, date de début de la version : le cas s'applique dès le premier jour.
+  définition cas.date_d_application égal à |2005-08-25|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; 2°, profession libérale, titulaire de charge ou officier ministériel, non sociétaire.
+  définition cas.usager_est_sociétaire égal à faux
+  définition cas.appréciation_catégorie_usager égal à ProfessionLibéraleChargeOuOfficierMinistériel
+  assertion cas.statut_concours = ConcoursPermis
+
+#[test]
+déclaration champ d'application TestR512_5_Commerce:
+  cas champ d'application ConcoursCréditAgricoleR512_5
+
+champ d'application TestR512_5_Commerce:
+  # LEGIARTI000006684493, date de début de la version : le cas s'applique dès le premier jour.
+  définition cas.date_d_application égal à |2005-08-25|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; 2°, entreprise commerciale, industrielle, artisanale ou de services, non sociétaire.
+  définition cas.usager_est_sociétaire égal à faux
+  définition cas.appréciation_catégorie_usager égal à EntrepriseCommercialeIndustrielleArtisanaleOuServices
+  assertion cas.statut_concours = ConcoursPermis
+
+#[test]
+déclaration champ d'application TestR512_5_Propriétaire:
+  cas champ d'application ConcoursCréditAgricoleR512_5
+
+champ d'application TestR512_5_Propriétaire:
+  # LEGIARTI000006684493, date de début de la version : le cas s'applique dès le premier jour.
+  définition cas.date_d_application égal à |2005-08-25|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; 3°, propriétaire ou constructeur d'immeubles, non sociétaire.
+  définition cas.usager_est_sociétaire égal à faux
+  définition cas.appréciation_catégorie_usager égal à PropriétaireOuConstructeurDImmeubles
+  assertion cas.statut_concours = ConcoursPermis
+
+#[test]
+déclaration champ d'application TestR512_5_Association:
+  cas champ d'application ConcoursCréditAgricoleR512_5
+
+champ d'application TestR512_5_Association:
+  # LEGIARTI000006684493, date de début de la version : le cas s'applique dès le premier jour.
+  définition cas.date_d_application égal à |2005-08-25|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; 4°, association, groupement ou société civile, non sociétaire.
+  définition cas.usager_est_sociétaire égal à faux
+  définition cas.appréciation_catégorie_usager égal à AssociationGroupementSociétéCivileOuOrganismeComparable
+  assertion cas.statut_concours = ConcoursPermis
+
+#[test]
+déclaration champ d'application TestR512_5_PersonnePhysique:
+  cas champ d'application ConcoursCréditAgricoleR512_5
+
+champ d'application TestR512_5_PersonnePhysique:
+  # LEGIARTI000006684493, date de début de la version : le cas s'applique dès le premier jour.
+  définition cas.date_d_application égal à |2005-08-25|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; 5°, personne physique, besoins familiaux ou logement, non sociétaire.
+  définition cas.usager_est_sociétaire égal à faux
+  définition cas.appréciation_catégorie_usager égal à PersonnePhysiqueBesoinsFamiliauxOuLogement
+  assertion cas.statut_concours = ConcoursPermis
+
+#[test]
+déclaration champ d'application TestR512_5_DroitPublic:
+  cas champ d'application ConcoursCréditAgricoleR512_5
+
+champ d'application TestR512_5_DroitPublic:
+  # LEGIARTI000006684493, date de début de la version : le cas s'applique dès le premier jour.
+  définition cas.date_d_application égal à |2005-08-25|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; 6°, personne morale de droit public ou société d'économie mixte, non sociétaire.
+  définition cas.usager_est_sociétaire égal à faux
+  définition cas.appréciation_catégorie_usager égal à PersonneMoraleDroitPublicOuSociétéÉconomieMixte
+  assertion cas.statut_concours = ConcoursPermis
+
+#[test]
+déclaration champ d'application TestR512_5_AutrePrêt:
+  cas champ d'application ConcoursCréditAgricoleR512_5
+
+champ d'application TestR512_5_AutrePrêt:
+  # LEGIARTI000006684493, date de début de la version : le cas s'applique dès le premier jour.
+  définition cas.date_d_application égal à |2005-08-25|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; personne physique, prêt d'une autre destination.
+  définition cas.usager_est_sociétaire égal à faux
+  définition cas.appréciation_catégorie_usager égal à PersonnePhysiqueAutrePrêt
+  assertion cas.statut_concours = CatégorieNonPrévue
+
+#[test]
+déclaration champ d'application TestR512_5_AucuneCatégorie:
+  cas champ d'application ConcoursCréditAgricoleR512_5
+
+champ d'application TestR512_5_AucuneCatégorie:
+  # LEGIARTI000006684493, date de début de la version : le cas s'applique dès le premier jour.
+  définition cas.date_d_application égal à |2005-08-25|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; aucune catégorie du texte.
+  définition cas.usager_est_sociétaire égal à faux
+  définition cas.appréciation_catégorie_usager égal à Aucune
+  assertion cas.statut_concours = CatégorieNonPrévue
+
+#[test]
+déclaration champ d'application TestR512_5_Sociétaire:
+  cas champ d'application ConcoursCréditAgricoleR512_5
+
+champ d'application TestR512_5_Sociétaire:
+  # LEGIARTI000006684493, date de début de la version : le cas s'applique dès le premier jour.
+  définition cas.date_d_application égal à |2005-08-25|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; sociétaire relevant d'une catégorie.
+  définition cas.usager_est_sociétaire égal à vrai
+  définition cas.appréciation_catégorie_usager égal à EntrepriseProduitsAgricolesOuAlimentaires
+  assertion cas.statut_concours = HorsChampSociétaire
+
+#[test]
+déclaration champ d'application TestR512_5_SociétaireAucuneCatégorie:
+  cas champ d'application ConcoursCréditAgricoleR512_5
+
+champ d'application TestR512_5_SociétaireAucuneCatégorie:
+  # LEGIARTI000006684493, date de début de la version : le cas s'applique dès le premier jour.
+  définition cas.date_d_application égal à |2005-08-25|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; sociétaire d'aucune catégorie.
+  définition cas.usager_est_sociétaire égal à vrai
+  définition cas.appréciation_catégorie_usager égal à Aucune
+  assertion cas.statut_concours = HorsChampSociétaire
+```

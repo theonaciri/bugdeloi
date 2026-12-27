@@ -1,0 +1,175 @@
+#### Article D3323-18|LEGIARTI000018533296
+
+Lorsque l'accord de participation a été mis en place après que des salariés susceptibles d'en bénéficier ont quitté l'entreprise, ou lorsque le calcul et la répartition de la réserve spéciale de participation interviennent après un tel départ, la fiche et la note prévues à l'article D. 3323-16 sont également adressées à ces bénéficiaires pour les informer de leurs droits.
+
+Interface `InformationDesBénéficiairesD3323_18@v1`. Version applicable à compter du 2008-05-01, sans date de fin connue.
+
+L'unité est un ancien salarié bénéficiaire de la participation. L'appelant dit si l'accord a été mis en place après son départ, si le calcul et la répartition sont intervenus après ce départ, et si la fiche et la note lui ont été adressées ; `Absent` signifie « inconnu ». Le contenu de la fiche et de la note relève de l'article D. 3323-16.
+
+```catala
+déclaration énumération IssueD3323_18:
+  -- IssueD3323_18EnvoiEffectué
+  -- IssueD3323_18EnvoiManquant
+  -- IssueD3323_18EnvoiNonRequis
+  -- IssueD3323_18ÀQualifier
+
+déclaration champ d'application InformationDesBénéficiairesD3323_18:
+  entrée date_d_application contenu date
+  entrée accord_mis_en_place_après_le_départ_de_salariés_concernés contenu optionnel de booléen
+  entrée calcul_et_répartition_après_le_départ contenu optionnel de booléen
+  entrée fiche_et_note_adressées_aux_bénéficiaires contenu optionnel de booléen
+  résultat envoi_aux_bénéficiaires contenu IssueD3323_18
+  interne envoi_requis contenu booléen
+  interne envoi_non_requis contenu booléen
+
+champ d'application InformationDesBénéficiairesD3323_18:
+  # LEGIARTI000018533296, version applicable du 2008-05-01 : la version ne vaut qu'à compter de cette date.
+  assertion date_d_application >= |2008-05-01|
+
+  # Article D. 3323-18 : « Lorsque l'accord de participation a été mis en place après que des salariés […] ont quitté l'entreprise, ou lorsque le calcul et la répartition […] interviennent après un tel départ ».
+  définition envoi_requis égal à
+    (accord_mis_en_place_après_le_départ_de_salariés_concernés = Présent contenu vrai)
+    ou (calcul_et_répartition_après_le_départ = Présent contenu vrai)
+
+  # Article D. 3323-18 : aucune des deux circonstances n'est réalisée.
+  définition envoi_non_requis égal à
+    (accord_mis_en_place_après_le_départ_de_salariés_concernés = Présent contenu faux)
+    et (calcul_et_répartition_après_le_départ = Présent contenu faux)
+
+  # Article D. 3323-18 : « la fiche et la note […] sont également adressées à ces bénéficiaires ».
+  définition envoi_aux_bénéficiaires sous condition
+    envoi_requis et (fiche_et_note_adressées_aux_bénéficiaires = Présent contenu vrai)
+  conséquence égal à IssueD3323_18EnvoiEffectué
+
+  # Article D. 3323-18 : envoi requis et non fait.
+  définition envoi_aux_bénéficiaires sous condition
+    envoi_requis et (fiche_et_note_adressées_aux_bénéficiaires = Présent contenu faux)
+  conséquence égal à IssueD3323_18EnvoiManquant
+
+  # Article D. 3323-18 : hors des deux circonstances, cet article n'impose pas l'envoi.
+  définition envoi_aux_bénéficiaires sous condition envoi_non_requis
+  conséquence égal à IssueD3323_18EnvoiNonRequis
+
+  # Article D. 3323-18 : envoi requis mais inconnu, ou circonstances non établies.
+  définition envoi_aux_bénéficiaires sous condition
+    (envoi_requis et (fiche_et_note_adressées_aux_bénéficiaires = Absent))
+    ou ((non envoi_requis) et (non envoi_non_requis))
+  conséquence égal à IssueD3323_18ÀQualifier
+
+#[test]
+déclaration champ d'application TestD3323_18_Base:
+  cas champ d'application InformationDesBénéficiairesD3323_18
+
+champ d'application TestD3323_18_Base:
+  # LEGIARTI000018533296, date de début de la version : le cas s'applique dès le premier jour.
+  définition cas.date_d_application égal à |2008-05-01|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; accord postérieur au départ, documents adressés.
+  définition cas.accord_mis_en_place_après_le_départ_de_salariés_concernés égal à Présent contenu vrai
+  définition cas.calcul_et_répartition_après_le_départ égal à Présent contenu faux
+  définition cas.fiche_et_note_adressées_aux_bénéficiaires égal à Présent contenu vrai
+  assertion cas.envoi_aux_bénéficiaires = IssueD3323_18EnvoiEffectué
+
+#[test]
+déclaration champ d'application TestD3323_18_RépartitionAprèsDépart:
+  cas champ d'application InformationDesBénéficiairesD3323_18
+
+champ d'application TestD3323_18_RépartitionAprèsDépart:
+  # LEGIARTI000018533296, date de début de la version : le cas s'applique dès le premier jour.
+  définition cas.date_d_application égal à |2008-05-01|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; calcul et répartition postérieurs au départ, seule circonstance.
+  définition cas.accord_mis_en_place_après_le_départ_de_salariés_concernés égal à Présent contenu faux
+  définition cas.calcul_et_répartition_après_le_départ égal à Présent contenu vrai
+  définition cas.fiche_et_note_adressées_aux_bénéficiaires égal à Présent contenu vrai
+  assertion cas.envoi_aux_bénéficiaires = IssueD3323_18EnvoiEffectué
+
+#[test]
+déclaration champ d'application TestD3323_18_EnvoiManquant:
+  cas champ d'application InformationDesBénéficiairesD3323_18
+
+champ d'application TestD3323_18_EnvoiManquant:
+  # LEGIARTI000018533296, date de début de la version : le cas s'applique dès le premier jour.
+  définition cas.date_d_application égal à |2008-05-01|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; documents non adressés.
+  définition cas.accord_mis_en_place_après_le_départ_de_salariés_concernés égal à Présent contenu vrai
+  définition cas.calcul_et_répartition_après_le_départ égal à Présent contenu faux
+  définition cas.fiche_et_note_adressées_aux_bénéficiaires égal à Présent contenu faux
+  assertion cas.envoi_aux_bénéficiaires = IssueD3323_18EnvoiManquant
+
+#[test]
+déclaration champ d'application TestD3323_18_EnvoiInconnu:
+  cas champ d'application InformationDesBénéficiairesD3323_18
+
+champ d'application TestD3323_18_EnvoiInconnu:
+  # LEGIARTI000018533296, date de début de la version : le cas s'applique dès le premier jour.
+  définition cas.date_d_application égal à |2008-05-01|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; envoi inconnu.
+  définition cas.accord_mis_en_place_après_le_départ_de_salariés_concernés égal à Présent contenu vrai
+  définition cas.calcul_et_répartition_après_le_départ égal à Présent contenu faux
+  définition cas.fiche_et_note_adressées_aux_bénéficiaires égal à Absent
+  assertion cas.envoi_aux_bénéficiaires = IssueD3323_18ÀQualifier
+
+#[test]
+déclaration champ d'application TestD3323_18_NonRequis:
+  cas champ d'application InformationDesBénéficiairesD3323_18
+
+champ d'application TestD3323_18_NonRequis:
+  # LEGIARTI000018533296, date de début de la version : le cas s'applique dès le premier jour.
+  définition cas.date_d_application égal à |2008-05-01|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; aucune des deux circonstances, documents non adressés.
+  définition cas.accord_mis_en_place_après_le_départ_de_salariés_concernés égal à Présent contenu faux
+  définition cas.calcul_et_répartition_après_le_départ égal à Présent contenu faux
+  définition cas.fiche_et_note_adressées_aux_bénéficiaires égal à Présent contenu faux
+  assertion cas.envoi_aux_bénéficiaires = IssueD3323_18EnvoiNonRequis
+
+#[test]
+déclaration champ d'application TestD3323_18_NonRequisEnvoiInconnu:
+  cas champ d'application InformationDesBénéficiairesD3323_18
+
+champ d'application TestD3323_18_NonRequisEnvoiInconnu:
+  # LEGIARTI000018533296, date de début de la version : le cas s'applique dès le premier jour.
+  définition cas.date_d_application égal à |2008-05-01|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; aucune des deux circonstances : l'envoi inconnu ne change rien.
+  définition cas.accord_mis_en_place_après_le_départ_de_salariés_concernés égal à Présent contenu faux
+  définition cas.calcul_et_répartition_après_le_départ égal à Présent contenu faux
+  définition cas.fiche_et_note_adressées_aux_bénéficiaires égal à Absent
+  assertion cas.envoi_aux_bénéficiaires = IssueD3323_18EnvoiNonRequis
+
+#[test]
+déclaration champ d'application TestD3323_18_AccordInconnu:
+  cas champ d'application InformationDesBénéficiairesD3323_18
+
+champ d'application TestD3323_18_AccordInconnu:
+  # LEGIARTI000018533296, date de début de la version : le cas s'applique dès le premier jour.
+  définition cas.date_d_application égal à |2008-05-01|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; date de l'accord inconnue, répartition antérieure au départ.
+  définition cas.accord_mis_en_place_après_le_départ_de_salariés_concernés égal à Absent
+  définition cas.calcul_et_répartition_après_le_départ égal à Présent contenu faux
+  définition cas.fiche_et_note_adressées_aux_bénéficiaires égal à Présent contenu vrai
+  assertion cas.envoi_aux_bénéficiaires = IssueD3323_18ÀQualifier
+
+#[test]
+déclaration champ d'application TestD3323_18_RépartitionInconnue:
+  cas champ d'application InformationDesBénéficiairesD3323_18
+
+champ d'application TestD3323_18_RépartitionInconnue:
+  # LEGIARTI000018533296, date de début de la version : le cas s'applique dès le premier jour.
+  définition cas.date_d_application égal à |2008-05-01|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; accord antérieur au départ, répartition inconnue.
+  définition cas.accord_mis_en_place_après_le_départ_de_salariés_concernés égal à Présent contenu faux
+  définition cas.calcul_et_répartition_après_le_départ égal à Absent
+  définition cas.fiche_et_note_adressées_aux_bénéficiaires égal à Présent contenu vrai
+  assertion cas.envoi_aux_bénéficiaires = IssueD3323_18ÀQualifier
+
+#[test]
+déclaration champ d'application TestD3323_18_UneCirconstanceSuffit:
+  cas champ d'application InformationDesBénéficiairesD3323_18
+
+champ d'application TestD3323_18_UneCirconstanceSuffit:
+  # LEGIARTI000018533296, date de début de la version : le cas s'applique dès le premier jour.
+  définition cas.date_d_application égal à |2008-05-01|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; accord postérieur au départ : la répartition inconnue ne change rien.
+  définition cas.accord_mis_en_place_après_le_départ_de_salariés_concernés égal à Présent contenu vrai
+  définition cas.calcul_et_répartition_après_le_départ égal à Absent
+  définition cas.fiche_et_note_adressées_aux_bénéficiaires égal à Présent contenu vrai
+  assertion cas.envoi_aux_bénéficiaires = IssueD3323_18EnvoiEffectué
+```

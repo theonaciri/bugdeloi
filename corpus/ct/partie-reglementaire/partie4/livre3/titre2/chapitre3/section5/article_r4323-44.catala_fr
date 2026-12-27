@@ -1,0 +1,292 @@
+#### Article R4323-44|LEGIARTI000018531433
+
+En prévision d'une panne partielle ou complète de l'alimentation en énergie, et si les équipements de travail servant au levage de charges non guidées ne peuvent pas retenir ces charges, des mesures sont prises pour éviter d'exposer des travailleurs aux risques qui peuvent en résulter. Il est interdit de laisser les charges suspendues sans surveillance, sauf si l'accès à la zone de danger est empêché et si la charge a été accrochée et est maintenue en toute sécurité.
+
+Interface `LevageDeChargesR4323_44@v1`. Version applicable à compter du 2008-05-01, sans date de fin connue.
+
+L'unité est un levage de charge ; pour la première phrase, l'équipement sert au levage de charges non guidées, condition que l'appelant vérifie. Les deux phrases donnent deux sorties distinctes. `NonÉtabli` signifie que le contraire du fait est établi ; `FaitÀQualifier`, que l'on ne sait pas. `GardeSansObjet` signifie qu'aucune charge suspendue n'est laissée sans surveillance.
+
+```catala
+déclaration énumération FaitR4323_44:
+  -- Établi
+  -- NonÉtabli
+  -- FaitÀQualifier
+
+déclaration énumération MesuresR4323_44:
+  -- MesuresAssurées
+  -- MesuresNonAssurées
+  -- MesuresÀQualifier
+  -- MesuresSansObjet
+
+déclaration énumération GardeR4323_44:
+  -- GardeAssurée
+  -- GardeNonAssurée
+  -- GardeÀQualifier
+  -- GardeSansObjet
+
+déclaration champ d'application LevageDeChargesR4323_44:
+  entrée date_d_application contenu date
+  entrée équipement_peut_retenir_les_charges_non_guidées contenu FaitR4323_44
+  entrée mesures_prises_pour_éviter_l_exposition_des_travailleurs contenu FaitR4323_44
+  entrée charge_suspendue_laissee_sans_surveillance contenu booléen
+  entrée accès_à_la_zone_de_danger_empêché contenu booléen
+  entrée charge_accrochée_et_maintenue_en_toute_sécurité contenu FaitR4323_44
+  résultat mesures_en_prévision_de_panne contenu MesuresR4323_44
+  résultat garde_de_la_charge_suspendue contenu GardeR4323_44
+
+champ d'application LevageDeChargesR4323_44:
+  # LEGIARTI000018531433, version applicable du 2008-05-01 : la version ne vaut qu'à compter de cette date.
+  assertion date_d_application >= |2008-05-01|
+
+  # Article R. 4323-44, première phrase : « si les équipements […] ne peuvent pas retenir ces charges, des mesures sont prises ».
+  définition mesures_en_prévision_de_panne sous condition équipement_peut_retenir_les_charges_non_guidées = Établi
+  conséquence égal à MesuresSansObjet
+
+  définition mesures_en_prévision_de_panne sous condition
+    équipement_peut_retenir_les_charges_non_guidées = NonÉtabli
+    et mesures_prises_pour_éviter_l_exposition_des_travailleurs = Établi
+  conséquence égal à MesuresAssurées
+
+  définition mesures_en_prévision_de_panne sous condition
+    équipement_peut_retenir_les_charges_non_guidées = NonÉtabli
+    et mesures_prises_pour_éviter_l_exposition_des_travailleurs = NonÉtabli
+  conséquence égal à MesuresNonAssurées
+
+  # Article R. 4323-44, première phrase : la capacité de retenue ou les mesures exigées ne sont pas connues.
+  définition mesures_en_prévision_de_panne sous condition
+    équipement_peut_retenir_les_charges_non_guidées = FaitÀQualifier
+    ou (équipement_peut_retenir_les_charges_non_guidées = NonÉtabli
+        et mesures_prises_pour_éviter_l_exposition_des_travailleurs = FaitÀQualifier)
+  conséquence égal à MesuresÀQualifier
+
+  # Article R. 4323-44, seconde phrase : l'interdiction ne vise que les charges laissées « sans surveillance ».
+  définition garde_de_la_charge_suspendue sous condition non charge_suspendue_laissee_sans_surveillance
+  conséquence égal à GardeSansObjet
+
+  # Article R. 4323-44, seconde phrase : « Il est interdit de laisser les charges suspendues sans surveillance ».
+  étiquette interdiction
+  définition garde_de_la_charge_suspendue sous condition charge_suspendue_laissee_sans_surveillance
+  conséquence égal à GardeNonAssurée
+
+  # Article R. 4323-44, seconde phrase : « sauf si l'accès à la zone de danger est empêché et si la charge » est accrochée et maintenue.
+  exception interdiction
+  définition garde_de_la_charge_suspendue sous condition
+    charge_suspendue_laissee_sans_surveillance et accès_à_la_zone_de_danger_empêché
+    et charge_accrochée_et_maintenue_en_toute_sécurité = Établi
+  conséquence égal à GardeAssurée
+
+  # Article R. 4323-44, seconde phrase : seule la seconde condition de l'exception reste inconnue.
+  exception interdiction
+  définition garde_de_la_charge_suspendue sous condition
+    charge_suspendue_laissee_sans_surveillance et accès_à_la_zone_de_danger_empêché
+    et charge_accrochée_et_maintenue_en_toute_sécurité = FaitÀQualifier
+  conséquence égal à GardeÀQualifier
+
+#[test]
+déclaration champ d'application TestR4323_44_Base:
+  cas champ d'application LevageDeChargesR4323_44
+
+champ d'application TestR4323_44_Base:
+  # LEGIARTI000018531433, date de début de la version : le cas s'applique dès le premier jour.
+  définition cas.date_d_application égal à |2008-05-01|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; situation de référence.
+  définition cas.équipement_peut_retenir_les_charges_non_guidées égal à NonÉtabli
+  définition cas.mesures_prises_pour_éviter_l_exposition_des_travailleurs égal à Établi
+  définition cas.charge_suspendue_laissee_sans_surveillance égal à vrai
+  définition cas.accès_à_la_zone_de_danger_empêché égal à vrai
+  définition cas.charge_accrochée_et_maintenue_en_toute_sécurité égal à Établi
+  assertion cas.mesures_en_prévision_de_panne = MesuresAssurées
+  assertion cas.garde_de_la_charge_suspendue = GardeAssurée
+
+#[test]
+déclaration champ d'application TestR4323_44_RetenueÉtabli:
+  cas champ d'application LevageDeChargesR4323_44
+
+champ d'application TestR4323_44_RetenueÉtabli:
+  # LEGIARTI000018531433, date de début de la version : le cas s'applique dès le premier jour.
+  définition cas.date_d_application égal à |2008-05-01|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; équipement pouvant retenir les charges non guidées : Établi ; les autres entrées sont celles de la référence.
+  définition cas.équipement_peut_retenir_les_charges_non_guidées égal à Établi
+  définition cas.mesures_prises_pour_éviter_l_exposition_des_travailleurs égal à Établi
+  définition cas.charge_suspendue_laissee_sans_surveillance égal à vrai
+  définition cas.accès_à_la_zone_de_danger_empêché égal à vrai
+  définition cas.charge_accrochée_et_maintenue_en_toute_sécurité égal à Établi
+  assertion cas.mesures_en_prévision_de_panne = MesuresSansObjet
+  assertion cas.garde_de_la_charge_suspendue = GardeAssurée
+
+#[test]
+déclaration champ d'application TestR4323_44_RetenueFaitÀQualifier:
+  cas champ d'application LevageDeChargesR4323_44
+
+champ d'application TestR4323_44_RetenueFaitÀQualifier:
+  # LEGIARTI000018531433, date de début de la version : le cas s'applique dès le premier jour.
+  définition cas.date_d_application égal à |2008-05-01|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; équipement pouvant retenir les charges non guidées : FaitÀQualifier ; les autres entrées sont celles de la référence.
+  définition cas.équipement_peut_retenir_les_charges_non_guidées égal à FaitÀQualifier
+  définition cas.mesures_prises_pour_éviter_l_exposition_des_travailleurs égal à Établi
+  définition cas.charge_suspendue_laissee_sans_surveillance égal à vrai
+  définition cas.accès_à_la_zone_de_danger_empêché égal à vrai
+  définition cas.charge_accrochée_et_maintenue_en_toute_sécurité égal à Établi
+  assertion cas.mesures_en_prévision_de_panne = MesuresÀQualifier
+  assertion cas.garde_de_la_charge_suspendue = GardeAssurée
+
+#[test]
+déclaration champ d'application TestR4323_44_MesuresNonÉtabli:
+  cas champ d'application LevageDeChargesR4323_44
+
+champ d'application TestR4323_44_MesuresNonÉtabli:
+  # LEGIARTI000018531433, date de début de la version : le cas s'applique dès le premier jour.
+  définition cas.date_d_application égal à |2008-05-01|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; mesures évitant l'exposition des travailleurs : NonÉtabli ; les autres entrées sont celles de la référence.
+  définition cas.équipement_peut_retenir_les_charges_non_guidées égal à NonÉtabli
+  définition cas.mesures_prises_pour_éviter_l_exposition_des_travailleurs égal à NonÉtabli
+  définition cas.charge_suspendue_laissee_sans_surveillance égal à vrai
+  définition cas.accès_à_la_zone_de_danger_empêché égal à vrai
+  définition cas.charge_accrochée_et_maintenue_en_toute_sécurité égal à Établi
+  assertion cas.mesures_en_prévision_de_panne = MesuresNonAssurées
+  assertion cas.garde_de_la_charge_suspendue = GardeAssurée
+
+#[test]
+déclaration champ d'application TestR4323_44_MesuresFaitÀQualifier:
+  cas champ d'application LevageDeChargesR4323_44
+
+champ d'application TestR4323_44_MesuresFaitÀQualifier:
+  # LEGIARTI000018531433, date de début de la version : le cas s'applique dès le premier jour.
+  définition cas.date_d_application égal à |2008-05-01|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; mesures évitant l'exposition des travailleurs : FaitÀQualifier ; les autres entrées sont celles de la référence.
+  définition cas.équipement_peut_retenir_les_charges_non_guidées égal à NonÉtabli
+  définition cas.mesures_prises_pour_éviter_l_exposition_des_travailleurs égal à FaitÀQualifier
+  définition cas.charge_suspendue_laissee_sans_surveillance égal à vrai
+  définition cas.accès_à_la_zone_de_danger_empêché égal à vrai
+  définition cas.charge_accrochée_et_maintenue_en_toute_sécurité égal à Établi
+  assertion cas.mesures_en_prévision_de_panne = MesuresÀQualifier
+  assertion cas.garde_de_la_charge_suspendue = GardeAssurée
+
+#[test]
+déclaration champ d'application TestR4323_44_SansSurveillanceFaux:
+  cas champ d'application LevageDeChargesR4323_44
+
+champ d'application TestR4323_44_SansSurveillanceFaux:
+  # LEGIARTI000018531433, date de début de la version : le cas s'applique dès le premier jour.
+  définition cas.date_d_application égal à |2008-05-01|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; charge suspendue laissée sans surveillance : non ; les autres entrées sont celles de la référence.
+  définition cas.équipement_peut_retenir_les_charges_non_guidées égal à NonÉtabli
+  définition cas.mesures_prises_pour_éviter_l_exposition_des_travailleurs égal à Établi
+  définition cas.charge_suspendue_laissee_sans_surveillance égal à faux
+  définition cas.accès_à_la_zone_de_danger_empêché égal à vrai
+  définition cas.charge_accrochée_et_maintenue_en_toute_sécurité égal à Établi
+  assertion cas.mesures_en_prévision_de_panne = MesuresAssurées
+  assertion cas.garde_de_la_charge_suspendue = GardeSansObjet
+
+#[test]
+déclaration champ d'application TestR4323_44_AccèsFaux:
+  cas champ d'application LevageDeChargesR4323_44
+
+champ d'application TestR4323_44_AccèsFaux:
+  # LEGIARTI000018531433, date de début de la version : le cas s'applique dès le premier jour.
+  définition cas.date_d_application égal à |2008-05-01|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; accès à la zone de danger empêché : non ; les autres entrées sont celles de la référence.
+  définition cas.équipement_peut_retenir_les_charges_non_guidées égal à NonÉtabli
+  définition cas.mesures_prises_pour_éviter_l_exposition_des_travailleurs égal à Établi
+  définition cas.charge_suspendue_laissee_sans_surveillance égal à vrai
+  définition cas.accès_à_la_zone_de_danger_empêché égal à faux
+  définition cas.charge_accrochée_et_maintenue_en_toute_sécurité égal à Établi
+  assertion cas.mesures_en_prévision_de_panne = MesuresAssurées
+  assertion cas.garde_de_la_charge_suspendue = GardeNonAssurée
+
+#[test]
+déclaration champ d'application TestR4323_44_AccrochageNonÉtabli:
+  cas champ d'application LevageDeChargesR4323_44
+
+champ d'application TestR4323_44_AccrochageNonÉtabli:
+  # LEGIARTI000018531433, date de début de la version : le cas s'applique dès le premier jour.
+  définition cas.date_d_application égal à |2008-05-01|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; charge accrochée et maintenue en toute sécurité : NonÉtabli ; les autres entrées sont celles de la référence.
+  définition cas.équipement_peut_retenir_les_charges_non_guidées égal à NonÉtabli
+  définition cas.mesures_prises_pour_éviter_l_exposition_des_travailleurs égal à Établi
+  définition cas.charge_suspendue_laissee_sans_surveillance égal à vrai
+  définition cas.accès_à_la_zone_de_danger_empêché égal à vrai
+  définition cas.charge_accrochée_et_maintenue_en_toute_sécurité égal à NonÉtabli
+  assertion cas.mesures_en_prévision_de_panne = MesuresAssurées
+  assertion cas.garde_de_la_charge_suspendue = GardeNonAssurée
+
+#[test]
+déclaration champ d'application TestR4323_44_AccrochageFaitÀQualifier:
+  cas champ d'application LevageDeChargesR4323_44
+
+champ d'application TestR4323_44_AccrochageFaitÀQualifier:
+  # LEGIARTI000018531433, date de début de la version : le cas s'applique dès le premier jour.
+  définition cas.date_d_application égal à |2008-05-01|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; charge accrochée et maintenue en toute sécurité : FaitÀQualifier ; les autres entrées sont celles de la référence.
+  définition cas.équipement_peut_retenir_les_charges_non_guidées égal à NonÉtabli
+  définition cas.mesures_prises_pour_éviter_l_exposition_des_travailleurs égal à Établi
+  définition cas.charge_suspendue_laissee_sans_surveillance égal à vrai
+  définition cas.accès_à_la_zone_de_danger_empêché égal à vrai
+  définition cas.charge_accrochée_et_maintenue_en_toute_sécurité égal à FaitÀQualifier
+  assertion cas.mesures_en_prévision_de_panne = MesuresAssurées
+  assertion cas.garde_de_la_charge_suspendue = GardeÀQualifier
+
+#[test]
+déclaration champ d'application TestR4323_44_RetenueEtSansMesures:
+  cas champ d'application LevageDeChargesR4323_44
+
+champ d'application TestR4323_44_RetenueEtSansMesures:
+  # LEGIARTI000018531433, date de début de la version : le cas s'applique dès le premier jour.
+  définition cas.date_d_application égal à |2008-05-01|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; équipement pouvant retenir les charges non guidées : Établi ; mesures évitant l'exposition des travailleurs : NonÉtabli.
+  définition cas.équipement_peut_retenir_les_charges_non_guidées égal à Établi
+  définition cas.mesures_prises_pour_éviter_l_exposition_des_travailleurs égal à NonÉtabli
+  définition cas.charge_suspendue_laissee_sans_surveillance égal à vrai
+  définition cas.accès_à_la_zone_de_danger_empêché égal à vrai
+  définition cas.charge_accrochée_et_maintenue_en_toute_sécurité égal à Établi
+  assertion cas.mesures_en_prévision_de_panne = MesuresSansObjet
+  assertion cas.garde_de_la_charge_suspendue = GardeAssurée
+
+#[test]
+déclaration champ d'application TestR4323_44_AccèsLibreAccrochageInconnu:
+  cas champ d'application LevageDeChargesR4323_44
+
+champ d'application TestR4323_44_AccèsLibreAccrochageInconnu:
+  # LEGIARTI000018531433, date de début de la version : le cas s'applique dès le premier jour.
+  définition cas.date_d_application égal à |2008-05-01|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; accès à la zone de danger empêché : non ; charge accrochée et maintenue en toute sécurité : FaitÀQualifier.
+  définition cas.équipement_peut_retenir_les_charges_non_guidées égal à NonÉtabli
+  définition cas.mesures_prises_pour_éviter_l_exposition_des_travailleurs égal à Établi
+  définition cas.charge_suspendue_laissee_sans_surveillance égal à vrai
+  définition cas.accès_à_la_zone_de_danger_empêché égal à faux
+  définition cas.charge_accrochée_et_maintenue_en_toute_sécurité égal à FaitÀQualifier
+  assertion cas.mesures_en_prévision_de_panne = MesuresAssurées
+  assertion cas.garde_de_la_charge_suspendue = GardeNonAssurée
+
+#[test]
+déclaration champ d'application TestR4323_44_SurveilléeSansPrécaution:
+  cas champ d'application LevageDeChargesR4323_44
+
+champ d'application TestR4323_44_SurveilléeSansPrécaution:
+  # LEGIARTI000018531433, date de début de la version : le cas s'applique dès le premier jour.
+  définition cas.date_d_application égal à |2008-05-01|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; charge suspendue laissée sans surveillance : non ; accès à la zone de danger empêché : non ; charge accrochée et maintenue en toute sécurité : NonÉtabli.
+  définition cas.équipement_peut_retenir_les_charges_non_guidées égal à NonÉtabli
+  définition cas.mesures_prises_pour_éviter_l_exposition_des_travailleurs égal à Établi
+  définition cas.charge_suspendue_laissee_sans_surveillance égal à faux
+  définition cas.accès_à_la_zone_de_danger_empêché égal à faux
+  définition cas.charge_accrochée_et_maintenue_en_toute_sécurité égal à NonÉtabli
+  assertion cas.mesures_en_prévision_de_panne = MesuresAssurées
+  assertion cas.garde_de_la_charge_suspendue = GardeSansObjet
+
+#[test]
+déclaration champ d'application TestR4323_44_RetenueInconnueSansMesures:
+  cas champ d'application LevageDeChargesR4323_44
+
+champ d'application TestR4323_44_RetenueInconnueSansMesures:
+  # LEGIARTI000018531433, date de début de la version : le cas s'applique dès le premier jour.
+  définition cas.date_d_application égal à |2008-05-01|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; équipement pouvant retenir les charges non guidées : FaitÀQualifier ; mesures évitant l'exposition des travailleurs : NonÉtabli.
+  définition cas.équipement_peut_retenir_les_charges_non_guidées égal à FaitÀQualifier
+  définition cas.mesures_prises_pour_éviter_l_exposition_des_travailleurs égal à NonÉtabli
+  définition cas.charge_suspendue_laissee_sans_surveillance égal à vrai
+  définition cas.accès_à_la_zone_de_danger_empêché égal à vrai
+  définition cas.charge_accrochée_et_maintenue_en_toute_sécurité égal à Établi
+  assertion cas.mesures_en_prévision_de_panne = MesuresÀQualifier
+  assertion cas.garde_de_la_charge_suspendue = GardeAssurée
+```

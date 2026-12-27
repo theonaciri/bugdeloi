@@ -1,0 +1,195 @@
+#### Article L1221-19|LEGIARTI000019071113
+
+Le contrat de travail à durée indéterminée peut comporter une période d'essai dont la durée maximale est : 1° Pour les ouvriers et les employés, de deux mois ; 2° Pour les agents de maîtrise et les techniciens, de trois mois ; 3° Pour les cadres, de quatre mois.
+
+Interface `PeriodeEssaiCdiL1221_19@v1`. Version applicable à compter du 2008-06-27, sans date de fin connue.
+
+L'unité est un contrat de travail et la catégorie du salarié. La sortie est la durée maximale initiale de la période d'essai ; le renouvellement, les durées plus courtes et les statuts particuliers ne sont pas traités.
+
+```catala
+déclaration énumération PeriodeEssaiCdiL1221_19TypeDeContrat:
+  -- ContratADureeIndetermineeL1221_19
+  -- ContratDUnAutreTypeL1221_19
+  -- TypeDeContratInconnuL1221_19
+
+déclaration énumération PeriodeEssaiCdiL1221_19PresenceEssai:
+  -- PeriodeEssaiComporteeL1221_19
+  -- PeriodeEssaiNonComporteeL1221_19
+  -- PresencePeriodeEssaiInconnueL1221_19
+
+déclaration énumération PeriodeEssaiCdiL1221_19Categorie:
+  -- OuvrierOuEmployeL1221_19
+  -- AgentDeMaitriseOuTechnicienL1221_19
+  -- CadreL1221_19
+  -- CategorieInconnueL1221_19
+
+déclaration énumération PeriodeEssaiCdiL1221_19Statut:
+  -- DureeMaximaleCalculeeL1221_19
+  -- HorsChampContratNonCdiL1221_19
+  -- SansPeriodeEssaiL1221_19
+  -- DonneeManquanteL1221_19
+
+déclaration champ d'application PeriodeEssaiCdiL1221_19:
+  entrée date_d_application contenu date
+  entrée type_de_contrat contenu PeriodeEssaiCdiL1221_19TypeDeContrat
+  entrée presence_d_une_periode_d_essai contenu PeriodeEssaiCdiL1221_19PresenceEssai
+  entrée categorie_du_salarie contenu PeriodeEssaiCdiL1221_19Categorie
+  résultat statut_de_la_duree_maximale contenu PeriodeEssaiCdiL1221_19Statut
+  résultat duree_maximale_de_la_periode_d_essai contenu optionnel de durée
+
+champ d'application PeriodeEssaiCdiL1221_19:
+  # LEGIARTI000019071113, version applicable du 2008-06-27 : la version ne vaut qu'à compter de cette date.
+  assertion date_d_application >= |2008-06-27|
+
+  # Article L. 1221-19 : « Le contrat de travail à durée indéterminée peut comporter une période d'essai dont la durée maximale est ».
+  définition statut_de_la_duree_maximale égal à
+    si type_de_contrat = ContratDUnAutreTypeL1221_19
+    alors HorsChampContratNonCdiL1221_19
+    sinon si type_de_contrat = TypeDeContratInconnuL1221_19
+    alors DonneeManquanteL1221_19
+    sinon si presence_d_une_periode_d_essai = PeriodeEssaiNonComporteeL1221_19
+    alors SansPeriodeEssaiL1221_19
+    sinon si presence_d_une_periode_d_essai = PresencePeriodeEssaiInconnueL1221_19 ou categorie_du_salarie = CategorieInconnueL1221_19
+    alors DonneeManquanteL1221_19
+    sinon DureeMaximaleCalculeeL1221_19
+
+  définition duree_maximale_de_la_periode_d_essai égal à
+    si type_de_contrat = ContratDUnAutreTypeL1221_19 ou type_de_contrat = TypeDeContratInconnuL1221_19
+      ou presence_d_une_periode_d_essai = PeriodeEssaiNonComporteeL1221_19 ou presence_d_une_periode_d_essai = PresencePeriodeEssaiInconnueL1221_19
+      ou categorie_du_salarie = CategorieInconnueL1221_19
+    alors Absent
+    sinon si categorie_du_salarie = OuvrierOuEmployeL1221_19
+      # Article L. 1221-19, 1° : « de deux mois ».
+    alors Présent contenu 2 mois
+    sinon si categorie_du_salarie = AgentDeMaitriseOuTechnicienL1221_19
+      # Article L. 1221-19, 2° : « de trois mois ».
+    alors Présent contenu 3 mois
+      # Article L. 1221-19, 3° : « de quatre mois ».
+    sinon Présent contenu 4 mois
+
+#[test]
+déclaration champ d'application TestL1221_19_Base:
+  cas champ d'application PeriodeEssaiCdiL1221_19
+
+champ d'application TestL1221_19_Base:
+  # LEGIARTI000019071113, date de début de la version : le cas s'applique dès le premier jour.
+  définition cas.date_d_application égal à |2008-06-27|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; situation de référence.
+  définition cas.type_de_contrat égal à ContratADureeIndetermineeL1221_19
+  définition cas.presence_d_une_periode_d_essai égal à PeriodeEssaiComporteeL1221_19
+  définition cas.categorie_du_salarie égal à OuvrierOuEmployeL1221_19
+  assertion cas.statut_de_la_duree_maximale = DureeMaximaleCalculeeL1221_19
+  assertion cas.duree_maximale_de_la_periode_d_essai = Présent contenu 2 mois
+
+#[test]
+déclaration champ d'application TestL1221_19_ContratContratDUnAutreType:
+  cas champ d'application PeriodeEssaiCdiL1221_19
+
+champ d'application TestL1221_19_ContratContratDUnAutreType:
+  # LEGIARTI000019071113, date de début de la version : le cas s'applique dès le premier jour.
+  définition cas.date_d_application égal à |2008-06-27|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; type de contrat : ContratDUnAutreTypeL1221_19 ; les autres entrées sont celles de la référence.
+  définition cas.type_de_contrat égal à ContratDUnAutreTypeL1221_19
+  définition cas.presence_d_une_periode_d_essai égal à PeriodeEssaiComporteeL1221_19
+  définition cas.categorie_du_salarie égal à OuvrierOuEmployeL1221_19
+  assertion cas.statut_de_la_duree_maximale = HorsChampContratNonCdiL1221_19
+  assertion cas.duree_maximale_de_la_periode_d_essai = Absent
+
+#[test]
+déclaration champ d'application TestL1221_19_ContratTypeDeContratInconnu:
+  cas champ d'application PeriodeEssaiCdiL1221_19
+
+champ d'application TestL1221_19_ContratTypeDeContratInconnu:
+  # LEGIARTI000019071113, date de début de la version : le cas s'applique dès le premier jour.
+  définition cas.date_d_application égal à |2008-06-27|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; type de contrat : TypeDeContratInconnuL1221_19 ; les autres entrées sont celles de la référence.
+  définition cas.type_de_contrat égal à TypeDeContratInconnuL1221_19
+  définition cas.presence_d_une_periode_d_essai égal à PeriodeEssaiComporteeL1221_19
+  définition cas.categorie_du_salarie égal à OuvrierOuEmployeL1221_19
+  assertion cas.statut_de_la_duree_maximale = DonneeManquanteL1221_19
+  assertion cas.duree_maximale_de_la_periode_d_essai = Absent
+
+#[test]
+déclaration champ d'application TestL1221_19_EssaiPeriodeEssaiNonComportee:
+  cas champ d'application PeriodeEssaiCdiL1221_19
+
+champ d'application TestL1221_19_EssaiPeriodeEssaiNonComportee:
+  # LEGIARTI000019071113, date de début de la version : le cas s'applique dès le premier jour.
+  définition cas.date_d_application égal à |2008-06-27|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; présence d'une période d'essai : PeriodeEssaiNonComporteeL1221_19 ; les autres entrées sont celles de la référence.
+  définition cas.type_de_contrat égal à ContratADureeIndetermineeL1221_19
+  définition cas.presence_d_une_periode_d_essai égal à PeriodeEssaiNonComporteeL1221_19
+  définition cas.categorie_du_salarie égal à OuvrierOuEmployeL1221_19
+  assertion cas.statut_de_la_duree_maximale = SansPeriodeEssaiL1221_19
+  assertion cas.duree_maximale_de_la_periode_d_essai = Absent
+
+#[test]
+déclaration champ d'application TestL1221_19_EssaiPresencePeriodeEssaiInconnue:
+  cas champ d'application PeriodeEssaiCdiL1221_19
+
+champ d'application TestL1221_19_EssaiPresencePeriodeEssaiInconnue:
+  # LEGIARTI000019071113, date de début de la version : le cas s'applique dès le premier jour.
+  définition cas.date_d_application égal à |2008-06-27|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; présence d'une période d'essai : PresencePeriodeEssaiInconnueL1221_19 ; les autres entrées sont celles de la référence.
+  définition cas.type_de_contrat égal à ContratADureeIndetermineeL1221_19
+  définition cas.presence_d_une_periode_d_essai égal à PresencePeriodeEssaiInconnueL1221_19
+  définition cas.categorie_du_salarie égal à OuvrierOuEmployeL1221_19
+  assertion cas.statut_de_la_duree_maximale = DonneeManquanteL1221_19
+  assertion cas.duree_maximale_de_la_periode_d_essai = Absent
+
+#[test]
+déclaration champ d'application TestL1221_19_CatégorieAgentDeMaitriseOuTechnicien:
+  cas champ d'application PeriodeEssaiCdiL1221_19
+
+champ d'application TestL1221_19_CatégorieAgentDeMaitriseOuTechnicien:
+  # LEGIARTI000019071113, date de début de la version : le cas s'applique dès le premier jour.
+  définition cas.date_d_application égal à |2008-06-27|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; catégorie du salarié : AgentDeMaitriseOuTechnicienL1221_19 ; les autres entrées sont celles de la référence.
+  définition cas.type_de_contrat égal à ContratADureeIndetermineeL1221_19
+  définition cas.presence_d_une_periode_d_essai égal à PeriodeEssaiComporteeL1221_19
+  définition cas.categorie_du_salarie égal à AgentDeMaitriseOuTechnicienL1221_19
+  assertion cas.statut_de_la_duree_maximale = DureeMaximaleCalculeeL1221_19
+  assertion cas.duree_maximale_de_la_periode_d_essai = Présent contenu 3 mois
+
+#[test]
+déclaration champ d'application TestL1221_19_CatégorieCadre:
+  cas champ d'application PeriodeEssaiCdiL1221_19
+
+champ d'application TestL1221_19_CatégorieCadre:
+  # LEGIARTI000019071113, date de début de la version : le cas s'applique dès le premier jour.
+  définition cas.date_d_application égal à |2008-06-27|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; catégorie du salarié : CadreL1221_19 ; les autres entrées sont celles de la référence.
+  définition cas.type_de_contrat égal à ContratADureeIndetermineeL1221_19
+  définition cas.presence_d_une_periode_d_essai égal à PeriodeEssaiComporteeL1221_19
+  définition cas.categorie_du_salarie égal à CadreL1221_19
+  assertion cas.statut_de_la_duree_maximale = DureeMaximaleCalculeeL1221_19
+  assertion cas.duree_maximale_de_la_periode_d_essai = Présent contenu 4 mois
+
+#[test]
+déclaration champ d'application TestL1221_19_CatégorieCategorieInconnue:
+  cas champ d'application PeriodeEssaiCdiL1221_19
+
+champ d'application TestL1221_19_CatégorieCategorieInconnue:
+  # LEGIARTI000019071113, date de début de la version : le cas s'applique dès le premier jour.
+  définition cas.date_d_application égal à |2008-06-27|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; catégorie du salarié : CategorieInconnueL1221_19 ; les autres entrées sont celles de la référence.
+  définition cas.type_de_contrat égal à ContratADureeIndetermineeL1221_19
+  définition cas.presence_d_une_periode_d_essai égal à PeriodeEssaiComporteeL1221_19
+  définition cas.categorie_du_salarie égal à CategorieInconnueL1221_19
+  assertion cas.statut_de_la_duree_maximale = DonneeManquanteL1221_19
+  assertion cas.duree_maximale_de_la_periode_d_essai = Absent
+
+#[test]
+déclaration champ d'application TestL1221_19_HorsChampSansEssai:
+  cas champ d'application PeriodeEssaiCdiL1221_19
+
+champ d'application TestL1221_19_HorsChampSansEssai:
+  # LEGIARTI000019071113, date de début de la version : le cas s'applique dès le premier jour.
+  définition cas.date_d_application égal à |2008-06-27|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; type de contrat : ContratDUnAutreTypeL1221_19 ; présence d'une période d'essai : PeriodeEssaiNonComporteeL1221_19.
+  définition cas.type_de_contrat égal à ContratDUnAutreTypeL1221_19
+  définition cas.presence_d_une_periode_d_essai égal à PeriodeEssaiNonComporteeL1221_19
+  définition cas.categorie_du_salarie égal à OuvrierOuEmployeL1221_19
+  assertion cas.statut_de_la_duree_maximale = HorsChampContratNonCdiL1221_19
+  assertion cas.duree_maximale_de_la_periode_d_essai = Absent
+```

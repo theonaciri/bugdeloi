@@ -1,0 +1,249 @@
+#### Article D4632-6|LEGIARTI000018527942
+
+Le conseiller du travail consacre au moins trois demi-journées par semaine pour chaque groupe de deux cent cinquante salariés.
+
+Interface `ConseillerDuTravailD4632_6@v1`. Version applicable à compter du 2008-05-01, sans date de fin connue.
+
+L'unité est l'effectif de salariés pour lequel le temps du conseiller du travail est compté. La sortie est un minimum par semaine. Le texte ne dit pas si une fraction de 250 salariés forme un groupe : cette lecture est reçue, et la réponse n'est ferme sans elle que lorsque les deux lectures donnent le même nombre. Un effectif négatif est incohérent et n'est pas tranché.
+
+```catala
+déclaration énumération LectureGroupesD4632_6:
+  -- GroupesEntiers
+  -- FractionDeGroupeComptée
+
+déclaration énumération DemiJournéesD4632_6:
+  -- DemiJournéesRetenues contenu entier
+  -- DemiJournéesÀQualifier
+
+déclaration champ d'application ConseillerDuTravailD4632_6:
+  entrée date_d_application contenu date
+  entrée effectif_des_salariés contenu entier
+  entrée appréciation_lecture_des_groupes contenu optionnel de LectureGroupesD4632_6
+  résultat nombre_minimal_de_demi_journées_par_semaine contenu DemiJournéesD4632_6
+  interne groupes_entiers contenu entier
+  interne groupes_avec_fraction contenu entier
+
+champ d'application ConseillerDuTravailD4632_6:
+  # LEGIARTI000018527942, version applicable du 2008-05-01 : la version ne vaut qu'à compter de cette date.
+  assertion date_d_application >= |2008-05-01|
+
+  # Article D. 4632-6 : « au moins trois demi-journées par semaine pour chaque groupe de deux cent cinquante salariés ».
+  définition groupes_entiers égal à
+    soit quotient égal à entier de (arrondi de (effectif_des_salariés / 250))
+    dans
+    # Article D. 4632-6 : « 3 » demi-journées par groupe de « 250 » salariés.
+    si quotient * 250 > effectif_des_salariés alors quotient - 1 sinon quotient
+
+  définition groupes_avec_fraction égal à
+    # Article D. 4632-6 : « 3 » demi-journées par groupe de « 250 » salariés.
+    si groupes_entiers * 250 = effectif_des_salariés alors groupes_entiers sinon groupes_entiers + 1
+
+  définition nombre_minimal_de_demi_journées_par_semaine égal à
+    # Article D. 4632-6 : « 3 » demi-journées par groupe de « 250 » salariés.
+    si effectif_des_salariés < 0
+    alors DemiJournéesÀQualifier
+    sinon
+      selon appréciation_lecture_des_groupes sous forme
+      -- Présent contenu lecture :
+        (selon lecture sous forme
+        # Article D. 4632-6 : « 3 » demi-journées par groupe de « 250 » salariés.
+        -- GroupesEntiers : DemiJournéesRetenues contenu (3 * groupes_entiers)
+        -- FractionDeGroupeComptée : DemiJournéesRetenues contenu (3 * groupes_avec_fraction))
+      -- Absent :
+        (si groupes_entiers = groupes_avec_fraction
+        # Article D. 4632-6 : « 3 » demi-journées par groupe de « 250 » salariés.
+        alors DemiJournéesRetenues contenu (3 * groupes_entiers)
+        sinon DemiJournéesÀQualifier)
+
+#[test]
+déclaration champ d'application TestD4632_6_Base:
+  cas champ d'application ConseillerDuTravailD4632_6
+
+champ d'application TestD4632_6_Base:
+  # LEGIARTI000018527942, date de début de la version : le cas s'applique dès le premier jour.
+  définition cas.date_d_application égal à |2008-05-01|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; situation de référence.
+  définition cas.effectif_des_salariés égal à 250
+  définition cas.appréciation_lecture_des_groupes égal à Absent
+  assertion cas.nombre_minimal_de_demi_journées_par_semaine = DemiJournéesRetenues contenu 3
+
+#[test]
+déclaration champ d'application TestD4632_6_Aucun:
+  cas champ d'application ConseillerDuTravailD4632_6
+
+champ d'application TestD4632_6_Aucun:
+  # LEGIARTI000018527942, date de début de la version : le cas s'applique dès le premier jour.
+  définition cas.date_d_application égal à |2008-05-01|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; effectif des salariés : 0 ; lecture des groupes : non reçu.
+  définition cas.effectif_des_salariés égal à 0
+  définition cas.appréciation_lecture_des_groupes égal à Absent
+  assertion cas.nombre_minimal_de_demi_journées_par_semaine = DemiJournéesRetenues contenu 0
+
+#[test]
+déclaration champ d'application TestD4632_6_UnSeulSansLecture:
+  cas champ d'application ConseillerDuTravailD4632_6
+
+champ d'application TestD4632_6_UnSeulSansLecture:
+  # LEGIARTI000018527942, date de début de la version : le cas s'applique dès le premier jour.
+  définition cas.date_d_application égal à |2008-05-01|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; effectif des salariés : 1 ; lecture des groupes : non reçu.
+  définition cas.effectif_des_salariés égal à 1
+  définition cas.appréciation_lecture_des_groupes égal à Absent
+  assertion cas.nombre_minimal_de_demi_journées_par_semaine = DemiJournéesÀQualifier
+
+#[test]
+déclaration champ d'application TestD4632_6_UnSeulEntiers:
+  cas champ d'application ConseillerDuTravailD4632_6
+
+champ d'application TestD4632_6_UnSeulEntiers:
+  # LEGIARTI000018527942, date de début de la version : le cas s'applique dès le premier jour.
+  définition cas.date_d_application égal à |2008-05-01|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; effectif des salariés : 1 ; lecture des groupes : GroupesEntiers.
+  définition cas.effectif_des_salariés égal à 1
+  définition cas.appréciation_lecture_des_groupes égal à Présent contenu GroupesEntiers
+  assertion cas.nombre_minimal_de_demi_journées_par_semaine = DemiJournéesRetenues contenu 0
+
+#[test]
+déclaration champ d'application TestD4632_6_UnSeulFraction:
+  cas champ d'application ConseillerDuTravailD4632_6
+
+champ d'application TestD4632_6_UnSeulFraction:
+  # LEGIARTI000018527942, date de début de la version : le cas s'applique dès le premier jour.
+  définition cas.date_d_application égal à |2008-05-01|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; effectif des salariés : 1 ; lecture des groupes : FractionDeGroupeComptée.
+  définition cas.effectif_des_salariés égal à 1
+  définition cas.appréciation_lecture_des_groupes égal à Présent contenu FractionDeGroupeComptée
+  assertion cas.nombre_minimal_de_demi_journées_par_semaine = DemiJournéesRetenues contenu 3
+
+#[test]
+déclaration champ d'application TestD4632_6_SousLeSeuilEntiers:
+  cas champ d'application ConseillerDuTravailD4632_6
+
+champ d'application TestD4632_6_SousLeSeuilEntiers:
+  # LEGIARTI000018527942, date de début de la version : le cas s'applique dès le premier jour.
+  définition cas.date_d_application égal à |2008-05-01|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; effectif des salariés : 249 ; lecture des groupes : GroupesEntiers.
+  définition cas.effectif_des_salariés égal à 249
+  définition cas.appréciation_lecture_des_groupes égal à Présent contenu GroupesEntiers
+  assertion cas.nombre_minimal_de_demi_journées_par_semaine = DemiJournéesRetenues contenu 0
+
+#[test]
+déclaration champ d'application TestD4632_6_SousLeSeuilFraction:
+  cas champ d'application ConseillerDuTravailD4632_6
+
+champ d'application TestD4632_6_SousLeSeuilFraction:
+  # LEGIARTI000018527942, date de début de la version : le cas s'applique dès le premier jour.
+  définition cas.date_d_application égal à |2008-05-01|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; effectif des salariés : 249 ; lecture des groupes : FractionDeGroupeComptée.
+  définition cas.effectif_des_salariés égal à 249
+  définition cas.appréciation_lecture_des_groupes égal à Présent contenu FractionDeGroupeComptée
+  assertion cas.nombre_minimal_de_demi_journées_par_semaine = DemiJournéesRetenues contenu 3
+
+#[test]
+déclaration champ d'application TestD4632_6_AuSeuilEntiers:
+  cas champ d'application ConseillerDuTravailD4632_6
+
+champ d'application TestD4632_6_AuSeuilEntiers:
+  # LEGIARTI000018527942, date de début de la version : le cas s'applique dès le premier jour.
+  définition cas.date_d_application égal à |2008-05-01|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; effectif des salariés : 250 ; lecture des groupes : GroupesEntiers.
+  définition cas.effectif_des_salariés égal à 250
+  définition cas.appréciation_lecture_des_groupes égal à Présent contenu GroupesEntiers
+  assertion cas.nombre_minimal_de_demi_journées_par_semaine = DemiJournéesRetenues contenu 3
+
+#[test]
+déclaration champ d'application TestD4632_6_AuDessusSansLecture:
+  cas champ d'application ConseillerDuTravailD4632_6
+
+champ d'application TestD4632_6_AuDessusSansLecture:
+  # LEGIARTI000018527942, date de début de la version : le cas s'applique dès le premier jour.
+  définition cas.date_d_application égal à |2008-05-01|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; effectif des salariés : 251 ; lecture des groupes : non reçu.
+  définition cas.effectif_des_salariés égal à 251
+  définition cas.appréciation_lecture_des_groupes égal à Absent
+  assertion cas.nombre_minimal_de_demi_journées_par_semaine = DemiJournéesÀQualifier
+
+#[test]
+déclaration champ d'application TestD4632_6_AuDessusEntiers:
+  cas champ d'application ConseillerDuTravailD4632_6
+
+champ d'application TestD4632_6_AuDessusEntiers:
+  # LEGIARTI000018527942, date de début de la version : le cas s'applique dès le premier jour.
+  définition cas.date_d_application égal à |2008-05-01|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; effectif des salariés : 251 ; lecture des groupes : GroupesEntiers.
+  définition cas.effectif_des_salariés égal à 251
+  définition cas.appréciation_lecture_des_groupes égal à Présent contenu GroupesEntiers
+  assertion cas.nombre_minimal_de_demi_journées_par_semaine = DemiJournéesRetenues contenu 3
+
+#[test]
+déclaration champ d'application TestD4632_6_AuDessusFraction:
+  cas champ d'application ConseillerDuTravailD4632_6
+
+champ d'application TestD4632_6_AuDessusFraction:
+  # LEGIARTI000018527942, date de début de la version : le cas s'applique dès le premier jour.
+  définition cas.date_d_application égal à |2008-05-01|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; effectif des salariés : 251 ; lecture des groupes : FractionDeGroupeComptée.
+  définition cas.effectif_des_salariés égal à 251
+  définition cas.appréciation_lecture_des_groupes égal à Présent contenu FractionDeGroupeComptée
+  assertion cas.nombre_minimal_de_demi_journées_par_semaine = DemiJournéesRetenues contenu 6
+
+#[test]
+déclaration champ d'application TestD4632_6_DeuxGroupesMoinsUnEntiers:
+  cas champ d'application ConseillerDuTravailD4632_6
+
+champ d'application TestD4632_6_DeuxGroupesMoinsUnEntiers:
+  # LEGIARTI000018527942, date de début de la version : le cas s'applique dès le premier jour.
+  définition cas.date_d_application égal à |2008-05-01|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; effectif des salariés : 499 ; lecture des groupes : GroupesEntiers.
+  définition cas.effectif_des_salariés égal à 499
+  définition cas.appréciation_lecture_des_groupes égal à Présent contenu GroupesEntiers
+  assertion cas.nombre_minimal_de_demi_journées_par_semaine = DemiJournéesRetenues contenu 3
+
+#[test]
+déclaration champ d'application TestD4632_6_DeuxGroupesMoinsUnFraction:
+  cas champ d'application ConseillerDuTravailD4632_6
+
+champ d'application TestD4632_6_DeuxGroupesMoinsUnFraction:
+  # LEGIARTI000018527942, date de début de la version : le cas s'applique dès le premier jour.
+  définition cas.date_d_application égal à |2008-05-01|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; effectif des salariés : 499 ; lecture des groupes : FractionDeGroupeComptée.
+  définition cas.effectif_des_salariés égal à 499
+  définition cas.appréciation_lecture_des_groupes égal à Présent contenu FractionDeGroupeComptée
+  assertion cas.nombre_minimal_de_demi_journées_par_semaine = DemiJournéesRetenues contenu 6
+
+#[test]
+déclaration champ d'application TestD4632_6_DeuxGroupes:
+  cas champ d'application ConseillerDuTravailD4632_6
+
+champ d'application TestD4632_6_DeuxGroupes:
+  # LEGIARTI000018527942, date de début de la version : le cas s'applique dès le premier jour.
+  définition cas.date_d_application égal à |2008-05-01|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; effectif des salariés : 500 ; lecture des groupes : non reçu.
+  définition cas.effectif_des_salariés égal à 500
+  définition cas.appréciation_lecture_des_groupes égal à Absent
+  assertion cas.nombre_minimal_de_demi_journées_par_semaine = DemiJournéesRetenues contenu 6
+
+#[test]
+déclaration champ d'application TestD4632_6_DeuxGroupesPlusUnFraction:
+  cas champ d'application ConseillerDuTravailD4632_6
+
+champ d'application TestD4632_6_DeuxGroupesPlusUnFraction:
+  # LEGIARTI000018527942, date de début de la version : le cas s'applique dès le premier jour.
+  définition cas.date_d_application égal à |2008-05-01|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; effectif des salariés : 501 ; lecture des groupes : FractionDeGroupeComptée.
+  définition cas.effectif_des_salariés égal à 501
+  définition cas.appréciation_lecture_des_groupes égal à Présent contenu FractionDeGroupeComptée
+  assertion cas.nombre_minimal_de_demi_journées_par_semaine = DemiJournéesRetenues contenu 9
+
+#[test]
+déclaration champ d'application TestD4632_6_Négatif:
+  cas champ d'application ConseillerDuTravailD4632_6
+
+champ d'application TestD4632_6_Négatif:
+  # LEGIARTI000018527942, date de début de la version : le cas s'applique dès le premier jour.
+  définition cas.date_d_application égal à |2008-05-01|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; effectif des salariés : -1 ; lecture des groupes : GroupesEntiers.
+  définition cas.effectif_des_salariés égal à -1
+  définition cas.appréciation_lecture_des_groupes égal à Présent contenu GroupesEntiers
+  assertion cas.nombre_minimal_de_demi_journées_par_semaine = DemiJournéesÀQualifier
+```

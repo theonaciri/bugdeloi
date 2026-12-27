@@ -1,0 +1,255 @@
+#### Article R3332-1|LEGIARTI000018533158
+
+Le règlement du plan d'épargne d'entreprise comporte, en annexe, les critères de choix et la liste des instruments de placement ainsi que les notices des sociétés d'investissement à capital variable (SICAV) et des fonds communs de placement offerts aux adhérents.
+
+Interface `AnnexeRèglementPlanR3332_1@v1`. Version applicable à compter du 2008-05-01, sans date de fin connue.
+
+L'unité est l'annexe du règlement d'un plan d'épargne d'entreprise. L'appelant donne l'état de chaque élément annexé. `MentionSansObjetR3332_1` ne vaut que pour les notices, quand aucun instrument de la catégorie n'est offert aux adhérents ; la fiche ne l'admet ni pour les critères de choix ni pour la liste des instruments. Le contenu des éléments n'est pas contrôlé.
+
+```catala
+déclaration énumération ÉtatMentionR3332_1:
+  -- MentionPrésenteR3332_1
+  -- MentionManquanteR3332_1
+  -- MentionInconnueR3332_1
+  -- MentionSansObjetR3332_1
+
+déclaration énumération ConformitéAnnexeR3332_1:
+  -- AnnexeRèglementConformeR3332_1
+  -- AnnexeRèglementNonConformeR3332_1
+  -- ConformitéAnnexeIndéterminéeR3332_1
+
+déclaration champ d'application AnnexeRèglementPlanR3332_1:
+  entrée date_d_application contenu date
+  entrée critères_de_choix_en_annexe contenu ÉtatMentionR3332_1
+  entrée liste_des_instruments_de_placement_en_annexe contenu ÉtatMentionR3332_1
+  entrée notices_sicav_offertes_aux_adhérents contenu ÉtatMentionR3332_1
+  entrée notices_fonds_communs_offerts_aux_adhérents contenu ÉtatMentionR3332_1
+  résultat conformité_de_l_annexe_du_règlement contenu ConformitéAnnexeR3332_1
+  interne éléments contenu liste de ÉtatMentionR3332_1
+
+champ d'application AnnexeRèglementPlanR3332_1:
+  # LEGIARTI000018533158, version applicable du 2008-05-01 : la version ne vaut qu'à compter de cette date.
+  assertion date_d_application >= |2008-05-01|
+
+  # Fiche R3332-1, entrées : les critères de choix et la liste sont présents, manquants ou inconnus, jamais sans objet.
+  assertion critères_de_choix_en_annexe != MentionSansObjetR3332_1
+  assertion liste_des_instruments_de_placement_en_annexe != MentionSansObjetR3332_1
+
+  # Article R. 3332-1 : critères de choix, liste des instruments, notices des SICAV, notices des fonds communs.
+  définition éléments égal à
+    [critères_de_choix_en_annexe; liste_des_instruments_de_placement_en_annexe;
+     notices_sicav_offertes_aux_adhérents; notices_fonds_communs_offerts_aux_adhérents]
+
+  # Article R. 3332-1 : les éléments se cumulent ; un seul manquant suffit.
+  définition conformité_de_l_annexe_du_règlement sous condition
+    existe élément parmi éléments tel que élément = MentionManquanteR3332_1
+  conséquence égal à AnnexeRèglementNonConformeR3332_1
+
+  # Article R. 3332-1 : rien ne manque, un élément au moins est inconnu.
+  définition conformité_de_l_annexe_du_règlement sous condition
+    (non (existe élément parmi éléments tel que élément = MentionManquanteR3332_1))
+    et (existe élément parmi éléments tel que élément = MentionInconnueR3332_1)
+  conséquence égal à ConformitéAnnexeIndéterminéeR3332_1
+
+  # Article R. 3332-1 : notices des sociétés et des fonds « offerts aux adhérents » ; sans offre, la notice est sans objet.
+  définition conformité_de_l_annexe_du_règlement sous condition
+    pour tout élément parmi éléments on a
+      (élément = MentionPrésenteR3332_1 ou élément = MentionSansObjetR3332_1)
+  conséquence égal à AnnexeRèglementConformeR3332_1
+
+#[test]
+déclaration champ d'application TestR3332_1_Base:
+  cas champ d'application AnnexeRèglementPlanR3332_1
+
+champ d'application TestR3332_1_Base:
+  # LEGIARTI000018533158, date de début de la version : le cas s'applique dès le premier jour.
+  définition cas.date_d_application égal à |2008-05-01|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; situation de référence.
+  définition cas.critères_de_choix_en_annexe égal à MentionPrésenteR3332_1
+  définition cas.liste_des_instruments_de_placement_en_annexe égal à MentionPrésenteR3332_1
+  définition cas.notices_sicav_offertes_aux_adhérents égal à MentionPrésenteR3332_1
+  définition cas.notices_fonds_communs_offerts_aux_adhérents égal à MentionPrésenteR3332_1
+  assertion cas.conformité_de_l_annexe_du_règlement = AnnexeRèglementConformeR3332_1
+
+#[test]
+déclaration champ d'application TestR3332_1_CritèresMentionManquante:
+  cas champ d'application AnnexeRèglementPlanR3332_1
+
+champ d'application TestR3332_1_CritèresMentionManquante:
+  # LEGIARTI000018533158, date de début de la version : le cas s'applique dès le premier jour.
+  définition cas.date_d_application égal à |2008-05-01|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; critères de choix : MentionManquanteR3332_1 ; les autres entrées sont celles de la référence.
+  définition cas.critères_de_choix_en_annexe égal à MentionManquanteR3332_1
+  définition cas.liste_des_instruments_de_placement_en_annexe égal à MentionPrésenteR3332_1
+  définition cas.notices_sicav_offertes_aux_adhérents égal à MentionPrésenteR3332_1
+  définition cas.notices_fonds_communs_offerts_aux_adhérents égal à MentionPrésenteR3332_1
+  assertion cas.conformité_de_l_annexe_du_règlement = AnnexeRèglementNonConformeR3332_1
+
+#[test]
+déclaration champ d'application TestR3332_1_CritèresMentionInconnue:
+  cas champ d'application AnnexeRèglementPlanR3332_1
+
+champ d'application TestR3332_1_CritèresMentionInconnue:
+  # LEGIARTI000018533158, date de début de la version : le cas s'applique dès le premier jour.
+  définition cas.date_d_application égal à |2008-05-01|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; critères de choix : MentionInconnueR3332_1 ; les autres entrées sont celles de la référence.
+  définition cas.critères_de_choix_en_annexe égal à MentionInconnueR3332_1
+  définition cas.liste_des_instruments_de_placement_en_annexe égal à MentionPrésenteR3332_1
+  définition cas.notices_sicav_offertes_aux_adhérents égal à MentionPrésenteR3332_1
+  définition cas.notices_fonds_communs_offerts_aux_adhérents égal à MentionPrésenteR3332_1
+  assertion cas.conformité_de_l_annexe_du_règlement = ConformitéAnnexeIndéterminéeR3332_1
+
+#[test]
+déclaration champ d'application TestR3332_1_ListeMentionManquante:
+  cas champ d'application AnnexeRèglementPlanR3332_1
+
+champ d'application TestR3332_1_ListeMentionManquante:
+  # LEGIARTI000018533158, date de début de la version : le cas s'applique dès le premier jour.
+  définition cas.date_d_application égal à |2008-05-01|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; liste des instruments de placement : MentionManquanteR3332_1 ; les autres entrées sont celles de la référence.
+  définition cas.critères_de_choix_en_annexe égal à MentionPrésenteR3332_1
+  définition cas.liste_des_instruments_de_placement_en_annexe égal à MentionManquanteR3332_1
+  définition cas.notices_sicav_offertes_aux_adhérents égal à MentionPrésenteR3332_1
+  définition cas.notices_fonds_communs_offerts_aux_adhérents égal à MentionPrésenteR3332_1
+  assertion cas.conformité_de_l_annexe_du_règlement = AnnexeRèglementNonConformeR3332_1
+
+#[test]
+déclaration champ d'application TestR3332_1_ListeMentionInconnue:
+  cas champ d'application AnnexeRèglementPlanR3332_1
+
+champ d'application TestR3332_1_ListeMentionInconnue:
+  # LEGIARTI000018533158, date de début de la version : le cas s'applique dès le premier jour.
+  définition cas.date_d_application égal à |2008-05-01|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; liste des instruments de placement : MentionInconnueR3332_1 ; les autres entrées sont celles de la référence.
+  définition cas.critères_de_choix_en_annexe égal à MentionPrésenteR3332_1
+  définition cas.liste_des_instruments_de_placement_en_annexe égal à MentionInconnueR3332_1
+  définition cas.notices_sicav_offertes_aux_adhérents égal à MentionPrésenteR3332_1
+  définition cas.notices_fonds_communs_offerts_aux_adhérents égal à MentionPrésenteR3332_1
+  assertion cas.conformité_de_l_annexe_du_règlement = ConformitéAnnexeIndéterminéeR3332_1
+
+#[test]
+déclaration champ d'application TestR3332_1_SicavMentionManquante:
+  cas champ d'application AnnexeRèglementPlanR3332_1
+
+champ d'application TestR3332_1_SicavMentionManquante:
+  # LEGIARTI000018533158, date de début de la version : le cas s'applique dès le premier jour.
+  définition cas.date_d_application égal à |2008-05-01|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; notices des SICAV : MentionManquanteR3332_1 ; les autres entrées sont celles de la référence.
+  définition cas.critères_de_choix_en_annexe égal à MentionPrésenteR3332_1
+  définition cas.liste_des_instruments_de_placement_en_annexe égal à MentionPrésenteR3332_1
+  définition cas.notices_sicav_offertes_aux_adhérents égal à MentionManquanteR3332_1
+  définition cas.notices_fonds_communs_offerts_aux_adhérents égal à MentionPrésenteR3332_1
+  assertion cas.conformité_de_l_annexe_du_règlement = AnnexeRèglementNonConformeR3332_1
+
+#[test]
+déclaration champ d'application TestR3332_1_SicavMentionInconnue:
+  cas champ d'application AnnexeRèglementPlanR3332_1
+
+champ d'application TestR3332_1_SicavMentionInconnue:
+  # LEGIARTI000018533158, date de début de la version : le cas s'applique dès le premier jour.
+  définition cas.date_d_application égal à |2008-05-01|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; notices des SICAV : MentionInconnueR3332_1 ; les autres entrées sont celles de la référence.
+  définition cas.critères_de_choix_en_annexe égal à MentionPrésenteR3332_1
+  définition cas.liste_des_instruments_de_placement_en_annexe égal à MentionPrésenteR3332_1
+  définition cas.notices_sicav_offertes_aux_adhérents égal à MentionInconnueR3332_1
+  définition cas.notices_fonds_communs_offerts_aux_adhérents égal à MentionPrésenteR3332_1
+  assertion cas.conformité_de_l_annexe_du_règlement = ConformitéAnnexeIndéterminéeR3332_1
+
+#[test]
+déclaration champ d'application TestR3332_1_SicavMentionSansObjet:
+  cas champ d'application AnnexeRèglementPlanR3332_1
+
+champ d'application TestR3332_1_SicavMentionSansObjet:
+  # LEGIARTI000018533158, date de début de la version : le cas s'applique dès le premier jour.
+  définition cas.date_d_application égal à |2008-05-01|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; notices des SICAV : MentionSansObjetR3332_1 ; les autres entrées sont celles de la référence.
+  définition cas.critères_de_choix_en_annexe égal à MentionPrésenteR3332_1
+  définition cas.liste_des_instruments_de_placement_en_annexe égal à MentionPrésenteR3332_1
+  définition cas.notices_sicav_offertes_aux_adhérents égal à MentionSansObjetR3332_1
+  définition cas.notices_fonds_communs_offerts_aux_adhérents égal à MentionPrésenteR3332_1
+  assertion cas.conformité_de_l_annexe_du_règlement = AnnexeRèglementConformeR3332_1
+
+#[test]
+déclaration champ d'application TestR3332_1_FondsMentionManquante:
+  cas champ d'application AnnexeRèglementPlanR3332_1
+
+champ d'application TestR3332_1_FondsMentionManquante:
+  # LEGIARTI000018533158, date de début de la version : le cas s'applique dès le premier jour.
+  définition cas.date_d_application égal à |2008-05-01|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; notices des fonds communs de placement : MentionManquanteR3332_1 ; les autres entrées sont celles de la référence.
+  définition cas.critères_de_choix_en_annexe égal à MentionPrésenteR3332_1
+  définition cas.liste_des_instruments_de_placement_en_annexe égal à MentionPrésenteR3332_1
+  définition cas.notices_sicav_offertes_aux_adhérents égal à MentionPrésenteR3332_1
+  définition cas.notices_fonds_communs_offerts_aux_adhérents égal à MentionManquanteR3332_1
+  assertion cas.conformité_de_l_annexe_du_règlement = AnnexeRèglementNonConformeR3332_1
+
+#[test]
+déclaration champ d'application TestR3332_1_FondsMentionInconnue:
+  cas champ d'application AnnexeRèglementPlanR3332_1
+
+champ d'application TestR3332_1_FondsMentionInconnue:
+  # LEGIARTI000018533158, date de début de la version : le cas s'applique dès le premier jour.
+  définition cas.date_d_application égal à |2008-05-01|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; notices des fonds communs de placement : MentionInconnueR3332_1 ; les autres entrées sont celles de la référence.
+  définition cas.critères_de_choix_en_annexe égal à MentionPrésenteR3332_1
+  définition cas.liste_des_instruments_de_placement_en_annexe égal à MentionPrésenteR3332_1
+  définition cas.notices_sicav_offertes_aux_adhérents égal à MentionPrésenteR3332_1
+  définition cas.notices_fonds_communs_offerts_aux_adhérents égal à MentionInconnueR3332_1
+  assertion cas.conformité_de_l_annexe_du_règlement = ConformitéAnnexeIndéterminéeR3332_1
+
+#[test]
+déclaration champ d'application TestR3332_1_FondsMentionSansObjet:
+  cas champ d'application AnnexeRèglementPlanR3332_1
+
+champ d'application TestR3332_1_FondsMentionSansObjet:
+  # LEGIARTI000018533158, date de début de la version : le cas s'applique dès le premier jour.
+  définition cas.date_d_application égal à |2008-05-01|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; notices des fonds communs de placement : MentionSansObjetR3332_1 ; les autres entrées sont celles de la référence.
+  définition cas.critères_de_choix_en_annexe égal à MentionPrésenteR3332_1
+  définition cas.liste_des_instruments_de_placement_en_annexe égal à MentionPrésenteR3332_1
+  définition cas.notices_sicav_offertes_aux_adhérents égal à MentionPrésenteR3332_1
+  définition cas.notices_fonds_communs_offerts_aux_adhérents égal à MentionSansObjetR3332_1
+  assertion cas.conformité_de_l_annexe_du_règlement = AnnexeRèglementConformeR3332_1
+
+#[test]
+déclaration champ d'application TestR3332_1_ManquanteEtInconnue:
+  cas champ d'application AnnexeRèglementPlanR3332_1
+
+champ d'application TestR3332_1_ManquanteEtInconnue:
+  # LEGIARTI000018533158, date de début de la version : le cas s'applique dès le premier jour.
+  définition cas.date_d_application égal à |2008-05-01|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; critères de choix : MentionInconnueR3332_1 ; notices des fonds communs de placement : MentionManquanteR3332_1.
+  définition cas.critères_de_choix_en_annexe égal à MentionInconnueR3332_1
+  définition cas.liste_des_instruments_de_placement_en_annexe égal à MentionPrésenteR3332_1
+  définition cas.notices_sicav_offertes_aux_adhérents égal à MentionPrésenteR3332_1
+  définition cas.notices_fonds_communs_offerts_aux_adhérents égal à MentionManquanteR3332_1
+  assertion cas.conformité_de_l_annexe_du_règlement = AnnexeRèglementNonConformeR3332_1
+
+#[test]
+déclaration champ d'application TestR3332_1_AucunInstrumentOffert:
+  cas champ d'application AnnexeRèglementPlanR3332_1
+
+champ d'application TestR3332_1_AucunInstrumentOffert:
+  # LEGIARTI000018533158, date de début de la version : le cas s'applique dès le premier jour.
+  définition cas.date_d_application égal à |2008-05-01|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; notices des SICAV : MentionSansObjetR3332_1 ; notices des fonds communs de placement : MentionSansObjetR3332_1.
+  définition cas.critères_de_choix_en_annexe égal à MentionPrésenteR3332_1
+  définition cas.liste_des_instruments_de_placement_en_annexe égal à MentionPrésenteR3332_1
+  définition cas.notices_sicav_offertes_aux_adhérents égal à MentionSansObjetR3332_1
+  définition cas.notices_fonds_communs_offerts_aux_adhérents égal à MentionSansObjetR3332_1
+  assertion cas.conformité_de_l_annexe_du_règlement = AnnexeRèglementConformeR3332_1
+
+#[test]
+déclaration champ d'application TestR3332_1_SansObjetEtInconnue:
+  cas champ d'application AnnexeRèglementPlanR3332_1
+
+champ d'application TestR3332_1_SansObjetEtInconnue:
+  # LEGIARTI000018533158, date de début de la version : le cas s'applique dès le premier jour.
+  définition cas.date_d_application égal à |2008-05-01|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; liste des instruments de placement : MentionInconnueR3332_1 ; notices des SICAV : MentionSansObjetR3332_1.
+  définition cas.critères_de_choix_en_annexe égal à MentionPrésenteR3332_1
+  définition cas.liste_des_instruments_de_placement_en_annexe égal à MentionInconnueR3332_1
+  définition cas.notices_sicav_offertes_aux_adhérents égal à MentionSansObjetR3332_1
+  définition cas.notices_fonds_communs_offerts_aux_adhérents égal à MentionPrésenteR3332_1
+  assertion cas.conformité_de_l_annexe_du_règlement = ConformitéAnnexeIndéterminéeR3332_1
+```

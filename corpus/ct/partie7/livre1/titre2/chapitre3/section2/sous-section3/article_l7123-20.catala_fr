@@ -1,0 +1,200 @@
+#### Article L7123-20|LEGIARTI000006904619
+
+La garantie financière ne peut résulter que d'un engagement de caution pris par une société de caution mutuelle, un organisme de garantie collective, une compagnie d'assurance, une banque ou un établissement financier habilité à donner caution.
+
+Interface `ValiditéGarantieFinancièreL7123_20@v2`. Version applicable à compter du 2008-05-01, sans date de fin connue.
+
+L'unité est une garantie financière et son garant. Un établissement financier non habilité à donner caution se décrit comme `GarantieFinancièreAutreGarant`. `GarantieFinancièreValide` porte sur la nature de l'engagement et sur celle du garant, pas sur le montant, que cet article ne fixe pas.
+
+```catala
+déclaration énumération GarantieFinancièreL7123_20Garant:
+  -- GarantieFinancièreSociétéDeCautionMutuelle
+  -- GarantieFinancièreOrganismeDeGarantieCollective
+  -- GarantieFinancièreCompagnieDAssurance
+  -- GarantieFinancièreBanque
+  -- GarantieFinancièreÉtablissementFinancierHabilitéÀDonnerCaution
+  -- GarantieFinancièreAutreGarant
+  -- GarantieFinancièreGarantInconnu
+
+déclaration énumération GarantieFinancièreL7123_20Validité:
+  -- GarantieFinancièreValide
+  -- GarantieFinancièreNonValide
+  -- GarantieFinancièreValiditéDonnéeManquante
+
+déclaration champ d'application ValiditéGarantieFinancièreL7123_20:
+  entrée date_d_application contenu date
+  entrée engagement_de_caution contenu optionnel de booléen
+  entrée garant contenu GarantieFinancièreL7123_20Garant
+  résultat garantie_financière_valide contenu GarantieFinancièreL7123_20Validité
+  interne condition_écartée contenu booléen
+  interne garant_énuméré contenu booléen
+
+champ d'application ValiditéGarantieFinancièreL7123_20:
+  # LEGIARTI000006904619, version applicable du 2008-05-01 : la version ne vaut qu'à compter de cette date.
+  assertion date_d_application >= |2008-05-01|
+
+  # Article L. 7123-20 : « ne peut résulter que d'un engagement de caution pris par » l'une des personnes énumérées.
+  définition condition_écartée égal à
+    engagement_de_caution = Présent contenu faux ou garant = GarantieFinancièreAutreGarant
+
+  # Article L. 7123-20 : société de caution mutuelle, organisme de garantie collective, compagnie d'assurance, banque, établissement financier habilité.
+  définition garant_énuméré égal à
+    garant != GarantieFinancièreAutreGarant et garant != GarantieFinancièreGarantInconnu
+
+  # Article L. 7123-20 : une condition écartée suffit, même si l'autre est inconnue.
+  définition garantie_financière_valide sous condition condition_écartée
+  conséquence égal à GarantieFinancièreNonValide
+
+  définition garantie_financière_valide sous condition
+    engagement_de_caution = Présent contenu vrai et garant_énuméré
+  conséquence égal à GarantieFinancièreValide
+
+  définition garantie_financière_valide sous condition
+    (non condition_écartée)
+    et (engagement_de_caution = Absent ou garant = GarantieFinancièreGarantInconnu)
+  conséquence égal à GarantieFinancièreValiditéDonnéeManquante
+
+#[test]
+déclaration champ d'application TestL7123_20_Base:
+  cas champ d'application ValiditéGarantieFinancièreL7123_20
+
+champ d'application TestL7123_20_Base:
+  # LEGIARTI000006904619, date de début de la version : le cas s'applique dès le premier jour.
+  définition cas.date_d_application égal à |2008-05-01|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; situation de référence.
+  définition cas.engagement_de_caution égal à Présent contenu vrai
+  définition cas.garant égal à GarantieFinancièreBanque
+  assertion cas.garantie_financière_valide = GarantieFinancièreValide
+
+#[test]
+déclaration champ d'application TestL7123_20_CautionFaux:
+  cas champ d'application ValiditéGarantieFinancièreL7123_20
+
+champ d'application TestL7123_20_CautionFaux:
+  # LEGIARTI000006904619, date de début de la version : le cas s'applique dès le premier jour.
+  définition cas.date_d_application égal à |2008-05-01|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; engagement de caution : non ; les autres entrées sont celles de la référence.
+  définition cas.engagement_de_caution égal à Présent contenu faux
+  définition cas.garant égal à GarantieFinancièreBanque
+  assertion cas.garantie_financière_valide = GarantieFinancièreNonValide
+
+#[test]
+déclaration champ d'application TestL7123_20_CautionNonReçu:
+  cas champ d'application ValiditéGarantieFinancièreL7123_20
+
+champ d'application TestL7123_20_CautionNonReçu:
+  # LEGIARTI000006904619, date de début de la version : le cas s'applique dès le premier jour.
+  définition cas.date_d_application égal à |2008-05-01|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; engagement de caution : non reçu ; les autres entrées sont celles de la référence.
+  définition cas.engagement_de_caution égal à Absent
+  définition cas.garant égal à GarantieFinancièreBanque
+  assertion cas.garantie_financière_valide = GarantieFinancièreValiditéDonnéeManquante
+
+#[test]
+déclaration champ d'application TestL7123_20_GarantGarantieFinancièreSociétéDeCautionMutuelle:
+  cas champ d'application ValiditéGarantieFinancièreL7123_20
+
+champ d'application TestL7123_20_GarantGarantieFinancièreSociétéDeCautionMutuelle:
+  # LEGIARTI000006904619, date de début de la version : le cas s'applique dès le premier jour.
+  définition cas.date_d_application égal à |2008-05-01|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; garant : GarantieFinancièreSociétéDeCautionMutuelle ; les autres entrées sont celles de la référence.
+  définition cas.engagement_de_caution égal à Présent contenu vrai
+  définition cas.garant égal à GarantieFinancièreSociétéDeCautionMutuelle
+  assertion cas.garantie_financière_valide = GarantieFinancièreValide
+
+#[test]
+déclaration champ d'application TestL7123_20_GarantGarantieFinancièreOrganismeDeGarantieCollective:
+  cas champ d'application ValiditéGarantieFinancièreL7123_20
+
+champ d'application TestL7123_20_GarantGarantieFinancièreOrganismeDeGarantieCollective:
+  # LEGIARTI000006904619, date de début de la version : le cas s'applique dès le premier jour.
+  définition cas.date_d_application égal à |2008-05-01|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; garant : GarantieFinancièreOrganismeDeGarantieCollective ; les autres entrées sont celles de la référence.
+  définition cas.engagement_de_caution égal à Présent contenu vrai
+  définition cas.garant égal à GarantieFinancièreOrganismeDeGarantieCollective
+  assertion cas.garantie_financière_valide = GarantieFinancièreValide
+
+#[test]
+déclaration champ d'application TestL7123_20_GarantGarantieFinancièreCompagnieDAssurance:
+  cas champ d'application ValiditéGarantieFinancièreL7123_20
+
+champ d'application TestL7123_20_GarantGarantieFinancièreCompagnieDAssurance:
+  # LEGIARTI000006904619, date de début de la version : le cas s'applique dès le premier jour.
+  définition cas.date_d_application égal à |2008-05-01|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; garant : GarantieFinancièreCompagnieDAssurance ; les autres entrées sont celles de la référence.
+  définition cas.engagement_de_caution égal à Présent contenu vrai
+  définition cas.garant égal à GarantieFinancièreCompagnieDAssurance
+  assertion cas.garantie_financière_valide = GarantieFinancièreValide
+
+#[test]
+déclaration champ d'application TestL7123_20_GarantGarantieFinancièreÉtablissementFinancierHabilitéÀDonnerCaution:
+  cas champ d'application ValiditéGarantieFinancièreL7123_20
+
+champ d'application TestL7123_20_GarantGarantieFinancièreÉtablissementFinancierHabilitéÀDonnerCaution:
+  # LEGIARTI000006904619, date de début de la version : le cas s'applique dès le premier jour.
+  définition cas.date_d_application égal à |2008-05-01|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; garant : GarantieFinancièreÉtablissementFinancierHabilitéÀDonnerCaution ; les autres entrées sont celles de la référence.
+  définition cas.engagement_de_caution égal à Présent contenu vrai
+  définition cas.garant égal à GarantieFinancièreÉtablissementFinancierHabilitéÀDonnerCaution
+  assertion cas.garantie_financière_valide = GarantieFinancièreValide
+
+#[test]
+déclaration champ d'application TestL7123_20_GarantGarantieFinancièreAutreGarant:
+  cas champ d'application ValiditéGarantieFinancièreL7123_20
+
+champ d'application TestL7123_20_GarantGarantieFinancièreAutreGarant:
+  # LEGIARTI000006904619, date de début de la version : le cas s'applique dès le premier jour.
+  définition cas.date_d_application égal à |2008-05-01|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; garant : GarantieFinancièreAutreGarant ; les autres entrées sont celles de la référence.
+  définition cas.engagement_de_caution égal à Présent contenu vrai
+  définition cas.garant égal à GarantieFinancièreAutreGarant
+  assertion cas.garantie_financière_valide = GarantieFinancièreNonValide
+
+#[test]
+déclaration champ d'application TestL7123_20_GarantGarantieFinancièreGarantInconnu:
+  cas champ d'application ValiditéGarantieFinancièreL7123_20
+
+champ d'application TestL7123_20_GarantGarantieFinancièreGarantInconnu:
+  # LEGIARTI000006904619, date de début de la version : le cas s'applique dès le premier jour.
+  définition cas.date_d_application égal à |2008-05-01|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; garant : GarantieFinancièreGarantInconnu ; les autres entrées sont celles de la référence.
+  définition cas.engagement_de_caution égal à Présent contenu vrai
+  définition cas.garant égal à GarantieFinancièreGarantInconnu
+  assertion cas.garantie_financière_valide = GarantieFinancièreValiditéDonnéeManquante
+
+#[test]
+déclaration champ d'application TestL7123_20_InconnuEtAutreGarant:
+  cas champ d'application ValiditéGarantieFinancièreL7123_20
+
+champ d'application TestL7123_20_InconnuEtAutreGarant:
+  # LEGIARTI000006904619, date de début de la version : le cas s'applique dès le premier jour.
+  définition cas.date_d_application égal à |2008-05-01|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; engagement de caution : non reçu ; garant : GarantieFinancièreAutreGarant.
+  définition cas.engagement_de_caution égal à Absent
+  définition cas.garant égal à GarantieFinancièreAutreGarant
+  assertion cas.garantie_financière_valide = GarantieFinancièreNonValide
+
+#[test]
+déclaration champ d'application TestL7123_20_SansCautionGarantInconnu:
+  cas champ d'application ValiditéGarantieFinancièreL7123_20
+
+champ d'application TestL7123_20_SansCautionGarantInconnu:
+  # LEGIARTI000006904619, date de début de la version : le cas s'applique dès le premier jour.
+  définition cas.date_d_application égal à |2008-05-01|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; engagement de caution : non ; garant : GarantieFinancièreGarantInconnu.
+  définition cas.engagement_de_caution égal à Présent contenu faux
+  définition cas.garant égal à GarantieFinancièreGarantInconnu
+  assertion cas.garantie_financière_valide = GarantieFinancièreNonValide
+
+#[test]
+déclaration champ d'application TestL7123_20_DeuxInconnues:
+  cas champ d'application ValiditéGarantieFinancièreL7123_20
+
+champ d'application TestL7123_20_DeuxInconnues:
+  # LEGIARTI000006904619, date de début de la version : le cas s'applique dès le premier jour.
+  définition cas.date_d_application égal à |2008-05-01|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; engagement de caution : non reçu ; garant : GarantieFinancièreGarantInconnu.
+  définition cas.engagement_de_caution égal à Absent
+  définition cas.garant égal à GarantieFinancièreGarantInconnu
+  assertion cas.garantie_financière_valide = GarantieFinancièreValiditéDonnéeManquante
+```
