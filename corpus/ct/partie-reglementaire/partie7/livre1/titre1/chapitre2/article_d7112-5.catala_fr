@@ -1,0 +1,206 @@
+#### Article D7112-5|LEGIARTI000018521943
+
+La commission arbitrale comprend deux arbitres désignés par les organisations professionnelles d'employeurs et deux arbitres désignés par les organisations syndicales de salariés.
+
+Interface `TravailD71125CommissionArbitrale@v1`. Version applicable à compter du 2008-05-01, sans date de fin connue.
+
+L'unité est la désignation des arbitres d'une commission arbitrale des journalistes. La conformité ne porte que sur les arbitres que cet article prévoit : la présidence et le reste de la procédure ne sont pas appréciés. Un nombre négatif est refusé ; un nombre non reçu n'est pas un zéro.
+
+```catala
+déclaration énumération TravailD71125Composition:
+  -- D71125CompositionConforme
+  -- D71125CompositionNonConforme
+  -- D71125CompositionDonneeInconnue
+
+déclaration champ d'application TravailD71125CommissionArbitrale:
+  entrée date_d_application contenu date
+  entrée nombre_d_arbitres_désignés_par_les_organisations_d_employeurs contenu optionnel de entier
+  entrée nombre_d_arbitres_désignés_par_les_organisations_syndicales_de_salariés contenu optionnel de entier
+  résultat nombre_total_d_arbitres_désignés contenu optionnel de entier
+  résultat composition_de_la_commission contenu TravailD71125Composition
+
+champ d'application TravailD71125CommissionArbitrale:
+  # LEGIARTI000018521943, version applicable du 2008-05-01 : la version ne vaut qu'à compter de cette date.
+  assertion date_d_application >= |2008-05-01|
+
+  # Un effectif négatif n'est pas une désignation : l'entrée est refusée.
+  assertion selon nombre_d_arbitres_désignés_par_les_organisations_d_employeurs sous forme
+    # Article D. 7112-5 : des arbitres désignés, jamais moins de 0.
+    -- Présent contenu effectif : effectif >= 0
+    -- Absent : vrai
+  assertion selon nombre_d_arbitres_désignés_par_les_organisations_syndicales_de_salariés sous forme
+    # Article D. 7112-5 : des arbitres désignés, jamais moins de 0.
+    -- Présent contenu effectif : effectif >= 0
+    -- Absent : vrai
+
+  # Article D. 7112-5 : « deux arbitres » désignés par chaque côté.
+  définition nombre_total_d_arbitres_désignés égal à
+    selon nombre_d_arbitres_désignés_par_les_organisations_d_employeurs sous forme
+    -- Absent : Absent
+    -- Présent contenu employeurs :
+      (selon nombre_d_arbitres_désignés_par_les_organisations_syndicales_de_salariés sous forme
+      -- Absent : Absent
+      -- Présent contenu salariés : Présent contenu (employeurs + salariés))
+
+  définition composition_de_la_commission égal à
+    soit employeurs_écartés égal à
+      (selon nombre_d_arbitres_désignés_par_les_organisations_d_employeurs sous forme
+      -- Absent : faux
+      # Article D. 7112-5 : « deux arbitres ».
+      -- Présent contenu effectif : effectif != 2)
+    dans soit salariés_écartés égal à
+      (selon nombre_d_arbitres_désignés_par_les_organisations_syndicales_de_salariés sous forme
+      -- Absent : faux
+      # Article D. 7112-5 : « deux arbitres ».
+      -- Présent contenu effectif : effectif != 2)
+    dans
+    si employeurs_écartés ou salariés_écartés
+    alors D71125CompositionNonConforme
+    sinon
+      (selon nombre_total_d_arbitres_désignés sous forme
+      -- Absent : D71125CompositionDonneeInconnue
+      -- Présent contenu total : D71125CompositionConforme)
+
+#[test]
+déclaration champ d'application TestD7112_5_Base:
+  cas champ d'application TravailD71125CommissionArbitrale
+
+champ d'application TestD7112_5_Base:
+  # LEGIARTI000018521943, date de début de la version : le cas s'applique dès le premier jour.
+  définition cas.date_d_application égal à |2008-05-01|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; situation de référence.
+  définition cas.nombre_d_arbitres_désignés_par_les_organisations_d_employeurs égal à Présent contenu 2
+  définition cas.nombre_d_arbitres_désignés_par_les_organisations_syndicales_de_salariés égal à Présent contenu 2
+  assertion cas.nombre_total_d_arbitres_désignés = Présent contenu 4
+  assertion cas.composition_de_la_commission = D71125CompositionConforme
+
+#[test]
+déclaration champ d'application TestD7112_5_EmployeursUn:
+  cas champ d'application TravailD71125CommissionArbitrale
+
+champ d'application TestD7112_5_EmployeursUn:
+  # LEGIARTI000018521943, date de début de la version : le cas s'applique dès le premier jour.
+  définition cas.date_d_application égal à |2008-05-01|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; arbitres désignés par les organisations d'employeurs : 1 ; arbitres désignés par les organisations de salariés : 2.
+  définition cas.nombre_d_arbitres_désignés_par_les_organisations_d_employeurs égal à Présent contenu 1
+  définition cas.nombre_d_arbitres_désignés_par_les_organisations_syndicales_de_salariés égal à Présent contenu 2
+  assertion cas.nombre_total_d_arbitres_désignés = Présent contenu 3
+  assertion cas.composition_de_la_commission = D71125CompositionNonConforme
+
+#[test]
+déclaration champ d'application TestD7112_5_EmployeursTrois:
+  cas champ d'application TravailD71125CommissionArbitrale
+
+champ d'application TestD7112_5_EmployeursTrois:
+  # LEGIARTI000018521943, date de début de la version : le cas s'applique dès le premier jour.
+  définition cas.date_d_application égal à |2008-05-01|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; arbitres désignés par les organisations d'employeurs : 3 ; arbitres désignés par les organisations de salariés : 2.
+  définition cas.nombre_d_arbitres_désignés_par_les_organisations_d_employeurs égal à Présent contenu 3
+  définition cas.nombre_d_arbitres_désignés_par_les_organisations_syndicales_de_salariés égal à Présent contenu 2
+  assertion cas.nombre_total_d_arbitres_désignés = Présent contenu 5
+  assertion cas.composition_de_la_commission = D71125CompositionNonConforme
+
+#[test]
+déclaration champ d'application TestD7112_5_SalariésUn:
+  cas champ d'application TravailD71125CommissionArbitrale
+
+champ d'application TestD7112_5_SalariésUn:
+  # LEGIARTI000018521943, date de début de la version : le cas s'applique dès le premier jour.
+  définition cas.date_d_application égal à |2008-05-01|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; arbitres désignés par les organisations d'employeurs : 2 ; arbitres désignés par les organisations de salariés : 1.
+  définition cas.nombre_d_arbitres_désignés_par_les_organisations_d_employeurs égal à Présent contenu 2
+  définition cas.nombre_d_arbitres_désignés_par_les_organisations_syndicales_de_salariés égal à Présent contenu 1
+  assertion cas.nombre_total_d_arbitres_désignés = Présent contenu 3
+  assertion cas.composition_de_la_commission = D71125CompositionNonConforme
+
+#[test]
+déclaration champ d'application TestD7112_5_SalariésTrois:
+  cas champ d'application TravailD71125CommissionArbitrale
+
+champ d'application TestD7112_5_SalariésTrois:
+  # LEGIARTI000018521943, date de début de la version : le cas s'applique dès le premier jour.
+  définition cas.date_d_application égal à |2008-05-01|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; arbitres désignés par les organisations d'employeurs : 2 ; arbitres désignés par les organisations de salariés : 3.
+  définition cas.nombre_d_arbitres_désignés_par_les_organisations_d_employeurs égal à Présent contenu 2
+  définition cas.nombre_d_arbitres_désignés_par_les_organisations_syndicales_de_salariés égal à Présent contenu 3
+  assertion cas.nombre_total_d_arbitres_désignés = Présent contenu 5
+  assertion cas.composition_de_la_commission = D71125CompositionNonConforme
+
+#[test]
+déclaration champ d'application TestD7112_5_TotalQuatreMalRépartis:
+  cas champ d'application TravailD71125CommissionArbitrale
+
+champ d'application TestD7112_5_TotalQuatreMalRépartis:
+  # LEGIARTI000018521943, date de début de la version : le cas s'applique dès le premier jour.
+  définition cas.date_d_application égal à |2008-05-01|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; arbitres désignés par les organisations d'employeurs : 1 ; arbitres désignés par les organisations de salariés : 3.
+  définition cas.nombre_d_arbitres_désignés_par_les_organisations_d_employeurs égal à Présent contenu 1
+  définition cas.nombre_d_arbitres_désignés_par_les_organisations_syndicales_de_salariés égal à Présent contenu 3
+  assertion cas.nombre_total_d_arbitres_désignés = Présent contenu 4
+  assertion cas.composition_de_la_commission = D71125CompositionNonConforme
+
+#[test]
+déclaration champ d'application TestD7112_5_EmployeursNonReçu:
+  cas champ d'application TravailD71125CommissionArbitrale
+
+champ d'application TestD7112_5_EmployeursNonReçu:
+  # LEGIARTI000018521943, date de début de la version : le cas s'applique dès le premier jour.
+  définition cas.date_d_application égal à |2008-05-01|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; arbitres désignés par les organisations d'employeurs : non reçu ; arbitres désignés par les organisations de salariés : 2.
+  définition cas.nombre_d_arbitres_désignés_par_les_organisations_d_employeurs égal à Absent
+  définition cas.nombre_d_arbitres_désignés_par_les_organisations_syndicales_de_salariés égal à Présent contenu 2
+  assertion cas.nombre_total_d_arbitres_désignés = Absent
+  assertion cas.composition_de_la_commission = D71125CompositionDonneeInconnue
+
+#[test]
+déclaration champ d'application TestD7112_5_SalariésNonReçu:
+  cas champ d'application TravailD71125CommissionArbitrale
+
+champ d'application TestD7112_5_SalariésNonReçu:
+  # LEGIARTI000018521943, date de début de la version : le cas s'applique dès le premier jour.
+  définition cas.date_d_application égal à |2008-05-01|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; arbitres désignés par les organisations d'employeurs : 2 ; arbitres désignés par les organisations de salariés : non reçu.
+  définition cas.nombre_d_arbitres_désignés_par_les_organisations_d_employeurs égal à Présent contenu 2
+  définition cas.nombre_d_arbitres_désignés_par_les_organisations_syndicales_de_salariés égal à Absent
+  assertion cas.nombre_total_d_arbitres_désignés = Absent
+  assertion cas.composition_de_la_commission = D71125CompositionDonneeInconnue
+
+#[test]
+déclaration champ d'application TestD7112_5_RienReçu:
+  cas champ d'application TravailD71125CommissionArbitrale
+
+champ d'application TestD7112_5_RienReçu:
+  # LEGIARTI000018521943, date de début de la version : le cas s'applique dès le premier jour.
+  définition cas.date_d_application égal à |2008-05-01|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; arbitres désignés par les organisations d'employeurs : non reçu ; arbitres désignés par les organisations de salariés : non reçu.
+  définition cas.nombre_d_arbitres_désignés_par_les_organisations_d_employeurs égal à Absent
+  définition cas.nombre_d_arbitres_désignés_par_les_organisations_syndicales_de_salariés égal à Absent
+  assertion cas.nombre_total_d_arbitres_désignés = Absent
+  assertion cas.composition_de_la_commission = D71125CompositionDonneeInconnue
+
+#[test]
+déclaration champ d'application TestD7112_5_ÉcartéMalgréNonReçu:
+  cas champ d'application TravailD71125CommissionArbitrale
+
+champ d'application TestD7112_5_ÉcartéMalgréNonReçu:
+  # LEGIARTI000018521943, date de début de la version : le cas s'applique dès le premier jour.
+  définition cas.date_d_application égal à |2008-05-01|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; arbitres désignés par les organisations d'employeurs : 1 ; arbitres désignés par les organisations de salariés : non reçu.
+  définition cas.nombre_d_arbitres_désignés_par_les_organisations_d_employeurs égal à Présent contenu 1
+  définition cas.nombre_d_arbitres_désignés_par_les_organisations_syndicales_de_salariés égal à Absent
+  assertion cas.nombre_total_d_arbitres_désignés = Absent
+  assertion cas.composition_de_la_commission = D71125CompositionNonConforme
+
+#[test]
+déclaration champ d'application TestD7112_5_AucunSalarié:
+  cas champ d'application TravailD71125CommissionArbitrale
+
+champ d'application TestD7112_5_AucunSalarié:
+  # LEGIARTI000018521943, date de début de la version : le cas s'applique dès le premier jour.
+  définition cas.date_d_application égal à |2008-05-01|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; arbitres désignés par les organisations d'employeurs : 2 ; arbitres désignés par les organisations de salariés : 0.
+  définition cas.nombre_d_arbitres_désignés_par_les_organisations_d_employeurs égal à Présent contenu 2
+  définition cas.nombre_d_arbitres_désignés_par_les_organisations_syndicales_de_salariés égal à Présent contenu 0
+  assertion cas.nombre_total_d_arbitres_désignés = Présent contenu 2
+  assertion cas.composition_de_la_commission = D71125CompositionNonConforme
+```

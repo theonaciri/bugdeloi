@@ -1,0 +1,231 @@
+#### Article L3162-2|LEGIARTI000006902787
+
+L'employeur laisse aux jeunes travailleurs soumis à l'obligation de suivre des cours professionnels pendant la journée de travail le temps et la liberté nécessaires au respect de cette obligation. Le temps consacré à la formation dans un établissement d'enseignement est considéré comme un temps de travail effectif.
+
+Interface `JeunesTravailleursL3162_2@v2`. Version applicable à compter du 2008-05-01, sans date de fin connue.
+
+L'unité est un jeune travailleur soumis à l'obligation de suivre des cours professionnels pendant la journée de travail ; les temps reçus sont des secondes de formation dans un établissement d'enseignement. Le texte ne dit pas si la formation suivie hors de la journée de travail compte aussi : la lecture est reçue, et la réponse reste ferme sans elle quand les deux lectures concordent. Le respect du « temps et de la liberté nécessaires » est une appréciation reçue et reproduite.
+
+```catala
+déclaration énumération LectureDuTempsDeFormationL3162_2:
+  -- TouteFormationComptée
+  -- FormationPendantLaJournéeSeulement
+
+déclaration énumération ÉtatDuTempsEffectifL3162_2:
+  -- TempsEffectifImputé contenu entier
+  -- ÀQualifier
+  -- TempsDeFormationInconnu
+
+déclaration champ d'application JeunesTravailleursL3162_2:
+  entrée date_d_application contenu date
+  entrée temps_de_formation_pendant_la_journée_de_travail_en_secondes contenu optionnel de entier
+  entrée temps_de_formation_hors_journée_de_travail_en_secondes contenu optionnel de entier
+  entrée appréciation_lecture_du_temps_de_formation contenu optionnel de LectureDuTempsDeFormationL3162_2
+  entrée appréciation_temps_et_liberté_nécessaires contenu booléen
+  résultat temps_de_travail_effectif_imputable_en_secondes contenu ÉtatDuTempsEffectifL3162_2
+  résultat obligation_de_l_employeur_respectée contenu booléen
+
+champ d'application JeunesTravailleursL3162_2:
+  # LEGIARTI000006902787, version applicable du 2008-05-01 : la version ne vaut qu'à compter de cette date.
+  assertion date_d_application >= |2008-05-01|
+
+  # Une durée négative n'est pas un temps de formation : l'entrée est refusée.
+  assertion selon temps_de_formation_pendant_la_journée_de_travail_en_secondes sous forme
+    # Article L. 3162-2, al. 2 : un temps consacré à la formation ne descend pas sous 0.
+    -- Présent contenu secondes : secondes >= 0
+    -- Absent : vrai
+  assertion selon temps_de_formation_hors_journée_de_travail_en_secondes sous forme
+    # Article L. 3162-2, al. 2 : un temps consacré à la formation ne descend pas sous 0.
+    -- Présent contenu secondes : secondes >= 0
+    -- Absent : vrai
+
+  # Article L. 3162-2, al. 2 : « considéré comme un temps de travail effectif ». Les deux lectures comptent au moins le temps pris pendant la journée.
+  définition temps_de_travail_effectif_imputable_en_secondes égal à
+    selon temps_de_formation_pendant_la_journée_de_travail_en_secondes sous forme
+    -- Absent : TempsDeFormationInconnu
+    -- Présent contenu journée :
+      (soit selon_les_deux_lectures égal à
+        (selon temps_de_formation_hors_journée_de_travail_en_secondes sous forme
+        -- Absent : TempsDeFormationInconnu
+        -- Présent contenu hors :
+          # Article L. 3162-2, al. 2 : avec 0 seconde hors journée, les deux lectures concordent.
+          (si hors = 0 alors TempsEffectifImputé contenu journée sinon ÀQualifier))
+      dans
+      selon appréciation_lecture_du_temps_de_formation sous forme
+      -- Absent : selon_les_deux_lectures
+      -- Présent contenu lecture :
+        (selon lecture sous forme
+        -- FormationPendantLaJournéeSeulement : TempsEffectifImputé contenu journée
+        -- TouteFormationComptée :
+          (selon temps_de_formation_hors_journée_de_travail_en_secondes sous forme
+          -- Absent : TempsDeFormationInconnu
+          -- Présent contenu hors : TempsEffectifImputé contenu (journée + hors))))
+
+  # Al. 1 : « le temps et la liberté nécessaires » : appréciation reçue.
+  définition obligation_de_l_employeur_respectée égal à appréciation_temps_et_liberté_nécessaires
+
+#[test]
+déclaration champ d'application TestL3162_2_Base:
+  cas champ d'application JeunesTravailleursL3162_2
+
+champ d'application TestL3162_2_Base:
+  # LEGIARTI000006902787, date de début de la version : le cas s'applique dès le premier jour.
+  définition cas.date_d_application égal à |2008-05-01|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; situation de référence.
+  définition cas.temps_de_formation_pendant_la_journée_de_travail_en_secondes égal à Présent contenu 14400
+  définition cas.temps_de_formation_hors_journée_de_travail_en_secondes égal à Présent contenu 25200
+  définition cas.appréciation_lecture_du_temps_de_formation égal à Présent contenu TouteFormationComptée
+  définition cas.appréciation_temps_et_liberté_nécessaires égal à vrai
+  assertion cas.temps_de_travail_effectif_imputable_en_secondes = TempsEffectifImputé contenu 39600
+  assertion cas.obligation_de_l_employeur_respectée = vrai
+
+#[test]
+déclaration champ d'application TestL3162_2_JournéeSeulement:
+  cas champ d'application JeunesTravailleursL3162_2
+
+champ d'application TestL3162_2_JournéeSeulement:
+  # LEGIARTI000006902787, date de début de la version : le cas s'applique dès le premier jour.
+  définition cas.date_d_application égal à |2008-05-01|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; lecture du temps de formation : FormationPendantLaJournéeSeulement.
+  définition cas.temps_de_formation_pendant_la_journée_de_travail_en_secondes égal à Présent contenu 14400
+  définition cas.temps_de_formation_hors_journée_de_travail_en_secondes égal à Présent contenu 25200
+  définition cas.appréciation_lecture_du_temps_de_formation égal à Présent contenu FormationPendantLaJournéeSeulement
+  définition cas.appréciation_temps_et_liberté_nécessaires égal à vrai
+  assertion cas.temps_de_travail_effectif_imputable_en_secondes = TempsEffectifImputé contenu 14400
+  assertion cas.obligation_de_l_employeur_respectée = vrai
+
+#[test]
+déclaration champ d'application TestL3162_2_SansLecture:
+  cas champ d'application JeunesTravailleursL3162_2
+
+champ d'application TestL3162_2_SansLecture:
+  # LEGIARTI000006902787, date de début de la version : le cas s'applique dès le premier jour.
+  définition cas.date_d_application égal à |2008-05-01|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; lecture du temps de formation : non reçu.
+  définition cas.temps_de_formation_pendant_la_journée_de_travail_en_secondes égal à Présent contenu 14400
+  définition cas.temps_de_formation_hors_journée_de_travail_en_secondes égal à Présent contenu 25200
+  définition cas.appréciation_lecture_du_temps_de_formation égal à Absent
+  définition cas.appréciation_temps_et_liberté_nécessaires égal à vrai
+  assertion cas.temps_de_travail_effectif_imputable_en_secondes = ÀQualifier
+  assertion cas.obligation_de_l_employeur_respectée = vrai
+
+#[test]
+déclaration champ d'application TestL3162_2_SansLectureHorsNul:
+  cas champ d'application JeunesTravailleursL3162_2
+
+champ d'application TestL3162_2_SansLectureHorsNul:
+  # LEGIARTI000006902787, date de début de la version : le cas s'applique dès le premier jour.
+  définition cas.date_d_application égal à |2008-05-01|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; lecture du temps de formation : non reçu ; formation hors de la journée de travail, en secondes : 0.
+  définition cas.temps_de_formation_pendant_la_journée_de_travail_en_secondes égal à Présent contenu 14400
+  définition cas.temps_de_formation_hors_journée_de_travail_en_secondes égal à Présent contenu 0
+  définition cas.appréciation_lecture_du_temps_de_formation égal à Absent
+  définition cas.appréciation_temps_et_liberté_nécessaires égal à vrai
+  assertion cas.temps_de_travail_effectif_imputable_en_secondes = TempsEffectifImputé contenu 14400
+  assertion cas.obligation_de_l_employeur_respectée = vrai
+
+#[test]
+déclaration champ d'application TestL3162_2_SansLectureUneSeconde:
+  cas champ d'application JeunesTravailleursL3162_2
+
+champ d'application TestL3162_2_SansLectureUneSeconde:
+  # LEGIARTI000006902787, date de début de la version : le cas s'applique dès le premier jour.
+  définition cas.date_d_application égal à |2008-05-01|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; lecture du temps de formation : non reçu ; formation hors de la journée de travail, en secondes : 1.
+  définition cas.temps_de_formation_pendant_la_journée_de_travail_en_secondes égal à Présent contenu 14400
+  définition cas.temps_de_formation_hors_journée_de_travail_en_secondes égal à Présent contenu 1
+  définition cas.appréciation_lecture_du_temps_de_formation égal à Absent
+  définition cas.appréciation_temps_et_liberté_nécessaires égal à vrai
+  assertion cas.temps_de_travail_effectif_imputable_en_secondes = ÀQualifier
+  assertion cas.obligation_de_l_employeur_respectée = vrai
+
+#[test]
+déclaration champ d'application TestL3162_2_SansLectureHorsNonReçu:
+  cas champ d'application JeunesTravailleursL3162_2
+
+champ d'application TestL3162_2_SansLectureHorsNonReçu:
+  # LEGIARTI000006902787, date de début de la version : le cas s'applique dès le premier jour.
+  définition cas.date_d_application égal à |2008-05-01|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; lecture du temps de formation : non reçu ; formation hors de la journée de travail, en secondes : non reçu.
+  définition cas.temps_de_formation_pendant_la_journée_de_travail_en_secondes égal à Présent contenu 14400
+  définition cas.temps_de_formation_hors_journée_de_travail_en_secondes égal à Absent
+  définition cas.appréciation_lecture_du_temps_de_formation égal à Absent
+  définition cas.appréciation_temps_et_liberté_nécessaires égal à vrai
+  assertion cas.temps_de_travail_effectif_imputable_en_secondes = TempsDeFormationInconnu
+  assertion cas.obligation_de_l_employeur_respectée = vrai
+
+#[test]
+déclaration champ d'application TestL3162_2_TouteFormationHorsNonReçu:
+  cas champ d'application JeunesTravailleursL3162_2
+
+champ d'application TestL3162_2_TouteFormationHorsNonReçu:
+  # LEGIARTI000006902787, date de début de la version : le cas s'applique dès le premier jour.
+  définition cas.date_d_application égal à |2008-05-01|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; formation hors de la journée de travail, en secondes : non reçu.
+  définition cas.temps_de_formation_pendant_la_journée_de_travail_en_secondes égal à Présent contenu 14400
+  définition cas.temps_de_formation_hors_journée_de_travail_en_secondes égal à Absent
+  définition cas.appréciation_lecture_du_temps_de_formation égal à Présent contenu TouteFormationComptée
+  définition cas.appréciation_temps_et_liberté_nécessaires égal à vrai
+  assertion cas.temps_de_travail_effectif_imputable_en_secondes = TempsDeFormationInconnu
+  assertion cas.obligation_de_l_employeur_respectée = vrai
+
+#[test]
+déclaration champ d'application TestL3162_2_JournéeSeulementHorsNonReçu:
+  cas champ d'application JeunesTravailleursL3162_2
+
+champ d'application TestL3162_2_JournéeSeulementHorsNonReçu:
+  # LEGIARTI000006902787, date de début de la version : le cas s'applique dès le premier jour.
+  définition cas.date_d_application égal à |2008-05-01|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; lecture du temps de formation : FormationPendantLaJournéeSeulement ; formation hors de la journée de travail, en secondes : non reçu.
+  définition cas.temps_de_formation_pendant_la_journée_de_travail_en_secondes égal à Présent contenu 14400
+  définition cas.temps_de_formation_hors_journée_de_travail_en_secondes égal à Absent
+  définition cas.appréciation_lecture_du_temps_de_formation égal à Présent contenu FormationPendantLaJournéeSeulement
+  définition cas.appréciation_temps_et_liberté_nécessaires égal à vrai
+  assertion cas.temps_de_travail_effectif_imputable_en_secondes = TempsEffectifImputé contenu 14400
+  assertion cas.obligation_de_l_employeur_respectée = vrai
+
+#[test]
+déclaration champ d'application TestL3162_2_JournéeNonReçue:
+  cas champ d'application JeunesTravailleursL3162_2
+
+champ d'application TestL3162_2_JournéeNonReçue:
+  # LEGIARTI000006902787, date de début de la version : le cas s'applique dès le premier jour.
+  définition cas.date_d_application égal à |2008-05-01|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; formation pendant la journée de travail, en secondes : non reçu.
+  définition cas.temps_de_formation_pendant_la_journée_de_travail_en_secondes égal à Absent
+  définition cas.temps_de_formation_hors_journée_de_travail_en_secondes égal à Présent contenu 25200
+  définition cas.appréciation_lecture_du_temps_de_formation égal à Présent contenu TouteFormationComptée
+  définition cas.appréciation_temps_et_liberté_nécessaires égal à vrai
+  assertion cas.temps_de_travail_effectif_imputable_en_secondes = TempsDeFormationInconnu
+  assertion cas.obligation_de_l_employeur_respectée = vrai
+
+#[test]
+déclaration champ d'application TestL3162_2_JournéeNulle:
+  cas champ d'application JeunesTravailleursL3162_2
+
+champ d'application TestL3162_2_JournéeNulle:
+  # LEGIARTI000006902787, date de début de la version : le cas s'applique dès le premier jour.
+  définition cas.date_d_application égal à |2008-05-01|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; formation pendant la journée de travail, en secondes : 0 ; formation hors de la journée de travail, en secondes : non reçu ; lecture du temps de formation : FormationPendantLaJournéeSeulement.
+  définition cas.temps_de_formation_pendant_la_journée_de_travail_en_secondes égal à Présent contenu 0
+  définition cas.temps_de_formation_hors_journée_de_travail_en_secondes égal à Absent
+  définition cas.appréciation_lecture_du_temps_de_formation égal à Présent contenu FormationPendantLaJournéeSeulement
+  définition cas.appréciation_temps_et_liberté_nécessaires égal à vrai
+  assertion cas.temps_de_travail_effectif_imputable_en_secondes = TempsEffectifImputé contenu 0
+  assertion cas.obligation_de_l_employeur_respectée = vrai
+
+#[test]
+déclaration champ d'application TestL3162_2_TempsEtLibertéNonLaissés:
+  cas champ d'application JeunesTravailleursL3162_2
+
+champ d'application TestL3162_2_TempsEtLibertéNonLaissés:
+  # LEGIARTI000006902787, date de début de la version : le cas s'applique dès le premier jour.
+  définition cas.date_d_application égal à |2008-05-01|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; temps et liberté nécessaires laissés : non.
+  définition cas.temps_de_formation_pendant_la_journée_de_travail_en_secondes égal à Présent contenu 14400
+  définition cas.temps_de_formation_hors_journée_de_travail_en_secondes égal à Présent contenu 25200
+  définition cas.appréciation_lecture_du_temps_de_formation égal à Présent contenu TouteFormationComptée
+  définition cas.appréciation_temps_et_liberté_nécessaires égal à faux
+  assertion cas.temps_de_travail_effectif_imputable_en_secondes = TempsEffectifImputé contenu 39600
+  assertion cas.obligation_de_l_employeur_respectée = faux
+```
