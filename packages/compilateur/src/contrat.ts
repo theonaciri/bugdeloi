@@ -4,7 +4,7 @@
  */
 
 /** À changer dès que le sens d'une règle, d'un contrôle ou du Catala engendré change : tout est alors recalculé. */
-export const VERSION = '21'
+export const VERSION = '22'
 
 /** Mots exacts du segment `s`. Un passage répété se distingue par `n`, son rang à partir de 1. */
 export interface Citation {
@@ -61,11 +61,30 @@ export type Genre = (typeof GENRES)[number]
 
 export const BORNES = ['exacte', 'minimum', 'maximum'] as const
 
+/** Ce que l'effet fait, à quoi et comment. Un rôle par passage, un acte par règle. */
+export interface Acte {
+  /** Verbe plein, avec son auxiliaire ou son modal : « peut être créée », « est notifiée ». */
+  verbe: Citation
+  /**
+   * Ce sur quoi porte l'acte. Au passif, ce qui est créé, fixé ou notifié. Pour un statut (« ces articles s'appliquent au recouvrement »), ce dont on
+   * dit quelque chose : ces articles ; « au recouvrement » est le bénéficiaire. Sans objet, la règle n'est qu'un fragment.
+   */
+  objet: Citation | null
+  /** Celui qui agit, quand ce n'est pas le destinataire : « l'employeur » qui verse, pour un droit du salarié. */
+  acteur?: Citation
+  beneficiaire?: Citation
+  lieu?: Citation
+  moment?: Citation
+  maniere?: Citation
+}
+
 export interface Regle {
   cle: string
   genre: Genre
   /** Mots qui énoncent l'effet. Pour `valeur`, la grandeur fixée. */
   effet: Citation
+  /** Absent pour `valeur`, dont l'effet est la grandeur fixée. */
+  acte?: Acte | null
   destinataire: Citation | null
   /** `null` : le texte ne pose aucune condition. */
   si: Formule | null
@@ -173,11 +192,23 @@ function lireFormule(x: unknown, ou: string, p = 0): Formule {
   return op === 'et' ? { et: suite } : { ou: suite }
 }
 
+function lireActe(x: unknown, ou: string): Acte {
+  const o = objet(x, ou, ['verbe', 'objet', 'acteur', 'beneficiaire', 'lieu', 'moment', 'maniere'])
+  const a: Acte = {
+    verbe: lireCitation(o.verbe, `${ou}.verbe`),
+    objet: o.objet ? lireCitation(o.objet, `${ou}.objet`) : null,
+  }
+  for (const r of ['acteur', 'beneficiaire', 'lieu', 'moment', 'maniere'] as const)
+    if (o[r]) a[r] = lireCitation(o[r], `${ou}.${r}`)
+  return a
+}
+
 function lireRegle(x: unknown, ou: string): Regle {
   const o = objet(x, ou, [
     'cle',
     'genre',
     'effet',
+    'acte',
     'destinataire',
     'si',
     'sauf',
@@ -193,6 +224,7 @@ function lireRegle(x: unknown, ou: string): Regle {
     cle: ident(o.cle, `${ou}.cle`),
     genre,
     effet: lireCitation(o.effet, `${ou}.effet`),
+    ...(o.acte ? { acte: lireActe(o.acte, `${ou}.acte`) } : {}),
     destinataire: o.destinataire ? lireCitation(o.destinataire, `${ou}.destinataire`) : null,
     si: o.si === null || o.si === undefined ? null : lireFormule(o.si, `${ou}.si`),
     sauf: liste(o.sauf ?? [], `${ou}.sauf`, 12).map((e, i) => {
@@ -293,6 +325,7 @@ export const mesuresDe = (r: Regle): Citation[] =>
 /** Toutes les citations d'une règle, faits compris : elles disent de quels segments elle dépend. */
 export const citationsDe = (r: Regle, faits: Fait[]): Citation[] => [
   r.effet,
+  ...(r.acte ? Object.values(r.acte).filter((c) => c !== null && c !== undefined) : []),
   ...(r.destinataire ? [r.destinataire] : []),
   ...r.sauf.map((e) => e.cite),
   ...r.incertitudes.map((e) => e.cite),

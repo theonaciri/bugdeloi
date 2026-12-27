@@ -1,7 +1,7 @@
 /** Une seule machine d'états, par règle. Toute règle a exactement un état, et l'état dit pourquoi. */
 import type { Diagnostic, Proposition, Regle } from './contrat.ts'
 import { bloquants, segmentsDe } from './controle.ts'
-import { essaisDeRegle, type Resultat } from './essais.ts'
+import { essaisDeRegle, quiAgit, type Resultat } from './essais.ts'
 import type { Analyse } from './logique.ts'
 import { mutants } from './mutants.ts'
 
@@ -50,7 +50,7 @@ export function juger(r: Regle, x: Pieces): Jugement {
   const defauts = bloquants(r, x.proposition, x.diagnostics)
   const lire = (codes: string[], dedans: boolean) =>
     defauts.filter((d) => codes.includes(d.code) === dedans).map((d) => `${d.code} : ${d.message}`)
-  const refus = lire(['AMBIGU', 'RENVOI'], false)
+  const refus = lire(['AMBIGU', 'RENVOI', 'FORME_DOUTEUSE'], false)
   if (x.analyse.mortes.includes(r.cle)) refus.push('MORTE : aucune situation ne la déclenche')
   if (x.analyse.sans_frein.includes(r.cle)) refus.push('SANS_FREIN : sa condition est toujours vraie')
   if (x.analyse.indecises.includes(r.cle)) refus.push('INDECISE : le solveur n’a pas conclu')
@@ -91,7 +91,15 @@ export function juger(r: Regle, x: Pieces): Jugement {
       ? ['aucun essai indépendant ne dit si sa valeur est une limite']
       : []),
     ...(confirme.has('genre') ? [] : ['aucun essai indépendant ne confirme le genre de l’effet']),
-    ...(r.destinataire && !confirme.has('personne')
+    // La forme de la phrase ne dit pas qui reçoit et ce qui est donné. Sans une seconde lecture, l'acte n'est qu'une étiquette.
+    ...(r.genre !== 'valeur' && !confirme.has('acte')
+      ? [
+          'aucun essai indépendant ne confirme l’acte, son objet et son bénéficiaire',
+          ...lire(['FORME_DOUTEUSE'], true),
+        ]
+      : []),
+    // Un statut (« ces articles s'appliquent ») ne vise personne : son acteur est déjà relu avec l'acte.
+    ...((r.destinataire || (r.genre !== 'statut' && quiAgit(r))) && !confirme.has('personne')
       ? ['aucun essai indépendant ne confirme la personne visée']
       : []),
   ]

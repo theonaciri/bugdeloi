@@ -17,13 +17,16 @@ L'unité de travail est la **règle**, pas l'article. Une règle douteuse ne blo
 
 Une proposition a trois listes ([contrat.ts](../packages/compilateur/src/contrat.ts)). Tout champ inconnu est refusé.
 
-| Élément   | Contenu                                                                                                                                    |
-| --------- | ------------------------------------------------------------------------------------------------------------------------------------------ |
-| `segment` | Passage du découpage officiel et sa lecture : `regle`, `sans_effet`, `ambigu`, `non_formalisable`, avec le motif                           |
-| `fait`    | Donnée fournie par l'appelant : citation exacte, nature (`oui_non`, `montant`, `taux`, `nombre` et son unité, `date`), appréciation ou non |
-| `regle`   | Genre, effet cité, destinataire cité, condition, exceptions citées, calcul et sa borne, incertitudes                                       |
+| Élément   | Contenu                                                                                                                                                        |
+| --------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `segment` | Passage du découpage officiel et sa lecture : `regle`, `sans_effet`, `ambigu`, `non_formalisable`, avec le motif                                               |
+| `fait`    | Donnée fournie par l'appelant : citation exacte, nature (`oui_non`, `montant`, `taux`, `nombre` et son unité, `date`), appréciation ou non                     |
+| `regle`   | Genre, effet cité, **acte** (verbe, objet, acteur, bénéficiaire, lieu, moment, manière), destinataire, condition, exceptions, calcul et sa borne, incertitudes |
 
 - **Une citation est la seule façon de désigner quelque chose** : `{s: "A2.1", t: "mots exacts", n: rang}`.
+- **Un effet, un acte** (version 22). Le verbe et l'objet sont obligatoires, sauf pour une valeur. « Il peut être créé », sans dire quoi, est un fragment : il
+  n'est ni admis, ni compté dans la couverture. « Siéger en l'absence des titulaires et remplacer ceux dont le siège est vacant » fait deux règles. Chaque
+  mot plein de l'effet a un seul rôle. Contrôle sans modèle : [`acte.ts`](../packages/compilateur/src/acte.ts). Raison : [l'épreuve](COMPILATEUR-PILOTE.md) et #1667.
 - Les **constantes** ne sont jamais écrites par l'agent : il cite « dix-huit mois », le programme lit le nombre.
 - Les **renvois** ne sont jamais déclarés par l'agent : le programme les relève et les relie à une version de LEGI.
 - Les conditions n'ont que `vrai`, `non`, `et`, `ou`, `cmp` ; les calculs, que `+ - × min max` et le décalage d'une date. Tout ce
@@ -53,14 +56,20 @@ Un quota atteint reporte le travail sans lui coûter d'essai.
 1. Chaque citation est dans le texte, chaque constante est relue, les types et les unités concordent. « Cinq jours ouvrables » n'est
    pas « cinq jours ».
 2. Dans les segments cités, aucun nombre, aucun « si », « sauf », « sous réserve », « après »… n'est laissé sans règle.
+   Un effet sans objet, ou qui réunit deux actes, est refusé. Une forme qui ne tranche pas (« accorde réparation ») est un doute, pas un refus.
 3. Z3 : la règle peut s'appliquer, peut être écartée, et n'en contredit aucune autre de l'article.
 4. Catala et l'évaluateur, écrits séparément, donnent la même réponse sur chaque situation engendrée (seuils, voisins, inconnues).
-5. Des essais d'une **autre famille**, écrits depuis le seul texte, la voient s'appliquer et, si elle a une condition, être écartée.
+5. **Une lecture indépendante donne le même verbe, le même objet et le même bénéficiaire**, au même passage du texte, « et » et « ou » compris. Une citation
+   introuvable ne confirme rien. Chaque négation, restriction ou quantité de l'effet (« ne », « que », « seul », « sans ») est citée par un rôle et relue à la même place. Un échange ou un second acte dans l'objet n'est pas confirmé.
+   Des essais d'une **autre famille**, écrits depuis le seul texte, la voient s'appliquer et, si elle a une condition, être écartée.
    Ils confirment aussi le genre de l'effet (interdire n'est pas obliger), la personne visée et, pour une valeur, le montant obtenu
    et le sens de la limite.
 6. **Aucune règle voisine ne passe ces mêmes essais** : une condition ou une exception retirée, une borne décalée, une opération
    échangée ou une date comptée dans l'autre sens doit être rejetée.
 7. Aucune incertitude n'est déclarée. Si un renvoi n'est pas résolu ou si une note n'est pas lue, la règle reste **sous réserve**.
+
+Un essai mal formé peut encore contredire une règle ou la retenir, **jamais la confirmer** : le jeter effacerait une objection. Le journal compte les essais reçus et
+illisibles.
 
 Un essai montré à l'auteur pour une reprise peut encore le contredire ; il ne compte plus comme accord.
 
@@ -106,6 +115,32 @@ Un essai montré à l'auteur pour une reprise peut encore le contredire ; il ne 
   admise et compte celles qui survivent.
 - Dans un lot, l'état et les motifs d'une règle en attente sont annoncés, pas rejoués : seules les règles admises se rejouent.
 - Changer le sens d'un contrôle ou du Catala engendré change `VERSION` : tout est alors recalculé.
+
+## Un essai qui change d'acte
+
+L'épreuve du 27/12/2026 a retenu 11 règles parce qu'un essai niait leur objet, leur lieu ou leur moment. Mais une règle qui répond « Applicable » sans demander si le
+salarié travaille de nuit a **perdu une condition**. Rien dans la forme ne sépare « au salarié de nuit » de « au comité d'entreprise ».
+
+Un essai ne vaut donc `non_vise` que dans deux cas étroits : il nie un objet ou un bénéficiaire fait **d'un seul nom**, ou un lieu **universel** (« dans chaque
+département »). Un lecteur indépendant doit avoir conclu lui-même que l'effet ne s'applique pas. Il ne retient pas la règle et **ne la confirme jamais**. Partout
+ailleurs, l'essai garde son poids. Le gros du gain doit venir de la consigne donnée à l'essayeur : ne pas nier ce qui identifie l'acte. Il reste à mesurer.
+
+## Ce que la version 22 ne fait pas encore
+
+- Aucune altération n'échange encore l'objet ou ne réunit deux actes.
+- **La forme ne démontre pas « un effet, un acte ».** Elle écarte les fragments et les doubles visibles. Le reste repose sur la seconde lecture : si les deux
+  modèles se trompent de la même façon, la règle passe. Mesures sur les 14 articles de réglage,
+  le 27/12/2026 : 3 règles admises sur 27 avec DeepSeek comme essayeur, 5 sur 30 avec Muse. Les 10 à 12 règles des versions 20 et 21 venaient d'un autre essayeur : la
+  baisse ne peut pas encore être attribuée à la version 22. Une mesure de la version 21 avec Muse doit trancher.
+- Lieu, moment, manière et acteur ne sont pas encore relus par l'essayeur.
+- Un lot de version 21 se rejoue avec le code de la version 21, dans un autre dossier, sans toucher au dossier courant qui contient le lot :
+
+```bash
+git worktree add ../compilateur-v21 845a45bff && (cd ../compilateur-v21 && bun install --frozen-lockfile)
+bun ../compilateur-v21/packages/compilateur/src/cli.ts verifier "$PWD/replications/compilateur-pilote/lot-epreuve"
+```
+
+La version 22 ne sera pas éprouvée avant que ces points soient fermés, sur un nouveau tirage.
 
 ## Commandes
 

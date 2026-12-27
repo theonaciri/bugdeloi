@@ -138,6 +138,8 @@ export const rejeter =
       (x) =>
         x.regles.includes(voisine.cle) &&
         !reveles.includes(x.essai) &&
+        // Rejeter une règle voisine est une preuve : un essai abîmé n'en apporte pas.
+        !x.abime &&
         (x.verdict === 'contraire' || x.verdict === 'condition_absente'),
     )
 
@@ -299,13 +301,20 @@ async function eprouver(m: Magasin, q: Equipe, t: Travail) {
   const { texte, mesure } = await q.appeler(profil, EPROUVER, question)
   await m.noter('appel', t.article, t.genre, { ...mesure, categorie: t.categorie, tour: 0 })
   const x = extraire(texte)
-  if (!Array.isArray((x as { essais?: unknown })?.essais)) throw new Error('essais illisibles')
+  const recus = (x as { essais?: unknown })?.essais
+  // Une réponse hors format se redemande : lue comme « aucun essai », elle effacerait des objections.
+  if (!Array.isArray(recus) || recus.length > 80) throw new Error('essais illisibles')
   const lu = lireEssais(x)
+  if (!lu.ok) throw new Error(`essais illisibles : ${lu.message}`)
+  await m.noter('essais', t.article, t.genre, {
+    recus: recus.length,
+    illisibles: lu.valeur.filter((y) => y.illisible).length,
+  })
   const avant = e.essais ? await m.lire<Cahier>(e.essais) : null
   if (avant && avant.famille !== profil.famille) throw new Error('un cahier n’a qu’une famille')
   // Les anciens rangs ne bougent pas : un essai déjà montré le reste.
   const cahier: Cahier = {
-    essais: [...(avant?.essais ?? []), ...(lu.ok ? lu.valeur : [])],
+    essais: [...(avant?.essais ?? []), ...lu.valeur],
     famille: profil.famille,
   }
   const sha = await m.deposer('essais', cahier)

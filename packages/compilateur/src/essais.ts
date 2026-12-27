@@ -2,6 +2,7 @@
  * Essais écrits depuis le seul texte de LEGI, par une autre famille de modèles, sans connaître la proposition. Le texte
  * sert de repère commun : un essai et une règle se rejoignent par les mots qu'ils citent, jamais par des noms.
  */
+import { comparerActes, roleNomme } from './acte.ts'
 import {
   BORNES,
   type Citation,
@@ -27,58 +28,119 @@ import {
   typer,
   type Valeur,
 } from './logique.ts'
+import { ARTICLES, DE, restreint } from './personne.ts'
 import { chevauchement, jourDe, type Segment, situer, type Zone } from './source.ts'
 
 export interface Essai {
   effet: Citation
   situation: { cite: Citation; valeur: Donnee }[]
-  attendu: 'applicable' | 'non_applicable'
+  /** `null` : réponse illisible. Jamais remplacée par une valeur, qui inventerait une objection ou un accord. */
+  attendu: 'applicable' | 'non_applicable' | null
   /** Montant, taux, durée ou date que le texte donne dans ce cas. */
   resultat: string | null
   /** Lecture indépendante du genre de l'effet, de la personne qu'il vise et, pour une valeur, de la limite posée. */
   genre?: Genre | null
   personne?: Citation | null
   borne?: (typeof BORNES)[number] | null
+  /** Lecture indépendante de l'acte : ce qui est fait, sur quoi, au profit de qui. */
+  acte?: { verbe: Citation | null; objet: Citation | null; beneficiaire: Citation | null } | null
   pourquoi: string
+  /**
+   * Champs que le lecteur a donnés sous une forme illisible. L'essai peut encore contredire une règle, jamais la confirmer : le jeter
+   * effacerait une objection, le garder tel quel inventerait une réponse.
+   */
+  illisible?: string[]
 }
 
 const lireOu = (x: unknown): Citation | null => {
-  const lu = x ? essayer(() => lireCitation(x, 'personne')) : null
+  const lu = x ? essayer(() => lireCitation(x, 'citation')) : null
   return lu?.ok ? lu.valeur : null
+}
+
+/**
+ * Un seul schéma pour tous les champs d'un essai. Chacun rend sa valeur, ou `ILLISIBLE` : absent, d'un autre type, hors liste. `null` n'est une
+ * réponse que là où il est permis. Rien n'est réparé ni deviné.
+ */
+const ILLISIBLE = Symbol('illisible')
+type Lecture<T> = T | typeof ILLISIBLE
+type Brut = Record<string, unknown>
+const objetDe = (x: unknown): Brut => (x && typeof x === 'object' && !Array.isArray(x) ? (x as Brut) : {})
+const citation = (x: unknown): Lecture<Citation> => lireOu(x) ?? ILLISIBLE
+const ouNul =
+  <T>(lire: (x: unknown) => Lecture<T>) =>
+  (x: unknown): Lecture<T | null> =>
+    x === null ? null : lire(x)
+const parmi =
+  <T extends string>(l: readonly T[]) =>
+  (x: unknown): Lecture<T> =>
+    l.find((y) => y === x) ?? ILLISIBLE
+const SCHEMA = {
+  effet: citation,
+  situation: (x: unknown): Lecture<Essai['situation']> => {
+    if (!Array.isArray(x)) return ILLISIBLE
+    const l = x.map((d) => {
+      const { cite, valeur: v } = objetDe(d)
+      const c = citation(cite)
+      const lisible = v === null || typeof v === 'boolean' || typeof v === 'string' || Number.isFinite(v)
+      return c === ILLISIBLE || !lisible
+        ? ILLISIBLE
+        : { cite: c, valeur: typeof v === 'number' ? String(v) : (v as Donnee) }
+    })
+    return l.some((d) => d === ILLISIBLE) ? ILLISIBLE : (l as Essai['situation'])
+  },
+  attendu: parmi(['applicable', 'non_applicable'] as const),
+  genre: parmi(GENRES),
+  personne: ouNul(citation),
+  // Un résultat et une limite ne concernent que les valeurs : leur absence n'y confirme rien, et ailleurs ils ne servent pas.
+  resultat: (x: unknown): Lecture<string | null> =>
+    x === undefined || x === null
+      ? null
+      : typeof x === 'string' || Number.isFinite(x)
+        ? String(x)
+        : ILLISIBLE,
+  borne: (x: unknown): Lecture<(typeof BORNES)[number] | null> =>
+    x === undefined || x === null ? null : parmi(BORNES)(x),
+  /** Trois réponses explicites : « pas de bénéficiaire » doit être dit, pas déduit d'une citation mal formée. */
+  acte: ouNul((x: unknown): Lecture<NonNullable<Essai['acte']>> => {
+    const o = objetDe(x)
+    const [verbe, objet, beneficiaire] = [o.verbe, o.objet, o.beneficiaire].map(ouNul(citation))
+    return verbe === undefined || objet === undefined || beneficiaire === undefined
+      ? ILLISIBLE
+      : verbe === ILLISIBLE || objet === ILLISIBLE || beneficiaire === ILLISIBLE
+        ? ILLISIBLE
+        : { verbe, objet, beneficiaire }
+  }),
 }
 
 export const lireEssais = (x: unknown): Lu<Essai[]> =>
   essayer(() => {
     const l = (x as { essais?: unknown })?.essais
-    // Un essai illisible est écarté et compté, il ne vaut jamais accord.
     if (!Array.isArray(l) || l.length > 80) return []
-    return l.flatMap((e) => {
-      const u = e as Record<string, unknown>
-      const lu = essayer(() => ({
-        effet: lireCitation(u.effet, 'effet'),
-        situation: (Array.isArray(u.situation) ? u.situation : []).map((d) => {
-          const o = d as Record<string, unknown>
-          const v = o.valeur
-          return {
-            cite: lireCitation(o.cite, 'cite'),
-            valeur:
-              typeof v === 'number' ? String(v) : typeof v === 'boolean' || typeof v === 'string' ? v : null,
-          }
-        }),
-      }))
-      if (!lu.ok || (u.attendu !== 'applicable' && u.attendu !== 'non_applicable')) return []
-      const r = u.resultat
-      return [
-        {
-          ...lu.valeur,
-          attendu: u.attendu,
-          resultat: typeof r === 'string' || typeof r === 'number' ? String(r) : null,
-          genre: GENRES.find((g) => g === u.genre) ?? null,
-          borne: BORNES.find((b) => b === u.borne) ?? null,
-          personne: lireOu(u.personne),
-          pourquoi: typeof u.pourquoi === 'string' ? u.pourquoi.slice(0, 400) : '',
-        },
-      ]
+    return l.map((e): Essai => {
+      const u = objetDe(e)
+      const illisible: string[] = []
+      const lire = <K extends keyof typeof SCHEMA>(cle: K) => {
+        const v = SCHEMA[cle](u[cle])
+        if (v !== ILLISIBLE) return v as Exclude<ReturnType<(typeof SCHEMA)[K]>, typeof ILLISIBLE>
+        illisible.push(cle)
+        return null
+      }
+      const genre = lire('genre')
+      const acte = lire('acte')
+      // Hors d'une valeur, un effet est un acte : ne pas le lire, c'est ne pas avoir lu l'effet.
+      if (acte === null && genre !== 'valeur' && !illisible.includes('acte')) illisible.push('acte')
+      const lu = {
+        effet: lire('effet') ?? { s: '', t: '' },
+        situation: lire('situation') ?? [],
+        attendu: lire('attendu'),
+        resultat: lire('resultat'),
+        genre,
+        borne: lire('borne'),
+        personne: lire('personne'),
+        acte,
+        pourquoi: typeof u.pourquoi === 'string' ? u.pourquoi.slice(0, 400) : '',
+      }
+      return illisible.length ? { ...lu, illisible } : lu
     })
   })
 
@@ -91,6 +153,11 @@ export type Verdict =
   | 'condition_absente'
   /** La règle demande une donnée dont l'essai ne parle pas, ou les deux ne parlent pas de la même façon des mêmes mots. */
   | 'non_concluant'
+  /**
+   * L'essai nie ce qui identifie l'acte : son objet, son lieu, son moment. La règle ne vise pas ce cas, et l'essai le dit aussi. Il ne
+   * retient pas la règle, mais ne la confirme pas : aucun critère d'admission ne le compte.
+   */
+  | 'non_vise'
   /** Aucun effet de la proposition ne reprend les mots que l'essai tient pour une règle. */
   | 'regle_absente'
   /** L'essai cite des mots qui ne sont pas dans le texte. */
@@ -104,9 +171,11 @@ export interface Resultat {
   detail: string
   donnees: Donnees
   /** Ce que cet accord établit en plus de la réponse. */
-  confirme: ('valeur' | 'genre' | 'personne' | 'borne')[]
+  confirme: ('valeur' | 'genre' | 'personne' | 'borne' | 'acte')[]
   /** Faits dont l'essai fait dépendre sa réponse et que la règle ignore, même quand les deux réponses concordent. */
   ignores: string[]
+  /** Un champ illisible ou une citation introuvable : ce résultat n'est jamais une preuve, même pour rejeter une règle voisine. */
+  abime?: boolean
   /** Règles que cet essai contredit ou met en doute sans qu'on sache dire laquelle des deux lectures est en cause. */
   doute: string[]
 }
@@ -121,23 +190,10 @@ const opposes = (a: Genre, b: Genre) =>
     b === 'interdiction' ||
     (a === 'obligation' && b === 'faculte') ||
     (b === 'obligation' && a === 'faculte'))
+/** Personne visée, ou à défaut l'acteur. Pour un droit, l'acteur est celui qui doit : ce n'est pas la personne visée. */
+export const quiAgit = (r: Regle): Citation | null =>
+  r.destinataire ?? (r.genre === 'droit' ? null : (r.acte?.acteur ?? null))
 const CORRELATIFS: Genre[] = ['droit', 'obligation']
-
-/** « Le salarié licencié » restreint la personne ; « le comité d'entreprise » la nomme seulement. */
-const ARTICLES = new Set(
-  'le la les l un une tout toute tous toutes chaque au aux ce cet cette ces son sa ses leur leurs'.split(' '),
-)
-const DE = new Set(['de', 'du', 'des', 'd'])
-const restreint = (t: string) => {
-  const mots = t
-    .toLowerCase()
-    .split(/[^\p{L}-]+/u)
-    .filter((m) => m && !ARTICLES.has(m))
-  const i = mots.findIndex((m, j) => j > 0 && DE.has(m))
-  const plein = (l: string[]) => l.filter((m) => !DE.has(m)).length
-  // Un complément d'un seul mot (« d'entreprise ») nomme la personne ; plus long (« de nationalité française »), il la restreint.
-  return plein(i < 0 ? mots : mots.slice(0, i)) > 1 || (i >= 0 && plein(mots.slice(i)) > 1)
-}
 
 const nu = (m: string) => m.replace(/[sx]$/, '')
 /** Mots pleins d'un passage, sans article ni pluriel ; « ou » et « et » gardés à part. */
@@ -215,7 +271,32 @@ const compatible = (f: Fait, v: Donnee) =>
       ? jourDe(v) !== null
       : f.nature !== 'oui_non' && lireDonnee(f, v) !== null)
 
-export function confronter(p: Proposition, essais: Essai[], segments: Segment[]): Resultat[] {
+/**
+ * Champs dont une citation ne se retrouve pas dans le texte : segment inconnu, mots absents, rang impossible, mot coupé, passage répété sans rang.
+ * Bien formée ou non, une citation sans place ne dit rien : elle suit la règle des champs illisibles.
+ */
+export function introuvables(e: Essai, segments: Segment[]): string[] {
+  const perdue = (c: Citation | null | undefined) => !!c && typeof situer(c, segments) === 'string'
+  return [
+    ...(perdue(e.effet) ? ['effet'] : []),
+    ...(e.situation.some((d) => perdue(d.cite)) ? ['situation'] : []),
+    ...(perdue(e.personne) ? ['personne'] : []),
+    ...(e.acte && [e.acte.verbe, e.acte.objet, e.acte.beneficiaire].some(perdue) ? ['acte'] : []),
+  ]
+}
+
+export function confronter(p: Proposition, recus: Essai[], segments: Segment[]): Resultat[] {
+  // Un seul point d'entrée : forme et références sont contrôlées ici, avant toute comparaison.
+  const essais = recus.map((e): Essai => {
+    const abime = [
+      ...new Set([
+        ...(e.illisible ?? []),
+        ...(e.attendu === null ? ['attendu'] : []),
+        ...introuvables(e, segments),
+      ]),
+    ]
+    return abime.length ? { ...e, illisible: abime } : e
+  })
   const place = (c: Citation) => {
     const z = situer(c, segments)
     if (typeof z !== 'string') return { ...z, s: c.s }
@@ -236,7 +317,38 @@ export function confronter(p: Proposition, essais: Essai[], segments: Segment[])
     const [x, y] = [place(a), place(b)]
     return x && y ? chevauchement(x, y) / Math.max(x.fin - x.debut, y.fin - y.debut) : 0
   }
-  return essais.flatMap((e, i): Resultat | Resultat[] => {
+  /**
+   * Un essai abîmé ne confirme jamais, et cela se décide ici, essai par essai : deux essais abîmés ne se complètent pas. Il ne contredit que par ce
+   * qu'il dit lisiblement. Sans réponse, sans effet ou sans situation lisibles, il ne dit rien : il met en doute.
+   */
+  const degrader = (e: Essai, r: Resultat): Resultat => {
+    const abime = e.illisible ?? []
+    if (!abime.length) return r
+    const muet = ['effet', 'situation', 'attendu'].some((c) => abime.includes(c))
+    if (!muet && (r.verdict === 'contraire' || r.verdict === 'condition_absente'))
+      return { ...r, abime: true }
+    const vises = r.regles.length ? r.regles : r.doute
+    return {
+      ...r,
+      abime: true,
+      verdict: r.verdict === 'invalide' ? 'invalide' : 'non_concluant',
+      confirme: [],
+      detail: `illisible ou introuvable : ${abime.join(', ')}`,
+      // Même réponse que la règle, mais un détail abîmé : rien à confirmer, rien à opposer. Sinon, l'essai cache peut-être une objection. Sans effet
+      // reconnaissable, il pouvait viser n'importe quelle règle.
+      doute:
+        !muet && r.verdict === 'accord'
+          ? r.doute
+          : vises.length
+            ? vises
+            : e.attendu === 'applicable'
+              ? []
+              : p.regles.map((x) => x.cle),
+    }
+  }
+  return essais.flatMap((e, i) => [confronterUn(e, i)].flat().map((r) => degrader(e, r)))
+
+  function confronterUn(e: Essai, i: number): Resultat | Resultat[] {
     const confirme: Resultat['confirme'] = []
     let ignores: string[] = []
     let doute: string[] = []
@@ -295,7 +407,11 @@ export function confronter(p: Proposition, essais: Essai[], segments: Segment[])
     )
     const personne = memeFace && e.personne && place(e.personne) ? e.personne : null
     if (personne) {
-      const vises = regles.flatMap((r) => (r.destinataire ? [{ r, c: r.destinataire }] : []))
+      // « Les statuts déterminent le siège » : celui qui agit est nommé, sans être une personne tenue. L'essayeur le lit au même endroit.
+      const vises = regles.flatMap((r) => {
+        const c = quiAgit(r)
+        return c ? [{ r, c }] : []
+      })
       const lues = e.situation.map((d) => d.cite.t)
       const comparer = ({ r, c }: (typeof vises)[number]) =>
         comparerPersonnes(
@@ -308,11 +424,26 @@ export function confronter(p: Proposition, essais: Essai[], segments: Segment[])
       if (ailleurs)
         return rendre('contraire', cles, `personne lue : « ${personne.t} », décrite : « ${ailleurs.t} »`)
       const muette = regles.find(
-        (r) => !r.destinataire && ['obligation', 'interdiction', 'faculte', 'droit'].includes(r.genre),
+        (r) => !quiAgit(r) && ['obligation', 'interdiction', 'faculte', 'droit'].includes(r.genre),
       )
       if (muette) return rendre('contraire', cles, `personne lue : « ${personne.t} », aucune décrite`)
       if (vises.length === regles.length && vises.every((v) => comparer(v) === 'meme'))
         confirme.push('personne')
+    }
+    if (e.acte && regles.every((r) => r.acte)) {
+      const lu = e.acte
+      const lues = regles.map((r) => ({
+        r,
+        ...comparerActes(r.acte as NonNullable<Regle['acte']>, lu, segments),
+      }))
+      const autre = lues.find((x) => x.accord === 'autre')
+      if (autre?.role)
+        return rendre(
+          'contraire',
+          cles,
+          `${autre.role} lu : « ${lu[autre.role]?.t} », décrit : « ${autre.r.acte?.[autre.role]?.t} »`,
+        )
+      if (lu.verbe && lues.every((x) => x.accord === 'meme')) confirme.push('acte')
     }
     if (e.borne) {
       const autre = regles.find((r) => r.calcul && (r.borne ?? 'exacte') !== e.borne)
@@ -465,10 +596,18 @@ export function confronter(p: Proposition, essais: Essai[], segments: Segment[])
     if (issue === null && orphelins.length && !conciliable()) doute = cles
     if (issue === null)
       return rendre('non_concluant', cles, 'une donnée que la règle demande manque à l’essai', donnees)
+    if (
+      e.attendu === 'non_applicable' &&
+      orphelins.length &&
+      orphelins.every((o) => o.valeur === false && regles.every((r) => roleNomme(r, o.cite, segments)))
+    )
+      return rendre('non_vise', cles, orphelins.map((o) => o.cite.t).join(' ; '), donnees)
     // L'essai repose sur un fait que la règle ne connaît pas : c'est lui qui explique l'écart.
     if (e.attendu === 'non_applicable' && orphelins.length) {
       // Un fait que porte aussi, avec la même valeur, un essai où l'effet s'applique n'est pas ce qui l'écarte.
-      const freres = essais.filter((x) => x.attendu === 'applicable' && score(x.effet, e.effet) >= 0.5)
+      const freres = essais.filter(
+        (x) => !x.illisible && x.attendu === 'applicable' && score(x.effet, e.effet) >= 0.5,
+      )
       const porte = (x: Essai, o: (typeof orphelins)[number]) =>
         x.situation.some((d) => d.valeur === o.valeur && score(d.cite, o.cite) >= 0.8)
       const nePorteQueLaPersonne = orphelins.every(
@@ -487,7 +626,7 @@ export function confronter(p: Proposition, essais: Essai[], segments: Segment[])
       return rendre('condition_absente', cles, vus.map((o) => o.cite.t).join(' ; '), donnees)
     }
     return rendre('contraire', cles, `attendu ${e.attendu}, obtenu ${issue}`, donnees)
-  })
+  }
 }
 
 /** Sans unité, le nombre est dans celle du texte : « 2 » pour « deux ans » vaut vingt-quatre mois. */

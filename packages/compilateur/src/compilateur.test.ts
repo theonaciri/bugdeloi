@@ -5,9 +5,17 @@ import { join } from 'node:path'
 import { sha256Hex } from '@bugdeloi/core/legi'
 import { programme } from './catala.ts'
 import { dependants, rejeter, transposer } from './chaine.ts'
-import { type Fait, lireProposition, type Proposition, type Regle, VERSION } from './contrat.ts'
-import { controler } from './controle.ts'
-import { confronter, type Essai } from './essais.ts'
+import { PROPOSER } from './consignes.ts'
+import {
+  type Citation,
+  type Fait,
+  lireProposition,
+  type Proposition,
+  type Regle,
+  VERSION,
+} from './contrat.ts'
+import { controler as controlerRegles } from './controle.ts'
+import { confronter as confronterEssais, type Essai, lireEssais } from './essais.ts'
 import { juger } from './etats.ts'
 import { analyser, appliquer, decaler, lireDonnee, monde, situations } from './logique.ts'
 import { verifierLot } from './lot.ts'
@@ -70,6 +78,47 @@ const essai = (
   personne: { s: 'A1', t: "L'employeur" },
   pourquoi: '',
 })
+/** Ces tests décrivent l'effet d'un trait. Verbe, objet et reste s'en déduisent, comme un auteur les donnerait. */
+const acter = (r: Regle): Regle => {
+  if (r.genre === 'valeur' || r.acte !== undefined) return r
+  const t = r.effet.t
+  const v =
+    /(?:sont réputés|est assimilé|(?:est|sont|doit|doivent|peut|peuvent)\s+\p{L}+|verse|perçoit|interdit|sanctionner|suspendre|agir)/u.exec(
+      t,
+    )
+  if (!v) return r
+  const cite = (x: string) => ({ ...r.effet, t: x.trim() })
+  const [avant, apres] = [t.slice(0, v.index).trim(), t.slice(v.index + v[0].length).trim()]
+  const dit =
+    r.destinataire && apres.includes(r.destinataire.t)
+      ? apres.slice(apres.indexOf(r.destinataire.t) + r.destinataire.t.length).trim()
+      : apres
+  const sujet = avant && avant !== r.destinataire?.t && v[0] !== 'verse' ? avant : null
+  const objet = sujet ?? (dit || null)
+  const acteur = !sujet && avant && avant !== r.destinataire?.t ? { acteur: cite(avant) } : {}
+  return {
+    ...r,
+    acte: {
+      verbe: cite(v[0]),
+      objet: objet ? cite(objet) : null,
+      ...acteur,
+      ...(sujet && dit ? { maniere: cite(dit) } : {}),
+    },
+  }
+}
+const controler = (p: Proposition, s: Source, g: ReturnType<typeof segmenter>) =>
+  controlerRegles({ ...p, regles: p.regles.map(acter) }, s, g)
+/** Les anciens essais ne lisent pas l'acte : ils reçoivent celui de la règle dont ils citent l'effet. */
+const confronter = (p: Proposition, l: Essai[], g: ReturnType<typeof segmenter>) => {
+  const regles = p.regles.map(acter)
+  const lus = l.map((e): Essai => {
+    if (e.acte !== undefined) return e
+    const r = regles.find((x) => x.effet.t.includes(e.effet.t) || e.effet.t.includes(x.effet.t))
+    const a = r?.acte
+    return a ? { ...e, acte: { verbe: a.verbe, objet: a.objet, beneficiaire: a.beneficiaire ?? null } } : e
+  })
+  return confronterEssais({ ...p, regles }, lus, g)
+}
 const src = source(TEXTE)
 const seg = segmenter(src)
 const codes = (p: Proposition, s = src) => controler(p, s, segmenter(s)).map((d) => d.code)
@@ -1200,7 +1249,7 @@ describe('règles fausses trouvées par la revue adverse du 26/12/2026', () => {
     ).toBe('contestee')
     expect(
       (await juger1(t, { genre: 'interdiction', effet, destinataire: c('le salarié') }, [], juste)).etat,
-    ).toBe('contestee')
+    ).toBe('refusee')
     // Sans lecture indépendante du genre ni de la personne, rien n'est établi.
     expect(
       (await juger1(t, { genre: 'interdiction', effet, destinataire: c("l'employeur") }, [], [{}])).etat,
@@ -1506,4 +1555,788 @@ test('un millième d’euro ne devient pas un centime dans les entrées Catala',
   expect(lireDonnee(f, '0.001')).toBeNull()
   expect(lireDonnee(f, '-0.005')).toBeNull()
   expect(lireDonnee(f, '0.010')).toEqual({ unite: 'centime', n: 1n, d: 1n })
+})
+
+describe('un effet, un acte (épreuve du 27/12/2026, #1667)', () => {
+  const c = (t: string, n?: number) => ({ s: 'A1', t, ...(n ? { n } : {}) })
+  const defauts = (texte: string, r: Partial<Regle>, faits: Fait[] = []) => {
+    const s = source(texte)
+    const g = segmenter(s)
+    const regle: Regle = {
+      ...prime,
+      genre: 'obligation',
+      destinataire: null,
+      si: null,
+      sauf: [],
+      calcul: null,
+      ...r,
+    }
+    return controlerRegles({ ...base, faits, regles: [regle] }, s, g)
+      .map((d) => d.code)
+      .filter((x) => x === 'EFFET_INCOMPLET' || x === 'ACTES_REUNIS' || x === 'FORME_DOUTEUSE')
+  }
+  const SUPPLEANTS =
+    "Les suppléants sont appelés à siéger au conseil en l'absence des titulaires et à remplacer ceux dont le siège deviendrait vacant."
+
+  test('R182-2 : siéger en l’absence et remplacer un siège vacant sont deux actes', () => {
+    const destinataire = c('Les suppléants')
+    const effet =
+      "sont appelés à siéger au conseil en l'absence des titulaires et à remplacer ceux dont le siège deviendrait vacant"
+    const verbe = c('sont appelés à siéger')
+    const objet = c('au conseil')
+    expect(defauts(SUPPLEANTS, { destinataire, effet: c(effet), acte: { verbe, objet } })).toEqual([
+      'ACTES_REUNIS',
+    ])
+    // Cacher le second acte dans l'objet ne change rien.
+    const cache = c(effet.slice('sont appelés à siéger '.length))
+    expect(defauts(SUPPLEANTS, { destinataire, effet: c(effet), acte: { verbe, objet: cache } })).toEqual([
+      'ACTES_REUNIS',
+    ])
+    expect(
+      defauts(SUPPLEANTS, {
+        destinataire,
+        effet: c('sont appelés à siéger au conseil'),
+        acte: { verbe, objet },
+      }),
+    ).toEqual([])
+    expect(
+      defauts(SUPPLEANTS, {
+        destinataire,
+        effet: c('à remplacer ceux dont le siège deviendrait vacant'),
+        acte: { verbe: c('à remplacer'), objet: c('ceux dont le siège deviendrait vacant') },
+      }),
+    ).toEqual([])
+  })
+
+  test('L211-2, D432-7, R345-7, R131-15 : un effet sans objet est un fragment', () => {
+    const union =
+      'Il peut être créé : -dans chaque département, une fédération départementale dite union départementale des associations familiales.'
+    const creation = { genre: 'faculte', effet: c('Il peut être créé') } as const
+    expect(defauts(union, creation)).toEqual(['EFFET_INCOMPLET'])
+    expect(defauts(union, { ...creation, acte: { verbe: c('peut être créé'), objet: null } })).toEqual([
+      'EFFET_INCOMPLET',
+    ])
+    expect(defauts(union, { ...creation, acte: { verbe: c('peut être créé'), objet: c('Il') } })).toEqual([
+      'EFFET_INCOMPLET',
+    ])
+    expect(
+      defauts(union, {
+        ...creation,
+        acte: {
+          verbe: c('peut être créé'),
+          objet: c('une fédération départementale dite union départementale des associations familiales'),
+          lieu: c('dans chaque département'),
+        },
+      }),
+    ).toEqual([])
+    for (const [texte, effet] of [
+      ["Le comité peut décider, s'il l'estime utile, que les paiements seront échelonnés.", 'peut décider'],
+      ['Le barème tient compte notamment des ressources de la personne.', 'tient compte notamment'],
+      ["Le tiré lui interdit d'émettre des chèques.", 'lui interdit'],
+    ] as const)
+      expect(defauts(texte, { effet: c(effet), acte: { verbe: c(effet), objet: null } })).toEqual([
+        'EFFET_INCOMPLET',
+      ])
+  })
+
+  test('un verbe vide, un rôle partagé ou un mot sans rôle est refusé', () => {
+    const t = 'Le maire peut délivrer une autorisation au commerçant.'
+    const r = (effet: string, verbe: string, objet: string) =>
+      defauts(t, { destinataire: c('Le maire'), effet: c(effet), acte: { verbe: c(verbe), objet: c(objet) } })
+    expect(r('peut délivrer une autorisation', 'peut', 'une autorisation')).toEqual(['EFFET_INCOMPLET'])
+    expect(r('peut délivrer une autorisation', 'peut délivrer une', 'délivrer une autorisation')).toEqual([
+      'EFFET_INCOMPLET',
+    ])
+    expect(r('peut délivrer une autorisation au commerçant', 'peut délivrer', 'une autorisation')).toEqual([
+      'EFFET_INCOMPLET',
+    ])
+    expect(r('peut délivrer une autorisation', 'peut délivrer', 'une autorisation')).toEqual([])
+  })
+
+  test('deux objets d’un même acte ne sont pas deux actes', () => {
+    const t = 'La convention précise le montant et la durée de la délégation.'
+    expect(
+      defauts(t, {
+        effet: c('précise le montant et la durée de la délégation'),
+        acte: { verbe: c('précise'), objet: c('le montant et la durée de la délégation') },
+      }),
+    ).toEqual([])
+    for (const effet of [
+      'crée ou supprime des emplois',
+      'peut suspendre ou retirer la licence',
+      'ne peut ni annuler ni réformer la décision',
+    ])
+      expect(
+        defauts(`Le conseil ${effet}.`, {
+          effet: c(effet),
+          acte: {
+            verbe: c(effet.split(' ').slice(0, -2).join(' ')),
+            objet: c(effet.split(' ').slice(-2).join(' ')),
+          },
+        }).length,
+      ).toBe(1)
+  })
+
+  describe('un essai qui change ce qui identifie l’acte', () => {
+    const union = 'Il peut être créé dans chaque département une union des familles.'
+    const juge = async (texte: string, r: Partial<Regle>, nie: string, plus: Partial<Essai> = {}) => {
+      const s = source(texte)
+      const g = segmenter(s)
+      const regle: Regle = {
+        ...prime,
+        genre: 'faculte',
+        destinataire: null,
+        si: null,
+        sauf: [],
+        calcul: null,
+        ...r,
+      }
+      const p: Proposition = { ...base, faits: [], regles: [regle] }
+      const e = (x: Partial<Essai>): Essai => ({
+        effet: regle.effet,
+        situation: [],
+        attendu: 'applicable',
+        resultat: null,
+        genre: regle.genre,
+        personne: null,
+        borne: null,
+        pourquoi: '',
+        ...x,
+      })
+      const l = [
+        e({}),
+        e({}),
+        e({ attendu: 'non_applicable', situation: [{ cite: c(nie), valeur: false }], ...plus }),
+      ]
+      const resultats = confronter(p, l, g)
+      const j = juger(regle, {
+        proposition: p,
+        diagnostics: controlerRegles(p, s, g),
+        analyse: await analyser(p),
+        resultats,
+        catala: new Set([regle.cle]),
+        rejete: rejeter(p, l, g, []),
+      })
+      return [resultats[2]?.verdict, j.etat]
+    }
+    const creation = {
+      effet: c('Il peut être créé dans chaque département une union des familles'),
+      acte: {
+        verbe: c('peut être créé'),
+        objet: c('une union des familles'),
+        lieu: c('dans chaque département'),
+      },
+    }
+    test('L211-2 : un autre lieu n’est pas une condition oubliée', async () => {
+      expect(await juge(union, creation, 'dans chaque département')).toEqual(['non_vise', 'admise'])
+      // « Des familles » peut restreindre : le doute retient la règle.
+      expect((await juge(union, creation, 'union des familles'))[1]).not.toBe('admise')
+    })
+    test('sans rôle déclaré, l’essai retient toujours la règle', async () => {
+      const sansLieu = { ...creation, acte: { ...creation.acte, lieu: undefined } } as Partial<Regle>
+      expect((await juge(union, sansLieu, 'dans chaque département'))[1]).not.toBe('admise')
+    })
+    test('une restriction cachée dans un rôle reste une condition oubliée', async () => {
+      const t = 'Une aide est versée au salarié ayant accompli le stage.'
+      const r: Partial<Regle> = {
+        genre: 'obligation',
+        effet: c('Une aide est versée au salarié ayant accompli le stage'),
+        acte: {
+          verbe: c('est versée'),
+          objet: c('Une aide'),
+          beneficiaire: c('au salarié ayant accompli le stage'),
+        },
+      }
+      for (const nie of ['ayant accompli le stage', 'salarié ayant accompli le stage'])
+        expect((await juge(t, r, nie))[1]).not.toBe('admise')
+    })
+    test('une qualité sans marque (« étranger ») reste une condition, niée seule ou avec son nom', async () => {
+      const t = 'Une aide est versée au salarié étranger.'
+      const r: Partial<Regle> = {
+        genre: 'obligation',
+        effet: c('Une aide est versée au salarié étranger'),
+        acte: { verbe: c('est versée'), objet: c('Une aide'), beneficiaire: c('au salarié étranger') },
+      }
+      for (const nie of ['étranger', 'salarié étranger', 'au salarié étranger'])
+        expect((await juge(t, r, nie))[1]).not.toBe('admise')
+    })
+    test('un essai qui affirme, ou qui attend l’effet, n’est pas neutralisé', async () => {
+      const vrai = { situation: [{ cite: c('dans chaque département'), valeur: true }] }
+      expect((await juge(union, creation, 'dans chaque département', vrai))[0]).not.toBe('non_vise')
+      // Cas inclus : le lecteur nie le mot exact, mais juge que l'effet s'applique quand même. La règle répond comme lui.
+      const inclus = { attendu: 'applicable' } as const
+      expect((await juge(union, creation, 'dans chaque département', inclus))[0]).toBe('accord')
+    })
+    test('« non visé » ne confirme jamais une règle conditionnelle', async () => {
+      const t = 'Le maire délivre une autorisation dans chaque commune si le dossier est complet.'
+      const s = source(t)
+      const g = segmenter(s)
+      const regle: Regle = {
+        ...prime,
+        genre: 'obligation',
+        effet: c('délivre une autorisation dans chaque commune'),
+        acte: { verbe: c('délivre'), objet: c('une autorisation'), lieu: c('dans chaque commune') },
+        destinataire: null,
+        si: { vrai: 'complet' },
+        sauf: [],
+        calcul: null,
+      }
+      const p: Proposition = {
+        ...base,
+        faits: [fait('complet', 'le dossier est complet', 'oui_non')],
+        regles: [regle],
+      }
+      const e: Essai = {
+        effet: regle.effet,
+        situation: [
+          { cite: c('le dossier est complet'), valeur: true },
+          { cite: c('dans chaque commune'), valeur: false },
+        ],
+        attendu: 'non_applicable',
+        resultat: null,
+        genre: 'obligation',
+        pourquoi: '',
+      }
+      expect(confronter(p, [e], g).map((x) => x.verdict)).toEqual(['non_vise'])
+      const j = juger(regle, {
+        proposition: p,
+        diagnostics: [],
+        analyse: await analyser(p),
+        resultats: confronter(p, [{ ...e, situation: e.situation.slice(0, 1), attendu: 'applicable' }, e], g),
+        catala: new Set([regle.cle]),
+        rejete: () => true,
+      })
+      expect(j.motifs.join()).toContain('aucun essai indépendant ne la voit écartée')
+    })
+    test('seuls un nom sans complément et un lieu universel parlent d’un autre acte', async () => {
+      const verdict = async (texte: string, effet: string, acte: NonNullable<Regle['acte']>, nie: string) =>
+        juge(texte, { genre: 'obligation', effet: c(effet), acte }, nie)
+      const aide = { verbe: c('verse'), objet: c('une aide') }
+      for (const qui of ['au salarié de nuit', 'au salarié étranger', 'au salarié et au retraité'])
+        for (const nie of [qui, qui.slice(3)])
+          expect([
+            nie,
+            (
+              await verdict(
+                `Il verse une aide ${qui}.`,
+                `verse une aide ${qui}`,
+                { ...aide, beneficiaire: c(qui) },
+                nie,
+              )
+            )[1],
+          ]).not.toEqual([nie, 'admise'])
+      for (const lieu of ['dans les communes de montagne', 'en montagne'])
+        expect(
+          (
+            await verdict(
+              `Il verse une aide ${lieu}.`,
+              `verse une aide ${lieu}`,
+              { ...aide, lieu: c(lieu) },
+              lieu,
+            )
+          )[1],
+        ).not.toBe('admise')
+      const crue = 'en période de crue'
+      expect(
+        (
+          await verdict(
+            `Il verse une aide ${crue}.`,
+            `verse une aide ${crue}`,
+            { ...aide, moment: c(crue) },
+            crue,
+          )
+        )[1],
+      ).not.toBe('admise')
+      expect(
+        (
+          await verdict(
+            'Il verse une aide au salarié.',
+            'verse une aide au salarié',
+            { ...aide, beneficiaire: c('au salarié') },
+            'au salarié',
+          )
+        )[0],
+      ).toBe('non_vise')
+    })
+  })
+
+  describe('relecture d’OpenAI du 27/12/2026 (#1669)', () => {
+    const t = 'Le maire délivre une autorisation au commerçant.'
+    const maire = c('Le maire')
+    const effet = c('délivre une autorisation au commerçant')
+    const r = (acte: Regle['acte'], plus: Partial<Regle> = {}) =>
+      defauts(t, { destinataire: maire, effet, acte, ...plus })
+    const juste = { verbe: c('délivre'), objet: c('une autorisation'), beneficiaire: c('au commerçant') }
+    test('les rôles permutés sont refusés', () => {
+      expect(r(juste)).toEqual([])
+      expect(r({ ...juste, verbe: c('une autorisation'), objet: c('délivre') })).toEqual(['EFFET_INCOMPLET'])
+      expect(r({ ...juste, verbe: c('autorisation'), objet: c('délivre') })).toEqual(['EFFET_INCOMPLET'])
+      expect(
+        r(
+          { verbe: c('délivre'), objet: maire, beneficiaire: c('une autorisation au commerçant') },
+          { effet: c('délivre'), destinataire: null },
+        ),
+      ).toEqual(['EFFET_INCOMPLET'])
+    })
+    test('un passage n’a qu’un rôle', () => {
+      expect(r({ ...juste, beneficiaire: c('une autorisation au commerçant') })).toEqual(['EFFET_INCOMPLET'])
+      expect(r({ ...juste, lieu: c('au commerçant') })).toEqual(['EFFET_INCOMPLET'])
+      expect(r(juste, { destinataire: c('commerçant') })).toEqual(['EFFET_INCOMPLET'])
+    })
+    test('toutes les coordinations sont lues, et des noms ne sont pas des verbes', () => {
+      const deux = 'Le maire doit examiner et transmettre le dossier et le registre.'
+      expect(
+        defauts(deux, {
+          destinataire: maire,
+          effet: c('doit examiner et transmettre le dossier et le registre'),
+          acte: { verbe: c('doit examiner'), objet: c('et transmettre le dossier et le registre') },
+        }),
+      ).not.toEqual([])
+      expect(
+        defauts(deux, {
+          destinataire: maire,
+          effet: c('doit examiner et transmettre le dossier et le registre'),
+          acte: { verbe: c('doit examiner'), objet: c('le dossier et le registre') },
+        }),
+      ).toEqual(['ACTES_REUNIS'])
+      for (const objet of [
+        'le conjoint et le créancier',
+        "le conjoint et l'héritier",
+        'le locataire et le notaire',
+      ])
+        expect([
+          objet,
+          defauts(`Le greffier informe ${objet}.`, {
+            destinataire: c('Le greffier'),
+            effet: c(`informe ${objet}`),
+            acte: { verbe: c('informe'), objet: c(objet) },
+          }),
+        ]).toEqual([objet, []])
+    })
+    test('un second verbe conjugué caché dans l’objet, et un pronom ambigu', () => {
+      const essayer = (suite: string, verbe: string, objet: string) =>
+        defauts(`Le maire ${suite}.`, {
+          destinataire: maire,
+          effet: c(suite),
+          acte: { verbe: c(verbe), objet: c(objet) },
+        })
+      expect(
+        essayer(
+          'délivre une autorisation et informe le préfet',
+          'délivre',
+          'une autorisation et informe le préfet',
+        ),
+      ).toEqual(['ACTES_REUNIS'])
+      // Article ou pronom : on s'abstient, sans affirmer un second acte.
+      expect(
+        essayer(
+          'doit examiner le dossier et le transmettre',
+          'doit examiner',
+          'le dossier et le transmettre',
+        ),
+      ).toEqual(['FORME_DOUTEUSE'])
+    })
+  })
+
+  describe('une seconde lecture de l’acte (seconde relecture d’OpenAI de #1669)', () => {
+    type Lu = NonNullable<Essai['acte']>
+    const juge = async (suite: string, acte: NonNullable<Regle['acte']>, lu: Lu | null) => {
+      const s = source(`Le maire ${suite}.`)
+      const g = segmenter(s)
+      const regle: Regle = {
+        ...prime,
+        genre: 'obligation',
+        effet: c(suite),
+        acte,
+        destinataire: c('Le maire'),
+        si: null,
+        sauf: [],
+        calcul: null,
+      }
+      const p: Proposition = { ...base, faits: [], regles: [regle] }
+      const e: Essai = {
+        effet: c(suite),
+        situation: [],
+        attendu: 'applicable',
+        resultat: null,
+        genre: 'obligation',
+        personne: c('Le maire'),
+        acte: lu,
+        pourquoi: '',
+      }
+      return juger(regle, {
+        proposition: p,
+        diagnostics: controlerRegles(p, s, g),
+        analyse: await analyser(p),
+        resultats: confronterEssais(p, [e], g),
+        catala: new Set([regle.cle]),
+        rejete: rejeter(p, [e], g, []),
+      }).etat
+    }
+    const lu = (verbe: string, objet: string, beneficiaire: string | null = null): Lu => ({
+      verbe: c(verbe),
+      objet: c(objet),
+      beneficiaire: beneficiaire ? c(beneficiaire) : null,
+    })
+    const don = 'délivre une autorisation au commerçant'
+    const juste = { verbe: c('délivre'), objet: c('une autorisation'), beneficiaire: c('au commerçant') }
+
+    test('objet et bénéficiaire échangés : contestée ; bien lus : admise ; non lus : à éprouver', async () => {
+      const bien = lu('délivre', 'une autorisation', 'au commerçant')
+      const echange = { ...juste, objet: c('au commerçant'), beneficiaire: c('une autorisation') }
+      expect(await juge(don, juste, bien)).toBe('admise')
+      expect(await juge(don, echange, bien)).toBe('contestee')
+      expect(await juge(don, juste, null)).toBe('a_eprouver')
+      // Un bénéficiaire que l'un des deux oublie n'est pas confirmé.
+      expect(await juge(don, juste, lu('délivre', 'une autorisation'))).toBe('a_eprouver')
+    })
+    test('un objet sans article est complet si la seconde lecture le confirme', async () => {
+      const acte = { verbe: c('accorde'), objet: c('réparation') }
+      expect(await juge('accorde réparation', acte, lu('accorde', 'réparation'))).toBe('admise')
+      expect(await juge('accorde réparation', acte, null)).toBe('a_eprouver')
+    })
+    test('deux objets d’un infinitif : la forme doute, la seconde lecture tranche', async () => {
+      const suite = 'doit informer le conjoint et le créancier'
+      const acte = { verbe: c('doit informer'), objet: c('le conjoint et le créancier') }
+      expect(await juge(suite, acte, lu('informer', 'le conjoint et le créancier'))).toBe('admise')
+      expect(await juge(suite, acte, lu('informer', 'le conjoint'))).toBe('a_eprouver')
+    })
+    test('une citation introuvable, ou « ou » pour « et », ne confirme rien', async () => {
+      const ailleurs = (t: string) => ({ s: 'A99', t })
+      expect(
+        await juge(don, juste, {
+          verbe: ailleurs('délivre'),
+          objet: ailleurs('une autorisation'),
+          beneficiaire: ailleurs('au commerçant'),
+        }),
+      ).toBe('a_eprouver')
+      expect(
+        await juge(don, juste, {
+          ...lu('délivre', 'une autorisation', 'au commerçant'),
+          objet: c('autorisatio'),
+        }),
+      ).toBe('a_eprouver')
+      const suite = 'informe le conjoint et le créancier'
+      const acte = { verbe: c('informe'), objet: c('le conjoint et le créancier') }
+      expect(await juge(suite, acte, lu('informe', 'le conjoint ou le créancier'))).toBe('a_eprouver')
+      expect(await juge(suite, acte, lu('informe', 'le conjoint et le créancier'))).toBe('admise')
+      // « La décision » nommée deux fois : pas forcément la même.
+      const texte = 'notifie la décision du comité avant la décision du préfet'
+      const notifie = {
+        verbe: c('notifie'),
+        objet: c('la décision', 1),
+        moment: c('avant la décision du préfet'),
+      }
+      expect(
+        await juge(texte, notifie, { ...lu('notifie', 'la décision'), objet: c('la décision', 2) }),
+      ).not.toBe('admise')
+      const deux = "informe le conjoint et le créancier, puis l'héritier du conjoint ou du créancier"
+      expect(await juge(deux, acte, lu('informe', 'conjoint ou du créancier'))).not.toBe('admise')
+    })
+    test('L512-5 : celui qui agit sans être tenu, et un objet lu par un pronom', async () => {
+      const t = 'Les statuts de la banque déterminent le siège. Ils sont publiés.'
+      const s = source(t)
+      const g = segmenter(s)
+      const [un] = g
+      const d = (x: string) => ({ s: un?.id ?? '', t: x })
+      const regle: Regle = {
+        ...prime,
+        genre: 'obligation',
+        effet: d('Les statuts de la banque déterminent le siège'),
+        acte: { verbe: d('déterminent'), objet: d('le siège'), acteur: d('Les statuts de la banque') },
+        destinataire: null,
+        si: null,
+        sauf: [],
+        calcul: null,
+      }
+      const p: Proposition = { ...base, faits: [], regles: [regle] }
+      const lire = (personne: string | null, objet = 'le siège') =>
+        confronterEssais(
+          p,
+          [
+            {
+              effet: regle.effet,
+              situation: [],
+              attendu: 'applicable',
+              resultat: null,
+              genre: 'obligation',
+              personne: personne ? d(personne) : null,
+              acte: { verbe: d('déterminent'), objet: d(objet), beneficiaire: null },
+              pourquoi: '',
+            },
+          ],
+          g,
+        )[0]
+      expect(lire('Les statuts de la banque')).toMatchObject({
+        verdict: 'accord',
+        confirme: ['genre', 'personne', 'acte'],
+      })
+      expect(lire('le siège')?.verdict).toBe('contraire')
+      // Sans lecture de l'acteur, l'obligation n'est pas confirmée.
+      const j = juger(regle, {
+        proposition: p,
+        diagnostics: [],
+        analyse: await analyser(p),
+        resultats: [lire(null)].flatMap((x) => x ?? []),
+        catala: new Set([regle.cle]),
+        rejete: () => true,
+      })
+      expect(j.motifs).toEqual(['aucun essai indépendant ne confirme la personne visée'])
+      // « Ils » ne nomme rien : doute, pas contradiction.
+      const pronom = { verbe: c('publie'), objet: c('les statuts') }
+      expect(await juge('publie les statuts', pronom, lu('publie', 'les'))).toBe('a_eprouver')
+    })
+    test('pour un statut, l’objet est ce dont on parle', () => {
+      const t =
+        "Les dispositions s'appliquent au recouvrement. La révision prend effet le premier jour du mois."
+      const g = segmenter(source(t))
+      const verifier = (i: number, effet: string, acte: Record<string, string>) => {
+        const d = (x: string) => ({ s: g[i]?.id ?? '', t: x })
+        const r: Regle = {
+          ...prime,
+          genre: 'statut',
+          effet: d(effet),
+          acte: Object.fromEntries(
+            Object.entries(acte).map(([k, v]) => [k, d(v)]),
+          ) as unknown as Regle['acte'],
+          destinataire: null,
+          si: null,
+          sauf: [],
+          calcul: null,
+        }
+        return controlerRegles({ ...base, faits: [], regles: [r] }, source(t), g)
+          .filter((x) => x.regle)
+          .map((x) => x.message)
+      }
+      const articles = { verbe: "s'appliquent", objet: 'Les dispositions', beneficiaire: 'au recouvrement' }
+      expect(verifier(0, "Les dispositions s'appliquent au recouvrement", articles)).toEqual([])
+      const revision = { verbe: 'prend effet', objet: 'La révision', moment: 'le premier jour du mois' }
+      expect(verifier(1, 'La révision prend effet le premier jour du mois', revision)).toEqual([])
+    })
+    test('une réponse illisible n’est jamais lue comme « aucun » (circuit de lecture réel)', async () => {
+      const s = source(`Le maire ${don}.`)
+      const g = segmenter(s)
+      // Le bénéficiaire est rangé à tort comme lieu : seule la seconde lecture peut le voir.
+      const regle: Regle = {
+        ...prime,
+        genre: 'obligation',
+        effet: c(don),
+        acte: { verbe: c('délivre'), objet: c('une autorisation'), lieu: c('au commerçant') },
+        destinataire: c('Le maire'),
+        si: null,
+        sauf: [],
+        calcul: null,
+      }
+      const p: Proposition = { ...base, faits: [], regles: [regle] }
+      const etatPour = async (acte: unknown, personne: unknown = c('Le maire')) => {
+        const l = lireEssais({
+          essais: [
+            {
+              effet: c(don),
+              situation: [],
+              attendu: 'applicable',
+              resultat: null,
+              genre: 'obligation',
+              personne,
+              acte,
+            },
+          ],
+        })
+        if (!l.ok) throw new Error(l.message)
+        return juger(regle, {
+          proposition: p,
+          diagnostics: controlerRegles(p, s, g),
+          analyse: await analyser(p),
+          resultats: confronterEssais(p, l.valeur, g),
+          catala: new Set([regle.cle]),
+          rejete: () => true,
+        }).etat
+      }
+      const lus = { verbe: c('délivre'), objet: c('une autorisation') }
+      for (const beneficiaire of [{ t: 'au commerçant' }, 'au commerçant', undefined, {}, c('au commerçant')])
+        expect([beneficiaire, await etatPour({ ...lus, beneficiaire })]).toEqual([beneficiaire, 'a_eprouver'])
+      for (const acte of [null, undefined, 'délivre', { verbe: c('délivre') }])
+        expect(await etatPour(acte)).toBe('a_eprouver')
+      // Une personne mal citée rend l'essai illisible.
+      expect(await etatPour({ ...lus, beneficiaire: null }, { t: 'Le maire' })).toBe('a_eprouver')
+    })
+    test('un essai abîmé garde son objection et ne confirme jamais (circuit de lecture réel)', async () => {
+      const t = "L'employeur verse une aide au salarié de nuit."
+      const s = source(t)
+      const g = segmenter(s)
+      const employeur = c("L'employeur")
+      const regle: Regle = {
+        ...prime,
+        genre: 'obligation',
+        effet: c('verse une aide au salarié de nuit'),
+        acte: { verbe: c('verse'), objet: c('une aide'), beneficiaire: c('au salarié de nuit') },
+        destinataire: employeur,
+        si: null,
+        sauf: [],
+        calcul: null,
+      }
+      const p: Proposition = { ...base, faits: [], regles: [regle] }
+      const bon = {
+        effet: regle.effet,
+        situation: [],
+        attendu: 'applicable',
+        resultat: null,
+        genre: 'obligation',
+        personne: employeur,
+        acte: regle.acte,
+      }
+      const contre = {
+        ...bon,
+        attendu: 'non_applicable',
+        situation: [{ cite: c('au salarié de nuit'), valeur: false }],
+      }
+      const analyse = await analyser(p)
+      const diagnostics = controlerRegles(p, s, g)
+      const etatPour = async (...essais: unknown[]) => {
+        const l = lireEssais({ essais })
+        if (!l.ok) throw new Error(l.message)
+        expect(l.valeur).toHaveLength(essais.length)
+        return juger(regle, {
+          proposition: p,
+          diagnostics,
+          analyse,
+          resultats: confronterEssais(p, l.valeur, g),
+          catala: new Set([regle.cle]),
+          rejete: rejeter(p, l.valeur, g, []),
+        }).etat
+      }
+      expect(await etatPour(bon)).toBe('admise')
+      expect(await etatPour(bon, contre)).toBe('contestee')
+      // Relevé par OpenAI : il ne manque que « s » à la personne, et l'objection disparaissait.
+      const sansS = { t: "L'employeur" }
+      expect(await etatPour(bon, { ...contre, personne: sansS })).toBe('contestee')
+      const NUIT = { t: 'au salarié de nuit' }
+      const formes: [string, unknown[]][] = [
+        ['effet', [{ t: 'verse une aide' }, null, undefined, 'verse']],
+        [
+          'situation',
+          [
+            'nuit',
+            undefined,
+            null,
+            [{ cite: NUIT, valeur: false }],
+            [{ cite: c('au salarié de nuit'), valeur: {} }],
+            [null],
+          ],
+        ],
+        ['attendu', ['unknown', undefined, null, true]],
+        ['genre', ['obligatoire', undefined, null, {}]],
+        ['personne', [sansS, undefined, "L'employeur", {}]],
+        [
+          'acte',
+          [
+            null,
+            undefined,
+            'verse',
+            { verbe: 'verse' },
+            { ...regle.acte, beneficiaire: NUIT },
+            { verbe: c('verse'), objet: c('une aide') },
+          ],
+        ],
+        ['resultat', [{ valeur: 1 }, true, []]],
+        ['borne', [{ type: 'minimum' }, 'min', 3]],
+      ]
+      // Références bien formées, mais sans place dans le texte : segment inconnu, mots absents, rang impossible, mot coupé.
+      const perdre = (x: { s: string; t: string }) => [
+        { ...x, s: 'A99' },
+        { ...x, t: `${x.t} absent` },
+        { ...x, n: 9 },
+        { ...x, t: x.t.slice(0, -1) },
+      ]
+      const { verbe, objet, beneficiaire } = regle.acte as {
+        verbe: Citation
+        objet: Citation
+        beneficiaire: Citation
+      }
+      formes[0]?.[1].push(...perdre(regle.effet))
+      formes[1]?.[1].push(...perdre(c('au salarié de nuit')).map((cite) => [{ cite, valeur: false }]))
+      formes[4]?.[1].push(...perdre(employeur))
+      formes[5]?.[1].push(
+        ...perdre(verbe).map((x) => ({ verbe: x, objet, beneficiaire })),
+        ...perdre(objet).map((x) => ({ verbe, objet: x, beneficiaire })),
+        ...perdre(beneficiaire).map((x) => ({ verbe, objet, beneficiaire: x })),
+      )
+      const abimer = (e: object) =>
+        formes.flatMap(([cle, l]) => l.map((v) => ({ cle, e: { ...e, [cle]: v } })))
+      const muets = ['effet', 'situation', 'attendu']
+      for (const { cle, e } of abimer(bon)) {
+        // Seul, un essai favorable abîmé ne confirme rien, et n'invente aucune contradiction.
+        expect([cle, e, await etatPour(e)]).toEqual([cle, e, 'a_eprouver'])
+        // À côté d'un essai entier, il ne contredit pas. S'il est d'accord avec la règle, un détail abîmé ne la retient pas non plus.
+        const avec = await etatPour(bon, e)
+        expect([cle, e, avec]).toEqual([cle, e, muets.includes(cle) ? avec : 'admise'])
+        expect(avec).not.toBe('contestee')
+      }
+      // Une objection abîmée retient la règle, et la conteste quand ce qu'elle dit reste lisible.
+      for (const { cle, e } of abimer(contre))
+        expect([cle, e, await etatPour(bon, e)]).toEqual([
+          cle,
+          e,
+          muets.includes(cle) ? 'a_eprouver' : 'contestee',
+        ])
+      // Relevé par OpenAI : deux essais abîmés ne se complètent pas, quels que soient les champs.
+      const favorables = formes.flatMap(([cle, l]) => [l[0], l.at(-1)].map((v) => ({ ...bon, [cle]: v })))
+      for (const x of favorables) for (const y of favorables) expect(await etatPour(x, y)).toBe('a_eprouver')
+      expect(await etatPour(bon, null)).toBe('a_eprouver')
+      // Une citation bien formée mais absente du texte ne confirme rien et retient la règle.
+      expect(await etatPour(bon, { ...contre, effet: c('verse une prime') })).toBe('a_eprouver')
+    }, 60_000)
+    test('la négation de l’acte et le possessif se comparent', async () => {
+      const nie = 'peut ne pas transmettre le dossier'
+      const objet = c('le dossier')
+      const [sans, avec] = [c('transmettre'), c('peut ne pas transmettre')]
+      // Une règle qui oublie la négation est refusée ; un essai qui l'oublie ne confirme rien.
+      expect(await juge(nie, { verbe: sans, objet }, lu('peut ne pas transmettre', 'le dossier'))).toBe(
+        'refusee',
+      )
+      expect(await juge(nie, { verbe: avec, objet }, lu('transmettre', 'le dossier'))).toBe('a_eprouver')
+      expect(await juge(nie, { verbe: avec, objet }, lu('peut ne pas transmettre', 'le dossier'))).toBe(
+        'admise',
+      )
+      const sien = 'transmet son dossier au greffe'
+      const acte = (o: string) => ({ verbe: c('transmet'), objet: c(o), beneficiaire: c('au greffe') })
+      expect(await juge(sien, acte('dossier'), lu('transmet', 'son dossier', 'au greffe'))).not.toBe('admise')
+      expect(await juge(sien, acte('son dossier'), lu('transmet', 'dossier', 'au greffe'))).not.toBe('admise')
+      expect(await juge(sien, acte('son dossier'), lu('transmet', 'son dossier', 'au greffe'))).toBe('admise')
+    })
+    test('« ne … que », « seul », « sans » : un opérateur sans rôle, ou lu d’un seul côté, ne passe pas', async () => {
+      const t = 'ne peut transmettre que le dossier'
+      const [verbe, objet] = [c('ne peut transmettre'), c('le dossier')]
+      const complet = { verbe, objet: c('que le dossier') }
+      expect(await juge(t, { verbe, objet }, lu('ne peut transmettre que', 'le dossier'))).toBe('refusee')
+      expect(await juge(t, complet, lu('ne peut transmettre', 'le dossier'))).toBe('a_eprouver')
+      expect(await juge(t, complet, lu('ne peut transmettre', 'que le dossier'))).toBe('admise')
+      // Rattaché au verbe par l'un, à l'objet par l'autre : la même place dans le texte.
+      expect(await juge(t, complet, lu('ne peut transmettre que', 'le dossier'))).toBe('admise')
+      for (const [suite, v, o, oubli] of [
+        ['transmet seulement le dossier', 'transmet', 'seulement le dossier', 'le dossier'],
+        ['transmet le seul dossier', 'transmet', 'le seul dossier', 'dossier'],
+        ['transmet le dossier sans délai', 'transmet', 'le dossier sans délai', 'le dossier'],
+      ] as const) {
+        const acte = { verbe: c(v), objet: c(o) }
+        expect([suite, await juge(suite, acte, lu(v, o))]).toEqual([suite, 'admise'])
+        expect([suite, await juge(suite, acte, lu(v, oubli))]).toEqual([suite, 'a_eprouver'])
+        expect([suite, await juge(suite, { ...acte, objet: c(oubli) }, lu(v, o))]).toEqual([suite, 'refusee'])
+      }
+    })
+    test('un second acte caché dans l’objet n’est pas confirmé, quel que soit celui que l’essai lit', async () => {
+      const suite = 'délivre une autorisation et remet au préfet le dossier'
+      const acte = { verbe: c('délivre'), objet: c('une autorisation et remet au préfet le dossier') }
+      expect(await juge(suite, acte, lu('délivre', 'une autorisation'))).toBe('a_eprouver')
+      expect(await juge(suite, acte, lu('remet', 'le dossier', 'au préfet'))).toBe('contestee')
+    })
+  })
+
+  test('l’exemple donné à l’auteur respecte ses propres règles', () => {
+    const texte = /Exemple\. A1 : « (.*?) » \(/.exec(PROPOSER)?.[1] ?? ''
+    const lu = lireProposition(JSON.parse(PROPOSER.slice(PROPOSER.lastIndexOf('\n{"segments"') + 1)))
+    if (!lu.ok) throw new Error(lu.message)
+    const s = source(texte)
+    expect(controlerRegles(lu.valeur, s, segmenter(s))).toEqual([])
+  })
 })
