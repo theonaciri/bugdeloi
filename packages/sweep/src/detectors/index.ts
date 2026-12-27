@@ -7,6 +7,7 @@ import { detector as definitions } from './definitions.ts'
 import { detector as numeroReutilise } from './numero-reutilise.ts'
 import { detector as numerotation } from './numerotation.ts'
 import { detector as prorogationTardive } from './prorogation-tardive.ts'
+import { detector as refMorteHorsCorpus } from './ref-morte-hors-corpus.ts'
 import { detector as refMorteLiens } from './ref-morte-liens.ts'
 import { detector as refMorteTexte } from './ref-morte-texte.ts'
 import { detector as renvoiSubdivision } from './renvoi-subdivision.ts'
@@ -30,6 +31,7 @@ export const DETECTORS: readonly Detector[] = [
   prorogationTardive,
   subdivisionAbrogee,
   renvoiTemporel,
+  refMorteHorsCorpus,
   numeroReutilise,
 ]
 
