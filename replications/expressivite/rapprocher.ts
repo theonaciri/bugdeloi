@@ -86,6 +86,8 @@ export interface EffetManifeste {
   divergence: { cause: 'absent' | 'granularite'; sans: string } | null
   lectures: { famille: string; id: string; enonce: string }[]
   renvois: string[]
+  /** Découpage : mots de la lecture large qu'aucun effet fin ne reprend. Rien ne dit auquel ils reviennent : chacun les porte, dans `citations`. */
+  residu: Passage[]
   citations: Passage[]
 }
 export interface FaitManifeste {
@@ -96,7 +98,13 @@ export interface FaitManifeste {
   valeurs: { id: string; citations: Passage[] }[]
   /** Autres faits du même groupe qui citent en partie les mêmes mots : un cas les renseigne ensemble. */
   proches: string[]
-  lectures: { famille: string; id: string; sens: string }[]
+  /** `commune` : la valeur du manifeste qui correspond à celle de cette lecture. */
+  lectures: {
+    famille: string
+    id: string
+    sens: string
+    valeurs: { id: string; commune: string; citations: Passage[] }[]
+  }[]
   citations: Passage[]
 }
 export interface Manifeste {
@@ -197,7 +205,7 @@ export function controler(inv: unknown, lot: Lot, lotSha: string, schema: Schema
   return defauts
 }
 
-/** Réunit des passages : ceux qui se touchent ou se recouvrent n'en font qu'un, dans l'ordre du texte. */
+/** Réunit des passages, dans l'ordre du texte : ceux que ne sépare aucune lettre ni aucun chiffre n'en font qu'un, et un renvoi coupé en deux redevient lisible. */
 function unir(lot: Lot, l: Passage[]): Passage[] {
   const rang = (p: Passage) => {
     const i = lot.articles.findIndex((a) => a.legiarti === p.legiarti)
@@ -207,13 +215,34 @@ function unir(lot: Lot, l: Passage[]): Passage[] {
   const unis: Passage[] = []
   for (const p of tries) {
     const d = unis.at(-1)
-    if (!d || rang(d) !== rang(p) || p.debut > d.fin) unis.push({ ...p })
-    else if (p.fin > d.fin) {
-      const t = lot.articles[Math.floor(rang(p) / 1000)]?.segments.find((s) => s.id === p.segment)?.texte
-      Object.assign(d, { fin: p.fin, texte: t?.slice(d.debut, p.fin) })
-    }
+    const t = texteDe(lot, p)
+    if (!d || rang(d) !== rang(p) || /[\p{L}\p{N}]/u.test(t.slice(d.fin, p.debut))) unis.push({ ...p })
+    else if (p.fin > d.fin) Object.assign(d, { fin: p.fin, texte: t.slice(d.debut, p.fin) })
   }
   return unis
+}
+
+const texteDe = (lot: Lot, p: { legiarti: string; segment: string }): string =>
+  lot.articles.find((a) => a.legiarti === p.legiarti)?.segments.find((s) => s.id === p.segment)?.texte ?? ''
+/** Suites de mots de `l` dont aucune lettre n'est dans `mots`. */
+function reste(lot: Lot, l: Passage[], mots: Set<string>): Passage[] {
+  const out: Passage[] = []
+  for (const p of unir(lot, l)) {
+    let [debut, fin] = [-1, -1]
+    const clore = () => {
+      if (debut >= 0) out.push({ ...p, debut, fin, texte: texteDe(lot, p).slice(debut, fin) })
+      debut = -1
+    }
+    for (let i = p.debut; i < p.fin; i++) {
+      if (mots.has(`${p.legiarti}/${p.segment}/${i}`)) clore()
+      else if (/[\p{L}\p{N}]/u.test(p.texte[i - p.debut] ?? '')) {
+        if (debut < 0) debut = i
+        fin = i + 1
+      }
+    }
+    clore()
+  }
+  return out
 }
 
 type Place<T> = T & { famille: string; passages: Passage[]; mots: Set<string> }
@@ -243,6 +272,28 @@ function apparier<T extends { id: string; mots: Set<string> }>(
   return paires
 }
 
+/**
+ * Valeurs de deux états, chacune face à sa correspondante, ou `null` si la correspondance n'est pas sûre. Un même identifiant doit citer les mêmes mots :
+ * deux lectures qui les croisent disent le contraire l'une de l'autre sous le même nom. Les autres valeurs se répondent par leurs mots, sans choix possible.
+ */
+function correspondre<T extends { id: string; mots: Set<string> }>(a: T[], b: T[], minimum: number) {
+  if (a.length !== b.length) return null
+  const proches = (x: T, y: T) => {
+    const n = communs(x.mots, y.mots)
+    return 100 * n >= minimum * (x.mots.size + y.mots.size - n)
+  }
+  const nommee = (l: T[], x: T) => l.find((y) => y.id === x.id)
+  const libres = b.filter((y) => !nommee(a, y))
+  const paires = new Map<T, T>()
+  for (const x of a) {
+    const meme = nommee(b, x)
+    const l = meme ? [meme].filter((y) => proches(x, y)) : libres.filter((y) => proches(x, y))
+    if (l.length !== 1) return null
+    paires.set(x, l[0] as T)
+  }
+  return new Set(paires.values()).size === b.length ? paires : null
+}
+
 export function rapprocher(
   lus: { inventaire: unknown; sha256: string }[],
   lot: Lot,
@@ -269,6 +320,7 @@ export function rapprocher(
   const effets: EffetManifeste[] = []
   const faits: FaitManifeste[] = []
   const nonCites: Manifeste['non_cites'] = []
+  const aRelire: { legiarti: string; segment: string; texte: string }[] = []
   const sansNorme: Manifeste['sans_norme'] = []
   const total = { paires: 0, decoupages: 0, divergents: 0, categories_divergentes: 0 }
   for (const s of lot.articles) {
@@ -279,11 +331,11 @@ export function rapprocher(
     ) as [Place<EffetLu>[], Place<EffetLu>[]]
     const pris = new Set<Place<EffetLu>>()
     const libres = (l: Place<EffetLu>[]) => l.filter((e) => !pris.has(e))
-    const unites: { lus: Place<EffetLu>[]; accord: EffetManifeste['accord'] }[] = []
+    const unites: { lus: Place<EffetLu>[]; accord: EffetManifeste['accord']; residu: Passage[] }[] = []
     const marier = (minimum: number) => {
       for (const p of apparier(libres(a), libres(b), minimum)) {
         for (const e of p) pris.add(e)
-        unites.push({ lus: p, accord: 'paire' })
+        unites.push({ lus: p, accord: 'paire', residu: [] })
       }
     }
     marier(paire_forte)
@@ -298,23 +350,25 @@ export function rapprocher(
         const reunis = new Set(parts.flatMap((f) => [...f.mots]))
         if (parts.length < 2 || 100 * communs(g.mots, reunis) < contenu * g.mots.size) continue
         pris.add(g)
+        const residu = reste(lot, g.passages, reunis)
         for (const f of parts) {
           pris.add(f)
-          unites.push({ lus: [f, g], accord: 'decoupage' })
+          unites.push({ lus: [f, g], accord: 'decoupage', residu })
         }
       }
     marier(paire)
-    for (const e of [...libres(a), ...libres(b)]) unites.push({ lus: [e], accord: 'aucun' })
+    for (const e of [...libres(a), ...libres(b)]) unites.push({ lus: [e], accord: 'aucun', residu: [] })
 
     const rang = (p: Passage | undefined) =>
       p ? s.segments.findIndex((g) => g.id === p.segment) * 100_000 + p.debut : 0
     const finis = unites.map((u) => {
-      // Un découpage garde les mots de l'effet fin : ceux de l'effet large sont partagés entre plusieurs.
-      const passages = unir(
+      // Un découpage garde les mots de l'effet fin, plus ceux de l'effet large que personne ne reprend.
+      const siens = unir(
         lot,
         (u.accord === 'decoupage' ? u.lus.slice(0, 1) : u.lus).flatMap((e) => e.passages),
       )
-      const propre = passages.filter((p) => p.legiarti === s.legiarti)
+      const propre = siens.filter((p) => p.legiarti === s.legiarti)
+      const passages = unir(lot, [...siens, ...u.residu])
       return { ...u, passages, ordre: rang(propre[0]), cle: u.lus.map((e) => e.id).join() }
     })
     finis.sort((x, y) => x.ordre - y.ordre || y.passages.length - x.passages.length || comparer(x.cle, y.cle))
@@ -347,17 +401,11 @@ export function rapprocher(
         renvois: [
           ...new Set(u.passages.flatMap((p) => citationsLitterales(p.texte).flatMap(articlesNommes))),
         ].sort(comparer),
+        residu: u.residu,
         citations: u.passages,
       })
     })
 
-    const tous = new Set([...a, ...b].flatMap((e) => [...e.mots]))
-    // Une citation prise depuis un autre article du groupe compte aussi.
-    for (const i of tries)
-      for (const x of i.articles)
-        if (x.legiarti !== s.legiarti)
-          for (const e of x.effets)
-            for (const m of placer('', e).mots) if (m.startsWith(`${s.legiarti}/`)) tous.add(m)
     for (const g of s.segments) {
       const lectures = tries.flatMap((i) =>
         (i.articles.find((x) => x.legiarti === s.legiarti)?.sans_norme ?? [])
@@ -365,19 +413,24 @@ export function rapprocher(
           .map(({ motif }) => ({ famille: i.auteur.famille, motif })),
       )
       if (lectures.length) sansNorme.push({ legiarti: s.legiarti, segment: g.id, lectures })
-      if (lectures.length === 2) continue
-      const lettre = (i: number) => /[\p{L}\p{N}]/u.test(g.texte[i] ?? '')
-      let debut = -1
-      for (let i = 0; i <= g.texte.length; i++) {
-        const cite = tous.has(`${s.legiarti}/${g.id}/${i}`)
-        if (debut < 0 && lettre(i) && !cite) debut = i
-        if (debut >= 0 && (i === g.texte.length || cite)) {
-          nonCites.push({ legiarti: s.legiarti, segment: g.id, texte: g.texte.slice(debut, i).trim() })
-          debut = -1
-        }
-      }
+      if (lectures.length < 2) aRelire.push({ legiarti: s.legiarti, segment: g.id, texte: g.texte })
     }
   }
+
+  // Le compte se fait sur le manifeste écrit, pas sur les inventaires : un mot lu puis perdu par le rapprochement se verrait ici.
+  const retenus = lettres(effets.flatMap((e) => e.citations))
+  const perdus = tries.flatMap((i) =>
+    i.articles.flatMap((x) =>
+      x.effets.filter((e) => {
+        const { mots } = placer(i.auteur.famille, e)
+        return communs(mots, retenus) < mots.size
+      }),
+    ),
+  )
+  rejeterSi(perdus.map((e) => `effet « ${e.id} » : des mots cités ne sont plus dans le manifeste`))
+  for (const { legiarti, segment, texte } of aRelire)
+    for (const p of reste(lot, [{ legiarti, segment, debut: 0, fin: texte.length, texte }], retenus))
+      nonCites.push({ legiarti, segment, texte: p.texte })
 
   // Vocabulaire commun : les cas d'une famille ne sont rejouables sur l'autre encodage que si les deux nomment les faits de la même façon.
   for (const g of [...new Set(lot.articles.map(groupe))]) {
@@ -387,8 +440,9 @@ export function rapprocher(
         .filter((x) => dedans(x.legiarti))
         .flatMap((x) => x.faits.map((f) => placer(i.auteur.famille, f))),
     ) as [Place<FaitLu>[], Place<FaitLu>[]]
+    const valeurs = (f: FaitLu) => f.valeurs.map((v) => placer('', v))
     const memes = (x: Place<FaitLu>, y: Place<FaitLu>) =>
-      x.genre === y.genre && x.unite === y.unite && x.valeurs.length === y.valeurs.length
+      x.genre === y.genre && x.unite === y.unite && correspondre(valeurs(x), valeurs(y), paire) !== null
     const paires = apparier(a, b, paire, memes)
     const seuls = [...a, ...b].filter((f) => !paires.some((p) => p.includes(f)))
     const reunis = [...paires, ...seuls.map((f) => [f])]
@@ -408,20 +462,36 @@ export function rapprocher(
         ),
       }
     })
-    for (const { id, f, l, passages } of poses)
+    for (const { id, f, l, passages } of poses) {
+      const lues = l.map((x) => {
+        const face = correspondre(valeurs(f), valeurs(x), paire) ?? new Map()
+        return {
+          famille: x.famille,
+          id: x.id,
+          sens: x.sens,
+          valeurs: [...face].map(([v, w]) => ({ id: w.id, commune: v.id, citations: w.passages })),
+        }
+      })
       faits.push({
         id,
         groupe: g,
         genre: f.genre,
         unite: f.unite,
-        valeurs: f.valeurs.map((v) => ({ id: v.id, citations: placer('', v).passages })),
+        valeurs: f.valeurs.map((v) => ({
+          id: v.id,
+          citations: unir(
+            lot,
+            lues.flatMap((x) => x.valeurs.filter((w) => w.commune === v.id).flatMap((w) => w.citations)),
+          ),
+        })),
         proches: poses
           .filter((o) => o.id !== id && communs(lettres(o.passages), lettres(passages)) > 0)
           .map((o) => o.id)
           .sort(comparer),
-        lectures: l.map((x) => ({ famille: x.famille, id: x.id, sens: x.sens })),
+        lectures: lues,
         citations: passages,
       })
+    }
   }
   const compter = (v: Volet) => effets.filter((e) => e.volet === v).length
   return {

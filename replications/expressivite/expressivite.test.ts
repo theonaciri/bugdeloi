@@ -3,7 +3,10 @@ import { readFileSync } from 'node:fs'
 import { join } from 'node:path'
 import { legalTextHash } from '../../packages/core/src/legi.ts'
 import type { Document, Passage } from '../../packages/noyau/norme/format.ts'
+import { interroger } from '../../packages/noyau/norme/interprete.ts'
 import { segmenter } from '../../packages/noyau/norme/lire.ts'
+import { ecrireQ } from '../../packages/noyau/norme/nombre.ts'
+import type { Contexte } from '../../packages/noyau/norme/question.ts'
 import {
   type ArticleLot,
   type Citation,
@@ -12,20 +15,25 @@ import {
   empreintesOutillage,
   ICI,
   type Lot,
+  lireJson,
+  RACINE,
   Rejet,
   situer,
   type Volet,
   valider,
 } from './commun.ts'
+import { pieces } from './eprouver.ts'
 import { extraire } from './extraire.ts'
 import {
   type Cas,
+  CONTEXTE,
   controlerEncodage,
   controlerGel,
   type Encodage,
   mesurer,
   type Rapport,
   rediger,
+  rejouer,
 } from './mesurer.ts'
 import {
   controler,
@@ -41,13 +49,13 @@ import {
 const [H, M] = ['a'.repeat(64), 'b'.repeat(64)]
 const [L1, L2] = ['LEGIARTI000000000001', 'LEGIARTI000000000002']
 const article = (legiarti: string, volet: Volet, num: string, html: string): ArticleLot => {
-  const s = { legiarti, html, sha256: legalTextHash(html), date_debut: '2020-01-01', date_fin: null }
+  const code = volet === 'fiscal' ? 'CGI' : 'CSS'
+  const s = { legiarti, html, sha256: legalTextHash(html), code, date_debut: '2020-01-01', date_fin: null }
   const segments = segmenter(s) ?? []
   return {
     ...s,
     volet,
     origine: 'essai',
-    code: volet === 'fiscal' ? 'CGI' : 'CSS',
     num,
     segments,
     renvois: [],
@@ -310,6 +318,7 @@ const impot = (): Document => {
     })),
   }
 }
+const LEGI = lireJson<Contexte>(join(RACINE, CONTEXTE))
 const VIDE = { applicabilite: null, conformite: null, valeur: null, echeance: null, prealable: null }
 const survenu = (date: string) => ({ etat: 'survenu', date })
 const NON = { etat: 'non_survenu' }
@@ -364,6 +373,7 @@ const encodage = (famille: string): Encodage => {
         { demande: survenu('2021-01-10'), remise: survenu('2021-04-11') },
         { conformite: 'non_conforme' },
       ),
+      cas('t3', 'CSS-R1.01', { demande: NON, remise: NON }, { applicabilite: 'non_applicable' }),
       cas('r1', 'CSS-R1.02', { refus: survenu('2021-01-10') }, { conformite: 'conforme' }),
       cas('r2', 'CSS-R1.02', { refus: NON }, { conformite: 'non_pertinent' }),
       cas('c1', 'CSS-R1.03', { caution: survenu('2021-01-10') }, { conformite: 'conforme' }),
@@ -377,7 +387,7 @@ const encodage = (famille: string): Encodage => {
 }
 const documentDe = (e: Encodage) => e.documents.find((d) => d.groupe === L1)?.document as Document
 const mesure = (a: Encodage | null, b: Encodage | null = encodage('openai'), m = reunir()): Rapport =>
-  mesurer([a, b], m, LOT, POLITIQUE)
+  mesurer([a, b], m, LOT, POLITIQUE, LEGI)
 const statut = (r: Rapport, effet: string) => {
   const x = r.mesures.find((y) => y.effet === effet)
   return [x?.statut, ...new Set(x?.causes.map((y) => y.code))]
@@ -532,8 +542,8 @@ test('tout est complet : chaque document répond aux cas des deux familles', () 
   const r = mesure(encodage('anthropic'))
   expect(r.mesures.flatMap((x) => x.causes)).toEqual([])
   expect(r.decision).toBe('poursuivre')
-  expect(r.rejeux).toHaveLength(40)
-  expect(ecrire(mesurer([encodage('openai'), encodage('anthropic')], reunir(), LOT, POLITIQUE))).toBe(
+  expect(r.rejeux).toHaveLength(44)
+  expect(ecrire(mesurer([encodage('openai'), encodage('anthropic')], reunir(), LOT, POLITIQUE, LEGI))).toBe(
     ecrire(r),
   )
   expect(rediger(r)).toContain('**Décision : Poursuivre.**')
@@ -653,6 +663,282 @@ test('une famille absente ou un encodage mal formé : non concluant, jamais réu
   const d = controlerEncodage(e, m, SCHEMA_ENCODAGE).join('\n')
   for (const x of ['traité deux fois', 'cas « t1 » : identifiant en double', 'hors du manifeste'])
     expect(d).toContain(x)
+})
+
+// ─── Contre-exemples d'une relecture d'une autre famille (PR #1682) ─────────────────────────────
+
+const obligation = (e: Encodage) => {
+  const n = documentDe(e).noeuds[0]
+  if (n?.genre !== 'obligation') throw new Error('obligation attendue')
+  return n
+}
+const remplacer = (e: Encodage, effet: string, l: Cas[]) => {
+  e.cas = [...e.cas.filter((x) => x.effet !== effet), ...l]
+}
+const RECU = 'CSS-R1.01'
+const DEMANDE = survenu('2021-01-10')
+
+test('un délai perdu dans un encodage se voit, même si tous les cas concordent', () => {
+  const [a, b] = [encodage('anthropic'), encodage('openai')]
+  obligation(b).delai = null
+  for (const e of [a, b])
+    remplacer(e, RECU, [
+      cas('t1', RECU, { demande: DEMANDE, remise: survenu('2021-02-10') }, { applicabilite: 'applicable' }),
+      cas('t2', RECU, { demande: NON, remise: NON }, { applicabilite: 'non_applicable' }),
+    ])
+  const r = mesure(a, b)
+  expect(r.rejeux.filter((x) => x.effet === RECU).map((x) => x.accord)).toEqual(Array(8).fill(true))
+  expect(statut(r, RECU)).toEqual(['non_concluant', 'piece_non_eprouvee', 'cas_non_discriminant'])
+  expect(r.decision).toBe('arreter')
+  // Des deux côtés, la catégorie suffit : le texte annonce un terme, aucun cas ne l'atteint.
+  obligation(a).delai = null
+  expect(statut(mesure(a, b), RECU)).toEqual(['non_concluant', 'cas_non_discriminant'])
+})
+test('la durée se montre par un terme, ou par des cas juste avant et juste après', () => {
+  const avec = (...l: Cas[]) => {
+    const [a, b] = [encodage('anthropic'), encodage('openai')]
+    const loin = cas('t3', RECU, { demande: NON, remise: NON }, { applicabilite: 'non_applicable' })
+    for (const e of [a, b]) remplacer(e, RECU, [...l, loin])
+    return mesure(a, b).mesures.find((x) => x.effet === RECU)
+  }
+  const remis = (id: string, date: string, conformite: string) =>
+    cas(id, RECU, { demande: DEMANDE, remise: survenu(date) }, { conformite })
+  const large = avec(remis('t1', '2021-02-01', 'conforme'), remis('t2', '2021-12-01', 'non_conforme'))
+  expect(large?.causes.filter((x) => x.famille === 'openai').map((x) => x.detail)).toEqual([
+    "remettre, durée, terme juste avant : aucun cas n'en dépend",
+    "remettre, durée, terme juste après : aucun cas n'en dépend",
+  ])
+  expect(avec(remis('t1', '2021-04-10', 'conforme'), remis('t2', '2021-04-11', 'non_conforme'))?.statut).toBe(
+    'complet',
+  )
+})
+test('une exception qu’aucun cas n’atteint laisse l’effet non complet', () => {
+  const a = encodage('anthropic')
+  const n = documentDe(a).noeuds[1]
+  n?.exceptions.push({
+    si: { op: 'survenu', fait: 'caution' },
+    passages: p(c(L1, 'A2', 'exiger une caution')),
+  })
+  const b = encodage('openai')
+  for (const e of [a, b])
+    remplacer(e, 'CSS-R1.02', [
+      cas('r1', 'CSS-R1.02', { refus: DEMANDE, caution: NON }, { conformite: 'conforme' }),
+      cas('r2', 'CSS-R1.02', { refus: NON, caution: NON }, { conformite: 'non_pertinent' }),
+    ])
+  expect(statut(mesure(a, b), 'CSS-R1.02')).toEqual(['non_concluant', 'piece_non_eprouvee'])
+})
+test('chaque branche, tranche et arrondi d’un calcul doit décider d’un cas', () => {
+  const [a, b] = [encodage('anthropic'), encodage('openai')]
+  // Deux valeurs différentes, mais jamais un demi-euro : l'arrondi pourrait manquer.
+  for (const e of [a, b])
+    remplacer(e, 'CGI-1.02', [
+      cas('a1', 'CGI-1.02', { revenu: { quantite: '10' } }, { valeur: '1' }),
+      cas('a2', 'CGI-1.02', { revenu: { quantite: '20' } }, { valeur: '2' }),
+    ])
+  const r = mesure(a, b)
+  expect(statut(r, 'CGI-1.02')).toEqual(['non_concluant', 'piece_non_eprouvee'])
+  expect(r.capacites.find((x) => x.capacite === 'arrondi')?.demontree).toBe(false)
+  const d = impot()
+  const taux = { op: 'constante' as const, valeur: '0.1', unite: 'taux' as const, passages: [] }
+  const brut = d.noeuds[0]
+  if (brut?.genre !== 'valeur') throw new Error('valeur attendue')
+  const base = { op: 'quantite' as const, fait: 'revenu' }
+  brut.expression = {
+    op: 'selon',
+    cas: [
+      { si: { op: 'compare', a: base, cmp: '<', b: { ...taux, valeur: '5', unite: 'euro' } }, alors: base },
+    ],
+    sinon: {
+      op: 'bareme',
+      base,
+      tranches: [
+        { jusqua: { ...taux, valeur: '50' }, taux: null },
+        { jusqua: null, taux },
+      ],
+    },
+  }
+  const tues = (...l: string[]) =>
+    pieces(d, 'brut', ['brut'])
+      .filter(({ neutralises }) =>
+        neutralises.some((x) =>
+          l.some((quantite) => {
+            const q = cas('x', 'CGI-1.01', { revenu: { quantite } }, {})
+            const valeur = interroger(d, q.question, LEGI).get('brut')?.valeur
+            q.attendu.valeur = valeur ? ecrireQ(valeur) : null
+            return !rejouer(x, 'brut', q, LEGI).accord
+          }),
+        ),
+      )
+      .map((x) => x.quoi.split(', ').at(-1))
+  expect(tues('1')).toEqual(['cas 1'])
+  expect(tues('10')).toEqual(['sinon', 'tranche 1'])
+  expect(tues('1', '60')).toEqual(['cas 1', 'sinon', 'tranche 1', 'tranche 2'])
+})
+test('« une seule réponse » se vérifie : elle ne dispense ni de répondre, ni de distinguer', () => {
+  const unique = (sortie: 'applicabilite' | 'conformite' | 'valeur', reponse: string) => ({
+    sortie,
+    reponse,
+    motif: 'motif de l’essai',
+  })
+  const [a, b] = [encodage('anthropic'), encodage('openai')]
+  for (const e of [a, b]) {
+    Object.assign(e.effets[0] ?? {}, { reponse_unique: unique('applicabilite', 'applicable') })
+    remplacer(e, RECU, [cas('t1', RECU, {}, { applicabilite: 'indetermine' })])
+  }
+  const r = mesure(a, b)
+  expect(r.rejeux.filter((x) => x.effet === RECU).map((x) => x.accord)).toEqual(Array(4).fill(true))
+  expect(statut(r, RECU)).toEqual([
+    'non_concluant',
+    'piece_non_eprouvee',
+    'derogation_refusee',
+    'cas_non_discriminant',
+  ])
+  expect(r.decision).toBe('arreter')
+  // L'ancienne chaîne libre n'est plus lue.
+  const libre = { ...encodage('openai') }
+  Object.assign(libre.effets[0] ?? {}, { reponse_unique: 'unique' })
+  expect(controlerEncodage(libre, reunir(), SCHEMA_ENCODAGE).join()).toContain('object ou null attendu')
+})
+test('une seule réponse se prouve : valeur fixe, attendue et déclarée par les deux familles', () => {
+  const fixe = (famille: string, reponse = '10') => {
+    const e = encodage(famille)
+    const d = e.documents[1]?.document as Document
+    const n = d.noeuds[0]
+    if (n?.genre !== 'valeur') throw new Error('valeur attendue')
+    const passages = p(c(L2, 'A1', '10 %'))
+    n.expression = { op: 'constante', valeur: '0.1', unite: 'taux', passages }
+    n.unite = 'taux'
+    // Le second nœud ne dépend plus du premier.
+    d.noeuds.splice(1, 1)
+    d.noeuds.push({
+      ...structuredClone(n),
+      id: 'net',
+      unite: 'euro',
+      effet: p(c(L2, 'A2')),
+      expression: { op: 'quantite', fait: 'revenu' },
+    })
+    Object.assign(e.effets[3] ?? {}, {
+      reponse_unique: { sortie: 'valeur', reponse, motif: 'le taux est fixe' },
+    })
+    remplacer(e, 'CGI-1.01', [cas('i1', 'CGI-1.01', {}, { valeur: '0.1' })])
+    return e
+  }
+  const de = (a: Encodage, b: Encodage) => statut(mesure(a, b), 'CGI-1.01')
+  expect(de(fixe('anthropic', '0.1'), fixe('openai', '0.10'))).toEqual(['complet'])
+  const refus: ReturnType<typeof statut> = ['non_concluant', 'derogation_refusee', 'cas_non_discriminant']
+  expect(de(fixe('anthropic', '0.1'), fixe('openai', '0.2'))).toEqual(refus)
+  const seul = fixe('openai', '0.1')
+  Object.assign(seul.effets[3] ?? {}, { reponse_unique: null })
+  expect(de(fixe('anthropic', '0.1'), seul)).toEqual(refus)
+  // Un cas qui n'attend rien de déterminé ne soutient pas la dérogation de sa famille.
+  const muet = fixe('openai', '0.1')
+  remplacer(muet, 'CGI-1.01', [cas('i1', 'CGI-1.01', {}, { applicabilite: 'applicable' })])
+  expect(de(fixe('anthropic', '0.1'), muet)).toEqual(refus)
+})
+test('un découpage ne perd aucun mot : ce que seule la lecture large cite revient aux effets fins', () => {
+  const [a, b] = [inventaire('anthropic'), inventaire('openai')]
+  const fin = a.articles[0]?.effets[2]
+  if (fin) fin.citations = [c(L1, 'A2', "exiger une caution prévue à l'article")]
+  b.articles[0]?.effets.splice(1, 2, {
+    id: 'droits',
+    categorie: 'modalite_acte',
+    capacites: [],
+    enonce: 'peut refuser et exiger',
+    citations: [c(L1, 'A2')],
+  })
+  const m = reunir(a, b)
+  expect(m.effets.map((e) => e.accord)).toEqual(['paire', 'decoupage', 'decoupage', 'paire', 'paire'])
+  for (const e of m.effets.slice(1, 3)) {
+    expect(e.residu.map((x) => x.texte)).toEqual(['et', 'L. 12'])
+    expect(e.renvois).toEqual(['L12'])
+  }
+  expect(m.non_cites).toEqual([])
+  // Taire le renvoi se paie désormais.
+  const x = encodage('anthropic')
+  for (const e of x.effets) e.dependances = []
+  expect(statut(mesure(x, undefined, m), 'CSS-R1.03')).toContain('dependance_non_resolue')
+})
+test('deux états dont les valeurs se croisent ne se réunissent pas', () => {
+  const [CHIEN, CAUTION] = [c(L1, 'A2', 'refuser un chien'), c(L1, 'A2', 'exiger une caution')]
+  const avec = (famille: string, valeurs: [string, Citation][]) => {
+    const i = inventaire(famille)
+    i.articles[0]?.faits.push({
+      ...fait('option', c(L1, 'A2')),
+      genre: 'etat',
+      valeurs: valeurs.map(([id, x]) => ({ id, citations: [x] })),
+    })
+    return i
+  }
+  const options = (a: [string, Citation][], b: [string, Citation][]) =>
+    reunir(avec('anthropic', a), avec('openai', b)).faits.filter((f) => f.genre === 'etat')
+  const A: [string, Citation][] = [
+    ['premier', CHIEN],
+    ['second', CAUTION],
+  ]
+  const croises = options(A, [
+    ['premier', CAUTION],
+    ['second', CHIEN],
+  ])
+  expect(
+    croises.map((f) => [f.id, f.lectures.map((l) => l.famille), f.valeurs[0]?.citations[0]?.texte]),
+  ).toEqual([
+    ['option', ['anthropic'], 'refuser un chien'],
+    ['option_2', ['openai'], 'exiger une caution'],
+  ])
+  expect(croises[0]?.proches).toContain('option_2')
+  // Même sens sous d'autres noms : une seule correspondance possible, écrite dans la lecture.
+  const [nomme, ...reste] = options(A, [
+    ['beta', CAUTION],
+    ['alpha', CHIEN],
+  ])
+  expect(reste).toEqual([])
+  expect(nomme?.lectures[1]?.valeurs.map((v) => [v.id, v.commune, v.citations[0]?.texte])).toEqual([
+    ['alpha', 'premier', 'refuser un chien'],
+    ['beta', 'second', 'exiger une caution'],
+  ])
+  // Deux valeurs qui citent les mêmes mots sous d'autres noms : rien ne dit laquelle répond à laquelle.
+  expect(
+    options(
+      [
+        ['oui', CHIEN],
+        ['non', CHIEN],
+      ],
+      [
+        ['vrai', CHIEN],
+        ['faux', CHIEN],
+      ],
+    ),
+  ).toHaveLength(2)
+})
+test('l’interprète reçoit de LEGI la date de contrôle et la place des articles, pas du cas', () => {
+  const a = encodage('anthropic')
+  const tard = cas('t4', RECU, { demande: NON }, { applicabilite: 'non_represente' })
+  tard.question.droit = '2099-01-01'
+  a.cas.push(tard)
+  expect(statut(mesure(a), RECU)).toEqual(['non_concluant', 'cas_invalide'])
+  // Une disposition que l'extrait ne situe pas : la réponse manque au contexte, pas au format.
+  const [b, d] = [encodage('anthropic'), encodage('openai')]
+  for (const e of [b, d]) {
+    const n = documentDe(e).noeuds[2]
+    if (n)
+      n.champ = [
+        {
+          genre: 'dispositions',
+          exhaustive: true,
+          liste: [{ genre: 'article', code: 'CSS', article: 'L12', passages: p(c(L1, 'A2', 'L. 12')) }],
+        },
+      ]
+    for (const x of e.cas)
+      if (x.effet === 'CSS-R1.03') x.question.disposition = { code: 'CSS', article: 'L12' }
+  }
+  expect(statut(mesure(b, d), 'CSS-R1.03')).toContain('disposition_non_situee')
+  expect(statut(mesure(b, d), 'CSS-R1.03')).not.toContain('reponse_inconnue')
+  const situe = structuredClone(LEGI)
+  Object.assign(situe.articles.CSS ?? {}, {
+    L12: [{ partie: null, chemin: [], date_debut: '2020-01-01', date_fin: null }],
+  })
+  const r = mesurer([b, d], reunir(), LOT, POLITIQUE, situe)
+  expect(statut(r, 'CSS-R1.03')).toEqual(['non_concluant', 'piece_non_eprouvee'])
 })
 
 // ─── Gel ────────────────────────────────────────────────────────────────────────────────────────

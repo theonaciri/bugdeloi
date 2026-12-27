@@ -13,6 +13,7 @@ import type { Document, Passage } from '../../packages/noyau/norme/format.ts'
 import { interroger } from '../../packages/noyau/norme/interprete.ts'
 import { lire, usages } from '../../packages/noyau/norme/lire.ts'
 import { compare, ecrireQ, lireQ, type Q } from '../../packages/noyau/norme/nombre.ts'
+import type { Contexte } from '../../packages/noyau/norme/question.ts'
 import {
   type Citation,
   charger,
@@ -26,12 +27,14 @@ import {
   type Lot,
   lettres,
   lireJson,
+  RACINE,
   rejeterSi,
   type Schema,
   situer,
   type Volet,
   valider,
 } from './commun.ts'
+import { defautUnique, distingue, INDETERMINES, pieces, type ReponseUnique, SORTIES } from './eprouver.ts'
 import {
   type Auteur,
   type Categorie,
@@ -63,7 +66,8 @@ export interface EffetEncode {
   temoin: string | null
   noeuds: string[]
   dependances: { texte: string; etat: 'representee' | 'sans_effet' | 'non_resolue'; motif: string }[]
-  reponse_unique: string | null
+  /** Le texte n'admet qu'une réponse. Vérifié, jamais cru : voir `defautUnique`. */
+  reponse_unique: ReponseUnique | null
 }
 export interface Encodage {
   version: 1
@@ -89,6 +93,9 @@ export type Code =
   | 'cas_manquant'
   | 'cas_invalide'
   | 'cas_non_discriminant'
+  | 'derogation_refusee'
+  | 'piece_non_eprouvee'
+  | 'disposition_non_situee'
   | 'reponse_inconnue'
   | 'reponse_differente'
   | 'echec_technique'
@@ -138,8 +145,8 @@ export interface Rapport {
   rejeux: Rejeu[]
 }
 
-const SORTIES = ['applicabilite', 'conformite', 'valeur', 'echeance', 'prealable'] as const
-const INDETERMINES = ['indetermine', 'non_represente']
+/** Extrait de LEGI que l'interprète consulte. Il n'est ni à l'auteur d'un encodage, ni à celui d'un cas. */
+export const CONTEXTE = 'packages/noyau/norme/contexte.json'
 
 /** Défauts qui rendent l'encodage entier inutilisable. Un document refusé ou un cas invalide ne touche que ses effets. */
 export function controlerEncodage(x: unknown, m: Manifeste, schema: Schema): string[] {
@@ -170,10 +177,11 @@ function ouvrir(e: Encodage, g: string, m: Manifeste, lot: Lot): Document | stri
     d,
     lot.articles
       .filter((a) => groupe(a) === g)
-      .map(({ legiarti, sha256, html, date_debut, date_fin }) => ({
+      .map(({ legiarti, sha256, html, code, date_debut, date_fin }) => ({
         legiarti,
         sha256,
         html,
+        code,
         date_debut,
         date_fin,
       })),
@@ -206,13 +214,14 @@ export function rejouer(
   d: Document,
   temoin: string,
   c: Cas,
+  contexte: Contexte,
 ): Pick<Rejeu, 'obtenu' | 'accord' | 'faits_ignores' | 'erreur'> {
   const connus = new Set(d.faits.map((f) => f.id))
   const entrees = Object.entries(c.question.faits)
   const faits_ignores = entrees.flatMap(([k]) => (connus.has(k) ? [] : [k])).sort(comparer)
   try {
     const faits = Object.fromEntries(entrees.filter(([k]) => connus.has(k)))
-    const r = interroger(d, { ...c.question, faits }).get(temoin)
+    const r = interroger(d, { ...c.question, faits }, contexte).get(temoin)
     if (!r) return { obtenu: null, accord: false, faits_ignores, erreur: `nœud « ${temoin} » absent` }
     const tout = { ...r, valeur: r.valeur && ecrireQ(r.valeur as Q) }
     const cles = SORTIES.filter((k) => c.attendu[k] !== null)
@@ -228,7 +237,9 @@ export function rejouer(
 }
 
 /** Un cas mal posé ne prouve rien : fait hors vocabulaire, aucune réponse attendue, source introuvable. */
-function defautCas(c: Cas, f: EffetManifeste, m: Manifeste, lot: Lot): string | null {
+function defautCas(c: Cas, f: EffetManifeste, m: Manifeste, lot: Lot, contexte: Contexte): string | null {
+  if (c.question.droit > contexte.controle_au)
+    return `droit du ${c.question.droit}, après le dernier contrôle de LEGI (${contexte.controle_au})`
   if (SORTIES.every((k) => c.attendu[k] === null)) return 'aucune réponse attendue'
   for (const id of Object.keys(c.question.faits))
     if (!m.faits.some((x) => x.groupe === f.groupe && x.id === id))
@@ -241,23 +252,22 @@ function defautCas(c: Cas, f: EffetManifeste, m: Manifeste, lot: Lot): string | 
   }
   return null
 }
-/** Deux cas qui attendent, pour la même sortie, deux réponses déterminées et différentes. */
-const discrimine = (l: Cas[]) =>
-  SORTIES.some(
-    (k) =>
-      new Set(
-        l.flatMap(({ attendu }) => {
-          const v = attendu[k]
-          return v === null || INDETERMINES.includes(v) ? [] : [k === 'valeur' ? ecrireQ(lireQ(v) as Q) : v]
-        }),
-      ).size > 1,
-  )
+/** L'extrait de LEGI dit-il où se trouve, ce jour-là, la disposition que le cas met en jeu ? Sinon une réponse inconnue ne vient pas du format. */
+function situee({ question: { droit, disposition } }: Cas, contexte: Contexte): boolean {
+  if (!disposition || typeof disposition !== 'object') return true
+  const { code, article } = disposition as Record<string, string>
+  const versions = Object.entries(contexte.articles)
+    .filter(([k]) => k === code)
+    .flatMap(([, l]) => Object.entries(l).flatMap(([k, v]) => (k === article ? v : [])))
+  return versions.some((v) => v.date_debut <= droit && (v.date_fin === null || droit < v.date_fin))
+}
 
 export function mesurer(
   encodages: (Encodage | null)[],
   m: Manifeste,
   lot: Lot,
   politique: Politique,
+  contexte: Contexte,
 ): Rapport {
   const presents = encodages
     .filter((e) => e !== null)
@@ -288,7 +298,7 @@ export function mesurer(
       e.cas.filter((c) => c.effet === f.id).map((c) => ({ c, auteur: e.auteur.famille })),
     )
     const bons = cas.filter(({ c, auteur }) => {
-      const d = defautCas(c, f, m, lot)
+      const d = defautCas(c, f, m, lot, contexte)
       if (d) dire('cas_invalide', auteur, `${c.id} : ${d}`)
       return !d
     })
@@ -331,11 +341,15 @@ export function mesurer(
       const [demandes, portes] = [lettres(f.citations), lettres(cites)]
       const manque = demandes.size - communs(demandes, portes)
       if (manque) dire('couverture_incomplete', famille, `${manque} lettres sur ${demandes.size} non citées`)
+      let tenus = 0
       for (const { c, auteur } of bons) {
-        const r = rejouer(document, temoin.id, c)
+        const r = rejouer(document, temoin.id, c, contexte)
         const attendu = Object.fromEntries(Object.entries(c.attendu).filter(([, v]) => v !== null))
         rejeux.push({ cas: c.id, auteur, effet: f.id, encodage: famille, attendu, ...r })
-        if (r.accord) continue
+        if (r.accord) {
+          tenus++
+          continue
+        }
         const detail = `${c.id} (${auteur}) : attendu ${JSON.stringify(attendu)}, obtenu ${JSON.stringify(r.obtenu)}`
         if (r.erreur !== null) dire('echec_technique', famille, `${c.id} (${auteur}) : ${r.erreur}`)
         else if (
@@ -344,9 +358,14 @@ export function mesurer(
             return voulu === null || egal(k, voulu, eu) || eu === null || INDETERMINES.includes(eu)
           })
         )
-          dire('reponse_inconnue', famille, detail)
+          dire(situee(c, contexte) ? 'reponse_inconnue' : 'disposition_non_situee', famille, detail)
         else dire('reponse_differente', famille, detail)
       }
+      // Une pièce que l'on peut neutraliser sans qu'aucun cas n'échoue aurait pu manquer à l'autre encodage : rien ne l'aurait montré.
+      if (!bons.length || tenus < bons.length) continue
+      for (const { quoi, neutralises } of pieces(document, temoin.id, ligne.noeuds))
+        if (!neutralises.some((d) => bons.some(({ c }) => !rejouer(d, temoin.id, c, contexte).accord)))
+          dire('piece_non_eprouvee', famille, `${quoi} : aucun cas n'en dépend`)
     }
     const statuts = lignes.map((l) => l.ligne?.statut)
     const [s1, s2] = statuts
@@ -355,9 +374,28 @@ export function mesurer(
     if (statuts.includes('exprime')) {
       for (const { famille } of lignes)
         if (!bons.some((b) => b.auteur === famille)) dire('cas_manquant', famille, 'aucun cas exécutable')
-      const unique = lignes.length > 0 && lignes.every((l) => l.ligne?.reponse_unique)
-      if (!unique && !discrimine(bons.map((b) => b.c)))
-        dire('cas_non_discriminant', null, 'aucun couple de cas aux réponses déterminées et différentes')
+      const derogation = lignes.some((l) => l.ligne?.reponse_unique)
+        ? defautUnique(
+            lignes.map((l) => ({
+              famille: l.famille,
+              unique: l.ligne?.reponse_unique,
+              document: l.document,
+              temoin: l.ligne?.temoin ?? null,
+            })),
+            bons,
+            f.categories,
+          )
+        : undefined
+      if (derogation) dire('derogation_refusee', null, derogation)
+      if (derogation !== null)
+        for (const categorie of f.categories)
+          if (
+            !distingue(
+              bons.map((b) => b.c),
+              categorie,
+            )
+          )
+            dire('cas_non_discriminant', null, `rien ne distingue deux réponses de catégorie ${categorie}`)
     }
     if (f.divergence) {
       const { cause, sans } = f.divergence
@@ -489,6 +527,15 @@ export function controlerGel(
   rejeterSi(defauts)
 }
 
+/** Ce qu'un encodeur peut voir et corriger seul, avant de sceller. */
+const A_CORRIGER = new Set<Code>([
+  'cas_invalide',
+  'cas_non_discriminant',
+  'couverture_incomplete',
+  'derogation_refusee',
+  'disposition_non_situee',
+  'piece_non_eprouvee',
+])
 const TITRES = {
   poursuivre: 'Poursuivre',
   arreter: 'Arrêter avant l’étape 2',
@@ -560,8 +607,9 @@ if (import.meta.main) {
   const args = process.argv.slice(2)
   const m = lireJson<Manifeste>(ici('manifeste.json'))
   const gel = lireJson<Engagements>(ici('engagements.json'))
-  const [lot, schema, manifeste] = [
+  const [lot, contexte, schema, manifeste] = [
     lireJson<Lot>(ici('lot.json')),
+    lireJson<Contexte>(join(RACINE, CONTEXTE)),
     charger('encodage.schema.json'),
     empreinte(ici('manifeste.json')),
   ]
@@ -585,8 +633,11 @@ if (import.meta.main) {
       return Array.isArray(d) ? [`${g} : ${d.join(' ; ')}`] : []
     })
     for (const d of refus) console.log('document refusé,', d)
-    for (const r of mesurer([e.x], m, lot, lireJson(ici('politique.json'))).rejeux)
+    const seul = mesurer([e.x], m, lot, lireJson(ici('politique.json')), contexte)
+    for (const r of seul.rejeux)
       if (!r.accord) console.log('cas non tenu,', r.cas, r.erreur ?? JSON.stringify(r.obtenu))
+    for (const x of seul.mesures)
+      for (const c of x.causes) if (A_CORRIGER.has(c.code)) console.log(`${c.code},`, x.effet, c.detail)
     const { famille, modele } = e.x.auteur
     const s = { famille, modele, sha256: e.sha256, octets: statSync(e.f).size, effets: e.x.effets.length }
     if (commande === 'sceller') {
@@ -602,7 +653,7 @@ if (import.meta.main) {
       for (const x of d) console.error(`${e.f} : ${x}`)
       return d.length ? null : e.x
     })
-    const r = mesurer(valides, m, lot, lireJson(ici('politique.json')))
+    const r = mesurer(valides, m, lot, lireJson(ici('politique.json')), contexte)
     enregistrer(ici('rapport.json'), r)
     writeFileSync(ici('rapport.md'), rediger(r))
     console.log(TITRES[r.decision])

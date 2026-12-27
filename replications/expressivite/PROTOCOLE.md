@@ -88,11 +88,14 @@ Le programme compare les lettres et les chiffres cités, article par article. Le
 
 1. **Paire** : mots communs sur mots cités par l'un ou l'autre, à 80 % puis à 50 % au moins. Les plus ressemblants d'abord.
 2. **Découpage** : une lecture a fait un effet de ce que l'autre a découpé en plusieurs, dont chacun est contenu à 80 % dans le premier et qui en couvrent ensemble 80 %. Les effets fins sont retenus.
-   Le dénominateur ne fait qu'augmenter.
+   Le dénominateur ne fait qu'augmenter. Les mots que seule la lecture large cite sont le **résidu** : rien ne dit auquel des effets fins ils reviennent, donc chacun les porte, avec leurs renvois.
 3. **Divergence** : tout le reste. L'effet garde sa place dans le manifeste et ne pourra jamais être complet. Cause `absent` si l'autre lecture ne cite presque pas ces mots, `granularite` sinon.
 
 Une catégorie différente ne rend pas un effet divergent : il compte dans **les deux** catégories, qui doivent chacune passer. Une capacité de calcul n'est retenue que si les deux lectures la
-relèvent. Les mots qu'aucune lecture ne cite sont publiés dans `non_cites`. Deux faits de même genre se réunissent aux mêmes conditions qu'une paire ; sinon les deux restent.
+relèvent. Les mots qu'aucun effet du manifeste ne cite sont publiés dans `non_cites`. Un mot cité par un inventaire et absent du manifeste fait échouer le rapprochement.
+
+Deux faits de même genre se réunissent aux mêmes conditions qu'une paire ; sinon les deux restent. Deux états demandent en plus que leurs valeurs se répondent une à une : un même identifiant doit citer
+les mêmes mots, et une valeur nommée autrement ne doit avoir qu'une correspondante possible. Le manifeste garde les valeurs de chaque lecture, avec la valeur commune qui leur correspond.
 
 ## Encoder
 
@@ -102,15 +105,44 @@ de ce vocabulaire fait refuser le document. Pour chaque effet, l'encodeur donne 
 - son statut : `exprime`, `partiel` ou `impossible`, avec les obstacles du format dans les deux derniers cas ;
 - le nœud témoin, dont la réponse est comparée, et tous les nœuds qui portent l'effet. Leurs passages, avec ceux des faits et concepts qu'ils consultent, couvrent tous les mots de l'effet ;
 - l'état de chaque renvoi du manifeste : représenté, sans effet sur la réponse, ou non résolu ;
+- `reponse_unique`, si le texte n'admet qu'une réponse déterminée : laquelle, sur quelle sortie, et pourquoi. `null` sinon ;
 - au moins un cas, et des cas aux réponses différentes si le texte en permet. Un cas donne les faits, la réponse que **le texte** impose et ses sources. Il renseigne aussi les faits `proches`.
+
+`mesurer.ts controler` montre à l'encodeur, avant le scellé, les cas non tenus et les pièces que ses propres cas n'éprouvent pas.
 
 ## Mesurer
 
 Un effet est **complet** si les deux inventaires le confirment, si les deux documents sont lus sans défaut, si les deux encodages l'expriment en entier, si aucun renvoi n'est passé sous silence, et si
-chacun des deux documents donne la réponse attendue à **tous** les cas des deux familles, dont deux au moins se distinguent. Sinon :
+chacun des deux documents donne la réponse attendue à **tous** les cas des deux familles, et si ces cas éprouvent l'effet. Sinon :
 
 - `partiel` ou `impossible` : les deux encodages le déclarent. `partiel` aussi si tous les cas passent alors que des mots de l'effet ne sont portés par aucun nœud ;
 - `non_concluant` : tout le reste. Désaccord, réponse inconnue, pièce refusée, cas manquant, erreur technique.
+
+### Ce que des cas doivent éprouver
+
+Des cas qui concordent ne prouvent rien s'ils ne regardent pas ce que l'effet annonce. Deux contrôles, dans `eprouver.ts`.
+
+1. **La catégorie.** Deux réponses déterminées diffèrent sur la sortie qui la concerne. Un effet classé dans deux catégories satisfait les deux.
+
+| Catégorie             | Réponses différentes sur                                                                                        | Réponse unique admise sur           |
+| --------------------- | --------------------------------------------------------------------------------------------------------------- | ----------------------------------- |
+| `calcul`              | la valeur, ou toute sortie entre deux cas qui ne diffèrent que par des quantités                                | valeur                              |
+| `temporalite`         | l'échéance, la conformité (sauf « non pertinent »), le préalable, ou toute sortie si seules des dates diffèrent | jamais                              |
+| `condition_exception` | l'applicabilité ou la valeur                                                                                    | jamais                              |
+| `portee_renvoi`       | toute sortie                                                                                                    | applicabilité, conformité ou valeur |
+| `modalite_acte`       | la conformité ou le préalable                                                                                   | conformité                          |
+
+2. **Les pièces.** Le programme neutralise une à une les pièces des nœuds de l'effet dont dépend le témoin : délai, durée d'une unité en plus ou en moins, déclencheur, condition, exception, restriction de champ,
+   objet, élément d'un « et » ou d'un « ou », terme d'un minimum ou d'un maximum, arrondi, tranche, branche. Un cas au moins doit alors échouer. Sinon l'autre encodage aurait pu l'oublier sans que rien
+   ne le montre.
+
+Une réponse unique est une dérogation au premier contrôle. Elle tient si les deux familles déclarent la même, si chacune a un cas qui l'attend, si aucun cas n'en attend une autre, et si aucun des deux
+nœuds témoins ne peut répondre autrement.
+
+L'interprète reçoit aussi un extrait de LEGI, `packages/noyau/norme/contexte.json`, épinglé avec les programmes. Il donne le jour du dernier contrôle et la place des articles. Un cas posé après ce jour
+est refusé. Une réponse inconnue parce que l'extrait ne situe pas la disposition en jeu porte sa propre cause, `disposition_non_situee` : elle ne dit rien du format.
+
+### Seuils
 
 | Critère             | Seuil                                                                              |
 | ------------------- | ---------------------------------------------------------------------------------- |
@@ -130,8 +162,12 @@ Un seul critère manqué arrête. Aucun volet n'en compense un autre. Une famill
   rien. Le rapport sépare les causes : un échec dû aux inventaires ne dit rien du format.
 - **Vocabulaire commun** : il vient des inventaires. S'il manque un fait, l'effet n'est pas complet, et la cause le montre.
 
+- **Pièces éprouvées** : plus strict que « un cas discriminant ». Un effet peut échouer faute de cas, et la cause le dit. Les seuils ne changent pas.
+
 ## Limites
 
+- Un nœud déclaré pour un effet mais dont le témoin ne dépend pas n'est contrôlé que par ses citations. Une borne stricte prise pour une borne large ne se voit que si un cas tombe dessus.
+- L'extrait de LEGI ne situe aujourd'hui que les articles des exemples du noyau. Il faut l'étendre à ceux que le lot vise avant le gel, sinon leurs effets resteront sans réponse.
 - Deux lectures qui se trompent ensemble passent. L'épreuve établit une capacité observée, non la justesse juridique.
 - Les empreintes prouvent qu'une pièce n'a pas changé depuis son gel, pas que son auteur n'a rien lu d'autre. Il le déclare.
 - Le compte des lettres citées contrôle une présence, pas un sens.
