@@ -585,6 +585,43 @@ export async function lireConstats(database = db()): Promise<Map<string, Constat
   )
 }
 
+/** Articles de décrets ou de lois que des certificats citent hors des codes chargés. Seule l'empreinte de la preuve les couvre. */
+export const HORS_CODES: Record<string, string[]> = {
+  'F-2026-4838': [
+    'LEGIARTI000032971934',
+    'LEGIARTI000036393703',
+    'LEGIARTI000042667336',
+    'LEGIARTI000043497372',
+    'LEGIARTI000046796333',
+    'LEGIARTI000054312165',
+  ],
+}
+
+/** Construit le verrou depuis l'état lu en base. Toute version manquante qui n'est pas déclarée hors des codes arrête le relevé. */
+export function releverVerrou(
+  groupes: Groupe[],
+  constats: Map<string, Constat & { cite: string[] }>,
+  versions: Map<string, Article>,
+  horsCodes: Record<string, string[]>,
+): Verrou {
+  const cas = groupes.flatMap((g) => g.cas)
+  const lu: Verrou = { articles: {}, constats: {} }
+  for (const id of cas.flatMap((c) => c.constats).sort()) {
+    const c = constats.get(id)
+    if (!c?.preuve) throw new Error(`${id} : constat inactif ou sans preuve, à retirer de la sélection.`)
+    const externes = horsCodes[id] ?? []
+    const inutile = externes.find((v) => versions.has(v) || !c.cite.includes(v))
+    if (inutile) throw new Error(`${id} : ${inutile} est déclarée hors des codes à tort.`)
+    lu.constats[id] = { preuve: c.preuve, versions: c.cite.filter((v) => !externes.includes(v)).sort() }
+  }
+  for (const id of [...new Set(cas.flatMap((c) => piecesDe(c, lu)))].sort()) {
+    const v = versions.get(id)
+    if (!v) throw new Error(`${id} : version absente de la base.`)
+    lu.articles[id] = { empreinte: v.empreinte, enVigueur: v.enVigueur }
+  }
+  return lu
+}
+
 export async function selection(database = db()) {
   const [articles, constats] = await Promise.all([
     lireVersions(Object.keys(verrou.articles), database),

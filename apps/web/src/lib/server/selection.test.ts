@@ -5,7 +5,9 @@ import {
   type Constat,
   empreinteVersion,
   type Groupe,
+  HORS_CODES,
   piecesDe,
+  releverVerrou,
   SELECTION,
   type Verrou,
   verifier,
@@ -106,6 +108,31 @@ describe('constats choisis', () => {
       'LEGIARTI000053542636',
     ])
       expect(affiches((b) => void b.articles.delete(id)).ids).not.toContain('F-2026-2404')
+  })
+  // Troisième relecture par Dot, SHA da6cd0230 : le relevé écartait en silence une version disparue.
+  describe('relevé du verrou', () => {
+    const cite = (id: string) => [...(lu.constats[id]?.versions ?? []), ...(HORS_CODES[id] ?? [])]
+    const relever = (absente?: string, hors = HORS_CODES) => {
+      const { articles, constats } = base()
+      if (absente) articles.delete(absente)
+      return releverVerrou(
+        SELECTION,
+        new Map([...constats].map(([id, c]) => [id, { ...c, cite: cite(id) }])),
+        articles,
+        hors,
+      )
+    }
+    test('sur la base telle qu’elle a été lue, il redonne le même verrou', () =>
+      expect(relever()).toEqual(lu))
+    test('une seule version absente l’arrête, quelle qu’elle soit', () => {
+      for (const id of Object.keys(lu.articles)) expect(() => relever(id)).toThrow(id)
+    })
+    test('un article de décret non déclaré l’arrête ; une version des codes ne se déclare pas hors des codes', () => {
+      expect(() => relever(undefined, {})).toThrow('absente')
+      expect(() => relever(undefined, { ...HORS_CODES, 'F-2026-2404': ['LEGIARTI000054373592'] })).toThrow(
+        'à tort',
+      )
+    })
   })
   test('un constat retiré, ou dont la preuve a changé, retire son cas', () => {
     for (const id of Object.keys(lu.constats)) {
