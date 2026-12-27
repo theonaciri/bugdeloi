@@ -115,6 +115,10 @@ export function defautsActe(
   if (!effet || !verbe || (acte.objet && !objet)) return []
   if (verbe.s !== effet.s || verbe.debut < effet.debut || verbe.fin > effet.fin)
     return incomplet(`« ${acte.verbe.t} » n'est pas dans l'effet cité`)
+  if (negations(r.effet.t) > negations(acte.verbe.t) + (acte.objet ? negations(acte.objet.t) : 0))
+    return incomplet(
+      `« ${r.effet.t} » contient une négation que le verbe cité ne reprend pas : cite-la avec lui`,
+    )
   // Un nom a un déterminant, un verbe n'en a pas. Avec un pronom (« les informe »), l'objet n'est pas nommé : même refus.
   const tete = (z: Zone & { s: string }) => APRES_DET.test(texteDe(z.s).slice(0, z.debut))
   if (DEBUT_NOM.test(acte.verbe.t) || tete(verbe))
@@ -194,9 +198,13 @@ export function roleNomme(
   return null
 }
 
-const ARTICLE = /^(?:les?|la|l|une?|des?|du|d|aux?|à|ce|cet|cette|ces|son|sa|ses|leurs?)$/iu
+/** « Son dossier » et « cette décision » disent lequel : possessifs et démonstratifs comptent. */
+const ARTICLE = /^(?:les?|la|l|une?|des?|du|d|aux?|à)$/iu
 const sansDans = (t: string) => t.replace(/^(?:dans|en|sur)\s+/iu, '')
 /** Mots qui portent un sens : noms, verbes, et aussi « et », « ou », « ni », négations, nombres et quantités. */
+/** « Peut ne pas transmettre » n'est pas « peut transmettre », et le genre ne le dit pas : la négation se compare avec le verbe. */
+const NIE = /(?<![\p{L}])(?:ne|n['’]|non)(?![\p{L}])|(?<![\p{L}])n['’]/giu
+const negations = (t: string) => [...t.matchAll(NIE)].length
 const porteurs = (t: string) => [...t.matchAll(/[\p{L}\d]+/gu)].filter((m) => !ARTICLE.test(m[0]))
 const nu = (m: string) => m.toLowerCase().replace(/[sx]$/, '')
 
@@ -225,7 +233,8 @@ export function comparerActes(
       doute ??= role
       continue
     }
-    // Le genre porte « doit », « peut » et « ne peut » : le verbe se compare par ses mots pleins.
+    if (role === 'verbe' && negations(x.t) !== negations(y.t)) doute ??= role
+    // Le genre porte « doit » et « peut » : le verbe se compare par ses mots pleins, et par sa négation.
     const sens = role === 'verbe' ? pleins : porteurs
     const [m, n] = [sens(x.t), sens(y.t)]
     if (!pleins(x.t).some((u) => pleins(y.t).some((v) => nu(u[0]) === nu(v[0]))))

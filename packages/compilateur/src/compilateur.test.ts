@@ -2026,6 +2026,24 @@ describe('un effet, un acte (épreuve du 27/12/2026, #1667)', () => {
       const deux = "informe le conjoint et le créancier, puis l'héritier du conjoint ou du créancier"
       expect(await juge(deux, acte, lu('informe', 'conjoint ou du créancier'))).not.toBe('admise')
     })
+    test('la négation de l’acte et le possessif se comparent', async () => {
+      const nie = 'peut ne pas transmettre le dossier'
+      const objet = c('le dossier')
+      const [sans, avec] = [c('transmettre'), c('peut ne pas transmettre')]
+      // Une règle qui oublie la négation est refusée ; un essai qui l'oublie ne confirme rien.
+      expect(await juge(nie, { verbe: sans, objet }, lu('peut ne pas transmettre', 'le dossier'))).toBe(
+        'refusee',
+      )
+      expect(await juge(nie, { verbe: avec, objet }, lu('transmettre', 'le dossier'))).toBe('a_eprouver')
+      expect(await juge(nie, { verbe: avec, objet }, lu('peut ne pas transmettre', 'le dossier'))).toBe(
+        'admise',
+      )
+      const sien = 'transmet son dossier au greffe'
+      const acte = (o: string) => ({ verbe: c('transmet'), objet: c(o), beneficiaire: c('au greffe') })
+      expect(await juge(sien, acte('dossier'), lu('transmet', 'son dossier', 'au greffe'))).not.toBe('admise')
+      expect(await juge(sien, acte('son dossier'), lu('transmet', 'dossier', 'au greffe'))).not.toBe('admise')
+      expect(await juge(sien, acte('son dossier'), lu('transmet', 'son dossier', 'au greffe'))).toBe('admise')
+    })
     test('un second acte caché dans l’objet n’est pas confirmé, quel que soit celui que l’essai lit', async () => {
       const suite = 'délivre une autorisation et remet au préfet le dossier'
       const acte = { verbe: c('délivre'), objet: c('une autorisation et remet au préfet le dossier') }
