@@ -2,6 +2,7 @@
  * Essais écrits depuis le seul texte de LEGI, par une autre famille de modèles, sans connaître la proposition. Le texte
  * sert de repère commun : un essai et une règle se rejoignent par les mots qu'ils citent, jamais par des noms.
  */
+import { roleNomme } from './acte.ts'
 import {
   BORNES,
   type Citation,
@@ -27,6 +28,7 @@ import {
   typer,
   type Valeur,
 } from './logique.ts'
+import { ARTICLES, DE, restreint } from './personne.ts'
 import { chevauchement, jourDe, type Segment, situer, type Zone } from './source.ts'
 
 export interface Essai {
@@ -91,6 +93,11 @@ export type Verdict =
   | 'condition_absente'
   /** La règle demande une donnée dont l'essai ne parle pas, ou les deux ne parlent pas de la même façon des mêmes mots. */
   | 'non_concluant'
+  /**
+   * L'essai nie ce qui identifie l'acte : son objet, son lieu, son moment. La règle ne vise pas ce cas, et l'essai le dit aussi. Il ne
+   * retient pas la règle, mais ne la confirme pas : aucun critère d'admission ne le compte.
+   */
+  | 'non_vise'
   /** Aucun effet de la proposition ne reprend les mots que l'essai tient pour une règle. */
   | 'regle_absente'
   /** L'essai cite des mots qui ne sont pas dans le texte. */
@@ -122,22 +129,6 @@ const opposes = (a: Genre, b: Genre) =>
     (a === 'obligation' && b === 'faculte') ||
     (b === 'obligation' && a === 'faculte'))
 const CORRELATIFS: Genre[] = ['droit', 'obligation']
-
-/** « Le salarié licencié » restreint la personne ; « le comité d'entreprise » la nomme seulement. */
-const ARTICLES = new Set(
-  'le la les l un une tout toute tous toutes chaque au aux ce cet cette ces son sa ses leur leurs'.split(' '),
-)
-const DE = new Set(['de', 'du', 'des', 'd'])
-const restreint = (t: string) => {
-  const mots = t
-    .toLowerCase()
-    .split(/[^\p{L}-]+/u)
-    .filter((m) => m && !ARTICLES.has(m))
-  const i = mots.findIndex((m, j) => j > 0 && DE.has(m))
-  const plein = (l: string[]) => l.filter((m) => !DE.has(m)).length
-  // Un complément d'un seul mot (« d'entreprise ») nomme la personne ; plus long (« de nationalité française »), il la restreint.
-  return plein(i < 0 ? mots : mots.slice(0, i)) > 1 || (i >= 0 && plein(mots.slice(i)) > 1)
-}
 
 const nu = (m: string) => m.replace(/[sx]$/, '')
 /** Mots pleins d'un passage, sans article ni pluriel ; « ou » et « et » gardés à part. */
@@ -465,6 +456,12 @@ export function confronter(p: Proposition, essais: Essai[], segments: Segment[])
     if (issue === null && orphelins.length && !conciliable()) doute = cles
     if (issue === null)
       return rendre('non_concluant', cles, 'une donnée que la règle demande manque à l’essai', donnees)
+    if (
+      e.attendu === 'non_applicable' &&
+      orphelins.length &&
+      orphelins.every((o) => o.valeur === false && regles.every((r) => roleNomme(r, o.cite, segments)))
+    )
+      return rendre('non_vise', cles, orphelins.map((o) => o.cite.t).join(' ; '), donnees)
     // L'essai repose sur un fait que la règle ne connaît pas : c'est lui qui explique l'écart.
     if (e.attendu === 'non_applicable' && orphelins.length) {
       // Un fait que porte aussi, avec la même valeur, un essai où l'effet s'applique n'est pas ce qui l'écarte.

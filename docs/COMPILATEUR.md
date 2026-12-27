@@ -111,9 +111,17 @@ Un essai montré à l'auteur pour une reprise peut encore le contredire ; il ne 
 - Dans un lot, l'état et les motifs d'une règle en attente sont annoncés, pas rejoués : seules les règles admises se rejouent.
 - Changer le sens d'un contrôle ou du Catala engendré change `VERSION` : tout est alors recalculé.
 
+## Un essai qui change d'acte
+
+L'épreuve du 27/12/2026 a retenu 11 règles parce qu'un essai niait leur objet, leur lieu ou leur moment. « Il peut être créé, dans chaque département, une
+union » : « pas dans un département » n'est pas une condition oubliée, c'est un autre acte. Un tel essai vaut désormais `non_vise`. Il ne retient pas la règle, et
+**ne la confirme jamais** : aucun critère d'admission ne le compte.
+
+Il faut que l'essai nie le rôle **entier**, et que ce rôle ne restreigne rien. « Au salarié ayant accompli le stage », « au salarié étranger » : nier ces mots peut
+révéler une condition oubliée, et l'essai garde tout son poids. Le doute profite à l'abstention : un objet long ou qualifié reste retenu.
+
 ## Ce que la version 22 ne fait pas encore
 
-- L'essayeur ne nomme pas les rôles : un essai qui change l'objet ou le lieu (« pour une région ») est encore lu comme une condition absente, et retient la règle.
 - Aucune altération n'échange encore l'objet ou ne réunit deux actes.
 - Le contrôle du second acte lit des formes de mots. Un verbe conjugué joint par « et » n'est vu que s'il reste sans rôle ; un modèle qui le cacherait dans
   l'objet passerait. Les essais croisés doivent le fermer.

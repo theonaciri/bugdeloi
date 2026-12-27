@@ -3,6 +3,7 @@
  * réponse. Les essais passaient : ils demandaient la même étiquette. Ces contrôles n'ont besoin ni d'essai ni de modèle.
  */
 import type { Acte, Citation, Regle } from './contrat.ts'
+import { restreint } from './personne.ts'
 import { type Segment, situer, type Zone } from './source.ts'
 
 /** Modaux, auxiliaires, pronoms et mots de liaison : seuls, ils ne disent ni ce qui est fait, ni sur quoi. */
@@ -88,4 +89,38 @@ export function defautsActe(
         `« ${seuls.map((m) => m[0]).join(' ')} » n'a aucun rôle dans l'effet : objet, bénéficiaire, lieu, moment, manière, ou autre règle`,
       )
     : []
+}
+
+/** Mots qui restreignent ce qu'ils accompagnent : « ayant accompli le stage », « qui réside en France », « licencié ». Une condition. */
+const RESTRICTION =
+  /(?<![\p{L}])(?:qui|que|qu'|dont|où|lorsque|si|sauf|ayant|étant|sans|non|ne|moins|plus|seule?s?|uniquement|inscrite?s?|soumis|soumise?s?|admis|admise?s?|compris|comprise?s?|atteinte?s?|issue?s?|reconnue?s?|titulaires?)(?![\p{L}])/iu
+const PARTICIPE = /(?<![\p{L}])\p{L}{3,}(?:ée?s?|ante?s?)(?![\p{L}])/giu
+/** Noms qui ont la forme d'un participe, et renvois, qui désignent sans restreindre. */
+const NOM =
+  /^(?:sociétés?|autorités?|unités?|qualités?|activités?|collectivités?|indemnités?|communautés?|comités?|santé|sécurité|solidarité|salariée?s?|enfants?|assistante?s?|montants?|journées?|années?|durées?|entrées?|arrivées?|arrêtés?|députée?s?|déléguée?s?|marchés?|congés?|clés?|avant|pendant|durant|suivant|étudiante?s?|dirigeante?s?|représentante?s?|mentionnée?s?|visée?s?|prévue?s?|définie?s?|dénommée?s?)$/iu
+export const restrictif = (t: string) =>
+  RESTRICTION.test(t) || [...t.matchAll(PARTICIPE)].some((m) => !NOM.test(m[0]))
+
+/**
+ * Rôle de l'effet que ces mots nomment en entier, `null` sinon. Un cas où l'acte porte sur un autre objet, ailleurs ou à un autre moment
+ * n'est pas un cas où une condition manque : c'est un autre acte, que la règle ne vise pas. Nier une partie du rôle, ou un objet ou un
+ * bénéficiaire qualifié (« le salarié étranger »), peut révéler une condition oubliée : l'essai garde alors tout son poids.
+ */
+export function roleNomme(r: Regle, c: Citation, segments: Segment[]): string | null {
+  if (restrictif(c.t)) return null
+  const z = situer(c, segments)
+  if (typeof z === 'string') return null
+  const texte = segments.find((s) => s.id === c.s)?.texte ?? ''
+  for (const role of ['objet', 'beneficiaire', 'lieu', 'moment'] as const) {
+    const cite = r.acte?.[role]
+    const y = cite && situer(cite, segments)
+    if (!cite || !y || typeof y === 'string' || cite.s !== c.s) continue
+    const mots = pleins(texte.slice(y.debut, y.fin)).map((m) => y.debut + m.index)
+    if (!mots.length || !mots.every((m) => m >= z.debut && m < z.fin)) continue
+    if (pleins(c.t).length !== mots.length) continue
+    // Un nom et son complément court désignent (« le comité d'entreprise ») ; un nom et un adjectif peuvent restreindre.
+    if ((role === 'objet' || role === 'beneficiaire') && restreint(cite.t)) continue
+    return role
+  }
+  return null
 }

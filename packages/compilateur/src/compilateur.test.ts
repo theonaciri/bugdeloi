@@ -3,6 +3,7 @@ import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { sha256Hex } from '@bugdeloi/core/legi'
+import { restrictif } from './acte.ts'
 import { programme } from './catala.ts'
 import { dependants, rejeter, transposer } from './chaine.ts'
 import { PROPOSER } from './consignes.ts'
@@ -1646,6 +1647,156 @@ describe('un effet, un acte (épreuve du 27/12/2026, #1667)', () => {
           },
         }).length,
       ).toBe(1)
+  })
+
+  describe('un essai qui change ce qui identifie l’acte', () => {
+    const union = 'Il peut être créé dans chaque département une union des familles.'
+    const juge = async (texte: string, r: Partial<Regle>, nie: string, plus: Partial<Essai> = {}) => {
+      const s = source(texte)
+      const g = segmenter(s)
+      const regle: Regle = {
+        ...prime,
+        genre: 'faculte',
+        destinataire: null,
+        si: null,
+        sauf: [],
+        calcul: null,
+        ...r,
+      }
+      const p: Proposition = { ...base, faits: [], regles: [regle] }
+      const e = (x: Partial<Essai>): Essai => ({
+        effet: regle.effet,
+        situation: [],
+        attendu: 'applicable',
+        resultat: null,
+        genre: regle.genre,
+        personne: null,
+        borne: null,
+        pourquoi: '',
+        ...x,
+      })
+      const l = [
+        e({}),
+        e({}),
+        e({ attendu: 'non_applicable', situation: [{ cite: c(nie), valeur: false }], ...plus }),
+      ]
+      const resultats = confronter(p, l, g)
+      const j = juger(regle, {
+        proposition: p,
+        diagnostics: controlerRegles(p, s, g),
+        analyse: await analyser(p),
+        resultats,
+        catala: new Set([regle.cle]),
+        rejete: rejeter(p, l, g, []),
+      })
+      return [resultats[2]?.verdict, j.etat]
+    }
+    const creation = {
+      effet: c('Il peut être créé dans chaque département une union des familles'),
+      acte: {
+        verbe: c('peut être créé'),
+        objet: c('une union des familles'),
+        lieu: c('dans chaque département'),
+      },
+    }
+    test('L211-2 : un autre lieu ou un autre objet n’est pas une condition oubliée', async () => {
+      expect(await juge(union, creation, 'dans chaque département')).toEqual(['non_vise', 'admise'])
+      expect(await juge(union, creation, 'union des familles')).toEqual(['non_vise', 'admise'])
+    })
+    test('sans rôle déclaré, l’essai retient toujours la règle', async () => {
+      const sansLieu = { ...creation, acte: { ...creation.acte, lieu: undefined } } as Partial<Regle>
+      expect((await juge(union, sansLieu, 'dans chaque département'))[1]).not.toBe('admise')
+    })
+    test('une restriction cachée dans un rôle reste une condition oubliée', async () => {
+      const t = 'Une aide est versée au salarié ayant accompli le stage.'
+      const r: Partial<Regle> = {
+        genre: 'obligation',
+        effet: c('Une aide est versée au salarié ayant accompli le stage'),
+        acte: {
+          verbe: c('est versée'),
+          objet: c('Une aide'),
+          beneficiaire: c('au salarié ayant accompli le stage'),
+        },
+      }
+      for (const nie of ['ayant accompli le stage', 'salarié ayant accompli le stage'])
+        expect((await juge(t, r, nie))[1]).not.toBe('admise')
+    })
+    test('une qualité sans marque (« étranger ») reste une condition, niée seule ou avec son nom', async () => {
+      const t = 'Une aide est versée au salarié étranger.'
+      const r: Partial<Regle> = {
+        genre: 'obligation',
+        effet: c('Une aide est versée au salarié étranger'),
+        acte: { verbe: c('est versée'), objet: c('Une aide'), beneficiaire: c('au salarié étranger') },
+      }
+      for (const nie of ['étranger', 'salarié étranger', 'au salarié étranger'])
+        expect((await juge(t, r, nie))[1]).not.toBe('admise')
+    })
+    test('un essai qui affirme, ou qui attend l’effet, n’est pas neutralisé', async () => {
+      const vrai = { situation: [{ cite: c('dans chaque département'), valeur: true }] }
+      expect((await juge(union, creation, 'dans chaque département', vrai))[0]).not.toBe('non_vise')
+    })
+    test('« non visé » ne confirme jamais une règle conditionnelle', async () => {
+      const t = 'Le maire délivre une autorisation à la mairie si le dossier est complet.'
+      const s = source(t)
+      const g = segmenter(s)
+      const regle: Regle = {
+        ...prime,
+        genre: 'obligation',
+        effet: c('délivre une autorisation à la mairie'),
+        acte: { verbe: c('délivre'), objet: c('une autorisation'), lieu: c('à la mairie') },
+        destinataire: null,
+        si: { vrai: 'complet' },
+        sauf: [],
+        calcul: null,
+      }
+      const p: Proposition = {
+        ...base,
+        faits: [fait('complet', 'le dossier est complet', 'oui_non')],
+        regles: [regle],
+      }
+      const e: Essai = {
+        effet: regle.effet,
+        situation: [
+          { cite: c('le dossier est complet'), valeur: true },
+          { cite: c('à la mairie'), valeur: false },
+        ],
+        attendu: 'non_applicable',
+        resultat: null,
+        genre: 'obligation',
+        pourquoi: '',
+      }
+      expect(confronter(p, [e], g).map((x) => x.verdict)).toEqual(['non_vise'])
+      const j = juger(regle, {
+        proposition: p,
+        diagnostics: [],
+        analyse: await analyser(p),
+        resultats: confronter(p, [{ ...e, situation: e.situation.slice(0, 1), attendu: 'applicable' }, e], g),
+        catala: new Set([regle.cle]),
+        rejete: () => true,
+      })
+      expect(j.motifs.join()).toContain('aucun essai indépendant ne la voit écartée')
+    })
+    test('ce qui restreint et ce qui nomme', () => {
+      for (const t of [
+        'ayant accompli le stage',
+        'qui réside en France',
+        'salarié licencié',
+        'biens situés en France',
+        'non salariés',
+        'personnes associées au programme',
+      ])
+        expect([t, restrictif(t)]).toEqual([t, true])
+      for (const t of [
+        'dans chaque département',
+        'au niveau national',
+        'Le jour du vote',
+        "Avant l'ouverture du scrutin",
+        'la caisse nationale',
+        "délibération mentionnée à l'article R. 302-3",
+        "comité d'entreprise",
+      ])
+        expect([t, restrictif(t)]).toEqual([t, false])
+    })
   })
 
   test('l’exemple donné à l’auteur respecte ses propres règles', () => {
