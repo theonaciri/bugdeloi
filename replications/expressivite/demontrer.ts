@@ -6,7 +6,7 @@ import type { Document, Expression, Noeud, Passage } from '../../packages/noyau/
 import { interroger, type Reponse } from '../../packages/noyau/norme/interprete.ts'
 import { usages } from '../../packages/noyau/norme/lire.ts'
 import { compare, divise, ecrireQ, fois, lireQ, moins, type Q, q } from '../../packages/noyau/norme/nombre.ts'
-import type { Contexte } from '../../packages/noyau/norme/question.ts'
+import type { ContexteLu } from '../../packages/noyau/norme/question.ts'
 import { atteints, type Chemin, determinee, HORS_ECHELLE, poser, sans } from './eprouver.ts'
 import type { Cas } from './mesurer.ts'
 import type { Capacite, Exigence } from './rapprocher.ts'
@@ -20,7 +20,7 @@ export interface Encode {
 }
 
 /** Réponse du nœud au cas. Un fait que le document ne connaît pas est omis, comme dans le rejeu. */
-function repondre(d: Document, id: string, c: Cas, contexte: Contexte): Reponse | null {
+function repondre(d: Document, id: string, c: Cas, contexte: ContexteLu): Reponse | null {
   const connus = new Set(d.faits.map((f) => f.id))
   const faits = Object.fromEntries(Object.entries(c.question.faits).filter(([k]) => connus.has(k)))
   try {
@@ -62,7 +62,7 @@ export function defautCapacite(
   capacite: Capacite,
   { document: d, temoin, noeuds }: Encode,
   cas: Cas[],
-  contexte: Contexte,
+  contexte: ContexteLu,
 ): string | null {
   const siens = d.noeuds.filter((n) => noeuds.includes(n.id) && atteints(d, temoin).has(n.id))
   const chiffres = cas.filter((c) => determinee('valeur', c.attendu.valeur) !== null)
@@ -281,7 +281,7 @@ export function defautExigence(
   effets: Eprouve[],
   legiarti: string,
   segment: string,
-  contexte: Contexte,
+  contexte: ContexteLu,
 ): string | null {
   const temoin = (x: Encode) => x.document.noeuds.find((n) => n.id === x.temoin)
   const poses = effets.filter(

@@ -13,7 +13,7 @@ import type { Document, Passage } from '../../packages/noyau/norme/format.ts'
 import { interroger } from '../../packages/noyau/norme/interprete.ts'
 import { lire, usages } from '../../packages/noyau/norme/lire.ts'
 import { compare, ecrireQ, lireQ, type Q } from '../../packages/noyau/norme/nombre.ts'
-import type { Contexte } from '../../packages/noyau/norme/question.ts'
+import { type ContexteLu, lireContexte } from '../../packages/noyau/norme/question.ts'
 import {
   type Citation,
   charger,
@@ -218,7 +218,7 @@ export function rejouer(
   d: Document,
   temoin: string,
   c: Cas,
-  contexte: Contexte,
+  contexte: ContexteLu,
 ): Pick<Rejeu, 'obtenu' | 'accord' | 'faits_ignores' | 'erreur'> {
   const connus = new Set(d.faits.map((f) => f.id))
   const entrees = Object.entries(c.question.faits)
@@ -241,7 +241,7 @@ export function rejouer(
 }
 
 /** Un cas mal posé ne prouve rien : fait hors vocabulaire, aucune réponse attendue, source introuvable. */
-function defautCas(c: Cas, f: EffetManifeste, m: Manifeste, lot: Lot, contexte: Contexte): string | null {
+function defautCas(c: Cas, f: EffetManifeste, m: Manifeste, lot: Lot, contexte: ContexteLu): string | null {
   if (c.question.droit > contexte.controle_au)
     return `droit du ${c.question.droit}, après le dernier contrôle de LEGI (${contexte.controle_au})`
   if (SORTIES.every((k) => c.attendu[k] === null)) return 'aucune réponse attendue'
@@ -257,13 +257,16 @@ function defautCas(c: Cas, f: EffetManifeste, m: Manifeste, lot: Lot, contexte: 
   return null
 }
 /** L'extrait de LEGI dit-il où se trouve, ce jour-là, la disposition que le cas met en jeu ? Sinon une réponse inconnue ne vient pas du format. */
-function situee({ question: { droit, disposition } }: Cas, contexte: Contexte): boolean {
+export function situee({ question: { droit, disposition } }: Cas, contexte: ContexteLu): boolean {
   if (!disposition || typeof disposition !== 'object') return true
   const { code, article } = disposition as Record<string, string>
   const versions = Object.entries(contexte.articles)
     .filter(([k]) => k === code)
     .flatMap(([, l]) => Object.entries(l).flatMap(([k, v]) => (k === article ? v : [])))
-  return versions.some((v) => v.date_debut <= droit && (v.date_fin === null || droit < v.date_fin))
+  // Un chemin incomplet laisse un niveau inconnu : là encore, c'est l'extrait qui manque.
+  return versions.some(
+    (v) => v.complet && v.date_debut <= droit && (v.date_fin === null || droit < v.date_fin),
+  )
 }
 
 /** Mots d'un segment que ces effets ne citent pas. Seule la conjonction qui relie deux actes coordonnés peut manquer. */
@@ -282,7 +285,7 @@ export function mesurer(
   m: Manifeste,
   lot: Lot,
   politique: Politique,
-  contexte: Contexte,
+  contexte: ContexteLu,
 ): Rapport {
   const presents = encodages
     .filter((e) => e !== null)
@@ -564,7 +567,7 @@ export function demonstrations(
   m: Manifeste,
   lot: Lot,
   politique: Politique,
-  contexte: Contexte,
+  contexte: ContexteLu,
 ): string[] {
   const eprouver = (f: EffetManifeste): Eprouve => {
     const ligne = e.effets.find((x) => x.effet === f.id && x.statut === 'exprime')
@@ -710,7 +713,7 @@ if (import.meta.main) {
   const gel = lireJson<Engagements>(ici('engagements.json'))
   const [lot, contexte, schema, manifeste] = [
     lireJson<Lot>(ici('lot.json')),
-    lireJson<Contexte>(join(RACINE, CONTEXTE)),
+    lireContexte(lireJson<unknown>(join(RACINE, CONTEXTE))),
     charger('encodage.schema.json'),
     empreinte(ici('manifeste.json')),
   ]

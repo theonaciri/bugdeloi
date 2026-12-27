@@ -6,7 +6,7 @@ import type { Document, Passage } from '../../packages/noyau/norme/format.ts'
 import { interroger } from '../../packages/noyau/norme/interprete.ts'
 import { segmenter } from '../../packages/noyau/norme/lire.ts'
 import { ecrireQ } from '../../packages/noyau/norme/nombre.ts'
-import type { Contexte } from '../../packages/noyau/norme/question.ts'
+import { type Contexte, lireContexte } from '../../packages/noyau/norme/question.ts'
 import {
   type ArticleLot,
   type Citation,
@@ -35,6 +35,7 @@ import {
   type Rapport,
   rediger,
   rejouer,
+  situee,
 } from './mesurer.ts'
 import {
   controler,
@@ -223,10 +224,10 @@ const permettre = (id: string, texte: string): Document['noeuds'][number] => ({
 const recu = (): Document => ({
   ...entete(L1),
   concepts: [
-    { id: 'loueur', nom: 'loueur', passages: p(c(L1, 'A1', 'Le loueur')) },
-    { id: 'recu', nom: 'reçu', passages: p(c(L1, 'A1', 'un reçu')) },
-    { id: 'refus', nom: 'refus', passages: p(c(L1, 'A2', 'refuser un chien')) },
-    { id: 'caution', nom: 'caution', passages: p(c(L1, 'A2', 'une caution')) },
+    { id: 'loueur', nature: 'personne', nom: 'loueur', passages: p(c(L1, 'A1', 'Le loueur')) },
+    { id: 'recu', nature: 'document', nom: 'reçu', passages: p(c(L1, 'A1', 'un reçu')) },
+    { id: 'refus', nature: 'acte', nom: 'refus', passages: p(c(L1, 'A2', 'refuser un chien')) },
+    { id: 'caution', nature: 'chose', nom: 'caution', passages: p(c(L1, 'A2', 'une caution')) },
   ],
   faits: [
     evenement('demande', 'recu', c(L1, 'A1', 'la demande')),
@@ -286,8 +287,8 @@ const impot = (): Document => {
   return {
     ...entete(L2),
     concepts: [
-      { id: 'impot', nom: 'impôt', passages: p(c(L2, 'A1', "L'impôt")) },
-      { id: 'revenu', nom: 'revenu', passages: p(c(L2, 'A1', 'revenu')) },
+      { id: 'impot', nature: 'grandeur', nom: 'impôt', passages: p(c(L2, 'A1', "L'impôt")) },
+      { id: 'revenu', nature: 'grandeur', nom: 'revenu', passages: p(c(L2, 'A1', 'revenu')) },
     ],
     faits: [
       {
@@ -323,7 +324,7 @@ const impot = (): Document => {
     })),
   }
 }
-const LEGI = lireJson<Contexte>(join(RACINE, CONTEXTE))
+const LEGI = lireContexte(lireJson<unknown>(join(RACINE, CONTEXTE)))
 const VIDE = { applicabilite: null, conformite: null, valeur: null, echeance: null, prealable: null }
 const survenu = (date: string) => ({ etat: 'survenu', date })
 const NON = { etat: 'non_survenu' }
@@ -939,12 +940,18 @@ test('l’interprète reçoit de LEGI la date de contrôle et la place des artic
   }
   expect(statut(mesure(b, d), 'CSS-R1.03')).toContain('disposition_non_situee')
   expect(statut(mesure(b, d), 'CSS-R1.03')).not.toContain('reponse_inconnue')
-  const situe = structuredClone(LEGI)
-  Object.assign(situe.articles.CSS ?? {}, {
-    L12: [{ partie: null, chemin: [], date_debut: '2020-01-01', date_fin: null }],
-  })
-  const r = mesurer([b, d], reunir(), LOT, POLITIQUE, situe)
+  const situer = (complet: boolean) => {
+    const x = structuredClone(LEGI) as Contexte
+    Object.assign(x.articles.CSS ?? {}, {
+      L12: [{ partie: null, chemin: [], complet, date_debut: '2020-01-01', date_fin: null }],
+    })
+    return lireContexte(x)
+  }
+  const r = mesurer([b, d], reunir(), LOT, POLITIQUE, situer(true))
   expect(statut(r, 'CSS-R1.03')).toEqual(['non_concluant', 'piece_non_eprouvee'])
+  // Un chemin incomplet peut rendre la réponse inconnue : la cause est l'extrait, pas le format.
+  const c4 = d.cas.find((x) => x.effet === 'CSS-R1.03') as Cas
+  expect([LEGI, situer(false), situer(true)].map((x) => situee(c4, x))).toEqual([false, false, true])
 })
 
 test('une capacité se démontre par son opération, pas par son étiquette', () => {
