@@ -1,0 +1,182 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "Encodage d'un manifeste dans le format des normes, avec ses cas",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["version", "manifeste_sha256", "auteur", "documents", "effets", "cas"],
+  "properties": {
+    "version": { "type": "integer", "enum": [1] },
+    "manifeste_sha256": { "type": "string", "pattern": "^[0-9a-f]{64}$" },
+    "auteur": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["famille", "modele", "declaration"],
+      "properties": {
+        "famille": {
+          "type": "string",
+          "enum": ["anthropic", "openai", "google", "mistral", "meta", "autre"]
+        },
+        "modele": { "type": "string", "minLength": 2 },
+        "declaration": { "type": "string", "minLength": 4 }
+      }
+    },
+    "documents": {
+      "description": "Un par groupe du manifeste. `document` est au format de packages/noyau/norme et son lecteur le contrôle ; `null` si rien n'est exprimable.",
+      "type": "array",
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": ["groupe", "document"],
+        "properties": {
+          "groupe": { "type": "string", "minLength": 1 },
+          "document": { "type": ["object", "null"] }
+        }
+      }
+    },
+    "effets": {
+      "description": "Une ligne par effet du manifeste.",
+      "type": "array",
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": ["effet", "statut", "obstacles", "temoin", "noeuds", "dependances", "reponse_unique"],
+        "properties": {
+          "effet": { "type": "string", "minLength": 1 },
+          "statut": { "type": "string", "enum": ["exprime", "partiel", "impossible"] },
+          "obstacles": {
+            "description": "Ce qui manque au format. Vide seulement si le statut est « exprime ».",
+            "type": "array",
+            "items": {
+              "type": "object",
+              "additionalProperties": false,
+              "required": ["code", "detail"],
+              "properties": {
+                "code": {
+                  "type": "string",
+                  "enum": [
+                    "calendrier",
+                    "point_de_depart",
+                    "quantification",
+                    "agregation",
+                    "recursion",
+                    "extension_de_disposition",
+                    "competence_ou_delegation",
+                    "consequence_juridique",
+                    "vocabulaire",
+                    "ambiguite",
+                    "dependance",
+                    "autre"
+                  ]
+                },
+                "detail": { "type": "string", "minLength": 10 }
+              }
+            }
+          },
+          "temoin": {
+            "description": "Nœud dont la réponse est comparée aux cas.",
+            "type": ["string", "null"]
+          },
+          "noeuds": {
+            "description": "Tous les nœuds qui portent l'effet, témoin compris.",
+            "type": "array",
+            "items": { "type": "string" }
+          },
+          "dependances": {
+            "description": "Un élément par renvoi que le manifeste attache à l'effet.",
+            "type": "array",
+            "items": {
+              "type": "object",
+              "additionalProperties": false,
+              "required": ["texte", "etat", "motif"],
+              "properties": {
+                "texte": { "type": "string", "minLength": 1 },
+                "etat": { "type": "string", "enum": ["representee", "sans_effet", "non_resolue"] },
+                "motif": { "type": "string", "minLength": 4 }
+              }
+            }
+          },
+          "reponse_unique": {
+            "description": "Le texte n'admet qu'une réponse déterminée : laquelle, sur quelle sortie, et pourquoi. `null` sinon. Le programme la vérifie.",
+            "type": ["object", "null"],
+            "additionalProperties": false,
+            "required": ["sortie", "reponse", "motif"],
+            "properties": {
+              "sortie": { "type": "string", "enum": ["applicabilite", "conformite", "valeur"] },
+              "reponse": { "type": "string", "minLength": 1 },
+              "motif": { "type": "string", "minLength": 10 }
+            }
+          }
+        }
+      }
+    },
+    "cas": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": ["id", "effet", "question", "attendu", "sources"],
+        "properties": {
+          "id": { "type": "string", "pattern": "^[A-Za-z0-9][A-Za-z0-9_.-]{0,79}$" },
+          "effet": { "type": "string", "minLength": 1 },
+          "question": {
+            "description": "Question du format (packages/noyau/norme/question.ts). Les faits sont ceux du manifeste, jamais d'autres.",
+            "type": "object",
+            "additionalProperties": false,
+            "required": ["droit", "au", "disposition", "faits"],
+            "properties": {
+              "droit": { "type": "string", "pattern": "^\\d{4}-\\d{2}-\\d{2}$" },
+              "au": { "type": "string", "pattern": "^\\d{4}-\\d{2}-\\d{2}$" },
+              "disposition": { "type": ["object", "null"] },
+              "faits": { "type": "object" }
+            }
+          },
+          "attendu": {
+            "description": "Réponse que le texte impose. `null` : ce cas ne dit rien de cette sortie. Une au moins n'est pas `null`.",
+            "type": "object",
+            "additionalProperties": false,
+            "required": ["applicabilite", "conformite", "valeur", "echeance", "prealable"],
+            "properties": {
+              "applicabilite": {
+                "type": ["string", "null"],
+                "enum": ["applicable", "non_applicable", "hors_champ", "indetermine", "non_represente", null]
+              },
+              "conformite": {
+                "type": ["string", "null"],
+                "enum": [
+                  "conforme",
+                  "conforme_a_ce_jour",
+                  "non_conforme",
+                  "pas_encore_exigible",
+                  "indetermine",
+                  "non_pertinent",
+                  null
+                ]
+              },
+              "valeur": { "type": ["string", "null"], "pattern": "^-?(0|[1-9]\\d*)(\\.\\d+)?$" },
+              "echeance": { "type": ["string", "null"], "pattern": "^\\d{4}-\\d{2}-\\d{2}$" },
+              "prealable": {
+                "type": ["string", "null"],
+                "enum": ["satisfait", "non_satisfait", "indetermine", null]
+              }
+            }
+          },
+          "sources": {
+            "type": "array",
+            "minItems": 1,
+            "items": {
+              "type": "object",
+              "additionalProperties": false,
+              "required": ["legiarti", "segment", "texte", "rang"],
+              "properties": {
+                "legiarti": { "type": "string", "pattern": "^LEGIARTI\\d{12}$" },
+                "segment": { "type": "string", "pattern": "^A\\d+(\\.\\d+)?$" },
+                "texte": { "type": "string", "minLength": 1 },
+                "rang": { "type": ["integer", "null"], "minimum": 1 }
+              }
+            }
+          }
+        }
+      }
+    }
+  }
+}

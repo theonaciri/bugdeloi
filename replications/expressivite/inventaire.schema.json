@@ -1,0 +1,130 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "Inventaire des effets d'un lot, établi depuis le seul texte",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["version", "lot_sha256", "auteur", "articles"],
+  "properties": {
+    "version": { "type": "integer", "enum": [1] },
+    "lot_sha256": { "$ref": "#/$defs/sha256" },
+    "auteur": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["famille", "modele", "declaration"],
+      "properties": {
+        "famille": {
+          "type": "string",
+          "enum": ["anthropic", "openai", "google", "mistral", "meta", "autre"]
+        },
+        "modele": { "type": "string", "minLength": 2 },
+        "declaration": {
+          "description": "Ce que l'auteur a lu avant ou pendant l'inventaire, en dehors du lot et du protocole. « Rien » s'écrit.",
+          "type": "string",
+          "minLength": 4
+        }
+      }
+    },
+    "articles": {
+      "type": "array",
+      "minItems": 1,
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": ["legiarti", "effets", "faits", "sans_norme"],
+        "properties": {
+          "legiarti": { "$ref": "#/$defs/legiarti" },
+          "effets": { "type": "array", "items": { "$ref": "#/$defs/effet" } },
+          "faits": { "type": "array", "items": { "$ref": "#/$defs/fait" } },
+          "sans_norme": {
+            "description": "Segments qui ne posent aucun effet. Un segment cité par un effet n'y figure pas.",
+            "type": "array",
+            "items": {
+              "type": "object",
+              "additionalProperties": false,
+              "required": ["segment", "motif"],
+              "properties": {
+                "segment": { "$ref": "#/$defs/segment" },
+                "motif": { "type": "string", "minLength": 4 }
+              }
+            }
+          }
+        }
+      }
+    }
+  },
+  "$defs": {
+    "sha256": { "type": "string", "pattern": "^[0-9a-f]{64}$" },
+    "legiarti": { "type": "string", "pattern": "^LEGIARTI\\d{12}$" },
+    "segment": { "type": "string", "pattern": "^A\\d+(\\.\\d+)?$" },
+    "citation": {
+      "description": "Mots recopiés à l'identique d'un segment du lot. `rang` : occurrence à partir de 1, `null` si les mots n'y sont qu'une fois.",
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["legiarti", "segment", "texte", "rang"],
+      "properties": {
+        "legiarti": { "$ref": "#/$defs/legiarti" },
+        "segment": { "$ref": "#/$defs/segment" },
+        "texte": { "type": "string", "minLength": 1 },
+        "rang": { "type": ["integer", "null"], "minimum": 1 }
+      }
+    },
+    "effet": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["id", "categorie", "capacites", "enonce", "citations"],
+      "properties": {
+        "id": {
+          "description": "Unique dans tout l'inventaire.",
+          "type": "string",
+          "pattern": "^[A-Za-z0-9][A-Za-z0-9_.-]{0,63}$"
+        },
+        "categorie": {
+          "type": "string",
+          "enum": ["calcul", "condition_exception", "temporalite", "portee_renvoi", "modalite_acte"]
+        },
+        "capacites": {
+          "description": "Capacités de calcul que l'effet exige. Vide hors du volet fiscal.",
+          "type": "array",
+          "items": { "type": "string", "enum": ["parts", "bareme", "decote", "plafonnement", "arrondi"] }
+        },
+        "enonce": {
+          "description": "Ce que l'effet décide, en une phrase.",
+          "type": "string",
+          "minLength": 10
+        },
+        "citations": { "type": "array", "minItems": 1, "items": { "$ref": "#/$defs/citation" } }
+      }
+    },
+    "fait": {
+      "description": "Donnée observable dont un effet dépend. Ce qu'une règle décide n'est pas un fait.",
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["id", "genre", "unite", "valeurs", "sens", "citations"],
+      "properties": {
+        "id": { "$ref": "#/$defs/identifiant" },
+        "genre": { "type": "string", "enum": ["evenement", "quantite", "etat", "appreciation"] },
+        "unite": {
+          "description": "Pour une quantité seulement.",
+          "type": ["string", "null"],
+          "enum": ["euro", "part", "nombre", null]
+        },
+        "valeurs": {
+          "description": "Pour un état seulement : deux valeurs au moins. Une valeur que le texte ne nomme pas cite les mots qui l'excluent.",
+          "type": "array",
+          "items": {
+            "type": "object",
+            "additionalProperties": false,
+            "required": ["id", "citations"],
+            "properties": {
+              "id": { "$ref": "#/$defs/identifiant" },
+              "citations": { "type": "array", "minItems": 1, "items": { "$ref": "#/$defs/citation" } }
+            }
+          }
+        },
+        "sens": { "type": "string", "minLength": 4 },
+        "citations": { "type": "array", "minItems": 1, "items": { "$ref": "#/$defs/citation" } }
+      }
+    },
+    "identifiant": { "type": "string", "pattern": "^[a-z][a-z0-9_]{0,63}$" }
+  }
+}
