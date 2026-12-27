@@ -188,6 +188,72 @@ export function defautsActe(
   return doutes.map((message) => ({ code: 'FORME_DOUTEUSE' as const, message }))
 }
 
+/** Mots qui situent l'acte dans le temps ou en bornent la portée, quel que soit le rôle où ils sont rangés. */
+const TEMPS =
+  /(?<![\p{L}])(?:après|avant|dès(?! lors)|pendant|durant|jusqu['’]|jusque|au plus tard|à (?:compter|partir|l['’]issue|l['’]expiration) d|dans (?:un|le|les|ce|ces|des) délais?|dans les? [\p{L}\d-]+ (?:jours?|mois|ans?|années?|semaines?|heures?))/iu
+const PORTEE = /(?<![\p{L}])(?:pour l['’]application|au sens d|dans le cadre d|au titre d)/iu
+const UNIVERSEL = /(?<![\p{L}])(?:chaque|tout|toute|tous|toutes)(?![\p{L}])/iu
+
+/**
+ * Ce que l'effet dit et que la réponse ne regarde pas. Relecture de #1671 : « dans un délai de trois mois » était cité, relu et admis, et la règle
+ * répondait la même chose après un mois ou après quatre. Un tel passage n'est pas faux ; il n'est pas formalisé. `calcules` : conditions,
+ * exceptions et mesures de cette règle seulement. Une autre règle ne change rien à la réponse de celle-ci.
+ */
+export function nonCalcules(r: Regle, segments: Segment[], calcules: (Zone & { s: string })[]): Citation[] {
+  if (r.genre === 'valeur' || !r.acte) return []
+  const acte = r.acte
+  return ROLES.flatMap((role) => {
+    const c = acte[role]
+    if (!c) return []
+    const compte =
+      role === 'moment' ||
+      (role === 'lieu' && !UNIVERSEL.test(c.t)) ||
+      TEMPS.test(c.t) ||
+      (role !== 'objet' && PORTEE.test(c.t))
+    const z = compte ? situer(c, segments) : ''
+    if (typeof z === 'string') return []
+    const libres = pleins(c.t).some((m) => {
+      const a = z.debut + m.index
+      return !calcules.some((k) => k.s === c.s && k.debut <= a && k.fin >= a + m[0].length)
+    })
+    return libres || !pleins(c.t).length ? [c] : []
+  })
+}
+
+/**
+ * Portée écrite dans la même phrase que l'effet, et qu'aucune condition de la règle ne reprend : « Pour l'application de ces articles, le débiteur
+ * est assimilé à un employeur » ne dit rien ailleurs. Qu'une autre règle cite ces mots ne limite pas celle-ci.
+ */
+export function porteePerdue(
+  r: Regle,
+  segments: Segment[],
+  calcules: (Zone & { s: string })[],
+): string | null {
+  const z = situer(r.effet, segments)
+  if (typeof z === 'string') return null
+  const texte = segments.find((s) => s.id === r.effet.s)?.texte ?? ''
+  const debut = Math.max(texte.lastIndexOf('. ', z.debut - 1), texte.lastIndexOf(';', z.debut - 1)) + 1
+  const suite = texte.slice(z.fin).search(/;|\.\s/u)
+  const fin = suite < 0 ? texte.length : z.fin + suite
+  for (const m of texte.slice(debut, fin).matchAll(/(?<![\p{L}])pour l['’]application(?![\p{L}])/giu)) {
+    const a = debut + m.index
+    if (!calcules.some((k) => k.s === r.effet.s && k.debut <= a + m[0].length + 4 && k.fin > a + m[0].length))
+      return texte.slice(a, a + 70)
+  }
+  return null
+}
+
+/**
+ * « Le débiteur étant assimilé à l'employeur » précise la phrase qui porte ce participe (« les articles s'appliquent au recouvrement »). Détachée
+ * d'elle, l'assimilation vaudrait partout.
+ */
+export const participe = (r: Regle): boolean =>
+  /^(?:(?:ne|se|en)\s+|[ns]['’])?\p{L}+ant(?![\p{L}])/iu.test(r.acte?.verbe.t ?? '')
+
+/** « Sont modifiés après agrément » : modifier exige l'agrément. L'agrément n'oblige pas à modifier. */
+export const PREALABLE =
+  /^(?:(?:après|sur|avec|sous réserve d['’e])\s*|préalablement à\s+)(?:(?:l|d)['’]|(?:les?|la|une?|du|des)\s+)?(?:agréments?|accords?|autorisations?|avis|approbations?|consultations?|homologations?|visas?)(?![\p{L}])/iu
+
 /**
  * Rôle de l'effet que ces mots nomment en entier, `null` sinon. Nier un objet ou un bénéficiaire fait d'un seul nom (« au commerçant »), ou un lieu
  * universel (« dans chaque département »), parle d'un autre acte. Tout le reste peut être une condition que la règle a perdue : « au salarié de

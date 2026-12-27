@@ -1,7 +1,8 @@
 /** Contrôles sans modèle : citations, types, constantes, conditions et renvois que la proposition aurait laissés de côté. */
 import { poseUneRegle } from '@bugdeloi/core/fiche'
-import { defautsActe } from './acte.ts'
+import { defautsActe, nonCalcules, PREALABLE, participe, porteePerdue } from './acte.ts'
 import {
+  booleens,
   type Citation,
   citationsDe,
   type Diagnostic,
@@ -63,6 +64,9 @@ export const CODES = [
   'EFFET_INCOMPLET',
   'ACTES_REUNIS',
   'FORME_DOUTEUSE',
+  'NON_CALCULE',
+  'PORTEE_PERDUE',
+  'PREALABLE',
 ] as const
 
 export function controler(p: Proposition, source: Source, segments: Segment[]): Diagnostic[] {
@@ -100,6 +104,37 @@ export function controler(p: Proposition, source: Source, segments: Segment[]): 
       autres.flatMap((c) => zone(c, segments) ?? []),
     ))
       dire(d.code, d.message, ou)
+    const calcules = [...mesuresDe(r), ...faitsDe(r).flatMap((id) => faits.get(id)?.cite ?? [])]
+    const zonesCalculees = calcules.flatMap((x) => zone(x, segments) ?? [])
+    const portee = porteePerdue(r, segments, zonesCalculees)
+    if (portee)
+      dire(
+        'NON_CALCULE',
+        `« ${portee}… » limite cette règle, et sa réponse n'en dépend pas : fais-en une condition`,
+        ou,
+      )
+    for (const c of nonCalcules(r, segments, zonesCalculees))
+      dire(
+        'NON_CALCULE',
+        `« ${c.t} » est cité, mais la réponse n'en dépend pas : fais-en une condition ou une date calculée si le texte le permet`,
+        ou,
+      )
+    if (participe(r))
+      dire(
+        'PORTEE_PERDUE',
+        `« ${r.acte?.verbe.t} » dépend de la phrase qui le contient : seule, cette règle vaudrait hors de ce cas`,
+        ou,
+      )
+    if (r.genre === 'obligation' && r.si)
+      for (const id of booleens(r.si)) {
+        const t = faits.get(id)?.cite.t
+        if (t && PREALABLE.test(t))
+          dire(
+            'PREALABLE',
+            `« ${t} » est exigé avant l'acte, il n'oblige pas à le faire : cite-le comme moment, pas comme condition`,
+            ou,
+          )
+      }
     for (const c of mesuresDe(r))
       if (!lireConstante(c.t))
         dire('CONSTANTE', `« ${c.t} » : cite le nombre et son unité, sans autre mot`, ou)
