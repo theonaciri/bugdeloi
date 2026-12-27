@@ -261,7 +261,11 @@ export function comptes(r: Regle, segments: Segment[], calcules: Lieu[]): Lieu[]
   const cites = [
     groupeVerbal(a.verbe.t) ? a.verbe : null,
     a.objet && groupeNominal(a.objet.t) ? a.objet : null,
-    ...[a.beneficiaire, a.acteur, r.destinataire].filter((c) => c && groupeNominal(c.t)),
+    // L'essayeur ne relit qu'une personne : le destinataire s'il y en a un, sinon l'acteur. Un rôle que personne ne relit ne rend compte de rien.
+    ...[
+      a.beneficiaire,
+      r.destinataire ?? (r.genre === 'statut' || r.genre === 'droit' ? null : a.acteur),
+    ].filter((c) => c && groupeNominal(c.t)),
     universel ? a.lieu : null,
     a.maniere && FORME_ACTE.test(a.maniere.t) ? a.maniere : null,
   ]

@@ -2733,6 +2733,36 @@ describe('ce que la réponse ne regarde pas (relecture de #1671)', () => {
     const acte = { verbe: 'est assimilé', objet: 'Le débiteur', beneficiaire: 'à un employeur' }
     expect(releves(seul, regle(seul.slice(0, -1), acte, { genre: 'statut' }))).toEqual(['NON_CALCULE'])
   })
+  // Quatrième relecture de #1673 par Dot, SHA bf8bf42d2.
+  test('un groupe nominal rangé dans un rôle que personne ne relit ne compte pas', () => {
+    const t = 'Le maire informe les habitants après réception du dossier complet.'
+    const r = (x: Record<string, string>, y: Partial<Regle> = {}) =>
+      regle(
+        t.slice('Le maire '.length, -1),
+        { verbe: 'informe', objet: 'les habitants', ...x },
+        { destinataire: c('Le maire'), si: { vrai: 'recu' }, ...y },
+      )
+    expect(releves(t, r({ acteur: 'du dossier complet' }), [['recu', 'après réception']])).toContain(
+      'NON_CALCULE',
+    )
+    expect(
+      releves(t, r({ acteur: 'Le maire' }, { destinataire: null }), [
+        ['recu', 'après réception du dossier complet'],
+      ]),
+    ).toEqual([])
+    // Pour un droit ou un statut, l'essayeur ne relit pas l'acteur non plus.
+    for (const genre of ['droit', 'statut'] as const)
+      expect(
+        releves(
+          "L'employeur verse une aide.",
+          regle(
+            "L'employeur verse une aide",
+            { verbe: 'verse', objet: 'une aide', acteur: "L'employeur" },
+            { genre },
+          ),
+        ),
+      ).toEqual(['NON_CALCULE'])
+  })
   test('une règle dont seul le moment n’est pas calculé est réservée, jamais admise', () => {
     const r = regle('x', {})
     const pieces = {

@@ -67,7 +67,7 @@ Un quota atteint reporte le travail sans lui coûter d'essai.
 6. **Aucune règle voisine ne passe ces mêmes essais** : une condition ou une exception retirée, une borne décalée, une opération
    échangée ou une date comptée dans l'autre sens doit être rejetée.
 7. Aucune incertitude n'est déclarée. Si un renvoi n'est pas résolu ou si une note n'est pas lue, la règle reste **sous réserve**.
-8. **Rien de décoratif** (version 23). Chaque règle rend compte elle-même de toute sa phrase, et chaque rôle a un **type** :
+8. **Rien de décoratif visible** (version 23). Chaque règle rend compte elle-même de toute sa phrase, et chaque rôle a un **type** :
 
    | Rôle                          | Type                                                                                                           |
    | ----------------------------- | -------------------------------------------------------------------------------------------------------------- |
@@ -76,7 +76,7 @@ Un quota atteint reporte le travail sans lui coûter d'essai.
    | manière                       | la forme de l'acte : « par arrêté », « en public »                                                             |
    | moment, lieu, portée          | jamais comptés, sauf s'ils sont repris par une condition ou une mesure, ou si le lieu est universel            |
 
-   Un mot plein ou un nombre qui n'est ni dans un rôle de son type, ni dans une condition ou une mesure de la règle, ni dans l'acte d'une autre règle la laisse **réservée**. Ce que
+   Un rôle que la seconde lecture ne relit pas ne compte pas. Un mot plein ou un nombre qui n'est ni dans un rôle de son type, ni dans une condition ou une mesure de la règle, ni dans l'acte d'une autre règle la laisse **réservée**. Ce que
    le format ne sait pas typer est donc réservé, pas admis. Une valeur séparée (« pendant deux ans ») ne suffit pas : rien ne la relie à l'acte. Une assimilation sans champ
    déclaré en condition est réservée ; au participe (« étant assimilé »), elle est refusée. « Après agrément » peut limiter l'acte ou déclencher le devoir : la règle est réservée.
 
@@ -145,6 +145,8 @@ ailleurs, l'essai garde son poids. Le gros du gain doit venir de la consigne don
 - **Une obligation et son délai ne sont pas reliés.** « Conserver pendant deux ans » donne une obligation réservée et une valeur de 24 mois, sans lien exécutable entre les deux.
   C'est la prochaine étape : une échéance rattachée à l'acte, calculée et éprouvée avec lui.
 - **Le contrôle s'arrête à la phrase.** « Le maire notifie la décision. Ce délai est de trois jours. » : la seconde phrase ne réserve pas la première.
+- **Ces contrôles sont des garde-fous du prototype, pas un invariant de fidélité.** Quatre relectures de #1673 ont chacune trouvé une façon de déplacer un délai ou une condition.
+  La correction de fond est une représentation où chaque qualifiant est lié à son concept (#1674). Aucune autre série de règles de langue ne sera ajoutée ici.
 - **Le typage est grammatical, pas sémantique.** Il lit des mots, pas une analyse de la phrase. Un adjectif peut restreindre (« le salarié étranger ») : seule la seconde lecture le voit.
   Le prix est une couverture plus faible : l'obligation de L512-5 sur le capital, jugée fidèle, est réservée parce que son objet contient des relatives.
 - Ce contrôle a été écrit d'après les cas relevés sur les articles de
