@@ -89,7 +89,8 @@ L'hypothèse d'abord écrite ici, deux formulations du même fait, était donc f
 1. **Un effet, un acte.** Sujet, modalité, acte, objet, bénéficiaire, lieu et moment sont des champs distincts, chacun cité. Deux actes font deux règles, chacune avec ses
    conditions et ses essais croisés.
 2. **Un effet incomplet n'est pas exécutable.** Sans acte ou sans objet, c'est un fragment : ni admis, ni compté dans la couverture.
-3. **Un essai qui change un champ** (« pour une région ») reçoit « non visé » par déduction, sans condition à ajouter.
+3. **Un changement de champ n'est pas toujours « non visé »** (relevé par OpenAI). « Non visé » seulement si l'exclusion est démontrée ; règle appliquée si le champ inclut le
+   cas (L615-4-1 : un locataire est un occupant) ; « à qualifier » si la relation est inconnue. Un test pour chacun des trois.
 4. **Altérations nouvelles** : objet retiré, deux actes réunis, champ remplacé. Les essais d'origine doivent les rejeter.
 5. Ensuite seulement : ambiguïtés portées par la règle (14 règles), essai ciblé (6), conditions et délais.
 
