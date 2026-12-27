@@ -68,12 +68,23 @@ export type Formule =
   | { op: 'non'; de: Formule }
   | { op: 'et' | 'ou'; liste: Formule[] }
 
+/** Article d'un code, écrit sans point ni espace : « L243-4 », « 197 ». */
+export type Visee =
+  | { genre: 'article'; code: string; article: string; passages: Passage[] }
+  /** « L. 243-4 à L. 243-6 » : les deux bornes, et tout article dont le numéro est entre elles. */
+  | { genre: 'plage'; code: string; premier: string; dernier: string; passages: Passage[] }
+  /** « La section 4 du chapitre 3 du titre IV du livre II », du plus large au plus étroit. */
+  | { genre: 'division'; code: string; chemin: string[]; passages: Passage[] }
+
 /**
  * Où la norme vaut. Chaque élément restreint ; il en faut au moins un. Un champ universel se justifie par un passage.
  */
 export type Champ =
-  /** Dispositions pour l'application desquelles la norme vaut. La question posée dit laquelle est en jeu. */
-  | { genre: 'dispositions'; liste: { ref: string; passages: Passage[] }[] }
+  /**
+   * Dispositions pour l'application desquelles la norme vaut. La question posée dit laquelle est en jeu. `exhaustive` : toutes celles que le texte vise
+   * sont ici. Sinon, une disposition absente de la liste laisse la question ouverte : une liste partielle n'exclut rien.
+   */
+  | { genre: 'dispositions'; exhaustive: boolean; liste: Visee[] }
   | { genre: 'condition'; si: Formule; passages: Passage[] }
   | { genre: 'universel'; motif: string; passages: Passage[] }
 
@@ -88,7 +99,7 @@ export type Delai =
   | { genre: 'avant'; evenement: string; passages: Passage[] }
   /** Dû aussitôt que l'événement a eu lieu : « dès l'établissement du procès-verbal », ou le contenu d'un document qui existe. */
   | { genre: 'aussitot'; evenement: string; passages: Passage[] }
-  /** L'acte dure : `cesse` est l'événement qui y met fin, et ne doit pas survenir avant le terme. */
+  /** L'acte dure. Son accomplissement est son début ; `cesse` est l'événement qui y met fin, et ne doit pas survenir avant le terme. */
   | { genre: 'pendant'; duree: Duree; depuis: string; cesse: string }
 
 /** Un acte et ses objets. Chaque objet a son événement : « un seul manque » n'est pas « tous manquent ». */
@@ -159,9 +170,21 @@ export interface Couverture {
   motif: string
 }
 
+/**
+ * Limite du document, pas de la loi. Hors de là, il ne répond rien : une personne mariée n'est pas « hors du champ » de l'impôt parce que l'hypothèse ne
+ * traite que les personnes seules.
+ */
+export interface Hypothese {
+  si: Formule
+  motif: string
+  passages: Passage[]
+}
+
 export interface Document {
   version: typeof VERSION
-  sources: { legiarti: string; sha256: string }[]
+  /** Versions de LEGI, avec leur période. Hors de la période commune, le document ne répond rien. */
+  sources: { legiarti: string; sha256: string; date_debut: string; date_fin: string | null }[]
+  domaine: Hypothese[]
   concepts: Concept[]
   faits: Fait[]
   noeuds: Noeud[]

@@ -2,7 +2,7 @@
  * Interprète de référence. Il répond séparément à deux questions : la norme s'applique-t-elle, et l'acte observé la respecte-t-il ? Une donnée inconnue
  * reste inconnue jusqu'au résultat, sauf si elle ne peut rien y changer.
  */
-import type { Acte, Delai, Document, Duree, Expression, Formule, Noeud } from './format.ts'
+import type { Acte, Delai, Document, Duree, Expression, Formule, Noeud, Visee } from './format.ts'
 import {
   ajouterMois,
   compare,
@@ -16,28 +16,22 @@ import {
   type Q,
   q,
 } from './nombre.ts'
+import { type Disposition, lireQuestion } from './question.ts'
 
-/** Ce qui a été observé. Un fait absent de cette table est inconnu : jamais faux, jamais nul. */
-export type Observation =
-  | { etat: 'survenu'; date: string | null }
-  | { etat: 'non_survenu' }
-  /** L'acte est projeté. Il n'a pas eu lieu, et son auteur demande ce qu'il lui manque. */
-  | { etat: 'envisage' }
-  | { quantite: string }
-  | { valeur: string }
-  | { juge: boolean }
-export interface Question {
-  /** Jour de l'observation. */
-  au: string
-  /** Disposition pour l'application de laquelle on interroge la norme. `null` : non dite. */
-  disposition: string | null
-  faits: Record<string, Observation>
-}
-
-export type Applicabilite = 'applicable' | 'non_applicable' | 'hors_champ' | 'indetermine'
-export type Conformite = 'conforme' | 'non_conforme' | 'pas_encore_exigible' | 'indetermine' | 'non_pertinent'
+/** `non_represente` : le document ne traite pas ce cas. Ce n'est rien dire de la loi. */
+export type Applicabilite = 'applicable' | 'non_applicable' | 'hors_champ' | 'indetermine' | 'non_represente'
+export type Conformite =
+  | 'conforme'
+  /** Rien n'est manqué à la date d'observation, mais la durée exigée n'est pas écoulée. */
+  | 'conforme_a_ce_jour'
+  | 'non_conforme'
+  | 'pas_encore_exigible'
+  | 'indetermine'
+  | 'non_pertinent'
 export interface Reponse {
   applicabilite: Applicabilite
+  /** Pourquoi le document se tait, ou ne sait pas s'il peut répondre. */
+  limite: 'version' | 'domaine' | 'domaine_inconnu' | null
   conformite: Conformite
   /** Terme calculé, pour une obligation qui en a un. */
   echeance: string | null
@@ -54,25 +48,30 @@ const et = (l: Vrai[]): Vrai => (l.includes(false) ? false : l.includes(null) ? 
 const ou = (l: Vrai[]): Vrai => (l.includes(true) ? true : l.includes(null) ? null : false)
 const non = (x: Vrai): Vrai => (x === null ? null : !x)
 
-export function interroger(d: Document, question: Question): Map<string, Reponse> {
-  const au = lireJour(question.au)
-  if (au === null) throw new RangeError(`date « ${question.au} » illisible`)
-  const faits = new Map(d.faits.map((f) => [f.id, f]))
+const nombres = (article: string) => article.slice(1).split('-').map(Number)
+const avant = (a: number[], b: number[]) => {
+  const i = a.findIndex((x, k) => x !== b[k])
+  return i < 0 ? a.length <= b.length : (b[i] ?? -1) > (a[i] ?? -1)
+}
+/** La disposition en jeu est-elle visée ? `null` : on ne sait pas la situer. */
+function viser(v: Visee, p: Disposition): Vrai {
+  if (v.code !== p.code) return false
+  if (v.genre === 'article') return v.article === p.article
+  if (v.genre === 'division') return p.chemin && v.chemin.every((e, i) => p.chemin?.[i] === e)
+  // Une plage n'ordonne que des numéros de même série (« L », « R »…).
+  if (!/^[LRDA]/.test(v.premier) || v.premier[0] !== p.article[0])
+    return /^[LRDA]/.test(v.premier) ? false : null
+  const [de, x, a] = [nombres(v.premier), nombres(p.article), nombres(v.dernier)]
+  return avant(de, x) && avant(x, a)
+}
+
+export function interroger(d: Document, posee: unknown): Map<string, Reponse> {
+  const question = lireQuestion(posee, d)
+  const [au, droit] = [lireJour(question.au) ?? 0, question.droit]
   const noeuds = new Map(d.noeuds.map((n) => [n.id, n]))
-  for (const [id, o] of Object.entries(question.faits)) {
-    const f = faits.get(id)
-    const cle = { evenement: 'etat', quantite: 'quantite', etat: 'valeur', appreciation: 'juge' } as const
-    if (!f || !(cle[f.genre] in o))
-      throw new RangeError(`« ${id} » : fait inconnu ou observation d'un autre genre`)
-    if (f.genre === 'etat' && 'valeur' in o && !f.valeurs.some((v) => v.id === o.valeur))
-      throw new RangeError(`« ${id} » : état « ${o.valeur} » inconnu`)
-    if ('quantite' in o && !lireQ(o.quantite)) throw new RangeError(`« ${id} » : quantité illisible`)
-    if ('etat' in o && o.etat === 'survenu' && o.date !== null) {
-      const j = lireJour(o.date)
-      if (j === null || j > au)
-        throw new RangeError(`« ${id} » : date illisible ou postérieure à l'observation`)
-    }
-  }
+  const horsVersion = d.sources.some(
+    (x) => droit < x.date_debut || (x.date_fin !== null && droit >= x.date_fin),
+  )
 
   /** `jour` nul : l'événement a eu lieu, à une date inconnue. */
   const evenement = (id: string): { eu: Vrai; jour: number | null; envisage: boolean } => {
@@ -164,12 +163,25 @@ export function interroger(d: Document, question: Question): Map<string, Reponse
     return (f.op === 'et' ? et : ou)(f.liste.map(verite))
   }
 
+  /** Une hypothèse fausse : le document se tait. Une hypothèse inconnue : il ne sait pas s'il peut répondre. */
+  const domaine = et(d.domaine.map((h) => verite(h.si)))
+  const limite = horsVersion
+    ? 'version'
+    : domaine === false
+      ? 'domaine'
+      : domaine === null
+        ? 'domaine_inconnu'
+        : null
   const appliquer = (n: Noeud): Applicabilite => {
+    if (limite) return limite === 'domaine_inconnu' ? 'indetermine' : 'non_represente'
     const champ = et(
       n.champ.map((c) => {
         if (c.genre === 'universel') return true
         if (c.genre === 'condition') return verite(c.si)
-        return question.disposition === null ? null : c.liste.some((x) => x.ref === question.disposition)
+        const p = question.disposition
+        if (!p) return null
+        const r = ou(c.liste.map((x) => viser(x, p)))
+        return r === false && !c.exhaustive ? null : r
       }),
     )
     const conditions = [
@@ -197,12 +209,18 @@ export function interroger(d: Document, question: Question): Map<string, Reponse
     const x = evenement(accompli)
     if (!delai) return x.eu ? 'conforme' : 'indetermine'
     if (delai.genre === 'pendant') {
-      const [fin, c] = [terme(delai.depuis, delai.duree), evenement(delai.cesse)]
+      const [debut, fin, c] = [
+        evenement(delai.depuis),
+        terme(delai.depuis, delai.duree),
+        evenement(delai.cesse),
+      ]
       if (x.eu === false) return 'non_conforme'
       if (!x.eu || fin === null || c.eu === null) return 'indetermine'
-      if (!c.eu) return 'conforme'
-      if (c.jour !== null) return c.jour >= fin ? 'conforme' : 'non_conforme'
-      return au < fin ? 'non_conforme' : 'indetermine'
+      if (c.eu && (c.jour === null ? au < fin : c.jour < fin)) return 'non_conforme'
+      if (c.eu && c.jour === null) return 'indetermine'
+      // Commencé après le point de départ, ou à une date inconnue : rien ne dit que toute la durée est couverte.
+      if (x.jour === null || debut.jour === null || x.jour > debut.jour) return 'indetermine'
+      return au < fin ? 'conforme_a_ce_jour' : 'conforme'
     }
     if (delai.genre === 'aussitot') {
       const e = evenement(delai.evenement)
@@ -223,16 +241,15 @@ export function interroger(d: Document, question: Question): Map<string, Reponse
     const [fin, debut] = [terme(delai.depuis, delai.duree), evenement(delai.depuis)]
     if (x.eu === null || fin === null || debut.jour === null) return 'indetermine'
     if (!x.eu) return au > fin ? 'non_conforme' : 'pas_encore_exigible'
-    if (x.jour === null) return au <= fin ? 'conforme' : 'indetermine'
-    // Accompli avant même le point de départ : le texte ne dit pas si cela compte.
-    if (x.jour < debut.jour) return 'indetermine'
+    // Accompli avant même le point de départ : le texte ne dit pas si cela compte. Une date inconnue peut être celle-là.
+    if (x.jour === null || x.jour < debut.jour) return 'indetermine'
     return x.jour <= fin ? 'conforme' : 'non_conforme'
   }
   const reunir = (mode: Acte['mode'], l: Conformite[]): Conformite => {
     const ordre: Conformite[] =
       mode === 'tous'
-        ? ['non_conforme', 'indetermine', 'pas_encore_exigible', 'conforme']
-        : ['conforme', 'indetermine', 'pas_encore_exigible', 'non_conforme']
+        ? ['non_conforme', 'indetermine', 'pas_encore_exigible', 'conforme_a_ce_jour', 'conforme']
+        : ['conforme', 'conforme_a_ce_jour', 'indetermine', 'pas_encore_exigible', 'non_conforme']
     return ordre.find((c) => l.includes(c)) ?? 'indetermine'
   }
 
@@ -253,6 +270,7 @@ export function interroger(d: Document, question: Question): Map<string, Reponse
     const applicabilite = appliquer(n)
     const r: Reponse = {
       applicabilite,
+      limite,
       conformite: 'non_pertinent',
       echeance: null,
       valeur: null,
@@ -272,7 +290,8 @@ export function interroger(d: Document, question: Question): Map<string, Reponse
       }
       if (n.genre === 'interdiction' || n.genre === 'permission' || n.genre === 'prealable') {
         const l = n.acte.objets.map((o) => evenement(o.accompli))
-        const eu = (n.acte.mode === 'tous' && n.genre !== 'interdiction' ? et : ou)(l.map((x) => x.eu))
+        // Une permission porte sur l'acte entier. Une interdiction ou un préalable est manqué dès le premier objet.
+        const eu = (n.acte.mode === 'tous' && n.genre === 'permission' ? et : ou)(l.map((x) => x.eu))
         if (n.genre === 'interdiction')
           r.conformite = eu === null ? 'indetermine' : eu ? 'non_conforme' : 'conforme'
         if (n.genre === 'permission')

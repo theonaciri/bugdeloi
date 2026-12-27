@@ -1,5 +1,6 @@
 export * from './alterations.ts'
 export type * from './format.ts'
 export * from './interprete.ts'
-export { type Lu, lire, type Source, usages } from './lire.ts'
+export { type Lu, lire, type Source, segmenter, usages } from './lire.ts'
 export { ecrireQ } from './nombre.ts'
+export { type Disposition, lireQuestion, type Observation, type Question } from './question.ts'

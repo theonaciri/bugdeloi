@@ -4,24 +4,36 @@
  *
  * L'état contraire à celui du texte (« ancien titulaire », « titulaire présent ») cite les mots qui l'excluent : le texte ne le nomme pas.
  */
-import { decouper } from '../../core/src/fiche.ts'
-import type { Constante, Couverture, Document, Expression, Formule, Noeud, Passage, Unite } from './format.ts'
-import type { Source } from './lire.ts'
+
+import type {
+  Champ,
+  Constante,
+  Couverture,
+  Document,
+  Expression,
+  Formule,
+  Noeud,
+  Passage,
+  Unite,
+} from './format.ts'
+import { type Segment, type Source, segmenter } from './lire.ts'
 import textes from './textes.json'
 
-const sources = new Map<string, Source>(
-  textes.map((t) => [
-    t.num,
-    {
-      legiarti: t.legiarti,
-      sha256: t.sha256,
-      segments: decouper(t.html).map(({ id, texte }) => ({ id, texte })),
-    },
-  ]),
+const sources = new Map<string, Source & { segments: Segment[] }>(
+  textes.map(({ num, ...t }) => {
+    const segments = segmenter(t)
+    if (!segments) throw new Error(`${num} : texte différent de son empreinte`)
+    return [num, { ...t, segments }]
+  }),
 )
-const source = (num: string): Source => {
+const source = (num: string) => {
   const s = sources.get(num)
   if (!s) throw new Error(`${num} : texte absent`)
+  return s
+}
+/** Source telle que le lecteur la reçoit : le HTML et les dates de LEGI, sans rien de déjà découpé. */
+const fournir = (num: string): Source => {
+  const { segments: _, ...s } = source(num)
   return s
 }
 /** Passage cité par ses mots. Répété dans son segment, il lui faut un rang. */
@@ -44,8 +56,13 @@ const couvrir = (nums: string[], dits: Record<string, [Couverture['statut'], str
       return { legiarti: source(num).legiarti, segment: g.id, statut, motif }
     }),
   )
-const entete = (...nums: string[]) =>
-  nums.map((n) => ({ legiarti: source(n).legiarti, sha256: source(n).sha256 }))
+const entete = (...nums: string[]): Pick<Document, 'version' | 'sources'> => ({
+  version: 1,
+  sources: nums.map((n) => {
+    const { legiarti, sha256, date_debut, date_fin } = source(n)
+    return { legiarti, sha256, date_debut, date_fin }
+  }),
+})
 export interface Exemple {
   nom: string
   document: Document
@@ -55,10 +72,10 @@ export interface Exemple {
 const a = citer('R131-44')
 const chequier: Exemple = {
   nom: 'R131-44',
-  sources: [source('R131-44')],
+  sources: [fournir('R131-44')],
   document: {
-    version: 1,
-    sources: entete('R131-44'),
+    ...entete('R131-44'),
+    domaine: [],
     concepts: [
       { id: 'banquier', nom: 'banquier', passages: a('A1', 'Tout banquier') },
       { id: 'formules', nom: 'formules de chèques', passages: a('A1', 'formules de chèques') },
@@ -152,10 +169,10 @@ const chequier: Exemple = {
 const b = citer('D634-2-4')
 const rachat: Exemple = {
   nom: 'D634-2-4',
-  sources: [source('D634-2-4')],
+  sources: [fournir('D634-2-4')],
   document: {
-    version: 1,
-    sources: entete('D634-2-4'),
+    ...entete('D634-2-4'),
+    domaine: [],
     concepts: [
       { id: 'versement', nom: 'versement complémentaire', passages: b('A1', 'versement complémentaire') },
       { id: 'assure', nom: 'assuré', passages: b('A3', "l'assuré") },
@@ -255,18 +272,33 @@ const rachat: Exemple = {
 }
 
 const c = citer('R246-1')
-const refs = (l: [string, string][]) => ({
-  genre: 'dispositions' as const,
-  liste: l.map(([ref, t]) => ({ ref, passages: c(t.startsWith('R.') ? 'A1' : 'A2', t) })),
-})
-const champRetraite = refs([
-  ['CSS R243-59', 'R. 243-59'],
-  ['CSS R244-3', 'R. 244-3'],
-  ['CSS L243-4', 'L. 243-4'],
-  ['CSS L243-6', 'L. 243-6'],
-  ['CSS livre II, titre IV, chapitre 3, section 4', 'la section 4 du chapitre 3 du titre IV du livre II'],
-  ['CSS livre II, titre IV, chapitre 4', 'chapitre 4 du titre IV du livre II'],
-])
+const champRetraite: Champ = {
+  genre: 'dispositions',
+  exhaustive: true,
+  liste: [
+    { genre: 'article', code: 'CSS', article: 'R243-59', passages: c('A1', 'R. 243-59') },
+    { genre: 'article', code: 'CSS', article: 'R244-3', passages: c('A1', 'R. 244-3') },
+    {
+      genre: 'plage',
+      code: 'CSS',
+      premier: 'L243-4',
+      dernier: 'L243-6',
+      passages: c('A2', 'L. 243-4 à L. 243-6'),
+    },
+    {
+      genre: 'division',
+      code: 'CSS',
+      chemin: ['livre II', 'titre IV', 'chapitre 3', 'section 4'],
+      passages: c('A2', 'la section 4 du chapitre 3 du titre IV du livre II'),
+    },
+    {
+      genre: 'division',
+      code: 'CSS',
+      chemin: ['livre II', 'titre IV', 'chapitre 4'],
+      passages: c('A2', 'chapitre 4 du titre IV du livre II'),
+    },
+  ],
+}
 const assimiler = (id: string, effet: string, de: string, a: string): Noeud => ({
   id,
   genre: 'assimilation',
@@ -278,10 +310,10 @@ const assimiler = (id: string, effet: string, de: string, a: string): Noeud => (
 })
 const retraite: Exemple = {
   nom: 'R246-1',
-  sources: [source('R246-1')],
+  sources: [fournir('R246-1')],
   document: {
-    version: 1,
-    sources: entete('R246-1'),
+    ...entete('R246-1'),
+    domaine: [],
     concepts: [
       {
         id: 'debiteur',
@@ -319,7 +351,7 @@ const retraite: Exemple = {
         'non_formalisable',
         "étendre l'application d'un article à une matière n'est pas dans le format",
       ],
-      'R246-1/A2': ['partiel', '« L. 243-4 à L. 243-6 » : les articles intermédiaires ne sont pas énumérés'],
+      'R246-1/A2': ['couvert', 'trois assimilations, dans le champ énuméré'],
     }),
   },
 }
@@ -327,10 +359,10 @@ const retraite: Exemple = {
 const e = citer('L512-5')
 const statuts: Exemple = {
   nom: 'L512-5',
-  sources: [source('L512-5')],
+  sources: [fournir('L512-5')],
   document: {
-    version: 1,
-    sources: entete('L512-5'),
+    ...entete('L512-5'),
+    domaine: [],
     concepts: [
       {
         id: 'statuts',
@@ -457,10 +489,10 @@ const sieger = (
 })
 const suppleants: Exemple = {
   nom: 'R182-2',
-  sources: [source('R182-2')],
+  sources: [fournir('R182-2')],
   document: {
-    version: 1,
-    sources: entete('R182-2'),
+    ...entete('R182-2'),
+    domaine: [],
     concepts: [
       { id: 'suppleant', nom: 'suppléant', passages: f('A2', 'Les suppléants') },
       { id: 'conseil', nom: 'conseil', passages: f('A2', 'conseil') },
@@ -576,14 +608,107 @@ const difference: Expression = {
   a: k('897', 'euro', p197('A13', '897 €')),
   b: { op: 'fois', a: k('0.4525', 'taux', p197('A13', '45,25 %', 1)), b: r('impot_plafonne') },
 }
-/** Célibataire, divorcé ou veuf non parent isolé, en métropole, sans résidence alternée ni demi-part supplémentaire. */
+type Etats = [id: string, concept: string, passages: Passage[], valeurs: [string, Passage[]][]]
+/** Situations que l'exemple ne traite pas. Chacune est une question posée, pas un commentaire. */
+const SITUATIONS: Etats[] = [
+  [
+    'situation_de_famille',
+    'contribuable',
+    p194('A2', 'SITUATION DE FAMILLE'),
+    [
+      ['celibataire', p194('A8', 'Célibataire')],
+      ['divorce', p194('A8', 'divorcé')],
+      ['veuf', p194('A4', 'veuf')],
+      ['marie', p194('A6', 'Marié')],
+    ],
+  ],
+  [
+    'residence_fiscale',
+    'contribuable',
+    p197('A1', "visés à l'article 4 B"),
+    [
+      ['article_4_b', p197('A1', "visés à l'article 4 B")],
+      ['autre', p197('A1', "visés à l'article 4 B")],
+    ],
+  ],
+  [
+    'domicile',
+    'contribuable',
+    p197('A12', 'domiciliés dans les départements', 1),
+    [
+      ['antilles_reunion', p197('A12', 'de la Guadeloupe, de la Martinique et de la Réunion')],
+      ['guyane_mayotte', p197('A12', 'de la Guyane et de Mayotte')],
+      ['ailleurs', p197('A12', 'domiciliés dans les départements', 1)],
+    ],
+  ],
+  [
+    'mode_de_vie',
+    'contribuable',
+    p194('A38.1', 'vivent seuls'),
+    [
+      ['seul', p194('A38.1', 'vivent seuls')],
+      ['non_seul', p194('A38.1', 'vivent seuls')],
+    ],
+  ],
+  [
+    'garde_partagee',
+    'enfant',
+    p194('A33', 'à la charge égale de chacun des parents'),
+    [
+      ['aucun_enfant', p194('A33', 'à la charge égale de chacun des parents')],
+      ['au_moins_un', p194('A33', 'à la charge égale de chacun des parents')],
+    ],
+  ],
+  [
+    'demi_part_article_195',
+    'contribuable',
+    p197('A10.1', "bénéficient d'une demi-part"),
+    [
+      ['aucune', p197('A10.1', "bénéficient d'une demi-part")],
+      ['au_moins_une', p197('A10.1', "bénéficient d'une demi-part")],
+    ],
+  ],
+]
+const hypothese = (motif: string, passages: Passage[], si: Formule) => ({ si, motif, passages })
+const sansEnfant: Formule = enfants('0', p194('A4', 'sans'))
+/** Personne célibataire ou divorcée, hors des cas de `SITUATIONS`. */
 const impot: Exemple = {
   nom: 'CGI 193, 194, 197, 1657',
-  sources: ['193', '194', '197', '1657'].map(source),
+  sources: ['193', '194', '197', '1657'].map(fournir),
   document: {
-    version: 1,
-    sources: entete('193', '194', '197', '1657'),
+    ...entete('193', '194', '197', '1657'),
+    domaine: [
+      hypothese('célibataire ou divorcé', p194('A8', 'Célibataire ou divorcé'), {
+        op: 'ou',
+        liste: [est('situation_de_famille', 'celibataire'), est('situation_de_famille', 'divorce')],
+      }),
+      hypothese(
+        'domicile fiscal en France',
+        p197('A1', "visés à l'article 4 B"),
+        est('residence_fiscale', 'article_4_b'),
+      ),
+      hypothese(
+        'ni Antilles, ni Réunion, ni Guyane, ni Mayotte',
+        p197('A12', 'domiciliés dans les départements', 1),
+        est('domicile', 'ailleurs'),
+      ),
+      hypothese('pas de majoration du parent qui vit seul', p194('A38.1', 'vivent seuls'), {
+        op: 'ou',
+        liste: [sansEnfant, est('mode_de_vie', 'non_seul')],
+      }),
+      hypothese(
+        'aucun enfant à charge partagée',
+        p194('A33', 'à la charge égale de chacun des parents'),
+        est('garde_partagee', 'aucun_enfant'),
+      ),
+      hypothese(
+        "aucune demi-part de l'article 195",
+        p197('A10.1', "bénéficient d'une demi-part"),
+        est('demi_part_article_195', 'aucune'),
+      ),
+    ],
     concepts: [
+      { id: 'contribuable', nom: 'contribuable', passages: p193('A1', 'contribuable') },
       { id: 'nombre_de_parts', nom: 'nombre de parts', passages: p194('A1', 'nombre de parts') },
       {
         id: 'impot',
@@ -595,6 +720,13 @@ const impot: Exemple = {
       { id: 'recouvrement', nom: 'mise en recouvrement', passages: p1657('A7.2', 'mises en recouvrement') },
     ],
     faits: [
+      ...SITUATIONS.map(([id, concept, passages, valeurs]) => ({
+        id,
+        genre: 'etat' as const,
+        concept,
+        passages,
+        valeurs: valeurs.map(([v, x]) => ({ id: v, passages: x })),
+      })),
       {
         id: 'revenu_imposable',
         genre: 'quantite',

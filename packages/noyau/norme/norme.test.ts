@@ -12,9 +12,9 @@ const demander = (
   e: Exemple,
   noeud: string,
   faits: Question['faits'],
-  { au = '2026-12-31', disposition = null }: { au?: string; disposition?: string | null } = {},
+  { au = '2026-12-31', disposition = null }: { au?: string; disposition?: Question['disposition'] } = {},
 ) => {
-  const r = interroger(e.document, { au, disposition, faits }).get(noeud)
+  const r = interroger(e.document, { droit: '2026-12-31', au, disposition, faits }).get(noeud)
   if (!r) throw new Error(noeud)
   return r
 }
@@ -78,6 +78,15 @@ describe('préalable à un acte : tableau d’ARCHITECTURE-IR', () => {
     ).toEqual(['hors_champ', 'non_pertinent'])
     expect(conformite(chequier, 'interroger_avant', faits)).toEqual(['indetermine', 'indetermine'])
   })
+  test('une partie de l’acte faite sans préalable est déjà un manquement', () => {
+    const d = changer(statuts, (x) => {
+      const n = x.noeuds[1]
+      if (n && 'acte' in n) n.acte.objets.push({ concept: 'siege', accompli: 'siege_determine' })
+    })
+    const faits = { agrement_donne: jamais, statuts_modifies: le('2026-01-02'), siege_determine: jamais }
+    const r = interroger(d, { droit: '2026-12-31', au: '2026-12-31', disposition: null, faits })
+    expect(r.get('agrement_prealable')?.conformite).toBe('non_conforme')
+  })
   test('L512-5 : l’agrément seul ne crée aucun devoir', () => {
     const r = demander(statuts, 'agrement_prealable', {
       agrement_donne: le('2026-01-01'),
@@ -114,7 +123,8 @@ describe('D634-2-4 : le délai change la réponse', () => {
   })
   test('versement inconnu, sans date, ou antérieur au départ', () => {
     expect(verser(le('2026-01-01'), null)[1]).toBe('indetermine')
-    expect(verser(le('2026-01-01'), le(null), '2026-03-01')[1]).toBe('conforme')
+    // Le versement a peut-être eu lieu avant la notification : même avant le terme, sa date compte.
+    expect(verser(le('2026-01-01'), le(null), '2026-03-01')[1]).toBe('indetermine')
     expect(verser(le('2026-01-01'), le(null))[1]).toBe('indetermine')
     expect(verser(le('2026-01-01'), le('2025-12-30'))[1]).toBe('indetermine')
   })
@@ -140,9 +150,19 @@ describe('R131-44 : conserver deux ans', () => {
   test('la destruction avant le terme est un manquement, pas après', () => {
     expect(garder('2024-06-01', le('2026-05-31'))).toBe('non_conforme')
     expect(garder('2024-06-01', le('2026-06-01'))).toBe('conforme')
-    expect(garder('2026-06-01', jamais)).toBe('conforme')
+    expect(garder('2026-06-01', jamais)).toBe('conforme_a_ce_jour')
+    expect(garder('2024-06-01', jamais)).toBe('conforme')
     expect(garder('2026-06-01', le(null))).toBe('non_conforme')
     expect(garder('2024-06-01', le(null))).toBe('indetermine')
+  })
+  test('une conservation commencée en retard, ou à une date inconnue, ne prouve pas deux ans', () => {
+    const c = (conservation: Observation) =>
+      demander(chequier, 'conserver', { reponse_recue: le('2024-06-01'), conservation, destruction: jamais })
+        .conformite
+    expect(c(le('2024-06-01'))).toBe('conforme')
+    expect(c(le('2026-06-01'))).toBe('indetermine')
+    expect(c(le(null))).toBe('indetermine')
+    expect(c(jamais)).toBe('non_conforme')
   })
 })
 
@@ -161,12 +181,60 @@ describe('L512-5 : un élément manque, ou tous', () => {
 })
 
 describe('R246-1 : une assimilation ne vaut que dans son champ', () => {
-  const dans = (disposition: string | null) => demander(retraite, 'debiteur_employeur', {}, { disposition })
-  test('disposition énumérée, étrangère, non dite', () => {
-    expect(dans('CSS R243-59').applicabilite).toBe('applicable')
-    expect(dans('CSS L311-3').applicabilite).toBe('hors_champ')
-    expect(dans(null).applicabilite).toBe('indetermine')
-    expect(dans('CSS R243-59').decision).toBe('debiteur assimilé à employeur')
+  const dans = (article: string | null, chemin: string[] | null = [], code = 'CSS') =>
+    demander(
+      retraite,
+      'debiteur_employeur',
+      {},
+      { disposition: article === null ? null : { code, article, chemin } },
+    ).applicabilite
+  test('article cité, étranger, ou non dit', () => {
+    expect(dans('R243-59')).toBe('applicable')
+    expect(dans('L311-3')).toBe('hors_champ')
+    expect(dans('R243-59', [], 'CT')).toBe('hors_champ')
+    expect(dans(null)).toBe('indetermine')
+    expect(demander(retraite, 'debiteur_employeur', {}).decision).toBe('debiteur assimilé à employeur')
+  })
+  test('« L. 243-4 à L. 243-6 » comprend L243-5 et les articles insérés, pas au-delà', () => {
+    for (const x of ['L243-4', 'L243-4-1', 'L243-5', 'L243-6'])
+      expect([x, dans(x)]).toEqual([x, 'applicable'])
+    for (const x of ['L243-3', 'L243-6-1', 'L243-7', 'R243-5', 'L244-5'])
+      expect([x, dans(x)]).toEqual([x, 'hors_champ'])
+  })
+  test('une division couvre ce qu’elle contient ; sans son emplacement, un article reste indéterminé', () => {
+    const ici = ['livre II', 'titre IV', 'chapitre 3', 'section 4']
+    expect(dans('R243-60', ici)).toBe('applicable')
+    expect(dans('R243-60', [...ici, 'sous-section 2'])).toBe('applicable')
+    expect(dans('R243-60', ici.slice(0, 3))).toBe('hors_champ')
+    expect(dans('R243-60', null)).toBe('indetermine')
+  })
+  test('une liste non exhaustive n’exclut rien', () => {
+    const d = changer(retraite, (x) => {
+      for (const n of x.noeuds) for (const c of n.champ) if (c.genre === 'dispositions') c.exhaustive = false
+    })
+    const r = interroger(d, {
+      droit: '2026-12-31',
+      au: '2026-12-31',
+      disposition: { code: 'CSS', article: 'L311-3', chemin: [] },
+      faits: {},
+    })
+    expect(r.get('debiteur_employeur')?.applicabilite).toBe('indetermine')
+  })
+  test('un autre libellé du même article est refusé, pas déclaré hors du champ', () => {
+    expect(() => dans('R. 243-59')).toThrow('numéro sans point')
+  })
+  test('une disposition qui ne se lit pas dans ses mots est refusée', () => {
+    const autre = (f: (v: Record<string, unknown>) => void, k: number) =>
+      defauts(
+        changer(retraite, (x) => {
+          const c = x.noeuds[0]?.champ[0]
+          if (c?.genre === 'dispositions') f(c.liste[k] as unknown as Record<string, unknown>)
+        }),
+        retraite,
+      )
+    expect(autre((v) => Object.assign(v, { article: 'R243-5' }), 0)).toContain('ne se lit pas')
+    expect(autre((v) => Object.assign(v, { dernier: 'L243-7' }), 2)).toContain('ne se lit pas')
+    expect(autre((v) => Object.assign(v, { chemin: ['livre III'] }), 3)).toContain('ne se lit pas')
   })
   test('une assimilation universelle est refusée', () => {
     const d = changer(retraite, (x) => {
@@ -197,21 +265,29 @@ describe('R182-2 : siéger et remplacer sont deux actes', () => {
 })
 
 describe('impôt sur le revenu d’une personne seule', () => {
-  const calcul = (revenu: string, enfants: string) => {
-    const r = interroger(impot.document, {
-      au: '2026-12-31',
-      disposition: null,
-      faits: {
-        revenu_imposable: { quantite: revenu },
-        enfants_a_charge: { quantite: enfants },
-        mise_en_recouvrement: jamais,
-      },
+  const seul: Question['faits'] = {
+    situation_de_famille: { valeur: 'celibataire' },
+    residence_fiscale: { valeur: 'article_4_b' },
+    domicile: { valeur: 'ailleurs' },
+    mode_de_vie: { valeur: 'non_seul' },
+    garde_partagee: { valeur: 'aucun_enfant' },
+    demi_part_article_195: { valeur: 'aucune' },
+  }
+  const poser = (faits: Question['faits'], droit = '2026-12-31') =>
+    interroger(impot.document, { droit, au: '2026-12-31', disposition: null, faits })
+  const calcul = (revenu: string, enfants: string, autres: Question['faits'] = {}) => {
+    const r = poser({
+      ...seul,
+      revenu_imposable: { quantite: revenu },
+      enfants_a_charge: { quantite: enfants },
+      mise_en_recouvrement: jamais,
+      ...autres,
     })
     const v = (id: string) => {
       const x = r.get(id)?.valeur
       return x ? ecrireQ(x) : null
     }
-    return { v, recouvrer: r.get('ne_pas_recouvrer')?.applicabilite }
+    return { v, recouvrer: r.get('ne_pas_recouvrer')?.applicabilite, limite: r.get('parts')?.limite }
   }
   test('barème par tranches, valeurs calculées à la main', () => {
     expect(calcul('11600', '0').v('impot_brut')).toBe('0')
@@ -233,11 +309,46 @@ describe('impôt sur le revenu d’une personne seule', () => {
   })
   test('un nombre d’enfants non prévu ou une donnée inconnue ne donne aucune valeur', () => {
     expect(calcul('30000', '4').v('impot_net')).toBeNull()
-    const r = interroger(impot.document, { au: '2026-12-31', disposition: null, faits: {} })
+    const r = poser(seul)
     expect([r.get('impot_net')?.valeur, r.get('ne_pas_recouvrer')?.applicabilite]).toEqual([
       null,
       'indetermine',
     ])
+  })
+  test('hors du périmètre du modèle, aucune valeur, et la loi n’est pas dite inapplicable', () => {
+    for (const x of [
+      { situation_de_famille: { valeur: 'marie' } },
+      { situation_de_famille: { valeur: 'veuf' } },
+      { domicile: { valeur: 'antilles_reunion' } },
+      { garde_partagee: { valeur: 'au_moins_un' } },
+      { demi_part_article_195: { valeur: 'au_moins_une' } },
+      { residence_fiscale: { valeur: 'autre' } },
+    ] as Question['faits'][]) {
+      const r = calcul('30000', '1', x)
+      expect([r.v('impot_net'), r.recouvrer, r.limite]).toEqual([null, 'non_represente', 'domaine'])
+    }
+    // Vivre seul ne change les parts que s'il y a un enfant.
+    expect(calcul('30000', '1', { mode_de_vie: { valeur: 'seul' } }).limite).toBe('domaine')
+    expect(calcul('30000', '0', { mode_de_vie: { valeur: 'seul' } }).v('impot_net')).toBe('2104')
+  })
+  test('une situation de famille inconnue ne donne pas une part', () => {
+    const { situation_de_famille: _, ...reste } = seul
+    const r = poser({
+      ...reste,
+      revenu_imposable: { quantite: '30000' },
+      enfants_a_charge: { quantite: '0' },
+    }).get('parts')
+    expect([r?.applicabilite, r?.limite, r?.valeur]).toEqual(['indetermine', 'domaine_inconnu', null])
+  })
+  test('hors de la période commune des quatre versions, aucune réponse', () => {
+    const faits = { ...seul, enfants_a_charge: { quantite: '0' } }
+    // CGI 193 ne vaut dans cette version que depuis le 1er juillet 2026.
+    for (const [droit, limite] of [
+      ['1900-01-01', 'version'],
+      ['2026-06-30', 'version'],
+      ['2026-07-01', null],
+    ] as const)
+      expect(poser(faits, droit).get('parts')?.limite).toBe(limite)
   })
 })
 
@@ -406,14 +517,59 @@ describe('le lecteur refuse', () => {
   })
 })
 
-describe('l’interprète refuse une observation qui n’a pas de sens', () => {
-  const poser = (faits: Question['faits']) => () => demander(rachat, 'verser', faits)
+describe('une question est lue aussi strictement qu’un document', () => {
+  const question = (x: Record<string, unknown>) => () =>
+    interroger(rachat.document, { droit: '2026-12-31', au: '2026-12-31', disposition: null, faits: {}, ...x })
+  const fait = (id: string, v: unknown) => question({ faits: { [id]: v } })
   test('fait inconnu, autre genre, date future ou impossible', () => {
-    expect(poser({ inconnu: jamais })).toThrow('fait inconnu')
-    expect(poser({ notification: { quantite: '1' } })).toThrow('autre genre')
-    expect(poser({ notification: le('2027-01-01') })).toThrow('postérieure')
-    expect(poser({ notification: le('2026-02-30') })).toThrow('illisible')
-    expect(poser({ cotisations_du_rachat: { valeur: 'autre' } })).toThrow('inconnu')
+    expect(fait('inconnu', jamais)).toThrow('fait inconnu')
+    expect(fait('notification', { quantite: '1' })).toThrow('inconnu ou absent')
+    expect(fait('notification', le('2027-01-01'))).toThrow('postérieure')
+    expect(fait('notification', le('2026-02-30'))).toThrow('illisible')
+    expect(fait('cotisations_du_rachat', { valeur: 'autre' })).toThrow('inconnu')
+  })
+  test('une variante imprévue n’est jamais une absence', () => {
+    expect(fait('notification', { etat: 'inconnu' })).toThrow('état d')
+    expect(fait('notification', { etat: 'survenu' })).toThrow('« date »')
+    expect(fait('notification', { etat: 'non_survenu', date: '2026-01-01' })).toThrow('« date »')
+    expect(fait('notification', null)).toThrow('objet attendu')
+  })
+  test('champs exacts', () => {
+    expect(question({ droit: undefined })).toThrow('droit')
+    expect(question({ autre: 1 })).toThrow('« autre »')
+    expect(question({ disposition: 'CSS L243-4' })).toThrow('objet attendu')
+    expect(question({ faits: [] })).toThrow('objet attendu')
+  })
+})
+
+describe('la source est recontrôlée depuis son HTML', () => {
+  const avec = (f: (s: Exemple['sources'][number]) => void) => {
+    const sources = structuredClone(rachat.sources)
+    if (sources[0]) f(sources[0])
+    const l = lire(rachat.document, sources)
+    return l.ok ? '' : l.defauts[0]
+  }
+  test('texte modifié sous la même empreinte, ou période différente', () => {
+    expect(avec(() => {})).toBe('')
+    expect(
+      avec((s) => {
+        s.html += '<p>Manipulation.</p>'
+      }),
+    ).toContain("n'a pas l'empreinte annoncée")
+    expect(
+      avec((s) => {
+        s.date_fin = '2020-01-01'
+      }),
+    ).toContain('période différente')
+  })
+  test('des versions qui ne valent jamais ensemble', () => {
+    const d = changer(impot, (x) => {
+      if (x.sources[0]) x.sources[0].date_fin = '2018-01-01'
+    })
+    const sources = structuredClone(impot.sources)
+    if (sources[0]) sources[0].date_fin = '2018-01-01'
+    const l = lire(d, sources)
+    expect(l.ok ? '' : l.defauts.join()).toContain('jamais en vigueur ensemble')
   })
 })
 
@@ -433,11 +589,20 @@ describe('altérations : aucun champ décoratif', () => {
       expect([e.nom, bilan(e)]).toEqual([e.nom, []])
   })
   test('calcul : deux altérations équivalentes, et on montre pourquoi', () => {
-    const au = { au: '2030-06-15', disposition: null }
+    const au = { droit: '2026-07-01', au: '2030-06-15', disposition: null }
     // Impôt de 1 000 € : la décote vaut exactement 444,50 €.
     const demi = {
       ...au,
-      faits: { revenu_imposable: { quantite: '20691' }, enfants_a_charge: { quantite: '0' } },
+      faits: {
+        situation_de_famille: { valeur: 'celibataire' },
+        residence_fiscale: { valeur: 'article_4_b' },
+        domicile: { valeur: 'ailleurs' },
+        mode_de_vie: { valeur: 'seul' },
+        garde_partagee: { valeur: 'aucun_enfant' },
+        demi_part_article_195: { valeur: 'aucune' },
+        revenu_imposable: { quantite: '20691' },
+        enfants_a_charge: { quantite: '0' },
+      },
     }
     expect(bilan(impot, [demi]).map((x) => `${x.noeud} ${x.quoi}`)).toEqual([
       'impot_net expression.cas.0.si : borne',

@@ -16,21 +16,28 @@
 - **Rien d'implicite.** Tout champ est présent ; une absence s'écrit `null`. Un champ inconnu fait refuser le document. « Le texte ne dit pas qui » s'écrit, et ne se devine pas.
 - **Aucun booléen libre.** Un fait est un événement, une quantité, un état énuméré ou une appréciation, dont l'auteur est nommé. Un fait qui reprend tous les mots d'un effet est
   refusé : ce qu'une règle décide se cite par son nœud.
-- **Chaque mot cité est à sa place**, mot entier, dans un texte dont l'empreinte est contrôlée. Chaque constante et chaque durée est relue dans ses propres mots.
+- **Chaque mot cité est à sa place**, mot entier, dans un texte dont l'empreinte est refaite depuis le HTML de LEGI. Les dates viennent de LEGI et ne se recalculent pas. Chaque constante et chaque durée est relue dans ses propres mots.
 - **Rien de décoratif en apparence** : un fait qu'aucun nœud ne consulte, ou un concept jamais employé, fait refuser le document.
 - **Les unités ont un sens** : des euros divisés par des parts donnent des euros par part. Les seuils d'un barème croissent. Aucune règle ne dépend d'elle-même.
-- **Une assimilation n'est jamais universelle.**
-- **Chaque segment dit sa couverture** : couvert, partiel, non formalisable, ambigu, sans norme ou non traité.
+- **Une assimilation n'est jamais universelle.** Une disposition visée est un article, une plage ou une division, relu dans ses mots. Une liste qui n'est pas dite exhaustive
+  n'exclut rien.
+- **Le périmètre du modèle est une donnée**, pas un commentaire. `domaine` dit les cas traités ; chacun est une question posée.
+- **Chaque segment dit sa couverture** : couvert, partiel, non formalisable, ambigu, sans norme ou non traité. C'est une **déclaration de l'auteur** : elle ne compte pas comme
+  mesure tant qu'un inventaire indépendant ne la confirme pas.
 
 ## Ce que l'interprète répond
 
 Une donnée absente est inconnue. Elle le reste jusqu'au résultat, sauf si elle ne peut rien y changer : un élément qui manque suffit à constater un manquement, même si le reste est inconnu.
 
-| Question      | Réponses                                                                |
-| ------------- | ----------------------------------------------------------------------- |
-| Applicabilité | applicable, non applicable, hors champ, indéterminé                     |
-| Conformité    | conforme, non conforme, pas encore exigible, indéterminé, non pertinent |
+| Question      | Réponses                                                                                    |
+| ------------- | ------------------------------------------------------------------------------------------- |
+| Applicabilité | applicable, non applicable, hors champ, indéterminé, non représenté                         |
+| Conformité    | conforme, conforme à ce jour, non conforme, pas encore exigible, indéterminé, non pertinent |
 
+- **« Hors champ » parle de la loi, « non représenté » parle du document.** Une personne mariée n'est pas hors du champ de l'impôt parce que l'exemple ne traite que les personnes
+  seules. Hors de la période commune des versions citées, le document ne répond rien non plus. Le jour du droit et le jour de l'observation sont deux dates.
+- La question est lue aussi strictement que le document : une variante imprévue est refusée, jamais prise pour une absence.
+- Une obligation qui dure est « conforme à ce jour » tant que le terme n'est pas atteint. Commencée en retard, elle laisse la question ouverte.
 - Un préalable n'oblige à rien. Pour un acte seulement envisagé, la réponse dit s'il est satisfait, sans constater de manquement.
 - Deux actes du même jour laissent l'ordre indéterminé.
 - Une obligation dont le texte ne fixe pas le terme n'est jamais dite en retard.
@@ -41,7 +48,7 @@ Une donnée absente est inconnue. Elle le reste jusqu'au résultat, sauf si elle
 Relevé en écrivant les exemples. C'est l'objet de la mesure de capacité, pas une liste à combler au fil de l'eau.
 
 - « À compter du premier jour du mois civil suivant » (D634-2-4).
-- « Les articles X et Y s'appliquent à telle matière » (R246-1), et une plage « L. 243-4 à L. 243-6 » dont les articles intermédiaires ne sont pas énumérés.
+- « Les articles X et Y s'appliquent à telle matière » (R246-1).
 - « Et ainsi de suite, en augmentant d'une part par enfant » (CGI 194), un nombre égal de suppléants (R182-2).
 - Les jours ouvrables, ouvrés ou francs, les listes de personnes, les sommes sur plusieurs éléments.
 

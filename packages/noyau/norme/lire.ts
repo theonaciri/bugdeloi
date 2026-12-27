@@ -2,6 +2,8 @@
  * Lecture stricte d'un document : forme, puis références, textes, constantes, unités, usages et cycles. Un document refusé donne ses défauts et rien
  * d'autre. Aucun défaut n'est corrigé, aucun champ n'est deviné.
  */
+import { decouper } from '../../core/src/fiche.ts'
+import { normalizeLegalText, sha256Hex } from '../../core/src/legi.ts'
 import { lireMesure } from '../src/nombres.ts'
 import {
   COMPARATEURS,
@@ -18,12 +20,26 @@ import {
   type Unite,
   VERSION,
 } from './format.ts'
-import { compare, lireQ, q } from './nombre.ts'
+import { compare, lireJour, lireQ, q } from './nombre.ts'
+import { NUMERO } from './question.ts'
 
+/** Version de LEGI. Le texte est donné par son HTML : le lecteur en refait l'empreinte et le découpage. Les dates viennent de LEGI et ne se recalculent pas. */
 export interface Source {
   legiarti: string
   sha256: string
-  segments: { id: string; texte: string }[]
+  html: string
+  date_debut: string
+  date_fin: string | null
+}
+export type Segment = { id: string; texte: string }
+/** Segments d'une source intacte, `null` si le HTML n'a pas l'empreinte annoncée ou si le découpage perd du texte. */
+export function segmenter(s: Source): Segment[] | null {
+  const texte = normalizeLegalText(s.html)
+  if (sha256Hex(texte) !== s.sha256) return null
+  const segments = decouper(s.html).map(({ id, texte }) => ({ id, texte }))
+  // Seuls l'espace et le séparateur de cellules de tableau peuvent différer.
+  const nu = (t: string) => t.replace(/[\s|]+/g, '')
+  return nu(segments.map((x) => x.texte).join('')) === nu(texte) ? segments : null
 }
 export type Lu = { ok: true; document: Document } | { ok: false; defauts: string[] }
 
@@ -57,7 +73,7 @@ const nul =
   (x, ou) =>
     x === null ? undefined : lire(x, ou)
 const parmi =
-  (...l: readonly (string | number)[]): Lecteur =>
+  (...l: readonly (string | number | boolean)[]): Lecteur =>
   (x, ou) =>
     l.includes(x as string) ? undefined : refuser(ou, `attendu : ${l.join(', ')}`)
 const texte: Lecteur = (x, ou) =>
@@ -70,6 +86,10 @@ const sha256: Lecteur = (x, ou) =>
   typeof x === 'string' && /^[0-9a-f]{64}$/.test(x) ? undefined : refuser(ou, 'empreinte attendue')
 const rang: Lecteur = (x, ou) =>
   Number.isSafeInteger(x) && (x as number) >= 0 ? undefined : refuser(ou, 'position attendue')
+const numero: Lecteur = (x, ou) =>
+  typeof x === 'string' && NUMERO.test(x) ? undefined : refuser(ou, "numéro d'article sans point attendu")
+const date: Lecteur = (x, ou) =>
+  typeof x === 'string' && lireJour(x) !== null ? undefined : refuser(ou, 'date attendue')
 const decimal: Lecteur = (x, ou) =>
   typeof x === 'string' && lireQ(x) ? undefined : refuser(ou, 'décimal attendu')
 /** Union fermée : la valeur de `cle` choisit les champs. */
@@ -153,7 +173,27 @@ const noeud = (() => {
       selon('genre', {
         dispositions: objet({
           genre: parmi('dispositions'),
-          liste: liste(objet({ ref: texte, passages }), 1, 60),
+          exhaustive: parmi(true, false),
+          liste: liste(
+            selon('genre', {
+              article: objet({ genre: parmi('article'), code: texte, article: numero, passages }),
+              plage: objet({
+                genre: parmi('plage'),
+                code: texte,
+                premier: numero,
+                dernier: numero,
+                passages,
+              }),
+              division: objet({
+                genre: parmi('division'),
+                code: texte,
+                chemin: liste(texte, 1, 8),
+                passages,
+              }),
+            }),
+            1,
+            60,
+          ),
         }),
         condition: objet({ genre: parmi('condition'), si: formule, passages }),
         universel: objet({ genre: parmi('universel'), motif: texte, passages }),
@@ -212,7 +252,8 @@ const fait = (() => {
 })()
 const document = objet({
   version: parmi(VERSION),
-  sources: liste(objet({ legiarti, sha256 }), 1, 40),
+  sources: liste(objet({ legiarti, sha256, date_debut: date, date_fin: nul(date) }), 1, 40),
+  domaine: liste(objet({ si: formule, motif: texte, passages }), 0, 20),
   concepts: liste(objet({ id: ident, nom: texte, passages }), 1),
   faits: liste(fait),
   noeuds: liste(noeud, 1),
@@ -405,15 +446,30 @@ export function lire(x: unknown, sources: Source[]): Lu {
   const noeuds = table<Noeud>(d.noeuds, 'nœud')
 
   // Sources : exactement celles qui sont fournies, avec leur texte.
-  const lues = new Map(sources.map((s) => [s.legiarti, s]))
-  if (new Set(d.sources.map((s) => s.legiarti)).size !== d.sources.length) dire('source déclarée deux fois')
-  for (const s of d.sources)
-    if (lues.get(s.legiarti)?.sha256 !== s.sha256)
-      dire(`${s.legiarti} : source absente ou empreinte différente`)
+  const lues = new Map(sources.map((s) => [s.legiarti, { ...s, segments: segmenter(s) }]))
+  if (lues.size !== sources.length || new Set(d.sources.map((s) => s.legiarti)).size !== d.sources.length)
+    dire('source donnée deux fois')
+  for (const s of d.sources) {
+    const l = lues.get(s.legiarti)
+    if (!l) dire(`${s.legiarti} : source absente`)
+    else if (!l.segments) dire(`${s.legiarti} : le texte fourni n'a pas l'empreinte annoncée`)
+    else if (l.sha256 !== s.sha256) dire(`${s.legiarti} : empreinte différente`)
+    else if (l.date_debut !== s.date_debut || l.date_fin !== s.date_fin)
+      dire(`${s.legiarti} : période différente`)
+  }
+  const bornes = [
+    d.sources
+      .map((s) => s.date_debut)
+      .sort()
+      .at(-1),
+    d.sources.flatMap((s) => s.date_fin ?? []).sort()[0],
+  ]
+  if (bornes[0] && bornes[1] && bornes[0] >= bornes[1])
+    dire('les versions citées ne sont jamais en vigueur ensemble')
   const declarees = new Set(d.sources.map((s) => s.legiarti))
   const tout = usages(d)
   for (const c of tout.passages) {
-    const t = lues.get(c.legiarti)?.segments.find((s) => s.id === c.segment)?.texte
+    const t = lues.get(c.legiarti)?.segments?.find((s) => s.id === c.segment)?.texte
     const coupe = (i: number) => /[\p{L}\p{N}]{2}/u.test(t?.slice(Math.max(0, i - 1), i + 1) ?? '')
     if (!declarees.has(c.legiarti) || t === undefined) dire(`${c.legiarti}/${c.segment} : segment inconnu`)
     else if (c.fin <= c.debut || t.slice(c.debut, c.fin) !== c.texte)
@@ -425,7 +481,7 @@ export function lire(x: unknown, sources: Source[]): Lu {
   for (const id of tout.concepts) if (!concepts.has(id)) dire(`concept « ${id} » non déclaré`)
   for (const id of tout.faits) if (!faits.has(id)) dire(`fait « ${id} » non déclaré`)
   for (const id of tout.noeuds) if (!noeuds.has(id)) dire(`nœud « ${id} » non déclaré`)
-  const parNoeuds = usages(d.noeuds)
+  const parNoeuds = usages([d.noeuds, d.domaine])
   for (const id of faits.keys())
     if (!parNoeuds.faits.has(id)) dire(`fait « ${id} » : aucun nœud ne le consulte`)
   for (const id of concepts.keys()) if (!tout.concepts.has(id)) dire(`concept « ${id} » : jamais employé`)
@@ -450,6 +506,31 @@ export function lire(x: unknown, sources: Source[]): Lu {
           `fait « ${f.id} » : ses mots sont l'effet du nœud « ${n.id} », à citer par « decide » ou « resultat »`,
         )
 
+  // Une disposition visée se lit dans ses propres mots.
+  for (const n of d.noeuds)
+    for (const c of n.champ)
+      for (const v of c.genre === 'dispositions' ? c.liste : []) {
+        const t = v.passages.map((p) => p.texte).join(' ')
+        const nu = t.replace(/\b([LRDA])\. ?/g, '$1')
+        const attendu =
+          v.genre === 'article'
+            ? [v.article]
+            : v.genre === 'plage'
+              ? [`${v.premier} à ${v.dernier}`]
+              : v.chemin
+        const manque = attendu.find((x) => !new RegExp(`(?<![\\p{L}\\d-])${x}(?![\\p{L}\\d-])`, 'u').test(nu))
+        if (manque) dire(`${n.id} : « ${manque} » ne se lit pas dans « ${t} »`)
+      }
+
+  if (!defauts.length)
+    for (const h of d.domaine)
+      try {
+        typerFormule(h.si, faits, noeuds)
+        if (usages(h).noeuds.size) dire('une hypothèse du domaine ne dépend pas de ce que décide un nœud')
+      } catch (e) {
+        if (!(e instanceof Incompatible)) throw e
+        dire(`domaine : ${e.message}`)
+      }
   if (!defauts.length)
     for (const n of d.noeuds) {
       const evenement = (id: string) => {
@@ -514,7 +595,7 @@ export function lire(x: unknown, sources: Source[]): Lu {
   // Troisième question : chaque segment dit ce que l'hypothèse en représente.
   const cle = (l: string, s: string) => `${l}/${s}`
   const attendus = new Set(
-    d.sources.flatMap((s) => lues.get(s.legiarti)?.segments.map((g) => cle(s.legiarti, g.id)) ?? []),
+    d.sources.flatMap((s) => lues.get(s.legiarti)?.segments?.map((g) => cle(s.legiarti, g.id)) ?? []),
   )
   const vus = new Set<string>()
   for (const c of d.couverture) {

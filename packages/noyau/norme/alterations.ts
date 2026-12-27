@@ -3,9 +3,10 @@
  * différente dans une situation que l'on peut montrer. Sinon ce champ est décoratif, et rien ne distingue la bonne hypothèse de la mauvaise.
  */
 import type { Document, Expression, Fait, Formule, Noeud } from './format.ts'
-import { interroger, type Observation, type Question, type Reponse } from './interprete.ts'
+import { interroger, type Reponse } from './interprete.ts'
 import { lire, type Source, usages } from './lire.ts'
 import { ajouterMois, ecrireJour, ecrireQ, lireJour, lireQ, plus, q } from './nombre.ts'
+import type { Disposition, Observation, Question } from './question.ts'
 
 export interface Alteration {
   noeud: string
@@ -40,14 +41,19 @@ function variantes(n: Noeud, d: Document): { quoi: string; noeud: Noeud }[] {
       ajouter('champ rendu universel', (m) => {
         m.champ = [{ genre: 'universel', motif: 'altération', passages: usages(c).passages.slice(0, 1) }]
       })
-    if (c.genre === 'dispositions')
-      c.liste.forEach((x, k) => {
+    if (c.genre === 'dispositions') {
+      ajouter('liste dite exhaustive ou non', (m) => {
+        const y = m.champ[i]
+        if (y?.genre === 'dispositions') y.exhaustive = !y.exhaustive
+      })
+      c.liste.forEach((_, k) => {
         if (c.liste.length > 1)
-          ajouter(`disposition ${x.ref} retirée`, (m) => {
+          ajouter(`disposition ${k + 1} retirée`, (m) => {
             const y = m.champ[i]
             if (y?.genre === 'dispositions') y.liste.splice(k, 1)
           })
       })
+    }
   })
   if ('acte' in n) {
     if (n.acte.objets.length > 1) {
@@ -241,15 +247,22 @@ function domaine(f: Fait, d: Document): (Observation | null)[] {
 }
 /** Tirage reproductible : même document, mêmes situations. */
 function* situations(d: Document, max: number): Generator<Question> {
-  const refs = [
-    null,
-    'autre disposition',
-    ...new Set(
-      d.noeuds.flatMap((n) =>
-        n.champ.flatMap((c) => (c.genre === 'dispositions' ? c.liste.map((x) => x.ref) : [])),
-      ),
-    ),
-  ]
+  const refs: (Disposition | null)[] = [null, { code: 'CSS', article: 'L999-1', chemin: [] }]
+  for (const n of d.noeuds)
+    for (const c of n.champ)
+      for (const v of c.genre === 'dispositions' ? c.liste : []) {
+        if (v.genre === 'article') refs.push({ code: v.code, article: v.article, chemin: [] })
+        if (v.genre === 'plage')
+          for (const article of [v.premier, `${v.premier}-1`, v.dernier])
+            refs.push({ code: v.code, article, chemin: [] })
+        if (v.genre === 'division') refs.push({ code: v.code, article: 'L999-1', chemin: v.chemin })
+      }
+  // Le droit du premier jour où toutes les versions valent ensemble.
+  const droit =
+    d.sources
+      .map((x) => x.date_debut)
+      .sort()
+      .at(-1) ?? AU
   const l = d.faits.map((f) => ({ id: f.id, v: domaine(f, d) }))
   const total = l.reduce((p, x) => p * x.v.length, refs.length)
   let g = 2463534242
@@ -258,6 +271,20 @@ function* situations(d: Document, max: number): Generator<Question> {
     g ^= g >>> 17
     g ^= g << 5
     return (g >>> 0) % k
+  }
+  // Un domaine étroit serait rarement atteint : la moitié des tirages part d'états qui le remplissent.
+  const etats = l.filter((x) => d.faits.some((f) => f.id === x.id && f.genre === 'etat'))
+  let dedans: Question['faits'] = {}
+  for (let i = 0; d.domaine.length && total > max && i < 20000; i++) {
+    const faits: Question['faits'] = {}
+    for (const x of etats) {
+      const o = x.v[alea(x.v.length)]
+      if (o) faits[x.id] = o
+    }
+    if ([...interroger(d, { droit, au: AU, disposition: null, faits }).values()].every((r) => !r.limite)) {
+      dedans = faits
+      break
+    }
   }
   for (let i = 0; i < Math.min(total, max); i++) {
     // Peu de cas : tous, dans l'ordre. Sinon un tirage.
@@ -274,7 +301,8 @@ function* situations(d: Document, max: number): Generator<Question> {
       const o = x.v[choisir(x.v.length)]
       if (o) faits[x.id] = o
     }
-    yield { au: AU, disposition, faits }
+    if (i % 2) Object.assign(faits, dedans)
+    yield { droit, au: AU, disposition, faits }
   }
 }
 const ecrire = (r: Reponse | undefined) =>
@@ -287,16 +315,29 @@ const ecrire = (r: Reponse | undefined) =>
 export function alterer(d: Document, sources: Source[], fournies: Question[] = [], max = 4000): Alteration[] {
   const questions = [...fournies, ...situations(d, max)]
   const reference = questions.map((x) => interroger(d, x))
-  return d.noeuds.flatMap((n, i) =>
-    variantes(n, d).map(({ quoi, noeud }): Alteration => {
-      const autre: Document = { ...d, noeuds: d.noeuds.map((m, k) => (k === i ? noeud : m)) }
-      const lu = lire(autre, sources)
-      if (!lu.ok) return { noeud: n.id, quoi, issue: 'refusee', detail: lu.defauts[0] ?? '' }
-      const k = questions.findIndex(
-        (x, j) => ecrire(interroger(autre, x).get(n.id)) !== ecrire(reference[j]?.get(n.id)),
-      )
-      if (k < 0) return { noeud: n.id, quoi, issue: 'sans_temoin', detail: '' }
-      return { noeud: n.id, quoi, issue: 'temoin', detail: JSON.stringify(questions[k]) }
-    }),
-  )
+  const essayer = (autre: Document, noeud: string, quoi: string): Alteration => {
+    const lu = lire(autre, sources)
+    if (!lu.ok) return { noeud, quoi, issue: 'refusee', detail: lu.defauts[0] ?? '' }
+    const vus = d.noeuds.filter((n) => noeud === 'domaine' || n.id === noeud)
+    const k = questions.findIndex((x, j) => {
+      const r = interroger(autre, x)
+      return vus.some((n) => ecrire(r.get(n.id)) !== ecrire(reference[j]?.get(n.id)))
+    })
+    if (k < 0) return { noeud, quoi, issue: 'sans_temoin', detail: '' }
+    return { noeud, quoi, issue: 'temoin', detail: JSON.stringify(questions[k]) }
+  }
+  return [
+    ...d.domaine.map((h, i) =>
+      essayer(
+        { ...d, domaine: d.domaine.filter((_, k) => k !== i) },
+        'domaine',
+        `hypothèse retirée : ${h.motif}`,
+      ),
+    ),
+    ...d.noeuds.flatMap((n, i) =>
+      variantes(n, d).map(({ quoi, noeud }) =>
+        essayer({ ...d, noeuds: d.noeuds.map((m, k) => (k === i ? noeud : m)) }, n.id, quoi),
+      ),
+    ),
+  ]
 }
