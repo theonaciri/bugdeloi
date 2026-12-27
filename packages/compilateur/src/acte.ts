@@ -18,14 +18,65 @@ const pleins = (t: string) =>
 const SANS_OBJET =
   /^(?:agir|agit|agissent|démissionner|démissionne|comparaître|comparaît|voter|vote|votent)$/iu
 
-/** Second verbe joint au premier : « à siéger … et à remplacer », « crée ou supprime », « ni annuler ». */
-const SECOND_ACTE =
-  /(?<![\p{L}])(?:et|ou|ni|puis)\s+(?:(?:à|de|d'|ne|n'|se|s'|en|y|les?|la|l'|leur|lui)\s*)*(?:(?:doi(?:t|vent)|peu(?:t|vent)|est|sont|a|ont|sera|seront)(?![\p{L}])|\p{L}{2,}(?:er|ir|dre|tre|ire|ure)(?![\p{L}]))/iu
-/** Noms qui ont la forme d'un infinitif. */
-const NOMS =
-  /(?:et|ou|ni|puis)\s+(?:(?:de|d'|les?|la|l')\s*)*(?:particulier|premier|dernier|dossier|loyer|foyer|courrier|atelier|métier|papier|calendrier|immobilier|mobilier|financier|hospitalier|avenir|loisir|plaisir|souvenir|registre|titre|centre|ministre|maître|lettre|mesure|procédure|nature|structure|facture|signature|fermeture|ouverture|couverture|fourniture|agriculture|culture|voiture|préfecture|autre|contre|notre|votre|ordre|cadre|gendre|moindre|territoire|salaire|honoraire|bénéficiaire|titulaire|propriétaire|locataire|supplémentaire|complémentaire|judiciaire|solidaire|partenaire|maire|affaire|horaire|commissaire|notaire)s?(?![\p{L}])/iu
+/** Déterminant complet : un mot entier, ou une élision suivie de son nom. */
+const DET =
+  "(?:(?:les?|la|une?|des?|du|aux?|ce|cet|cette|ces|son|sa|ses|leurs?|chaque|toute?s?|tous|aucune?|plusieurs|quelques|deux|trois|quatre|cinq|six)(?![\\p{L}])|[ld]['’])"
+const DEBUT_NOM = new RegExp(
+  `^(?:(?:à|en|sur|par|dans|pour|avec|sous|vers|entre)\\s+)?${DET}|^(?:ceux|celui|celles?)(?![\\p{L}])`,
+  'iu',
+)
+const APRES_DET = new RegExp(`(?<![\\p{L}])${DET}\\s*$`, 'iu')
+const INFINITIF = /^\p{L}{2,}(?:er|ir|dre|tre|(?<![ao])ire|ure)$/iu
+/** Verbes conjugués qui annoncent un sujet placé avant eux : le passif, le pronominal et quelques tournures. */
+const SUJET_AVANT =
+  /(?<![\p{L}])(?:est|sont|être|été|sera|seront|se|s'|a lieu|ont lieu|cessent?|entraînent?|comprend|comprennent)(?![\p{L}])/iu
 
-export const ROLES = ['verbe', 'objet', 'beneficiaire', 'lieu', 'moment', 'maniere'] as const
+/**
+ * Passage qui joint un second acte, `null` s'il n'y en a pas. La structure décide, pas une liste de noms :
+ * - « et transmettre », « ni à annuler » : infinitif sans article, coordonné à un autre infinitif ;
+ * - « et doit », « et est » : second verbe conjugué ;
+ * - « et informe le préfet » : mot sans article, suivi d'un nom qui en a un.
+ * `douteux` : « examiner le dossier et le transmettre », où « le » est un article ou un pronom. On ne tranche pas.
+ */
+function second(t: string): { passage: string; douteux: boolean } | null {
+  let doute: string | null = null
+  for (const m of t.matchAll(/(?<![\p{L}])(?:et|ou|ni|puis)\s+|,\s*(?=\p{L})/giu)) {
+    const suite = t.slice(m.index + m[0].length)
+    const passage = t.slice(m.index, m.index + 60).trim()
+    if (/^(?:doi(?:t|vent)|peu(?:t|vent)|est|sont|sera|seront)(?![\p{L}])/iu.test(suite))
+      return { passage, douteux: false }
+    // « Le greffier » a un article, « de délivrer » n'en a pas : le premier n'est pas un infinitif.
+    const infinitifAvant = [...t.slice(0, m.index).matchAll(/\p{L}+/gu)].some(
+      (x) =>
+        INFINITIF.test(x[0]) &&
+        !CREUX.has(x[0].toLowerCase()) &&
+        !/(?<![\p{L}])(?:les?|la|l'|une?|des|du|aux?|ce|cet|cette|ces|son|sa|ses|leurs?)\s*$/iu.test(
+          t.slice(0, x.index),
+        ),
+    )
+    const x = /^((?:(?:à|de|d'|ne|n'|pas|se|s'|en|y)\s*)*)((?:les?|la|l'|leur|lui)\s*)?(\p{L}+)/iu.exec(suite)
+    const mot = x?.[3] ?? ''
+    if (!x || CREUX.has(mot.toLowerCase())) continue
+    if (INFINITIF.test(mot) && infinitifAvant) {
+      if (!x[2]) return { passage, douteux: false }
+      doute ??= passage
+      continue
+    }
+    if (
+      !x[1] &&
+      !x[2] &&
+      /^\p{L}+\s+(?:les?|la|une?|sa|son|ses|leurs?)(?![\p{L}])|^\p{L}+\s+l'/iu.test(suite) &&
+      !HORS_VERBE.test(mot)
+    )
+      return { passage, douteux: false }
+  }
+  return doute === null ? null : { passage: doute, douteux: true }
+}
+/** Prépositions et adverbes : suivis d'un article, ils n'annoncent pas un verbe. */
+const HORS_VERBE =
+  /^(?:après|avant|avec|chez|contre|depuis|dès|devant|durant|envers|hors|jusque?|lors|malgré|moyennant|parmi|selon|sauf|sinon|voire|vers|outre|concernant|également|notamment|toutefois|soit)$/iu
+
+export const ROLES = ['verbe', 'objet', 'acteur', 'beneficiaire', 'lieu', 'moment', 'maniere'] as const
 
 export const citationsActe = (a: Acte | null | undefined): Citation[] =>
   a ? ROLES.flatMap((r) => a[r] ?? []) : []
@@ -52,6 +103,7 @@ export function defautsActe(
     )
   if (acte.objet && !pleins(acte.objet.t).length)
     return incomplet(`« ${acte.objet.t} » renvoie à autre chose : cite l'objet là où le texte le nomme`)
+  const texteDe = (id: string) => segments.find((s) => s.id === id)?.texte ?? ''
   const zone = (c: Citation) => {
     const z = situer(c, segments)
     return typeof z === 'string' ? null : { ...z, s: c.s }
@@ -61,20 +113,44 @@ export function defautsActe(
   if (!effet || !verbe || (acte.objet && !objet)) return []
   if (verbe.s !== effet.s || verbe.debut < effet.debut || verbe.fin > effet.fin)
     return incomplet(`« ${acte.verbe.t} » n'est pas dans l'effet cité`)
-  if (acte.objet && objet && verbe.s === objet.s && verbe.debut < objet.fin && objet.debut < verbe.fin)
-    return incomplet(`« ${acte.objet.t} » recouvre le verbe : un mot n'a qu'un rôle`)
-  const texte = segments.find((s) => s.id === effet.s)?.texte ?? ''
-  const reunis = (t: string) => [
-    {
-      code: 'ACTES_REUNIS' as const,
-      message: `« ${t.trim()} » est un second acte : fais-en une autre règle, avec ses propres conditions`,
-    },
+  // Un nom a un déterminant, un verbe n'en a pas. Avec un pronom (« les informe »), l'objet n'est pas nommé : même refus.
+  const tete = (z: Zone & { s: string }) => APRES_DET.test(texteDe(z.s).slice(0, z.debut))
+  if (DEBUT_NOM.test(acte.verbe.t) || tete(verbe))
+    return incomplet(`« ${acte.verbe.t} » se lit comme un nom : cite le verbe`)
+  if (acte.objet && objet) {
+    if (!DEBUT_NOM.test(acte.objet.t) && !tete(objet))
+      return incomplet(`« ${acte.objet.t} » n'a pas de déterminant : cite l'objet avec le sien`)
+    if (objet.s === verbe.s && objet.debut < verbe.debut && !SUJET_AVANT.test(acte.verbe.t))
+      return incomplet(`« ${acte.objet.t} » précède un verbe actif : c'est l'acteur, pas l'objet`)
+  }
+  // Un passage n'a qu'un rôle, destinataire compris.
+  const roles = [
+    ...ROLES.flatMap((nom) => (acte[nom] ? [{ nom: nom as string, c: acte[nom] as Citation }] : [])),
+    ...(r.destinataire ? [{ nom: 'destinataire', c: r.destinataire }] : []),
+  ].flatMap((x) => {
+    const z = zone(x.c)
+    return z ? [{ ...x, z }] : []
+  })
+  for (const [i, a] of roles.entries())
+    for (const b of roles.slice(i + 1))
+      if (a.z.s === b.z.s && a.z.debut < b.z.fin && b.z.debut < a.z.fin)
+        return incomplet(`« ${b.c.t} » est à la fois ${a.nom} et ${b.nom} : un passage n'a qu'un rôle`)
+  const reunis = (t: string, douteux = false) => [
+    douteux
+      ? {
+          code: 'EFFET_INCOMPLET' as const,
+          message: `« ${t} » : second acte ou second objet, la forme ne le dit pas. Sépare les deux règles si c'est un acte`,
+        }
+      : {
+          code: 'ACTES_REUNIS' as const,
+          message: `« ${t} » est un second acte : fais-en une autre règle, avec ses propres conditions`,
+        },
   ]
   if (/(?<![\p{L}])(?:et|ou|ni)(?![\p{L}])|,/iu.test(acte.verbe.t)) return reunis(acte.verbe.t)
-  for (const c of [r.effet, ...citationsActe(acte)]) {
-    const m = SECOND_ACTE.exec(c.t)
-    if (m && !NOMS.test(c.t.slice(m.index))) return reunis(c.t.slice(m.index, m.index + 60))
-  }
+  const doubles = [r.effet, ...citationsActe(acte)].flatMap((c) => second(c.t) ?? [])
+  const double = doubles.find((d) => !d.douteux) ?? doubles[0]
+  if (double) return reunis(double.passage, double.douteux)
+  const texte = texteDe(effet.s)
   // Dans l'effet, chaque mot plein a un rôle. Celui qui n'en a pas est un second acte, un second objet ou une condition.
   const zones = [...citationsActe(acte).flatMap((c) => zone(c) ?? []), ...portees].filter(
     (z) => z.s === effet.s,
@@ -85,7 +161,7 @@ export function defautsActe(
   })
   return seuls.length
     ? incomplet(
-        `« ${seuls.map((m) => m[0]).join(' ')} » n'a aucun rôle dans l'effet : objet, bénéficiaire, lieu, moment, manière, ou autre règle`,
+        `« ${seuls.map((m) => m[0]).join(' ')} » n'a aucun rôle dans l'effet : objet, acteur, bénéficiaire, lieu, moment, manière, ou autre règle`,
       )
     : []
 }

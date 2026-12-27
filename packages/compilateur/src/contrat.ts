@@ -67,6 +67,8 @@ export interface Acte {
   verbe: Citation
   /** Ce sur quoi porte l'acte ; au passif, ce qui est créé, fixé ou notifié. Sans lui, la règle n'est qu'un fragment. */
   objet: Citation | null
+  /** Celui qui agit, quand ce n'est pas le destinataire : « l'employeur » qui verse, pour un droit du salarié. */
+  acteur?: Citation
   beneficiaire?: Citation
   lieu?: Citation
   moment?: Citation
@@ -188,12 +190,12 @@ function lireFormule(x: unknown, ou: string, p = 0): Formule {
 }
 
 function lireActe(x: unknown, ou: string): Acte {
-  const o = objet(x, ou, ['verbe', 'objet', 'beneficiaire', 'lieu', 'moment', 'maniere'])
+  const o = objet(x, ou, ['verbe', 'objet', 'acteur', 'beneficiaire', 'lieu', 'moment', 'maniere'])
   const a: Acte = {
     verbe: lireCitation(o.verbe, `${ou}.verbe`),
     objet: o.objet ? lireCitation(o.objet, `${ou}.objet`) : null,
   }
-  for (const r of ['beneficiaire', 'lieu', 'moment', 'maniere'] as const)
+  for (const r of ['acteur', 'beneficiaire', 'lieu', 'moment', 'maniere'] as const)
     if (o[r]) a[r] = lireCitation(o[r], `${ou}.${r}`)
   return a
 }
