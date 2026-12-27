@@ -284,6 +284,7 @@ const c03Deltas = $derived(
         <a href={findingListHref('anomalies')} class="tabular">{formatInt(snap.findings.anomalies)} anomalies au registre</a>
         et
         <a href={findingListHref('renvois')} class="tabular">{formatInt(snap.findings.renvois)} renvois vers des textes abrogés</a>.
+        <a href="/anomalies/selection" class="font-semibold">Lire des cas choisis et expliqués</a>
       </p>
     {/if}
   </div>
