@@ -72,21 +72,32 @@ const essai = (
   personne: { s: 'A1', t: "L'employeur" },
   pourquoi: '',
 })
-/** Ces tests décrivent l'effet d'un trait. L'acte s'en déduit : le dernier mot plein est l'objet, le reste le verbe. */
+/** Ces tests décrivent l'effet d'un trait. Verbe, objet et reste s'en déduisent, comme un auteur les donnerait. */
 const acter = (r: Regle): Regle => {
   if (r.genre === 'valeur' || r.acte !== undefined) return r
-  const l = [...r.effet.t.matchAll(/[\p{L}\d]+/gu)].filter(
-    (m) => m[0].length > 3 && !/^(?:doit|peut|sont|dans|avec|pour)$/.test(m[0]),
-  )
-  const dernier = l.at(-1)
-  const cite = (t: string) => ({ ...r.effet, t })
-  const verbe = r.effet.t.slice(0, dernier?.index ?? 0).trim()
+  const t = r.effet.t
+  const v =
+    /(?:sont réputés|est assimilé|(?:est|sont|doit|doivent|peut|peuvent)\s+\p{L}+|verse|perçoit|interdit|sanctionner|suspendre|agir)/u.exec(
+      t,
+    )
+  if (!v) return r
+  const cite = (x: string) => ({ ...r.effet, t: x.trim() })
+  const [avant, apres] = [t.slice(0, v.index).trim(), t.slice(v.index + v[0].length).trim()]
+  const dit =
+    r.destinataire && apres.includes(r.destinataire.t)
+      ? apres.slice(apres.indexOf(r.destinataire.t) + r.destinataire.t.length).trim()
+      : apres
+  const sujet = avant && avant !== r.destinataire?.t && v[0] !== 'verse' ? avant : null
+  const objet = sujet ?? (dit || null)
+  const acteur = !sujet && avant && avant !== r.destinataire?.t ? { acteur: cite(avant) } : {}
   return {
     ...r,
-    acte:
-      l.length > 1
-        ? { verbe: cite(verbe), objet: cite(r.effet.t.slice(dernier?.index)) }
-        : { verbe: r.effet, objet: null },
+    acte: {
+      verbe: cite(v[0]),
+      objet: objet ? cite(objet) : null,
+      ...acteur,
+      ...(sujet && dit ? { maniere: cite(dit) } : {}),
+    },
   }
 }
 const controler = (p: Proposition, s: Source, g: ReturnType<typeof segmenter>) =>
@@ -1221,7 +1232,7 @@ describe('règles fausses trouvées par la revue adverse du 26/12/2026', () => {
     ).toBe('contestee')
     expect(
       (await juger1(t, { genre: 'interdiction', effet, destinataire: c('le salarié') }, [], juste)).etat,
-    ).toBe('contestee')
+    ).toBe('refusee')
     // Sans lecture indépendante du genre ni de la personne, rien n'est établi.
     expect(
       (await juger1(t, { genre: 'interdiction', effet, destinataire: c("l'employeur") }, [], [{}])).etat,
@@ -1734,6 +1745,9 @@ describe('un effet, un acte (épreuve du 27/12/2026, #1667)', () => {
     test('un essai qui affirme, ou qui attend l’effet, n’est pas neutralisé', async () => {
       const vrai = { situation: [{ cite: c('dans chaque département'), valeur: true }] }
       expect((await juge(union, creation, 'dans chaque département', vrai))[0]).not.toBe('non_vise')
+      // Cas inclus : le lecteur nie le mot exact, mais juge que l'effet s'applique quand même. La règle répond comme lui.
+      const inclus = { attendu: 'applicable' } as const
+      expect((await juge(union, creation, 'dans chaque département', inclus))[0]).toBe('accord')
     })
     test('« non visé » ne confirme jamais une règle conditionnelle', async () => {
       const t = 'Le maire délivre une autorisation à la mairie si le dossier est complet.'
@@ -1796,6 +1810,84 @@ describe('un effet, un acte (épreuve du 27/12/2026, #1667)', () => {
         "comité d'entreprise",
       ])
         expect([t, restrictif(t)]).toEqual([t, false])
+    })
+  })
+
+  describe('relecture d’OpenAI du 27/12/2026 (#1669)', () => {
+    const t = 'Le maire délivre une autorisation au commerçant.'
+    const maire = c('Le maire')
+    const effet = c('délivre une autorisation au commerçant')
+    const r = (acte: Regle['acte'], plus: Partial<Regle> = {}) =>
+      defauts(t, { destinataire: maire, effet, acte, ...plus })
+    const juste = { verbe: c('délivre'), objet: c('une autorisation'), beneficiaire: c('au commerçant') }
+    test('les rôles permutés sont refusés', () => {
+      expect(r(juste)).toEqual([])
+      expect(r({ ...juste, verbe: c('une autorisation'), objet: c('délivre') })).toEqual(['EFFET_INCOMPLET'])
+      expect(r({ ...juste, verbe: c('autorisation'), objet: c('délivre') })).toEqual(['EFFET_INCOMPLET'])
+      expect(
+        r(
+          { verbe: c('délivre'), objet: maire, beneficiaire: c('une autorisation au commerçant') },
+          { effet: c('délivre'), destinataire: null },
+        ),
+      ).toEqual(['EFFET_INCOMPLET'])
+    })
+    test('un passage n’a qu’un rôle', () => {
+      expect(r({ ...juste, beneficiaire: c('une autorisation au commerçant') })).toEqual(['EFFET_INCOMPLET'])
+      expect(r({ ...juste, lieu: c('au commerçant') })).toEqual(['EFFET_INCOMPLET'])
+      expect(r(juste, { destinataire: c('commerçant') })).toEqual(['EFFET_INCOMPLET'])
+    })
+    test('toutes les coordinations sont lues, et des noms ne sont pas des verbes', () => {
+      const deux = 'Le maire doit examiner et transmettre le dossier et le registre.'
+      expect(
+        defauts(deux, {
+          destinataire: maire,
+          effet: c('doit examiner et transmettre le dossier et le registre'),
+          acte: { verbe: c('doit examiner'), objet: c('et transmettre le dossier et le registre') },
+        }),
+      ).not.toEqual([])
+      expect(
+        defauts(deux, {
+          destinataire: maire,
+          effet: c('doit examiner et transmettre le dossier et le registre'),
+          acte: { verbe: c('doit examiner'), objet: c('le dossier et le registre') },
+        }),
+      ).toEqual(['ACTES_REUNIS'])
+      for (const objet of [
+        'le conjoint et le créancier',
+        "le conjoint et l'héritier",
+        'le locataire et le notaire',
+      ])
+        expect([
+          objet,
+          defauts(`Le greffier informe ${objet}.`, {
+            destinataire: c('Le greffier'),
+            effet: c(`informe ${objet}`),
+            acte: { verbe: c('informe'), objet: c(objet) },
+          }),
+        ]).toEqual([objet, []])
+    })
+    test('un second verbe conjugué caché dans l’objet, et un pronom ambigu', () => {
+      const essayer = (suite: string, verbe: string, objet: string) =>
+        defauts(`Le maire ${suite}.`, {
+          destinataire: maire,
+          effet: c(suite),
+          acte: { verbe: c(verbe), objet: c(objet) },
+        })
+      expect(
+        essayer(
+          'délivre une autorisation et informe le préfet',
+          'délivre',
+          'une autorisation et informe le préfet',
+        ),
+      ).toEqual(['ACTES_REUNIS'])
+      // Article ou pronom : on s'abstient, sans affirmer un second acte.
+      expect(
+        essayer(
+          'doit examiner le dossier et le transmettre',
+          'doit examiner',
+          'le dossier et le transmettre',
+        ),
+      ).toEqual(['EFFET_INCOMPLET'])
     })
   })
 

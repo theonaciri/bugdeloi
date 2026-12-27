@@ -17,11 +17,11 @@ L'unité de travail est la **règle**, pas l'article. Une règle douteuse ne blo
 
 Une proposition a trois listes ([contrat.ts](../packages/compilateur/src/contrat.ts)). Tout champ inconnu est refusé.
 
-| Élément   | Contenu                                                                                                                                                |
-| --------- | ------------------------------------------------------------------------------------------------------------------------------------------------------ |
-| `segment` | Passage du découpage officiel et sa lecture : `regle`, `sans_effet`, `ambigu`, `non_formalisable`, avec le motif                                       |
-| `fait`    | Donnée fournie par l'appelant : citation exacte, nature (`oui_non`, `montant`, `taux`, `nombre` et son unité, `date`), appréciation ou non             |
-| `regle`   | Genre, effet cité, **acte** (verbe, objet, bénéficiaire, lieu, moment, manière), destinataire, condition, exceptions, calcul et sa borne, incertitudes |
+| Élément   | Contenu                                                                                                                                                        |
+| --------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `segment` | Passage du découpage officiel et sa lecture : `regle`, `sans_effet`, `ambigu`, `non_formalisable`, avec le motif                                               |
+| `fait`    | Donnée fournie par l'appelant : citation exacte, nature (`oui_non`, `montant`, `taux`, `nombre` et son unité, `date`), appréciation ou non                     |
+| `regle`   | Genre, effet cité, **acte** (verbe, objet, acteur, bénéficiaire, lieu, moment, manière), destinataire, condition, exceptions, calcul et sa borne, incertitudes |
 
 - **Une citation est la seule façon de désigner quelque chose** : `{s: "A2.1", t: "mots exacts", n: rang}`.
 - **Un effet, un acte** (version 22). Le verbe et l'objet sont obligatoires, sauf pour une valeur. « Il peut être créé », sans dire quoi, est un fragment : il
@@ -117,15 +117,23 @@ L'épreuve du 27/12/2026 a retenu 11 règles parce qu'un essai niait leur objet,
 union » : « pas dans un département » n'est pas une condition oubliée, c'est un autre acte. Un tel essai vaut désormais `non_vise`. Il ne retient pas la règle, et
 **ne la confirme jamais** : aucun critère d'admission ne le compte.
 
-Il faut que l'essai nie le rôle **entier**, et que ce rôle ne restreigne rien. « Au salarié ayant accompli le stage », « au salarié étranger » : nier ces mots peut
+**Aucune déduction depuis des mots différents.** Il faut qu'un lecteur indépendant ait nié exactement ce rôle et conclu lui-même que l'effet ne s'applique pas. Un
+essai sur un cas inclus (un locataire est un occupant, L615-4-1) attend « applicable » : il garde tout son poids. Un terme dont la relation est inconnue aussi.
+
+Il faut aussi que l'essai nie le rôle **entier**, et que ce rôle ne restreigne rien. « Au salarié ayant accompli le stage », « au salarié étranger » : nier ces mots peut
 révéler une condition oubliée, et l'essai garde tout son poids. Le doute profite à l'abstention : un objet long ou qualifié reste retenu.
 
 ## Ce que la version 22 ne fait pas encore
 
 - Aucune altération n'échange encore l'objet ou ne réunit deux actes.
-- Le contrôle du second acte lit des formes de mots. Un verbe conjugué joint par « et » n'est vu que s'il reste sans rôle ; un modèle qui le cacherait dans
-  l'objet passerait. Les essais croisés doivent le fermer.
-- Un lot de version 21 se rejoue avec le code de la version 21 : `git checkout 845a45bff`, puis `cli.ts verifier`.
+- **Le contrôle ne démontre pas « un effet, un acte ».** Il lit la forme : déterminants, place du verbe, coordination. Un verbe conjugué sans article après lui, ou
+  deux actes sans « et », lui échappent. Seuls des essais propres à chaque rôle l'établiront.
+- Un lot de version 21 se rejoue avec le code de la version 21, dans un autre dossier, sans toucher au dossier courant qui contient le lot :
+
+```bash
+git worktree add ../compilateur-v21 845a45bff && (cd ../compilateur-v21 && bun install --frozen-lockfile)
+bun ../compilateur-v21/packages/compilateur/src/cli.ts verifier "$PWD/replications/compilateur-pilote/lot-epreuve"
+```
 
 La version 22 ne sera pas éprouvée avant que ces points soient fermés, sur un nouveau tirage.
 
