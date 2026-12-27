@@ -13,8 +13,8 @@ d'admission. Conserver ces contrôles comme lint et comme historique de régress
 La loi publiée dans LEGI reste la source ; l'IR est une hypothèse dotée d'une provenance, non une nouvelle source du droit.
 
 Autonomie : un agent peut proposer n'importe quelle hypothèse. Un modèle indépendant peut la réfuter.
-Seul le noyau peut attester les propriétés effectivement contrôlées. Le circuit doit pouvoir fonctionner sans intervention
-humaine quotidienne ; une erreur d'interprétation commune aux modèles reste possible. Ni une concordance entre modèles ni
+Seul le noyau peut attester les propriétés effectivement contrôlées. Le circuit, y compris les mesures de capacité, doit pouvoir fonctionner sans intervention
+humaine obligatoire ; une erreur d'interprétation commune aux modèles reste possible. Ni une concordance entre modèles ni
 une preuve formelle sur l'IR ne prouvent, à elles seules, la fidélité de l'IR à la loi naturelle.
 
 ## 2. Pourquoi changer maintenant
@@ -191,15 +191,15 @@ Ne pas créer un troisième moteur concurrent. Le format et le vérificateur com
 garde l'orchestration, les adaptateurs des modèles, les propositions et les états. Fixer l'IR et sa sémantique avant d'ajouter
 des heuristiques de rédaction. Les versions 21–23, leurs réponses, les anciennes fiches et traductions restent des artefacts historiques.
 
-| Ordre                           | Livrable                                                                                                                                  | Condition pour passer à la suite                                                                                                                                                                                                                         |
-| ------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| 0 — Figer                       | SHA des deux prototypes et résultats des épreuves ; corpus de régressions comprenant #1667–#1673.                                         | Les anciens bilans se rejouent sans réécriture. Pas de nouvelle production massive, aucune bascule.                                                                                                                                                      |
-| 1 — Format                      | Schéma fermé, sémantique et interprète de référence ; contrats de sortie, exemples R131-44/D634-2-4/R246-1/L512-5/R182-2.                 | Une mutation du délai, du champ, du déclencheur, du destinataire ou du type de modalité est refusée ou donne un témoin distinct. Les rôles non pris en charge entraînent le bon statut, pas une admission.                                               |
-| 1 bis — Expressivité            | Encodage manuel des 14 articles de réglage et 40 articles de l'épreuve, dédupliqués par version, sans modèle (voir protocole ci-dessous). | Seuil de capacité franchi avant de développer l'adaptateur de conservation. Sinon revoir le format, pas les seuils.                                                                                                                                      |
-| 2 — Unification                 | Adaptateur des 138 certificats existants (132 transcriptions, 6 règles) ; vérificateur commun.                                            | [Conservation du noyau](../replications/noyau/CONSERVATION.md) intégrale : 167 obligations, ensemble des altérations et preuves indépendantes, mêmes réponses et mêmes garanties. UNKNOWN conservé séparément. Pas de relabeling des textes historiques. |
-| 3 — Domaine calculable en ombre | IR fiscal (foyer, parts, barème, sommes, arrondis, millésime) ; génération Catala et confrontation au calcul officiel DGFiP/code M.       | Écarts expliqués, cas de référence et foyers réservés, calculs au centime/unité exacts ; aucun résultat externe masqué par le filtrage des entrées.                                                                                                      |
-| 4 — Domaine normatif en ombre   | Obligations, préalables, validité explicitement prévue, événements, délais et renvois ; graphes interarticles datés.                      | Témoins de satisfaction et de violation générés, distinction portée juridique / incompatibilité réelle / hypothèse manquante. Aucune contradiction publique fondée sur une identité supposée ou dérogation non modélisée.                                |
-| 5 — Mesure aveugle puis bascule | Épreuve nouvelle par domaine, coût et temps comparés à l'ancien circuit et aux prototypes figés ; réadmission progressive.                | Critères ci-dessous préenregistrés et réussite reproduite sur un deuxième lot. Sinon retour au dernier instantané et abstention.                                                                                                                         |
+| Ordre                           | Livrable                                                                                                                            | Condition pour passer à la suite                                                                                                                                                                                                                         |
+| ------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| 0 — Figer                       | SHA des deux prototypes et résultats des épreuves ; corpus de régressions comprenant #1667–#1673.                                   | Les anciens bilans se rejouent sans réécriture. Pas de nouvelle production massive, aucune bascule.                                                                                                                                                      |
+| 1 — Format                      | Schéma fermé, sémantique et interprète de référence ; contrats de sortie, exemples R131-44/D634-2-4/R246-1/L512-5/R182-2.           | Une mutation du délai, du champ, du déclencheur, du destinataire ou du type de modalité est refusée ou donne un témoin distinct. Les rôles non pris en charge entraînent le bon statut, pas une admission.                                               |
+| 1 bis — Expressivité            | Double encodage indépendant par IA, hors production, du manifeste de capacité figé (voir protocole ci-dessous).                     | Seuil de capacité franchi avant de développer l'adaptateur de conservation. Sinon revoir le format, pas les seuils.                                                                                                                                      |
+| 2 — Unification                 | Adaptateur des 138 certificats existants (132 transcriptions, 6 règles) ; vérificateur commun.                                      | [Conservation du noyau](../replications/noyau/CONSERVATION.md) intégrale : 167 obligations, ensemble des altérations et preuves indépendantes, mêmes réponses et mêmes garanties. UNKNOWN conservé séparément. Pas de relabeling des textes historiques. |
+| 3 — Domaine calculable en ombre | IR fiscal (foyer, parts, barème, sommes, arrondis, millésime) ; génération Catala et confrontation au calcul officiel DGFiP/code M. | Écarts expliqués, cas de référence et foyers réservés, calculs au centime/unité exacts ; aucun résultat externe masqué par le filtrage des entrées.                                                                                                      |
+| 4 — Domaine normatif en ombre   | Obligations, préalables, validité explicitement prévue, événements, délais et renvois ; graphes interarticles datés.                | Témoins de satisfaction et de violation générés, distinction portée juridique / incompatibilité réelle / hypothèse manquante. Aucune contradiction publique fondée sur une identité supposée ou dérogation non modélisée.                                |
+| 5 — Mesure aveugle puis bascule | Épreuve nouvelle par domaine, coût et temps comparés à l'ancien circuit et aux prototypes figés ; réadmission progressive.          | Critères ci-dessous préenregistrés et réussite reproduite sur un deuxième lot. Sinon retour au dernier instantané et abstention.                                                                                                                         |
 
 Au lieu de rouvrir tout le corpus, prendre l'impôt sur le revenu comme premier domaine de référence, puis un domaine sans calcul
 mais riche en délais et obligations. Le registre doit rester extensible au reste du droit. Les anciennes traductions restent visibles
@@ -209,9 +209,46 @@ continuent indépendamment, avec cas concret, texte/version et rejeu public.
 
 ### Épreuve de capacité du langage, avant l'unification
 
-Une mesure d'expressivité n'est ni une épreuve de modèles ni une mesure de fidélité. Sur les 14 articles de réglage et les 40 articles de l'épreuve du 27/12 (versions déjà connues, dédupliquées, hors futur holdout), un encodage manuel **sans LLM** inventorie les passages porteurs de normes et tente de les exprimer avec les seuls types et opérateurs du contrat. Cette intervention de conception est ponctuelle, pas une étape humaine de l'admission quotidienne. Aucun nouvel opérateur n'est ajouté pendant le relevé ; chaque passage doit être présent dans le manifeste avant encodage, avec sa citation, sa catégorie, son statut complet/partiel/impossible et une cause structurée. Un encodage « complet » possède un témoin exécutable et, lorsque possible, un cas réfutant une autre réponse ; les désaccords restent visibles. Les passages non normatifs sont justifiés et publiés séparément, pas écartés silencieusement.
+Une mesure d'expressivité n'est ni un classement de modèles ni une preuve de fidélité. Elle doit être intégralement autonome :
+aucune rédaction, réconciliation, validation ou signature humaine ne fait partie de ses conditions de sortie. On utilise les
+14 articles de réglage et les 40 articles de l'épreuve du 27/12 (versions déjà connues, dédupliquées, hors futur holdout).
+Ajouter un volet fiscal distinct sur les versions déjà formalisées du CGI 193, 194, 197 et 1657, pour ne pas réussir une mesure
+de capacité sans aucun calcul. Ce volet couvre notamment parts, barème par tranches, décote, plafonnement et arrondi.
 
-**Seuil proposé à figer avant le relevé :** au moins 80 % des passages normatifs complètement exprimables sur l'ensemble, au moins 60 % dans chacune des familles effectivement présentes (calcul, condition/exception, temporalité, portée/renvoi, modalité/acte), et 100 % des cinq cas structurants ci-dessus exprimables avec leurs tests. Les petits effectifs par famille sont publiés séparément et ne permettent pas d'extrapoler. Les passages partiels et impossibles ne comptent jamais comme complets. En dessous d'un seuil, arrêter avant l'étape 2 et réviser le langage à partir des causes ; refaire la même mesure sous une nouvelle version sans modifier le dénominateur. L'objectif est de vérifier la capacité du format avant tout investissement dans une migration.
+1. **Manifeste avant les encodages.** Extraction déterministe des textes, versions, renvois et segments, puis deux inventaires
+   indépendants par des familles distinctes, depuis le texte seul. Le manifeste machine fige les effets avec leurs citations
+   complètes, catégories et identifiants ; il conserve l'union des inventaires et marque les divergences non résolues comme
+   non complètes. Une liste introduite par une phrase, les antécédents de pronoms et les renvois nécessaires font partie des
+   citations de l'effet ; un tiret seul ne crée pas artificiellement une unité de mesure. Les segments non normatifs sont
+   justifiés par les deux lectures et publiés à part. Le vérificateur rejette toute omission de segment ou duplication d'identifiant.
+   Les deux lots, les sources, le schéma, la politique de rapprochement et les seuils sont épinglés avant toute tentative.
+2. **Deux encodages indépendants.** L'orchestrateur attribue le même manifeste et le texte source à deux familles de modèles
+   distinctes, hors du circuit de production, sans leur montrer les encodages ou les cas de l'autre. Chaque encodeur livre une
+   IR ainsi que des cas discriminants avec faits, résultats attendus et sources. Les artefacts et leurs empreintes sont figés
+   avant échange ; aucune modification de l'IR ni ajout d'opérateur en cours de mesure.
+3. **Vérification et décision sans IA.** Les deux IR passent le schéma, le contrôle des dépendances et le test de couverture
+   des champs requis. L'interprète de référence exécute chacun des deux encodages sur l'ensemble des cas figés des deux
+   familles ; les réponses attendues, applicabilité, conformité ou valeur, sont comparées séparément. Un effet n'est compté
+   comme complet que si les deux encodages sont valides, couvrent l'effet entier, disposent de témoins exécutables et satisfont
+   tous les cas croisés, avec au moins un cas discriminant quand le texte permet des réponses distinctes. Un désaccord de portée,
+   de réponse ou d'inventaire, une dépendance non résolue, une réponse inconnue alors qu'une réponse déterminée est exigée,
+   un test manquant ou un échec technique reste non complet, avec cause structurée. Deux accords erronés restent possibles :
+   ce test établit une capacité observée du langage, non la justesse juridique.
+4. **Rapport et arrêt automatiques.** Le programme publie le manifeste, les encodages, les cas, les sorties du rejeu, les
+   désaccords et les comptes complet/partiel/impossible/non concluants. Une famille indisponible est remplacée seulement par
+   une autre famille indépendante configurée, avant tout échange de résultats ; à défaut, reprise idempotente dans les quotas
+   et budgets autorisés, puis résultat non concluant. Aucun arbitrage humain requis, aucun contrôle abaissé pour poursuivre.
+   Une inspection humaine éventuelle est facultative et n'a pas de pouvoir d'admission.
+
+**Seuil proposé à figer avant le relevé :** au moins 80 % des effets normatifs complètement exprimables dans le lot
+des articles connus, au moins 60 % dans chacune des familles effectivement présentes (calcul, condition/exception,
+temporalité, portée/renvoi, modalité/acte), et 100 % des cinq cas structurants ci-dessus exprimables avec leurs tests.
+Le volet fiscal doit franchir séparément 80 % des effets et démontrer chacune des cinq capacités de calcul citées sur des
+cas exécutables de référence ; aucun score du premier lot ne compense son échec. Les petits effectifs par famille sont
+publiés séparément et ne permettent pas d'extrapoler. Les effets partiels, impossibles, divergents ou non évalués ne comptent
+jamais comme complets. En dessous d'un seuil, arrêter automatiquement avant l'étape 2 et réviser le langage à partir des causes ;
+refaire la même mesure sous une nouvelle version sans modifier le dénominateur. L'objectif est de vérifier la capacité du
+format avant tout investissement dans une migration. Ce lot connu ne compte jamais dans une future épreuve aveugle de fidélité.
 
 ### Critères enregistrés avant toute exécution
 
