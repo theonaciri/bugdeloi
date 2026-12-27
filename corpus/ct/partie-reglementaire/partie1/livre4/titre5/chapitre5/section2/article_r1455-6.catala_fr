@@ -1,0 +1,208 @@
+#### Article R1455-6|LEGIARTI000018535976
+
+La formation de référé peut toujours, même en présence d'une contestation sérieuse, prescrire les mesures conservatoires ou de remise en état qui s'imposent pour prévenir un dommage imminent ou pour faire cesser un trouble manifestement illicite.
+
+Interface `PouvoirRefereR1455_6@v1`. Version applicable à compter du 2008-05-01, sans date de fin connue.
+
+L'unité est une mesure envisagée devant la formation de référé. Les trois appréciations sont celles de la formation ; `Absent` signifie « appréciation non fournie ». Une contestation sérieuse n'est pas demandée en entrée : le pouvoir existe « même en présence » de celle-ci. La sortie dit si l'article ouvre la faculté de prescrire la mesure, pas qu'elle doit l'être, ni que le litige relève du conseil de prud'hommes.
+
+```catala
+déclaration énumération PouvoirRefereR1455_6Etat:
+  -- PouvoirRefereOuvert
+  -- PouvoirRefereNonOuvert
+  -- PouvoirRefereAppréciationManquante
+
+déclaration champ d'application PouvoirRefereR1455_6:
+  entrée date_d_application contenu date
+  entrée appréciation_mesure_conservatoire_ou_de_remise_en_état_imposée contenu optionnel de booléen
+  entrée appréciation_dommage_imminent_à_prévenir contenu optionnel de booléen
+  entrée appréciation_trouble_manifestement_illicite_à_faire_cesser contenu optionnel de booléen
+  résultat pouvoir_de_prescrire_selon_r1455_6 contenu PouvoirRefereR1455_6Etat
+  interne but_établi contenu booléen
+  interne but_écarté contenu booléen
+
+champ d'application PouvoirRefereR1455_6:
+  # LEGIARTI000018535976, version applicable du 2008-05-01 : la version ne vaut qu'à compter de cette date.
+  assertion date_d_application >= |2008-05-01|
+
+  # Article R. 1455-6 : « pour prévenir un dommage imminent ou pour faire cesser un trouble manifestement illicite » ; l'un des deux suffit.
+  définition but_établi égal à
+    appréciation_dommage_imminent_à_prévenir = Présent contenu vrai
+    ou appréciation_trouble_manifestement_illicite_à_faire_cesser = Présent contenu vrai
+
+  définition but_écarté égal à
+    appréciation_dommage_imminent_à_prévenir = Présent contenu faux
+    et appréciation_trouble_manifestement_illicite_à_faire_cesser = Présent contenu faux
+
+  # Article R. 1455-6 : « mesures conservatoires ou de remise en état qui s'imposent ».
+  définition pouvoir_de_prescrire_selon_r1455_6 sous condition
+    appréciation_mesure_conservatoire_ou_de_remise_en_état_imposée = Présent contenu vrai et but_établi
+  conséquence égal à PouvoirRefereOuvert
+
+  # Article R. 1455-6 : une condition nécessaire est écartée, même si une autre est inconnue.
+  définition pouvoir_de_prescrire_selon_r1455_6 sous condition
+    appréciation_mesure_conservatoire_ou_de_remise_en_état_imposée = Présent contenu faux ou but_écarté
+  conséquence égal à PouvoirRefereNonOuvert
+
+  définition pouvoir_de_prescrire_selon_r1455_6 sous condition
+    appréciation_mesure_conservatoire_ou_de_remise_en_état_imposée != Présent contenu faux
+    et (non but_écarté)
+    et (non (appréciation_mesure_conservatoire_ou_de_remise_en_état_imposée = Présent contenu vrai et but_établi))
+  conséquence égal à PouvoirRefereAppréciationManquante
+
+#[test]
+déclaration champ d'application TestR1455_6_Base:
+  cas champ d'application PouvoirRefereR1455_6
+
+champ d'application TestR1455_6_Base:
+  # LEGIARTI000018535976, date de début de la version : le cas s'applique dès le premier jour.
+  définition cas.date_d_application égal à |2008-05-01|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; situation de référence.
+  définition cas.appréciation_mesure_conservatoire_ou_de_remise_en_état_imposée égal à Présent contenu vrai
+  définition cas.appréciation_dommage_imminent_à_prévenir égal à Présent contenu vrai
+  définition cas.appréciation_trouble_manifestement_illicite_à_faire_cesser égal à Présent contenu faux
+  assertion cas.pouvoir_de_prescrire_selon_r1455_6 = PouvoirRefereOuvert
+
+#[test]
+déclaration champ d'application TestR1455_6_MesureFaux:
+  cas champ d'application PouvoirRefereR1455_6
+
+champ d'application TestR1455_6_MesureFaux:
+  # LEGIARTI000018535976, date de début de la version : le cas s'applique dès le premier jour.
+  définition cas.date_d_application égal à |2008-05-01|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; mesure conservatoire ou de remise en état qui s'impose : non ; les autres entrées sont celles de la référence.
+  définition cas.appréciation_mesure_conservatoire_ou_de_remise_en_état_imposée égal à Présent contenu faux
+  définition cas.appréciation_dommage_imminent_à_prévenir égal à Présent contenu vrai
+  définition cas.appréciation_trouble_manifestement_illicite_à_faire_cesser égal à Présent contenu faux
+  assertion cas.pouvoir_de_prescrire_selon_r1455_6 = PouvoirRefereNonOuvert
+
+#[test]
+déclaration champ d'application TestR1455_6_MesureNonReçu:
+  cas champ d'application PouvoirRefereR1455_6
+
+champ d'application TestR1455_6_MesureNonReçu:
+  # LEGIARTI000018535976, date de début de la version : le cas s'applique dès le premier jour.
+  définition cas.date_d_application égal à |2008-05-01|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; mesure conservatoire ou de remise en état qui s'impose : non reçu ; les autres entrées sont celles de la référence.
+  définition cas.appréciation_mesure_conservatoire_ou_de_remise_en_état_imposée égal à Absent
+  définition cas.appréciation_dommage_imminent_à_prévenir égal à Présent contenu vrai
+  définition cas.appréciation_trouble_manifestement_illicite_à_faire_cesser égal à Présent contenu faux
+  assertion cas.pouvoir_de_prescrire_selon_r1455_6 = PouvoirRefereAppréciationManquante
+
+#[test]
+déclaration champ d'application TestR1455_6_DommageFaux:
+  cas champ d'application PouvoirRefereR1455_6
+
+champ d'application TestR1455_6_DommageFaux:
+  # LEGIARTI000018535976, date de début de la version : le cas s'applique dès le premier jour.
+  définition cas.date_d_application égal à |2008-05-01|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; dommage imminent à prévenir : non ; les autres entrées sont celles de la référence.
+  définition cas.appréciation_mesure_conservatoire_ou_de_remise_en_état_imposée égal à Présent contenu vrai
+  définition cas.appréciation_dommage_imminent_à_prévenir égal à Présent contenu faux
+  définition cas.appréciation_trouble_manifestement_illicite_à_faire_cesser égal à Présent contenu faux
+  assertion cas.pouvoir_de_prescrire_selon_r1455_6 = PouvoirRefereNonOuvert
+
+#[test]
+déclaration champ d'application TestR1455_6_DommageNonReçu:
+  cas champ d'application PouvoirRefereR1455_6
+
+champ d'application TestR1455_6_DommageNonReçu:
+  # LEGIARTI000018535976, date de début de la version : le cas s'applique dès le premier jour.
+  définition cas.date_d_application égal à |2008-05-01|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; dommage imminent à prévenir : non reçu ; les autres entrées sont celles de la référence.
+  définition cas.appréciation_mesure_conservatoire_ou_de_remise_en_état_imposée égal à Présent contenu vrai
+  définition cas.appréciation_dommage_imminent_à_prévenir égal à Absent
+  définition cas.appréciation_trouble_manifestement_illicite_à_faire_cesser égal à Présent contenu faux
+  assertion cas.pouvoir_de_prescrire_selon_r1455_6 = PouvoirRefereAppréciationManquante
+
+#[test]
+déclaration champ d'application TestR1455_6_TroubleVrai:
+  cas champ d'application PouvoirRefereR1455_6
+
+champ d'application TestR1455_6_TroubleVrai:
+  # LEGIARTI000018535976, date de début de la version : le cas s'applique dès le premier jour.
+  définition cas.date_d_application égal à |2008-05-01|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; trouble manifestement illicite à faire cesser : oui ; les autres entrées sont celles de la référence.
+  définition cas.appréciation_mesure_conservatoire_ou_de_remise_en_état_imposée égal à Présent contenu vrai
+  définition cas.appréciation_dommage_imminent_à_prévenir égal à Présent contenu vrai
+  définition cas.appréciation_trouble_manifestement_illicite_à_faire_cesser égal à Présent contenu vrai
+  assertion cas.pouvoir_de_prescrire_selon_r1455_6 = PouvoirRefereOuvert
+
+#[test]
+déclaration champ d'application TestR1455_6_TroubleNonReçu:
+  cas champ d'application PouvoirRefereR1455_6
+
+champ d'application TestR1455_6_TroubleNonReçu:
+  # LEGIARTI000018535976, date de début de la version : le cas s'applique dès le premier jour.
+  définition cas.date_d_application égal à |2008-05-01|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; trouble manifestement illicite à faire cesser : non reçu ; les autres entrées sont celles de la référence.
+  définition cas.appréciation_mesure_conservatoire_ou_de_remise_en_état_imposée égal à Présent contenu vrai
+  définition cas.appréciation_dommage_imminent_à_prévenir égal à Présent contenu vrai
+  définition cas.appréciation_trouble_manifestement_illicite_à_faire_cesser égal à Absent
+  assertion cas.pouvoir_de_prescrire_selon_r1455_6 = PouvoirRefereOuvert
+
+#[test]
+déclaration champ d'application TestR1455_6_TroubleSeul:
+  cas champ d'application PouvoirRefereR1455_6
+
+champ d'application TestR1455_6_TroubleSeul:
+  # LEGIARTI000018535976, date de début de la version : le cas s'applique dès le premier jour.
+  définition cas.date_d_application égal à |2008-05-01|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; dommage imminent à prévenir : non ; trouble manifestement illicite à faire cesser : oui.
+  définition cas.appréciation_mesure_conservatoire_ou_de_remise_en_état_imposée égal à Présent contenu vrai
+  définition cas.appréciation_dommage_imminent_à_prévenir égal à Présent contenu faux
+  définition cas.appréciation_trouble_manifestement_illicite_à_faire_cesser égal à Présent contenu vrai
+  assertion cas.pouvoir_de_prescrire_selon_r1455_6 = PouvoirRefereOuvert
+
+#[test]
+déclaration champ d'application TestR1455_6_MesureInconnueSansBut:
+  cas champ d'application PouvoirRefereR1455_6
+
+champ d'application TestR1455_6_MesureInconnueSansBut:
+  # LEGIARTI000018535976, date de début de la version : le cas s'applique dès le premier jour.
+  définition cas.date_d_application égal à |2008-05-01|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; mesure conservatoire ou de remise en état qui s'impose : non reçu ; dommage imminent à prévenir : non.
+  définition cas.appréciation_mesure_conservatoire_ou_de_remise_en_état_imposée égal à Absent
+  définition cas.appréciation_dommage_imminent_à_prévenir égal à Présent contenu faux
+  définition cas.appréciation_trouble_manifestement_illicite_à_faire_cesser égal à Présent contenu faux
+  assertion cas.pouvoir_de_prescrire_selon_r1455_6 = PouvoirRefereNonOuvert
+
+#[test]
+déclaration champ d'application TestR1455_6_ButsInconnus:
+  cas champ d'application PouvoirRefereR1455_6
+
+champ d'application TestR1455_6_ButsInconnus:
+  # LEGIARTI000018535976, date de début de la version : le cas s'applique dès le premier jour.
+  définition cas.date_d_application égal à |2008-05-01|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; dommage imminent à prévenir : non reçu ; trouble manifestement illicite à faire cesser : non reçu.
+  définition cas.appréciation_mesure_conservatoire_ou_de_remise_en_état_imposée égal à Présent contenu vrai
+  définition cas.appréciation_dommage_imminent_à_prévenir égal à Absent
+  définition cas.appréciation_trouble_manifestement_illicite_à_faire_cesser égal à Absent
+  assertion cas.pouvoir_de_prescrire_selon_r1455_6 = PouvoirRefereAppréciationManquante
+
+#[test]
+déclaration champ d'application TestR1455_6_MesureÉcartéeButsInconnus:
+  cas champ d'application PouvoirRefereR1455_6
+
+champ d'application TestR1455_6_MesureÉcartéeButsInconnus:
+  # LEGIARTI000018535976, date de début de la version : le cas s'applique dès le premier jour.
+  définition cas.date_d_application égal à |2008-05-01|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; mesure conservatoire ou de remise en état qui s'impose : non ; dommage imminent à prévenir : non reçu ; trouble manifestement illicite à faire cesser : non reçu.
+  définition cas.appréciation_mesure_conservatoire_ou_de_remise_en_état_imposée égal à Présent contenu faux
+  définition cas.appréciation_dommage_imminent_à_prévenir égal à Absent
+  définition cas.appréciation_trouble_manifestement_illicite_à_faire_cesser égal à Absent
+  assertion cas.pouvoir_de_prescrire_selon_r1455_6 = PouvoirRefereNonOuvert
+
+#[test]
+déclaration champ d'application TestR1455_6_DommageInconnuTroubleÉtabli:
+  cas champ d'application PouvoirRefereR1455_6
+
+champ d'application TestR1455_6_DommageInconnuTroubleÉtabli:
+  # LEGIARTI000018535976, date de début de la version : le cas s'applique dès le premier jour.
+  définition cas.date_d_application égal à |2008-05-01|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; dommage imminent à prévenir : non reçu ; trouble manifestement illicite à faire cesser : oui.
+  définition cas.appréciation_mesure_conservatoire_ou_de_remise_en_état_imposée égal à Présent contenu vrai
+  définition cas.appréciation_dommage_imminent_à_prévenir égal à Absent
+  définition cas.appréciation_trouble_manifestement_illicite_à_faire_cesser égal à Présent contenu vrai
+  assertion cas.pouvoir_de_prescrire_selon_r1455_6 = PouvoirRefereOuvert
+```

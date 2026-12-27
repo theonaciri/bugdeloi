@@ -1,0 +1,202 @@
+#### Article R4532-60|LEGIARTI000018529451
+
+L'entrepreneur qui fait exécuter le contrat conclu avec le maître d'ouvrage, en tout ou partie, par un ou plusieurs sous-traitants remet à ceux-ci : 1° Un exemplaire du plan général de coordination ; 2° Le cas échéant, un document précisant les mesures d'organisation générales qu'il a retenues pour la partie du chantier dont il a la responsabilité et qui sont de nature à avoir une incidence sur la santé et la sécurité des travailleurs.
+
+Interface `RemiseDocumentsSousTraitantsR4532_60@v1`. Version applicable à compter du 2008-05-01, sans date de fin connue.
+
+L'unité est un entrepreneur et ses sous-traitants. L'appelant donne l'état des deux remises. `ÉlémentSansObjet` n'a de sens que pour le document du 2° (« le cas échéant ») ; pour le plan général de coordination, cette valeur laisse la sortie à qualifier. Le contenu des documents n'est pas contrôlé.
+
+```catala
+déclaration énumération ÉtatÉlémentR4532_60:
+  -- ÉlémentPrésent
+  -- ÉlémentManquant
+  -- ÉlémentSansObjet
+  -- ÉlémentÀQualifier
+
+déclaration énumération ÉtatRemiseR4532_60:
+  -- RemiseComplète
+  -- RemiseIncomplète
+  -- RemiseÀQualifier
+  -- RemiseHorsChamp
+
+déclaration champ d'application RemiseDocumentsSousTraitantsR4532_60:
+  entrée date_d_application contenu date
+  entrée sous_traitants_concernés contenu booléen
+  entrée remise_du_plan_général_de_coordination contenu ÉtatÉlémentR4532_60
+  entrée remise_du_document_des_mesures_d_organisation contenu ÉtatÉlémentR4532_60
+  résultat remise_aux_sous_traitants contenu ÉtatRemiseR4532_60
+  interne un_élément_manque contenu booléen
+  interne tout_est_remis contenu booléen
+
+champ d'application RemiseDocumentsSousTraitantsR4532_60:
+  # LEGIARTI000018529451, version applicable du 2008-05-01 : la version ne vaut qu'à compter de cette date.
+  assertion date_d_application >= |2008-05-01|
+
+  # Article R. 4532-60 : « fait exécuter le contrat […] en tout ou partie, par un ou plusieurs sous-traitants ».
+  définition remise_aux_sous_traitants sous condition non sous_traitants_concernés
+  conséquence égal à RemiseHorsChamp
+
+  # Article R. 4532-60, 1° et 2° : le plan général de coordination et, le cas échéant, le document des mesures d'organisation.
+  définition un_élément_manque égal à
+    remise_du_plan_général_de_coordination = ÉlémentManquant
+    ou remise_du_document_des_mesures_d_organisation = ÉlémentManquant
+
+  # Article R. 4532-60, 2° : « Le cas échéant » ; sans document à remettre, le plan suffit.
+  définition tout_est_remis égal à
+    remise_du_plan_général_de_coordination = ÉlémentPrésent
+    et (remise_du_document_des_mesures_d_organisation = ÉlémentPrésent
+        ou remise_du_document_des_mesures_d_organisation = ÉlémentSansObjet)
+
+  définition remise_aux_sous_traitants sous condition sous_traitants_concernés et un_élément_manque
+  conséquence égal à RemiseIncomplète
+
+  définition remise_aux_sous_traitants sous condition sous_traitants_concernés et tout_est_remis
+  conséquence égal à RemiseComplète
+
+  définition remise_aux_sous_traitants sous condition
+    sous_traitants_concernés et (non un_élément_manque) et (non tout_est_remis)
+  conséquence égal à RemiseÀQualifier
+
+#[test]
+déclaration champ d'application TestR4532_60_Base:
+  cas champ d'application RemiseDocumentsSousTraitantsR4532_60
+
+champ d'application TestR4532_60_Base:
+  # LEGIARTI000018529451, date de début de la version : le cas s'applique dès le premier jour.
+  définition cas.date_d_application égal à |2008-05-01|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; situation de référence.
+  définition cas.sous_traitants_concernés égal à vrai
+  définition cas.remise_du_plan_général_de_coordination égal à ÉlémentPrésent
+  définition cas.remise_du_document_des_mesures_d_organisation égal à ÉlémentPrésent
+  assertion cas.remise_aux_sous_traitants = RemiseComplète
+
+#[test]
+déclaration champ d'application TestR4532_60_SousTraitantsFaux:
+  cas champ d'application RemiseDocumentsSousTraitantsR4532_60
+
+champ d'application TestR4532_60_SousTraitantsFaux:
+  # LEGIARTI000018529451, date de début de la version : le cas s'applique dès le premier jour.
+  définition cas.date_d_application égal à |2008-05-01|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; exécution par un ou plusieurs sous-traitants : non ; les autres entrées sont celles de la référence.
+  définition cas.sous_traitants_concernés égal à faux
+  définition cas.remise_du_plan_général_de_coordination égal à ÉlémentPrésent
+  définition cas.remise_du_document_des_mesures_d_organisation égal à ÉlémentPrésent
+  assertion cas.remise_aux_sous_traitants = RemiseHorsChamp
+
+#[test]
+déclaration champ d'application TestR4532_60_PlanÉlémentManquant:
+  cas champ d'application RemiseDocumentsSousTraitantsR4532_60
+
+champ d'application TestR4532_60_PlanÉlémentManquant:
+  # LEGIARTI000018529451, date de début de la version : le cas s'applique dès le premier jour.
+  définition cas.date_d_application égal à |2008-05-01|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; plan général de coordination : ÉlémentManquant ; les autres entrées sont celles de la référence.
+  définition cas.sous_traitants_concernés égal à vrai
+  définition cas.remise_du_plan_général_de_coordination égal à ÉlémentManquant
+  définition cas.remise_du_document_des_mesures_d_organisation égal à ÉlémentPrésent
+  assertion cas.remise_aux_sous_traitants = RemiseIncomplète
+
+#[test]
+déclaration champ d'application TestR4532_60_PlanÉlémentSansObjet:
+  cas champ d'application RemiseDocumentsSousTraitantsR4532_60
+
+champ d'application TestR4532_60_PlanÉlémentSansObjet:
+  # LEGIARTI000018529451, date de début de la version : le cas s'applique dès le premier jour.
+  définition cas.date_d_application égal à |2008-05-01|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; plan général de coordination : ÉlémentSansObjet ; les autres entrées sont celles de la référence.
+  définition cas.sous_traitants_concernés égal à vrai
+  définition cas.remise_du_plan_général_de_coordination égal à ÉlémentSansObjet
+  définition cas.remise_du_document_des_mesures_d_organisation égal à ÉlémentPrésent
+  assertion cas.remise_aux_sous_traitants = RemiseÀQualifier
+
+#[test]
+déclaration champ d'application TestR4532_60_PlanÉlémentÀQualifier:
+  cas champ d'application RemiseDocumentsSousTraitantsR4532_60
+
+champ d'application TestR4532_60_PlanÉlémentÀQualifier:
+  # LEGIARTI000018529451, date de début de la version : le cas s'applique dès le premier jour.
+  définition cas.date_d_application égal à |2008-05-01|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; plan général de coordination : ÉlémentÀQualifier ; les autres entrées sont celles de la référence.
+  définition cas.sous_traitants_concernés égal à vrai
+  définition cas.remise_du_plan_général_de_coordination égal à ÉlémentÀQualifier
+  définition cas.remise_du_document_des_mesures_d_organisation égal à ÉlémentPrésent
+  assertion cas.remise_aux_sous_traitants = RemiseÀQualifier
+
+#[test]
+déclaration champ d'application TestR4532_60_DocumentÉlémentManquant:
+  cas champ d'application RemiseDocumentsSousTraitantsR4532_60
+
+champ d'application TestR4532_60_DocumentÉlémentManquant:
+  # LEGIARTI000018529451, date de début de la version : le cas s'applique dès le premier jour.
+  définition cas.date_d_application égal à |2008-05-01|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; document des mesures d'organisation générales : ÉlémentManquant ; les autres entrées sont celles de la référence.
+  définition cas.sous_traitants_concernés égal à vrai
+  définition cas.remise_du_plan_général_de_coordination égal à ÉlémentPrésent
+  définition cas.remise_du_document_des_mesures_d_organisation égal à ÉlémentManquant
+  assertion cas.remise_aux_sous_traitants = RemiseIncomplète
+
+#[test]
+déclaration champ d'application TestR4532_60_DocumentÉlémentSansObjet:
+  cas champ d'application RemiseDocumentsSousTraitantsR4532_60
+
+champ d'application TestR4532_60_DocumentÉlémentSansObjet:
+  # LEGIARTI000018529451, date de début de la version : le cas s'applique dès le premier jour.
+  définition cas.date_d_application égal à |2008-05-01|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; document des mesures d'organisation générales : ÉlémentSansObjet ; les autres entrées sont celles de la référence.
+  définition cas.sous_traitants_concernés égal à vrai
+  définition cas.remise_du_plan_général_de_coordination égal à ÉlémentPrésent
+  définition cas.remise_du_document_des_mesures_d_organisation égal à ÉlémentSansObjet
+  assertion cas.remise_aux_sous_traitants = RemiseComplète
+
+#[test]
+déclaration champ d'application TestR4532_60_DocumentÉlémentÀQualifier:
+  cas champ d'application RemiseDocumentsSousTraitantsR4532_60
+
+champ d'application TestR4532_60_DocumentÉlémentÀQualifier:
+  # LEGIARTI000018529451, date de début de la version : le cas s'applique dès le premier jour.
+  définition cas.date_d_application égal à |2008-05-01|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; document des mesures d'organisation générales : ÉlémentÀQualifier ; les autres entrées sont celles de la référence.
+  définition cas.sous_traitants_concernés égal à vrai
+  définition cas.remise_du_plan_général_de_coordination égal à ÉlémentPrésent
+  définition cas.remise_du_document_des_mesures_d_organisation égal à ÉlémentÀQualifier
+  assertion cas.remise_aux_sous_traitants = RemiseÀQualifier
+
+#[test]
+déclaration champ d'application TestR4532_60_PlanInconnuDocumentManquant:
+  cas champ d'application RemiseDocumentsSousTraitantsR4532_60
+
+champ d'application TestR4532_60_PlanInconnuDocumentManquant:
+  # LEGIARTI000018529451, date de début de la version : le cas s'applique dès le premier jour.
+  définition cas.date_d_application égal à |2008-05-01|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; plan général de coordination : ÉlémentÀQualifier ; document des mesures d'organisation générales : ÉlémentManquant.
+  définition cas.sous_traitants_concernés égal à vrai
+  définition cas.remise_du_plan_général_de_coordination égal à ÉlémentÀQualifier
+  définition cas.remise_du_document_des_mesures_d_organisation égal à ÉlémentManquant
+  assertion cas.remise_aux_sous_traitants = RemiseIncomplète
+
+#[test]
+déclaration champ d'application TestR4532_60_PlanManquantDocumentSansObjet:
+  cas champ d'application RemiseDocumentsSousTraitantsR4532_60
+
+champ d'application TestR4532_60_PlanManquantDocumentSansObjet:
+  # LEGIARTI000018529451, date de début de la version : le cas s'applique dès le premier jour.
+  définition cas.date_d_application égal à |2008-05-01|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; plan général de coordination : ÉlémentManquant ; document des mesures d'organisation générales : ÉlémentSansObjet.
+  définition cas.sous_traitants_concernés égal à vrai
+  définition cas.remise_du_plan_général_de_coordination égal à ÉlémentManquant
+  définition cas.remise_du_document_des_mesures_d_organisation égal à ÉlémentSansObjet
+  assertion cas.remise_aux_sous_traitants = RemiseIncomplète
+
+#[test]
+déclaration champ d'application TestR4532_60_HorsChampSansPlan:
+  cas champ d'application RemiseDocumentsSousTraitantsR4532_60
+
+champ d'application TestR4532_60_HorsChampSansPlan:
+  # LEGIARTI000018529451, date de début de la version : le cas s'applique dès le premier jour.
+  définition cas.date_d_application égal à |2008-05-01|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; exécution par un ou plusieurs sous-traitants : non ; plan général de coordination : ÉlémentManquant.
+  définition cas.sous_traitants_concernés égal à faux
+  définition cas.remise_du_plan_général_de_coordination égal à ÉlémentManquant
+  définition cas.remise_du_document_des_mesures_d_organisation égal à ÉlémentPrésent
+  assertion cas.remise_aux_sous_traitants = RemiseHorsChamp
+```

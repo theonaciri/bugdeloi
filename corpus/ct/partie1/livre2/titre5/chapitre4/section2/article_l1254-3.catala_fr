@@ -1,0 +1,300 @@
+#### Article L1254-3|LEGIARTI000030442340
+
+L'entreprise cliente ne peut avoir recours à un salarié porté que pour l'exécution d'une tâche occasionnelle ne relevant pas de son activité normale et permanente ou pour une prestation ponctuelle nécessitant une expertise dont elle ne dispose pas.
+
+Interface `RecoursPortageSalarial@v1`. Version applicable à compter du 2015-04-04, sans date de fin connue.
+
+L'appelant qualifie la mission confiée au salarié porté. Les quatre appréciations sont reçues ; `Absent` signifie « qualification non fournie », jamais « non ». `Autorisé` signifie seulement que l'un des deux cas de cet article est rempli : les autres conditions du portage salarial, fixées par d'autres articles, ne sont pas contrôlées ici.
+
+```catala
+déclaration énumération PortageSalarialAutorisation:
+  -- Autorisé
+  -- Interdit
+  -- ÀQualifier
+
+déclaration champ d'application RecoursPortageSalarial:
+  entrée date_d_application contenu date
+  entrée appréciation_tache_occasionnelle contenu optionnel de booléen
+  entrée appréciation_hors_activite_normale_permanente contenu optionnel de booléen
+  entrée appréciation_prestation_ponctuelle contenu optionnel de booléen
+  entrée appréciation_expertise_absente contenu optionnel de booléen
+  résultat recours_autorise contenu PortageSalarialAutorisation
+  interne cas_de_la_tâche_rempli contenu booléen
+  interne cas_de_la_tâche_exclu contenu booléen
+  interne cas_de_l_expertise_rempli contenu booléen
+  interne cas_de_l_expertise_exclu contenu booléen
+
+champ d'application RecoursPortageSalarial:
+  # LEGIARTI000030442340, version applicable du 2015-04-04 : la version ne vaut qu'à compter de cette date.
+  assertion date_d_application >= |2015-04-04|
+
+  # Article L. 1254-3 : « une tâche occasionnelle ne relevant pas de son activité normale et permanente » ; les deux critères se cumulent.
+  définition cas_de_la_tâche_rempli égal à
+    appréciation_tache_occasionnelle = Présent contenu vrai
+    et appréciation_hors_activite_normale_permanente = Présent contenu vrai
+
+  définition cas_de_la_tâche_exclu égal à
+    appréciation_tache_occasionnelle = Présent contenu faux
+    ou appréciation_hors_activite_normale_permanente = Présent contenu faux
+
+  # Article L. 1254-3 : « ou pour une prestation ponctuelle nécessitant une expertise dont elle ne dispose pas ».
+  définition cas_de_l_expertise_rempli égal à
+    appréciation_prestation_ponctuelle = Présent contenu vrai
+    et appréciation_expertise_absente = Présent contenu vrai
+
+  définition cas_de_l_expertise_exclu égal à
+    appréciation_prestation_ponctuelle = Présent contenu faux
+    ou appréciation_expertise_absente = Présent contenu faux
+
+  # Article L. 1254-3 : l'un des deux cas suffit, même si l'autre est inconnu.
+  définition recours_autorise sous condition cas_de_la_tâche_rempli ou cas_de_l_expertise_rempli
+  conséquence égal à Autorisé
+
+  # Article L. 1254-3 : « ne peut avoir recours […] que » ; les deux cas sont exclus.
+  définition recours_autorise sous condition cas_de_la_tâche_exclu et cas_de_l_expertise_exclu
+  conséquence égal à Interdit
+
+  # Article L. 1254-3 : aucun cas n'est rempli, l'un au moins peut encore l'être.
+  définition recours_autorise sous condition
+    (non cas_de_la_tâche_rempli) et (non cas_de_l_expertise_rempli)
+    et (non (cas_de_la_tâche_exclu et cas_de_l_expertise_exclu))
+  conséquence égal à ÀQualifier
+
+#[test]
+déclaration champ d'application TestL1254_3_Base:
+  cas champ d'application RecoursPortageSalarial
+
+champ d'application TestL1254_3_Base:
+  # LEGIARTI000030442340, date de début de la version : le cas s'applique dès le premier jour.
+  définition cas.date_d_application égal à |2015-04-04|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; situation de référence.
+  définition cas.appréciation_tache_occasionnelle égal à Présent contenu vrai
+  définition cas.appréciation_hors_activite_normale_permanente égal à Présent contenu vrai
+  définition cas.appréciation_prestation_ponctuelle égal à Présent contenu faux
+  définition cas.appréciation_expertise_absente égal à Présent contenu faux
+  assertion cas.recours_autorise = Autorisé
+
+#[test]
+déclaration champ d'application TestL1254_3_OccasionnelleFaux:
+  cas champ d'application RecoursPortageSalarial
+
+champ d'application TestL1254_3_OccasionnelleFaux:
+  # LEGIARTI000030442340, date de début de la version : le cas s'applique dès le premier jour.
+  définition cas.date_d_application égal à |2015-04-04|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; tâche occasionnelle : non ; les autres entrées sont celles de la référence.
+  définition cas.appréciation_tache_occasionnelle égal à Présent contenu faux
+  définition cas.appréciation_hors_activite_normale_permanente égal à Présent contenu vrai
+  définition cas.appréciation_prestation_ponctuelle égal à Présent contenu faux
+  définition cas.appréciation_expertise_absente égal à Présent contenu faux
+  assertion cas.recours_autorise = Interdit
+
+#[test]
+déclaration champ d'application TestL1254_3_OccasionnelleNonReçu:
+  cas champ d'application RecoursPortageSalarial
+
+champ d'application TestL1254_3_OccasionnelleNonReçu:
+  # LEGIARTI000030442340, date de début de la version : le cas s'applique dès le premier jour.
+  définition cas.date_d_application égal à |2015-04-04|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; tâche occasionnelle : non reçu ; les autres entrées sont celles de la référence.
+  définition cas.appréciation_tache_occasionnelle égal à Absent
+  définition cas.appréciation_hors_activite_normale_permanente égal à Présent contenu vrai
+  définition cas.appréciation_prestation_ponctuelle égal à Présent contenu faux
+  définition cas.appréciation_expertise_absente égal à Présent contenu faux
+  assertion cas.recours_autorise = ÀQualifier
+
+#[test]
+déclaration champ d'application TestL1254_3_HorsActivitéFaux:
+  cas champ d'application RecoursPortageSalarial
+
+champ d'application TestL1254_3_HorsActivitéFaux:
+  # LEGIARTI000030442340, date de début de la version : le cas s'applique dès le premier jour.
+  définition cas.date_d_application égal à |2015-04-04|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; tâche ne relevant pas de l'activité normale et permanente : non ; les autres entrées sont celles de la référence.
+  définition cas.appréciation_tache_occasionnelle égal à Présent contenu vrai
+  définition cas.appréciation_hors_activite_normale_permanente égal à Présent contenu faux
+  définition cas.appréciation_prestation_ponctuelle égal à Présent contenu faux
+  définition cas.appréciation_expertise_absente égal à Présent contenu faux
+  assertion cas.recours_autorise = Interdit
+
+#[test]
+déclaration champ d'application TestL1254_3_HorsActivitéNonReçu:
+  cas champ d'application RecoursPortageSalarial
+
+champ d'application TestL1254_3_HorsActivitéNonReçu:
+  # LEGIARTI000030442340, date de début de la version : le cas s'applique dès le premier jour.
+  définition cas.date_d_application égal à |2015-04-04|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; tâche ne relevant pas de l'activité normale et permanente : non reçu ; les autres entrées sont celles de la référence.
+  définition cas.appréciation_tache_occasionnelle égal à Présent contenu vrai
+  définition cas.appréciation_hors_activite_normale_permanente égal à Absent
+  définition cas.appréciation_prestation_ponctuelle égal à Présent contenu faux
+  définition cas.appréciation_expertise_absente égal à Présent contenu faux
+  assertion cas.recours_autorise = ÀQualifier
+
+#[test]
+déclaration champ d'application TestL1254_3_PonctuelleVrai:
+  cas champ d'application RecoursPortageSalarial
+
+champ d'application TestL1254_3_PonctuelleVrai:
+  # LEGIARTI000030442340, date de début de la version : le cas s'applique dès le premier jour.
+  définition cas.date_d_application égal à |2015-04-04|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; prestation ponctuelle : oui ; les autres entrées sont celles de la référence.
+  définition cas.appréciation_tache_occasionnelle égal à Présent contenu vrai
+  définition cas.appréciation_hors_activite_normale_permanente égal à Présent contenu vrai
+  définition cas.appréciation_prestation_ponctuelle égal à Présent contenu vrai
+  définition cas.appréciation_expertise_absente égal à Présent contenu faux
+  assertion cas.recours_autorise = Autorisé
+
+#[test]
+déclaration champ d'application TestL1254_3_PonctuelleNonReçu:
+  cas champ d'application RecoursPortageSalarial
+
+champ d'application TestL1254_3_PonctuelleNonReçu:
+  # LEGIARTI000030442340, date de début de la version : le cas s'applique dès le premier jour.
+  définition cas.date_d_application égal à |2015-04-04|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; prestation ponctuelle : non reçu ; les autres entrées sont celles de la référence.
+  définition cas.appréciation_tache_occasionnelle égal à Présent contenu vrai
+  définition cas.appréciation_hors_activite_normale_permanente égal à Présent contenu vrai
+  définition cas.appréciation_prestation_ponctuelle égal à Absent
+  définition cas.appréciation_expertise_absente égal à Présent contenu faux
+  assertion cas.recours_autorise = Autorisé
+
+#[test]
+déclaration champ d'application TestL1254_3_ExpertiseVrai:
+  cas champ d'application RecoursPortageSalarial
+
+champ d'application TestL1254_3_ExpertiseVrai:
+  # LEGIARTI000030442340, date de début de la version : le cas s'applique dès le premier jour.
+  définition cas.date_d_application égal à |2015-04-04|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; expertise dont l'entreprise ne dispose pas : oui ; les autres entrées sont celles de la référence.
+  définition cas.appréciation_tache_occasionnelle égal à Présent contenu vrai
+  définition cas.appréciation_hors_activite_normale_permanente égal à Présent contenu vrai
+  définition cas.appréciation_prestation_ponctuelle égal à Présent contenu faux
+  définition cas.appréciation_expertise_absente égal à Présent contenu vrai
+  assertion cas.recours_autorise = Autorisé
+
+#[test]
+déclaration champ d'application TestL1254_3_ExpertiseNonReçu:
+  cas champ d'application RecoursPortageSalarial
+
+champ d'application TestL1254_3_ExpertiseNonReçu:
+  # LEGIARTI000030442340, date de début de la version : le cas s'applique dès le premier jour.
+  définition cas.date_d_application égal à |2015-04-04|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; expertise dont l'entreprise ne dispose pas : non reçu ; les autres entrées sont celles de la référence.
+  définition cas.appréciation_tache_occasionnelle égal à Présent contenu vrai
+  définition cas.appréciation_hors_activite_normale_permanente égal à Présent contenu vrai
+  définition cas.appréciation_prestation_ponctuelle égal à Présent contenu faux
+  définition cas.appréciation_expertise_absente égal à Absent
+  assertion cas.recours_autorise = Autorisé
+
+#[test]
+déclaration champ d'application TestL1254_3_ExpertiseSeule:
+  cas champ d'application RecoursPortageSalarial
+
+champ d'application TestL1254_3_ExpertiseSeule:
+  # LEGIARTI000030442340, date de début de la version : le cas s'applique dès le premier jour.
+  définition cas.date_d_application égal à |2015-04-04|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; tâche occasionnelle : non ; tâche ne relevant pas de l'activité normale et permanente : non ; prestation ponctuelle : oui ; expertise dont l'entreprise ne dispose pas : oui.
+  définition cas.appréciation_tache_occasionnelle égal à Présent contenu faux
+  définition cas.appréciation_hors_activite_normale_permanente égal à Présent contenu faux
+  définition cas.appréciation_prestation_ponctuelle égal à Présent contenu vrai
+  définition cas.appréciation_expertise_absente égal à Présent contenu vrai
+  assertion cas.recours_autorise = Autorisé
+
+#[test]
+déclaration champ d'application TestL1254_3_PonctuelleSansExpertise:
+  cas champ d'application RecoursPortageSalarial
+
+champ d'application TestL1254_3_PonctuelleSansExpertise:
+  # LEGIARTI000030442340, date de début de la version : le cas s'applique dès le premier jour.
+  définition cas.date_d_application égal à |2015-04-04|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; tâche occasionnelle : non ; prestation ponctuelle : oui.
+  définition cas.appréciation_tache_occasionnelle égal à Présent contenu faux
+  définition cas.appréciation_hors_activite_normale_permanente égal à Présent contenu vrai
+  définition cas.appréciation_prestation_ponctuelle égal à Présent contenu vrai
+  définition cas.appréciation_expertise_absente égal à Présent contenu faux
+  assertion cas.recours_autorise = Interdit
+
+#[test]
+déclaration champ d'application TestL1254_3_ExpertiseSansPonctuelle:
+  cas champ d'application RecoursPortageSalarial
+
+champ d'application TestL1254_3_ExpertiseSansPonctuelle:
+  # LEGIARTI000030442340, date de début de la version : le cas s'applique dès le premier jour.
+  définition cas.date_d_application égal à |2015-04-04|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; tâche occasionnelle : non ; expertise dont l'entreprise ne dispose pas : oui.
+  définition cas.appréciation_tache_occasionnelle égal à Présent contenu faux
+  définition cas.appréciation_hors_activite_normale_permanente égal à Présent contenu vrai
+  définition cas.appréciation_prestation_ponctuelle égal à Présent contenu faux
+  définition cas.appréciation_expertise_absente égal à Présent contenu vrai
+  assertion cas.recours_autorise = Interdit
+
+#[test]
+déclaration champ d'application TestL1254_3_AutreCasInconnu:
+  cas champ d'application RecoursPortageSalarial
+
+champ d'application TestL1254_3_AutreCasInconnu:
+  # LEGIARTI000030442340, date de début de la version : le cas s'applique dès le premier jour.
+  définition cas.date_d_application égal à |2015-04-04|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; prestation ponctuelle : non reçu ; expertise dont l'entreprise ne dispose pas : non reçu.
+  définition cas.appréciation_tache_occasionnelle égal à Présent contenu vrai
+  définition cas.appréciation_hors_activite_normale_permanente égal à Présent contenu vrai
+  définition cas.appréciation_prestation_ponctuelle égal à Absent
+  définition cas.appréciation_expertise_absente égal à Absent
+  assertion cas.recours_autorise = Autorisé
+
+#[test]
+déclaration champ d'application TestL1254_3_ExclusMalgréInconnues:
+  cas champ d'application RecoursPortageSalarial
+
+champ d'application TestL1254_3_ExclusMalgréInconnues:
+  # LEGIARTI000030442340, date de début de la version : le cas s'applique dès le premier jour.
+  définition cas.date_d_application égal à |2015-04-04|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; tâche occasionnelle : non ; tâche ne relevant pas de l'activité normale et permanente : non reçu ; prestation ponctuelle : non reçu ; expertise dont l'entreprise ne dispose pas : non.
+  définition cas.appréciation_tache_occasionnelle égal à Présent contenu faux
+  définition cas.appréciation_hors_activite_normale_permanente égal à Absent
+  définition cas.appréciation_prestation_ponctuelle égal à Absent
+  définition cas.appréciation_expertise_absente égal à Présent contenu faux
+  assertion cas.recours_autorise = Interdit
+
+#[test]
+déclaration champ d'application TestL1254_3_ExpertiseInconnue:
+  cas champ d'application RecoursPortageSalarial
+
+champ d'application TestL1254_3_ExpertiseInconnue:
+  # LEGIARTI000030442340, date de début de la version : le cas s'applique dès le premier jour.
+  définition cas.date_d_application égal à |2015-04-04|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; tâche occasionnelle : non ; prestation ponctuelle : oui ; expertise dont l'entreprise ne dispose pas : non reçu.
+  définition cas.appréciation_tache_occasionnelle égal à Présent contenu faux
+  définition cas.appréciation_hors_activite_normale_permanente égal à Présent contenu vrai
+  définition cas.appréciation_prestation_ponctuelle égal à Présent contenu vrai
+  définition cas.appréciation_expertise_absente égal à Absent
+  assertion cas.recours_autorise = ÀQualifier
+
+#[test]
+déclaration champ d'application TestL1254_3_PonctuelleInconnue:
+  cas champ d'application RecoursPortageSalarial
+
+champ d'application TestL1254_3_PonctuelleInconnue:
+  # LEGIARTI000030442340, date de début de la version : le cas s'applique dès le premier jour.
+  définition cas.date_d_application égal à |2015-04-04|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; tâche occasionnelle : non ; prestation ponctuelle : non reçu ; expertise dont l'entreprise ne dispose pas : oui.
+  définition cas.appréciation_tache_occasionnelle égal à Présent contenu faux
+  définition cas.appréciation_hors_activite_normale_permanente égal à Présent contenu vrai
+  définition cas.appréciation_prestation_ponctuelle égal à Absent
+  définition cas.appréciation_expertise_absente égal à Présent contenu vrai
+  assertion cas.recours_autorise = ÀQualifier
+
+#[test]
+déclaration champ d'application TestL1254_3_CritèresCroisés:
+  cas champ d'application RecoursPortageSalarial
+
+champ d'application TestL1254_3_CritèresCroisés:
+  # LEGIARTI000030442340, date de début de la version : le cas s'applique dès le premier jour.
+  définition cas.date_d_application égal à |2015-04-04|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; tâche ne relevant pas de l'activité normale et permanente : non ; expertise dont l'entreprise ne dispose pas : oui.
+  définition cas.appréciation_tache_occasionnelle égal à Présent contenu vrai
+  définition cas.appréciation_hors_activite_normale_permanente égal à Présent contenu faux
+  définition cas.appréciation_prestation_ponctuelle égal à Présent contenu faux
+  définition cas.appréciation_expertise_absente égal à Présent contenu vrai
+  assertion cas.recours_autorise = Interdit
+```

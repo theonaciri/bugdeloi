@@ -1,0 +1,375 @@
+#### Article R4227-7|LEGIARTI000018532131
+
+Les portes coulissantes, à tambour ou s'ouvrant vers le haut ne peuvent constituer des portes de secours. Elles ne sont pas considérées comme des dégagements réglementaires. Toutefois les portes coulissantes motorisées qui, en cas de défaillance du dispositif de commande ou du dispositif d'alimentation, libèrent la largeur totale de la baie par effacement latéral ou par débattement sur l'extérieur par simple poussée peuvent constituer des dégagements réglementaires.
+
+Interface `PortesSecoursR4227_7@v1`. Version applicable à compter du 2008-05-01, sans date de fin connue.
+
+L'unité est une porte. L'appelant donne son type, sa motorisation et son comportement en cas de défaillance : « libération totale » signifie que la largeur totale de la baie est libérée par effacement latéral ou par débattement sur l'extérieur par simple poussée. `R4227_7PeutConstituer` vaut au regard de ce seul article et ne dit pas que la porte est conforme aux autres règles des dégagements.
+
+Le texte ne dit pas si « Toutefois » écarte seulement la deuxième phrase (dégagement réglementaire) ou aussi la première (porte de secours) : la lecture est reçue, et sans elle la qualification de porte de secours reste à qualifier.
+
+```catala
+déclaration énumération R4227_7TypePorte:
+  -- R4227_7PorteCoulissante
+  -- R4227_7PorteÀTambour
+  -- R4227_7PorteSOuvrantVersLeHaut
+  -- R4227_7PorteAutreType
+  -- R4227_7TypePorteInconnu
+
+déclaration énumération R4227_7Qualification:
+  -- R4227_7PeutConstituer
+  -- R4227_7NePeutPasConstituer
+  -- R4227_7NonRégléParCetArticle
+  -- R4227_7QualificationÀQualifier
+
+déclaration énumération R4227_7LectureException:
+  -- R4227_7ExceptionLimitéeAuDégagementRéglementaire
+  -- R4227_7ExceptionÉtendueÀLaPorteDeSecours
+
+déclaration champ d'application PortesSecoursR4227_7:
+  entrée date_d_application contenu date
+  entrée type_de_porte contenu R4227_7TypePorte
+  entrée porte_motorisée contenu optionnel de booléen
+  entrée libération_totale_en_cas_de_défaillance_de_commande contenu optionnel de booléen
+  entrée libération_totale_en_cas_de_défaillance_d_alimentation contenu optionnel de booléen
+  entrée appréciation_lecture_portée_de_toutefois contenu optionnel de R4227_7LectureException
+  résultat qualification_comme_porte_de_secours contenu R4227_7Qualification
+  résultat qualification_comme_dégagement_réglementaire contenu R4227_7Qualification
+  interne exception_établie contenu booléen
+  interne exception_exclue contenu booléen
+  interne interdiction_acquise contenu booléen
+  interne données_manquantes contenu booléen
+
+champ d'application PortesSecoursR4227_7:
+  # LEGIARTI000018532131, version applicable du 2008-05-01 : la version ne vaut qu'à compter de cette date.
+  assertion date_d_application >= |2008-05-01|
+
+  # Article R. 4227-7, troisième phrase : « portes coulissantes motorisées » qui libèrent la largeur totale dans les deux défaillances nommées.
+  définition exception_établie égal à
+    type_de_porte = R4227_7PorteCoulissante
+    et porte_motorisée = Présent contenu vrai
+    et libération_totale_en_cas_de_défaillance_de_commande = Présent contenu vrai
+    et libération_totale_en_cas_de_défaillance_d_alimentation = Présent contenu vrai
+
+  définition exception_exclue égal à
+    porte_motorisée = Présent contenu faux
+    ou libération_totale_en_cas_de_défaillance_de_commande = Présent contenu faux
+    ou libération_totale_en_cas_de_défaillance_d_alimentation = Présent contenu faux
+
+  # Article R. 4227-7, première et deuxième phrases : portes coulissantes, à tambour ou s'ouvrant vers le haut.
+  définition interdiction_acquise égal à
+    type_de_porte = R4227_7PorteÀTambour
+    ou type_de_porte = R4227_7PorteSOuvrantVersLeHaut
+    ou (type_de_porte = R4227_7PorteCoulissante et exception_exclue)
+
+  définition données_manquantes égal à
+    type_de_porte = R4227_7TypePorteInconnu
+    ou (type_de_porte = R4227_7PorteCoulissante et (non exception_exclue) et (non exception_établie))
+
+  # Article R. 4227-7, première phrase : « ne peuvent constituer des portes de secours ».
+  définition qualification_comme_porte_de_secours sous condition interdiction_acquise
+  conséquence égal à R4227_7NePeutPasConstituer
+
+  # Article R. 4227-7 : le texte ne vise que trois types de portes.
+  définition qualification_comme_porte_de_secours sous condition type_de_porte = R4227_7PorteAutreType
+  conséquence égal à R4227_7NonRégléParCetArticle
+
+  définition qualification_comme_porte_de_secours sous condition données_manquantes
+  conséquence égal à R4227_7QualificationÀQualifier
+
+  # TODO juridique : portée de « Toutefois » sur la première phrase ; la lecture est reçue, jamais supposée.
+  définition qualification_comme_porte_de_secours sous condition exception_établie
+  conséquence égal à
+    selon appréciation_lecture_portée_de_toutefois sous forme
+    -- Absent : R4227_7QualificationÀQualifier
+    -- Présent contenu lecture :
+      (selon lecture sous forme
+       -- R4227_7ExceptionLimitéeAuDégagementRéglementaire : R4227_7NePeutPasConstituer
+       -- R4227_7ExceptionÉtendueÀLaPorteDeSecours : R4227_7PeutConstituer)
+
+  # Article R. 4227-7, deuxième phrase : « Elles ne sont pas considérées comme des dégagements réglementaires ».
+  définition qualification_comme_dégagement_réglementaire sous condition interdiction_acquise
+  conséquence égal à R4227_7NePeutPasConstituer
+
+  définition qualification_comme_dégagement_réglementaire sous condition type_de_porte = R4227_7PorteAutreType
+  conséquence égal à R4227_7NonRégléParCetArticle
+
+  définition qualification_comme_dégagement_réglementaire sous condition données_manquantes
+  conséquence égal à R4227_7QualificationÀQualifier
+
+  # Article R. 4227-7, troisième phrase : « peuvent constituer des dégagements réglementaires ».
+  définition qualification_comme_dégagement_réglementaire sous condition exception_établie
+  conséquence égal à R4227_7PeutConstituer
+
+#[test]
+déclaration champ d'application TestR4227_7_Base:
+  cas champ d'application PortesSecoursR4227_7
+
+champ d'application TestR4227_7_Base:
+  # LEGIARTI000018532131, date de début de la version : le cas s'applique dès le premier jour.
+  définition cas.date_d_application égal à |2008-05-01|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; situation de référence.
+  définition cas.type_de_porte égal à R4227_7PorteCoulissante
+  définition cas.porte_motorisée égal à Présent contenu vrai
+  définition cas.libération_totale_en_cas_de_défaillance_de_commande égal à Présent contenu vrai
+  définition cas.libération_totale_en_cas_de_défaillance_d_alimentation égal à Présent contenu vrai
+  définition cas.appréciation_lecture_portée_de_toutefois égal à Absent
+  assertion cas.qualification_comme_porte_de_secours = R4227_7QualificationÀQualifier
+  assertion cas.qualification_comme_dégagement_réglementaire = R4227_7PeutConstituer
+
+#[test]
+déclaration champ d'application TestR4227_7_TypePorteÀTambour:
+  cas champ d'application PortesSecoursR4227_7
+
+champ d'application TestR4227_7_TypePorteÀTambour:
+  # LEGIARTI000018532131, date de début de la version : le cas s'applique dès le premier jour.
+  définition cas.date_d_application égal à |2008-05-01|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; type de porte : R4227_7PorteÀTambour ; les autres entrées sont celles de la référence.
+  définition cas.type_de_porte égal à R4227_7PorteÀTambour
+  définition cas.porte_motorisée égal à Présent contenu vrai
+  définition cas.libération_totale_en_cas_de_défaillance_de_commande égal à Présent contenu vrai
+  définition cas.libération_totale_en_cas_de_défaillance_d_alimentation égal à Présent contenu vrai
+  définition cas.appréciation_lecture_portée_de_toutefois égal à Absent
+  assertion cas.qualification_comme_porte_de_secours = R4227_7NePeutPasConstituer
+  assertion cas.qualification_comme_dégagement_réglementaire = R4227_7NePeutPasConstituer
+
+#[test]
+déclaration champ d'application TestR4227_7_TypePorteSOuvrantVersLeHaut:
+  cas champ d'application PortesSecoursR4227_7
+
+champ d'application TestR4227_7_TypePorteSOuvrantVersLeHaut:
+  # LEGIARTI000018532131, date de début de la version : le cas s'applique dès le premier jour.
+  définition cas.date_d_application égal à |2008-05-01|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; type de porte : R4227_7PorteSOuvrantVersLeHaut ; les autres entrées sont celles de la référence.
+  définition cas.type_de_porte égal à R4227_7PorteSOuvrantVersLeHaut
+  définition cas.porte_motorisée égal à Présent contenu vrai
+  définition cas.libération_totale_en_cas_de_défaillance_de_commande égal à Présent contenu vrai
+  définition cas.libération_totale_en_cas_de_défaillance_d_alimentation égal à Présent contenu vrai
+  définition cas.appréciation_lecture_portée_de_toutefois égal à Absent
+  assertion cas.qualification_comme_porte_de_secours = R4227_7NePeutPasConstituer
+  assertion cas.qualification_comme_dégagement_réglementaire = R4227_7NePeutPasConstituer
+
+#[test]
+déclaration champ d'application TestR4227_7_TypePorteAutreType:
+  cas champ d'application PortesSecoursR4227_7
+
+champ d'application TestR4227_7_TypePorteAutreType:
+  # LEGIARTI000018532131, date de début de la version : le cas s'applique dès le premier jour.
+  définition cas.date_d_application égal à |2008-05-01|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; type de porte : R4227_7PorteAutreType ; les autres entrées sont celles de la référence.
+  définition cas.type_de_porte égal à R4227_7PorteAutreType
+  définition cas.porte_motorisée égal à Présent contenu vrai
+  définition cas.libération_totale_en_cas_de_défaillance_de_commande égal à Présent contenu vrai
+  définition cas.libération_totale_en_cas_de_défaillance_d_alimentation égal à Présent contenu vrai
+  définition cas.appréciation_lecture_portée_de_toutefois égal à Absent
+  assertion cas.qualification_comme_porte_de_secours = R4227_7NonRégléParCetArticle
+  assertion cas.qualification_comme_dégagement_réglementaire = R4227_7NonRégléParCetArticle
+
+#[test]
+déclaration champ d'application TestR4227_7_TypeTypePorteInconnu:
+  cas champ d'application PortesSecoursR4227_7
+
+champ d'application TestR4227_7_TypeTypePorteInconnu:
+  # LEGIARTI000018532131, date de début de la version : le cas s'applique dès le premier jour.
+  définition cas.date_d_application égal à |2008-05-01|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; type de porte : R4227_7TypePorteInconnu ; les autres entrées sont celles de la référence.
+  définition cas.type_de_porte égal à R4227_7TypePorteInconnu
+  définition cas.porte_motorisée égal à Présent contenu vrai
+  définition cas.libération_totale_en_cas_de_défaillance_de_commande égal à Présent contenu vrai
+  définition cas.libération_totale_en_cas_de_défaillance_d_alimentation égal à Présent contenu vrai
+  définition cas.appréciation_lecture_portée_de_toutefois égal à Absent
+  assertion cas.qualification_comme_porte_de_secours = R4227_7QualificationÀQualifier
+  assertion cas.qualification_comme_dégagement_réglementaire = R4227_7QualificationÀQualifier
+
+#[test]
+déclaration champ d'application TestR4227_7_MotoriséeFaux:
+  cas champ d'application PortesSecoursR4227_7
+
+champ d'application TestR4227_7_MotoriséeFaux:
+  # LEGIARTI000018532131, date de début de la version : le cas s'applique dès le premier jour.
+  définition cas.date_d_application égal à |2008-05-01|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; porte motorisée : non ; les autres entrées sont celles de la référence.
+  définition cas.type_de_porte égal à R4227_7PorteCoulissante
+  définition cas.porte_motorisée égal à Présent contenu faux
+  définition cas.libération_totale_en_cas_de_défaillance_de_commande égal à Présent contenu vrai
+  définition cas.libération_totale_en_cas_de_défaillance_d_alimentation égal à Présent contenu vrai
+  définition cas.appréciation_lecture_portée_de_toutefois égal à Absent
+  assertion cas.qualification_comme_porte_de_secours = R4227_7NePeutPasConstituer
+  assertion cas.qualification_comme_dégagement_réglementaire = R4227_7NePeutPasConstituer
+
+#[test]
+déclaration champ d'application TestR4227_7_MotoriséeNonReçu:
+  cas champ d'application PortesSecoursR4227_7
+
+champ d'application TestR4227_7_MotoriséeNonReçu:
+  # LEGIARTI000018532131, date de début de la version : le cas s'applique dès le premier jour.
+  définition cas.date_d_application égal à |2008-05-01|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; porte motorisée : non reçu ; les autres entrées sont celles de la référence.
+  définition cas.type_de_porte égal à R4227_7PorteCoulissante
+  définition cas.porte_motorisée égal à Absent
+  définition cas.libération_totale_en_cas_de_défaillance_de_commande égal à Présent contenu vrai
+  définition cas.libération_totale_en_cas_de_défaillance_d_alimentation égal à Présent contenu vrai
+  définition cas.appréciation_lecture_portée_de_toutefois égal à Absent
+  assertion cas.qualification_comme_porte_de_secours = R4227_7QualificationÀQualifier
+  assertion cas.qualification_comme_dégagement_réglementaire = R4227_7QualificationÀQualifier
+
+#[test]
+déclaration champ d'application TestR4227_7_CommandeFaux:
+  cas champ d'application PortesSecoursR4227_7
+
+champ d'application TestR4227_7_CommandeFaux:
+  # LEGIARTI000018532131, date de début de la version : le cas s'applique dès le premier jour.
+  définition cas.date_d_application égal à |2008-05-01|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; libération totale si la commande est défaillante : non ; les autres entrées sont celles de la référence.
+  définition cas.type_de_porte égal à R4227_7PorteCoulissante
+  définition cas.porte_motorisée égal à Présent contenu vrai
+  définition cas.libération_totale_en_cas_de_défaillance_de_commande égal à Présent contenu faux
+  définition cas.libération_totale_en_cas_de_défaillance_d_alimentation égal à Présent contenu vrai
+  définition cas.appréciation_lecture_portée_de_toutefois égal à Absent
+  assertion cas.qualification_comme_porte_de_secours = R4227_7NePeutPasConstituer
+  assertion cas.qualification_comme_dégagement_réglementaire = R4227_7NePeutPasConstituer
+
+#[test]
+déclaration champ d'application TestR4227_7_CommandeNonReçu:
+  cas champ d'application PortesSecoursR4227_7
+
+champ d'application TestR4227_7_CommandeNonReçu:
+  # LEGIARTI000018532131, date de début de la version : le cas s'applique dès le premier jour.
+  définition cas.date_d_application égal à |2008-05-01|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; libération totale si la commande est défaillante : non reçu ; les autres entrées sont celles de la référence.
+  définition cas.type_de_porte égal à R4227_7PorteCoulissante
+  définition cas.porte_motorisée égal à Présent contenu vrai
+  définition cas.libération_totale_en_cas_de_défaillance_de_commande égal à Absent
+  définition cas.libération_totale_en_cas_de_défaillance_d_alimentation égal à Présent contenu vrai
+  définition cas.appréciation_lecture_portée_de_toutefois égal à Absent
+  assertion cas.qualification_comme_porte_de_secours = R4227_7QualificationÀQualifier
+  assertion cas.qualification_comme_dégagement_réglementaire = R4227_7QualificationÀQualifier
+
+#[test]
+déclaration champ d'application TestR4227_7_AlimentationFaux:
+  cas champ d'application PortesSecoursR4227_7
+
+champ d'application TestR4227_7_AlimentationFaux:
+  # LEGIARTI000018532131, date de début de la version : le cas s'applique dès le premier jour.
+  définition cas.date_d_application égal à |2008-05-01|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; libération totale si l'alimentation est défaillante : non ; les autres entrées sont celles de la référence.
+  définition cas.type_de_porte égal à R4227_7PorteCoulissante
+  définition cas.porte_motorisée égal à Présent contenu vrai
+  définition cas.libération_totale_en_cas_de_défaillance_de_commande égal à Présent contenu vrai
+  définition cas.libération_totale_en_cas_de_défaillance_d_alimentation égal à Présent contenu faux
+  définition cas.appréciation_lecture_portée_de_toutefois égal à Absent
+  assertion cas.qualification_comme_porte_de_secours = R4227_7NePeutPasConstituer
+  assertion cas.qualification_comme_dégagement_réglementaire = R4227_7NePeutPasConstituer
+
+#[test]
+déclaration champ d'application TestR4227_7_AlimentationNonReçu:
+  cas champ d'application PortesSecoursR4227_7
+
+champ d'application TestR4227_7_AlimentationNonReçu:
+  # LEGIARTI000018532131, date de début de la version : le cas s'applique dès le premier jour.
+  définition cas.date_d_application égal à |2008-05-01|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; libération totale si l'alimentation est défaillante : non reçu ; les autres entrées sont celles de la référence.
+  définition cas.type_de_porte égal à R4227_7PorteCoulissante
+  définition cas.porte_motorisée égal à Présent contenu vrai
+  définition cas.libération_totale_en_cas_de_défaillance_de_commande égal à Présent contenu vrai
+  définition cas.libération_totale_en_cas_de_défaillance_d_alimentation égal à Absent
+  définition cas.appréciation_lecture_portée_de_toutefois égal à Absent
+  assertion cas.qualification_comme_porte_de_secours = R4227_7QualificationÀQualifier
+  assertion cas.qualification_comme_dégagement_réglementaire = R4227_7QualificationÀQualifier
+
+#[test]
+déclaration champ d'application TestR4227_7_LectureExceptionLimitéeAuDégagementRéglementaire:
+  cas champ d'application PortesSecoursR4227_7
+
+champ d'application TestR4227_7_LectureExceptionLimitéeAuDégagementRéglementaire:
+  # LEGIARTI000018532131, date de début de la version : le cas s'applique dès le premier jour.
+  définition cas.date_d_application égal à |2008-05-01|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; portée de « Toutefois » : R4227_7ExceptionLimitéeAuDégagementRéglementaire ; les autres entrées sont celles de la référence.
+  définition cas.type_de_porte égal à R4227_7PorteCoulissante
+  définition cas.porte_motorisée égal à Présent contenu vrai
+  définition cas.libération_totale_en_cas_de_défaillance_de_commande égal à Présent contenu vrai
+  définition cas.libération_totale_en_cas_de_défaillance_d_alimentation égal à Présent contenu vrai
+  définition cas.appréciation_lecture_portée_de_toutefois égal à Présent contenu R4227_7ExceptionLimitéeAuDégagementRéglementaire
+  assertion cas.qualification_comme_porte_de_secours = R4227_7NePeutPasConstituer
+  assertion cas.qualification_comme_dégagement_réglementaire = R4227_7PeutConstituer
+
+#[test]
+déclaration champ d'application TestR4227_7_LectureExceptionÉtendueÀLaPorteDeSecours:
+  cas champ d'application PortesSecoursR4227_7
+
+champ d'application TestR4227_7_LectureExceptionÉtendueÀLaPorteDeSecours:
+  # LEGIARTI000018532131, date de début de la version : le cas s'applique dès le premier jour.
+  définition cas.date_d_application égal à |2008-05-01|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; portée de « Toutefois » : R4227_7ExceptionÉtendueÀLaPorteDeSecours ; les autres entrées sont celles de la référence.
+  définition cas.type_de_porte égal à R4227_7PorteCoulissante
+  définition cas.porte_motorisée égal à Présent contenu vrai
+  définition cas.libération_totale_en_cas_de_défaillance_de_commande égal à Présent contenu vrai
+  définition cas.libération_totale_en_cas_de_défaillance_d_alimentation égal à Présent contenu vrai
+  définition cas.appréciation_lecture_portée_de_toutefois égal à Présent contenu R4227_7ExceptionÉtendueÀLaPorteDeSecours
+  assertion cas.qualification_comme_porte_de_secours = R4227_7PeutConstituer
+  assertion cas.qualification_comme_dégagement_réglementaire = R4227_7PeutConstituer
+
+#[test]
+déclaration champ d'application TestR4227_7_CommandeFausseMotorisationInconnue:
+  cas champ d'application PortesSecoursR4227_7
+
+champ d'application TestR4227_7_CommandeFausseMotorisationInconnue:
+  # LEGIARTI000018532131, date de début de la version : le cas s'applique dès le premier jour.
+  définition cas.date_d_application égal à |2008-05-01|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; porte motorisée : non reçu ; libération totale si la commande est défaillante : non.
+  définition cas.type_de_porte égal à R4227_7PorteCoulissante
+  définition cas.porte_motorisée égal à Absent
+  définition cas.libération_totale_en_cas_de_défaillance_de_commande égal à Présent contenu faux
+  définition cas.libération_totale_en_cas_de_défaillance_d_alimentation égal à Présent contenu vrai
+  définition cas.appréciation_lecture_portée_de_toutefois égal à Absent
+  assertion cas.qualification_comme_porte_de_secours = R4227_7NePeutPasConstituer
+  assertion cas.qualification_comme_dégagement_réglementaire = R4227_7NePeutPasConstituer
+
+#[test]
+déclaration champ d'application TestR4227_7_TambourMotoriséLectureÉtendue:
+  cas champ d'application PortesSecoursR4227_7
+
+champ d'application TestR4227_7_TambourMotoriséLectureÉtendue:
+  # LEGIARTI000018532131, date de début de la version : le cas s'applique dès le premier jour.
+  définition cas.date_d_application égal à |2008-05-01|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; type de porte : R4227_7PorteÀTambour ; portée de « Toutefois » : R4227_7ExceptionÉtendueÀLaPorteDeSecours.
+  définition cas.type_de_porte égal à R4227_7PorteÀTambour
+  définition cas.porte_motorisée égal à Présent contenu vrai
+  définition cas.libération_totale_en_cas_de_défaillance_de_commande égal à Présent contenu vrai
+  définition cas.libération_totale_en_cas_de_défaillance_d_alimentation égal à Présent contenu vrai
+  définition cas.appréciation_lecture_portée_de_toutefois égal à Présent contenu R4227_7ExceptionÉtendueÀLaPorteDeSecours
+  assertion cas.qualification_comme_porte_de_secours = R4227_7NePeutPasConstituer
+  assertion cas.qualification_comme_dégagement_réglementaire = R4227_7NePeutPasConstituer
+
+#[test]
+déclaration champ d'application TestR4227_7_NonMotoriséeLectureÉtendue:
+  cas champ d'application PortesSecoursR4227_7
+
+champ d'application TestR4227_7_NonMotoriséeLectureÉtendue:
+  # LEGIARTI000018532131, date de début de la version : le cas s'applique dès le premier jour.
+  définition cas.date_d_application égal à |2008-05-01|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; porte motorisée : non ; portée de « Toutefois » : R4227_7ExceptionÉtendueÀLaPorteDeSecours.
+  définition cas.type_de_porte égal à R4227_7PorteCoulissante
+  définition cas.porte_motorisée égal à Présent contenu faux
+  définition cas.libération_totale_en_cas_de_défaillance_de_commande égal à Présent contenu vrai
+  définition cas.libération_totale_en_cas_de_défaillance_d_alimentation égal à Présent contenu vrai
+  définition cas.appréciation_lecture_portée_de_toutefois égal à Présent contenu R4227_7ExceptionÉtendueÀLaPorteDeSecours
+  assertion cas.qualification_comme_porte_de_secours = R4227_7NePeutPasConstituer
+  assertion cas.qualification_comme_dégagement_réglementaire = R4227_7NePeutPasConstituer
+
+#[test]
+déclaration champ d'application TestR4227_7_AlimentationInconnueLectureÉtendue:
+  cas champ d'application PortesSecoursR4227_7
+
+champ d'application TestR4227_7_AlimentationInconnueLectureÉtendue:
+  # LEGIARTI000018532131, date de début de la version : le cas s'applique dès le premier jour.
+  définition cas.date_d_application égal à |2008-05-01|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; libération totale si l'alimentation est défaillante : non reçu ; portée de « Toutefois » : R4227_7ExceptionÉtendueÀLaPorteDeSecours.
+  définition cas.type_de_porte égal à R4227_7PorteCoulissante
+  définition cas.porte_motorisée égal à Présent contenu vrai
+  définition cas.libération_totale_en_cas_de_défaillance_de_commande égal à Présent contenu vrai
+  définition cas.libération_totale_en_cas_de_défaillance_d_alimentation égal à Absent
+  définition cas.appréciation_lecture_portée_de_toutefois égal à Présent contenu R4227_7ExceptionÉtendueÀLaPorteDeSecours
+  assertion cas.qualification_comme_porte_de_secours = R4227_7QualificationÀQualifier
+  assertion cas.qualification_comme_dégagement_réglementaire = R4227_7QualificationÀQualifier
+```
