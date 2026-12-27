@@ -1,0 +1,164 @@
+#### Article R262-33|LEGIARTI000020526088
+
+Sans préjudice des dispositions particulières prévues aux articles L. 262-37 et L. 262-38, l'allocation est due à compter du premier jour du mois civil au cours duquel la demande a été déposée auprès d'un des organismes mentionnés à l'article D. 262-26.
+
+Interface `DébutDeDroitRSA_R262_33@v1`. Version applicable à compter du 2009-06-01, sans date de fin connue.
+
+L'allocation est due au premier jour du mois civil du dépôt auprès d'un organisme visé. Les dispositions particulières des articles L. 262-37 et L. 262-38 ne sont pas recalculées.
+
+```catala
+déclaration énumération DépôtDemandeR262_33:
+  -- AuprèsOrganismeD262_26
+  -- HorsOrganismeD262_26
+  -- DépôtNonReçu
+
+déclaration énumération ParticularitéR262_33:
+  -- ParticularitéApplicable
+  -- ParticularitéNonApplicable
+  -- ParticularitéNonReçue
+
+déclaration énumération DébutDeDroitR262_33État:
+  -- DroitDûAuPremierJourDuMoisCivil
+  -- RègleParticulièreL262_37OuL262_38Applicable
+  -- RègleParticulièreL262_37OuL262_38Inconnue
+  -- DemandeDéposéeHorsOrganismeD262_26
+  -- OrganismeDeDépôtInconnu
+  -- DateDeDépôtInconnue
+
+déclaration champ d'application DébutDeDroitRSA_R262_33:
+  entrée date_d_application contenu date
+  entrée organisme_de_dépôt_de_la_demande contenu DépôtDemandeR262_33
+  entrée disposition_particulière_L262_37_ou_L262_38 contenu ParticularitéR262_33
+  entrée date_de_dépôt_de_la_demande contenu optionnel de date
+  résultat date_de_début_de_droit contenu optionnel de date
+  résultat état_du_début_de_droit contenu DébutDeDroitR262_33État
+
+champ d'application DébutDeDroitRSA_R262_33:
+  # LEGIARTI000020526088, version applicable du 2009-06-01 : la version ne vaut qu'à compter de cette date.
+  assertion date_d_application >= |2009-06-01|
+
+  # Cohérence des entrées : un fait donné pour accompli n'est pas postérieur à la date retenue pour l'apprécier.
+  assertion selon date_de_dépôt_de_la_demande sous forme
+    -- Absent : vrai
+    -- Présent contenu instant : instant <= date_d_application
+
+  définition état_du_début_de_droit égal à
+    selon organisme_de_dépôt_de_la_demande sous forme
+    -- DépôtNonReçu : OrganismeDeDépôtInconnu
+    -- HorsOrganismeD262_26 : DemandeDéposéeHorsOrganismeD262_26
+    -- AuprèsOrganismeD262_26 :
+      (selon disposition_particulière_L262_37_ou_L262_38 sous forme
+       -- ParticularitéApplicable : RègleParticulièreL262_37OuL262_38Applicable
+       -- ParticularitéNonReçue : RègleParticulièreL262_37OuL262_38Inconnue
+       -- ParticularitéNonApplicable :
+         (selon date_de_dépôt_de_la_demande sous forme
+          -- Absent : DateDeDépôtInconnue
+          -- Présent contenu instant : DroitDûAuPremierJourDuMoisCivil))
+
+  définition date_de_début_de_droit égal à
+    selon date_de_dépôt_de_la_demande sous forme
+    -- Absent : Absent
+    -- Présent contenu instant :
+      (si état_du_début_de_droit sous forme DroitDûAuPremierJourDuMoisCivil
+       # Code de l'action sociale et des familles, article R262-33, alinéa 1 : « à compter du premier jour du mois civil au cours duquel la demande a été déposée ».
+       alors Présent contenu (Date.premier_jour_du_mois de instant)
+       sinon Absent)
+
+#[test]
+déclaration champ d'application TestR262_33Base:
+  cas champ d'application DébutDeDroitRSA_R262_33
+
+champ d'application TestR262_33Base:
+  # Cas d'essai synthétique : date d'évaluation postérieure au début de la version.
+  définition cas.date_d_application égal à |2026-06-01|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; situation de référence.
+  définition cas.organisme_de_dépôt_de_la_demande égal à AuprèsOrganismeD262_26
+  définition cas.disposition_particulière_L262_37_ou_L262_38 égal à ParticularitéNonApplicable
+  définition cas.date_de_dépôt_de_la_demande égal à Présent contenu |2026-05-28|
+  assertion cas.date_de_début_de_droit = Présent contenu |2026-05-01|
+  assertion cas.état_du_début_de_droit = DroitDûAuPremierJourDuMoisCivil
+
+#[test]
+déclaration champ d'application TestR262_33PremierDuMois:
+  cas champ d'application DébutDeDroitRSA_R262_33
+
+champ d'application TestR262_33PremierDuMois:
+  # Cas d'essai synthétique : date d'évaluation postérieure au début de la version.
+  définition cas.date_d_application égal à |2026-06-01|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; dépôt le premier du mois.
+  définition cas.organisme_de_dépôt_de_la_demande égal à AuprèsOrganismeD262_26
+  définition cas.disposition_particulière_L262_37_ou_L262_38 égal à ParticularitéNonApplicable
+  définition cas.date_de_dépôt_de_la_demande égal à Présent contenu |2026-04-01|
+  assertion cas.date_de_début_de_droit = Présent contenu |2026-04-01|
+  assertion cas.état_du_début_de_droit = DroitDûAuPremierJourDuMoisCivil
+
+#[test]
+déclaration champ d'application TestR262_33HorsOrganisme:
+  cas champ d'application DébutDeDroitRSA_R262_33
+
+champ d'application TestR262_33HorsOrganisme:
+  # Cas d'essai synthétique : date d'évaluation postérieure au début de la version.
+  définition cas.date_d_application égal à |2026-06-01|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; dépôt ailleurs.
+  définition cas.organisme_de_dépôt_de_la_demande égal à HorsOrganismeD262_26
+  définition cas.disposition_particulière_L262_37_ou_L262_38 égal à ParticularitéNonApplicable
+  définition cas.date_de_dépôt_de_la_demande égal à Présent contenu |2026-05-28|
+  assertion cas.date_de_début_de_droit = Absent
+  assertion cas.état_du_début_de_droit = DemandeDéposéeHorsOrganismeD262_26
+
+#[test]
+déclaration champ d'application TestR262_33OrganismeInconnu:
+  cas champ d'application DébutDeDroitRSA_R262_33
+
+champ d'application TestR262_33OrganismeInconnu:
+  # Cas d'essai synthétique : date d'évaluation postérieure au début de la version.
+  définition cas.date_d_application égal à |2026-06-01|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; organisme inconnu.
+  définition cas.organisme_de_dépôt_de_la_demande égal à DépôtNonReçu
+  définition cas.disposition_particulière_L262_37_ou_L262_38 égal à ParticularitéNonApplicable
+  définition cas.date_de_dépôt_de_la_demande égal à Présent contenu |2026-05-28|
+  assertion cas.date_de_début_de_droit = Absent
+  assertion cas.état_du_début_de_droit = OrganismeDeDépôtInconnu
+
+#[test]
+déclaration champ d'application TestR262_33Particulière:
+  cas champ d'application DébutDeDroitRSA_R262_33
+
+champ d'application TestR262_33Particulière:
+  # Cas d'essai synthétique : date d'évaluation postérieure au début de la version.
+  définition cas.date_d_application égal à |2026-06-01|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; disposition particulière applicable.
+  définition cas.organisme_de_dépôt_de_la_demande égal à AuprèsOrganismeD262_26
+  définition cas.disposition_particulière_L262_37_ou_L262_38 égal à ParticularitéApplicable
+  définition cas.date_de_dépôt_de_la_demande égal à Présent contenu |2026-05-28|
+  assertion cas.date_de_début_de_droit = Absent
+  assertion cas.état_du_début_de_droit = RègleParticulièreL262_37OuL262_38Applicable
+
+#[test]
+déclaration champ d'application TestR262_33ParticulièreInconnue:
+  cas champ d'application DébutDeDroitRSA_R262_33
+
+champ d'application TestR262_33ParticulièreInconnue:
+  # Cas d'essai synthétique : date d'évaluation postérieure au début de la version.
+  définition cas.date_d_application égal à |2026-06-01|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; disposition particulière non reçue.
+  définition cas.organisme_de_dépôt_de_la_demande égal à AuprèsOrganismeD262_26
+  définition cas.disposition_particulière_L262_37_ou_L262_38 égal à ParticularitéNonReçue
+  définition cas.date_de_dépôt_de_la_demande égal à Présent contenu |2026-05-28|
+  assertion cas.date_de_début_de_droit = Absent
+  assertion cas.état_du_début_de_droit = RègleParticulièreL262_37OuL262_38Inconnue
+
+#[test]
+déclaration champ d'application TestR262_33DateInconnue:
+  cas champ d'application DébutDeDroitRSA_R262_33
+
+champ d'application TestR262_33DateInconnue:
+  # Cas d'essai synthétique : date d'évaluation postérieure au début de la version.
+  définition cas.date_d_application égal à |2026-06-01|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; date de dépôt inconnue.
+  définition cas.organisme_de_dépôt_de_la_demande égal à AuprèsOrganismeD262_26
+  définition cas.disposition_particulière_L262_37_ou_L262_38 égal à ParticularitéNonApplicable
+  définition cas.date_de_dépôt_de_la_demande égal à Absent
+  assertion cas.date_de_début_de_droit = Absent
+  assertion cas.état_du_début_de_droit = DateDeDépôtInconnue
+```

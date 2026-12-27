@@ -1,0 +1,114 @@
+#### Article L641-5|LEGIARTI000028499025
+
+Les sections professionnelles sont instituées par décret en Conseil d'Etat. Elles peuvent, dans les conditions prévues par un règlement élaboré par la caisse nationale et approuvé par décret, exercer une action sociale. Les statuts des sections professionnelles, conformes aux statuts types approuvés par décret, sont soumis à l'approbation du conseil d'administration de la caisse nationale. Ils sont réputés approuvés à défaut d'opposition par le ministre chargé de la sécurité sociale dans un délai d'un mois à compter de leur réception.
+
+Interface `ApprobationStatutsSectionsL641_5@v1`. Version applicable à compter du 2014-01-22, sans date de fin connue.
+
+Les statuts sont réputés approuvés faute d'opposition du ministre dans le mois de leur réception. Le jour d'échéance est compris. L'approbation par la caisse nationale n'est pas contrôlée.
+
+```catala
+déclaration énumération OppositionMinistreL641_5:
+  -- OppositionFormée contenu date
+  -- AucuneOpposition
+  -- OppositionInconnue
+
+déclaration énumération IssueApprobationL641_5:
+  -- StatutsRéputésApprouvés
+  -- StatutsNonApprouvés
+  -- ApprobationEnCours
+  -- ApprobationÀQualifier
+
+déclaration champ d'application ApprobationStatutsSectionsL641_5:
+  entrée date_d_application contenu date
+  entrée date_de_réception_des_statuts contenu date
+  entrée opposition_du_ministre contenu OppositionMinistreL641_5
+  résultat échéance_d_opposition contenu date
+  résultat issue_approbation contenu IssueApprobationL641_5
+
+champ d'application ApprobationStatutsSectionsL641_5:
+  date arrondi inférieur
+
+  # LEGIARTI000028499025, version applicable du 2014-01-22 : la version ne vaut qu'à compter de cette date.
+  assertion date_d_application >= |2014-01-22|
+
+  # Cohérence des entrées : un fait donné pour accompli n'est pas postérieur à la date retenue pour l'apprécier.
+  assertion selon opposition_du_ministre sous forme
+    -- AucuneOpposition : vrai
+    -- OppositionInconnue : vrai
+    -- OppositionFormée contenu instant : instant >= date_de_réception_des_statuts et instant <= date_d_application
+
+  # Code de la sécurité sociale, article L641-5, alinéa 1 : « dans un délai d'un mois à compter de leur réception ».
+  définition échéance_d_opposition égal à date_de_réception_des_statuts + 1 mois
+
+  définition issue_approbation égal à
+    selon opposition_du_ministre sous forme
+    -- OppositionInconnue : ApprobationÀQualifier
+    -- OppositionFormée contenu instant : (si instant <= échéance_d_opposition alors StatutsNonApprouvés sinon StatutsRéputésApprouvés)
+    # Code de la sécurité sociale, article L641-5, alinéa 1 : « réputés approuvés à défaut d'opposition ».
+    -- AucuneOpposition : (si date_d_application > échéance_d_opposition alors StatutsRéputésApprouvés sinon ApprobationEnCours)
+
+#[test]
+déclaration champ d'application TestL641_5Base:
+  cas champ d'application ApprobationStatutsSectionsL641_5
+
+champ d'application TestL641_5Base:
+  # Cas d'essai synthétique : date d'évaluation postérieure au début de la version.
+  définition cas.date_d_application égal à |2026-06-01|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; situation de référence.
+  définition cas.date_de_réception_des_statuts égal à |2026-03-10|
+  définition cas.opposition_du_ministre égal à AucuneOpposition
+  assertion cas.échéance_d_opposition = |2026-04-10|
+  assertion cas.issue_approbation = StatutsRéputésApprouvés
+
+#[test]
+déclaration champ d'application TestL641_5JourDÉchéance:
+  cas champ d'application ApprobationStatutsSectionsL641_5
+
+champ d'application TestL641_5JourDÉchéance:
+  # Cas d'essai synthétique : date d'évaluation postérieure au début de la version.
+  définition cas.date_d_application égal à |2026-04-10|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; aucune opposition le jour de l échéance.
+  définition cas.date_de_réception_des_statuts égal à |2026-03-10|
+  définition cas.opposition_du_ministre égal à AucuneOpposition
+  assertion cas.échéance_d_opposition = |2026-04-10|
+  assertion cas.issue_approbation = ApprobationEnCours
+
+#[test]
+déclaration champ d'application TestL641_5OppositionÀTemps:
+  cas champ d'application ApprobationStatutsSectionsL641_5
+
+champ d'application TestL641_5OppositionÀTemps:
+  # Cas d'essai synthétique : date d'évaluation postérieure au début de la version.
+  définition cas.date_d_application égal à |2026-06-01|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; opposition le jour de l échéance.
+  définition cas.date_de_réception_des_statuts égal à |2026-03-10|
+  définition cas.opposition_du_ministre égal à OppositionFormée contenu |2026-04-10|
+  assertion cas.échéance_d_opposition = |2026-04-10|
+  assertion cas.issue_approbation = StatutsNonApprouvés
+
+#[test]
+déclaration champ d'application TestL641_5OppositionTardive:
+  cas champ d'application ApprobationStatutsSectionsL641_5
+
+champ d'application TestL641_5OppositionTardive:
+  # Cas d'essai synthétique : date d'évaluation postérieure au début de la version.
+  définition cas.date_d_application égal à |2026-06-01|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; opposition le lendemain.
+  définition cas.date_de_réception_des_statuts égal à |2026-03-10|
+  définition cas.opposition_du_ministre égal à OppositionFormée contenu |2026-04-11|
+  assertion cas.échéance_d_opposition = |2026-04-10|
+  assertion cas.issue_approbation = StatutsRéputésApprouvés
+
+#[test]
+déclaration champ d'application TestL641_5Inconnue:
+  cas champ d'application ApprobationStatutsSectionsL641_5
+
+champ d'application TestL641_5Inconnue:
+  # Cas d'essai synthétique : date d'évaluation postérieure au début de la version.
+  définition cas.date_d_application égal à |2026-06-01|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; opposition inconnue.
+  définition cas.date_de_réception_des_statuts égal à |2026-03-10|
+  définition cas.opposition_du_ministre égal à OppositionInconnue
+  assertion cas.échéance_d_opposition = |2026-04-10|
+  assertion cas.issue_approbation = ApprobationÀQualifier
+```

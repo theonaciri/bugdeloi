@@ -1,0 +1,108 @@
+#### Article R245-49|LEGIARTI000028251841
+
+Le bénéficiaire peut demander au président du conseil départemental de réviser le taux de prise en charge lorsqu'une ressource prise en compte pour l'application de l'article R. 245-46 cesse de lui être versée. La révision éventuelle prend effet à compter du premier jour du mois suivant celui de la demande.
+
+Interface `RévisionTauxR245_49@v1`. Version applicable à compter du 2015-03-22, sans date de fin connue.
+
+Une révision accordée après la cessation d'une ressource prend effet au premier jour du mois qui suit la demande. Le nouveau taux n'est pas calculé.
+
+```catala
+déclaration énumération RévisionTauxR245_49Décision:
+  -- RévisionAccordée
+  -- RévisionRefusée
+  -- DécisionInconnue
+
+déclaration énumération RévisionTauxR245_49DateDEffet:
+  -- PrendEffetLe contenu date
+  -- AucuneRévision
+  -- DateDEffetÀQualifier
+
+déclaration champ d'application RévisionTauxR245_49:
+  entrée date_d_application contenu date
+  entrée date_de_la_demande_de_révision contenu date
+  entrée une_ressource_prise_en_compte_a_cessé_d_être_versée contenu booléen
+  entrée révision_décidée contenu RévisionTauxR245_49Décision
+  résultat date_d_effet_de_la_révision contenu RévisionTauxR245_49DateDEffet
+
+champ d'application RévisionTauxR245_49:
+  date arrondi inférieur
+
+  # LEGIARTI000028251841, version applicable du 2015-03-22 : la version ne vaut qu'à compter de cette date.
+  assertion date_d_application >= |2015-03-22|
+
+  # Cohérence des entrées : un fait donné pour accompli n'est pas postérieur à la date retenue pour l'apprécier.
+  assertion date_de_la_demande_de_révision <= date_d_application
+
+  définition date_d_effet_de_la_révision égal à
+    si non une_ressource_prise_en_compte_a_cessé_d_être_versée alors AucuneRévision
+    sinon selon révision_décidée sous forme
+    -- RévisionRefusée : AucuneRévision
+    -- DécisionInconnue : DateDEffetÀQualifier
+    # Code de l'action sociale et des familles, article R245-49, alinéa 1 : « à compter du premier jour du mois suivant celui de la demande ».
+    -- RévisionAccordée : PrendEffetLe contenu (Date.premier_jour_du_mois de (date_de_la_demande_de_révision + 1 mois))
+
+#[test]
+déclaration champ d'application TestR245_49Base:
+  cas champ d'application RévisionTauxR245_49
+
+champ d'application TestR245_49Base:
+  # Cas d'essai synthétique : date d'évaluation postérieure au début de la version.
+  définition cas.date_d_application égal à |2026-06-01|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; situation de référence.
+  définition cas.date_de_la_demande_de_révision égal à |2026-01-31|
+  définition cas.une_ressource_prise_en_compte_a_cessé_d_être_versée égal à vrai
+  définition cas.révision_décidée égal à RévisionAccordée
+  assertion cas.date_d_effet_de_la_révision = PrendEffetLe contenu |2026-02-01|
+
+#[test]
+déclaration champ d'application TestR245_49Décembre:
+  cas champ d'application RévisionTauxR245_49
+
+champ d'application TestR245_49Décembre:
+  # Cas d'essai synthétique : date d'évaluation postérieure au début de la version.
+  définition cas.date_d_application égal à |2026-12-15|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; demande en décembre.
+  définition cas.date_de_la_demande_de_révision égal à |2026-12-01|
+  définition cas.une_ressource_prise_en_compte_a_cessé_d_être_versée égal à vrai
+  définition cas.révision_décidée égal à RévisionAccordée
+  assertion cas.date_d_effet_de_la_révision = PrendEffetLe contenu |2027-01-01|
+
+#[test]
+déclaration champ d'application TestR245_49Refusée:
+  cas champ d'application RévisionTauxR245_49
+
+champ d'application TestR245_49Refusée:
+  # Cas d'essai synthétique : date d'évaluation postérieure au début de la version.
+  définition cas.date_d_application égal à |2026-06-01|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; révision refusée.
+  définition cas.date_de_la_demande_de_révision égal à |2026-01-31|
+  définition cas.une_ressource_prise_en_compte_a_cessé_d_être_versée égal à vrai
+  définition cas.révision_décidée égal à RévisionRefusée
+  assertion cas.date_d_effet_de_la_révision = AucuneRévision
+
+#[test]
+déclaration champ d'application TestR245_49Inconnue:
+  cas champ d'application RévisionTauxR245_49
+
+champ d'application TestR245_49Inconnue:
+  # Cas d'essai synthétique : date d'évaluation postérieure au début de la version.
+  définition cas.date_d_application égal à |2026-06-01|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; décision inconnue.
+  définition cas.date_de_la_demande_de_révision égal à |2026-01-31|
+  définition cas.une_ressource_prise_en_compte_a_cessé_d_être_versée égal à vrai
+  définition cas.révision_décidée égal à DécisionInconnue
+  assertion cas.date_d_effet_de_la_révision = DateDEffetÀQualifier
+
+#[test]
+déclaration champ d'application TestR245_49RessourceMaintenue:
+  cas champ d'application RévisionTauxR245_49
+
+champ d'application TestR245_49RessourceMaintenue:
+  # Cas d'essai synthétique : date d'évaluation postérieure au début de la version.
+  définition cas.date_d_application égal à |2026-06-01|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; ressource toujours versée.
+  définition cas.date_de_la_demande_de_révision égal à |2026-01-31|
+  définition cas.une_ressource_prise_en_compte_a_cessé_d_être_versée égal à faux
+  définition cas.révision_décidée égal à RévisionAccordée
+  assertion cas.date_d_effet_de_la_révision = AucuneRévision
+```

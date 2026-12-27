@@ -1,0 +1,89 @@
+#### Article D356-12|LEGIARTI000023397496
+
+Lorsque le versement de l'allocation a été interrompu, le conjoint survivant peut prétendre à son rétablissement à compter : 1° Soit du premier jour du mois au cours duquel il est constaté que la condition est à nouveau remplie, si l'interruption était intervenue au titre du 1° de l'article D. 356-2 ; 2° Soit du premier jour du mois suivant celui au cours duquel il est constaté que les conditions sont à nouveau remplies au regard des cas mentionnés aux 3° et 4° de l'article D. 356-2. Le rétablissement de l'allocation s'effectue sans préjudice des dispositions fixées en application du troisième alinéa de l'article L. 356-1.
+
+Interface `RetablissementAllocationVeuvageD356_12@v1`. Version applicable à compter du 2011-01-01, sans date de fin connue.
+
+L'allocation est rétablie au premier jour du mois du constat pour le motif du 1°, au premier jour du mois suivant pour les motifs des 3° et 4°. Les autres motifs ne sont pas réglés par l'article.
+
+```catala
+déclaration énumération MotifInterruptionD356_12:
+  -- D356_12Motif1
+  -- D356_12Motif3Ou4
+  -- D356_12MotifNonVise
+
+déclaration énumération RetablissementD356_12:
+  -- D356_12DateRetablissement contenu date
+  -- D356_12HorsChamp
+
+déclaration champ d'application RetablissementAllocationVeuvageD356_12:
+  entrée date_d_application contenu date
+  entrée motif_interruption contenu MotifInterruptionD356_12
+  entrée date_constat_condition_remplie contenu date
+  résultat date_effet_retablissement contenu RetablissementD356_12
+
+champ d'application RetablissementAllocationVeuvageD356_12:
+  date arrondi inférieur
+
+  # LEGIARTI000023397496, version applicable du 2011-01-01 : la version ne vaut qu'à compter de cette date.
+  assertion date_d_application >= |2011-01-01|
+
+  # Cohérence des entrées : un fait donné pour accompli n'est pas postérieur à la date retenue pour l'apprécier.
+  assertion date_constat_condition_remplie <= date_d_application
+
+  définition date_effet_retablissement égal à
+    selon motif_interruption sous forme
+    # Code de la sécurité sociale, article D356-12, alinéa 1 : « du premier jour du mois au cours duquel il est constaté ».
+    -- D356_12Motif1 : D356_12DateRetablissement contenu (Date.premier_jour_du_mois de date_constat_condition_remplie)
+    # Code de la sécurité sociale, article D356-12, alinéa 1 : « du premier jour du mois suivant celui au cours duquel il est constaté ».
+    -- D356_12Motif3Ou4 : D356_12DateRetablissement contenu (Date.premier_jour_du_mois de (date_constat_condition_remplie + 1 mois))
+    -- D356_12MotifNonVise : D356_12HorsChamp
+
+#[test]
+déclaration champ d'application TestD356_12Base:
+  cas champ d'application RetablissementAllocationVeuvageD356_12
+
+champ d'application TestD356_12Base:
+  # Cas d'essai synthétique : date d'évaluation postérieure au début de la version.
+  définition cas.date_d_application égal à |2026-06-01|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; situation de référence.
+  définition cas.motif_interruption égal à D356_12Motif1
+  définition cas.date_constat_condition_remplie égal à |2026-01-31|
+  assertion cas.date_effet_retablissement = D356_12DateRetablissement contenu |2026-01-01|
+
+#[test]
+déclaration champ d'application TestD356_12Motif3Ou4:
+  cas champ d'application RetablissementAllocationVeuvageD356_12
+
+champ d'application TestD356_12Motif3Ou4:
+  # Cas d'essai synthétique : date d'évaluation postérieure au début de la version.
+  définition cas.date_d_application égal à |2026-06-01|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; constat le 31 janvier, motif des 3 et 4.
+  définition cas.motif_interruption égal à D356_12Motif3Ou4
+  définition cas.date_constat_condition_remplie égal à |2026-01-31|
+  assertion cas.date_effet_retablissement = D356_12DateRetablissement contenu |2026-02-01|
+
+#[test]
+déclaration champ d'application TestD356_12Décembre:
+  cas champ d'application RetablissementAllocationVeuvageD356_12
+
+champ d'application TestD356_12Décembre:
+  # Cas d'essai synthétique : date d'évaluation postérieure au début de la version.
+  définition cas.date_d_application égal à |2026-06-01|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; constat en décembre, motif des 3 et 4.
+  définition cas.motif_interruption égal à D356_12Motif3Ou4
+  définition cas.date_constat_condition_remplie égal à |2025-12-01|
+  assertion cas.date_effet_retablissement = D356_12DateRetablissement contenu |2026-01-01|
+
+#[test]
+déclaration champ d'application TestD356_12NonVisé:
+  cas champ d'application RetablissementAllocationVeuvageD356_12
+
+champ d'application TestD356_12NonVisé:
+  # Cas d'essai synthétique : date d'évaluation postérieure au début de la version.
+  définition cas.date_d_application égal à |2026-06-01|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; autre motif.
+  définition cas.motif_interruption égal à D356_12MotifNonVise
+  définition cas.date_constat_condition_remplie égal à |2026-01-31|
+  assertion cas.date_effet_retablissement = D356_12HorsChamp
+```

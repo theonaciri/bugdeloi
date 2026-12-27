@@ -1,0 +1,187 @@
+#### Article R243-50|LEGIARTI000023417189
+
+L'organisme créancier ne peut requérir l'inscription des créances privilégiées qui ne font pas l'objet de l'obligation prévue au premier alinéa de l'article L. 243-5 après l'expiration du délai prévu au même alinéa du même article.
+
+Interface `InscriptionCréancesPrivilégiéesR243_50@v1`. Version applicable à compter du 2011-01-13, sans date de fin connue.
+
+La prohibition vise un organisme créancier, une créance privilégiée non soumise à l'obligation de L. 243-5 et une requête postérieure à l'expiration du délai. Un seul de ces points écarté suffit, même si le reste est inconnu.
+
+```catala
+déclaration énumération RequêteInscriptionR243_50:
+  -- AucuneRequêteR243_50
+  -- RequêteDatéeR243_50 contenu date
+  -- RequêteDateInconnueR243_50
+
+déclaration énumération IssueRequêteR243_50:
+  -- RequêteInterditeR243_50
+  -- RequêteNonInterditeR243_50
+  -- RequêteHorsChampR243_50
+  -- RequêteSansObjetR243_50
+  -- RequêteDonnéesManquantesR243_50
+
+déclaration champ d'application InscriptionCréancesPrivilégiéesR243_50:
+  entrée date_d_application contenu date
+  entrée requérant_est_organisme_créancier contenu optionnel de booléen
+  entrée créance_est_privilégiée contenu optionnel de booléen
+  entrée créance_soumise_à_l_obligation_L243_5_al1 contenu optionnel de booléen
+  entrée requête contenu RequêteInscriptionR243_50
+  entrée date_d_expiration_du_délai_L243_5_al1 contenu optionnel de date
+  résultat issue_de_la_requête contenu IssueRequêteR243_50
+
+champ d'application InscriptionCréancesPrivilégiéesR243_50:
+  # LEGIARTI000023417189, version applicable du 2011-01-13 : la version ne vaut qu'à compter de cette date.
+  assertion date_d_application >= |2011-01-13|
+
+  définition issue_de_la_requête égal à
+    soit hors_champ_établi égal à (
+    (selon requérant_est_organisme_créancier sous forme
+     -- Absent : faux
+     -- Présent contenu v : non v)
+    ou (selon créance_est_privilégiée sous forme
+     -- Absent : faux
+     -- Présent contenu v : non v)) dans
+    soit prohibition_exclue égal à (
+    (selon créance_soumise_à_l_obligation_L243_5_al1 sous forme
+     -- Absent : faux
+     -- Présent contenu v : v)
+    ou (selon requête sous forme
+     -- AucuneRequêteR243_50 : faux
+     -- RequêteDateInconnueR243_50 : faux
+     -- RequêteDatéeR243_50 contenu instant :
+       (selon date_d_expiration_du_délai_L243_5_al1 sous forme
+        -- Absent : faux
+        # Code de la sécurité sociale, article R243-50, alinéa 1 : « après l'expiration du délai ».
+        -- Présent contenu terme : instant <= terme))) dans
+    soit donnée_manquante égal à (
+    (selon requérant_est_organisme_créancier sous forme -- Absent : vrai -- Présent contenu v : faux)
+    ou (selon créance_est_privilégiée sous forme -- Absent : vrai -- Présent contenu v : faux)
+    ou (selon créance_soumise_à_l_obligation_L243_5_al1 sous forme -- Absent : vrai -- Présent contenu v : faux)
+    ou (selon date_d_expiration_du_délai_L243_5_al1 sous forme -- Absent : vrai -- Présent contenu t : faux)
+    ou (requête sous forme RequêteDateInconnueR243_50)) dans
+    si hors_champ_établi alors RequêteHorsChampR243_50
+    sinon si requête sous forme AucuneRequêteR243_50 alors RequêteSansObjetR243_50
+    sinon si prohibition_exclue alors RequêteNonInterditeR243_50
+    sinon si donnée_manquante alors RequêteDonnéesManquantesR243_50
+    # Code de la sécurité sociale, article R243-50, alinéa 1 : « ne peut requérir l'inscription des créances privilégiées ».
+    sinon RequêteInterditeR243_50
+
+#[test]
+déclaration champ d'application TestR243_50Base:
+  cas champ d'application InscriptionCréancesPrivilégiéesR243_50
+
+champ d'application TestR243_50Base:
+  # Cas d'essai synthétique : date d'évaluation postérieure au début de la version.
+  définition cas.date_d_application égal à |2026-06-01|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; situation de référence.
+  définition cas.requérant_est_organisme_créancier égal à Présent contenu vrai
+  définition cas.créance_est_privilégiée égal à Présent contenu vrai
+  définition cas.créance_soumise_à_l_obligation_L243_5_al1 égal à Présent contenu faux
+  définition cas.requête égal à RequêteDatéeR243_50 contenu |2026-05-02|
+  définition cas.date_d_expiration_du_délai_L243_5_al1 égal à Présent contenu |2026-05-01|
+  assertion cas.issue_de_la_requête = RequêteInterditeR243_50
+
+#[test]
+déclaration champ d'application TestR243_50JourDExpiration:
+  cas champ d'application InscriptionCréancesPrivilégiéesR243_50
+
+champ d'application TestR243_50JourDExpiration:
+  # Cas d'essai synthétique : date d'évaluation postérieure au début de la version.
+  définition cas.date_d_application égal à |2026-06-01|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; requête le jour de l expiration.
+  définition cas.requérant_est_organisme_créancier égal à Présent contenu vrai
+  définition cas.créance_est_privilégiée égal à Présent contenu vrai
+  définition cas.créance_soumise_à_l_obligation_L243_5_al1 égal à Présent contenu faux
+  définition cas.requête égal à RequêteDatéeR243_50 contenu |2026-05-01|
+  définition cas.date_d_expiration_du_délai_L243_5_al1 égal à Présent contenu |2026-05-01|
+  assertion cas.issue_de_la_requête = RequêteNonInterditeR243_50
+
+#[test]
+déclaration champ d'application TestR243_50Soumise:
+  cas champ d'application InscriptionCréancesPrivilégiéesR243_50
+
+champ d'application TestR243_50Soumise:
+  # Cas d'essai synthétique : date d'évaluation postérieure au début de la version.
+  définition cas.date_d_application égal à |2026-06-01|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; créance soumise à l obligation.
+  définition cas.requérant_est_organisme_créancier égal à Présent contenu vrai
+  définition cas.créance_est_privilégiée égal à Présent contenu vrai
+  définition cas.créance_soumise_à_l_obligation_L243_5_al1 égal à Présent contenu vrai
+  définition cas.requête égal à RequêteDatéeR243_50 contenu |2026-05-02|
+  définition cas.date_d_expiration_du_délai_L243_5_al1 égal à Absent
+  assertion cas.issue_de_la_requête = RequêteNonInterditeR243_50
+
+#[test]
+déclaration champ d'application TestR243_50NonCréancier:
+  cas champ d'application InscriptionCréancesPrivilégiéesR243_50
+
+champ d'application TestR243_50NonCréancier:
+  # Cas d'essai synthétique : date d'évaluation postérieure au début de la version.
+  définition cas.date_d_application égal à |2026-06-01|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; requérant non organisme créancier.
+  définition cas.requérant_est_organisme_créancier égal à Présent contenu faux
+  définition cas.créance_est_privilégiée égal à Absent
+  définition cas.créance_soumise_à_l_obligation_L243_5_al1 égal à Présent contenu faux
+  définition cas.requête égal à RequêteDatéeR243_50 contenu |2026-05-02|
+  définition cas.date_d_expiration_du_délai_L243_5_al1 égal à Présent contenu |2026-05-01|
+  assertion cas.issue_de_la_requête = RequêteHorsChampR243_50
+
+#[test]
+déclaration champ d'application TestR243_50NonPrivilégiée:
+  cas champ d'application InscriptionCréancesPrivilégiéesR243_50
+
+champ d'application TestR243_50NonPrivilégiée:
+  # Cas d'essai synthétique : date d'évaluation postérieure au début de la version.
+  définition cas.date_d_application égal à |2026-06-01|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; créance non privilégiée.
+  définition cas.requérant_est_organisme_créancier égal à Présent contenu vrai
+  définition cas.créance_est_privilégiée égal à Présent contenu faux
+  définition cas.créance_soumise_à_l_obligation_L243_5_al1 égal à Présent contenu faux
+  définition cas.requête égal à RequêteDatéeR243_50 contenu |2026-05-02|
+  définition cas.date_d_expiration_du_délai_L243_5_al1 égal à Présent contenu |2026-05-01|
+  assertion cas.issue_de_la_requête = RequêteHorsChampR243_50
+
+#[test]
+déclaration champ d'application TestR243_50SansRequête:
+  cas champ d'application InscriptionCréancesPrivilégiéesR243_50
+
+champ d'application TestR243_50SansRequête:
+  # Cas d'essai synthétique : date d'évaluation postérieure au début de la version.
+  définition cas.date_d_application égal à |2026-06-01|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; aucune requête.
+  définition cas.requérant_est_organisme_créancier égal à Présent contenu vrai
+  définition cas.créance_est_privilégiée égal à Présent contenu vrai
+  définition cas.créance_soumise_à_l_obligation_L243_5_al1 égal à Présent contenu faux
+  définition cas.requête égal à AucuneRequêteR243_50
+  définition cas.date_d_expiration_du_délai_L243_5_al1 égal à Absent
+  assertion cas.issue_de_la_requête = RequêteSansObjetR243_50
+
+#[test]
+déclaration champ d'application TestR243_50DateInconnue:
+  cas champ d'application InscriptionCréancesPrivilégiéesR243_50
+
+champ d'application TestR243_50DateInconnue:
+  # Cas d'essai synthétique : date d'évaluation postérieure au début de la version.
+  définition cas.date_d_application égal à |2026-06-01|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; date de la requête inconnue.
+  définition cas.requérant_est_organisme_créancier égal à Présent contenu vrai
+  définition cas.créance_est_privilégiée égal à Présent contenu vrai
+  définition cas.créance_soumise_à_l_obligation_L243_5_al1 égal à Présent contenu faux
+  définition cas.requête égal à RequêteDateInconnueR243_50
+  définition cas.date_d_expiration_du_délai_L243_5_al1 égal à Présent contenu |2026-05-01|
+  assertion cas.issue_de_la_requête = RequêteDonnéesManquantesR243_50
+
+#[test]
+déclaration champ d'application TestR243_50QualitéInconnue:
+  cas champ d'application InscriptionCréancesPrivilégiéesR243_50
+
+champ d'application TestR243_50QualitéInconnue:
+  # Cas d'essai synthétique : date d'évaluation postérieure au début de la version.
+  définition cas.date_d_application égal à |2026-06-01|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; privilège non établi.
+  définition cas.requérant_est_organisme_créancier égal à Présent contenu vrai
+  définition cas.créance_est_privilégiée égal à Absent
+  définition cas.créance_soumise_à_l_obligation_L243_5_al1 égal à Présent contenu faux
+  définition cas.requête égal à RequêteDatéeR243_50 contenu |2026-05-02|
+  définition cas.date_d_expiration_du_délai_L243_5_al1 égal à Présent contenu |2026-05-01|
+  assertion cas.issue_de_la_requête = RequêteDonnéesManquantesR243_50
+```

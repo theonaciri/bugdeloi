@@ -1,0 +1,129 @@
+#### Article D312-18|LEGIARTI000020489124
+
+L'établissement ou le service assure l'accompagnement de l'insertion sociale et professionnelle de l'adolescent à sa sortie. Afin d'apporter son appui au jeune et à sa famille, en liaison avec les services administratifs et sociaux compétents auxquels il ne se substitue pas, il apporte son concours aux démarches nécessaires pour faciliter l'insertion professionnelle et l'insertion sociale. Cet accompagnement est poursuivi sur une durée minimum de trois ans.
+
+Interface `DuréeMinimaleAccompagnementD312_18@v1`. Version applicable à compter du 2009-04-05, sans date de fin connue.
+
+L'accompagnement dure au moins trois ans à compter de la sortie. Un 29 février donne un 28 février.
+
+```catala
+déclaration énumération ÉtatAccompagnementD312_18:
+  -- AccompagnementEnCours
+  -- AccompagnementTerminé
+  -- ÉtatAccompagnementInconnu
+
+déclaration énumération IssueDuréeMinimaleD312_18:
+  -- DuréeMinimaleAtteinte
+  -- DuréeMinimaleNonAtteinte
+  -- AccompagnementEnCoursAvantÉchéance
+  -- DuréeMinimaleÀQualifier
+
+déclaration champ d'application DuréeMinimaleAccompagnementD312_18:
+  entrée date_d_application contenu date
+  entrée date_de_sortie contenu optionnel de date
+  entrée état_accompagnement contenu ÉtatAccompagnementD312_18
+  entrée date_de_fin_accompagnement contenu optionnel de date
+  résultat date_limite_minimale contenu optionnel de date
+  résultat issue_durée_minimale contenu IssueDuréeMinimaleD312_18
+
+champ d'application DuréeMinimaleAccompagnementD312_18:
+  date arrondi inférieur
+
+  # LEGIARTI000020489124, version applicable du 2009-04-05 : la version ne vaut qu'à compter de cette date.
+  assertion date_d_application >= |2009-04-05|
+
+  # Cohérence des entrées : un fait donné pour accompli n'est pas postérieur à la date retenue pour l'apprécier.
+  assertion selon date_de_fin_accompagnement sous forme
+    -- Absent : vrai
+    -- Présent contenu instant : instant <= date_d_application
+
+  définition date_limite_minimale égal à
+    selon date_de_sortie sous forme
+    -- Absent : Absent
+    # Code de l'action sociale et des familles, article D312-18, alinéa 1 : « une durée minimum de trois ans ».
+    -- Présent contenu sortie : Présent contenu (sortie + 3 an)
+
+  définition issue_durée_minimale égal à
+    selon date_limite_minimale sous forme
+    -- Absent : DuréeMinimaleÀQualifier
+    -- Présent contenu limite :
+      (selon état_accompagnement sous forme
+       -- ÉtatAccompagnementInconnu : DuréeMinimaleÀQualifier
+       -- AccompagnementEnCours :
+         (si date_d_application >= limite alors DuréeMinimaleAtteinte sinon AccompagnementEnCoursAvantÉchéance)
+       -- AccompagnementTerminé :
+         (selon date_de_fin_accompagnement sous forme
+          -- Absent : DuréeMinimaleÀQualifier
+          # Code de l'action sociale et des familles, article D312-18, alinéa 1 : « durée minimum de trois ans ».
+          -- Présent contenu fin : (si fin >= limite alors DuréeMinimaleAtteinte sinon DuréeMinimaleNonAtteinte)))
+
+#[test]
+déclaration champ d'application TestD312_18Base:
+  cas champ d'application DuréeMinimaleAccompagnementD312_18
+
+champ d'application TestD312_18Base:
+  # Cas d'essai synthétique : date d'évaluation postérieure au début de la version.
+  définition cas.date_d_application égal à |2026-06-01|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; situation de référence.
+  définition cas.date_de_sortie égal à Présent contenu |2022-06-01|
+  définition cas.état_accompagnement égal à AccompagnementTerminé
+  définition cas.date_de_fin_accompagnement égal à Présent contenu |2025-06-01|
+  assertion cas.date_limite_minimale = Présent contenu |2025-06-01|
+  assertion cas.issue_durée_minimale = DuréeMinimaleAtteinte
+
+#[test]
+déclaration champ d'application TestD312_18Veille:
+  cas champ d'application DuréeMinimaleAccompagnementD312_18
+
+champ d'application TestD312_18Veille:
+  # Cas d'essai synthétique : date d'évaluation postérieure au début de la version.
+  définition cas.date_d_application égal à |2026-06-01|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; fin la veille du terme.
+  définition cas.date_de_sortie égal à Présent contenu |2022-06-01|
+  définition cas.état_accompagnement égal à AccompagnementTerminé
+  définition cas.date_de_fin_accompagnement égal à Présent contenu |2025-05-31|
+  assertion cas.date_limite_minimale = Présent contenu |2025-06-01|
+  assertion cas.issue_durée_minimale = DuréeMinimaleNonAtteinte
+
+#[test]
+déclaration champ d'application TestD312_18EnCours:
+  cas champ d'application DuréeMinimaleAccompagnementD312_18
+
+champ d'application TestD312_18EnCours:
+  # Cas d'essai synthétique : date d'évaluation postérieure au début de la version.
+  définition cas.date_d_application égal à |2026-06-01|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; en cours avant le terme.
+  définition cas.date_de_sortie égal à Présent contenu |2025-09-01|
+  définition cas.état_accompagnement égal à AccompagnementEnCours
+  définition cas.date_de_fin_accompagnement égal à Absent
+  assertion cas.date_limite_minimale = Présent contenu |2028-09-01|
+  assertion cas.issue_durée_minimale = AccompagnementEnCoursAvantÉchéance
+
+#[test]
+déclaration champ d'application TestD312_18SortieInconnue:
+  cas champ d'application DuréeMinimaleAccompagnementD312_18
+
+champ d'application TestD312_18SortieInconnue:
+  # Cas d'essai synthétique : date d'évaluation postérieure au début de la version.
+  définition cas.date_d_application égal à |2026-06-01|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; date de sortie inconnue.
+  définition cas.date_de_sortie égal à Absent
+  définition cas.état_accompagnement égal à AccompagnementTerminé
+  définition cas.date_de_fin_accompagnement égal à Présent contenu |2025-06-01|
+  assertion cas.date_limite_minimale = Absent
+  assertion cas.issue_durée_minimale = DuréeMinimaleÀQualifier
+
+#[test]
+déclaration champ d'application TestD312_18ÉtatInconnu:
+  cas champ d'application DuréeMinimaleAccompagnementD312_18
+
+champ d'application TestD312_18ÉtatInconnu:
+  # Cas d'essai synthétique : date d'évaluation postérieure au début de la version.
+  définition cas.date_d_application égal à |2026-06-01|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; état inconnu.
+  définition cas.date_de_sortie égal à Présent contenu |2022-06-01|
+  définition cas.état_accompagnement égal à ÉtatAccompagnementInconnu
+  définition cas.date_de_fin_accompagnement égal à Absent
+  assertion cas.date_limite_minimale = Présent contenu |2025-06-01|
+  assertion cas.issue_durée_minimale = DuréeMinimaleÀQualifier
+```

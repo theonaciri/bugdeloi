@@ -1,0 +1,222 @@
+#### Article R153-4|LEGIARTI000020792021
+
+Pour les organismes mentionnés à l'article L. 153-3, l'autorité compétente de l'Etat est le ministre chargé de l'agriculture. Si la décision ministérielle n'intervient pas dans le délai de deux mois à compter de la date à laquelle le ministre a été saisi, les délibérations sont exécutoires de plein droit.
+
+Interface `DélibérationOrganismeAgriculture@v1`. Version applicable à compter du 2009-06-26, sans date de fin connue.
+
+Sans décision du ministre dans les deux mois de sa saisine, les délibérations sont exécutoires. Une décision le jour de l'échéance est dans le délai. Quand le quantième manque, le verdict n'est ferme que si les deux reports concordent ou si une lecture est choisie.
+
+```catala
+déclaration énumération DélibérationOrganismeAgricultureDécision:
+  -- Intervenue contenu date
+  -- NonIntervenue
+  -- Inconnue
+
+déclaration énumération DélibérationOrganismeAgricultureLectureFinDeMois:
+  -- DernierJourDuMois
+  -- PremierJourDuMoisSuivant
+
+déclaration énumération DélibérationOrganismeAgricultureÉchéance:
+  -- ÉchéanceDéterminée contenu date
+  -- ÉchéanceÀQualifier
+
+déclaration énumération DélibérationOrganismeAgricultureIssue:
+  -- EnAttente
+  -- DécisionDansLeDélai
+  -- ExécutoiresDePleinDroit
+  -- ÀQualifier
+  -- DécisionInconnue
+
+déclaration champ d'application DélibérationOrganismeAgriculture:
+  entrée date_d_application contenu date
+  entrée date_de_saisie_du_ministre contenu date
+  entrée décision_ministérielle contenu DélibérationOrganismeAgricultureDécision
+  entrée date_d_observation contenu date
+  entrée lecture_fin_de_mois contenu optionnel de DélibérationOrganismeAgricultureLectureFinDeMois
+  résultat échéance_dernier_jour_du_mois contenu date
+  résultat échéance_premier_jour_du_mois_suivant contenu date
+  résultat échéance_retenue contenu DélibérationOrganismeAgricultureÉchéance
+  résultat issue_des_délibérations contenu DélibérationOrganismeAgricultureIssue
+
+champ d'application DélibérationOrganismeAgriculture:
+  # LEGIARTI000020792021, version applicable du 2009-06-26 : la version ne vaut qu'à compter de cette date.
+  assertion date_d_application >= |2009-06-26|
+
+  # Cohérence des entrées : un fait donné pour accompli n'est pas postérieur à la date retenue pour l'apprécier.
+  assertion selon décision_ministérielle sous forme
+    -- NonIntervenue : vrai
+    -- Inconnue : vrai
+    -- Intervenue contenu instant : instant <= date_d_observation
+
+  assertion date_de_saisie_du_ministre <= date_d_observation
+  assertion selon décision_ministérielle sous forme
+    -- Intervenue contenu instant : instant >= date_de_saisie_du_ministre
+    -- NonIntervenue : vrai
+    -- Inconnue : vrai
+
+  # Code de la sécurité sociale, article R153-4, alinéa 1 : « dans le délai de deux mois à compter de la date à laquelle le ministre a été saisi ».
+  définition échéance_dernier_jour_du_mois égal à Date.ajout_arrondi_inférieur de date_de_saisie_du_ministre, 2 mois
+  # Code de la sécurité sociale, article R153-4, alinéa 1 : « dans le délai de deux mois ».
+  définition échéance_premier_jour_du_mois_suivant égal à Date.ajout_arrondi_supérieur de date_de_saisie_du_ministre, 2 mois
+
+  définition échéance_retenue égal à
+    soit première_borne égal à (selon lecture_fin_de_mois sous forme
+       -- Absent : échéance_dernier_jour_du_mois
+       -- Présent contenu lecture :
+         (selon lecture sous forme
+          -- DernierJourDuMois : échéance_dernier_jour_du_mois
+          -- PremierJourDuMoisSuivant : échéance_premier_jour_du_mois_suivant)) dans
+    soit dernière_borne égal à (selon lecture_fin_de_mois sous forme
+       -- Absent : échéance_premier_jour_du_mois_suivant
+       -- Présent contenu lecture :
+         (selon lecture sous forme
+          -- DernierJourDuMois : échéance_dernier_jour_du_mois
+          -- PremierJourDuMoisSuivant : échéance_premier_jour_du_mois_suivant)) dans
+    si première_borne = dernière_borne alors ÉchéanceDéterminée contenu première_borne
+    sinon ÉchéanceÀQualifier
+
+  définition issue_des_délibérations égal à
+    soit première_borne égal à (selon lecture_fin_de_mois sous forme
+       -- Absent : échéance_dernier_jour_du_mois
+       -- Présent contenu lecture :
+         (selon lecture sous forme
+          -- DernierJourDuMois : échéance_dernier_jour_du_mois
+          -- PremierJourDuMoisSuivant : échéance_premier_jour_du_mois_suivant)) dans
+    soit dernière_borne égal à (selon lecture_fin_de_mois sous forme
+       -- Absent : échéance_premier_jour_du_mois_suivant
+       -- Présent contenu lecture :
+         (selon lecture sous forme
+          -- DernierJourDuMois : échéance_dernier_jour_du_mois
+          -- PremierJourDuMoisSuivant : échéance_premier_jour_du_mois_suivant)) dans
+    selon décision_ministérielle sous forme
+    -- Inconnue : DécisionInconnue
+    -- Intervenue contenu instant :
+      # Code de la sécurité sociale, article R153-4, alinéa 1 : « n'intervient pas dans le délai de deux mois ».
+      (si instant <= première_borne alors DécisionDansLeDélai
+       sinon si instant > dernière_borne alors ExécutoiresDePleinDroit
+       sinon ÀQualifier)
+    -- NonIntervenue :
+      # Code de la sécurité sociale, article R153-4, alinéa 1 : « les délibérations sont exécutoires de plein droit ».
+      (si date_d_observation <= première_borne alors EnAttente
+       sinon si date_d_observation > dernière_borne alors ExécutoiresDePleinDroit
+       sinon ÀQualifier)
+
+#[test]
+déclaration champ d'application TestR153_4Base:
+  cas champ d'application DélibérationOrganismeAgriculture
+
+champ d'application TestR153_4Base:
+  # Cas d'essai synthétique : date d'évaluation postérieure au début de la version.
+  définition cas.date_d_application égal à |2026-06-01|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; situation de référence.
+  définition cas.date_de_saisie_du_ministre égal à |2026-03-15|
+  définition cas.décision_ministérielle égal à NonIntervenue
+  définition cas.date_d_observation égal à |2026-05-16|
+  définition cas.lecture_fin_de_mois égal à Absent
+  assertion cas.échéance_dernier_jour_du_mois = |2026-05-15|
+  assertion cas.échéance_premier_jour_du_mois_suivant = |2026-05-15|
+  assertion cas.échéance_retenue = ÉchéanceDéterminée contenu |2026-05-15|
+  assertion cas.issue_des_délibérations = ExécutoiresDePleinDroit
+
+#[test]
+déclaration champ d'application TestR153_4JourDÉchéance:
+  cas champ d'application DélibérationOrganismeAgriculture
+
+champ d'application TestR153_4JourDÉchéance:
+  # Cas d'essai synthétique : date d'évaluation postérieure au début de la version.
+  définition cas.date_d_application égal à |2026-06-01|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; observation le jour de l échéance.
+  définition cas.date_de_saisie_du_ministre égal à |2026-03-15|
+  définition cas.décision_ministérielle égal à NonIntervenue
+  définition cas.date_d_observation égal à |2026-05-15|
+  définition cas.lecture_fin_de_mois égal à Absent
+  assertion cas.échéance_dernier_jour_du_mois = |2026-05-15|
+  assertion cas.échéance_premier_jour_du_mois_suivant = |2026-05-15|
+  assertion cas.échéance_retenue = ÉchéanceDéterminée contenu |2026-05-15|
+  assertion cas.issue_des_délibérations = EnAttente
+
+#[test]
+déclaration champ d'application TestR153_4DécisionÀTemps:
+  cas champ d'application DélibérationOrganismeAgriculture
+
+champ d'application TestR153_4DécisionÀTemps:
+  # Cas d'essai synthétique : date d'évaluation postérieure au début de la version.
+  définition cas.date_d_application égal à |2026-06-01|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; décision le jour de l échéance.
+  définition cas.date_de_saisie_du_ministre égal à |2026-03-15|
+  définition cas.décision_ministérielle égal à Intervenue contenu |2026-05-15|
+  définition cas.date_d_observation égal à |2026-05-16|
+  définition cas.lecture_fin_de_mois égal à Absent
+  assertion cas.échéance_dernier_jour_du_mois = |2026-05-15|
+  assertion cas.échéance_premier_jour_du_mois_suivant = |2026-05-15|
+  assertion cas.échéance_retenue = ÉchéanceDéterminée contenu |2026-05-15|
+  assertion cas.issue_des_délibérations = DécisionDansLeDélai
+
+#[test]
+déclaration champ d'application TestR153_4DécisionTardive:
+  cas champ d'application DélibérationOrganismeAgriculture
+
+champ d'application TestR153_4DécisionTardive:
+  # Cas d'essai synthétique : date d'évaluation postérieure au début de la version.
+  définition cas.date_d_application égal à |2026-06-01|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; décision le lendemain.
+  définition cas.date_de_saisie_du_ministre égal à |2026-03-15|
+  définition cas.décision_ministérielle égal à Intervenue contenu |2026-05-16|
+  définition cas.date_d_observation égal à |2026-05-16|
+  définition cas.lecture_fin_de_mois égal à Absent
+  assertion cas.échéance_dernier_jour_du_mois = |2026-05-15|
+  assertion cas.échéance_premier_jour_du_mois_suivant = |2026-05-15|
+  assertion cas.échéance_retenue = ÉchéanceDéterminée contenu |2026-05-15|
+  assertion cas.issue_des_délibérations = ExécutoiresDePleinDroit
+
+#[test]
+déclaration champ d'application TestR153_4Inconnue:
+  cas champ d'application DélibérationOrganismeAgriculture
+
+champ d'application TestR153_4Inconnue:
+  # Cas d'essai synthétique : date d'évaluation postérieure au début de la version.
+  définition cas.date_d_application égal à |2026-06-01|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; décision inconnue.
+  définition cas.date_de_saisie_du_ministre égal à |2026-03-15|
+  définition cas.décision_ministérielle égal à Inconnue
+  définition cas.date_d_observation égal à |2026-05-16|
+  définition cas.lecture_fin_de_mois égal à Absent
+  assertion cas.échéance_dernier_jour_du_mois = |2026-05-15|
+  assertion cas.échéance_premier_jour_du_mois_suivant = |2026-05-15|
+  assertion cas.échéance_retenue = ÉchéanceDéterminée contenu |2026-05-15|
+  assertion cas.issue_des_délibérations = DécisionInconnue
+
+#[test]
+déclaration champ d'application TestR153_4FinDeMois:
+  cas champ d'application DélibérationOrganismeAgriculture
+
+champ d'application TestR153_4FinDeMois:
+  # Cas d'essai synthétique : date d'évaluation postérieure au début de la version.
+  définition cas.date_d_application égal à |2026-06-01|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; quantième absent sans lecture.
+  définition cas.date_de_saisie_du_ministre égal à |2025-12-31|
+  définition cas.décision_ministérielle égal à NonIntervenue
+  définition cas.date_d_observation égal à |2026-03-01|
+  définition cas.lecture_fin_de_mois égal à Absent
+  assertion cas.échéance_dernier_jour_du_mois = |2026-02-28|
+  assertion cas.échéance_premier_jour_du_mois_suivant = |2026-03-01|
+  assertion cas.échéance_retenue = ÉchéanceÀQualifier
+  assertion cas.issue_des_délibérations = ÀQualifier
+
+#[test]
+déclaration champ d'application TestR153_4FinDeMoisChoisie:
+  cas champ d'application DélibérationOrganismeAgriculture
+
+champ d'application TestR153_4FinDeMoisChoisie:
+  # Cas d'essai synthétique : date d'évaluation postérieure au début de la version.
+  définition cas.date_d_application égal à |2026-06-01|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; quantième absent, dernier jour retenu.
+  définition cas.date_de_saisie_du_ministre égal à |2025-12-31|
+  définition cas.décision_ministérielle égal à NonIntervenue
+  définition cas.date_d_observation égal à |2026-03-01|
+  définition cas.lecture_fin_de_mois égal à Présent contenu DernierJourDuMois
+  assertion cas.échéance_dernier_jour_du_mois = |2026-02-28|
+  assertion cas.échéance_premier_jour_du_mois_suivant = |2026-03-01|
+  assertion cas.échéance_retenue = ÉchéanceDéterminée contenu |2026-02-28|
+  assertion cas.issue_des_délibérations = ExécutoiresDePleinDroit
+```
