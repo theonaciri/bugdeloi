@@ -501,6 +501,30 @@ describe('certificat', () => {
     )
   })
 
+  test('L224-70 : un alinéa général après le dernier numéro n’est pas rattaché à ce numéro', () => {
+    const liste = [
+      'Est qualifié de :',
+      '3° Contrat de revente, un service ;',
+      "4° Contrat d'échange, un système.",
+    ]
+    const general =
+      'Pour les contrats visés aux 1° et 2°, la durée minimale tient compte de toute reconduction.'
+    const ok = (renvoi: string, l: string[]) => localiser(`${renvoi} l'article L. 224-70`, l).ok
+    expect(ok('prévu au 4° de', liste)).toBe(true)
+    expect(ok('prévu au 4° de', [...liste, general])).toBe(false)
+    expect(ok('prévu au 3° de', [...liste, general])).toBe(true)
+    // La fin peut aussi venir d'un titre de rang supérieur, et la liste être faite de lettres.
+    expect(ok('prévu au 1° du I de', ['I.- Sont fixés :', '1° Le montant.', general, 'II.- Le taux.'])).toBe(
+      false,
+    )
+    expect(ok('prévu au b de', ['a) Le montant ;', 'b) Le taux.', 'Un décret les fixe.'])).toBe(false)
+    expect(
+      ok('prévu au b du 1° de', ['1° Fixer :', 'a) Un ;', 'b) Deux.', 'Un décret les fixe.', '2° Agir.']),
+    ).toBe(false)
+    // Des sous-titres ou des tirets appartiennent bien au dernier numéro.
+    expect(ok('prévu au 2° de', ['1° Un ;', '2° Les enfants :', 'a) Mineurs ;', 'b) Infirmes.'])).toBe(true)
+  })
+
   test('D2135-34 : un renvoi à une subdivision abrogée ou incertaine n’est pas résolu', () => {
     const loi = [
       'I. - Les ressources sont constituées par :',
@@ -517,7 +541,9 @@ describe('certificat', () => {
       return c.ok ? c.lignes.join(' ') : c.raison
     }
     expect(lire('prévue au II de')).toBe('subdivision abrogée')
-    expect(lire('prévue au 2° du I de')).toStartWith('2° Une aide.')
+    // L'alinéa sans titre qui suit le dernier numéro peut valoir pour les deux : le noyau ne le rattache pas au 2°.
+    expect(lire('prévue au 2° du I de')).toContain('incertain')
+    expect(lire('prévue au 1° du I de')).toStartWith('1° ')
     expect(lire('prévue au 2° du III de')).toBe('2° Pour les autres.')
     expect(lire('prévue au 2° de')).toContain('incertain')
     expect(lire('prévue au 3° du I de')).toContain('introuvable')
