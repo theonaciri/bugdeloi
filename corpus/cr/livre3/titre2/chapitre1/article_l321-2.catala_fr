@@ -17,10 +17,22 @@ déclaration champ d'application RouteL321_2:
 champ d'application RouteL321_2:
   # Début de version LEGI 2006-01-06 · LEGIARTI000006841122
   assertion date_d_application >= |2006-01-06|
-  # Article L321-2 | LEGIARTI000006841122@2006-01-06 — Texte : la tentative des délits prévus par L321-1 est punie des mêmes peines. L321-2 qualifie lui-même les faits de délits : la qualification ne reste donc pas ouverte, et la tentative est punissable dès qu'elle est commise. L321-1 prévoit l'emprisonnement et l'amende : six mois et 7 500 € (alinéa 1) ; lorsque l'infraction est commise par un professionnel, deux ans et 30 000 € (alinéa 2). Le renvoi est formalisé : tentative_punissable ; les peines applicables à la tentative sont celles de L321-1, soit six mois (24 mois pour un professionnel, deux ans convertis en mois) et 7 500 € (30 000 € pour un professionnel). Constantes : six mois, 7 500 € ; deux ans, 30 000 € (alinéa 2). Les peines ne sont données que pour information de l'applicable : elles ne s'appliquent que si tentative_punissable est vraie. Entrée infraction_commise_par_professionnel : fait relatif à l'auteur, non appréciation. Les peines complémentaires de L321-3 ne sont pas formalisées ici.
+  # Article L321-2 | LEGIARTI000006841122@2006-01-06 — Texte : la tentative des délits prévus par L321-1 est punie des mêmes peines. L321-2 qualifie lui-même les faits de délits : la qualification ne reste donc pas ouverte, et la tentative est punissable dès qu'elle est commise. L321-1, à compter du 2007-03-07 (LEGIARTI000006841120, puis LEGIARTI000018873982), prévoit l'emprisonnement et l'amende : six mois et 7 500 € (alinéa 1) ; lorsque l'infraction est commise par un professionnel, deux ans et 30 000 € (alinéa 2). Du 2006-01-06 au 2007-03-07 exclu (LEGIARTI000006841119), L321-1 punit tout auteur de deux ans et 30 000 €, sans distinguer le professionnel. Le renvoi est formalisé : tentative_punissable ; les peines applicables à la tentative sont celles de L321-1, dans leur version à date_d_application : deux ans (24 mois) et 30 000 € avant le 2007-03-07 ; ensuite six mois et 7 500 €, ou 24 mois et 30 000 € pour un professionnel. Constantes : six mois, 7 500 € ; deux ans, 30 000 € (alinéa 2). Les peines ne sont données que pour information de l'applicable : elles ne s'appliquent que si tentative_punissable est vraie. Entrée infraction_commise_par_professionnel : fait relatif à l'auteur, non appréciation. Les peines complémentaires de L321-3 ne sont pas formalisées ici.
   définition tentative_punissable égal à (tentative_commise) et (infraction_visee)
-  définition emprisonnement_applicable_mois égal à si infraction_commise_par_professionnel alors 24 sinon 6
-  définition amende_applicable égal à si infraction_commise_par_professionnel alors 30 000 € sinon 7 500 €
+  # TODO juridique : l'application d'une peine plus douce à des faits antérieurs relève du droit pénal général, pas de cet article ;
+  # la sortie donne la peine de la version de L321-1 en vigueur à date_d_application.
+  étiquette emprisonnement_de_l_alinéa_1
+  # Article L321-1, alinéa 1, LEGIARTI000006841120, version à compter du 2007-03-07 : « six mois d'emprisonnement ».
+  définition emprisonnement_applicable_mois égal à 6
+  exception emprisonnement_de_l_alinéa_1
+  # Article L321-1, LEGIARTI000006841119, avant le 2007-03-07 : deux ans pour tout auteur ; depuis, alinéa 2 : deux ans pour un professionnel.
+  définition emprisonnement_applicable_mois sous condition date_d_application < |2007-03-07| ou infraction_commise_par_professionnel conséquence égal à 24
+  étiquette amende_de_l_alinéa_1
+  # Article L321-1, alinéa 1, LEGIARTI000006841120, version à compter du 2007-03-07 : « 7 500 euros d'amende ».
+  définition amende_applicable égal à 7 500 €
+  exception amende_de_l_alinéa_1
+  # Article L321-1, LEGIARTI000006841119, avant le 2007-03-07 : 30 000 euros pour tout auteur ; depuis, alinéa 2 : 30 000 euros pour un professionnel.
+  définition amende_applicable sous condition date_d_application < |2007-03-07| ou infraction_commise_par_professionnel conséquence égal à 30 000 €
 ```
 
 ```catala
@@ -30,6 +42,12 @@ déclaration champ d'application TestRouteL321_2:
   pas_de_tentative champ d'application RouteL321_2
   infraction_non_visee champ d'application RouteL321_2
   tentative_professionnel champ d'application RouteL321_2
+  particulier_premier_jour champ d'application RouteL321_2
+  particulier_veille_réforme champ d'application RouteL321_2
+  particulier_jour_réforme champ d'application RouteL321_2
+  particulier_lendemain_réforme champ d'application RouteL321_2
+  professionnel_veille_réforme champ d'application RouteL321_2
+  professionnel_jour_réforme champ d'application RouteL321_2
 
 champ d'application TestRouteL321_2:
   # L321-2 : tentative d'un délit prévu par L321-1 (délit visé). Cas d'essai synthétique : tentative commise.
@@ -56,4 +74,46 @@ champ d'application TestRouteL321_2:
   définition tentative_professionnel.infraction_visee égal à vrai
   définition tentative_professionnel.infraction_commise_par_professionnel égal à vrai
   assertion tentative_professionnel.tentative_punissable
+  # Cas d'essai synthétique : premier jour de la version, auteur non professionnel ; L321-1 ne distingue pas encore.
+  définition particulier_premier_jour.date_d_application égal à |2006-01-06|
+  définition particulier_premier_jour.tentative_commise égal à vrai
+  définition particulier_premier_jour.infraction_visee égal à vrai
+  définition particulier_premier_jour.infraction_commise_par_professionnel égal à faux
+  assertion particulier_premier_jour.emprisonnement_applicable_mois = 24
+  assertion particulier_premier_jour.amende_applicable = 30 000 €
+  # Cas d'essai synthétique : veille de la nouvelle version de L321-1, auteur non professionnel.
+  définition particulier_veille_réforme.date_d_application égal à |2007-03-06|
+  définition particulier_veille_réforme.tentative_commise égal à vrai
+  définition particulier_veille_réforme.infraction_visee égal à vrai
+  définition particulier_veille_réforme.infraction_commise_par_professionnel égal à faux
+  assertion particulier_veille_réforme.emprisonnement_applicable_mois = 24
+  assertion particulier_veille_réforme.amende_applicable = 30 000 €
+  # Cas d'essai synthétique : premier jour de la nouvelle version de L321-1, auteur non professionnel.
+  définition particulier_jour_réforme.date_d_application égal à |2007-03-07|
+  définition particulier_jour_réforme.tentative_commise égal à vrai
+  définition particulier_jour_réforme.infraction_visee égal à vrai
+  définition particulier_jour_réforme.infraction_commise_par_professionnel égal à faux
+  assertion particulier_jour_réforme.emprisonnement_applicable_mois = 6
+  assertion particulier_jour_réforme.amende_applicable = 7 500 €
+  # Cas d'essai synthétique : lendemain, auteur non professionnel.
+  définition particulier_lendemain_réforme.date_d_application égal à |2007-03-08|
+  définition particulier_lendemain_réforme.tentative_commise égal à vrai
+  définition particulier_lendemain_réforme.infraction_visee égal à vrai
+  définition particulier_lendemain_réforme.infraction_commise_par_professionnel égal à faux
+  assertion particulier_lendemain_réforme.emprisonnement_applicable_mois = 6
+  assertion particulier_lendemain_réforme.amende_applicable = 7 500 €
+  # Cas d'essai synthétique : veille de la nouvelle version de L321-1, auteur professionnel.
+  définition professionnel_veille_réforme.date_d_application égal à |2007-03-06|
+  définition professionnel_veille_réforme.tentative_commise égal à vrai
+  définition professionnel_veille_réforme.infraction_visee égal à vrai
+  définition professionnel_veille_réforme.infraction_commise_par_professionnel égal à vrai
+  assertion professionnel_veille_réforme.emprisonnement_applicable_mois = 24
+  assertion professionnel_veille_réforme.amende_applicable = 30 000 €
+  # Cas d'essai synthétique : premier jour de la nouvelle version de L321-1, auteur professionnel : alinéa 2.
+  définition professionnel_jour_réforme.date_d_application égal à |2007-03-07|
+  définition professionnel_jour_réforme.tentative_commise égal à vrai
+  définition professionnel_jour_réforme.infraction_visee égal à vrai
+  définition professionnel_jour_réforme.infraction_commise_par_professionnel égal à vrai
+  assertion professionnel_jour_réforme.emprisonnement_applicable_mois = 24
+  assertion professionnel_jour_réforme.amende_applicable = 30 000 €
 ```
