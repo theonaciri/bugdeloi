@@ -130,8 +130,10 @@ ailleurs, l'essai garde son poids. Le gros du gain doit venir de la consigne don
 - Aucune altération n'échange encore l'objet ou ne réunit deux actes.
 - **La forme ne démontre pas « un effet, un acte ».** Elle écarte les fragments et les doubles visibles. Le reste repose sur la seconde lecture : si les deux
   modèles se trompent de la même façon, la règle passe. Mesures sur les 14 articles de réglage,
-  le 27/12/2026 : 3 règles admises sur 27 avec DeepSeek comme essayeur, 5 sur 30 avec Muse. Les 10 à 12 règles des versions 20 et 21 venaient d'un autre essayeur : la
-  baisse ne peut pas encore être attribuée à la version 22. Une mesure de la version 21 avec Muse doit trancher.
+  le 27/12/2026 : 5 règles admises sur 30 avec Muse comme essayeur, 3 sur 27 avec DeepSeek. **À réponses identiques, les contrôles de la version 21 en admettent autant : 5 et
+  3.** La baisse par rapport aux 10 à 12 règles d'avant ne vient donc pas des nouveaux contrôles. Il reste l'essayeur, qui a changé, et le nouveau format demandé à
+  l'auteur : cette mesure ne les sépare pas. Avec les renvois
+  (« prévues aux articles… ») reconnus dans l'effet, on passe à 6 et 4 (L132-12).
 - Lieu, moment, manière et acteur ne sont pas encore relus par l'essayeur.
 - Un lot de version 21 se rejoue avec le code de la version 21, dans un autre dossier, sans toucher au dossier courant qui contient le lot :
 
