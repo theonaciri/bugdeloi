@@ -162,6 +162,25 @@ bun replications/compilateur-pilote/comparer-controles.ts ../compilateur-v22 v22
 bun replications/compilateur-pilote/comparer-controles.ts ../compilateur-v21 v21
 ```
 
+### Même mesure avec Codex pour écrire les essais
+
+Mêmes 14 articles, le 27/12/2026, essais écrits par `gpt-6.3-astra` (`reglage-astra.json`). Un passage par version, chacun avec ses propres propositions et ses propres essais :
+**11 règles admises sur 31 en version 22, 11 sur 31 en version 21**. Les règles ne sont pas les mêmes : chaque passage découpe les articles à sa façon.
+
+À réponses identiques (celles du passage 22), les contrôles 21 en admettent 9 et les contrôles 22 en admettent 11 : 7 dans les deux, 2 perdues (l'application au
+recouvrement de R246-1, les modalités des articles visés de L132-12), 4 nouvelles (R131-44, R821-3, deux dans D634-2-4).
+
+- **Ce que cela permet de dire :** avec cet essayeur, le nombre d'admissions en version 22 est plus élevé qu'avec Muse (5 sur 30) ou DeepSeek (3 sur 27). Les propositions
+  diffèrent aussi d'un passage à l'autre, et il n'y a qu'un passage par essayeur : l'écart n'est pas attribué au seul essayeur.
+- **Ce que cela ne dit pas :** que ces règles sont justes. Elles sont à lire face au texte dans `lecture-reglage.md`, par un lecteur qui n'est pas leur auteur.
+- Ces articles servent à régler le système. Ils ne remplacent pas une épreuve.
+
+```bash
+bun replications/compilateur-pilote/comparer-controles.ts ../compilateur-v22 v22 reglage-astra
+bun replications/compilateur-pilote/comparer-controles.ts ../compilateur-v21 v21 reglage-astra
+bun replications/compilateur-pilote/fiche-lecture.ts > replications/compilateur-pilote/lecture-reglage.md
+```
+
 La version 22 ne sera pas éprouvée avant que ces points soient fermés, sur un nouveau tirage.
 
 ## Commandes
