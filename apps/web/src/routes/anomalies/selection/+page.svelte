@@ -94,7 +94,7 @@ const source = 'https://github.com/theonaciri/bugdeloi/blob/main/apps/web/src/li
               <p class="text-small">
                 {#each cas.statuts as s, n (s.id)}{n ? ', ' : ''}<a href="/anomalies/{s.id}">{s.id}</a> ({statut(s.statut)}){/each}
                 {#if cas.issue}
-                  <a href="https://github.com/theonaciri/bugdeloi/issues/{cas.issue}" rel="external">Hypothèse sans constat au registre, discussion {cas.issue}</a>
+                  <a href="https://github.com/theonaciri/bugdeloi/issues/{cas.issue}" rel="external">Sans constat au registre, discussion {cas.issue}</a>
                 {/if}
               </p>
             </div>

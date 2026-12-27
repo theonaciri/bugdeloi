@@ -379,6 +379,39 @@ export const SELECTION: Groupe[] = [
     ],
   },
   {
+    id: 'organisme',
+    titre: 'L’organisme nommé n’existe plus',
+    chapeau: 'Le texte confie encore une tâche à un établissement que la loi a dissous.',
+    cas: [
+      {
+        constats: [],
+        issue: 1470,
+        pieces: ['LEGIARTI000018526334', 'LEGIARTI000006903654'],
+        titre: 'Une agence dissoute en 2016 reste chargée de verser l’aide aux adultes-relais',
+        explication:
+          'L’État aide les employeurs d’adultes-relais, des médiateurs de quartier. Le code confie encore le versement à une agence dissoute le 1er janvier 2016. Un second article, D5134-149, prévoit toujours sa présence à la signature des conventions.',
+        citant: p(
+          'CT',
+          'D5134-157',
+          '000021431100',
+          "L'aide financière de l'Etat mentionnée à l'article L. 5134-108, forfaitaire, est versée par l'Agence nationale pour la cohésion sociale et l'égalité des chances.",
+        ),
+        reserve:
+          'L’aide n’a pas disparu : la loi a transféré à l’État les biens, droits et obligations de l’agence. Un rapport d’inspection publié en 2025 signale déjà cette référence restée dans le code.',
+        sources: [
+          {
+            nom: 'Loi 2014-173, article 14',
+            url: 'https://www.legifrance.gouv.fr/loda/article_lc/LEGIARTI000030024249/2015-01-01',
+          },
+          {
+            nom: 'Rapport d’inspection, page 20',
+            url: 'https://igas.gouv.fr/sites/igas/files/2025-04/Rapport%20igas-iga-igedd-%20Les%20adultes%20relais%20%282024-048R%29.pdf#page=20',
+          },
+        ],
+      },
+    ],
+  },
+  {
     id: 'dates',
     titre: 'La date limite est passée',
     chapeau: 'Ces articles sont en vigueur, mais une date limite écrite dans leur texte est passée.',
