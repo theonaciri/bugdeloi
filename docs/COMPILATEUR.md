@@ -68,6 +68,9 @@ Un quota atteint reporte le travail sans lui coûter d'essai.
    échangée ou une date comptée dans l'autre sens doit être rejetée.
 7. Aucune incertitude n'est déclarée. Si un renvoi n'est pas résolu ou si une note n'est pas lue, la règle reste **sous réserve**.
 
+Un essai mal formé peut encore contredire une règle ou la retenir, **jamais la confirmer** : le jeter effacerait une objection. Le journal compte les essais reçus et
+illisibles.
+
 Un essai montré à l'auteur pour une reprise peut encore le contredire ; il ne compte plus comme accord.
 
 ## Ce qu'« admise » ne veut pas dire

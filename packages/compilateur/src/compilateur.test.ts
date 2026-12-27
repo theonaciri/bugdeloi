@@ -2153,6 +2153,71 @@ describe('un effet, un acte (épreuve du 27/12/2026, #1667)', () => {
       // Une personne mal citée rend l'essai illisible.
       expect(await etatPour({ ...lus, beneficiaire: null }, { t: 'Le maire' })).toBe('a_eprouver')
     })
+    test('un essai abîmé garde son objection et ne confirme jamais (circuit de lecture réel)', async () => {
+      const t = "L'employeur verse une aide au salarié de nuit."
+      const s = source(t)
+      const g = segmenter(s)
+      const employeur = c("L'employeur")
+      const regle: Regle = {
+        ...prime,
+        genre: 'obligation',
+        effet: c('verse une aide au salarié de nuit'),
+        acte: { verbe: c('verse'), objet: c('une aide'), beneficiaire: c('au salarié de nuit') },
+        destinataire: employeur,
+        si: null,
+        sauf: [],
+        calcul: null,
+      }
+      const p: Proposition = { ...base, faits: [], regles: [regle] }
+      const bon = {
+        effet: regle.effet,
+        situation: [],
+        attendu: 'applicable',
+        resultat: null,
+        genre: 'obligation',
+        personne: employeur,
+        acte: regle.acte,
+      }
+      const contre = {
+        ...bon,
+        attendu: 'non_applicable',
+        situation: [{ cite: c('au salarié de nuit'), valeur: false }],
+      }
+      const etatPour = async (...essais: unknown[]) => {
+        const l = lireEssais({ essais })
+        if (!l.ok) throw new Error(l.message)
+        expect(l.valeur).toHaveLength(essais.length)
+        return juger(regle, {
+          proposition: p,
+          diagnostics: controlerRegles(p, s, g),
+          analyse: await analyser(p),
+          resultats: confronterEssais(p, l.valeur, g),
+          catala: new Set([regle.cle]),
+          rejete: () => true,
+        }).etat
+      }
+      expect(await etatPour(bon)).toBe('admise')
+      expect(await etatPour(bon, contre)).toBe('contestee')
+      // Relevé par OpenAI : il ne manque que « s » à la personne, et l'objection disparaissait.
+      const sansS = { t: "L'employeur" }
+      expect(await etatPour(bon, { ...contre, personne: sansS })).toBe('contestee')
+      // Chaque champ abîmé, un par un : la règle n'est jamais admise.
+      for (const abime of [
+        { effet: { t: 'verse une aide' } },
+        { effet: c('verse une prime') },
+        { effet: null },
+        { situation: [{ cite: { t: 'au salarié de nuit' }, valeur: false }] },
+        { situation: 'nuit' },
+        { situation: [{ cite: c('salarié de jour'), valeur: false }] },
+        { attendu: 'non' },
+        { attendu: undefined },
+        { acte: { verbe: 'verse' } },
+      ])
+        expect([abime, await etatPour(bon, { ...contre, ...abime })]).not.toEqual([abime, 'admise'])
+      expect(await etatPour(bon, null)).toBe('a_eprouver')
+      // Un essai favorable abîmé ne confirme rien.
+      expect(await etatPour({ ...bon, personne: sansS })).toBe('a_eprouver')
+    })
     test('la négation de l’acte et le possessif se comparent', async () => {
       const nie = 'peut ne pas transmettre le dossier'
       const objet = c('le dossier')

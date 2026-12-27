@@ -44,6 +44,11 @@ export interface Essai {
   /** Lecture indépendante de l'acte : ce qui est fait, sur quoi, au profit de qui. */
   acte?: { verbe: Citation | null; objet: Citation | null; beneficiaire: Citation | null } | null
   pourquoi: string
+  /**
+   * Champs que le lecteur a donnés sous une forme illisible. L'essai peut encore contredire une règle, jamais la confirmer : le jeter
+   * effacerait une objection, le garder tel quel inventerait une réponse.
+   */
+  illisible?: string[]
 }
 
 const lireOu = (x: unknown): Citation | null => {
@@ -64,41 +69,55 @@ const lireActeLu = (x: unknown): NonNullable<Essai['acte']> | null => {
   return { verbe, objet, beneficiaire }
 }
 
+const RIEN: Citation = { s: '', t: '' }
 export const lireEssais = (x: unknown): Lu<Essai[]> =>
   essayer(() => {
     const l = (x as { essais?: unknown })?.essais
-    // Un essai illisible est écarté et compté, il ne vaut jamais accord.
     if (!Array.isArray(l) || l.length > 80) return []
-    return l.flatMap((e) => {
-      const u = e as Record<string, unknown>
-      const lu = essayer(() => ({
-        effet: lireCitation(u.effet, 'effet'),
-        situation: (Array.isArray(u.situation) ? u.situation : []).map((d) => {
-          const o = d as Record<string, unknown>
-          const v = o.valeur
-          return {
-            cite: lireCitation(o.cite, 'cite'),
-            valeur:
-              typeof v === 'number' ? String(v) : typeof v === 'boolean' || typeof v === 'string' ? v : null,
-          }
-        }),
-      }))
-      if (!lu.ok || (u.attendu !== 'applicable' && u.attendu !== 'non_applicable')) return []
-      // Une personne nommée mais mal citée contredit peut-être la règle : l'essai entier est illisible.
-      if (u.personne && !lireOu(u.personne)) return []
+    return l.map((e): Essai => {
+      const u = (e && typeof e === 'object' ? e : {}) as Record<string, unknown>
+      const illisible: string[] = []
+      const abime = (champ: string) => {
+        illisible.push(champ)
+        return null
+      }
+      const situation = Array.isArray(u.situation) ? u.situation : (abime('situation') ?? [])
+      const attendu =
+        u.attendu === 'applicable' || u.attendu === 'non_applicable'
+          ? u.attendu
+          : (abime('attendu') ?? 'non_applicable')
       const r = u.resultat
-      return [
-        {
-          ...lu.valeur,
-          attendu: u.attendu,
-          resultat: typeof r === 'string' || typeof r === 'number' ? String(r) : null,
-          genre: GENRES.find((g) => g === u.genre) ?? null,
-          borne: BORNES.find((b) => b === u.borne) ?? null,
-          personne: lireOu(u.personne),
-          acte: lireActeLu(u.acte),
-          pourquoi: typeof u.pourquoi === 'string' ? u.pourquoi.slice(0, 400) : '',
-        },
-      ]
+      return {
+        effet: lireOu(u.effet) ?? abime('effet') ?? RIEN,
+        situation: situation.flatMap((d) => {
+          const o = (d && typeof d === 'object' ? d : {}) as Record<string, unknown>
+          const cite = lireOu(o.cite)
+          const v = o.valeur
+          if (!cite) {
+            abime('situation')
+            return []
+          }
+          return [
+            {
+              cite,
+              valeur:
+                typeof v === 'number'
+                  ? String(v)
+                  : typeof v === 'boolean' || typeof v === 'string'
+                    ? v
+                    : null,
+            },
+          ]
+        }),
+        attendu,
+        resultat: typeof r === 'string' || typeof r === 'number' ? String(r) : null,
+        genre: GENRES.find((g) => g === u.genre) ?? null,
+        borne: BORNES.find((b) => b === u.borne) ?? null,
+        personne: u.personne ? (lireOu(u.personne) ?? abime('personne')) : null,
+        acte: lireActeLu(u.acte),
+        pourquoi: typeof u.pourquoi === 'string' ? u.pourquoi.slice(0, 400) : '',
+        ...(illisible.length ? { illisible: [...new Set(illisible)] } : {}),
+      }
     })
   })
 
@@ -248,7 +267,25 @@ export function confronter(p: Proposition, essais: Essai[], segments: Segment[])
     const [x, y] = [place(a), place(b)]
     return x && y ? chevauchement(x, y) / Math.max(x.fin - x.debut, y.fin - y.debut) : 0
   }
-  return essais.flatMap((e, i): Resultat | Resultat[] => {
+  /**
+   * Un essai abîmé garde ses objections : il contredit, ou il met en doute. Il ne confirme jamais. Sans effet lisible, on ne sait pas quelle
+   * règle il visait : s'il écartait un effet, il les met toutes en doute.
+   */
+  const degrader = (e: Essai, r: Resultat): Resultat => {
+    const abime = e.illisible?.length || r.verdict === 'invalide'
+    if (!abime || r.verdict === 'contraire' || r.verdict === 'condition_absente') return r
+    const vises = r.regles.length ? r.regles : r.doute
+    return {
+      ...r,
+      verdict: r.verdict === 'invalide' ? 'invalide' : 'non_concluant',
+      confirme: [],
+      detail: e.illisible?.length ? `illisible : ${e.illisible.join(', ')}` : r.detail,
+      doute: vises.length ? vises : e.attendu === 'non_applicable' ? p.regles.map((x) => x.cle) : [],
+    }
+  }
+  return essais.flatMap((e, i) => [confronterUn(e, i)].flat().map((r) => degrader(e, r)))
+
+  function confronterUn(e: Essai, i: number): Resultat | Resultat[] {
     const confirme: Resultat['confirme'] = []
     let ignores: string[] = []
     let doute: string[] = []
@@ -524,7 +561,7 @@ export function confronter(p: Proposition, essais: Essai[], segments: Segment[])
       return rendre('condition_absente', cles, vus.map((o) => o.cite.t).join(' ; '), donnees)
     }
     return rendre('contraire', cles, `attendu ${e.attendu}, obtenu ${issue}`, donnees)
-  })
+  }
 }
 
 /** Sans unité, le nombre est dans celle du texte : « 2 » pour « deux ans » vaut vingt-quatre mois. */
