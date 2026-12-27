@@ -3,6 +3,7 @@ import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { sha256Hex } from '@bugdeloi/core/legi'
+import { groupeNominal, groupeVerbal, phrase } from './acte.ts'
 import { programme } from './catala.ts'
 import { dependants, rejeter, transposer } from './chaine.ts'
 import { PROPOSER } from './consignes.ts'
@@ -234,7 +235,7 @@ describe('contrôles', () => {
         'le débiteur est assimilé à un employeur',
         null,
       ),
-    ).toEqual(['NON_CALCULE', 'NUANCE_OUBLIEE'])
+    ).toEqual(['NON_CALCULE', 'NON_CALCULE', 'NUANCE_OUBLIEE'])
     expect(p('Les statuts sont modifiés après agrément.', 'Les statuts sont modifiés', null)).toEqual([
       'NON_CALCULE',
       'NUANCE_OUBLIEE',
@@ -2317,13 +2318,14 @@ describe('un effet, un acte (épreuve du 27/12/2026, #1667)', () => {
       expect(await juge(t, complet, lu('ne peut transmettre', 'que le dossier'))).toBe('admise')
       // Rattaché au verbe par l'un, à l'objet par l'autre : la même place dans le texte.
       expect(await juge(t, complet, lu('ne peut transmettre que', 'le dossier'))).toBe('admise')
-      for (const [suite, v, o, oubli] of [
-        ['transmet seulement le dossier', 'transmet', 'seulement le dossier', 'le dossier'],
-        ['transmet le seul dossier', 'transmet', 'le seul dossier', 'dossier'],
-        ['transmet le dossier sans délai', 'transmet', 'le dossier sans délai', 'le dossier'],
+      for (const [suite, v, o, oubli, etat] of [
+        ['transmet seulement le dossier', 'transmet', 'seulement le dossier', 'le dossier', 'admise'],
+        ['transmet le seul dossier', 'transmet', 'le seul dossier', 'dossier', 'admise'],
+        // Relu à l'identique, mais « sans délai » n'est pas un objet : la réponse l'ignore.
+        ['transmet le dossier sans délai', 'transmet', 'le dossier sans délai', 'le dossier', 'reservee'],
       ] as const) {
         const acte = { verbe: c(v), objet: c(o) }
-        expect([suite, await juge(suite, acte, lu(v, o))]).toEqual([suite, 'admise'])
+        expect([suite, await juge(suite, acte, lu(v, o))]).toEqual([suite, etat])
         expect([suite, await juge(suite, acte, lu(v, oubli))]).toEqual([suite, 'a_eprouver'])
         expect([suite, await juge(suite, { ...acte, objet: c(oubli) }, lu(v, o))]).toEqual([suite, 'refusee'])
       }
@@ -2659,6 +2661,77 @@ describe('ce que la réponse ne regarde pas (relecture de #1671)', () => {
           regle(`Le modèle est fixé ${maniere}`, { verbe: 'est fixé', objet: 'Le modèle', maniere }),
         ).includes('NON_CALCULE'),
       ).toBe(!libre)
+  })
+  // Troisième relecture de #1673 par Dot, SHA ea921a1f9 : un rôle ne peut pas contenir autre chose que son type.
+  test('un délai ou un déclencheur caché dans le verbe, l’objet ou la personne réserve la règle', () => {
+    for (const [verbe, objet, personne] of [
+      ['informe après réception', 'les habitants', 'Le maire'],
+      ['informe sans délai', 'les habitants', 'Le maire'],
+      ['informe immédiatement', 'les habitants', 'Le maire'],
+      ['informe', 'les habitants en hiver', 'Le maire'],
+      ['informe', 'les habitants sans délai', 'Le maire'],
+      ['informe', 'les habitants', 'Le maire qui a reçu le dossier'],
+      ['informe', 'les habitants', 'Le maire dans les communes de montagne'],
+    ] as const) {
+      const t = `${personne} ${verbe} ${objet}.`
+      expect(
+        releves(t, regle(`${verbe} ${objet}`, { verbe, objet }, { destinataire: c(personne) })),
+      ).toContain('NON_CALCULE')
+    }
+  })
+  test('un verbe avec ses auxiliaires, un nom avec ses compléments : rien à signaler', () => {
+    for (const verbe of [
+      'informe',
+      'doit informer',
+      'ne peut pas informer',
+      'est tenu',
+      'cessent d’avoir effet',
+      'prend effet',
+    ])
+      expect(groupeVerbal(verbe)).toBe(true)
+    for (const verbe of ['est', 'informe et notifie', 'informe, notifie', 'est informé par lettre'])
+      expect(groupeVerbal(verbe)).toBe(false)
+    for (const nom of [
+      "les modalités d'application du présent chapitre",
+      'le siège, la circonscription territoriale et la durée de la société',
+      "les règlements prévus à l'article L. 371-12",
+      'au salarié',
+      "à l'égard de la ou des caisses",
+      'les deux parties et tous les membres de la commission',
+      'le montant de la pension et la durée du séjour',
+    ])
+      expect(groupeNominal(nom)).toBe(true)
+    for (const nom of [
+      'la décision dont il est saisi sous trois jours',
+      'la proportion dans laquelle chacun contribue',
+      'la décision à Mayotte',
+      'la décision le lendemain',
+      'le rapport chaque année',
+      "l'avis deux fois",
+      'les habitants au printemps',
+      "les habitants jusqu'au départ",
+    ])
+      expect(groupeNominal(nom)).toBe(false)
+  })
+  test('#1672 : « art. L. », « chap. II », et aucune assimilation sans champ', () => {
+    for (const renvoi of ["l'art. L. 243-4", 'du chap. II', "l'art. R243-4", 'la sect. IV']) {
+      const portee = `Pour l'application de ${renvoi}`
+      const t = `${portee}, le débiteur est assimilé à un employeur.`
+      const acte = { verbe: 'est assimilé', objet: 'le débiteur', beneficiaire: 'à un employeur' }
+      const r = regle(
+        'le débiteur est assimilé à un employeur',
+        { ...acte, maniere: portee },
+        { genre: 'statut' },
+      )
+      expect(releves(t, r)).toContain('NON_CALCULE')
+      expect(phrase(t, { debut: t.indexOf('le débiteur'), fin: t.length - 1 })).toEqual({
+        debut: 0,
+        fin: t.length,
+      })
+    }
+    const seul = 'Le débiteur est assimilé à un employeur.'
+    const acte = { verbe: 'est assimilé', objet: 'Le débiteur', beneficiaire: 'à un employeur' }
+    expect(releves(seul, regle(seul.slice(0, -1), acte, { genre: 'statut' }))).toEqual(['NON_CALCULE'])
   })
   test('une règle dont seul le moment n’est pas calculé est réservée, jamais admise', () => {
     const r = regle('x', {})

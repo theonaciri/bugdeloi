@@ -1,6 +1,6 @@
 /** Contrôles sans modèle : citations, types, constantes, conditions et renvois que la proposition aurait laissés de côté. */
 import { poseUneRegle } from '@bugdeloi/core/fiche'
-import { comptes, defautsActe, PREALABLE, participe, phrase, pleins } from './acte.ts'
+import { comptes, defautsActe, PREALABLE, participe, phrase, pleins, sansChamp } from './acte.ts'
 import {
   booleens,
   type Citation,
@@ -159,7 +159,8 @@ export function controler(p: Proposition, source: Source, segments: Segment[]): 
           ? [c.t]
           : []
       })
-      for (const m of [...(omis.length ? [omis.join(' ')] : []), ...ailleurs])
+      const champ = sansChamp(r) ? [r.acte?.verbe.t ?? ''] : []
+      for (const m of [...(omis.length ? [omis.join(' ')] : []), ...ailleurs, ...champ])
         dire(
           'NON_CALCULE',
           `« ${m} » porte sur cet effet, mais la réponse n'en dépend pas : fais-en une condition si le texte le permet`,

@@ -188,9 +188,58 @@ export function defautsActe(
   return doutes.map((message) => ({ code: 'FORME_DOUTEUSE' as const, message }))
 }
 
-/** Un moment rangé dans l'objet (« le versement après réception ») reste un moment. Ailleurs, aucune liste : tout mot compte. */
-const TEMPS =
-  /(?<![\p{L}])(?:après|avant|dès(?! lors)|pendant|durant|depuis|jusque?|sous|au plus tard|dans (?:un|le|les|ce|ces|des|tout) délais?|à (?:compter|partir|l['’]issue|l['’]expiration))(?![\p{L}])/iu
+/**
+ * Type des rôles. Un rôle qui contient autre chose que son type ne rend compte de rien : « informe après réception » n'est pas un verbe, « les
+ * habitants sans délai » n'est pas un groupe nominal. Les listes sont des classes fermées et disent ce qui est admis ; le reste réserve la règle.
+ */
+const OUTILS_DU_VERBE = new Set(
+  'ne n pas point jamais plus que qu se s y le la les l lui leur doit doivent devra devront peut peuvent pourra pourront est sont être été a ont avoir ait aient soit soient sera seront sera était étaient'.split(
+    ' ',
+  ),
+)
+/** Verbes en plusieurs mots, qu'aucun mot seul ne dit. */
+const LOCUTION =
+  /(?<![\p{L}])(?:avoir effet|prend(?:re|ra)? effet|prennent effet|produi(?:re|t|sent) effet|produit d['’]effet|donner? lieu à rachat|a(?:voir)? lieu|ont lieu|a(?:voir)? droit|ont droit|fait l['’]objet|font l['’]objet)(?![\p{L}])/iu
+export function groupeVerbal(t: string): boolean {
+  const reste = t.replace(LOCUTION, ' ')
+  const mots = [...reste.matchAll(/\p{L}+/gu)].map((m) => m[0].toLowerCase())
+  const autres = mots.filter((m) => !OUTILS_DU_VERBE.has(m) && m !== 'd')
+  // « Cessent d'avoir effet » : un verbe et sa locution. « Informe après réception » : trois mots, dont un seul est un verbe.
+  return !/[\d,;:]/.test(t) && autres.length <= 1 && (autres.length === 1 || reste !== t)
+}
+
+/**
+ * Un nom, ses adjectifs et ses compléments en « de ». Toute autre préposition, une relative ou une virgule peut porter un moment, un lieu ou une
+ * condition : « la décision dont il est saisi sous trois jours » ne dit pas ce que qualifie le délai. « Que » (« ne … que le dossier ») et « à » ne sont admis qu'en tête (« au salarié »), et « à »
+ * devant un renvoi (« prévus à l'article 3 »).
+ */
+const HORS_DU_NOM =
+  /(?<![\p{L}])(?:après|avant|dès|depuis|pendant|durant|jusque?|lors|lorsque?|quand|si|sauf|hors|hormis|sans|sous|sur|dans|en|par|pour|avec|selon|suivant|moyennant|contre|entre|vers|chez|malgré|outre|parmi|envers|eu égard|tant|dont|qui|que|où|(?:au|aux|du|des)?(?:les?|la)?quel(?:le)?s?)(?![\p{L}])|(?<![\p{L}])(?:jusqu|lorsqu|qu)['’]|(?<=\s)(?:à|au|aux)(?![\p{L}])(?!\s+(?:l['’]|la |le |les )?(?:présente?s? |premier |deuxième |second |troisième )?(?:articles?|alinéas?|[LRDA]\. ?\d|[IVX]+(?![\p{L}])|\d+°))/iu
+const TETE =
+  /^(?:(?:à l['’]égard de|en faveur de|auprès de|que|seulement|uniquement|exclusivement)(?![\p{L}])|qu['’])/iu
+/** « La décision le lendemain », « le rapport chaque année », « l'avis deux fois » : un second groupe, que ni « de », ni « et », ni une virgule ne joint. */
+const DEUX_GROUPES =
+  /(?<=[\p{L}\d)»]\s)(?<!(?<![\p{L}])(?:de|et|ou|ni|à|que|tous|toutes?|les?|la|ces?|ses|leurs|des|aux?|du)\s)(?:(?:les?|la|une?|ce|cet|cette|ces|chaque|tous|toute?s?|deux|trois|quatre|cinq|six|sept|huit|neuf|dix|\d+)(?![\p{L}\d°-])|l['’])/iu
+export function groupeNominal(t: string): boolean {
+  // « Il est interdit de sanctionner le salarié » : l'objet est un acte, avec son propre objet.
+  const nom = t
+    .trim()
+    .replace(TETE, '')
+    .replace(
+      /^d(?:e\s+|['’])\p{L}+(?:er|ir|re)\s+(?=(?:les?|la|une?|des?|du|ce|cet|cette|ces|son|sa|ses|leurs?|tout|toute|tous)\s|l['’])/iu,
+      '',
+    )
+  return !HORS_DU_NOM.test(nom) && !DEUX_GROUPES.test(nom)
+}
+
+/** Une assimilation ou une fiction ne vaut que dans un champ. Sans condition, la règle l'étendrait à tout le droit. */
+export const sansChamp = (r: Regle): boolean =>
+  r.genre === 'statut' &&
+  !r.si &&
+  /(?<![\p{L}])(?:assimilée?s?|considérée?s?|réputée?s?|regardée?s?|présumée?s?|tenue?s? pour)(?![\p{L}])/iu.test(
+    r.acte?.verbe.t ?? '',
+  )
+
 /**
  * Manières qui décrivent la forme de l'acte et ne limitent ni quand, ni où, ni pour qui il vaut. Liste fermée dans le sens sûr : une manière absente
  * d'ici réserve la règle. Aucune seconde lecture ne confirme ce rôle, il ne peut donc pas servir à ranger une condition.
@@ -210,10 +259,11 @@ export function comptes(r: Regle, segments: Segment[], calcules: Lieu[]): Lieu[]
   const universel =
     a.lieu && /(?<![\p{L}])(?:chaque|tout|toute)(?![\p{L}])/iu.test(a.lieu.t) && pleins(a.lieu.t).length === 1
   const cites = [
-    a.verbe,
-    ...[a.objet, a.beneficiaire, a.acteur, r.destinataire].filter((c) => c && !TEMPS.test(c.t)),
+    groupeVerbal(a.verbe.t) ? a.verbe : null,
+    a.objet && groupeNominal(a.objet.t) ? a.objet : null,
+    ...[a.beneficiaire, a.acteur, r.destinataire].filter((c) => c && groupeNominal(c.t)),
     universel ? a.lieu : null,
-    a.maniere && FORME_ACTE.test(a.maniere.t) && !TEMPS.test(a.maniere.t) ? a.maniere : null,
+    a.maniere && FORME_ACTE.test(a.maniere.t) ? a.maniere : null,
   ]
   return [
     ...calcules,
@@ -225,13 +275,16 @@ export function comptes(r: Regle, segments: Segment[], calcules: Lieu[]): Lieu[]
 }
 
 /**
- * Phrase qui contient l'effet. Le point de « L. 243-4 » ne la termine pas : il en faut un après un mot d'au moins deux lettres, et une majuscule ensuite.
- * Dans le doute deux phrases n'en font qu'une, ce qui ne peut que réserver davantage.
+ * Phrase qui contient l'effet. Une fin n'est retenue que si rien ne permet d'en douter : un mot de deux lettres ou plus, un point, puis un mot
+ * capitalisé qui n'est ni une initiale (« art. L. 243-4 ») ni un numéro (« chap. II »). Sinon les deux phrases restent réunies, ce qui ne peut que
+ * réserver davantage.
  */
 export function phrase(texte: string, z: Zone): Zone {
-  const fins = [...texte.matchAll(/(?<=[\p{L}\d]{2}[)»]?)\s?\.\s+(?=[\p{Lu}«])/gu)].map(
-    (m) => m.index + m[0].length,
-  )
+  const fins = [
+    ...texte.matchAll(
+      /(?<![\p{L}](?:art|al|chap|sect|par|réf|cf|div|tit|liv|not|resp))(?<=[\p{L}\d]{2}[)»]?)\s?\.\s+(?=«?\s*(?:\p{Lu}\p{Ll}+|\p{Lu}['’]\p{L}|[AÀ]\s))/gu,
+    ),
+  ].map((m) => m.index + m[0].length)
   return {
     debut: Math.max(0, ...fins.filter((f) => f <= z.debut)),
     fin: Math.min(texte.length, ...fins.filter((f) => f >= z.fin)),

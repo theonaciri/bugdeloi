@@ -67,12 +67,18 @@ Un quota atteint reporte le travail sans lui coûter d'essai.
 6. **Aucune règle voisine ne passe ces mêmes essais** : une condition ou une exception retirée, une borne décalée, une opération
    échangée ou une date comptée dans l'autre sens doit être rejetée.
 7. Aucune incertitude n'est déclarée. Si un renvoi n'est pas résolu ou si une note n'est pas lue, la règle reste **sous réserve**.
-8. **Rien de décoratif** (version 23). Chaque règle rend compte elle-même de toute sa phrase. Chaque mot plein et chaque nombre doit être soit dans un rôle que la seconde lecture
-   confirme (verbe, objet, bénéficiaire, personne), soit dans ses propres conditions et mesures, soit dans l'acte d'une autre règle. Sinon la règle reste **réservée**. Le moment,
-   le lieu et la portée ne comptent que s'ils sont calculés. Une valeur séparée (« pendant deux ans ») ne suffit pas : rien ne la relie à l'acte. Il n'y a pas de liste de
-   tournures à compléter ; les seules listes disent ce qui est **admis** (mots de liaison, « par arrêté », « en public », « dans chaque département »). Une précision au participe
-   (« le débiteur étant assimilé à l'employeur ») est refusée : détachée de sa phrase, elle vaudrait partout. « Après agrément » peut limiter l'acte ou déclencher le devoir :
-   la forme ne tranche pas, la règle est réservée.
+8. **Rien de décoratif** (version 23). Chaque règle rend compte elle-même de toute sa phrase, et chaque rôle a un **type** :
+
+   | Rôle                          | Type                                                                                                           |
+   | ----------------------------- | -------------------------------------------------------------------------------------------------------------- |
+   | verbe                         | un seul verbe, ses auxiliaires et sa négation, ou une locution connue (« prend effet »)                        |
+   | objet, bénéficiaire, personne | un nom, ses adjectifs, ses compléments en « de » et ses renvois ; aucune autre préposition, relative ou incise |
+   | manière                       | la forme de l'acte : « par arrêté », « en public »                                                             |
+   | moment, lieu, portée          | jamais comptés, sauf s'ils sont repris par une condition ou une mesure, ou si le lieu est universel            |
+
+   Un mot plein ou un nombre qui n'est ni dans un rôle de son type, ni dans une condition ou une mesure de la règle, ni dans l'acte d'une autre règle la laisse **réservée**. Ce que
+   le format ne sait pas typer est donc réservé, pas admis. Une valeur séparée (« pendant deux ans ») ne suffit pas : rien ne la relie à l'acte. Une assimilation sans champ
+   déclaré en condition est réservée ; au participe (« étant assimilé »), elle est refusée. « Après agrément » peut limiter l'acte ou déclencher le devoir : la règle est réservée.
 
 Un essai mal formé peut encore contredire une règle ou la retenir, **jamais la confirmer** : le jeter effacerait une objection. Le journal compte les essais reçus et
 illisibles.
@@ -138,8 +144,9 @@ ailleurs, l'essai garde son poids. Le gros du gain doit venir de la consigne don
 - L'assimilation n'a pas de type propre (source, cible, champ). Sans son champ en condition, elle est réservée ou refusée (#1672). Le rôle `beneficiaire` d'un statut désigne sa cible.
 - **Une obligation et son délai ne sont pas reliés.** « Conserver pendant deux ans » donne une obligation réservée et une valeur de 24 mois, sans lien exécutable entre les deux.
   C'est la prochaine étape : une échéance rattachée à l'acte, calculée et éprouvée avec lui.
-- **Le contrôle s'arrête à la phrase.** « Le maire notifie la décision. Ce délai est de trois jours. » : la seconde phrase ne réserve pas la première. Un mot de liaison peut aussi
-  porter un sens que la liste ignore.
+- **Le contrôle s'arrête à la phrase.** « Le maire notifie la décision. Ce délai est de trois jours. » : la seconde phrase ne réserve pas la première.
+- **Le typage est grammatical, pas sémantique.** Il lit des mots, pas une analyse de la phrase. Un adjectif peut restreindre (« le salarié étranger ») : seule la seconde lecture le voit.
+  Le prix est une couverture plus faible : l'obligation de L512-5 sur le capital, jugée fidèle, est réservée parce que son objet contient des relatives.
 - Ce contrôle a été écrit d'après les cas relevés sur les articles de
   réglage, et rejugé sur eux : **ce rejeu n'est pas une mesure**. Seule une nouvelle épreuve en sera une.
 
