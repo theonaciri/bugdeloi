@@ -135,6 +135,7 @@ s'abstient, et le taux de reconnaissance baisse. Ce taux n'est jamais une raison
 | Bornes incluses ou exclues par erreur                                          | obligations `borne` et altérations refusées                         |
 | Renvoi à une version abrogée ou à une subdivision disparue                     | `renvoi_non_resolu` (R731-19 et D6322-79 citent un article disparu) |
 | D2135-34 (revue de #1214) : le « II » visé est abrogé                          | `localiser` lit la subdivision dans la version visée                |
+| L224-70 (revue de #1214) : alinéa général après le « 4° » final                | `localiser` refuse un dernier numéro suivi d'un alinéa sans titre   |
 | Revue de #1214 : « uniquement sur demande », « tous les deux jours »           | lexique fermé                                                       |
 | Revue de #1214 : acte le jour même du départ                                   | réponse `OrdreDuJourÀÉtablir`                                       |
 | Revue de #1222 : « entraîne le retrait de l'agrément et son auteur… »          | vocabulaire fermé des faits, verbes conjugués comptés               |
