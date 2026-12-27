@@ -381,24 +381,25 @@ export const SELECTION: Groupe[] = [
   {
     id: 'organisme',
     titre: 'L’organisme nommé n’existe plus',
-    chapeau: 'Le texte confie encore une tâche à un établissement que la loi a dissous.',
+    chapeau: 'Le texte nomme encore un établissement que la loi a dissous.',
     cas: [
       {
         constats: [],
         issue: 1470,
         pieces: ['LEGIARTI000018526334', 'LEGIARTI000006903654'],
-        titre: 'Une agence dissoute en 2016 reste chargée de verser l’aide aux adultes-relais',
+        titre: 'Le code désigne encore une agence dissoute pour verser l’aide aux adultes-relais',
         explication:
-          'L’État aide les employeurs d’adultes-relais, des médiateurs de quartier. Le code confie encore le versement à une agence dissoute le 1er janvier 2016. Un second article, D5134-149, prévoit toujours sa présence à la signature des conventions.',
+          'L’État aide les employeurs d’adultes-relais, des médiateurs de quartier. Le code nomme toujours, pour le versement, une agence dissoute le 1er janvier 2016. Un second article prévoit encore sa présence à la signature des conventions.',
         citant: p(
           'CT',
           'D5134-157',
           '000021431100',
-          "L'aide financière de l'Etat mentionnée à l'article L. 5134-108, forfaitaire, est versée par l'Agence nationale pour la cohésion sociale et l'égalité des chances.",
+          "L'aide financière de l'Etat mentionnée à l'article L. 5134-108, forfaitaire, est versée par l'Agence nationale pour la cohésion sociale et l'égalité des chances. L'agence peut confier, dans le cadre d'une convention, la gestion de cette aide à l'Agence de services et de paiement.",
         ),
         reserve:
-          'L’aide n’a pas disparu : la loi a transféré à l’État les biens, droits et obligations de l’agence. Un rapport d’inspection publié en 2025 signale déjà cette référence restée dans le code.',
+          'L’aide n’est pas bloquée. La loi a transféré à l’État les obligations de l’agence. Selon un rapport d’inspection de décembre 2024, une direction de l’État en confie la gestion à l’Agence de services et de paiement, qui verse l’aide. Ce rapport signale déjà la référence restée dans le code. Nous n’avons pas contrôlé l’organisation de 2026.',
         sources: [
+          { nom: 'Second article, D5134-149', url: '/article/LEGIARTI000018526334' },
           {
             nom: 'Loi 2014-173, article 14',
             url: 'https://www.legifrance.gouv.fr/loda/article_lc/LEGIARTI000030024249/2015-01-01',
