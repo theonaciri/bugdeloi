@@ -3,13 +3,17 @@
 26/12/2026. Voir [l'architecture](COMPILATEUR.md) et [la bascule](COMPILATEUR-BASCULE.md). Données et scripts :
 `replications/compilateur-pilote`. Tout vient de vrais appels et du journal ; ce qui manque est dit.
 
-## Épreuve aveugle du 27/12/2026 : fiable sur ce qu'il dit, couverture insuffisante
+## Épreuve aveugle du 27/12/2026 : non réussie, et un défaut de représentation
 
 Quarante articles jamais vus, seuils fixés le 26/12 avant tout résultat ([protocole](../replications/compilateur-pilote/EPREUVE.md)). Un seul
 passage de la version 21, de 03:35 à 03:41 UTC. Les lectures ont été figées dans un commit avant le calcul du bilan. Rien n'a été corrigé ni relancé.
 Rejeu, sans base ni modèle : `bun packages/compilateur/src/cli.ts verifier replications/compilateur-pilote/lot-epreuve`.
 
 **L'épreuve n'est pas réussie : un critère sur quatre est manqué.** Aucune étape de la [bascule](COMPILATEUR-BASCULE.md) n'est franchie.
+
+**Aucune faute observée sur 54 réponses n'est pas « 54 règles fidèles ».** La revue d'OpenAI (#1667) a reproduit les chiffres et démontré que des règles
+admises ne permettent pas de décider : effet sans objet, ou deux obligations en une. Voir « Ce que la revue a démontré ». Pas de bascule ni de
+reprise de la production avant une représentation atomique et un nouveau tirage (décision du mainteneur du 27/12/2026).
 
 | Critère          | Seuil                                                  | Résultat                                     |            |
 | ---------------- | ------------------------------------------------------ | -------------------------------------------- | ---------- |
@@ -40,13 +44,29 @@ Avec les règles « sous réserve », comptées à part : 59 justes, 0 fausse, 6
 - **Le coût par bonne réponse n'est pas meilleur.** 0,028 $ connus pour le compilateur ; environ 0,028 $ pour les fiches, à 0,080 $ par article.
 - 41 questions sur 160 sont écartées, dont 35 des 40 qui demandent ce qu'on ne peut pas conclure. Aucun des deux systèmes n'y contredit la première clé.
 - L'auteur et le lecteur sont de la même famille (Anthropic). Le lecteur ne voyait ni le texte ni les réponses.
-- **Les 54 règles admises n'ont pas encore été relues face aux textes par une troisième famille.** Le protocole prévoyait un juge automatique
-  (Astra, OpenAI). Cette lecture est confiée à la revue de la PR du bilan par OpenAI, à la demande du mainteneur le 27/12, après le décompte. Ce
-  relecteur connaît le résultat, au contraire du juge prévu.
+- **Comparaison question par question** (revue d'OpenAI) : 52 justes des deux côtés, 64 justes pour la fiche seule, 2 pour le compilateur seul, 1 abstention
+  des deux côtés. Avec la première clé seule, sur les 160 questions : 156 contre 64, soit 41,0 %. La conclusion ne change pas.
+- « Le texte ne permet pas d'affirmer X » et « X est faux » étaient confondus dans la première clé. C'est la cause de la plupart des questions écartées.
+
+### Ce que la revue a démontré
+
+Le protocole prévoyait un juge automatique. La lecture des 54 règles a été confiée à la revue de la PR par OpenAI, qui connaissait le résultat.
+
+1. **Deux obligations en une réponse.** R182-2 : les suppléants siègent en l'absence des titulaires **et** remplacent ceux dont le siège devient vacant. La règle
+   répond « Applicable » dans les deux cas, sans dire laquelle des deux obligations s'applique. Titulaire malade ou siège vacant : même réponse.
+2. **Un effet sans objet.** L211-2 : « Il peut être créé », sans dire quoi. D432-7 : « peut décider ». R345-7 : « Le barème tient compte notamment ».
+
+Les essais passaient, parce qu'ils demandaient la même étiquette. **Une suite d'essais verte ne prouve pas la fidélité du modèle.**
+
+**Étendue**, lue ensuite par Anthropic, donc sans indépendance : 13 des 54 effets admis ne disent pas l'acte entier (R131-15 « lui interdit », D432-7, R182-2-4
+« ne l'autorisent pas à se substituer » et « ni à annuler », L211-2, L422-8 deux fois, L421-7 « dissous » et « sont prononcés », L615-4-1 « les occupants sont », R345-7 trois
+fois). Une règle réunit deux obligations (R182-2). Le lot historique reste tel quel.
 
 ### D'où viennent les 65 abstentions
 
-Toutes d'une règle **proposée puis non admise** ; aucune d'une règle admise trop pauvre. Sur 101 règles, 54 sont admises. Seize articles n'en ont aucune.
+Quarante-cinq viennent d'articles sans aucune règle admise, vingt d'articles où une partie seulement l'est. **Correction :** une première version disait qu'aucune
+ne venait d'une règle admise trop pauvre. C'est faux : sur L211-2, D432-7 et L615-4-1, huit questions restent sans réponse alors qu'un fragment de la règle est
+admis. Sur 101 règles, 54 sont admises.
 
 | Ce qui bloque les 47 autres (premier motif)                                   | Règles | Articles |
 | ----------------------------------------------------------------------------- | -----: | -------: |
@@ -60,16 +80,20 @@ Toutes d'une règle **proposée puis non admise** ; aucune d'une règle admise t
 Les contrôles tiennent : les 163 altérations d'une règle admise (borne, négation, condition ou exception perdue, « et » pour « ou ») sont toutes
 rejetées par les essais d'origine.
 
-### Suite, dans l'ordre
+### Suite : une représentation atomique
 
-1. **Personnes, objets et conditions nommés une fois**, dans un vocabulaire commun à la règle et aux essais (19 règles). C'est le graphe sémantique minimal
-   de [l'architecture cible](ARCHITECTURE.md). Hypothèse à vérifier sur un
-   lot de réglage : une partie de ces blocages oppose deux formulations du même fait, l'autre une condition réellement oubliée.
-2. **Lectures ouvertes portées par la règle** : l'essai et la règle doivent parler de la même ambiguïté (14 règles).
-3. **Essai complémentaire ciblé** quand un seul point manque (6 règles).
-4. Conditions, délais et seuils : les catégories les moins couvertes (6 bonnes réponses sur 30).
+Les deux défauts ont la même cause : **l'effet est une phrase libre**. Elle est tantôt trop courte, tantôt double. Elle bloque aussi des règles justes : sur les
+18 règles auxquelles un essai réclame des mots « absents », 11 les portent déjà, dans l'effet ou la personne ; 2 les ont dans un fait inutilisé ; 5 en manquent vraiment.
+L'hypothèse d'abord écrite ici, deux formulations du même fait, était donc fausse pour l'essentiel.
 
-Aucun contrôle n'est relâché pour gagner de la couverture. Une version corrigée demande **un nouveau tirage** : ces 40 articles ne serviront plus.
+1. **Un effet, un acte.** Sujet, modalité, acte, objet, bénéficiaire, lieu et moment sont des champs distincts, chacun cité. Deux actes font deux règles, chacune avec ses
+   conditions et ses essais croisés.
+2. **Un effet incomplet n'est pas exécutable.** Sans acte ou sans objet, c'est un fragment : ni admis, ni compté dans la couverture.
+3. **Un essai qui change un champ** (« pour une région ») reçoit « non visé » par déduction, sans condition à ajouter.
+4. **Altérations nouvelles** : objet retiré, deux actes réunis, champ remplacé. Les essais d'origine doivent les rejeter.
+5. Ensuite seulement : ambiguïtés portées par la règle (14 règles), essai ciblé (6), conditions et délais.
+
+Aucun contrôle n'est relâché pour gagner de la couverture. Une version corrigée demande **un nouveau tirage** : ces 40 articles ne serviront plus à mesurer.
 
 ## Verdict du pilote du 26/12/2026
 
