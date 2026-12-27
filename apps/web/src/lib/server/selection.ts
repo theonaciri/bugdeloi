@@ -1,12 +1,15 @@
 /**
- * Constats choisis à la main et relus face à la loi. Le texte de chaque explication est écrit ; ses preuves ne le sont pas : à chaque lecture, les
- * passages cités sont recherchés dans la version en vigueur de LEGI, et le constat doit être actif. Sinon le cas disparaît de la page.
+ * Constats choisis et expliqués. L'explication est écrite, et rien ne la contrôle. Ce qui est contrôlé à chaque lecture, ce sont les textes sur lesquels
+ * elle s'appuie : `selection.lock.json` garde l'empreinte de chaque version lue, ancienne ou actuelle, et celle de la preuve de chaque constat. Si l'une
+ * d'elles change, si un texte actuel n'est plus en vigueur ou si un constat est retiré, le cas disparaît jusqu'à une nouvelle lecture.
+ * `bun scripts/selection-lock.ts` réécrit ce fichier, après relecture des cas seulement.
  */
 import { PUBLIC_FINDING_STATUSES } from '@bugdeloi/core/findings'
 import { finding, legalArticle } from '@bugdeloi/db'
 import { articleInForce } from '@bugdeloi/db/predicates'
-import { and, inArray } from 'drizzle-orm'
+import { and, inArray, sql } from 'drizzle-orm'
 import { db } from './db.ts'
+import verrou from './selection.lock.json'
 
 interface Passage {
   num: string
@@ -25,8 +28,12 @@ export interface Cas {
   citant: Passage
   /** Texte auquel renvoie le passage, tel qu'il est aujourd'hui. */
   vise?: Passage
+  /** Autres versions lues pour écrire l'explication : second texte citant, ancienne version, cible d'un second constat. */
+  pieces: string[]
   /** Ce que le constat ne permet pas de dire. */
   reserve?: string
+  /** Textes hors des codes chargés sur lesquels la réserve s'appuie. Leur contenu n'est pas contrôlé. */
+  sources?: { nom: string; url: string }[]
 }
 export interface Groupe {
   id: string
@@ -57,9 +64,15 @@ export const SELECTION: Groupe[] = [
     cas: [
       {
         constats: ['F-2026-4850'],
+        pieces: ['LEGIARTI000006748457'],
         titre: 'La garantie des agences de mannequins mène à une règle sur les pénalités',
         explication:
           'La garantie financière se calcule sur une déclaration annuelle de salaires. L’article qui la prévoyait a été abrogé en 2016. Depuis 2020, son numéro porte une règle sur le cumul des pénalités.',
+        reserve:
+          'Le décret qui a abrogé cet article a généralisé la déclaration sociale nominative, faite chaque mois. Les salaires restent donc déclarés, autrement. La garantie a aussi un minimum en euros.',
+        sources: [
+          { nom: 'Décret 2016-1567', url: 'https://www.legifrance.gouv.fr/jorf/id/JORFTEXT000033451485' },
+        ],
         citant: p(
           'CT',
           'R7123-21',
@@ -70,9 +83,15 @@ export const SELECTION: Groupe[] = [
       },
       {
         constats: ['F-2026-4853'],
+        pieces: ['LEGIARTI000006748457'],
         titre: 'Un document à conserver jusqu’à une déclaration introuvable à cette adresse',
         explication:
           'L’employeur garde un avis de réception jusqu’à une déclaration annuelle de salaires. L’article qui la prévoyait a été abrogé en 2016, et son numéro porte depuis 2020 une règle sur les pénalités.',
+        reserve:
+          'La déclaration sociale nominative a remplacé la déclaration annuelle. Pour les salariés agricoles, le texte cite un autre article, dans le code rural.',
+        sources: [
+          { nom: 'Décret 2016-1567', url: 'https://www.legifrance.gouv.fr/jorf/id/JORFTEXT000033451485' },
+        ],
         citant: p(
           'CT',
           'R1221-8',
@@ -83,6 +102,7 @@ export const SELECTION: Groupe[] = [
       },
       {
         constats: ['F-2026-4839'],
+        pieces: ['LEGIARTI000006741257'],
         titre: 'Un délai de douze mois sans délai à fixer',
         explication:
           'En 1994, l’article cité aidait des demandeurs d’emploi qui créaient leur entreprise. Il traite aujourd’hui de la preuve d’existence des retraités qui vivent à l’étranger, et ne renvoie à aucun délai.',
@@ -101,6 +121,7 @@ export const SELECTION: Groupe[] = [
       },
       {
         constats: ['F-2026-4855'],
+        pieces: ['LEGIARTI000029962635'],
         titre: 'Le délai d’une négociation sur la biologie rattaché aux soins coûteux',
         explication:
           'Le délai de six mois concernait le classement des actes de biologie médicale. Depuis le 1er janvier 2026, le même numéro porte sur la prise en charge de soins coûteux.',
@@ -119,6 +140,7 @@ export const SELECTION: Groupe[] = [
       },
       {
         constats: ['F-2026-4846'],
+        pieces: ['LEGIARTI000006743649'],
         titre: 'Une liste de régimes de retraite a laissé place à une cotisation',
         explication:
           'Le minimum vieillesse ne compte pas dans les plafonds de certains régimes de retraite. L’article qui nommait ces régimes parle maintenant de cotisations supplémentaires des indépendants.',
@@ -137,9 +159,18 @@ export const SELECTION: Groupe[] = [
       },
       {
         constats: ['F-2026-4848'],
+        pieces: ['LEGIARTI000006825623'],
         titre: 'Des prêts anciens rattachés aux sociétés de vente de logements sociaux',
         explication:
           'Le texte de 1978 encadre les avances des sociétés de crédit immobilier. L’article cité définit depuis 2018 les sociétés de vente d’habitations à loyer modéré.',
+        reserve:
+          'Une ordonnance de 2006 a organisé la transformation des sociétés de crédit immobilier. Le texte peut encore régir des contrats conclus avant.',
+        sources: [
+          {
+            nom: 'Ordonnance 2006-1048, article 2',
+            url: 'https://www.legifrance.gouv.fr/loda/article_lc/LEGIARTI000006826635',
+          },
+        ],
         citant: p(
           'CCH',
           'R431-22',
@@ -155,6 +186,7 @@ export const SELECTION: Groupe[] = [
       },
       {
         constats: ['F-2026-4847'],
+        pieces: ['LEGIARTI000006825310'],
         titre: 'Le ministre reçoit une communication que l’article cité ne prévoit pas',
         explication:
           'Le texte de 1978 désigne le ministre qui reçoit une communication. L’article cité organise depuis 2011 la coopération entre organismes de logement social.',
@@ -173,9 +205,15 @@ export const SELECTION: Groupe[] = [
       },
       {
         constats: ['F-2026-4856', 'F-2026-4857'],
+        pieces: ['LEGIARTI000034696286', 'LEGIARTI000031728733'],
         titre: 'Une méthode de coordination remplacée par une conférence nationale',
         explication:
           'Deux articles citent une méthode de travail entre professionnels de l’autonomie. Depuis 2024, le numéro cité crée une conférence nationale.',
+        reserve:
+          'Une ordonnance de 2021 a supprimé l’ancien article et remplacé cette méthode par des dispositifs d’appui à la coordination. Le changement était organisé ; ces deux renvois n’ont pas suivi.',
+        sources: [
+          { nom: 'Ordonnance 2021-1470', url: 'https://www.legifrance.gouv.fr/jorf/id/JORFTEXT000044315410' },
+        ],
         citant: p(
           'CASF',
           'R232-45',
@@ -189,8 +227,16 @@ export const SELECTION: Groupe[] = [
           "Une conférence nationale de l'autonomie est organisée au moins tous les trois ans",
         ),
       },
+    ],
+  },
+  {
+    id: 'sujet',
+    titre: 'Le renvoi semble viser un autre article',
+    chapeau: 'Le numéro cité existe depuis le début, mais son sujet ne correspond pas à la phrase.',
+    cas: [
       {
         constats: [],
+        pieces: ['LEGIARTI000018260985', 'LEGIARTI000051011486', 'LEGIARTI000018518628'],
         issue: 1648,
         titre: 'Deux chiffres peut-être inversés pour les assistants maternels',
         explication:
@@ -203,7 +249,7 @@ export const SELECTION: Groupe[] = [
         ),
         vise: p('CASF', 'D432-5', '000018261108', "Le contrat d'engagement éducatif précise"),
         reserve:
-          'L’inversion est une hypothèse. L’ancien article D773-7 du code du travail réunissait ces textes avant leur séparation en 2008.',
+          'L’inversion est une hypothèse, relevée à la main. D423-14, D423-17 et D432-5 datent du même jour de 2008. Avant, l’article D773-7 du code du travail réunissait les mentions du contrat d’assistant maternel.',
       },
     ],
   },
@@ -214,6 +260,7 @@ export const SELECTION: Groupe[] = [
     cas: [
       {
         constats: ['F-2026-1494'],
+        pieces: ['LEGIARTI000033458830'],
         titre: 'Le recours pour la complémentaire santé solidaire vise un 3° absent',
         explication:
           'En cas de refus, la personne peut saisir le juge « en application du 3° ». Depuis 2020, l’article n’a que deux points, et l’aide sociale est au 2°.',
@@ -233,6 +280,7 @@ export const SELECTION: Groupe[] = [
       },
       {
         constats: ['F-2026-3522', 'F-2026-3523'],
+        pieces: ['LEGIARTI000018520652', 'LEGIARTI000018520666', 'LEGIARTI000030422298'],
         titre: 'Le silence du salarié vaut accord après un délai mal situé',
         explication:
           'Un syndicat peut agir pour un salarié qui ne s’y oppose pas sous quinze jours. Le délai est passé du 4° au 1° en 2015, et le 4° a disparu.',
@@ -251,6 +299,7 @@ export const SELECTION: Groupe[] = [
       },
       {
         constats: ['F-2026-1500'],
+        pieces: ['LEGIARTI000036391030'],
         titre: 'L’abattement des meublés de tourisme renvoie à un 8° qui n’est pas dans la liste',
         explication:
           'La liste s’arrête au 7°. Un 8° sur les loueurs de meublés a existé du 1er janvier au 14 juin 2018. Ces loueurs sont aujourd’hui au 6°. Le texte qui cite le 8° date du 28 décembre 2023.',
@@ -269,9 +318,16 @@ export const SELECTION: Groupe[] = [
       },
       {
         constats: ['F-2026-1507'],
+        pieces: ['LEGIARTI000038189950'],
         titre: 'Le recouvrement de pénalités s’appuie sur un IV retiré',
+        vise: p(
+          'CSS',
+          'R133-9-1',
+          '000038790609',
+          "III.-Les dispositions des articles R. 133-3, R. 133-5 à R. 133-7 sont applicables à la contrainte instituée par l'article L. 133-4.",
+        ),
         explication:
-          'Le IV concernait le régime social des indépendants. Il a disparu le 8 juillet 2019. Le texte qui l’applique date du 31 décembre 2023.',
+          'L’article cité s’arrête au III. Le IV concernait le régime social des indépendants et a disparu le 8 juillet 2019. Le texte qui l’applique date du 31 décembre 2023.',
         citant: p(
           'CSS',
           'R147-2',
@@ -281,6 +337,7 @@ export const SELECTION: Groupe[] = [
       },
       {
         constats: ['F-2026-1464', 'F-2026-1482'],
+        pieces: ['LEGIARTI000044636876', 'LEGIARTI000044991381'],
         titre: 'Le budget des aides au logement compte sur un 2° retiré de la liste',
         explication:
           'Le fonds d’aide au logement prévoit les contributions du 2°. Depuis le 16 février 2025, la liste passe du 1° au 5°.',
@@ -301,6 +358,7 @@ export const SELECTION: Groupe[] = [
       },
       {
         constats: ['F-2026-4838'],
+        pieces: ['LEGIARTI000031928829'],
         titre: 'La publication des délais de paiement cite un alinéa déplacé',
         explication:
           'Le troisième alinéa cité prévoit maintenant une pénalité de retard. La publication des délais est au quatrième.',
@@ -322,11 +380,11 @@ export const SELECTION: Groupe[] = [
   {
     id: 'dates',
     titre: 'La date limite est passée',
-    chapeau:
-      'Ces articles sont en vigueur, mais leur texte ne vaut que jusqu’à une date révolue ou pour une période ancienne.',
+    chapeau: 'Ces articles sont en vigueur, mais une date limite écrite dans leur texte est passée.',
     cas: [
       {
         constats: ['F-2026-4310'],
+        pieces: [],
         titre: 'Les billets en francs repris jusqu’en 2012',
         explication: 'La reprise sans frais des derniers billets en francs s’est arrêtée le 17 février 2012.',
         citant: p(
@@ -338,46 +396,54 @@ export const SELECTION: Groupe[] = [
       },
       {
         constats: ['F-2026-4320'],
-        titre: 'L’origine du lait et des viandes, à titre expérimental jusqu’en 2018',
+        pieces: [],
+        titre: 'La loi garde la date de 2018 pour l’essai sur l’origine du lait et des viandes',
         explication:
-          'L’obligation d’indiquer l’origine du lait et des viandes utilisés comme ingrédients était prévue pour une période d’essai.',
+          'L’article prévoit un étiquetage de l’origine, à titre expérimental, jusqu’au 31 décembre 2018. Cette date y figure toujours.',
         citant: p('CCONS', 'L412-5', '000033612911', "et jusqu'au 31 décembre 2018"),
-        reserve: 'D’autres textes peuvent imposer cette indication. Le constat ne porte que sur cet article.',
+        reserve:
+          'L’essai n’a pas pris fin en 2018 : deux décrets l’ont prolongé, le dernier jusqu’au 31 décembre 2021. Le 10 mars 2021, le Conseil d’État a annulé la partie sur le lait. Cette page ne dit pas quelles règles d’étiquetage valent aujourd’hui.',
+        sources: [
+          {
+            nom: 'Décret 2016-1137 et ses modifications',
+            url: 'https://www.legifrance.gouv.fr/loda/id/JORFTEXT000033053008',
+          },
+          {
+            nom: 'Décision du Conseil d’État',
+            url: 'https://www.conseil-etat.fr/fr/arianeweb/CE/decision/2021-03-10/404651',
+          },
+        ],
       },
       {
         constats: ['F-2026-1191'],
+        pieces: [],
         titre: 'Un rachat de périodes fermé depuis 2016',
         explication:
           'Des professionnels libéraux pouvaient racheter des périodes exonérées de cotisation. L’article fixe lui-même sa fin.',
         citant: p('CSS', 'L643-2-1', '000023034259', "Le I est applicable jusqu'au 1er janvier 2016."),
       },
-      {
-        constats: ['F-2026-1175'],
-        titre: 'Des salaires annuels de 250 francs avant 1920',
-        explication:
-          'Pour l’allocation aux vieux travailleurs salariés, une année de travail compte à partir d’un salaire minimal fixé en francs, période par période.',
-        citant: p('CSS', 'D757-2', '000006738643', '250 F pour les années antérieures à 1920'),
-        reserve: 'Une règle ancienne peut encore servir à des droits ouverts autrefois.',
-      },
     ],
   },
   {
     id: 'seuil',
-    titre: 'Un euro de plus change le résultat',
-    chapeau: 'Le texte fixe un seuil. Juste en dessous, rien n’est dû ; dès qu’il est atteint, tout est dû.',
+    titre: 'Un seuil fait sauter le montant à payer',
+    chapeau:
+      'En dessous d’un seuil, l’impôt calculé n’est pas mis en recouvrement. À partir du seuil, il peut l’être dès le premier euro, une fois déduits les crédits d’impôt éventuels.',
     cas: [
       {
         constats: ['F-2026-2404'],
-        titre: 'Un impôt de 60 € n’est pas réclamé, un impôt de 62 € l’est en entier',
+        pieces: [],
+        titre: 'Un impôt de 60 € n’est pas recouvré, un impôt de 62 € peut l’être',
         explication:
-          'Dans l’exemple de la fiche, 1 € brut de plus sur l’année fait passer l’impôt au-dessus du seuil. Le salaire net après impôt baisse de 61,21 €.',
+          'Dans notre simulation, 1 € brut de plus sur l’année fait passer l’impôt de 60 € à 62 €. Le salaire net après impôt baisse de 61,21 €. Elle porte sur une personne célibataire, sans enfant, en métropole, pour ses revenus de 2025.',
         citant: p(
           'CGI',
           '1657',
           '000051219510',
           "ne sont pas mises en recouvrement lorsque leur montant, avant imputation de tout crédit d'impôt, est inférieur à 61 €",
         ),
-        reserve: 'Ce seuil évite de recouvrer de petites sommes. Son effet peut être voulu.',
+        reserve:
+          'Ce résultat vient de notre calcul, pas de l’administration. Le seuil s’applique avant les crédits d’impôt, qui peuvent ensuite réduire ou annuler la somme. Il évite de recouvrer de petits montants, et son effet peut être voulu.',
       },
     ],
   },
@@ -388,20 +454,52 @@ const normaliser = (t: string) => t.replace(/\s+/gu, ' ').replaceAll('’', "'")
 export interface CasAffiche extends Cas {
   statuts: { id: string; statut: string }[]
 }
+export interface Article {
+  texte: string
+  sha256: string
+  enVigueur: boolean
+}
+export interface Constat {
+  statut: string
+  preuve: string | null
+}
+export interface Verrou {
+  articles: Record<string, { sha256: string; enVigueur: boolean }>
+  constats: Record<string, string>
+}
 
-/** Garde les cas dont toutes les preuves tiennent encore. `retires` : ceux qui ont disparu, comptés et non cachés. */
+/** Toutes les versions sur lesquelles une explication s'appuie. */
+export const piecesDe = (c: Cas): string[] => [
+  ...new Set([c.citant.legiarti, ...(c.vise ? [c.vise.legiarti] : []), ...c.pieces]),
+]
+
+/** Garde les cas dont toutes les pièces sont celles qui ont été lues. `retires` : ceux qui ont disparu, comptés et non cachés. */
 export function verifier(
   groupes: Groupe[],
-  textes: Map<string, string>,
-  statuts: Map<string, string>,
+  articles: Map<string, Article>,
+  constats: Map<string, Constat>,
+  lu: Verrou,
 ): { groupes: (Omit<Groupe, 'cas'> & { cas: CasAffiche[] })[]; affiches: number; retires: number } {
-  const tient = (x: Passage | undefined) =>
-    !x || normaliser(textes.get(x.legiarti) ?? '').includes(normaliser(x.texte))
+  const intacte = (id: string) => {
+    const [a, l] = [articles.get(id), lu.articles[id]]
+    return !!a && !!l && a.sha256 === l.sha256 && a.enVigueur === l.enVigueur
+  }
+  const cite = (x: Passage | undefined) => {
+    const a = x && articles.get(x.legiarti)
+    return !x || (!!a?.enVigueur && normaliser(a.texte).includes(normaliser(x.texte)))
+  }
+  const actif = (id: string) => {
+    const preuve = constats.get(id)?.preuve
+    return !!preuve && preuve === lu.constats[id]
+  }
   const sortie = groupes.map((g) => ({
     ...g,
     cas: g.cas
-      .filter((c) => tient(c.citant) && tient(c.vise) && c.constats.every((id) => statuts.has(id)))
-      .map((c) => ({ ...c, statuts: c.constats.map((id) => ({ id, statut: statuts.get(id) ?? '' })) })),
+      .filter((c) => piecesDe(c).every(intacte) && cite(c.citant) && cite(c.vise) && c.constats.every(actif))
+      .map((c) => ({
+        ...c,
+        statuts: c.constats.map((id) => ({ id, statut: constats.get(id)?.statut ?? '' })),
+      })),
   }))
   const affiches = sortie.reduce((n, g) => n + g.cas.length, 0)
   return {
@@ -411,16 +509,25 @@ export function verifier(
   }
 }
 
-export async function selection(database = db()) {
+/** État actuel des pièces, dans la base. */
+export async function pieces(database = db()) {
   const cas = SELECTION.flatMap((g) => g.cas)
-  const articles = [...new Set(cas.flatMap((c) => [c.citant.legiarti, ...(c.vise ? [c.vise.legiarti] : [])]))]
-  const [textes, statuts] = await Promise.all([
+  const [articles, constats] = await Promise.all([
     database
-      .select({ id: legalArticle.id, texte: legalArticle.contentText })
+      .select({
+        id: legalArticle.id,
+        texte: legalArticle.contentText,
+        sha256: legalArticle.textSha256,
+        enVigueur: sql<boolean>`${articleInForce()}`,
+      })
       .from(legalArticle)
-      .where(and(inArray(legalArticle.id, articles), articleInForce())),
+      .where(inArray(legalArticle.id, [...new Set(cas.flatMap(piecesDe))])),
     database
-      .select({ id: finding.id, statut: finding.status })
+      .select({
+        id: finding.id,
+        statut: finding.status,
+        preuve: sql<string | null>`${finding.certificate}->>'proof_sha256'`,
+      })
       .from(finding)
       .where(
         and(
@@ -432,9 +539,13 @@ export async function selection(database = db()) {
         ),
       ),
   ])
-  return verifier(
-    SELECTION,
-    new Map(textes.map((t) => [t.id, t.texte])),
-    new Map(statuts.map((s) => [s.id, s.statut])),
-  )
+  return {
+    articles: new Map(articles.map(({ id, ...a }) => [id, a])),
+    constats: new Map(constats.map(({ id, ...c }) => [id, c])),
+  }
+}
+
+export async function selection(database = db()) {
+  const { articles, constats } = await pieces(database)
+  return verifier(SELECTION, articles, constats, verrou)
 }

@@ -36,13 +36,14 @@ const source = 'https://github.com/theonaciri/bugdeloi/blob/main/apps/web/src/li
       <h1 class="text-display text-ink">Constats choisis et expliqués</h1>
       <p class="text-body text-muted">
         {plural(data.affiches, 'cas relevé', 'cas relevés')} dans des articles en vigueur, avec les mots de la loi. Un constat décrit ce que
-        dit le texte. Il ne prouve ni une faute, ni un effet sur vos droits.
+        dit le texte. Il ne prouve ni une faute, ni un effet sur vos droits : une règle de transition ou un autre texte peut
+        régler la question.
       </p>
       <p class="text-small text-muted">
-        Les cas sont choisis et expliqués par un modèle d’IA. Un programme vérifie que chaque citation figure dans
-        la version en vigueur que nous avons chargée. Un cas dont le texte change disparaît de cette page
-        (<a href={source} rel="external">liste et contrôle</a>).
-        {#if data.retires}{plural(data.retires, 'cas a disparu', 'cas ont disparu')} depuis la sélection.{/if}
+        Un modèle d’IA a choisi et expliqué ces cas. Aucun juriste n’a relu ses explications. Un programme compare chaque
+        texte utilisé, ancien ou actuel, à celui qui a été lu. Si l’un d’eux change, le cas est retiré jusqu’à une
+        nouvelle lecture (<a href={source} rel="external">liste et contrôle</a>).
+        {#if data.retires}{plural(data.retires, 'cas a disparu', 'cas ont disparu')} depuis la dernière lecture.{/if}
       </p>
     </div>
     {#if data.groupes.length > 1}
@@ -82,7 +83,12 @@ const source = 'https://github.com/theonaciri/bugdeloi/blob/main/apps/web/src/li
             <div class="max-w-[52ch] space-y-3">
               <h3 class="text-claim font-semibold text-ink">{cas.titre}</h3>
               <p class="text-body">{cas.explication}</p>
-              {#if cas.reserve}<p class="text-small text-muted">À savoir : {cas.reserve}</p>{/if}
+              {#if cas.reserve}
+                <p class="text-small text-muted">
+                  À savoir : {cas.reserve}
+                  {#each cas.sources ?? [] as x, n (x.url)}{n ? ', ' : ''}<a href={x.url} rel="external">{x.nom}</a>{/each}
+                </p>
+              {/if}
               <p class="text-small">
                 {#each cas.statuts as s, n (s.id)}{n ? ', ' : ''}<a href="/anomalies/{s.id}">{s.id}</a> ({statut(s.statut)}){/each}
                 {#if cas.issue}
