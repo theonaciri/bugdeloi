@@ -4,6 +4,7 @@
  *
  *   bun scripts/integrateur.ts             # un passage (minuterie bugdeloi-integrateur)
  *   bun scripts/integrateur.ts --dry-run   # montre les décisions, n'écrit rien
+ *   bun scripts/integrateur.ts --retirer   # rend au guichet les fiches mises en cause ; ne fusionne, n'ouvre et ne ferme rien d'autre
  *
  * Chaque fiche a son propre fichier : deux trains ne peuvent pas entrer en conflit. La base dit quelles fiches
  * appartiennent à quel train, et elle est écrite avant tout envoi à GitHub : un passage interrompu se reprend seul.
@@ -30,6 +31,7 @@ import {
   sql,
 } from '../packages/db/node_modules/drizzle-orm'
 import { createDb, deskTask, workError, workSubmission } from '../packages/db/src/index.ts'
+import { avisEnVigueur, CLES } from './lib/verdict.ts'
 
 export const REPO = 'theonaciri/bugdeloi'
 const BRANCHE = 'train/'
@@ -58,8 +60,10 @@ export interface Train {
   createdAt: number
   /** État de chaque contrôle exigé ; absent : pas encore lancé. */
   checks: Record<string, 'success' | 'failure' | 'pending'>
-  /** Commits relus par un compte du dépôt (l'intégrateur ne dépose jamais de revue). */
+  /** Commits qui portent un verdict signé et complet de la famille attendue (l'intégrateur ne dépose jamais de revue). */
   relectures: string[]
+  /** Familles qui ont écrit les fiches de ce train. */
+  auteurs?: string[]
   /** Une revue demande des changements : seul un humain ou un nouvel avis la lève. */
   bloque: boolean
   /** GitHub n'a pas tout renvoyé (pagination) : aucune décision n'est sûre. */
@@ -111,7 +115,21 @@ export function fichiersRelus({ body, commit }: { body: string; commit: { oid: s
   const nombre = annonce[2] ?? '1'
   return /^\d+$/.test(nombre) ? Number(nombre) : EN_LETTRES.indexOf(nombre.toLowerCase()) + 1
 }
-const ATTEND_RELECTURE = 'relecture en cours'
+/**
+ * Famille dont le verdict décide d'un train : OpenAI (Dot), sauf si elle a écrit une de ses fiches. Toutes les relectures sont déposées
+ * par le même compte GitHub : sans cette signature, l'intégrateur prenait n'importe laquelle pour l'avis attendu (#1652, #1654).
+ */
+export function relecteurAttendu(auteurs: readonly string[]): string | null {
+  return ['openai', 'anthropic'].find((f) => !auteurs.includes(f)) ?? null
+}
+/**
+ * Dépôts qui peuvent former un même train : ceux qu'un même relecteur peut juger. Un train mixte openai et anthropic n'aurait
+ * aucun relecteur admissible et resterait ouvert sans fin. Le lot du plus ancien dépôt vient en premier.
+ */
+export function lotsParRelecteur<T extends { family: string }>(depots: readonly T[]): T[][] {
+  return [...Map.groupBy(depots, (d) => relecteurAttendu([d.family])).values()]
+}
+const ATTEND_RELECTURE = 'verdict signé attendu'
 const CONTROLE_ECHOUE = 'un contrôle exigé a échoué'
 
 /** Que faire d'un train ouvert. Pure : toutes les branches sont testées. */
@@ -207,6 +225,7 @@ export function messageCommit(
 const RACINE = process.env.BUGDELOI_INTEGRATEUR_DIR ?? join(homedir(), '.local/share/bugdeloi/integrateur')
 export const DEPOT = join(RACINE, 'depot')
 const dryRun = process.argv.includes('--dry-run')
+const retraitsSeuls = process.argv.includes('--retirer')
 const log = (message: string) => console.log(`[intégrateur] ${message}`)
 
 function commande(
@@ -282,6 +301,10 @@ type NoeudPr = {
     authorAssociation: string
     author: { login: string } | null
     commit: { oid: string } | null
+    comments?: { totalCount: number }
+    /** Date de la dernière modification du corps ; vide s'il est d'origine. */
+    lastEditedAt?: string | null
+    submittedAt?: string | null
   }>
   reviewThreads: Page<{
     id: string
@@ -295,7 +318,7 @@ const CHAMPS = `number state headRefOid mergedAt headRefName baseRefName isCross
   commits(last:1){nodes{commit{statusCheckRollup{contexts(first:100){totalCount nodes{__typename
     ... on CheckRun{name status conclusion checkSuite{workflowRun{databaseId}}} ... on StatusContext{context state}}}}}}}
   files(first:100){totalCount nodes{path changeType}}
-  reviews(first:100){totalCount nodes{body state authorAssociation author{login} commit{oid}}}
+  reviews(first:100){totalCount nodes{body submittedAt lastEditedAt state authorAssociation author{login} commit{oid} comments{totalCount}}}
   reviewThreads(first:100){totalCount nodes{id isResolved path comments(first:1){nodes{body author{login}}}}}`
 
 /** PR du dépôt, vers main, dont la branche est un train enregistré. Toute autre PR est ignorée. */
@@ -336,7 +359,13 @@ function branchesOuvertes(prefixe = BRANCHE): string[] {
  * `rendus` : fichiers de ce train déjà rendus au guichet. Si leur retrait n'a pas atteint GitHub, une traduction reprise y
  * figure encore comme fichier modifié : elle doit être retirée, pas prise pour un changement inconnu.
  */
-export function lireTrain(pr: NoeudPr, attendus: string[], rendus: string[] = []): Train {
+export function lireTrain(
+  pr: NoeudPr,
+  attendus: string[],
+  rendus: string[] = [],
+  auteurs: string[] = [],
+  cles = CLES,
+): Train {
   const checks: Train['checks'] = {}
   const executions: Record<string, number> = {}
   const contextes = pr.commits.nodes[0]?.commit.statusCheckRollup?.contexts
@@ -368,6 +397,18 @@ export function lireTrain(pr: NoeudPr, attendus: string[], rendus: string[] = []
   const duDepot = pr.reviews.nodes.filter((r) =>
     ['OWNER', 'MEMBER', 'COLLABORATOR'].includes(r.authorAssociation),
   )
+  const famille = relecteurAttendu(auteurs)
+  // Seuls les comptes du dépôt déposent des avis : hors d'eux, un refus effacé ensuite serait indiscernable d'un commentaire quelconque.
+  const avisSigne = famille && avisEnVigueur(duDepot, { depot: REPO, pr: pr.number, famille }, cles)
+  // Zéro défaut, sur la tête exacte. Un avis qui en compte ne dit pas lesquels, et clore un fil n'est pas corriger : après un retrait, la
+  // PR restante est relue et signée de nouveau.
+  const autorisee =
+    avisSigne &&
+    avisSigne.verdict.commit === pr.headRefOid &&
+    avisSigne.verdict.defauts === 0 &&
+    avisSigne.revue.comments?.totalCount === 0 &&
+    (avisSigne.revue.state === 'COMMENTED' || avisSigne.revue.state === 'APPROVED') &&
+    fichiersRelus(avisSigne.revue) >= Math.max(1, pr.files.totalCount)
   const avis = new Map<string, string>()
   for (const r of duDepot)
     if (r.state !== 'COMMENTED' && r.state !== 'PENDING') avis.set(r.author?.login ?? '', r.state)
@@ -378,13 +419,9 @@ export function lireTrain(pr: NoeudPr, attendus: string[], rendus: string[] = []
     branch: pr.headRefName,
     createdAt: Date.parse(pr.createdAt),
     checks,
-    relectures: duDepot
-      .filter(
-        (r) =>
-          (r.state === 'COMMENTED' || r.state === 'APPROVED') &&
-          fichiersRelus(r) >= Math.max(1, pr.files.totalCount),
-      )
-      .flatMap((r) => (r.commit ? [r.commit.oid] : [])),
+    // Seul compte l'avis authentifié en vigueur de la famille attendue, sur la tête du train.
+    relectures: autorisee ? [pr.headRefOid] : [],
+    auteurs,
     // Le dernier avis tranché de chaque relecteur compte, pas ceux qu'il a remplacés.
     bloque: [...avis.values()].includes('CHANGES_REQUESTED'),
     tronque: pages.some((p) => p.totalCount > p.nodes.length),
@@ -662,24 +699,6 @@ function clore(train: Train) {
     )
 }
 
-/** Relectures qui valent pour la tête : depuis elles, l'intégrateur n'a fait que retirer des fiches. */
-function relecturesValables(train: Train): string[] {
-  const depart = pointDeDepart(train.head)
-  return train.relectures.filter((relu) => {
-    if (relu === train.head) return true
-    commande(['git', 'fetch', '--quiet', 'origin', relu], DEPOT, true)
-    const diff = commande(['git', 'diff', '--name-only', '--diff-filter=d', relu, train.head], DEPOT, true)
-    // Un fichier revenu à sa version de départ est un retrait, comme un fichier supprimé.
-    return (
-      diff.ok &&
-      diff.sortie
-        .split('\n')
-        .filter(Boolean)
-        .every((f) => commande(['git', 'diff', '--quiet', depart, train.head, '--', f], DEPOT, true).ok)
-    )
-  })
-}
-
 /** Git réécrit CRLF en LF : seule cette fin de ligne est ignorée. Un retour chariot isolé reste un caractère du texte. */
 export function memeContenu(depose: string, enPr: string): boolean {
   const normaliser = (t: string) => t.replace(/\r\n/g, '\n').trim()
@@ -702,6 +721,7 @@ async function etatDuTrain(branche: string, pr: NoeudPr): Promise<Train & { depo
     pr,
     depots.map((d) => d.path),
     rendus.map((d) => d.path),
+    [...new Set(depots.map((d) => d.family))],
   )
   commande(['git', 'fetch', '--quiet', 'origin', train.head], DEPOT, true)
   const changes = depots.filter((d) => {
@@ -713,7 +733,6 @@ async function etatDuTrain(branche: string, pr: NoeudPr): Promise<Train & { depo
     ...train,
     depots,
     intentionFusion: depots.some((d) => intention(d.note) === train.head),
-    relectures: relecturesValables(train),
     alteres: [...new Set([...train.alteres, ...changes.map((d) => d.path)])],
   }
 }
@@ -912,7 +931,7 @@ async function fusionner(branche: string) {
     relire: () => {
       const pr = lirePr(branche, 15_000)
       if (pr?.state !== 'OPEN' || pr.headRefOid !== train.head || pr.number !== train.number) return false
-      const frais = lireTrain(pr, train.attendus, train.rendus)
+      const frais = lireTrain(pr, train.attendus, train.rendus, train.auteurs)
       return (
         decider({
           ...frais,
@@ -963,7 +982,7 @@ async function fusionner(branche: string) {
       '--repo',
       REPO,
       '--body',
-      `Décision : fusion au SHA \`${train.head}\`. Motif : \`verify\`, \`corpus-check\` et \`coderabbit-gate\` verts, relecture reçue, aucun fil ouvert.`,
+      `Décision : fusion au SHA \`${train.head}\`. Motif : \`verify\`, \`corpus-check\` et \`coderabbit-gate\` verts, verdict indépendant signé reçu, aucun fil ouvert.`,
     ],
     RACINE,
     true,
@@ -1039,7 +1058,10 @@ export function oublies(trains: Train[], now: number, oubliMs = REGLAGES.oubliMs
  */
 export function toujoursOublie(avant: Train, pr: NoeudPr | undefined): boolean {
   if (pr?.state !== 'OPEN' || pr.headRefOid !== avant.head || pr.reviews.totalCount > 0) return false
-  const decision = decider({ ...lireTrain(pr, avant.attendus, avant.rendus), alteres: avant.alteres })
+  const decision = decider({
+    ...lireTrain(pr, avant.attendus, avant.rendus, avant.auteurs),
+    alteres: avant.alteres,
+  })
   return decision.action === 'attendre' && decision.raison === ATTEND_RELECTURE
 }
 
@@ -1454,7 +1476,7 @@ export function sortDuDepot(
 const CANDIDATS = 1000
 
 async function ouvrir(role: Role): Promise<boolean> {
-  const candidats = await db
+  const retenus = await db
     .select()
     .from(workSubmission)
     .where(and(eq(workSubmission.status, 'retenue'), eq(workSubmission.role, role)))
@@ -1464,7 +1486,8 @@ async function ouvrir(role: Role): Promise<boolean> {
   const attendre = (d: Depot[]) =>
     d.length === 0 ||
     (d.length < taille / 2 && Date.now() - (d[0]?.createdAt.getTime() ?? 0) < REGLAGES.attenteMs)
-  if (attendre(candidats)) return false
+  const candidats = lotsParRelecteur(retenus).find((lot) => !attendre(lot))
+  if (!candidats) return false
   if (dryRun) {
     log(`ouvrirait un train ${role} de ${Math.min(candidats.length, taille)} fichier(s)`)
     return false
@@ -1942,6 +1965,23 @@ async function receptions() {
   }
 }
 
+/** Pendant une pause : les remarques sont traitées, rien n'avance. */
+async function retraits() {
+  preparerDepot()
+  const branches = await db
+    .selectDistinct({ train: workSubmission.train })
+    .from(workSubmission)
+    .where(eq(workSubmission.status, 'en_pr'))
+  for (const { train: branche } of branches) {
+    const pr = branche ? lirePr(branche) : undefined
+    if (!branche || pr?.state !== 'OPEN') continue
+    const train = await etatDuTrain(branche, pr)
+    const decision = decider(train)
+    log(`train #${train.number} (${train.fichiers.length} fiches) : ${decision.action}`)
+    if (decision.action === 'retirer' && !dryRun) await retirer(train, decision.paths)
+  }
+}
+
 async function passage() {
   preparerDepot()
   const externes = dryRun ? 0 : await rappelerTraductionsExternes()
@@ -2025,7 +2065,7 @@ async function passage() {
 
 if (import.meta.main) {
   try {
-    await passage()
+    await (retraitsSeuls ? retraits() : passage())
   } finally {
     await client.end({ timeout: 5 })
   }

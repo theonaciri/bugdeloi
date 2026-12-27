@@ -1,4 +1,5 @@
 import { expect, test } from 'bun:test'
+import { generateKeyPairSync } from 'node:crypto'
 import { mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
@@ -14,12 +15,14 @@ import {
   fichesEnErreur,
   fichiersRelus,
   lireTrain,
+  lotsParRelecteur,
   memeContenu,
   messageCommit,
   oublies,
   parcours,
   placeDuDepot,
   receptionEnAttente,
+  relecteurAttendu,
   remettreAuDepart,
   reprisePermise,
   requeteFusions,
@@ -30,10 +33,35 @@ import {
   toujoursOublie,
   viseLaFiche,
 } from './integrateur.ts'
+import { signer, type Verdict } from './lib/verdict.ts'
 
 const a = 'corpus/analyses/LEGIARTI000000000001.md'
 const b = 'corpus/analyses/LEGIARTI000000000002.md'
 const vert = { verify: 'success', 'corpus-check': 'success', 'coderabbit-gate': 'success' } as const
+const SHA = `abcdef0123${'0'.repeat(30)}`
+const paire = () => {
+  const { publicKey, privateKey } = generateKeyPairSync('ed25519')
+  return {
+    publique: publicKey.export({ format: 'der', type: 'spki' }).toString('base64'),
+    privee: privateKey.export({ format: 'pem', type: 'pkcs8' }).toString(),
+  }
+}
+const [openai, anthropic] = [paire(), paire()]
+const cles = { openai: [openai.publique], anthropic: [anthropic.publique] }
+const pied = (v: Partial<Verdict> = {}, cle = openai) =>
+  signer(
+    {
+      depot: 'theonaciri/bugdeloi',
+      pr: 1,
+      commit: SHA,
+      famille: 'openai',
+      avis: 'favorable',
+      defauts: 0,
+      date: '2026-12-26T20:00:00Z',
+      ...v,
+    },
+    cle.privee,
+  )
 const train: Train = {
   number: 1,
   head: 'x',
@@ -427,11 +455,30 @@ test('un train relu pendant le passage n’est pas fermé', () => {
   expect(reste({ reviews: page([revue]) })).toBe(false)
   // Seule une relecture annoncée comme faite autorise la fusion, quelle que soit la longueur du commentaire.
   const relu = (body: string) =>
-    lireTrain({ ...pr, reviews: page([{ ...revue, state: 'COMMENTED', body }]) } as Pr, [a, b]).relectures
+    lireTrain(
+      {
+        ...pr,
+        headRefOid: SHA,
+        reviews: page([
+          {
+            ...revue,
+            state: 'COMMENTED',
+            commit: { oid: SHA },
+            submittedAt: '2026-12-26T20:01:00Z',
+            body: `${body}\n\n${pied({ commit: SHA })}`,
+            comments: { totalCount: 0 },
+          },
+        ]),
+      } as Pr,
+      [a, b],
+      [],
+      [],
+      cles,
+    ).relectures
   expect(relu('Je ne peux pas faire la relecture de cette PR cette semaine.')).toEqual([])
   expect(relu('Relecture impossible : quota atteint, je reviendrai plus tard.')).toEqual([])
-  expect(relu('Relecture terminée au SHA abcdef0123 : aucun défaut retenu.')).toEqual(['abcdef0123'])
-  expect(relu('Revue statique des deux fiches au SHA `abcdef0`.')).toEqual(['abcdef0123'])
+  expect(relu('Relecture terminée au SHA abcdef0123 : aucun défaut retenu.')).toEqual([SHA])
+  expect(relu('Revue statique des deux fiches au SHA `abcdef0`.')).toEqual([SHA])
   expect(relu('Relecture terminée au SHA 9999999 : aucun défaut.')).toEqual([])
   expect(relu('Relecture terminée au SHA abcdef0999 : aucun défaut.')).toEqual([])
   expect(relu('Relecture du commit abcdef0123 reportée à demain. Je n’ai examiné aucun changement.')).toEqual(
@@ -450,16 +497,16 @@ test('un train relu pendant le passage n’est pas fermé', () => {
     expect(relu(partielle)).toEqual([])
   expect(
     relu('Relecture statique des deux fiches N1 au SHA abcdef0123, textes LEGI compris. CI en cours.'),
-  ).toEqual(['abcdef0123'])
+  ).toEqual([SHA])
   expect(relu('Relecture statique de la première fiche au SHA abcdef0123. La seconde suivra.')).toEqual([])
   const seule = { body: 'Relecture statique de la fiche au SHA abcdef0123.', commit: { oid: 'abcdef0123' } }
   expect(fichiersRelus(seule)).toBe(1)
   expect(relu(seule.body)).toEqual([])
   expect(relu('Relecture statique des quatre fiches v2 au SHA `abcdef0123`, comparées à LEGI.')).toEqual([
-    'abcdef0123',
+    SHA,
   ])
   expect(relu('Relecture terminée au SHA abcdef0123. Aucun défaut sur le report des déficits.')).toEqual([
-    'abcdef0123',
+    SHA,
   ])
   expect(relu('Relecture statique impossible, commit abcdef0123 inaccessible.')).toEqual([])
   expect(relu('Relecture statique des fiches au SHA abcdef0123 : je n’ai pas pu les lire.')).toEqual([])
@@ -497,4 +544,145 @@ test('une réception est exclusivement un dépôt externe compilé qui attend le
   expect(receptionEnAttente({ ...d, status: 'ecartee' })).toBe(false)
   expect(receptionEnAttente({ ...d, handle: 'agent' })).toBe(false)
   expect(receptionEnAttente({ ...d, step: 'tests' })).toBe(false)
+})
+
+test('#1652 : seul le verdict authentifié et complet de la famille attendue autorise la fusion', () => {
+  const page = <T>(nodes: T[]) => ({ totalCount: nodes.length, nodes })
+  type Revue = {
+    body: string
+    n?: number
+    commit?: string | null
+    authorAssociation?: string
+    lastEditedAt?: string
+    submittedAt?: string | null
+  }
+  const pr = (...revues: Revue[]) =>
+    ({
+      number: 1,
+      state: 'OPEN',
+      headRefOid: SHA,
+      headRefName: 'train/1',
+      createdAt: '2026-12-26T18:00:00Z',
+      commits: {
+        nodes: [
+          {
+            commit: {
+              statusCheckRollup: {
+                contexts: page(
+                  Object.keys(vert).map((name) => ({
+                    __typename: 'CheckRun',
+                    name,
+                    status: 'COMPLETED',
+                    conclusion: 'SUCCESS',
+                  })),
+                ),
+              },
+            },
+          },
+        ],
+      },
+      files: page([{ path: a, changeType: 'ADDED' }]),
+      reviews: page(
+        revues.map(
+          ({
+            body,
+            n = 0,
+            commit = SHA,
+            authorAssociation = 'OWNER',
+            lastEditedAt,
+            submittedAt = '2026-12-26T21:00:00Z',
+          }) => ({
+            body,
+            lastEditedAt,
+            submittedAt,
+            state: 'COMMENTED',
+            authorAssociation,
+            author: { login: 'theonaciri' },
+            commit: commit === null ? null : { oid: commit },
+            comments: { totalCount: n },
+          }),
+        ),
+      ),
+      reviewThreads: page([]),
+    }) as unknown as Parameters<typeof lireTrain>[0]
+  const action = (auteurs: string[], ...revues: Revue[]) =>
+    decider(lireTrain(pr(...revues), [a], [], auteurs, cles)).action
+  const debut = `Relecture terminée au SHA ${SHA} : un fichier lu.`
+  const avis = (v: Partial<Verdict> = {}, cle = openai) => `${debut}\n\n${pied(v, cle)}`
+
+  expect(action(['meta'], { body: avis() })).toBe('fusionner')
+  expect(action(['openai'], { body: avis({ famille: 'anthropic' }, anthropic) })).toBe('fusionner')
+  const refuses: Revue[][] = [
+    [{ body: `${debut} Aucun défaut démontrable retenu.` }],
+    // Relevé par Dot : une ligne auto-déclarée sur le compte partagé, écrite par une autre famille.
+    [{ body: `${debut}\n\nDéfauts : 0\nBugDeLoi-Local-Review: openai\n\nRelecture écrite par Anthropic.` }],
+    [{ body: avis({}, anthropic) }],
+    [{ body: avis({ famille: 'anthropic' }, anthropic) }],
+    [{ body: avis({ pr: 2 }) }],
+    [{ body: avis({ depot: 'autre/depot' }) }],
+    [{ body: avis(), commit: 'b'.repeat(40) }],
+    [{ body: avis(), authorAssociation: 'NONE' }],
+    [{ body: avis({ avis: 'defavorable' }) }],
+    // Remarques annoncées mais refusées par GitHub, ou publiées sans être annoncées.
+    [{ body: avis({ defauts: 2 }) }],
+    [{ body: avis(), n: 1 }],
+    // Relevé par Dot : la signature n'est qu'un exemple cité, ou un verdict mal formé suit le premier.
+    [{ body: `${debut}\n\nExemple attendu :\n\`\`\`\n${pied()}\n\`\`\`` }],
+    [{ body: avis() }, { body: `${debut}\n\n${pied()}\n${pied()}` }],
+    [{ body: avis() }, { body: `${debut}\n\nBugDeLoi-Local-Review: openai\nBugDeLoi-Local-Review: openai` }],
+    [{ body: avis() }, { body: avis({ avis: 'defavorable', date: '2026-12-26T21:00:00Z' }) }],
+  ]
+  for (const revues of refuses) expect(action(['meta'], ...revues)).toBe('attendre')
+  // Relevé par Dot : un avis qui compte un défaut fusionnait dès que le fil était clos, fichier inchangé.
+  expect(action(['meta'], { body: avis({ defauts: 1 }), n: 1 })).toBe('attendre')
+  // Relevé par Dot : une révocation signée, puis réécrite par le compte partagé, laissait revivre l'avis favorable.
+  const reecrite = { body: 'Relecture à compléter.', lastEditedAt: '2026-12-26T21:30:00Z' }
+  expect(action(['meta'], { body: avis() }, reecrite)).toBe('attendre')
+  expect(action(['meta'], { body: avis(), lastEditedAt: '2026-12-26T21:30:00Z' })).toBe('attendre')
+  // Relevé par Dot : un favorable signé avant la modification, mais publié après, la levait.
+  expect(action(['meta'], reecrite, { body: avis() })).toBe('attendre')
+  const contre = { body: 'Relecture à compléter.', lastEditedAt: '2026-12-26T21:30:00Z' }
+  expect(action(['meta'], { body: avis() }, contre, { body: avis({ date: '2026-12-26T20:30:00Z' }) })).toBe(
+    'attendre',
+  )
+  const apres = { body: avis({ date: '2026-12-26T21:33:00Z' }), submittedAt: '2026-12-26T21:33:10Z' }
+  expect(action(['meta'], { body: avis() }, contre, apres)).toBe('fusionner')
+  expect(action(['meta'], { body: avis(), submittedAt: null })).toBe('attendre')
+  // Relevé par Dot : un refus signé, mais ancré sur un autre commit ou sur aucun, était ignoré.
+  const refus = {
+    body: avis({ avis: 'defavorable', date: '2026-12-26T21:00:00Z' }),
+    submittedAt: '2026-12-26T21:01:00Z',
+  }
+  for (const ou of [{}, { commit: 'b'.repeat(40) }, { commit: null }])
+    expect(action(['meta'], { body: avis() }, { ...refus, ...ou })).toBe('attendre')
+  // Un avis favorable mal ancré ne permet pas non plus de s'appuyer sur un plus ancien.
+  expect(
+    action(['meta'], { body: avis() }, { body: avis({ date: '2026-12-26T20:30:00Z' }), commit: null }),
+  ).toBe('attendre')
+  // Modifié ensuite, il bloque encore, quel que soit son ancrage.
+  for (const commit of [SHA, 'b'.repeat(40), null])
+    expect(
+      action(['meta'], { body: avis() }, { body: avis(), commit, lastEditedAt: '2026-12-26T21:30:00Z' }),
+    ).toBe('attendre')
+  // Un compte étranger au dépôt n'autorise ni ne bloque rien, même avec un pied authentique : il pourrait l'effacer ensuite.
+  expect(action(['meta'], { body: avis() }, { ...refus, authorAssociation: 'NONE' })).toBe('fusionner')
+  expect(
+    action(['meta'], { body: avis() }, { body: 'BugDeLoi-Local-Review: openai', authorAssociation: 'NONE' }),
+  ).toBe('fusionner')
+  // Sans clé enregistrée, personne n'autorise rien.
+  expect(lireTrain(pr({ body: avis() }), [a], [], ['meta'], {}).relectures).toEqual([])
+})
+
+test('une famille ne juge jamais un train qu’elle a écrit, et chaque train a un relecteur', () => {
+  expect(relecteurAttendu(['meta', 'google'])).toBe('openai')
+  expect(relecteurAttendu(['openai'])).toBe('anthropic')
+  expect(relecteurAttendu(['openai', 'anthropic'])).toBeNull()
+  const lots = lotsParRelecteur(
+    ['anthropic', 'openai', 'meta', 'openai'].map((family, id) => ({ family, id })),
+  )
+  expect(lots.map((l) => l.map((d) => d.id))).toEqual([
+    [0, 2],
+    [1, 3],
+  ])
+  for (const l of lots) expect(relecteurAttendu(l.map((d) => d.family))).not.toBeNull()
 })
