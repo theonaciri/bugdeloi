@@ -138,6 +138,8 @@ export const rejeter =
       (x) =>
         x.regles.includes(voisine.cle) &&
         !reveles.includes(x.essai) &&
+        // Rejeter une règle voisine est une preuve : un essai abîmé n'en apporte pas.
+        !essais[x.essai]?.illisible &&
         (x.verdict === 'contraire' || x.verdict === 'condition_absente'),
     )
 
