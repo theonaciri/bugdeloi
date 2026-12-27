@@ -413,6 +413,39 @@ export const SELECTION: Groupe[] = [
     ],
   },
   {
+    id: 'supprime',
+    titre: 'La loi a supprimé l’article, la base l’affiche encore',
+    chapeau: 'La base officielle donne l’article en vigueur, alors qu’une loi en a fixé la suppression.',
+    cas: [
+      {
+        constats: [],
+        issue: 1649,
+        pieces: ['LEGIARTI000006648072'],
+        titre: 'Une cotisation sur les ruptures de contrat des salariés âgés, supprimée en 2008',
+        explication:
+          'L’employeur versait une cotisation quand le contrat d’un salarié âgé était rompu. Une loi de 2006 a supprimé cet article à partir du 1er janvier 2008. La base officielle le donne toujours en vigueur, sans date de fin.',
+        citant: p(
+          'CT',
+          'L321-13',
+          '000018124442',
+          "entraîne l'obligation pour l'employeur de verser à l'institution mentionnée à l'article L.311-7 une cotisation dont le montant est fixé par décret",
+        ),
+        reserve:
+          'Cette cotisation ne concerne plus les contrats rompus depuis 2008. Une ordonnance de 2007 avait gardé l’article dans l’ancien code du travail, et une loi de février 2008 l’a encore modifié : cela peut expliquer l’affichage. L’écart est entre la loi et la base, pas entre deux règles.',
+        sources: [
+          {
+            nom: 'Loi 2006-1770, article 50',
+            url: 'https://www.legifrance.gouv.fr/jorf/id/JORFTEXT000000458333',
+          },
+          {
+            nom: 'Présentation de la suppression',
+            url: 'https://www.dalloz-actualite.fr/breve/suppression-de-contribution-delalande',
+          },
+        ],
+      },
+    ],
+  },
+  {
     id: 'dates',
     titre: 'La date limite est passée',
     chapeau: 'Ces articles sont en vigueur, mais une date limite écrite dans leur texte est passée.',
