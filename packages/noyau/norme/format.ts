@@ -17,8 +17,11 @@ export interface Passage {
 }
 
 /** Chose ou personne nommée par le texte. Deux concepts sont distincts tant que rien ne les identifie. */
+export const NATURES = ['personne', 'document', 'chose', 'grandeur', 'acte'] as const
 export interface Concept {
   id: string
+  /** `personne` : être humain, organisme ou institution. Seule une personne ou un document (« les statuts déterminent ») peut agir. */
+  nature: (typeof NATURES)[number]
   nom: string
   passages: Passage[]
 }

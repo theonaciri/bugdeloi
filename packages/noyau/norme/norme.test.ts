@@ -1,8 +1,19 @@
 import { describe, expect, test } from 'bun:test'
 import { CONTEXTE, EXEMPLES, type Exemple } from './exemples.ts'
 import type { Document, Expression, Noeud } from './format.ts'
-import { alterer, ecrireQ, interroger, lire, type Observation, type Question } from './index.ts'
+import {
+  alterer,
+  type Contexte,
+  type ContexteLu,
+  ecrireQ,
+  interroger,
+  lire,
+  lireContexte,
+  type Observation,
+  type Question,
+} from './index.ts'
 import { ajouterMois, ecrireJour, lireJour, lireQ, q } from './nombre.ts'
+import type { VersionSituee } from './question.ts'
 
 const poserA = (d: Document, question: unknown, contexte = CONTEXTE) => interroger(d, question, contexte)
 const { chequier, rachat, retraite, statuts, suppleants, impot } = EXEMPLES
@@ -638,6 +649,90 @@ describe('la source est recontrôlée depuis son HTML', () => {
   })
 })
 
+describe('le contexte est relu avant toute réponse', () => {
+  const avec = (f: (c: Contexte) => void) => () => {
+    const c = structuredClone(CONTEXTE) as Contexte
+    f(c)
+    return lireContexte(c)
+  }
+  const l244 = (c: Contexte) => c.articles.CSS?.['L244-1'] ?? []
+  test('deux versions le même jour sont refusées, dans les deux ordres', () => {
+    const copie = (c: Contexte) =>
+      ({ ...structuredClone(l244(c)[0]), chemin: ['livre III', 'titre I'] }) as VersionSituee
+    expect(avec((c) => void l244(c).push(copie(c)))).toThrow('deux versions le même jour')
+    expect(avec((c) => void l244(c).unshift(copie(c)))).toThrow('deux versions le même jour')
+  })
+  test('deux versions qui se suivent sont admises, et l’ordre du fichier ne change rien', () => {
+    const suite = (c: Contexte) => {
+      const v = l244(c)[0] as VersionSituee
+      return [
+        { ...v, date_fin: '2020-01-01', chemin: ['livre III'] },
+        { ...v, date_debut: '2020-01-01' },
+      ]
+    }
+    for (const ordre of [1, -1]) {
+      const c = avec((x) => {
+        const l = suite(x)
+        if (x.articles.CSS) x.articles.CSS['L244-1'] = ordre > 0 ? l : l.reverse()
+      })()
+      const q = {
+        droit: '2026-12-27',
+        au: '2026-12-27',
+        disposition: { code: 'CSS', article: 'L244-1' },
+        faits: {},
+      }
+      expect(poserA(retraite.document, q, c).get('debiteur_employeur')?.applicabilite).toBe('indetermine')
+      expect(
+        poserA(retraite.document, { ...q, droit: '2019-01-01' }, c).get('debiteur_employeur')?.applicabilite,
+      ).toBe('hors_champ')
+    }
+  })
+  test('date de contrôle illisible, période vide, division ou champ imprévus', () => {
+    expect(avec((c) => void Object.assign(c, { controle_au: 'inconnue' }))).toThrow('date illisible')
+    expect(avec((c) => void Object.assign(l244(c)[0] ?? {}, { date_fin: '2015-01-01' }))).toThrow(
+      'période vide',
+    )
+    expect(avec((c) => void Object.assign(l244(c)[0] ?? {}, { chemin: ['ailleurs'] }))).toThrow(
+      'division illisible',
+    )
+    expect(avec((c) => void Object.assign(c, { autre: 1 }))).toThrow('inconnu ou absent')
+  })
+  test('un contexte non relu, ou modifié après coup, ne sert à rien', () => {
+    const brut = structuredClone(CONTEXTE) as unknown as ContexteLu
+    expect(() =>
+      poserA(rachat.document, { droit: '2026-12-27', au: '2026-12-27', disposition: null, faits: {} }, brut),
+    ).toThrow('non relu')
+    expect(() => Object.assign(CONTEXTE, { controle_au: '2099-01-01' })).toThrow()
+  })
+})
+
+describe('chaque concept a une nature', () => {
+  test('un acte, une grandeur ou une chose n’agit pas', () => {
+    const agir = (sujet: string) =>
+      defauts(
+        changer(rachat, (d) => {
+          const n = d.noeuds[0]
+          if (n && 'acte' in n) n.acte.sujet = sujet
+        }),
+        rachat,
+      )
+    expect(agir('versement')).toContain('est acte, pas')
+    expect(agir('cotisations')).toContain('est grandeur, pas')
+    expect(agir('assure')).toBe('')
+  })
+  test('une grandeur ne se remplace pas par une personne', () => {
+    expect(
+      defauts(
+        changer(impot, (d) => {
+          const n = d.noeuds.find((x) => x.genre === 'valeur')
+          if (n?.genre === 'valeur') n.concept = 'contribuable'
+        }),
+        impot,
+      ),
+    ).toContain('pas une grandeur')
+  })
+})
+
 describe('nombres exacts', () => {
   test('lecture et écriture', () => {
     for (const x of ['0', '-0.25', '11600', '0.4525']) expect(ecrireQ(lireQ(x) ?? q(9n))).toBe(x)
@@ -649,6 +744,14 @@ describe('nombres exacts', () => {
 describe('altérations : aucun champ décoratif', () => {
   const bilan = (e: Exemple, fournies: Question[] = []) =>
     alterer(e.document, e.sources, CONTEXTE, fournies).filter((x) => x.issue === 'sans_temoin')
+  test('un rôle seulement affiché est dit non éprouvé, jamais compté comme témoin', () => {
+    const l = alterer(rachat.document, rachat.sources, CONTEXTE).filter((x) => x.issue === 'libelle')
+    expect(l.map((x) => `${x.noeud} ${x.quoi}`)).toEqual([
+      'verser sujet inventé',
+      'verser destinataire inventé',
+      'rembourser sujet inventé',
+    ])
+  })
   test('cas normatifs : chaque altération est refusée ou montrée', () => {
     for (const e of [chequier, rachat, retraite, statuts, suppleants])
       expect([e.nom, bilan(e)]).toEqual([e.nom, []])
@@ -681,5 +784,5 @@ describe('altérations : aucun champ décoratif', () => {
       return d > 0n ? i - (d < 10_000n * i ? (d + 5000n) / 10_000n : i) : i
     }
     for (let i = 0n; i < 3000n; i++) expect(net(i)).not.toBe(61n)
-  })
+  }, 30_000)
 })

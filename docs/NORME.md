@@ -22,13 +22,15 @@
 - **Une assimilation n'est jamais universelle.** Une disposition visée est un article, une plage ou une division, relu dans ses mots, dans le code du texte qui la cite. Une liste qui n'est pas dite exhaustive
   n'exclut rien.
 - **Le périmètre du modèle est une donnée**, pas un commentaire. `domaine` dit les cas traités ; chacun est une question posée.
+- **Chaque concept a une nature** : personne, document, chose, grandeur ou acte. Seule une personne ou un document peut agir, seule une grandeur se calcule.
 - **Chaque segment dit sa couverture** : couvert, partiel, non formalisable, ambigu, sans norme ou non traité. C'est une **déclaration de l'auteur** : elle ne compte pas comme
   mesure tant qu'un inventaire indépendant ne la confirme pas.
 
 ## Ce que l'interprète répond
 
 L'interprète reçoit trois choses : le document, la question, et un **contexte tiré de LEGI**. Ni l'auteur ni celui qui pose la question ne disent où se trouve un article, ni
-jusqu'à quand le droit a été contrôlé : le contexte le dit. Un article qu'il ne situe pas ce jour-là n'est ni dedans, ni dehors.
+jusqu'à quand le droit a été contrôlé : le contexte le dit. Il est relu et figé avant usage : une date illisible, une période vide ou deux versions le même jour le font
+refuser. Un article qu'il ne situe pas ce jour-là n'est ni dedans, ni dehors.
 
 Une donnée absente est inconnue. Elle le reste jusqu'au résultat, sauf si elle ne peut rien y changer : un élément qui manque suffit à constater un manquement, même si le reste est inconnu.
 
@@ -62,7 +64,8 @@ Relevé en écrivant les exemples. C'est l'objet de la mesure de capacité, pas 
 - **Un document lu sans défaut peut être faux.** Le lecteur ne comprend pas le français : il contrôle une structure et des mots. La fidélité reste à établir par des lectures
   indépendantes.
 - **« Sans témoin » n'est pas une réussite.** L'altération est peut-être équivalente, ou les situations essayées trop pauvres. Le tirage est reproductible, pas exhaustif.
-- Changer la personne ou la cible ne change que la décision affichée, pas une réponse calculée.
+- **Les rôles sont affichés, pas éprouvés.** Changer la personne tenue, le destinataire, la cible d'une assimilation ou le sens d'une borne ne change aucune réponse calculée.
+  `alterer` le dit (`libelle`) et ne le compte pas comme un témoin. Seule une seconde lecture peut contrôler un rôle.
 - Les exemples sont écrits par un modèle, sur des articles connus. Leur réussite ne mesure rien.
 - Un renvoi vers un autre code n'est pas encore accepté dans un champ.
 - L'exemple fiscal s'arrête avant les réductions et les crédits d'impôt : il se tait s'il y a une réduction.

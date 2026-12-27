@@ -16,7 +16,7 @@ import {
   type Q,
   q,
 } from './nombre.ts'
-import { type Contexte, type Disposition, lireQuestion } from './question.ts'
+import { type Contexte, type ContexteLu, type Disposition, estLu, lireQuestion } from './question.ts'
 
 /** `non_represente` : le document ne traite pas ce cas. Ce n'est rien dire de la loi. */
 export type Applicabilite = 'applicable' | 'non_applicable' | 'hors_champ' | 'indetermine' | 'non_represente'
@@ -75,7 +75,8 @@ function viser(v: Visee, p: Disposition, droit: string, contexte: Contexte): Vra
   return avant(de, x) && avant(x, a)
 }
 
-export function interroger(d: Document, posee: unknown, contexte: Contexte): Map<string, Reponse> {
+export function interroger(d: Document, posee: unknown, contexte: ContexteLu): Map<string, Reponse> {
+  if (!estLu(contexte)) throw new RangeError('contexte non relu : passer par lireContexte')
   const question = lireQuestion(posee, d)
   const [au, droit] = [lireJour(question.au) ?? 0, question.droit]
   const noeuds = new Map(d.noeuds.map((n) => [n.id, n]))
