@@ -1,0 +1,200 @@
+#### Article L211-34|LEGIARTI000027643157
+
+Pour l'application des articles L. 211-27 à L. 211-33, les effets publics ou privés sont assimilés à des titres financiers. Toutefois, seuls les établissements de crédit et les sociétés de financement peuvent prendre ou mettre en pension les effets privés.
+
+Interface `L211_34@v1`. Version applicable à compter du 2014-01-01, sans date de fin connue.
+
+L'appelant dit si le titre est un effet public, un effet privé, un titre financier ou un autre titre, qui prend ou met en pension, et quelle est l'opération. `L211_34PensionAutorisee` signifie que l'agent est l'un de ceux à qui le texte réserve la pension d'effets privés ; les conditions de la pension, aux articles L. 211-27 à L. 211-33, n'y sont pas.
+
+```catala
+déclaration énumération L211_34NatureDuTitre:
+  -- L211_34EffetPublic
+  -- L211_34EffetPrive
+  -- L211_34TitreFinancier
+  -- L211_34AutreTitre
+
+déclaration énumération L211_34QualiteDeLAgent:
+  -- L211_34EtablissementDeCredit
+  -- L211_34SocieteDeFinancement
+  -- L211_34AutrePersonne
+  -- L211_34QualiteInconnue
+
+déclaration énumération L211_34Operation:
+  -- L211_34PriseEnPension
+  -- L211_34MiseEnPension
+  -- L211_34AutreOperation
+
+déclaration énumération L211_34Assimilation:
+  -- L211_34AssimilationApplicable
+  -- L211_34AssimilationSansObjet
+
+déclaration énumération L211_34PensionSurEffetPrive:
+  -- L211_34PensionAutorisee
+  -- L211_34PensionInterdite
+  -- L211_34PensionSansObjet
+  -- L211_34PensionAQualifier
+
+déclaration champ d'application L211_34:
+  entrée date_d_application contenu date
+  entrée nature_du_titre contenu L211_34NatureDuTitre
+  entrée qualite_de_l_agent contenu L211_34QualiteDeLAgent
+  entrée operation contenu L211_34Operation
+  résultat assimilation_aux_titres_financiers contenu L211_34Assimilation
+  résultat pension_sur_effet_prive contenu L211_34PensionSurEffetPrive
+
+champ d'application L211_34:
+  # LEGIARTI000027643157, version applicable du 2014-01-01 : la version ne vaut qu'à compter de cette date.
+  assertion date_d_application >= |2014-01-01|
+
+  # Article L. 211-34, première phrase : « les effets publics ou privés sont assimilés à des titres financiers ».
+  définition assimilation_aux_titres_financiers sous condition (nature_du_titre = L211_34EffetPublic) ou (nature_du_titre = L211_34EffetPrive)
+  conséquence égal à L211_34AssimilationApplicable
+
+  # Article L. 211-34, première phrase : le texte n'assimile aucun autre titre.
+  définition assimilation_aux_titres_financiers sous condition (nature_du_titre = L211_34TitreFinancier) ou (nature_du_titre = L211_34AutreTitre)
+  conséquence égal à L211_34AssimilationSansObjet
+
+  # Article L. 211-34, seconde phrase : la réserve ne porte que sur la prise ou la mise en pension d'effets privés.
+  définition pension_sur_effet_prive sous condition non ((nature_du_titre = L211_34EffetPrive) et non (operation = L211_34AutreOperation))
+  conséquence égal à L211_34PensionSansObjet
+
+  # Article L. 211-34, seconde phrase : « seuls les établissements de crédit et les sociétés de financement ».
+  définition pension_sur_effet_prive sous condition
+    (nature_du_titre = L211_34EffetPrive) et non (operation = L211_34AutreOperation)
+    et ((qualite_de_l_agent = L211_34EtablissementDeCredit) ou (qualite_de_l_agent = L211_34SocieteDeFinancement))
+  conséquence égal à L211_34PensionAutorisee
+
+  # Article L. 211-34, seconde phrase : toute autre personne est exclue.
+  définition pension_sur_effet_prive sous condition (nature_du_titre = L211_34EffetPrive) et non (operation = L211_34AutreOperation) et (qualite_de_l_agent = L211_34AutrePersonne)
+  conséquence égal à L211_34PensionInterdite
+
+  # Article L. 211-34, seconde phrase : la qualité de l'agent n'est pas connue.
+  définition pension_sur_effet_prive sous condition (nature_du_titre = L211_34EffetPrive) et non (operation = L211_34AutreOperation) et (qualite_de_l_agent = L211_34QualiteInconnue)
+  conséquence égal à L211_34PensionAQualifier
+
+#[test]
+déclaration champ d'application TestL211_34_Base:
+  cas champ d'application L211_34
+
+champ d'application TestL211_34_Base:
+  # LEGIARTI000027643157, date de début de la version : le cas s'applique dès le premier jour.
+  définition cas.date_d_application égal à |2014-01-01|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; établissement de crédit qui prend un effet privé en pension.
+  définition cas.nature_du_titre égal à L211_34EffetPrive
+  définition cas.qualite_de_l_agent égal à L211_34EtablissementDeCredit
+  définition cas.operation égal à L211_34PriseEnPension
+  assertion cas.assimilation_aux_titres_financiers = L211_34AssimilationApplicable
+  assertion cas.pension_sur_effet_prive = L211_34PensionAutorisee
+
+#[test]
+déclaration champ d'application TestL211_34_SociétéDeFinancement:
+  cas champ d'application L211_34
+
+champ d'application TestL211_34_SociétéDeFinancement:
+  # LEGIARTI000027643157, date de début de la version : le cas s'applique dès le premier jour.
+  définition cas.date_d_application égal à |2014-01-01|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; société de financement qui met un effet privé en pension.
+  définition cas.nature_du_titre égal à L211_34EffetPrive
+  définition cas.qualite_de_l_agent égal à L211_34SocieteDeFinancement
+  définition cas.operation égal à L211_34MiseEnPension
+  assertion cas.assimilation_aux_titres_financiers = L211_34AssimilationApplicable
+  assertion cas.pension_sur_effet_prive = L211_34PensionAutorisee
+
+#[test]
+déclaration champ d'application TestL211_34_AutrePersonnePrise:
+  cas champ d'application L211_34
+
+champ d'application TestL211_34_AutrePersonnePrise:
+  # LEGIARTI000027643157, date de début de la version : le cas s'applique dès le premier jour.
+  définition cas.date_d_application égal à |2014-01-01|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; autre personne, prise en pension d'un effet privé.
+  définition cas.nature_du_titre égal à L211_34EffetPrive
+  définition cas.qualite_de_l_agent égal à L211_34AutrePersonne
+  définition cas.operation égal à L211_34PriseEnPension
+  assertion cas.assimilation_aux_titres_financiers = L211_34AssimilationApplicable
+  assertion cas.pension_sur_effet_prive = L211_34PensionInterdite
+
+#[test]
+déclaration champ d'application TestL211_34_AutrePersonneMise:
+  cas champ d'application L211_34
+
+champ d'application TestL211_34_AutrePersonneMise:
+  # LEGIARTI000027643157, date de début de la version : le cas s'applique dès le premier jour.
+  définition cas.date_d_application égal à |2014-01-01|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; autre personne, mise en pension d'un effet privé.
+  définition cas.nature_du_titre égal à L211_34EffetPrive
+  définition cas.qualite_de_l_agent égal à L211_34AutrePersonne
+  définition cas.operation égal à L211_34MiseEnPension
+  assertion cas.assimilation_aux_titres_financiers = L211_34AssimilationApplicable
+  assertion cas.pension_sur_effet_prive = L211_34PensionInterdite
+
+#[test]
+déclaration champ d'application TestL211_34_QualitéInconnue:
+  cas champ d'application L211_34
+
+champ d'application TestL211_34_QualitéInconnue:
+  # LEGIARTI000027643157, date de début de la version : le cas s'applique dès le premier jour.
+  définition cas.date_d_application égal à |2014-01-01|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; qualité de l'agent inconnue.
+  définition cas.nature_du_titre égal à L211_34EffetPrive
+  définition cas.qualite_de_l_agent égal à L211_34QualiteInconnue
+  définition cas.operation égal à L211_34PriseEnPension
+  assertion cas.assimilation_aux_titres_financiers = L211_34AssimilationApplicable
+  assertion cas.pension_sur_effet_prive = L211_34PensionAQualifier
+
+#[test]
+déclaration champ d'application TestL211_34_AutreOpération:
+  cas champ d'application L211_34
+
+champ d'application TestL211_34_AutreOpération:
+  # LEGIARTI000027643157, date de début de la version : le cas s'applique dès le premier jour.
+  définition cas.date_d_application égal à |2014-01-01|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; autre personne, autre opération sur un effet privé.
+  définition cas.nature_du_titre égal à L211_34EffetPrive
+  définition cas.qualite_de_l_agent égal à L211_34AutrePersonne
+  définition cas.operation égal à L211_34AutreOperation
+  assertion cas.assimilation_aux_titres_financiers = L211_34AssimilationApplicable
+  assertion cas.pension_sur_effet_prive = L211_34PensionSansObjet
+
+#[test]
+déclaration champ d'application TestL211_34_EffetPublic:
+  cas champ d'application L211_34
+
+champ d'application TestL211_34_EffetPublic:
+  # LEGIARTI000027643157, date de début de la version : le cas s'applique dès le premier jour.
+  définition cas.date_d_application égal à |2014-01-01|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; autre personne, prise en pension d'un effet public.
+  définition cas.nature_du_titre égal à L211_34EffetPublic
+  définition cas.qualite_de_l_agent égal à L211_34AutrePersonne
+  définition cas.operation égal à L211_34PriseEnPension
+  assertion cas.assimilation_aux_titres_financiers = L211_34AssimilationApplicable
+  assertion cas.pension_sur_effet_prive = L211_34PensionSansObjet
+
+#[test]
+déclaration champ d'application TestL211_34_TitreFinancier:
+  cas champ d'application L211_34
+
+champ d'application TestL211_34_TitreFinancier:
+  # LEGIARTI000027643157, date de début de la version : le cas s'applique dès le premier jour.
+  définition cas.date_d_application égal à |2014-01-01|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; titre financier : aucune assimilation nécessaire.
+  définition cas.nature_du_titre égal à L211_34TitreFinancier
+  définition cas.qualite_de_l_agent égal à L211_34EtablissementDeCredit
+  définition cas.operation égal à L211_34PriseEnPension
+  assertion cas.assimilation_aux_titres_financiers = L211_34AssimilationSansObjet
+  assertion cas.pension_sur_effet_prive = L211_34PensionSansObjet
+
+#[test]
+déclaration champ d'application TestL211_34_AutreTitre:
+  cas champ d'application L211_34
+
+champ d'application TestL211_34_AutreTitre:
+  # LEGIARTI000027643157, date de début de la version : le cas s'applique dès le premier jour.
+  définition cas.date_d_application égal à |2014-01-01|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; autre titre, qualité inconnue.
+  définition cas.nature_du_titre égal à L211_34AutreTitre
+  définition cas.qualite_de_l_agent égal à L211_34QualiteInconnue
+  définition cas.operation égal à L211_34PriseEnPension
+  assertion cas.assimilation_aux_titres_financiers = L211_34AssimilationSansObjet
+  assertion cas.pension_sur_effet_prive = L211_34PensionSansObjet
+```

@@ -1,0 +1,182 @@
+#### Article L314-10-2|LEGIARTI000028743934
+
+Aucune somme ne peut être exigée pour la remise en état des lieux occupés dans le cas où un état des lieux contradictoire n'a pas été réalisé à l'entrée et à la sortie du résident.
+
+Interface `RemiseEnÉtatLieuxRésident@v1`. Version applicable à compter du 2014-03-19, sans date de fin connue.
+
+L'appelant dit si un état des lieux contradictoire a été réalisé à l'entrée et à la sortie du résident. Il pose la question après la sortie. Le texte ne dit pas si l'absence d'un seul état des lieux suffit à interdire la somme : la lecture est reçue, et `IssueÀQualifier` sort quand elle change la réponse. `ExigibilitéNonÉcartée` signifie que cet article n'interdit pas la somme, non qu'elle est due.
+
+```catala
+déclaration énumération IssueRemiseEnÉtat:
+  -- SommeInterdite
+  -- ExigibilitéNonÉcartée
+  -- IssueÀQualifier
+
+déclaration champ d'application RemiseEnÉtatLieuxRésident:
+  entrée date_d_application contenu date
+  entrée état_des_lieux_contradictoire_à_l_entrée contenu booléen
+  entrée état_des_lieux_contradictoire_à_la_sortie contenu booléen
+  entrée appréciation_l_absence_d_un_seul_état_des_lieux_suffit contenu optionnel de booléen
+  résultat issue contenu IssueRemiseEnÉtat
+
+champ d'application RemiseEnÉtatLieuxRésident:
+  # LEGIARTI000028743934, version applicable du 2014-03-19 : la version ne vaut qu'à compter de cette date.
+  assertion date_d_application >= |2014-03-19|
+
+  # Article L. 314-10-2 : les deux états des lieux ont été réalisés, l'interdiction ne s'applique dans aucune lecture.
+  définition issue sous condition état_des_lieux_contradictoire_à_l_entrée et état_des_lieux_contradictoire_à_la_sortie
+  conséquence égal à ExigibilitéNonÉcartée
+
+  # Article L. 314-10-2 : « Aucune somme ne peut être exigée » ; les deux états des lieux manquent.
+  définition issue sous condition (non état_des_lieux_contradictoire_à_l_entrée) et (non état_des_lieux_contradictoire_à_la_sortie)
+  conséquence égal à SommeInterdite
+
+  # TODO juridique : « n'a pas été réalisé à l'entrée et à la sortie » peut viser l'absence de l'un ou l'absence des deux ; la lecture est reçue.
+  # Article L. 314-10-2 : un seul manque, et l'absence d'un seul suffit.
+  définition issue sous condition
+    non (état_des_lieux_contradictoire_à_l_entrée = état_des_lieux_contradictoire_à_la_sortie)
+    et (appréciation_l_absence_d_un_seul_état_des_lieux_suffit = Présent contenu vrai)
+  conséquence égal à SommeInterdite
+
+  # Article L. 314-10-2 : un seul manque, et les deux absences sont exigées.
+  définition issue sous condition
+    non (état_des_lieux_contradictoire_à_l_entrée = état_des_lieux_contradictoire_à_la_sortie)
+    et (appréciation_l_absence_d_un_seul_état_des_lieux_suffit = Présent contenu faux)
+  conséquence égal à ExigibilitéNonÉcartée
+
+  # Article L. 314-10-2 : un seul manque, et aucune lecture n'est choisie.
+  définition issue sous condition
+    non (état_des_lieux_contradictoire_à_l_entrée = état_des_lieux_contradictoire_à_la_sortie)
+    et (appréciation_l_absence_d_un_seul_état_des_lieux_suffit = Absent)
+  conséquence égal à IssueÀQualifier
+
+#[test]
+déclaration champ d'application TestL314_10_2_Base:
+  cas champ d'application RemiseEnÉtatLieuxRésident
+
+champ d'application TestL314_10_2_Base:
+  # LEGIARTI000028743934, date de début de la version : le cas s'applique dès le premier jour.
+  définition cas.date_d_application égal à |2014-03-19|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; deux états des lieux contradictoires.
+  définition cas.état_des_lieux_contradictoire_à_l_entrée égal à vrai
+  définition cas.état_des_lieux_contradictoire_à_la_sortie égal à vrai
+  définition cas.appréciation_l_absence_d_un_seul_état_des_lieux_suffit égal à Absent
+  assertion cas.issue = ExigibilitéNonÉcartée
+
+#[test]
+déclaration champ d'application TestL314_10_2_LesDeuxMalgréLecture:
+  cas champ d'application RemiseEnÉtatLieuxRésident
+
+champ d'application TestL314_10_2_LesDeuxMalgréLecture:
+  # LEGIARTI000028743934, date de début de la version : le cas s'applique dès le premier jour.
+  définition cas.date_d_application égal à |2014-03-19|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; deux états des lieux : la lecture est sans effet.
+  définition cas.état_des_lieux_contradictoire_à_l_entrée égal à vrai
+  définition cas.état_des_lieux_contradictoire_à_la_sortie égal à vrai
+  définition cas.appréciation_l_absence_d_un_seul_état_des_lieux_suffit égal à Présent contenu vrai
+  assertion cas.issue = ExigibilitéNonÉcartée
+
+#[test]
+déclaration champ d'application TestL314_10_2_Aucun:
+  cas champ d'application RemiseEnÉtatLieuxRésident
+
+champ d'application TestL314_10_2_Aucun:
+  # LEGIARTI000028743934, date de début de la version : le cas s'applique dès le premier jour.
+  définition cas.date_d_application égal à |2014-03-19|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; aucun état des lieux.
+  définition cas.état_des_lieux_contradictoire_à_l_entrée égal à faux
+  définition cas.état_des_lieux_contradictoire_à_la_sortie égal à faux
+  définition cas.appréciation_l_absence_d_un_seul_état_des_lieux_suffit égal à Absent
+  assertion cas.issue = SommeInterdite
+
+#[test]
+déclaration champ d'application TestL314_10_2_AucunMalgréLecture:
+  cas champ d'application RemiseEnÉtatLieuxRésident
+
+champ d'application TestL314_10_2_AucunMalgréLecture:
+  # LEGIARTI000028743934, date de début de la version : le cas s'applique dès le premier jour.
+  définition cas.date_d_application égal à |2014-03-19|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; aucun état des lieux : la lecture est sans effet.
+  définition cas.état_des_lieux_contradictoire_à_l_entrée égal à faux
+  définition cas.état_des_lieux_contradictoire_à_la_sortie égal à faux
+  définition cas.appréciation_l_absence_d_un_seul_état_des_lieux_suffit égal à Présent contenu faux
+  assertion cas.issue = SommeInterdite
+
+#[test]
+déclaration champ d'application TestL314_10_2_SansSortieSansLecture:
+  cas champ d'application RemiseEnÉtatLieuxRésident
+
+champ d'application TestL314_10_2_SansSortieSansLecture:
+  # LEGIARTI000028743934, date de début de la version : le cas s'applique dès le premier jour.
+  définition cas.date_d_application égal à |2014-03-19|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; sortie seule manquante, lecture non choisie.
+  définition cas.état_des_lieux_contradictoire_à_l_entrée égal à vrai
+  définition cas.état_des_lieux_contradictoire_à_la_sortie égal à faux
+  définition cas.appréciation_l_absence_d_un_seul_état_des_lieux_suffit égal à Absent
+  assertion cas.issue = IssueÀQualifier
+
+#[test]
+déclaration champ d'application TestL314_10_2_SansSortieUnSeulSuffit:
+  cas champ d'application RemiseEnÉtatLieuxRésident
+
+champ d'application TestL314_10_2_SansSortieUnSeulSuffit:
+  # LEGIARTI000028743934, date de début de la version : le cas s'applique dès le premier jour.
+  définition cas.date_d_application égal à |2014-03-19|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; sortie seule manquante, l'absence d'un seul suffit.
+  définition cas.état_des_lieux_contradictoire_à_l_entrée égal à vrai
+  définition cas.état_des_lieux_contradictoire_à_la_sortie égal à faux
+  définition cas.appréciation_l_absence_d_un_seul_état_des_lieux_suffit égal à Présent contenu vrai
+  assertion cas.issue = SommeInterdite
+
+#[test]
+déclaration champ d'application TestL314_10_2_SansSortieDeuxExigées:
+  cas champ d'application RemiseEnÉtatLieuxRésident
+
+champ d'application TestL314_10_2_SansSortieDeuxExigées:
+  # LEGIARTI000028743934, date de début de la version : le cas s'applique dès le premier jour.
+  définition cas.date_d_application égal à |2014-03-19|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; sortie seule manquante, les deux absences exigées.
+  définition cas.état_des_lieux_contradictoire_à_l_entrée égal à vrai
+  définition cas.état_des_lieux_contradictoire_à_la_sortie égal à faux
+  définition cas.appréciation_l_absence_d_un_seul_état_des_lieux_suffit égal à Présent contenu faux
+  assertion cas.issue = ExigibilitéNonÉcartée
+
+#[test]
+déclaration champ d'application TestL314_10_2_SansEntréeSansLecture:
+  cas champ d'application RemiseEnÉtatLieuxRésident
+
+champ d'application TestL314_10_2_SansEntréeSansLecture:
+  # LEGIARTI000028743934, date de début de la version : le cas s'applique dès le premier jour.
+  définition cas.date_d_application égal à |2014-03-19|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; entrée seule manquante, lecture non choisie.
+  définition cas.état_des_lieux_contradictoire_à_l_entrée égal à faux
+  définition cas.état_des_lieux_contradictoire_à_la_sortie égal à vrai
+  définition cas.appréciation_l_absence_d_un_seul_état_des_lieux_suffit égal à Absent
+  assertion cas.issue = IssueÀQualifier
+
+#[test]
+déclaration champ d'application TestL314_10_2_SansEntréeUnSeulSuffit:
+  cas champ d'application RemiseEnÉtatLieuxRésident
+
+champ d'application TestL314_10_2_SansEntréeUnSeulSuffit:
+  # LEGIARTI000028743934, date de début de la version : le cas s'applique dès le premier jour.
+  définition cas.date_d_application égal à |2014-03-19|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; entrée seule manquante, l'absence d'un seul suffit.
+  définition cas.état_des_lieux_contradictoire_à_l_entrée égal à faux
+  définition cas.état_des_lieux_contradictoire_à_la_sortie égal à vrai
+  définition cas.appréciation_l_absence_d_un_seul_état_des_lieux_suffit égal à Présent contenu vrai
+  assertion cas.issue = SommeInterdite
+
+#[test]
+déclaration champ d'application TestL314_10_2_SansEntréeDeuxExigées:
+  cas champ d'application RemiseEnÉtatLieuxRésident
+
+champ d'application TestL314_10_2_SansEntréeDeuxExigées:
+  # LEGIARTI000028743934, date de début de la version : le cas s'applique dès le premier jour.
+  définition cas.date_d_application égal à |2014-03-19|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; entrée seule manquante, les deux absences exigées.
+  définition cas.état_des_lieux_contradictoire_à_l_entrée égal à faux
+  définition cas.état_des_lieux_contradictoire_à_la_sortie égal à vrai
+  définition cas.appréciation_l_absence_d_un_seul_état_des_lieux_suffit égal à Présent contenu faux
+  assertion cas.issue = ExigibilitéNonÉcartée
+```

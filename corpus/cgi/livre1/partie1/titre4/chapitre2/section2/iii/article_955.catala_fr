@@ -1,0 +1,290 @@
+#### Article 955|LEGIARTI000020038806
+
+Les passeports, les cartes nationales d'identité, ainsi que les visas de passeports à délivrer aux personnes véritablement indigentes et reconnues hors d'état d'en acquitter le montant, sont délivrés gratuitement.
+
+Interface `CGI955GratuiteDocuments@v1`. Version applicable à compter du 2008-12-29, sans date de fin connue.
+
+L'appelant dit quel document est demandé et qualifie la personne ; `Absent` signifie « non établi ». Le texte ne dit pas si l'indigence conditionne la gratuité des seuls visas ou des trois documents : la lecture est reçue, et `CGI955GratuitéÀQualifier` sort quand elle change la réponse. `CGI955NonDélivréGratuitement` signifie que cet article ne donne pas la gratuité ; un autre texte peut la donner.
+
+```catala
+déclaration énumération CGI955Document:
+  -- CGI955Passeport
+  -- CGI955CarteNationaleIdentité
+  -- CGI955VisaDePasseport
+
+déclaration énumération CGI955LectureCondition:
+  -- CGI955ConditionLimitéeAuxVisas
+  -- CGI955ConditionÉtendueÀTousLesDocuments
+
+déclaration énumération CGI955Gratuité:
+  -- CGI955DélivréGratuitement
+  -- CGI955NonDélivréGratuitement
+  -- CGI955GratuitéÀQualifier
+  -- CGI955GratuitéInconnue
+
+déclaration champ d'application CGI955GratuiteDocuments:
+  entrée date_d_application contenu date
+  entrée document_demandé contenu CGI955Document
+  entrée appréciation_personne_véritablement_indigente contenu optionnel de booléen
+  entrée appréciation_personne_reconnue_hors_d_état_d_acquitter_le_montant contenu optionnel de booléen
+  entrée appréciation_lecture_condition contenu optionnel de CGI955LectureCondition
+  résultat gratuité_de_la_délivrance contenu CGI955Gratuité
+  interne condition_limitée_aux_visas contenu booléen
+  interne indigence_établie contenu booléen
+  interne indigence_écartée contenu booléen
+
+champ d'application CGI955GratuiteDocuments:
+  # LEGIARTI000020038806, version applicable du 2008-12-29 : la version ne vaut qu'à compter de cette date.
+  assertion date_d_application >= |2008-12-29|
+
+  # CGI, article 955 : « véritablement indigentes et reconnues hors d'état d'en acquitter le montant », deux qualités cumulées.
+  définition indigence_établie égal à
+    (appréciation_personne_véritablement_indigente = Présent contenu vrai)
+    et (appréciation_personne_reconnue_hors_d_état_d_acquitter_le_montant = Présent contenu vrai)
+
+  # CGI, article 955 : l'une des deux qualités est écartée.
+  définition indigence_écartée égal à
+    (appréciation_personne_véritablement_indigente = Présent contenu faux)
+    ou (appréciation_personne_reconnue_hors_d_état_d_acquitter_le_montant = Présent contenu faux)
+
+  # TODO juridique : « à délivrer aux personnes véritablement indigentes » peut porter sur les visas seuls ou sur les trois documents ; la lecture est reçue.
+  # CGI, article 955 : lu comme limité aux visas, le complément ne conditionne ni le passeport ni la carte d'identité.
+  définition condition_limitée_aux_visas égal à
+    non (document_demandé = CGI955VisaDePasseport)
+    et (appréciation_lecture_condition = Présent contenu CGI955ConditionLimitéeAuxVisas)
+
+  # CGI, article 955 : les documents « sont délivrés gratuitement ».
+  définition gratuité_de_la_délivrance sous condition condition_limitée_aux_visas ou indigence_établie
+  conséquence égal à CGI955DélivréGratuitement
+
+  # CGI, article 955 : la condition s'applique au document demandé, et elle est écartée.
+  définition gratuité_de_la_délivrance sous condition
+    indigence_écartée
+    et ((document_demandé = CGI955VisaDePasseport)
+        ou (appréciation_lecture_condition = Présent contenu CGI955ConditionÉtendueÀTousLesDocuments))
+  conséquence égal à CGI955NonDélivréGratuitement
+
+  # CGI, article 955 : la condition est écartée, et aucune lecture n'est choisie pour un passeport ou une carte d'identité.
+  définition gratuité_de_la_délivrance sous condition
+    indigence_écartée
+    et non (document_demandé = CGI955VisaDePasseport)
+    et (appréciation_lecture_condition = Absent)
+  conséquence égal à CGI955GratuitéÀQualifier
+
+  # CGI, article 955 : une qualité n'est pas établie, et la lecture ne permet pas de s'en passer.
+  définition gratuité_de_la_délivrance sous condition
+    (non condition_limitée_aux_visas)
+    et (non indigence_établie)
+    et (non indigence_écartée)
+  conséquence égal à CGI955GratuitéInconnue
+
+#[test]
+déclaration champ d'application Test955_Base:
+  cas champ d'application CGI955GratuiteDocuments
+
+champ d'application Test955_Base:
+  # LEGIARTI000020038806, date de début de la version : le cas s'applique dès le premier jour.
+  définition cas.date_d_application égal à |2008-12-29|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; visa, personne indigente reconnue hors d'état de payer.
+  définition cas.document_demandé égal à CGI955VisaDePasseport
+  définition cas.appréciation_personne_véritablement_indigente égal à Présent contenu vrai
+  définition cas.appréciation_personne_reconnue_hors_d_état_d_acquitter_le_montant égal à Présent contenu vrai
+  définition cas.appréciation_lecture_condition égal à Absent
+  assertion cas.gratuité_de_la_délivrance = CGI955DélivréGratuitement
+
+#[test]
+déclaration champ d'application Test955_VisaNonIndigente:
+  cas champ d'application CGI955GratuiteDocuments
+
+champ d'application Test955_VisaNonIndigente:
+  # LEGIARTI000020038806, date de début de la version : le cas s'applique dès le premier jour.
+  définition cas.date_d_application égal à |2008-12-29|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; visa, personne non indigente.
+  définition cas.document_demandé égal à CGI955VisaDePasseport
+  définition cas.appréciation_personne_véritablement_indigente égal à Présent contenu faux
+  définition cas.appréciation_personne_reconnue_hors_d_état_d_acquitter_le_montant égal à Présent contenu vrai
+  définition cas.appréciation_lecture_condition égal à Absent
+  assertion cas.gratuité_de_la_délivrance = CGI955NonDélivréGratuitement
+
+#[test]
+déclaration champ d'application Test955_VisaNonReconnue:
+  cas champ d'application CGI955GratuiteDocuments
+
+champ d'application Test955_VisaNonReconnue:
+  # LEGIARTI000020038806, date de début de la version : le cas s'applique dès le premier jour.
+  définition cas.date_d_application égal à |2008-12-29|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; visa, personne indigente non reconnue hors d'état de payer.
+  définition cas.document_demandé égal à CGI955VisaDePasseport
+  définition cas.appréciation_personne_véritablement_indigente égal à Présent contenu vrai
+  définition cas.appréciation_personne_reconnue_hors_d_état_d_acquitter_le_montant égal à Présent contenu faux
+  définition cas.appréciation_lecture_condition égal à Absent
+  assertion cas.gratuité_de_la_délivrance = CGI955NonDélivréGratuitement
+
+#[test]
+déclaration champ d'application Test955_VisaLectureVisas:
+  cas champ d'application CGI955GratuiteDocuments
+
+champ d'application Test955_VisaLectureVisas:
+  # LEGIARTI000020038806, date de début de la version : le cas s'applique dès le premier jour.
+  définition cas.date_d_application égal à |2008-12-29|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; visa, personne non indigente : la lecture est sans effet.
+  définition cas.document_demandé égal à CGI955VisaDePasseport
+  définition cas.appréciation_personne_véritablement_indigente égal à Présent contenu faux
+  définition cas.appréciation_personne_reconnue_hors_d_état_d_acquitter_le_montant égal à Présent contenu vrai
+  définition cas.appréciation_lecture_condition égal à Présent contenu CGI955ConditionLimitéeAuxVisas
+  assertion cas.gratuité_de_la_délivrance = CGI955NonDélivréGratuitement
+
+#[test]
+déclaration champ d'application Test955_VisaIndigenceInconnue:
+  cas champ d'application CGI955GratuiteDocuments
+
+champ d'application Test955_VisaIndigenceInconnue:
+  # LEGIARTI000020038806, date de début de la version : le cas s'applique dès le premier jour.
+  définition cas.date_d_application égal à |2008-12-29|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; visa, indigence non établie.
+  définition cas.document_demandé égal à CGI955VisaDePasseport
+  définition cas.appréciation_personne_véritablement_indigente égal à Absent
+  définition cas.appréciation_personne_reconnue_hors_d_état_d_acquitter_le_montant égal à Présent contenu vrai
+  définition cas.appréciation_lecture_condition égal à Absent
+  assertion cas.gratuité_de_la_délivrance = CGI955GratuitéInconnue
+
+#[test]
+déclaration champ d'application Test955_VisaReconnaissanceInconnue:
+  cas champ d'application CGI955GratuiteDocuments
+
+champ d'application Test955_VisaReconnaissanceInconnue:
+  # LEGIARTI000020038806, date de début de la version : le cas s'applique dès le premier jour.
+  définition cas.date_d_application égal à |2008-12-29|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; visa, reconnaissance non établie.
+  définition cas.document_demandé égal à CGI955VisaDePasseport
+  définition cas.appréciation_personne_véritablement_indigente égal à Présent contenu vrai
+  définition cas.appréciation_personne_reconnue_hors_d_état_d_acquitter_le_montant égal à Absent
+  définition cas.appréciation_lecture_condition égal à Absent
+  assertion cas.gratuité_de_la_délivrance = CGI955GratuitéInconnue
+
+#[test]
+déclaration champ d'application Test955_VisaÉcartéeMalgréInconnue:
+  cas champ d'application CGI955GratuiteDocuments
+
+champ d'application Test955_VisaÉcartéeMalgréInconnue:
+  # LEGIARTI000020038806, date de début de la version : le cas s'applique dès le premier jour.
+  définition cas.date_d_application égal à |2008-12-29|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; visa, une qualité écartée, l'autre non établie.
+  définition cas.document_demandé égal à CGI955VisaDePasseport
+  définition cas.appréciation_personne_véritablement_indigente égal à Absent
+  définition cas.appréciation_personne_reconnue_hors_d_état_d_acquitter_le_montant égal à Présent contenu faux
+  définition cas.appréciation_lecture_condition égal à Absent
+  assertion cas.gratuité_de_la_délivrance = CGI955NonDélivréGratuitement
+
+#[test]
+déclaration champ d'application Test955_PasseportIndigente:
+  cas champ d'application CGI955GratuiteDocuments
+
+champ d'application Test955_PasseportIndigente:
+  # LEGIARTI000020038806, date de début de la version : le cas s'applique dès le premier jour.
+  définition cas.date_d_application égal à |2008-12-29|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; passeport, les deux lectures concordent.
+  définition cas.document_demandé égal à CGI955Passeport
+  définition cas.appréciation_personne_véritablement_indigente égal à Présent contenu vrai
+  définition cas.appréciation_personne_reconnue_hors_d_état_d_acquitter_le_montant égal à Présent contenu vrai
+  définition cas.appréciation_lecture_condition égal à Absent
+  assertion cas.gratuité_de_la_délivrance = CGI955DélivréGratuitement
+
+#[test]
+déclaration champ d'application Test955_PasseportLectureVisas:
+  cas champ d'application CGI955GratuiteDocuments
+
+champ d'application Test955_PasseportLectureVisas:
+  # LEGIARTI000020038806, date de début de la version : le cas s'applique dès le premier jour.
+  définition cas.date_d_application égal à |2008-12-29|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; passeport, condition limitée aux visas, personne non indigente.
+  définition cas.document_demandé égal à CGI955Passeport
+  définition cas.appréciation_personne_véritablement_indigente égal à Présent contenu faux
+  définition cas.appréciation_personne_reconnue_hors_d_état_d_acquitter_le_montant égal à Présent contenu vrai
+  définition cas.appréciation_lecture_condition égal à Présent contenu CGI955ConditionLimitéeAuxVisas
+  assertion cas.gratuité_de_la_délivrance = CGI955DélivréGratuitement
+
+#[test]
+déclaration champ d'application Test955_PasseportLectureTous:
+  cas champ d'application CGI955GratuiteDocuments
+
+champ d'application Test955_PasseportLectureTous:
+  # LEGIARTI000020038806, date de début de la version : le cas s'applique dès le premier jour.
+  définition cas.date_d_application égal à |2008-12-29|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; passeport, condition étendue, personne non indigente.
+  définition cas.document_demandé égal à CGI955Passeport
+  définition cas.appréciation_personne_véritablement_indigente égal à Présent contenu faux
+  définition cas.appréciation_personne_reconnue_hors_d_état_d_acquitter_le_montant égal à Présent contenu vrai
+  définition cas.appréciation_lecture_condition égal à Présent contenu CGI955ConditionÉtendueÀTousLesDocuments
+  assertion cas.gratuité_de_la_délivrance = CGI955NonDélivréGratuitement
+
+#[test]
+déclaration champ d'application Test955_PasseportSansLecture:
+  cas champ d'application CGI955GratuiteDocuments
+
+champ d'application Test955_PasseportSansLecture:
+  # LEGIARTI000020038806, date de début de la version : le cas s'applique dès le premier jour.
+  définition cas.date_d_application égal à |2008-12-29|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; passeport, personne non indigente, lecture non choisie.
+  définition cas.document_demandé égal à CGI955Passeport
+  définition cas.appréciation_personne_véritablement_indigente égal à Présent contenu faux
+  définition cas.appréciation_personne_reconnue_hors_d_état_d_acquitter_le_montant égal à Présent contenu vrai
+  définition cas.appréciation_lecture_condition égal à Absent
+  assertion cas.gratuité_de_la_délivrance = CGI955GratuitéÀQualifier
+
+#[test]
+déclaration champ d'application Test955_PasseportInconnueSansLecture:
+  cas champ d'application CGI955GratuiteDocuments
+
+champ d'application Test955_PasseportInconnueSansLecture:
+  # LEGIARTI000020038806, date de début de la version : le cas s'applique dès le premier jour.
+  définition cas.date_d_application égal à |2008-12-29|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; passeport, indigence non établie, lecture non choisie.
+  définition cas.document_demandé égal à CGI955Passeport
+  définition cas.appréciation_personne_véritablement_indigente égal à Absent
+  définition cas.appréciation_personne_reconnue_hors_d_état_d_acquitter_le_montant égal à Présent contenu vrai
+  définition cas.appréciation_lecture_condition égal à Absent
+  assertion cas.gratuité_de_la_délivrance = CGI955GratuitéInconnue
+
+#[test]
+déclaration champ d'application Test955_CarteSansLecture:
+  cas champ d'application CGI955GratuiteDocuments
+
+champ d'application Test955_CarteSansLecture:
+  # LEGIARTI000020038806, date de début de la version : le cas s'applique dès le premier jour.
+  définition cas.date_d_application égal à |2008-12-29|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; carte d'identité, personne non reconnue hors d'état de payer, lecture non choisie.
+  définition cas.document_demandé égal à CGI955CarteNationaleIdentité
+  définition cas.appréciation_personne_véritablement_indigente égal à Présent contenu vrai
+  définition cas.appréciation_personne_reconnue_hors_d_état_d_acquitter_le_montant égal à Présent contenu faux
+  définition cas.appréciation_lecture_condition égal à Absent
+  assertion cas.gratuité_de_la_délivrance = CGI955GratuitéÀQualifier
+
+#[test]
+déclaration champ d'application Test955_CarteLectureVisasInconnue:
+  cas champ d'application CGI955GratuiteDocuments
+
+champ d'application Test955_CarteLectureVisasInconnue:
+  # LEGIARTI000020038806, date de début de la version : le cas s'applique dès le premier jour.
+  définition cas.date_d_application égal à |2008-12-29|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; carte d'identité, condition limitée aux visas : l'indigence inconnue ne change rien.
+  définition cas.document_demandé égal à CGI955CarteNationaleIdentité
+  définition cas.appréciation_personne_véritablement_indigente égal à Absent
+  définition cas.appréciation_personne_reconnue_hors_d_état_d_acquitter_le_montant égal à Présent contenu vrai
+  définition cas.appréciation_lecture_condition égal à Présent contenu CGI955ConditionLimitéeAuxVisas
+  assertion cas.gratuité_de_la_délivrance = CGI955DélivréGratuitement
+
+#[test]
+déclaration champ d'application Test955_CarteLectureTousInconnue:
+  cas champ d'application CGI955GratuiteDocuments
+
+champ d'application Test955_CarteLectureTousInconnue:
+  # LEGIARTI000020038806, date de début de la version : le cas s'applique dès le premier jour.
+  définition cas.date_d_application égal à |2008-12-29|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; carte d'identité, condition étendue, indigence non établie.
+  définition cas.document_demandé égal à CGI955CarteNationaleIdentité
+  définition cas.appréciation_personne_véritablement_indigente égal à Absent
+  définition cas.appréciation_personne_reconnue_hors_d_état_d_acquitter_le_montant égal à Présent contenu vrai
+  définition cas.appréciation_lecture_condition égal à Présent contenu CGI955ConditionÉtendueÀTousLesDocuments
+  assertion cas.gratuité_de_la_délivrance = CGI955GratuitéInconnue
+```

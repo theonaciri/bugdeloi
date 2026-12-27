@@ -1,0 +1,143 @@
+#### Article L211-21|LEGIARTI000020096212
+
+Les adjudications publiques volontaires ou forcées de titres financiers sont faites, si ces titres sont admis aux négociations sur un marché réglementé, par les prestataires de services d'investissement membres du marché réglementé où ces titres sont négociés et, dans le cas contraire, par un prestataire de services d'investissement ou par un notaire. Même en cas de dispositions statutaires contraires, les dispositions du présent article s'appliquent aux adjudications pour défaut de libération d'actions. Les dispositions du présent article ne sont pas applicables aux adjudications de titres de la dette publique effectuées pour le compte de l'Etat.
+
+Interface `AutoritéAdjudicationTitresFinanciersL211_21@v1`. Version applicable à compter du 2009-01-10, sans date de fin connue.
+
+L'appelant décrit une adjudication publique, volontaire ou forcée, de titres financiers : titres de la dette publique adjugés pour le compte de l'Etat ou autres titres, admission aux négociations sur un marché réglementé. La sortie dit qui fait l'adjudication selon cet article. Des statuts contraires ne changent rien pour une adjudication pour défaut de libération d'actions ; l'article ne dit pas ce qu'il en est pour les autres.
+
+```catala
+déclaration énumération StatutTitresMarchéRéglementéL211_21:
+  -- TitresAdmisSurMarchéRéglementé
+  -- TitresNonAdmisSurMarchéRéglementé
+  -- StatutDesTitresInconnu
+
+déclaration énumération OrigineTitresAdjudiquésL211_21:
+  -- TitresDettePubliquePourLEtat
+  -- AutresTitresFinanciers
+  -- OrigineDesTitresInconnue
+
+déclaration énumération AutoritéAdjudicationL211_21:
+  -- PrestataireMembreDuMarchéRéglementé
+  -- PrestataireDeServicesDInvestissementOuNotaire
+  -- AdjudicationExclueDettePubliqueDeLÉtat
+  -- OrigineDesTitresÀDéterminer
+  -- StatutDesTitresÀDéterminer
+
+déclaration champ d'application AutoritéAdjudicationTitresFinanciersL211_21:
+  entrée date_d_application contenu date
+  entrée statut_des_titres contenu StatutTitresMarchéRéglementéL211_21
+  entrée origine_des_titres contenu OrigineTitresAdjudiquésL211_21
+  résultat autorité_compétente contenu AutoritéAdjudicationL211_21
+
+champ d'application AutoritéAdjudicationTitresFinanciersL211_21:
+  # LEGIARTI000020096212, version applicable du 2009-01-10 : la version ne vaut qu'à compter de cette date.
+  assertion date_d_application >= |2009-01-10|
+
+  # Article L. 211-21, troisième phrase : l'article n'est pas applicable « aux adjudications de titres de la dette publique effectuées pour le compte de l'Etat ».
+  définition autorité_compétente sous condition origine_des_titres = TitresDettePubliquePourLEtat
+  conséquence égal à AdjudicationExclueDettePubliqueDeLÉtat
+
+  # Article L. 211-21, troisième phrase : tant que l'origine est inconnue, on ne sait pas si l'article s'applique.
+  définition autorité_compétente sous condition origine_des_titres = OrigineDesTitresInconnue
+  conséquence égal à OrigineDesTitresÀDéterminer
+
+  # Article L. 211-21, première phrase : titres admis, « par les prestataires de services d'investissement membres du marché réglementé où ces titres sont négociés ».
+  définition autorité_compétente sous condition
+    (origine_des_titres = AutresTitresFinanciers) et (statut_des_titres = TitresAdmisSurMarchéRéglementé)
+  conséquence égal à PrestataireMembreDuMarchéRéglementé
+
+  # Article L. 211-21, première phrase : « dans le cas contraire, par un prestataire de services d'investissement ou par un notaire ».
+  définition autorité_compétente sous condition
+    (origine_des_titres = AutresTitresFinanciers) et (statut_des_titres = TitresNonAdmisSurMarchéRéglementé)
+  conséquence égal à PrestataireDeServicesDInvestissementOuNotaire
+
+  # Article L. 211-21, première phrase : l'admission des titres est inconnue.
+  définition autorité_compétente sous condition
+    (origine_des_titres = AutresTitresFinanciers) et (statut_des_titres = StatutDesTitresInconnu)
+  conséquence égal à StatutDesTitresÀDéterminer
+
+#[test]
+déclaration champ d'application TestL211_21_Base:
+  cas champ d'application AutoritéAdjudicationTitresFinanciersL211_21
+
+champ d'application TestL211_21_Base:
+  # LEGIARTI000020096212, date de début de la version : le cas s'applique dès le premier jour.
+  définition cas.date_d_application égal à |2009-01-10|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; titres admis sur un marché réglementé.
+  définition cas.statut_des_titres égal à TitresAdmisSurMarchéRéglementé
+  définition cas.origine_des_titres égal à AutresTitresFinanciers
+  assertion cas.autorité_compétente = PrestataireMembreDuMarchéRéglementé
+
+#[test]
+déclaration champ d'application TestL211_21_NonAdmis:
+  cas champ d'application AutoritéAdjudicationTitresFinanciersL211_21
+
+champ d'application TestL211_21_NonAdmis:
+  # LEGIARTI000020096212, date de début de la version : le cas s'applique dès le premier jour.
+  définition cas.date_d_application égal à |2009-01-10|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; titres non admis.
+  définition cas.statut_des_titres égal à TitresNonAdmisSurMarchéRéglementé
+  définition cas.origine_des_titres égal à AutresTitresFinanciers
+  assertion cas.autorité_compétente = PrestataireDeServicesDInvestissementOuNotaire
+
+#[test]
+déclaration champ d'application TestL211_21_AdmissionInconnue:
+  cas champ d'application AutoritéAdjudicationTitresFinanciersL211_21
+
+champ d'application TestL211_21_AdmissionInconnue:
+  # LEGIARTI000020096212, date de début de la version : le cas s'applique dès le premier jour.
+  définition cas.date_d_application égal à |2009-01-10|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; admission inconnue.
+  définition cas.statut_des_titres égal à StatutDesTitresInconnu
+  définition cas.origine_des_titres égal à AutresTitresFinanciers
+  assertion cas.autorité_compétente = StatutDesTitresÀDéterminer
+
+#[test]
+déclaration champ d'application TestL211_21_DettePublique:
+  cas champ d'application AutoritéAdjudicationTitresFinanciersL211_21
+
+champ d'application TestL211_21_DettePublique:
+  # LEGIARTI000020096212, date de début de la version : le cas s'applique dès le premier jour.
+  définition cas.date_d_application égal à |2009-01-10|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; dette publique pour le compte de l'Etat, titres admis.
+  définition cas.statut_des_titres égal à TitresAdmisSurMarchéRéglementé
+  définition cas.origine_des_titres égal à TitresDettePubliquePourLEtat
+  assertion cas.autorité_compétente = AdjudicationExclueDettePubliqueDeLÉtat
+
+#[test]
+déclaration champ d'application TestL211_21_DettePubliqueStatutInconnu:
+  cas champ d'application AutoritéAdjudicationTitresFinanciersL211_21
+
+champ d'application TestL211_21_DettePubliqueStatutInconnu:
+  # LEGIARTI000020096212, date de début de la version : le cas s'applique dès le premier jour.
+  définition cas.date_d_application égal à |2009-01-10|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; dette publique pour le compte de l'Etat : l'admission inconnue ne change rien.
+  définition cas.statut_des_titres égal à StatutDesTitresInconnu
+  définition cas.origine_des_titres égal à TitresDettePubliquePourLEtat
+  assertion cas.autorité_compétente = AdjudicationExclueDettePubliqueDeLÉtat
+
+#[test]
+déclaration champ d'application TestL211_21_OrigineInconnue:
+  cas champ d'application AutoritéAdjudicationTitresFinanciersL211_21
+
+champ d'application TestL211_21_OrigineInconnue:
+  # LEGIARTI000020096212, date de début de la version : le cas s'applique dès le premier jour.
+  définition cas.date_d_application égal à |2009-01-10|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; origine inconnue, titres admis.
+  définition cas.statut_des_titres égal à TitresAdmisSurMarchéRéglementé
+  définition cas.origine_des_titres égal à OrigineDesTitresInconnue
+  assertion cas.autorité_compétente = OrigineDesTitresÀDéterminer
+
+#[test]
+déclaration champ d'application TestL211_21_OrigineEtStatutInconnus:
+  cas champ d'application AutoritéAdjudicationTitresFinanciersL211_21
+
+champ d'application TestL211_21_OrigineEtStatutInconnus:
+  # LEGIARTI000020096212, date de début de la version : le cas s'applique dès le premier jour.
+  définition cas.date_d_application égal à |2009-01-10|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; origine et admission inconnues.
+  définition cas.statut_des_titres égal à StatutDesTitresInconnu
+  définition cas.origine_des_titres égal à OrigineDesTitresInconnue
+  assertion cas.autorité_compétente = OrigineDesTitresÀDéterminer
+```
