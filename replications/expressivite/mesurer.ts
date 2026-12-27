@@ -34,6 +34,7 @@ import {
   type Volet,
   valider,
 } from './commun.ts'
+import { defautCapacite, defautExigence, type Encode, type Eprouve } from './demontrer.ts'
 import { defautUnique, distingue, INDETERMINES, pieces, type ReponseUnique, SORTIES } from './eprouver.ts'
 import {
   type Auteur,
@@ -42,6 +43,7 @@ import {
   type Engagements,
   groupe,
   type Manifeste,
+  obligatoires,
   type Politique,
 } from './rapprocher.ts'
 
@@ -130,6 +132,8 @@ export interface Critere {
   total: number
   seuil: number
   atteint: boolean
+  /** Pourquoi le critère manque, quand le compte ne le dit pas. */
+  defauts: string[]
 }
 export interface Rapport {
   version: 1
@@ -138,8 +142,8 @@ export interface Rapport {
   criteres: Critere[]
   comptes: Record<Volet, Record<Statut, number>>
   causes: Record<string, number>
-  structurants: { article: string; complets: number; total: number; decrits: string }[]
-  capacites: { capacite: string; demontree: boolean; effets: string[] }[]
+  structurants: { article: string; complets: number; total: number; decrits: string; defauts: string[] }[]
+  capacites: { capacite: string; demontree: boolean; effets: string[]; defauts: string[] }[]
   encodages: { famille: string; modele: string; cas: number; documents_refuses: string[] }[]
   mesures: Mesure[]
   rejeux: Rejeu[]
@@ -262,6 +266,17 @@ function situee({ question: { droit, disposition } }: Cas, contexte: Contexte): 
   return versions.some((v) => v.date_debut <= droit && (v.date_fin === null || droit < v.date_fin))
 }
 
+/** Mots d'un segment que ces effets ne citent pas. Seule la conjonction qui relie deux actes coordonnés peut manquer. */
+function nonCites(lot: Lot, legiarti: string, segment: string, effets: EffetManifeste[]): string[] {
+  const texte =
+    lot.articles.find((a) => a.legiarti === legiarti)?.segments.find((s) => s.id === segment)?.texte ?? ''
+  const cites = lettres(effets.flatMap((f) => f.citations))
+  return [...texte.matchAll(/[\p{L}\p{N}]+/gu)]
+    .filter((x) => [...x[0]].some((_, i) => !cites.has(`${legiarti}/${segment}/${x.index + i}`)))
+    .map((x) => x[0])
+    .filter((x) => !['et', 'ou', 'ni'].includes(x.toLowerCase()))
+}
+
 export function mesurer(
   encodages: (Encodage | null)[],
   m: Manifeste,
@@ -281,6 +296,8 @@ export function mesurer(
       documents.set(`${e.auteur.famille}/${g}`, ouvrir(e, g, m, lot))
 
   const rejeux: Rejeu[] = []
+  /** Par effet : les cas valides et les encodages lisibles. */
+  const eprouves = new Map<string, Eprouve>()
   const mesures = m.effets.map((f): Mesure => {
     const causes: Cause[] = []
     const dire = (code: Code, famille: string | null, detail: string) =>
@@ -307,6 +324,8 @@ export function mesurer(
       ligne: e.effets.find((x) => x.effet === f.id),
       document: documents.get(`${e.auteur.famille}/${f.groupe}`) as Document | string[],
     }))
+    const encodages: Encode[] = []
+    eprouves.set(f.id, { effet: f.id, cas: bons.map((b) => b.c), encodages })
     for (const { famille, ligne, document } of lignes) {
       if (!ligne) {
         dire('effet_non_traite', famille, 'aucune ligne pour cet effet')
@@ -331,6 +350,7 @@ export function mesurer(
         dire('noeud_absent', famille, 'témoin ou nœud déclaré absent du document')
         continue
       }
+      encodages.push({ famille, document, temoin: temoin.id, noeuds: ligne.noeuds })
       // Les mots de l'effet doivent être cités par ses nœuds, ou par les faits et concepts qu'ils consultent.
       const u = usages(noeuds)
       const cites: Passage[] = [
@@ -418,31 +438,61 @@ export function mesurer(
       total: l.length,
       seuil,
       atteint: l.length > 0 && 100 * complets >= seuil * l.length,
+      defauts: [],
     }
   }
   const [connu, fiscal] = [
     mesures.filter((x) => x.volet === 'connu'),
     mesures.filter((x) => x.volet === 'fiscal'),
   ]
-  const effetsDe = (article: string) => {
+  const eprouve = (f: { id: string }) => eprouves.get(f.id) ?? { effet: f.id, cas: [], encodages: [] }
+  const structurants = politique.structurants.map(({ article }) => {
     const a = lot.articles.find((x) => `${x.code}-${x.num}` === article)
-    return m.effets.filter((f) => f.legiarti === a?.legiarti)
-  }
-  const structurants = politique.structurants.map(({ article, segments }) => {
-    const l = effetsDe(article)
-    const decrits = l.filter((f) =>
-      f.citations.some((p) => p.legiarti === f.legiarti && segments.includes(p.segment)),
-    )
-    const faits = (x: EffetManifeste[]) => x.filter((f) => complet.has(f.id)).length
-    return { article, complets: faits(l), total: l.length, decrits: `${faits(decrits)}/${decrits.length}` }
+    const l = m.effets.filter((f) => f.legiarti === a?.legiarti)
+    const faits = l.filter((f) => complet.has(f.id))
+    const defauts = a ? [] : ['article absent du lot']
+    const sur = (f: EffetManifeste, id: string) =>
+      f.citations.some((p) => p.legiarti === f.legiarti && p.segment === id)
+    const segments = a ? obligatoires(politique, a) : []
+    for (const { id, exige } of segments) {
+      if (m.sans_norme.some((x) => x.legiarti === a?.legiarti && x.segment === id))
+        defauts.push(`${id} : dit sans norme`)
+      const muets = nonCites(lot, a?.legiarti ?? '', id, faits)
+      if (muets.length) defauts.push(`${id} : aucun effet complet ne cite « ${muets.join(' ')} »`)
+      const touches = faits.filter((f) => sur(f, id)).map(eprouve)
+      const d = defautExigence(exige, touches, a?.legiarti ?? '', id, contexte)
+      if (d) defauts.push(`${id} : ${d}`)
+    }
+    const decrits = l.filter((f) => segments.some(({ id }) => sur(f, id)))
+    return {
+      article,
+      complets: faits.length,
+      total: l.length,
+      decrits: `${decrits.filter((f) => complet.has(f.id)).length}/${decrits.length}`,
+      defauts,
+    }
   })
-  // Une capacité ne se démontre que par une valeur calculée, attendue par chaque famille et trouvée par les deux encodages.
+  // Une capacité ne se démontre que par une valeur calculée, attendue par chaque famille, et par l'opération que les cas font jouer dans les deux encodages.
   const capacites = politique.capacites.map((capacite) => {
-    const effets = m.effets
-      .filter((f) => f.volet === 'fiscal' && f.capacites.includes(capacite) && complet.has(f.id))
-      .filter((f) => presents.every((e) => e.cas.some((c) => c.effet === f.id && c.attendu.valeur !== null)))
-      .map((f) => f.id)
-    return { capacite, demontree: effets.length > 0, effets }
+    const effets: string[] = []
+    const defauts: string[] = []
+    for (const f of m.effets) {
+      if (f.volet !== 'fiscal' || !f.capacites.includes(capacite) || !complet.has(f.id)) continue
+      const { cas, encodages: l } = eprouve(f)
+      const refus = [
+        ...presents
+          .filter((e) => !e.cas.some((c) => c.effet === f.id && c.attendu.valeur !== null))
+          .map((e) => `${f.id} (${e.auteur.famille}) : aucune valeur attendue`),
+        ...l.flatMap((x) => {
+          const d = defautCapacite(capacite, x, cas, contexte)
+          return d ? [`${f.id} (${x.famille}) : ${d}`] : []
+        }),
+      ]
+      if (refus.length || l.length < 2) defauts.push(...refus)
+      else effets.push(f.id)
+    }
+    if (!effets.length && !defauts.length) defauts.push('aucun effet complet ne la porte')
+    return { capacite, demontree: effets.length > 0, effets, defauts: effets.length ? [] : defauts }
   })
   const criteres = [
     critere('ensemble', connu, politique.seuils.ensemble),
@@ -455,7 +505,8 @@ export function mesurer(
       complets: s.complets,
       total: s.total,
       seuil: 100,
-      atteint: s.total > 0 && s.complets === s.total,
+      atteint: s.total > 0 && s.complets === s.total && !s.defauts.length,
+      defauts: s.defauts,
     })),
     critere('volet fiscal', fiscal, politique.seuils.fiscal),
     ...capacites.map((c) => ({
@@ -464,6 +515,7 @@ export function mesurer(
       total: 1,
       seuil: 100,
       atteint: c.demontree,
+      defauts: c.defauts,
     })),
   ]
   const manques = criteres.filter((c) => !c.atteint)
@@ -485,7 +537,9 @@ export function mesurer(
     motifs:
       presents.length < 2
         ? ['un encodage manque ou n’est pas valide']
-        : manques.map((c) => `${c.nom} : ${c.complets}/${c.total}, seuil ${c.seuil} %`),
+        : manques.map((c) =>
+            [`${c.nom} : ${c.complets}/${c.total}, seuil ${c.seuil} %`, ...c.defauts].join(' ; '),
+          ),
     criteres,
     comptes,
     causes: Object.fromEntries(Object.entries(causes).sort(([a], [b]) => comparer(a, b))),
@@ -502,6 +556,47 @@ export function mesurer(
     mesures,
     rejeux,
   }
+}
+
+/** Ce qu'un encodage ne démontre pas avec ses propres cas, avant le scellé. L'encodage de l'autre famille n'y est pas. */
+export function demonstrations(
+  e: Encodage,
+  m: Manifeste,
+  lot: Lot,
+  politique: Politique,
+  contexte: Contexte,
+): string[] {
+  const eprouver = (f: EffetManifeste): Eprouve => {
+    const ligne = e.effets.find((x) => x.effet === f.id && x.statut === 'exprime')
+    const document = ouvrir(e, f.groupe, m, lot)
+    const lisible = ligne?.temoin && !Array.isArray(document)
+    return {
+      effet: f.id,
+      cas: e.cas.filter((c) => c.effet === f.id && !defautCas(c, f, m, lot, contexte)),
+      encodages: lisible
+        ? [{ famille: e.auteur.famille, document, temoin: ligne.temoin ?? '', noeuds: ligne.noeuds }]
+        : [],
+    }
+  }
+  const capacites = politique.capacites.flatMap((k) => {
+    const refus = m.effets
+      .filter((f) => f.volet === 'fiscal' && f.capacites.includes(k))
+      .map((f) => {
+        const { cas, encodages } = eprouver(f)
+        const x = encodages[0]
+        const d = x ? defautCapacite(k, x, cas, contexte) : 'non exprimé'
+        return d && `capacité ${k}, ${f.id} : ${d}`
+      })
+    return refus.includes(null) ? [] : refus.length ? refus : [`capacité ${k} : aucun effet ne la porte`]
+  })
+  const structurants = lot.articles.flatMap((a) =>
+    obligatoires(politique, a).flatMap(({ id, exige }) => {
+      const l = m.effets.filter((f) => f.legiarti === a.legiarti).map(eprouver)
+      const d = defautExigence(exige, l, a.legiarti, id, contexte)
+      return d ? [`${a.code}-${a.num} ${id} : ${d}`] : []
+    }),
+  )
+  return [...capacites, ...structurants].filter((d) => d !== null)
 }
 
 /** Refuse toute pièce qui n'est plus celle qu'on a figée. */
@@ -578,11 +673,17 @@ export function rediger(r: Rapport): string {
     ...tableau(['Cause', 'Effets'], Object.entries(r.causes)),
     '## Cas structurants',
     '',
-    'Le critère porte sur tous les effets de l’article. La dernière colonne ne compte que le cas décrit par ARCHITECTURE-IR et ne décide de rien.',
+    'Le critère porte sur tous les effets de l’article, et demande que le cas décrit par ARCHITECTURE-IR soit cité en entier et montré par des cas.',
     '',
     ...tableau(
-      ['Article', 'Complets', 'Total', 'Cas décrit'],
-      r.structurants.map((s) => [s.article, s.complets, s.total, s.decrits]),
+      ['Article', 'Complets', 'Total', 'Cas décrit', 'Ce qui manque'],
+      r.structurants.map((s) => [s.article, s.complets, s.total, s.decrits, s.defauts.join(' ; ')]),
+    ),
+    '## Capacités de calcul',
+    '',
+    ...tableau(
+      ['Capacité', 'Démontrée par', 'Ce qui manque'],
+      r.capacites.map((c) => [c.capacite, c.effets.join(', '), c.defauts.join(' ; ')]),
     ),
     '## Effets non complets',
     '',
@@ -613,6 +714,7 @@ if (import.meta.main) {
     charger('encodage.schema.json'),
     empreinte(ici('manifeste.json')),
   ]
+  const politique = lireJson<Politique>(ici('politique.json'))
   const commande = args[0] === 'controler' || args[0] === 'sceller' ? args.shift() : null
   const fichiers = args.map((f) => ({ f, x: lireJson<Encodage>(f), sha256: empreinte(f) }))
   controlerGel(gel, m, {
@@ -633,11 +735,13 @@ if (import.meta.main) {
       return Array.isArray(d) ? [`${g} : ${d.join(' ; ')}`] : []
     })
     for (const d of refus) console.log('document refusé,', d)
-    const seul = mesurer([e.x], m, lot, lireJson(ici('politique.json')), contexte)
+    const seul = mesurer([e.x], m, lot, politique, contexte)
     for (const r of seul.rejeux)
       if (!r.accord) console.log('cas non tenu,', r.cas, r.erreur ?? JSON.stringify(r.obtenu))
     for (const x of seul.mesures)
       for (const c of x.causes) if (A_CORRIGER.has(c.code)) console.log(`${c.code},`, x.effet, c.detail)
+    // Un seul encodage ne rend aucun effet complet : on lui montre ce que ses propres cas ne démontrent pas.
+    for (const d of demonstrations(e.x, m, lot, politique, contexte)) console.log('non démontré,', d)
     const { famille, modele } = e.x.auteur
     const s = { famille, modele, sha256: e.sha256, octets: statSync(e.f).size, effets: e.x.effets.length }
     if (commande === 'sceller') {
@@ -653,7 +757,7 @@ if (import.meta.main) {
       for (const x of d) console.error(`${e.f} : ${x}`)
       return d.length ? null : e.x
     })
-    const r = mesurer(valides, m, lot, lireJson(ici('politique.json')), contexte)
+    const r = mesurer(valides, m, lot, politique, contexte)
     enregistrer(ici('rapport.json'), r)
     writeFileSync(ici('rapport.md'), rediger(r))
     console.log(TITRES[r.decision])

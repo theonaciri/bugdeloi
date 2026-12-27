@@ -29,6 +29,7 @@ import {
   CONTEXTE,
   controlerEncodage,
   controlerGel,
+  demonstrations,
   type Encodage,
   mesurer,
   type Rapport,
@@ -79,7 +80,7 @@ const LOT: Lot = {
       L2,
       'fiscal',
       '1',
-      "<p>L'impôt est égal à 10 % du revenu.</p><p>Il est arrondi à l'euro le plus proche.</p>",
+      "<p>L'impôt est égal à 10 % de la fraction du revenu qui excède 100 € et à 20 % de celle qui excède 500 €.</p><p>Il est arrondi à l'euro le plus proche.</p>",
     ),
   ],
 }
@@ -88,7 +89,7 @@ const POLITIQUE: Politique = {
   seuils: { ensemble: 80, categorie: 60, fiscal: 80 },
   categories: ['calcul', 'condition_exception', 'temporalite', 'portee_renvoi', 'modalite_acte'],
   capacites: ['bareme', 'arrondi'],
-  structurants: [{ article: 'CSS-R1', segments: ['A1'] }],
+  structurants: [{ article: 'CSS-R1', segments: [{ id: 'A1', exige: 'terme' }] }],
   rapprochement: { paire_forte: 80, paire: 50, contenu: 80, presence: 20 },
 }
 const [SCHEMA, SCHEMA_ENCODAGE] = [charger('inventaire.schema.json'), charger('encodage.schema.json')]
@@ -151,7 +152,7 @@ const inventaire = (famille: string): Inventaire => ({
           id: 'impot',
           categorie: 'calcul',
           capacites: ['bareme'],
-          enonce: 'dix pour cent du revenu',
+          enonce: 'deux taux par tranche du revenu',
           citations: [c(L2, 'A1')],
         },
         {
@@ -299,9 +300,13 @@ const impot = (): Document => {
     ],
     noeuds: [
       valeur('brut', 'A1', {
-        op: 'fois',
-        a: { op: 'quantite', fait: 'revenu' },
-        b: k('0.1', 'taux', 'A1', '10 %'),
+        op: 'bareme',
+        base: { op: 'quantite', fait: 'revenu' },
+        tranches: [
+          { jusqua: k('100', 'euro', 'A1', '100 €'), taux: null },
+          { jusqua: k('500', 'euro', 'A1', '500 €'), taux: k('0.1', 'taux', 'A1', '10 %') },
+          { jusqua: null, taux: k('0.2', 'taux', 'A1', '20 %') },
+        ],
       }),
       valeur('net', 'A2', {
         op: 'arrondi',
@@ -378,10 +383,11 @@ const encodage = (famille: string): Encodage => {
       cas('r2', 'CSS-R1.02', { refus: NON }, { conformite: 'non_pertinent' }),
       cas('c1', 'CSS-R1.03', { caution: survenu('2021-01-10') }, { conformite: 'conforme' }),
       cas('c2', 'CSS-R1.03', { caution: NON }, { conformite: 'non_pertinent' }),
-      cas('i1', 'CGI-1.01', { revenu: { quantite: '1005' } }, { valeur: '100.5' }),
-      cas('i2', 'CGI-1.01', { revenu: { quantite: '20' } }, { valeur: '2' }),
-      cas('a1', 'CGI-1.02', { revenu: { quantite: '1005' } }, { valeur: '101' }),
-      cas('a2', 'CGI-1.02', { revenu: { quantite: '1004' } }, { valeur: '100' }),
+      cas('i1', 'CGI-1.01', { revenu: { quantite: '1005' } }, { valeur: '141' }),
+      cas('i2', 'CGI-1.01', { revenu: { quantite: '300' } }, { valeur: '20' }),
+      cas('i3', 'CGI-1.01', { revenu: { quantite: '50' } }, { valeur: '0' }),
+      cas('a1', 'CGI-1.02', { revenu: { quantite: '205' } }, { valeur: '11' }),
+      cas('a2', 'CGI-1.02', { revenu: { quantite: '204' } }, { valeur: '10' }),
     ],
   }
 }
@@ -415,7 +421,7 @@ test('la politique garde les seuils d’ARCHITECTURE-IR et vise des segments du 
   const lot = extraire()
   for (const s of vraie.structurants) {
     const a = lot.articles.find((x) => `${x.code}-${x.num}` === s.article)
-    for (const g of s.segments) expect(a?.segments.map((x) => x.id)).toContain(g)
+    for (const g of s.segments) expect(a?.segments.map((x) => x.id)).toContain(g.id)
   }
 })
 test('la consigne remise à l’autre famille porte les mêmes règles que le protocole', () => {
@@ -439,8 +445,8 @@ test('un inventaire scellé donne son empreinte, jamais son contenu', () => {
 // ─── Schémas et inventaires ─────────────────────────────────────────────────────────────────────
 
 test('un schéma fermé refuse un champ inconnu, et un mot-clé non contrôlé échoue', () => {
-  expect(controler(inventaire('openai'), LOT, H, SCHEMA)).toEqual([])
-  expect(controler({ ...inventaire('openai'), note: 'x' }, LOT, H, SCHEMA)[0]).toContain(
+  expect(controler(inventaire('openai'), LOT, H, SCHEMA, POLITIQUE)).toEqual([])
+  expect(controler({ ...inventaire('openai'), note: 'x' }, LOT, H, SCHEMA, POLITIQUE)[0]).toContain(
     'champ inconnu « note »',
   )
   expect(() => valider(1, { maximum: 3 } as never)).toThrow('non contrôlé')
@@ -465,7 +471,7 @@ test('une citation inexacte, ambiguë ou contredite est refusée', () => {
   const avec = (f: (i: Inventaire) => void) => {
     const i = inventaire('openai')
     f(i)
-    return controler(i, LOT, H, SCHEMA).join('\n')
+    return controler(i, LOT, H, SCHEMA, POLITIQUE).join('\n')
   }
   const effet = (i: Inventaire) =>
     i.articles[0]?.effets[0] as Inventaire['articles'][number]['effets'][number]
@@ -542,7 +548,7 @@ test('tout est complet : chaque document répond aux cas des deux familles', () 
   const r = mesure(encodage('anthropic'))
   expect(r.mesures.flatMap((x) => x.causes)).toEqual([])
   expect(r.decision).toBe('poursuivre')
-  expect(r.rejeux).toHaveLength(44)
+  expect(r.rejeux).toHaveLength(48)
   expect(ecrire(mesurer([encodage('openai'), encodage('anthropic')], reunir(), LOT, POLITIQUE, LEGI))).toBe(
     ecrire(r),
   )
@@ -732,8 +738,8 @@ test('chaque branche, tranche et arrondi d’un calcul doit décider d’un cas'
   // Deux valeurs différentes, mais jamais un demi-euro : l'arrondi pourrait manquer.
   for (const e of [a, b])
     remplacer(e, 'CGI-1.02', [
-      cas('a1', 'CGI-1.02', { revenu: { quantite: '10' } }, { valeur: '1' }),
-      cas('a2', 'CGI-1.02', { revenu: { quantite: '20' } }, { valeur: '2' }),
+      cas('a1', 'CGI-1.02', { revenu: { quantite: '200' } }, { valeur: '10' }),
+      cas('a2', 'CGI-1.02', { revenu: { quantite: '300' } }, { valeur: '20' }),
     ])
   const r = mesure(a, b)
   expect(statut(r, 'CGI-1.02')).toEqual(['non_concluant', 'piece_non_eprouvee'])
@@ -939,6 +945,116 @@ test('l’interprète reçoit de LEGI la date de contrôle et la place des artic
   })
   const r = mesurer([b, d], reunir(), LOT, POLITIQUE, situe)
   expect(statut(r, 'CSS-R1.03')).toEqual(['non_concluant', 'piece_non_eprouvee'])
+})
+
+test('une capacité se démontre par son opération, pas par son étiquette', () => {
+  // Le cas relevé : « bareme » déclaré par les deux inventaires, une simple multiplication dans les deux encodages.
+  const plat = (famille: string) => {
+    const e = encodage(famille)
+    const d = e.documents[1]?.document as Document
+    const n = d.noeuds[0]
+    if (n?.genre !== 'valeur') throw new Error('valeur attendue')
+    const passages = p(c(L2, 'A1', '10 %'))
+    n.expression = {
+      op: 'fois',
+      a: { op: 'quantite', fait: 'revenu' },
+      b: { op: 'constante', valeur: '0.1', unite: 'taux', passages },
+    }
+    remplacer(e, 'CGI-1.01', [
+      cas('i1', 'CGI-1.01', { revenu: { quantite: '1005' } }, { valeur: '100.5' }),
+      cas('i2', 'CGI-1.01', { revenu: { quantite: '20' } }, { valeur: '2' }),
+    ])
+    remplacer(e, 'CGI-1.02', [
+      cas('a1', 'CGI-1.02', { revenu: { quantite: '1005' } }, { valeur: '101' }),
+      cas('a2', 'CGI-1.02', { revenu: { quantite: '1004' } }, { valeur: '100' }),
+    ])
+    return e
+  }
+  const r = mesure(plat('anthropic'), plat('openai'))
+  expect(statut(r, 'CGI-1.01')).toEqual(['complet'])
+  expect(r.capacites.map((x) => [x.capacite, x.demontree])).toEqual([
+    ['bareme', false],
+    ['arrondi', true],
+  ])
+  expect(r.decision).toBe('arreter')
+  expect(r.motifs).toHaveLength(1)
+  expect(r.motifs[0]).toContain('CGI-1.01 (anthropic) : aucun barème')
+  expect(rediger(r)).toContain('CGI-1.01 (openai) : aucun barème')
+  // L'encodeur le voit seul, avant de sceller.
+  const voir = (e: Encodage) => demonstrations(e, reunir(), LOT, POLITIQUE, LEGI)
+  expect(voir(encodage('openai'))).toEqual([])
+  expect(voir(plat('openai')).join()).toContain('capacité bareme, CGI-1.01 : aucun barème')
+})
+test('un cas structurant ne disparaît pas en étant dit sans norme', () => {
+  const taire = (famille: string) => {
+    const i = inventaire(famille)
+    i.articles[0]?.effets.shift()
+    i.articles[0]?.sans_norme.push({ segment: 'A1', motif: 'rien à dire' })
+    return i
+  }
+  expect(rejet(() => reunir(taire('anthropic'), taire('openai')))).toContain('R1/A1 : cas structurant')
+  expect(rejet(() => reunir(undefined, taire('openai')))).toContain('inventaire 2 : R1/A1 : cas structurant')
+  // Même un manifeste fait autrement ne passe pas : les deux effets restants sont complets, le critère non.
+  const m = rapprocher(
+    [
+      { inventaire: taire('anthropic'), sha256: 'a' },
+      { inventaire: taire('openai'), sha256: 'b' },
+    ],
+    LOT,
+    { ...POLITIQUE, structurants: [] },
+    SCHEMA,
+    epingles,
+  )
+  const renommer = (famille: string) => {
+    const e = encodage(famille)
+    e.effets.shift()
+    e.cas = e.cas.filter((x) => x.effet !== RECU)
+    for (const x of [...e.effets, ...e.cas])
+      x.effet = x.effet.replace('CSS-R1.02', 'CSS-R1.01').replace('CSS-R1.03', 'CSS-R1.02')
+    return e
+  }
+  const r = mesure(renommer('anthropic'), renommer('openai'), m)
+  const s = r.structurants[0]
+  expect([s?.complets, s?.total, s?.decrits]).toEqual([2, 2, '0/0'])
+  expect(s?.defauts.map((x) => x.split(' « ')[0])).toEqual([
+    'A1 : dit sans norme',
+    'A1 : aucun effet complet ne cite',
+    expect.stringContaining('aucun effet complet ne montre une obligation à durée'),
+  ])
+  expect(r.decision).toBe('arreter')
+  expect(r.motifs[0]).toContain('structurant CSS-R1 : 2/2')
+})
+test('citer un bout du segment structurant, ou l’étiqueter autrement, ne suffit pas', () => {
+  // Les deux lectures ne citent que l'acte : le délai n'est repris nulle part.
+  const court = (famille: string) => {
+    const i = inventaire(famille)
+    const e = i.articles[0]?.effets[0]
+    if (e)
+      Object.assign(e, {
+        categorie: 'modalite_acte',
+        citations: [c(L1, 'A1', 'Le loueur doit remettre un reçu')],
+      })
+    return i
+  }
+  const sans = (famille: string) => {
+    const e = encodage(famille)
+    const o = obligation(e)
+    o.delai = null
+    o.declencheur = null
+    const d = documentDe(e)
+    d.faits = d.faits.filter((f) => f.id !== 'demande')
+    remplacer(e, RECU, [cas('t1', RECU, { remise: survenu('2021-02-10') }, { conformite: 'conforme' })])
+    Object.assign(e.effets[0] ?? {}, {
+      reponse_unique: { sortie: 'conformite', reponse: 'conforme', motif: 'devoir sans terme' },
+    })
+    return e
+  }
+  const r = mesure(sans('anthropic'), sans('openai'), reunir(court('anthropic'), court('openai')))
+  expect(statut(r, RECU)).toEqual(['complet'])
+  expect(r.structurants[0]).toMatchObject({ complets: 3, total: 3, decrits: '1/1' })
+  expect(r.structurants[0]?.defauts[0]).toContain('dans un délai de trois mois')
+  expect(r.structurants[0]?.defauts[1]).toContain('à durée')
+  expect(r.decision).toBe('arreter')
 })
 
 // ─── Gel ────────────────────────────────────────────────────────────────────────────────────────

@@ -81,6 +81,7 @@ fois pour les quatre articles.
 
 Un segment est cité par un effet ou justifié dans `sans_norme`, jamais les deux. Un titre, un numéro seul ou « (Abrogé) » n'a pas d'effet ; un titre nécessaire pour comprendre un effet se cite avec lui.
 Un segment omis, un identifiant en double ou une citation introuvable font refuser l'inventaire entier.
+De même pour un segment nommé par un cas structurant de `politique.json` et dit sans norme : l'épreuve porte sur la norme qu'il pose.
 
 ## Rapprocher
 
@@ -108,7 +109,7 @@ de ce vocabulaire fait refuser le document. Pour chaque effet, l'encodeur donne 
 - `reponse_unique`, si le texte n'admet qu'une réponse déterminée : laquelle, sur quelle sortie, et pourquoi. `null` sinon ;
 - au moins un cas, et des cas aux réponses différentes si le texte en permet. Un cas donne les faits, la réponse que **le texte** impose et ses sources. Il renseigne aussi les faits `proches`.
 
-`mesurer.ts controler` montre à l'encodeur, avant le scellé, les cas non tenus et les pièces que ses propres cas n'éprouvent pas.
+`mesurer.ts controler` montre à l'encodeur, avant le scellé, les cas non tenus, les pièces que ses propres cas n'éprouvent pas, et les capacités et cas structurants qu'ils ne démontrent pas.
 
 ## Mesurer
 
@@ -139,30 +140,59 @@ Des cas qui concordent ne prouvent rien s'ils ne regardent pas ce que l'effet an
 Une réponse unique est une dérogation au premier contrôle. Elle tient si les deux familles déclarent la même, si chacune a un cas qui l'attend, si aucun cas n'en attend une autre, et si aucun des deux
 nœuds témoins ne peut répondre autrement.
 
+### Ce qu'une capacité doit démontrer
+
+Une étiquette et une valeur ne suffisent pas. L'effet est complet, les deux inventaires lui reconnaissent la capacité, chaque famille attend une valeur, et dans **chacun** des deux encodages
+l'opération figure dans un nœud déclaré pour l'effet, dont le témoin dépend. Les cas la font jouer (`demontrer.ts`).
+
+| Capacité       | Opération cherchée                                                                 | Ce que les cas montrent                                                      |
+| -------------- | ---------------------------------------------------------------------------------- | ---------------------------------------------------------------------------- |
+| `bareme`       | `bareme`, deux tranches et deux taux au moins                                      | des bases dans deux tranches ; aucun taux unique ne donne les mêmes réponses |
+| `arrondi`      | `arrondi`                                                                          | une valeur arrondie vers le haut, une vers le bas, une au milieu exact       |
+| `plafonnement` | `min` avec un montant du texte, ou `max` avec une valeur moins un montant du texte | des cas des deux côtés du plafond. Un plancher à zéro n'est pas un plafond   |
+| `decote`       | montant du texte moins une fraction de l'impôt                                     | une décote partielle, une limitée au montant de l'impôt, une éteinte         |
+| `parts`        | nœud en parts calculé avec des constantes, ou division par un nombre de parts      | aucun nombre de parts fixe ne donne les mêmes réponses                       |
+
+Une écriture équivalente mais différente, comme un barème fait de minimums, n'est pas reconnue : la capacité est dite non démontrée, avec cette raison.
+
+### Ce qu'un cas structurant doit démontrer
+
+En plus de tous ses effets complets, chaque segment nommé dans `politique.json` est cité en entier par des effets complets (seuls « et », « ou », « ni » peuvent manquer), n'est dit sans norme par
+aucune lecture, et porte ce qu'ARCHITECTURE-IR en dit, dans les deux encodages.
+
+| Segment                 | `exige`           | Ce que les cas montrent                                                                              |
+| ----------------------- | ----------------- | ---------------------------------------------------------------------------------------------------- |
+| R131-44 A1              | `ordre`           | un préalable respecté, puis violé, selon les seules dates                                            |
+| R131-44 A2, D634-2-4 A1 | `terme`           | une obligation à durée respectée, puis violée, selon les seules dates                                |
+| R246-1 A2               | `champ`           | une assimilation applicable, puis hors de son champ, selon la seule disposition en jeu               |
+| L512-5 A4.2             | `prealable_seul`  | l'agrément donné sans modification n'est pas un manquement ; la modification sans agrément en est un |
+| R182-2 A2               | `actes_distincts` | deux effets sur deux actes, chacun applicable dans un cas où l'autre ne l'est pas                    |
+
 L'interprète reçoit aussi un extrait de LEGI, `packages/noyau/norme/contexte.json`, épinglé avec les programmes. Il donne le jour du dernier contrôle et la place des articles. Un cas posé après ce jour
 est refusé. Une réponse inconnue parce que l'extrait ne situe pas la disposition en jeu porte sa propre cause, `disposition_non_situee` : elle ne dit rien du format.
 
 ### Seuils
 
-| Critère             | Seuil                                                                              |
-| ------------------- | ---------------------------------------------------------------------------------- |
-| Articles connus     | 80 % des effets complets                                                           |
-| Chaque catégorie    | 60 % dans chacune des catégories présentes                                         |
-| Cas structurants    | 100 % des effets de R131-44, D634-2-4, R246-1, L512-5 et R182-2                    |
-| Volet fiscal        | 80 % des effets complets, compté à part                                            |
-| Capacités de calcul | chacune des cinq, par un effet complet dont les deux familles attendent une valeur |
+| Critère             | Seuil                                                                                  |
+| ------------------- | -------------------------------------------------------------------------------------- |
+| Articles connus     | 80 % des effets complets                                                               |
+| Chaque catégorie    | 60 % dans chacune des catégories présentes                                             |
+| Cas structurants    | 100 % des effets de R131-44, D634-2-4, R246-1, L512-5 et R182-2, cas décrits démontrés |
+| Volet fiscal        | 80 % des effets complets, compté à part                                                |
+| Capacités de calcul | chacune des cinq, démontrée par un effet complet au moins                              |
 
 Un seul critère manqué arrête. Aucun volet n'en compense un autre. Une famille absente donne « non concluant ».
 
 ## Choix faits ici, à contester avant le gel du manifeste
 
-- **Cas structurants.** Le critère porte sur tous les effets des cinq articles, lecture la plus stricte. ARCHITECTURE-IR peut aussi se lire comme visant les seuls cas qu'elle décrit. Le rapport publie
-  les deux ; seule la première décide.
+- **Cas structurants.** Le critère porte sur tous les effets des cinq articles, lecture la plus stricte. ARCHITECTURE-IR peut aussi se lire comme visant les seuls cas qu'elle décrit. Les deux
+  lectures décident : tous les effets complets, et les cas décrits démontrés.
 - **Catégories doubles** et **découpage** : deux désaccords de forme que la politique résout au prix d'un critère plus dur. Les autres désaccords restent non complets, même si le format n'y est pour
   rien. Le rapport sépare les causes : un échec dû aux inventaires ne dit rien du format.
 - **Vocabulaire commun** : il vient des inventaires. S'il manque un fait, l'effet n'est pas complet, et la cause le montre.
 
 - **Pièces éprouvées** : plus strict que « un cas discriminant ». Un effet peut échouer faute de cas, et la cause le dit. Les seuils ne changent pas.
+- **Démonstrations** : `demontrer.ts` écrit ce qu'est un barème, une décote ou un terme montré. ARCHITECTURE-IR demande de « démontrer » sans dire comment ; cette précision est la nôtre.
 
 ## Limites
 

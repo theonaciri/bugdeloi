@@ -38,8 +38,8 @@ const EXIGENCES: Record<
 const differents = (l: Attendu[], k: Sortie, sauf?: string) =>
   new Set(l.flatMap((a) => determinee(k, a[k]) ?? []).filter((v) => v !== sauf)).size > 1
 
-/** La question du cas, où les dates, ou les quantités, sont effacées. */
-function sans(c: Cas, quoi: 'date' | 'quantite'): string {
+/** La question du cas, où les dates, les quantités ou la disposition en jeu sont effacées. */
+export function sans(c: Cas, quoi: 'date' | 'quantite' | 'disposition'): string {
   const { droit, au, disposition, faits } = c.question
   const l = Object.entries(faits).map(([k, v]) => {
     const o = v && typeof v === 'object' ? { ...(v as Record<string, unknown>) } : v
@@ -49,7 +49,7 @@ function sans(c: Cas, quoi: 'date' | 'quantite'): string {
   })
   return JSON.stringify([
     ...(quoi === 'date' ? [] : [droit, au]),
-    disposition,
+    quoi === 'disposition' ? '*' : disposition,
     l.sort(([a], [b]) => (String(a) < String(b) ? -1 : 1)),
   ])
 }
@@ -123,25 +123,36 @@ export function defautUnique(
 
 // ─── Pièces ─────────────────────────────────────────────────────────────────────────────────────
 
-type Chemin = (string | number)[]
+export type Chemin = (string | number)[]
+/** Met `y` à cette place du nœud. */
+export function poser(m: Noeud, chemin: Chemin, y: unknown): void {
+  const cle = chemin.at(-1) as string
+  const parent = chemin.slice(0, -1).reduce<unknown>((z, k) => (z as Record<string, unknown>)[k], m)
+  ;(parent as Record<string, unknown>)[cle] = structuredClone(y)
+}
 /** Une pièce, et les documents où elle est neutralisée : un cas au moins doit échouer sur l'un d'eux. */
 export interface Piece {
   quoi: string
   neutralises: Document[]
 }
-const HORS_ECHELLE = ['1000000000000', '-1000000000000']
+export const HORS_ECHELLE = ['1000000000000', '-1000000000000']
 
-/** Pièces des nœuds de l'effet dont dépend le témoin. Un nœud d'un autre effet se contrôle avec lui. */
-export function pieces(d: Document, temoin: string, declares: string[]): Piece[] {
-  const atteints = new Set<string>()
+/** Nœuds dont dépend le témoin, lui compris. */
+export function atteints(d: Document, temoin: string): Set<string> {
+  const vus = new Set<string>()
   const suivre = (id: string) => {
     const n = d.noeuds.find((x) => x.id === id)
-    if (!n || atteints.has(id)) return
-    atteints.add(id)
+    if (!n || vus.has(id)) return
+    vus.add(id)
     for (const x of usages(n).noeuds) suivre(x)
   }
   suivre(temoin)
-  return d.noeuds.filter((n) => atteints.has(n.id) && declares.includes(n.id)).flatMap((n) => piecesDe(n, d))
+  return vus
+}
+/** Pièces des nœuds de l'effet dont dépend le témoin. Un nœud d'un autre effet se contrôle avec lui. */
+export function pieces(d: Document, temoin: string, declares: string[]): Piece[] {
+  const vus = atteints(d, temoin)
+  return d.noeuds.filter((n) => vus.has(n.id) && declares.includes(n.id)).flatMap((n) => piecesDe(n, d))
 }
 function piecesDe(n: Noeud, d: Document): Piece[] {
   const out: Piece[] = []
@@ -191,18 +202,13 @@ function piecesDe(n: Noeud, d: Document): Piece[] {
   }
   const operateur = (o: { op: string }, chemin: Chemin) => {
     const ou = `${chemin.join('.')}, ${o.op}`
-    const poser = (suite: Chemin, y: unknown) => (m: Noeud) => {
-      const complet = [...chemin, ...suite]
-      const cle = complet.pop() as string
-      const parent = complet.reduce<unknown>((z, k) => (z as Record<string, unknown>)[k], m)
-      ;(parent as Record<string, unknown>)[cle] = structuredClone(y)
-    }
+    const mettre = (suite: Chemin, y: unknown) => (m: Noeud) => poser(m, [...chemin, ...suite], y)
     if (o.op === 'et' || o.op === 'ou') {
       const { liste } = o as { liste: unknown[] } & typeof o
       liste.forEach((_, i) => {
         piece(
           `${ou}, élément ${i + 1}`,
-          poser(
+          mettre(
             ['liste'],
             liste.filter((_, k) => k !== i),
           ),
@@ -211,12 +217,12 @@ function piecesDe(n: Noeud, d: Document): Piece[] {
     }
     const e = o as Expression
     if (e.op === 'min' || e.op === 'max') {
-      piece(`${ou}, premier terme`, poser([], e.b))
-      piece(`${ou}, second terme`, poser([], e.a))
+      piece(`${ou}, premier terme`, mettre([], e.b))
+      piece(`${ou}, second terme`, mettre([], e.a))
     }
-    if (e.op === 'arrondi') piece(ou, poser([], e.de))
+    if (e.op === 'arrondi') piece(ou, mettre([], e.de))
     const loin = (suite: Chemin) =>
-      HORS_ECHELLE.map((valeur) => poser(suite, { op: 'constante', valeur, unite: 'nombre', passages: [] }))
+      HORS_ECHELLE.map((valeur) => mettre(suite, { op: 'constante', valeur, unite: 'nombre', passages: [] }))
     if (e.op === 'bareme')
       e.tranches.forEach((_, i) => {
         piece(`${ou}, tranche ${i + 1}`, ...loin(['tranches', i, 'taux']))

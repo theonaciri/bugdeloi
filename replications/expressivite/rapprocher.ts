@@ -34,12 +34,14 @@ import {
 
 export type Categorie = 'calcul' | 'condition_exception' | 'temporalite' | 'portee_renvoi' | 'modalite_acte'
 export type Capacite = 'parts' | 'bareme' | 'decote' | 'plafonnement' | 'arrondi'
+/** Ce que les cas d'un segment structurant doivent montrer : ARCHITECTURE-IR, §2. Contrôlé par `demontrer.ts`. */
+export type Exigence = 'ordre' | 'terme' | 'champ' | 'prealable_seul' | 'actes_distincts'
 export interface Politique {
   version: 1
   seuils: { ensemble: number; categorie: number; fiscal: number }
   categories: Categorie[]
   capacites: Capacite[]
-  structurants: { article: string; segments: string[] }[]
+  structurants: { article: string; segments: { id: string; exige: Exigence }[] }[]
   rapprochement: { paire_forte: number; paire: number; contenu: number; presence: number }
 }
 export interface Auteur {
@@ -137,8 +139,18 @@ export interface Engagements {
 export const groupe = (a: { volet: Volet; legiarti: string }) =>
   a.volet === 'fiscal' ? 'fiscal' : a.legiarti
 
+/** Segments d'un cas structurant : l'épreuve porte sur la norme qu'ils posent. */
+export const obligatoires = (politique: Pick<Politique, 'structurants'>, a: { code: string; num: string }) =>
+  politique.structurants.find((s) => s.article === `${a.code}-${a.num}`)?.segments ?? []
+
 /** Défauts d'un inventaire. Une liste vide ne dit rien de sa justesse. */
-export function controler(inv: unknown, lot: Lot, lotSha: string, schema: Schema): string[] {
+export function controler(
+  inv: unknown,
+  lot: Lot,
+  lotSha: string,
+  schema: Schema,
+  politique: Pick<Politique, 'structurants'>,
+): string[] {
   const forme = valider(inv, schema)
   if (forme.length) return forme
   const { articles, lot_sha256 } = inv as Inventaire
@@ -182,8 +194,13 @@ export function controler(inv: unknown, lot: Lot, lotSha: string, schema: Schema
     }
     for (const d of doubles(a.sans_norme.map((x) => x.segment)))
       defauts.push(`${s.num}/${d} : justifié deux fois`)
-    for (const { segment } of a.sans_norme)
+    for (const { segment } of a.sans_norme) {
       if (!s.segments.some((g) => g.id === segment)) defauts.push(`${s.num}/${segment} : segment inconnu`)
+      if (obligatoires(politique, s).some((g) => g.id === segment))
+        defauts.push(
+          `${s.num}/${segment} : cas structurant, il pose une norme et ne peut être dit sans norme`,
+        )
+    }
   }
   for (const d of doubles(parGroupe)) defauts.push(`fait « ${d} » : identifiant en double`)
   // Chaque segment du lot est cité par un effet ou justifié, jamais les deux.
@@ -302,7 +319,7 @@ export function rapprocher(
   epingles: { lot: string; outillage: Record<string, string> },
 ): Manifeste {
   const defauts = lus.flatMap((l, i) =>
-    controler(l.inventaire, lot, epingles.lot, schema).map((d) => `inventaire ${i + 1} : ${d}`),
+    controler(l.inventaire, lot, epingles.lot, schema, politique).map((d) => `inventaire ${i + 1} : ${d}`),
   )
   if (lus.length !== 2) defauts.push('deux inventaires attendus')
   rejeterSi(defauts)
@@ -527,7 +544,7 @@ if (import.meta.main) {
   if (args[0] === 'controler' || args[0] === 'sceller') {
     const f = args[1] ?? ''
     const inv = lireJson<Inventaire>(f)
-    rejeterSi(controler(inv, lot, lotSha, schema))
+    rejeterSi(controler(inv, lot, lotSha, schema, lireJson<Politique>(ici('politique.json'))))
     const effets = inv.articles.reduce((n, a) => n + a.effets.length, 0)
     const { famille, modele } = inv.auteur
     const e = { famille, modele, sha256: empreinte(f), octets: statSync(f).size, effets }

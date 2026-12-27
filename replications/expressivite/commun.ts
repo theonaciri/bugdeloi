@@ -73,6 +73,7 @@ export const OUTILLAGE = [
   'replications/expressivite/commun.ts',
   'replications/expressivite/rapprocher.ts',
   'replications/expressivite/eprouver.ts',
+  'replications/expressivite/demontrer.ts',
   'replications/expressivite/mesurer.ts',
   'packages/noyau/norme/contexte.json',
   'packages/noyau/norme/format.ts',

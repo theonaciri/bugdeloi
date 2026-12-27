@@ -114,6 +114,7 @@ fois pour les quatre articles.
 
 Un segment est cité par un effet ou justifié dans `sans_norme`, jamais les deux. Un titre, un numéro seul ou « (Abrogé) » n'a pas d'effet ; un titre nécessaire pour comprendre un effet se cite avec lui.
 Un segment omis, un identifiant en double ou une citation introuvable font refuser l'inventaire entier.
+De même pour un segment nommé par un cas structurant de `politique.json` et dit sans norme : l'épreuve porte sur la norme qu'il pose.
 
 ## Avant de rendre
 
