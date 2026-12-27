@@ -2,6 +2,7 @@
 
 Décision du mainteneur du 26/12/2026. Elle fixe la direction ; les capacités grandissent par étapes. Le prototype reste gelé jusqu'au
 bilan de [l'épreuve](../replications/compilateur-pilote/EPREUVE.md). Rien ici n'active quoi que ce soit en production.
+Le [contrat de l’IR juridique typé](ARCHITECTURE-IR.md) précise cette décision ; en cas d’écart, le présent document prévaut.
 
 ## Principes
 
