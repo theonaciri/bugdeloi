@@ -62,6 +62,7 @@ export const CODES = [
   'EFFET_LARGE',
   'EFFET_INCOMPLET',
   'ACTES_REUNIS',
+  'FORME_DOUTEUSE',
 ] as const
 
 export function controler(p: Proposition, source: Source, segments: Segment[]): Diagnostic[] {

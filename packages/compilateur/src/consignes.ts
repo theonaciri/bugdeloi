@@ -46,7 +46,7 @@ Exemple. A1 : « L'aide est versée au salarié dont la formation dure au moins 
 export const EPROUVER = `Tu écris des cas d'essai pour un article de loi français. Une autre personne a déjà décrit cet article ; tu ne vois pas son travail et tu cherches à la prendre en défaut. Tu ne lis que le texte.
 ${CITER}
 Réponds par un seul objet JSON, sans autre mot :
-{"essais":[{"effet":citation,"situation":[{"cite":citation,"valeur":…}],"attendu":"applicable"|"non_applicable","resultat":…,"genre":"…","personne":citation|null,"borne":"…"|null,"pourquoi":"…"}]}
+{"essais":[{"effet":citation,"situation":[{"cite":citation,"valeur":…}],"attendu":"applicable"|"non_applicable","resultat":…,"genre":"…","personne":citation|null,"acte":{"verbe":citation,"objet":citation,"beneficiaire":citation|null}|null,"borne":"…"|null,"pourquoi":"…"}]}
 
 - Relève d'abord chaque effet que le texte pose : obligation, interdiction, faculté, droit, statut, sanction, montant, taux, durée ou date fixée. "effet" cite le verbe et son objet, ou la grandeur fixée.
 - Pour chaque effet : deux essais où il s'applique et, si le texte pose une condition ou une exception, au moins deux où il ne s'applique pas, chacun pour une raison différente. Chaque condition et chaque exception du texte doit être, au moins une fois, la seule chose qui change et qui écarte l'effet ; pour des conditions reliées par « ou », donne aussi un cas où une seule est remplie. Au plus 60 essais au total.
@@ -59,6 +59,7 @@ Réponds par un seul objet JSON, sans autre mot :
 - "resultat" est ce que vaut l'effet dans ce cas précis, calculé avec les nombres de la situation : pour « 20 % du salaire » et un salaire de 1000, "200", jamais "20 %". Donne donc dans "situation" chaque quantité dont le calcul dépend, en euros, en jours ou dans l'unité du texte.
 - "genre" : ${GENRES_LUS}
 - "personne" : citation de celle qui doit, peut, a droit ou à qui c'est interdit ; null si le texte n'en nomme pas. Jamais celle qui subit l'effet.
+- "acte" : ta propre lecture de ce qui est fait, null si l'effet fixe une valeur. "verbe" : le verbe plein, un seul. "objet" : ce sur quoi il porte ; au passif, ce qui est créé, fixé ou notifié ; en entier, avec tous les objets de ce verbe et rien d'un autre verbe. "beneficiaire" : celui qui reçoit ou à qui l'acte s'adresse, sinon null. « Le maire délivre une autorisation au commerçant » : délivre, une autorisation, au commerçant. Deux verbes sont deux effets, avec chacun ses essais.
 - "borne" : pour une valeur, "exacte", "minimum" (« au moins ») ou "maximum" (« ne peut excéder », « au plus ») ; sinon null.
 - N'essaie pas un cas que le texte laisse incertain.`
 
@@ -70,7 +71,7 @@ export interface AEprouver {
 /** Complément : seuls des mots de la loi désignent ce qu'il faut essayer. */
 export const questionComplement = (num: string, l: Segment[], effets: AEprouver[]) =>
   `${questionArticle(num, l)}
-N'écris cette fois que les essais des effets suivants, avec exactement ces citations comme "effet" : deux où l'effet s'applique, et, si le texte pose des conditions ou des exceptions, un cas écarté par chacune, seule changée. Pour un seuil ou un délai, la valeur exacte et ses voisines. Donne toujours "genre", "personne" si le texte en nomme une, et "resultat" si l'effet fixe une valeur : choisis alors des nombres qui la rendent calculable.
+N'écris cette fois que les essais des effets suivants, avec exactement ces citations comme "effet" : deux où l'effet s'applique, et, si le texte pose des conditions ou des exceptions, un cas écarté par chacune, seule changée. Pour un seuil ou un délai, la valeur exacte et ses voisines. Donne toujours "genre", "acte", "personne" si le texte en nomme une, et "resultat" si l'effet fixe une valeur : choisis alors des nombres qui la rendent calculable.
 "mots" : passages à renseigner dans "situation" de chaque essai de cet effet, avec exactement ces citations. Leur présence ne dit pas qu'ils comptent : à toi de lire ce que le texte en fait. Ajoute tout autre passage dont l'effet dépend.
 ${JSON.stringify(effets)}`
 

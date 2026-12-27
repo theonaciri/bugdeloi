@@ -87,7 +87,7 @@ export function defautsActe(
   r: Regle,
   segments: Segment[],
   portees: (Zone & { s: string })[],
-): { code: 'EFFET_INCOMPLET' | 'ACTES_REUNIS'; message: string }[] {
+): { code: 'EFFET_INCOMPLET' | 'ACTES_REUNIS' | 'FORME_DOUTEUSE'; message: string }[] {
   // Une valeur dit déjà ce qu'elle fixe, et son calcul le précise.
   if (r.genre === 'valeur') return []
   const incomplet = (message: string) => [{ code: 'EFFET_INCOMPLET' as const, message }]
@@ -109,6 +109,8 @@ export function defautsActe(
     const z = situer(c, segments)
     return typeof z === 'string' ? null : { ...z, s: c.s }
   }
+  /** Ce que la forme ne montre ni ne contredit : à confirmer par une lecture indépendante. */
+  const doutes: string[] = []
   const [effet, verbe, objet] = [zone(r.effet), zone(acte.verbe), acte.objet && zone(acte.objet)]
   // Une citation introuvable a déjà son diagnostic.
   if (!effet || !verbe || (acte.objet && !objet)) return []
@@ -120,7 +122,8 @@ export function defautsActe(
     return incomplet(`« ${acte.verbe.t} » se lit comme un nom : cite le verbe`)
   if (acte.objet && objet) {
     if (!DEBUT_NOM.test(acte.objet.t) && !tete(objet))
-      return incomplet(`« ${acte.objet.t} » n'a pas de déterminant : cite l'objet avec le sien`)
+      // « Accorde réparation », « donne accès » : un objet complet peut n'avoir aucun article. La forme ne tranche pas.
+      doutes.push(`« ${acte.objet.t} » n'a pas de déterminant : rien dans la forme ne dit que c'est l'objet`)
     if (objet.s === verbe.s && objet.debut < verbe.debut && !SUJET_AVANT.test(acte.verbe.t))
       return incomplet(`« ${acte.objet.t} » précède un verbe actif : c'est l'acteur, pas l'objet`)
   }
@@ -136,21 +139,18 @@ export function defautsActe(
     for (const b of roles.slice(i + 1))
       if (a.z.s === b.z.s && a.z.debut < b.z.fin && b.z.debut < a.z.fin)
         return incomplet(`« ${b.c.t} » est à la fois ${a.nom} et ${b.nom} : un passage n'a qu'un rôle`)
-  const reunis = (t: string, douteux = false) => [
-    douteux
-      ? {
-          code: 'EFFET_INCOMPLET' as const,
-          message: `« ${t} » : second acte ou second objet, la forme ne le dit pas. Sépare les deux règles si c'est un acte`,
-        }
-      : {
-          code: 'ACTES_REUNIS' as const,
-          message: `« ${t} » est un second acte : fais-en une autre règle, avec ses propres conditions`,
-        },
+  const reunis = (t: string) => [
+    {
+      code: 'ACTES_REUNIS' as const,
+      message: `« ${t} » est un second acte : fais-en une autre règle, avec ses propres conditions`,
+    },
   ]
   if (/(?<![\p{L}])(?:et|ou|ni)(?![\p{L}])|,/iu.test(acte.verbe.t)) return reunis(acte.verbe.t)
   const doubles = [r.effet, ...citationsActe(acte)].flatMap((c) => second(c.t) ?? [])
-  const double = doubles.find((d) => !d.douteux) ?? doubles[0]
-  if (double) return reunis(double.passage, double.douteux)
+  const sur = doubles.find((d) => !d.douteux)
+  if (sur) return reunis(sur.passage)
+  if (doubles[0])
+    doutes.push(`« ${doubles[0].passage} » : second acte ou second objet, la forme ne le dit pas`)
   const texte = texteDe(effet.s)
   // Dans l'effet, chaque mot plein a un rôle. Celui qui n'en a pas est un second acte, un second objet ou une condition.
   const zones = [...citationsActe(acte).flatMap((c) => zone(c) ?? []), ...portees].filter(
@@ -160,11 +160,11 @@ export function defautsActe(
     const a = effet.debut + m.index
     return !zones.some((z) => z.debut <= a && z.fin >= a + m[0].length)
   })
-  return seuls.length
-    ? incomplet(
-        `« ${seuls.map((m) => m[0]).join(' ')} » n'a aucun rôle dans l'effet : objet, acteur, bénéficiaire, lieu, moment, manière, ou autre règle`,
-      )
-    : []
+  if (seuls.length)
+    return incomplet(
+      `« ${seuls.map((m) => m[0]).join(' ')} » n'a aucun rôle dans l'effet : objet, acteur, bénéficiaire, lieu, moment, manière, ou autre règle`,
+    )
+  return doutes.map((message) => ({ code: 'FORME_DOUTEUSE' as const, message }))
 }
 
 /** Mots qui restreignent ce qu'ils accompagnent : « ayant accompli le stage », « qui réside en France », « licencié ». Une condition. */
@@ -199,4 +199,26 @@ export function roleNomme(r: Regle, c: Citation, segments: Segment[]): string | 
     return role
   }
   return null
+}
+
+/** Mots pleins d'un rôle, sans modal ni article : « doit délivrer » et « délivrer » disent le même acte. */
+const mots = (c: Citation | null | undefined) =>
+  c ? pleins(c.t).map((m) => m[0].toLowerCase().replace(/[sx]$/, '')) : []
+
+/**
+ * Compare l'acte de la règle à celui qu'une lecture indépendante du texte y voit. La forme ne dit pas qui reçoit et ce qui est donné : seule
+ * cette seconde lecture le confirme. `autre` : un rôle nomme autre chose. `incertain` : l'un des deux en dit plus que l'autre.
+ */
+export function comparerActes(
+  a: Acte,
+  lu: Partial<Record<'verbe' | 'objet' | 'beneficiaire', Citation | null>>,
+): { accord: 'meme' | 'autre' | 'incertain'; role?: 'verbe' | 'objet' | 'beneficiaire' } {
+  let doute: 'verbe' | 'objet' | 'beneficiaire' | undefined
+  for (const role of ['verbe', 'objet', 'beneficiaire'] as const) {
+    const [x, y] = [new Set(mots(a[role])), new Set(mots(lu[role]))]
+    if (!x.size && !y.size) continue
+    if (x.size && y.size && ![...x].some((m) => y.has(m))) return { accord: 'autre', role }
+    if (x.size !== y.size || [...x].some((m) => !y.has(m))) doute ??= role
+  }
+  return doute ? { accord: 'incertain', role: doute } : { accord: 'meme' }
 }

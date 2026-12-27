@@ -9,7 +9,7 @@ import { dependants, rejeter, transposer } from './chaine.ts'
 import { PROPOSER } from './consignes.ts'
 import { type Fait, lireProposition, type Proposition, type Regle, VERSION } from './contrat.ts'
 import { controler as controlerRegles } from './controle.ts'
-import { confronter, type Essai } from './essais.ts'
+import { confronter as confronterEssais, type Essai } from './essais.ts'
 import { juger } from './etats.ts'
 import { analyser, appliquer, decaler, lireDonnee, monde, situations } from './logique.ts'
 import { verifierLot } from './lot.ts'
@@ -102,6 +102,17 @@ const acter = (r: Regle): Regle => {
 }
 const controler = (p: Proposition, s: Source, g: ReturnType<typeof segmenter>) =>
   controlerRegles({ ...p, regles: p.regles.map(acter) }, s, g)
+/** Les anciens essais ne lisent pas l'acte : ils reçoivent celui de la règle dont ils citent l'effet. */
+const confronter = (p: Proposition, l: Essai[], g: ReturnType<typeof segmenter>) => {
+  const regles = p.regles.map(acter)
+  const lus = l.map((e): Essai => {
+    if (e.acte !== undefined) return e
+    const r = regles.find((x) => x.effet.t.includes(e.effet.t) || e.effet.t.includes(x.effet.t))
+    const a = r?.acte
+    return a ? { ...e, acte: { verbe: a.verbe, objet: a.objet, beneficiaire: a.beneficiaire ?? null } } : e
+  })
+  return confronterEssais({ ...p, regles }, lus, g)
+}
 const src = source(TEXTE)
 const seg = segmenter(src)
 const codes = (p: Proposition, s = src) => controler(p, s, segmenter(s)).map((d) => d.code)
@@ -1556,7 +1567,7 @@ describe('un effet, un acte (épreuve du 27/12/2026, #1667)', () => {
     }
     return controlerRegles({ ...base, faits, regles: [regle] }, s, g)
       .map((d) => d.code)
-      .filter((x) => x === 'EFFET_INCOMPLET' || x === 'ACTES_REUNIS')
+      .filter((x) => x === 'EFFET_INCOMPLET' || x === 'ACTES_REUNIS' || x === 'FORME_DOUTEUSE')
   }
   const SUPPLEANTS =
     "Les suppléants sont appelés à siéger au conseil en l'absence des titulaires et à remplacer ceux dont le siège deviendrait vacant."
@@ -1887,7 +1898,78 @@ describe('un effet, un acte (épreuve du 27/12/2026, #1667)', () => {
           'doit examiner',
           'le dossier et le transmettre',
         ),
-      ).toEqual(['EFFET_INCOMPLET'])
+      ).toEqual(['FORME_DOUTEUSE'])
+    })
+  })
+
+  describe('une seconde lecture de l’acte (seconde relecture d’OpenAI de #1669)', () => {
+    type Lu = NonNullable<Essai['acte']>
+    const juge = async (suite: string, acte: NonNullable<Regle['acte']>, lu: Lu | null) => {
+      const s = source(`Le maire ${suite}.`)
+      const g = segmenter(s)
+      const regle: Regle = {
+        ...prime,
+        genre: 'obligation',
+        effet: c(suite),
+        acte,
+        destinataire: c('Le maire'),
+        si: null,
+        sauf: [],
+        calcul: null,
+      }
+      const p: Proposition = { ...base, faits: [], regles: [regle] }
+      const e: Essai = {
+        effet: c(suite),
+        situation: [],
+        attendu: 'applicable',
+        resultat: null,
+        genre: 'obligation',
+        personne: c('Le maire'),
+        acte: lu,
+        pourquoi: '',
+      }
+      return juger(regle, {
+        proposition: p,
+        diagnostics: controlerRegles(p, s, g),
+        analyse: await analyser(p),
+        resultats: confronterEssais(p, [e], g),
+        catala: new Set([regle.cle]),
+        rejete: rejeter(p, [e], g, []),
+      }).etat
+    }
+    const lu = (verbe: string, objet: string, beneficiaire: string | null = null): Lu => ({
+      verbe: c(verbe),
+      objet: c(objet),
+      beneficiaire: beneficiaire ? c(beneficiaire) : null,
+    })
+    const don = 'délivre une autorisation au commerçant'
+    const juste = { verbe: c('délivre'), objet: c('une autorisation'), beneficiaire: c('au commerçant') }
+
+    test('objet et bénéficiaire échangés : contestée ; bien lus : admise ; non lus : à éprouver', async () => {
+      const bien = lu('délivre', 'une autorisation', 'au commerçant')
+      const echange = { ...juste, objet: c('au commerçant'), beneficiaire: c('une autorisation') }
+      expect(await juge(don, juste, bien)).toBe('admise')
+      expect(await juge(don, echange, bien)).toBe('contestee')
+      expect(await juge(don, juste, null)).toBe('a_eprouver')
+      // Un bénéficiaire que l'un des deux oublie n'est pas confirmé.
+      expect(await juge(don, juste, lu('délivre', 'une autorisation'))).toBe('a_eprouver')
+    })
+    test('un objet sans article est complet si la seconde lecture le confirme', async () => {
+      const acte = { verbe: c('accorde'), objet: c('réparation') }
+      expect(await juge('accorde réparation', acte, lu('accorde', 'réparation'))).toBe('admise')
+      expect(await juge('accorde réparation', acte, null)).toBe('a_eprouver')
+    })
+    test('deux objets d’un infinitif : la forme doute, la seconde lecture tranche', async () => {
+      const suite = 'doit informer le conjoint et le créancier'
+      const acte = { verbe: c('doit informer'), objet: c('le conjoint et le créancier') }
+      expect(await juge(suite, acte, lu('informer', 'le conjoint et le créancier'))).toBe('admise')
+      expect(await juge(suite, acte, lu('informer', 'le conjoint'))).toBe('a_eprouver')
+    })
+    test('un second acte caché dans l’objet n’est pas confirmé, quel que soit celui que l’essai lit', async () => {
+      const suite = 'délivre une autorisation et remet au préfet le dossier'
+      const acte = { verbe: c('délivre'), objet: c('une autorisation et remet au préfet le dossier') }
+      expect(await juge(suite, acte, lu('délivre', 'une autorisation'))).toBe('a_eprouver')
+      expect(await juge(suite, acte, lu('remet', 'le dossier', 'au préfet'))).toBe('contestee')
     })
   })
 

@@ -2,7 +2,7 @@
  * Essais écrits depuis le seul texte de LEGI, par une autre famille de modèles, sans connaître la proposition. Le texte
  * sert de repère commun : un essai et une règle se rejoignent par les mots qu'ils citent, jamais par des noms.
  */
-import { roleNomme } from './acte.ts'
+import { comparerActes, roleNomme } from './acte.ts'
 import {
   BORNES,
   type Citation,
@@ -41,12 +41,20 @@ export interface Essai {
   genre?: Genre | null
   personne?: Citation | null
   borne?: (typeof BORNES)[number] | null
+  /** Lecture indépendante de l'acte : ce qui est fait, sur quoi, au profit de qui. */
+  acte?: { verbe: Citation | null; objet: Citation | null; beneficiaire: Citation | null } | null
   pourquoi: string
 }
 
 const lireOu = (x: unknown): Citation | null => {
   const lu = x ? essayer(() => lireCitation(x, 'personne')) : null
   return lu?.ok ? lu.valeur : null
+}
+
+const lireActeLu = (x: unknown): NonNullable<Essai['acte']> | null => {
+  if (!x || typeof x !== 'object') return null
+  const o = x as Record<string, unknown>
+  return { verbe: lireOu(o.verbe), objet: lireOu(o.objet), beneficiaire: lireOu(o.beneficiaire) }
 }
 
 export const lireEssais = (x: unknown): Lu<Essai[]> =>
@@ -78,6 +86,7 @@ export const lireEssais = (x: unknown): Lu<Essai[]> =>
           genre: GENRES.find((g) => g === u.genre) ?? null,
           borne: BORNES.find((b) => b === u.borne) ?? null,
           personne: lireOu(u.personne),
+          acte: lireActeLu(u.acte),
           pourquoi: typeof u.pourquoi === 'string' ? u.pourquoi.slice(0, 400) : '',
         },
       ]
@@ -111,7 +120,7 @@ export interface Resultat {
   detail: string
   donnees: Donnees
   /** Ce que cet accord établit en plus de la réponse. */
-  confirme: ('valeur' | 'genre' | 'personne' | 'borne')[]
+  confirme: ('valeur' | 'genre' | 'personne' | 'borne' | 'acte')[]
   /** Faits dont l'essai fait dépendre sa réponse et que la règle ignore, même quand les deux réponses concordent. */
   ignores: string[]
   /** Règles que cet essai contredit ou met en doute sans qu'on sache dire laquelle des deux lectures est en cause. */
@@ -304,6 +313,18 @@ export function confronter(p: Proposition, essais: Essai[], segments: Segment[])
       if (muette) return rendre('contraire', cles, `personne lue : « ${personne.t} », aucune décrite`)
       if (vises.length === regles.length && vises.every((v) => comparer(v) === 'meme'))
         confirme.push('personne')
+    }
+    if (e.acte && regles.every((r) => r.acte)) {
+      const lu = e.acte
+      const lues = regles.map((r) => ({ r, ...comparerActes(r.acte as NonNullable<Regle['acte']>, lu) }))
+      const autre = lues.find((x) => x.accord === 'autre')
+      if (autre?.role)
+        return rendre(
+          'contraire',
+          cles,
+          `${autre.role} lu : « ${lu[autre.role]?.t} », décrit : « ${autre.r.acte?.[autre.role]?.t} »`,
+        )
+      if (lu.verbe && lues.every((x) => x.accord === 'meme')) confirme.push('acte')
     }
     if (e.borne) {
       const autre = regles.find((r) => r.calcul && (r.borne ?? 'exacte') !== e.borne)

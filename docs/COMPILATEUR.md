@@ -56,10 +56,11 @@ Un quota atteint reporte le travail sans lui coûter d'essai.
 1. Chaque citation est dans le texte, chaque constante est relue, les types et les unités concordent. « Cinq jours ouvrables » n'est
    pas « cinq jours ».
 2. Dans les segments cités, aucun nombre, aucun « si », « sauf », « sous réserve », « après »… n'est laissé sans règle.
-   Un effet sans objet, ou qui réunit deux actes, est refusé.
+   Un effet sans objet, ou qui réunit deux actes, est refusé. Une forme qui ne tranche pas (« accorde réparation ») est un doute, pas un refus.
 3. Z3 : la règle peut s'appliquer, peut être écartée, et n'en contredit aucune autre de l'article.
 4. Catala et l'évaluateur, écrits séparément, donnent la même réponse sur chaque situation engendrée (seuils, voisins, inconnues).
-5. Des essais d'une **autre famille**, écrits depuis le seul texte, la voient s'appliquer et, si elle a une condition, être écartée.
+5. **Une lecture indépendante donne le même verbe, le même objet et le même bénéficiaire.** Un échange ou un second acte dans l'objet n'est pas confirmé.
+   Des essais d'une **autre famille**, écrits depuis le seul texte, la voient s'appliquer et, si elle a une condition, être écartée.
    Ils confirment aussi le genre de l'effet (interdire n'est pas obliger), la personne visée et, pour une valeur, le montant obtenu
    et le sens de la limite.
 6. **Aucune règle voisine ne passe ces mêmes essais** : une condition ou une exception retirée, une borne décalée, une opération
@@ -126,8 +127,9 @@ révéler une condition oubliée, et l'essai garde tout son poids. Le doute prof
 ## Ce que la version 22 ne fait pas encore
 
 - Aucune altération n'échange encore l'objet ou ne réunit deux actes.
-- **Le contrôle ne démontre pas « un effet, un acte ».** Il lit la forme : déterminants, place du verbe, coordination. Un verbe conjugué sans article après lui, ou
-  deux actes sans « et », lui échappent. Seuls des essais propres à chaque rôle l'établiront.
+- **La forme ne démontre pas « un effet, un acte ».** Elle écarte les fragments et les doubles visibles. Le reste repose sur la seconde lecture : si les deux
+  modèles se trompent de la même façon, la règle passe. Rien n'est encore mesuré sur de vrais articles.
+- Lieu, moment, manière et acteur ne sont pas encore relus par l'essayeur.
 - Un lot de version 21 se rejoue avec le code de la version 21, dans un autre dossier, sans toucher au dossier courant qui contient le lot :
 
 ```bash
