@@ -1,0 +1,180 @@
+#### Article R5522-47|LEGIARTI000018524490
+
+Dès réception de la demande d'agrément prévu à l'article R. 5522-46, le représentant de l'Etat saisit le président du conseil régional en vue de recueillir son avis, qui, à défaut de réponse explicite, est réputé avoir été donné dans un délai de quatre semaines à compter de la saisine.
+
+Interface `AvisConseilRégionalR5522_47@v1`. Version applicable à compter du 2008-05-01, sans date de fin connue.
+
+L'appelant fournit la date de la saisine, l'état de la réponse du conseil régional et le jour où l'on évalue la situation. La sortie dit si un avis explicite est intervenu dans le délai, ou si l'avis est réputé donné ; elle ne dit rien du sens de l'avis.
+
+```catala
+déclaration énumération R5522_47RéponseExplicite:
+  -- RéponseFaite contenu date
+  -- AucuneRéponseExplicite
+  -- DateDeRéponseInconnue
+
+déclaration énumération R5522_47Avis:
+  -- AvisExpliciteRendu
+  -- AvisTaciteAcquis
+  -- AvisTaciteNonAcquis
+  -- AvisÀQualifier
+
+déclaration champ d'application AvisConseilRégionalR5522_47:
+  entrée date_d_application contenu date
+  entrée date_de_saisine_du_président_du_conseil_régional contenu optionnel de date
+  entrée réponse_explicite contenu R5522_47RéponseExplicite
+  entrée date_d_évaluation contenu date
+  résultat état_de_l_avis contenu R5522_47Avis
+  interne échéance contenu optionnel de date
+
+champ d'application AvisConseilRégionalR5522_47:
+  # LEGIARTI000018524490, version applicable du 2008-05-01 : la version ne vaut qu'à compter de cette date.
+  assertion date_d_application >= |2008-05-01|
+
+  # Article R. 5522-47 : « dans un délai de quatre semaines à compter de la saisine », soit 28 jours.
+  définition échéance égal à
+    selon date_de_saisine_du_président_du_conseil_régional sous forme
+    -- Présent contenu saisine : Présent contenu (saisine + 28 jour)
+    -- Absent : Absent
+
+  # TODO juridique : le texte ne dit pas si l'avis est réputé donné au cours du dernier jour ou à son terme. Comme la fiche, la règle tient pour
+  # explicite une réponse faite ce jour-là, et pour acquis l'avis tacite si aucune réponse n'est faite à cette date.
+  définition état_de_l_avis égal à
+    selon échéance sous forme
+    -- Absent : AvisÀQualifier
+    -- Présent contenu terme :
+      # Article R. 5522-47 : « à défaut de réponse explicite, est réputé avoir été donné ».
+      (selon réponse_explicite sous forme
+       -- RéponseFaite contenu réponse : (si réponse <= terme alors AvisExpliciteRendu sinon AvisTaciteAcquis)
+       -- AucuneRéponseExplicite : (si date_d_évaluation >= terme alors AvisTaciteAcquis sinon AvisTaciteNonAcquis)
+       -- DateDeRéponseInconnue : AvisÀQualifier)
+
+#[test]
+déclaration champ d'application TestR5522_47_Base:
+  cas champ d'application AvisConseilRégionalR5522_47
+
+champ d'application TestR5522_47_Base:
+  # LEGIARTI000018524490, date de début de la version : le cas s'applique dès le premier jour.
+  définition cas.date_d_application égal à |2008-05-01|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; saisine le 2 février 2026, échéance le 2 mars 2026.
+  définition cas.date_de_saisine_du_président_du_conseil_régional égal à Présent contenu |2026-02-02|
+  définition cas.réponse_explicite égal à RéponseFaite contenu |2026-02-16|
+  définition cas.date_d_évaluation égal à |2026-04-01|
+  assertion cas.état_de_l_avis = AvisExpliciteRendu
+
+#[test]
+déclaration champ d'application TestR5522_47_ReponseVeille:
+  cas champ d'application AvisConseilRégionalR5522_47
+
+champ d'application TestR5522_47_ReponseVeille:
+  # LEGIARTI000018524490, date de début de la version : le cas s'applique dès le premier jour.
+  définition cas.date_d_application égal à |2008-05-01|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; réponse la veille de l’échéance.
+  définition cas.date_de_saisine_du_président_du_conseil_régional égal à Présent contenu |2026-02-02|
+  définition cas.réponse_explicite égal à RéponseFaite contenu |2026-03-01|
+  définition cas.date_d_évaluation égal à |2026-04-01|
+  assertion cas.état_de_l_avis = AvisExpliciteRendu
+
+#[test]
+déclaration champ d'application TestR5522_47_ReponseJour:
+  cas champ d'application AvisConseilRégionalR5522_47
+
+champ d'application TestR5522_47_ReponseJour:
+  # LEGIARTI000018524490, date de début de la version : le cas s'applique dès le premier jour.
+  définition cas.date_d_application égal à |2008-05-01|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; réponse le jour de l’échéance.
+  définition cas.date_de_saisine_du_président_du_conseil_régional égal à Présent contenu |2026-02-02|
+  définition cas.réponse_explicite égal à RéponseFaite contenu |2026-03-02|
+  définition cas.date_d_évaluation égal à |2026-04-01|
+  assertion cas.état_de_l_avis = AvisExpliciteRendu
+
+#[test]
+déclaration champ d'application TestR5522_47_ReponseLendemain:
+  cas champ d'application AvisConseilRégionalR5522_47
+
+champ d'application TestR5522_47_ReponseLendemain:
+  # LEGIARTI000018524490, date de début de la version : le cas s'applique dès le premier jour.
+  définition cas.date_d_application égal à |2008-05-01|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; réponse après l’échéance : avis tacite déjà acquis.
+  définition cas.date_de_saisine_du_président_du_conseil_régional égal à Présent contenu |2026-02-02|
+  définition cas.réponse_explicite égal à RéponseFaite contenu |2026-03-03|
+  définition cas.date_d_évaluation égal à |2026-04-01|
+  assertion cas.état_de_l_avis = AvisTaciteAcquis
+
+#[test]
+déclaration champ d'application TestR5522_47_SilenceVeille:
+  cas champ d'application AvisConseilRégionalR5522_47
+
+champ d'application TestR5522_47_SilenceVeille:
+  # LEGIARTI000018524490, date de début de la version : le cas s'applique dès le premier jour.
+  définition cas.date_d_application égal à |2008-05-01|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; silence, évaluation la veille.
+  définition cas.date_de_saisine_du_président_du_conseil_régional égal à Présent contenu |2026-02-02|
+  définition cas.réponse_explicite égal à AucuneRéponseExplicite
+  définition cas.date_d_évaluation égal à |2026-03-01|
+  assertion cas.état_de_l_avis = AvisTaciteNonAcquis
+
+#[test]
+déclaration champ d'application TestR5522_47_SilenceJour:
+  cas champ d'application AvisConseilRégionalR5522_47
+
+champ d'application TestR5522_47_SilenceJour:
+  # LEGIARTI000018524490, date de début de la version : le cas s'applique dès le premier jour.
+  définition cas.date_d_application égal à |2008-05-01|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; silence, évaluation le jour de l’échéance.
+  définition cas.date_de_saisine_du_président_du_conseil_régional égal à Présent contenu |2026-02-02|
+  définition cas.réponse_explicite égal à AucuneRéponseExplicite
+  définition cas.date_d_évaluation égal à |2026-03-02|
+  assertion cas.état_de_l_avis = AvisTaciteAcquis
+
+#[test]
+déclaration champ d'application TestR5522_47_SilenceLendemain:
+  cas champ d'application AvisConseilRégionalR5522_47
+
+champ d'application TestR5522_47_SilenceLendemain:
+  # LEGIARTI000018524490, date de début de la version : le cas s'applique dès le premier jour.
+  définition cas.date_d_application égal à |2008-05-01|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; silence, évaluation le lendemain.
+  définition cas.date_de_saisine_du_président_du_conseil_régional égal à Présent contenu |2026-02-02|
+  définition cas.réponse_explicite égal à AucuneRéponseExplicite
+  définition cas.date_d_évaluation égal à |2026-03-03|
+  assertion cas.état_de_l_avis = AvisTaciteAcquis
+
+#[test]
+déclaration champ d'application TestR5522_47_ReponseNonDatee:
+  cas champ d'application AvisConseilRégionalR5522_47
+
+champ d'application TestR5522_47_ReponseNonDatee:
+  # LEGIARTI000018524490, date de début de la version : le cas s'applique dès le premier jour.
+  définition cas.date_d_application égal à |2008-05-01|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; réponse à une date inconnue.
+  définition cas.date_de_saisine_du_président_du_conseil_régional égal à Présent contenu |2026-02-02|
+  définition cas.réponse_explicite égal à DateDeRéponseInconnue
+  définition cas.date_d_évaluation égal à |2026-04-01|
+  assertion cas.état_de_l_avis = AvisÀQualifier
+
+#[test]
+déclaration champ d'application TestR5522_47_SaisineInconnue:
+  cas champ d'application AvisConseilRégionalR5522_47
+
+champ d'application TestR5522_47_SaisineInconnue:
+  # LEGIARTI000018524490, date de début de la version : le cas s'applique dès le premier jour.
+  définition cas.date_d_application égal à |2008-05-01|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; saisine non datée, réponse connue.
+  définition cas.date_de_saisine_du_président_du_conseil_régional égal à Absent
+  définition cas.réponse_explicite égal à RéponseFaite contenu |2026-02-16|
+  définition cas.date_d_évaluation égal à |2026-04-01|
+  assertion cas.état_de_l_avis = AvisÀQualifier
+
+#[test]
+déclaration champ d'application TestR5522_47_SaisineInconnueSilence:
+  cas champ d'application AvisConseilRégionalR5522_47
+
+champ d'application TestR5522_47_SaisineInconnueSilence:
+  # LEGIARTI000018524490, date de début de la version : le cas s'applique dès le premier jour.
+  définition cas.date_d_application égal à |2008-05-01|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; saisine non datée, silence.
+  définition cas.date_de_saisine_du_président_du_conseil_régional égal à Absent
+  définition cas.réponse_explicite égal à AucuneRéponseExplicite
+  définition cas.date_d_évaluation égal à |2026-04-01|
+  assertion cas.état_de_l_avis = AvisÀQualifier
+```

@@ -1,0 +1,207 @@
+#### Article R4461-33|LEGIARTI000023414600
+
+Pour délivrer l'habilitation mentionnée au 1° de l'article R. 4461-29, l'autorité administrative compétente s'assure en particulier que les modalités et conditions d'organisation répondent aux exigences fixées par les arrêtés mentionnés à l'article R. 4461-30. Lorsque les modalités et conditions d'organisation ne répondent plus aux exigences fixées par les arrêtés mentionnés à l'article R. 4461-30, l'autorité administrative compétente retire l'habilitation délivrée. Le retrait est prononcé par décision motivée après l'expiration d'un délai de trente jours suivant la notification d'une mise en demeure au titulaire de l'habilitation précisant les griefs formulés à son encontre.
+
+Interface `RetraitHabilitationHyperbareR4461_33@v1`. Version applicable à compter du 2011-01-14, sans date de fin connue.
+
+L'appelant qualifie l'organisation au regard des arrêtés, puis fournit la mise en demeure et la décision de retrait. La sortie constate si les conditions posées par l'article pour le retrait sont réunies ; elle ne statue pas sur le contenu des griefs. `Absent` pour la notification couvre une date inconnue ou une mise en demeure non établie : la sortie dit alors « donnée manquante », jamais « conforme ».
+
+```catala
+déclaration énumération StatutRetraitR4461_33:
+  -- R4461_33RetraitConforme
+  -- R4461_33RetraitIrrégulier
+  -- R4461_33AucunRetrait
+  -- R4461_33DonnéeManquante
+
+déclaration champ d'application RetraitHabilitationHyperbareR4461_33:
+  entrée date_d_application contenu date
+  entrée appréciation_modalités_organisation_ne_répondent_plus_aux_exigences contenu booléen
+  entrée date_notification_mise_en_demeure contenu optionnel de date
+  entrée retrait_prononcé contenu booléen
+  entrée date_decision_de_retrait contenu optionnel de date
+  entrée décision_motivée contenu booléen
+  résultat fin_du_délai_de_trente_jours contenu optionnel de date
+  résultat statut_du_retrait contenu StatutRetraitR4461_33
+
+champ d'application RetraitHabilitationHyperbareR4461_33:
+  # LEGIARTI000023414600, version applicable du 2011-01-14 : la version ne vaut qu'à compter de cette date.
+  assertion date_d_application >= |2011-01-14|
+
+  # Article R. 4461-33, troisième phrase : « trente jours suivant la notification d'une mise en demeure », jour de la notification non compté.
+  définition fin_du_délai_de_trente_jours égal à
+    selon date_notification_mise_en_demeure sous forme
+    -- Présent contenu notification : Présent contenu (notification + 30 jour)
+    -- Absent : Absent
+
+  # Article R. 4461-33, deuxième phrase (organisation qui ne répond plus aux exigences) et troisième phrase (décision motivée, prise « après
+  # l'expiration » du délai) : un défaut établi l'emporte sur une date manquante.
+  définition statut_du_retrait égal à
+    si non retrait_prononcé alors R4461_33AucunRetrait
+    sinon si non appréciation_modalités_organisation_ne_répondent_plus_aux_exigences ou non décision_motivée alors R4461_33RetraitIrrégulier
+    sinon (selon fin_du_délai_de_trente_jours sous forme
+           -- Absent : R4461_33DonnéeManquante
+           -- Présent contenu fin_du_délai :
+             (selon date_decision_de_retrait sous forme
+              -- Absent : R4461_33DonnéeManquante
+              -- Présent contenu décision : (si décision > fin_du_délai alors R4461_33RetraitConforme sinon R4461_33RetraitIrrégulier)))
+
+#[test]
+déclaration champ d'application TestR4461_33_Base:
+  cas champ d'application RetraitHabilitationHyperbareR4461_33
+
+champ d'application TestR4461_33_Base:
+  # LEGIARTI000023414600, date de début de la version : le cas s'applique dès le premier jour.
+  définition cas.date_d_application égal à |2011-01-14|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; notification le 1er mars 2026, délai expirant le 31 mars 2026, retrait le 20 avril.
+  définition cas.appréciation_modalités_organisation_ne_répondent_plus_aux_exigences égal à vrai
+  définition cas.date_notification_mise_en_demeure égal à Présent contenu |2026-03-01|
+  définition cas.retrait_prononcé égal à vrai
+  définition cas.date_decision_de_retrait égal à Présent contenu |2026-04-20|
+  définition cas.décision_motivée égal à vrai
+  assertion cas.fin_du_délai_de_trente_jours = Présent contenu |2026-03-31|
+  assertion cas.statut_du_retrait = R4461_33RetraitConforme
+
+#[test]
+déclaration champ d'application TestR4461_33_VeilleExpiration:
+  cas champ d'application RetraitHabilitationHyperbareR4461_33
+
+champ d'application TestR4461_33_VeilleExpiration:
+  # LEGIARTI000023414600, date de début de la version : le cas s'applique dès le premier jour.
+  définition cas.date_d_application égal à |2011-01-14|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; décision avant la fin du délai.
+  définition cas.appréciation_modalités_organisation_ne_répondent_plus_aux_exigences égal à vrai
+  définition cas.date_notification_mise_en_demeure égal à Présent contenu |2026-03-01|
+  définition cas.retrait_prononcé égal à vrai
+  définition cas.date_decision_de_retrait égal à Présent contenu |2026-03-30|
+  définition cas.décision_motivée égal à vrai
+  assertion cas.fin_du_délai_de_trente_jours = Présent contenu |2026-03-31|
+  assertion cas.statut_du_retrait = R4461_33RetraitIrrégulier
+
+#[test]
+déclaration champ d'application TestR4461_33_JourExpiration:
+  cas champ d'application RetraitHabilitationHyperbareR4461_33
+
+champ d'application TestR4461_33_JourExpiration:
+  # LEGIARTI000023414600, date de début de la version : le cas s'applique dès le premier jour.
+  définition cas.date_d_application égal à |2011-01-14|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; décision le trentième jour.
+  définition cas.appréciation_modalités_organisation_ne_répondent_plus_aux_exigences égal à vrai
+  définition cas.date_notification_mise_en_demeure égal à Présent contenu |2026-03-01|
+  définition cas.retrait_prononcé égal à vrai
+  définition cas.date_decision_de_retrait égal à Présent contenu |2026-03-31|
+  définition cas.décision_motivée égal à vrai
+  assertion cas.fin_du_délai_de_trente_jours = Présent contenu |2026-03-31|
+  assertion cas.statut_du_retrait = R4461_33RetraitIrrégulier
+
+#[test]
+déclaration champ d'application TestR4461_33_LendemainExpiration:
+  cas champ d'application RetraitHabilitationHyperbareR4461_33
+
+champ d'application TestR4461_33_LendemainExpiration:
+  # LEGIARTI000023414600, date de début de la version : le cas s'applique dès le premier jour.
+  définition cas.date_d_application égal à |2011-01-14|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; décision le lendemain du trentième jour.
+  définition cas.appréciation_modalités_organisation_ne_répondent_plus_aux_exigences égal à vrai
+  définition cas.date_notification_mise_en_demeure égal à Présent contenu |2026-03-01|
+  définition cas.retrait_prononcé égal à vrai
+  définition cas.date_decision_de_retrait égal à Présent contenu |2026-04-01|
+  définition cas.décision_motivée égal à vrai
+  assertion cas.fin_du_délai_de_trente_jours = Présent contenu |2026-03-31|
+  assertion cas.statut_du_retrait = R4461_33RetraitConforme
+
+#[test]
+déclaration champ d'application TestR4461_33_AucunRetrait:
+  cas champ d'application RetraitHabilitationHyperbareR4461_33
+
+champ d'application TestR4461_33_AucunRetrait:
+  # LEGIARTI000023414600, date de début de la version : le cas s'applique dès le premier jour.
+  définition cas.date_d_application égal à |2011-01-14|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; aucun retrait prononcé.
+  définition cas.appréciation_modalités_organisation_ne_répondent_plus_aux_exigences égal à vrai
+  définition cas.date_notification_mise_en_demeure égal à Présent contenu |2026-03-01|
+  définition cas.retrait_prononcé égal à faux
+  définition cas.date_decision_de_retrait égal à Absent
+  définition cas.décision_motivée égal à vrai
+  assertion cas.fin_du_délai_de_trente_jours = Présent contenu |2026-03-31|
+  assertion cas.statut_du_retrait = R4461_33AucunRetrait
+
+#[test]
+déclaration champ d'application TestR4461_33_ExigencesRemplies:
+  cas champ d'application RetraitHabilitationHyperbareR4461_33
+
+champ d'application TestR4461_33_ExigencesRemplies:
+  # LEGIARTI000023414600, date de début de la version : le cas s'applique dès le premier jour.
+  définition cas.date_d_application égal à |2011-01-14|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; organisation encore conforme.
+  définition cas.appréciation_modalités_organisation_ne_répondent_plus_aux_exigences égal à faux
+  définition cas.date_notification_mise_en_demeure égal à Présent contenu |2026-03-01|
+  définition cas.retrait_prononcé égal à vrai
+  définition cas.date_decision_de_retrait égal à Présent contenu |2026-04-20|
+  définition cas.décision_motivée égal à vrai
+  assertion cas.fin_du_délai_de_trente_jours = Présent contenu |2026-03-31|
+  assertion cas.statut_du_retrait = R4461_33RetraitIrrégulier
+
+#[test]
+déclaration champ d'application TestR4461_33_NonMotivee:
+  cas champ d'application RetraitHabilitationHyperbareR4461_33
+
+champ d'application TestR4461_33_NonMotivee:
+  # LEGIARTI000023414600, date de début de la version : le cas s'applique dès le premier jour.
+  définition cas.date_d_application égal à |2011-01-14|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; décision non motivée.
+  définition cas.appréciation_modalités_organisation_ne_répondent_plus_aux_exigences égal à vrai
+  définition cas.date_notification_mise_en_demeure égal à Présent contenu |2026-03-01|
+  définition cas.retrait_prononcé égal à vrai
+  définition cas.date_decision_de_retrait égal à Présent contenu |2026-04-20|
+  définition cas.décision_motivée égal à faux
+  assertion cas.fin_du_délai_de_trente_jours = Présent contenu |2026-03-31|
+  assertion cas.statut_du_retrait = R4461_33RetraitIrrégulier
+
+#[test]
+déclaration champ d'application TestR4461_33_NotificationAbsente:
+  cas champ d'application RetraitHabilitationHyperbareR4461_33
+
+champ d'application TestR4461_33_NotificationAbsente:
+  # LEGIARTI000023414600, date de début de la version : le cas s'applique dès le premier jour.
+  définition cas.date_d_application égal à |2011-01-14|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; notification non datée ou non établie.
+  définition cas.appréciation_modalités_organisation_ne_répondent_plus_aux_exigences égal à vrai
+  définition cas.date_notification_mise_en_demeure égal à Absent
+  définition cas.retrait_prononcé égal à vrai
+  définition cas.date_decision_de_retrait égal à Présent contenu |2026-04-20|
+  définition cas.décision_motivée égal à vrai
+  assertion cas.fin_du_délai_de_trente_jours = Absent
+  assertion cas.statut_du_retrait = R4461_33DonnéeManquante
+
+#[test]
+déclaration champ d'application TestR4461_33_DecisionNonDatee:
+  cas champ d'application RetraitHabilitationHyperbareR4461_33
+
+champ d'application TestR4461_33_DecisionNonDatee:
+  # LEGIARTI000023414600, date de début de la version : le cas s'applique dès le premier jour.
+  définition cas.date_d_application égal à |2011-01-14|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; décision non datée.
+  définition cas.appréciation_modalités_organisation_ne_répondent_plus_aux_exigences égal à vrai
+  définition cas.date_notification_mise_en_demeure égal à Présent contenu |2026-03-01|
+  définition cas.retrait_prononcé égal à vrai
+  définition cas.date_decision_de_retrait égal à Absent
+  définition cas.décision_motivée égal à vrai
+  assertion cas.fin_du_délai_de_trente_jours = Présent contenu |2026-03-31|
+  assertion cas.statut_du_retrait = R4461_33DonnéeManquante
+
+#[test]
+déclaration champ d'application TestR4461_33_DefautEtDateManquante:
+  cas champ d'application RetraitHabilitationHyperbareR4461_33
+
+champ d'application TestR4461_33_DefautEtDateManquante:
+  # LEGIARTI000023414600, date de début de la version : le cas s'applique dès le premier jour.
+  définition cas.date_d_application égal à |2011-01-14|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; un défaut de motivation l’emporte sur une date manquante.
+  définition cas.appréciation_modalités_organisation_ne_répondent_plus_aux_exigences égal à vrai
+  définition cas.date_notification_mise_en_demeure égal à Présent contenu |2026-03-01|
+  définition cas.retrait_prononcé égal à vrai
+  définition cas.date_decision_de_retrait égal à Absent
+  définition cas.décision_motivée égal à faux
+  assertion cas.fin_du_délai_de_trente_jours = Présent contenu |2026-03-31|
+  assertion cas.statut_du_retrait = R4461_33RetraitIrrégulier
+```

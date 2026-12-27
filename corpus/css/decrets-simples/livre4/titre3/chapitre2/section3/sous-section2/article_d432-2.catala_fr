@@ -1,0 +1,587 @@
+#### Article D432-2|LEGIARTI000006736976
+
+Pour prétendre au bénéfice de la prime de fin de rééducation, la victime doit : 1°) n'avoir subi aucune des condamnations mentionnées au chapitre VIII du titre II du livre Ier du code de commerce, ou par les législations de sécurité sociale et en particulier par l'article L. 471-3 ; 2°) présenter toutes garanties de moralité nécessaires reconnues par la caisse primaire d'assurance maladie ; 3°) avoir subi intégralement, dans des conditions jugées satisfaisantes par le chef d'établissement responsable de la rééducation, le stage de rééducation professionnelle auquel elle a été admise en vertu des dispositions de l'article L. 432-9 ; 4°) si elle ne possède pas la nationalité française résider en France depuis trois ans au moins au jour de l'accident.
+
+Interface `PrimeFinDeRééducationD432_2@v1`. Version applicable à compter du 2005-05-07, sans date de fin connue.
+
+L'appelant fournit l'état de chaque condition reçue d'un tiers, la nationalité, le début de la résidence en France et la date de l'accident. La sortie dit quelles conditions manquent ou restent incertaines ; elle ne fixe pas le montant de la prime.
+
+```catala
+déclaration énumération PrimeFinDeRééducationD432_2Condition:
+  -- AbsenceDeCondamnation
+  -- GarantiesDeMoralité
+  -- StageSuiviIntégralement
+  -- ConditionsDuStageSatisfaisantes
+  -- RésidenceDeTroisAns
+
+déclaration énumération PrimeFinDeRééducationD432_2ÉtatDeCondition:
+  -- ConditionRemplie
+  -- ConditionNonRemplie
+  -- ConditionInconnue
+  -- ConditionSansObjet
+
+déclaration énumération PrimeFinDeRééducationD432_2Éligibilité:
+  -- Éligible
+  -- Inéligible
+  -- ÉligibilitéÀQualifier
+
+déclaration énumération PrimeFinDeRééducationD432_2RésidenceEnFrance:
+  -- RésidenceCommencéeÀLaDate contenu date
+  -- RésidenceNonCommencée
+  -- DateDeDébutInconnue
+
+déclaration énumération PrimeFinDeRééducationD432_2ModeDeDécompteDesTroisAns:
+  -- ParAnniversaire
+  -- ParJours
+
+déclaration champ d'application PrimeFinDeRééducationD432_2:
+  entrée date_d_application contenu date
+  entrée condamnation_visée_au_chapitre_VIII_ou_par_la_législation_sociale contenu PrimeFinDeRééducationD432_2ÉtatDeCondition
+  entrée appréciation_garanties_de_moralité_reconnues_par_la_caisse_primaire contenu PrimeFinDeRééducationD432_2ÉtatDeCondition
+  entrée stage_suivi_intégralement contenu PrimeFinDeRééducationD432_2ÉtatDeCondition
+  entrée appréciation_conditions_du_stage_jugées_satisfaisantes contenu PrimeFinDeRééducationD432_2ÉtatDeCondition
+  entrée nationalité_française contenu booléen
+  entrée résidence_en_France contenu PrimeFinDeRééducationD432_2RésidenceEnFrance
+  entrée date_de_l_accident contenu date
+  entrée appréciation_mode_de_décompte_des_trois_ans contenu optionnel de PrimeFinDeRééducationD432_2ModeDeDécompteDesTroisAns
+  résultat conditions_non_remplies contenu liste de PrimeFinDeRééducationD432_2Condition
+  résultat conditions_incertaines contenu liste de PrimeFinDeRééducationD432_2Condition
+  résultat état_de_la_résidence_de_trois_ans contenu PrimeFinDeRééducationD432_2ÉtatDeCondition
+  résultat éligibilité_à_la_prime contenu PrimeFinDeRééducationD432_2Éligibilité
+  interne états_des_conditions contenu liste de (PrimeFinDeRééducationD432_2Condition, PrimeFinDeRééducationD432_2ÉtatDeCondition)
+
+champ d'application PrimeFinDeRééducationD432_2:
+  # LEGIARTI000006736976, version applicable du 2005-05-07 : la version ne vaut qu'à compter de cette date.
+  assertion date_d_application >= |2005-05-07|
+
+  # Article D. 432-2, 1° à 3°, cohérence des entrées (fiche) : ces quatre états sont remplis, non remplis ou inconnus ; « sans objet » est
+  # réservé à la résidence, et rendrait sinon la prime ouverte sans qu'aucune condition soit établie.
+  assertion condamnation_visée_au_chapitre_VIII_ou_par_la_législation_sociale != ConditionSansObjet
+  assertion appréciation_garanties_de_moralité_reconnues_par_la_caisse_primaire != ConditionSansObjet
+  assertion stage_suivi_intégralement != ConditionSansObjet
+  assertion appréciation_conditions_du_stage_jugées_satisfaisantes != ConditionSansObjet
+
+  # TODO juridique : « depuis trois ans au moins » se compte par anniversaire ou en jours, et un 29 février est ramené au 28 ; sans lecture
+  # choisie, la condition n'est affirmée que si les deux décomptes concordent.
+  définition état_de_la_résidence_de_trois_ans égal à
+    # Article D. 432-2, 4° : condition posée seulement « si elle ne possède pas la nationalité française ».
+    si nationalité_française alors ConditionSansObjet
+    sinon (selon résidence_en_France sous forme
+      -- RésidenceNonCommencée : ConditionNonRemplie
+      -- DateDeDébutInconnue : ConditionInconnue
+      -- RésidenceCommencéeÀLaDate contenu début :
+        # Article D. 432-2, 4° : « résider en France depuis trois ans au moins au jour de l'accident », par anniversaire.
+        (soit par_anniversaire égal à (Date.ajout_arrondi_inférieur de début, 3 an) <= date_de_l_accident dans
+         # Article D. 432-2, 4° : « trois ans au moins », comptés en jours : 3 × 365 = 1095.
+         soit par_jours égal à (début + 1095 jour) <= date_de_l_accident dans
+         selon appréciation_mode_de_décompte_des_trois_ans sous forme
+         -- Présent contenu mode :
+           (si (si mode = ParAnniversaire alors par_anniversaire sinon par_jours) alors ConditionRemplie sinon ConditionNonRemplie)
+         -- Absent :
+           (si par_anniversaire et par_jours alors ConditionRemplie
+            sinon si par_anniversaire ou par_jours alors ConditionInconnue
+            sinon ConditionNonRemplie)))
+
+  # Article D. 432-2, 1° à 4° : les cinq conditions, le 3° en portant deux.
+  définition états_des_conditions égal à
+    [ (AbsenceDeCondamnation, condamnation_visée_au_chapitre_VIII_ou_par_la_législation_sociale);
+      (GarantiesDeMoralité, appréciation_garanties_de_moralité_reconnues_par_la_caisse_primaire);
+      (StageSuiviIntégralement, stage_suivi_intégralement);
+      (ConditionsDuStageSatisfaisantes, appréciation_conditions_du_stage_jugées_satisfaisantes);
+      (RésidenceDeTroisAns, état_de_la_résidence_de_trois_ans) ]
+
+  définition conditions_non_remplies égal à
+    transforme chaque (nom, situation) parmi états_des_conditions tel que situation = ConditionNonRemplie en nom
+
+  définition conditions_incertaines égal à
+    transforme chaque (nom, situation) parmi états_des_conditions tel que situation = ConditionInconnue en nom
+
+  # Article D. 432-2 : conditions cumulatives (« la victime doit ») ; un manquement établi l'emporte sur une inconnue.
+  définition éligibilité_à_la_prime égal à
+    si existe manquante parmi conditions_non_remplies tel que vrai alors Inéligible
+    sinon si existe incertaine parmi conditions_incertaines tel que vrai alors ÉligibilitéÀQualifier
+    sinon Éligible
+
+#[test]
+déclaration champ d'application TestD432_2_Base:
+  cas champ d'application PrimeFinDeRééducationD432_2
+
+champ d'application TestD432_2_Base:
+  # LEGIARTI000006736976, date de début de la version : le cas s'applique dès le premier jour.
+  définition cas.date_d_application égal à |2005-05-07|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; victime de nationalité française, toutes les autres conditions remplies.
+  définition cas.condamnation_visée_au_chapitre_VIII_ou_par_la_législation_sociale égal à ConditionRemplie
+  définition cas.appréciation_garanties_de_moralité_reconnues_par_la_caisse_primaire égal à ConditionRemplie
+  définition cas.stage_suivi_intégralement égal à ConditionRemplie
+  définition cas.appréciation_conditions_du_stage_jugées_satisfaisantes égal à ConditionRemplie
+  définition cas.nationalité_française égal à vrai
+  définition cas.résidence_en_France égal à RésidenceCommencéeÀLaDate contenu |2000-01-01|
+  définition cas.date_de_l_accident égal à |2002-12-31|
+  définition cas.appréciation_mode_de_décompte_des_trois_ans égal à Absent
+  assertion cas.conditions_non_remplies = []
+  assertion cas.conditions_incertaines = []
+  assertion cas.état_de_la_résidence_de_trois_ans = ConditionSansObjet
+  assertion cas.éligibilité_à_la_prime = Éligible
+
+#[test]
+déclaration champ d'application TestD432_2_CondamnationNonRemplie:
+  cas champ d'application PrimeFinDeRééducationD432_2
+
+champ d'application TestD432_2_CondamnationNonRemplie:
+  # LEGIARTI000006736976, date de début de la version : le cas s'applique dès le premier jour.
+  définition cas.date_d_application égal à |2005-05-07|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; une seule condition non remplie.
+  définition cas.condamnation_visée_au_chapitre_VIII_ou_par_la_législation_sociale égal à ConditionNonRemplie
+  définition cas.appréciation_garanties_de_moralité_reconnues_par_la_caisse_primaire égal à ConditionRemplie
+  définition cas.stage_suivi_intégralement égal à ConditionRemplie
+  définition cas.appréciation_conditions_du_stage_jugées_satisfaisantes égal à ConditionRemplie
+  définition cas.nationalité_française égal à vrai
+  définition cas.résidence_en_France égal à RésidenceCommencéeÀLaDate contenu |2000-01-01|
+  définition cas.date_de_l_accident égal à |2002-12-31|
+  définition cas.appréciation_mode_de_décompte_des_trois_ans égal à Absent
+  assertion cas.conditions_non_remplies = [AbsenceDeCondamnation]
+  assertion cas.conditions_incertaines = []
+  assertion cas.état_de_la_résidence_de_trois_ans = ConditionSansObjet
+  assertion cas.éligibilité_à_la_prime = Inéligible
+
+#[test]
+déclaration champ d'application TestD432_2_CondamnationInconnue:
+  cas champ d'application PrimeFinDeRééducationD432_2
+
+champ d'application TestD432_2_CondamnationInconnue:
+  # LEGIARTI000006736976, date de début de la version : le cas s'applique dès le premier jour.
+  définition cas.date_d_application égal à |2005-05-07|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; une seule condition inconnue.
+  définition cas.condamnation_visée_au_chapitre_VIII_ou_par_la_législation_sociale égal à ConditionInconnue
+  définition cas.appréciation_garanties_de_moralité_reconnues_par_la_caisse_primaire égal à ConditionRemplie
+  définition cas.stage_suivi_intégralement égal à ConditionRemplie
+  définition cas.appréciation_conditions_du_stage_jugées_satisfaisantes égal à ConditionRemplie
+  définition cas.nationalité_française égal à vrai
+  définition cas.résidence_en_France égal à RésidenceCommencéeÀLaDate contenu |2000-01-01|
+  définition cas.date_de_l_accident égal à |2002-12-31|
+  définition cas.appréciation_mode_de_décompte_des_trois_ans égal à Absent
+  assertion cas.conditions_non_remplies = []
+  assertion cas.conditions_incertaines = [AbsenceDeCondamnation]
+  assertion cas.état_de_la_résidence_de_trois_ans = ConditionSansObjet
+  assertion cas.éligibilité_à_la_prime = ÉligibilitéÀQualifier
+
+#[test]
+déclaration champ d'application TestD432_2_MoraliteNonRemplie:
+  cas champ d'application PrimeFinDeRééducationD432_2
+
+champ d'application TestD432_2_MoraliteNonRemplie:
+  # LEGIARTI000006736976, date de début de la version : le cas s'applique dès le premier jour.
+  définition cas.date_d_application égal à |2005-05-07|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; une seule condition non remplie.
+  définition cas.condamnation_visée_au_chapitre_VIII_ou_par_la_législation_sociale égal à ConditionRemplie
+  définition cas.appréciation_garanties_de_moralité_reconnues_par_la_caisse_primaire égal à ConditionNonRemplie
+  définition cas.stage_suivi_intégralement égal à ConditionRemplie
+  définition cas.appréciation_conditions_du_stage_jugées_satisfaisantes égal à ConditionRemplie
+  définition cas.nationalité_française égal à vrai
+  définition cas.résidence_en_France égal à RésidenceCommencéeÀLaDate contenu |2000-01-01|
+  définition cas.date_de_l_accident égal à |2002-12-31|
+  définition cas.appréciation_mode_de_décompte_des_trois_ans égal à Absent
+  assertion cas.conditions_non_remplies = [GarantiesDeMoralité]
+  assertion cas.conditions_incertaines = []
+  assertion cas.état_de_la_résidence_de_trois_ans = ConditionSansObjet
+  assertion cas.éligibilité_à_la_prime = Inéligible
+
+#[test]
+déclaration champ d'application TestD432_2_MoraliteInconnue:
+  cas champ d'application PrimeFinDeRééducationD432_2
+
+champ d'application TestD432_2_MoraliteInconnue:
+  # LEGIARTI000006736976, date de début de la version : le cas s'applique dès le premier jour.
+  définition cas.date_d_application égal à |2005-05-07|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; une seule condition inconnue.
+  définition cas.condamnation_visée_au_chapitre_VIII_ou_par_la_législation_sociale égal à ConditionRemplie
+  définition cas.appréciation_garanties_de_moralité_reconnues_par_la_caisse_primaire égal à ConditionInconnue
+  définition cas.stage_suivi_intégralement égal à ConditionRemplie
+  définition cas.appréciation_conditions_du_stage_jugées_satisfaisantes égal à ConditionRemplie
+  définition cas.nationalité_française égal à vrai
+  définition cas.résidence_en_France égal à RésidenceCommencéeÀLaDate contenu |2000-01-01|
+  définition cas.date_de_l_accident égal à |2002-12-31|
+  définition cas.appréciation_mode_de_décompte_des_trois_ans égal à Absent
+  assertion cas.conditions_non_remplies = []
+  assertion cas.conditions_incertaines = [GarantiesDeMoralité]
+  assertion cas.état_de_la_résidence_de_trois_ans = ConditionSansObjet
+  assertion cas.éligibilité_à_la_prime = ÉligibilitéÀQualifier
+
+#[test]
+déclaration champ d'application TestD432_2_StageNonRemplie:
+  cas champ d'application PrimeFinDeRééducationD432_2
+
+champ d'application TestD432_2_StageNonRemplie:
+  # LEGIARTI000006736976, date de début de la version : le cas s'applique dès le premier jour.
+  définition cas.date_d_application égal à |2005-05-07|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; une seule condition non remplie.
+  définition cas.condamnation_visée_au_chapitre_VIII_ou_par_la_législation_sociale égal à ConditionRemplie
+  définition cas.appréciation_garanties_de_moralité_reconnues_par_la_caisse_primaire égal à ConditionRemplie
+  définition cas.stage_suivi_intégralement égal à ConditionNonRemplie
+  définition cas.appréciation_conditions_du_stage_jugées_satisfaisantes égal à ConditionRemplie
+  définition cas.nationalité_française égal à vrai
+  définition cas.résidence_en_France égal à RésidenceCommencéeÀLaDate contenu |2000-01-01|
+  définition cas.date_de_l_accident égal à |2002-12-31|
+  définition cas.appréciation_mode_de_décompte_des_trois_ans égal à Absent
+  assertion cas.conditions_non_remplies = [StageSuiviIntégralement]
+  assertion cas.conditions_incertaines = []
+  assertion cas.état_de_la_résidence_de_trois_ans = ConditionSansObjet
+  assertion cas.éligibilité_à_la_prime = Inéligible
+
+#[test]
+déclaration champ d'application TestD432_2_StageInconnue:
+  cas champ d'application PrimeFinDeRééducationD432_2
+
+champ d'application TestD432_2_StageInconnue:
+  # LEGIARTI000006736976, date de début de la version : le cas s'applique dès le premier jour.
+  définition cas.date_d_application égal à |2005-05-07|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; une seule condition inconnue.
+  définition cas.condamnation_visée_au_chapitre_VIII_ou_par_la_législation_sociale égal à ConditionRemplie
+  définition cas.appréciation_garanties_de_moralité_reconnues_par_la_caisse_primaire égal à ConditionRemplie
+  définition cas.stage_suivi_intégralement égal à ConditionInconnue
+  définition cas.appréciation_conditions_du_stage_jugées_satisfaisantes égal à ConditionRemplie
+  définition cas.nationalité_française égal à vrai
+  définition cas.résidence_en_France égal à RésidenceCommencéeÀLaDate contenu |2000-01-01|
+  définition cas.date_de_l_accident égal à |2002-12-31|
+  définition cas.appréciation_mode_de_décompte_des_trois_ans égal à Absent
+  assertion cas.conditions_non_remplies = []
+  assertion cas.conditions_incertaines = [StageSuiviIntégralement]
+  assertion cas.état_de_la_résidence_de_trois_ans = ConditionSansObjet
+  assertion cas.éligibilité_à_la_prime = ÉligibilitéÀQualifier
+
+#[test]
+déclaration champ d'application TestD432_2_ConditionsDuStageNonRemplie:
+  cas champ d'application PrimeFinDeRééducationD432_2
+
+champ d'application TestD432_2_ConditionsDuStageNonRemplie:
+  # LEGIARTI000006736976, date de début de la version : le cas s'applique dès le premier jour.
+  définition cas.date_d_application égal à |2005-05-07|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; une seule condition non remplie.
+  définition cas.condamnation_visée_au_chapitre_VIII_ou_par_la_législation_sociale égal à ConditionRemplie
+  définition cas.appréciation_garanties_de_moralité_reconnues_par_la_caisse_primaire égal à ConditionRemplie
+  définition cas.stage_suivi_intégralement égal à ConditionRemplie
+  définition cas.appréciation_conditions_du_stage_jugées_satisfaisantes égal à ConditionNonRemplie
+  définition cas.nationalité_française égal à vrai
+  définition cas.résidence_en_France égal à RésidenceCommencéeÀLaDate contenu |2000-01-01|
+  définition cas.date_de_l_accident égal à |2002-12-31|
+  définition cas.appréciation_mode_de_décompte_des_trois_ans égal à Absent
+  assertion cas.conditions_non_remplies = [ConditionsDuStageSatisfaisantes]
+  assertion cas.conditions_incertaines = []
+  assertion cas.état_de_la_résidence_de_trois_ans = ConditionSansObjet
+  assertion cas.éligibilité_à_la_prime = Inéligible
+
+#[test]
+déclaration champ d'application TestD432_2_ConditionsDuStageInconnue:
+  cas champ d'application PrimeFinDeRééducationD432_2
+
+champ d'application TestD432_2_ConditionsDuStageInconnue:
+  # LEGIARTI000006736976, date de début de la version : le cas s'applique dès le premier jour.
+  définition cas.date_d_application égal à |2005-05-07|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; une seule condition inconnue.
+  définition cas.condamnation_visée_au_chapitre_VIII_ou_par_la_législation_sociale égal à ConditionRemplie
+  définition cas.appréciation_garanties_de_moralité_reconnues_par_la_caisse_primaire égal à ConditionRemplie
+  définition cas.stage_suivi_intégralement égal à ConditionRemplie
+  définition cas.appréciation_conditions_du_stage_jugées_satisfaisantes égal à ConditionInconnue
+  définition cas.nationalité_française égal à vrai
+  définition cas.résidence_en_France égal à RésidenceCommencéeÀLaDate contenu |2000-01-01|
+  définition cas.date_de_l_accident égal à |2002-12-31|
+  définition cas.appréciation_mode_de_décompte_des_trois_ans égal à Absent
+  assertion cas.conditions_non_remplies = []
+  assertion cas.conditions_incertaines = [ConditionsDuStageSatisfaisantes]
+  assertion cas.état_de_la_résidence_de_trois_ans = ConditionSansObjet
+  assertion cas.éligibilité_à_la_prime = ÉligibilitéÀQualifier
+
+#[test]
+déclaration champ d'application TestD432_2_Residence30DecembreSansLecture:
+  cas champ d'application PrimeFinDeRééducationD432_2
+
+champ d'application TestD432_2_Residence30DecembreSansLecture:
+  # LEGIARTI000006736976, date de début de la version : le cas s'applique dès le premier jour.
+  définition cas.date_d_application égal à |2005-05-07|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; résidence depuis le 1er janvier 2000, accident le 2002-12-30 : 1095 jours atteints le 2002-12-31, trois ans le 2003-01-01.
+  définition cas.condamnation_visée_au_chapitre_VIII_ou_par_la_législation_sociale égal à ConditionRemplie
+  définition cas.appréciation_garanties_de_moralité_reconnues_par_la_caisse_primaire égal à ConditionRemplie
+  définition cas.stage_suivi_intégralement égal à ConditionRemplie
+  définition cas.appréciation_conditions_du_stage_jugées_satisfaisantes égal à ConditionRemplie
+  définition cas.nationalité_française égal à faux
+  définition cas.résidence_en_France égal à RésidenceCommencéeÀLaDate contenu |2000-01-01|
+  définition cas.date_de_l_accident égal à |2002-12-30|
+  définition cas.appréciation_mode_de_décompte_des_trois_ans égal à Absent
+  assertion cas.conditions_non_remplies = [RésidenceDeTroisAns]
+  assertion cas.conditions_incertaines = []
+  assertion cas.état_de_la_résidence_de_trois_ans = ConditionNonRemplie
+  assertion cas.éligibilité_à_la_prime = Inéligible
+
+#[test]
+déclaration champ d'application TestD432_2_Residence31DecembreSansLecture:
+  cas champ d'application PrimeFinDeRééducationD432_2
+
+champ d'application TestD432_2_Residence31DecembreSansLecture:
+  # LEGIARTI000006736976, date de début de la version : le cas s'applique dès le premier jour.
+  définition cas.date_d_application égal à |2005-05-07|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; résidence depuis le 1er janvier 2000, accident le 2002-12-31 : 1095 jours atteints le 2002-12-31, trois ans le 2003-01-01.
+  définition cas.condamnation_visée_au_chapitre_VIII_ou_par_la_législation_sociale égal à ConditionRemplie
+  définition cas.appréciation_garanties_de_moralité_reconnues_par_la_caisse_primaire égal à ConditionRemplie
+  définition cas.stage_suivi_intégralement égal à ConditionRemplie
+  définition cas.appréciation_conditions_du_stage_jugées_satisfaisantes égal à ConditionRemplie
+  définition cas.nationalité_française égal à faux
+  définition cas.résidence_en_France égal à RésidenceCommencéeÀLaDate contenu |2000-01-01|
+  définition cas.date_de_l_accident égal à |2002-12-31|
+  définition cas.appréciation_mode_de_décompte_des_trois_ans égal à Absent
+  assertion cas.conditions_non_remplies = []
+  assertion cas.conditions_incertaines = [RésidenceDeTroisAns]
+  assertion cas.état_de_la_résidence_de_trois_ans = ConditionInconnue
+  assertion cas.éligibilité_à_la_prime = ÉligibilitéÀQualifier
+
+#[test]
+déclaration champ d'application TestD432_2_Residence1erJanvierSansLecture:
+  cas champ d'application PrimeFinDeRééducationD432_2
+
+champ d'application TestD432_2_Residence1erJanvierSansLecture:
+  # LEGIARTI000006736976, date de début de la version : le cas s'applique dès le premier jour.
+  définition cas.date_d_application égal à |2005-05-07|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; résidence depuis le 1er janvier 2000, accident le 2003-01-01 : 1095 jours atteints le 2002-12-31, trois ans le 2003-01-01.
+  définition cas.condamnation_visée_au_chapitre_VIII_ou_par_la_législation_sociale égal à ConditionRemplie
+  définition cas.appréciation_garanties_de_moralité_reconnues_par_la_caisse_primaire égal à ConditionRemplie
+  définition cas.stage_suivi_intégralement égal à ConditionRemplie
+  définition cas.appréciation_conditions_du_stage_jugées_satisfaisantes égal à ConditionRemplie
+  définition cas.nationalité_française égal à faux
+  définition cas.résidence_en_France égal à RésidenceCommencéeÀLaDate contenu |2000-01-01|
+  définition cas.date_de_l_accident égal à |2003-01-01|
+  définition cas.appréciation_mode_de_décompte_des_trois_ans égal à Absent
+  assertion cas.conditions_non_remplies = []
+  assertion cas.conditions_incertaines = []
+  assertion cas.état_de_la_résidence_de_trois_ans = ConditionRemplie
+  assertion cas.éligibilité_à_la_prime = Éligible
+
+#[test]
+déclaration champ d'application TestD432_2_Residence30DecembreAnniversaire:
+  cas champ d'application PrimeFinDeRééducationD432_2
+
+champ d'application TestD432_2_Residence30DecembreAnniversaire:
+  # LEGIARTI000006736976, date de début de la version : le cas s'applique dès le premier jour.
+  définition cas.date_d_application égal à |2005-05-07|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; résidence depuis le 1er janvier 2000, accident le 2002-12-30 : 1095 jours atteints le 2002-12-31, trois ans le 2003-01-01.
+  définition cas.condamnation_visée_au_chapitre_VIII_ou_par_la_législation_sociale égal à ConditionRemplie
+  définition cas.appréciation_garanties_de_moralité_reconnues_par_la_caisse_primaire égal à ConditionRemplie
+  définition cas.stage_suivi_intégralement égal à ConditionRemplie
+  définition cas.appréciation_conditions_du_stage_jugées_satisfaisantes égal à ConditionRemplie
+  définition cas.nationalité_française égal à faux
+  définition cas.résidence_en_France égal à RésidenceCommencéeÀLaDate contenu |2000-01-01|
+  définition cas.date_de_l_accident égal à |2002-12-30|
+  définition cas.appréciation_mode_de_décompte_des_trois_ans égal à Présent contenu ParAnniversaire
+  assertion cas.conditions_non_remplies = [RésidenceDeTroisAns]
+  assertion cas.conditions_incertaines = []
+  assertion cas.état_de_la_résidence_de_trois_ans = ConditionNonRemplie
+  assertion cas.éligibilité_à_la_prime = Inéligible
+
+#[test]
+déclaration champ d'application TestD432_2_Residence31DecembreAnniversaire:
+  cas champ d'application PrimeFinDeRééducationD432_2
+
+champ d'application TestD432_2_Residence31DecembreAnniversaire:
+  # LEGIARTI000006736976, date de début de la version : le cas s'applique dès le premier jour.
+  définition cas.date_d_application égal à |2005-05-07|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; résidence depuis le 1er janvier 2000, accident le 2002-12-31 : 1095 jours atteints le 2002-12-31, trois ans le 2003-01-01.
+  définition cas.condamnation_visée_au_chapitre_VIII_ou_par_la_législation_sociale égal à ConditionRemplie
+  définition cas.appréciation_garanties_de_moralité_reconnues_par_la_caisse_primaire égal à ConditionRemplie
+  définition cas.stage_suivi_intégralement égal à ConditionRemplie
+  définition cas.appréciation_conditions_du_stage_jugées_satisfaisantes égal à ConditionRemplie
+  définition cas.nationalité_française égal à faux
+  définition cas.résidence_en_France égal à RésidenceCommencéeÀLaDate contenu |2000-01-01|
+  définition cas.date_de_l_accident égal à |2002-12-31|
+  définition cas.appréciation_mode_de_décompte_des_trois_ans égal à Présent contenu ParAnniversaire
+  assertion cas.conditions_non_remplies = [RésidenceDeTroisAns]
+  assertion cas.conditions_incertaines = []
+  assertion cas.état_de_la_résidence_de_trois_ans = ConditionNonRemplie
+  assertion cas.éligibilité_à_la_prime = Inéligible
+
+#[test]
+déclaration champ d'application TestD432_2_Residence1erJanvierAnniversaire:
+  cas champ d'application PrimeFinDeRééducationD432_2
+
+champ d'application TestD432_2_Residence1erJanvierAnniversaire:
+  # LEGIARTI000006736976, date de début de la version : le cas s'applique dès le premier jour.
+  définition cas.date_d_application égal à |2005-05-07|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; résidence depuis le 1er janvier 2000, accident le 2003-01-01 : 1095 jours atteints le 2002-12-31, trois ans le 2003-01-01.
+  définition cas.condamnation_visée_au_chapitre_VIII_ou_par_la_législation_sociale égal à ConditionRemplie
+  définition cas.appréciation_garanties_de_moralité_reconnues_par_la_caisse_primaire égal à ConditionRemplie
+  définition cas.stage_suivi_intégralement égal à ConditionRemplie
+  définition cas.appréciation_conditions_du_stage_jugées_satisfaisantes égal à ConditionRemplie
+  définition cas.nationalité_française égal à faux
+  définition cas.résidence_en_France égal à RésidenceCommencéeÀLaDate contenu |2000-01-01|
+  définition cas.date_de_l_accident égal à |2003-01-01|
+  définition cas.appréciation_mode_de_décompte_des_trois_ans égal à Présent contenu ParAnniversaire
+  assertion cas.conditions_non_remplies = []
+  assertion cas.conditions_incertaines = []
+  assertion cas.état_de_la_résidence_de_trois_ans = ConditionRemplie
+  assertion cas.éligibilité_à_la_prime = Éligible
+
+#[test]
+déclaration champ d'application TestD432_2_Residence30DecembreJours:
+  cas champ d'application PrimeFinDeRééducationD432_2
+
+champ d'application TestD432_2_Residence30DecembreJours:
+  # LEGIARTI000006736976, date de début de la version : le cas s'applique dès le premier jour.
+  définition cas.date_d_application égal à |2005-05-07|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; résidence depuis le 1er janvier 2000, accident le 2002-12-30 : 1095 jours atteints le 2002-12-31, trois ans le 2003-01-01.
+  définition cas.condamnation_visée_au_chapitre_VIII_ou_par_la_législation_sociale égal à ConditionRemplie
+  définition cas.appréciation_garanties_de_moralité_reconnues_par_la_caisse_primaire égal à ConditionRemplie
+  définition cas.stage_suivi_intégralement égal à ConditionRemplie
+  définition cas.appréciation_conditions_du_stage_jugées_satisfaisantes égal à ConditionRemplie
+  définition cas.nationalité_française égal à faux
+  définition cas.résidence_en_France égal à RésidenceCommencéeÀLaDate contenu |2000-01-01|
+  définition cas.date_de_l_accident égal à |2002-12-30|
+  définition cas.appréciation_mode_de_décompte_des_trois_ans égal à Présent contenu ParJours
+  assertion cas.conditions_non_remplies = [RésidenceDeTroisAns]
+  assertion cas.conditions_incertaines = []
+  assertion cas.état_de_la_résidence_de_trois_ans = ConditionNonRemplie
+  assertion cas.éligibilité_à_la_prime = Inéligible
+
+#[test]
+déclaration champ d'application TestD432_2_Residence31DecembreJours:
+  cas champ d'application PrimeFinDeRééducationD432_2
+
+champ d'application TestD432_2_Residence31DecembreJours:
+  # LEGIARTI000006736976, date de début de la version : le cas s'applique dès le premier jour.
+  définition cas.date_d_application égal à |2005-05-07|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; résidence depuis le 1er janvier 2000, accident le 2002-12-31 : 1095 jours atteints le 2002-12-31, trois ans le 2003-01-01.
+  définition cas.condamnation_visée_au_chapitre_VIII_ou_par_la_législation_sociale égal à ConditionRemplie
+  définition cas.appréciation_garanties_de_moralité_reconnues_par_la_caisse_primaire égal à ConditionRemplie
+  définition cas.stage_suivi_intégralement égal à ConditionRemplie
+  définition cas.appréciation_conditions_du_stage_jugées_satisfaisantes égal à ConditionRemplie
+  définition cas.nationalité_française égal à faux
+  définition cas.résidence_en_France égal à RésidenceCommencéeÀLaDate contenu |2000-01-01|
+  définition cas.date_de_l_accident égal à |2002-12-31|
+  définition cas.appréciation_mode_de_décompte_des_trois_ans égal à Présent contenu ParJours
+  assertion cas.conditions_non_remplies = []
+  assertion cas.conditions_incertaines = []
+  assertion cas.état_de_la_résidence_de_trois_ans = ConditionRemplie
+  assertion cas.éligibilité_à_la_prime = Éligible
+
+#[test]
+déclaration champ d'application TestD432_2_Residence1erJanvierJours:
+  cas champ d'application PrimeFinDeRééducationD432_2
+
+champ d'application TestD432_2_Residence1erJanvierJours:
+  # LEGIARTI000006736976, date de début de la version : le cas s'applique dès le premier jour.
+  définition cas.date_d_application égal à |2005-05-07|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; résidence depuis le 1er janvier 2000, accident le 2003-01-01 : 1095 jours atteints le 2002-12-31, trois ans le 2003-01-01.
+  définition cas.condamnation_visée_au_chapitre_VIII_ou_par_la_législation_sociale égal à ConditionRemplie
+  définition cas.appréciation_garanties_de_moralité_reconnues_par_la_caisse_primaire égal à ConditionRemplie
+  définition cas.stage_suivi_intégralement égal à ConditionRemplie
+  définition cas.appréciation_conditions_du_stage_jugées_satisfaisantes égal à ConditionRemplie
+  définition cas.nationalité_française égal à faux
+  définition cas.résidence_en_France égal à RésidenceCommencéeÀLaDate contenu |2000-01-01|
+  définition cas.date_de_l_accident égal à |2003-01-01|
+  définition cas.appréciation_mode_de_décompte_des_trois_ans égal à Présent contenu ParJours
+  assertion cas.conditions_non_remplies = []
+  assertion cas.conditions_incertaines = []
+  assertion cas.état_de_la_résidence_de_trois_ans = ConditionRemplie
+  assertion cas.éligibilité_à_la_prime = Éligible
+
+#[test]
+déclaration champ d'application TestD432_2_ResidenceNonCommencee:
+  cas champ d'application PrimeFinDeRééducationD432_2
+
+champ d'application TestD432_2_ResidenceNonCommencee:
+  # LEGIARTI000006736976, date de début de la version : le cas s'applique dès le premier jour.
+  définition cas.date_d_application égal à |2005-05-07|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; résidence non commencée.
+  définition cas.condamnation_visée_au_chapitre_VIII_ou_par_la_législation_sociale égal à ConditionRemplie
+  définition cas.appréciation_garanties_de_moralité_reconnues_par_la_caisse_primaire égal à ConditionRemplie
+  définition cas.stage_suivi_intégralement égal à ConditionRemplie
+  définition cas.appréciation_conditions_du_stage_jugées_satisfaisantes égal à ConditionRemplie
+  définition cas.nationalité_française égal à faux
+  définition cas.résidence_en_France égal à RésidenceNonCommencée
+  définition cas.date_de_l_accident égal à |2002-12-31|
+  définition cas.appréciation_mode_de_décompte_des_trois_ans égal à Absent
+  assertion cas.conditions_non_remplies = [RésidenceDeTroisAns]
+  assertion cas.conditions_incertaines = []
+  assertion cas.état_de_la_résidence_de_trois_ans = ConditionNonRemplie
+  assertion cas.éligibilité_à_la_prime = Inéligible
+
+#[test]
+déclaration champ d'application TestD432_2_ResidenceInconnue:
+  cas champ d'application PrimeFinDeRééducationD432_2
+
+champ d'application TestD432_2_ResidenceInconnue:
+  # LEGIARTI000006736976, date de début de la version : le cas s'applique dès le premier jour.
+  définition cas.date_d_application égal à |2005-05-07|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; début de résidence inconnu.
+  définition cas.condamnation_visée_au_chapitre_VIII_ou_par_la_législation_sociale égal à ConditionRemplie
+  définition cas.appréciation_garanties_de_moralité_reconnues_par_la_caisse_primaire égal à ConditionRemplie
+  définition cas.stage_suivi_intégralement égal à ConditionRemplie
+  définition cas.appréciation_conditions_du_stage_jugées_satisfaisantes égal à ConditionRemplie
+  définition cas.nationalité_française égal à faux
+  définition cas.résidence_en_France égal à DateDeDébutInconnue
+  définition cas.date_de_l_accident égal à |2002-12-31|
+  définition cas.appréciation_mode_de_décompte_des_trois_ans égal à Absent
+  assertion cas.conditions_non_remplies = []
+  assertion cas.conditions_incertaines = [RésidenceDeTroisAns]
+  assertion cas.état_de_la_résidence_de_trois_ans = ConditionInconnue
+  assertion cas.éligibilité_à_la_prime = ÉligibilitéÀQualifier
+
+#[test]
+déclaration champ d'application TestD432_2_ResidenceBissextile:
+  cas champ d'application PrimeFinDeRééducationD432_2
+
+champ d'application TestD432_2_ResidenceBissextile:
+  # LEGIARTI000006736976, date de début de la version : le cas s'applique dès le premier jour.
+  définition cas.date_d_application égal à |2005-05-07|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; début le 29 février 2000, anniversaire ramené au 28 février 2003.
+  définition cas.condamnation_visée_au_chapitre_VIII_ou_par_la_législation_sociale égal à ConditionRemplie
+  définition cas.appréciation_garanties_de_moralité_reconnues_par_la_caisse_primaire égal à ConditionRemplie
+  définition cas.stage_suivi_intégralement égal à ConditionRemplie
+  définition cas.appréciation_conditions_du_stage_jugées_satisfaisantes égal à ConditionRemplie
+  définition cas.nationalité_française égal à faux
+  définition cas.résidence_en_France égal à RésidenceCommencéeÀLaDate contenu |2000-02-29|
+  définition cas.date_de_l_accident égal à |2003-02-28|
+  définition cas.appréciation_mode_de_décompte_des_trois_ans égal à Présent contenu ParAnniversaire
+  assertion cas.conditions_non_remplies = []
+  assertion cas.conditions_incertaines = []
+  assertion cas.état_de_la_résidence_de_trois_ans = ConditionRemplie
+  assertion cas.éligibilité_à_la_prime = Éligible
+
+#[test]
+déclaration champ d'application TestD432_2_ResidenceInconnueNationalite:
+  cas champ d'application PrimeFinDeRééducationD432_2
+
+champ d'application TestD432_2_ResidenceInconnueNationalite:
+  # LEGIARTI000006736976, date de début de la version : le cas s'applique dès le premier jour.
+  définition cas.date_d_application égal à |2005-05-07|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; résidence inconnue mais nationalité française.
+  définition cas.condamnation_visée_au_chapitre_VIII_ou_par_la_législation_sociale égal à ConditionRemplie
+  définition cas.appréciation_garanties_de_moralité_reconnues_par_la_caisse_primaire égal à ConditionRemplie
+  définition cas.stage_suivi_intégralement égal à ConditionRemplie
+  définition cas.appréciation_conditions_du_stage_jugées_satisfaisantes égal à ConditionRemplie
+  définition cas.nationalité_française égal à vrai
+  définition cas.résidence_en_France égal à DateDeDébutInconnue
+  définition cas.date_de_l_accident égal à |2002-12-31|
+  définition cas.appréciation_mode_de_décompte_des_trois_ans égal à Absent
+  assertion cas.conditions_non_remplies = []
+  assertion cas.conditions_incertaines = []
+  assertion cas.état_de_la_résidence_de_trois_ans = ConditionSansObjet
+  assertion cas.éligibilité_à_la_prime = Éligible
+
+#[test]
+déclaration champ d'application TestD432_2_ManquementEtInconnue:
+  cas champ d'application PrimeFinDeRééducationD432_2
+
+champ d'application TestD432_2_ManquementEtInconnue:
+  # LEGIARTI000006736976, date de début de la version : le cas s'applique dès le premier jour.
+  définition cas.date_d_application égal à |2005-05-07|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; un manquement établi l’emporte sur une inconnue.
+  définition cas.condamnation_visée_au_chapitre_VIII_ou_par_la_législation_sociale égal à ConditionInconnue
+  définition cas.appréciation_garanties_de_moralité_reconnues_par_la_caisse_primaire égal à ConditionRemplie
+  définition cas.stage_suivi_intégralement égal à ConditionNonRemplie
+  définition cas.appréciation_conditions_du_stage_jugées_satisfaisantes égal à ConditionRemplie
+  définition cas.nationalité_française égal à vrai
+  définition cas.résidence_en_France égal à RésidenceCommencéeÀLaDate contenu |2000-01-01|
+  définition cas.date_de_l_accident égal à |2002-12-31|
+  définition cas.appréciation_mode_de_décompte_des_trois_ans égal à Absent
+  assertion cas.conditions_non_remplies = [StageSuiviIntégralement]
+  assertion cas.conditions_incertaines = [AbsenceDeCondamnation]
+  assertion cas.état_de_la_résidence_de_trois_ans = ConditionSansObjet
+  assertion cas.éligibilité_à_la_prime = Inéligible
+```

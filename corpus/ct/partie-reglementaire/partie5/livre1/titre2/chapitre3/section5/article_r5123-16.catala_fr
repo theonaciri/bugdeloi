@@ -1,0 +1,226 @@
+#### Article R5123-16|LEGIARTI000018527002
+
+Le montant de l'allocation spéciale ne peut être inférieur au montant minimum de l'allocation d'assurance chômage prévue à l'article L. 5422-3. Le montant de l'allocation journalière garantie ne peut excéder 85 % du salaire de référence.
+
+Interface `PlancherEtPlafondD5123_16@v1`. Version applicable à compter du 2008-05-01, sans date de fin connue.
+
+L'appelant fournit les deux allocations et les deux montants de référence, fixés ailleurs. Le plafond de 85 % est comparé sans arrondi ; un montant de référence inconnu laisse le contrôle à qualifier.
+
+```catala
+déclaration énumération ÉtatDuPlancherD5123_16:
+  -- AllocationAuDessusDuMinimum
+  -- AllocationSpécialeRelevée contenu argent
+  -- PlancherÀQualifier
+
+déclaration énumération ÉtatDuPlafondD5123_16:
+  -- AllocationJournalièreSousLePlafond
+  -- AllocationJournalièreÉcrêtée contenu argent
+  -- PlafondÀQualifier
+
+déclaration champ d'application PlancherEtPlafondD5123_16:
+  entrée date_d_application contenu date
+  entrée montant_de_l_allocation_spéciale contenu argent
+  entrée montant_minimum_de_l_allocation_d_assurance_chômage contenu optionnel de argent
+  entrée montant_de_l_allocation_journalière_garantie contenu argent
+  entrée salaire_de_référence contenu optionnel de argent
+  résultat plancher_de_l_allocation_spéciale contenu ÉtatDuPlancherD5123_16
+  résultat plafond_de_l_allocation_journalière contenu ÉtatDuPlafondD5123_16
+
+# Plus grand montant au centime qui n'excède pas 85 % du salaire de référence (Catala arrondit le produit au centime le plus proche).
+déclaration plafond_au_centime_R5123_16 contenu argent
+  dépend de salaire contenu argent
+  égal à
+    # Article R. 5123-16, seconde phrase : « ne peut excéder 85 % du salaire de référence ».
+    soit au_plus_proche égal à salaire * 0,85 dans
+    # Article R. 5123-16, seconde phrase : 85 %, sans dépassement ; un centime est retiré si l'arrondi a excédé le plafond exact.
+    si (décimal de au_plus_proche) > (décimal de salaire) * 0,85 alors au_plus_proche - 0,01 € sinon au_plus_proche
+
+champ d'application PlancherEtPlafondD5123_16:
+  # LEGIARTI000018527002, version applicable du 2008-05-01 : la version ne vaut qu'à compter de cette date.
+  assertion date_d_application >= |2008-05-01|
+
+  # Article R. 5123-16, première phrase : « ne peut être inférieur au montant minimum » ; l'égalité est permise.
+  définition plancher_de_l_allocation_spéciale égal à
+    selon montant_minimum_de_l_allocation_d_assurance_chômage sous forme
+    -- Absent : PlancherÀQualifier
+    -- Présent contenu montant_plancher :
+      (si montant_de_l_allocation_spéciale >= montant_plancher
+       alors AllocationAuDessusDuMinimum
+       sinon AllocationSpécialeRelevée contenu montant_plancher)
+
+  # TODO juridique : le texte ne fixe pas d'arrondi. La comparaison se fait en décimaux exacts ; le plafond rendu est le plus grand montant
+  # au centime qui n'excède pas 85 % du salaire de référence.
+  définition plafond_de_l_allocation_journalière égal à
+    selon salaire_de_référence sous forme
+    -- Absent : PlafondÀQualifier
+    -- Présent contenu salaire :
+      # Article R. 5123-16, seconde phrase : « ne peut excéder 85 % du salaire de référence » ; l'égalité est permise.
+      (si (décimal de montant_de_l_allocation_journalière_garantie) <= (décimal de salaire) * 0,85
+       alors AllocationJournalièreSousLePlafond
+       sinon AllocationJournalièreÉcrêtée contenu (plafond_au_centime_R5123_16 de salaire))
+
+#[test]
+déclaration champ d'application TestR5123_16_Base:
+  cas champ d'application PlancherEtPlafondD5123_16
+
+champ d'application TestR5123_16_Base:
+  # LEGIARTI000018527002, date de début de la version : le cas s'applique dès le premier jour.
+  définition cas.date_d_application égal à |2008-05-01|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; 45 € dépassent le minimum de 30 € ; 70 € restent sous 85 % de 100 €.
+  définition cas.montant_de_l_allocation_spéciale égal à 45 €
+  définition cas.montant_minimum_de_l_allocation_d_assurance_chômage égal à Présent contenu 30 €
+  définition cas.montant_de_l_allocation_journalière_garantie égal à 70 €
+  définition cas.salaire_de_référence égal à Présent contenu 100 €
+  assertion cas.plancher_de_l_allocation_spéciale = AllocationAuDessusDuMinimum
+  assertion cas.plafond_de_l_allocation_journalière = AllocationJournalièreSousLePlafond
+
+#[test]
+déclaration champ d'application TestR5123_16_PlancherEgal:
+  cas champ d'application PlancherEtPlafondD5123_16
+
+champ d'application TestR5123_16_PlancherEgal:
+  # LEGIARTI000018527002, date de début de la version : le cas s'applique dès le premier jour.
+  définition cas.date_d_application égal à |2008-05-01|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; allocation égale au minimum.
+  définition cas.montant_de_l_allocation_spéciale égal à 30 €
+  définition cas.montant_minimum_de_l_allocation_d_assurance_chômage égal à Présent contenu 30 €
+  définition cas.montant_de_l_allocation_journalière_garantie égal à 70 €
+  définition cas.salaire_de_référence égal à Présent contenu 100 €
+  assertion cas.plancher_de_l_allocation_spéciale = AllocationAuDessusDuMinimum
+  assertion cas.plafond_de_l_allocation_journalière = AllocationJournalièreSousLePlafond
+
+#[test]
+déclaration champ d'application TestR5123_16_PlancherAuDessus:
+  cas champ d'application PlancherEtPlafondD5123_16
+
+champ d'application TestR5123_16_PlancherAuDessus:
+  # LEGIARTI000018527002, date de début de la version : le cas s'applique dès le premier jour.
+  définition cas.date_d_application égal à |2008-05-01|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; un centime au-dessus du minimum.
+  définition cas.montant_de_l_allocation_spéciale égal à 30,01 €
+  définition cas.montant_minimum_de_l_allocation_d_assurance_chômage égal à Présent contenu 30 €
+  définition cas.montant_de_l_allocation_journalière_garantie égal à 70 €
+  définition cas.salaire_de_référence égal à Présent contenu 100 €
+  assertion cas.plancher_de_l_allocation_spéciale = AllocationAuDessusDuMinimum
+  assertion cas.plafond_de_l_allocation_journalière = AllocationJournalièreSousLePlafond
+
+#[test]
+déclaration champ d'application TestR5123_16_PlancherSous:
+  cas champ d'application PlancherEtPlafondD5123_16
+
+champ d'application TestR5123_16_PlancherSous:
+  # LEGIARTI000018527002, date de début de la version : le cas s'applique dès le premier jour.
+  définition cas.date_d_application égal à |2008-05-01|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; un centime sous le minimum, relevée à 30 €.
+  définition cas.montant_de_l_allocation_spéciale égal à 29,99 €
+  définition cas.montant_minimum_de_l_allocation_d_assurance_chômage égal à Présent contenu 30 €
+  définition cas.montant_de_l_allocation_journalière_garantie égal à 70 €
+  définition cas.salaire_de_référence égal à Présent contenu 100 €
+  assertion cas.plancher_de_l_allocation_spéciale = AllocationSpécialeRelevée contenu 30 €
+  assertion cas.plafond_de_l_allocation_journalière = AllocationJournalièreSousLePlafond
+
+#[test]
+déclaration champ d'application TestR5123_16_PlancherInconnu:
+  cas champ d'application PlancherEtPlafondD5123_16
+
+champ d'application TestR5123_16_PlancherInconnu:
+  # LEGIARTI000018527002, date de début de la version : le cas s'applique dès le premier jour.
+  définition cas.date_d_application égal à |2008-05-01|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; minimum inconnu.
+  définition cas.montant_de_l_allocation_spéciale égal à 45 €
+  définition cas.montant_minimum_de_l_allocation_d_assurance_chômage égal à Absent
+  définition cas.montant_de_l_allocation_journalière_garantie égal à 70 €
+  définition cas.salaire_de_référence égal à Présent contenu 100 €
+  assertion cas.plancher_de_l_allocation_spéciale = PlancherÀQualifier
+  assertion cas.plafond_de_l_allocation_journalière = AllocationJournalièreSousLePlafond
+
+#[test]
+déclaration champ d'application TestR5123_16_PlafondSous:
+  cas champ d'application PlancherEtPlafondD5123_16
+
+champ d'application TestR5123_16_PlafondSous:
+  # LEGIARTI000018527002, date de début de la version : le cas s'applique dès le premier jour.
+  définition cas.date_d_application égal à |2008-05-01|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; un centime sous 85 €.
+  définition cas.montant_de_l_allocation_spéciale égal à 45 €
+  définition cas.montant_minimum_de_l_allocation_d_assurance_chômage égal à Présent contenu 30 €
+  définition cas.montant_de_l_allocation_journalière_garantie égal à 84,99 €
+  définition cas.salaire_de_référence égal à Présent contenu 100 €
+  assertion cas.plancher_de_l_allocation_spéciale = AllocationAuDessusDuMinimum
+  assertion cas.plafond_de_l_allocation_journalière = AllocationJournalièreSousLePlafond
+
+#[test]
+déclaration champ d'application TestR5123_16_PlafondEgal:
+  cas champ d'application PlancherEtPlafondD5123_16
+
+champ d'application TestR5123_16_PlafondEgal:
+  # LEGIARTI000018527002, date de début de la version : le cas s'applique dès le premier jour.
+  définition cas.date_d_application égal à |2008-05-01|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; égale à 85 % de 100 €.
+  définition cas.montant_de_l_allocation_spéciale égal à 45 €
+  définition cas.montant_minimum_de_l_allocation_d_assurance_chômage égal à Présent contenu 30 €
+  définition cas.montant_de_l_allocation_journalière_garantie égal à 85 €
+  définition cas.salaire_de_référence égal à Présent contenu 100 €
+  assertion cas.plancher_de_l_allocation_spéciale = AllocationAuDessusDuMinimum
+  assertion cas.plafond_de_l_allocation_journalière = AllocationJournalièreSousLePlafond
+
+#[test]
+déclaration champ d'application TestR5123_16_PlafondAuDessus:
+  cas champ d'application PlancherEtPlafondD5123_16
+
+champ d'application TestR5123_16_PlafondAuDessus:
+  # LEGIARTI000018527002, date de début de la version : le cas s'applique dès le premier jour.
+  définition cas.date_d_application égal à |2008-05-01|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; un centime au-dessus, ramenée à 85 €.
+  définition cas.montant_de_l_allocation_spéciale égal à 45 €
+  définition cas.montant_minimum_de_l_allocation_d_assurance_chômage égal à Présent contenu 30 €
+  définition cas.montant_de_l_allocation_journalière_garantie égal à 85,01 €
+  définition cas.salaire_de_référence égal à Présent contenu 100 €
+  assertion cas.plancher_de_l_allocation_spéciale = AllocationAuDessusDuMinimum
+  assertion cas.plafond_de_l_allocation_journalière = AllocationJournalièreÉcrêtée contenu 85 €
+
+#[test]
+déclaration champ d'application TestR5123_16_PlafondSansArrondi:
+  cas champ d'application PlancherEtPlafondD5123_16
+
+champ d'application TestR5123_16_PlafondSansArrondi:
+  # LEGIARTI000018527002, date de début de la version : le cas s'applique dès le premier jour.
+  définition cas.date_d_application égal à |2008-05-01|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; 85 % de 100,01 € font 85,0085 € : 85,01 € excède le plafond et devient 85 €.
+  définition cas.montant_de_l_allocation_spéciale égal à 45 €
+  définition cas.montant_minimum_de_l_allocation_d_assurance_chômage égal à Présent contenu 30 €
+  définition cas.montant_de_l_allocation_journalière_garantie égal à 85,01 €
+  définition cas.salaire_de_référence égal à Présent contenu 100,01 €
+  assertion cas.plancher_de_l_allocation_spéciale = AllocationAuDessusDuMinimum
+  assertion cas.plafond_de_l_allocation_journalière = AllocationJournalièreÉcrêtée contenu 85 €
+
+#[test]
+déclaration champ d'application TestR5123_16_PlafondArrondiInferieur:
+  cas champ d'application PlancherEtPlafondD5123_16
+
+champ d'application TestR5123_16_PlafondArrondiInferieur:
+  # LEGIARTI000018527002, date de début de la version : le cas s'applique dès le premier jour.
+  définition cas.date_d_application égal à |2008-05-01|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; 85 % de 100,05 € font 85,0425 € : 90 € deviennent 85,04 €.
+  définition cas.montant_de_l_allocation_spéciale égal à 45 €
+  définition cas.montant_minimum_de_l_allocation_d_assurance_chômage égal à Présent contenu 30 €
+  définition cas.montant_de_l_allocation_journalière_garantie égal à 90 €
+  définition cas.salaire_de_référence égal à Présent contenu 100,05 €
+  assertion cas.plancher_de_l_allocation_spéciale = AllocationAuDessusDuMinimum
+  assertion cas.plafond_de_l_allocation_journalière = AllocationJournalièreÉcrêtée contenu 85,04 €
+
+#[test]
+déclaration champ d'application TestR5123_16_PlafondInconnu:
+  cas champ d'application PlancherEtPlafondD5123_16
+
+champ d'application TestR5123_16_PlafondInconnu:
+  # LEGIARTI000018527002, date de début de la version : le cas s'applique dès le premier jour.
+  définition cas.date_d_application égal à |2008-05-01|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; salaire de référence inconnu.
+  définition cas.montant_de_l_allocation_spéciale égal à 45 €
+  définition cas.montant_minimum_de_l_allocation_d_assurance_chômage égal à Présent contenu 30 €
+  définition cas.montant_de_l_allocation_journalière_garantie égal à 70 €
+  définition cas.salaire_de_référence égal à Absent
+  assertion cas.plancher_de_l_allocation_spéciale = AllocationAuDessusDuMinimum
+  assertion cas.plafond_de_l_allocation_journalière = PlafondÀQualifier
+```

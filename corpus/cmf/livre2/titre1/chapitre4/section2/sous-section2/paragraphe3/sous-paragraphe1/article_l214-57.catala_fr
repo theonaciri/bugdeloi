@@ -1,0 +1,227 @@
+#### Article L214-57|LEGIARTI000027810208
+
+Dans les conditions précisées par le règlement général de l'Autorité des marchés financiers, chaque expert externe en évaluation est désigné par la société de placement à prépondérance immobilière à capital variable ou la société de gestion du fonds pour une durée de quatre ans. L'identité des experts externes en évaluation désignés est mentionnée sur le document d'information, prévu par le règlement général de l'Autorité des marchés financiers, de l'organisme de placement collectif immobilier.
+
+Interface `ExpertsExternesÉvaluationOPCIL214_57@v1`. Version applicable à compter du 2013-07-28, sans date de fin connue.
+
+L'appelant décrit un expert externe en évaluation : qui l'a désigné, quand, et si son identité figure sur le document d'information. Les conditions du règlement général de l'Autorité des marchés financiers ne sont pas contrôlées ici.
+
+```catala
+déclaration énumération DésignataireExpertL214_57:
+  -- DésignataireSPPICAV
+  -- DésignataireSociétéDeGestion
+  -- DésignataireAutre
+  -- DésignataireInconnu
+
+déclaration énumération RégularitéDésignataireL214_57:
+  -- DésignataireConforme
+  -- DésignataireNonConforme
+  -- DésignataireÀQualifier
+
+déclaration énumération DateDeDésignationL214_57:
+  -- ExpertDésignéLe contenu date
+  -- ExpertNonDésigné
+  -- DateDeDésignationInconnue
+
+déclaration énumération ExpirationMandatL214_57:
+  -- MandatExpireLe contenu date
+  -- ExpirationDuMandatInconnue
+  -- ExpirationDuMandatSansObjet
+
+déclaration énumération MentionIdentitéExpertsL214_57:
+  -- IdentitéDesExpertsMentionnée
+  -- IdentitéDesExpertsNonMentionnée
+  -- MentionDeLIdentitéInconnue
+  -- MentionDeLIdentitéSansObjet
+
+déclaration champ d'application ExpertsExternesÉvaluationOPCIL214_57:
+  entrée date_d_application contenu date
+  entrée désignataire contenu DésignataireExpertL214_57
+  entrée date_de_désignation_de_l_expert contenu DateDeDésignationL214_57
+  entrée identité_des_experts_mentionnée_sur_le_document_d_information contenu optionnel de booléen
+  résultat régularité_du_désignataire contenu RégularitéDésignataireL214_57
+  résultat expiration_du_mandat contenu ExpirationMandatL214_57
+  résultat mention_de_l_identité_des_experts contenu MentionIdentitéExpertsL214_57
+
+champ d'application ExpertsExternesÉvaluationOPCIL214_57:
+  # LEGIARTI000027810208, version applicable du 2013-07-28 : la version ne vaut qu'à compter de cette date.
+  assertion date_d_application >= |2013-07-28|
+
+  # Article L. 214-57, première phrase : désignation par la SPPICAV ou par la société de gestion du fonds.
+  définition régularité_du_désignataire égal à
+    selon désignataire sous forme
+    -- DésignataireSPPICAV : DésignataireConforme
+    -- DésignataireSociétéDeGestion : DésignataireConforme
+    -- DésignataireAutre : DésignataireNonConforme
+    -- DésignataireInconnu : DésignataireÀQualifier
+
+  # TODO juridique : le texte ne dit pas si le jour du quatrième anniversaire est encore dans le mandat, ni que faire d'un 29 février
+  # sans équivalent ; la sortie donne l'anniversaire, ramené au 28 février.
+  définition expiration_du_mandat égal à
+    selon date_de_désignation_de_l_expert sous forme
+    -- ExpertDésignéLe contenu désignation :
+      # Article L. 214-57, première phrase : « pour une durée de quatre ans ».
+      MandatExpireLe contenu (Date.ajout_arrondi_inférieur de désignation, 4 an)
+    -- ExpertNonDésigné : ExpirationDuMandatSansObjet
+    -- DateDeDésignationInconnue : ExpirationDuMandatInconnue
+
+  # Article L. 214-57, seconde phrase : « L'identité des experts externes en évaluation désignés est mentionnée sur le document d'information ».
+  définition mention_de_l_identité_des_experts égal à
+    selon date_de_désignation_de_l_expert sous forme
+    -- ExpertNonDésigné : MentionDeLIdentitéSansObjet
+    -- DateDeDésignationInconnue : MentionDeLIdentitéInconnue
+    -- ExpertDésignéLe contenu désignation :
+      (selon identité_des_experts_mentionnée_sur_le_document_d_information sous forme
+       -- Présent contenu mentionnée : (si mentionnée alors IdentitéDesExpertsMentionnée sinon IdentitéDesExpertsNonMentionnée)
+       -- Absent : MentionDeLIdentitéInconnue)
+
+#[test]
+déclaration champ d'application TestL214_57_Base:
+  cas champ d'application ExpertsExternesÉvaluationOPCIL214_57
+
+champ d'application TestL214_57_Base:
+  # LEGIARTI000027810208, date de début de la version : le cas s'applique dès le premier jour.
+  définition cas.date_d_application égal à |2013-07-28|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; désignation par la SPPICAV le 12 mai 2026, quatre ans plus tard le 12 mai 2030.
+  définition cas.désignataire égal à DésignataireSPPICAV
+  définition cas.date_de_désignation_de_l_expert égal à ExpertDésignéLe contenu |2026-05-12|
+  définition cas.identité_des_experts_mentionnée_sur_le_document_d_information égal à Présent contenu vrai
+  assertion cas.régularité_du_désignataire = DésignataireConforme
+  assertion cas.expiration_du_mandat = MandatExpireLe contenu |2030-05-12|
+  assertion cas.mention_de_l_identité_des_experts = IdentitéDesExpertsMentionnée
+
+#[test]
+déclaration champ d'application TestL214_57_SocieteDeGestion:
+  cas champ d'application ExpertsExternesÉvaluationOPCIL214_57
+
+champ d'application TestL214_57_SocieteDeGestion:
+  # LEGIARTI000027810208, date de début de la version : le cas s'applique dès le premier jour.
+  définition cas.date_d_application égal à |2013-07-28|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; désignation par la société de gestion.
+  définition cas.désignataire égal à DésignataireSociétéDeGestion
+  définition cas.date_de_désignation_de_l_expert égal à ExpertDésignéLe contenu |2026-05-12|
+  définition cas.identité_des_experts_mentionnée_sur_le_document_d_information égal à Présent contenu vrai
+  assertion cas.régularité_du_désignataire = DésignataireConforme
+  assertion cas.expiration_du_mandat = MandatExpireLe contenu |2030-05-12|
+  assertion cas.mention_de_l_identité_des_experts = IdentitéDesExpertsMentionnée
+
+#[test]
+déclaration champ d'application TestL214_57_AutreDesignataire:
+  cas champ d'application ExpertsExternesÉvaluationOPCIL214_57
+
+champ d'application TestL214_57_AutreDesignataire:
+  # LEGIARTI000027810208, date de début de la version : le cas s'applique dès le premier jour.
+  définition cas.date_d_application égal à |2013-07-28|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; désignation par une autre personne.
+  définition cas.désignataire égal à DésignataireAutre
+  définition cas.date_de_désignation_de_l_expert égal à ExpertDésignéLe contenu |2026-05-12|
+  définition cas.identité_des_experts_mentionnée_sur_le_document_d_information égal à Présent contenu vrai
+  assertion cas.régularité_du_désignataire = DésignataireNonConforme
+  assertion cas.expiration_du_mandat = MandatExpireLe contenu |2030-05-12|
+  assertion cas.mention_de_l_identité_des_experts = IdentitéDesExpertsMentionnée
+
+#[test]
+déclaration champ d'application TestL214_57_DesignataireInconnu:
+  cas champ d'application ExpertsExternesÉvaluationOPCIL214_57
+
+champ d'application TestL214_57_DesignataireInconnu:
+  # LEGIARTI000027810208, date de début de la version : le cas s'applique dès le premier jour.
+  définition cas.date_d_application égal à |2013-07-28|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; désignataire inconnu.
+  définition cas.désignataire égal à DésignataireInconnu
+  définition cas.date_de_désignation_de_l_expert égal à ExpertDésignéLe contenu |2026-05-12|
+  définition cas.identité_des_experts_mentionnée_sur_le_document_d_information égal à Présent contenu vrai
+  assertion cas.régularité_du_désignataire = DésignataireÀQualifier
+  assertion cas.expiration_du_mandat = MandatExpireLe contenu |2030-05-12|
+  assertion cas.mention_de_l_identité_des_experts = IdentitéDesExpertsMentionnée
+
+#[test]
+déclaration champ d'application TestL214_57_NonDesigne:
+  cas champ d'application ExpertsExternesÉvaluationOPCIL214_57
+
+champ d'application TestL214_57_NonDesigne:
+  # LEGIARTI000027810208, date de début de la version : le cas s'applique dès le premier jour.
+  définition cas.date_d_application égal à |2013-07-28|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; aucun expert désigné.
+  définition cas.désignataire égal à DésignataireSPPICAV
+  définition cas.date_de_désignation_de_l_expert égal à ExpertNonDésigné
+  définition cas.identité_des_experts_mentionnée_sur_le_document_d_information égal à Présent contenu vrai
+  assertion cas.régularité_du_désignataire = DésignataireConforme
+  assertion cas.expiration_du_mandat = ExpirationDuMandatSansObjet
+  assertion cas.mention_de_l_identité_des_experts = MentionDeLIdentitéSansObjet
+
+#[test]
+déclaration champ d'application TestL214_57_DateInconnue:
+  cas champ d'application ExpertsExternesÉvaluationOPCIL214_57
+
+champ d'application TestL214_57_DateInconnue:
+  # LEGIARTI000027810208, date de début de la version : le cas s'applique dès le premier jour.
+  définition cas.date_d_application égal à |2013-07-28|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; date de désignation inconnue.
+  définition cas.désignataire égal à DésignataireSPPICAV
+  définition cas.date_de_désignation_de_l_expert égal à DateDeDésignationInconnue
+  définition cas.identité_des_experts_mentionnée_sur_le_document_d_information égal à Présent contenu vrai
+  assertion cas.régularité_du_désignataire = DésignataireConforme
+  assertion cas.expiration_du_mandat = ExpirationDuMandatInconnue
+  assertion cas.mention_de_l_identité_des_experts = MentionDeLIdentitéInconnue
+
+#[test]
+déclaration champ d'application TestL214_57_NonMentionnee:
+  cas champ d'application ExpertsExternesÉvaluationOPCIL214_57
+
+champ d'application TestL214_57_NonMentionnee:
+  # LEGIARTI000027810208, date de début de la version : le cas s'applique dès le premier jour.
+  définition cas.date_d_application égal à |2013-07-28|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; identité absente du document.
+  définition cas.désignataire égal à DésignataireSPPICAV
+  définition cas.date_de_désignation_de_l_expert égal à ExpertDésignéLe contenu |2026-05-12|
+  définition cas.identité_des_experts_mentionnée_sur_le_document_d_information égal à Présent contenu faux
+  assertion cas.régularité_du_désignataire = DésignataireConforme
+  assertion cas.expiration_du_mandat = MandatExpireLe contenu |2030-05-12|
+  assertion cas.mention_de_l_identité_des_experts = IdentitéDesExpertsNonMentionnée
+
+#[test]
+déclaration champ d'application TestL214_57_MentionInconnue:
+  cas champ d'application ExpertsExternesÉvaluationOPCIL214_57
+
+champ d'application TestL214_57_MentionInconnue:
+  # LEGIARTI000027810208, date de début de la version : le cas s'applique dès le premier jour.
+  définition cas.date_d_application égal à |2013-07-28|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; mention non reçue.
+  définition cas.désignataire égal à DésignataireSPPICAV
+  définition cas.date_de_désignation_de_l_expert égal à ExpertDésignéLe contenu |2026-05-12|
+  définition cas.identité_des_experts_mentionnée_sur_le_document_d_information égal à Absent
+  assertion cas.régularité_du_désignataire = DésignataireConforme
+  assertion cas.expiration_du_mandat = MandatExpireLe contenu |2030-05-12|
+  assertion cas.mention_de_l_identité_des_experts = MentionDeLIdentitéInconnue
+
+#[test]
+déclaration champ d'application TestL214_57_Bissextile:
+  cas champ d'application ExpertsExternesÉvaluationOPCIL214_57
+
+champ d'application TestL214_57_Bissextile:
+  # LEGIARTI000027810208, date de début de la version : le cas s'applique dès le premier jour.
+  définition cas.date_d_application égal à |2013-07-28|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; quatre ans après le 29 février 2024 vient un 29 février.
+  définition cas.désignataire égal à DésignataireSPPICAV
+  définition cas.date_de_désignation_de_l_expert égal à ExpertDésignéLe contenu |2024-02-29|
+  définition cas.identité_des_experts_mentionnée_sur_le_document_d_information égal à Présent contenu vrai
+  assertion cas.régularité_du_désignataire = DésignataireConforme
+  assertion cas.expiration_du_mandat = MandatExpireLe contenu |2028-02-29|
+  assertion cas.mention_de_l_identité_des_experts = IdentitéDesExpertsMentionnée
+
+#[test]
+déclaration champ d'application TestL214_57_BissextileSansEquivalent:
+  cas champ d'application ExpertsExternesÉvaluationOPCIL214_57
+
+champ d'application TestL214_57_BissextileSansEquivalent:
+  # LEGIARTI000027810208, date de début de la version : le cas s'applique dès le premier jour.
+  définition cas.date_d_application égal à |2013-07-28|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; 2100 n’est pas bissextile : 28 février 2100.
+  définition cas.désignataire égal à DésignataireSPPICAV
+  définition cas.date_de_désignation_de_l_expert égal à ExpertDésignéLe contenu |2096-02-29|
+  définition cas.identité_des_experts_mentionnée_sur_le_document_d_information égal à Présent contenu vrai
+  assertion cas.régularité_du_désignataire = DésignataireConforme
+  assertion cas.expiration_du_mandat = MandatExpireLe contenu |2100-02-28|
+  assertion cas.mention_de_l_identité_des_experts = IdentitéDesExpertsMentionnée
+```

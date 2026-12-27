@@ -1,0 +1,633 @@
+#### Article R5522-72|LEGIARTI000018524424
+
+L'aide à la formation en mobilité comprend : 1° Une allocation mensuelle, dans la limite de deux ans et d'un montant maximum fixé par décret qui varie en fonction du lieu où est dispensée la formation par rapport au centre des intérêts du bénéficiaire ; 2° Une prise en charge des frais liés à la formation, notamment des frais d'installation, dans la limite d'un montant fixé par ce même décret.
+
+Interface `AideFormationMobiliteR5522_72@v1`. Version applicable à compter du 2008-05-01, sans date de fin connue.
+
+L'appelant fournit le début du décompte, la date d'observation, le nombre de mensualités envisagées, les frais engagés et les deux plafonds du décret. Les sorties disent où en est la limite de deux ans et donnent des montants maximaux : elles ne disent ni que l'aide est accordée, ni quel montant mensuel est dû, que l'article ne fixe pas. Un montant ou un nombre inconnu laisse la sortie `Absent`, jamais zéro.
+
+```catala
+déclaration énumération DebutDuDelaiDeDeuxAns:
+  -- LimiteDeuxAnsNonCommence
+  -- LimiteDeuxAnsCommenceLe contenu date
+  -- LimiteDeuxAnsInconnu
+
+déclaration énumération LectureLimiteDeuxAns:
+  -- LimiteDeuxAnsLectureMensualites
+  -- LimiteDeuxAnsLectureAnniversaire
+
+déclaration énumération IssueLimiteDeuxAns:
+  -- LimiteDeuxAnsRespectee
+  -- LimiteDeuxAnsDepassee
+  -- LimiteDeuxAnsAQualifier
+  -- LimiteDeuxAnsDonneeManquante
+  -- LimiteDeuxAnsHorsChamp
+
+déclaration champ d'application AideFormationMobiliteR5522_72:
+  entrée date_d_application contenu date
+  entrée debut_du_delai_de_deux_ans contenu DebutDuDelaiDeDeuxAns
+  entrée date_d_observation contenu date
+  entrée appréciation_lecture_limite_de_deux_ans contenu optionnel de LectureLimiteDeuxAns
+  entrée montant_maximum_mensuel_applicable contenu optionnel de argent
+  entrée nombre_de_mensualites_demandees contenu optionnel de entier
+  entrée plafond_frais_applicable contenu optionnel de argent
+  entrée frais_lies_engages contenu optionnel de argent
+  résultat etat_limite_de_deux_ans contenu IssueLimiteDeuxAns
+  résultat nombre_de_mensualites_dans_la_limite contenu optionnel de entier
+  résultat montant_maximal_total_allocation contenu optionnel de argent
+  résultat frais_pris_en_charge contenu optionnel de argent
+  interne respectée_en_mensualités contenu optionnel de booléen
+  interne respectée_à_l_anniversaire contenu optionnel de booléen
+
+# Rang du mois civil observé, le mois du début du décompte comptant pour le premier.
+déclaration rang_du_mois_civil_R5522_72 contenu entier
+  dépend de
+    début contenu date,
+    observation contenu date
+  égal à
+    # Article R. 5522-72, 1° : allocation « mensuelle » ; douze mois par année civile.
+    ((Date.accès_année de observation) - (Date.accès_année de début)) * 12
+    # Article R. 5522-72, 1° : le mois du début est la première mensualité.
+    + (Date.accès_mois de observation) - (Date.accès_mois de début) + 1
+
+champ d'application AideFormationMobiliteR5522_72:
+  # LEGIARTI000018524424, version applicable du 2008-05-01 : la version ne vaut qu'à compter de cette date.
+  assertion date_d_application >= |2008-05-01|
+
+  # Article R. 5522-72, 1° : « dans la limite de deux ans », lue en mensualités : au plus 24 mois civils, celui du début compris.
+  définition respectée_en_mensualités égal à
+    selon debut_du_delai_de_deux_ans sous forme
+    -- LimiteDeuxAnsCommenceLe contenu début :
+      # Article R. 5522-72, 1° : deux années de douze mensualités.
+      Présent contenu ((rang_du_mois_civil_R5522_72 de début, date_d_observation) <= 24)
+    -- n'importe quel : Absent
+
+  # TODO juridique : un début un 29 février a son anniversaire ramené au 28 février d'une année non bissextile (convention de la fiche).
+  définition respectée_à_l_anniversaire égal à
+    selon debut_du_delai_de_deux_ans sous forme
+    -- LimiteDeuxAnsCommenceLe contenu début :
+      # Article R. 5522-72, 1° : « dans la limite de deux ans », lue de date à date.
+      Présent contenu (date_d_observation < (Date.ajout_arrondi_inférieur de début, 2 an))
+    -- n'importe quel : Absent
+
+  # TODO juridique : le texte ne dit pas comment se décomptent les deux ans ; sans lecture choisie, seule l'issue commune aux deux lectures est affirmée.
+  définition etat_limite_de_deux_ans égal à
+    selon debut_du_delai_de_deux_ans sous forme
+    -- LimiteDeuxAnsNonCommence : LimiteDeuxAnsHorsChamp
+    -- LimiteDeuxAnsInconnu : LimiteDeuxAnsDonneeManquante
+    -- LimiteDeuxAnsCommenceLe contenu début :
+      (selon appréciation_lecture_limite_de_deux_ans sous forme
+       -- Présent contenu lecture :
+         (si (si lecture = LimiteDeuxAnsLectureMensualites alors respectée_en_mensualités
+              sinon respectée_à_l_anniversaire) = Présent contenu vrai
+          alors LimiteDeuxAnsRespectee
+          sinon LimiteDeuxAnsDepassee)
+       -- Absent :
+         (si respectée_en_mensualités = respectée_à_l_anniversaire
+          alors (si respectée_en_mensualités = Présent contenu vrai alors LimiteDeuxAnsRespectee sinon LimiteDeuxAnsDepassee)
+          sinon LimiteDeuxAnsAQualifier))
+
+  définition nombre_de_mensualites_dans_la_limite égal à
+    selon nombre_de_mensualites_demandees sous forme
+    # Article R. 5522-72, 1° : allocation mensuelle « dans la limite de deux ans », soit 24 mensualités.
+    -- Présent contenu demandées : Présent contenu (si demandées > 24 alors 24 sinon demandées)
+    -- Absent : Absent
+
+  # Article R. 5522-72, 1° : « dans la limite […] d'un montant maximum fixé par décret », reçu en entrée ; c'est un maximum, pas un montant dû.
+  définition montant_maximal_total_allocation égal à
+    selon nombre_de_mensualites_dans_la_limite sous forme
+    -- Présent contenu mensualités :
+      (selon montant_maximum_mensuel_applicable sous forme
+       -- Présent contenu plafond_mensuel : Présent contenu (plafond_mensuel * (décimal de mensualités))
+       -- Absent : Absent)
+    -- Absent : Absent
+
+  # Article R. 5522-72, 2° : prise en charge des frais « dans la limite d'un montant fixé par ce même décret ».
+  définition frais_pris_en_charge égal à
+    selon frais_lies_engages sous forme
+    -- Présent contenu frais :
+      (selon plafond_frais_applicable sous forme
+       -- Présent contenu plafond : Présent contenu (si frais <= plafond alors frais sinon plafond)
+       -- Absent : Absent)
+    -- Absent : Absent
+
+#[test]
+déclaration champ d'application TestR5522_72_Base:
+  cas champ d'application AideFormationMobiliteR5522_72
+
+champ d'application TestR5522_72_Base:
+  # LEGIARTI000018524424, date de début de la version : le cas s'applique dès le premier jour.
+  définition cas.date_d_application égal à |2008-05-01|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; 10 mensualités à 500 € au plus font 5 000 € ; 650 € de frais restent sous 800 €.
+  définition cas.debut_du_delai_de_deux_ans égal à LimiteDeuxAnsCommenceLe contenu |2027-03-15|
+  définition cas.date_d_observation égal à |2027-06-01|
+  définition cas.appréciation_lecture_limite_de_deux_ans égal à Absent
+  définition cas.montant_maximum_mensuel_applicable égal à Présent contenu 500 €
+  définition cas.nombre_de_mensualites_demandees égal à Présent contenu 10
+  définition cas.plafond_frais_applicable égal à Présent contenu 800 €
+  définition cas.frais_lies_engages égal à Présent contenu 650 €
+  assertion cas.etat_limite_de_deux_ans = LimiteDeuxAnsRespectee
+  assertion cas.nombre_de_mensualites_dans_la_limite = Présent contenu 10
+  assertion cas.montant_maximal_total_allocation = Présent contenu 5 000 €
+  assertion cas.frais_pris_en_charge = Présent contenu 650 €
+
+#[test]
+déclaration champ d'application TestR5522_72_SansLectureMois24:
+  cas champ d'application AideFormationMobiliteR5522_72
+
+champ d'application TestR5522_72_SansLectureMois24:
+  # LEGIARTI000018524424, date de début de la version : le cas s'applique dès le premier jour.
+  définition cas.date_d_application égal à |2008-05-01|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; février 2029 est le 24e mois civil et précède le 15 mars 2029.
+  définition cas.debut_du_delai_de_deux_ans égal à LimiteDeuxAnsCommenceLe contenu |2027-03-15|
+  définition cas.date_d_observation égal à |2029-02-28|
+  définition cas.appréciation_lecture_limite_de_deux_ans égal à Absent
+  définition cas.montant_maximum_mensuel_applicable égal à Présent contenu 500 €
+  définition cas.nombre_de_mensualites_demandees égal à Présent contenu 10
+  définition cas.plafond_frais_applicable égal à Présent contenu 800 €
+  définition cas.frais_lies_engages égal à Présent contenu 650 €
+  assertion cas.etat_limite_de_deux_ans = LimiteDeuxAnsRespectee
+  assertion cas.nombre_de_mensualites_dans_la_limite = Présent contenu 10
+  assertion cas.montant_maximal_total_allocation = Présent contenu 5 000 €
+  assertion cas.frais_pris_en_charge = Présent contenu 650 €
+
+#[test]
+déclaration champ d'application TestR5522_72_SansLectureMois25:
+  cas champ d'application AideFormationMobiliteR5522_72
+
+champ d'application TestR5522_72_SansLectureMois25:
+  # LEGIARTI000018524424, date de début de la version : le cas s'applique dès le premier jour.
+  définition cas.date_d_application égal à |2008-05-01|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; le 1er mars 2029 est dans le 25e mois civil mais avant l’anniversaire.
+  définition cas.debut_du_delai_de_deux_ans égal à LimiteDeuxAnsCommenceLe contenu |2027-03-15|
+  définition cas.date_d_observation égal à |2029-03-01|
+  définition cas.appréciation_lecture_limite_de_deux_ans égal à Absent
+  définition cas.montant_maximum_mensuel_applicable égal à Présent contenu 500 €
+  définition cas.nombre_de_mensualites_demandees égal à Présent contenu 10
+  définition cas.plafond_frais_applicable égal à Présent contenu 800 €
+  définition cas.frais_lies_engages égal à Présent contenu 650 €
+  assertion cas.etat_limite_de_deux_ans = LimiteDeuxAnsAQualifier
+  assertion cas.nombre_de_mensualites_dans_la_limite = Présent contenu 10
+  assertion cas.montant_maximal_total_allocation = Présent contenu 5 000 €
+  assertion cas.frais_pris_en_charge = Présent contenu 650 €
+
+#[test]
+déclaration champ d'application TestR5522_72_SansLectureVeilleAnniversaire:
+  cas champ d'application AideFormationMobiliteR5522_72
+
+champ d'application TestR5522_72_SansLectureVeilleAnniversaire:
+  # LEGIARTI000018524424, date de début de la version : le cas s'applique dès le premier jour.
+  définition cas.date_d_application égal à |2008-05-01|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; veille du 15 mars 2029, les lectures divergent encore.
+  définition cas.debut_du_delai_de_deux_ans égal à LimiteDeuxAnsCommenceLe contenu |2027-03-15|
+  définition cas.date_d_observation égal à |2029-03-14|
+  définition cas.appréciation_lecture_limite_de_deux_ans égal à Absent
+  définition cas.montant_maximum_mensuel_applicable égal à Présent contenu 500 €
+  définition cas.nombre_de_mensualites_demandees égal à Présent contenu 10
+  définition cas.plafond_frais_applicable égal à Présent contenu 800 €
+  définition cas.frais_lies_engages égal à Présent contenu 650 €
+  assertion cas.etat_limite_de_deux_ans = LimiteDeuxAnsAQualifier
+  assertion cas.nombre_de_mensualites_dans_la_limite = Présent contenu 10
+  assertion cas.montant_maximal_total_allocation = Présent contenu 5 000 €
+  assertion cas.frais_pris_en_charge = Présent contenu 650 €
+
+#[test]
+déclaration champ d'application TestR5522_72_SansLectureAnniversaire:
+  cas champ d'application AideFormationMobiliteR5522_72
+
+champ d'application TestR5522_72_SansLectureAnniversaire:
+  # LEGIARTI000018524424, date de début de la version : le cas s'applique dès le premier jour.
+  définition cas.date_d_application égal à |2008-05-01|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; le 15 mars 2029, les deux lectures concordent.
+  définition cas.debut_du_delai_de_deux_ans égal à LimiteDeuxAnsCommenceLe contenu |2027-03-15|
+  définition cas.date_d_observation égal à |2029-03-15|
+  définition cas.appréciation_lecture_limite_de_deux_ans égal à Absent
+  définition cas.montant_maximum_mensuel_applicable égal à Présent contenu 500 €
+  définition cas.nombre_de_mensualites_demandees égal à Présent contenu 10
+  définition cas.plafond_frais_applicable égal à Présent contenu 800 €
+  définition cas.frais_lies_engages égal à Présent contenu 650 €
+  assertion cas.etat_limite_de_deux_ans = LimiteDeuxAnsDepassee
+  assertion cas.nombre_de_mensualites_dans_la_limite = Présent contenu 10
+  assertion cas.montant_maximal_total_allocation = Présent contenu 5 000 €
+  assertion cas.frais_pris_en_charge = Présent contenu 650 €
+
+#[test]
+déclaration champ d'application TestR5522_72_SansLectureLendemain:
+  cas champ d'application AideFormationMobiliteR5522_72
+
+champ d'application TestR5522_72_SansLectureLendemain:
+  # LEGIARTI000018524424, date de début de la version : le cas s'applique dès le premier jour.
+  définition cas.date_d_application égal à |2008-05-01|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; lendemain de l’anniversaire.
+  définition cas.debut_du_delai_de_deux_ans égal à LimiteDeuxAnsCommenceLe contenu |2027-03-15|
+  définition cas.date_d_observation égal à |2029-03-16|
+  définition cas.appréciation_lecture_limite_de_deux_ans égal à Absent
+  définition cas.montant_maximum_mensuel_applicable égal à Présent contenu 500 €
+  définition cas.nombre_de_mensualites_demandees égal à Présent contenu 10
+  définition cas.plafond_frais_applicable égal à Présent contenu 800 €
+  définition cas.frais_lies_engages égal à Présent contenu 650 €
+  assertion cas.etat_limite_de_deux_ans = LimiteDeuxAnsDepassee
+  assertion cas.nombre_de_mensualites_dans_la_limite = Présent contenu 10
+  assertion cas.montant_maximal_total_allocation = Présent contenu 5 000 €
+  assertion cas.frais_pris_en_charge = Présent contenu 650 €
+
+#[test]
+déclaration champ d'application TestR5522_72_MensualitesMois24:
+  cas champ d'application AideFormationMobiliteR5522_72
+
+champ d'application TestR5522_72_MensualitesMois24:
+  # LEGIARTI000018524424, date de début de la version : le cas s'applique dès le premier jour.
+  définition cas.date_d_application égal à |2008-05-01|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; 24e mois civil.
+  définition cas.debut_du_delai_de_deux_ans égal à LimiteDeuxAnsCommenceLe contenu |2027-03-15|
+  définition cas.date_d_observation égal à |2029-02-28|
+  définition cas.appréciation_lecture_limite_de_deux_ans égal à Présent contenu LimiteDeuxAnsLectureMensualites
+  définition cas.montant_maximum_mensuel_applicable égal à Présent contenu 500 €
+  définition cas.nombre_de_mensualites_demandees égal à Présent contenu 10
+  définition cas.plafond_frais_applicable égal à Présent contenu 800 €
+  définition cas.frais_lies_engages égal à Présent contenu 650 €
+  assertion cas.etat_limite_de_deux_ans = LimiteDeuxAnsRespectee
+  assertion cas.nombre_de_mensualites_dans_la_limite = Présent contenu 10
+  assertion cas.montant_maximal_total_allocation = Présent contenu 5 000 €
+  assertion cas.frais_pris_en_charge = Présent contenu 650 €
+
+#[test]
+déclaration champ d'application TestR5522_72_MensualitesMois25:
+  cas champ d'application AideFormationMobiliteR5522_72
+
+champ d'application TestR5522_72_MensualitesMois25:
+  # LEGIARTI000018524424, date de début de la version : le cas s'applique dès le premier jour.
+  définition cas.date_d_application égal à |2008-05-01|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; 25e mois civil.
+  définition cas.debut_du_delai_de_deux_ans égal à LimiteDeuxAnsCommenceLe contenu |2027-03-15|
+  définition cas.date_d_observation égal à |2029-03-01|
+  définition cas.appréciation_lecture_limite_de_deux_ans égal à Présent contenu LimiteDeuxAnsLectureMensualites
+  définition cas.montant_maximum_mensuel_applicable égal à Présent contenu 500 €
+  définition cas.nombre_de_mensualites_demandees égal à Présent contenu 10
+  définition cas.plafond_frais_applicable égal à Présent contenu 800 €
+  définition cas.frais_lies_engages égal à Présent contenu 650 €
+  assertion cas.etat_limite_de_deux_ans = LimiteDeuxAnsDepassee
+  assertion cas.nombre_de_mensualites_dans_la_limite = Présent contenu 10
+  assertion cas.montant_maximal_total_allocation = Présent contenu 5 000 €
+  assertion cas.frais_pris_en_charge = Présent contenu 650 €
+
+#[test]
+déclaration champ d'application TestR5522_72_AnniversaireVeille:
+  cas champ d'application AideFormationMobiliteR5522_72
+
+champ d'application TestR5522_72_AnniversaireVeille:
+  # LEGIARTI000018524424, date de début de la version : le cas s'applique dès le premier jour.
+  définition cas.date_d_application égal à |2008-05-01|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; veille de l’anniversaire.
+  définition cas.debut_du_delai_de_deux_ans égal à LimiteDeuxAnsCommenceLe contenu |2027-03-15|
+  définition cas.date_d_observation égal à |2029-03-14|
+  définition cas.appréciation_lecture_limite_de_deux_ans égal à Présent contenu LimiteDeuxAnsLectureAnniversaire
+  définition cas.montant_maximum_mensuel_applicable égal à Présent contenu 500 €
+  définition cas.nombre_de_mensualites_demandees égal à Présent contenu 10
+  définition cas.plafond_frais_applicable égal à Présent contenu 800 €
+  définition cas.frais_lies_engages égal à Présent contenu 650 €
+  assertion cas.etat_limite_de_deux_ans = LimiteDeuxAnsRespectee
+  assertion cas.nombre_de_mensualites_dans_la_limite = Présent contenu 10
+  assertion cas.montant_maximal_total_allocation = Présent contenu 5 000 €
+  assertion cas.frais_pris_en_charge = Présent contenu 650 €
+
+#[test]
+déclaration champ d'application TestR5522_72_AnniversaireJour:
+  cas champ d'application AideFormationMobiliteR5522_72
+
+champ d'application TestR5522_72_AnniversaireJour:
+  # LEGIARTI000018524424, date de début de la version : le cas s'applique dès le premier jour.
+  définition cas.date_d_application égal à |2008-05-01|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; jour anniversaire.
+  définition cas.debut_du_delai_de_deux_ans égal à LimiteDeuxAnsCommenceLe contenu |2027-03-15|
+  définition cas.date_d_observation égal à |2029-03-15|
+  définition cas.appréciation_lecture_limite_de_deux_ans égal à Présent contenu LimiteDeuxAnsLectureAnniversaire
+  définition cas.montant_maximum_mensuel_applicable égal à Présent contenu 500 €
+  définition cas.nombre_de_mensualites_demandees égal à Présent contenu 10
+  définition cas.plafond_frais_applicable égal à Présent contenu 800 €
+  définition cas.frais_lies_engages égal à Présent contenu 650 €
+  assertion cas.etat_limite_de_deux_ans = LimiteDeuxAnsDepassee
+  assertion cas.nombre_de_mensualites_dans_la_limite = Présent contenu 10
+  assertion cas.montant_maximal_total_allocation = Présent contenu 5 000 €
+  assertion cas.frais_pris_en_charge = Présent contenu 650 €
+
+#[test]
+déclaration champ d'application TestR5522_72_AnniversaireBissextileVeille:
+  cas champ d'application AideFormationMobiliteR5522_72
+
+champ d'application TestR5522_72_AnniversaireBissextileVeille:
+  # LEGIARTI000018524424, date de début de la version : le cas s'applique dès le premier jour.
+  définition cas.date_d_application égal à |2008-05-01|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; début le 29 février 2028, anniversaire ramené au 28 février 2030.
+  définition cas.debut_du_delai_de_deux_ans égal à LimiteDeuxAnsCommenceLe contenu |2028-02-29|
+  définition cas.date_d_observation égal à |2030-02-27|
+  définition cas.appréciation_lecture_limite_de_deux_ans égal à Présent contenu LimiteDeuxAnsLectureAnniversaire
+  définition cas.montant_maximum_mensuel_applicable égal à Présent contenu 500 €
+  définition cas.nombre_de_mensualites_demandees égal à Présent contenu 10
+  définition cas.plafond_frais_applicable égal à Présent contenu 800 €
+  définition cas.frais_lies_engages égal à Présent contenu 650 €
+  assertion cas.etat_limite_de_deux_ans = LimiteDeuxAnsRespectee
+  assertion cas.nombre_de_mensualites_dans_la_limite = Présent contenu 10
+  assertion cas.montant_maximal_total_allocation = Présent contenu 5 000 €
+  assertion cas.frais_pris_en_charge = Présent contenu 650 €
+
+#[test]
+déclaration champ d'application TestR5522_72_AnniversaireBissextileJour:
+  cas champ d'application AideFormationMobiliteR5522_72
+
+champ d'application TestR5522_72_AnniversaireBissextileJour:
+  # LEGIARTI000018524424, date de début de la version : le cas s'applique dès le premier jour.
+  définition cas.date_d_application égal à |2008-05-01|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; début le 29 février 2028, anniversaire ramené au 28 février 2030.
+  définition cas.debut_du_delai_de_deux_ans égal à LimiteDeuxAnsCommenceLe contenu |2028-02-29|
+  définition cas.date_d_observation égal à |2030-02-28|
+  définition cas.appréciation_lecture_limite_de_deux_ans égal à Présent contenu LimiteDeuxAnsLectureAnniversaire
+  définition cas.montant_maximum_mensuel_applicable égal à Présent contenu 500 €
+  définition cas.nombre_de_mensualites_demandees égal à Présent contenu 10
+  définition cas.plafond_frais_applicable égal à Présent contenu 800 €
+  définition cas.frais_lies_engages égal à Présent contenu 650 €
+  assertion cas.etat_limite_de_deux_ans = LimiteDeuxAnsDepassee
+  assertion cas.nombre_de_mensualites_dans_la_limite = Présent contenu 10
+  assertion cas.montant_maximal_total_allocation = Présent contenu 5 000 €
+  assertion cas.frais_pris_en_charge = Présent contenu 650 €
+
+#[test]
+déclaration champ d'application TestR5522_72_NonCommence:
+  cas champ d'application AideFormationMobiliteR5522_72
+
+champ d'application TestR5522_72_NonCommence:
+  # LEGIARTI000018524424, date de début de la version : le cas s'applique dès le premier jour.
+  définition cas.date_d_application égal à |2008-05-01|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; décompte non commencé.
+  définition cas.debut_du_delai_de_deux_ans égal à LimiteDeuxAnsNonCommence
+  définition cas.date_d_observation égal à |2027-06-01|
+  définition cas.appréciation_lecture_limite_de_deux_ans égal à Absent
+  définition cas.montant_maximum_mensuel_applicable égal à Présent contenu 500 €
+  définition cas.nombre_de_mensualites_demandees égal à Présent contenu 10
+  définition cas.plafond_frais_applicable égal à Présent contenu 800 €
+  définition cas.frais_lies_engages égal à Présent contenu 650 €
+  assertion cas.etat_limite_de_deux_ans = LimiteDeuxAnsHorsChamp
+  assertion cas.nombre_de_mensualites_dans_la_limite = Présent contenu 10
+  assertion cas.montant_maximal_total_allocation = Présent contenu 5 000 €
+  assertion cas.frais_pris_en_charge = Présent contenu 650 €
+
+#[test]
+déclaration champ d'application TestR5522_72_DebutInconnu:
+  cas champ d'application AideFormationMobiliteR5522_72
+
+champ d'application TestR5522_72_DebutInconnu:
+  # LEGIARTI000018524424, date de début de la version : le cas s'applique dès le premier jour.
+  définition cas.date_d_application égal à |2008-05-01|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; début inconnu, sans lecture.
+  définition cas.debut_du_delai_de_deux_ans égal à LimiteDeuxAnsInconnu
+  définition cas.date_d_observation égal à |2027-06-01|
+  définition cas.appréciation_lecture_limite_de_deux_ans égal à Absent
+  définition cas.montant_maximum_mensuel_applicable égal à Présent contenu 500 €
+  définition cas.nombre_de_mensualites_demandees égal à Présent contenu 10
+  définition cas.plafond_frais_applicable égal à Présent contenu 800 €
+  définition cas.frais_lies_engages égal à Présent contenu 650 €
+  assertion cas.etat_limite_de_deux_ans = LimiteDeuxAnsDonneeManquante
+  assertion cas.nombre_de_mensualites_dans_la_limite = Présent contenu 10
+  assertion cas.montant_maximal_total_allocation = Présent contenu 5 000 €
+  assertion cas.frais_pris_en_charge = Présent contenu 650 €
+
+#[test]
+déclaration champ d'application TestR5522_72_DebutInconnuAvecLecture:
+  cas champ d'application AideFormationMobiliteR5522_72
+
+champ d'application TestR5522_72_DebutInconnuAvecLecture:
+  # LEGIARTI000018524424, date de début de la version : le cas s'applique dès le premier jour.
+  définition cas.date_d_application égal à |2008-05-01|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; début inconnu, lecture choisie.
+  définition cas.debut_du_delai_de_deux_ans égal à LimiteDeuxAnsInconnu
+  définition cas.date_d_observation égal à |2027-06-01|
+  définition cas.appréciation_lecture_limite_de_deux_ans égal à Présent contenu LimiteDeuxAnsLectureMensualites
+  définition cas.montant_maximum_mensuel_applicable égal à Présent contenu 500 €
+  définition cas.nombre_de_mensualites_demandees égal à Présent contenu 10
+  définition cas.plafond_frais_applicable égal à Présent contenu 800 €
+  définition cas.frais_lies_engages égal à Présent contenu 650 €
+  assertion cas.etat_limite_de_deux_ans = LimiteDeuxAnsDonneeManquante
+  assertion cas.nombre_de_mensualites_dans_la_limite = Présent contenu 10
+  assertion cas.montant_maximal_total_allocation = Présent contenu 5 000 €
+  assertion cas.frais_pris_en_charge = Présent contenu 650 €
+
+#[test]
+déclaration champ d'application TestR5522_72_Vingt_trois:
+  cas champ d'application AideFormationMobiliteR5522_72
+
+champ d'application TestR5522_72_Vingt_trois:
+  # LEGIARTI000018524424, date de début de la version : le cas s'applique dès le premier jour.
+  définition cas.date_d_application égal à |2008-05-01|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; 23 × 500 € = 11 500 €.
+  définition cas.debut_du_delai_de_deux_ans égal à LimiteDeuxAnsCommenceLe contenu |2027-03-15|
+  définition cas.date_d_observation égal à |2027-06-01|
+  définition cas.appréciation_lecture_limite_de_deux_ans égal à Absent
+  définition cas.montant_maximum_mensuel_applicable égal à Présent contenu 500 €
+  définition cas.nombre_de_mensualites_demandees égal à Présent contenu 23
+  définition cas.plafond_frais_applicable égal à Présent contenu 800 €
+  définition cas.frais_lies_engages égal à Présent contenu 650 €
+  assertion cas.etat_limite_de_deux_ans = LimiteDeuxAnsRespectee
+  assertion cas.nombre_de_mensualites_dans_la_limite = Présent contenu 23
+  assertion cas.montant_maximal_total_allocation = Présent contenu 11 500 €
+  assertion cas.frais_pris_en_charge = Présent contenu 650 €
+
+#[test]
+déclaration champ d'application TestR5522_72_Vingt_quatre:
+  cas champ d'application AideFormationMobiliteR5522_72
+
+champ d'application TestR5522_72_Vingt_quatre:
+  # LEGIARTI000018524424, date de début de la version : le cas s'applique dès le premier jour.
+  définition cas.date_d_application égal à |2008-05-01|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; 24 × 500 € = 12 000 €.
+  définition cas.debut_du_delai_de_deux_ans égal à LimiteDeuxAnsCommenceLe contenu |2027-03-15|
+  définition cas.date_d_observation égal à |2027-06-01|
+  définition cas.appréciation_lecture_limite_de_deux_ans égal à Absent
+  définition cas.montant_maximum_mensuel_applicable égal à Présent contenu 500 €
+  définition cas.nombre_de_mensualites_demandees égal à Présent contenu 24
+  définition cas.plafond_frais_applicable égal à Présent contenu 800 €
+  définition cas.frais_lies_engages égal à Présent contenu 650 €
+  assertion cas.etat_limite_de_deux_ans = LimiteDeuxAnsRespectee
+  assertion cas.nombre_de_mensualites_dans_la_limite = Présent contenu 24
+  assertion cas.montant_maximal_total_allocation = Présent contenu 12 000 €
+  assertion cas.frais_pris_en_charge = Présent contenu 650 €
+
+#[test]
+déclaration champ d'application TestR5522_72_Vingt_cinq:
+  cas champ d'application AideFormationMobiliteR5522_72
+
+champ d'application TestR5522_72_Vingt_cinq:
+  # LEGIARTI000018524424, date de début de la version : le cas s'applique dès le premier jour.
+  définition cas.date_d_application égal à |2008-05-01|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; 25 mensualités ramenées à 24.
+  définition cas.debut_du_delai_de_deux_ans égal à LimiteDeuxAnsCommenceLe contenu |2027-03-15|
+  définition cas.date_d_observation égal à |2027-06-01|
+  définition cas.appréciation_lecture_limite_de_deux_ans égal à Absent
+  définition cas.montant_maximum_mensuel_applicable égal à Présent contenu 500 €
+  définition cas.nombre_de_mensualites_demandees égal à Présent contenu 25
+  définition cas.plafond_frais_applicable égal à Présent contenu 800 €
+  définition cas.frais_lies_engages égal à Présent contenu 650 €
+  assertion cas.etat_limite_de_deux_ans = LimiteDeuxAnsRespectee
+  assertion cas.nombre_de_mensualites_dans_la_limite = Présent contenu 24
+  assertion cas.montant_maximal_total_allocation = Présent contenu 12 000 €
+  assertion cas.frais_pris_en_charge = Présent contenu 650 €
+
+#[test]
+déclaration champ d'application TestR5522_72_NombreInconnu:
+  cas champ d'application AideFormationMobiliteR5522_72
+
+champ d'application TestR5522_72_NombreInconnu:
+  # LEGIARTI000018524424, date de début de la version : le cas s'applique dès le premier jour.
+  définition cas.date_d_application égal à |2008-05-01|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; nombre de mensualités inconnu.
+  définition cas.debut_du_delai_de_deux_ans égal à LimiteDeuxAnsCommenceLe contenu |2027-03-15|
+  définition cas.date_d_observation égal à |2027-06-01|
+  définition cas.appréciation_lecture_limite_de_deux_ans égal à Absent
+  définition cas.montant_maximum_mensuel_applicable égal à Présent contenu 500 €
+  définition cas.nombre_de_mensualites_demandees égal à Absent
+  définition cas.plafond_frais_applicable égal à Présent contenu 800 €
+  définition cas.frais_lies_engages égal à Présent contenu 650 €
+  assertion cas.etat_limite_de_deux_ans = LimiteDeuxAnsRespectee
+  assertion cas.nombre_de_mensualites_dans_la_limite = Absent
+  assertion cas.montant_maximal_total_allocation = Absent
+  assertion cas.frais_pris_en_charge = Présent contenu 650 €
+
+#[test]
+déclaration champ d'application TestR5522_72_PlafondMensuelInconnu:
+  cas champ d'application AideFormationMobiliteR5522_72
+
+champ d'application TestR5522_72_PlafondMensuelInconnu:
+  # LEGIARTI000018524424, date de début de la version : le cas s'applique dès le premier jour.
+  définition cas.date_d_application égal à |2008-05-01|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; plafond mensuel non reçu.
+  définition cas.debut_du_delai_de_deux_ans égal à LimiteDeuxAnsCommenceLe contenu |2027-03-15|
+  définition cas.date_d_observation égal à |2027-06-01|
+  définition cas.appréciation_lecture_limite_de_deux_ans égal à Absent
+  définition cas.montant_maximum_mensuel_applicable égal à Absent
+  définition cas.nombre_de_mensualites_demandees égal à Présent contenu 10
+  définition cas.plafond_frais_applicable égal à Présent contenu 800 €
+  définition cas.frais_lies_engages égal à Présent contenu 650 €
+  assertion cas.etat_limite_de_deux_ans = LimiteDeuxAnsRespectee
+  assertion cas.nombre_de_mensualites_dans_la_limite = Présent contenu 10
+  assertion cas.montant_maximal_total_allocation = Absent
+  assertion cas.frais_pris_en_charge = Présent contenu 650 €
+
+#[test]
+déclaration champ d'application TestR5522_72_PlafondMensuelNul:
+  cas champ d'application AideFormationMobiliteR5522_72
+
+champ d'application TestR5522_72_PlafondMensuelNul:
+  # LEGIARTI000018524424, date de début de la version : le cas s'applique dès le premier jour.
+  définition cas.date_d_application égal à |2008-05-01|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; plafond mensuel nul, connu.
+  définition cas.debut_du_delai_de_deux_ans égal à LimiteDeuxAnsCommenceLe contenu |2027-03-15|
+  définition cas.date_d_observation égal à |2027-06-01|
+  définition cas.appréciation_lecture_limite_de_deux_ans égal à Absent
+  définition cas.montant_maximum_mensuel_applicable égal à Présent contenu 0 €
+  définition cas.nombre_de_mensualites_demandees égal à Présent contenu 10
+  définition cas.plafond_frais_applicable égal à Présent contenu 800 €
+  définition cas.frais_lies_engages égal à Présent contenu 650 €
+  assertion cas.etat_limite_de_deux_ans = LimiteDeuxAnsRespectee
+  assertion cas.nombre_de_mensualites_dans_la_limite = Présent contenu 10
+  assertion cas.montant_maximal_total_allocation = Présent contenu 0 €
+  assertion cas.frais_pris_en_charge = Présent contenu 650 €
+
+#[test]
+déclaration champ d'application TestR5522_72_FraisSousPlafond:
+  cas champ d'application AideFormationMobiliteR5522_72
+
+champ d'application TestR5522_72_FraisSousPlafond:
+  # LEGIARTI000018524424, date de début de la version : le cas s'applique dès le premier jour.
+  définition cas.date_d_application égal à |2008-05-01|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; un centime sous le plafond.
+  définition cas.debut_du_delai_de_deux_ans égal à LimiteDeuxAnsCommenceLe contenu |2027-03-15|
+  définition cas.date_d_observation égal à |2027-06-01|
+  définition cas.appréciation_lecture_limite_de_deux_ans égal à Absent
+  définition cas.montant_maximum_mensuel_applicable égal à Présent contenu 500 €
+  définition cas.nombre_de_mensualites_demandees égal à Présent contenu 10
+  définition cas.plafond_frais_applicable égal à Présent contenu 800 €
+  définition cas.frais_lies_engages égal à Présent contenu 799,99 €
+  assertion cas.etat_limite_de_deux_ans = LimiteDeuxAnsRespectee
+  assertion cas.nombre_de_mensualites_dans_la_limite = Présent contenu 10
+  assertion cas.montant_maximal_total_allocation = Présent contenu 5 000 €
+  assertion cas.frais_pris_en_charge = Présent contenu 799,99 €
+
+#[test]
+déclaration champ d'application TestR5522_72_FraisAuPlafond:
+  cas champ d'application AideFormationMobiliteR5522_72
+
+champ d'application TestR5522_72_FraisAuPlafond:
+  # LEGIARTI000018524424, date de début de la version : le cas s'applique dès le premier jour.
+  définition cas.date_d_application égal à |2008-05-01|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; frais égaux au plafond.
+  définition cas.debut_du_delai_de_deux_ans égal à LimiteDeuxAnsCommenceLe contenu |2027-03-15|
+  définition cas.date_d_observation égal à |2027-06-01|
+  définition cas.appréciation_lecture_limite_de_deux_ans égal à Absent
+  définition cas.montant_maximum_mensuel_applicable égal à Présent contenu 500 €
+  définition cas.nombre_de_mensualites_demandees égal à Présent contenu 10
+  définition cas.plafond_frais_applicable égal à Présent contenu 800 €
+  définition cas.frais_lies_engages égal à Présent contenu 800 €
+  assertion cas.etat_limite_de_deux_ans = LimiteDeuxAnsRespectee
+  assertion cas.nombre_de_mensualites_dans_la_limite = Présent contenu 10
+  assertion cas.montant_maximal_total_allocation = Présent contenu 5 000 €
+  assertion cas.frais_pris_en_charge = Présent contenu 800 €
+
+#[test]
+déclaration champ d'application TestR5522_72_FraisAuDessus:
+  cas champ d'application AideFormationMobiliteR5522_72
+
+champ d'application TestR5522_72_FraisAuDessus:
+  # LEGIARTI000018524424, date de début de la version : le cas s'applique dès le premier jour.
+  définition cas.date_d_application égal à |2008-05-01|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; un centime au-dessus du plafond.
+  définition cas.debut_du_delai_de_deux_ans égal à LimiteDeuxAnsCommenceLe contenu |2027-03-15|
+  définition cas.date_d_observation égal à |2027-06-01|
+  définition cas.appréciation_lecture_limite_de_deux_ans égal à Absent
+  définition cas.montant_maximum_mensuel_applicable égal à Présent contenu 500 €
+  définition cas.nombre_de_mensualites_demandees égal à Présent contenu 10
+  définition cas.plafond_frais_applicable égal à Présent contenu 800 €
+  définition cas.frais_lies_engages égal à Présent contenu 800,01 €
+  assertion cas.etat_limite_de_deux_ans = LimiteDeuxAnsRespectee
+  assertion cas.nombre_de_mensualites_dans_la_limite = Présent contenu 10
+  assertion cas.montant_maximal_total_allocation = Présent contenu 5 000 €
+  assertion cas.frais_pris_en_charge = Présent contenu 800 €
+
+#[test]
+déclaration champ d'application TestR5522_72_FraisInconnus:
+  cas champ d'application AideFormationMobiliteR5522_72
+
+champ d'application TestR5522_72_FraisInconnus:
+  # LEGIARTI000018524424, date de début de la version : le cas s'applique dès le premier jour.
+  définition cas.date_d_application égal à |2008-05-01|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; frais inconnus.
+  définition cas.debut_du_delai_de_deux_ans égal à LimiteDeuxAnsCommenceLe contenu |2027-03-15|
+  définition cas.date_d_observation égal à |2027-06-01|
+  définition cas.appréciation_lecture_limite_de_deux_ans égal à Absent
+  définition cas.montant_maximum_mensuel_applicable égal à Présent contenu 500 €
+  définition cas.nombre_de_mensualites_demandees égal à Présent contenu 10
+  définition cas.plafond_frais_applicable égal à Présent contenu 800 €
+  définition cas.frais_lies_engages égal à Absent
+  assertion cas.etat_limite_de_deux_ans = LimiteDeuxAnsRespectee
+  assertion cas.nombre_de_mensualites_dans_la_limite = Présent contenu 10
+  assertion cas.montant_maximal_total_allocation = Présent contenu 5 000 €
+  assertion cas.frais_pris_en_charge = Absent
+
+#[test]
+déclaration champ d'application TestR5522_72_PlafondFraisInconnu:
+  cas champ d'application AideFormationMobiliteR5522_72
+
+champ d'application TestR5522_72_PlafondFraisInconnu:
+  # LEGIARTI000018524424, date de début de la version : le cas s'applique dès le premier jour.
+  définition cas.date_d_application égal à |2008-05-01|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; plafond des frais non reçu.
+  définition cas.debut_du_delai_de_deux_ans égal à LimiteDeuxAnsCommenceLe contenu |2027-03-15|
+  définition cas.date_d_observation égal à |2027-06-01|
+  définition cas.appréciation_lecture_limite_de_deux_ans égal à Absent
+  définition cas.montant_maximum_mensuel_applicable égal à Présent contenu 500 €
+  définition cas.nombre_de_mensualites_demandees égal à Présent contenu 10
+  définition cas.plafond_frais_applicable égal à Absent
+  définition cas.frais_lies_engages égal à Présent contenu 650 €
+  assertion cas.etat_limite_de_deux_ans = LimiteDeuxAnsRespectee
+  assertion cas.nombre_de_mensualites_dans_la_limite = Présent contenu 10
+  assertion cas.montant_maximal_total_allocation = Présent contenu 5 000 €
+  assertion cas.frais_pris_en_charge = Absent
+```

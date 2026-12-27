@@ -1,0 +1,327 @@
+#### Article R1221-16|LEGIARTI000024214263
+
+L'organisme mentionné à l'article R. 1221-3 conserve les données qui y sont portées pendant un délai de six mois suivant la date de leur réception pour les besoins des administrations, services, organismes ou institutions concernés.
+
+Interface `ConservationDonnéesR1221_16@v1`. Version applicable à compter du 2011-08-01, sans date de fin connue.
+
+L'appelant fournit la date de réception des données, la date de la situation et, si elle est choisie, la lecture à retenir quand le quantième n'existe pas six mois plus tard. Les sorties donnent le dernier jour de conservation et l'état du délai à la date de la situation.
+
+```catala
+déclaration énumération R1221_16RéceptionDonnées:
+  -- R1221_16DonnéesNonReçues
+  -- R1221_16DonnéesReçuesLe contenu date
+  -- R1221_16DateDeRéceptionInconnue
+
+déclaration énumération R1221_16LectureAjoutSixMois:
+  -- R1221_16DernierJourDuMoisCible
+  -- R1221_16PremierJourDuMoisSuivant
+  -- R1221_16LectureNonChoisie
+
+déclaration énumération R1221_16DateLimite:
+  -- R1221_16DateLimiteFixée contenu date
+  -- R1221_16DateLimiteÀQualifier
+  -- R1221_16DateLimiteInconnue
+  -- R1221_16DateLimiteSansObjet
+
+déclaration énumération R1221_16ÉtatConservation:
+  -- R1221_16DansLeDélai
+  -- R1221_16DélaiExpiré
+  -- R1221_16ConservationÀQualifier
+  -- R1221_16RéceptionInconnue
+  -- R1221_16SansObjet
+
+déclaration champ d'application ConservationDonnéesR1221_16:
+  entrée date_d_application contenu date
+  entrée réception_des_données contenu R1221_16RéceptionDonnées
+  entrée date_de_la_situation contenu date
+  entrée appréciation_lecture_de_l_ajout_de_six_mois contenu R1221_16LectureAjoutSixMois
+  résultat date_limite_de_conservation contenu R1221_16DateLimite
+  résultat état_conservation_à_la_date_de_la_situation contenu R1221_16ÉtatConservation
+  interne limite_la_plus_tôt contenu optionnel de date
+  interne limite_la_plus_tardive contenu optionnel de date
+
+champ d'application ConservationDonnéesR1221_16:
+  # LEGIARTI000024214263, version applicable du 2011-08-01 : la version ne vaut qu'à compter de cette date.
+  assertion date_d_application >= |2011-08-01|
+
+  # TODO juridique : le texte ne dit pas ce que valent six mois quand le quantième manque ; les deux lectures ne diffèrent que dans ce cas.
+  définition limite_la_plus_tôt égal à
+    selon réception_des_données sous forme
+    # Article R. 1221-16 : « pendant un délai de six mois suivant la date de leur réception ».
+    -- R1221_16DonnéesReçuesLe contenu réception : Présent contenu (si appréciation_lecture_de_l_ajout_de_six_mois = R1221_16PremierJourDuMoisSuivant
+        # Article R. 1221-16 : délai de six mois, report au premier jour du mois suivant.
+        alors (Date.ajout_arrondi_supérieur de réception, 6 mois)
+        # Article R. 1221-16 : délai de six mois, dernier jour du mois.
+        sinon (Date.ajout_arrondi_inférieur de réception, 6 mois))
+    -- n'importe quel : Absent
+
+  définition limite_la_plus_tardive égal à
+    selon réception_des_données sous forme
+    -- R1221_16DonnéesReçuesLe contenu réception : Présent contenu (si appréciation_lecture_de_l_ajout_de_six_mois = R1221_16DernierJourDuMoisCible
+        # Article R. 1221-16 : délai de six mois, dernier jour du mois.
+        alors (Date.ajout_arrondi_inférieur de réception, 6 mois)
+        # Article R. 1221-16 : délai de six mois, report au premier jour du mois suivant.
+        sinon (Date.ajout_arrondi_supérieur de réception, 6 mois))
+    -- n'importe quel : Absent
+
+  # Article R. 1221-16 : dernier jour du délai de conservation, jour limite compris.
+  définition date_limite_de_conservation égal à
+    selon réception_des_données sous forme
+    -- R1221_16DonnéesNonReçues : R1221_16DateLimiteSansObjet
+    -- R1221_16DateDeRéceptionInconnue : R1221_16DateLimiteInconnue
+    -- R1221_16DonnéesReçuesLe contenu réception :
+      (selon limite_la_plus_tôt sous forme
+       -- Présent contenu limite :
+         (si limite_la_plus_tardive = Présent contenu limite alors R1221_16DateLimiteFixée contenu limite sinon R1221_16DateLimiteÀQualifier)
+       -- Absent : R1221_16DateLimiteInconnue)
+
+  # Article R. 1221-16 : la conservation est appréciée au jour de la situation ; l'état est ferme dès que les deux lectures concordent.
+  définition état_conservation_à_la_date_de_la_situation égal à
+    selon réception_des_données sous forme
+    -- R1221_16DonnéesNonReçues : R1221_16SansObjet
+    -- R1221_16DateDeRéceptionInconnue : R1221_16RéceptionInconnue
+    -- R1221_16DonnéesReçuesLe contenu réception :
+      (si (limite_la_plus_tôt sous forme Présent contenu tôt et date_de_la_situation <= tôt)
+       alors R1221_16DansLeDélai
+       sinon si (limite_la_plus_tardive sous forme Présent contenu tard et date_de_la_situation > tard)
+       alors R1221_16DélaiExpiré
+       sinon R1221_16ConservationÀQualifier)
+
+#[test]
+déclaration champ d'application TestR1221_16_Base:
+  cas champ d'application ConservationDonnéesR1221_16
+
+champ d'application TestR1221_16_Base:
+  # LEGIARTI000024214263, date de début de la version : le cas s'applique dès le premier jour.
+  définition cas.date_d_application égal à |2011-08-01|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; réception le 15 janvier 2026, limite le 15 juillet 2026 dans les deux lectures.
+  définition cas.réception_des_données égal à R1221_16DonnéesReçuesLe contenu |2026-01-15|
+  définition cas.date_de_la_situation égal à |2026-04-01|
+  définition cas.appréciation_lecture_de_l_ajout_de_six_mois égal à R1221_16LectureNonChoisie
+  assertion cas.date_limite_de_conservation = R1221_16DateLimiteFixée contenu |2026-07-15|
+  assertion cas.état_conservation_à_la_date_de_la_situation = R1221_16DansLeDélai
+
+#[test]
+déclaration champ d'application TestR1221_16_VeilleLimite:
+  cas champ d'application ConservationDonnéesR1221_16
+
+champ d'application TestR1221_16_VeilleLimite:
+  # LEGIARTI000024214263, date de début de la version : le cas s'applique dès le premier jour.
+  définition cas.date_d_application égal à |2011-08-01|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; veille de la limite.
+  définition cas.réception_des_données égal à R1221_16DonnéesReçuesLe contenu |2026-01-15|
+  définition cas.date_de_la_situation égal à |2026-07-14|
+  définition cas.appréciation_lecture_de_l_ajout_de_six_mois égal à R1221_16LectureNonChoisie
+  assertion cas.date_limite_de_conservation = R1221_16DateLimiteFixée contenu |2026-07-15|
+  assertion cas.état_conservation_à_la_date_de_la_situation = R1221_16DansLeDélai
+
+#[test]
+déclaration champ d'application TestR1221_16_JourLimite:
+  cas champ d'application ConservationDonnéesR1221_16
+
+champ d'application TestR1221_16_JourLimite:
+  # LEGIARTI000024214263, date de début de la version : le cas s'applique dès le premier jour.
+  définition cas.date_d_application égal à |2011-08-01|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; jour limite compris.
+  définition cas.réception_des_données égal à R1221_16DonnéesReçuesLe contenu |2026-01-15|
+  définition cas.date_de_la_situation égal à |2026-07-15|
+  définition cas.appréciation_lecture_de_l_ajout_de_six_mois égal à R1221_16LectureNonChoisie
+  assertion cas.date_limite_de_conservation = R1221_16DateLimiteFixée contenu |2026-07-15|
+  assertion cas.état_conservation_à_la_date_de_la_situation = R1221_16DansLeDélai
+
+#[test]
+déclaration champ d'application TestR1221_16_LendemainLimite:
+  cas champ d'application ConservationDonnéesR1221_16
+
+champ d'application TestR1221_16_LendemainLimite:
+  # LEGIARTI000024214263, date de début de la version : le cas s'applique dès le premier jour.
+  définition cas.date_d_application égal à |2011-08-01|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; lendemain de la limite.
+  définition cas.réception_des_données égal à R1221_16DonnéesReçuesLe contenu |2026-01-15|
+  définition cas.date_de_la_situation égal à |2026-07-16|
+  définition cas.appréciation_lecture_de_l_ajout_de_six_mois égal à R1221_16LectureNonChoisie
+  assertion cas.date_limite_de_conservation = R1221_16DateLimiteFixée contenu |2026-07-15|
+  assertion cas.état_conservation_à_la_date_de_la_situation = R1221_16DélaiExpiré
+
+#[test]
+déclaration champ d'application TestR1221_16_OrdinaireDernierJour:
+  cas champ d'application ConservationDonnéesR1221_16
+
+champ d'application TestR1221_16_OrdinaireDernierJour:
+  # LEGIARTI000024214263, date de début de la version : le cas s'applique dès le premier jour.
+  définition cas.date_d_application égal à |2011-08-01|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; lecture sans effet quand le quantième existe.
+  définition cas.réception_des_données égal à R1221_16DonnéesReçuesLe contenu |2026-01-15|
+  définition cas.date_de_la_situation égal à |2026-04-01|
+  définition cas.appréciation_lecture_de_l_ajout_de_six_mois égal à R1221_16DernierJourDuMoisCible
+  assertion cas.date_limite_de_conservation = R1221_16DateLimiteFixée contenu |2026-07-15|
+  assertion cas.état_conservation_à_la_date_de_la_situation = R1221_16DansLeDélai
+
+#[test]
+déclaration champ d'application TestR1221_16_OrdinairePremierJour:
+  cas champ d'application ConservationDonnéesR1221_16
+
+champ d'application TestR1221_16_OrdinairePremierJour:
+  # LEGIARTI000024214263, date de début de la version : le cas s'applique dès le premier jour.
+  définition cas.date_d_application égal à |2011-08-01|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; lecture sans effet quand le quantième existe.
+  définition cas.réception_des_données égal à R1221_16DonnéesReçuesLe contenu |2026-01-15|
+  définition cas.date_de_la_situation égal à |2026-04-01|
+  définition cas.appréciation_lecture_de_l_ajout_de_six_mois égal à R1221_16PremierJourDuMoisSuivant
+  assertion cas.date_limite_de_conservation = R1221_16DateLimiteFixée contenu |2026-07-15|
+  assertion cas.état_conservation_à_la_date_de_la_situation = R1221_16DansLeDélai
+
+#[test]
+déclaration champ d'application TestR1221_16_NonRecues:
+  cas champ d'application ConservationDonnéesR1221_16
+
+champ d'application TestR1221_16_NonRecues:
+  # LEGIARTI000024214263, date de début de la version : le cas s'applique dès le premier jour.
+  définition cas.date_d_application égal à |2011-08-01|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; données non reçues.
+  définition cas.réception_des_données égal à R1221_16DonnéesNonReçues
+  définition cas.date_de_la_situation égal à |2026-04-01|
+  définition cas.appréciation_lecture_de_l_ajout_de_six_mois égal à R1221_16LectureNonChoisie
+  assertion cas.date_limite_de_conservation = R1221_16DateLimiteSansObjet
+  assertion cas.état_conservation_à_la_date_de_la_situation = R1221_16SansObjet
+
+#[test]
+déclaration champ d'application TestR1221_16_ReceptionInconnue:
+  cas champ d'application ConservationDonnéesR1221_16
+
+champ d'application TestR1221_16_ReceptionInconnue:
+  # LEGIARTI000024214263, date de début de la version : le cas s'applique dès le premier jour.
+  définition cas.date_d_application égal à |2011-08-01|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; réception non datée.
+  définition cas.réception_des_données égal à R1221_16DateDeRéceptionInconnue
+  définition cas.date_de_la_situation égal à |2026-04-01|
+  définition cas.appréciation_lecture_de_l_ajout_de_six_mois égal à R1221_16LectureNonChoisie
+  assertion cas.date_limite_de_conservation = R1221_16DateLimiteInconnue
+  assertion cas.état_conservation_à_la_date_de_la_situation = R1221_16RéceptionInconnue
+
+#[test]
+déclaration champ d'application TestR1221_16_AoutSansLectureFevrier28:
+  cas champ d'application ConservationDonnéesR1221_16
+
+champ d'application TestR1221_16_AoutSansLectureFevrier28:
+  # LEGIARTI000024214263, date de début de la version : le cas s'applique dès le premier jour.
+  définition cas.date_d_application égal à |2011-08-01|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; réception le 31 août 2026, situation le 2027-02-28.
+  définition cas.réception_des_données égal à R1221_16DonnéesReçuesLe contenu |2026-08-31|
+  définition cas.date_de_la_situation égal à |2027-02-28|
+  définition cas.appréciation_lecture_de_l_ajout_de_six_mois égal à R1221_16LectureNonChoisie
+  assertion cas.date_limite_de_conservation = R1221_16DateLimiteÀQualifier
+  assertion cas.état_conservation_à_la_date_de_la_situation = R1221_16DansLeDélai
+
+#[test]
+déclaration champ d'application TestR1221_16_AoutSansLectureMars1:
+  cas champ d'application ConservationDonnéesR1221_16
+
+champ d'application TestR1221_16_AoutSansLectureMars1:
+  # LEGIARTI000024214263, date de début de la version : le cas s'applique dès le premier jour.
+  définition cas.date_d_application égal à |2011-08-01|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; réception le 31 août 2026, situation le 2027-03-01.
+  définition cas.réception_des_données égal à R1221_16DonnéesReçuesLe contenu |2026-08-31|
+  définition cas.date_de_la_situation égal à |2027-03-01|
+  définition cas.appréciation_lecture_de_l_ajout_de_six_mois égal à R1221_16LectureNonChoisie
+  assertion cas.date_limite_de_conservation = R1221_16DateLimiteÀQualifier
+  assertion cas.état_conservation_à_la_date_de_la_situation = R1221_16ConservationÀQualifier
+
+#[test]
+déclaration champ d'application TestR1221_16_AoutSansLectureMars2:
+  cas champ d'application ConservationDonnéesR1221_16
+
+champ d'application TestR1221_16_AoutSansLectureMars2:
+  # LEGIARTI000024214263, date de début de la version : le cas s'applique dès le premier jour.
+  définition cas.date_d_application égal à |2011-08-01|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; réception le 31 août 2026, situation le 2027-03-02.
+  définition cas.réception_des_données égal à R1221_16DonnéesReçuesLe contenu |2026-08-31|
+  définition cas.date_de_la_situation égal à |2027-03-02|
+  définition cas.appréciation_lecture_de_l_ajout_de_six_mois égal à R1221_16LectureNonChoisie
+  assertion cas.date_limite_de_conservation = R1221_16DateLimiteÀQualifier
+  assertion cas.état_conservation_à_la_date_de_la_situation = R1221_16DélaiExpiré
+
+#[test]
+déclaration champ d'application TestR1221_16_AoutDernierJourFevrier28:
+  cas champ d'application ConservationDonnéesR1221_16
+
+champ d'application TestR1221_16_AoutDernierJourFevrier28:
+  # LEGIARTI000024214263, date de début de la version : le cas s'applique dès le premier jour.
+  définition cas.date_d_application égal à |2011-08-01|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; réception le 31 août 2026, situation le 2027-02-28.
+  définition cas.réception_des_données égal à R1221_16DonnéesReçuesLe contenu |2026-08-31|
+  définition cas.date_de_la_situation égal à |2027-02-28|
+  définition cas.appréciation_lecture_de_l_ajout_de_six_mois égal à R1221_16DernierJourDuMoisCible
+  assertion cas.date_limite_de_conservation = R1221_16DateLimiteFixée contenu |2027-02-28|
+  assertion cas.état_conservation_à_la_date_de_la_situation = R1221_16DansLeDélai
+
+#[test]
+déclaration champ d'application TestR1221_16_AoutDernierJourMars1:
+  cas champ d'application ConservationDonnéesR1221_16
+
+champ d'application TestR1221_16_AoutDernierJourMars1:
+  # LEGIARTI000024214263, date de début de la version : le cas s'applique dès le premier jour.
+  définition cas.date_d_application égal à |2011-08-01|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; réception le 31 août 2026, situation le 2027-03-01.
+  définition cas.réception_des_données égal à R1221_16DonnéesReçuesLe contenu |2026-08-31|
+  définition cas.date_de_la_situation égal à |2027-03-01|
+  définition cas.appréciation_lecture_de_l_ajout_de_six_mois égal à R1221_16DernierJourDuMoisCible
+  assertion cas.date_limite_de_conservation = R1221_16DateLimiteFixée contenu |2027-02-28|
+  assertion cas.état_conservation_à_la_date_de_la_situation = R1221_16DélaiExpiré
+
+#[test]
+déclaration champ d'application TestR1221_16_AoutDernierJourMars2:
+  cas champ d'application ConservationDonnéesR1221_16
+
+champ d'application TestR1221_16_AoutDernierJourMars2:
+  # LEGIARTI000024214263, date de début de la version : le cas s'applique dès le premier jour.
+  définition cas.date_d_application égal à |2011-08-01|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; réception le 31 août 2026, situation le 2027-03-02.
+  définition cas.réception_des_données égal à R1221_16DonnéesReçuesLe contenu |2026-08-31|
+  définition cas.date_de_la_situation égal à |2027-03-02|
+  définition cas.appréciation_lecture_de_l_ajout_de_six_mois égal à R1221_16DernierJourDuMoisCible
+  assertion cas.date_limite_de_conservation = R1221_16DateLimiteFixée contenu |2027-02-28|
+  assertion cas.état_conservation_à_la_date_de_la_situation = R1221_16DélaiExpiré
+
+#[test]
+déclaration champ d'application TestR1221_16_AoutPremierJourFevrier28:
+  cas champ d'application ConservationDonnéesR1221_16
+
+champ d'application TestR1221_16_AoutPremierJourFevrier28:
+  # LEGIARTI000024214263, date de début de la version : le cas s'applique dès le premier jour.
+  définition cas.date_d_application égal à |2011-08-01|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; réception le 31 août 2026, situation le 2027-02-28.
+  définition cas.réception_des_données égal à R1221_16DonnéesReçuesLe contenu |2026-08-31|
+  définition cas.date_de_la_situation égal à |2027-02-28|
+  définition cas.appréciation_lecture_de_l_ajout_de_six_mois égal à R1221_16PremierJourDuMoisSuivant
+  assertion cas.date_limite_de_conservation = R1221_16DateLimiteFixée contenu |2027-03-01|
+  assertion cas.état_conservation_à_la_date_de_la_situation = R1221_16DansLeDélai
+
+#[test]
+déclaration champ d'application TestR1221_16_AoutPremierJourMars1:
+  cas champ d'application ConservationDonnéesR1221_16
+
+champ d'application TestR1221_16_AoutPremierJourMars1:
+  # LEGIARTI000024214263, date de début de la version : le cas s'applique dès le premier jour.
+  définition cas.date_d_application égal à |2011-08-01|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; réception le 31 août 2026, situation le 2027-03-01.
+  définition cas.réception_des_données égal à R1221_16DonnéesReçuesLe contenu |2026-08-31|
+  définition cas.date_de_la_situation égal à |2027-03-01|
+  définition cas.appréciation_lecture_de_l_ajout_de_six_mois égal à R1221_16PremierJourDuMoisSuivant
+  assertion cas.date_limite_de_conservation = R1221_16DateLimiteFixée contenu |2027-03-01|
+  assertion cas.état_conservation_à_la_date_de_la_situation = R1221_16DansLeDélai
+
+#[test]
+déclaration champ d'application TestR1221_16_AoutPremierJourMars2:
+  cas champ d'application ConservationDonnéesR1221_16
+
+champ d'application TestR1221_16_AoutPremierJourMars2:
+  # LEGIARTI000024214263, date de début de la version : le cas s'applique dès le premier jour.
+  définition cas.date_d_application égal à |2011-08-01|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; réception le 31 août 2026, situation le 2027-03-02.
+  définition cas.réception_des_données égal à R1221_16DonnéesReçuesLe contenu |2026-08-31|
+  définition cas.date_de_la_situation égal à |2027-03-02|
+  définition cas.appréciation_lecture_de_l_ajout_de_six_mois égal à R1221_16PremierJourDuMoisSuivant
+  assertion cas.date_limite_de_conservation = R1221_16DateLimiteFixée contenu |2027-03-01|
+  assertion cas.état_conservation_à_la_date_de_la_situation = R1221_16DélaiExpiré
+```

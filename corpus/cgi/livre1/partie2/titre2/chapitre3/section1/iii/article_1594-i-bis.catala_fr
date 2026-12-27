@@ -1,0 +1,308 @@
+#### Article 1594 I bis|LEGIARTI000030783679
+
+Les conseils départementaux des départements d'outre-mer peuvent, sur délibération, exonérer de la taxe de publicité foncière ou du droit d'enregistrement les acquisitions d'immeubles que l'acquéreur s'engage à affecter, dans un délai de quatre ans suivant la date de l'acte d'acquisition, à l'exploitation d'un hôtel, d'une résidence de tourisme ou d'un village de vacances classés pour une durée minimale de huit ans. La délibération prend effet dans les délais prévus à l'article 1594 E.
+
+Interface `ExonerationAcquisitionsOutreMer@v1`. Version applicable à compter du 2015-06-06, sans date de fin connue.
+
+L'appelant fournit l'existence de la délibération, l'acte d'acquisition, l'engagement de l'acquéreur, la nature de l'établissement et la durée de classement, en mois ou en années. La date d'effet de la délibération relève de l'article 1594 E et n'est pas calculée. La note de LEGI (remplacement des conseils généraux par les conseils départementaux) ne change pas le calcul.
+
+```catala
+déclaration énumération ÉtablissementL1594Ibis:
+  -- Hôtel
+  -- RésidenceDeTourisme
+  -- VillageDeVacances
+  -- AutreÉtablissement
+
+déclaration énumération ExonérationL1594Ibis:
+  -- ExonérationApplicable
+  -- ExonérationNonApplicable
+  -- ExonérationÀQualifierL1594Ibis
+
+déclaration champ d'application ExonerationAcquisitionsOutreMer:
+  entrée date_d_application contenu date
+  entrée délibération_du_conseil_départemental contenu booléen
+  entrée date_de_l_acte_d_acquisition contenu date
+  entrée engagement_d_affecter_dans_un_délai_de_quatre_ans contenu optionnel de booléen
+  entrée établissement contenu ÉtablissementL1594Ibis
+  entrée durée_de_classement contenu optionnel de durée
+  résultat date_limite_d_affectation contenu date
+  résultat exonération contenu ExonérationL1594Ibis
+
+champ d'application ExonerationAcquisitionsOutreMer:
+  # LEGIARTI000030783679, version applicable du 2015-06-06 : la version ne vaut qu'à compter de cette date.
+  assertion date_d_application >= |2015-06-06|
+
+  # TODO juridique : quatre ans après un 29 février sans équivalent (année 2100) sont ramenés au 28 février.
+  # CGI, article 1594 I bis, premier alinéa : « dans un délai de quatre ans suivant la date de l'acte d'acquisition ».
+  définition date_limite_d_affectation égal à Date.ajout_arrondi_inférieur de date_de_l_acte_d_acquisition, 4 an
+
+  # CGI, article 1594 I bis, première phrase : « peuvent, sur délibération, exonérer » les acquisitions que l'acquéreur « s'engage à affecter » à
+  # un établissement visé ; un refus établi l'emporte sur une donnée inconnue.
+  définition exonération égal à
+    si non délibération_du_conseil_départemental ou établissement = AutreÉtablissement
+       ou engagement_d_affecter_dans_un_délai_de_quatre_ans = Présent contenu faux
+    alors ExonérationNonApplicable
+    sinon (selon durée_de_classement sous forme
+           -- Présent contenu classement :
+             # CGI, article 1594 I bis, première phrase : « classés pour une durée minimale de huit ans ».
+             (si classement < 8 an alors ExonérationNonApplicable
+              sinon si engagement_d_affecter_dans_un_délai_de_quatre_ans = Absent alors ExonérationÀQualifierL1594Ibis
+              sinon ExonérationApplicable)
+           -- Absent : ExonérationÀQualifierL1594Ibis)
+
+#[test]
+déclaration champ d'application TestCgi1594IBis_Base:
+  cas champ d'application ExonerationAcquisitionsOutreMer
+
+champ d'application TestCgi1594IBis_Base:
+  # LEGIARTI000030783679, date de début de la version : le cas s'applique dès le premier jour.
+  définition cas.date_d_application égal à |2015-06-06|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; acte du 10 mars 2026, quatre ans plus tard le 10 mars 2030 ; classement de huit ans.
+  définition cas.délibération_du_conseil_départemental égal à vrai
+  définition cas.date_de_l_acte_d_acquisition égal à |2026-03-10|
+  définition cas.engagement_d_affecter_dans_un_délai_de_quatre_ans égal à Présent contenu vrai
+  définition cas.établissement égal à Hôtel
+  définition cas.durée_de_classement égal à Présent contenu 8 an
+  assertion cas.date_limite_d_affectation = |2030-03-10|
+  assertion cas.exonération = ExonérationApplicable
+
+#[test]
+déclaration champ d'application TestCgi1594IBis_Residence:
+  cas champ d'application ExonerationAcquisitionsOutreMer
+
+champ d'application TestCgi1594IBis_Residence:
+  # LEGIARTI000030783679, date de début de la version : le cas s'applique dès le premier jour.
+  définition cas.date_d_application égal à |2015-06-06|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; résidence de tourisme.
+  définition cas.délibération_du_conseil_départemental égal à vrai
+  définition cas.date_de_l_acte_d_acquisition égal à |2026-03-10|
+  définition cas.engagement_d_affecter_dans_un_délai_de_quatre_ans égal à Présent contenu vrai
+  définition cas.établissement égal à RésidenceDeTourisme
+  définition cas.durée_de_classement égal à Présent contenu 8 an
+  assertion cas.date_limite_d_affectation = |2030-03-10|
+  assertion cas.exonération = ExonérationApplicable
+
+#[test]
+déclaration champ d'application TestCgi1594IBis_Village:
+  cas champ d'application ExonerationAcquisitionsOutreMer
+
+champ d'application TestCgi1594IBis_Village:
+  # LEGIARTI000030783679, date de début de la version : le cas s'applique dès le premier jour.
+  définition cas.date_d_application égal à |2015-06-06|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; village de vacances.
+  définition cas.délibération_du_conseil_départemental égal à vrai
+  définition cas.date_de_l_acte_d_acquisition égal à |2026-03-10|
+  définition cas.engagement_d_affecter_dans_un_délai_de_quatre_ans égal à Présent contenu vrai
+  définition cas.établissement égal à VillageDeVacances
+  définition cas.durée_de_classement égal à Présent contenu 8 an
+  assertion cas.date_limite_d_affectation = |2030-03-10|
+  assertion cas.exonération = ExonérationApplicable
+
+#[test]
+déclaration champ d'application TestCgi1594IBis_AutreEtablissement:
+  cas champ d'application ExonerationAcquisitionsOutreMer
+
+champ d'application TestCgi1594IBis_AutreEtablissement:
+  # LEGIARTI000030783679, date de début de la version : le cas s'applique dès le premier jour.
+  définition cas.date_d_application égal à |2015-06-06|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; établissement non visé.
+  définition cas.délibération_du_conseil_départemental égal à vrai
+  définition cas.date_de_l_acte_d_acquisition égal à |2026-03-10|
+  définition cas.engagement_d_affecter_dans_un_délai_de_quatre_ans égal à Présent contenu vrai
+  définition cas.établissement égal à AutreÉtablissement
+  définition cas.durée_de_classement égal à Présent contenu 8 an
+  assertion cas.date_limite_d_affectation = |2030-03-10|
+  assertion cas.exonération = ExonérationNonApplicable
+
+#[test]
+déclaration champ d'application TestCgi1594IBis_SansDeliberation:
+  cas champ d'application ExonerationAcquisitionsOutreMer
+
+champ d'application TestCgi1594IBis_SansDeliberation:
+  # LEGIARTI000030783679, date de début de la version : le cas s'applique dès le premier jour.
+  définition cas.date_d_application égal à |2015-06-06|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; aucune délibération.
+  définition cas.délibération_du_conseil_départemental égal à faux
+  définition cas.date_de_l_acte_d_acquisition égal à |2026-03-10|
+  définition cas.engagement_d_affecter_dans_un_délai_de_quatre_ans égal à Présent contenu vrai
+  définition cas.établissement égal à Hôtel
+  définition cas.durée_de_classement égal à Présent contenu 8 an
+  assertion cas.date_limite_d_affectation = |2030-03-10|
+  assertion cas.exonération = ExonérationNonApplicable
+
+#[test]
+déclaration champ d'application TestCgi1594IBis_SansEngagement:
+  cas champ d'application ExonerationAcquisitionsOutreMer
+
+champ d'application TestCgi1594IBis_SansEngagement:
+  # LEGIARTI000030783679, date de début de la version : le cas s'applique dès le premier jour.
+  définition cas.date_d_application égal à |2015-06-06|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; aucun engagement.
+  définition cas.délibération_du_conseil_départemental égal à vrai
+  définition cas.date_de_l_acte_d_acquisition égal à |2026-03-10|
+  définition cas.engagement_d_affecter_dans_un_délai_de_quatre_ans égal à Présent contenu faux
+  définition cas.établissement égal à Hôtel
+  définition cas.durée_de_classement égal à Présent contenu 8 an
+  assertion cas.date_limite_d_affectation = |2030-03-10|
+  assertion cas.exonération = ExonérationNonApplicable
+
+#[test]
+déclaration champ d'application TestCgi1594IBis_EngagementInconnu:
+  cas champ d'application ExonerationAcquisitionsOutreMer
+
+champ d'application TestCgi1594IBis_EngagementInconnu:
+  # LEGIARTI000030783679, date de début de la version : le cas s'applique dès le premier jour.
+  définition cas.date_d_application égal à |2015-06-06|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; engagement inconnu.
+  définition cas.délibération_du_conseil_départemental égal à vrai
+  définition cas.date_de_l_acte_d_acquisition égal à |2026-03-10|
+  définition cas.engagement_d_affecter_dans_un_délai_de_quatre_ans égal à Absent
+  définition cas.établissement égal à Hôtel
+  définition cas.durée_de_classement égal à Présent contenu 8 an
+  assertion cas.date_limite_d_affectation = |2030-03-10|
+  assertion cas.exonération = ExonérationÀQualifierL1594Ibis
+
+#[test]
+déclaration champ d'application TestCgi1594IBis_Classement95Mois:
+  cas champ d'application ExonerationAcquisitionsOutreMer
+
+champ d'application TestCgi1594IBis_Classement95Mois:
+  # LEGIARTI000030783679, date de début de la version : le cas s'applique dès le premier jour.
+  définition cas.date_d_application égal à |2015-06-06|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; un mois sous huit ans.
+  définition cas.délibération_du_conseil_départemental égal à vrai
+  définition cas.date_de_l_acte_d_acquisition égal à |2026-03-10|
+  définition cas.engagement_d_affecter_dans_un_délai_de_quatre_ans égal à Présent contenu vrai
+  définition cas.établissement égal à Hôtel
+  définition cas.durée_de_classement égal à Présent contenu 95 mois
+  assertion cas.date_limite_d_affectation = |2030-03-10|
+  assertion cas.exonération = ExonérationNonApplicable
+
+#[test]
+déclaration champ d'application TestCgi1594IBis_Classement96Mois:
+  cas champ d'application ExonerationAcquisitionsOutreMer
+
+champ d'application TestCgi1594IBis_Classement96Mois:
+  # LEGIARTI000030783679, date de début de la version : le cas s'applique dès le premier jour.
+  définition cas.date_d_application égal à |2015-06-06|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; huit ans, en mois.
+  définition cas.délibération_du_conseil_départemental égal à vrai
+  définition cas.date_de_l_acte_d_acquisition égal à |2026-03-10|
+  définition cas.engagement_d_affecter_dans_un_délai_de_quatre_ans égal à Présent contenu vrai
+  définition cas.établissement égal à Hôtel
+  définition cas.durée_de_classement égal à Présent contenu 96 mois
+  assertion cas.date_limite_d_affectation = |2030-03-10|
+  assertion cas.exonération = ExonérationApplicable
+
+#[test]
+déclaration champ d'application TestCgi1594IBis_Classement97Mois:
+  cas champ d'application ExonerationAcquisitionsOutreMer
+
+champ d'application TestCgi1594IBis_Classement97Mois:
+  # LEGIARTI000030783679, date de début de la version : le cas s'applique dès le premier jour.
+  définition cas.date_d_application égal à |2015-06-06|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; un mois au-delà.
+  définition cas.délibération_du_conseil_départemental égal à vrai
+  définition cas.date_de_l_acte_d_acquisition égal à |2026-03-10|
+  définition cas.engagement_d_affecter_dans_un_délai_de_quatre_ans égal à Présent contenu vrai
+  définition cas.établissement égal à Hôtel
+  définition cas.durée_de_classement égal à Présent contenu 97 mois
+  assertion cas.date_limite_d_affectation = |2030-03-10|
+  assertion cas.exonération = ExonérationApplicable
+
+#[test]
+déclaration champ d'application TestCgi1594IBis_ClassementInconnu:
+  cas champ d'application ExonerationAcquisitionsOutreMer
+
+champ d'application TestCgi1594IBis_ClassementInconnu:
+  # LEGIARTI000030783679, date de début de la version : le cas s'applique dès le premier jour.
+  définition cas.date_d_application égal à |2015-06-06|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; classement inconnu.
+  définition cas.délibération_du_conseil_départemental égal à vrai
+  définition cas.date_de_l_acte_d_acquisition égal à |2026-03-10|
+  définition cas.engagement_d_affecter_dans_un_délai_de_quatre_ans égal à Présent contenu vrai
+  définition cas.établissement égal à Hôtel
+  définition cas.durée_de_classement égal à Absent
+  assertion cas.date_limite_d_affectation = |2030-03-10|
+  assertion cas.exonération = ExonérationÀQualifierL1594Ibis
+
+#[test]
+déclaration champ d'application TestCgi1594IBis_RefusEtClassementInconnu:
+  cas champ d'application ExonerationAcquisitionsOutreMer
+
+champ d'application TestCgi1594IBis_RefusEtClassementInconnu:
+  # LEGIARTI000030783679, date de début de la version : le cas s'applique dès le premier jour.
+  définition cas.date_d_application égal à |2015-06-06|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; refus établi, classement inconnu.
+  définition cas.délibération_du_conseil_départemental égal à vrai
+  définition cas.date_de_l_acte_d_acquisition égal à |2026-03-10|
+  définition cas.engagement_d_affecter_dans_un_délai_de_quatre_ans égal à Présent contenu faux
+  définition cas.établissement égal à Hôtel
+  définition cas.durée_de_classement égal à Absent
+  assertion cas.date_limite_d_affectation = |2030-03-10|
+  assertion cas.exonération = ExonérationNonApplicable
+
+#[test]
+déclaration champ d'application TestCgi1594IBis_ClassementCourtEngagementInconnu:
+  cas champ d'application ExonerationAcquisitionsOutreMer
+
+champ d'application TestCgi1594IBis_ClassementCourtEngagementInconnu:
+  # LEGIARTI000030783679, date de début de la version : le cas s'applique dès le premier jour.
+  définition cas.date_d_application égal à |2015-06-06|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; classement trop court, engagement inconnu.
+  définition cas.délibération_du_conseil_départemental égal à vrai
+  définition cas.date_de_l_acte_d_acquisition égal à |2026-03-10|
+  définition cas.engagement_d_affecter_dans_un_délai_de_quatre_ans égal à Absent
+  définition cas.établissement égal à Hôtel
+  définition cas.durée_de_classement égal à Présent contenu 95 mois
+  assertion cas.date_limite_d_affectation = |2030-03-10|
+  assertion cas.exonération = ExonérationNonApplicable
+
+#[test]
+déclaration champ d'application TestCgi1594IBis_DeuxInconnues:
+  cas champ d'application ExonerationAcquisitionsOutreMer
+
+champ d'application TestCgi1594IBis_DeuxInconnues:
+  # LEGIARTI000030783679, date de début de la version : le cas s'applique dès le premier jour.
+  définition cas.date_d_application égal à |2015-06-06|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; engagement et classement inconnus.
+  définition cas.délibération_du_conseil_départemental égal à vrai
+  définition cas.date_de_l_acte_d_acquisition égal à |2026-03-10|
+  définition cas.engagement_d_affecter_dans_un_délai_de_quatre_ans égal à Absent
+  définition cas.établissement égal à Hôtel
+  définition cas.durée_de_classement égal à Absent
+  assertion cas.date_limite_d_affectation = |2030-03-10|
+  assertion cas.exonération = ExonérationÀQualifierL1594Ibis
+
+#[test]
+déclaration champ d'application TestCgi1594IBis_Bissextile:
+  cas champ d'application ExonerationAcquisitionsOutreMer
+
+champ d'application TestCgi1594IBis_Bissextile:
+  # LEGIARTI000030783679, date de début de la version : le cas s'applique dès le premier jour.
+  définition cas.date_d_application égal à |2015-06-06|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; acte du 29 février 2028, limite le 29 février 2032.
+  définition cas.délibération_du_conseil_départemental égal à vrai
+  définition cas.date_de_l_acte_d_acquisition égal à |2028-02-29|
+  définition cas.engagement_d_affecter_dans_un_délai_de_quatre_ans égal à Présent contenu vrai
+  définition cas.établissement égal à Hôtel
+  définition cas.durée_de_classement égal à Présent contenu 8 an
+  assertion cas.date_limite_d_affectation = |2032-02-29|
+  assertion cas.exonération = ExonérationApplicable
+
+#[test]
+déclaration champ d'application TestCgi1594IBis_BissextileSansEquivalent:
+  cas champ d'application ExonerationAcquisitionsOutreMer
+
+champ d'application TestCgi1594IBis_BissextileSansEquivalent:
+  # LEGIARTI000030783679, date de début de la version : le cas s'applique dès le premier jour.
+  définition cas.date_d_application égal à |2015-06-06|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; acte du 29 février 2096, limite ramenée au 28 février 2100.
+  définition cas.délibération_du_conseil_départemental égal à vrai
+  définition cas.date_de_l_acte_d_acquisition égal à |2096-02-29|
+  définition cas.engagement_d_affecter_dans_un_délai_de_quatre_ans égal à Présent contenu vrai
+  définition cas.établissement égal à Hôtel
+  définition cas.durée_de_classement égal à Présent contenu 8 an
+  assertion cas.date_limite_d_affectation = |2100-02-28|
+  assertion cas.exonération = ExonérationApplicable
+```

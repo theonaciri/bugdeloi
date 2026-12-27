@@ -1,0 +1,184 @@
+#### Article Annexe II : Tableau n° 59|LEGIARTI000006746371
+
+INTOXICATIONS PROFESSIONNELLES PAR L'HEXANE Date de création : 2 mars 1973. DÉSIGNATION DES MALADIES DÉLAI de prise en charge LISTE INDICATIVE DES PRINCIPAUX TRAVAUX susceptibles de provoquer ces maladies Polynévrites, avec troubles des réactions électriques. 30 jours Travaux de collage, notamment sur cuir ou matière plastique, avec des produits contenant de l'hexane.
+
+Interface `PriseEnChargeTableau59Hexane@v1`. Version applicable à compter du 1985-12-21, sans date de fin connue.
+
+L'appelant fournit les deux qualifications, le point de départ du délai, que le tableau ne fixe pas, et la date de première constatation médicale. La sortie dit si les conditions du tableau sont réunies, sans statuer sur la reconnaissance de la maladie.
+
+```catala
+déclaration énumération PriseEnChargeTableau59Statut:
+  -- MaladieNonDésignée
+  -- ExpositionNonÉtablie
+  -- DélaiExpiré
+  -- DélaiÀQualifier
+  -- DateInconnue
+  -- ConditionsDuTableauRéunies
+
+déclaration champ d'application PriseEnChargeTableau59Hexane:
+  entrée date_d_application contenu date
+  entrée appréciation_polynévrites_avec_troubles_des_réactions_électriques contenu booléen
+  entrée appréciation_exposition_aux_travaux_de_collage_avec_des_produits_contenant_de_l_hexane contenu booléen
+  entrée origine_du_délai contenu optionnel de date
+  entrée date_de_première_constatation_médicale contenu optionnel de date
+  résultat délai_de_prise_en_charge contenu durée
+  résultat statut contenu PriseEnChargeTableau59Statut
+
+champ d'application PriseEnChargeTableau59Hexane:
+  # LEGIARTI000006746371, version applicable du 1985-12-21 : la version ne vaut qu'à compter de cette date.
+  assertion date_d_application >= |1985-12-21|
+
+  # Article R. 461-3, annexe II, tableau n° 59, colonne « DÉLAI de prise en charge » : 30 jours.
+  définition délai_de_prise_en_charge égal à 30 jour
+
+  # TODO juridique : le tableau ne dit pas si le jour d'origine compte ; la sortie n'est ferme que si les deux décomptes concordent.
+  # Article R. 461-3, annexe II, tableau n° 59 : désignation de la maladie, puis travaux (liste indicative), puis délai.
+  définition statut égal à
+    si non appréciation_polynévrites_avec_troubles_des_réactions_électriques alors MaladieNonDésignée
+    sinon si non appréciation_exposition_aux_travaux_de_collage_avec_des_produits_contenant_de_l_hexane alors ExpositionNonÉtablie
+    sinon (selon origine_du_délai sous forme
+           -- Absent : DateInconnue
+           -- Présent contenu origine :
+             (selon date_de_première_constatation_médicale sous forme
+              -- Absent : DateInconnue
+              -- Présent contenu constatation :
+                # Article R. 461-3, annexe II, tableau n° 59, 30 jours, jour d'origine compté : le délai finit 1 jour plus tôt.
+                (si constatation <= origine + délai_de_prise_en_charge - 1 jour alors ConditionsDuTableauRéunies
+                 sinon si constatation <= origine + délai_de_prise_en_charge alors DélaiÀQualifier
+                 sinon DélaiExpiré)))
+
+#[test]
+déclaration champ d'application TestTableau59_Base:
+  cas champ d'application PriseEnChargeTableau59Hexane
+
+champ d'application TestTableau59_Base:
+  # LEGIARTI000006746371, date de début de la version : le cas s'applique dès le premier jour.
+  définition cas.date_d_application égal à |1985-12-21|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; constatation quatorze jours après l’origine.
+  définition cas.appréciation_polynévrites_avec_troubles_des_réactions_électriques égal à vrai
+  définition cas.appréciation_exposition_aux_travaux_de_collage_avec_des_produits_contenant_de_l_hexane égal à vrai
+  définition cas.origine_du_délai égal à Présent contenu |2020-01-01|
+  définition cas.date_de_première_constatation_médicale égal à Présent contenu |2020-01-15|
+  assertion cas.délai_de_prise_en_charge = 30 jour
+  assertion cas.statut = ConditionsDuTableauRéunies
+
+#[test]
+déclaration champ d'application TestTableau59_Jour29:
+  cas champ d'application PriseEnChargeTableau59Hexane
+
+champ d'application TestTableau59_Jour29:
+  # LEGIARTI000006746371, date de début de la version : le cas s'applique dès le premier jour.
+  définition cas.date_d_application égal à |1985-12-21|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; 30 janvier : dans le délai selon les deux décomptes.
+  définition cas.appréciation_polynévrites_avec_troubles_des_réactions_électriques égal à vrai
+  définition cas.appréciation_exposition_aux_travaux_de_collage_avec_des_produits_contenant_de_l_hexane égal à vrai
+  définition cas.origine_du_délai égal à Présent contenu |2020-01-01|
+  définition cas.date_de_première_constatation_médicale égal à Présent contenu |2020-01-30|
+  assertion cas.délai_de_prise_en_charge = 30 jour
+  assertion cas.statut = ConditionsDuTableauRéunies
+
+#[test]
+déclaration champ d'application TestTableau59_Jour30:
+  cas champ d'application PriseEnChargeTableau59Hexane
+
+champ d'application TestTableau59_Jour30:
+  # LEGIARTI000006746371, date de début de la version : le cas s'applique dès le premier jour.
+  définition cas.date_d_application égal à |1985-12-21|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; 31 janvier : les décomptes divergent.
+  définition cas.appréciation_polynévrites_avec_troubles_des_réactions_électriques égal à vrai
+  définition cas.appréciation_exposition_aux_travaux_de_collage_avec_des_produits_contenant_de_l_hexane égal à vrai
+  définition cas.origine_du_délai égal à Présent contenu |2020-01-01|
+  définition cas.date_de_première_constatation_médicale égal à Présent contenu |2020-01-31|
+  assertion cas.délai_de_prise_en_charge = 30 jour
+  assertion cas.statut = DélaiÀQualifier
+
+#[test]
+déclaration champ d'application TestTableau59_Jour31:
+  cas champ d'application PriseEnChargeTableau59Hexane
+
+champ d'application TestTableau59_Jour31:
+  # LEGIARTI000006746371, date de début de la version : le cas s'applique dès le premier jour.
+  définition cas.date_d_application égal à |1985-12-21|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; 1er février : délai expiré dans les deux décomptes.
+  définition cas.appréciation_polynévrites_avec_troubles_des_réactions_électriques égal à vrai
+  définition cas.appréciation_exposition_aux_travaux_de_collage_avec_des_produits_contenant_de_l_hexane égal à vrai
+  définition cas.origine_du_délai égal à Présent contenu |2020-01-01|
+  définition cas.date_de_première_constatation_médicale égal à Présent contenu |2020-02-01|
+  assertion cas.délai_de_prise_en_charge = 30 jour
+  assertion cas.statut = DélaiExpiré
+
+#[test]
+déclaration champ d'application TestTableau59_AutreMaladie:
+  cas champ d'application PriseEnChargeTableau59Hexane
+
+champ d'application TestTableau59_AutreMaladie:
+  # LEGIARTI000006746371, date de début de la version : le cas s'applique dès le premier jour.
+  définition cas.date_d_application égal à |1985-12-21|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; maladie non désignée.
+  définition cas.appréciation_polynévrites_avec_troubles_des_réactions_électriques égal à faux
+  définition cas.appréciation_exposition_aux_travaux_de_collage_avec_des_produits_contenant_de_l_hexane égal à vrai
+  définition cas.origine_du_délai égal à Présent contenu |2020-01-01|
+  définition cas.date_de_première_constatation_médicale égal à Présent contenu |2020-01-15|
+  assertion cas.délai_de_prise_en_charge = 30 jour
+  assertion cas.statut = MaladieNonDésignée
+
+#[test]
+déclaration champ d'application TestTableau59_SansExposition:
+  cas champ d'application PriseEnChargeTableau59Hexane
+
+champ d'application TestTableau59_SansExposition:
+  # LEGIARTI000006746371, date de début de la version : le cas s'applique dès le premier jour.
+  définition cas.date_d_application égal à |1985-12-21|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; exposition non établie.
+  définition cas.appréciation_polynévrites_avec_troubles_des_réactions_électriques égal à vrai
+  définition cas.appréciation_exposition_aux_travaux_de_collage_avec_des_produits_contenant_de_l_hexane égal à faux
+  définition cas.origine_du_délai égal à Présent contenu |2020-01-01|
+  définition cas.date_de_première_constatation_médicale égal à Présent contenu |2020-01-15|
+  assertion cas.délai_de_prise_en_charge = 30 jour
+  assertion cas.statut = ExpositionNonÉtablie
+
+#[test]
+déclaration champ d'application TestTableau59_NiMaladieNiExposition:
+  cas champ d'application PriseEnChargeTableau59Hexane
+
+champ d'application TestTableau59_NiMaladieNiExposition:
+  # LEGIARTI000006746371, date de début de la version : le cas s'applique dès le premier jour.
+  définition cas.date_d_application égal à |1985-12-21|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; la maladie est examinée d’abord.
+  définition cas.appréciation_polynévrites_avec_troubles_des_réactions_électriques égal à faux
+  définition cas.appréciation_exposition_aux_travaux_de_collage_avec_des_produits_contenant_de_l_hexane égal à faux
+  définition cas.origine_du_délai égal à Présent contenu |2020-01-01|
+  définition cas.date_de_première_constatation_médicale égal à Présent contenu |2020-01-15|
+  assertion cas.délai_de_prise_en_charge = 30 jour
+  assertion cas.statut = MaladieNonDésignée
+
+#[test]
+déclaration champ d'application TestTableau59_OrigineInconnue:
+  cas champ d'application PriseEnChargeTableau59Hexane
+
+champ d'application TestTableau59_OrigineInconnue:
+  # LEGIARTI000006746371, date de début de la version : le cas s'applique dès le premier jour.
+  définition cas.date_d_application égal à |1985-12-21|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; origine non reçue.
+  définition cas.appréciation_polynévrites_avec_troubles_des_réactions_électriques égal à vrai
+  définition cas.appréciation_exposition_aux_travaux_de_collage_avec_des_produits_contenant_de_l_hexane égal à vrai
+  définition cas.origine_du_délai égal à Absent
+  définition cas.date_de_première_constatation_médicale égal à Présent contenu |2020-01-15|
+  assertion cas.délai_de_prise_en_charge = 30 jour
+  assertion cas.statut = DateInconnue
+
+#[test]
+déclaration champ d'application TestTableau59_ConstatationInconnue:
+  cas champ d'application PriseEnChargeTableau59Hexane
+
+champ d'application TestTableau59_ConstatationInconnue:
+  # LEGIARTI000006746371, date de début de la version : le cas s'applique dès le premier jour.
+  définition cas.date_d_application égal à |1985-12-21|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; constatation non reçue.
+  définition cas.appréciation_polynévrites_avec_troubles_des_réactions_électriques égal à vrai
+  définition cas.appréciation_exposition_aux_travaux_de_collage_avec_des_produits_contenant_de_l_hexane égal à vrai
+  définition cas.origine_du_délai égal à Présent contenu |2020-01-01|
+  définition cas.date_de_première_constatation_médicale égal à Absent
+  assertion cas.délai_de_prise_en_charge = 30 jour
+  assertion cas.statut = DateInconnue
+```

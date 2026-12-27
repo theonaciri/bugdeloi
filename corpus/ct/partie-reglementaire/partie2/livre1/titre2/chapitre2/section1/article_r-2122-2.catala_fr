@@ -1,0 +1,178 @@
+#### Article R*2122-2|LEGIARTI000019759982
+
+Les membres du Haut Conseil du dialogue social sont nommés par le Premier ministre pour une durée de cinq ans. Le Premier ministre désigne une des personnes qualifiées mentionnées au 3° de l'article R. * 2122-1 pour présider les séances du Haut Conseil.
+
+Interface `HautConseilR2122_2@v1`. Version applicable à compter du 2008-11-15, sans date de fin connue.
+
+L'appelant fournit la date de nomination d'un membre, le jour où l'on évalue son mandat et si le président des séances est une personne qualifiée du 3° de l'article R. * 2122-1. Une nomination non datée laisse le mandat à qualifier, jamais expiré.
+
+```catala
+déclaration énumération MentionR2122_2:
+  -- MentionR2122_2Présente
+  -- MentionR2122_2Manquante
+  -- MentionR2122_2Inconnue
+
+déclaration énumération ÉtatDuMandatR2122_2:
+  -- ÉtatDuMandatR2122_2EnCours
+  -- ÉtatDuMandatR2122_2Expiré
+  -- ÉtatDuMandatR2122_2ÀQualifier
+
+déclaration énumération PrésidenceR2122_2:
+  -- PrésidenceR2122_2Régulière
+  -- PrésidenceR2122_2Irrégulière
+  -- PrésidenceR2122_2ÀQualifier
+
+déclaration champ d'application HautConseilR2122_2:
+  entrée date_d_application contenu date
+  entrée date_de_nomination contenu optionnel de date
+  entrée date_d_évaluation contenu date
+  entrée président_est_une_personne_qualifiée_du_3_de_R_2122_1 contenu MentionR2122_2
+  résultat date_de_fin_du_mandat contenu optionnel de date
+  résultat état_du_mandat contenu ÉtatDuMandatR2122_2
+  résultat présidence contenu PrésidenceR2122_2
+
+champ d'application HautConseilR2122_2:
+  # LEGIARTI000019759982, version applicable du 2008-11-15 : la version ne vaut qu'à compter de cette date.
+  assertion date_d_application >= |2008-11-15|
+
+  # TODO juridique : cinq ans après un 29 février sont ramenés au 28 février ; le texte ne dit pas si le jour anniversaire est encore couvert,
+  # et la règle, comme la fiche, tient le mandat pour expiré à partir de ce jour.
+  définition date_de_fin_du_mandat égal à
+    selon date_de_nomination sous forme
+    # Article R. * 2122-2, première phrase : nommés « pour une durée de cinq ans ».
+    -- Présent contenu nomination : Présent contenu (Date.ajout_arrondi_inférieur de nomination, 5 an)
+    -- Absent : Absent
+
+  définition état_du_mandat égal à
+    selon date_de_fin_du_mandat sous forme
+    -- Présent contenu fin_du_mandat :
+      (si date_d_évaluation < fin_du_mandat alors ÉtatDuMandatR2122_2EnCours sinon ÉtatDuMandatR2122_2Expiré)
+    -- Absent : ÉtatDuMandatR2122_2ÀQualifier
+
+  # Article R. * 2122-2, seconde phrase : présidence par « une des personnes qualifiées mentionnées au 3° de l'article R. * 2122-1 ».
+  définition présidence égal à
+    selon président_est_une_personne_qualifiée_du_3_de_R_2122_1 sous forme
+    -- MentionR2122_2Présente : PrésidenceR2122_2Régulière
+    -- MentionR2122_2Manquante : PrésidenceR2122_2Irrégulière
+    -- MentionR2122_2Inconnue : PrésidenceR2122_2ÀQualifier
+
+#[test]
+déclaration champ d'application TestR2122_2_Base:
+  cas champ d'application HautConseilR2122_2
+
+champ d'application TestR2122_2_Base:
+  # LEGIARTI000019759982, date de début de la version : le cas s'applique dès le premier jour.
+  définition cas.date_d_application égal à |2008-11-15|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; nomination le 4 avril 2022, fin le 4 avril 2027.
+  définition cas.date_de_nomination égal à Présent contenu |2022-04-04|
+  définition cas.date_d_évaluation égal à |2026-01-01|
+  définition cas.président_est_une_personne_qualifiée_du_3_de_R_2122_1 égal à MentionR2122_2Présente
+  assertion cas.date_de_fin_du_mandat = Présent contenu |2027-04-04|
+  assertion cas.état_du_mandat = ÉtatDuMandatR2122_2EnCours
+  assertion cas.présidence = PrésidenceR2122_2Régulière
+
+#[test]
+déclaration champ d'application TestR2122_2_Veille:
+  cas champ d'application HautConseilR2122_2
+
+champ d'application TestR2122_2_Veille:
+  # LEGIARTI000019759982, date de début de la version : le cas s'applique dès le premier jour.
+  définition cas.date_d_application égal à |2008-11-15|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; veille de la fin.
+  définition cas.date_de_nomination égal à Présent contenu |2022-04-04|
+  définition cas.date_d_évaluation égal à |2027-04-03|
+  définition cas.président_est_une_personne_qualifiée_du_3_de_R_2122_1 égal à MentionR2122_2Présente
+  assertion cas.date_de_fin_du_mandat = Présent contenu |2027-04-04|
+  assertion cas.état_du_mandat = ÉtatDuMandatR2122_2EnCours
+  assertion cas.présidence = PrésidenceR2122_2Régulière
+
+#[test]
+déclaration champ d'application TestR2122_2_Jour:
+  cas champ d'application HautConseilR2122_2
+
+champ d'application TestR2122_2_Jour:
+  # LEGIARTI000019759982, date de début de la version : le cas s'applique dès le premier jour.
+  définition cas.date_d_application égal à |2008-11-15|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; jour de la fin.
+  définition cas.date_de_nomination égal à Présent contenu |2022-04-04|
+  définition cas.date_d_évaluation égal à |2027-04-04|
+  définition cas.président_est_une_personne_qualifiée_du_3_de_R_2122_1 égal à MentionR2122_2Présente
+  assertion cas.date_de_fin_du_mandat = Présent contenu |2027-04-04|
+  assertion cas.état_du_mandat = ÉtatDuMandatR2122_2Expiré
+  assertion cas.présidence = PrésidenceR2122_2Régulière
+
+#[test]
+déclaration champ d'application TestR2122_2_Lendemain:
+  cas champ d'application HautConseilR2122_2
+
+champ d'application TestR2122_2_Lendemain:
+  # LEGIARTI000019759982, date de début de la version : le cas s'applique dès le premier jour.
+  définition cas.date_d_application égal à |2008-11-15|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; lendemain de la fin.
+  définition cas.date_de_nomination égal à Présent contenu |2022-04-04|
+  définition cas.date_d_évaluation égal à |2027-04-05|
+  définition cas.président_est_une_personne_qualifiée_du_3_de_R_2122_1 égal à MentionR2122_2Présente
+  assertion cas.date_de_fin_du_mandat = Présent contenu |2027-04-04|
+  assertion cas.état_du_mandat = ÉtatDuMandatR2122_2Expiré
+  assertion cas.présidence = PrésidenceR2122_2Régulière
+
+#[test]
+déclaration champ d'application TestR2122_2_NominationInconnue:
+  cas champ d'application HautConseilR2122_2
+
+champ d'application TestR2122_2_NominationInconnue:
+  # LEGIARTI000019759982, date de début de la version : le cas s'applique dès le premier jour.
+  définition cas.date_d_application égal à |2008-11-15|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; nomination non datée.
+  définition cas.date_de_nomination égal à Absent
+  définition cas.date_d_évaluation égal à |2026-01-01|
+  définition cas.président_est_une_personne_qualifiée_du_3_de_R_2122_1 égal à MentionR2122_2Présente
+  assertion cas.date_de_fin_du_mandat = Absent
+  assertion cas.état_du_mandat = ÉtatDuMandatR2122_2ÀQualifier
+  assertion cas.présidence = PrésidenceR2122_2Régulière
+
+#[test]
+déclaration champ d'application TestR2122_2_Bissextile:
+  cas champ d'application HautConseilR2122_2
+
+champ d'application TestR2122_2_Bissextile:
+  # LEGIARTI000019759982, date de début de la version : le cas s'applique dès le premier jour.
+  définition cas.date_d_application égal à |2008-11-15|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; cinq ans après le 29 février 2024 : 28 février 2029.
+  définition cas.date_de_nomination égal à Présent contenu |2024-02-29|
+  définition cas.date_d_évaluation égal à |2029-02-27|
+  définition cas.président_est_une_personne_qualifiée_du_3_de_R_2122_1 égal à MentionR2122_2Présente
+  assertion cas.date_de_fin_du_mandat = Présent contenu |2029-02-28|
+  assertion cas.état_du_mandat = ÉtatDuMandatR2122_2EnCours
+  assertion cas.présidence = PrésidenceR2122_2Régulière
+
+#[test]
+déclaration champ d'application TestR2122_2_PresidenceIrreguliere:
+  cas champ d'application HautConseilR2122_2
+
+champ d'application TestR2122_2_PresidenceIrreguliere:
+  # LEGIARTI000019759982, date de début de la version : le cas s'applique dès le premier jour.
+  définition cas.date_d_application égal à |2008-11-15|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; président hors du 3° de R. * 2122-1.
+  définition cas.date_de_nomination égal à Présent contenu |2022-04-04|
+  définition cas.date_d_évaluation égal à |2026-01-01|
+  définition cas.président_est_une_personne_qualifiée_du_3_de_R_2122_1 égal à MentionR2122_2Manquante
+  assertion cas.date_de_fin_du_mandat = Présent contenu |2027-04-04|
+  assertion cas.état_du_mandat = ÉtatDuMandatR2122_2EnCours
+  assertion cas.présidence = PrésidenceR2122_2Irrégulière
+
+#[test]
+déclaration champ d'application TestR2122_2_PresidenceInconnue:
+  cas champ d'application HautConseilR2122_2
+
+champ d'application TestR2122_2_PresidenceInconnue:
+  # LEGIARTI000019759982, date de début de la version : le cas s'applique dès le premier jour.
+  définition cas.date_d_application égal à |2008-11-15|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; qualité du président inconnue.
+  définition cas.date_de_nomination égal à Présent contenu |2022-04-04|
+  définition cas.date_d_évaluation égal à |2026-01-01|
+  définition cas.président_est_une_personne_qualifiée_du_3_de_R_2122_1 égal à MentionR2122_2Inconnue
+  assertion cas.date_de_fin_du_mandat = Présent contenu |2027-04-04|
+  assertion cas.état_du_mandat = ÉtatDuMandatR2122_2EnCours
+  assertion cas.présidence = PrésidenceR2122_2ÀQualifier
+```

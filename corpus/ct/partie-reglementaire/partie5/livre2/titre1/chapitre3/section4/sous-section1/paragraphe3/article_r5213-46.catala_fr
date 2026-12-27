@@ -1,0 +1,645 @@
+#### Article R5213-46|LEGIARTI000031976499
+
+La décision prise par l'association mentionnée à l'article L. 5214-1 est motivée, puis notifiée au demandeur. Lorsque celui-ci est l'employeur, il en informe aussitôt le bénéficiaire de l'obligation d'emploi. Cette décision prend effet à compter de la date du dépôt de la demande. Elle est accordée pour une durée de trois ans. Si le contrat de travail, ou l'activité professionnelle du travailleur non salarié, se termine ou est interrompu avant cette échéance, la décision de reconnaissance de la lourdeur du handicap prend fin à cette même date. Pour les personnes âgées de 50 ans révolus et plus à la date du dépôt de la demande, la décision de reconnaissance de la lourdeur du handicap est valable jusqu'à la fin de l'activité professionnelle pour laquelle elle a été obtenue, sauf si elles se trouvent dans un des cas prévus à l'article R. 5213-46-2, et sans préjudice de l'article R. 5213-48.
+
+Interface `TravR5213_46@v1`. Version applicable à compter du 2016-07-01, sans date de fin connue.
+
+L'appelant décrit la décision, la demande et l'activité professionnelle, telles qu'elles sont connues à `date_d_application`. Un dépôt ou une cessation d'activité postérieurs à cette date sont des événements futurs et laissent les dates à qualifier. La réserve de l'article R. 5213-48 (révision de la décision) n'est pas calculée.
+
+```catala
+déclaration énumération TravR5213_46ConformiteFormelle:
+  -- TravR5213_46FormelleConforme
+  -- TravR5213_46FormelleNonConforme
+  -- TravR5213_46FormelleÀQualifier
+
+déclaration énumération TravR5213_46DateEffet:
+  -- TravR5213_46EffetÉtabli contenu date
+  -- TravR5213_46EffetÀQualifier
+
+déclaration énumération TravR5213_46SortActivite:
+  -- TravR5213_46ActiviteTermineeLe contenu date
+  -- TravR5213_46ActiviteEnCours
+  -- TravR5213_46DateDeFinActiviteInconnue
+
+déclaration énumération TravR5213_46DateFinDecision:
+  -- TravR5213_46FinÉtablie contenu date
+  -- TravR5213_46FinNonDéterminée
+  -- TravR5213_46FinÀQualifier
+
+déclaration champ d'application TravR5213_46:
+  entrée date_d_application contenu date
+  entrée date_du_depot_de_la_demande contenu date
+  entrée decision_motivee contenu booléen
+  entrée decision_notifiee_au_demandeur contenu booléen
+  entrée demandeur_est_l_employeur contenu booléen
+  entrée beneficiaire_informe_aussitot_par_l_employeur contenu optionnel de booléen
+  entrée appréciation_effet_des_le_jour_du_depot contenu optionnel de booléen
+  entrée personne_agee_de_50_ans_revolus_ou_plus_a_la_date_du_depot contenu booléen
+  entrée cas_prevu_a_l_article_r5213_46_2 contenu booléen
+  entrée sort_de_l_activite_professionnelle contenu TravR5213_46SortActivite
+  résultat conformite_formelle contenu TravR5213_46ConformiteFormelle
+  résultat date_d_effet contenu TravR5213_46DateEffet
+  résultat date_de_fin_de_la_decision contenu TravR5213_46DateFinDecision
+  interne dépôt_futur contenu booléen
+  interne valable_jusqu_à_la_fin_de_l_activité contenu booléen
+  interne effets_possibles contenu liste de date
+  interne échéances_possibles contenu liste de date
+
+# Fin commune à toutes les lectures encore ouvertes ; à qualifier si elles divergent.
+déclaration fin_commune_R5213_46 contenu TravR5213_46DateFinDecision
+  dépend de fins contenu liste de date
+  égal à
+    combine tout fin_possible parmi fins
+    dans commune initialement TravR5213_46FinNonDéterminée
+    avec (selon commune sous forme
+          -- TravR5213_46FinNonDéterminée : TravR5213_46FinÉtablie contenu fin_possible
+          -- TravR5213_46FinÉtablie contenu retenue : (si retenue = fin_possible alors commune sinon TravR5213_46FinÀQualifier)
+          -- TravR5213_46FinÀQualifier : TravR5213_46FinÀQualifier)
+
+champ d'application TravR5213_46:
+  # LEGIARTI000031976499, version applicable du 2016-07-01 : la version ne vaut qu'à compter de cette date.
+  assertion date_d_application >= |2016-07-01|
+
+  # Article R. 5213-46 : un dépôt postérieur au jour d'évaluation n'a encore produit aucun effet.
+  définition dépôt_futur égal à date_du_depot_de_la_demande > date_d_application
+
+  # Article R. 5213-46, première phrase : décision « motivée, puis notifiée au demandeur » ; deuxième phrase : l'employeur demandeur « en informe
+  # aussitôt le bénéficiaire ». Un défaut établi l'emporte sur une donnée inconnue.
+  définition conformite_formelle égal à
+    si dépôt_futur alors TravR5213_46FormelleÀQualifier
+    sinon si non decision_motivee ou non decision_notifiee_au_demandeur alors TravR5213_46FormelleNonConforme
+    sinon si non demandeur_est_l_employeur alors TravR5213_46FormelleConforme
+    sinon (selon beneficiaire_informe_aussitot_par_l_employeur sous forme
+           -- Présent contenu informé : (si informé alors TravR5213_46FormelleConforme sinon TravR5213_46FormelleNonConforme)
+           -- Absent : TravR5213_46FormelleÀQualifier)
+
+  # TODO juridique : « à compter de la date du dépôt de la demande » ne dit pas si le jour du dépôt compte ; sans lecture choisie, les deux
+  # dates possibles sont gardées.
+  définition effets_possibles égal à
+    selon appréciation_effet_des_le_jour_du_depot sous forme
+    -- Présent contenu dès_le_jour :
+      # Article R. 5213-46, troisième phrase : effet au jour du dépôt, ou au lendemain (1 jour) si ce jour est exclu.
+      (si dès_le_jour alors [date_du_depot_de_la_demande] sinon [date_du_depot_de_la_demande + 1 jour])
+    # Article R. 5213-46, troisième phrase : les deux lectures, à 1 jour d'écart.
+    -- Absent : [date_du_depot_de_la_demande; date_du_depot_de_la_demande + 1 jour]
+
+  définition date_d_effet égal à
+    si dépôt_futur alors TravR5213_46EffetÀQualifier
+    sinon (selon appréciation_effet_des_le_jour_du_depot sous forme
+           -- Présent contenu dès_le_jour :
+             TravR5213_46EffetÉtabli contenu
+               # Article R. 5213-46, troisième phrase : jour du dépôt, ou lendemain (1 jour).
+               (si dès_le_jour alors date_du_depot_de_la_demande sinon date_du_depot_de_la_demande + 1 jour)
+           -- Absent : TravR5213_46EffetÀQualifier)
+
+  # Article R. 5213-46, sixième phrase : personnes « âgées de 50 ans révolus et plus à la date du dépôt », « sauf » les cas de l'article R. 5213-46-2.
+  définition valable_jusqu_à_la_fin_de_l_activité égal à
+    personne_agee_de_50_ans_revolus_ou_plus_a_la_date_du_depot et non cas_prevu_a_l_article_r5213_46_2
+
+  # TODO juridique : trois ans après un 29 février sont ramenés au 28 février.
+  définition échéances_possibles égal à
+    transforme chaque effet parmi effets_possibles en
+      # Article R. 5213-46, quatrième phrase : « accordée pour une durée de trois ans ».
+      (soit échéance égal à Date.ajout_arrondi_inférieur de effet, 3 an dans
+       # Article R. 5213-46, cinquième phrase : une fin d'activité « avant cette échéance » met fin à la décision « à cette même date ».
+       selon sort_de_l_activite_professionnelle sous forme
+       -- TravR5213_46ActiviteTermineeLe contenu cessation : (si cessation < échéance alors cessation sinon échéance)
+       -- n'importe quel : échéance)
+
+  définition date_de_fin_de_la_decision égal à
+    si dépôt_futur alors TravR5213_46FinÀQualifier
+    sinon (selon sort_de_l_activite_professionnelle sous forme
+           -- TravR5213_46DateDeFinActiviteInconnue : TravR5213_46FinÀQualifier
+           -- TravR5213_46ActiviteEnCours :
+             (si valable_jusqu_à_la_fin_de_l_activité alors TravR5213_46FinNonDéterminée
+              sinon fin_commune_R5213_46 de échéances_possibles)
+           -- TravR5213_46ActiviteTermineeLe contenu cessation :
+             (si cessation > date_d_application alors TravR5213_46FinÀQualifier
+              sinon si valable_jusqu_à_la_fin_de_l_activité alors TravR5213_46FinÉtablie contenu cessation
+              sinon fin_commune_R5213_46 de échéances_possibles))
+
+#[test]
+déclaration champ d'application TestR5213_46_Base:
+  cas champ d'application TravR5213_46
+
+champ d'application TestR5213_46_Base:
+  # Cas d'essai synthétique : date d'évaluation postérieure au début de la version.
+  définition cas.date_d_application égal à |2021-01-01|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; dépôt le 1er juillet 2016, trois ans plus tard le 1er juillet 2019.
+  définition cas.date_du_depot_de_la_demande égal à |2016-07-01|
+  définition cas.decision_motivee égal à vrai
+  définition cas.decision_notifiee_au_demandeur égal à vrai
+  définition cas.demandeur_est_l_employeur égal à vrai
+  définition cas.beneficiaire_informe_aussitot_par_l_employeur égal à Présent contenu vrai
+  définition cas.appréciation_effet_des_le_jour_du_depot égal à Présent contenu vrai
+  définition cas.personne_agee_de_50_ans_revolus_ou_plus_a_la_date_du_depot égal à faux
+  définition cas.cas_prevu_a_l_article_r5213_46_2 égal à faux
+  définition cas.sort_de_l_activite_professionnelle égal à TravR5213_46ActiviteEnCours
+  assertion cas.conformite_formelle = TravR5213_46FormelleConforme
+  assertion cas.date_d_effet = TravR5213_46EffetÉtabli contenu |2016-07-01|
+  assertion cas.date_de_fin_de_la_decision = TravR5213_46FinÉtablie contenu |2019-07-01|
+
+#[test]
+déclaration champ d'application TestR5213_46_PremierJourDeLaVersion:
+  cas champ d'application TravR5213_46
+
+champ d'application TestR5213_46_PremierJourDeLaVersion:
+  # LEGIARTI000031976499, date de début de la version : le cas s'applique dès le premier jour.
+  définition cas.date_d_application égal à |2016-07-01|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; version et dépôt du même jour.
+  définition cas.date_du_depot_de_la_demande égal à |2016-07-01|
+  définition cas.decision_motivee égal à vrai
+  définition cas.decision_notifiee_au_demandeur égal à vrai
+  définition cas.demandeur_est_l_employeur égal à vrai
+  définition cas.beneficiaire_informe_aussitot_par_l_employeur égal à Présent contenu vrai
+  définition cas.appréciation_effet_des_le_jour_du_depot égal à Présent contenu vrai
+  définition cas.personne_agee_de_50_ans_revolus_ou_plus_a_la_date_du_depot égal à faux
+  définition cas.cas_prevu_a_l_article_r5213_46_2 égal à faux
+  définition cas.sort_de_l_activite_professionnelle égal à TravR5213_46ActiviteEnCours
+  assertion cas.conformite_formelle = TravR5213_46FormelleConforme
+  assertion cas.date_d_effet = TravR5213_46EffetÉtabli contenu |2016-07-01|
+  assertion cas.date_de_fin_de_la_decision = TravR5213_46FinÉtablie contenu |2019-07-01|
+
+#[test]
+déclaration champ d'application TestR5213_46_NonMotivee:
+  cas champ d'application TravR5213_46
+
+champ d'application TestR5213_46_NonMotivee:
+  # Cas d'essai synthétique : date d'évaluation postérieure au début de la version.
+  définition cas.date_d_application égal à |2021-01-01|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; décision non motivée.
+  définition cas.date_du_depot_de_la_demande égal à |2016-07-01|
+  définition cas.decision_motivee égal à faux
+  définition cas.decision_notifiee_au_demandeur égal à vrai
+  définition cas.demandeur_est_l_employeur égal à vrai
+  définition cas.beneficiaire_informe_aussitot_par_l_employeur égal à Présent contenu vrai
+  définition cas.appréciation_effet_des_le_jour_du_depot égal à Présent contenu vrai
+  définition cas.personne_agee_de_50_ans_revolus_ou_plus_a_la_date_du_depot égal à faux
+  définition cas.cas_prevu_a_l_article_r5213_46_2 égal à faux
+  définition cas.sort_de_l_activite_professionnelle égal à TravR5213_46ActiviteEnCours
+  assertion cas.conformite_formelle = TravR5213_46FormelleNonConforme
+  assertion cas.date_d_effet = TravR5213_46EffetÉtabli contenu |2016-07-01|
+  assertion cas.date_de_fin_de_la_decision = TravR5213_46FinÉtablie contenu |2019-07-01|
+
+#[test]
+déclaration champ d'application TestR5213_46_NonNotifiee:
+  cas champ d'application TravR5213_46
+
+champ d'application TestR5213_46_NonNotifiee:
+  # Cas d'essai synthétique : date d'évaluation postérieure au début de la version.
+  définition cas.date_d_application égal à |2021-01-01|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; décision non notifiée.
+  définition cas.date_du_depot_de_la_demande égal à |2016-07-01|
+  définition cas.decision_motivee égal à vrai
+  définition cas.decision_notifiee_au_demandeur égal à faux
+  définition cas.demandeur_est_l_employeur égal à vrai
+  définition cas.beneficiaire_informe_aussitot_par_l_employeur égal à Présent contenu vrai
+  définition cas.appréciation_effet_des_le_jour_du_depot égal à Présent contenu vrai
+  définition cas.personne_agee_de_50_ans_revolus_ou_plus_a_la_date_du_depot égal à faux
+  définition cas.cas_prevu_a_l_article_r5213_46_2 égal à faux
+  définition cas.sort_de_l_activite_professionnelle égal à TravR5213_46ActiviteEnCours
+  assertion cas.conformite_formelle = TravR5213_46FormelleNonConforme
+  assertion cas.date_d_effet = TravR5213_46EffetÉtabli contenu |2016-07-01|
+  assertion cas.date_de_fin_de_la_decision = TravR5213_46FinÉtablie contenu |2019-07-01|
+
+#[test]
+déclaration champ d'application TestR5213_46_BeneficiaireNonInforme:
+  cas champ d'application TravR5213_46
+
+champ d'application TestR5213_46_BeneficiaireNonInforme:
+  # Cas d'essai synthétique : date d'évaluation postérieure au début de la version.
+  définition cas.date_d_application égal à |2021-01-01|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; employeur demandeur qui n’informe pas aussitôt.
+  définition cas.date_du_depot_de_la_demande égal à |2016-07-01|
+  définition cas.decision_motivee égal à vrai
+  définition cas.decision_notifiee_au_demandeur égal à vrai
+  définition cas.demandeur_est_l_employeur égal à vrai
+  définition cas.beneficiaire_informe_aussitot_par_l_employeur égal à Présent contenu faux
+  définition cas.appréciation_effet_des_le_jour_du_depot égal à Présent contenu vrai
+  définition cas.personne_agee_de_50_ans_revolus_ou_plus_a_la_date_du_depot égal à faux
+  définition cas.cas_prevu_a_l_article_r5213_46_2 égal à faux
+  définition cas.sort_de_l_activite_professionnelle égal à TravR5213_46ActiviteEnCours
+  assertion cas.conformite_formelle = TravR5213_46FormelleNonConforme
+  assertion cas.date_d_effet = TravR5213_46EffetÉtabli contenu |2016-07-01|
+  assertion cas.date_de_fin_de_la_decision = TravR5213_46FinÉtablie contenu |2019-07-01|
+
+#[test]
+déclaration champ d'application TestR5213_46_InformationInconnue:
+  cas champ d'application TravR5213_46
+
+champ d'application TestR5213_46_InformationInconnue:
+  # Cas d'essai synthétique : date d'évaluation postérieure au début de la version.
+  définition cas.date_d_application égal à |2021-01-01|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; information du bénéficiaire inconnue.
+  définition cas.date_du_depot_de_la_demande égal à |2016-07-01|
+  définition cas.decision_motivee égal à vrai
+  définition cas.decision_notifiee_au_demandeur égal à vrai
+  définition cas.demandeur_est_l_employeur égal à vrai
+  définition cas.beneficiaire_informe_aussitot_par_l_employeur égal à Absent
+  définition cas.appréciation_effet_des_le_jour_du_depot égal à Présent contenu vrai
+  définition cas.personne_agee_de_50_ans_revolus_ou_plus_a_la_date_du_depot égal à faux
+  définition cas.cas_prevu_a_l_article_r5213_46_2 égal à faux
+  définition cas.sort_de_l_activite_professionnelle égal à TravR5213_46ActiviteEnCours
+  assertion cas.conformite_formelle = TravR5213_46FormelleÀQualifier
+  assertion cas.date_d_effet = TravR5213_46EffetÉtabli contenu |2016-07-01|
+  assertion cas.date_de_fin_de_la_decision = TravR5213_46FinÉtablie contenu |2019-07-01|
+
+#[test]
+déclaration champ d'application TestR5213_46_DefautEtInconnue:
+  cas champ d'application TravR5213_46
+
+champ d'application TestR5213_46_DefautEtInconnue:
+  # Cas d'essai synthétique : date d'évaluation postérieure au début de la version.
+  définition cas.date_d_application égal à |2021-01-01|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; un défaut établi l’emporte sur une inconnue.
+  définition cas.date_du_depot_de_la_demande égal à |2016-07-01|
+  définition cas.decision_motivee égal à faux
+  définition cas.decision_notifiee_au_demandeur égal à vrai
+  définition cas.demandeur_est_l_employeur égal à vrai
+  définition cas.beneficiaire_informe_aussitot_par_l_employeur égal à Absent
+  définition cas.appréciation_effet_des_le_jour_du_depot égal à Présent contenu vrai
+  définition cas.personne_agee_de_50_ans_revolus_ou_plus_a_la_date_du_depot égal à faux
+  définition cas.cas_prevu_a_l_article_r5213_46_2 égal à faux
+  définition cas.sort_de_l_activite_professionnelle égal à TravR5213_46ActiviteEnCours
+  assertion cas.conformite_formelle = TravR5213_46FormelleNonConforme
+  assertion cas.date_d_effet = TravR5213_46EffetÉtabli contenu |2016-07-01|
+  assertion cas.date_de_fin_de_la_decision = TravR5213_46FinÉtablie contenu |2019-07-01|
+
+#[test]
+déclaration champ d'application TestR5213_46_DemandeurAutre:
+  cas champ d'application TravR5213_46
+
+champ d'application TestR5213_46_DemandeurAutre:
+  # Cas d'essai synthétique : date d'évaluation postérieure au début de la version.
+  définition cas.date_d_application égal à |2021-01-01|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; demandeur autre que l’employeur, information non requise.
+  définition cas.date_du_depot_de_la_demande égal à |2016-07-01|
+  définition cas.decision_motivee égal à vrai
+  définition cas.decision_notifiee_au_demandeur égal à vrai
+  définition cas.demandeur_est_l_employeur égal à faux
+  définition cas.beneficiaire_informe_aussitot_par_l_employeur égal à Absent
+  définition cas.appréciation_effet_des_le_jour_du_depot égal à Présent contenu vrai
+  définition cas.personne_agee_de_50_ans_revolus_ou_plus_a_la_date_du_depot égal à faux
+  définition cas.cas_prevu_a_l_article_r5213_46_2 égal à faux
+  définition cas.sort_de_l_activite_professionnelle égal à TravR5213_46ActiviteEnCours
+  assertion cas.conformite_formelle = TravR5213_46FormelleConforme
+  assertion cas.date_d_effet = TravR5213_46EffetÉtabli contenu |2016-07-01|
+  assertion cas.date_de_fin_de_la_decision = TravR5213_46FinÉtablie contenu |2019-07-01|
+
+#[test]
+déclaration champ d'application TestR5213_46_DemandeurAutreNonInforme:
+  cas champ d'application TravR5213_46
+
+champ d'application TestR5213_46_DemandeurAutreNonInforme:
+  # Cas d'essai synthétique : date d'évaluation postérieure au début de la version.
+  définition cas.date_d_application égal à |2021-01-01|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; demandeur autre que l’employeur, information non requise.
+  définition cas.date_du_depot_de_la_demande égal à |2016-07-01|
+  définition cas.decision_motivee égal à vrai
+  définition cas.decision_notifiee_au_demandeur égal à vrai
+  définition cas.demandeur_est_l_employeur égal à faux
+  définition cas.beneficiaire_informe_aussitot_par_l_employeur égal à Présent contenu faux
+  définition cas.appréciation_effet_des_le_jour_du_depot égal à Présent contenu vrai
+  définition cas.personne_agee_de_50_ans_revolus_ou_plus_a_la_date_du_depot égal à faux
+  définition cas.cas_prevu_a_l_article_r5213_46_2 égal à faux
+  définition cas.sort_de_l_activite_professionnelle égal à TravR5213_46ActiviteEnCours
+  assertion cas.conformite_formelle = TravR5213_46FormelleConforme
+  assertion cas.date_d_effet = TravR5213_46EffetÉtabli contenu |2016-07-01|
+  assertion cas.date_de_fin_de_la_decision = TravR5213_46FinÉtablie contenu |2019-07-01|
+
+#[test]
+déclaration champ d'application TestR5213_46_Lendemain:
+  cas champ d'application TravR5213_46
+
+champ d'application TestR5213_46_Lendemain:
+  # Cas d'essai synthétique : date d'évaluation postérieure au début de la version.
+  définition cas.date_d_application égal à |2021-01-01|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; jour du dépôt exclu : effet le 2 juillet 2016.
+  définition cas.date_du_depot_de_la_demande égal à |2016-07-01|
+  définition cas.decision_motivee égal à vrai
+  définition cas.decision_notifiee_au_demandeur égal à vrai
+  définition cas.demandeur_est_l_employeur égal à vrai
+  définition cas.beneficiaire_informe_aussitot_par_l_employeur égal à Présent contenu vrai
+  définition cas.appréciation_effet_des_le_jour_du_depot égal à Présent contenu faux
+  définition cas.personne_agee_de_50_ans_revolus_ou_plus_a_la_date_du_depot égal à faux
+  définition cas.cas_prevu_a_l_article_r5213_46_2 égal à faux
+  définition cas.sort_de_l_activite_professionnelle égal à TravR5213_46ActiviteEnCours
+  assertion cas.conformite_formelle = TravR5213_46FormelleConforme
+  assertion cas.date_d_effet = TravR5213_46EffetÉtabli contenu |2016-07-02|
+  assertion cas.date_de_fin_de_la_decision = TravR5213_46FinÉtablie contenu |2019-07-02|
+
+#[test]
+déclaration champ d'application TestR5213_46_SansLecture:
+  cas champ d'application TravR5213_46
+
+champ d'application TestR5213_46_SansLecture:
+  # Cas d'essai synthétique : date d'évaluation postérieure au début de la version.
+  définition cas.date_d_application égal à |2021-01-01|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; lecture non choisie, les deux échéances diffèrent.
+  définition cas.date_du_depot_de_la_demande égal à |2016-07-01|
+  définition cas.decision_motivee égal à vrai
+  définition cas.decision_notifiee_au_demandeur égal à vrai
+  définition cas.demandeur_est_l_employeur égal à vrai
+  définition cas.beneficiaire_informe_aussitot_par_l_employeur égal à Présent contenu vrai
+  définition cas.appréciation_effet_des_le_jour_du_depot égal à Absent
+  définition cas.personne_agee_de_50_ans_revolus_ou_plus_a_la_date_du_depot égal à faux
+  définition cas.cas_prevu_a_l_article_r5213_46_2 égal à faux
+  définition cas.sort_de_l_activite_professionnelle égal à TravR5213_46ActiviteEnCours
+  assertion cas.conformite_formelle = TravR5213_46FormelleConforme
+  assertion cas.date_d_effet = TravR5213_46EffetÀQualifier
+  assertion cas.date_de_fin_de_la_decision = TravR5213_46FinÀQualifier
+
+#[test]
+déclaration champ d'application TestR5213_46_SansLectureFinAnticipee:
+  cas champ d'application TravR5213_46
+
+champ d'application TestR5213_46_SansLectureFinAnticipee:
+  # Cas d'essai synthétique : date d'évaluation postérieure au début de la version.
+  définition cas.date_d_application égal à |2021-01-01|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; cessation avant les deux échéances : la lecture est sans effet.
+  définition cas.date_du_depot_de_la_demande égal à |2016-07-01|
+  définition cas.decision_motivee égal à vrai
+  définition cas.decision_notifiee_au_demandeur égal à vrai
+  définition cas.demandeur_est_l_employeur égal à vrai
+  définition cas.beneficiaire_informe_aussitot_par_l_employeur égal à Présent contenu vrai
+  définition cas.appréciation_effet_des_le_jour_du_depot égal à Absent
+  définition cas.personne_agee_de_50_ans_revolus_ou_plus_a_la_date_du_depot égal à faux
+  définition cas.cas_prevu_a_l_article_r5213_46_2 égal à faux
+  définition cas.sort_de_l_activite_professionnelle égal à TravR5213_46ActiviteTermineeLe contenu |2018-03-10|
+  assertion cas.conformite_formelle = TravR5213_46FormelleConforme
+  assertion cas.date_d_effet = TravR5213_46EffetÀQualifier
+  assertion cas.date_de_fin_de_la_decision = TravR5213_46FinÉtablie contenu |2018-03-10|
+
+#[test]
+déclaration champ d'application TestR5213_46_SansLectureConcordante:
+  cas champ d'application TravR5213_46
+
+champ d'application TestR5213_46_SansLectureConcordante:
+  # Cas d'essai synthétique : date d'évaluation postérieure au début de la version.
+  définition cas.date_d_application égal à |2021-01-01|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; dépôt le 28 février 2020 : trois ans après le 28 et le 29 février, le 28 février 2023.
+  définition cas.date_du_depot_de_la_demande égal à |2020-02-28|
+  définition cas.decision_motivee égal à vrai
+  définition cas.decision_notifiee_au_demandeur égal à vrai
+  définition cas.demandeur_est_l_employeur égal à vrai
+  définition cas.beneficiaire_informe_aussitot_par_l_employeur égal à Présent contenu vrai
+  définition cas.appréciation_effet_des_le_jour_du_depot égal à Absent
+  définition cas.personne_agee_de_50_ans_revolus_ou_plus_a_la_date_du_depot égal à faux
+  définition cas.cas_prevu_a_l_article_r5213_46_2 égal à faux
+  définition cas.sort_de_l_activite_professionnelle égal à TravR5213_46ActiviteEnCours
+  assertion cas.conformite_formelle = TravR5213_46FormelleConforme
+  assertion cas.date_d_effet = TravR5213_46EffetÀQualifier
+  assertion cas.date_de_fin_de_la_decision = TravR5213_46FinÉtablie contenu |2023-02-28|
+
+#[test]
+déclaration champ d'application TestR5213_46_CessationVeille:
+  cas champ d'application TravR5213_46
+
+champ d'application TestR5213_46_CessationVeille:
+  # Cas d'essai synthétique : date d'évaluation postérieure au début de la version.
+  définition cas.date_d_application égal à |2021-01-01|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; cessation la veille de l’échéance.
+  définition cas.date_du_depot_de_la_demande égal à |2016-07-01|
+  définition cas.decision_motivee égal à vrai
+  définition cas.decision_notifiee_au_demandeur égal à vrai
+  définition cas.demandeur_est_l_employeur égal à vrai
+  définition cas.beneficiaire_informe_aussitot_par_l_employeur égal à Présent contenu vrai
+  définition cas.appréciation_effet_des_le_jour_du_depot égal à Présent contenu vrai
+  définition cas.personne_agee_de_50_ans_revolus_ou_plus_a_la_date_du_depot égal à faux
+  définition cas.cas_prevu_a_l_article_r5213_46_2 égal à faux
+  définition cas.sort_de_l_activite_professionnelle égal à TravR5213_46ActiviteTermineeLe contenu |2019-06-30|
+  assertion cas.conformite_formelle = TravR5213_46FormelleConforme
+  assertion cas.date_d_effet = TravR5213_46EffetÉtabli contenu |2016-07-01|
+  assertion cas.date_de_fin_de_la_decision = TravR5213_46FinÉtablie contenu |2019-06-30|
+
+#[test]
+déclaration champ d'application TestR5213_46_CessationJour:
+  cas champ d'application TravR5213_46
+
+champ d'application TestR5213_46_CessationJour:
+  # Cas d'essai synthétique : date d'évaluation postérieure au début de la version.
+  définition cas.date_d_application égal à |2021-01-01|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; cessation le jour de l’échéance.
+  définition cas.date_du_depot_de_la_demande égal à |2016-07-01|
+  définition cas.decision_motivee égal à vrai
+  définition cas.decision_notifiee_au_demandeur égal à vrai
+  définition cas.demandeur_est_l_employeur égal à vrai
+  définition cas.beneficiaire_informe_aussitot_par_l_employeur égal à Présent contenu vrai
+  définition cas.appréciation_effet_des_le_jour_du_depot égal à Présent contenu vrai
+  définition cas.personne_agee_de_50_ans_revolus_ou_plus_a_la_date_du_depot égal à faux
+  définition cas.cas_prevu_a_l_article_r5213_46_2 égal à faux
+  définition cas.sort_de_l_activite_professionnelle égal à TravR5213_46ActiviteTermineeLe contenu |2019-07-01|
+  assertion cas.conformite_formelle = TravR5213_46FormelleConforme
+  assertion cas.date_d_effet = TravR5213_46EffetÉtabli contenu |2016-07-01|
+  assertion cas.date_de_fin_de_la_decision = TravR5213_46FinÉtablie contenu |2019-07-01|
+
+#[test]
+déclaration champ d'application TestR5213_46_CessationLendemain:
+  cas champ d'application TravR5213_46
+
+champ d'application TestR5213_46_CessationLendemain:
+  # Cas d'essai synthétique : date d'évaluation postérieure au début de la version.
+  définition cas.date_d_application égal à |2021-01-01|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; cessation après l’échéance, sans effet.
+  définition cas.date_du_depot_de_la_demande égal à |2016-07-01|
+  définition cas.decision_motivee égal à vrai
+  définition cas.decision_notifiee_au_demandeur égal à vrai
+  définition cas.demandeur_est_l_employeur égal à vrai
+  définition cas.beneficiaire_informe_aussitot_par_l_employeur égal à Présent contenu vrai
+  définition cas.appréciation_effet_des_le_jour_du_depot égal à Présent contenu vrai
+  définition cas.personne_agee_de_50_ans_revolus_ou_plus_a_la_date_du_depot égal à faux
+  définition cas.cas_prevu_a_l_article_r5213_46_2 égal à faux
+  définition cas.sort_de_l_activite_professionnelle égal à TravR5213_46ActiviteTermineeLe contenu |2019-07-02|
+  assertion cas.conformite_formelle = TravR5213_46FormelleConforme
+  assertion cas.date_d_effet = TravR5213_46EffetÉtabli contenu |2016-07-01|
+  assertion cas.date_de_fin_de_la_decision = TravR5213_46FinÉtablie contenu |2019-07-01|
+
+#[test]
+déclaration champ d'application TestR5213_46_CessationInconnue:
+  cas champ d'application TravR5213_46
+
+champ d'application TestR5213_46_CessationInconnue:
+  # Cas d'essai synthétique : date d'évaluation postérieure au début de la version.
+  définition cas.date_d_application égal à |2021-01-01|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; date de cessation inconnue.
+  définition cas.date_du_depot_de_la_demande égal à |2016-07-01|
+  définition cas.decision_motivee égal à vrai
+  définition cas.decision_notifiee_au_demandeur égal à vrai
+  définition cas.demandeur_est_l_employeur égal à vrai
+  définition cas.beneficiaire_informe_aussitot_par_l_employeur égal à Présent contenu vrai
+  définition cas.appréciation_effet_des_le_jour_du_depot égal à Présent contenu vrai
+  définition cas.personne_agee_de_50_ans_revolus_ou_plus_a_la_date_du_depot égal à faux
+  définition cas.cas_prevu_a_l_article_r5213_46_2 égal à faux
+  définition cas.sort_de_l_activite_professionnelle égal à TravR5213_46DateDeFinActiviteInconnue
+  assertion cas.conformite_formelle = TravR5213_46FormelleConforme
+  assertion cas.date_d_effet = TravR5213_46EffetÉtabli contenu |2016-07-01|
+  assertion cas.date_de_fin_de_la_decision = TravR5213_46FinÀQualifier
+
+#[test]
+déclaration champ d'application TestR5213_46_CessationAuJourEvalue:
+  cas champ d'application TravR5213_46
+
+champ d'application TestR5213_46_CessationAuJourEvalue:
+  # Cas d'essai synthétique : date d'évaluation postérieure au début de la version.
+  définition cas.date_d_application égal à |2018-03-10|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; cessation le jour de l’évaluation.
+  définition cas.date_du_depot_de_la_demande égal à |2016-07-01|
+  définition cas.decision_motivee égal à vrai
+  définition cas.decision_notifiee_au_demandeur égal à vrai
+  définition cas.demandeur_est_l_employeur égal à vrai
+  définition cas.beneficiaire_informe_aussitot_par_l_employeur égal à Présent contenu vrai
+  définition cas.appréciation_effet_des_le_jour_du_depot égal à Présent contenu vrai
+  définition cas.personne_agee_de_50_ans_revolus_ou_plus_a_la_date_du_depot égal à faux
+  définition cas.cas_prevu_a_l_article_r5213_46_2 égal à faux
+  définition cas.sort_de_l_activite_professionnelle égal à TravR5213_46ActiviteTermineeLe contenu |2018-03-10|
+  assertion cas.conformite_formelle = TravR5213_46FormelleConforme
+  assertion cas.date_d_effet = TravR5213_46EffetÉtabli contenu |2016-07-01|
+  assertion cas.date_de_fin_de_la_decision = TravR5213_46FinÉtablie contenu |2018-03-10|
+
+#[test]
+déclaration champ d'application TestR5213_46_CessationFuture:
+  cas champ d'application TravR5213_46
+
+champ d'application TestR5213_46_CessationFuture:
+  # Cas d'essai synthétique : date d'évaluation postérieure au début de la version.
+  définition cas.date_d_application égal à |2018-03-10|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; cessation le lendemain de l’évaluation.
+  définition cas.date_du_depot_de_la_demande égal à |2016-07-01|
+  définition cas.decision_motivee égal à vrai
+  définition cas.decision_notifiee_au_demandeur égal à vrai
+  définition cas.demandeur_est_l_employeur égal à vrai
+  définition cas.beneficiaire_informe_aussitot_par_l_employeur égal à Présent contenu vrai
+  définition cas.appréciation_effet_des_le_jour_du_depot égal à Présent contenu vrai
+  définition cas.personne_agee_de_50_ans_revolus_ou_plus_a_la_date_du_depot égal à faux
+  définition cas.cas_prevu_a_l_article_r5213_46_2 égal à faux
+  définition cas.sort_de_l_activite_professionnelle égal à TravR5213_46ActiviteTermineeLe contenu |2018-03-11|
+  assertion cas.conformite_formelle = TravR5213_46FormelleConforme
+  assertion cas.date_d_effet = TravR5213_46EffetÉtabli contenu |2016-07-01|
+  assertion cas.date_de_fin_de_la_decision = TravR5213_46FinÀQualifier
+
+#[test]
+déclaration champ d'application TestR5213_46_CinquanteAnsEnCours:
+  cas champ d'application TravR5213_46
+
+champ d'application TestR5213_46_CinquanteAnsEnCours:
+  # Cas d'essai synthétique : date d'évaluation postérieure au début de la version.
+  définition cas.date_d_application égal à |2021-01-01|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; 50 ans révolus, activité en cours.
+  définition cas.date_du_depot_de_la_demande égal à |2016-07-01|
+  définition cas.decision_motivee égal à vrai
+  définition cas.decision_notifiee_au_demandeur égal à vrai
+  définition cas.demandeur_est_l_employeur égal à vrai
+  définition cas.beneficiaire_informe_aussitot_par_l_employeur égal à Présent contenu vrai
+  définition cas.appréciation_effet_des_le_jour_du_depot égal à Présent contenu vrai
+  définition cas.personne_agee_de_50_ans_revolus_ou_plus_a_la_date_du_depot égal à vrai
+  définition cas.cas_prevu_a_l_article_r5213_46_2 égal à faux
+  définition cas.sort_de_l_activite_professionnelle égal à TravR5213_46ActiviteEnCours
+  assertion cas.conformite_formelle = TravR5213_46FormelleConforme
+  assertion cas.date_d_effet = TravR5213_46EffetÉtabli contenu |2016-07-01|
+  assertion cas.date_de_fin_de_la_decision = TravR5213_46FinNonDéterminée
+
+#[test]
+déclaration champ d'application TestR5213_46_CinquanteAnsTerminee:
+  cas champ d'application TravR5213_46
+
+champ d'application TestR5213_46_CinquanteAnsTerminee:
+  # Cas d'essai synthétique : date d'évaluation postérieure au début de la version.
+  définition cas.date_d_application égal à |2021-01-01|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; 50 ans révolus, activité finie après trois ans.
+  définition cas.date_du_depot_de_la_demande égal à |2016-07-01|
+  définition cas.decision_motivee égal à vrai
+  définition cas.decision_notifiee_au_demandeur égal à vrai
+  définition cas.demandeur_est_l_employeur égal à vrai
+  définition cas.beneficiaire_informe_aussitot_par_l_employeur égal à Présent contenu vrai
+  définition cas.appréciation_effet_des_le_jour_du_depot égal à Présent contenu vrai
+  définition cas.personne_agee_de_50_ans_revolus_ou_plus_a_la_date_du_depot égal à vrai
+  définition cas.cas_prevu_a_l_article_r5213_46_2 égal à faux
+  définition cas.sort_de_l_activite_professionnelle égal à TravR5213_46ActiviteTermineeLe contenu |2020-09-30|
+  assertion cas.conformite_formelle = TravR5213_46FormelleConforme
+  assertion cas.date_d_effet = TravR5213_46EffetÉtabli contenu |2016-07-01|
+  assertion cas.date_de_fin_de_la_decision = TravR5213_46FinÉtablie contenu |2020-09-30|
+
+#[test]
+déclaration champ d'application TestR5213_46_CinquanteAnsInconnue:
+  cas champ d'application TravR5213_46
+
+champ d'application TestR5213_46_CinquanteAnsInconnue:
+  # Cas d'essai synthétique : date d'évaluation postérieure au début de la version.
+  définition cas.date_d_application égal à |2021-01-01|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; 50 ans révolus, fin d’activité inconnue.
+  définition cas.date_du_depot_de_la_demande égal à |2016-07-01|
+  définition cas.decision_motivee égal à vrai
+  définition cas.decision_notifiee_au_demandeur égal à vrai
+  définition cas.demandeur_est_l_employeur égal à vrai
+  définition cas.beneficiaire_informe_aussitot_par_l_employeur égal à Présent contenu vrai
+  définition cas.appréciation_effet_des_le_jour_du_depot égal à Présent contenu vrai
+  définition cas.personne_agee_de_50_ans_revolus_ou_plus_a_la_date_du_depot égal à vrai
+  définition cas.cas_prevu_a_l_article_r5213_46_2 égal à faux
+  définition cas.sort_de_l_activite_professionnelle égal à TravR5213_46DateDeFinActiviteInconnue
+  assertion cas.conformite_formelle = TravR5213_46FormelleConforme
+  assertion cas.date_d_effet = TravR5213_46EffetÉtabli contenu |2016-07-01|
+  assertion cas.date_de_fin_de_la_decision = TravR5213_46FinÀQualifier
+
+#[test]
+déclaration champ d'application TestR5213_46_CinquanteAnsCasPrevu:
+  cas champ d'application TravR5213_46
+
+champ d'application TestR5213_46_CinquanteAnsCasPrevu:
+  # Cas d'essai synthétique : date d'évaluation postérieure au début de la version.
+  définition cas.date_d_application égal à |2021-01-01|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; 50 ans révolus mais cas de l’article R. 5213-46-2 : trois ans.
+  définition cas.date_du_depot_de_la_demande égal à |2016-07-01|
+  définition cas.decision_motivee égal à vrai
+  définition cas.decision_notifiee_au_demandeur égal à vrai
+  définition cas.demandeur_est_l_employeur égal à vrai
+  définition cas.beneficiaire_informe_aussitot_par_l_employeur égal à Présent contenu vrai
+  définition cas.appréciation_effet_des_le_jour_du_depot égal à Présent contenu vrai
+  définition cas.personne_agee_de_50_ans_revolus_ou_plus_a_la_date_du_depot égal à vrai
+  définition cas.cas_prevu_a_l_article_r5213_46_2 égal à vrai
+  définition cas.sort_de_l_activite_professionnelle égal à TravR5213_46ActiviteEnCours
+  assertion cas.conformite_formelle = TravR5213_46FormelleConforme
+  assertion cas.date_d_effet = TravR5213_46EffetÉtabli contenu |2016-07-01|
+  assertion cas.date_de_fin_de_la_decision = TravR5213_46FinÉtablie contenu |2019-07-01|
+
+#[test]
+déclaration champ d'application TestR5213_46_CasPrevuSansAge:
+  cas champ d'application TravR5213_46
+
+champ d'application TestR5213_46_CasPrevuSansAge:
+  # Cas d'essai synthétique : date d'évaluation postérieure au début de la version.
+  définition cas.date_d_application égal à |2021-01-01|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; moins de 50 ans, cas de l’article R. 5213-46-2 sans effet propre.
+  définition cas.date_du_depot_de_la_demande égal à |2016-07-01|
+  définition cas.decision_motivee égal à vrai
+  définition cas.decision_notifiee_au_demandeur égal à vrai
+  définition cas.demandeur_est_l_employeur égal à vrai
+  définition cas.beneficiaire_informe_aussitot_par_l_employeur égal à Présent contenu vrai
+  définition cas.appréciation_effet_des_le_jour_du_depot égal à Présent contenu vrai
+  définition cas.personne_agee_de_50_ans_revolus_ou_plus_a_la_date_du_depot égal à faux
+  définition cas.cas_prevu_a_l_article_r5213_46_2 égal à vrai
+  définition cas.sort_de_l_activite_professionnelle égal à TravR5213_46ActiviteEnCours
+  assertion cas.conformite_formelle = TravR5213_46FormelleConforme
+  assertion cas.date_d_effet = TravR5213_46EffetÉtabli contenu |2016-07-01|
+  assertion cas.date_de_fin_de_la_decision = TravR5213_46FinÉtablie contenu |2019-07-01|
+
+#[test]
+déclaration champ d'application TestR5213_46_DepotFutur:
+  cas champ d'application TravR5213_46
+
+champ d'application TestR5213_46_DepotFutur:
+  # LEGIARTI000031976499, date de début de la version : le cas s'applique dès le premier jour.
+  définition cas.date_d_application égal à |2016-07-01|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; dépôt le lendemain de l’évaluation.
+  définition cas.date_du_depot_de_la_demande égal à |2016-07-02|
+  définition cas.decision_motivee égal à vrai
+  définition cas.decision_notifiee_au_demandeur égal à vrai
+  définition cas.demandeur_est_l_employeur égal à vrai
+  définition cas.beneficiaire_informe_aussitot_par_l_employeur égal à Présent contenu vrai
+  définition cas.appréciation_effet_des_le_jour_du_depot égal à Présent contenu vrai
+  définition cas.personne_agee_de_50_ans_revolus_ou_plus_a_la_date_du_depot égal à faux
+  définition cas.cas_prevu_a_l_article_r5213_46_2 égal à faux
+  définition cas.sort_de_l_activite_professionnelle égal à TravR5213_46ActiviteEnCours
+  assertion cas.conformite_formelle = TravR5213_46FormelleÀQualifier
+  assertion cas.date_d_effet = TravR5213_46EffetÀQualifier
+  assertion cas.date_de_fin_de_la_decision = TravR5213_46FinÀQualifier
+```

@@ -1,0 +1,139 @@
+#### Article L572-19|LEGIARTI000027006895
+
+Le fait, pour les dirigeants d'un établissement de monnaie électronique, de ne pas, pour chaque exercice, dresser l'inventaire, établir des comptes annuels et un rapport de gestion, dans les conditions prévues à l'article L. 526-36, est puni de 15 000 € d'amende.
+
+Interface `CmfL572_19@v1`. Version applicable à compter du 2013-01-30, sans date de fin connue.
+
+L'appelant établit le manquement et le nombre d'exercices concernés. La sortie est l'amende que prévoit le texte pour les faits décrits, pas une peine prononcée. Le texte ne dit pas si l'amende se compte une fois ou par exercice : la lecture est une entrée.
+
+```catala
+déclaration énumération LectureDeLAmende:
+  -- AmendeForfaitaire
+  -- AmendeParExercice
+
+déclaration énumération MontantDeLAmende:
+  -- AmendeConnue contenu argent
+  -- AmendeÀQualifier
+
+déclaration champ d'application CmfL572_19:
+  entrée date_d_application contenu date
+  entrée manquement_établi contenu booléen
+  entrée nombre_d_exercices_concernés contenu entier
+  entrée appréciation_lecture_de_l_amende contenu optionnel de LectureDeLAmende
+  résultat montant_de_l_amende contenu MontantDeLAmende
+
+champ d'application CmfL572_19:
+  # LEGIARTI000027006895, version applicable du 2013-01-30 : la version ne vaut qu'à compter de cette date.
+  assertion date_d_application >= |2013-01-30|
+
+  # Article L. 572-19, « pour chaque exercice » : cohérence des entrées (fiche), au moins 1 exercice est examiné.
+  assertion nombre_d_exercices_concernés >= 1
+
+  # TODO juridique : « pour chaque exercice » peut porter sur l'obligation seule ou aussi sur l'amende.
+  définition montant_de_l_amende sous condition manquement_établi
+  conséquence égal à
+    selon appréciation_lecture_de_l_amende sous forme
+    -- Présent contenu lecture :
+      # Article L. 572-19 : « est puni de 15 000 € d'amende », une fois ou par exercice selon la lecture.
+      (si lecture = AmendeForfaitaire alors AmendeConnue contenu 15 000 €
+       # Article L. 572-19 : « pour chaque exercice […] 15 000 € d'amende ».
+       sinon AmendeConnue contenu (15 000 € * (décimal de nombre_d_exercices_concernés)))
+    -- Absent :
+      # Article L. 572-19 : 15 000 €, montant commun aux deux lectures pour 1 seul exercice.
+      (si nombre_d_exercices_concernés = 1 alors AmendeConnue contenu 15 000 € sinon AmendeÀQualifier)
+
+  # Article L. 572-19 : sans le fait décrit, le texte ne prévoit aucune amende (0 €).
+  définition montant_de_l_amende sous condition non manquement_établi
+  conséquence égal à AmendeConnue contenu 0 €
+
+#[test]
+déclaration champ d'application TestL572_19_Base:
+  cas champ d'application CmfL572_19
+
+champ d'application TestL572_19_Base:
+  # LEGIARTI000027006895, date de début de la version : le cas s'applique dès le premier jour.
+  définition cas.date_d_application égal à |2013-01-30|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; un exercice : les deux lectures donnent 15 000 €.
+  définition cas.manquement_établi égal à vrai
+  définition cas.nombre_d_exercices_concernés égal à 1
+  définition cas.appréciation_lecture_de_l_amende égal à Absent
+  assertion cas.montant_de_l_amende = AmendeConnue contenu 15 000 €
+
+#[test]
+déclaration champ d'application TestL572_19_UnExerciceForfait:
+  cas champ d'application CmfL572_19
+
+champ d'application TestL572_19_UnExerciceForfait:
+  # LEGIARTI000027006895, date de début de la version : le cas s'applique dès le premier jour.
+  définition cas.date_d_application égal à |2013-01-30|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; un exercice, lecture forfaitaire.
+  définition cas.manquement_établi égal à vrai
+  définition cas.nombre_d_exercices_concernés égal à 1
+  définition cas.appréciation_lecture_de_l_amende égal à Présent contenu AmendeForfaitaire
+  assertion cas.montant_de_l_amende = AmendeConnue contenu 15 000 €
+
+#[test]
+déclaration champ d'application TestL572_19_UnExerciceParExercice:
+  cas champ d'application CmfL572_19
+
+champ d'application TestL572_19_UnExerciceParExercice:
+  # LEGIARTI000027006895, date de début de la version : le cas s'applique dès le premier jour.
+  définition cas.date_d_application égal à |2013-01-30|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; un exercice, lecture par exercice.
+  définition cas.manquement_établi égal à vrai
+  définition cas.nombre_d_exercices_concernés égal à 1
+  définition cas.appréciation_lecture_de_l_amende égal à Présent contenu AmendeParExercice
+  assertion cas.montant_de_l_amende = AmendeConnue contenu 15 000 €
+
+#[test]
+déclaration champ d'application TestL572_19_DeuxExercicesSansLecture:
+  cas champ d'application CmfL572_19
+
+champ d'application TestL572_19_DeuxExercicesSansLecture:
+  # LEGIARTI000027006895, date de début de la version : le cas s'applique dès le premier jour.
+  définition cas.date_d_application égal à |2013-01-30|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; deux exercices, lecture non choisie.
+  définition cas.manquement_établi égal à vrai
+  définition cas.nombre_d_exercices_concernés égal à 2
+  définition cas.appréciation_lecture_de_l_amende égal à Absent
+  assertion cas.montant_de_l_amende = AmendeÀQualifier
+
+#[test]
+déclaration champ d'application TestL572_19_TroisExercicesForfait:
+  cas champ d'application CmfL572_19
+
+champ d'application TestL572_19_TroisExercicesForfait:
+  # LEGIARTI000027006895, date de début de la version : le cas s'applique dès le premier jour.
+  définition cas.date_d_application égal à |2013-01-30|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; trois exercices, une amende.
+  définition cas.manquement_établi égal à vrai
+  définition cas.nombre_d_exercices_concernés égal à 3
+  définition cas.appréciation_lecture_de_l_amende égal à Présent contenu AmendeForfaitaire
+  assertion cas.montant_de_l_amende = AmendeConnue contenu 15 000 €
+
+#[test]
+déclaration champ d'application TestL572_19_TroisExercicesParExercice:
+  cas champ d'application CmfL572_19
+
+champ d'application TestL572_19_TroisExercicesParExercice:
+  # LEGIARTI000027006895, date de début de la version : le cas s'applique dès le premier jour.
+  définition cas.date_d_application égal à |2013-01-30|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; 3 × 15 000 € = 45 000 €.
+  définition cas.manquement_établi égal à vrai
+  définition cas.nombre_d_exercices_concernés égal à 3
+  définition cas.appréciation_lecture_de_l_amende égal à Présent contenu AmendeParExercice
+  assertion cas.montant_de_l_amende = AmendeConnue contenu 45 000 €
+
+#[test]
+déclaration champ d'application TestL572_19_SansManquement:
+  cas champ d'application CmfL572_19
+
+champ d'application TestL572_19_SansManquement:
+  # LEGIARTI000027006895, date de début de la version : le cas s'applique dès le premier jour.
+  définition cas.date_d_application égal à |2013-01-30|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; aucun manquement, lecture non choisie.
+  définition cas.manquement_établi égal à faux
+  définition cas.nombre_d_exercices_concernés égal à 3
+  définition cas.appréciation_lecture_de_l_amende égal à Absent
+  assertion cas.montant_de_l_amende = AmendeConnue contenu 0 €
+```

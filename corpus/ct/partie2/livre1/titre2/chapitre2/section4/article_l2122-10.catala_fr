@@ -1,0 +1,226 @@
+#### Article L2122-10|LEGIARTI000019353532
+
+Une confédération syndicale catégorielle interprofessionnelle nationale est représentative à l'égard des personnels relevant des collèges électoraux dans lesquels ses règles statutaires lui donnent vocation à présenter des candidats à condition : 1° De satisfaire aux critères de l'article L. 2121-1 et du 2° de l'article L. 2122-9 ; 2° D'avoir recueilli au moins 8 % des suffrages exprimés au sein de ces collèges, à l'issue de l'addition des résultats mentionnés au 3° de l'article L. 2122-9.
+
+Interface `ReprésentativitéConfédérationL2122_10@v1`. Version applicable à compter du 2008-08-22, sans date de fin connue.
+
+L'appelant fournit les suffrages de la confédération dans les seuls collèges où ses statuts lui donnent vocation à présenter des candidats, après l'addition des résultats, et la qualification reçue des critères du 1°. Le seuil est comparé sans arrondi ; un critère non qualifié ne vaut jamais « non satisfait ».
+
+```catala
+déclaration énumération IssueReprésentativitéL2122_10:
+  -- ReprésentativeL2122_10
+  -- NonReprésentativeCritèresL2122_10
+  -- NonReprésentativeSeuilL2122_10
+  -- ReprésentativitéÀQualifierL2122_10
+
+déclaration champ d'application ReprésentativitéConfédérationL2122_10:
+  entrée date_d_application contenu date
+  entrée suffrages_exprimés_dans_les_collèges contenu entier
+  entrée suffrages_recueillis_par_la_confédération contenu entier
+  entrée critères_l2121_1_satisfaits contenu optionnel de booléen
+  entrée critère_2_l2122_9_satisfait contenu optionnel de booléen
+  résultat seuil_de_8_pour_cent_atteint contenu booléen
+  résultat issue_de_la_représentativité contenu IssueReprésentativitéL2122_10
+
+champ d'application ReprésentativitéConfédérationL2122_10:
+  # LEGIARTI000019353532, version applicable du 2008-08-22 : la version ne vaut qu'à compter de cette date.
+  assertion date_d_application >= |2008-08-22|
+
+  # Article L. 2122-10, 2°, cohérence des entrées (fiche) : au moins un suffrage exprimé, et pas plus de suffrages recueillis que d'exprimés.
+  assertion suffrages_exprimés_dans_les_collèges >= 1
+  # Article L. 2122-10, 2°, cohérence des entrées (fiche) : les suffrages recueillis sont compris entre zéro et les suffrages exprimés.
+  assertion suffrages_recueillis_par_la_confédération >= 0 et suffrages_recueillis_par_la_confédération <= suffrages_exprimés_dans_les_collèges
+
+  # Article L. 2122-10, 2° : « au moins 8 % des suffrages exprimés », comparé sans division ni arrondi.
+  définition seuil_de_8_pour_cent_atteint égal à
+    suffrages_recueillis_par_la_confédération * 100 >= suffrages_exprimés_dans_les_collèges * 8
+
+  # Article L. 2122-10, 1° et 2° : conditions cumulatives ; une condition certainement fausse l'emporte sur une donnée non reçue.
+  définition issue_de_la_représentativité égal à
+    si critères_l2121_1_satisfaits = Présent contenu faux ou critère_2_l2122_9_satisfait = Présent contenu faux
+    alors NonReprésentativeCritèresL2122_10
+    sinon si non seuil_de_8_pour_cent_atteint alors NonReprésentativeSeuilL2122_10
+    sinon si critères_l2121_1_satisfaits = Présent contenu vrai et critère_2_l2122_9_satisfait = Présent contenu vrai
+    alors ReprésentativeL2122_10
+    sinon ReprésentativitéÀQualifierL2122_10
+
+#[test]
+déclaration champ d'application TestL2122_10_Base:
+  cas champ d'application ReprésentativitéConfédérationL2122_10
+
+champ d'application TestL2122_10_Base:
+  # LEGIARTI000019353532, date de début de la version : le cas s'applique dès le premier jour.
+  définition cas.date_d_application égal à |2008-08-22|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; 80 suffrages sur 1000 font exactement 8 %.
+  définition cas.suffrages_exprimés_dans_les_collèges égal à 1000
+  définition cas.suffrages_recueillis_par_la_confédération égal à 80
+  définition cas.critères_l2121_1_satisfaits égal à Présent contenu vrai
+  définition cas.critère_2_l2122_9_satisfait égal à Présent contenu vrai
+  assertion cas.seuil_de_8_pour_cent_atteint = vrai
+  assertion cas.issue_de_la_représentativité = ReprésentativeL2122_10
+
+#[test]
+déclaration champ d'application TestL2122_10_SousLeSeuil:
+  cas champ d'application ReprésentativitéConfédérationL2122_10
+
+champ d'application TestL2122_10_SousLeSeuil:
+  # LEGIARTI000019353532, date de début de la version : le cas s'applique dès le premier jour.
+  définition cas.date_d_application égal à |2008-08-22|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; 79 sur 1000, sous 8 %.
+  définition cas.suffrages_exprimés_dans_les_collèges égal à 1000
+  définition cas.suffrages_recueillis_par_la_confédération égal à 79
+  définition cas.critères_l2121_1_satisfaits égal à Présent contenu vrai
+  définition cas.critère_2_l2122_9_satisfait égal à Présent contenu vrai
+  assertion cas.seuil_de_8_pour_cent_atteint = faux
+  assertion cas.issue_de_la_représentativité = NonReprésentativeSeuilL2122_10
+
+#[test]
+déclaration champ d'application TestL2122_10_AuDessusDuSeuil:
+  cas champ d'application ReprésentativitéConfédérationL2122_10
+
+champ d'application TestL2122_10_AuDessusDuSeuil:
+  # LEGIARTI000019353532, date de début de la version : le cas s'applique dès le premier jour.
+  définition cas.date_d_application égal à |2008-08-22|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; 81 sur 1000, au-dessus de 8 %.
+  définition cas.suffrages_exprimés_dans_les_collèges égal à 1000
+  définition cas.suffrages_recueillis_par_la_confédération égal à 81
+  définition cas.critères_l2121_1_satisfaits égal à Présent contenu vrai
+  définition cas.critère_2_l2122_9_satisfait égal à Présent contenu vrai
+  assertion cas.seuil_de_8_pour_cent_atteint = vrai
+  assertion cas.issue_de_la_représentativité = ReprésentativeL2122_10
+
+#[test]
+déclaration champ d'application TestL2122_10_SansArrondi:
+  cas champ d'application ReprésentativitéConfédérationL2122_10
+
+champ d'application TestL2122_10_SansArrondi:
+  # LEGIARTI000019353532, date de début de la version : le cas s'applique dès le premier jour.
+  définition cas.date_d_application égal à |2008-08-22|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; 2 sur 26 font 7,69 % : un arrondi à l’entier donnerait 8 %.
+  définition cas.suffrages_exprimés_dans_les_collèges égal à 26
+  définition cas.suffrages_recueillis_par_la_confédération égal à 2
+  définition cas.critères_l2121_1_satisfaits égal à Présent contenu vrai
+  définition cas.critère_2_l2122_9_satisfait égal à Présent contenu vrai
+  assertion cas.seuil_de_8_pour_cent_atteint = faux
+  assertion cas.issue_de_la_représentativité = NonReprésentativeSeuilL2122_10
+
+#[test]
+déclaration champ d'application TestL2122_10_AucunSuffrageRecueilli:
+  cas champ d'application ReprésentativitéConfédérationL2122_10
+
+champ d'application TestL2122_10_AucunSuffrageRecueilli:
+  # LEGIARTI000019353532, date de début de la version : le cas s'applique dès le premier jour.
+  définition cas.date_d_application égal à |2008-08-22|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; aucun suffrage recueilli.
+  définition cas.suffrages_exprimés_dans_les_collèges égal à 1000
+  définition cas.suffrages_recueillis_par_la_confédération égal à 0
+  définition cas.critères_l2121_1_satisfaits égal à Présent contenu vrai
+  définition cas.critère_2_l2122_9_satisfait égal à Présent contenu vrai
+  assertion cas.seuil_de_8_pour_cent_atteint = faux
+  assertion cas.issue_de_la_représentativité = NonReprésentativeSeuilL2122_10
+
+#[test]
+déclaration champ d'application TestL2122_10_CriteresL2121Faux:
+  cas champ d'application ReprésentativitéConfédérationL2122_10
+
+champ d'application TestL2122_10_CriteresL2121Faux:
+  # LEGIARTI000019353532, date de début de la version : le cas s'applique dès le premier jour.
+  définition cas.date_d_application égal à |2008-08-22|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; critères de L. 2121-1 non satisfaits.
+  définition cas.suffrages_exprimés_dans_les_collèges égal à 1000
+  définition cas.suffrages_recueillis_par_la_confédération égal à 80
+  définition cas.critères_l2121_1_satisfaits égal à Présent contenu faux
+  définition cas.critère_2_l2122_9_satisfait égal à Présent contenu vrai
+  assertion cas.seuil_de_8_pour_cent_atteint = vrai
+  assertion cas.issue_de_la_représentativité = NonReprésentativeCritèresL2122_10
+
+#[test]
+déclaration champ d'application TestL2122_10_CritereL2122Faux:
+  cas champ d'application ReprésentativitéConfédérationL2122_10
+
+champ d'application TestL2122_10_CritereL2122Faux:
+  # LEGIARTI000019353532, date de début de la version : le cas s'applique dès le premier jour.
+  définition cas.date_d_application égal à |2008-08-22|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; critère du 2° de L. 2122-9 non satisfait.
+  définition cas.suffrages_exprimés_dans_les_collèges égal à 1000
+  définition cas.suffrages_recueillis_par_la_confédération égal à 80
+  définition cas.critères_l2121_1_satisfaits égal à Présent contenu vrai
+  définition cas.critère_2_l2122_9_satisfait égal à Présent contenu faux
+  assertion cas.seuil_de_8_pour_cent_atteint = vrai
+  assertion cas.issue_de_la_représentativité = NonReprésentativeCritèresL2122_10
+
+#[test]
+déclaration champ d'application TestL2122_10_CriteresL2121Inconnus:
+  cas champ d'application ReprésentativitéConfédérationL2122_10
+
+champ d'application TestL2122_10_CriteresL2121Inconnus:
+  # LEGIARTI000019353532, date de début de la version : le cas s'applique dès le premier jour.
+  définition cas.date_d_application égal à |2008-08-22|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; critères de L. 2121-1 non qualifiés.
+  définition cas.suffrages_exprimés_dans_les_collèges égal à 1000
+  définition cas.suffrages_recueillis_par_la_confédération égal à 80
+  définition cas.critères_l2121_1_satisfaits égal à Absent
+  définition cas.critère_2_l2122_9_satisfait égal à Présent contenu vrai
+  assertion cas.seuil_de_8_pour_cent_atteint = vrai
+  assertion cas.issue_de_la_représentativité = ReprésentativitéÀQualifierL2122_10
+
+#[test]
+déclaration champ d'application TestL2122_10_CritereL2122Inconnu:
+  cas champ d'application ReprésentativitéConfédérationL2122_10
+
+champ d'application TestL2122_10_CritereL2122Inconnu:
+  # LEGIARTI000019353532, date de début de la version : le cas s'applique dès le premier jour.
+  définition cas.date_d_application égal à |2008-08-22|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; critère du 2° de L. 2122-9 non qualifié.
+  définition cas.suffrages_exprimés_dans_les_collèges égal à 1000
+  définition cas.suffrages_recueillis_par_la_confédération égal à 80
+  définition cas.critères_l2121_1_satisfaits égal à Présent contenu vrai
+  définition cas.critère_2_l2122_9_satisfait égal à Absent
+  assertion cas.seuil_de_8_pour_cent_atteint = vrai
+  assertion cas.issue_de_la_représentativité = ReprésentativitéÀQualifierL2122_10
+
+#[test]
+déclaration champ d'application TestL2122_10_FauxEtInconnu:
+  cas champ d'application ReprésentativitéConfédérationL2122_10
+
+champ d'application TestL2122_10_FauxEtInconnu:
+  # LEGIARTI000019353532, date de début de la version : le cas s'applique dès le premier jour.
+  définition cas.date_d_application égal à |2008-08-22|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; un critère faux l’emporte sur un critère inconnu.
+  définition cas.suffrages_exprimés_dans_les_collèges égal à 1000
+  définition cas.suffrages_recueillis_par_la_confédération égal à 80
+  définition cas.critères_l2121_1_satisfaits égal à Absent
+  définition cas.critère_2_l2122_9_satisfait égal à Présent contenu faux
+  assertion cas.seuil_de_8_pour_cent_atteint = vrai
+  assertion cas.issue_de_la_représentativité = NonReprésentativeCritèresL2122_10
+
+#[test]
+déclaration champ d'application TestL2122_10_UnSeulSuffrage:
+  cas champ d'application ReprésentativitéConfédérationL2122_10
+
+champ d'application TestL2122_10_UnSeulSuffrage:
+  # LEGIARTI000019353532, date de début de la version : le cas s'applique dès le premier jour.
+  définition cas.date_d_application égal à |2008-08-22|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; un suffrage exprimé, recueilli par la confédération.
+  définition cas.suffrages_exprimés_dans_les_collèges égal à 1
+  définition cas.suffrages_recueillis_par_la_confédération égal à 1
+  définition cas.critères_l2121_1_satisfaits égal à Présent contenu vrai
+  définition cas.critère_2_l2122_9_satisfait égal à Présent contenu vrai
+  assertion cas.seuil_de_8_pour_cent_atteint = vrai
+  assertion cas.issue_de_la_représentativité = ReprésentativeL2122_10
+
+#[test]
+déclaration champ d'application TestL2122_10_SeuilEtInconnu:
+  cas champ d'application ReprésentativitéConfédérationL2122_10
+
+champ d'application TestL2122_10_SeuilEtInconnu:
+  # LEGIARTI000019353532, date de début de la version : le cas s'applique dès le premier jour.
+  définition cas.date_d_application égal à |2008-08-22|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; le seuil manqué l’emporte sur des critères inconnus.
+  définition cas.suffrages_exprimés_dans_les_collèges égal à 1000
+  définition cas.suffrages_recueillis_par_la_confédération égal à 79
+  définition cas.critères_l2121_1_satisfaits égal à Absent
+  définition cas.critère_2_l2122_9_satisfait égal à Absent
+  assertion cas.seuil_de_8_pour_cent_atteint = faux
+  assertion cas.issue_de_la_représentativité = NonReprésentativeSeuilL2122_10
+```
