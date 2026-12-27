@@ -59,7 +59,8 @@ Un quota atteint reporte le travail sans lui coûter d'essai.
    Un effet sans objet, ou qui réunit deux actes, est refusé. Une forme qui ne tranche pas (« accorde réparation ») est un doute, pas un refus.
 3. Z3 : la règle peut s'appliquer, peut être écartée, et n'en contredit aucune autre de l'article.
 4. Catala et l'évaluateur, écrits séparément, donnent la même réponse sur chaque situation engendrée (seuils, voisins, inconnues).
-5. **Une lecture indépendante donne le même verbe, le même objet et le même bénéficiaire.** Un échange ou un second acte dans l'objet n'est pas confirmé.
+5. **Une lecture indépendante donne le même verbe, le même objet et le même bénéficiaire**, au même passage du texte, « et » et « ou » compris. Une citation
+   introuvable ne confirme rien. Un échange ou un second acte dans l'objet n'est pas confirmé.
    Des essais d'une **autre famille**, écrits depuis le seul texte, la voient s'appliquer et, si elle a une condition, être écartée.
    Ils confirment aussi le genre de l'effet (interdire n'est pas obliger), la personne visée et, pour une valeur, le montant obtenu
    et le sens de la limite.
@@ -114,15 +115,12 @@ Un essai montré à l'auteur pour une reprise peut encore le contredire ; il ne 
 
 ## Un essai qui change d'acte
 
-L'épreuve du 27/12/2026 a retenu 11 règles parce qu'un essai niait leur objet, leur lieu ou leur moment. « Il peut être créé, dans chaque département, une
-union » : « pas dans un département » n'est pas une condition oubliée, c'est un autre acte. Un tel essai vaut désormais `non_vise`. Il ne retient pas la règle, et
-**ne la confirme jamais** : aucun critère d'admission ne le compte.
+L'épreuve du 27/12/2026 a retenu 11 règles parce qu'un essai niait leur objet, leur lieu ou leur moment. Mais une règle qui répond « Applicable » sans demander si le
+salarié travaille de nuit a **perdu une condition**. Rien dans la forme ne sépare « au salarié de nuit » de « au comité d'entreprise ».
 
-**Aucune déduction depuis des mots différents.** Il faut qu'un lecteur indépendant ait nié exactement ce rôle et conclu lui-même que l'effet ne s'applique pas. Un
-essai sur un cas inclus (un locataire est un occupant, L615-4-1) attend « applicable » : il garde tout son poids. Un terme dont la relation est inconnue aussi.
-
-Il faut aussi que l'essai nie le rôle **entier**, et que ce rôle ne restreigne rien. « Au salarié ayant accompli le stage », « au salarié étranger » : nier ces mots peut
-révéler une condition oubliée, et l'essai garde tout son poids. Le doute profite à l'abstention : un objet long ou qualifié reste retenu.
+Un essai ne vaut donc `non_vise` que dans deux cas étroits : il nie un objet ou un bénéficiaire fait **d'un seul nom**, ou un lieu **universel** (« dans chaque
+département »). Un lecteur indépendant doit avoir conclu lui-même que l'effet ne s'applique pas. Il ne retient pas la règle et **ne la confirme jamais**. Partout
+ailleurs, l'essai garde son poids. Le gros du gain doit venir de la consigne donnée à l'essayeur : ne pas nier ce qui identifie l'acte. Il reste à mesurer.
 
 ## Ce que la version 22 ne fait pas encore
 

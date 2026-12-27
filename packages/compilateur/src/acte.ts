@@ -3,12 +3,11 @@
  * réponse. Les essais passaient : ils demandaient la même étiquette. Ces contrôles n'ont besoin ni d'essai ni de modèle.
  */
 import type { Acte, Citation, Regle } from './contrat.ts'
-import { restreint } from './personne.ts'
 import { type Segment, situer, type Zone } from './source.ts'
 
 /** Modaux, auxiliaires, pronoms et mots de liaison : seuls, ils ne disent ni ce qui est fait, ni sur quoi. */
 const CREUX = new Set(
-  'à a ai ainsi au aucun aucune aussi autre autres aux avoir avec c ce ceci cela celle celles celui ceux ces cet cette ci comme dans de des dessous dessus doit doivent du elle elles en entre est et être été eux fait faire font il ils j l la là le les leur leurs lui m même mêmes n ne ni nous on ont ou par pas pendant peut peuvent pour pourra pourront pouvoir près qu quant que quel quelle quelles quels qui quoi s sa sans se sera seront ses soi soient soit son sont sous sur t tel telle telles tels tous tout toute toutes très un une y notamment suivant suivante suivantes suivants article articles alinéa alinéas'.split(
+  'à a ai ainsi au aucun aucune aussi autre autres aux avoir avec c ce chaque ceci cela celle celles celui ceux ces cet cette ci comme dans de des dessous dessus doit doivent du elle elles en entre est et être été eux fait faire font il ils j l la là le les leur leurs lui m même mêmes n ne ni nous on ont ou par pas pendant peut peuvent pour pourra pourront pouvoir près qu quant que quel quelle quelles quels qui quoi s sa sans se sera seront ses soi soient soit son sont sous sur t tel telle telles tels tous tout toute toutes très un une y notamment suivant suivante suivantes suivants article articles alinéa alinéas'.split(
     ' ',
   ),
 )
@@ -167,58 +166,76 @@ export function defautsActe(
   return doutes.map((message) => ({ code: 'FORME_DOUTEUSE' as const, message }))
 }
 
-/** Mots qui restreignent ce qu'ils accompagnent : « ayant accompli le stage », « qui réside en France », « licencié ». Une condition. */
-const RESTRICTION =
-  /(?<![\p{L}])(?:qui|que|qu'|dont|où|lorsque|si|sauf|ayant|étant|sans|non|ne|moins|plus|seule?s?|uniquement|inscrite?s?|soumis|soumise?s?|admis|admise?s?|compris|comprise?s?|atteinte?s?|issue?s?|reconnue?s?|titulaires?)(?![\p{L}])/iu
-const PARTICIPE = /(?<![\p{L}])\p{L}{3,}(?:ée?s?|ante?s?)(?![\p{L}])/giu
-/** Noms qui ont la forme d'un participe, et renvois, qui désignent sans restreindre. */
-const NOM =
-  /^(?:sociétés?|autorités?|unités?|qualités?|activités?|collectivités?|indemnités?|communautés?|comités?|santé|sécurité|solidarité|salariée?s?|enfants?|assistante?s?|montants?|journées?|années?|durées?|entrées?|arrivées?|arrêtés?|députée?s?|déléguée?s?|marchés?|congés?|clés?|avant|pendant|durant|suivant|étudiante?s?|dirigeante?s?|représentante?s?|mentionnée?s?|visée?s?|prévue?s?|définie?s?|dénommée?s?)$/iu
-export const restrictif = (t: string) =>
-  RESTRICTION.test(t) || [...t.matchAll(PARTICIPE)].some((m) => !NOM.test(m[0]))
-
 /**
- * Rôle de l'effet que ces mots nomment en entier, `null` sinon. Un cas où l'acte porte sur un autre objet, ailleurs ou à un autre moment
- * n'est pas un cas où une condition manque : c'est un autre acte, que la règle ne vise pas. Nier une partie du rôle, ou un objet ou un
- * bénéficiaire qualifié (« le salarié étranger »), peut révéler une condition oubliée : l'essai garde alors tout son poids.
+ * Rôle de l'effet que ces mots nomment en entier, `null` sinon. Nier un objet ou un bénéficiaire fait d'un seul nom (« au commerçant »), ou un lieu
+ * universel (« dans chaque département »), parle d'un autre acte. Tout le reste peut être une condition que la règle a perdue : « au salarié de
+ * nuit », « au salarié étranger », « dans les communes de montagne », « en période de crue ». L'essai garde alors tout son poids.
  */
-export function roleNomme(r: Regle, c: Citation, segments: Segment[]): string | null {
-  if (restrictif(c.t)) return null
+export function roleNomme(
+  r: Regle,
+  c: Citation,
+  segments: Segment[],
+): 'objet' | 'beneficiaire' | 'lieu' | null {
   const z = situer(c, segments)
   if (typeof z === 'string') return null
-  const texte = segments.find((s) => s.id === c.s)?.texte ?? ''
-  for (const role of ['objet', 'beneficiaire', 'lieu', 'moment'] as const) {
+  for (const role of ['objet', 'beneficiaire', 'lieu'] as const) {
     const cite = r.acte?.[role]
     const y = cite && situer(cite, segments)
     if (!cite || !y || typeof y === 'string' || cite.s !== c.s) continue
-    const mots = pleins(texte.slice(y.debut, y.fin)).map((m) => y.debut + m.index)
-    if (!mots.length || !mots.every((m) => m >= z.debut && m < z.fin)) continue
-    if (pleins(c.t).length !== mots.length) continue
-    // Un nom et son complément court désignent (« le comité d'entreprise ») ; un nom et un adjectif peuvent restreindre.
-    if ((role === 'objet' || role === 'beneficiaire') && restreint(cite.t)) continue
-    return role
+    const nomme = pleins(cite.t)
+    const universel = /(?<![\p{L}])chaque(?![\p{L}])/iu.test(cite.t)
+    // Un seul nom, rien d'autre : ni complément, ni adjectif, ni négation, ni quantité.
+    if (nomme.length !== 1 || porteurs(sansDans(cite.t)).length > (universel ? 2 : 1)) continue
+    if (role === 'lieu' && !universel) continue
+    const debut = y.debut + (nomme[0]?.index ?? 0)
+    if (debut >= z.debut && debut < z.fin && porteurs(sansDans(c.t)).length <= (universel ? 2 : 1))
+      return role
   }
   return null
 }
 
-/** Mots pleins d'un rôle, sans modal ni article : « doit délivrer » et « délivrer » disent le même acte. */
-const mots = (c: Citation | null | undefined) =>
-  c ? pleins(c.t).map((m) => m[0].toLowerCase().replace(/[sx]$/, '')) : []
+const ARTICLE = /^(?:les?|la|l|une?|des?|du|d|aux?|à|ce|cet|cette|ces|son|sa|ses|leurs?)$/iu
+const sansDans = (t: string) => t.replace(/^(?:dans|en|sur)\s+/iu, '')
+/** Mots qui portent un sens : noms, verbes, et aussi « et », « ou », « ni », négations, nombres et quantités. */
+const porteurs = (t: string) => [...t.matchAll(/[\p{L}\d]+/gu)].filter((m) => !ARTICLE.test(m[0]))
+const nu = (m: string) => m.toLowerCase().replace(/[sx]$/, '')
 
+export type RoleLu = 'verbe' | 'objet' | 'beneficiaire'
 /**
  * Compare l'acte de la règle à celui qu'une lecture indépendante du texte y voit. La forme ne dit pas qui reçoit et ce qui est donné : seule
- * cette seconde lecture le confirme. `autre` : un rôle nomme autre chose. `incertain` : l'un des deux en dit plus que l'autre.
+ * cette seconde lecture le confirme. Les deux citent le même texte : on compare des passages, pas des sacs de mots. « Le conjoint ou le
+ * créancier » n'est pas « le conjoint et le créancier ». Une citation introuvable ne confirme rien.
+ * `autre` : un rôle nomme autre chose. `incertain` : absent, introuvable, ou plus large d'un côté que de l'autre.
  */
 export function comparerActes(
   a: Acte,
-  lu: Partial<Record<'verbe' | 'objet' | 'beneficiaire', Citation | null>>,
-): { accord: 'meme' | 'autre' | 'incertain'; role?: 'verbe' | 'objet' | 'beneficiaire' } {
-  let doute: 'verbe' | 'objet' | 'beneficiaire' | undefined
+  lu: Partial<Record<RoleLu, Citation | null>>,
+  segments: Segment[],
+): { accord: 'meme' | 'autre' | 'incertain'; role?: RoleLu } {
+  let doute: RoleLu | undefined
   for (const role of ['verbe', 'objet', 'beneficiaire'] as const) {
-    const [x, y] = [new Set(mots(a[role])), new Set(mots(lu[role]))]
-    if (!x.size && !y.size) continue
-    if (x.size && y.size && ![...x].some((m) => y.has(m))) return { accord: 'autre', role }
-    if (x.size !== y.size || [...x].some((m) => !y.has(m))) doute ??= role
+    const [x, y] = [a[role] ?? null, lu[role] ?? null]
+    if (!x && !y) continue
+    if (!x || !y) {
+      doute ??= role
+      continue
+    }
+    const [p, q] = [situer(x, segments), situer(y, segments)]
+    if (typeof p === 'string' || typeof q === 'string') {
+      doute ??= role
+      continue
+    }
+    // Le genre porte « doit », « peut » et « ne peut » : le verbe se compare par ses mots pleins.
+    const sens = role === 'verbe' ? pleins : porteurs
+    const [m, n] = [sens(x.t), sens(y.t)]
+    if (!pleins(x.t).some((u) => pleins(y.t).some((v) => nu(u[0]) === nu(v[0]))))
+      return { accord: 'autre', role }
+    const memePlace =
+      x.s === y.s &&
+      m.every((u) => p.debut + u.index >= q.debut && p.debut + u.index < q.fin) &&
+      n.every((v) => q.debut + v.index >= p.debut && q.debut + v.index < p.fin)
+    // Les mêmes mots ailleurs dans le texte (« la décision » du maire, puis celle du préfet) ne nomment pas forcément la même chose.
+    if (!memePlace) doute ??= role
   }
   return doute ? { accord: 'incertain', role: doute } : { accord: 'meme' }
 }

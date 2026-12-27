@@ -316,7 +316,10 @@ export function confronter(p: Proposition, essais: Essai[], segments: Segment[])
     }
     if (e.acte && regles.every((r) => r.acte)) {
       const lu = e.acte
-      const lues = regles.map((r) => ({ r, ...comparerActes(r.acte as NonNullable<Regle['acte']>, lu) }))
+      const lues = regles.map((r) => ({
+        r,
+        ...comparerActes(r.acte as NonNullable<Regle['acte']>, lu, segments),
+      }))
       const autre = lues.find((x) => x.accord === 'autre')
       if (autre?.role)
         return rendre(

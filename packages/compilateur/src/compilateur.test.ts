@@ -3,7 +3,6 @@ import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { sha256Hex } from '@bugdeloi/core/legi'
-import { restrictif } from './acte.ts'
 import { programme } from './catala.ts'
 import { dependants, rejeter, transposer } from './chaine.ts'
 import { PROPOSER } from './consignes.ts'
@@ -1721,9 +1720,10 @@ describe('un effet, un acte (épreuve du 27/12/2026, #1667)', () => {
         lieu: c('dans chaque département'),
       },
     }
-    test('L211-2 : un autre lieu ou un autre objet n’est pas une condition oubliée', async () => {
+    test('L211-2 : un autre lieu n’est pas une condition oubliée', async () => {
       expect(await juge(union, creation, 'dans chaque département')).toEqual(['non_vise', 'admise'])
-      expect(await juge(union, creation, 'union des familles')).toEqual(['non_vise', 'admise'])
+      // « Des familles » peut restreindre : le doute retient la règle.
+      expect((await juge(union, creation, 'union des familles'))[1]).not.toBe('admise')
     })
     test('sans rôle déclaré, l’essai retient toujours la règle', async () => {
       const sansLieu = { ...creation, acte: { ...creation.acte, lieu: undefined } } as Partial<Regle>
@@ -1761,14 +1761,14 @@ describe('un effet, un acte (épreuve du 27/12/2026, #1667)', () => {
       expect((await juge(union, creation, 'dans chaque département', inclus))[0]).toBe('accord')
     })
     test('« non visé » ne confirme jamais une règle conditionnelle', async () => {
-      const t = 'Le maire délivre une autorisation à la mairie si le dossier est complet.'
+      const t = 'Le maire délivre une autorisation dans chaque commune si le dossier est complet.'
       const s = source(t)
       const g = segmenter(s)
       const regle: Regle = {
         ...prime,
         genre: 'obligation',
-        effet: c('délivre une autorisation à la mairie'),
-        acte: { verbe: c('délivre'), objet: c('une autorisation'), lieu: c('à la mairie') },
+        effet: c('délivre une autorisation dans chaque commune'),
+        acte: { verbe: c('délivre'), objet: c('une autorisation'), lieu: c('dans chaque commune') },
         destinataire: null,
         si: { vrai: 'complet' },
         sauf: [],
@@ -1783,7 +1783,7 @@ describe('un effet, un acte (épreuve du 27/12/2026, #1667)', () => {
         effet: regle.effet,
         situation: [
           { cite: c('le dossier est complet'), valeur: true },
-          { cite: c('à la mairie'), valeur: false },
+          { cite: c('dans chaque commune'), valeur: false },
         ],
         attendu: 'non_applicable',
         resultat: null,
@@ -1801,26 +1801,55 @@ describe('un effet, un acte (épreuve du 27/12/2026, #1667)', () => {
       })
       expect(j.motifs.join()).toContain('aucun essai indépendant ne la voit écartée')
     })
-    test('ce qui restreint et ce qui nomme', () => {
-      for (const t of [
-        'ayant accompli le stage',
-        'qui réside en France',
-        'salarié licencié',
-        'biens situés en France',
-        'non salariés',
-        'personnes associées au programme',
-      ])
-        expect([t, restrictif(t)]).toEqual([t, true])
-      for (const t of [
-        'dans chaque département',
-        'au niveau national',
-        'Le jour du vote',
-        "Avant l'ouverture du scrutin",
-        'la caisse nationale',
-        "délibération mentionnée à l'article R. 302-3",
-        "comité d'entreprise",
-      ])
-        expect([t, restrictif(t)]).toEqual([t, false])
+    test('seuls un nom sans complément et un lieu universel parlent d’un autre acte', async () => {
+      const verdict = async (texte: string, effet: string, acte: NonNullable<Regle['acte']>, nie: string) =>
+        juge(texte, { genre: 'obligation', effet: c(effet), acte }, nie)
+      const aide = { verbe: c('verse'), objet: c('une aide') }
+      for (const qui of ['au salarié de nuit', 'au salarié étranger', 'au salarié et au retraité'])
+        for (const nie of [qui, qui.slice(3)])
+          expect([
+            nie,
+            (
+              await verdict(
+                `Il verse une aide ${qui}.`,
+                `verse une aide ${qui}`,
+                { ...aide, beneficiaire: c(qui) },
+                nie,
+              )
+            )[1],
+          ]).not.toEqual([nie, 'admise'])
+      for (const lieu of ['dans les communes de montagne', 'en montagne'])
+        expect(
+          (
+            await verdict(
+              `Il verse une aide ${lieu}.`,
+              `verse une aide ${lieu}`,
+              { ...aide, lieu: c(lieu) },
+              lieu,
+            )
+          )[1],
+        ).not.toBe('admise')
+      const crue = 'en période de crue'
+      expect(
+        (
+          await verdict(
+            `Il verse une aide ${crue}.`,
+            `verse une aide ${crue}`,
+            { ...aide, moment: c(crue) },
+            crue,
+          )
+        )[1],
+      ).not.toBe('admise')
+      expect(
+        (
+          await verdict(
+            'Il verse une aide au salarié.',
+            'verse une aide au salarié',
+            { ...aide, beneficiaire: c('au salarié') },
+            'au salarié',
+          )
+        )[0],
+      ).toBe('non_vise')
     })
   })
 
@@ -1964,6 +1993,38 @@ describe('un effet, un acte (épreuve du 27/12/2026, #1667)', () => {
       const acte = { verbe: c('doit informer'), objet: c('le conjoint et le créancier') }
       expect(await juge(suite, acte, lu('informer', 'le conjoint et le créancier'))).toBe('admise')
       expect(await juge(suite, acte, lu('informer', 'le conjoint'))).toBe('a_eprouver')
+    })
+    test('une citation introuvable, ou « ou » pour « et », ne confirme rien', async () => {
+      const ailleurs = (t: string) => ({ s: 'A99', t })
+      expect(
+        await juge(don, juste, {
+          verbe: ailleurs('délivre'),
+          objet: ailleurs('une autorisation'),
+          beneficiaire: ailleurs('au commerçant'),
+        }),
+      ).toBe('a_eprouver')
+      expect(
+        await juge(don, juste, {
+          ...lu('délivre', 'une autorisation', 'au commerçant'),
+          objet: c('autorisatio'),
+        }),
+      ).toBe('a_eprouver')
+      const suite = 'informe le conjoint et le créancier'
+      const acte = { verbe: c('informe'), objet: c('le conjoint et le créancier') }
+      expect(await juge(suite, acte, lu('informe', 'le conjoint ou le créancier'))).toBe('a_eprouver')
+      expect(await juge(suite, acte, lu('informe', 'le conjoint et le créancier'))).toBe('admise')
+      // « La décision » nommée deux fois : pas forcément la même.
+      const texte = 'notifie la décision du comité avant la décision du préfet'
+      const notifie = {
+        verbe: c('notifie'),
+        objet: c('la décision', 1),
+        moment: c('avant la décision du préfet'),
+      }
+      expect(
+        await juge(texte, notifie, { ...lu('notifie', 'la décision'), objet: c('la décision', 2) }),
+      ).not.toBe('admise')
+      const deux = "informe le conjoint et le créancier, puis l'héritier du conjoint ou du créancier"
+      expect(await juge(deux, acte, lu('informe', 'conjoint ou du créancier'))).not.toBe('admise')
     })
     test('un second acte caché dans l’objet n’est pas confirmé, quel que soit celui que l’essai lit', async () => {
       const suite = 'délivre une autorisation et remet au préfet le dossier'
