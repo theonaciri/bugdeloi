@@ -26,7 +26,7 @@ import { n4ContestFlags, runN4Checks } from './check-n4.ts'
 import { runOracleChecks } from './check-oracles.ts'
 import { sheetHash } from './corpus-sheet.ts'
 import { type SetAside, splitByLegi, suspiciousSetAside } from './lib/promotion-isolation.ts'
-import { lotsParDossiers, stagedPath, withStagedCorpus } from './stage-corpus.ts'
+import { echecEssais, lotsParDossiers, stagedPath, withStagedCorpus } from './stage-corpus.ts'
 
 const checkOnly = process.argv.includes('--check-only')
 const workdir = 'corpus'
@@ -149,8 +149,9 @@ if (skipClerk) {
     )
     process.stdout.write(sandbox.stdout)
     process.stderr.write(sandbox.stderr)
-    if (sandbox.exitCode !== 0) {
-      console.error(`[N2 ECHEC] clerk test a échoué (code ${sandbox.exitCode}).`)
+    const echec = echecEssais(lot, sandbox)
+    if (echec) {
+      console.error(`[N2 ECHEC] ${echec}.`)
       process.exit(sandbox.exitCode || 1)
     }
   }

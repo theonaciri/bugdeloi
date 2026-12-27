@@ -2,7 +2,7 @@ import { expect, test } from 'bun:test'
 import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { dirname, join } from 'node:path'
-import { lotsParDossiers, withStagedCorpus } from './stage-corpus.ts'
+import { echecEssais, lotsParDossiers, withStagedCorpus } from './stage-corpus.ts'
 
 test('copie restreinte : dossiers demandés, modules et inclusions, tirets renommés', async () => {
   const source = mkdtempSync(join(tmpdir(), 'corpus-source-'))
@@ -53,4 +53,18 @@ test('lots : aucun fichier perdu, jamais plus de dossiers que le maximum', () =>
   ])
   expect(lots.flat().toSorted()).toEqual(files.toSorted())
   expect(lotsParDossiers([], 2)).toEqual([])
+})
+
+test('un lot sans essai n’est pas une réussite, sauf s’il ne contient que des interfaces', () => {
+  const run = (exitCode: number, stdout: string, stderr = '') => ({ exitCode, stdout, stderr })
+  const [passe, rien] = ['ALL TESTS PASSED', 'NO TESTS WERE RUN']
+  expect(echecEssais(['ct/a.catala_fr'], run(0, passe))).toBeNull()
+  expect(echecEssais(['ct/a.catala_fr'], run(0, '', passe))).toBeNull()
+  expect(echecEssais(['ct/a.catala_fr'], run(0, rien))).toContain('aucun essai')
+  expect(echecEssais(['interfaces/m.catala_fr'], run(0, rien))).toBeNull()
+  expect(echecEssais(['interfaces/m.catala_fr', 'ct/a.catala_fr'], run(0, rien))).toContain('aucun essai')
+  expect(echecEssais([], run(0, rien))).toContain('aucun essai')
+  // Un échec reste un échec, même si un autre essai a réussi ou si le lot ne contient que des interfaces.
+  expect(echecEssais(['ct/a.catala_fr'], run(1, passe))).toContain('code 1')
+  expect(echecEssais(['interfaces/m.catala_fr'], run(1, rien))).toContain('code 1')
 })
