@@ -6,7 +6,8 @@
  *
  * Rejeu : `bun scripts/test-safeguards.ts`.
  */
-import { cpSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
+import { cpSync, mkdirSync, mkdtempSync, readFileSync, writeFileSync } from 'node:fs'
+import { rm } from 'node:fs/promises'
 import { availableParallelism, tmpdir } from 'node:os'
 import { basename, join, resolve } from 'node:path'
 import { runOracleChecks } from './check-oracles.ts'
@@ -220,6 +221,14 @@ function snapshotBaseline(tree: string) {
   // Le ménage automatique tourne en arrière-plan et déplace des objets pendant que ce dépôt est copié.
   git('config', 'gc.auto', '0')
   git('config', 'maintenance.auto', 'false')
+  // Les objets du dépôt sont lus sur place, jamais écrits : seul un fichier non commité est encore stocké dans la copie.
+  // Sans cela, `git add` compresse chaque fichier du corpus, et chaque double recopie ces milliers d'objets.
+  const objects = Bun.spawnSync(['git', 'rev-parse', '--git-path', 'objects'], { cwd: root })
+  if (objects.exitCode === 0)
+    writeFileSync(
+      join(tree, '.git/objects/info/alternates'),
+      `${resolve(root, objects.stdout.toString().trim())}\n`,
+    )
   git('add', '--', 'corpus')
   git(
     '-c',
@@ -232,6 +241,13 @@ function snapshotBaseline(tree: string) {
     'Témoin',
   )
   return git('rev-parse', '--verify', 'HEAD')
+}
+
+/** Double exact d'une copie préparée. `cp` évite de recopier des milliers de fichiers un par un en JavaScript. */
+async function duplicate(source: string, target: string) {
+  const run = Bun.spawn(['cp', '-R', `${source}/.`, target], { stdout: 'ignore', stderr: 'pipe' })
+  const [err, code] = await Promise.all([new Response(run.stderr).text(), run.exited])
+  if (code !== 0) throw new Error(`Copie de travail incomplète (code ${code}).\n${err}`)
 }
 
 async function runCheck(check: Mutant['check'], tree: string, base: string) {
@@ -303,7 +319,10 @@ export async function testSafeguards({
     const base = snapshotBaseline(first)
     const all = [...corpusMutants(join(first, 'corpus')), ...oracleMutants(), ...extra]
     const mutants = all.filter((m) => withSandbox || m.check === 'corpus')
-    for (const tree of others) cpSync(first, tree, { recursive: true })
+    // Attendre toutes les copies avant de lever : aucune ne doit être supprimée pendant qu'elle s'écrit.
+    const copied = await Promise.allSettled(others.map((tree) => duplicate(first, tree)))
+    const incomplete = copied.find((r) => r.status === 'rejected')
+    if (incomplete) throw incomplete.reason
     const control = await runCheck('corpus', first, base)
     if (control.rejected) throw new Error(`Témoin rejeté sans mutation :\n${control.output}`)
     if (withSandbox) {
@@ -350,7 +369,7 @@ export async function testSafeguards({
       survivors: survivors.sort(),
     }
   } finally {
-    for (const tree of trees) rmSync(tree, { recursive: true, force: true })
+    await Promise.all(trees.map((tree) => rm(tree, { recursive: true, force: true })))
   }
 }
 
