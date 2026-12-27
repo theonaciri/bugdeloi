@@ -525,6 +525,23 @@ describe('certificat', () => {
     const imbriquee = ['a) Fixer :', '1° Le montant ;', '2° Le taux ;', 'b) Verser la somme.']
     expect(ok('prévu au 1° de', imbriquee)).toBe(true)
     expect(ok('prévu au 2° de', imbriquee)).toBe(false)
+    // Revue de #1666 : la sous-liste recommence à « a », ou un chiffre romain est placé sous un numéro.
+    const double = ['a) Fixer :', '1° Un ;', '2° Deux :', 'a) Sous-un ;', 'b) Sous-deux ;', 'b) Verser.']
+    expect(ok('prévu au 2° de', double)).toBe(false)
+    expect(
+      ok(
+        'prévu au 2° de',
+        double.filter((l) => l !== 'b) Sous-deux ;'),
+      ),
+    ).toBe(false)
+    expect(ok('prévu au 1° de', double)).toBe(true)
+    expect(ok('prévu au II de', ['1° Fixer :', 'I. Un ;', 'II. Deux ;', '2° Verser.'])).toBe(false)
+    expect(ok('prévu au I de', ['I. Liste :', '2° Un ;', '3° Deux.', 'II. Suite.'])).toBe(true)
+    expect(ok('prévu au I de', ['I. Liste :', '2° Un ;', '4° Deux.', 'II. Suite.'])).toBe(false)
+    expect(ok('prévu au 2° de', ['1° Un :', 'a) A ;', 'b) B ;', '2° Deux :', 'a) C ;', 'b) D.'])).toBe(true)
+    expect(
+      ok('prévu au I de', ['I.- Un :', '1° A :', 'a) B ;', '2° C :', 'a) D ;', 'b) E.', 'II.- Deux.']),
+    ).toBe(true)
     // Des sous-titres ou des tirets appartiennent bien au dernier numéro.
     expect(ok('prévu au 2° de', ['1° Un ;', '2° Les enfants :', 'a) Mineurs ;', 'b) Infirmes.'])).toBe(true)
   })

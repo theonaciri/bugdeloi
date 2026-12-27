@@ -39,6 +39,7 @@ const legi = {
   contentHtml: `<p><br/>${epingle.alineas.join('</p><p>')}</p>`,
   notaHtml: '\n',
   text: { id: epingle.code },
+  versions: [],
 }
 
 describe('falsifications', () => {
@@ -147,6 +148,8 @@ describe('falsifications', () => {
     const chaine = { ...legi, versions: [{ ...legi }, ancien] }
     expect(ecarts(epingle, chaine, '2025-02-28').join()).toContain('autres versions')
     expect(ecarts(epingle, chaine, '2025-03-01').join()).not.toContain('autres versions')
+    const muet = { ...legi, versions: undefined } as unknown as typeof legi
+    expect(ecarts(epingle, muet, '2025-03-01').join()).toContain('ne donne pas les versions')
     expect(homonymes(epingle, []).join()).toContain('introuvable')
     expect(ecarts(epingle, null, '2026-12-22')).toEqual(['inconnu de LEGI'])
   })

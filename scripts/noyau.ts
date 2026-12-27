@@ -247,7 +247,7 @@ interface Fiche {
   contentHtml: string
   notaHtml: string | null
   text: { id: string }
-  versions?: { id: string; etat: string | null; dateDebut: string | null; dateFin: string | null }[]
+  versions: { id: string; etat: string | null; dateDebut: string | null; dateFin: string | null }[]
 }
 
 /** Ce qui distingue un texte épinglé de celui que LEGI donne. La comparaison ne lit rien de ce que la PR affirme. */
@@ -268,7 +268,8 @@ export function ecarts(t: TexteEpingle, l: Fiche | null, date: string): string[]
   )
   if (!isInForce(l, date)) out.push(`pas en vigueur au ${date}`)
   // La recherche d'homonymes se fait à la date du stock du site : les versions du même article se comparent à la date d'examen.
-  const autres = (l.versions ?? []).filter((v) => v.id !== l.id && isInForce(v, date)).map((v) => v.id)
+  if (!Array.isArray(l.versions)) return [...out, 'le site ne donne pas les versions de l’article']
+  const autres = l.versions.filter((v) => v.id !== l.id && isInForce(v, date)).map((v) => v.id)
   if (autres.length) out.push(`d'autres versions sont en vigueur au ${date} : ${autres.join(', ')}`)
   return out
 }
