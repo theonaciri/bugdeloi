@@ -368,7 +368,7 @@ async function controlerDepot(m: Magasin, t: Travail) {
   const oublies = [...new Set(v.resultats.filter((r) => r.verdict === 'regle_absente').map((r) => r.detail))]
   const defauts: Diagnostic[] = [
     ...(depot.erreur ? [{ code: 'FORME', message: depot.erreur }] : []),
-    ...v.diagnostics.filter((d) => d.code !== 'RENVOI' && d.code !== 'AMBIGU'),
+    ...v.diagnostics.filter((d) => !['RENVOI', 'AMBIGU', 'NON_CALCULE', 'PREALABLE'].includes(d.code)),
     ...v.jugements.flatMap((j) =>
       j.motifs
         .filter((x) => /^(?:MORTE|SANS_FREIN|CATALA|CONFLIT)/.test(x))
@@ -390,7 +390,8 @@ async function controlerDepot(m: Magasin, t: Travail) {
       source: e.source,
       proposition: e.proposition,
       tour: e.tour + 1,
-      defauts,
+      // Un moment non calculé ne justifie pas à lui seul une reprise : le texte ne permet pas toujours mieux.
+      defauts: [...defauts, ...v.diagnostics.filter((d) => d.code === 'NON_CALCULE')],
       reveles: [...new Set([...e.reveles, ...contraires.map((r) => r.essai)])],
       complements: e.complements ?? 0,
       version: VERSION,

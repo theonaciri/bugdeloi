@@ -4,7 +4,7 @@
  */
 
 /** À changer dès que le sens d'une règle, d'un contrôle ou du Catala engendré change : tout est alors recalculé. */
-export const VERSION = '22'
+export const VERSION = '23'
 
 /** Mots exacts du segment `s`. Un passage répété se distingue par `n`, son rang à partir de 1. */
 export interface Citation {
@@ -72,8 +72,10 @@ export interface Acte {
   objet: Citation | null
   /** Celui qui agit, quand ce n'est pas le destinataire : « l'employeur » qui verse, pour un droit du salarié. */
   acteur?: Citation
+  /** Pour un statut, ce à quoi l'objet est rattaché ou assimilé : « à l'employeur » ne reçoit rien. */
   beneficiaire?: Citation
   lieu?: Citation
+  /** Cité sans être calculé : la règle reste réservée, sauf si une condition ou une mesure de cette règle reprend ces mots. */
   moment?: Citation
   maniere?: Citation
 }
