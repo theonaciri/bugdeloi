@@ -169,7 +169,8 @@ aucune lecture, et porte ce qu'ARCHITECTURE-IR en dit, dans les deux encodages.
 | R182-2 A2               | `actes_distincts` | deux effets sur deux actes, chacun applicable dans un cas où l'autre ne l'est pas                    |
 
 L'interprète reçoit aussi un extrait de LEGI, `packages/noyau/norme/contexte.json`, épinglé avec les programmes. Il donne le jour du dernier contrôle et la place des articles. Un cas posé après ce jour
-est refusé. Une réponse inconnue parce que l'extrait ne situe pas la disposition en jeu, ou n'en donne qu'un chemin incomplet, porte sa propre cause, `disposition_non_situee` : elle ne dit rien du format.
+est refusé. Une réponse inconnue porte la cause `disposition_non_situee` seulement si compléter
+ce que l'extrait ignore de la disposition en jeu donnerait la réponse attendue. Sinon elle reste `reponse_inconnue`. Dans les deux cas l'effet n'est pas complet et compte dans le total.
 
 ### Seuils
 

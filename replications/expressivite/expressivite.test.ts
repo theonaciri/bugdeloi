@@ -2,11 +2,12 @@ import { expect, test } from 'bun:test'
 import { readFileSync } from 'node:fs'
 import { join } from 'node:path'
 import { legalTextHash } from '../../packages/core/src/legi.ts'
+import { EXEMPLES } from '../../packages/noyau/norme/exemples.ts'
 import type { Document, Passage } from '../../packages/noyau/norme/format.ts'
 import { interroger } from '../../packages/noyau/norme/interprete.ts'
 import { segmenter } from '../../packages/noyau/norme/lire.ts'
 import { ecrireQ } from '../../packages/noyau/norme/nombre.ts'
-import { type Contexte, lireContexte } from '../../packages/noyau/norme/question.ts'
+import { type Contexte, lireContexte, type VersionSituee } from '../../packages/noyau/norme/question.ts'
 import {
   type ArticleLot,
   type Citation,
@@ -31,11 +32,11 @@ import {
   controlerGel,
   demonstrations,
   type Encodage,
+  extraitEnCause,
   mesurer,
   type Rapport,
   rediger,
   rejouer,
-  situee,
 } from './mesurer.ts'
 import {
   controler,
@@ -949,9 +950,47 @@ test('l’interprète reçoit de LEGI la date de contrôle et la place des artic
   }
   const r = mesurer([b, d], reunir(), LOT, POLITIQUE, situer(true))
   expect(statut(r, 'CSS-R1.03')).toEqual(['non_concluant', 'piece_non_eprouvee'])
-  // Un chemin incomplet peut rendre la réponse inconnue : la cause est l'extrait, pas le format.
-  const c4 = d.cas.find((x) => x.effet === 'CSS-R1.03') as Cas
-  expect([LEGI, situer(false), situer(true)].map((x) => situee(c4, x))).toEqual([false, false, true])
+  // Relevé en relecture : un renvoi direct ne dépend pas du chemin. C'est le fait omis qui manque, que l'extrait soit complet ou non.
+  for (const e of [b, d]) for (const x of e.cas) if (x.id === 'c1') x.question.faits = {}
+  for (const complet of [false, true]) {
+    const l = statut(mesurer([b, d], reunir(), LOT, POLITIQUE, situer(complet)), 'CSS-R1.03')
+    expect(l).toContain('reponse_inconnue')
+    expect(l).not.toContain('disposition_non_situee')
+  }
+})
+
+test('l’extrait n’est en cause que si le compléter donne la réponse attendue', () => {
+  const { document } = EXEMPLES.retraite
+  const situer = (x: Partial<VersionSituee> | null) => {
+    const k = structuredClone(LEGI) as Contexte
+    const l = k.articles.CSS ?? {}
+    if (x) Object.assign(l['L244-1']?.[0] ?? {}, x)
+    else delete l['L244-1']
+    return lireContexte(k)
+  }
+  const demande = (applicabilite: string): Cas => ({
+    ...cas('x', 'x', {}, { applicabilite }),
+    question: {
+      droit: '2026-12-27',
+      au: '2026-12-27',
+      disposition: { code: 'CSS', article: 'L244-1' },
+      faits: {},
+    },
+  })
+  const voir = (x: Partial<VersionSituee> | null, attendu: string) => {
+    const [q, k] = [demande(attendu), situer(x)]
+    expect(rejouer(document, 'debiteur_employeur', q, k).obtenu).toEqual({ applicabilite: 'indetermine' })
+    return extraitEnCause(document, 'debiteur_employeur', q, k)
+  }
+  const partiel = { chemin: ['livre II', 'titre IV'], complet: false }
+  // Le chapitre manque : l'article est peut-être dans un autre, et la réponse attendue s'obtient en le disant.
+  expect(voir(partiel, 'hors_champ')).toBe(true)
+  // Le texte ne dit pas quelle partie du code il vise : aucun extrait ne rendrait la norme applicable à coup sûr.
+  expect(voir(partiel, 'applicable')).toBe(false)
+  expect(voir({}, 'applicable')).toBe(false)
+  // Rien n'est connu de l'article.
+  expect(voir(null, 'applicable')).toBe(true)
+  expect(voir(null, 'hors_champ')).toBe(true)
 })
 
 test('une capacité se démontre par son opération, pas par son étiquette', () => {

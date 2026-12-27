@@ -13,7 +13,13 @@ import type { Document, Passage } from '../../packages/noyau/norme/format.ts'
 import { interroger } from '../../packages/noyau/norme/interprete.ts'
 import { lire, usages } from '../../packages/noyau/norme/lire.ts'
 import { compare, ecrireQ, lireQ, type Q } from '../../packages/noyau/norme/nombre.ts'
-import { type ContexteLu, lireContexte } from '../../packages/noyau/norme/question.ts'
+import {
+  type Contexte,
+  type ContexteLu,
+  lireContexte,
+  niveau,
+  ordonne,
+} from '../../packages/noyau/norme/question.ts'
 import {
   type Citation,
   charger,
@@ -256,16 +262,39 @@ function defautCas(c: Cas, f: EffetManifeste, m: Manifeste, lot: Lot, contexte: 
   }
   return null
 }
-/** L'extrait de LEGI dit-il où se trouve, ce jour-là, la disposition que le cas met en jeu ? Sinon une réponse inconnue ne vient pas du format. */
-export function situee({ question: { droit, disposition } }: Cas, contexte: ContexteLu): boolean {
-  if (!disposition || typeof disposition !== 'object') return true
+/**
+ * L'extrait de LEGI est-il la cause d'une réponse inconnue ? Oui seulement si une façon de compléter ce qu'il ignore de la disposition en jeu donne la
+ * réponse attendue. Sinon il manque autre chose, un fait par exemple, et compléter l'extrait n'y changerait rien.
+ */
+export function extraitEnCause(d: Document, temoin: string, c: Cas, contexte: ContexteLu): boolean {
+  const { droit, disposition } = c.question
+  if (!disposition || typeof disposition !== 'object') return false
   const { code, article } = disposition as Record<string, string>
-  const versions = Object.entries(contexte.articles)
-    .filter(([k]) => k === code)
-    .flatMap(([, l]) => Object.entries(l).flatMap(([k, v]) => (k === article ? v : [])))
-  // Un chemin incomplet laisse un niveau inconnu : là encore, c'est l'extrait qui manque.
-  return versions.some(
-    (v) => v.complet && v.date_debut <= droit && (v.date_fin === null || droit < v.date_fin),
+  if (!code || !article) return false
+  const versions = Object.hasOwn(contexte.articles, code) ? contexte.articles[code] : undefined
+  const ici = (versions && Object.hasOwn(versions, article) ? versions[article] : undefined)?.find(
+    (v) => v.date_debut <= droit && (v.date_fin === null || droit < v.date_fin),
+  )
+  if (ici?.complet) return false
+  const connu = ici?.chemin ?? []
+  // Les seules places qui comptent : celles que le document vise, et ailleurs.
+  const visees = d.noeuds
+    .flatMap((n) => n.champ)
+    .flatMap((x) => (x.genre === 'dispositions' ? x.liste : []))
+    .flatMap((v) => (v.genre === 'division' ? [v.chemin] : []))
+  const chemins = [connu, ...visees.map((v) => [...new Set([...connu, ...v])])]
+    .map((l) => [...l].sort((a, b) => niveau(a) - niveau(b)))
+    .filter(ordonne)
+  const parties = ici?.partie ? [ici.partie] : ([null, 'legislative', 'reglementaire'] as const)
+  return chemins.some((chemin) =>
+    parties.some((partie) => {
+      const essai = structuredClone(contexte) as Contexte
+      essai.articles[code] = {
+        ...essai.articles[code],
+        [article]: [{ partie, chemin, complet: true, date_debut: droit, date_fin: null }],
+      }
+      return rejouer(d, temoin, c, lireContexte(essai)).accord
+    }),
   )
 }
 
@@ -381,7 +410,11 @@ export function mesurer(
             return voulu === null || egal(k, voulu, eu) || eu === null || INDETERMINES.includes(eu)
           })
         )
-          dire(situee(c, contexte) ? 'reponse_inconnue' : 'disposition_non_situee', famille, detail)
+          dire(
+            extraitEnCause(document, temoin.id, c, contexte) ? 'disposition_non_situee' : 'reponse_inconnue',
+            famille,
+            detail,
+          )
         else dire('reponse_differente', famille, detail)
       }
       // Une pièce que l'on peut neutraliser sans qu'aucun cas n'échoue aurait pu manquer à l'autre encodage : rien ne l'aurait montré.
