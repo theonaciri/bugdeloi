@@ -187,6 +187,40 @@ bun replications/compilateur-pilote/comparer-controles.ts ../compilateur-v22 v22
 bun replications/compilateur-pilote/comparer-controles.ts ../compilateur-v21 v21
 ```
 
+### Même mesure avec Codex pour écrire les essais
+
+Mêmes 14 articles, le 27/12/2026, essais écrits par `gpt-6.3-astra` (`reglage-astra.json`). Un passage par version, chacun avec ses propres propositions et ses propres essais :
+**11 règles admises sur 31 en version 22, 11 sur 31 en version 21**. Les règles ne sont pas les mêmes : chaque passage découpe les articles à sa façon.
+
+À réponses identiques (celles du passage 22), les contrôles 21 en admettent 9 et les contrôles 22 en admettent 11 : 7 dans les deux, 2 perdues (l'application au
+recouvrement de R246-1, les modalités des articles visés de L132-12), 4 nouvelles (R131-44, R821-3, deux dans D634-2-4).
+
+- **Ce que cela permet de dire :** avec cet essayeur, le nombre d'admissions en version 22 est plus élevé qu'avec Muse (5 sur 30) ou DeepSeek (3 sur 27). Les propositions
+  diffèrent aussi d'un passage à l'autre, et il n'y a qu'un passage par essayeur : l'écart n'est pas attribué au seul essayeur.
+- **Lecture face au texte** des 22 règles admises (`lecture-reglage.md`), par Dot, de la famille OpenAI comme l'essayeur, donc pas un tiers complet
+  ([relecture de #1671](https://github.com/theonaciri/bugdeloi/pull/1671)) :
+
+| Version | Fidèles dans leur périmètre | Douteuses ou incomplètes |    Sens faux ou trop large |
+| ------- | --------------------------: | -----------------------: | -------------------------: |
+| 22      |                           5 |                        5 | 1 (assimilation de R246-1) |
+| 21      |                           4 |                        6 |     1 (agrément de L512-5) |
+
+- **Défaut commun en version 22 :** le moment, la manière et la portée sont cités, mais la réponse n'en tient pas compte. Un versement fait après cinq mois donne la même réponse
+  qu'un versement fait après un mois, alors que D634-2-4 fixe trois mois. L'assimilation de R246-1 vaut seulement dans le champ des
+  dispositions et du recouvrement expressément énumérés, et la règle ne le demande pas.
+- L'auteur du compilateur avait lu les 11 règles de la version 22 avant Dot. Il n'avait relevé qu'un passage coupé dans R131-44, et il n'avait pas vu l'erreur de R246-1. Une
+  admission ne vaut donc pas lecture, et la lecture de l'auteur ne suffit pas.
+- Ces articles servent à régler le système. Ils ne remplacent pas une épreuve.
+
+```bash
+bun replications/compilateur-pilote/comparer-controles.ts ../compilateur-v22 v22 reglage-astra
+bun replications/compilateur-pilote/comparer-controles.ts ../compilateur-v21 v21 reglage-astra
+bun replications/compilateur-pilote/fiche-lecture.ts > replications/compilateur-pilote/lecture-reglage.md
+```
+
+**Avec les contrôles de la version 23**, les mêmes réponses donnent 5 règles admises au lieu de 11 : la règle fausse est refusée, quatre des cinq douteuses et une des cinq fidèles
+sont réservées, et une douteuse (L132-12) reste admise. Ces contrôles ont été écrits d'après ces cas : ce n'est pas une mesure.
+
 La version 23 ne sera pas éprouvée avant que ces points soient fermés, sur un nouveau tirage.
 
 ## Commandes
