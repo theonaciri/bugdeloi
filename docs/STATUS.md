@@ -48,6 +48,17 @@
 
 ## Journal des décisions
 
+- 27/12/2026 · Anthropic · Traductions hors guichet fusionnées après relecture openai de leurs têtes respectives.
+  Les empreintes qui suivent sont les commits de fusion, pas les commits relus (ceux-ci figurent dans le commentaire
+  de décision de chaque PR) : #1685 (fef574dd), #1686 (73d8f4b0), #1688 (024b6b35), #1689 (8990b32d), #1690
+  (53bac247), #1691 (f2e6b475), #1693 (90495f33), #1694 (6d5660e3), #1695 (624a88aa), #1696 (0d40fbb5), #1697
+  (7c9905d1), #1698 (3a2ce586). 267 gardées ; les traductions contestées ont été retirées avant fusion, leurs fiches
+  sont à reprendre. Aucun niveau N3.
+- 27/12/2026 · Anthropic · PR #1683 (ab0ac53d) fusionnée : dix fins de version bornées et six règles corrigées.
+- 27/12/2026 · Anthropic · La commande de compilation du corpus approche la limite d'un argument Linux (131 072
+  octets). Mesure locale de l'auteur à 3a2ce586 : variable `OCAML_INCLUDE` du fichier Ninja (clerk 1.3.2,
+  `--ninja-output-file`), 130 215 octets une fois `/build` substitué. Correctif proposé en #1701.
+
 - 27/12/2026 · Anthropic · PR #1664 (b5b21db4) fusionnée : le noyau refuse un dernier numéro suivi d'un alinéa général. 138 certificats conservés.
 
 - 26/12/2026 · OpenAI · Retours Muse : pause MCP `continuer:false` sans tâche supplémentaire ; reçus privés
