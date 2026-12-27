@@ -503,6 +503,18 @@ describe('certificat', () => {
       ['a) Les catégories :', '1° La première ;', '2° Les personnes :', 'a) Adultes ;', 'b) Mineurs.', hors],
       ['a) Les catégories :', '1° La première ;', '2° La seconde.', hors.replace('b)', 'aa)')],
       ['1° La première ;', '2° La seconde.', hors.replace('b)', 'aa)')],
+      ['1° La première ;', '2° Les suivantes :', 'a) Adultes.', hors.replace('b)', 'aa)')],
+      // Le « a) » est ouvert dans le II ; la liste du I ne doit pas le cacher.
+      [
+        'I. Un :',
+        '1° Agir.',
+        'II. Deux :',
+        'a) Définir :',
+        '1° Le délai ;',
+        '2° Personnes :',
+        'a) Adultes.',
+        hors,
+      ],
     ])
       expect(await motif(epingler('L213-1', l))).toBe('renvoi_non_resolu')
     const dedans = ['1° La première ;', '2° Les suivantes :', 'a) Le délai ;', 'b) Le montant.']
@@ -549,6 +561,7 @@ describe('certificat', () => {
     expect(ok('prévu au II de', ['1° Fixer :', 'I. Un ;', 'II. Deux ;', '2° Verser.'])).toBe(false)
     expect(ok('prévu au I de', ['I. Liste :', '2° Un ;', '3° Deux.', 'II. Suite.'])).toBe(true)
     expect(ok('prévu au I de', ['I. Liste :', '2° Un ;', '4° Deux.', 'II. Suite.'])).toBe(false)
+    expect(ok('prévu au I de', ['I. Liste :', '9° Un.', 'II. Suite.'])).toBe(false)
     expect(ok('prévu au 2° de', ['1° Un :', 'a) A ;', 'b) B ;', '2° Deux :', 'a) C ;', 'b) D.'])).toBe(true)
     expect(
       ok('prévu au I de', ['I.- Un :', '1° A :', 'a) B ;', '2° C :', 'a) D ;', 'b) E.', 'II.- Deux.']),

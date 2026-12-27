@@ -57,14 +57,19 @@ const rang = (l: string, forme: Titre) => {
 function sousListe(lignes: string[], debut: number, suite: string[], forme: Titre, autre: Titre): boolean {
   const titres = suite.slice(1).filter((l) => autre.possible.test(l))
   if (!titres.length) return true
-  const premier = lignes.findIndex((l) => forme.possible.test(l))
-  if (lignes.slice(0, Math.min(premier, debut)).some((l) => autre.possible.test(l))) return false
+  // La liste du titre cherché commence au dernier « 1° » (« a) », « I ») qui le précède ; sans lui, au titre lui-même.
+  const ouverture = lignes.findLastIndex(
+    (l, i) => i <= debut && forme.possible.test(l) && rang(l, forme) === 1,
+  )
+  if (lignes.slice(0, ouverture < 0 ? debut : ouverture).some((l) => autre.possible.test(l))) return false
   // Sous un « I », la liste peut commencer au 2° quand LEGI n'a pas gardé le 1° abrogé.
-  let precedent = forme === ROMAIN && autre === NUMERO ? rang(titres[0] ?? '', autre) - 1 : 0
+  let precedent = forme === ROMAIN && autre === NUMERO ? Number(rang(titres[0] ?? '', autre) === 2) : 0
   return titres.every((l) => {
     const n = rang(l, autre)
     // Un titre seulement possible (« aa) ») n'ouvre ni ne continue une liste ; il peut suivre son numéro (« 1° bis »).
-    const suit = autre.sur.test(l) ? n === 1 || (n > 1 && n === precedent + 1) : n > 0 && n === precedent
+    const suit = autre.sur.test(l)
+      ? n === 1 || (n > 1 && n === precedent + 1)
+      : n > 0 && n === precedent && !/^[a-z]{2}/.test(l)
     precedent = n
     return suit
   })
