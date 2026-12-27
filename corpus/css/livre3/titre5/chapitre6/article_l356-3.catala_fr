@@ -1,0 +1,182 @@
+#### Article L356-3|LEGIARTI000023034902
+
+L'allocation de veuvage n'est pas due ou cesse d'être due lorsque le conjoint survivant : 1° Se remarie, conclut un pacte civil de solidarité ou vit en concubinage ; 2° Ne satisfait plus aux conditions prévues par l'article L. 356-1.
+
+Interface `AllocationVeuvageL356_3@v1`. Version applicable à compter du 2010-11-11, sans date de fin connue.
+
+L'appelant donne la situation conjugale du conjoint survivant et dit s'il satisfait toujours aux conditions de l'article L. 356-1. Tous les motifs établis sont listés, dans l'ordre du texte.
+
+```catala
+déclaration énumération SituationConjugale:
+  -- VeufNonRemarié
+  -- Remarié
+  -- LiéParPacs
+  -- EnConcubinage
+  -- Inconnue
+
+déclaration énumération MotifNonDue:
+  -- Remariage
+  -- PacteCivilDeSolidarité
+  -- Concubinage
+  -- ConditionsDeL356_1NonSatisfaites
+
+déclaration énumération ÉtatAllocationVeuvage:
+  -- AllocationDue
+  -- AllocationNonDue
+  -- AllocationÀQualifier
+
+déclaration champ d'application AllocationVeuvageL356_3:
+  entrée date_d_application contenu date
+  entrée situation_conjugale contenu SituationConjugale
+  entrée conditions_de_L356_1_satisfaites contenu optionnel de booléen
+  résultat motifs_de_non_due contenu liste de MotifNonDue
+  résultat état_allocation contenu ÉtatAllocationVeuvage
+
+champ d'application AllocationVeuvageL356_3:
+  # LEGIARTI000023034902, version applicable du 2010-11-11 : la version ne vaut qu'à compter de cette date.
+  assertion date_d_application >= |2010-11-11|
+
+  # Article L. 356-3, 1° et 2° : « Se remarie, conclut un pacte civil de solidarité ou vit en concubinage » ; « Ne satisfait plus aux conditions prévues par l'article L. 356-1 ».
+  définition motifs_de_non_due égal à
+    (si situation_conjugale = Remarié alors [Remariage]
+     sinon si situation_conjugale = LiéParPacs alors [PacteCivilDeSolidarité]
+     sinon si situation_conjugale = EnConcubinage alors [Concubinage]
+     sinon [])
+    ++ (si conditions_de_L356_1_satisfaites = Présent contenu faux alors [ConditionsDeL356_1NonSatisfaites] sinon [])
+
+  # Article L. 356-3 : « L'allocation de veuvage n'est pas due ou cesse d'être due » dès qu'un motif est établi, même si l'autre fait est inconnu.
+  définition état_allocation égal à
+    si (situation_conjugale = Remarié) ou (situation_conjugale = LiéParPacs) ou (situation_conjugale = EnConcubinage) ou (conditions_de_L356_1_satisfaites = Présent contenu faux) alors AllocationNonDue
+    sinon si (situation_conjugale = Inconnue) ou (conditions_de_L356_1_satisfaites = Absent) alors AllocationÀQualifier
+    sinon AllocationDue
+
+#[test]
+déclaration champ d'application TestL356_3_Base:
+  cas champ d'application AllocationVeuvageL356_3
+
+champ d'application TestL356_3_Base:
+  # LEGIARTI000023034902, date de début de la version : le cas s'applique dès le premier jour.
+  définition cas.date_d_application égal à |2010-11-11|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; situation de référence.
+  définition cas.situation_conjugale égal à VeufNonRemarié
+  définition cas.conditions_de_L356_1_satisfaites égal à Présent contenu vrai
+  assertion cas.motifs_de_non_due = []
+  assertion cas.état_allocation = AllocationDue
+
+#[test]
+déclaration champ d'application TestL356_3_SituationRemarié:
+  cas champ d'application AllocationVeuvageL356_3
+
+champ d'application TestL356_3_SituationRemarié:
+  # LEGIARTI000023034902, date de début de la version : le cas s'applique dès le premier jour.
+  définition cas.date_d_application égal à |2010-11-11|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; situation conjugale : Remarié ; les autres entrées sont celles de la référence.
+  définition cas.situation_conjugale égal à Remarié
+  définition cas.conditions_de_L356_1_satisfaites égal à Présent contenu vrai
+  assertion cas.motifs_de_non_due = [Remariage]
+  assertion cas.état_allocation = AllocationNonDue
+
+#[test]
+déclaration champ d'application TestL356_3_SituationLiéParPacs:
+  cas champ d'application AllocationVeuvageL356_3
+
+champ d'application TestL356_3_SituationLiéParPacs:
+  # LEGIARTI000023034902, date de début de la version : le cas s'applique dès le premier jour.
+  définition cas.date_d_application égal à |2010-11-11|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; situation conjugale : LiéParPacs ; les autres entrées sont celles de la référence.
+  définition cas.situation_conjugale égal à LiéParPacs
+  définition cas.conditions_de_L356_1_satisfaites égal à Présent contenu vrai
+  assertion cas.motifs_de_non_due = [PacteCivilDeSolidarité]
+  assertion cas.état_allocation = AllocationNonDue
+
+#[test]
+déclaration champ d'application TestL356_3_SituationEnConcubinage:
+  cas champ d'application AllocationVeuvageL356_3
+
+champ d'application TestL356_3_SituationEnConcubinage:
+  # LEGIARTI000023034902, date de début de la version : le cas s'applique dès le premier jour.
+  définition cas.date_d_application égal à |2010-11-11|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; situation conjugale : EnConcubinage ; les autres entrées sont celles de la référence.
+  définition cas.situation_conjugale égal à EnConcubinage
+  définition cas.conditions_de_L356_1_satisfaites égal à Présent contenu vrai
+  assertion cas.motifs_de_non_due = [Concubinage]
+  assertion cas.état_allocation = AllocationNonDue
+
+#[test]
+déclaration champ d'application TestL356_3_SituationInconnue:
+  cas champ d'application AllocationVeuvageL356_3
+
+champ d'application TestL356_3_SituationInconnue:
+  # LEGIARTI000023034902, date de début de la version : le cas s'applique dès le premier jour.
+  définition cas.date_d_application égal à |2010-11-11|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; situation conjugale : Inconnue ; les autres entrées sont celles de la référence.
+  définition cas.situation_conjugale égal à Inconnue
+  définition cas.conditions_de_L356_1_satisfaites égal à Présent contenu vrai
+  assertion cas.motifs_de_non_due = []
+  assertion cas.état_allocation = AllocationÀQualifier
+
+#[test]
+déclaration champ d'application TestL356_3_ConditionsFaux:
+  cas champ d'application AllocationVeuvageL356_3
+
+champ d'application TestL356_3_ConditionsFaux:
+  # LEGIARTI000023034902, date de début de la version : le cas s'applique dès le premier jour.
+  définition cas.date_d_application égal à |2010-11-11|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; conditions de l'article L. 356-1 : non ; les autres entrées sont celles de la référence.
+  définition cas.situation_conjugale égal à VeufNonRemarié
+  définition cas.conditions_de_L356_1_satisfaites égal à Présent contenu faux
+  assertion cas.motifs_de_non_due = [ConditionsDeL356_1NonSatisfaites]
+  assertion cas.état_allocation = AllocationNonDue
+
+#[test]
+déclaration champ d'application TestL356_3_ConditionsInconnu:
+  cas champ d'application AllocationVeuvageL356_3
+
+champ d'application TestL356_3_ConditionsInconnu:
+  # LEGIARTI000023034902, date de début de la version : le cas s'applique dès le premier jour.
+  définition cas.date_d_application égal à |2010-11-11|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; conditions de l'article L. 356-1 : inconnu ; les autres entrées sont celles de la référence.
+  définition cas.situation_conjugale égal à VeufNonRemarié
+  définition cas.conditions_de_L356_1_satisfaites égal à Absent
+  assertion cas.motifs_de_non_due = []
+  assertion cas.état_allocation = AllocationÀQualifier
+
+#[test]
+déclaration champ d'application TestL356_3_RemariageEtConditionsPerdues:
+  cas champ d'application AllocationVeuvageL356_3
+
+champ d'application TestL356_3_RemariageEtConditionsPerdues:
+  # LEGIARTI000023034902, date de début de la version : le cas s'applique dès le premier jour.
+  définition cas.date_d_application égal à |2010-11-11|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; situation conjugale : Remarié ; conditions de l'article L. 356-1 : non.
+  définition cas.situation_conjugale égal à Remarié
+  définition cas.conditions_de_L356_1_satisfaites égal à Présent contenu faux
+  assertion cas.motifs_de_non_due = [Remariage; ConditionsDeL356_1NonSatisfaites]
+  assertion cas.état_allocation = AllocationNonDue
+
+#[test]
+déclaration champ d'application TestL356_3_RemariageConditionsInconnues:
+  cas champ d'application AllocationVeuvageL356_3
+
+champ d'application TestL356_3_RemariageConditionsInconnues:
+  # LEGIARTI000023034902, date de début de la version : le cas s'applique dès le premier jour.
+  définition cas.date_d_application égal à |2010-11-11|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; situation conjugale : Remarié ; conditions de l'article L. 356-1 : inconnu.
+  définition cas.situation_conjugale égal à Remarié
+  définition cas.conditions_de_L356_1_satisfaites égal à Absent
+  assertion cas.motifs_de_non_due = [Remariage]
+  assertion cas.état_allocation = AllocationNonDue
+
+#[test]
+déclaration champ d'application TestL356_3_SituationInconnueConditionsPerdues:
+  cas champ d'application AllocationVeuvageL356_3
+
+champ d'application TestL356_3_SituationInconnueConditionsPerdues:
+  # LEGIARTI000023034902, date de début de la version : le cas s'applique dès le premier jour.
+  définition cas.date_d_application égal à |2010-11-11|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; situation conjugale : Inconnue ; conditions de l'article L. 356-1 : non.
+  définition cas.situation_conjugale égal à Inconnue
+  définition cas.conditions_de_L356_1_satisfaites égal à Présent contenu faux
+  assertion cas.motifs_de_non_due = [ConditionsDeL356_1NonSatisfaites]
+  assertion cas.état_allocation = AllocationNonDue
+```

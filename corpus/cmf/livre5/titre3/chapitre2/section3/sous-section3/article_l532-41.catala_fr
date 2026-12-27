@@ -1,0 +1,170 @@
+#### Article L532-41|LEGIARTI000027764511
+
+Tout litige survenant entre l'Autorité des marchés financiers et le gestionnaire établi dans un pays tiers dont la France est l'Etat membre de référence relève de la compétence des juridictions françaises. Tout litige entre le gestionnaire établi dans un pays tiers dont la France est l'Etat membre de référence et des porteurs de parts ou actionnaires de l'Union européenne du FIA concerné relève de la compétence des juridictions d'un Etat membre.
+
+Interface `CompétenceJuridictionnelleL532_41@v1`. Version applicable à compter du 2013-07-28, sans date de fin connue.
+
+L'appelant dit si le gestionnaire est établi dans un pays tiers, si la France est son État membre de référence, et qui le litige oppose au gestionnaire. Pour les porteurs ou actionnaires, le texte ne désigne pas l'État membre et la réponse non plus.
+
+```catala
+déclaration énumération TypeDeLitigeL532_41:
+  -- LitigeAvecLAMF
+  -- LitigeAvecPorteursOuActionnairesUnionEuropéenne
+  -- AutreLitige
+  -- TypeDeLitigeInconnu
+
+déclaration énumération JuridictionCompétenteL532_41:
+  -- JuridictionsFrançaises
+  # TODO juridique : le texte attribue le second litige aux juridictions « d'un État membre » sans désigner lequel.
+  -- JuridictionsDUnÉtatMembre
+  -- CompétenceHorsChamp
+  -- CompétenceÀQualifier
+
+déclaration champ d'application CompétenceJuridictionnelleL532_41:
+  entrée date_d_application contenu date
+  entrée gestionnaire_établi_dans_un_pays_tiers contenu optionnel de booléen
+  entrée france_état_membre_de_référence contenu optionnel de booléen
+  entrée type_de_litige contenu TypeDeLitigeL532_41
+  résultat juridiction_compétente contenu JuridictionCompétenteL532_41
+
+champ d'application CompétenceJuridictionnelleL532_41:
+  # LEGIARTI000027764511, version applicable du 2013-07-28 : la version ne vaut qu'à compter de cette date.
+  assertion date_d_application >= |2013-07-28|
+
+  # Article L. 532-41 : « le gestionnaire établi dans un pays tiers dont la France est l'Etat membre de référence » ; les litiges avec l'Autorité relèvent « des juridictions françaises », ceux avec les porteurs « des juridictions d'un Etat membre ».
+  définition juridiction_compétente égal à
+    si (type_de_litige = AutreLitige) ou (gestionnaire_établi_dans_un_pays_tiers = Présent contenu faux) ou (france_état_membre_de_référence = Présent contenu faux) alors CompétenceHorsChamp
+    sinon si (gestionnaire_établi_dans_un_pays_tiers = Absent) ou (france_état_membre_de_référence = Absent) ou (type_de_litige = TypeDeLitigeInconnu) alors CompétenceÀQualifier
+    sinon si type_de_litige = LitigeAvecLAMF alors JuridictionsFrançaises
+    sinon JuridictionsDUnÉtatMembre
+
+#[test]
+déclaration champ d'application TestL532_41_Base:
+  cas champ d'application CompétenceJuridictionnelleL532_41
+
+champ d'application TestL532_41_Base:
+  # LEGIARTI000027764511, date de début de la version : le cas s'applique dès le premier jour.
+  définition cas.date_d_application égal à |2013-07-28|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; situation de référence.
+  définition cas.gestionnaire_établi_dans_un_pays_tiers égal à Présent contenu vrai
+  définition cas.france_état_membre_de_référence égal à Présent contenu vrai
+  définition cas.type_de_litige égal à LitigeAvecLAMF
+  assertion cas.juridiction_compétente = JuridictionsFrançaises
+
+#[test]
+déclaration champ d'application TestL532_41_PaysTiersFaux:
+  cas champ d'application CompétenceJuridictionnelleL532_41
+
+champ d'application TestL532_41_PaysTiersFaux:
+  # LEGIARTI000027764511, date de début de la version : le cas s'applique dès le premier jour.
+  définition cas.date_d_application égal à |2013-07-28|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; établissement dans un pays tiers : non ; les autres entrées sont celles de la référence.
+  définition cas.gestionnaire_établi_dans_un_pays_tiers égal à Présent contenu faux
+  définition cas.france_état_membre_de_référence égal à Présent contenu vrai
+  définition cas.type_de_litige égal à LitigeAvecLAMF
+  assertion cas.juridiction_compétente = CompétenceHorsChamp
+
+#[test]
+déclaration champ d'application TestL532_41_PaysTiersInconnu:
+  cas champ d'application CompétenceJuridictionnelleL532_41
+
+champ d'application TestL532_41_PaysTiersInconnu:
+  # LEGIARTI000027764511, date de début de la version : le cas s'applique dès le premier jour.
+  définition cas.date_d_application égal à |2013-07-28|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; établissement dans un pays tiers : inconnu ; les autres entrées sont celles de la référence.
+  définition cas.gestionnaire_établi_dans_un_pays_tiers égal à Absent
+  définition cas.france_état_membre_de_référence égal à Présent contenu vrai
+  définition cas.type_de_litige égal à LitigeAvecLAMF
+  assertion cas.juridiction_compétente = CompétenceÀQualifier
+
+#[test]
+déclaration champ d'application TestL532_41_FranceFaux:
+  cas champ d'application CompétenceJuridictionnelleL532_41
+
+champ d'application TestL532_41_FranceFaux:
+  # LEGIARTI000027764511, date de début de la version : le cas s'applique dès le premier jour.
+  définition cas.date_d_application égal à |2013-07-28|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; France État membre de référence : non ; les autres entrées sont celles de la référence.
+  définition cas.gestionnaire_établi_dans_un_pays_tiers égal à Présent contenu vrai
+  définition cas.france_état_membre_de_référence égal à Présent contenu faux
+  définition cas.type_de_litige égal à LitigeAvecLAMF
+  assertion cas.juridiction_compétente = CompétenceHorsChamp
+
+#[test]
+déclaration champ d'application TestL532_41_FranceInconnu:
+  cas champ d'application CompétenceJuridictionnelleL532_41
+
+champ d'application TestL532_41_FranceInconnu:
+  # LEGIARTI000027764511, date de début de la version : le cas s'applique dès le premier jour.
+  définition cas.date_d_application égal à |2013-07-28|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; France État membre de référence : inconnu ; les autres entrées sont celles de la référence.
+  définition cas.gestionnaire_établi_dans_un_pays_tiers égal à Présent contenu vrai
+  définition cas.france_état_membre_de_référence égal à Absent
+  définition cas.type_de_litige égal à LitigeAvecLAMF
+  assertion cas.juridiction_compétente = CompétenceÀQualifier
+
+#[test]
+déclaration champ d'application TestL532_41_LitigeAvecPorteursOuActionnairesUnionEuropéenne:
+  cas champ d'application CompétenceJuridictionnelleL532_41
+
+champ d'application TestL532_41_LitigeAvecPorteursOuActionnairesUnionEuropéenne:
+  # LEGIARTI000027764511, date de début de la version : le cas s'applique dès le premier jour.
+  définition cas.date_d_application égal à |2013-07-28|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; type de litige : LitigeAvecPorteursOuActionnairesUnionEuropéenne ; les autres entrées sont celles de la référence.
+  définition cas.gestionnaire_établi_dans_un_pays_tiers égal à Présent contenu vrai
+  définition cas.france_état_membre_de_référence égal à Présent contenu vrai
+  définition cas.type_de_litige égal à LitigeAvecPorteursOuActionnairesUnionEuropéenne
+  assertion cas.juridiction_compétente = JuridictionsDUnÉtatMembre
+
+#[test]
+déclaration champ d'application TestL532_41_LitigeAutre:
+  cas champ d'application CompétenceJuridictionnelleL532_41
+
+champ d'application TestL532_41_LitigeAutre:
+  # LEGIARTI000027764511, date de début de la version : le cas s'applique dès le premier jour.
+  définition cas.date_d_application égal à |2013-07-28|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; type de litige : AutreLitige ; les autres entrées sont celles de la référence.
+  définition cas.gestionnaire_établi_dans_un_pays_tiers égal à Présent contenu vrai
+  définition cas.france_état_membre_de_référence égal à Présent contenu vrai
+  définition cas.type_de_litige égal à AutreLitige
+  assertion cas.juridiction_compétente = CompétenceHorsChamp
+
+#[test]
+déclaration champ d'application TestL532_41_LitigeTypeDeInconnu:
+  cas champ d'application CompétenceJuridictionnelleL532_41
+
+champ d'application TestL532_41_LitigeTypeDeInconnu:
+  # LEGIARTI000027764511, date de début de la version : le cas s'applique dès le premier jour.
+  définition cas.date_d_application égal à |2013-07-28|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; type de litige : TypeDeLitigeInconnu ; les autres entrées sont celles de la référence.
+  définition cas.gestionnaire_établi_dans_un_pays_tiers égal à Présent contenu vrai
+  définition cas.france_état_membre_de_référence égal à Présent contenu vrai
+  définition cas.type_de_litige égal à TypeDeLitigeInconnu
+  assertion cas.juridiction_compétente = CompétenceÀQualifier
+
+#[test]
+déclaration champ d'application TestL532_41_PorteursPaysTiersInconnu:
+  cas champ d'application CompétenceJuridictionnelleL532_41
+
+champ d'application TestL532_41_PorteursPaysTiersInconnu:
+  # LEGIARTI000027764511, date de début de la version : le cas s'applique dès le premier jour.
+  définition cas.date_d_application égal à |2013-07-28|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; établissement dans un pays tiers : inconnu ; type de litige : LitigeAvecPorteursOuActionnairesUnionEuropéenne.
+  définition cas.gestionnaire_établi_dans_un_pays_tiers égal à Absent
+  définition cas.france_état_membre_de_référence égal à Présent contenu vrai
+  définition cas.type_de_litige égal à LitigeAvecPorteursOuActionnairesUnionEuropéenne
+  assertion cas.juridiction_compétente = CompétenceÀQualifier
+
+#[test]
+déclaration champ d'application TestL532_41_HorsChampRéférenceInconnue:
+  cas champ d'application CompétenceJuridictionnelleL532_41
+
+champ d'application TestL532_41_HorsChampRéférenceInconnue:
+  # LEGIARTI000027764511, date de début de la version : le cas s'applique dès le premier jour.
+  définition cas.date_d_application égal à |2013-07-28|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; établissement dans un pays tiers : non ; France État membre de référence : inconnu.
+  définition cas.gestionnaire_établi_dans_un_pays_tiers égal à Présent contenu faux
+  définition cas.france_état_membre_de_référence égal à Absent
+  définition cas.type_de_litige égal à LitigeAvecLAMF
+  assertion cas.juridiction_compétente = CompétenceHorsChamp
+```
