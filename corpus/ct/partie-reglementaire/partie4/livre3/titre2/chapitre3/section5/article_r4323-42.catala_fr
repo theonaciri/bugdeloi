@@ -1,0 +1,179 @@
+#### Article R4323-42|LEGIARTI000018531437
+
+Lorsque le travailleur accroche ou décroche une charge à la main, les travaux sont organisés de telle sorte que ces opérations puissent être réalisées en toute sécurité. Pendant ces opérations aucune manœuvre de l'appareil de levage ne peut être réalisée tant que ce travailleur n'a pas donné son accord.
+
+Interface `AccrochageManuelDesCharges@v1`. Version applicable à compter du 2008-05-01, sans date de fin connue.
+
+L'unité est une opération d'accrochage ou de décrochage d'une charge. La possibilité de la réaliser en toute sécurité est une appréciation reçue ; `Absent` signifie « non établi ». `accord_du_travailleur_donné` s'entend d'un accord donné avant la manœuvre.
+
+```catala
+déclaration énumération IssueLevageManuel:
+  -- LevageConforme
+  -- LevageNonConforme
+  -- LevageÀQualifier
+  -- LevageSansObjet
+
+déclaration champ d'application AccrochageManuelDesCharges:
+  entrée date_d_application contenu date
+  entrée travailleur_accroche_ou_décroche_la_charge_à_la_main contenu booléen
+  entrée opérations_réalisables_en_toute_sécurité contenu optionnel de booléen
+  entrée manœuvre_de_l_appareil_pendant_les_opérations contenu booléen
+  entrée accord_du_travailleur_donné contenu booléen
+  résultat issue_levage contenu IssueLevageManuel
+  interne manœuvre_sans_accord contenu booléen
+
+champ d'application AccrochageManuelDesCharges:
+  # LEGIARTI000018531437, version applicable du 2008-05-01 : la version ne vaut qu'à compter de cette date.
+  assertion date_d_application >= |2008-05-01|
+
+  # Article R. 4323-42, première phrase : « Lorsque le travailleur accroche ou décroche une charge à la main ».
+  définition issue_levage sous condition non travailleur_accroche_ou_décroche_la_charge_à_la_main
+  conséquence égal à LevageSansObjet
+
+  # Article R. 4323-42, seconde phrase : « aucune manœuvre […] tant que ce travailleur n'a pas donné son accord ».
+  définition manœuvre_sans_accord égal à
+    manœuvre_de_l_appareil_pendant_les_opérations et (non accord_du_travailleur_donné)
+
+  # Article R. 4323-42 : une manœuvre sans accord, ou des opérations qui ne peuvent être faites « en toute sécurité ».
+  définition issue_levage sous condition
+    travailleur_accroche_ou_décroche_la_charge_à_la_main
+    et (manœuvre_sans_accord ou opérations_réalisables_en_toute_sécurité = Présent contenu faux)
+  conséquence égal à LevageNonConforme
+
+  définition issue_levage sous condition
+    travailleur_accroche_ou_décroche_la_charge_à_la_main
+    et (non manœuvre_sans_accord) et opérations_réalisables_en_toute_sécurité = Présent contenu vrai
+  conséquence égal à LevageConforme
+
+  # Article R. 4323-42, première phrase : la sécurité des opérations n'est pas établie.
+  définition issue_levage sous condition
+    travailleur_accroche_ou_décroche_la_charge_à_la_main
+    et (non manœuvre_sans_accord) et opérations_réalisables_en_toute_sécurité = Absent
+  conséquence égal à LevageÀQualifier
+
+#[test]
+déclaration champ d'application TestR4323_42_Base:
+  cas champ d'application AccrochageManuelDesCharges
+
+champ d'application TestR4323_42_Base:
+  # LEGIARTI000018531437, date de début de la version : le cas s'applique dès le premier jour.
+  définition cas.date_d_application égal à |2008-05-01|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; situation de référence.
+  définition cas.travailleur_accroche_ou_décroche_la_charge_à_la_main égal à vrai
+  définition cas.opérations_réalisables_en_toute_sécurité égal à Présent contenu vrai
+  définition cas.manœuvre_de_l_appareil_pendant_les_opérations égal à vrai
+  définition cas.accord_du_travailleur_donné égal à vrai
+  assertion cas.issue_levage = LevageConforme
+
+#[test]
+déclaration champ d'application TestR4323_42_ManuelFaux:
+  cas champ d'application AccrochageManuelDesCharges
+
+champ d'application TestR4323_42_ManuelFaux:
+  # LEGIARTI000018531437, date de début de la version : le cas s'applique dès le premier jour.
+  définition cas.date_d_application égal à |2008-05-01|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; accrochage ou décrochage à la main : non ; les autres entrées sont celles de la référence.
+  définition cas.travailleur_accroche_ou_décroche_la_charge_à_la_main égal à faux
+  définition cas.opérations_réalisables_en_toute_sécurité égal à Présent contenu vrai
+  définition cas.manœuvre_de_l_appareil_pendant_les_opérations égal à vrai
+  définition cas.accord_du_travailleur_donné égal à vrai
+  assertion cas.issue_levage = LevageSansObjet
+
+#[test]
+déclaration champ d'application TestR4323_42_SécuritéFaux:
+  cas champ d'application AccrochageManuelDesCharges
+
+champ d'application TestR4323_42_SécuritéFaux:
+  # LEGIARTI000018531437, date de début de la version : le cas s'applique dès le premier jour.
+  définition cas.date_d_application égal à |2008-05-01|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; opérations réalisables en toute sécurité : non ; les autres entrées sont celles de la référence.
+  définition cas.travailleur_accroche_ou_décroche_la_charge_à_la_main égal à vrai
+  définition cas.opérations_réalisables_en_toute_sécurité égal à Présent contenu faux
+  définition cas.manœuvre_de_l_appareil_pendant_les_opérations égal à vrai
+  définition cas.accord_du_travailleur_donné égal à vrai
+  assertion cas.issue_levage = LevageNonConforme
+
+#[test]
+déclaration champ d'application TestR4323_42_SécuritéNonReçu:
+  cas champ d'application AccrochageManuelDesCharges
+
+champ d'application TestR4323_42_SécuritéNonReçu:
+  # LEGIARTI000018531437, date de début de la version : le cas s'applique dès le premier jour.
+  définition cas.date_d_application égal à |2008-05-01|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; opérations réalisables en toute sécurité : non reçu ; les autres entrées sont celles de la référence.
+  définition cas.travailleur_accroche_ou_décroche_la_charge_à_la_main égal à vrai
+  définition cas.opérations_réalisables_en_toute_sécurité égal à Absent
+  définition cas.manœuvre_de_l_appareil_pendant_les_opérations égal à vrai
+  définition cas.accord_du_travailleur_donné égal à vrai
+  assertion cas.issue_levage = LevageÀQualifier
+
+#[test]
+déclaration champ d'application TestR4323_42_ManœuvreFaux:
+  cas champ d'application AccrochageManuelDesCharges
+
+champ d'application TestR4323_42_ManœuvreFaux:
+  # LEGIARTI000018531437, date de début de la version : le cas s'applique dès le premier jour.
+  définition cas.date_d_application égal à |2008-05-01|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; manœuvre de l'appareil pendant les opérations : non ; les autres entrées sont celles de la référence.
+  définition cas.travailleur_accroche_ou_décroche_la_charge_à_la_main égal à vrai
+  définition cas.opérations_réalisables_en_toute_sécurité égal à Présent contenu vrai
+  définition cas.manœuvre_de_l_appareil_pendant_les_opérations égal à faux
+  définition cas.accord_du_travailleur_donné égal à vrai
+  assertion cas.issue_levage = LevageConforme
+
+#[test]
+déclaration champ d'application TestR4323_42_AccordFaux:
+  cas champ d'application AccrochageManuelDesCharges
+
+champ d'application TestR4323_42_AccordFaux:
+  # LEGIARTI000018531437, date de début de la version : le cas s'applique dès le premier jour.
+  définition cas.date_d_application égal à |2008-05-01|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; accord du travailleur : non ; les autres entrées sont celles de la référence.
+  définition cas.travailleur_accroche_ou_décroche_la_charge_à_la_main égal à vrai
+  définition cas.opérations_réalisables_en_toute_sécurité égal à Présent contenu vrai
+  définition cas.manœuvre_de_l_appareil_pendant_les_opérations égal à vrai
+  définition cas.accord_du_travailleur_donné égal à faux
+  assertion cas.issue_levage = LevageNonConforme
+
+#[test]
+déclaration champ d'application TestR4323_42_NiManœuvreNiAccord:
+  cas champ d'application AccrochageManuelDesCharges
+
+champ d'application TestR4323_42_NiManœuvreNiAccord:
+  # LEGIARTI000018531437, date de début de la version : le cas s'applique dès le premier jour.
+  définition cas.date_d_application égal à |2008-05-01|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; manœuvre de l'appareil pendant les opérations : non ; accord du travailleur : non.
+  définition cas.travailleur_accroche_ou_décroche_la_charge_à_la_main égal à vrai
+  définition cas.opérations_réalisables_en_toute_sécurité égal à Présent contenu vrai
+  définition cas.manœuvre_de_l_appareil_pendant_les_opérations égal à faux
+  définition cas.accord_du_travailleur_donné égal à faux
+  assertion cas.issue_levage = LevageConforme
+
+#[test]
+déclaration champ d'application TestR4323_42_SansAccordSécuritéInconnue:
+  cas champ d'application AccrochageManuelDesCharges
+
+champ d'application TestR4323_42_SansAccordSécuritéInconnue:
+  # LEGIARTI000018531437, date de début de la version : le cas s'applique dès le premier jour.
+  définition cas.date_d_application égal à |2008-05-01|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; opérations réalisables en toute sécurité : non reçu ; accord du travailleur : non.
+  définition cas.travailleur_accroche_ou_décroche_la_charge_à_la_main égal à vrai
+  définition cas.opérations_réalisables_en_toute_sécurité égal à Absent
+  définition cas.manœuvre_de_l_appareil_pendant_les_opérations égal à vrai
+  définition cas.accord_du_travailleur_donné égal à faux
+  assertion cas.issue_levage = LevageNonConforme
+
+#[test]
+déclaration champ d'application TestR4323_42_NonManuelSansAccord:
+  cas champ d'application AccrochageManuelDesCharges
+
+champ d'application TestR4323_42_NonManuelSansAccord:
+  # LEGIARTI000018531437, date de début de la version : le cas s'applique dès le premier jour.
+  définition cas.date_d_application égal à |2008-05-01|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; accrochage ou décrochage à la main : non ; accord du travailleur : non.
+  définition cas.travailleur_accroche_ou_décroche_la_charge_à_la_main égal à faux
+  définition cas.opérations_réalisables_en_toute_sécurité égal à Présent contenu vrai
+  définition cas.manœuvre_de_l_appareil_pendant_les_opérations égal à vrai
+  définition cas.accord_du_travailleur_donné égal à faux
+  assertion cas.issue_levage = LevageSansObjet
+```

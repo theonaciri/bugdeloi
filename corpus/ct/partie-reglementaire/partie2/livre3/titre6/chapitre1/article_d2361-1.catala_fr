@@ -1,0 +1,160 @@
+#### Article D2361-1|LEGIARTI000018776818
+
+Lorsque les dirigeants des personnes morales ou les personnes physiques participant à la constitution d'une société coopérative européenne décident que son siège est établi sur le territoire français, le projet de constitution de cette société précise que le groupe spécial de négociation est constitué au lieu de ce siège.
+
+Interface `ProjetConstitutionSCE@v1`. Version applicable à compter du 2008-05-09, sans date de fin connue.
+
+L'unité est le projet de constitution d'une société coopérative européenne. `siège_établi_en_france` porte sur la décision des participants : `Présent contenu faux` si un autre lieu est décidé ou si aucune décision en ce sens n'est intervenue. La mention vaut `Absent` tant que le projet n'est pas établi ou pas communiqué, et `AucuneMention` s'il ne dit rien du lieu.
+
+```catala
+déclaration énumération ProjetConstitutionSCEMention:
+  -- MentionAuLieuDuSiège
+  -- MentionÀUnAutreLieu
+  -- AucuneMention
+
+déclaration énumération ProjetConstitutionSCEConformité:
+  -- ProjetConforme
+  -- ProjetNonConforme
+  -- ProjetSansObjet
+  -- ProjetInconnu
+
+déclaration champ d'application ProjetConstitutionSCE:
+  entrée date_d_application contenu date
+  entrée siège_établi_en_france contenu optionnel de booléen
+  entrée mention_groupe_spécial_de_négociation contenu optionnel de ProjetConstitutionSCEMention
+  résultat conformité_du_projet contenu ProjetConstitutionSCEConformité
+
+champ d'application ProjetConstitutionSCE:
+  # LEGIARTI000018776818, version applicable du 2008-05-09 : la version ne vaut qu'à compter de cette date.
+  assertion date_d_application >= |2008-05-09|
+
+  # Article D. 2361-1 : « décident que son siège est établi sur le territoire français ».
+  définition conformité_du_projet sous condition siège_établi_en_france = Présent contenu faux
+  conséquence égal à ProjetSansObjet
+
+  # Article D. 2361-1 : le projet « précise que le groupe spécial de négociation est constitué au lieu de ce siège ».
+  définition conformité_du_projet sous condition
+    siège_établi_en_france = Présent contenu vrai
+    et mention_groupe_spécial_de_négociation = Présent contenu MentionAuLieuDuSiège
+  conséquence égal à ProjetConforme
+
+  définition conformité_du_projet sous condition
+    siège_établi_en_france = Présent contenu vrai
+    et (mention_groupe_spécial_de_négociation = Présent contenu MentionÀUnAutreLieu
+        ou mention_groupe_spécial_de_négociation = Présent contenu AucuneMention)
+  conséquence égal à ProjetNonConforme
+
+  # Article D. 2361-1 : la décision sur le siège ou, pour un siège en France, la mention n'est pas connue.
+  définition conformité_du_projet sous condition
+    siège_établi_en_france = Absent
+    ou (siège_établi_en_france = Présent contenu vrai et mention_groupe_spécial_de_négociation = Absent)
+  conséquence égal à ProjetInconnu
+
+#[test]
+déclaration champ d'application TestD2361_1_Base:
+  cas champ d'application ProjetConstitutionSCE
+
+champ d'application TestD2361_1_Base:
+  # LEGIARTI000018776818, date de début de la version : le cas s'applique dès le premier jour.
+  définition cas.date_d_application égal à |2008-05-09|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; situation de référence.
+  définition cas.siège_établi_en_france égal à Présent contenu vrai
+  définition cas.mention_groupe_spécial_de_négociation égal à Présent contenu MentionAuLieuDuSiège
+  assertion cas.conformité_du_projet = ProjetConforme
+
+#[test]
+déclaration champ d'application TestD2361_1_SiègeFaux:
+  cas champ d'application ProjetConstitutionSCE
+
+champ d'application TestD2361_1_SiègeFaux:
+  # LEGIARTI000018776818, date de début de la version : le cas s'applique dès le premier jour.
+  définition cas.date_d_application égal à |2008-05-09|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; siège établi sur le territoire français : non ; les autres entrées sont celles de la référence.
+  définition cas.siège_établi_en_france égal à Présent contenu faux
+  définition cas.mention_groupe_spécial_de_négociation égal à Présent contenu MentionAuLieuDuSiège
+  assertion cas.conformité_du_projet = ProjetSansObjet
+
+#[test]
+déclaration champ d'application TestD2361_1_SiègeNonReçu:
+  cas champ d'application ProjetConstitutionSCE
+
+champ d'application TestD2361_1_SiègeNonReçu:
+  # LEGIARTI000018776818, date de début de la version : le cas s'applique dès le premier jour.
+  définition cas.date_d_application égal à |2008-05-09|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; siège établi sur le territoire français : non reçu ; les autres entrées sont celles de la référence.
+  définition cas.siège_établi_en_france égal à Absent
+  définition cas.mention_groupe_spécial_de_négociation égal à Présent contenu MentionAuLieuDuSiège
+  assertion cas.conformité_du_projet = ProjetInconnu
+
+#[test]
+déclaration champ d'application TestD2361_1_MentionMentionÀUnAutreLieu:
+  cas champ d'application ProjetConstitutionSCE
+
+champ d'application TestD2361_1_MentionMentionÀUnAutreLieu:
+  # LEGIARTI000018776818, date de début de la version : le cas s'applique dès le premier jour.
+  définition cas.date_d_application égal à |2008-05-09|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; lieu du groupe spécial de négociation dans le projet : MentionÀUnAutreLieu ; les autres entrées sont celles de la référence.
+  définition cas.siège_établi_en_france égal à Présent contenu vrai
+  définition cas.mention_groupe_spécial_de_négociation égal à Présent contenu MentionÀUnAutreLieu
+  assertion cas.conformité_du_projet = ProjetNonConforme
+
+#[test]
+déclaration champ d'application TestD2361_1_MentionAucuneMention:
+  cas champ d'application ProjetConstitutionSCE
+
+champ d'application TestD2361_1_MentionAucuneMention:
+  # LEGIARTI000018776818, date de début de la version : le cas s'applique dès le premier jour.
+  définition cas.date_d_application égal à |2008-05-09|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; lieu du groupe spécial de négociation dans le projet : AucuneMention ; les autres entrées sont celles de la référence.
+  définition cas.siège_établi_en_france égal à Présent contenu vrai
+  définition cas.mention_groupe_spécial_de_négociation égal à Présent contenu AucuneMention
+  assertion cas.conformité_du_projet = ProjetNonConforme
+
+#[test]
+déclaration champ d'application TestD2361_1_MentionNonReçu:
+  cas champ d'application ProjetConstitutionSCE
+
+champ d'application TestD2361_1_MentionNonReçu:
+  # LEGIARTI000018776818, date de début de la version : le cas s'applique dès le premier jour.
+  définition cas.date_d_application égal à |2008-05-09|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; lieu du groupe spécial de négociation dans le projet : non reçu ; les autres entrées sont celles de la référence.
+  définition cas.siège_établi_en_france égal à Présent contenu vrai
+  définition cas.mention_groupe_spécial_de_négociation égal à Absent
+  assertion cas.conformité_du_projet = ProjetInconnu
+
+#[test]
+déclaration champ d'application TestD2361_1_AutrePaysSansMention:
+  cas champ d'application ProjetConstitutionSCE
+
+champ d'application TestD2361_1_AutrePaysSansMention:
+  # LEGIARTI000018776818, date de début de la version : le cas s'applique dès le premier jour.
+  définition cas.date_d_application égal à |2008-05-09|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; siège établi sur le territoire français : non ; lieu du groupe spécial de négociation dans le projet : AucuneMention.
+  définition cas.siège_établi_en_france égal à Présent contenu faux
+  définition cas.mention_groupe_spécial_de_négociation égal à Présent contenu AucuneMention
+  assertion cas.conformité_du_projet = ProjetSansObjet
+
+#[test]
+déclaration champ d'application TestD2361_1_AutrePaysMentionInconnue:
+  cas champ d'application ProjetConstitutionSCE
+
+champ d'application TestD2361_1_AutrePaysMentionInconnue:
+  # LEGIARTI000018776818, date de début de la version : le cas s'applique dès le premier jour.
+  définition cas.date_d_application égal à |2008-05-09|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; siège établi sur le territoire français : non ; lieu du groupe spécial de négociation dans le projet : non reçu.
+  définition cas.siège_établi_en_france égal à Présent contenu faux
+  définition cas.mention_groupe_spécial_de_négociation égal à Absent
+  assertion cas.conformité_du_projet = ProjetSansObjet
+
+#[test]
+déclaration champ d'application TestD2361_1_SiègeInconnuAutreLieu:
+  cas champ d'application ProjetConstitutionSCE
+
+champ d'application TestD2361_1_SiègeInconnuAutreLieu:
+  # LEGIARTI000018776818, date de début de la version : le cas s'applique dès le premier jour.
+  définition cas.date_d_application égal à |2008-05-09|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; siège établi sur le territoire français : non reçu ; lieu du groupe spécial de négociation dans le projet : MentionÀUnAutreLieu.
+  définition cas.siège_établi_en_france égal à Absent
+  définition cas.mention_groupe_spécial_de_négociation égal à Présent contenu MentionÀUnAutreLieu
+  assertion cas.conformité_du_projet = ProjetInconnu
+```

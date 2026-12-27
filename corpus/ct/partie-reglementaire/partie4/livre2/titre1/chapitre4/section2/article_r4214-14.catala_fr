@@ -1,0 +1,185 @@
+#### Article R4214-14|LEGIARTI000018532491
+
+Lorsque la nature des activités envisagées est susceptible d'entraîner sur les lieux de travail des zones de danger qui n'ont pu être évitées, ces zones sont signalées de manière visible et matérialisées par des dispositifs destinés à éviter que les travailleurs non autorisés y pénètrent.
+
+Interface `ZonesDangerR4214_14@v1`. Version applicable à compter du 2008-05-01, sans date de fin connue.
+
+L'unité est un lieu de travail et ses zones de danger qui n'ont pu être évitées. L'appelant constate l'existence de la zone, la signalisation visible et les dispositifs destinés à empêcher l'entrée ; `Absent` signifie « constat non reçu », jamais « non ». La sortie ne porte que sur cet article : elle ne dit pas que la zone est sûre.
+
+```catala
+déclaration énumération ZonesDangerR4214_14Issue:
+  -- ZonesProtégées
+  -- ZonesNonProtégées
+  -- AucuneZoneÀProtéger
+  -- ProtectionÀQualifier
+
+déclaration champ d'application ZonesDangerR4214_14:
+  entrée date_d_application contenu date
+  entrée zones_de_danger_non_évitées contenu optionnel de booléen
+  entrée signalisation_visible_présente contenu optionnel de booléen
+  entrée dispositifs_empêchant_l_entrée_des_travailleurs_non_autorisés contenu optionnel de booléen
+  résultat issue_des_zones contenu ZonesDangerR4214_14Issue
+
+champ d'application ZonesDangerR4214_14:
+  # LEGIARTI000018532491, version applicable du 2008-05-01 : la version ne vaut qu'à compter de cette date.
+  assertion date_d_application >= |2008-05-01|
+
+  # Article R. 4214-14 : seules sont visées les « zones de danger qui n'ont pu être évitées ».
+  définition issue_des_zones sous condition
+    zones_de_danger_non_évitées = Présent contenu faux
+  conséquence égal à AucuneZoneÀProtéger
+
+  # Article R. 4214-14 : « signalées de manière visible et matérialisées par des dispositifs » ; les deux sont exigés.
+  définition issue_des_zones sous condition
+    zones_de_danger_non_évitées = Présent contenu vrai
+    et signalisation_visible_présente = Présent contenu vrai
+    et dispositifs_empêchant_l_entrée_des_travailleurs_non_autorisés = Présent contenu vrai
+  conséquence égal à ZonesProtégées
+
+  # Article R. 4214-14 : l'une des deux exigences cumulatives manque.
+  définition issue_des_zones sous condition
+    zones_de_danger_non_évitées = Présent contenu vrai
+    et (signalisation_visible_présente = Présent contenu faux
+        ou dispositifs_empêchant_l_entrée_des_travailleurs_non_autorisés = Présent contenu faux)
+  conséquence égal à ZonesNonProtégées
+
+  # Article R. 4214-14 : la zone, ou une exigence dont aucune autre ne manque, n'est pas constatée.
+  définition issue_des_zones sous condition
+    zones_de_danger_non_évitées = Absent
+    ou (zones_de_danger_non_évitées = Présent contenu vrai
+        et signalisation_visible_présente != Présent contenu faux
+        et dispositifs_empêchant_l_entrée_des_travailleurs_non_autorisés != Présent contenu faux
+        et (signalisation_visible_présente = Absent
+            ou dispositifs_empêchant_l_entrée_des_travailleurs_non_autorisés = Absent))
+  conséquence égal à ProtectionÀQualifier
+
+#[test]
+déclaration champ d'application TestR4214_14_Base:
+  cas champ d'application ZonesDangerR4214_14
+
+champ d'application TestR4214_14_Base:
+  # LEGIARTI000018532491, date de début de la version : le cas s'applique dès le premier jour.
+  définition cas.date_d_application égal à |2008-05-01|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; situation de référence.
+  définition cas.zones_de_danger_non_évitées égal à Présent contenu vrai
+  définition cas.signalisation_visible_présente égal à Présent contenu vrai
+  définition cas.dispositifs_empêchant_l_entrée_des_travailleurs_non_autorisés égal à Présent contenu vrai
+  assertion cas.issue_des_zones = ZonesProtégées
+
+#[test]
+déclaration champ d'application TestR4214_14_ZoneFaux:
+  cas champ d'application ZonesDangerR4214_14
+
+champ d'application TestR4214_14_ZoneFaux:
+  # LEGIARTI000018532491, date de début de la version : le cas s'applique dès le premier jour.
+  définition cas.date_d_application égal à |2008-05-01|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; zone de danger non évitée : non ; les autres entrées sont celles de la référence.
+  définition cas.zones_de_danger_non_évitées égal à Présent contenu faux
+  définition cas.signalisation_visible_présente égal à Présent contenu vrai
+  définition cas.dispositifs_empêchant_l_entrée_des_travailleurs_non_autorisés égal à Présent contenu vrai
+  assertion cas.issue_des_zones = AucuneZoneÀProtéger
+
+#[test]
+déclaration champ d'application TestR4214_14_ZoneNonReçu:
+  cas champ d'application ZonesDangerR4214_14
+
+champ d'application TestR4214_14_ZoneNonReçu:
+  # LEGIARTI000018532491, date de début de la version : le cas s'applique dès le premier jour.
+  définition cas.date_d_application égal à |2008-05-01|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; zone de danger non évitée : non reçu ; les autres entrées sont celles de la référence.
+  définition cas.zones_de_danger_non_évitées égal à Absent
+  définition cas.signalisation_visible_présente égal à Présent contenu vrai
+  définition cas.dispositifs_empêchant_l_entrée_des_travailleurs_non_autorisés égal à Présent contenu vrai
+  assertion cas.issue_des_zones = ProtectionÀQualifier
+
+#[test]
+déclaration champ d'application TestR4214_14_SignalisationFaux:
+  cas champ d'application ZonesDangerR4214_14
+
+champ d'application TestR4214_14_SignalisationFaux:
+  # LEGIARTI000018532491, date de début de la version : le cas s'applique dès le premier jour.
+  définition cas.date_d_application égal à |2008-05-01|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; signalisation visible : non ; les autres entrées sont celles de la référence.
+  définition cas.zones_de_danger_non_évitées égal à Présent contenu vrai
+  définition cas.signalisation_visible_présente égal à Présent contenu faux
+  définition cas.dispositifs_empêchant_l_entrée_des_travailleurs_non_autorisés égal à Présent contenu vrai
+  assertion cas.issue_des_zones = ZonesNonProtégées
+
+#[test]
+déclaration champ d'application TestR4214_14_SignalisationNonReçu:
+  cas champ d'application ZonesDangerR4214_14
+
+champ d'application TestR4214_14_SignalisationNonReçu:
+  # LEGIARTI000018532491, date de début de la version : le cas s'applique dès le premier jour.
+  définition cas.date_d_application égal à |2008-05-01|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; signalisation visible : non reçu ; les autres entrées sont celles de la référence.
+  définition cas.zones_de_danger_non_évitées égal à Présent contenu vrai
+  définition cas.signalisation_visible_présente égal à Absent
+  définition cas.dispositifs_empêchant_l_entrée_des_travailleurs_non_autorisés égal à Présent contenu vrai
+  assertion cas.issue_des_zones = ProtectionÀQualifier
+
+#[test]
+déclaration champ d'application TestR4214_14_DispositifsFaux:
+  cas champ d'application ZonesDangerR4214_14
+
+champ d'application TestR4214_14_DispositifsFaux:
+  # LEGIARTI000018532491, date de début de la version : le cas s'applique dès le premier jour.
+  définition cas.date_d_application égal à |2008-05-01|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; dispositifs empêchant l'entrée des travailleurs non autorisés : non ; les autres entrées sont celles de la référence.
+  définition cas.zones_de_danger_non_évitées égal à Présent contenu vrai
+  définition cas.signalisation_visible_présente égal à Présent contenu vrai
+  définition cas.dispositifs_empêchant_l_entrée_des_travailleurs_non_autorisés égal à Présent contenu faux
+  assertion cas.issue_des_zones = ZonesNonProtégées
+
+#[test]
+déclaration champ d'application TestR4214_14_DispositifsNonReçu:
+  cas champ d'application ZonesDangerR4214_14
+
+champ d'application TestR4214_14_DispositifsNonReçu:
+  # LEGIARTI000018532491, date de début de la version : le cas s'applique dès le premier jour.
+  définition cas.date_d_application égal à |2008-05-01|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; dispositifs empêchant l'entrée des travailleurs non autorisés : non reçu ; les autres entrées sont celles de la référence.
+  définition cas.zones_de_danger_non_évitées égal à Présent contenu vrai
+  définition cas.signalisation_visible_présente égal à Présent contenu vrai
+  définition cas.dispositifs_empêchant_l_entrée_des_travailleurs_non_autorisés égal à Absent
+  assertion cas.issue_des_zones = ProtectionÀQualifier
+
+#[test]
+déclaration champ d'application TestR4214_14_SignalisationInconnueDispositifsFaux:
+  cas champ d'application ZonesDangerR4214_14
+
+champ d'application TestR4214_14_SignalisationInconnueDispositifsFaux:
+  # LEGIARTI000018532491, date de début de la version : le cas s'applique dès le premier jour.
+  définition cas.date_d_application égal à |2008-05-01|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; signalisation visible : non reçu ; dispositifs empêchant l'entrée des travailleurs non autorisés : non.
+  définition cas.zones_de_danger_non_évitées égal à Présent contenu vrai
+  définition cas.signalisation_visible_présente égal à Absent
+  définition cas.dispositifs_empêchant_l_entrée_des_travailleurs_non_autorisés égal à Présent contenu faux
+  assertion cas.issue_des_zones = ZonesNonProtégées
+
+#[test]
+déclaration champ d'application TestR4214_14_SignalisationFausseDispositifsInconnus:
+  cas champ d'application ZonesDangerR4214_14
+
+champ d'application TestR4214_14_SignalisationFausseDispositifsInconnus:
+  # LEGIARTI000018532491, date de début de la version : le cas s'applique dès le premier jour.
+  définition cas.date_d_application égal à |2008-05-01|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; signalisation visible : non ; dispositifs empêchant l'entrée des travailleurs non autorisés : non reçu.
+  définition cas.zones_de_danger_non_évitées égal à Présent contenu vrai
+  définition cas.signalisation_visible_présente égal à Présent contenu faux
+  définition cas.dispositifs_empêchant_l_entrée_des_travailleurs_non_autorisés égal à Absent
+  assertion cas.issue_des_zones = ZonesNonProtégées
+
+#[test]
+déclaration champ d'application TestR4214_14_ZoneFausseRienDePlus:
+  cas champ d'application ZonesDangerR4214_14
+
+champ d'application TestR4214_14_ZoneFausseRienDePlus:
+  # LEGIARTI000018532491, date de début de la version : le cas s'applique dès le premier jour.
+  définition cas.date_d_application égal à |2008-05-01|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; zone de danger non évitée : non ; signalisation visible : non ; dispositifs empêchant l'entrée des travailleurs non autorisés : non.
+  définition cas.zones_de_danger_non_évitées égal à Présent contenu faux
+  définition cas.signalisation_visible_présente égal à Présent contenu faux
+  définition cas.dispositifs_empêchant_l_entrée_des_travailleurs_non_autorisés égal à Présent contenu faux
+  assertion cas.issue_des_zones = AucuneZoneÀProtéger
+```

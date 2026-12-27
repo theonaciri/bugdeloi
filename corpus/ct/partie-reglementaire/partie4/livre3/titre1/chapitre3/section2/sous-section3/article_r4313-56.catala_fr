@@ -1,0 +1,297 @@
+#### Article R4313-56|LEGIARTI000019761101
+
+Lorsque l'organisme estime que les conditions nécessaires à l'approbation du système de qualité ne sont plus remplies, il retire cette approbation. Ce retrait interdit la mise sur le marché de la machine.
+
+Interface `RetraitApprobationQualitéMachine@v1`. Version applicable à compter du 2009-12-29, sans date de fin connue.
+
+L'unité est une approbation de système de qualité déjà délivrée pour une machine. L'appelant donne l'état de cette approbation et l'estimation de l'organisme sur les conditions nécessaires ; `Absent` signifie « aucune estimation connue ». `MiseSurLeMarchéNonInterditeParCetArticle` ne dit rien des autres conditions de mise sur le marché.
+
+Le texte ne dit pas si l'interdiction naît dès que l'organisme doit retirer l'approbation ou seulement une fois l'approbation retirée : la lecture est reçue, et sans elle la sortie reste à qualifier quand les deux lectures divergent.
+
+```catala
+déclaration énumération ÉtatApprobationR4313_56:
+  -- ApprobationEnVigueur
+  -- ApprobationRetirée
+  -- ÉtatApprobationInconnu
+
+déclaration énumération LectureDuRetraitR4313_56:
+  -- ProhibitionDèsLaDécisionDeRetrait
+  -- ProhibitionAuRetraitEffectif
+
+déclaration énumération DécisionRetraitR4313_56:
+  -- RetraitRequis
+  -- AucunRetraitRequis
+  -- DécisionRetraitÀQualifier
+
+déclaration énumération MiseSurLeMarchéR4313_56:
+  -- MiseSurLeMarchéInterdite
+  -- MiseSurLeMarchéNonInterditeParCetArticle
+  -- MiseSurLeMarchéÀQualifier
+
+déclaration champ d'application RetraitApprobationQualitéMachine:
+  entrée date_d_application contenu date
+  entrée état_de_l_approbation contenu ÉtatApprobationR4313_56
+  entrée appréciation_conditions_approbation_remplies contenu optionnel de booléen
+  entrée appréciation_lecture_du_retrait contenu optionnel de LectureDuRetraitR4313_56
+  résultat décision_de_retrait contenu DécisionRetraitR4313_56
+  résultat mise_sur_le_marché contenu MiseSurLeMarchéR4313_56
+  interne interdite_dès_la_décision contenu booléen
+  interne non_interdite contenu booléen
+
+champ d'application RetraitApprobationQualitéMachine:
+  # LEGIARTI000019761101, version applicable du 2009-12-29 : la version ne vaut qu'à compter de cette date.
+  assertion date_d_application >= |2009-12-29|
+
+  # Article R. 4313-56, première phrase : « ne sont plus remplies, il retire cette approbation ».
+  définition décision_de_retrait sous condition
+    état_de_l_approbation = ApprobationRetirée
+    ou appréciation_conditions_approbation_remplies = Présent contenu vrai
+  conséquence égal à AucunRetraitRequis
+
+  définition décision_de_retrait sous condition
+    état_de_l_approbation = ApprobationEnVigueur
+    et appréciation_conditions_approbation_remplies = Présent contenu faux
+  conséquence égal à RetraitRequis
+
+  # Article R. 4313-56, première phrase : l'estimation manque, ou l'approbation a peut-être déjà été retirée.
+  définition décision_de_retrait sous condition
+    état_de_l_approbation != ApprobationRetirée
+    et (appréciation_conditions_approbation_remplies = Absent
+        ou (appréciation_conditions_approbation_remplies = Présent contenu faux
+            et état_de_l_approbation = ÉtatApprobationInconnu))
+  conséquence égal à DécisionRetraitÀQualifier
+
+  # TODO juridique : « Ce retrait » peut désigner le retrait dû ou le retrait effectif ; la lecture est reçue.
+  définition interdite_dès_la_décision égal à
+    appréciation_conditions_approbation_remplies = Présent contenu faux
+    et appréciation_lecture_du_retrait = Présent contenu ProhibitionDèsLaDécisionDeRetrait
+
+  # Article R. 4313-56, seconde phrase : « Ce retrait interdit la mise sur le marché de la machine ».
+  définition mise_sur_le_marché sous condition
+    état_de_l_approbation = ApprobationRetirée ou interdite_dès_la_décision
+  conséquence égal à MiseSurLeMarchéInterdite
+
+  # Article R. 4313-56, seconde phrase : l'approbation est en vigueur, et rien ne l'interdit selon la lecture reçue.
+  définition non_interdite égal à
+    état_de_l_approbation = ApprobationEnVigueur
+    et (appréciation_conditions_approbation_remplies = Présent contenu vrai
+        ou (appréciation_conditions_approbation_remplies = Présent contenu faux
+            et appréciation_lecture_du_retrait = Présent contenu ProhibitionAuRetraitEffectif))
+
+  définition mise_sur_le_marché sous condition non_interdite
+  conséquence égal à MiseSurLeMarchéNonInterditeParCetArticle
+
+  définition mise_sur_le_marché sous condition
+    état_de_l_approbation != ApprobationRetirée et (non interdite_dès_la_décision) et (non non_interdite)
+  conséquence égal à MiseSurLeMarchéÀQualifier
+
+#[test]
+déclaration champ d'application TestR4313_56_Base:
+  cas champ d'application RetraitApprobationQualitéMachine
+
+champ d'application TestR4313_56_Base:
+  # LEGIARTI000019761101, date de début de la version : le cas s'applique dès le premier jour.
+  définition cas.date_d_application égal à |2009-12-29|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; situation de référence.
+  définition cas.état_de_l_approbation égal à ApprobationEnVigueur
+  définition cas.appréciation_conditions_approbation_remplies égal à Présent contenu faux
+  définition cas.appréciation_lecture_du_retrait égal à Absent
+  assertion cas.décision_de_retrait = RetraitRequis
+  assertion cas.mise_sur_le_marché = MiseSurLeMarchéÀQualifier
+
+#[test]
+déclaration champ d'application TestR4313_56_ÉtatApprobationRetirée:
+  cas champ d'application RetraitApprobationQualitéMachine
+
+champ d'application TestR4313_56_ÉtatApprobationRetirée:
+  # LEGIARTI000019761101, date de début de la version : le cas s'applique dès le premier jour.
+  définition cas.date_d_application égal à |2009-12-29|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; état de l'approbation : ApprobationRetirée ; les autres entrées sont celles de la référence.
+  définition cas.état_de_l_approbation égal à ApprobationRetirée
+  définition cas.appréciation_conditions_approbation_remplies égal à Présent contenu faux
+  définition cas.appréciation_lecture_du_retrait égal à Absent
+  assertion cas.décision_de_retrait = AucunRetraitRequis
+  assertion cas.mise_sur_le_marché = MiseSurLeMarchéInterdite
+
+#[test]
+déclaration champ d'application TestR4313_56_ÉtatÉtatApprobationInconnu:
+  cas champ d'application RetraitApprobationQualitéMachine
+
+champ d'application TestR4313_56_ÉtatÉtatApprobationInconnu:
+  # LEGIARTI000019761101, date de début de la version : le cas s'applique dès le premier jour.
+  définition cas.date_d_application égal à |2009-12-29|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; état de l'approbation : ÉtatApprobationInconnu ; les autres entrées sont celles de la référence.
+  définition cas.état_de_l_approbation égal à ÉtatApprobationInconnu
+  définition cas.appréciation_conditions_approbation_remplies égal à Présent contenu faux
+  définition cas.appréciation_lecture_du_retrait égal à Absent
+  assertion cas.décision_de_retrait = DécisionRetraitÀQualifier
+  assertion cas.mise_sur_le_marché = MiseSurLeMarchéÀQualifier
+
+#[test]
+déclaration champ d'application TestR4313_56_ConditionsVrai:
+  cas champ d'application RetraitApprobationQualitéMachine
+
+champ d'application TestR4313_56_ConditionsVrai:
+  # LEGIARTI000019761101, date de début de la version : le cas s'applique dès le premier jour.
+  définition cas.date_d_application égal à |2009-12-29|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; conditions nécessaires estimées remplies : oui ; les autres entrées sont celles de la référence.
+  définition cas.état_de_l_approbation égal à ApprobationEnVigueur
+  définition cas.appréciation_conditions_approbation_remplies égal à Présent contenu vrai
+  définition cas.appréciation_lecture_du_retrait égal à Absent
+  assertion cas.décision_de_retrait = AucunRetraitRequis
+  assertion cas.mise_sur_le_marché = MiseSurLeMarchéNonInterditeParCetArticle
+
+#[test]
+déclaration champ d'application TestR4313_56_ConditionsNonReçu:
+  cas champ d'application RetraitApprobationQualitéMachine
+
+champ d'application TestR4313_56_ConditionsNonReçu:
+  # LEGIARTI000019761101, date de début de la version : le cas s'applique dès le premier jour.
+  définition cas.date_d_application égal à |2009-12-29|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; conditions nécessaires estimées remplies : non reçu ; les autres entrées sont celles de la référence.
+  définition cas.état_de_l_approbation égal à ApprobationEnVigueur
+  définition cas.appréciation_conditions_approbation_remplies égal à Absent
+  définition cas.appréciation_lecture_du_retrait égal à Absent
+  assertion cas.décision_de_retrait = DécisionRetraitÀQualifier
+  assertion cas.mise_sur_le_marché = MiseSurLeMarchéÀQualifier
+
+#[test]
+déclaration champ d'application TestR4313_56_LectureProhibitionDèsLaDécisionDeRetrait:
+  cas champ d'application RetraitApprobationQualitéMachine
+
+champ d'application TestR4313_56_LectureProhibitionDèsLaDécisionDeRetrait:
+  # LEGIARTI000019761101, date de début de la version : le cas s'applique dès le premier jour.
+  définition cas.date_d_application égal à |2009-12-29|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; lecture du point de départ de l'interdiction : ProhibitionDèsLaDécisionDeRetrait ; les autres entrées sont celles de la référence.
+  définition cas.état_de_l_approbation égal à ApprobationEnVigueur
+  définition cas.appréciation_conditions_approbation_remplies égal à Présent contenu faux
+  définition cas.appréciation_lecture_du_retrait égal à Présent contenu ProhibitionDèsLaDécisionDeRetrait
+  assertion cas.décision_de_retrait = RetraitRequis
+  assertion cas.mise_sur_le_marché = MiseSurLeMarchéInterdite
+
+#[test]
+déclaration champ d'application TestR4313_56_LectureProhibitionAuRetraitEffectif:
+  cas champ d'application RetraitApprobationQualitéMachine
+
+champ d'application TestR4313_56_LectureProhibitionAuRetraitEffectif:
+  # LEGIARTI000019761101, date de début de la version : le cas s'applique dès le premier jour.
+  définition cas.date_d_application égal à |2009-12-29|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; lecture du point de départ de l'interdiction : ProhibitionAuRetraitEffectif ; les autres entrées sont celles de la référence.
+  définition cas.état_de_l_approbation égal à ApprobationEnVigueur
+  définition cas.appréciation_conditions_approbation_remplies égal à Présent contenu faux
+  définition cas.appréciation_lecture_du_retrait égal à Présent contenu ProhibitionAuRetraitEffectif
+  assertion cas.décision_de_retrait = RetraitRequis
+  assertion cas.mise_sur_le_marché = MiseSurLeMarchéNonInterditeParCetArticle
+
+#[test]
+déclaration champ d'application TestR4313_56_RetiréeConditionsRemplies:
+  cas champ d'application RetraitApprobationQualitéMachine
+
+champ d'application TestR4313_56_RetiréeConditionsRemplies:
+  # LEGIARTI000019761101, date de début de la version : le cas s'applique dès le premier jour.
+  définition cas.date_d_application égal à |2009-12-29|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; état de l'approbation : ApprobationRetirée ; conditions nécessaires estimées remplies : oui.
+  définition cas.état_de_l_approbation égal à ApprobationRetirée
+  définition cas.appréciation_conditions_approbation_remplies égal à Présent contenu vrai
+  définition cas.appréciation_lecture_du_retrait égal à Absent
+  assertion cas.décision_de_retrait = AucunRetraitRequis
+  assertion cas.mise_sur_le_marché = MiseSurLeMarchéInterdite
+
+#[test]
+déclaration champ d'application TestR4313_56_RetiréeSansEstimation:
+  cas champ d'application RetraitApprobationQualitéMachine
+
+champ d'application TestR4313_56_RetiréeSansEstimation:
+  # LEGIARTI000019761101, date de début de la version : le cas s'applique dès le premier jour.
+  définition cas.date_d_application égal à |2009-12-29|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; état de l'approbation : ApprobationRetirée ; conditions nécessaires estimées remplies : non reçu.
+  définition cas.état_de_l_approbation égal à ApprobationRetirée
+  définition cas.appréciation_conditions_approbation_remplies égal à Absent
+  définition cas.appréciation_lecture_du_retrait égal à Absent
+  assertion cas.décision_de_retrait = AucunRetraitRequis
+  assertion cas.mise_sur_le_marché = MiseSurLeMarchéInterdite
+
+#[test]
+déclaration champ d'application TestR4313_56_InconnuConditionsRemplies:
+  cas champ d'application RetraitApprobationQualitéMachine
+
+champ d'application TestR4313_56_InconnuConditionsRemplies:
+  # LEGIARTI000019761101, date de début de la version : le cas s'applique dès le premier jour.
+  définition cas.date_d_application égal à |2009-12-29|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; état de l'approbation : ÉtatApprobationInconnu ; conditions nécessaires estimées remplies : oui.
+  définition cas.état_de_l_approbation égal à ÉtatApprobationInconnu
+  définition cas.appréciation_conditions_approbation_remplies égal à Présent contenu vrai
+  définition cas.appréciation_lecture_du_retrait égal à Absent
+  assertion cas.décision_de_retrait = AucunRetraitRequis
+  assertion cas.mise_sur_le_marché = MiseSurLeMarchéÀQualifier
+
+#[test]
+déclaration champ d'application TestR4313_56_InconnuDèsLaDécision:
+  cas champ d'application RetraitApprobationQualitéMachine
+
+champ d'application TestR4313_56_InconnuDèsLaDécision:
+  # LEGIARTI000019761101, date de début de la version : le cas s'applique dès le premier jour.
+  définition cas.date_d_application égal à |2009-12-29|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; état de l'approbation : ÉtatApprobationInconnu ; lecture du point de départ de l'interdiction : ProhibitionDèsLaDécisionDeRetrait.
+  définition cas.état_de_l_approbation égal à ÉtatApprobationInconnu
+  définition cas.appréciation_conditions_approbation_remplies égal à Présent contenu faux
+  définition cas.appréciation_lecture_du_retrait égal à Présent contenu ProhibitionDèsLaDécisionDeRetrait
+  assertion cas.décision_de_retrait = DécisionRetraitÀQualifier
+  assertion cas.mise_sur_le_marché = MiseSurLeMarchéInterdite
+
+#[test]
+déclaration champ d'application TestR4313_56_InconnuRetraitEffectif:
+  cas champ d'application RetraitApprobationQualitéMachine
+
+champ d'application TestR4313_56_InconnuRetraitEffectif:
+  # LEGIARTI000019761101, date de début de la version : le cas s'applique dès le premier jour.
+  définition cas.date_d_application égal à |2009-12-29|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; état de l'approbation : ÉtatApprobationInconnu ; lecture du point de départ de l'interdiction : ProhibitionAuRetraitEffectif.
+  définition cas.état_de_l_approbation égal à ÉtatApprobationInconnu
+  définition cas.appréciation_conditions_approbation_remplies égal à Présent contenu faux
+  définition cas.appréciation_lecture_du_retrait égal à Présent contenu ProhibitionAuRetraitEffectif
+  assertion cas.décision_de_retrait = DécisionRetraitÀQualifier
+  assertion cas.mise_sur_le_marché = MiseSurLeMarchéÀQualifier
+
+#[test]
+déclaration champ d'application TestR4313_56_ConditionsRempliesDèsLaDécision:
+  cas champ d'application RetraitApprobationQualitéMachine
+
+champ d'application TestR4313_56_ConditionsRempliesDèsLaDécision:
+  # LEGIARTI000019761101, date de début de la version : le cas s'applique dès le premier jour.
+  définition cas.date_d_application égal à |2009-12-29|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; conditions nécessaires estimées remplies : oui ; lecture du point de départ de l'interdiction : ProhibitionDèsLaDécisionDeRetrait.
+  définition cas.état_de_l_approbation égal à ApprobationEnVigueur
+  définition cas.appréciation_conditions_approbation_remplies égal à Présent contenu vrai
+  définition cas.appréciation_lecture_du_retrait égal à Présent contenu ProhibitionDèsLaDécisionDeRetrait
+  assertion cas.décision_de_retrait = AucunRetraitRequis
+  assertion cas.mise_sur_le_marché = MiseSurLeMarchéNonInterditeParCetArticle
+
+#[test]
+déclaration champ d'application TestR4313_56_SansEstimationDèsLaDécision:
+  cas champ d'application RetraitApprobationQualitéMachine
+
+champ d'application TestR4313_56_SansEstimationDèsLaDécision:
+  # LEGIARTI000019761101, date de début de la version : le cas s'applique dès le premier jour.
+  définition cas.date_d_application égal à |2009-12-29|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; conditions nécessaires estimées remplies : non reçu ; lecture du point de départ de l'interdiction : ProhibitionDèsLaDécisionDeRetrait.
+  définition cas.état_de_l_approbation égal à ApprobationEnVigueur
+  définition cas.appréciation_conditions_approbation_remplies égal à Absent
+  définition cas.appréciation_lecture_du_retrait égal à Présent contenu ProhibitionDèsLaDécisionDeRetrait
+  assertion cas.décision_de_retrait = DécisionRetraitÀQualifier
+  assertion cas.mise_sur_le_marché = MiseSurLeMarchéÀQualifier
+
+#[test]
+déclaration champ d'application TestR4313_56_SansEstimationRetraitEffectif:
+  cas champ d'application RetraitApprobationQualitéMachine
+
+champ d'application TestR4313_56_SansEstimationRetraitEffectif:
+  # LEGIARTI000019761101, date de début de la version : le cas s'applique dès le premier jour.
+  définition cas.date_d_application égal à |2009-12-29|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; conditions nécessaires estimées remplies : non reçu ; lecture du point de départ de l'interdiction : ProhibitionAuRetraitEffectif.
+  définition cas.état_de_l_approbation égal à ApprobationEnVigueur
+  définition cas.appréciation_conditions_approbation_remplies égal à Absent
+  définition cas.appréciation_lecture_du_retrait égal à Présent contenu ProhibitionAuRetraitEffectif
+  assertion cas.décision_de_retrait = DécisionRetraitÀQualifier
+  assertion cas.mise_sur_le_marché = MiseSurLeMarchéÀQualifier
+```

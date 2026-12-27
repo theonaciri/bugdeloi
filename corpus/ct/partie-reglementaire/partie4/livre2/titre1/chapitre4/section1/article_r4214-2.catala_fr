@@ -1,0 +1,410 @@
+#### Article R4214-2|LEGIARTI000018532517
+
+Les bâtiments et leurs équipements sont conçus et réalisés de telle sorte que les surfaces vitrées en élévation ou en toiture puissent être nettoyées sans danger pour les travailleurs accomplissant ce travail et pour ceux présents dans le bâtiment et autour de celui-ci. Chaque fois que possible, des solutions de protection collective sont choisies.
+
+Interface `BâtimentR4214_2@v1`. Version applicable à compter du 2008-05-01, sans date de fin connue.
+
+L'unité est un bâtiment et ses équipements ; les appréciations portent sur l'ensemble de ses surfaces vitrées en élévation ou en toiture. Les deux phrases donnent deux sorties distinctes. `R42142FaitNonÉtabli` signifie que le contraire du fait est établi ; `R42142FaitÀQualifier` et `Absent`, que l'on ne sait pas.
+
+```catala
+déclaration énumération R42142Fait:
+  -- R42142FaitÉtabli
+  -- R42142FaitNonÉtabli
+  -- R42142FaitÀQualifier
+
+déclaration énumération R42142Conformité:
+  -- R42142Conforme
+  -- R42142NonConforme
+  -- R42142ÀQualifier
+  -- R42142SansObjet
+
+déclaration champ d'application BâtimentR4214_2:
+  entrée date_d_application contenu date
+  entrée surfaces_vitrées_en_élévation_ou_en_toiture contenu R42142Fait
+  entrée nettoyage_des_surfaces_vitrées_possible contenu R42142Fait
+  entrée appréciation_nettoyage_sans_danger_pour_les_travailleurs contenu optionnel de booléen
+  entrée appréciation_nettoyage_sans_danger_pour_les_personnes_présentes contenu optionnel de booléen
+  entrée solutions_de_protection_collective_possibles contenu R42142Fait
+  entrée solutions_de_protection_collective_choisies contenu R42142Fait
+  résultat conformité_du_nettoyage_des_surfaces_vitrées contenu R42142Conformité
+  résultat priorité_de_la_protection_collective contenu R42142Conformité
+  interne défaut_de_nettoyage_établi contenu booléen
+  interne nettoyage_sans_danger_établi contenu booléen
+  interne priorité_respectée contenu booléen
+  interne priorité_écartée contenu booléen
+
+champ d'application BâtimentR4214_2:
+  # LEGIARTI000018532517, version applicable du 2008-05-01 : la version ne vaut qu'à compter de cette date.
+  assertion date_d_application >= |2008-05-01|
+
+  # Article R. 4214-2, première phrase : seules les « surfaces vitrées en élévation ou en toiture » sont visées.
+  définition conformité_du_nettoyage_des_surfaces_vitrées sous condition
+    surfaces_vitrées_en_élévation_ou_en_toiture = R42142FaitNonÉtabli
+  conséquence égal à R42142SansObjet
+
+  définition conformité_du_nettoyage_des_surfaces_vitrées sous condition
+    surfaces_vitrées_en_élévation_ou_en_toiture = R42142FaitÀQualifier
+  conséquence égal à R42142ÀQualifier
+
+  # Article R. 4214-2, première phrase : « puissent être nettoyées sans danger » pour les uns « et pour ceux présents ».
+  définition défaut_de_nettoyage_établi égal à
+    nettoyage_des_surfaces_vitrées_possible = R42142FaitNonÉtabli
+    ou appréciation_nettoyage_sans_danger_pour_les_travailleurs = Présent contenu faux
+    ou appréciation_nettoyage_sans_danger_pour_les_personnes_présentes = Présent contenu faux
+
+  définition nettoyage_sans_danger_établi égal à
+    nettoyage_des_surfaces_vitrées_possible = R42142FaitÉtabli
+    et appréciation_nettoyage_sans_danger_pour_les_travailleurs = Présent contenu vrai
+    et appréciation_nettoyage_sans_danger_pour_les_personnes_présentes = Présent contenu vrai
+
+  # Article R. 4214-2, première phrase : une exigence manque ; une donnée inconnue n'y change rien.
+  définition conformité_du_nettoyage_des_surfaces_vitrées sous condition
+    surfaces_vitrées_en_élévation_ou_en_toiture = R42142FaitÉtabli et défaut_de_nettoyage_établi
+  conséquence égal à R42142NonConforme
+
+  définition conformité_du_nettoyage_des_surfaces_vitrées sous condition
+    surfaces_vitrées_en_élévation_ou_en_toiture = R42142FaitÉtabli et nettoyage_sans_danger_établi
+  conséquence égal à R42142Conforme
+
+  définition conformité_du_nettoyage_des_surfaces_vitrées sous condition
+    surfaces_vitrées_en_élévation_ou_en_toiture = R42142FaitÉtabli
+    et (non défaut_de_nettoyage_établi) et (non nettoyage_sans_danger_établi)
+  conséquence égal à R42142ÀQualifier
+
+  # Article R. 4214-2, seconde phrase : sans surface vitrée de ce type, aucun choix n'est à faire.
+  définition priorité_de_la_protection_collective sous condition
+    surfaces_vitrées_en_élévation_ou_en_toiture = R42142FaitNonÉtabli
+  conséquence égal à R42142SansObjet
+
+  définition priorité_de_la_protection_collective sous condition
+    surfaces_vitrées_en_élévation_ou_en_toiture = R42142FaitÀQualifier
+  conséquence égal à R42142ÀQualifier
+
+  # Article R. 4214-2, seconde phrase : « Chaque fois que possible, des solutions de protection collective sont choisies ».
+  définition priorité_respectée égal à
+    solutions_de_protection_collective_choisies = R42142FaitÉtabli
+    ou solutions_de_protection_collective_possibles = R42142FaitNonÉtabli
+
+  définition priorité_écartée égal à
+    solutions_de_protection_collective_possibles = R42142FaitÉtabli
+    et solutions_de_protection_collective_choisies = R42142FaitNonÉtabli
+
+  définition priorité_de_la_protection_collective sous condition
+    surfaces_vitrées_en_élévation_ou_en_toiture = R42142FaitÉtabli et priorité_respectée
+  conséquence égal à R42142Conforme
+
+  définition priorité_de_la_protection_collective sous condition
+    surfaces_vitrées_en_élévation_ou_en_toiture = R42142FaitÉtabli et priorité_écartée
+  conséquence égal à R42142NonConforme
+
+  définition priorité_de_la_protection_collective sous condition
+    surfaces_vitrées_en_élévation_ou_en_toiture = R42142FaitÉtabli
+    et (non priorité_respectée) et (non priorité_écartée)
+  conséquence égal à R42142ÀQualifier
+
+#[test]
+déclaration champ d'application TestR4214_2_Base:
+  cas champ d'application BâtimentR4214_2
+
+champ d'application TestR4214_2_Base:
+  # LEGIARTI000018532517, date de début de la version : le cas s'applique dès le premier jour.
+  définition cas.date_d_application égal à |2008-05-01|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; situation de référence.
+  définition cas.surfaces_vitrées_en_élévation_ou_en_toiture égal à R42142FaitÉtabli
+  définition cas.nettoyage_des_surfaces_vitrées_possible égal à R42142FaitÉtabli
+  définition cas.appréciation_nettoyage_sans_danger_pour_les_travailleurs égal à Présent contenu vrai
+  définition cas.appréciation_nettoyage_sans_danger_pour_les_personnes_présentes égal à Présent contenu vrai
+  définition cas.solutions_de_protection_collective_possibles égal à R42142FaitÉtabli
+  définition cas.solutions_de_protection_collective_choisies égal à R42142FaitÉtabli
+  assertion cas.conformité_du_nettoyage_des_surfaces_vitrées = R42142Conforme
+  assertion cas.priorité_de_la_protection_collective = R42142Conforme
+
+#[test]
+déclaration champ d'application TestR4214_2_SurfacesFaitNonÉtabli:
+  cas champ d'application BâtimentR4214_2
+
+champ d'application TestR4214_2_SurfacesFaitNonÉtabli:
+  # LEGIARTI000018532517, date de début de la version : le cas s'applique dès le premier jour.
+  définition cas.date_d_application égal à |2008-05-01|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; surfaces vitrées en élévation ou en toiture : R42142FaitNonÉtabli ; les autres entrées sont celles de la référence.
+  définition cas.surfaces_vitrées_en_élévation_ou_en_toiture égal à R42142FaitNonÉtabli
+  définition cas.nettoyage_des_surfaces_vitrées_possible égal à R42142FaitÉtabli
+  définition cas.appréciation_nettoyage_sans_danger_pour_les_travailleurs égal à Présent contenu vrai
+  définition cas.appréciation_nettoyage_sans_danger_pour_les_personnes_présentes égal à Présent contenu vrai
+  définition cas.solutions_de_protection_collective_possibles égal à R42142FaitÉtabli
+  définition cas.solutions_de_protection_collective_choisies égal à R42142FaitÉtabli
+  assertion cas.conformité_du_nettoyage_des_surfaces_vitrées = R42142SansObjet
+  assertion cas.priorité_de_la_protection_collective = R42142SansObjet
+
+#[test]
+déclaration champ d'application TestR4214_2_SurfacesFaitÀQualifier:
+  cas champ d'application BâtimentR4214_2
+
+champ d'application TestR4214_2_SurfacesFaitÀQualifier:
+  # LEGIARTI000018532517, date de début de la version : le cas s'applique dès le premier jour.
+  définition cas.date_d_application égal à |2008-05-01|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; surfaces vitrées en élévation ou en toiture : R42142FaitÀQualifier ; les autres entrées sont celles de la référence.
+  définition cas.surfaces_vitrées_en_élévation_ou_en_toiture égal à R42142FaitÀQualifier
+  définition cas.nettoyage_des_surfaces_vitrées_possible égal à R42142FaitÉtabli
+  définition cas.appréciation_nettoyage_sans_danger_pour_les_travailleurs égal à Présent contenu vrai
+  définition cas.appréciation_nettoyage_sans_danger_pour_les_personnes_présentes égal à Présent contenu vrai
+  définition cas.solutions_de_protection_collective_possibles égal à R42142FaitÉtabli
+  définition cas.solutions_de_protection_collective_choisies égal à R42142FaitÉtabli
+  assertion cas.conformité_du_nettoyage_des_surfaces_vitrées = R42142ÀQualifier
+  assertion cas.priorité_de_la_protection_collective = R42142ÀQualifier
+
+#[test]
+déclaration champ d'application TestR4214_2_NettoyageFaitNonÉtabli:
+  cas champ d'application BâtimentR4214_2
+
+champ d'application TestR4214_2_NettoyageFaitNonÉtabli:
+  # LEGIARTI000018532517, date de début de la version : le cas s'applique dès le premier jour.
+  définition cas.date_d_application égal à |2008-05-01|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; nettoyage possible : R42142FaitNonÉtabli ; les autres entrées sont celles de la référence.
+  définition cas.surfaces_vitrées_en_élévation_ou_en_toiture égal à R42142FaitÉtabli
+  définition cas.nettoyage_des_surfaces_vitrées_possible égal à R42142FaitNonÉtabli
+  définition cas.appréciation_nettoyage_sans_danger_pour_les_travailleurs égal à Présent contenu vrai
+  définition cas.appréciation_nettoyage_sans_danger_pour_les_personnes_présentes égal à Présent contenu vrai
+  définition cas.solutions_de_protection_collective_possibles égal à R42142FaitÉtabli
+  définition cas.solutions_de_protection_collective_choisies égal à R42142FaitÉtabli
+  assertion cas.conformité_du_nettoyage_des_surfaces_vitrées = R42142NonConforme
+  assertion cas.priorité_de_la_protection_collective = R42142Conforme
+
+#[test]
+déclaration champ d'application TestR4214_2_NettoyageFaitÀQualifier:
+  cas champ d'application BâtimentR4214_2
+
+champ d'application TestR4214_2_NettoyageFaitÀQualifier:
+  # LEGIARTI000018532517, date de début de la version : le cas s'applique dès le premier jour.
+  définition cas.date_d_application égal à |2008-05-01|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; nettoyage possible : R42142FaitÀQualifier ; les autres entrées sont celles de la référence.
+  définition cas.surfaces_vitrées_en_élévation_ou_en_toiture égal à R42142FaitÉtabli
+  définition cas.nettoyage_des_surfaces_vitrées_possible égal à R42142FaitÀQualifier
+  définition cas.appréciation_nettoyage_sans_danger_pour_les_travailleurs égal à Présent contenu vrai
+  définition cas.appréciation_nettoyage_sans_danger_pour_les_personnes_présentes égal à Présent contenu vrai
+  définition cas.solutions_de_protection_collective_possibles égal à R42142FaitÉtabli
+  définition cas.solutions_de_protection_collective_choisies égal à R42142FaitÉtabli
+  assertion cas.conformité_du_nettoyage_des_surfaces_vitrées = R42142ÀQualifier
+  assertion cas.priorité_de_la_protection_collective = R42142Conforme
+
+#[test]
+déclaration champ d'application TestR4214_2_TravailleursFaux:
+  cas champ d'application BâtimentR4214_2
+
+champ d'application TestR4214_2_TravailleursFaux:
+  # LEGIARTI000018532517, date de début de la version : le cas s'applique dès le premier jour.
+  définition cas.date_d_application égal à |2008-05-01|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; absence de danger pour les travailleurs qui nettoient : non ; les autres entrées sont celles de la référence.
+  définition cas.surfaces_vitrées_en_élévation_ou_en_toiture égal à R42142FaitÉtabli
+  définition cas.nettoyage_des_surfaces_vitrées_possible égal à R42142FaitÉtabli
+  définition cas.appréciation_nettoyage_sans_danger_pour_les_travailleurs égal à Présent contenu faux
+  définition cas.appréciation_nettoyage_sans_danger_pour_les_personnes_présentes égal à Présent contenu vrai
+  définition cas.solutions_de_protection_collective_possibles égal à R42142FaitÉtabli
+  définition cas.solutions_de_protection_collective_choisies égal à R42142FaitÉtabli
+  assertion cas.conformité_du_nettoyage_des_surfaces_vitrées = R42142NonConforme
+  assertion cas.priorité_de_la_protection_collective = R42142Conforme
+
+#[test]
+déclaration champ d'application TestR4214_2_TravailleursNonReçu:
+  cas champ d'application BâtimentR4214_2
+
+champ d'application TestR4214_2_TravailleursNonReçu:
+  # LEGIARTI000018532517, date de début de la version : le cas s'applique dès le premier jour.
+  définition cas.date_d_application égal à |2008-05-01|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; absence de danger pour les travailleurs qui nettoient : non reçu ; les autres entrées sont celles de la référence.
+  définition cas.surfaces_vitrées_en_élévation_ou_en_toiture égal à R42142FaitÉtabli
+  définition cas.nettoyage_des_surfaces_vitrées_possible égal à R42142FaitÉtabli
+  définition cas.appréciation_nettoyage_sans_danger_pour_les_travailleurs égal à Absent
+  définition cas.appréciation_nettoyage_sans_danger_pour_les_personnes_présentes égal à Présent contenu vrai
+  définition cas.solutions_de_protection_collective_possibles égal à R42142FaitÉtabli
+  définition cas.solutions_de_protection_collective_choisies égal à R42142FaitÉtabli
+  assertion cas.conformité_du_nettoyage_des_surfaces_vitrées = R42142ÀQualifier
+  assertion cas.priorité_de_la_protection_collective = R42142Conforme
+
+#[test]
+déclaration champ d'application TestR4214_2_PrésentsFaux:
+  cas champ d'application BâtimentR4214_2
+
+champ d'application TestR4214_2_PrésentsFaux:
+  # LEGIARTI000018532517, date de début de la version : le cas s'applique dès le premier jour.
+  définition cas.date_d_application égal à |2008-05-01|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; absence de danger pour les personnes présentes : non ; les autres entrées sont celles de la référence.
+  définition cas.surfaces_vitrées_en_élévation_ou_en_toiture égal à R42142FaitÉtabli
+  définition cas.nettoyage_des_surfaces_vitrées_possible égal à R42142FaitÉtabli
+  définition cas.appréciation_nettoyage_sans_danger_pour_les_travailleurs égal à Présent contenu vrai
+  définition cas.appréciation_nettoyage_sans_danger_pour_les_personnes_présentes égal à Présent contenu faux
+  définition cas.solutions_de_protection_collective_possibles égal à R42142FaitÉtabli
+  définition cas.solutions_de_protection_collective_choisies égal à R42142FaitÉtabli
+  assertion cas.conformité_du_nettoyage_des_surfaces_vitrées = R42142NonConforme
+  assertion cas.priorité_de_la_protection_collective = R42142Conforme
+
+#[test]
+déclaration champ d'application TestR4214_2_PrésentsNonReçu:
+  cas champ d'application BâtimentR4214_2
+
+champ d'application TestR4214_2_PrésentsNonReçu:
+  # LEGIARTI000018532517, date de début de la version : le cas s'applique dès le premier jour.
+  définition cas.date_d_application égal à |2008-05-01|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; absence de danger pour les personnes présentes : non reçu ; les autres entrées sont celles de la référence.
+  définition cas.surfaces_vitrées_en_élévation_ou_en_toiture égal à R42142FaitÉtabli
+  définition cas.nettoyage_des_surfaces_vitrées_possible égal à R42142FaitÉtabli
+  définition cas.appréciation_nettoyage_sans_danger_pour_les_travailleurs égal à Présent contenu vrai
+  définition cas.appréciation_nettoyage_sans_danger_pour_les_personnes_présentes égal à Absent
+  définition cas.solutions_de_protection_collective_possibles égal à R42142FaitÉtabli
+  définition cas.solutions_de_protection_collective_choisies égal à R42142FaitÉtabli
+  assertion cas.conformité_du_nettoyage_des_surfaces_vitrées = R42142ÀQualifier
+  assertion cas.priorité_de_la_protection_collective = R42142Conforme
+
+#[test]
+déclaration champ d'application TestR4214_2_PossiblesFaitNonÉtabli:
+  cas champ d'application BâtimentR4214_2
+
+champ d'application TestR4214_2_PossiblesFaitNonÉtabli:
+  # LEGIARTI000018532517, date de début de la version : le cas s'applique dès le premier jour.
+  définition cas.date_d_application égal à |2008-05-01|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; solutions de protection collective possibles : R42142FaitNonÉtabli ; les autres entrées sont celles de la référence.
+  définition cas.surfaces_vitrées_en_élévation_ou_en_toiture égal à R42142FaitÉtabli
+  définition cas.nettoyage_des_surfaces_vitrées_possible égal à R42142FaitÉtabli
+  définition cas.appréciation_nettoyage_sans_danger_pour_les_travailleurs égal à Présent contenu vrai
+  définition cas.appréciation_nettoyage_sans_danger_pour_les_personnes_présentes égal à Présent contenu vrai
+  définition cas.solutions_de_protection_collective_possibles égal à R42142FaitNonÉtabli
+  définition cas.solutions_de_protection_collective_choisies égal à R42142FaitÉtabli
+  assertion cas.conformité_du_nettoyage_des_surfaces_vitrées = R42142Conforme
+  assertion cas.priorité_de_la_protection_collective = R42142Conforme
+
+#[test]
+déclaration champ d'application TestR4214_2_PossiblesFaitÀQualifier:
+  cas champ d'application BâtimentR4214_2
+
+champ d'application TestR4214_2_PossiblesFaitÀQualifier:
+  # LEGIARTI000018532517, date de début de la version : le cas s'applique dès le premier jour.
+  définition cas.date_d_application égal à |2008-05-01|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; solutions de protection collective possibles : R42142FaitÀQualifier ; les autres entrées sont celles de la référence.
+  définition cas.surfaces_vitrées_en_élévation_ou_en_toiture égal à R42142FaitÉtabli
+  définition cas.nettoyage_des_surfaces_vitrées_possible égal à R42142FaitÉtabli
+  définition cas.appréciation_nettoyage_sans_danger_pour_les_travailleurs égal à Présent contenu vrai
+  définition cas.appréciation_nettoyage_sans_danger_pour_les_personnes_présentes égal à Présent contenu vrai
+  définition cas.solutions_de_protection_collective_possibles égal à R42142FaitÀQualifier
+  définition cas.solutions_de_protection_collective_choisies égal à R42142FaitÉtabli
+  assertion cas.conformité_du_nettoyage_des_surfaces_vitrées = R42142Conforme
+  assertion cas.priorité_de_la_protection_collective = R42142Conforme
+
+#[test]
+déclaration champ d'application TestR4214_2_ChoisiesFaitNonÉtabli:
+  cas champ d'application BâtimentR4214_2
+
+champ d'application TestR4214_2_ChoisiesFaitNonÉtabli:
+  # LEGIARTI000018532517, date de début de la version : le cas s'applique dès le premier jour.
+  définition cas.date_d_application égal à |2008-05-01|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; solutions de protection collective choisies : R42142FaitNonÉtabli ; les autres entrées sont celles de la référence.
+  définition cas.surfaces_vitrées_en_élévation_ou_en_toiture égal à R42142FaitÉtabli
+  définition cas.nettoyage_des_surfaces_vitrées_possible égal à R42142FaitÉtabli
+  définition cas.appréciation_nettoyage_sans_danger_pour_les_travailleurs égal à Présent contenu vrai
+  définition cas.appréciation_nettoyage_sans_danger_pour_les_personnes_présentes égal à Présent contenu vrai
+  définition cas.solutions_de_protection_collective_possibles égal à R42142FaitÉtabli
+  définition cas.solutions_de_protection_collective_choisies égal à R42142FaitNonÉtabli
+  assertion cas.conformité_du_nettoyage_des_surfaces_vitrées = R42142Conforme
+  assertion cas.priorité_de_la_protection_collective = R42142NonConforme
+
+#[test]
+déclaration champ d'application TestR4214_2_ChoisiesFaitÀQualifier:
+  cas champ d'application BâtimentR4214_2
+
+champ d'application TestR4214_2_ChoisiesFaitÀQualifier:
+  # LEGIARTI000018532517, date de début de la version : le cas s'applique dès le premier jour.
+  définition cas.date_d_application égal à |2008-05-01|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; solutions de protection collective choisies : R42142FaitÀQualifier ; les autres entrées sont celles de la référence.
+  définition cas.surfaces_vitrées_en_élévation_ou_en_toiture égal à R42142FaitÉtabli
+  définition cas.nettoyage_des_surfaces_vitrées_possible égal à R42142FaitÉtabli
+  définition cas.appréciation_nettoyage_sans_danger_pour_les_travailleurs égal à Présent contenu vrai
+  définition cas.appréciation_nettoyage_sans_danger_pour_les_personnes_présentes égal à Présent contenu vrai
+  définition cas.solutions_de_protection_collective_possibles égal à R42142FaitÉtabli
+  définition cas.solutions_de_protection_collective_choisies égal à R42142FaitÀQualifier
+  assertion cas.conformité_du_nettoyage_des_surfaces_vitrées = R42142Conforme
+  assertion cas.priorité_de_la_protection_collective = R42142ÀQualifier
+
+#[test]
+déclaration champ d'application TestR4214_2_DangerEtablirMalgréInconnue:
+  cas champ d'application BâtimentR4214_2
+
+champ d'application TestR4214_2_DangerEtablirMalgréInconnue:
+  # LEGIARTI000018532517, date de début de la version : le cas s'applique dès le premier jour.
+  définition cas.date_d_application égal à |2008-05-01|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; nettoyage possible : R42142FaitÀQualifier ; absence de danger pour les personnes présentes : non.
+  définition cas.surfaces_vitrées_en_élévation_ou_en_toiture égal à R42142FaitÉtabli
+  définition cas.nettoyage_des_surfaces_vitrées_possible égal à R42142FaitÀQualifier
+  définition cas.appréciation_nettoyage_sans_danger_pour_les_travailleurs égal à Présent contenu vrai
+  définition cas.appréciation_nettoyage_sans_danger_pour_les_personnes_présentes égal à Présent contenu faux
+  définition cas.solutions_de_protection_collective_possibles égal à R42142FaitÉtabli
+  définition cas.solutions_de_protection_collective_choisies égal à R42142FaitÉtabli
+  assertion cas.conformité_du_nettoyage_des_surfaces_vitrées = R42142NonConforme
+  assertion cas.priorité_de_la_protection_collective = R42142Conforme
+
+#[test]
+déclaration champ d'application TestR4214_2_ImpossibleNonChoisies:
+  cas champ d'application BâtimentR4214_2
+
+champ d'application TestR4214_2_ImpossibleNonChoisies:
+  # LEGIARTI000018532517, date de début de la version : le cas s'applique dès le premier jour.
+  définition cas.date_d_application égal à |2008-05-01|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; solutions de protection collective possibles : R42142FaitNonÉtabli ; solutions de protection collective choisies : R42142FaitNonÉtabli.
+  définition cas.surfaces_vitrées_en_élévation_ou_en_toiture égal à R42142FaitÉtabli
+  définition cas.nettoyage_des_surfaces_vitrées_possible égal à R42142FaitÉtabli
+  définition cas.appréciation_nettoyage_sans_danger_pour_les_travailleurs égal à Présent contenu vrai
+  définition cas.appréciation_nettoyage_sans_danger_pour_les_personnes_présentes égal à Présent contenu vrai
+  définition cas.solutions_de_protection_collective_possibles égal à R42142FaitNonÉtabli
+  définition cas.solutions_de_protection_collective_choisies égal à R42142FaitNonÉtabli
+  assertion cas.conformité_du_nettoyage_des_surfaces_vitrées = R42142Conforme
+  assertion cas.priorité_de_la_protection_collective = R42142Conforme
+
+#[test]
+déclaration champ d'application TestR4214_2_ImpossibleChoixInconnu:
+  cas champ d'application BâtimentR4214_2
+
+champ d'application TestR4214_2_ImpossibleChoixInconnu:
+  # LEGIARTI000018532517, date de début de la version : le cas s'applique dès le premier jour.
+  définition cas.date_d_application égal à |2008-05-01|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; solutions de protection collective possibles : R42142FaitNonÉtabli ; solutions de protection collective choisies : R42142FaitÀQualifier.
+  définition cas.surfaces_vitrées_en_élévation_ou_en_toiture égal à R42142FaitÉtabli
+  définition cas.nettoyage_des_surfaces_vitrées_possible égal à R42142FaitÉtabli
+  définition cas.appréciation_nettoyage_sans_danger_pour_les_travailleurs égal à Présent contenu vrai
+  définition cas.appréciation_nettoyage_sans_danger_pour_les_personnes_présentes égal à Présent contenu vrai
+  définition cas.solutions_de_protection_collective_possibles égal à R42142FaitNonÉtabli
+  définition cas.solutions_de_protection_collective_choisies égal à R42142FaitÀQualifier
+  assertion cas.conformité_du_nettoyage_des_surfaces_vitrées = R42142Conforme
+  assertion cas.priorité_de_la_protection_collective = R42142Conforme
+
+#[test]
+déclaration champ d'application TestR4214_2_PossibilitéInconnueNonChoisies:
+  cas champ d'application BâtimentR4214_2
+
+champ d'application TestR4214_2_PossibilitéInconnueNonChoisies:
+  # LEGIARTI000018532517, date de début de la version : le cas s'applique dès le premier jour.
+  définition cas.date_d_application égal à |2008-05-01|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; solutions de protection collective possibles : R42142FaitÀQualifier ; solutions de protection collective choisies : R42142FaitNonÉtabli.
+  définition cas.surfaces_vitrées_en_élévation_ou_en_toiture égal à R42142FaitÉtabli
+  définition cas.nettoyage_des_surfaces_vitrées_possible égal à R42142FaitÉtabli
+  définition cas.appréciation_nettoyage_sans_danger_pour_les_travailleurs égal à Présent contenu vrai
+  définition cas.appréciation_nettoyage_sans_danger_pour_les_personnes_présentes égal à Présent contenu vrai
+  définition cas.solutions_de_protection_collective_possibles égal à R42142FaitÀQualifier
+  définition cas.solutions_de_protection_collective_choisies égal à R42142FaitNonÉtabli
+  assertion cas.conformité_du_nettoyage_des_surfaces_vitrées = R42142Conforme
+  assertion cas.priorité_de_la_protection_collective = R42142ÀQualifier
+
+#[test]
+déclaration champ d'application TestR4214_2_SansSurfaceMalgréDéfauts:
+  cas champ d'application BâtimentR4214_2
+
+champ d'application TestR4214_2_SansSurfaceMalgréDéfauts:
+  # LEGIARTI000018532517, date de début de la version : le cas s'applique dès le premier jour.
+  définition cas.date_d_application égal à |2008-05-01|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; surfaces vitrées en élévation ou en toiture : R42142FaitNonÉtabli ; absence de danger pour les travailleurs qui nettoient : non ; solutions de protection collective choisies : R42142FaitNonÉtabli.
+  définition cas.surfaces_vitrées_en_élévation_ou_en_toiture égal à R42142FaitNonÉtabli
+  définition cas.nettoyage_des_surfaces_vitrées_possible égal à R42142FaitÉtabli
+  définition cas.appréciation_nettoyage_sans_danger_pour_les_travailleurs égal à Présent contenu faux
+  définition cas.appréciation_nettoyage_sans_danger_pour_les_personnes_présentes égal à Présent contenu vrai
+  définition cas.solutions_de_protection_collective_possibles égal à R42142FaitÉtabli
+  définition cas.solutions_de_protection_collective_choisies égal à R42142FaitNonÉtabli
+  assertion cas.conformité_du_nettoyage_des_surfaces_vitrées = R42142SansObjet
+  assertion cas.priorité_de_la_protection_collective = R42142SansObjet
+```

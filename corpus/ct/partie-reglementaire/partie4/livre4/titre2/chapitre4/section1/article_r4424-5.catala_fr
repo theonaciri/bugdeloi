@@ -1,0 +1,629 @@
+#### Article R4424-5|LEGIARTI000018530478
+
+Pour les activités qui impliquent des agents biologiques pathogènes, l'employeur : 1° Fournit aux travailleurs des moyens de protection individuelle, notamment des vêtements de protection appropriés ; 2° Veille à ce que les moyens de protection individuelle soient enlevés lorsque le travailleur quitte le lieu de travail ; 3° Fait en sorte, lorsqu'ils sont réutilisables, que les moyens de protection individuelle soient rangés dans un endroit spécifique, nettoyés, désinfectés et vérifiés avant et après chaque utilisation et, s'il y a lieu, réparés ou remplacés ; 4° Met à la disposition des travailleurs des installations sanitaires appropriées, un dispositif de lavage oculaire et des antiseptiques pour la peau ainsi que, s'il y a lieu, des collyres prescrits par le médecin du travail ; 5° Pour les activités impliquant le prélèvement, la manipulation et le traitement d'échantillons d'origine humaine ou animale, met au point des procédures et met à disposition des travailleurs des matériels adaptés visant à minimiser les risques de contamination.
+
+Interface `ProtectionBiologiqueR4424_5@v1`. Version applicable à compter du 2008-05-01, sans date de fin connue.
+
+L'unité est un poste de travail. L'appelant donne l'état de chaque élément. `ÉlémentSansObjet` n'a de sens que pour quatre éléments : l'entretien si les moyens ne sont pas réutilisables (3°), les collyres s'il n'y a pas lieu d'en fournir (4°), les procédures et les matériels s'il n'y a pas d'échantillon d'origine humaine ou animale (5°). Pour un élément toujours exigé, cette valeur laisse la sortie à qualifier. Le caractère approprié des moyens et installations est apprécié par l'appelant.
+
+```catala
+déclaration énumération ÉlémentR4424_5:
+  -- ÉlémentPrésent
+  -- ÉlémentManquant
+  -- ÉlémentSansObjet
+  -- ÉlémentÀQualifier
+
+déclaration énumération ConformitéR4424_5:
+  -- ConformitéAssurée
+  -- ConformitéNonAssurée
+  -- ConformitéÀQualifier
+  -- ConformitéHorsChamp
+
+déclaration champ d'application ProtectionBiologiqueR4424_5:
+  entrée date_d_application contenu date
+  entrée activité_impliquant_des_agents_biologiques_pathogènes contenu booléen
+  entrée moyens_de_protection_individuelle_fournis contenu ÉlémentR4424_5
+  entrée moyens_enlevés_à_la_sortie_du_lieu_de_travail contenu ÉlémentR4424_5
+  entrée moyens_réutilisables_entretenus_conformément contenu ÉlémentR4424_5
+  entrée installations_sanitaires_appropriées contenu ÉlémentR4424_5
+  entrée dispositif_de_lavage_oculaire_et_antiseptiques contenu ÉlémentR4424_5
+  entrée collyres_prescrits_fournis_s_il_y_a_lieu contenu ÉlémentR4424_5
+  entrée procédures_pour_échantillons_mises_au_point contenu ÉlémentR4424_5
+  entrée matériels_adaptés_pour_échantillons_mis_à_disposition contenu ÉlémentR4424_5
+  résultat conformité_des_moyens contenu ConformitéR4424_5
+  interne éléments_toujours_exigés contenu liste de ÉlémentR4424_5
+  interne éléments_conditionnels contenu liste de ÉlémentR4424_5
+  interne un_élément_manque contenu booléen
+  interne tout_est_établi contenu booléen
+
+champ d'application ProtectionBiologiqueR4424_5:
+  # LEGIARTI000018530478, version applicable du 2008-05-01 : la version ne vaut qu'à compter de cette date.
+  assertion date_d_application >= |2008-05-01|
+
+  # Article R. 4424-5 : « Pour les activités qui impliquent des agents biologiques pathogènes ».
+  définition conformité_des_moyens sous condition non activité_impliquant_des_agents_biologiques_pathogènes
+  conséquence égal à ConformitéHorsChamp
+
+  # Article R. 4424-5, 1°, 2° et 4° : moyens fournis, enlevés ; installations sanitaires, lavage oculaire et antiseptiques.
+  définition éléments_toujours_exigés égal à
+    [moyens_de_protection_individuelle_fournis; moyens_enlevés_à_la_sortie_du_lieu_de_travail;
+     installations_sanitaires_appropriées; dispositif_de_lavage_oculaire_et_antiseptiques]
+
+  # Article R. 4424-5, 3° « lorsqu'ils sont réutilisables », 4° « s'il y a lieu », 5° « Pour les activités impliquant » des échantillons.
+  définition éléments_conditionnels égal à
+    [moyens_réutilisables_entretenus_conformément; collyres_prescrits_fournis_s_il_y_a_lieu;
+     procédures_pour_échantillons_mises_au_point; matériels_adaptés_pour_échantillons_mis_à_disposition]
+
+  # Article R. 4424-5, 1° à 5° : les éléments se cumulent ; un seul manquant suffit.
+  définition un_élément_manque égal à
+    (existe élément parmi éléments_toujours_exigés tel que élément = ÉlémentManquant)
+    ou (existe élément parmi éléments_conditionnels tel que élément = ÉlémentManquant)
+
+  définition tout_est_établi égal à
+    (pour tout élément parmi éléments_toujours_exigés on a élément = ÉlémentPrésent)
+    et (pour tout élément parmi éléments_conditionnels on a
+          (élément = ÉlémentPrésent ou élément = ÉlémentSansObjet))
+
+  définition conformité_des_moyens sous condition
+    activité_impliquant_des_agents_biologiques_pathogènes et un_élément_manque
+  conséquence égal à ConformitéNonAssurée
+
+  définition conformité_des_moyens sous condition
+    activité_impliquant_des_agents_biologiques_pathogènes et tout_est_établi
+  conséquence égal à ConformitéAssurée
+
+  définition conformité_des_moyens sous condition
+    activité_impliquant_des_agents_biologiques_pathogènes et (non un_élément_manque) et (non tout_est_établi)
+  conséquence égal à ConformitéÀQualifier
+
+#[test]
+déclaration champ d'application TestR4424_5_Base:
+  cas champ d'application ProtectionBiologiqueR4424_5
+
+champ d'application TestR4424_5_Base:
+  # LEGIARTI000018530478, date de début de la version : le cas s'applique dès le premier jour.
+  définition cas.date_d_application égal à |2008-05-01|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; situation de référence.
+  définition cas.activité_impliquant_des_agents_biologiques_pathogènes égal à vrai
+  définition cas.moyens_de_protection_individuelle_fournis égal à ÉlémentPrésent
+  définition cas.moyens_enlevés_à_la_sortie_du_lieu_de_travail égal à ÉlémentPrésent
+  définition cas.moyens_réutilisables_entretenus_conformément égal à ÉlémentPrésent
+  définition cas.installations_sanitaires_appropriées égal à ÉlémentPrésent
+  définition cas.dispositif_de_lavage_oculaire_et_antiseptiques égal à ÉlémentPrésent
+  définition cas.collyres_prescrits_fournis_s_il_y_a_lieu égal à ÉlémentPrésent
+  définition cas.procédures_pour_échantillons_mises_au_point égal à ÉlémentPrésent
+  définition cas.matériels_adaptés_pour_échantillons_mis_à_disposition égal à ÉlémentPrésent
+  assertion cas.conformité_des_moyens = ConformitéAssurée
+
+#[test]
+déclaration champ d'application TestR4424_5_ActivitéFaux:
+  cas champ d'application ProtectionBiologiqueR4424_5
+
+champ d'application TestR4424_5_ActivitéFaux:
+  # LEGIARTI000018530478, date de début de la version : le cas s'applique dès le premier jour.
+  définition cas.date_d_application égal à |2008-05-01|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; activité impliquant des agents biologiques pathogènes : non ; les autres entrées sont celles de la référence.
+  définition cas.activité_impliquant_des_agents_biologiques_pathogènes égal à faux
+  définition cas.moyens_de_protection_individuelle_fournis égal à ÉlémentPrésent
+  définition cas.moyens_enlevés_à_la_sortie_du_lieu_de_travail égal à ÉlémentPrésent
+  définition cas.moyens_réutilisables_entretenus_conformément égal à ÉlémentPrésent
+  définition cas.installations_sanitaires_appropriées égal à ÉlémentPrésent
+  définition cas.dispositif_de_lavage_oculaire_et_antiseptiques égal à ÉlémentPrésent
+  définition cas.collyres_prescrits_fournis_s_il_y_a_lieu égal à ÉlémentPrésent
+  définition cas.procédures_pour_échantillons_mises_au_point égal à ÉlémentPrésent
+  définition cas.matériels_adaptés_pour_échantillons_mis_à_disposition égal à ÉlémentPrésent
+  assertion cas.conformité_des_moyens = ConformitéHorsChamp
+
+#[test]
+déclaration champ d'application TestR4424_5_MoyensÉlémentManquant:
+  cas champ d'application ProtectionBiologiqueR4424_5
+
+champ d'application TestR4424_5_MoyensÉlémentManquant:
+  # LEGIARTI000018530478, date de début de la version : le cas s'applique dès le premier jour.
+  définition cas.date_d_application égal à |2008-05-01|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; moyens de protection individuelle fournis : ÉlémentManquant ; les autres entrées sont celles de la référence.
+  définition cas.activité_impliquant_des_agents_biologiques_pathogènes égal à vrai
+  définition cas.moyens_de_protection_individuelle_fournis égal à ÉlémentManquant
+  définition cas.moyens_enlevés_à_la_sortie_du_lieu_de_travail égal à ÉlémentPrésent
+  définition cas.moyens_réutilisables_entretenus_conformément égal à ÉlémentPrésent
+  définition cas.installations_sanitaires_appropriées égal à ÉlémentPrésent
+  définition cas.dispositif_de_lavage_oculaire_et_antiseptiques égal à ÉlémentPrésent
+  définition cas.collyres_prescrits_fournis_s_il_y_a_lieu égal à ÉlémentPrésent
+  définition cas.procédures_pour_échantillons_mises_au_point égal à ÉlémentPrésent
+  définition cas.matériels_adaptés_pour_échantillons_mis_à_disposition égal à ÉlémentPrésent
+  assertion cas.conformité_des_moyens = ConformitéNonAssurée
+
+#[test]
+déclaration champ d'application TestR4424_5_MoyensÉlémentSansObjet:
+  cas champ d'application ProtectionBiologiqueR4424_5
+
+champ d'application TestR4424_5_MoyensÉlémentSansObjet:
+  # LEGIARTI000018530478, date de début de la version : le cas s'applique dès le premier jour.
+  définition cas.date_d_application égal à |2008-05-01|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; moyens de protection individuelle fournis : ÉlémentSansObjet ; les autres entrées sont celles de la référence.
+  définition cas.activité_impliquant_des_agents_biologiques_pathogènes égal à vrai
+  définition cas.moyens_de_protection_individuelle_fournis égal à ÉlémentSansObjet
+  définition cas.moyens_enlevés_à_la_sortie_du_lieu_de_travail égal à ÉlémentPrésent
+  définition cas.moyens_réutilisables_entretenus_conformément égal à ÉlémentPrésent
+  définition cas.installations_sanitaires_appropriées égal à ÉlémentPrésent
+  définition cas.dispositif_de_lavage_oculaire_et_antiseptiques égal à ÉlémentPrésent
+  définition cas.collyres_prescrits_fournis_s_il_y_a_lieu égal à ÉlémentPrésent
+  définition cas.procédures_pour_échantillons_mises_au_point égal à ÉlémentPrésent
+  définition cas.matériels_adaptés_pour_échantillons_mis_à_disposition égal à ÉlémentPrésent
+  assertion cas.conformité_des_moyens = ConformitéÀQualifier
+
+#[test]
+déclaration champ d'application TestR4424_5_MoyensÉlémentÀQualifier:
+  cas champ d'application ProtectionBiologiqueR4424_5
+
+champ d'application TestR4424_5_MoyensÉlémentÀQualifier:
+  # LEGIARTI000018530478, date de début de la version : le cas s'applique dès le premier jour.
+  définition cas.date_d_application égal à |2008-05-01|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; moyens de protection individuelle fournis : ÉlémentÀQualifier ; les autres entrées sont celles de la référence.
+  définition cas.activité_impliquant_des_agents_biologiques_pathogènes égal à vrai
+  définition cas.moyens_de_protection_individuelle_fournis égal à ÉlémentÀQualifier
+  définition cas.moyens_enlevés_à_la_sortie_du_lieu_de_travail égal à ÉlémentPrésent
+  définition cas.moyens_réutilisables_entretenus_conformément égal à ÉlémentPrésent
+  définition cas.installations_sanitaires_appropriées égal à ÉlémentPrésent
+  définition cas.dispositif_de_lavage_oculaire_et_antiseptiques égal à ÉlémentPrésent
+  définition cas.collyres_prescrits_fournis_s_il_y_a_lieu égal à ÉlémentPrésent
+  définition cas.procédures_pour_échantillons_mises_au_point égal à ÉlémentPrésent
+  définition cas.matériels_adaptés_pour_échantillons_mis_à_disposition égal à ÉlémentPrésent
+  assertion cas.conformité_des_moyens = ConformitéÀQualifier
+
+#[test]
+déclaration champ d'application TestR4424_5_EnlèvementÉlémentManquant:
+  cas champ d'application ProtectionBiologiqueR4424_5
+
+champ d'application TestR4424_5_EnlèvementÉlémentManquant:
+  # LEGIARTI000018530478, date de début de la version : le cas s'applique dès le premier jour.
+  définition cas.date_d_application égal à |2008-05-01|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; moyens enlevés en quittant le lieu de travail : ÉlémentManquant ; les autres entrées sont celles de la référence.
+  définition cas.activité_impliquant_des_agents_biologiques_pathogènes égal à vrai
+  définition cas.moyens_de_protection_individuelle_fournis égal à ÉlémentPrésent
+  définition cas.moyens_enlevés_à_la_sortie_du_lieu_de_travail égal à ÉlémentManquant
+  définition cas.moyens_réutilisables_entretenus_conformément égal à ÉlémentPrésent
+  définition cas.installations_sanitaires_appropriées égal à ÉlémentPrésent
+  définition cas.dispositif_de_lavage_oculaire_et_antiseptiques égal à ÉlémentPrésent
+  définition cas.collyres_prescrits_fournis_s_il_y_a_lieu égal à ÉlémentPrésent
+  définition cas.procédures_pour_échantillons_mises_au_point égal à ÉlémentPrésent
+  définition cas.matériels_adaptés_pour_échantillons_mis_à_disposition égal à ÉlémentPrésent
+  assertion cas.conformité_des_moyens = ConformitéNonAssurée
+
+#[test]
+déclaration champ d'application TestR4424_5_EnlèvementÉlémentSansObjet:
+  cas champ d'application ProtectionBiologiqueR4424_5
+
+champ d'application TestR4424_5_EnlèvementÉlémentSansObjet:
+  # LEGIARTI000018530478, date de début de la version : le cas s'applique dès le premier jour.
+  définition cas.date_d_application égal à |2008-05-01|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; moyens enlevés en quittant le lieu de travail : ÉlémentSansObjet ; les autres entrées sont celles de la référence.
+  définition cas.activité_impliquant_des_agents_biologiques_pathogènes égal à vrai
+  définition cas.moyens_de_protection_individuelle_fournis égal à ÉlémentPrésent
+  définition cas.moyens_enlevés_à_la_sortie_du_lieu_de_travail égal à ÉlémentSansObjet
+  définition cas.moyens_réutilisables_entretenus_conformément égal à ÉlémentPrésent
+  définition cas.installations_sanitaires_appropriées égal à ÉlémentPrésent
+  définition cas.dispositif_de_lavage_oculaire_et_antiseptiques égal à ÉlémentPrésent
+  définition cas.collyres_prescrits_fournis_s_il_y_a_lieu égal à ÉlémentPrésent
+  définition cas.procédures_pour_échantillons_mises_au_point égal à ÉlémentPrésent
+  définition cas.matériels_adaptés_pour_échantillons_mis_à_disposition égal à ÉlémentPrésent
+  assertion cas.conformité_des_moyens = ConformitéÀQualifier
+
+#[test]
+déclaration champ d'application TestR4424_5_EnlèvementÉlémentÀQualifier:
+  cas champ d'application ProtectionBiologiqueR4424_5
+
+champ d'application TestR4424_5_EnlèvementÉlémentÀQualifier:
+  # LEGIARTI000018530478, date de début de la version : le cas s'applique dès le premier jour.
+  définition cas.date_d_application égal à |2008-05-01|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; moyens enlevés en quittant le lieu de travail : ÉlémentÀQualifier ; les autres entrées sont celles de la référence.
+  définition cas.activité_impliquant_des_agents_biologiques_pathogènes égal à vrai
+  définition cas.moyens_de_protection_individuelle_fournis égal à ÉlémentPrésent
+  définition cas.moyens_enlevés_à_la_sortie_du_lieu_de_travail égal à ÉlémentÀQualifier
+  définition cas.moyens_réutilisables_entretenus_conformément égal à ÉlémentPrésent
+  définition cas.installations_sanitaires_appropriées égal à ÉlémentPrésent
+  définition cas.dispositif_de_lavage_oculaire_et_antiseptiques égal à ÉlémentPrésent
+  définition cas.collyres_prescrits_fournis_s_il_y_a_lieu égal à ÉlémentPrésent
+  définition cas.procédures_pour_échantillons_mises_au_point égal à ÉlémentPrésent
+  définition cas.matériels_adaptés_pour_échantillons_mis_à_disposition égal à ÉlémentPrésent
+  assertion cas.conformité_des_moyens = ConformitéÀQualifier
+
+#[test]
+déclaration champ d'application TestR4424_5_RéutilisablesÉlémentManquant:
+  cas champ d'application ProtectionBiologiqueR4424_5
+
+champ d'application TestR4424_5_RéutilisablesÉlémentManquant:
+  # LEGIARTI000018530478, date de début de la version : le cas s'applique dès le premier jour.
+  définition cas.date_d_application égal à |2008-05-01|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; entretien des moyens réutilisables : ÉlémentManquant ; les autres entrées sont celles de la référence.
+  définition cas.activité_impliquant_des_agents_biologiques_pathogènes égal à vrai
+  définition cas.moyens_de_protection_individuelle_fournis égal à ÉlémentPrésent
+  définition cas.moyens_enlevés_à_la_sortie_du_lieu_de_travail égal à ÉlémentPrésent
+  définition cas.moyens_réutilisables_entretenus_conformément égal à ÉlémentManquant
+  définition cas.installations_sanitaires_appropriées égal à ÉlémentPrésent
+  définition cas.dispositif_de_lavage_oculaire_et_antiseptiques égal à ÉlémentPrésent
+  définition cas.collyres_prescrits_fournis_s_il_y_a_lieu égal à ÉlémentPrésent
+  définition cas.procédures_pour_échantillons_mises_au_point égal à ÉlémentPrésent
+  définition cas.matériels_adaptés_pour_échantillons_mis_à_disposition égal à ÉlémentPrésent
+  assertion cas.conformité_des_moyens = ConformitéNonAssurée
+
+#[test]
+déclaration champ d'application TestR4424_5_RéutilisablesÉlémentSansObjet:
+  cas champ d'application ProtectionBiologiqueR4424_5
+
+champ d'application TestR4424_5_RéutilisablesÉlémentSansObjet:
+  # LEGIARTI000018530478, date de début de la version : le cas s'applique dès le premier jour.
+  définition cas.date_d_application égal à |2008-05-01|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; entretien des moyens réutilisables : ÉlémentSansObjet ; les autres entrées sont celles de la référence.
+  définition cas.activité_impliquant_des_agents_biologiques_pathogènes égal à vrai
+  définition cas.moyens_de_protection_individuelle_fournis égal à ÉlémentPrésent
+  définition cas.moyens_enlevés_à_la_sortie_du_lieu_de_travail égal à ÉlémentPrésent
+  définition cas.moyens_réutilisables_entretenus_conformément égal à ÉlémentSansObjet
+  définition cas.installations_sanitaires_appropriées égal à ÉlémentPrésent
+  définition cas.dispositif_de_lavage_oculaire_et_antiseptiques égal à ÉlémentPrésent
+  définition cas.collyres_prescrits_fournis_s_il_y_a_lieu égal à ÉlémentPrésent
+  définition cas.procédures_pour_échantillons_mises_au_point égal à ÉlémentPrésent
+  définition cas.matériels_adaptés_pour_échantillons_mis_à_disposition égal à ÉlémentPrésent
+  assertion cas.conformité_des_moyens = ConformitéAssurée
+
+#[test]
+déclaration champ d'application TestR4424_5_RéutilisablesÉlémentÀQualifier:
+  cas champ d'application ProtectionBiologiqueR4424_5
+
+champ d'application TestR4424_5_RéutilisablesÉlémentÀQualifier:
+  # LEGIARTI000018530478, date de début de la version : le cas s'applique dès le premier jour.
+  définition cas.date_d_application égal à |2008-05-01|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; entretien des moyens réutilisables : ÉlémentÀQualifier ; les autres entrées sont celles de la référence.
+  définition cas.activité_impliquant_des_agents_biologiques_pathogènes égal à vrai
+  définition cas.moyens_de_protection_individuelle_fournis égal à ÉlémentPrésent
+  définition cas.moyens_enlevés_à_la_sortie_du_lieu_de_travail égal à ÉlémentPrésent
+  définition cas.moyens_réutilisables_entretenus_conformément égal à ÉlémentÀQualifier
+  définition cas.installations_sanitaires_appropriées égal à ÉlémentPrésent
+  définition cas.dispositif_de_lavage_oculaire_et_antiseptiques égal à ÉlémentPrésent
+  définition cas.collyres_prescrits_fournis_s_il_y_a_lieu égal à ÉlémentPrésent
+  définition cas.procédures_pour_échantillons_mises_au_point égal à ÉlémentPrésent
+  définition cas.matériels_adaptés_pour_échantillons_mis_à_disposition égal à ÉlémentPrésent
+  assertion cas.conformité_des_moyens = ConformitéÀQualifier
+
+#[test]
+déclaration champ d'application TestR4424_5_SanitairesÉlémentManquant:
+  cas champ d'application ProtectionBiologiqueR4424_5
+
+champ d'application TestR4424_5_SanitairesÉlémentManquant:
+  # LEGIARTI000018530478, date de début de la version : le cas s'applique dès le premier jour.
+  définition cas.date_d_application égal à |2008-05-01|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; installations sanitaires appropriées : ÉlémentManquant ; les autres entrées sont celles de la référence.
+  définition cas.activité_impliquant_des_agents_biologiques_pathogènes égal à vrai
+  définition cas.moyens_de_protection_individuelle_fournis égal à ÉlémentPrésent
+  définition cas.moyens_enlevés_à_la_sortie_du_lieu_de_travail égal à ÉlémentPrésent
+  définition cas.moyens_réutilisables_entretenus_conformément égal à ÉlémentPrésent
+  définition cas.installations_sanitaires_appropriées égal à ÉlémentManquant
+  définition cas.dispositif_de_lavage_oculaire_et_antiseptiques égal à ÉlémentPrésent
+  définition cas.collyres_prescrits_fournis_s_il_y_a_lieu égal à ÉlémentPrésent
+  définition cas.procédures_pour_échantillons_mises_au_point égal à ÉlémentPrésent
+  définition cas.matériels_adaptés_pour_échantillons_mis_à_disposition égal à ÉlémentPrésent
+  assertion cas.conformité_des_moyens = ConformitéNonAssurée
+
+#[test]
+déclaration champ d'application TestR4424_5_SanitairesÉlémentSansObjet:
+  cas champ d'application ProtectionBiologiqueR4424_5
+
+champ d'application TestR4424_5_SanitairesÉlémentSansObjet:
+  # LEGIARTI000018530478, date de début de la version : le cas s'applique dès le premier jour.
+  définition cas.date_d_application égal à |2008-05-01|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; installations sanitaires appropriées : ÉlémentSansObjet ; les autres entrées sont celles de la référence.
+  définition cas.activité_impliquant_des_agents_biologiques_pathogènes égal à vrai
+  définition cas.moyens_de_protection_individuelle_fournis égal à ÉlémentPrésent
+  définition cas.moyens_enlevés_à_la_sortie_du_lieu_de_travail égal à ÉlémentPrésent
+  définition cas.moyens_réutilisables_entretenus_conformément égal à ÉlémentPrésent
+  définition cas.installations_sanitaires_appropriées égal à ÉlémentSansObjet
+  définition cas.dispositif_de_lavage_oculaire_et_antiseptiques égal à ÉlémentPrésent
+  définition cas.collyres_prescrits_fournis_s_il_y_a_lieu égal à ÉlémentPrésent
+  définition cas.procédures_pour_échantillons_mises_au_point égal à ÉlémentPrésent
+  définition cas.matériels_adaptés_pour_échantillons_mis_à_disposition égal à ÉlémentPrésent
+  assertion cas.conformité_des_moyens = ConformitéÀQualifier
+
+#[test]
+déclaration champ d'application TestR4424_5_SanitairesÉlémentÀQualifier:
+  cas champ d'application ProtectionBiologiqueR4424_5
+
+champ d'application TestR4424_5_SanitairesÉlémentÀQualifier:
+  # LEGIARTI000018530478, date de début de la version : le cas s'applique dès le premier jour.
+  définition cas.date_d_application égal à |2008-05-01|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; installations sanitaires appropriées : ÉlémentÀQualifier ; les autres entrées sont celles de la référence.
+  définition cas.activité_impliquant_des_agents_biologiques_pathogènes égal à vrai
+  définition cas.moyens_de_protection_individuelle_fournis égal à ÉlémentPrésent
+  définition cas.moyens_enlevés_à_la_sortie_du_lieu_de_travail égal à ÉlémentPrésent
+  définition cas.moyens_réutilisables_entretenus_conformément égal à ÉlémentPrésent
+  définition cas.installations_sanitaires_appropriées égal à ÉlémentÀQualifier
+  définition cas.dispositif_de_lavage_oculaire_et_antiseptiques égal à ÉlémentPrésent
+  définition cas.collyres_prescrits_fournis_s_il_y_a_lieu égal à ÉlémentPrésent
+  définition cas.procédures_pour_échantillons_mises_au_point égal à ÉlémentPrésent
+  définition cas.matériels_adaptés_pour_échantillons_mis_à_disposition égal à ÉlémentPrésent
+  assertion cas.conformité_des_moyens = ConformitéÀQualifier
+
+#[test]
+déclaration champ d'application TestR4424_5_LavageÉlémentManquant:
+  cas champ d'application ProtectionBiologiqueR4424_5
+
+champ d'application TestR4424_5_LavageÉlémentManquant:
+  # LEGIARTI000018530478, date de début de la version : le cas s'applique dès le premier jour.
+  définition cas.date_d_application égal à |2008-05-01|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; lavage oculaire et antiseptiques : ÉlémentManquant ; les autres entrées sont celles de la référence.
+  définition cas.activité_impliquant_des_agents_biologiques_pathogènes égal à vrai
+  définition cas.moyens_de_protection_individuelle_fournis égal à ÉlémentPrésent
+  définition cas.moyens_enlevés_à_la_sortie_du_lieu_de_travail égal à ÉlémentPrésent
+  définition cas.moyens_réutilisables_entretenus_conformément égal à ÉlémentPrésent
+  définition cas.installations_sanitaires_appropriées égal à ÉlémentPrésent
+  définition cas.dispositif_de_lavage_oculaire_et_antiseptiques égal à ÉlémentManquant
+  définition cas.collyres_prescrits_fournis_s_il_y_a_lieu égal à ÉlémentPrésent
+  définition cas.procédures_pour_échantillons_mises_au_point égal à ÉlémentPrésent
+  définition cas.matériels_adaptés_pour_échantillons_mis_à_disposition égal à ÉlémentPrésent
+  assertion cas.conformité_des_moyens = ConformitéNonAssurée
+
+#[test]
+déclaration champ d'application TestR4424_5_LavageÉlémentSansObjet:
+  cas champ d'application ProtectionBiologiqueR4424_5
+
+champ d'application TestR4424_5_LavageÉlémentSansObjet:
+  # LEGIARTI000018530478, date de début de la version : le cas s'applique dès le premier jour.
+  définition cas.date_d_application égal à |2008-05-01|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; lavage oculaire et antiseptiques : ÉlémentSansObjet ; les autres entrées sont celles de la référence.
+  définition cas.activité_impliquant_des_agents_biologiques_pathogènes égal à vrai
+  définition cas.moyens_de_protection_individuelle_fournis égal à ÉlémentPrésent
+  définition cas.moyens_enlevés_à_la_sortie_du_lieu_de_travail égal à ÉlémentPrésent
+  définition cas.moyens_réutilisables_entretenus_conformément égal à ÉlémentPrésent
+  définition cas.installations_sanitaires_appropriées égal à ÉlémentPrésent
+  définition cas.dispositif_de_lavage_oculaire_et_antiseptiques égal à ÉlémentSansObjet
+  définition cas.collyres_prescrits_fournis_s_il_y_a_lieu égal à ÉlémentPrésent
+  définition cas.procédures_pour_échantillons_mises_au_point égal à ÉlémentPrésent
+  définition cas.matériels_adaptés_pour_échantillons_mis_à_disposition égal à ÉlémentPrésent
+  assertion cas.conformité_des_moyens = ConformitéÀQualifier
+
+#[test]
+déclaration champ d'application TestR4424_5_LavageÉlémentÀQualifier:
+  cas champ d'application ProtectionBiologiqueR4424_5
+
+champ d'application TestR4424_5_LavageÉlémentÀQualifier:
+  # LEGIARTI000018530478, date de début de la version : le cas s'applique dès le premier jour.
+  définition cas.date_d_application égal à |2008-05-01|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; lavage oculaire et antiseptiques : ÉlémentÀQualifier ; les autres entrées sont celles de la référence.
+  définition cas.activité_impliquant_des_agents_biologiques_pathogènes égal à vrai
+  définition cas.moyens_de_protection_individuelle_fournis égal à ÉlémentPrésent
+  définition cas.moyens_enlevés_à_la_sortie_du_lieu_de_travail égal à ÉlémentPrésent
+  définition cas.moyens_réutilisables_entretenus_conformément égal à ÉlémentPrésent
+  définition cas.installations_sanitaires_appropriées égal à ÉlémentPrésent
+  définition cas.dispositif_de_lavage_oculaire_et_antiseptiques égal à ÉlémentÀQualifier
+  définition cas.collyres_prescrits_fournis_s_il_y_a_lieu égal à ÉlémentPrésent
+  définition cas.procédures_pour_échantillons_mises_au_point égal à ÉlémentPrésent
+  définition cas.matériels_adaptés_pour_échantillons_mis_à_disposition égal à ÉlémentPrésent
+  assertion cas.conformité_des_moyens = ConformitéÀQualifier
+
+#[test]
+déclaration champ d'application TestR4424_5_CollyresÉlémentManquant:
+  cas champ d'application ProtectionBiologiqueR4424_5
+
+champ d'application TestR4424_5_CollyresÉlémentManquant:
+  # LEGIARTI000018530478, date de début de la version : le cas s'applique dès le premier jour.
+  définition cas.date_d_application égal à |2008-05-01|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; collyres prescrits, s'il y a lieu : ÉlémentManquant ; les autres entrées sont celles de la référence.
+  définition cas.activité_impliquant_des_agents_biologiques_pathogènes égal à vrai
+  définition cas.moyens_de_protection_individuelle_fournis égal à ÉlémentPrésent
+  définition cas.moyens_enlevés_à_la_sortie_du_lieu_de_travail égal à ÉlémentPrésent
+  définition cas.moyens_réutilisables_entretenus_conformément égal à ÉlémentPrésent
+  définition cas.installations_sanitaires_appropriées égal à ÉlémentPrésent
+  définition cas.dispositif_de_lavage_oculaire_et_antiseptiques égal à ÉlémentPrésent
+  définition cas.collyres_prescrits_fournis_s_il_y_a_lieu égal à ÉlémentManquant
+  définition cas.procédures_pour_échantillons_mises_au_point égal à ÉlémentPrésent
+  définition cas.matériels_adaptés_pour_échantillons_mis_à_disposition égal à ÉlémentPrésent
+  assertion cas.conformité_des_moyens = ConformitéNonAssurée
+
+#[test]
+déclaration champ d'application TestR4424_5_CollyresÉlémentSansObjet:
+  cas champ d'application ProtectionBiologiqueR4424_5
+
+champ d'application TestR4424_5_CollyresÉlémentSansObjet:
+  # LEGIARTI000018530478, date de début de la version : le cas s'applique dès le premier jour.
+  définition cas.date_d_application égal à |2008-05-01|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; collyres prescrits, s'il y a lieu : ÉlémentSansObjet ; les autres entrées sont celles de la référence.
+  définition cas.activité_impliquant_des_agents_biologiques_pathogènes égal à vrai
+  définition cas.moyens_de_protection_individuelle_fournis égal à ÉlémentPrésent
+  définition cas.moyens_enlevés_à_la_sortie_du_lieu_de_travail égal à ÉlémentPrésent
+  définition cas.moyens_réutilisables_entretenus_conformément égal à ÉlémentPrésent
+  définition cas.installations_sanitaires_appropriées égal à ÉlémentPrésent
+  définition cas.dispositif_de_lavage_oculaire_et_antiseptiques égal à ÉlémentPrésent
+  définition cas.collyres_prescrits_fournis_s_il_y_a_lieu égal à ÉlémentSansObjet
+  définition cas.procédures_pour_échantillons_mises_au_point égal à ÉlémentPrésent
+  définition cas.matériels_adaptés_pour_échantillons_mis_à_disposition égal à ÉlémentPrésent
+  assertion cas.conformité_des_moyens = ConformitéAssurée
+
+#[test]
+déclaration champ d'application TestR4424_5_CollyresÉlémentÀQualifier:
+  cas champ d'application ProtectionBiologiqueR4424_5
+
+champ d'application TestR4424_5_CollyresÉlémentÀQualifier:
+  # LEGIARTI000018530478, date de début de la version : le cas s'applique dès le premier jour.
+  définition cas.date_d_application égal à |2008-05-01|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; collyres prescrits, s'il y a lieu : ÉlémentÀQualifier ; les autres entrées sont celles de la référence.
+  définition cas.activité_impliquant_des_agents_biologiques_pathogènes égal à vrai
+  définition cas.moyens_de_protection_individuelle_fournis égal à ÉlémentPrésent
+  définition cas.moyens_enlevés_à_la_sortie_du_lieu_de_travail égal à ÉlémentPrésent
+  définition cas.moyens_réutilisables_entretenus_conformément égal à ÉlémentPrésent
+  définition cas.installations_sanitaires_appropriées égal à ÉlémentPrésent
+  définition cas.dispositif_de_lavage_oculaire_et_antiseptiques égal à ÉlémentPrésent
+  définition cas.collyres_prescrits_fournis_s_il_y_a_lieu égal à ÉlémentÀQualifier
+  définition cas.procédures_pour_échantillons_mises_au_point égal à ÉlémentPrésent
+  définition cas.matériels_adaptés_pour_échantillons_mis_à_disposition égal à ÉlémentPrésent
+  assertion cas.conformité_des_moyens = ConformitéÀQualifier
+
+#[test]
+déclaration champ d'application TestR4424_5_ProcéduresÉlémentManquant:
+  cas champ d'application ProtectionBiologiqueR4424_5
+
+champ d'application TestR4424_5_ProcéduresÉlémentManquant:
+  # LEGIARTI000018530478, date de début de la version : le cas s'applique dès le premier jour.
+  définition cas.date_d_application égal à |2008-05-01|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; procédures pour les échantillons : ÉlémentManquant ; les autres entrées sont celles de la référence.
+  définition cas.activité_impliquant_des_agents_biologiques_pathogènes égal à vrai
+  définition cas.moyens_de_protection_individuelle_fournis égal à ÉlémentPrésent
+  définition cas.moyens_enlevés_à_la_sortie_du_lieu_de_travail égal à ÉlémentPrésent
+  définition cas.moyens_réutilisables_entretenus_conformément égal à ÉlémentPrésent
+  définition cas.installations_sanitaires_appropriées égal à ÉlémentPrésent
+  définition cas.dispositif_de_lavage_oculaire_et_antiseptiques égal à ÉlémentPrésent
+  définition cas.collyres_prescrits_fournis_s_il_y_a_lieu égal à ÉlémentPrésent
+  définition cas.procédures_pour_échantillons_mises_au_point égal à ÉlémentManquant
+  définition cas.matériels_adaptés_pour_échantillons_mis_à_disposition égal à ÉlémentPrésent
+  assertion cas.conformité_des_moyens = ConformitéNonAssurée
+
+#[test]
+déclaration champ d'application TestR4424_5_ProcéduresÉlémentSansObjet:
+  cas champ d'application ProtectionBiologiqueR4424_5
+
+champ d'application TestR4424_5_ProcéduresÉlémentSansObjet:
+  # LEGIARTI000018530478, date de début de la version : le cas s'applique dès le premier jour.
+  définition cas.date_d_application égal à |2008-05-01|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; procédures pour les échantillons : ÉlémentSansObjet ; les autres entrées sont celles de la référence.
+  définition cas.activité_impliquant_des_agents_biologiques_pathogènes égal à vrai
+  définition cas.moyens_de_protection_individuelle_fournis égal à ÉlémentPrésent
+  définition cas.moyens_enlevés_à_la_sortie_du_lieu_de_travail égal à ÉlémentPrésent
+  définition cas.moyens_réutilisables_entretenus_conformément égal à ÉlémentPrésent
+  définition cas.installations_sanitaires_appropriées égal à ÉlémentPrésent
+  définition cas.dispositif_de_lavage_oculaire_et_antiseptiques égal à ÉlémentPrésent
+  définition cas.collyres_prescrits_fournis_s_il_y_a_lieu égal à ÉlémentPrésent
+  définition cas.procédures_pour_échantillons_mises_au_point égal à ÉlémentSansObjet
+  définition cas.matériels_adaptés_pour_échantillons_mis_à_disposition égal à ÉlémentPrésent
+  assertion cas.conformité_des_moyens = ConformitéAssurée
+
+#[test]
+déclaration champ d'application TestR4424_5_ProcéduresÉlémentÀQualifier:
+  cas champ d'application ProtectionBiologiqueR4424_5
+
+champ d'application TestR4424_5_ProcéduresÉlémentÀQualifier:
+  # LEGIARTI000018530478, date de début de la version : le cas s'applique dès le premier jour.
+  définition cas.date_d_application égal à |2008-05-01|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; procédures pour les échantillons : ÉlémentÀQualifier ; les autres entrées sont celles de la référence.
+  définition cas.activité_impliquant_des_agents_biologiques_pathogènes égal à vrai
+  définition cas.moyens_de_protection_individuelle_fournis égal à ÉlémentPrésent
+  définition cas.moyens_enlevés_à_la_sortie_du_lieu_de_travail égal à ÉlémentPrésent
+  définition cas.moyens_réutilisables_entretenus_conformément égal à ÉlémentPrésent
+  définition cas.installations_sanitaires_appropriées égal à ÉlémentPrésent
+  définition cas.dispositif_de_lavage_oculaire_et_antiseptiques égal à ÉlémentPrésent
+  définition cas.collyres_prescrits_fournis_s_il_y_a_lieu égal à ÉlémentPrésent
+  définition cas.procédures_pour_échantillons_mises_au_point égal à ÉlémentÀQualifier
+  définition cas.matériels_adaptés_pour_échantillons_mis_à_disposition égal à ÉlémentPrésent
+  assertion cas.conformité_des_moyens = ConformitéÀQualifier
+
+#[test]
+déclaration champ d'application TestR4424_5_MatérielsÉlémentManquant:
+  cas champ d'application ProtectionBiologiqueR4424_5
+
+champ d'application TestR4424_5_MatérielsÉlémentManquant:
+  # LEGIARTI000018530478, date de début de la version : le cas s'applique dès le premier jour.
+  définition cas.date_d_application égal à |2008-05-01|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; matériels adaptés pour les échantillons : ÉlémentManquant ; les autres entrées sont celles de la référence.
+  définition cas.activité_impliquant_des_agents_biologiques_pathogènes égal à vrai
+  définition cas.moyens_de_protection_individuelle_fournis égal à ÉlémentPrésent
+  définition cas.moyens_enlevés_à_la_sortie_du_lieu_de_travail égal à ÉlémentPrésent
+  définition cas.moyens_réutilisables_entretenus_conformément égal à ÉlémentPrésent
+  définition cas.installations_sanitaires_appropriées égal à ÉlémentPrésent
+  définition cas.dispositif_de_lavage_oculaire_et_antiseptiques égal à ÉlémentPrésent
+  définition cas.collyres_prescrits_fournis_s_il_y_a_lieu égal à ÉlémentPrésent
+  définition cas.procédures_pour_échantillons_mises_au_point égal à ÉlémentPrésent
+  définition cas.matériels_adaptés_pour_échantillons_mis_à_disposition égal à ÉlémentManquant
+  assertion cas.conformité_des_moyens = ConformitéNonAssurée
+
+#[test]
+déclaration champ d'application TestR4424_5_MatérielsÉlémentSansObjet:
+  cas champ d'application ProtectionBiologiqueR4424_5
+
+champ d'application TestR4424_5_MatérielsÉlémentSansObjet:
+  # LEGIARTI000018530478, date de début de la version : le cas s'applique dès le premier jour.
+  définition cas.date_d_application égal à |2008-05-01|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; matériels adaptés pour les échantillons : ÉlémentSansObjet ; les autres entrées sont celles de la référence.
+  définition cas.activité_impliquant_des_agents_biologiques_pathogènes égal à vrai
+  définition cas.moyens_de_protection_individuelle_fournis égal à ÉlémentPrésent
+  définition cas.moyens_enlevés_à_la_sortie_du_lieu_de_travail égal à ÉlémentPrésent
+  définition cas.moyens_réutilisables_entretenus_conformément égal à ÉlémentPrésent
+  définition cas.installations_sanitaires_appropriées égal à ÉlémentPrésent
+  définition cas.dispositif_de_lavage_oculaire_et_antiseptiques égal à ÉlémentPrésent
+  définition cas.collyres_prescrits_fournis_s_il_y_a_lieu égal à ÉlémentPrésent
+  définition cas.procédures_pour_échantillons_mises_au_point égal à ÉlémentPrésent
+  définition cas.matériels_adaptés_pour_échantillons_mis_à_disposition égal à ÉlémentSansObjet
+  assertion cas.conformité_des_moyens = ConformitéAssurée
+
+#[test]
+déclaration champ d'application TestR4424_5_MatérielsÉlémentÀQualifier:
+  cas champ d'application ProtectionBiologiqueR4424_5
+
+champ d'application TestR4424_5_MatérielsÉlémentÀQualifier:
+  # LEGIARTI000018530478, date de début de la version : le cas s'applique dès le premier jour.
+  définition cas.date_d_application égal à |2008-05-01|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; matériels adaptés pour les échantillons : ÉlémentÀQualifier ; les autres entrées sont celles de la référence.
+  définition cas.activité_impliquant_des_agents_biologiques_pathogènes égal à vrai
+  définition cas.moyens_de_protection_individuelle_fournis égal à ÉlémentPrésent
+  définition cas.moyens_enlevés_à_la_sortie_du_lieu_de_travail égal à ÉlémentPrésent
+  définition cas.moyens_réutilisables_entretenus_conformément égal à ÉlémentPrésent
+  définition cas.installations_sanitaires_appropriées égal à ÉlémentPrésent
+  définition cas.dispositif_de_lavage_oculaire_et_antiseptiques égal à ÉlémentPrésent
+  définition cas.collyres_prescrits_fournis_s_il_y_a_lieu égal à ÉlémentPrésent
+  définition cas.procédures_pour_échantillons_mises_au_point égal à ÉlémentPrésent
+  définition cas.matériels_adaptés_pour_échantillons_mis_à_disposition égal à ÉlémentÀQualifier
+  assertion cas.conformité_des_moyens = ConformitéÀQualifier
+
+#[test]
+déclaration champ d'application TestR4424_5_ManquantEtInconnu:
+  cas champ d'application ProtectionBiologiqueR4424_5
+
+champ d'application TestR4424_5_ManquantEtInconnu:
+  # LEGIARTI000018530478, date de début de la version : le cas s'applique dès le premier jour.
+  définition cas.date_d_application égal à |2008-05-01|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; moyens de protection individuelle fournis : ÉlémentÀQualifier ; matériels adaptés pour les échantillons : ÉlémentManquant.
+  définition cas.activité_impliquant_des_agents_biologiques_pathogènes égal à vrai
+  définition cas.moyens_de_protection_individuelle_fournis égal à ÉlémentÀQualifier
+  définition cas.moyens_enlevés_à_la_sortie_du_lieu_de_travail égal à ÉlémentPrésent
+  définition cas.moyens_réutilisables_entretenus_conformément égal à ÉlémentPrésent
+  définition cas.installations_sanitaires_appropriées égal à ÉlémentPrésent
+  définition cas.dispositif_de_lavage_oculaire_et_antiseptiques égal à ÉlémentPrésent
+  définition cas.collyres_prescrits_fournis_s_il_y_a_lieu égal à ÉlémentPrésent
+  définition cas.procédures_pour_échantillons_mises_au_point égal à ÉlémentPrésent
+  définition cas.matériels_adaptés_pour_échantillons_mis_à_disposition égal à ÉlémentManquant
+  assertion cas.conformité_des_moyens = ConformitéNonAssurée
+
+#[test]
+déclaration champ d'application TestR4424_5_ConditionnelsSansObjet:
+  cas champ d'application ProtectionBiologiqueR4424_5
+
+champ d'application TestR4424_5_ConditionnelsSansObjet:
+  # LEGIARTI000018530478, date de début de la version : le cas s'applique dès le premier jour.
+  définition cas.date_d_application égal à |2008-05-01|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; entretien des moyens réutilisables : ÉlémentSansObjet ; collyres prescrits, s'il y a lieu : ÉlémentSansObjet ; procédures pour les échantillons : ÉlémentSansObjet ; matériels adaptés pour les échantillons : ÉlémentSansObjet.
+  définition cas.activité_impliquant_des_agents_biologiques_pathogènes égal à vrai
+  définition cas.moyens_de_protection_individuelle_fournis égal à ÉlémentPrésent
+  définition cas.moyens_enlevés_à_la_sortie_du_lieu_de_travail égal à ÉlémentPrésent
+  définition cas.moyens_réutilisables_entretenus_conformément égal à ÉlémentSansObjet
+  définition cas.installations_sanitaires_appropriées égal à ÉlémentPrésent
+  définition cas.dispositif_de_lavage_oculaire_et_antiseptiques égal à ÉlémentPrésent
+  définition cas.collyres_prescrits_fournis_s_il_y_a_lieu égal à ÉlémentSansObjet
+  définition cas.procédures_pour_échantillons_mises_au_point égal à ÉlémentSansObjet
+  définition cas.matériels_adaptés_pour_échantillons_mis_à_disposition égal à ÉlémentSansObjet
+  assertion cas.conformité_des_moyens = ConformitéAssurée
+
+#[test]
+déclaration champ d'application TestR4424_5_HorsChampSansMoyens:
+  cas champ d'application ProtectionBiologiqueR4424_5
+
+champ d'application TestR4424_5_HorsChampSansMoyens:
+  # LEGIARTI000018530478, date de début de la version : le cas s'applique dès le premier jour.
+  définition cas.date_d_application égal à |2008-05-01|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; activité impliquant des agents biologiques pathogènes : non ; moyens de protection individuelle fournis : ÉlémentManquant.
+  définition cas.activité_impliquant_des_agents_biologiques_pathogènes égal à faux
+  définition cas.moyens_de_protection_individuelle_fournis égal à ÉlémentManquant
+  définition cas.moyens_enlevés_à_la_sortie_du_lieu_de_travail égal à ÉlémentPrésent
+  définition cas.moyens_réutilisables_entretenus_conformément égal à ÉlémentPrésent
+  définition cas.installations_sanitaires_appropriées égal à ÉlémentPrésent
+  définition cas.dispositif_de_lavage_oculaire_et_antiseptiques égal à ÉlémentPrésent
+  définition cas.collyres_prescrits_fournis_s_il_y_a_lieu égal à ÉlémentPrésent
+  définition cas.procédures_pour_échantillons_mises_au_point égal à ÉlémentPrésent
+  définition cas.matériels_adaptés_pour_échantillons_mis_à_disposition égal à ÉlémentPrésent
+  assertion cas.conformité_des_moyens = ConformitéHorsChamp
+```

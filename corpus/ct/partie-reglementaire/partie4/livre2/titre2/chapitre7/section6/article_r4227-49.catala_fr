@@ -1,0 +1,280 @@
+#### Article R4227-49|LEGIARTI000018532033
+
+Lorsque des atmosphères explosives peuvent se former en quantités susceptibles de présenter un risque pour la santé et la sécurité des travailleurs ou d'autres personnes, l'employeur prend les mesures nécessaires pour que : 1° Le milieu de travail permette un travail en toute sécurité ; 2° Une surveillance adéquate soit assurée et des moyens techniques appropriés utilisés ; 3° Une formation des travailleurs en matière de protection contre les explosions soit délivrée ; 4° Les travailleurs soient équipés, en tant que de besoin, de vêtements de travail adaptés contre les risques d'inflammation.
+
+Interface `AtmosphèresExplosivesR4227_49@v1`. Version applicable à compter du 2008-05-01, sans date de fin connue.
+
+L'unité est un lieu de travail. L'appelant dit si des atmosphères explosives peuvent s'y former en quantités susceptibles de présenter un risque, puis donne l'état des quatre mesures. Pour le 4°, `Établi` couvre aussi le cas où aucun vêtement adapté n'est nécessaire (« en tant que de besoin »). `NonÉtabli` signifie que le contraire du fait est établi ; `FaitÀQualifier`, que l'on ne sait pas.
+
+```catala
+déclaration énumération FaitR4227_49:
+  -- Établi
+  -- NonÉtabli
+  -- FaitÀQualifier
+
+déclaration énumération MesuresR4227_49:
+  -- MesuresConformes
+  -- MesuresNonConformes
+  -- MesuresÀQualifier
+  -- MesuresSansObjet
+
+déclaration champ d'application AtmosphèresExplosivesR4227_49:
+  entrée date_d_application contenu date
+  entrée atmosphères_explosives_risque_établi contenu FaitR4227_49
+  entrée milieu_permet_un_travail_en_toute_sécurité contenu FaitR4227_49
+  entrée surveillance_adéquate_et_moyens_techniques_appropriés contenu FaitR4227_49
+  entrée formation_en_protection_contre_les_explosions_délivrée contenu booléen
+  entrée vêtements_adaptés_contre_les_risques_d_inflammation_fournis_en_tant_que_de_besoin contenu FaitR4227_49
+  résultat mesures_conformes contenu MesuresR4227_49
+  interne mesures_à_trois_états contenu liste de FaitR4227_49
+  interne une_mesure_manque contenu booléen
+  interne toutes_les_mesures_établies contenu booléen
+
+champ d'application AtmosphèresExplosivesR4227_49:
+  # LEGIARTI000018532033, version applicable du 2008-05-01 : la version ne vaut qu'à compter de cette date.
+  assertion date_d_application >= |2008-05-01|
+
+  # Article R. 4227-49 : « Lorsque des atmosphères explosives peuvent se former en quantités susceptibles de présenter un risque ».
+  définition mesures_conformes sous condition atmosphères_explosives_risque_établi = NonÉtabli
+  conséquence égal à MesuresSansObjet
+
+  définition mesures_conformes sous condition atmosphères_explosives_risque_établi = FaitÀQualifier
+  conséquence égal à MesuresÀQualifier
+
+  # Article R. 4227-49, 1°, 2° et 4° : milieu de travail, surveillance et moyens techniques, vêtements adaptés.
+  définition mesures_à_trois_états égal à
+    [milieu_permet_un_travail_en_toute_sécurité; surveillance_adéquate_et_moyens_techniques_appropriés;
+     vêtements_adaptés_contre_les_risques_d_inflammation_fournis_en_tant_que_de_besoin]
+
+  # Article R. 4227-49, 1° à 4° : les mesures se cumulent ; une seule manquante suffit (3° : la formation).
+  définition une_mesure_manque égal à
+    (non formation_en_protection_contre_les_explosions_délivrée)
+    ou (existe mesure parmi mesures_à_trois_états tel que mesure = NonÉtabli)
+
+  définition toutes_les_mesures_établies égal à
+    formation_en_protection_contre_les_explosions_délivrée
+    et (pour tout mesure parmi mesures_à_trois_états on a mesure = Établi)
+
+  définition mesures_conformes sous condition
+    atmosphères_explosives_risque_établi = Établi et une_mesure_manque
+  conséquence égal à MesuresNonConformes
+
+  définition mesures_conformes sous condition
+    atmosphères_explosives_risque_établi = Établi et toutes_les_mesures_établies
+  conséquence égal à MesuresConformes
+
+  définition mesures_conformes sous condition
+    atmosphères_explosives_risque_établi = Établi
+    et (non une_mesure_manque) et (non toutes_les_mesures_établies)
+  conséquence égal à MesuresÀQualifier
+
+#[test]
+déclaration champ d'application TestR4227_49_Base:
+  cas champ d'application AtmosphèresExplosivesR4227_49
+
+champ d'application TestR4227_49_Base:
+  # LEGIARTI000018532033, date de début de la version : le cas s'applique dès le premier jour.
+  définition cas.date_d_application égal à |2008-05-01|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; situation de référence.
+  définition cas.atmosphères_explosives_risque_établi égal à Établi
+  définition cas.milieu_permet_un_travail_en_toute_sécurité égal à Établi
+  définition cas.surveillance_adéquate_et_moyens_techniques_appropriés égal à Établi
+  définition cas.formation_en_protection_contre_les_explosions_délivrée égal à vrai
+  définition cas.vêtements_adaptés_contre_les_risques_d_inflammation_fournis_en_tant_que_de_besoin égal à Établi
+  assertion cas.mesures_conformes = MesuresConformes
+
+#[test]
+déclaration champ d'application TestR4227_49_RisqueNonÉtabli:
+  cas champ d'application AtmosphèresExplosivesR4227_49
+
+champ d'application TestR4227_49_RisqueNonÉtabli:
+  # LEGIARTI000018532033, date de début de la version : le cas s'applique dès le premier jour.
+  définition cas.date_d_application égal à |2008-05-01|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; atmosphères explosives en quantités présentant un risque : NonÉtabli ; les autres entrées sont celles de la référence.
+  définition cas.atmosphères_explosives_risque_établi égal à NonÉtabli
+  définition cas.milieu_permet_un_travail_en_toute_sécurité égal à Établi
+  définition cas.surveillance_adéquate_et_moyens_techniques_appropriés égal à Établi
+  définition cas.formation_en_protection_contre_les_explosions_délivrée égal à vrai
+  définition cas.vêtements_adaptés_contre_les_risques_d_inflammation_fournis_en_tant_que_de_besoin égal à Établi
+  assertion cas.mesures_conformes = MesuresSansObjet
+
+#[test]
+déclaration champ d'application TestR4227_49_RisqueFaitÀQualifier:
+  cas champ d'application AtmosphèresExplosivesR4227_49
+
+champ d'application TestR4227_49_RisqueFaitÀQualifier:
+  # LEGIARTI000018532033, date de début de la version : le cas s'applique dès le premier jour.
+  définition cas.date_d_application égal à |2008-05-01|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; atmosphères explosives en quantités présentant un risque : FaitÀQualifier ; les autres entrées sont celles de la référence.
+  définition cas.atmosphères_explosives_risque_établi égal à FaitÀQualifier
+  définition cas.milieu_permet_un_travail_en_toute_sécurité égal à Établi
+  définition cas.surveillance_adéquate_et_moyens_techniques_appropriés égal à Établi
+  définition cas.formation_en_protection_contre_les_explosions_délivrée égal à vrai
+  définition cas.vêtements_adaptés_contre_les_risques_d_inflammation_fournis_en_tant_que_de_besoin égal à Établi
+  assertion cas.mesures_conformes = MesuresÀQualifier
+
+#[test]
+déclaration champ d'application TestR4227_49_MilieuNonÉtabli:
+  cas champ d'application AtmosphèresExplosivesR4227_49
+
+champ d'application TestR4227_49_MilieuNonÉtabli:
+  # LEGIARTI000018532033, date de début de la version : le cas s'applique dès le premier jour.
+  définition cas.date_d_application égal à |2008-05-01|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; milieu permettant un travail en toute sécurité : NonÉtabli ; les autres entrées sont celles de la référence.
+  définition cas.atmosphères_explosives_risque_établi égal à Établi
+  définition cas.milieu_permet_un_travail_en_toute_sécurité égal à NonÉtabli
+  définition cas.surveillance_adéquate_et_moyens_techniques_appropriés égal à Établi
+  définition cas.formation_en_protection_contre_les_explosions_délivrée égal à vrai
+  définition cas.vêtements_adaptés_contre_les_risques_d_inflammation_fournis_en_tant_que_de_besoin égal à Établi
+  assertion cas.mesures_conformes = MesuresNonConformes
+
+#[test]
+déclaration champ d'application TestR4227_49_MilieuFaitÀQualifier:
+  cas champ d'application AtmosphèresExplosivesR4227_49
+
+champ d'application TestR4227_49_MilieuFaitÀQualifier:
+  # LEGIARTI000018532033, date de début de la version : le cas s'applique dès le premier jour.
+  définition cas.date_d_application égal à |2008-05-01|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; milieu permettant un travail en toute sécurité : FaitÀQualifier ; les autres entrées sont celles de la référence.
+  définition cas.atmosphères_explosives_risque_établi égal à Établi
+  définition cas.milieu_permet_un_travail_en_toute_sécurité égal à FaitÀQualifier
+  définition cas.surveillance_adéquate_et_moyens_techniques_appropriés égal à Établi
+  définition cas.formation_en_protection_contre_les_explosions_délivrée égal à vrai
+  définition cas.vêtements_adaptés_contre_les_risques_d_inflammation_fournis_en_tant_que_de_besoin égal à Établi
+  assertion cas.mesures_conformes = MesuresÀQualifier
+
+#[test]
+déclaration champ d'application TestR4227_49_SurveillanceNonÉtabli:
+  cas champ d'application AtmosphèresExplosivesR4227_49
+
+champ d'application TestR4227_49_SurveillanceNonÉtabli:
+  # LEGIARTI000018532033, date de début de la version : le cas s'applique dès le premier jour.
+  définition cas.date_d_application égal à |2008-05-01|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; surveillance adéquate et moyens techniques appropriés : NonÉtabli ; les autres entrées sont celles de la référence.
+  définition cas.atmosphères_explosives_risque_établi égal à Établi
+  définition cas.milieu_permet_un_travail_en_toute_sécurité égal à Établi
+  définition cas.surveillance_adéquate_et_moyens_techniques_appropriés égal à NonÉtabli
+  définition cas.formation_en_protection_contre_les_explosions_délivrée égal à vrai
+  définition cas.vêtements_adaptés_contre_les_risques_d_inflammation_fournis_en_tant_que_de_besoin égal à Établi
+  assertion cas.mesures_conformes = MesuresNonConformes
+
+#[test]
+déclaration champ d'application TestR4227_49_SurveillanceFaitÀQualifier:
+  cas champ d'application AtmosphèresExplosivesR4227_49
+
+champ d'application TestR4227_49_SurveillanceFaitÀQualifier:
+  # LEGIARTI000018532033, date de début de la version : le cas s'applique dès le premier jour.
+  définition cas.date_d_application égal à |2008-05-01|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; surveillance adéquate et moyens techniques appropriés : FaitÀQualifier ; les autres entrées sont celles de la référence.
+  définition cas.atmosphères_explosives_risque_établi égal à Établi
+  définition cas.milieu_permet_un_travail_en_toute_sécurité égal à Établi
+  définition cas.surveillance_adéquate_et_moyens_techniques_appropriés égal à FaitÀQualifier
+  définition cas.formation_en_protection_contre_les_explosions_délivrée égal à vrai
+  définition cas.vêtements_adaptés_contre_les_risques_d_inflammation_fournis_en_tant_que_de_besoin égal à Établi
+  assertion cas.mesures_conformes = MesuresÀQualifier
+
+#[test]
+déclaration champ d'application TestR4227_49_FormationFaux:
+  cas champ d'application AtmosphèresExplosivesR4227_49
+
+champ d'application TestR4227_49_FormationFaux:
+  # LEGIARTI000018532033, date de début de la version : le cas s'applique dès le premier jour.
+  définition cas.date_d_application égal à |2008-05-01|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; formation délivrée : non ; les autres entrées sont celles de la référence.
+  définition cas.atmosphères_explosives_risque_établi égal à Établi
+  définition cas.milieu_permet_un_travail_en_toute_sécurité égal à Établi
+  définition cas.surveillance_adéquate_et_moyens_techniques_appropriés égal à Établi
+  définition cas.formation_en_protection_contre_les_explosions_délivrée égal à faux
+  définition cas.vêtements_adaptés_contre_les_risques_d_inflammation_fournis_en_tant_que_de_besoin égal à Établi
+  assertion cas.mesures_conformes = MesuresNonConformes
+
+#[test]
+déclaration champ d'application TestR4227_49_VêtementsNonÉtabli:
+  cas champ d'application AtmosphèresExplosivesR4227_49
+
+champ d'application TestR4227_49_VêtementsNonÉtabli:
+  # LEGIARTI000018532033, date de début de la version : le cas s'applique dès le premier jour.
+  définition cas.date_d_application égal à |2008-05-01|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; vêtements adaptés en tant que de besoin : NonÉtabli ; les autres entrées sont celles de la référence.
+  définition cas.atmosphères_explosives_risque_établi égal à Établi
+  définition cas.milieu_permet_un_travail_en_toute_sécurité égal à Établi
+  définition cas.surveillance_adéquate_et_moyens_techniques_appropriés égal à Établi
+  définition cas.formation_en_protection_contre_les_explosions_délivrée égal à vrai
+  définition cas.vêtements_adaptés_contre_les_risques_d_inflammation_fournis_en_tant_que_de_besoin égal à NonÉtabli
+  assertion cas.mesures_conformes = MesuresNonConformes
+
+#[test]
+déclaration champ d'application TestR4227_49_VêtementsFaitÀQualifier:
+  cas champ d'application AtmosphèresExplosivesR4227_49
+
+champ d'application TestR4227_49_VêtementsFaitÀQualifier:
+  # LEGIARTI000018532033, date de début de la version : le cas s'applique dès le premier jour.
+  définition cas.date_d_application égal à |2008-05-01|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; vêtements adaptés en tant que de besoin : FaitÀQualifier ; les autres entrées sont celles de la référence.
+  définition cas.atmosphères_explosives_risque_établi égal à Établi
+  définition cas.milieu_permet_un_travail_en_toute_sécurité égal à Établi
+  définition cas.surveillance_adéquate_et_moyens_techniques_appropriés égal à Établi
+  définition cas.formation_en_protection_contre_les_explosions_délivrée égal à vrai
+  définition cas.vêtements_adaptés_contre_les_risques_d_inflammation_fournis_en_tant_que_de_besoin égal à FaitÀQualifier
+  assertion cas.mesures_conformes = MesuresÀQualifier
+
+#[test]
+déclaration champ d'application TestR4227_49_ManquanteEtInconnue:
+  cas champ d'application AtmosphèresExplosivesR4227_49
+
+champ d'application TestR4227_49_ManquanteEtInconnue:
+  # LEGIARTI000018532033, date de début de la version : le cas s'applique dès le premier jour.
+  définition cas.date_d_application égal à |2008-05-01|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; milieu permettant un travail en toute sécurité : FaitÀQualifier ; vêtements adaptés en tant que de besoin : NonÉtabli.
+  définition cas.atmosphères_explosives_risque_établi égal à Établi
+  définition cas.milieu_permet_un_travail_en_toute_sécurité égal à FaitÀQualifier
+  définition cas.surveillance_adéquate_et_moyens_techniques_appropriés égal à Établi
+  définition cas.formation_en_protection_contre_les_explosions_délivrée égal à vrai
+  définition cas.vêtements_adaptés_contre_les_risques_d_inflammation_fournis_en_tant_que_de_besoin égal à NonÉtabli
+  assertion cas.mesures_conformes = MesuresNonConformes
+
+#[test]
+déclaration champ d'application TestR4227_49_SansFormationEtInconnue:
+  cas champ d'application AtmosphèresExplosivesR4227_49
+
+champ d'application TestR4227_49_SansFormationEtInconnue:
+  # LEGIARTI000018532033, date de début de la version : le cas s'applique dès le premier jour.
+  définition cas.date_d_application égal à |2008-05-01|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; milieu permettant un travail en toute sécurité : FaitÀQualifier ; formation délivrée : non.
+  définition cas.atmosphères_explosives_risque_établi égal à Établi
+  définition cas.milieu_permet_un_travail_en_toute_sécurité égal à FaitÀQualifier
+  définition cas.surveillance_adéquate_et_moyens_techniques_appropriés égal à Établi
+  définition cas.formation_en_protection_contre_les_explosions_délivrée égal à faux
+  définition cas.vêtements_adaptés_contre_les_risques_d_inflammation_fournis_en_tant_que_de_besoin égal à Établi
+  assertion cas.mesures_conformes = MesuresNonConformes
+
+#[test]
+déclaration champ d'application TestR4227_49_SansRisqueNiFormation:
+  cas champ d'application AtmosphèresExplosivesR4227_49
+
+champ d'application TestR4227_49_SansRisqueNiFormation:
+  # LEGIARTI000018532033, date de début de la version : le cas s'applique dès le premier jour.
+  définition cas.date_d_application égal à |2008-05-01|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; atmosphères explosives en quantités présentant un risque : NonÉtabli ; formation délivrée : non.
+  définition cas.atmosphères_explosives_risque_établi égal à NonÉtabli
+  définition cas.milieu_permet_un_travail_en_toute_sécurité égal à Établi
+  définition cas.surveillance_adéquate_et_moyens_techniques_appropriés égal à Établi
+  définition cas.formation_en_protection_contre_les_explosions_délivrée égal à faux
+  définition cas.vêtements_adaptés_contre_les_risques_d_inflammation_fournis_en_tant_que_de_besoin égal à Établi
+  assertion cas.mesures_conformes = MesuresSansObjet
+
+#[test]
+déclaration champ d'application TestR4227_49_RisqueInconnuSansFormation:
+  cas champ d'application AtmosphèresExplosivesR4227_49
+
+champ d'application TestR4227_49_RisqueInconnuSansFormation:
+  # LEGIARTI000018532033, date de début de la version : le cas s'applique dès le premier jour.
+  définition cas.date_d_application égal à |2008-05-01|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; atmosphères explosives en quantités présentant un risque : FaitÀQualifier ; formation délivrée : non.
+  définition cas.atmosphères_explosives_risque_établi égal à FaitÀQualifier
+  définition cas.milieu_permet_un_travail_en_toute_sécurité égal à Établi
+  définition cas.surveillance_adéquate_et_moyens_techniques_appropriés égal à Établi
+  définition cas.formation_en_protection_contre_les_explosions_délivrée égal à faux
+  définition cas.vêtements_adaptés_contre_les_risques_d_inflammation_fournis_en_tant_que_de_besoin égal à Établi
+  assertion cas.mesures_conformes = MesuresÀQualifier
+```
