@@ -32,7 +32,6 @@ export const DETECTORS: readonly Detector[] = [
   subdivisionAbrogee,
   renvoiTemporel,
   refMorteHorsCorpus,
-
   numeroReutilise,
 ]
 

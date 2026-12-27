@@ -113,3 +113,35 @@ test('CR R442-5 (LEGIARTI000006842382, 2001-06-01) — application territoriale'
     ).candidates,
   ).toHaveLength(1)
 })
+
+test('intégrité du texte et des alinéas même sans étiquette ou sans lien', () => {
+  for (const liens of [[], [{ ...lien, label: null }]]) {
+    const ctx = contexte(texte, liens)
+    for (const source of ctx.inForce) source.contentText = 'Altéré.'
+    expect(scan(ctx)).toMatchObject({ candidates: [], incomplete: [id] })
+  }
+  const ctx = contexte()
+  for (const source of ctx.inForce) source.paragraphs = ['Autre texte.']
+  expect(scan(ctx)).toMatchObject({ candidates: [], incomplete: [id] })
+})
+
+test('portée territoriale en relative ou en coordination', () => {
+  const local = link(id, 'LEGIARTI000006345480', 'L131-3', {
+    targetCid: 'LEGITEXT000006070162',
+    label: 'CODE DES COMMUNES. - art. L131-3 (Ab)',
+  })
+  for (const html of [
+    "Les règles de l'article L. 131-3 du code des communes, qui est applicable à Mayotte, s'appliquent.",
+    "Les règles de l'article L. 131-3 du code des communes, modifié et applicable dans cette collectivité, s'appliquent.",
+  ])
+    expect(scan(contexte(html, [local])).candidates).toEqual([])
+})
+
+test('preuve stable pour deux identifiants cibles et un doublon', () => {
+  const autre = { ...lien, targetId: 'LEGIARTI000006391766' }
+  const a = scan(contexte(texte, [autre, lien, lien]))
+  expect(a).toEqual(scan(contexte(texte, [lien, autre])))
+  expect(a.candidates).toMatchObject([
+    { proof: { links: [{ target_id: lien.targetId }, { target_id: autre.targetId }] } },
+  ])
+})

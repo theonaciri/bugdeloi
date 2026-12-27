@@ -635,13 +635,13 @@ Aucune fausse alerte observée sur ces cinq désignations. Aucun candidat pour
 [les deux établissements de La Défense](https://www.legifrance.gouv.fr/jorf/id/JORFTEXT000034567572)
 ou [le palais de justice de Paris](https://www.legifrance.gouv.fr/jorf/id/JORFTEXT000037879371).
 
-## Renvois hors corpus (`ref-morte-hors-corpus@1.0.1`)
+## Renvois hors corpus (`ref-morte-hors-corpus@1.1.0`)
 
 Le signal faible `REF_MORTE` exige une citation explicite du numéro et du code dans le texte
 et un lien LEGI vers un code non chargé dont l’étiquette finit par `(Ab)` ou `(AbD)`.
-Une empreinte source incorrecte rend la couverture incomplète. Le détecteur écarte les états
+Même sans lien, une empreinte incorrecte ou des alinéas incompatibles avec le texte rendent la couverture incomplète. Les liens distincts visant le même code et numéro sont réunis dans une preuve, par identifiant cible croissant. Le détecteur écarte les états
 contradictoires, les plages, les citations rapportées, les tables de concordance, les mentions
-historiques ou transitoires et les désignations assorties d’une application territoriale.
+historiques ou transitoires et les désignations assorties d’une application territoriale, y compris dans une relative ou une coordination.
 
 En masquant les cibles des codes chargés, les 28 cibles retenues sur 28 n’avaient plus de version
 en vigueur au même numéro. Ce petit échantillon ne mesure pas la précision hors corpus.
