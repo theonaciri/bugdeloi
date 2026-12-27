@@ -181,7 +181,8 @@ recouvrement de R246-1, les modalités des articles visés de L132-12), 4 nouvel
 | 21      |                           4 |                        6 |     1 (agrément de L512-5) |
 
 - **Défaut commun en version 22 :** le moment, la manière et la portée sont cités, mais la réponse n'en tient pas compte. Un versement fait après cinq mois donne la même réponse
-  qu'un versement fait après un mois, alors que D634-2-4 fixe trois mois. L'assimilation de R246-1 ne vaut que pour le recouvrement, et la règle ne le demande pas.
+  qu'un versement fait après un mois, alors que D634-2-4 fixe trois mois. L'assimilation de R246-1 vaut seulement dans le champ des
+  dispositions et du recouvrement expressément énumérés, et la règle ne le demande pas.
 - L'auteur du compilateur avait lu les 11 règles de la version 22 avant Dot. Il n'avait relevé qu'un passage coupé dans R131-44, et il n'avait pas vu l'erreur de R246-1. Une
   admission ne vaut donc pas lecture, et la lecture de l'auteur ne suffit pas.
 - Ces articles servent à régler le système. Ils ne remplacent pas une épreuve.
