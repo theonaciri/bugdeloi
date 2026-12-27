@@ -12,6 +12,7 @@ import { join } from 'node:path'
 import { normalizeLegalText, sha256Hex } from '../../packages/core/src/legi.ts'
 import { testsWithoutAssertion } from '../../scripts/catala-test-assertions.ts'
 import { interfaceBlock, sheetHash, sheetVersion } from '../../scripts/corpus-sheet.ts'
+import { bornesDe } from './bornes.ts'
 import { constantesAbsentes } from './constantes.ts'
 import { csv } from './csv.ts'
 import { codeRegles, contient, echapper, lire, sansCommentaire, type Traduction } from './lecture.ts'
@@ -122,6 +123,7 @@ export function controler(source: string, t: Traduction, fiches: Fiches): Consta
   const versionCitee = Number(/@v(\d+)$/.exec(cite ?? '')?.[1] ?? 1)
 
   for (const texte of t.textes) {
+    const bornes = bornesDe(t, texte.legiarti)
     const versions = fiches.versions(texte.legiarti)
     const fiche = fiches.lire(texte.legiarti, versionCitee)
     if (Math.max(0, ...versions) > versionCitee)
@@ -154,13 +156,16 @@ export function controler(source: string, t: Traduction, fiches: Fiches): Consta
             `« ${tete} » ${codeDeclare.has(tete) ? 'diffère' : 'manque'}`,
           )
       const debut = sheetVersion(fiche)
-      const reel = new RegExp(`assertion\\s+\\(?\\s*date_d_application\\s*>=\\s*\\|${debut}\\|`)
-      if (/date_d_application\s+contenu/.test(source) && debut && !reel.test(regles))
+      if (/date_d_application\s+contenu/.test(source) && debut && bornes.debut !== debut)
         note('borne_debut', texte.ligne, `début ${debut} non asserté`)
     }
     const fin = finAnnoncee(prose) ?? (fiche ? finAnnoncee(fiche.split(/^##\s/m)[0] ?? '') : null)
-    if (fin && !/date_d_application\s*<=?\s*\|/.test(regles))
-      note('borne_fin', texte.ligne, `fin ${fin} non assertée`)
+    if (fin && bornes.fin !== fin)
+      note(
+        'borne_fin',
+        texte.ligne,
+        `fin ${fin} ${bornes.fin ? `annoncée, ${bornes.fin} dans le code` : 'non assertée'}`,
+      )
   }
 
   const corpsDeclare = [...source.matchAll(/```catala(?:-metadata)?[ \t]*\n([\s\S]*?)```/g)]

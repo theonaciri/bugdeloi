@@ -2,30 +2,43 @@
 /**
  * Compare chaque traduction tirée au XML LEGI de la DILA et écrit `audit.csv`, une ligne par article.
  *
- *   bun replications/audit-traductions/comparer.ts --telecharger      # dernier stock DILA et ses incréments
- *   bun replications/audit-traductions/comparer.ts --source <chemin>  # archives .tar.gz ou dossier de XML
- *   bun replications/audit-traductions/comparer.ts                    # sans source : abstention partout
+ *   bun replications/audit-traductions/comparer.ts --telecharger      # les 53 archives de inventaire-legi.json
+ *   bun replications/audit-traductions/comparer.ts --source <dossier> # les mêmes, déjà téléchargées
  *   … --corpus                                                        # en plus, compare toute la population
+ *   … --exploratoire --sortie <dossier>                               # source partielle, plus récente, ou absente
+ *
+ * Le bilan publié n'est écrit que si les archives de l'inventaire sont toutes là, avec leur empreinte. Une exploration
+ * écrit ailleurs.
  *
  * Verdicts :
  * - « écart » : le texte, le numéro ou la date de début de la traduction diffèrent de LEGI ;
  * - « texte conforme » : texte, numéro et date de début identiques. Ce verdict ne dit rien du code Catala ;
+ * - « début non établi » : texte et numéro identiques, mais aucune assertion lue sur `date_d_application` ne donne la
+ *   date de début de cet article ;
  * - « abstention » : la source manque ou ne permet pas de conclure. Une copie du texte conservée dans le dépôt ne
  *   remplace jamais LEGI.
  *
- * Les traductions sont lues au commit du tirage. Sortie 0 si la source a été lue, 2 si elle est inaccessible.
+ * Les traductions sont lues au commit du tirage. Sortie 0 si la source a été lue, 2 si elle est inaccessible ou refusée.
  */
 import { writeFileSync } from 'node:fs'
-import { dirname, join } from 'node:path'
+import { dirname, join, resolve } from 'node:path'
 import { parseArgs } from 'node:util'
 import { normalizeLegalText, sha256Hex } from '../../packages/core/src/legi.ts'
+import { bornesDe } from './bornes.ts'
 import { constantesAbsentes } from './constantes.ts'
 import { csv } from './csv.ts'
-import { codeRegles, lire } from './lecture.ts'
-import { type DocumentsLegi, lireSource, ordonner, type SourceLegi } from './legi.ts'
+import { lire } from './lecture.ts'
+import {
+  type DocumentsLegi,
+  documentUnique,
+  inventaireFige,
+  lireSource,
+  ordonner,
+  type SourceLegi,
+} from './legi.ts'
 import { arbreAu, deserialiser, lirePopulation, lireTirage, titres, type Unite } from './tirer.ts'
 
-export type Verdict = 'écart' | 'texte conforme' | 'abstention'
+export type Verdict = 'écart' | 'texte conforme' | 'début non établi' | 'abstention'
 export const INACCESSIBLE = 'source LEGI inaccessible'
 
 export interface LigneAudit {
@@ -37,9 +50,11 @@ export interface LigneAudit {
   ecart_legi: string
   debut_traduction: string
   debut_legi: string
+  /** Premier jour refusé par le code (fin exclue). */
+  fin_traduction: string
   fin_legi: string
   etat_legi: string
-  /** Candidats à lire, sans effet sur le verdict : constante absente du texte LEGI, fin de version non assertée. */
+  /** Candidats à lire, sans effet sur le verdict : constante absente du texte LEGI, fin de version absente ou différente. */
   a_lire: string
   provenance_legi: string
 }
@@ -60,14 +75,24 @@ const numero = (s: string) =>
     .toLowerCase()
     .replace(/[\s.*]/g, '')
 
+/** Fin exclue du code face à celle de LEGI (`2999-01-01` : sans fin). Les deux dates doivent être les mêmes. */
+export function ecartDeFin(code: string, legi: string, reserve = ''): string[] {
+  const datee = legi < '2999'
+  if (code === legi || (!code && !datee)) return []
+  if (!datee) return [`fin de version ${code} assertée, sans fin dans LEGI`]
+  const suite = reserve ? ` (${reserve})` : ''
+  return [
+    code
+      ? `fin de version ${legi} dans LEGI, ${code} dans le code`
+      : `fin de version ${legi} non assertée${suite}`,
+  ]
+}
+
 export function comparer(unite: Unite, source: string, documents: DocumentsLegi | null): LigneAudit {
   const t = lire(source)
   const cite = t.textes.find((x) => x.legiarti === unite.legiarti)
   const texte = normalizeLegalText(cite?.texte ?? '')
-  // Un module de plusieurs articles porte une borne par article.
-  const bornes = [
-    ...codeRegles(t).matchAll(/assertion\s+\(?\s*date_[\p{L}_]+\s*>=\s*\|(\d{4}-\d{2}-\d{2})\|/gu),
-  ].map((m) => m[1] ?? '')
+  const { debut, fin, reserve } = bornesDe(t, unite.legiarti)
   const base: LigneAudit = {
     verdict: 'abstention',
     motif: '',
@@ -75,8 +100,9 @@ export function comparer(unite: Unite, source: string, documents: DocumentsLegi 
     sha256_legi: '',
     ecart_traduction: '',
     ecart_legi: '',
-    debut_traduction: bornes[0] ?? '',
+    debut_traduction: debut,
     debut_legi: '',
+    fin_traduction: fin,
     fin_legi: '',
     etat_legi: '',
     a_lire: '',
@@ -84,25 +110,23 @@ export function comparer(unite: Unite, source: string, documents: DocumentsLegi 
   }
   if (!documents) return { ...base, motif: INACCESSIBLE }
   if (!cite || !texte) return { ...base, motif: 'texte de l’article introuvable dans la traduction' }
-  const versions = [...(documents.get(unite.legiarti)?.values() ?? [])]
-  const legi = versions[0]
+  const { article: legi, divergences } = documentUnique(documents, unite.legiarti)
+  if (divergences.length)
+    return {
+      ...base,
+      motif: `LEGI donne deux documents différents pour cet identifiant (${divergences.join(', ')})`,
+    }
   if (!legi) return { ...base, motif: 'article absent des archives LEGI lues' }
-  if (versions.some((v) => v.texte !== legi.texte || v.debut !== legi.debut))
-    return { ...base, motif: 'LEGI donne deux documents différents pour cet identifiant' }
 
-  const debut = bornes.includes(legi.debut) ? legi.debut : (bornes[0] ?? '')
   const ligne: LigneAudit = {
     ...base,
-    debut_traduction: debut,
     sha256_legi: sha256Hex(legi.texte),
     debut_legi: legi.debut,
     fin_legi: legi.fin,
     etat_legi: legi.etat,
     a_lire: [
       ...constantesAbsentes(t.regles, legi.texte).map((c) => `ligne ${c.ligne} : ${c.valeur}`),
-      ...(legi.fin < '2999' && !/date_[\p{L}_]+\s*<=?\s*\|/u.test(codeRegles(t))
-        ? [`fin de version ${legi.fin} non assertée`]
-        : []),
+      ...ecartDeFin(fin, legi.fin, reserve),
     ].join(' ; '),
     provenance_legi: legi.provenance,
   }
@@ -117,29 +141,39 @@ export function comparer(unite: Unite, source: string, documents: DocumentsLegi 
     numero(cite.article) !== numero(legi.num) && `numéro ${cite.article} contre ${legi.num} dans LEGI`,
     debut && debut !== legi.debut && 'date de début différente',
   ].filter((m): m is string => Boolean(m))
+  const nonEtabli = debut ? '' : reserve || 'aucune assertion de début pour cet article'
   return {
     ...ligne,
-    verdict: motifs.length ? 'écart' : 'texte conforme',
-    motif: motifs.join(' ; ') || (debut ? '' : 'date de début non lue dans la traduction'),
+    verdict: motifs.length ? 'écart' : nonEtabli ? 'début non établi' : 'texte conforme',
+    motif: motifs.join(' ; ') || nonEtabli,
     ecart_traduction: ecart?.a ?? '',
     ecart_legi: ecart?.b ?? '',
   }
 }
 
-/** Télécharge le dernier stock et ses incréments dans le cache de l'ingestion, puis rend leurs chemins. */
-async function telecharger(): Promise<string[]> {
+/** Télécharge les archives nommées, ou le dernier stock et ses incréments, dans le cache de l'ingestion. */
+async function telecharger(voulues?: string[]): Promise<string[]> {
   const { listArchives, openArchive } = await import('../../packages/ingest/src/archive.ts')
   const catalogue = await listArchives()
   const noms = new Map(catalogue.map((a) => [a.name, a]))
   const chemins: string[] = []
-  for (const nom of ordonner([...noms.keys()])) {
+  for (const nom of voulues ?? ordonner([...noms.keys()])) {
     const archive = noms.get(nom)
-    if (!archive) continue
+    if (!archive) throw new Error(`${nom} n’est plus au catalogue de la DILA`)
     console.log(`Archive ${nom}`)
     chemins.push((await openArchive(archive)).path)
   }
   if (!chemins.length) throw new Error('catalogue DILA vide')
   return chemins
+}
+
+/** Le bilan publié reste dans ce dossier ; une exploration doit nommer un autre dossier. */
+export function dossierDeSortie(exploratoire: boolean, sortie?: string): string {
+  const publie = resolve(import.meta.dir)
+  if (!exploratoire) return sortie ? resolve(sortie) : publie
+  if (!sortie || resolve(sortie) === publie)
+    throw new Error('--exploratoire demande --sortie <dossier>, hors du dossier du bilan publié')
+  return resolve(sortie)
 }
 
 if (import.meta.main) {
@@ -148,19 +182,32 @@ if (import.meta.main) {
       source: { type: 'string' },
       telecharger: { type: 'boolean' },
       corpus: { type: 'boolean' },
+      exploratoire: { type: 'boolean' },
       sortie: { type: 'string' },
     },
   })
+  const sortie = dossierDeSortie(values.exploratoire ?? false, values.sortie)
+  const inventaire = values.exploratoire ? undefined : inventaireFige()
   const tirage = lireTirage()
   const population = values.corpus ? deserialiser(lirePopulation()) : []
   let source: SourceLegi | null = null
   try {
-    const chemin = values.source ?? (values.telecharger ? dirname((await telecharger())[0] ?? '') : null)
+    const chemin =
+      values.source ??
+      (values.telecharger
+        ? dirname((await telecharger(inventaire?.archives.map((a) => a.nom)))[0] ?? '')
+        : null)
     const ids = [...tirage.tires, ...population].map((u) => u.legiarti)
-    if (chemin) source = await lireSource(chemin, ids)
+    if (chemin) source = await lireSource(chemin, ids, inventaire)
   } catch (erreur) {
     // Une lecture interrompue ne sert à aucune comparaison.
     console.error(`${INACCESSIBLE} (${erreur instanceof Error ? erreur.message : erreur})`)
+  }
+  if (!source && !values.exploratoire) {
+    console.error(
+      'Bilan publié inchangé : il demande les archives de inventaire-legi.json (--source, --telecharger).',
+    )
+    process.exit(2)
   }
   const sources = await arbreAu(tirage.commit, 'corpus/**/*.catala_fr')
   const auditer = (u: Unite) => {
@@ -188,7 +235,7 @@ if (import.meta.main) {
       throw new Error(`${u.fichier} : empreinte différente du tirage`)
     return { rang: String(u.rang), ...auditer(u) }
   })
-  ecrire(values.sortie ?? join(import.meta.dir, 'audit.csv'), lignes)
+  ecrire(join(sortie, 'audit.csv'), lignes)
   for (const l of source?.lectures ?? []) console.log(l)
   compter('Tirage', lignes)
   if (source && values.corpus) {
@@ -197,7 +244,7 @@ if (import.meta.main) {
     const aRegarder = toutes.filter(
       (l) => l.verdict !== 'texte conforme' || l.a_lire.includes('fin de version'),
     )
-    ecrire(join(import.meta.dir, 'corpus-a-regarder.csv'), aRegarder)
+    ecrire(join(sortie, 'corpus-a-regarder.csv'), aRegarder)
     compter('Corpus entier', toutes)
   }
   process.exitCode = source ? 0 : 2

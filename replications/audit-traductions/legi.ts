@@ -33,6 +33,35 @@ export interface SourceLegi {
   lectures: string[]
 }
 
+/** Archives d'un rejeu : nom et empreinte SHA-256, dans l'ordre de lecture. */
+export interface Inventaire {
+  arrete_au: string
+  archives: { nom: string; sha256: string }[]
+}
+
+/** Les 53 archives du bilan publié. Ce fichier est écrit à la main : aucun programme de l'audit ne le modifie. */
+export const inventaireFige = (): Inventaire =>
+  JSON.parse(readFileSync(join(import.meta.dir, 'inventaire-legi.json'), 'utf8'))
+
+const COMPARES = ['num', 'etat', 'debut', 'fin', 'texte', 'note'] as const
+
+/**
+ * Document LEGI d'un article, quel que soit l'ordre des chemins. Deux chemins qui diffèrent sur un champ publié sont
+ * une divergence : aucun des deux n'est choisi.
+ */
+export function documentUnique(
+  documents: DocumentsLegi,
+  id: string,
+): { article: ArticleLegi | null; divergences: string[] } {
+  const versions = [...(documents.get(id)?.values() ?? [])]
+  const article = versions[0]
+  if (!article) return { article: null, divergences: [] }
+  const divergences = COMPARES.filter((c) => versions.some((v) => v[c] !== article[c]))
+  if (divergences.length) return { article: null, divergences }
+  const provenance = [...new Set(versions.map((v) => v.provenance))].sort().join(' ; ')
+  return { article: { ...article, provenance }, divergences: [] }
+}
+
 export function lireArticleXml(xml: string, provenance: string): ArticleLegi {
   const meta = parseArticle(xml, { withText: false })
   if (!meta) throw new Error('identifiant LEGIARTI absent')
@@ -105,19 +134,41 @@ async function lireArchive(archive: string, voulus: Set<string>, documents: Docu
 const fichiersDe = (racine: string): string[] =>
   readdirSync(racine, { recursive: true, encoding: 'utf8' }).map((f) => join(racine, f))
 
-/** Lit un dossier d'archives, un dossier de XML, ou une seule archive. */
-export async function lireSource(chemin: string, ids: Iterable<string>): Promise<SourceLegi> {
+/**
+ * Lit un dossier d'archives, un dossier de XML, ou une seule archive.
+ *
+ * Avec un inventaire, les archives nommées sont lues, et elles seules : une archive absente ou d'empreinte différente
+ * arrête la lecture avant tout calcul. Sans inventaire, la source peut être partielle ou plus récente (exploration).
+ */
+export async function lireSource(
+  chemin: string,
+  ids: Iterable<string>,
+  inventaire?: Inventaire,
+): Promise<SourceLegi> {
   const voulus = new Set(ids)
   const documents: DocumentsLegi = new Map()
   const fichiers = statSync(chemin).isDirectory() ? fichiersDe(chemin) : [chemin]
-  const archives = ordonner(fichiers.filter((f) => f.endsWith('.tar.gz')))
+  const attendues = new Map(inventaire?.archives.map((a) => [a.nom, a.sha256]))
+  const presentes = fichiers.filter((f) => f.endsWith('.tar.gz'))
+  const archives = ordonner(inventaire ? presentes.filter((f) => attendues.has(basename(f))) : presentes)
+  if (inventaire) {
+    const noms = archives.map((f) => basename(f))
+    const absentes = [...attendues.keys()].filter((nom) => !noms.includes(nom))
+    if (absentes.length)
+      throw new Error(`inventaire LEGI incomplet, ${absentes.length} absente(s) : ${absentes.join(', ')}`)
+    if (noms.join() !== [...attendues.keys()].join())
+      throw new Error('inventaire LEGI : archive en double ou ordre différent')
+  }
   const lectures: string[] = []
   for (const archive of archives) {
     const { name, sha256, expected } = await verifyArchive(archive)
     if (expected && expected !== sha256) throw new Error(`empreinte différente du fichier .sha256 : ${name}`)
-    await lireArchive(archive, voulus, documents)
+    if (inventaire && attendues.get(name) !== sha256)
+      throw new Error(`empreinte différente de l’inventaire : ${name}`)
     lectures.push(`${name} sha256=${sha256}`)
   }
+  // Toutes les empreintes sont contrôlées avant la première lecture.
+  for (const archive of archives) await lireArchive(archive, voulus, documents)
   if (archives.length === 0) {
     const xml = fichiers.filter((f) => f.endsWith('.xml') && voulus.has(basename(f, '.xml')))
     for (const f of xml) {

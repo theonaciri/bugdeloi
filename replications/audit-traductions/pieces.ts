@@ -4,13 +4,15 @@
  *
  *   bun replications/audit-traductions/pieces.ts --source ~/.cache/bugdeloi/dila
  *
+ * Les archives doivent être celles de `inventaire-legi.json`. Deux documents LEGI en désaccord donnent `divergences`.
+ *
  * Le fichier est un relevé de LEGI, pas une qualification : aucun verdict n'y figure.
  */
 import { writeFileSync } from 'node:fs'
 import { join } from 'node:path'
 import { parseArgs } from 'node:util'
 import { sha256Hex } from '../../packages/core/src/legi.ts'
-import { lireSource } from './legi.ts'
+import { type DocumentsLegi, documentUnique, inventaireFige, lireSource } from './legi.ts'
 
 export const PIECES: Record<string, string[]> = {
   '1649': ['LEGIARTI000018124442', 'LEGIARTI000006648489', 'LEGIARTI000006648072'],
@@ -53,19 +55,26 @@ export const PIECES: Record<string, string[]> = {
   ],
 }
 
+export const relever = (documents: DocumentsLegi, ids: string[]) =>
+  ids.map((id) => {
+    const { article, divergences } = documentUnique(documents, id)
+    if (divergences.length) return { id, divergences }
+    if (!article) return { id, absent: true }
+    const { num, etat, debut, fin, texte, note, provenance } = article
+    return { id, num, etat, debut, fin, sha256: sha256Hex(texte), texte, note, provenance }
+  })
+
 if (import.meta.main) {
   const { values } = parseArgs({ options: { source: { type: 'string' } } })
   if (!values.source) throw new Error('--source <archives DILA> est nécessaire')
-  const { documents, lectures } = await lireSource(values.source, Object.values(PIECES).flat())
+  const { documents, lectures } = await lireSource(
+    values.source,
+    Object.values(PIECES).flat(),
+    inventaireFige(),
+  )
   const pieces = Object.entries(PIECES).map(([sujet, ids]) => ({
     sujet: /^\d+$/.test(sujet) ? `issue #${sujet}` : sujet,
-    versions: ids.map((id) => {
-      const lus = [...(documents.get(id)?.values() ?? [])]
-      const v = lus[0]
-      if (!v) return { id, absent: true }
-      const { num, etat, debut, fin, texte, note, provenance } = v
-      return { id, num, etat, debut, fin, sha256: sha256Hex(texte), texte, note, provenance }
-    }),
+    versions: relever(documents, ids),
   }))
   writeFileSync(
     join(import.meta.dir, 'pieces-anomalies.json'),
@@ -74,6 +83,6 @@ if (import.meta.main) {
   for (const p of pieces)
     for (const v of p.versions)
       console.log(
-        `${p.sujet} ${v.id} ${'absent' in v ? 'absent' : `${v.num} ${v.etat} ${v.debut} → ${v.fin}`}`,
+        `${p.sujet} ${v.id} ${'num' in v ? `${v.num} ${v.etat} ${v.debut} → ${v.fin}` : v.divergences ? `divergent (${v.divergences.join(', ')})` : 'absent'}`,
       )
 }

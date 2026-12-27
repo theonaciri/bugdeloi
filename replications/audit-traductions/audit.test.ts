@@ -141,7 +141,10 @@ describe('comparaison à LEGI', () => {
     const module = `${traduction()}\n#### Article L10-2|LEGIARTI000000000002\n\nAutre texte. Hors périmètre : rien.\n`
     const autre = { legiarti: 'LEGIARTI000000000002', fichier: 'corpus/x.catala_fr' }
     const legi = (t: string) => documents(xml(t, { ID: autre.legiarti, NUM: 'L10-2' }))
-    expect(comparer(autre, module, legi('<p>Autre texte.</p>')).verdict).toBe('texte conforme')
+    expect(comparer(autre, module, legi('<p>Autre texte.</p>'))).toMatchObject({
+      verdict: 'début non établi',
+      ecart_legi: '',
+    })
     expect(comparer(autre, module, legi('<p>Autre texte modifié.</p>')).verdict).toBe('écart')
   })
 
@@ -311,6 +314,10 @@ ${essais}
     const f = fiche(TEXTE, 'version applicable du 2010-01-01 (fin le 2027-01-01 exclu)')
     const regles = `${REGLES}\n  assertion date_d_application < |2027-01-01|`
     expect(classes(source(regles, ESSAIS), f)).not.toContain('borne_fin')
+    // Une autre date, ou une comparaison hors assertion, n'est pas la fin annoncée.
+    expect(classes(source(regles.replace('< |2027', '< |2099'), ESSAIS), f)).toContain('borne_fin')
+    const comparee = `${REGLES}\n  définition ancien égal à date_d_application < |2027-01-01|`
+    expect(classes(source(comparee, ESSAIS), f)).toContain('borne_fin')
     expect(finAnnoncee('version applicable du 2010-01-01 au 2999-01-01')).toBeNull()
     expect(finAnnoncee('Version applicable du 31 mars 2001 inclus au 1er janvier 2027 exclu')).toBe(
       '2027-01-01',

@@ -10,6 +10,8 @@ export interface Ligne {
   brut: string
   /** Ligne sans commentaire. */
   code: string
+  /** Champ d'application de la règle. */
+  champ?: string
 }
 
 export interface Champ {
@@ -135,7 +137,7 @@ export function lire(source: string): Traduction {
       if (variante) enumeration.push(variante)
     } else if (mode === 'essai') t.essais.push(ligne)
     else if (mode === 'regle') {
-      t.regles.push(ligne)
+      t.regles.push({ ...ligne, champ: nomChamp })
       const def = /^\s*(?:définition|règle)\s+(\S+)/.exec(code)
       if (def?.[1]) {
         definition = { nom: def[1], champ: nomChamp, ligne: n, code }

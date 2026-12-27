@@ -9,40 +9,70 @@ aucun n'est une qualification, et « texte conforme » ne dit rien du code Catal
 | Mesure                                                                 | Tirage |                             Corpus entier |
 | ---------------------------------------------------------------------- | -----: | ----------------------------------------: |
 | Traductions (titre `…\|LEGIARTI…`)                                     |    100 |                3 413, dans 3 408 fichiers |
-| Texte, numéro et date de début identiques à LEGI                       |    100 |                                     3 413 |
+| Texte et numéro identiques à LEGI                                      |    100 |                                     3 413 |
+| … et date de début assertée, identique à LEGI (« texte conforme »)     |     99 |                                     3 399 |
+| … mais date de début non établie par le code                           |      1 |                                        14 |
 | Écart de texte                                                         |      0 |                                         0 |
 | Abstention                                                             |      0 |                                         0 |
-| Fin de version datée dans LEGI et non assertée                         |      0 |                                        11 |
+| Fin de version datée dans LEGI, sans borne sur `date_d_application`    |      1 |                                        13 |
+| Fin de version assertée, mais différente de LEGI                       |      0 |                                         0 |
 | Fichiers au code contraire au texte cité, défaut confirmé à la lecture |      5 | non mesuré (3 autres trouvés hors tirage) |
 
 Le recopiage du texte est donc fiable. Les défauts sont dans le code, dans les essais et dans la fin des versions.
 
+**Corrections proposées à part.** La PR #1683 propose de corriger C1, C2, C4, C6, C7 et C8 et de borner dix fins de version.
+C3, C5 et CGI 1693 n'y sont pas corrigés ; CGI 256 B, relevé après elle, n'y figure pas non plus. L'audit lit le commit du
+tirage : ses chiffres ne changeront pas avec la fusion.
+
+**Chiffres révisés après relecture.** Une première version annonçait 100 et 3 413 dates de début identiques, et 0 et 11 fins non
+assertées. Le comparateur tenait une date de début absente pour conforme et acceptait toute variable `date_…`, une
+comparaison hors assertion et n'importe quelle date de fin. Une relecture d'une autre famille (OpenAI, PR #1680) l'a montré ;
+`relecture-1680.test.ts` rejoue ses cas.
+
+### Début non établi : 14 articles
+
+Aucun n'a une date contraire à LEGI. Le code ne donne pas la date sous la forme attendue, `assertion date_d_application >= |…|`.
+
+- **Même date que LEGI, mais sur une autre variable (5)** : CSS D846-2 (tiré), R161-9 et R160-19 (`date_de_calcul`), CGI 775
+  (`date_d_ouverture`), CGI 278-0 (`date_de_l_opération`, qui porte aussi la bonne fin, 01/01/2027). Ces dates peuvent être celles
+  d'un fait plutôt que celle du droit applicable : à lire.
+- **Aucune assertion de date (7)** : CGI 193, 194, 197 et 1657 (`noyau_ir`), CCH L861-4, L821-2 et D861-7. Le code répond à toute
+  date, puisqu'il n'en reçoit pas.
+- **Borne écrite sous le titre d'un autre article (2)** : CGI 196 B et 157 bis (`assiette_ir`). Leurs dates sont assertées sous
+  l'article 158, pour le module entier.
+
 ## Rejouer
 
     bun replications/audit-traductions/tirer.ts                        # refait le tirage, le compare au tirage figé
-    bun replications/audit-traductions/comparer.ts --telecharger --corpus   # télécharge LEGI, écrit audit.csv
+    bun replications/audit-traductions/comparer.ts --telecharger --corpus   # télécharge les 53 archives, écrit audit.csv
     bun replications/audit-traductions/comparer.ts --source ~/.cache/bugdeloi/dila --corpus   # archives déjà là
+    bun replications/audit-traductions/comparer.ts --exploratoire --source <chemin> --sortie <dossier>   # autre source
     bun replications/audit-traductions/pieces.ts --source ~/.cache/bugdeloi/dila   # versions citées ici et dans ANOMALIES.md
     bun replications/audit-traductions/controles.ts                    # contrôles hors LEGI ; --classe <nom> liste une classe
     bun test replications/audit-traductions
 
 Le téléchargement fait 1,55 Go : stock du 08/11/2026 (1,26 Go) et 52 incréments jusqu'au 26/12/2026 (0,29 Go). Il a pris
-environ 18 minutes ici, la lecture 80 secondes. Les empreintes des 53 archives sont dans `pieces-anomalies.json`
-(`lectures`). Celle du stock est la même que dans `c0.2-dila-xml/REPORT.md`. Sans source, `comparer.ts` écrit 100
-abstentions « source LEGI inaccessible » et sort en code 2.
+environ 18 minutes ici, la lecture 80 secondes. L'empreinte du stock est la même que dans `c0.2-dila-xml/REPORT.md`.
+
+Les 53 archives et leurs empreintes sont figées dans `inventaire-legi.json`. `comparer.ts` et `pieces.ts` les contrôlent toutes
+avant de calculer : s'il en manque une ou si une empreinte diffère, le programme sort en erreur et le bilan publié reste intact.
+Une archive en plus dans le dossier est ignorée. Une source partielle ou plus récente se lit avec `--exploratoire`, qui impose
+un autre dossier de sortie.
 
 | Fichier                                        | Contenu                                                                                         |
 | ---------------------------------------------- | ----------------------------------------------------------------------------------------------- |
 | `population.tsv`, `tirage.json`                | population et tirage figés, empreinte de chaque fichier tiré                                    |
+| `inventaire-legi.json`                         | archives LEGI du bilan, avec leur empreinte                                                     |
 | `audit.csv`                                    | une ligne par article tiré : verdict, empreintes des deux textes, premier écart, dates, archive |
-| `corpus-a-regarder.csv`                        | articles du corpus entier en écart, en abstention ou à fin de version non assertée              |
+| `corpus-a-regarder.csv`                        | articles du corpus entier non conformes, ou à fin de version absente ou différente              |
 | `controles-tirage.csv`, `controles-corpus.csv` | constats mécaniques hors LEGI, avec fichier et ligne                                            |
 | `pieces-anomalies.json`                        | textes, dates et notes LEGI des versions citées                                                 |
 
 ## Défauts confirmés
 
 « Confirmé » : le texte cité ou LEGI suffit à montrer le défaut, ou une règle écrite du dépôt l'écarte. Catala n'a pas pu
-être exécuté ici (Docker arrêté) : les contre-exemples se déduisent de la règle, ils n'ont pas été rejoués.
+être exécuté ici (Docker arrêté) : les contre-exemples se déduisent de la règle. La relecture indépendante de la PR #1680 déclare
+avoir reproduit les huit comportements avec Catala 1.3.2.
 
 ### Le code dit autre chose que le texte
 
@@ -65,15 +95,17 @@ abstentions « source LEGI inaccessible » et sort en code 2.
 | S2  | Une sortie n'est lue par aucun essai.                                                                    |           2 |  65 fichiers, 149 sorties | `--classe sortie_non_essayee`   |
 | S3  | Une sortie booléenne n'est essayée que dans un sens.                                                     |           0 |   52 fichiers, 76 sorties | `--classe booleen_un_seul_cote` |
 | S4  | Une sortie affirme une infraction constituée, ce que `docs/agents/corpus.md` (§7 bis, 5) écarte (#1463). |           3 |               46 fichiers | `--classe conclusion_penale`    |
-| S5  | La fin de version datée dans LEGI n'est pas assertée.                                                    |           0 |               11 articles | `corpus-a-regarder.csv`         |
+| S5  | La fin de version datée dans LEGI n'est pas assertée sur `date_d_application`.                           |           1 |               13 articles | `corpus-a-regarder.csv`         |
 | S6  | Une note de travail d'agent est restée dans le fichier (« rien n'a été compilé ni testé »).              |           1 |                8 fichiers | `--classe residu_agent`         |
 
 - **S1 à S3 viennent surtout du code de la route** : 217 des 231 fichiers de S1, 58 des 65 de S2, 48 des 52 de S3, pour
   1 020 des 3 413 traductions. La CI exige une assertion par essai, pas un essai par sortie ni par condition. C1 est
   exactement ce que S1 laisse passer.
 - **S5, urgent.** CT R1254-3, R1254-4 et R1255-9 sont abrogés depuis le 23/12/2026 (incrément du 22/12) et répondent encore.
-  CSS L162-5-10 finit le 01/01/2027 : sa fiche le dit, la traduction écrit « sans date de fin connue ». Restent CGI 1693
-  (`2222-02-22` dans LEGI, date non fixée) et six articles finissant le 01/01/2029.
+  CSS L162-5-10 finit le 01/01/2027 : sa fiche le dit, la traduction écrit « sans date de fin connue ». Restent six articles
+  finissant le 01/01/2029, CGI 278-0 (bonne fin, sur une autre variable), et CGI 1693 et 256 B (tiré), où LEGI porte
+  `2222-02-22`, une date non fixée. Ces deux traductions expliquent ce choix ; 256 B traite la coupure du 01/01/2027 dans une
+  définition, que la première version de l'audit prenait à tort pour la borne de fin.
 - **S4** : tirage, CMF `article_l164-2`, 15 ; CMF `article_l231-19`, 16 ; CR `article_l329-48`, 12.
 
 ### Défauts isolés du tirage
@@ -103,7 +135,8 @@ abstentions « source LEGI inaccessible » et sort en code 2.
 K10 : la liste a été parcourue, et les textes ouverts en cas de doute. Elle contient surtout des conversions (une heure trente en 90 minutes, trois quarts en
 75), des codes internes, des seuils venus d'une note LEGI, K1 et C8. Aucune constante inventée n'y a été repérée.
 
-Aucun cas sur cinq points : empreinte de la fiche, texte de la fiche, interface figée, date de début, essai sans assertion. Six fiches v2 attendent leur traduction, et le LEGIARTI d'un autre article est cité dans deux
+Aucun cas sur quatre points : empreinte de la fiche, texte de la fiche, interface figée, essai sans assertion. Sur la date de
+début, deux articles sont relevés : CGI 196 B et 157 bis. Six fiches v2 attendent leur traduction, et le LEGIARTI d'un autre article est cité dans deux
 fichiers, à juste titre.
 
 ## Limites
@@ -112,6 +145,8 @@ fichiers, à juste titre.
   partie des traducteurs. Une relecture par une autre famille reste à faire. Les essais n'ont été lus que pour les défauts relevés.
 - Un article non signalé n'est pas un article sans défaut. Cinq défauts de sens sur 100 est un relevé, pas un taux d'erreur.
 - Les contrôles mécaniques lisent le code ligne à ligne, sans le compilateur. Ils peuvent manquer une forme inhabituelle.
+- Une borne n'est lue que sous la forme `date_d_application <op> |date|`, seule ou jointe par `et`. Une autre forme sort « non
+  établie », même si elle est juste. Dans un module de plusieurs articles, seule compte l'assertion sous le titre de l'article.
 - La comparaison à LEGI utilise la normalisation du dépôt (`normalizeLegalText`) : typographie et mise en page n'y
   comptent pas. Pour 12 articles (7 fichiers sans phrase « Interface » isolée, ou à plusieurs articles), elle demande que le
   texte LEGI entier ouvre le passage cité, sans contrôler la suite.
