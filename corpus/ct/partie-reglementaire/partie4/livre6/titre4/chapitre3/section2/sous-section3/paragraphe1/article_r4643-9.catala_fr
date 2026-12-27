@@ -1,0 +1,156 @@
+#### Article R4643-9|LEGIARTI000018527717
+
+Sauf convocation du conseil du comité national en cas d'urgence motivée, les dossiers relatifs à l'ordre du jour sont adressés aux membres ainsi qu'aux représentants avec voix consultative, quinze jours au moins avant la date fixée sur la convocation.
+
+Interface `EnvoiDossiersComitéNational@v1`. Version applicable à compter du 2008-05-01, sans date de fin connue.
+
+L'unité est l'envoi des dossiers de l'ordre du jour avant une réunion du conseil du comité national. La sortie ne compare que la date d'envoi à la date fixée sur la convocation ; le contenu des dossiers, leurs destinataires et la motivation de l'urgence ne sont pas contrôlés. Une date inconnue n'est pas supposée.
+
+```catala
+déclaration énumération RespectEnvoiDossiers:
+  -- EnvoiDansLeDélai
+  -- EnvoiHorsDélai
+  -- EnvoiÀQualifier
+  -- EnvoiNonExigéUrgenceMotivée
+
+déclaration champ d'application EnvoiDossiersComitéNational:
+  entrée date_d_application contenu date
+  entrée date_d_envoi_des_dossiers contenu optionnel de date
+  entrée date_fixée_sur_la_convocation contenu optionnel de date
+  entrée urgence_motivée contenu booléen
+  résultat issue_envoi contenu RespectEnvoiDossiers
+
+champ d'application EnvoiDossiersComitéNational:
+  # LEGIARTI000018527717, version applicable du 2008-05-01 : la version ne vaut qu'à compter de cette date.
+  assertion date_d_application >= |2008-05-01|
+
+  # Article R. 4643-9 : « Sauf convocation [...] en cas d'urgence motivée », les dossiers sont adressés « quinze jours au moins avant ».
+  définition issue_envoi égal à
+    si urgence_motivée alors EnvoiNonExigéUrgenceMotivée
+    sinon
+      selon date_d_envoi_des_dossiers sous forme
+      -- Absent : EnvoiÀQualifier
+      -- Présent contenu envoi :
+        (selon date_fixée_sur_la_convocation sous forme
+        -- Absent : EnvoiÀQualifier
+        -- Présent contenu réunion :
+          # Article R. 4643-9 : « quinze jours au moins avant la date fixée sur la convocation ».
+          (si envoi <= réunion - 15 jour alors EnvoiDansLeDélai sinon EnvoiHorsDélai))
+
+#[test]
+déclaration champ d'application TestR4643_9_Base:
+  cas champ d'application EnvoiDossiersComitéNational
+
+champ d'application TestR4643_9_Base:
+  # LEGIARTI000018527717, date de début de la version : le cas s'applique dès le premier jour.
+  définition cas.date_d_application égal à |2008-05-01|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; situation de référence.
+  définition cas.date_d_envoi_des_dossiers égal à Présent contenu |2026-03-10|
+  définition cas.date_fixée_sur_la_convocation égal à Présent contenu |2026-03-31|
+  définition cas.urgence_motivée égal à faux
+  assertion cas.issue_envoi = EnvoiDansLeDélai
+
+#[test]
+déclaration champ d'application TestR4643_9_QuinzeJoursAvant:
+  cas champ d'application EnvoiDossiersComitéNational
+
+champ d'application TestR4643_9_QuinzeJoursAvant:
+  # LEGIARTI000018527717, date de début de la version : le cas s'applique dès le premier jour.
+  définition cas.date_d_application égal à |2008-05-01|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; date d'envoi des dossiers : |2026-03-16|.
+  définition cas.date_d_envoi_des_dossiers égal à Présent contenu |2026-03-16|
+  définition cas.date_fixée_sur_la_convocation égal à Présent contenu |2026-03-31|
+  définition cas.urgence_motivée égal à faux
+  assertion cas.issue_envoi = EnvoiDansLeDélai
+
+#[test]
+déclaration champ d'application TestR4643_9_QuatorzeJoursAvant:
+  cas champ d'application EnvoiDossiersComitéNational
+
+champ d'application TestR4643_9_QuatorzeJoursAvant:
+  # LEGIARTI000018527717, date de début de la version : le cas s'applique dès le premier jour.
+  définition cas.date_d_application égal à |2008-05-01|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; date d'envoi des dossiers : |2026-03-17|.
+  définition cas.date_d_envoi_des_dossiers égal à Présent contenu |2026-03-17|
+  définition cas.date_fixée_sur_la_convocation égal à Présent contenu |2026-03-31|
+  définition cas.urgence_motivée égal à faux
+  assertion cas.issue_envoi = EnvoiHorsDélai
+
+#[test]
+déclaration champ d'application TestR4643_9_SeizeJoursAvant:
+  cas champ d'application EnvoiDossiersComitéNational
+
+champ d'application TestR4643_9_SeizeJoursAvant:
+  # LEGIARTI000018527717, date de début de la version : le cas s'applique dès le premier jour.
+  définition cas.date_d_application égal à |2008-05-01|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; date d'envoi des dossiers : |2026-03-15|.
+  définition cas.date_d_envoi_des_dossiers égal à Présent contenu |2026-03-15|
+  définition cas.date_fixée_sur_la_convocation égal à Présent contenu |2026-03-31|
+  définition cas.urgence_motivée égal à faux
+  assertion cas.issue_envoi = EnvoiDansLeDélai
+
+#[test]
+déclaration champ d'application TestR4643_9_AprèsLaRéunion:
+  cas champ d'application EnvoiDossiersComitéNational
+
+champ d'application TestR4643_9_AprèsLaRéunion:
+  # LEGIARTI000018527717, date de début de la version : le cas s'applique dès le premier jour.
+  définition cas.date_d_application égal à |2008-05-01|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; date d'envoi des dossiers : |2026-04-01|.
+  définition cas.date_d_envoi_des_dossiers égal à Présent contenu |2026-04-01|
+  définition cas.date_fixée_sur_la_convocation égal à Présent contenu |2026-03-31|
+  définition cas.urgence_motivée égal à faux
+  assertion cas.issue_envoi = EnvoiHorsDélai
+
+#[test]
+déclaration champ d'application TestR4643_9_EnvoiInconnu:
+  cas champ d'application EnvoiDossiersComitéNational
+
+champ d'application TestR4643_9_EnvoiInconnu:
+  # LEGIARTI000018527717, date de début de la version : le cas s'applique dès le premier jour.
+  définition cas.date_d_application égal à |2008-05-01|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; date d'envoi des dossiers : non reçu.
+  définition cas.date_d_envoi_des_dossiers égal à Absent
+  définition cas.date_fixée_sur_la_convocation égal à Présent contenu |2026-03-31|
+  définition cas.urgence_motivée égal à faux
+  assertion cas.issue_envoi = EnvoiÀQualifier
+
+#[test]
+déclaration champ d'application TestR4643_9_RéunionInconnue:
+  cas champ d'application EnvoiDossiersComitéNational
+
+champ d'application TestR4643_9_RéunionInconnue:
+  # LEGIARTI000018527717, date de début de la version : le cas s'applique dès le premier jour.
+  définition cas.date_d_application égal à |2008-05-01|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; date fixée sur la convocation : non reçu.
+  définition cas.date_d_envoi_des_dossiers égal à Présent contenu |2026-03-10|
+  définition cas.date_fixée_sur_la_convocation égal à Absent
+  définition cas.urgence_motivée égal à faux
+  assertion cas.issue_envoi = EnvoiÀQualifier
+
+#[test]
+déclaration champ d'application TestR4643_9_Urgence:
+  cas champ d'application EnvoiDossiersComitéNational
+
+champ d'application TestR4643_9_Urgence:
+  # LEGIARTI000018527717, date de début de la version : le cas s'applique dès le premier jour.
+  définition cas.date_d_application égal à |2008-05-01|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; date d'envoi des dossiers : |2026-03-30| ; urgence motivée : oui.
+  définition cas.date_d_envoi_des_dossiers égal à Présent contenu |2026-03-30|
+  définition cas.date_fixée_sur_la_convocation égal à Présent contenu |2026-03-31|
+  définition cas.urgence_motivée égal à vrai
+  assertion cas.issue_envoi = EnvoiNonExigéUrgenceMotivée
+
+#[test]
+déclaration champ d'application TestR4643_9_UrgenceSansDates:
+  cas champ d'application EnvoiDossiersComitéNational
+
+champ d'application TestR4643_9_UrgenceSansDates:
+  # LEGIARTI000018527717, date de début de la version : le cas s'applique dès le premier jour.
+  définition cas.date_d_application égal à |2008-05-01|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; date d'envoi des dossiers : non reçu ; date fixée sur la convocation : non reçu ; urgence motivée : oui.
+  définition cas.date_d_envoi_des_dossiers égal à Absent
+  définition cas.date_fixée_sur_la_convocation égal à Absent
+  définition cas.urgence_motivée égal à vrai
+  assertion cas.issue_envoi = EnvoiNonExigéUrgenceMotivée
+```

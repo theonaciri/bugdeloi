@@ -1,0 +1,132 @@
+#### Article R4532-5|LEGIARTI000018529584
+
+Lorsque le maître d'ouvrage désigne, pour la phase de réalisation de l'ouvrage, un coordonnateur distinct de celui de la phase de conception, d'étude et d'élaboration du projet, cette désignation intervient avant le lancement de la consultation des entreprises.
+
+Interface `DésignationDuCoordonnateurR4532_5@v1`. Version applicable à compter du 2008-05-01, sans date de fin connue.
+
+L'unité est la désignation d'un coordonnateur pour la phase de réalisation d'un ouvrage. La sortie compare seulement la date de désignation à celle du lancement de la consultation ; la compétence du coordonnateur et la désignation elle-même ne sont pas appréciées. Une date inconnue n'est pas supposée.
+
+```catala
+déclaration énumération IssueDeLaDésignationR4532_5:
+  -- DésignationSansObjet
+  -- DésignationAntérieureÀLaConsultation
+  -- DésignationNonAntérieureÀLaConsultation
+  -- DésignationÀQualifier
+
+déclaration champ d'application DésignationDuCoordonnateurR4532_5:
+  entrée date_d_application contenu date
+  entrée coordonnateur_de_réalisation_distinct_de_celui_de_la_conception contenu booléen
+  entrée date_de_désignation_du_coordonnateur_de_réalisation contenu optionnel de date
+  entrée date_de_lancement_de_la_consultation_des_entreprises contenu optionnel de date
+  résultat issue_de_la_désignation contenu IssueDeLaDésignationR4532_5
+
+champ d'application DésignationDuCoordonnateurR4532_5:
+  # LEGIARTI000018529584, version applicable du 2008-05-01 : la version ne vaut qu'à compter de cette date.
+  assertion date_d_application >= |2008-05-01|
+
+  # Article R. 4532-5 : « un coordonnateur distinct » ; la désignation « intervient avant le lancement de la consultation ».
+  définition issue_de_la_désignation égal à
+    si non coordonnateur_de_réalisation_distinct_de_celui_de_la_conception alors DésignationSansObjet
+    sinon
+      selon date_de_désignation_du_coordonnateur_de_réalisation sous forme
+      -- Absent : DésignationÀQualifier
+      -- Présent contenu désignation :
+        (selon date_de_lancement_de_la_consultation_des_entreprises sous forme
+        -- Absent : DésignationÀQualifier
+        # Article R. 4532-5 : « avant le lancement » ; le même jour ne précède pas.
+        -- Présent contenu lancement :
+          (si désignation < lancement
+          alors DésignationAntérieureÀLaConsultation
+          sinon DésignationNonAntérieureÀLaConsultation))
+
+#[test]
+déclaration champ d'application TestR4532_5_Base:
+  cas champ d'application DésignationDuCoordonnateurR4532_5
+
+champ d'application TestR4532_5_Base:
+  # LEGIARTI000018529584, date de début de la version : le cas s'applique dès le premier jour.
+  définition cas.date_d_application égal à |2008-05-01|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; situation de référence.
+  définition cas.coordonnateur_de_réalisation_distinct_de_celui_de_la_conception égal à vrai
+  définition cas.date_de_désignation_du_coordonnateur_de_réalisation égal à Présent contenu |2026-05-03|
+  définition cas.date_de_lancement_de_la_consultation_des_entreprises égal à Présent contenu |2026-05-04|
+  assertion cas.issue_de_la_désignation = DésignationAntérieureÀLaConsultation
+
+#[test]
+déclaration champ d'application TestR4532_5_LeJourMême:
+  cas champ d'application DésignationDuCoordonnateurR4532_5
+
+champ d'application TestR4532_5_LeJourMême:
+  # LEGIARTI000018529584, date de début de la version : le cas s'applique dès le premier jour.
+  définition cas.date_d_application égal à |2008-05-01|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; date de désignation du coordonnateur de réalisation : |2026-05-04|.
+  définition cas.coordonnateur_de_réalisation_distinct_de_celui_de_la_conception égal à vrai
+  définition cas.date_de_désignation_du_coordonnateur_de_réalisation égal à Présent contenu |2026-05-04|
+  définition cas.date_de_lancement_de_la_consultation_des_entreprises égal à Présent contenu |2026-05-04|
+  assertion cas.issue_de_la_désignation = DésignationNonAntérieureÀLaConsultation
+
+#[test]
+déclaration champ d'application TestR4532_5_LeLendemain:
+  cas champ d'application DésignationDuCoordonnateurR4532_5
+
+champ d'application TestR4532_5_LeLendemain:
+  # LEGIARTI000018529584, date de début de la version : le cas s'applique dès le premier jour.
+  définition cas.date_d_application égal à |2008-05-01|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; date de désignation du coordonnateur de réalisation : |2026-05-05|.
+  définition cas.coordonnateur_de_réalisation_distinct_de_celui_de_la_conception égal à vrai
+  définition cas.date_de_désignation_du_coordonnateur_de_réalisation égal à Présent contenu |2026-05-05|
+  définition cas.date_de_lancement_de_la_consultation_des_entreprises égal à Présent contenu |2026-05-04|
+  assertion cas.issue_de_la_désignation = DésignationNonAntérieureÀLaConsultation
+
+#[test]
+déclaration champ d'application TestR4532_5_DésignationInconnue:
+  cas champ d'application DésignationDuCoordonnateurR4532_5
+
+champ d'application TestR4532_5_DésignationInconnue:
+  # LEGIARTI000018529584, date de début de la version : le cas s'applique dès le premier jour.
+  définition cas.date_d_application égal à |2008-05-01|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; date de désignation du coordonnateur de réalisation : non reçu.
+  définition cas.coordonnateur_de_réalisation_distinct_de_celui_de_la_conception égal à vrai
+  définition cas.date_de_désignation_du_coordonnateur_de_réalisation égal à Absent
+  définition cas.date_de_lancement_de_la_consultation_des_entreprises égal à Présent contenu |2026-05-04|
+  assertion cas.issue_de_la_désignation = DésignationÀQualifier
+
+#[test]
+déclaration champ d'application TestR4532_5_LancementInconnu:
+  cas champ d'application DésignationDuCoordonnateurR4532_5
+
+champ d'application TestR4532_5_LancementInconnu:
+  # LEGIARTI000018529584, date de début de la version : le cas s'applique dès le premier jour.
+  définition cas.date_d_application égal à |2008-05-01|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; date de lancement de la consultation des entreprises : non reçu.
+  définition cas.coordonnateur_de_réalisation_distinct_de_celui_de_la_conception égal à vrai
+  définition cas.date_de_désignation_du_coordonnateur_de_réalisation égal à Présent contenu |2026-05-03|
+  définition cas.date_de_lancement_de_la_consultation_des_entreprises égal à Absent
+  assertion cas.issue_de_la_désignation = DésignationÀQualifier
+
+#[test]
+déclaration champ d'application TestR4532_5_MêmeCoordonnateur:
+  cas champ d'application DésignationDuCoordonnateurR4532_5
+
+champ d'application TestR4532_5_MêmeCoordonnateur:
+  # LEGIARTI000018529584, date de début de la version : le cas s'applique dès le premier jour.
+  définition cas.date_d_application égal à |2008-05-01|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; coordonnateur de réalisation distinct de celui de la conception : non.
+  définition cas.coordonnateur_de_réalisation_distinct_de_celui_de_la_conception égal à faux
+  définition cas.date_de_désignation_du_coordonnateur_de_réalisation égal à Présent contenu |2026-05-03|
+  définition cas.date_de_lancement_de_la_consultation_des_entreprises égal à Présent contenu |2026-05-04|
+  assertion cas.issue_de_la_désignation = DésignationSansObjet
+
+#[test]
+déclaration champ d'application TestR4532_5_MêmeCoordonnateurSansDates:
+  cas champ d'application DésignationDuCoordonnateurR4532_5
+
+champ d'application TestR4532_5_MêmeCoordonnateurSansDates:
+  # LEGIARTI000018529584, date de début de la version : le cas s'applique dès le premier jour.
+  définition cas.date_d_application égal à |2008-05-01|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; coordonnateur de réalisation distinct de celui de la conception : non ; date de désignation du coordonnateur de réalisation : non reçu ; date de lancement de la consultation des entreprises : non reçu.
+  définition cas.coordonnateur_de_réalisation_distinct_de_celui_de_la_conception égal à faux
+  définition cas.date_de_désignation_du_coordonnateur_de_réalisation égal à Absent
+  définition cas.date_de_lancement_de_la_consultation_des_entreprises égal à Absent
+  assertion cas.issue_de_la_désignation = DésignationSansObjet
+```

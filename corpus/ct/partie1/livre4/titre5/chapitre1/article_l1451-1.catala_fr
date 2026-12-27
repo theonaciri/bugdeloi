@@ -1,0 +1,189 @@
+#### Article L1451-1|LEGIARTI000029176775
+
+Lorsque le conseil de prud'hommes est saisi d'une demande de qualification de la rupture du contrat de travail à l'initiative du salarié en raison de faits que celui-ci reproche à son employeur, l'affaire est directement portée devant le bureau de jugement, qui statue au fond dans un délai d'un mois suivant sa saisine.
+
+Interface `QualificationRuptureL1451_1@v1`. Version applicable à compter du 2014-07-03, sans date de fin connue.
+
+L'unité est une saisine directe du bureau de jugement. La date limite est celle du délai d'un mois pour statuer au fond ; son éventuel report un jour non ouvrable et les suites d'un dépassement ne sont pas traités. La lecture du mois (même quantième ou trente jours) est reçue ; sans elle, la date n'est donnée que si les deux lectures coïncident.
+
+```catala
+déclaration énumération QualificationRuptureL1451_1RègleDUnMois:
+  -- MêmeQuantièmeOuDernierJourDuMois
+  -- TrenteJours
+
+déclaration énumération QualificationRuptureL1451_1DateLimite:
+  -- DateLimiteDéterminée contenu date
+  -- DateLimiteÀQualifier
+  -- DateLimiteHorsChamp
+
+déclaration champ d'application QualificationRuptureL1451_1:
+  entrée date_d_application contenu date
+  entrée demande_porte_sur_la_qualification_de_la_rupture_à_l_initiative_du_salarié contenu booléen
+  entrée faits_reprochés_à_l_employeur contenu booléen
+  entrée date_de_saisine_du_bureau_de_jugement contenu date
+  entrée appréciation_règle_d_un_mois contenu optionnel de QualificationRuptureL1451_1RègleDUnMois
+  résultat passage_direct_au_bureau_de_jugement contenu booléen
+  résultat date_limite_de_jugement_au_fond contenu QualificationRuptureL1451_1DateLimite
+
+champ d'application QualificationRuptureL1451_1:
+  # LEGIARTI000029176775, version applicable du 2014-07-03 : la version ne vaut qu'à compter de cette date.
+  assertion date_d_application >= |2014-07-03|
+
+  # Article L. 1451-1 : une rupture « à l'initiative du salarié en raison de faits que celui-ci reproche à son employeur ».
+  définition passage_direct_au_bureau_de_jugement égal à
+    demande_porte_sur_la_qualification_de_la_rupture_à_l_initiative_du_salarié
+    et faits_reprochés_à_l_employeur
+
+  # Article L. 1451-1 : le bureau de jugement « statue au fond dans un délai d'un mois suivant sa saisine ».
+  définition date_limite_de_jugement_au_fond égal à
+    si non passage_direct_au_bureau_de_jugement alors DateLimiteHorsChamp
+    sinon
+      # Article L. 1451-1 : « un mois ».
+      soit au_quantième égal à Date.ajout_arrondi_inférieur de date_de_saisine_du_bureau_de_jugement, 1 mois
+      dans soit à_trente_jours égal à date_de_saisine_du_bureau_de_jugement + 30 jour
+      dans
+      selon appréciation_règle_d_un_mois sous forme
+      -- Présent contenu lecture :
+        (selon lecture sous forme
+        -- MêmeQuantièmeOuDernierJourDuMois : DateLimiteDéterminée contenu au_quantième
+        -- TrenteJours : DateLimiteDéterminée contenu à_trente_jours)
+      -- Absent :
+        (si au_quantième = à_trente_jours
+        alors DateLimiteDéterminée contenu au_quantième
+        sinon DateLimiteÀQualifier)
+
+#[test]
+déclaration champ d'application TestL1451_1_Base:
+  cas champ d'application QualificationRuptureL1451_1
+
+champ d'application TestL1451_1_Base:
+  # LEGIARTI000029176775, date de début de la version : le cas s'applique dès le premier jour.
+  définition cas.date_d_application égal à |2014-07-03|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; situation de référence.
+  définition cas.demande_porte_sur_la_qualification_de_la_rupture_à_l_initiative_du_salarié égal à vrai
+  définition cas.faits_reprochés_à_l_employeur égal à vrai
+  définition cas.date_de_saisine_du_bureau_de_jugement égal à |2026-03-10|
+  définition cas.appréciation_règle_d_un_mois égal à Présent contenu MêmeQuantièmeOuDernierJourDuMois
+  assertion cas.passage_direct_au_bureau_de_jugement = vrai
+  assertion cas.date_limite_de_jugement_au_fond = DateLimiteDéterminée contenu |2026-04-10|
+
+#[test]
+déclaration champ d'application TestL1451_1_LectureTrenteJours:
+  cas champ d'application QualificationRuptureL1451_1
+
+champ d'application TestL1451_1_LectureTrenteJours:
+  # LEGIARTI000029176775, date de début de la version : le cas s'applique dès le premier jour.
+  définition cas.date_d_application égal à |2014-07-03|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; lecture du délai d'un mois : TrenteJours.
+  définition cas.demande_porte_sur_la_qualification_de_la_rupture_à_l_initiative_du_salarié égal à vrai
+  définition cas.faits_reprochés_à_l_employeur égal à vrai
+  définition cas.date_de_saisine_du_bureau_de_jugement égal à |2026-03-10|
+  définition cas.appréciation_règle_d_un_mois égal à Présent contenu TrenteJours
+  assertion cas.passage_direct_au_bureau_de_jugement = vrai
+  assertion cas.date_limite_de_jugement_au_fond = DateLimiteDéterminée contenu |2026-04-09|
+
+#[test]
+déclaration champ d'application TestL1451_1_SansLectureDivergentes:
+  cas champ d'application QualificationRuptureL1451_1
+
+champ d'application TestL1451_1_SansLectureDivergentes:
+  # LEGIARTI000029176775, date de début de la version : le cas s'applique dès le premier jour.
+  définition cas.date_d_application égal à |2014-07-03|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; lecture du délai d'un mois : non reçu.
+  définition cas.demande_porte_sur_la_qualification_de_la_rupture_à_l_initiative_du_salarié égal à vrai
+  définition cas.faits_reprochés_à_l_employeur égal à vrai
+  définition cas.date_de_saisine_du_bureau_de_jugement égal à |2026-03-10|
+  définition cas.appréciation_règle_d_un_mois égal à Absent
+  assertion cas.passage_direct_au_bureau_de_jugement = vrai
+  assertion cas.date_limite_de_jugement_au_fond = DateLimiteÀQualifier
+
+#[test]
+déclaration champ d'application TestL1451_1_SansLectureConcordantes:
+  cas champ d'application QualificationRuptureL1451_1
+
+champ d'application TestL1451_1_SansLectureConcordantes:
+  # LEGIARTI000029176775, date de début de la version : le cas s'applique dès le premier jour.
+  définition cas.date_d_application égal à |2014-07-03|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; date de saisine du bureau de jugement : |2026-04-10| ; lecture du délai d'un mois : non reçu.
+  définition cas.demande_porte_sur_la_qualification_de_la_rupture_à_l_initiative_du_salarié égal à vrai
+  définition cas.faits_reprochés_à_l_employeur égal à vrai
+  définition cas.date_de_saisine_du_bureau_de_jugement égal à |2026-04-10|
+  définition cas.appréciation_règle_d_un_mois égal à Absent
+  assertion cas.passage_direct_au_bureau_de_jugement = vrai
+  assertion cas.date_limite_de_jugement_au_fond = DateLimiteDéterminée contenu |2026-05-10|
+
+#[test]
+déclaration champ d'application TestL1451_1_FinDeJanvier:
+  cas champ d'application QualificationRuptureL1451_1
+
+champ d'application TestL1451_1_FinDeJanvier:
+  # LEGIARTI000029176775, date de début de la version : le cas s'applique dès le premier jour.
+  définition cas.date_d_application égal à |2014-07-03|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; date de saisine du bureau de jugement : |2026-01-31|.
+  définition cas.demande_porte_sur_la_qualification_de_la_rupture_à_l_initiative_du_salarié égal à vrai
+  définition cas.faits_reprochés_à_l_employeur égal à vrai
+  définition cas.date_de_saisine_du_bureau_de_jugement égal à |2026-01-31|
+  définition cas.appréciation_règle_d_un_mois égal à Présent contenu MêmeQuantièmeOuDernierJourDuMois
+  assertion cas.passage_direct_au_bureau_de_jugement = vrai
+  assertion cas.date_limite_de_jugement_au_fond = DateLimiteDéterminée contenu |2026-02-28|
+
+#[test]
+déclaration champ d'application TestL1451_1_FinDeJanvierTrenteJours:
+  cas champ d'application QualificationRuptureL1451_1
+
+champ d'application TestL1451_1_FinDeJanvierTrenteJours:
+  # LEGIARTI000029176775, date de début de la version : le cas s'applique dès le premier jour.
+  définition cas.date_d_application égal à |2014-07-03|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; date de saisine du bureau de jugement : |2026-01-31| ; lecture du délai d'un mois : TrenteJours.
+  définition cas.demande_porte_sur_la_qualification_de_la_rupture_à_l_initiative_du_salarié égal à vrai
+  définition cas.faits_reprochés_à_l_employeur égal à vrai
+  définition cas.date_de_saisine_du_bureau_de_jugement égal à |2026-01-31|
+  définition cas.appréciation_règle_d_un_mois égal à Présent contenu TrenteJours
+  assertion cas.passage_direct_au_bureau_de_jugement = vrai
+  assertion cas.date_limite_de_jugement_au_fond = DateLimiteDéterminée contenu |2026-03-02|
+
+#[test]
+déclaration champ d'application TestL1451_1_SansDemande:
+  cas champ d'application QualificationRuptureL1451_1
+
+champ d'application TestL1451_1_SansDemande:
+  # LEGIARTI000029176775, date de début de la version : le cas s'applique dès le premier jour.
+  définition cas.date_d_application égal à |2014-07-03|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; demande de qualification de la rupture à l'initiative du salarié : non.
+  définition cas.demande_porte_sur_la_qualification_de_la_rupture_à_l_initiative_du_salarié égal à faux
+  définition cas.faits_reprochés_à_l_employeur égal à vrai
+  définition cas.date_de_saisine_du_bureau_de_jugement égal à |2026-03-10|
+  définition cas.appréciation_règle_d_un_mois égal à Présent contenu MêmeQuantièmeOuDernierJourDuMois
+  assertion cas.passage_direct_au_bureau_de_jugement = faux
+  assertion cas.date_limite_de_jugement_au_fond = DateLimiteHorsChamp
+
+#[test]
+déclaration champ d'application TestL1451_1_SansFaitsReprochés:
+  cas champ d'application QualificationRuptureL1451_1
+
+champ d'application TestL1451_1_SansFaitsReprochés:
+  # LEGIARTI000029176775, date de début de la version : le cas s'applique dès le premier jour.
+  définition cas.date_d_application égal à |2014-07-03|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; faits reprochés à l'employeur : non.
+  définition cas.demande_porte_sur_la_qualification_de_la_rupture_à_l_initiative_du_salarié égal à vrai
+  définition cas.faits_reprochés_à_l_employeur égal à faux
+  définition cas.date_de_saisine_du_bureau_de_jugement égal à |2026-03-10|
+  définition cas.appréciation_règle_d_un_mois égal à Présent contenu MêmeQuantièmeOuDernierJourDuMois
+  assertion cas.passage_direct_au_bureau_de_jugement = faux
+  assertion cas.date_limite_de_jugement_au_fond = DateLimiteHorsChamp
+
+#[test]
+déclaration champ d'application TestL1451_1_NiDemandeNiFaits:
+  cas champ d'application QualificationRuptureL1451_1
+
+champ d'application TestL1451_1_NiDemandeNiFaits:
+  # LEGIARTI000029176775, date de début de la version : le cas s'applique dès le premier jour.
+  définition cas.date_d_application égal à |2014-07-03|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; demande de qualification de la rupture à l'initiative du salarié : non ; faits reprochés à l'employeur : non.
+  définition cas.demande_porte_sur_la_qualification_de_la_rupture_à_l_initiative_du_salarié égal à faux
+  définition cas.faits_reprochés_à_l_employeur égal à faux
+  définition cas.date_de_saisine_du_bureau_de_jugement égal à |2026-03-10|
+  définition cas.appréciation_règle_d_un_mois égal à Présent contenu MêmeQuantièmeOuDernierJourDuMois
+  assertion cas.passage_direct_au_bureau_de_jugement = faux
+  assertion cas.date_limite_de_jugement_au_fond = DateLimiteHorsChamp
+```

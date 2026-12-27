@@ -1,0 +1,178 @@
+#### Article L5222-2|LEGIARTI000020463800
+
+Il est interdit à tout employeur de se faire rembourser la redevance forfaitaire qu'il a versée à l'Office français de l'immigration et de l'intégration ou les frais de voyage qu'il a réglés pour la venue d'un travailleur étranger en France ainsi que d'opérer sur le salaire de celui-ci des retenues, sous quelque dénomination que ce soit, à l'occasion de son embauche.
+
+Interface `InterdictionsL5222_2@v1`. Version applicable à compter du 2009-03-28, sans date de fin connue.
+
+L'unité est un travailleur étranger et son employeur. Sont reçus le total que l'employeur s'est fait rembourser au titre de la redevance ou des frais de voyage, et le total des retenues sur salaire à l'occasion de l'embauche. Un montant négatif est traité comme nul, comme le dit la fiche. Un montant inconnu n'est pas un zéro.
+
+```catala
+déclaration énumération IssueInterdictions:
+  -- InterdictionsRespectées
+  -- InterdictionsEnfreintes
+  -- InterdictionsÀQualifier
+
+déclaration champ d'application InterdictionsL5222_2:
+  entrée date_d_application contenu date
+  entrée remboursement_redevance_ou_frais_voyage contenu optionnel de argent
+  entrée retenues_sur_salaire_à_l_embauche contenu optionnel de argent
+  résultat montant_total_enfreint contenu optionnel de argent
+  résultat issue_interdictions contenu IssueInterdictions
+
+champ d'application InterdictionsL5222_2:
+  # LEGIARTI000020463800, version applicable du 2009-03-28 : la version ne vaut qu'à compter de cette date.
+  assertion date_d_application >= |2009-03-28|
+
+  # Article L. 5222-2 : il est interdit « de se faire rembourser » ces sommes et d'opérer des retenues.
+  définition montant_total_enfreint égal à
+    selon remboursement_redevance_ou_frais_voyage sous forme
+    -- Absent : Absent
+    -- Présent contenu remboursé :
+      (selon retenues_sur_salaire_à_l_embauche sous forme
+      -- Absent : Absent
+      -- Présent contenu retenu :
+        Présent contenu
+          # Article L. 5222-2 : « Il est interdit à tout employeur de se faire rembourser » : une somme positive.
+          ((si remboursé > 0 € alors remboursé sinon 0 €)
+          # Article L. 5222-2 : « Il est interdit à tout employeur de se faire rembourser » : une somme positive.
+          + (si retenu > 0 € alors retenu sinon 0 €)))
+
+  # Article L. 5222-2 : « Il est interdit à tout employeur ».
+  définition issue_interdictions égal à
+    soit remboursement_établi égal à
+      (selon remboursement_redevance_ou_frais_voyage sous forme
+      -- Absent : faux
+      # Article L. 5222-2 : « Il est interdit à tout employeur de se faire rembourser » : une somme positive.
+      -- Présent contenu remboursé : remboursé > 0 €)
+    dans soit retenue_établie égal à
+      (selon retenues_sur_salaire_à_l_embauche sous forme
+      -- Absent : faux
+      # Article L. 5222-2 : « Il est interdit à tout employeur de se faire rembourser » : une somme positive.
+      -- Présent contenu retenu : retenu > 0 €)
+    dans
+    si remboursement_établi ou retenue_établie alors InterdictionsEnfreintes
+    sinon
+      selon remboursement_redevance_ou_frais_voyage sous forme
+      -- Absent : InterdictionsÀQualifier
+      -- Présent contenu remboursé :
+        (selon retenues_sur_salaire_à_l_embauche sous forme
+        -- Absent : InterdictionsÀQualifier
+        -- Présent contenu retenu : InterdictionsRespectées)
+
+#[test]
+déclaration champ d'application TestL5222_2_Base:
+  cas champ d'application InterdictionsL5222_2
+
+champ d'application TestL5222_2_Base:
+  # LEGIARTI000020463800, date de début de la version : le cas s'applique dès le premier jour.
+  définition cas.date_d_application égal à |2009-03-28|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; situation de référence.
+  définition cas.remboursement_redevance_ou_frais_voyage égal à Présent contenu 0 €
+  définition cas.retenues_sur_salaire_à_l_embauche égal à Présent contenu 0 €
+  assertion cas.montant_total_enfreint = Présent contenu 0 €
+  assertion cas.issue_interdictions = InterdictionsRespectées
+
+#[test]
+déclaration champ d'application TestL5222_2_UnEuroRemboursé:
+  cas champ d'application InterdictionsL5222_2
+
+champ d'application TestL5222_2_UnEuroRemboursé:
+  # LEGIARTI000020463800, date de début de la version : le cas s'applique dès le premier jour.
+  définition cas.date_d_application égal à |2009-03-28|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; montant que l'employeur s'est fait rembourser : 1 €.
+  définition cas.remboursement_redevance_ou_frais_voyage égal à Présent contenu 1 €
+  définition cas.retenues_sur_salaire_à_l_embauche égal à Présent contenu 0 €
+  assertion cas.montant_total_enfreint = Présent contenu 1 €
+  assertion cas.issue_interdictions = InterdictionsEnfreintes
+
+#[test]
+déclaration champ d'application TestL5222_2_UnEuroRetenu:
+  cas champ d'application InterdictionsL5222_2
+
+champ d'application TestL5222_2_UnEuroRetenu:
+  # LEGIARTI000020463800, date de début de la version : le cas s'applique dès le premier jour.
+  définition cas.date_d_application égal à |2009-03-28|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; retenues sur salaire à l'occasion de l'embauche : 1 €.
+  définition cas.remboursement_redevance_ou_frais_voyage égal à Présent contenu 0 €
+  définition cas.retenues_sur_salaire_à_l_embauche égal à Présent contenu 1 €
+  assertion cas.montant_total_enfreint = Présent contenu 1 €
+  assertion cas.issue_interdictions = InterdictionsEnfreintes
+
+#[test]
+déclaration champ d'application TestL5222_2_LesDeux:
+  cas champ d'application InterdictionsL5222_2
+
+champ d'application TestL5222_2_LesDeux:
+  # LEGIARTI000020463800, date de début de la version : le cas s'applique dès le premier jour.
+  définition cas.date_d_application égal à |2009-03-28|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; montant que l'employeur s'est fait rembourser : 200 € ; retenues sur salaire à l'occasion de l'embauche : 50 €.
+  définition cas.remboursement_redevance_ou_frais_voyage égal à Présent contenu 200 €
+  définition cas.retenues_sur_salaire_à_l_embauche égal à Présent contenu 50 €
+  assertion cas.montant_total_enfreint = Présent contenu 250 €
+  assertion cas.issue_interdictions = InterdictionsEnfreintes
+
+#[test]
+déclaration champ d'application TestL5222_2_Négatif:
+  cas champ d'application InterdictionsL5222_2
+
+champ d'application TestL5222_2_Négatif:
+  # LEGIARTI000020463800, date de début de la version : le cas s'applique dès le premier jour.
+  définition cas.date_d_application égal à |2009-03-28|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; montant que l'employeur s'est fait rembourser : -1 €.
+  définition cas.remboursement_redevance_ou_frais_voyage égal à Présent contenu -1 €
+  définition cas.retenues_sur_salaire_à_l_embauche égal à Présent contenu 0 €
+  assertion cas.montant_total_enfreint = Présent contenu 0 €
+  assertion cas.issue_interdictions = InterdictionsRespectées
+
+#[test]
+déclaration champ d'application TestL5222_2_RembourséInconnu:
+  cas champ d'application InterdictionsL5222_2
+
+champ d'application TestL5222_2_RembourséInconnu:
+  # LEGIARTI000020463800, date de début de la version : le cas s'applique dès le premier jour.
+  définition cas.date_d_application égal à |2009-03-28|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; montant que l'employeur s'est fait rembourser : non reçu.
+  définition cas.remboursement_redevance_ou_frais_voyage égal à Absent
+  définition cas.retenues_sur_salaire_à_l_embauche égal à Présent contenu 0 €
+  assertion cas.montant_total_enfreint = Absent
+  assertion cas.issue_interdictions = InterdictionsÀQualifier
+
+#[test]
+déclaration champ d'application TestL5222_2_RetenuesInconnues:
+  cas champ d'application InterdictionsL5222_2
+
+champ d'application TestL5222_2_RetenuesInconnues:
+  # LEGIARTI000020463800, date de début de la version : le cas s'applique dès le premier jour.
+  définition cas.date_d_application égal à |2009-03-28|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; retenues sur salaire à l'occasion de l'embauche : non reçu.
+  définition cas.remboursement_redevance_ou_frais_voyage égal à Présent contenu 0 €
+  définition cas.retenues_sur_salaire_à_l_embauche égal à Absent
+  assertion cas.montant_total_enfreint = Absent
+  assertion cas.issue_interdictions = InterdictionsÀQualifier
+
+#[test]
+déclaration champ d'application TestL5222_2_EnfreintMalgréInconnu:
+  cas champ d'application InterdictionsL5222_2
+
+champ d'application TestL5222_2_EnfreintMalgréInconnu:
+  # LEGIARTI000020463800, date de début de la version : le cas s'applique dès le premier jour.
+  définition cas.date_d_application égal à |2009-03-28|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; montant que l'employeur s'est fait rembourser : 1 € ; retenues sur salaire à l'occasion de l'embauche : non reçu.
+  définition cas.remboursement_redevance_ou_frais_voyage égal à Présent contenu 1 €
+  définition cas.retenues_sur_salaire_à_l_embauche égal à Absent
+  assertion cas.montant_total_enfreint = Absent
+  assertion cas.issue_interdictions = InterdictionsEnfreintes
+
+#[test]
+déclaration champ d'application TestL5222_2_RienDeConnu:
+  cas champ d'application InterdictionsL5222_2
+
+champ d'application TestL5222_2_RienDeConnu:
+  # LEGIARTI000020463800, date de début de la version : le cas s'applique dès le premier jour.
+  définition cas.date_d_application égal à |2009-03-28|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; montant que l'employeur s'est fait rembourser : non reçu ; retenues sur salaire à l'occasion de l'embauche : non reçu.
+  définition cas.remboursement_redevance_ou_frais_voyage égal à Absent
+  définition cas.retenues_sur_salaire_à_l_embauche égal à Absent
+  assertion cas.montant_total_enfreint = Absent
+  assertion cas.issue_interdictions = InterdictionsÀQualifier
+```
