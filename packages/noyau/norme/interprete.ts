@@ -16,7 +16,7 @@ import {
   type Q,
   q,
 } from './nombre.ts'
-import { type Disposition, lireQuestion } from './question.ts'
+import { type Contexte, type Disposition, lireQuestion } from './question.ts'
 
 /** `non_represente` : le document ne traite pas ce cas. Ce n'est rien dire de la loi. */
 export type Applicabilite = 'applicable' | 'non_applicable' | 'hors_champ' | 'indetermine' | 'non_represente'
@@ -31,7 +31,7 @@ export type Conformite =
 export interface Reponse {
   applicabilite: Applicabilite
   /** Pourquoi le document se tait, ou ne sait pas s'il peut répondre. */
-  limite: 'version' | 'domaine' | 'domaine_inconnu' | null
+  limite: 'version' | 'projection' | 'domaine' | 'domaine_inconnu' | null
   conformite: Conformite
   /** Terme calculé, pour une obligation qui en a un. */
   echeance: string | null
@@ -53,19 +53,29 @@ const avant = (a: number[], b: number[]) => {
   const i = a.findIndex((x, k) => x !== b[k])
   return i < 0 ? a.length <= b.length : (b[i] ?? -1) > (a[i] ?? -1)
 }
-/** La disposition en jeu est-elle visée ? `null` : on ne sait pas la situer. */
-function viser(v: Visee, p: Disposition): Vrai {
+/** La disposition en jeu est-elle visée ? `null` : LEGI ne nous dit pas où elle se trouve ce jour-là. */
+function viser(v: Visee, p: Disposition, droit: string, contexte: Contexte): Vrai {
   if (v.code !== p.code) return false
+  const versions = Object.hasOwn(contexte.articles, p.code) ? contexte.articles[p.code] : undefined
+  const ici = (versions && Object.hasOwn(versions, p.article) ? versions[p.article] : undefined)?.find(
+    (x) => x.date_debut <= droit && (x.date_fin === null || droit < x.date_fin),
+  )
+  if (!ici) return null
   if (v.genre === 'article') return v.article === p.article
-  if (v.genre === 'division') return p.chemin && v.chemin.every((e, i) => p.chemin?.[i] === e)
+  if (v.genre === 'division') {
+    if (!ici.chemin.length) return null
+    if (!v.chemin.every((e, i) => ici.chemin[i] === e)) return false
+    // Un code sans parties n'a qu'une division de ce nom.
+    return v.partie === null && ici.partie !== null ? null : v.partie === null || v.partie === ici.partie
+  }
   // Une plage n'ordonne que des numéros de même série (« L », « R »…).
-  if (!/^[LRDA]/.test(v.premier) || v.premier[0] !== p.article[0])
-    return /^[LRDA]/.test(v.premier) ? false : null
+  if (!/^[LRDA]/.test(v.premier)) return null
+  if (v.premier[0] !== p.article[0]) return false
   const [de, x, a] = [nombres(v.premier), nombres(p.article), nombres(v.dernier)]
   return avant(de, x) && avant(x, a)
 }
 
-export function interroger(d: Document, posee: unknown): Map<string, Reponse> {
+export function interroger(d: Document, posee: unknown, contexte: Contexte): Map<string, Reponse> {
   const question = lireQuestion(posee, d)
   const [au, droit] = [lireJour(question.au) ?? 0, question.droit]
   const noeuds = new Map(d.noeuds.map((n) => [n.id, n]))
@@ -165,13 +175,16 @@ export function interroger(d: Document, posee: unknown): Map<string, Reponse> {
 
   /** Une hypothèse fausse : le document se tait. Une hypothèse inconnue : il ne sait pas s'il peut répondre. */
   const domaine = et(d.domaine.map((h) => verite(h.si)))
-  const limite = horsVersion
-    ? 'version'
-    : domaine === false
-      ? 'domaine'
-      : domaine === null
-        ? 'domaine_inconnu'
-        : null
+  const limite =
+    droit > contexte.controle_au
+      ? 'projection'
+      : horsVersion
+        ? 'version'
+        : domaine === false
+          ? 'domaine'
+          : domaine === null
+            ? 'domaine_inconnu'
+            : null
   const appliquer = (n: Noeud): Applicabilite => {
     if (limite) return limite === 'domaine_inconnu' ? 'indetermine' : 'non_represente'
     const champ = et(
@@ -180,7 +193,7 @@ export function interroger(d: Document, posee: unknown): Map<string, Reponse> {
         if (c.genre === 'condition') return verite(c.si)
         const p = question.disposition
         if (!p) return null
-        const r = ou(c.liste.map((x) => viser(x, p)))
+        const r = ou(c.liste.map((x) => viser(x, p, droit, contexte)))
         return r === false && !c.exhaustive ? null : r
       }),
     )
@@ -300,10 +313,12 @@ export function interroger(d: Document, posee: unknown): Map<string, Reponse> {
           const a = evenement(n.prealable)
           if (eu === null) r.conformite = 'indetermine'
           if (eu) {
+            // Un objet dont on ne sait rien a peut-être été fait sans préalable. Un manquement certain l'emporte.
             const p = et(
-              n.acte.objets.flatMap((o) =>
-                evenement(o.accompli).eu ? [precede(n.prealable, o.accompli)] : [],
-              ),
+              n.acte.objets.map((o) => {
+                const x = evenement(o.accompli).eu
+                return x === false ? true : x && precede(n.prealable, o.accompli)
+              }),
             )
             r.conformite = p === null ? 'indetermine' : p ? 'conforme' : 'non_conforme'
           }

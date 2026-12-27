@@ -1,5 +1,5 @@
 /** La question posée à un document. Elle vient souvent d'un fichier : elle est lue aussi strictement que le document. */
-import type { Document } from './format.ts'
+import type { Document, Partie } from './format.ts'
 import { lireJour, lireQ } from './nombre.ts'
 
 export type Observation =
@@ -10,11 +10,22 @@ export type Observation =
   | { quantite: string }
   | { valeur: string }
   | { juge: boolean }
-/** Disposition en jeu. `chemin` : ses divisions dans le code, du livre à la section. `null` : non dites. */
 export interface Disposition {
   code: string
   article: string
-  chemin: string[] | null
+}
+/**
+ * Ce que l'interprète tient de LEGI, et de personne d'autre : ni l'auteur du document, ni celui qui pose la question ne disent où se trouve un article ni
+ * jusqu'à quand le droit a été contrôlé.
+ */
+export interface Contexte {
+  /** Dernier jour où LEGI a été lue. Le droit d'après n'est pas connu. */
+  controle_au: string
+  /** Par code, puis par numéro : les versions, avec leurs divisions du livre à la section. */
+  articles: Record<
+    string,
+    Record<string, { partie: Partie | null; chemin: string[]; date_debut: string; date_fin: string | null }[]>
+  >
 }
 export interface Question {
   /** Jour dont on applique le droit. */
@@ -52,12 +63,10 @@ export function lireQuestion(x: unknown, d: Document): Question {
   jour(o.droit, 'droit')
   const au = jour(o.au, 'au')
   if (o.disposition !== null) {
-    const p = exact(o.disposition, 'disposition', ['code', 'article', 'chemin'])
+    const p = exact(o.disposition, 'disposition', ['code', 'article'])
     if (typeof p.code !== 'string' || !p.code) refuser('disposition, code attendu')
     if (typeof p.article !== 'string' || !NUMERO.test(p.article))
       refuser(`disposition, article « ${String(p.article)} » : numéro sans point attendu`)
-    if (p.chemin !== null && (!Array.isArray(p.chemin) || p.chemin.some((e) => typeof e !== 'string')))
-      refuser('disposition, chemin attendu')
   }
   if (!o.faits || typeof o.faits !== 'object' || Array.isArray(o.faits)) refuser('faits, objet attendu')
   const faits = new Map(d.faits.map((f) => [f.id, f]))

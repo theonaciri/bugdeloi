@@ -19,13 +19,16 @@
 - **Chaque mot cité est à sa place**, mot entier, dans un texte dont l'empreinte est refaite depuis le HTML de LEGI. Les dates viennent de LEGI et ne se recalculent pas. Chaque constante et chaque durée est relue dans ses propres mots.
 - **Rien de décoratif en apparence** : un fait qu'aucun nœud ne consulte, ou un concept jamais employé, fait refuser le document.
 - **Les unités ont un sens** : des euros divisés par des parts donnent des euros par part. Les seuils d'un barème croissent. Aucune règle ne dépend d'elle-même.
-- **Une assimilation n'est jamais universelle.** Une disposition visée est un article, une plage ou une division, relu dans ses mots. Une liste qui n'est pas dite exhaustive
+- **Une assimilation n'est jamais universelle.** Une disposition visée est un article, une plage ou une division, relu dans ses mots, dans le code du texte qui la cite. Une liste qui n'est pas dite exhaustive
   n'exclut rien.
 - **Le périmètre du modèle est une donnée**, pas un commentaire. `domaine` dit les cas traités ; chacun est une question posée.
 - **Chaque segment dit sa couverture** : couvert, partiel, non formalisable, ambigu, sans norme ou non traité. C'est une **déclaration de l'auteur** : elle ne compte pas comme
   mesure tant qu'un inventaire indépendant ne la confirme pas.
 
 ## Ce que l'interprète répond
+
+L'interprète reçoit trois choses : le document, la question, et un **contexte tiré de LEGI**. Ni l'auteur ni celui qui pose la question ne disent où se trouve un article, ni
+jusqu'à quand le droit a été contrôlé : le contexte le dit. Un article qu'il ne situe pas ce jour-là n'est ni dedans, ni dehors.
 
 Une donnée absente est inconnue. Elle le reste jusqu'au résultat, sauf si elle ne peut rien y changer : un élément qui manque suffit à constater un manquement, même si le reste est inconnu.
 
@@ -35,13 +38,15 @@ Une donnée absente est inconnue. Elle le reste jusqu'au résultat, sauf si elle
 | Conformité    | conforme, conforme à ce jour, non conforme, pas encore exigible, indéterminé, non pertinent |
 
 - **« Hors champ » parle de la loi, « non représenté » parle du document.** Une personne mariée n'est pas hors du champ de l'impôt parce que l'exemple ne traite que les personnes
-  seules. Hors de la période commune des versions citées, le document ne répond rien non plus. Le jour du droit et le jour de l'observation sont deux dates.
+  seules. Hors de la période commune des versions citées, ou après le dernier jour où LEGI a été lue, le document ne répond rien non plus. Le jour du droit et le jour de l'observation sont deux dates.
 - La question est lue aussi strictement que le document : une variante imprévue est refusée, jamais prise pour une absence.
 - Une obligation qui dure est « conforme à ce jour » tant que le terme n'est pas atteint. Commencée en retard, elle laisse la question ouverte.
 - Un préalable n'oblige à rien. Pour un acte seulement envisagé, la réponse dit s'il est satisfait, sans constater de manquement.
 - Deux actes du même jour laissent l'ordre indéterminé.
 - Une obligation dont le texte ne fixe pas le terme n'est jamais dite en retard.
 - Les nombres sont des fractions exactes, les mois sont civils.
+
+- « La section 4 du chapitre 3 » existe souvent dans la partie législative et dans la partie réglementaire. Si le texte ne choisit pas, l'appartenance reste indéterminée.
 
 ## Ce que le format ne sait pas dire
 
@@ -59,6 +64,8 @@ Relevé en écrivant les exemples. C'est l'objet de la mesure de capacité, pas 
 - **« Sans témoin » n'est pas une réussite.** L'altération est peut-être équivalente, ou les situations essayées trop pauvres. Le tirage est reproductible, pas exhaustif.
 - Changer la personne ou la cible ne change que la décision affichée, pas une réponse calculée.
 - Les exemples sont écrits par un modèle, sur des articles connus. Leur réussite ne mesure rien.
+- Un renvoi vers un autre code n'est pas encore accepté dans un champ.
+- L'exemple fiscal s'arrête avant les réductions et les crédits d'impôt : il se tait s'il y a une réduction.
 - Catala et le solveur ne sont pas encore engendrés depuis ce format.
 
 ```bash
