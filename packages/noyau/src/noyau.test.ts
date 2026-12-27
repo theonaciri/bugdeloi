@@ -504,6 +504,13 @@ describe('certificat', () => {
       ['a) Les catégories :', '1° La première ;', '2° La seconde.', hors.replace('b)', 'aa)')],
       ['1° La première ;', '2° La seconde.', hors.replace('b)', 'aa)')],
       ['1° La première ;', '2° Les suivantes :', 'a) Adultes.', hors.replace('b)', 'aa)')],
+      // D331-41 : l'alinéa commun aux 1° et 2° est placé avant le 3°.
+      [
+        '1° Adultes.',
+        '2° Mineurs.',
+        'Pour ces deux catégories, le montant est fixé par décret.',
+        '3° Autres.',
+      ],
       // Le « a) » est ouvert dans le II ; la liste du I ne doit pas le cacher.
       [
         'I. Un :',

@@ -93,9 +93,8 @@ function bloc(lignes: string[], titre: string, forme: Titre, superieurs: Titre[]
   if (suite.slice(1).some(etranger)) return null
   if ([ROMAIN, NUMERO, LETTRE].some((f) => f !== forme && !sousListe(lignes, debut, suite, forme, f)))
     return null
-  // Après le dernier numéro d'une liste, un alinéa sans titre peut valoir pour toute la liste : rien ne le rattache au numéro.
-  const dernier = fin < 0 || !forme.possible.test(lignes[fin] ?? '')
-  if (forme !== ROMAIN && dernier && suite.slice(1).some((l) => !numerotee(l))) return null
+  // Un alinéa sans titre après un numéro peut valoir pour toute la liste, ou pour les numéros qui le précèdent (D331-41).
+  if (forme !== ROMAIN && suite.slice(1).some((l) => !numerotee(l))) return null
   // Un titre placé au milieu d'une ligne rend la fin du bloc incertaine.
   // « 1° Un, 2° Deux. » : un numéro que rien n'annonce (« au 2° », « des 1° et 2° ») est un titre.
   return suite.some(
