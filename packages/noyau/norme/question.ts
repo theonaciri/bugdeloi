@@ -27,6 +27,8 @@ export interface Contexte {
 export interface VersionSituee {
   partie: Partie | null
   chemin: string[]
+  /** Toutes les divisions de l'article sont là. Sinon, un niveau absent est inconnu : il ne prouve pas que l'article est ailleurs. */
+  complet: boolean
   date_debut: string
   date_fin: string | null
 }
@@ -72,6 +74,12 @@ const jour = (x: unknown, ou: string): number =>
 export const DIVISION =
   /^(?:livre|titre|chapitre|section|sous-section|paragraphe) (?:[IVXLC]+|\d+)(?: (?:bis|ter|quater))?$/
 
+const NIVEAUX = ['livre', 'titre', 'chapitre', 'section', 'sous-section', 'paragraphe']
+export const niveau = (division: string): number => NIVEAUX.indexOf(division.split(' ')[0] ?? '')
+/** Du plus large au plus étroit, un niveau une seule fois. */
+export const ordonne = (chemin: string[]): boolean =>
+  chemin.every((e, i) => i === 0 || niveau(chemin[i - 1] ?? '') < niveau(e))
+
 /** LEGI contient des périodes vides ou qui se chevauchent. Deux versions un même jour : on refuse, on ne choisit pas. */
 export function lireContexte(x: unknown): ContexteLu {
   const copie = structuredClone(x)
@@ -87,11 +95,13 @@ export function lireContexte(x: unknown): ContexteLu {
       if (!Array.isArray(versions) || !versions.length) refuser(`${ou} : versions attendues`)
       const periodes = (versions as unknown[])
         .map((y) => {
-          const w = exact(y, ou, ['partie', 'chemin', 'date_debut', 'date_fin'])
+          const w = exact(y, ou, ['partie', 'chemin', 'complet', 'date_debut', 'date_fin'])
           if (![null, 'legislative', 'reglementaire'].includes(w.partie as null))
             refuser(`${ou} : partie inconnue`)
           if (!Array.isArray(w.chemin) || w.chemin.some((e) => typeof e !== 'string' || !DIVISION.test(e)))
             refuser(`${ou} : division illisible`)
+          if (!ordonne(w.chemin as string[])) refuser(`${ou} : divisions en désordre ou répétées`)
+          if (typeof w.complet !== 'boolean') refuser(`${ou} : « complet » attendu`)
           const [a, b] = [
             jour(w.date_debut, ou),
             w.date_fin === null ? Number.POSITIVE_INFINITY : jour(w.date_fin, ou),

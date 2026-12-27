@@ -16,7 +16,7 @@ import {
   type Q,
   q,
 } from './nombre.ts'
-import { type Contexte, type ContexteLu, type Disposition, estLu, lireQuestion } from './question.ts'
+import { type Contexte, type ContexteLu, type Disposition, estLu, lireQuestion, niveau } from './question.ts'
 
 /** `non_represente` : le document ne traite pas ce cas. Ce n'est rien dire de la loi. */
 export type Applicabilite = 'applicable' | 'non_applicable' | 'hors_champ' | 'indetermine' | 'non_represente'
@@ -63,8 +63,15 @@ function viser(v: Visee, p: Disposition, droit: string, contexte: Contexte): Vra
   if (!ici) return null
   if (v.genre === 'article') return v.article === p.article
   if (v.genre === 'division') {
-    if (!ici.chemin.length) return null
-    if (!v.chemin.every((e, i) => ici.chemin[i] === e)) return false
+    // Niveau par niveau. Un autre numéro au même niveau : l'article est ailleurs. Un niveau absent d'un chemin incomplet : on ne sait pas.
+    const place = et(
+      v.chemin.map((e) => {
+        const memeNiveau = ici.chemin.find((x) => niveau(x) === niveau(e))
+        return memeNiveau === undefined ? (ici.complet ? false : null) : memeNiveau === e
+      }),
+    )
+    if (place !== true) return place
+    if (ici.partie === null && !ici.complet) return null
     // Un code sans parties n'a qu'une division de ce nom.
     return v.partie === null && ici.partie !== null ? null : v.partie === null || v.partie === ici.partie
   }
@@ -229,8 +236,10 @@ export function interroger(d: Document, posee: unknown, contexte: ContexteLu): M
         evenement(delai.cesse),
       ]
       if (x.eu === false) return 'non_conforme'
+      // Une cessation certaine avant le terme est un manquement, même si l'on ignore quand et si l'acte a commencé.
+      if (fin !== null && c.eu && (c.jour === null ? au < fin : c.jour < fin)) return 'non_conforme'
       if (!x.eu || fin === null || c.eu === null) return 'indetermine'
-      if (c.eu && (c.jour === null ? au < fin : c.jour < fin)) return 'non_conforme'
+
       if (c.eu && c.jour === null) return 'indetermine'
       // Commencé après le point de départ, ou à une date inconnue : rien ne dit que toute la durée est couverte.
       if (x.jour === null || debut.jour === null || x.jour > debut.jour) return 'indetermine'
@@ -291,7 +300,16 @@ export function interroger(d: Document, posee: unknown, contexte: ContexteLu): M
       prealable: null,
       decision: decider(n),
     }
-    if (applicabilite === 'indetermine' && 'acte' in n) r.conformite = 'indetermine'
+    if (applicabilite === 'indetermine' && 'acte' in n) {
+      // Une permission ou un préalable ne se juge que si l'acte a lieu : sans acte, la réponse ne dépend plus du champ.
+      const sansActe =
+        (n.genre === 'permission' || n.genre === 'prealable') &&
+        (n.genre === 'permission' && n.acte.mode === 'tous' ? et : ou)(
+          n.acte.objets.map((o) => evenement(o.accompli).eu),
+        ) === false
+      r.conformite = sansActe ? 'non_pertinent' : 'indetermine'
+    }
+
     if (applicabilite === 'applicable') {
       if (n.genre === 'valeur') r.valeur = calculer(n.expression)
       if (n.genre === 'obligation') {

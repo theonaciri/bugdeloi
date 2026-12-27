@@ -224,7 +224,7 @@ function variantes(n: Noeud, d: Document): { quoi: string; noeud: Noeud }[] {
 
 const AU = '2030-06-15'
 /** Valeurs à essayer pour un fait : l'inconnu, l'absence, et des dates ou des nombres placés de part et d'autre de chaque terme et de chaque seuil. */
-function domaine(f: Fait, d: Document): (Observation | null)[] {
+export function domaine(f: Fait, d: Document): (Observation | null)[] {
   const u = usages(d.noeuds)
   if (f.genre === 'etat') return [null, ...f.valeurs.map((v) => ({ valeur: v.id }))]
   if (f.genre === 'appreciation') return [null, { juge: true }, { juge: false }]
@@ -251,7 +251,7 @@ function domaine(f: Fait, d: Document): (Observation | null)[] {
   ]
 }
 /** Tirage reproductible : même document, mêmes situations. */
-function* situations(d: Document, contexte: ContexteLu, max: number): Generator<Question> {
+export function* situations(d: Document, contexte: ContexteLu, max: number): Generator<Question> {
   // Les articles que LEGI situe, et un article qu'elle ne connaît pas.
   const refs: (Disposition | null)[] = [null, { code: 'CSS', article: 'L999-1' }]
   if (d.noeuds.some((n) => n.champ.some((c) => c.genre === 'dispositions')))

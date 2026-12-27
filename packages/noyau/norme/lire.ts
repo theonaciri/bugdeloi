@@ -22,7 +22,7 @@ import {
   VERSION,
 } from './format.ts'
 import { compare, lireJour, lireQ, q } from './nombre.ts'
-import { DIVISION, NUMERO } from './question.ts'
+import { DIVISION, NUMERO, ordonne } from './question.ts'
 
 /** Version de LEGI. Le texte est donné par son HTML : le lecteur en refait l'empreinte et le découpage. Les dates viennent de LEGI et ne se recalculent pas. */
 export interface Source {
@@ -533,6 +533,7 @@ export function lire(x: unknown, sources: Source[]): Lu {
           return false
         }
         const manque = attendu.find((x) => !present(x))
+        if (v.genre === 'division' && !ordonne(v.chemin)) dire(`${n.id} : divisions en désordre ou répétées`)
         // Sans autre mention, un renvoi vise le code du texte qui l'écrit.
         const [code] = v.passages.map((p) => lues.get(p.legiarti)?.code)
         if (v.code !== code) dire(`${n.id} : « ${t} » vise le code ${code}, pas ${v.code}`)

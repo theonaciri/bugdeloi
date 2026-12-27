@@ -32,6 +32,9 @@ L'interprète reçoit trois choses : le document, la question, et un **contexte 
 jusqu'à quand le droit a été contrôlé : le contexte le dit. Il est relu et figé avant usage : une date illisible, une période vide ou deux versions le même jour le font
 refuser. Un article qu'il ne situe pas ce jour-là n'est ni dedans, ni dehors.
 
+Pour chaque version, le contexte dit aussi si le chemin est `complet`. Un chemin incomplet laisse inconnus les niveaux qui manquent : seul un niveau connu et différent place
+l'article ailleurs. Des divisions en désordre ou répétées font refuser le contexte.
+
 Une donnée absente est inconnue. Elle le reste jusqu'au résultat, sauf si elle ne peut rien y changer : un élément qui manque suffit à constater un manquement, même si le reste est inconnu.
 
 | Question      | Réponses                                                                                    |
@@ -61,6 +64,8 @@ Relevé en écrivant les exemples. C'est l'objet de la mesure de capacité, pas 
 
 ## Limites
 
+- **Une réponse peut être trop prudente.** Un calcul qui donne le même résultat dans tous les cas reste indéterminé si l'on ignore lequel s'applique. Un test complète chaque
+  fait inconnu des exemples et vérifie qu'aucune réponse déjà donnée n'est contredite.
 - **Un document lu sans défaut peut être faux.** Le lecteur ne comprend pas le français : il contrôle une structure et des mots. La fidélité reste à établir par des lectures
   indépendantes.
 - **« Sans témoin » n'est pas une réussite.** L'altération est peut-être équivalente, ou les situations essayées trop pauvres. Le tirage est reproductible, pas exhaustif.

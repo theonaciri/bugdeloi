@@ -1,4 +1,5 @@
 import { describe, expect, test } from 'bun:test'
+import { domaine, situations } from './alterations.ts'
 import { CONTEXTE, EXEMPLES, type Exemple } from './exemples.ts'
 import type { Document, Expression, Noeud } from './format.ts'
 import {
@@ -697,6 +698,39 @@ describe('le contexte est relu avant toute réponse', () => {
     )
     expect(avec((c) => void Object.assign(c, { autre: 1 }))).toThrow('inconnu ou absent')
   })
+  test('divisions en désordre, répétées, ou « complet » absent : refusées', () => {
+    for (const chemin of [
+      ['chapitre 4', 'titre IV', 'livre II'],
+      ['livre II', 'titre IV', 'titre IV', 'chapitre 4'],
+      ['livre II', 'titre IV', 'titre V'],
+    ])
+      expect(avec((c) => void Object.assign(l244(c)[0] ?? {}, { chemin }))).toThrow('désordre ou répétées')
+    expect(avec((c) => void Object.assign(l244(c)[0] ?? {}, { complet: undefined }))).toThrow('complet')
+    const d = changer(retraite, (x) => {
+      for (const n of x.noeuds)
+        for (const c of n.champ)
+          if (c.genre === 'dispositions')
+            for (const v of c.liste) if (v.genre === 'division') v.chemin.reverse()
+    })
+    expect(defauts(d, retraite)).toContain('désordre ou répétées')
+  })
+  test('un chemin incomplet ne prouve pas que l’article est ailleurs', () => {
+    const situer = (chemin: string[], complet: boolean, partie: string | null = 'legislative') => {
+      const c = avec((x) => void Object.assign(l244(x)[0] ?? {}, { chemin, complet, partie }))()
+      const disposition = { code: 'CSS', article: 'L244-1' }
+      const q = { droit: '2026-12-27', au: '2026-12-27', disposition, faits: {} }
+      return poserA(retraite.document, q, c).get('debiteur_employeur')?.applicabilite
+    }
+    expect(situer(['livre II', 'titre IV'], false)).toBe('indetermine')
+    expect(situer(['livre II', 'chapitre 4'], false)).toBe('indetermine')
+    expect(situer([], false)).toBe('indetermine')
+    // Dans le bon chapitre, mais dans une partie qu'on ne connaît pas.
+    expect(situer(['livre II', 'titre IV', 'chapitre 4'], false, null)).toBe('indetermine')
+    // Un niveau connu et différent suffit, même si le reste manque.
+    expect(situer(['livre III'], false)).toBe('hors_champ')
+    // Placé directement sous le titre : il n'est dans aucun chapitre.
+    expect(situer(['livre II', 'titre IV'], true)).toBe('hors_champ')
+  })
   test('un contexte non relu, ou modifié après coup, ne sert à rien', () => {
     const brut = structuredClone(CONTEXTE) as unknown as ContexteLu
     expect(() =>
@@ -731,6 +765,52 @@ describe('chaque concept a une nature', () => {
       ),
     ).toContain('pas une grandeur')
   })
+})
+
+describe('compléter un fait inconnu ne contredit jamais la réponse', () => {
+  test('chéquier : une destruction avant le terme est un manquement, même si la conservation est inconnue', () => {
+    const faits = {
+      reponse_recue: le('2028-06-16'),
+      destruction: le('2028-06-17'),
+    }
+    for (const f of [faits, { ...faits, conservation: jamais }, { ...faits, conservation: le('2028-06-16') }])
+      expect(demander(chequier, 'conserver', f, { au: '2030-06-15' }).conformite).toBe('non_conforme')
+    // Détruit à une date inconnue, mais avant aujourd'hui, donc avant le terme.
+    const perdu = { ...faits, destruction: le(null) }
+    expect(demander(chequier, 'conserver', perdu, { au: '2028-12-31' }).conformite).toBe('non_conforme')
+  })
+  test('toutes les réponses des six exemples', () => {
+    const champs = ['applicabilite', 'conformite', 'valeur', 'echeance', 'prealable'] as const
+    const [contredites, prudentes] = [new Set<string>(), new Set<string>()]
+    let essais = 0
+    for (const e of Object.values(EXEMPLES)) {
+      const d = e.document
+      for (const x of situations(d, CONTEXTE, e === impot ? 300 : 3000)) {
+        const avant = interroger(d, x, CONTEXTE)
+        for (const f of d.faits) {
+          if (f.id in x.faits) continue
+          const apres = domaine(f, d)
+            .filter((o) => o !== null)
+            .map((o) => interroger(d, { ...x, faits: { ...x.faits, [f.id]: o } }, CONTEXTE))
+          for (const n of d.noeuds)
+            for (const k of champs) {
+              const lu = (r: typeof avant) => {
+                const v = r.get(n.id)?.[k] ?? null
+                return v === 'indetermine' ? null : v && typeof v === 'object' ? ecrireQ(v) : v
+              }
+              const [a, l] = [lu(avant), new Set(apres.map(lu))]
+              essais++
+              if (a !== null && (l.size > 1 || !l.has(a))) contredites.add(`${n.id}.${k} sans ${f.id}`)
+              if (a === null && l.size === 1 && !l.has(null)) prudentes.add(`${n.id}.${k} sans ${f.id}`)
+            }
+        }
+      }
+    }
+    expect(essais).toBeGreaterThan(50_000)
+    expect([...contredites]).toEqual([])
+    // Limite connue : un calcul par cas ne compare pas les cas entre eux. La réponse est trop prudente, jamais fausse.
+    expect([...prudentes]).toEqual(['ne_pas_recouvrer.conformite sans garde_partagee'])
+  }, 30_000)
 })
 
 describe('nombres exacts', () => {
