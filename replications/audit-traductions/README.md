@@ -29,6 +29,11 @@ assertées. Le comparateur tenait une date de début absente pour conforme et ac
 comparaison hors assertion et n'importe quelle date de fin. Une relecture d'une autre famille (OpenAI, PR #1680) l'a montré ;
 `relecture-1680.test.ts` rejoue ses cas.
 
+Une seconde remarque a montré que, sous un titre d'un module de plusieurs articles, un champ d'application sans borne passait
+inaperçu si un autre champ portait les bonnes dates. Le rejeu après correction donne les mêmes comptes, dans le tirage et dans
+le corpus : seuls deux fichiers ont plusieurs titres, et aucun n'a ce défaut. Dans `corpus-a-regarder.csv`, seul le motif de
+CGI 196 B et 157 bis change : il dit désormais que la borne est écrite sous le titre d'un autre article.
+
 ### Début non établi : 14 articles
 
 Aucun n'a une date contraire à LEGI. Le code ne donne pas la date sous la forme attendue, `assertion date_d_application >= |…|`.
@@ -146,7 +151,9 @@ fichiers, à juste titre.
 - Un article non signalé n'est pas un article sans défaut. Cinq défauts de sens sur 100 est un relevé, pas un taux d'erreur.
 - Les contrôles mécaniques lisent le code ligne à ligne, sans le compilateur. Ils peuvent manquer une forme inhabituelle.
 - Une borne n'est lue que sous la forme `date_d_application <op> |date|`, seule ou jointe par `et`. Une autre forme sort « non
-  établie », même si elle est juste. Dans un module de plusieurs articles, seule compte l'assertion sous le titre de l'article.
+  établie », même si elle est juste. Tous les champs d'application placés sous le titre de l'article doivent porter la même
+  période, y compris ceux qui n'en ont pas. Un champ sans `date_d_application` prend celle de ceux qui l'appellent ; rien ne
+  contrôle qu'on ne l'appelle pas aussi directement (trois fichiers).
 - La comparaison à LEGI utilise la normalisation du dépôt (`normalizeLegalText`) : typographie et mise en page n'y
   comptent pas. Pour 12 articles (7 fichiers sans phrase « Interface » isolée, ou à plusieurs articles), elle demande que le
   texte LEGI entier ouvre le passage cité, sans contrôler la suite.

@@ -228,3 +228,79 @@ describe('5067853442 : inventaire du rejeu', () => {
     expect(comparateur.dossierDeSortie(true, dossier)).toBe(dossier)
   })
 })
+
+describe('5068039791 : tous les champs placés sous le titre', () => {
+  const AUTRE = 'LEGIARTI000000000002'
+  const DATE = '  entrée date_d_application contenu date'
+  const FIN = '  assertion date_d_application < |2027-01-01|'
+  const bloc = (code: string) => `\n\`\`\`catala\n${code}\n\`\`\`\n`
+  const titre = (num: string, id: string, texte: string) => `#### Article ${num}|${id}\n\n${texte}\n`
+  const declarer = (nom: string, corps = DATE) => `déclaration champ d'application ${nom}:\n${corps}\n`
+  const corps = (nom: string, regles: string) =>
+    `champ d'application ${nom}:\n${regles}\n  définition y égal à vrai\n`
+  const entier = (nom: string, regles: string) => bloc(`${declarer(nom)}\n${corps(nom, regles)}`)
+  const lu = (source: string) =>
+    comparer(unite, source, documents(article({ fin: '2027-01-01', etat: 'ABROGE_DIFF' })))
+  const [BORNES, UN, DEUX] = [
+    `${DEBUT}\n${FIN}`,
+    titre('L10-1', ID, 'Texte.'),
+    titre('L10-2', AUTRE, 'Autre.'),
+  ]
+  const NON_ETABLI = { verdict: 'début non établi', debut_traduction: '', fin_traduction: '' }
+
+  test('le cas relevé : Deux n’asserte rien sous le premier de deux titres', () => {
+    const l = lu(UN + entier('Un', BORNES) + entier('Deux', '') + DEUX + entier('Trois', DEBUT))
+    expect(l).toMatchObject({ ...NON_ETABLI, motif: 'Deux répond sans borne de version' })
+    expect(l.a_lire).toContain('non assertée')
+    // Avec les mêmes bornes, ou placé sous l'autre titre, il n'empêche rien.
+    for (const suite of [entier('Deux', BORNES) + DEUX + entier('Trois', DEBUT), DEUX + entier('Deux', '')])
+      expect(lu(UN + entier('Un', BORNES) + suite)).toMatchObject({ verdict: 'texte conforme', a_lire: '' })
+  })
+
+  test('déclaré avant les titres, un champ se rattache par ses corps ; sans corps, à tous les articles', () => {
+    const avant = bloc(declarer('Un') + declarer('Deux'))
+    const premier = UN + bloc(corps('Un', BORNES))
+    expect(lu(avant + premier + bloc(corps('Deux', '')) + DEUX).motif).toContain('Deux répond sans')
+    expect(lu(avant + premier + DEUX + bloc(corps('Deux', ''))).verdict).toBe('texte conforme')
+    expect(lu(avant + premier + DEUX).motif).toContain('Deux répond sans')
+  })
+
+  test('une borne du même champ sous un autre titre ne s’attribue pas', () => {
+    const avant = bloc(declarer('Un'))
+    for (const [ici, ailleurs] of [
+      [BORNES, '  assertion date_d_application < |2015-01-01|'],
+      ['', BORNES],
+    ] as const)
+      expect(lu(avant + UN + bloc(corps('Un', ici)) + DEUX + bloc(corps('Un', ailleurs)))).toMatchObject({
+        ...NON_ETABLI,
+        motif: 'borne écrite sous le titre d’un autre article',
+      })
+  })
+
+  test('un titre répété compte tout entier', () => {
+    const l = lu(UN + entier('Un', BORNES) + DEUX + entier('Trois', DEBUT) + UN + entier('Deux', ''))
+    expect(l.motif).toContain('Deux répond sans')
+  })
+
+  test('un champ sans date est borné par ceux qui l’appellent, ou par rien', () => {
+    const calcul = bloc(`${declarer('Deux', '  entrée x contenu entier')}\n${corps('Deux', '')}`)
+    expect(lu(UN + entier('Un', BORNES) + calcul).motif).toContain('Deux répond sans')
+    const appel = '  définition z égal à (résultat de Deux avec { -- x: 1 }).y'
+    expect(lu(UN + entier('Un', `${BORNES}\n${appel}`) + calcul).verdict).toBe('texte conforme')
+    const sousChamp = bloc(
+      `${declarer('Un', `${DATE}\n  calcul champ d'application Deux`)}\n${corps('Un', BORNES)}`,
+    )
+    expect(lu(UN + sousChamp + calcul).verdict).toBe('texte conforme')
+    // Un essai qui l'appelle ne le borne pas, un appelant sans borne non plus.
+    const essai = bloc(`#[test]\ndéclaration champ d'application TestDeux:\n  c champ d'application Deux\n`)
+    expect(lu(UN + entier('Un', BORNES) + calcul + essai).verdict).toBe('début non établi')
+    expect(lu(UN + entier('Un', BORNES) + calcul + entier('Trois', appel)).motif).toContain('Trois répond')
+  })
+
+  test('une assertion dans un corps sous condition n’est pas une borne', () => {
+    for (const tete of [' sous condition majeur:', '\n  sous condition majeur:']) {
+      const conditionnel = corps('Un', BORNES).replace(':', tete)
+      expect(lu(UN + bloc(`${declarer('Un')}\n${conditionnel}`)).motif).toContain('forme non reconnue')
+    }
+  })
+})

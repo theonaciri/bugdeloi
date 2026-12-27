@@ -12,6 +12,8 @@ export interface Ligne {
   code: string
   /** Champ d'application de la règle. */
   champ?: string
+  /** Vrai sous un corps ouvert par « sous condition » : ce qui suit ne vaut pas toujours. */
+  conditionnel?: boolean
 }
 
 export interface Champ {
@@ -33,6 +35,10 @@ export interface Definition {
 export interface Traduction {
   textes: { article: string; legiarti: string; ligne: number; texte: string }[]
   champs: Champ[]
+  /** Corps des champs d'application, hors essais. Un champ peut en avoir plusieurs, sous des titres différents. */
+  corps: { nom: string; ligne: number }[]
+  /** Appels d'un champ d'application par un autre, hors essais. */
+  appels: { de: string; vers: string }[]
   /** Énumérations et leurs variantes. */
   enumerations: Map<string, string[]>
   /** Code des règles : champs d'application hors essais, assertions et fonctions comprises. */
@@ -54,6 +60,8 @@ export function lire(source: string): Traduction {
   const t: Traduction = {
     textes: [],
     champs: [],
+    corps: [],
+    appels: [],
     enumerations: new Map(),
     regles: [],
     definitions: [],
@@ -67,6 +75,7 @@ export function lire(source: string): Traduction {
   let mode: 'rien' | 'declaration' | 'enumeration' | 'champ' | 'regle' | 'essai' = 'rien'
   let champ: Champ | null = null
   let nomChamp = ''
+  let conditionnel = false
   let definition: Definition | null = null
   let enumeration: string[] = []
   let texte: Traduction['textes'][number] | null = null
@@ -124,9 +133,14 @@ export function lire(source: string): Traduction {
       definition = null
       nomChamp = corps[1] ?? ''
       mode = champsEssai.has(nomChamp) || nomChamp.startsWith('Test') ? 'essai' : 'regle'
+      // Un en-tête sans deux-points se poursuit à la ligne suivante, où seule une condition peut venir.
+      conditionnel = !/^champ d'application\s+[^\s:]+\s*:/.test(code)
+      if (mode === 'regle') t.corps.push({ nom: nomChamp, ligne: n })
       return
     }
     if (mode === 'champ' && champ) {
+      const sousChamp = /^\s+(?:résultat\s+)?\S+\s+champ d'application\s+([^\s:]+)/.exec(code)?.[1]
+      if (sousChamp) t.appels.push({ de: champ.nom, vers: sousChamp })
       const v = /^\s+(entrée(?:\s+résultat)?|contexte|résultat)\s+(\S+)\s+contenu\s+(.+)$/.exec(code)
       if (v?.[2] && v[3]) {
         const variable = { nom: v[2], type: v[3].trim(), ligne: n }
@@ -137,7 +151,9 @@ export function lire(source: string): Traduction {
       if (variante) enumeration.push(variante)
     } else if (mode === 'essai') t.essais.push(ligne)
     else if (mode === 'regle') {
-      t.regles.push({ ...ligne, champ: nomChamp })
+      t.regles.push({ ...ligne, champ: nomChamp, ...(conditionnel ? { conditionnel } : {}) })
+      for (const m of code.matchAll(/résultat\s+de\s+([\p{L}\p{N}_.]+)/gu))
+        if (m[1]) t.appels.push({ de: nomChamp, vers: m[1] })
       const def = /^\s*(?:définition|règle)\s+(\S+)/.exec(code)
       if (def?.[1]) {
         definition = { nom: def[1], champ: nomChamp, ligne: n, code }
