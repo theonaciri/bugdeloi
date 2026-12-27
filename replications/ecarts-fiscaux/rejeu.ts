@@ -22,8 +22,18 @@ import {
   calcul,
   expectedCatala,
   type Foyer,
+  foyer,
   generate,
+  personnes,
 } from '../ir-assiette/reference.ts'
+import {
+  classer,
+  type Intervention,
+  interventions,
+  moteurModifie,
+  openfiscaModifie,
+  rapprocher,
+} from './contrefactuel.ts'
 import {
   catala,
   executer,
@@ -199,11 +209,46 @@ async function noyau(revision: string) {
       .filter((d) => d.category === 'divergence_simulateur')
       .map((d) => ({ h, v: h.outputs[d.output] as Measurement, sortie: d.output })),
   )
-  const cause = ({ h }: (typeof residuels)[number]) => {
-    if (h.input.domicileFiscal !== 'Métropole') return 'refactionNonArrondieParOpenFisca'
-    const etape = h.outputs.plafonnement_et_refaction as Measurement
-    return Math.round(etape.catala * 100) % 100 === 50 ? 'demiEuroVersLePair' : 'autre'
+  // Clés (foyer, sortie) : seul le rapprochement dit ce qui persiste, disparaît ou apparaît.
+  const cles = (r: typeof apres, categorie: string) =>
+    r.households.flatMap((h) =>
+      h.differences.filter((d) => d.category === categorie).map((d) => `${h.input.id} ${d.output}`),
+    )
+  const evolution = (categorie: string) => {
+    const { persistantes, disparues, nouvelles } = rapprocher(cles(avant, categorie), cles(apres, categorie))
+    return { persistantes: persistantes.length, disparues: disparues.length, nouvelles: nouvelles.length }
   }
+
+  // Contrefactuels : Catala inchangé, une convention d'arrondi d'OpenFisca remplacée à la fois.
+  const lignes = await catala(mapping, revision, foyers)
+  const comparerModifie = (variante: Parameters<typeof moteurModifie>[0]) =>
+    compare({ catala: async () => lignes, openfisca: moteurModifie(variante) }, mapping, revision, foyers)
+  const temoin = await comparerModifie('temoin')
+  if (!Bun.deepEquals(temoin.households, apres.households))
+    throw new Error('Le témoin du contrefactuel ne redonne pas OpenFisca.')
+  const restantes = {} as Record<Intervention, Set<string>>
+  const effets: Record<string, Record<string, number>> = {}
+  const observees = cles(apres, 'divergence_simulateur')
+  for (const intervention of interventions) {
+    const r = cles(await comparerModifie(intervention), 'divergence_simulateur')
+    restantes[intervention] = new Set(r)
+    const { persistantes, disparues, nouvelles } = rapprocher(observees, r)
+    effets[intervention] = {
+      persistantes: persistantes.length,
+      disparues: disparues.length,
+      nouvelles: nouvelles.length,
+    }
+  }
+  const cause = ({ h, sortie }: (typeof residuels)[number]) => {
+    const cle = `${h.input.id} ${sortie}`
+    return classer({
+      demi_haut: !restantes.demi_haut.has(cle),
+      refaction_arrondie: !restantes.refaction_arrondie.has(cle),
+      cumul: !restantes.cumul.has(cle),
+    })
+  }
+  // Les sorties suivent l'ordre du calcul : la première en écart est l'étape où il apparaît.
+  const premiers = [...new Map([...residuels].reverse().map((r) => [r.h.input.id, r])).values()]
   return {
     foyers: foyers.length,
     versionsOpenFisca: { france: avant.versions.openfisca_france, core: avant.versions.openfisca_core },
@@ -212,13 +257,18 @@ async function noyau(revision: string) {
       ecarts: apres.households.flatMap((h) => h.differences).length,
       ...categories(apres),
       residuelsParSortie: compter(residuels, (r) => r.sortie),
-      residuelsParCause: compter(residuels, cause),
-      foyersParCause: compter([...new Map(residuels.map((r) => [r.h.input.id, r])).values()], cause),
+      residuelsParContrefactuel: compter(residuels, cause),
+      foyersParPremierEcart: compter(premiers, (r) => `${r.sortie}:${cause(r)}`),
       residuelMaximalEuros: Math.max(
         0,
         ...residuels.map(({ v }) => Math.round(Math.abs(v.catala - v.openfisca) * 100) / 100),
       ),
     },
+    evolution: {
+      divergence_simulateur: evolution('divergence_simulateur'),
+      difference_de_perimetre: evolution('difference_de_perimetre'),
+    },
+    contrefactuels: effets,
     openfiscaContreRepereM: {
       foyersHistoriques: contreRepereM(apres),
       foyersC010: { foyers: foyersC010.households.length, ...contreRepereM(foyersC010) },
@@ -244,13 +294,36 @@ async function c08() {
   const sortie = await appelerPont(scenarios)
   if (sortie.status !== 'ok') throw new Error(sortie.message)
   const ecarts = comparer(scenarios, sortie)
+  const divergents = ecarts.filter((e) => e.categorie === 'divergence_simulateur').map((e) => e.entree)
+  const persiste = {} as Record<Intervention, Set<string>>
+  for (const intervention of interventions) {
+    const modifiee = await openfiscaModifie(intervention, {
+      scenarios: divergents,
+      period: sortie.periode.utilisee,
+      variables: ['nbptr', 'contribution_exceptionnelle_hauts_revenus', 'impot_revenu_restant_a_payer'],
+    })
+    const results = modifiee.results.map((r) => ({
+      ...r,
+      impot_revenu: 0 - (r.details.impot_revenu_restant_a_payer ?? Number.NaN),
+    }))
+    persiste[intervention] = new Set(comparer(divergents, { ...modifiee, results }).map((e) => e.scenario))
+  }
   return {
     foyers: scenarios.length,
     ecarts: ecarts.length,
     ...compter(ecarts, (e) => `${e.domaine}:${e.categorie}`),
     residuels: ecarts
       .filter((e) => e.categorie === 'divergence_simulateur')
-      .map((e) => ({ foyer: e.scenario, bugdeloi: e.bugdeloi, openfisca: e.openfisca })),
+      .map((e) => ({
+        foyer: e.scenario,
+        bugdeloi: e.bugdeloi,
+        openfisca: e.openfisca,
+        contrefactuel: classer({
+          demi_haut: !persiste.demi_haut.has(e.scenario),
+          refaction_arrondie: !persiste.refaction_arrondie.has(e.scenario),
+          cumul: !persiste.cumul.has(e.scenario),
+        }),
+      })),
   }
 }
 
@@ -297,7 +370,9 @@ async function assiette(revision: string) {
   // comptes publiés : c'est un contrôle des hypothèses consignées, PAS un rejeu du code M.
   const historiques = foyers.slice(0, 10_240)
   const simulees = historiques.map((x) => vecteurM(x))
-  const { diagnosticStats, ecartsParSortie } = report(historiques, simulees)
+  const { stats, diagnosticStats, ecartsParSortie, records } = report(historiques, simulees)
+  // Un zéro requis peut être une variable M indéfinie : le diagnostic du foyer n'est alors pas un écart déterminé.
+  const indetermines = records.filter((r) => r.classeM === 'indéterminé')
   return {
     foyers: foyers.length,
     contrat: { divergences, abstentions: observes.filter((o) => o.values[5] === null).length },
@@ -307,21 +382,66 @@ async function assiette(revision: string) {
       revenuGlobal: observes.filter((o) => !entier(o.values[2])).length,
     },
     lectureArrondieParElement: { comparables, revenuDifferent, ecartMaximalEuros: ecartMaximal },
-    hypothesesM: { foyers: historiques.length, classes: diagnosticStats, ecartsParSortie },
+    hypothesesM: {
+      foyers: historiques.length,
+      diagnostics: diagnosticStats,
+      determines: Object.fromEntries(Object.entries(stats).filter(([classe]) => classe !== 'indéterminé')),
+      indetermines: {
+        foyers: indetermines.length,
+        diagnostics: compter(indetermines, (r) => r.diagnosticM),
+        repartitionPensionsIncertaine: historiques.filter(pensionIncertaine).length,
+      },
+      ecartsParSortie,
+    },
   }
 }
 
-/** Sorties du code M reconstituées depuis les hypothèses du README d'ir-assiette, au format attendu par `report`. */
-function vecteurM(x: Foyer): Record<string, number> {
-  const [salaires, pensions, net, rattachement, age, revenu] = calcul(x, {
-    arrondi: true,
-    favorable: true,
-    impute: true,
-  }) as [number, number, number, number, number, number]
+/**
+ * Sorties du code M reconstituées depuis les hypothèses du README d'ir-assiette, au format attendu par `report`.
+ * Les revenus sont répartis par personne, car `report` cherche un zéro sur chaque grandeur déclarée. Le plafond des
+ * pensions vaut pour le foyer : l'excédent d'abattement refusé est rendu à la plus grosse pension, par convention.
+ */
+export function vecteurM(x: Foyer): Record<string, number> {
+  const hypotheses = { arrondi: true, favorable: true, impute: true }
+  const [salaires, pensions, net, rattachement, age, revenu] = calcul(x, hypotheses) as [
+    number,
+    number,
+    number,
+    number,
+    number,
+    number,
+  ]
   // L'entrée doit rester déclarable, même si le moteur n'est pas appelé.
   cases(x)
-  const ligne = Object.fromEntries(sortiesM.map((nom) => [nom, 0]))
-  return { ...ligne, TSNV: salaires, PRNV: pensions, RNG: net, ABMAR: rattachement, ABVIE: age, RNI: revenu }
+  const ligne: Record<string, number> = Object.fromEntries(sortiesM.map((nom) => [nom, 0]))
+  const declares = [
+    ['V', x.adultes[0]],
+    ['C', x.adultes[1]],
+    ['1', x.enfant],
+  ] as const
+  let reste = pensions
+  let principale = { nom: 'PRNV', p: -1 }
+  for (const [suffixe, personne] of declares) {
+    if (!personne) continue
+    const [s, p] = calcul(foyer(personne), hypotheses) as [number, number]
+    ligne[`TSN${suffixe}`] = s
+    ligne[`PRN${suffixe}`] = p
+    reste -= p
+    if (personne.p > principale.p) principale = { nom: `PRN${suffixe}`, p: personne.p }
+  }
+  ligne[principale.nom] = (ligne[principale.nom] ?? 0) + reste
+  const somme = (prefixe: string) =>
+    ['V', 'C', '1'].reduce((total, suffixe) => total + (ligne[`${prefixe}${suffixe}`] ?? 0), 0)
+  if (somme('TSN') !== salaires || somme('PRN') !== pensions)
+    throw new Error('Répartition par personne différente du total du foyer.')
+  return { ...ligne, RNG: net, ABMAR: rattachement, ABVIE: age, RNI: revenu }
+}
+
+/** Le plafond des pensions joue et une pension est ramenée à zéro par le minimum : la part de chacun dans M est inconnue. */
+const pensionIncertaine = (x: Foyer) => {
+  const pensions = personnes(x).map(({ p }) => p)
+  const abattements = pensions.map((p) => Math.min(p, Math.max(454, Math.round(p / 10))))
+  return abattements.reduce((a, b) => a + b, 0) > 4439 && pensions.some((p) => p > 0 && p <= 454)
 }
 
 /** Entrées hors du domaine de l'interface. Un refus ferait échouer l'exécution : obtenir un montant est l'écart relevé. */
