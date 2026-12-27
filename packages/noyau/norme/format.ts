@@ -68,13 +68,15 @@ export type Formule =
   | { op: 'non'; de: Formule }
   | { op: 'et' | 'ou'; liste: Formule[] }
 
+export type Partie = 'legislative' | 'reglementaire'
 /** Article d'un code, écrit sans point ni espace : « L243-4 », « 197 ». */
 export type Visee =
   | { genre: 'article'; code: string; article: string; passages: Passage[] }
   /** « L. 243-4 à L. 243-6 » : les deux bornes, et tout article dont le numéro est entre elles. */
   | { genre: 'plage'; code: string; premier: string; dernier: string; passages: Passage[] }
-  /** « La section 4 du chapitre 3 du titre IV du livre II », du plus large au plus étroit. */
-  | { genre: 'division'; code: string; chemin: string[]; passages: Passage[] }
+  /** « La section 4 du chapitre 3 du titre IV du livre II », du plus large au plus étroit. La même division existe souvent dans la partie
+   * législative et dans la partie réglementaire : `partie: null` dit que le texte ne choisit pas, et l'appartenance reste indéterminée. */
+  | { genre: 'division'; code: string; partie: Partie | null; chemin: string[]; passages: Passage[] }
 
 /**
  * Où la norme vaut. Chaque élément restreint ; il en faut au moins un. Un champ universel se justifie par un passage.

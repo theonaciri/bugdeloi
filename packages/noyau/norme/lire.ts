@@ -28,6 +28,8 @@ export interface Source {
   legiarti: string
   sha256: string
   html: string
+  /** Code dont vient le texte : « CSS », « CGI ». */
+  code: string
   date_debut: string
   date_fin: string | null
 }
@@ -88,6 +90,13 @@ const rang: Lecteur = (x, ou) =>
   Number.isSafeInteger(x) && (x as number) >= 0 ? undefined : refuser(ou, 'position attendue')
 const numero: Lecteur = (x, ou) =>
   typeof x === 'string' && NUMERO.test(x) ? undefined : refuser(ou, "numéro d'article sans point attendu")
+const division: Lecteur = (x, ou) =>
+  typeof x === 'string' &&
+  /^(?:livre|titre|chapitre|section|sous-section|paragraphe) (?:[IVXLC]+|\d+)(?: (?:bis|ter|quater))?$/.test(
+    x,
+  )
+    ? undefined
+    : refuser(ou, 'division attendue : « chapitre 3 »')
 const date: Lecteur = (x, ou) =>
   typeof x === 'string' && lireJour(x) !== null ? undefined : refuser(ou, 'date attendue')
 const decimal: Lecteur = (x, ou) =>
@@ -186,8 +195,9 @@ const noeud = (() => {
               }),
               division: objet({
                 genre: parmi('division'),
+                partie: nul(parmi('legislative', 'reglementaire')),
                 code: texte,
-                chemin: liste(texte, 1, 8),
+                chemin: liste(division, 1, 8),
                 passages,
               }),
             }),
@@ -517,8 +527,19 @@ export function lire(x: unknown, sources: Source[]): Lu {
             ? [v.article]
             : v.genre === 'plage'
               ? [`${v.premier} à ${v.dernier}`]
-              : v.chemin
-        const manque = attendu.find((x) => !new RegExp(`(?<![\\p{L}\\d-])${x}(?![\\p{L}\\d-])`, 'u').test(nu))
+              : [...v.chemin]
+        const dite = { legislative: 'partie législative', reglementaire: 'partie réglementaire' }
+        if (v.genre === 'division' && v.partie) attendu.push(dite[v.partie])
+        const lettre = (x: string | undefined) => !!x && /[\p{L}\p{N}-]/u.test(x)
+        const present = (x: string) => {
+          for (let k = nu.indexOf(x); k >= 0; k = nu.indexOf(x, k + 1))
+            if (!lettre(nu[k - 1]) && !lettre(nu[k + x.length])) return true
+          return false
+        }
+        const manque = attendu.find((x) => !present(x))
+        // Sans autre mention, un renvoi vise le code du texte qui l'écrit.
+        const [code] = v.passages.map((p) => lues.get(p.legiarti)?.code)
+        if (v.code !== code) dire(`${n.id} : « ${t} » vise le code ${code}, pas ${v.code}`)
         if (manque) dire(`${n.id} : « ${manque} » ne se lit pas dans « ${t} »`)
       }
 

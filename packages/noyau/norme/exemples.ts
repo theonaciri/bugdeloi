@@ -5,6 +5,7 @@
  * L'état contraire à celui du texte (« ancien titulaire », « titulaire présent ») cite les mots qui l'excluent : le texte ne le nomme pas.
  */
 
+import contexte from './contexte.json'
 import type {
   Champ,
   Constante,
@@ -17,6 +18,7 @@ import type {
   Unite,
 } from './format.ts'
 import { type Segment, type Source, segmenter } from './lire.ts'
+import type { Contexte } from './question.ts'
 import textes from './textes.json'
 
 const sources = new Map<string, Source & { segments: Segment[] }>(
@@ -288,12 +290,14 @@ const champRetraite: Champ = {
     {
       genre: 'division',
       code: 'CSS',
+      partie: null,
       chemin: ['livre II', 'titre IV', 'chapitre 3', 'section 4'],
       passages: c('A2', 'la section 4 du chapitre 3 du titre IV du livre II'),
     },
     {
       genre: 'division',
       code: 'CSS',
+      partie: null,
       chemin: ['livre II', 'titre IV', 'chapitre 4'],
       passages: c('A2', 'chapitre 4 du titre IV du livre II'),
     },
@@ -351,7 +355,10 @@ const retraite: Exemple = {
         'non_formalisable',
         "étendre l'application d'un article à une matière n'est pas dans le format",
       ],
-      'R246-1/A2': ['couvert', 'trois assimilations, dans le champ énuméré'],
+      'R246-1/A2': [
+        'partiel',
+        'la section 4 et le chapitre 4 existent dans les deux parties du code, le texte ne dit pas laquelle',
+      ],
     }),
   },
 }
@@ -668,6 +675,24 @@ const SITUATIONS: Etats[] = [
       ['au_moins_une', p197('A10.1', "bénéficient d'une demi-part")],
     ],
   ],
+  [
+    'reductions_d_impot',
+    'contribuable',
+    p193('A4', "des réductions d'impôt"),
+    [
+      ['aucune', p193('A4', "des réductions d'impôt")],
+      ['au_moins_une', p193('A4', "des réductions d'impôt")],
+    ],
+  ],
+  [
+    'cotisation',
+    'impot',
+    p1657('A7.2', 'Les cotisations initiales'),
+    [
+      ['initiale', p1657('A7.2', 'initiales')],
+      ['supplementaire', p1657('A7.2', 'initiales')],
+    ],
+  ],
 ]
 const hypothese = (motif: string, passages: Passage[], si: Formule) => ({ si, motif, passages })
 const sansEnfant: Formule = enfants('0', p194('A4', 'sans'))
@@ -705,6 +730,11 @@ const impot: Exemple = {
         "aucune demi-part de l'article 195",
         p197('A10.1', "bénéficient d'une demi-part"),
         est('demi_part_article_195', 'aucune'),
+      ),
+      hypothese(
+        "aucune réduction d'impôt",
+        p193('A4', "des réductions d'impôt"),
+        est('reductions_d_impot', 'aucune'),
       ),
     ],
     concepts: [
@@ -803,7 +833,7 @@ const impot: Exemple = {
         }),
       ),
       valeur(
-        'impot_net',
+        'impot_apres_decote',
         'euro',
         p197(
           'A13',
@@ -836,7 +866,17 @@ const impot: Exemple = {
         champ: [
           {
             genre: 'condition',
-            si: { op: 'compare', a: r('impot_net'), cmp: '<', b: k('61', 'euro', p1657('A7.2', '61 €')) },
+            si: est('cotisation', 'initiale'),
+            passages: p1657('A7.2', 'Les cotisations initiales'),
+          },
+          {
+            genre: 'condition',
+            si: {
+              op: 'compare',
+              a: r('impot_apres_decote'),
+              cmp: '<',
+              b: k('61', 'euro', p1657('A7.2', '61 €')),
+            },
             passages: p1657(
               'A7.2',
               "lorsque leur montant, avant imputation de tout crédit d'impôt, est inférieur à 61 €",
@@ -866,3 +906,5 @@ const impot: Exemple = {
 }
 
 export const EXEMPLES = { chequier, rachat, retraite, statuts, suppleants, impot }
+/** Extrait de LEGI au 27/12/2026 : les seuls articles dont les exemples ont besoin. */
+export const CONTEXTE = contexte as Contexte

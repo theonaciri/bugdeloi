@@ -6,7 +6,7 @@ import type { Document, Expression, Fait, Formule, Noeud } from './format.ts'
 import { interroger, type Reponse } from './interprete.ts'
 import { lire, type Source, usages } from './lire.ts'
 import { ajouterMois, ecrireJour, ecrireQ, lireJour, lireQ, plus, q } from './nombre.ts'
-import type { Disposition, Observation, Question } from './question.ts'
+import type { Contexte, Disposition, Observation, Question } from './question.ts'
 
 export interface Alteration {
   noeud: string
@@ -246,23 +246,13 @@ function domaine(f: Fait, d: Document): (Observation | null)[] {
   ]
 }
 /** Tirage reproductible : même document, mêmes situations. */
-function* situations(d: Document, max: number): Generator<Question> {
-  const refs: (Disposition | null)[] = [null, { code: 'CSS', article: 'L999-1', chemin: [] }]
-  for (const n of d.noeuds)
-    for (const c of n.champ)
-      for (const v of c.genre === 'dispositions' ? c.liste : []) {
-        if (v.genre === 'article') refs.push({ code: v.code, article: v.article, chemin: [] })
-        if (v.genre === 'plage')
-          for (const article of [v.premier, `${v.premier}-1`, v.dernier])
-            refs.push({ code: v.code, article, chemin: [] })
-        if (v.genre === 'division') refs.push({ code: v.code, article: 'L999-1', chemin: v.chemin })
-      }
-  // Le droit du premier jour où toutes les versions valent ensemble.
-  const droit =
-    d.sources
-      .map((x) => x.date_debut)
-      .sort()
-      .at(-1) ?? AU
+function* situations(d: Document, contexte: Contexte, max: number): Generator<Question> {
+  // Les articles que LEGI situe, et un article qu'elle ne connaît pas.
+  const refs: (Disposition | null)[] = [null, { code: 'CSS', article: 'L999-1' }]
+  if (d.noeuds.some((n) => n.champ.some((c) => c.genre === 'dispositions')))
+    for (const [code, l] of Object.entries(contexte.articles))
+      for (const article of Object.keys(l)) refs.push({ code, article })
+  const droit = contexte.controle_au
   const l = d.faits.map((f) => ({ id: f.id, v: domaine(f, d) }))
   const total = l.reduce((p, x) => p * x.v.length, refs.length)
   let g = 2463534242
@@ -273,7 +263,10 @@ function* situations(d: Document, max: number): Generator<Question> {
     return (g >>> 0) % k
   }
   // Un domaine étroit serait rarement atteint : la moitié des tirages part d'états qui le remplissent.
-  const etats = l.filter((x) => d.faits.some((f) => f.id === x.id && f.genre === 'etat'))
+  const demandes = usages(d.domaine).faits
+  const etats = l.filter(
+    (x) => demandes.has(x.id) && d.faits.some((f) => f.id === x.id && f.genre === 'etat'),
+  )
   let dedans: Question['faits'] = {}
   for (let i = 0; d.domaine.length && total > max && i < 20000; i++) {
     const faits: Question['faits'] = {}
@@ -281,7 +274,11 @@ function* situations(d: Document, max: number): Generator<Question> {
       const o = x.v[alea(x.v.length)]
       if (o) faits[x.id] = o
     }
-    if ([...interroger(d, { droit, au: AU, disposition: null, faits }).values()].every((r) => !r.limite)) {
+    if (
+      [...interroger(d, { droit, au: AU, disposition: null, faits }, contexte).values()].every(
+        (r) => !r.limite,
+      )
+    ) {
       dedans = faits
       break
     }
@@ -312,15 +309,21 @@ const ecrire = (r: Reponse | undefined) =>
  * Altère chaque nœud et cherche, pour chaque altération que le lecteur accepte, une situation où la réponse change. `fournies` : situations proposées par
  * un auteur ou un essayeur, essayées d'abord. « sans_temoin » n'est pas une réussite : l'altération est peut-être équivalente, ou le tirage trop pauvre.
  */
-export function alterer(d: Document, sources: Source[], fournies: Question[] = [], max = 4000): Alteration[] {
-  const questions = [...fournies, ...situations(d, max)]
-  const reference = questions.map((x) => interroger(d, x))
+export function alterer(
+  d: Document,
+  sources: Source[],
+  contexte: Contexte,
+  fournies: Question[] = [],
+  max = 4000,
+): Alteration[] {
+  const questions = [...fournies, ...situations(d, contexte, max)]
+  const reference = questions.map((x) => interroger(d, x, contexte))
   const essayer = (autre: Document, noeud: string, quoi: string): Alteration => {
     const lu = lire(autre, sources)
     if (!lu.ok) return { noeud, quoi, issue: 'refusee', detail: lu.defauts[0] ?? '' }
     const vus = d.noeuds.filter((n) => noeud === 'domaine' || n.id === noeud)
     const k = questions.findIndex((x, j) => {
-      const r = interroger(autre, x)
+      const r = interroger(autre, x, contexte)
       return vus.some((n) => ecrire(r.get(n.id)) !== ecrire(reference[j]?.get(n.id)))
     })
     if (k < 0) return { noeud, quoi, issue: 'sans_temoin', detail: '' }
