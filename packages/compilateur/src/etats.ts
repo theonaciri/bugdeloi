@@ -50,7 +50,7 @@ export function juger(r: Regle, x: Pieces): Jugement {
   const defauts = bloquants(r, x.proposition, x.diagnostics)
   const lire = (codes: string[], dedans: boolean) =>
     defauts.filter((d) => codes.includes(d.code) === dedans).map((d) => `${d.code} : ${d.message}`)
-  const refus = lire(['AMBIGU', 'RENVOI', 'FORME_DOUTEUSE', 'NON_CALCULE'], false)
+  const refus = lire(['AMBIGU', 'RENVOI', 'FORME_DOUTEUSE', 'NON_CALCULE', 'PREALABLE'], false)
   if (x.analyse.mortes.includes(r.cle)) refus.push('MORTE : aucune situation ne la déclenche')
   if (x.analyse.sans_frein.includes(r.cle)) refus.push('SANS_FREIN : sa condition est toujours vraie')
   if (x.analyse.indecises.includes(r.cle)) refus.push('INDECISE : le solveur n’a pas conclu')
@@ -115,7 +115,7 @@ export function juger(r: Regle, x: Pieces): Jugement {
     for (const v of mutants(r, x.proposition.faits))
       if (!x.rejete(v.regle)) manque.push(`aucun essai indépendant ne met en jeu ${v.quoi}`)
   if (manque.length) return rendre('a_eprouver', manque)
-  const nonLus = lire(['RENVOI', 'NON_CALCULE'], true)
+  const nonLus = lire(['RENVOI', 'NON_CALCULE', 'PREALABLE'], true)
   return nonLus.length
     ? rendre('reservee', nonLus)
     : rendre(

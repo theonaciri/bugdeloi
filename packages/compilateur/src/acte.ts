@@ -11,7 +11,7 @@ const CREUX = new Set(
     ' ',
   ),
 )
-const pleins = (t: string) =>
+export const pleins = (t: string) =>
   [...t.matchAll(/[\p{L}\d]+/gu)].filter((m) => !CREUX.has(m[0].toLowerCase()) && !/^\d/.test(m[0]))
 
 /** Verbes complets sans objet. Liste fermée : un verbe absent d'ici demande un objet, au prix d'une abstention. */
@@ -188,59 +188,79 @@ export function defautsActe(
   return doutes.map((message) => ({ code: 'FORME_DOUTEUSE' as const, message }))
 }
 
-/** Mots qui situent l'acte dans le temps ou en bornent la portée, quel que soit le rôle où ils sont rangés. */
+/** Mots qui situent l'acte dans le temps, ou qui en bornent la portée. Des mots entiers : « avantage » n'est pas « avant ». */
 const TEMPS =
-  /(?<![\p{L}])(?:après|avant|dès(?! lors)|pendant|durant|jusqu['’]|jusque|au plus tard|à (?:compter|partir|l['’]issue|l['’]expiration) d|dans (?:un|le|les|ce|ces|des) délais?|dans les? [\p{L}\d-]+ (?:jours?|mois|ans?|années?|semaines?|heures?))/iu
-const PORTEE = /(?<![\p{L}])(?:pour l['’]application|au sens d|dans le cadre d|au titre d)/iu
-const UNIVERSEL = /(?<![\p{L}])(?:chaque|tout|toute|tous|toutes)(?![\p{L}])/iu
+  /(?<![\p{L}])(?:(?:après|avant|dès(?! lors)|pendant|durant|depuis|jusque|au plus tard|dans (?:un|le|les|ce|ces|des|tout) délais?|dans les? [\p{L}\d-]+ (?:jours?|mois|ans?|années?|semaines?|heures?)|à (?:compter|partir|l['’]issue|l['’]expiration) (?:de|du|des))(?![\p{L}])|jusqu['’]|à (?:compter|partir|l['’]issue|l['’]expiration) d['’])/giu
+const PORTEE = /(?<![\p{L}])(?:pour l['’]application|au sens)(?![\p{L}])/giu
+
+type Lieu = Zone & { s: string }
+const dans = (k: Lieu, s: string, a: number, b: number) => k.s === s && k.debut <= a && k.fin >= b
 
 /**
- * Ce que l'effet dit et que la réponse ne regarde pas. Relecture de #1671 : « dans un délai de trois mois » était cité, relu et admis, et la règle
- * répondait la même chose après un mois ou après quatre. Un tel passage n'est pas faux ; il n'est pas formalisé. `calcules` : conditions,
- * exceptions et mesures de cette règle seulement. Une autre règle ne change rien à la réponse de celle-ci.
+ * Ce que le texte dit de cet effet et que la réponse ne regarde pas. Relectures de #1671 et #1673 : « pendant deux ans » était cité et admis sans rien
+ * changer à la réponse ; interdire de le citer ainsi ne suffisait pas, car l'auteur n'avait qu'à l'omettre. On part donc du texte, pas des rôles
+ * déclarés. `calcules` : conditions, exceptions et mesures de cette règle. Une autre règle ne change rien à la réponse de celle-ci.
  */
-export function nonCalcules(r: Regle, segments: Segment[], calcules: (Zone & { s: string })[]): Citation[] {
-  if (r.genre === 'valeur' || !r.acte) return []
-  const acte = r.acte
-  return ROLES.flatMap((role) => {
-    const c = acte[role]
-    if (!c) return []
-    const compte =
-      role === 'moment' ||
-      (role === 'lieu' && !UNIVERSEL.test(c.t)) ||
-      TEMPS.test(c.t) ||
-      (role !== 'objet' && PORTEE.test(c.t))
-    const z = compte ? situer(c, segments) : ''
-    if (typeof z === 'string') return []
-    const libres = pleins(c.t).some((m) => {
-      const a = z.debut + m.index
-      return !calcules.some((k) => k.s === c.s && k.debut <= a && k.fin >= a + m[0].length)
-    })
-    return libres || !pleins(c.t).length ? [c] : []
-  })
+export function nonCalcules(r: Regle, segments: Segment[], calcules: Lieu[]): string[] {
+  if (r.genre === 'valeur') return []
+  const vus = new Map<string, string>()
+  const libre = (s: string, texte: string, debut: number, fin: number) => {
+    const l = pleins(texte.slice(debut, fin))
+    return (
+      !l.length ||
+      l.some((m) => !calcules.some((k) => dans(k, s, debut + m.index, debut + m.index + m[0].length)))
+    )
+  }
+  const texteDe = (id: string) => segments.find((s) => s.id === id)?.texte ?? ''
+  const zone = (c: Citation | null | undefined) => {
+    const z = c ? situer(c, segments) : ''
+    return c && typeof z !== 'string' ? { ...z, s: c.s } : null
+  }
+  for (const role of ['moment', 'lieu'] as const) {
+    const [c, z] = [r.acte?.[role], zone(r.acte?.[role])]
+    // « Dans chaque département » vise tout le territoire ; « dans chaque commune de montagne » en écarte une partie.
+    const universel =
+      role === 'lieu' &&
+      /(?<![\p{L}])(?:chaque|tout|toute)(?![\p{L}])/iu.test(c?.t ?? '') &&
+      pleins(c?.t ?? '').length === 1
+    if (c && z && !universel && libre(z.s, texteDe(z.s), z.debut, z.fin)) vus.set(`${z.s}:${z.debut}`, c.t)
+  }
+  const effet = zone(r.effet)
+  if (!effet) return [...vus.values()]
+  const texte = texteDe(effet.s)
+  const [debut, fin] = phrase(texte, effet)
+  const identifiants = [r.acte?.objet, r.destinataire, r.acte?.beneficiaire].flatMap((c) => zone(c) ?? [])
+  const reperes = [
+    ...[...texte.slice(debut, fin).matchAll(TEMPS)].map((m) => ({ m, temps: true })),
+    ...[...texte.slice(debut, fin).matchAll(PORTEE)].map((m) => ({ m, temps: false })),
+  ]
+  for (const { m, temps } of reperes) {
+    const a = debut + m.index
+    const reste = texte.slice(a + m[0].length, fin)
+    // Le complément s'arrête à la ponctuation : ce sont ses premiers mots pleins qui disent quand, ou dans quel champ.
+    const b = a + m[0].length + (/[,;:]/u.exec(reste)?.index ?? reste.length)
+    const premier = pleins(texte.slice(a + m[0].length, b))[0]
+    const tete = premier ? a + m[0].length + premier.index + premier[0].length : b
+    // « Les sommes au sens de l'article 3 » identifie l'objet ; un moment, lui, compte où qu'il soit rangé.
+    if (!temps && identifiants.some((k) => dans(k, effet.s, a, a + m[0].length))) continue
+    const couvert = premier
+      ? !libre(effet.s, texte, a + m[0].length, tete)
+      : calcules.some((k) => k.s === effet.s && k.debut < b && k.fin > a)
+    if (
+      couvert ||
+      [...vus.keys()].some((x) => x.startsWith(`${effet.s}:`) && Math.abs(Number(x.split(':')[1]) - a) < 3)
+    )
+      continue
+    vus.set(`${effet.s}:${a}`, texte.slice(a, Math.min(b, a + 90)))
+  }
+  return [...vus.values()]
 }
 
-/**
- * Portée écrite dans la même phrase que l'effet, et qu'aucune condition de la règle ne reprend : « Pour l'application de ces articles, le débiteur
- * est assimilé à un employeur » ne dit rien ailleurs. Qu'une autre règle cite ces mots ne limite pas celle-ci.
- */
-export function porteePerdue(
-  r: Regle,
-  segments: Segment[],
-  calcules: (Zone & { s: string })[],
-): string | null {
-  const z = situer(r.effet, segments)
-  if (typeof z === 'string') return null
-  const texte = segments.find((s) => s.id === r.effet.s)?.texte ?? ''
+/** Phrase qui contient l'effet : de l'une à l'autre des ponctuations fortes. */
+export function phrase(texte: string, z: Zone): [number, number] {
   const debut = Math.max(texte.lastIndexOf('. ', z.debut - 1), texte.lastIndexOf(';', z.debut - 1)) + 1
-  const suite = texte.slice(z.fin).search(/;|\.\s/u)
-  const fin = suite < 0 ? texte.length : z.fin + suite
-  for (const m of texte.slice(debut, fin).matchAll(/(?<![\p{L}])pour l['’]application(?![\p{L}])/giu)) {
-    const a = debut + m.index
-    if (!calcules.some((k) => k.s === r.effet.s && k.debut <= a + m[0].length + 4 && k.fin > a + m[0].length))
-      return texte.slice(a, a + 70)
-  }
-  return null
+  const suite = texte.slice(z.fin).search(/;|\.(?:\s|$)/u)
+  return [debut, suite < 0 ? texte.length : z.fin + suite]
 }
 
 /**
@@ -250,7 +270,10 @@ export function porteePerdue(
 export const participe = (r: Regle): boolean =>
   /^(?:(?:ne|se|en)\s+|[ns]['’])?\p{L}+ant(?![\p{L}])/iu.test(r.acte?.verbe.t ?? '')
 
-/** « Sont modifiés après agrément » : modifier exige l'agrément. L'agrément n'oblige pas à modifier. */
+/**
+ * « Les statuts sont modifiés après agrément » : modifier exige l'agrément, qui n'oblige pas à modifier. « Après autorisation, le maire informe les
+ * habitants » : l'autorisation déclenche le devoir. Les mêmes mots, deux dépendances : la forme ne tranche pas, la règle reste réservée.
+ */
 export const PREALABLE =
   /^(?:(?:après|sur|avec|sous réserve d['’e])\s*|préalablement à\s+)(?:(?:l|d)['’]|(?:les?|la|une?|du|des)\s+)?(?:agréments?|accords?|autorisations?|avis|approbations?|consultations?|homologations?|visas?)(?![\p{L}])/iu
 

@@ -1,6 +1,6 @@
 /** Contrôles sans modèle : citations, types, constantes, conditions et renvois que la proposition aurait laissés de côté. */
 import { poseUneRegle } from '@bugdeloi/core/fiche'
-import { defautsActe, nonCalcules, PREALABLE, participe, porteePerdue } from './acte.ts'
+import { citationsActe, defautsActe, nonCalcules, PREALABLE, participe, pleins } from './acte.ts'
 import {
   booleens,
   type Citation,
@@ -106,17 +106,29 @@ export function controler(p: Proposition, source: Source, segments: Segment[]): 
       dire(d.code, d.message, ou)
     const calcules = [...mesuresDe(r), ...faitsDe(r).flatMap((id) => faits.get(id)?.cite ?? [])]
     const zonesCalculees = calcules.flatMap((x) => zone(x, segments) ?? [])
-    const portee = porteePerdue(r, segments, zonesCalculees)
-    if (portee)
+    // Une autre règle peut dire son propre acte dans la même proposition. Son moment et son lieu, eux, peuvent valoir pour les deux.
+    const actes = p.regles.flatMap((x) =>
+      x.cle !== r.cle && x.genre !== 'valeur'
+        ? [
+            ...citationsActe(x.acte && { ...x.acte, moment: undefined, lieu: undefined }),
+            ...(x.destinataire ? [x.destinataire] : []),
+          ]
+        : [],
+    )
+    const siennes = [...citationsDe(r, p.faits), ...actes].flatMap((x) => zone(x, segments) ?? [])
+    const ze = zone(r.effet, segments)
+    const omis =
+      ze && r.genre !== 'valeur'
+        ? motsOublies(
+            segments.find((s) => s.id === ze.s)?.texte ?? '',
+            ze,
+            siennes.filter((x) => x.s === ze.s),
+          ).filter((t) => pleins(t).length)
+        : []
+    for (const t of [...nonCalcules(r, segments, zonesCalculees), ...(omis.length ? [omis.join(' ')] : [])])
       dire(
         'NON_CALCULE',
-        `« ${portee}… » limite cette règle, et sa réponse n'en dépend pas : fais-en une condition`,
-        ou,
-      )
-    for (const c of nonCalcules(r, segments, zonesCalculees))
-      dire(
-        'NON_CALCULE',
-        `« ${c.t} » est cité, mais la réponse n'en dépend pas : fais-en une condition ou une date calculée si le texte le permet`,
+        `« ${t} » porte sur cet effet, mais la réponse n'en dépend pas : fais-en une condition si le texte le permet`,
         ou,
       )
     if (participe(r))
@@ -131,7 +143,7 @@ export function controler(p: Proposition, source: Source, segments: Segment[]): 
         if (t && PREALABLE.test(t))
           dire(
             'PREALABLE',
-            `« ${t} » est exigé avant l'acte, il n'oblige pas à le faire : cite-le comme moment, pas comme condition`,
+            `« ${t} » : exigé pour agir, ou déclencheur du devoir ? La forme ne le dit pas`,
             ou,
           )
       }

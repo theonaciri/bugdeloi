@@ -236,6 +236,8 @@ describe('contrôles', () => {
       ),
     ).toEqual(['NON_CALCULE', 'NUANCE_OUBLIEE'])
     expect(p('Les statuts sont modifiés après agrément.', 'Les statuts sont modifiés', null)).toEqual([
+      'NON_CALCULE',
+      'NON_CALCULE',
       'NUANCE_OUBLIEE',
       'MOT_OUBLIE',
     ])
@@ -525,7 +527,7 @@ describe('essais à l’aveugle et états', () => {
       ],
     })
     const t = source('Les décisions de refus sont transmises au préfet, avec leurs motifs.')
-    expect(codes(p('sont transmises au préfet'), t)).toEqual(['MOT_OUBLIE'])
+    expect(codes(p('sont transmises au préfet'), t)).toEqual(['NON_CALCULE', 'MOT_OUBLIE'])
     expect(codes(p('Les décisions de refus sont transmises au préfet'), t)).toEqual([])
   })
   test('toute réserve laisse la règle réservée', () => {
@@ -2474,6 +2476,88 @@ describe('ce que la réponse ne regarde pas (relecture de #1671)', () => {
     )
     expect(releves(peut, ferme, [['avis', 'après avis de la commission']])).toEqual([])
   })
+  // Relecture de #1673 par Dot, SHA 04ab9cb58.
+  test('R131-44 : omettre le délai ne fait pas admettre la règle', () => {
+    const texte = 'Les réponses doivent être conservées pendant deux ans.'
+    const t = source(texte)
+    const acte = { verbe: 'doivent être conservées', objet: 'Les réponses' }
+    const conserver = regle('Les réponses doivent être conservées', acte)
+    const duree: Regle = {
+      ...conserver,
+      cle: 'duree',
+      genre: 'valeur',
+      effet: c('Les réponses doivent être conservées pendant deux ans'),
+      acte: null,
+      calcul: { mesure: c('deux ans') },
+      borne: 'exacte',
+    }
+    const l = controlerRegles(
+      { segments: [{ s: 'A1', statut: 'regle', motif: '' }], faits: [], regles: [conserver, duree] },
+      t,
+      segmenter(t),
+    )
+    expect(l.filter((d) => d.regle === 'r').map((d) => d.code)).toContain('NON_CALCULE')
+    expect(l.filter((d) => d.regle === 'duree')).toEqual([])
+  })
+  test('un moment omis est relevé aussi hors de la proposition, dans la même phrase', () => {
+    expect(releves(pv, regle('proclame les résultats', proclame, president))).toContain('NON_CALCULE')
+    const tete = 'Avant le vote, le président proclame les résultats.'
+    const r = regle('proclame les résultats', proclame, { destinataire: c('le président') })
+    expect(releves(tete, r)).toContain('NON_CALCULE')
+  })
+  test('« avantage » n’est pas « avant »', () => {
+    for (const objet of ['un avantage', 'des avantages', 'un avantage durable'])
+      expect(
+        releves(
+          `Le salarié reçoit ${objet}.`,
+          regle(
+            `reçoit ${objet}`,
+            { verbe: 'reçoit', objet },
+            { genre: 'droit', destinataire: c('Le salarié') },
+          ),
+        ),
+      ).toEqual([])
+    const t = "Une aide est versée jusqu'au départ."
+    const acte = { verbe: 'est versée', objet: 'Une aide', moment: "jusqu'au départ" }
+    expect(releves(t, regle("Une aide est versée jusqu'au départ", acte))).toEqual(['NON_CALCULE'])
+  })
+  test('« chaque commune de montagne » n’est pas partout', () => {
+    for (const lieu of ['dans chaque commune de montagne', 'dans toute zone humide'])
+      expect(
+        releves(
+          `Une aide est versée ${lieu}.`,
+          regle(`Une aide est versée ${lieu}`, { verbe: 'est versée', objet: 'Une aide', lieu }),
+        ),
+      ).toEqual(['NON_CALCULE'])
+  })
+  test('« après autorisation » : la règle est réservée, pas refusée', () => {
+    const t = 'Après autorisation, le maire informe les habitants.'
+    const r = regle(
+      'informe les habitants',
+      { verbe: 'informe', objet: 'les habitants' },
+      { destinataire: c('le maire'), si: { vrai: 'accord' } },
+    )
+    expect(releves(t, r, [['accord', 'Après autorisation']])).toEqual(['PREALABLE'])
+  })
+  test('deux actes d’une même proposition ne se réservent pas l’un l’autre', () => {
+    const t = source('Le rachat est annulé et les versements sont remboursés.')
+    const l = controlerRegles(
+      {
+        segments: [{ s: 'A1', statut: 'regle', motif: '' }],
+        faits: [],
+        regles: [
+          { ...regle('Le rachat est annulé', { verbe: 'est annulé', objet: 'Le rachat' }), cle: 'a' },
+          {
+            ...regle('les versements sont remboursés', { verbe: 'sont remboursés', objet: 'les versements' }),
+            cle: 'b',
+          },
+        ],
+      },
+      t,
+      segmenter(t),
+    )
+    expect(l).toEqual([])
+  })
   test('une règle dont seul le moment n’est pas calculé est réservée, jamais admise', () => {
     const r = regle('x', {})
     const pieces = {
@@ -2497,6 +2581,9 @@ describe('ce que la réponse ne regarde pas (relecture de #1671)', () => {
       rejete: () => true,
     } as unknown as Parameters<typeof juger>[1]
     expect(juger(r, pieces)).toEqual({ cle: 'r', etat: 'reservee', motifs: ['NON_CALCULE : m'] })
+    expect(juger(r, { ...pieces, diagnostics: [{ code: 'PREALABLE', message: 'm', regle: 'r' }] }).etat).toBe(
+      'reservee',
+    )
     expect(juger(r, { ...pieces, diagnostics: [] }).etat).toBe('admise')
   })
 })
