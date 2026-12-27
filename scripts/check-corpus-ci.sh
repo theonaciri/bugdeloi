@@ -261,6 +261,8 @@ case "$partie" in
         chemins+=("${dir//-/_}/${f##*/}")
       done
       catala traductions 'N2 · clerk test' "$copie" clerk test --color=never "${chemins[@]}"
+      # Groupe par groupe : un groupe sans essai ne doit pas passer grâce aux autres.
+      essaye 'N2'
       cat "$log" >> "$travail/essais"
     }
     groupe=() dossiers=0 precedent=''
@@ -277,7 +279,6 @@ case "$partie" in
     done
     essayer "${groupe[@]}"
     cp "$travail/essais" "$log"
-    essaye 'N2'
     finish 'ACCEPTED (N2 Compilé)' 'N2 · clerk test' 0
     ;;
 
