@@ -40,9 +40,11 @@ const source = 'https://github.com/theonaciri/bugdeloi/blob/main/apps/web/src/li
         régler la question.
       </p>
       <p class="text-small text-muted">
-        Un modèle d’IA a choisi et expliqué ces cas. Aucun juriste n’a relu ses explications. Un programme compare chaque
-        texte utilisé, ancien ou actuel, à celui qui a été lu. Si l’un d’eux change, le cas est retiré jusqu’à une
-        nouvelle lecture (<a href={source} rel="external">liste et contrôle</a>).
+        Un modèle d’IA a choisi et expliqué ces cas. Aucun juriste n’a relu ses explications. Un programme
+        compare les articles de nos codes utilisés ici, anciens ou actuels, et la preuve des constats à ce qui a été lu.
+        Si l’un d’eux change, le cas est retiré jusqu’à une nouvelle lecture
+        (<a href={source} rel="external">liste et contrôle</a>). Les textes liés après « À savoir » et les discussions ne
+        sont pas suivis automatiquement.
         {#if data.retires}{plural(data.retires, 'cas a disparu', 'cas ont disparu')} depuis la dernière lecture.{/if}
       </p>
     </div>
@@ -92,7 +94,7 @@ const source = 'https://github.com/theonaciri/bugdeloi/blob/main/apps/web/src/li
               <p class="text-small">
                 {#each cas.statuts as s, n (s.id)}{n ? ', ' : ''}<a href="/anomalies/{s.id}">{s.id}</a> ({statut(s.statut)}){/each}
                 {#if cas.issue}
-                  <a href="https://github.com/theonaciri/bugdeloi/issues/{cas.issue}" rel="external">Relevé à la main, discussion {cas.issue}</a>
+                  <a href="https://github.com/theonaciri/bugdeloi/issues/{cas.issue}" rel="external">Hypothèse sans constat au registre, discussion {cas.issue}</a>
                 {/if}
               </p>
             </div>

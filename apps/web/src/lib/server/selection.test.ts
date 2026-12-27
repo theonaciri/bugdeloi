@@ -3,6 +3,7 @@ import verrou from './selection.lock.json'
 import {
   type Article,
   type Constat,
+  empreinteVersion,
   type Groupe,
   piecesDe,
   SELECTION,
@@ -28,7 +29,7 @@ const base = () => ({
     ]),
   ),
   constats: new Map<string, Constat>(
-    Object.entries(lu.constats).map(([id, preuve]) => [id, { statut: 'candidate', preuve }]),
+    Object.entries(lu.constats).map(([id, { preuve }]) => [id, { statut: 'candidate', preuve }]),
   ),
 })
 type Base = ReturnType<typeof base>
@@ -48,10 +49,10 @@ describe('constats choisis', () => {
   })
   test('chaque pièce compte : retirée, réécrite ou sortie de vigueur, elle retire ses cas', () => {
     for (const c of tous)
-      for (const id of piecesDe(c))
+      for (const id of piecesDe(c, lu))
         for (const alterer of [
           (b: Base) => void b.articles.delete(id),
-          (b: Base) => void changer(b, id, { sha256: 'autre' }),
+          (b: Base) => void changer(b, id, { empreinte: 'autre' }),
           (b: Base) => void changer(b, id, { enVigueur: !lu.articles[id]?.enVigueur }),
         ]) {
           const restants = affiches(alterer).groupes.flatMap((g) => g.cas.map((x) => x.titre))
@@ -73,9 +74,38 @@ describe('constats choisis', () => {
   test('un 4° rétabli dans R8242-1 retire le cas, même si le passage cité n’a pas bougé', () => {
     const id = 'LEGIARTI000031356460'
     const r = affiches((b) =>
-      changer(b, id, { texte: `${b.articles.get(id)?.texte} 4° Nouveau point.`, sha256: 'autre' }),
+      changer(b, id, { texte: `${b.articles.get(id)?.texte} 4° Nouveau point.`, empreinte: 'autre' }),
     )
     expect(r.ids).not.toContain('F-2026-3522')
+  })
+  // Seconde relecture par Dot, SHA 1d71256d4.
+  test('l’empreinte voit le découpage, la note, les dates et l’état', () => {
+    const a = {
+      num: 'L1',
+      etat: 'VIGUEUR',
+      dateDebut: '2020-01-01',
+      dateFin: '2999-01-01',
+      contentHtml: '<p>Un.</p><p>Deux.</p><p>Trois.</p>',
+      notaHtml: null,
+    }
+    const autres = [
+      { ...a, contentHtml: '<p>Un.</p><p>Deux. Trois.</p>' },
+      { ...a, notaHtml: '<p>Note.</p>' },
+      { ...a, dateDebut: '2020-01-02' },
+      { ...a, dateFin: '2027-01-01' },
+      { ...a, etat: 'ABROGE_DIFF' },
+      { ...a, num: 'L2' },
+    ].map(empreinteVersion)
+    expect(new Set([empreinteVersion(a), ...autres]).size).toBe(7)
+  })
+  test('le barème de la simulation fait partie des pièces', () => {
+    for (const id of [
+      'LEGIARTI000006302214',
+      'LEGIARTI000054373592',
+      'LEGIARTI000033817781',
+      'LEGIARTI000053542636',
+    ])
+      expect(affiches((b) => void b.articles.delete(id)).ids).not.toContain('F-2026-2404')
   })
   test('un constat retiré, ou dont la preuve a changé, retire son cas', () => {
     for (const id of Object.keys(lu.constats)) {
@@ -86,7 +116,7 @@ describe('constats choisis', () => {
     }
   })
   test('le fichier d’empreintes couvre exactement la sélection', () => {
-    expect(Object.keys(lu.articles).sort()).toEqual([...new Set(tous.flatMap(piecesDe))].sort())
+    expect(Object.keys(lu.articles).sort()).toEqual([...new Set(tous.flatMap((c) => piecesDe(c, lu)))].sort())
     expect(Object.keys(lu.constats).sort()).toEqual(tous.flatMap((c) => c.constats).sort())
     for (const c of tous)
       for (const p of [c.citant, ...(c.vise ? [c.vise] : [])])

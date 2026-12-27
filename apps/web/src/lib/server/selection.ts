@@ -1,9 +1,10 @@
 /**
  * Constats choisis et expliqués. L'explication est écrite, et rien ne la contrôle. Ce qui est contrôlé à chaque lecture, ce sont les textes sur lesquels
- * elle s'appuie : `selection.lock.json` garde l'empreinte de chaque version lue, ancienne ou actuelle, et celle de la preuve de chaque constat. Si l'une
+ * elle s'appuie : `selection.lock.json` garde l'empreinte de chaque version de LEGI lue ou citée par un certificat, et celle de chaque preuve. Si l'une
  * d'elles change, si un texte actuel n'est plus en vigueur ou si un constat est retiré, le cas disparaît jusqu'à une nouvelle lecture.
  * `bun scripts/selection-lock.ts` réécrit ce fichier, après relecture des cas seulement.
  */
+import { createHash } from 'node:crypto'
 import { PUBLIC_FINDING_STATUSES } from '@bugdeloi/core/findings'
 import { finding, legalArticle } from '@bugdeloi/db'
 import { articleInForce } from '@bugdeloi/db/predicates'
@@ -456,7 +457,7 @@ export interface CasAffiche extends Cas {
 }
 export interface Article {
   texte: string
-  sha256: string
+  empreinte: string
   enVigueur: boolean
 }
 export interface Constat {
@@ -464,13 +465,35 @@ export interface Constat {
   preuve: string | null
 }
 export interface Verrou {
-  articles: Record<string, { sha256: string; enVigueur: boolean }>
-  constats: Record<string, string>
+  articles: Record<string, { empreinte: string; enVigueur: boolean }>
+  /** `versions` : toutes celles que cite le certificat et que la base contient, relevées par le programme. */
+  constats: Record<string, { preuve: string; versions: string[] }>
 }
 
-/** Toutes les versions sur lesquelles une explication s'appuie. */
-export const piecesDe = (c: Cas): string[] => [
-  ...new Set([c.citant.legiarti, ...(c.vise ? [c.vise.legiarti] : []), ...c.pieces]),
+/**
+ * Empreinte éditoriale d'une version : son HTML exact, sa note, ses dates et son état. `text_sha256` efface le balisage : un passage déplacé du
+ * troisième au quatrième alinéa y serait invisible.
+ */
+export const empreinteVersion = (a: {
+  num: string | null
+  etat: string | null
+  dateDebut: string | null
+  dateFin: string | null
+  contentHtml: string
+  notaHtml: string | null
+}): string =>
+  createHash('sha256')
+    .update(JSON.stringify([a.num, a.etat, a.dateDebut, a.dateFin, a.contentHtml, a.notaHtml]))
+    .digest('hex')
+
+/** Versions sur lesquelles une explication s'appuie : celles qu'elle déclare, et celles que citent les certificats de ses constats. */
+export const piecesDe = (c: Cas, lu: Verrou): string[] => [
+  ...new Set([
+    c.citant.legiarti,
+    ...(c.vise ? [c.vise.legiarti] : []),
+    ...c.pieces,
+    ...c.constats.flatMap((id) => lu.constats[id]?.versions ?? []),
+  ]),
 ]
 
 /** Garde les cas dont toutes les pièces sont celles qui ont été lues. `retires` : ceux qui ont disparu, comptés et non cachés. */
@@ -482,7 +505,7 @@ export function verifier(
 ): { groupes: (Omit<Groupe, 'cas'> & { cas: CasAffiche[] })[]; affiches: number; retires: number } {
   const intacte = (id: string) => {
     const [a, l] = [articles.get(id), lu.articles[id]]
-    return !!a && !!l && a.sha256 === l.sha256 && a.enVigueur === l.enVigueur
+    return !!a && !!l && a.empreinte === l.empreinte && a.enVigueur === l.enVigueur
   }
   const cite = (x: Passage | undefined) => {
     const a = x && articles.get(x.legiarti)
@@ -490,12 +513,14 @@ export function verifier(
   }
   const actif = (id: string) => {
     const preuve = constats.get(id)?.preuve
-    return !!preuve && preuve === lu.constats[id]
+    return !!preuve && preuve === lu.constats[id]?.preuve
   }
   const sortie = groupes.map((g) => ({
     ...g,
     cas: g.cas
-      .filter((c) => piecesDe(c).every(intacte) && cite(c.citant) && cite(c.vise) && c.constats.every(actif))
+      .filter(
+        (c) => piecesDe(c, lu).every(intacte) && cite(c.citant) && cite(c.vise) && c.constats.every(actif),
+      )
       .map((c) => ({
         ...c,
         statuts: c.constats.map((id) => ({ id, statut: constats.get(id)?.statut ?? '' })),
@@ -509,43 +534,61 @@ export function verifier(
   }
 }
 
-/** État actuel des pièces, dans la base. */
-export async function pieces(database = db()) {
-  const cas = SELECTION.flatMap((g) => g.cas)
-  const [articles, constats] = await Promise.all([
-    database
-      .select({
-        id: legalArticle.id,
-        texte: legalArticle.contentText,
-        sha256: legalArticle.textSha256,
-        enVigueur: sql<boolean>`${articleInForce()}`,
-      })
-      .from(legalArticle)
-      .where(inArray(legalArticle.id, [...new Set(cas.flatMap(piecesDe))])),
-    database
-      .select({
-        id: finding.id,
-        statut: finding.status,
-        preuve: sql<string | null>`${finding.certificate}->>'proof_sha256'`,
-      })
-      .from(finding)
-      .where(
-        and(
-          inArray(
-            finding.id,
-            cas.flatMap((c) => c.constats),
-          ),
-          inArray(finding.status, [...PUBLIC_FINDING_STATUSES]),
+/** État actuel, dans la base, des versions demandées. */
+export async function lireVersions(ids: string[], database = db()): Promise<Map<string, Article>> {
+  if (!ids.length) return new Map()
+  const l = await database
+    .select({
+      id: legalArticle.id,
+      num: legalArticle.num,
+      etat: legalArticle.etat,
+      dateDebut: legalArticle.dateDebut,
+      dateFin: legalArticle.dateFin,
+      contentHtml: legalArticle.contentHtml,
+      notaHtml: legalArticle.notaHtml,
+      texte: legalArticle.contentText,
+      enVigueur: sql<boolean>`${articleInForce()}`,
+    })
+    .from(legalArticle)
+    .where(inArray(legalArticle.id, ids))
+  return new Map(
+    l.map((a) => [a.id, { texte: a.texte, empreinte: empreinteVersion(a), enVigueur: a.enVigueur }]),
+  )
+}
+
+export async function lireConstats(database = db()): Promise<Map<string, Constat & { cite: string[] }>> {
+  const l = await database
+    .select({ id: finding.id, statut: finding.status, certificat: finding.certificate })
+    .from(finding)
+    .where(
+      and(
+        inArray(
+          finding.id,
+          SELECTION.flatMap((g) => g.cas.flatMap((c) => c.constats)),
         ),
+        inArray(finding.status, [...PUBLIC_FINDING_STATUSES]),
       ),
-  ])
-  return {
-    articles: new Map(articles.map(({ id, ...a }) => [id, a])),
-    constats: new Map(constats.map(({ id, ...c }) => [id, c])),
-  }
+    )
+  return new Map(
+    l.map(({ id, statut, certificat }) => {
+      const c = certificat as { proof?: unknown; proof_sha256?: unknown }
+      const cite = JSON.stringify(c.proof ?? null).match(/LEGIARTI\d{12}/gu) ?? []
+      return [
+        id,
+        {
+          statut,
+          preuve: typeof c.proof_sha256 === 'string' ? c.proof_sha256 : null,
+          cite: [...new Set(cite)],
+        },
+      ]
+    }),
+  )
 }
 
 export async function selection(database = db()) {
-  const { articles, constats } = await pieces(database)
+  const [articles, constats] = await Promise.all([
+    lireVersions(Object.keys(verrou.articles), database),
+    lireConstats(database),
+  ])
   return verifier(SELECTION, articles, constats, verrou)
 }
