@@ -188,79 +188,54 @@ export function defautsActe(
   return doutes.map((message) => ({ code: 'FORME_DOUTEUSE' as const, message }))
 }
 
-/** Mots qui situent l'acte dans le temps, ou qui en bornent la portée. Des mots entiers : « avantage » n'est pas « avant ». */
+/** Un moment rangé dans l'objet (« le versement après réception ») reste un moment. Ailleurs, aucune liste : tout mot compte. */
 const TEMPS =
-  /(?<![\p{L}])(?:(?:après|avant|dès(?! lors)|pendant|durant|depuis|jusque|au plus tard|dans (?:un|le|les|ce|ces|des|tout) délais?|dans les? [\p{L}\d-]+ (?:jours?|mois|ans?|années?|semaines?|heures?)|à (?:compter|partir|l['’]issue|l['’]expiration) (?:de|du|des))(?![\p{L}])|jusqu['’]|à (?:compter|partir|l['’]issue|l['’]expiration) d['’])/giu
-const PORTEE = /(?<![\p{L}])(?:pour l['’]application|au sens)(?![\p{L}])/giu
+  /(?<![\p{L}])(?:après|avant|dès(?! lors)|pendant|durant|depuis|jusque?|sous|au plus tard|dans (?:un|le|les|ce|ces|des|tout) délais?|à (?:compter|partir|l['’]issue|l['’]expiration))(?![\p{L}])/iu
+/**
+ * Manières qui décrivent la forme de l'acte et ne limitent ni quand, ni où, ni pour qui il vaut. Liste fermée dans le sens sûr : une manière absente
+ * d'ici réserve la règle. Aucune seconde lecture ne confirme ce rôle, il ne peut donc pas servir à ranger une condition.
+ */
+const FORME_ACTE =
+  /^(?:en public|publiquement|gratuitement|par écrit|par (?:un |une )?(?:arrêté|décret|ordonnance|délibération|décision|lettre)(?: (?!dans|sous|sur|lors|pour|après|avant|dès|pendant|durant|chez|vers|entre|à |au|si |en (?!conseil))[\p{L}'’-]+(?: en conseil d['’][ée]tat)?)*)$/iu
 
 type Lieu = Zone & { s: string }
-const dans = (k: Lieu, s: string, a: number, b: number) => k.s === s && k.debut <= a && k.fin >= b
 
 /**
- * Ce que le texte dit de cet effet et que la réponse ne regarde pas. Relectures de #1671 et #1673 : « pendant deux ans » était cité et admis sans rien
- * changer à la réponse ; interdire de le citer ainsi ne suffisait pas, car l'auteur n'avait qu'à l'omettre. On part donc du texte, pas des rôles
- * déclarés. `calcules` : conditions, exceptions et mesures de cette règle. Une autre règle ne change rien à la réponse de celle-ci.
+ * Ce qui, dans la règle elle-même, rend compte de mots du texte : les rôles que la seconde lecture confirme, un lieu universel, la forme de l'acte, et
+ * `calcules`, ses conditions, exceptions et mesures. Le moment, le lieu et la portée n'y sont pas : les citer ne change pas la réponse.
  */
-export function nonCalcules(r: Regle, segments: Segment[], calcules: Lieu[]): string[] {
-  if (r.genre === 'valeur') return []
-  const vus = new Map<string, string>()
-  const libre = (s: string, texte: string, debut: number, fin: number) => {
-    const l = pleins(texte.slice(debut, fin))
-    return (
-      !l.length ||
-      l.some((m) => !calcules.some((k) => dans(k, s, debut + m.index, debut + m.index + m[0].length)))
-    )
-  }
-  const texteDe = (id: string) => segments.find((s) => s.id === id)?.texte ?? ''
-  const zone = (c: Citation | null | undefined) => {
-    const z = c ? situer(c, segments) : ''
-    return c && typeof z !== 'string' ? { ...z, s: c.s } : null
-  }
-  for (const role of ['moment', 'lieu'] as const) {
-    const [c, z] = [r.acte?.[role], zone(r.acte?.[role])]
-    // « Dans chaque département » vise tout le territoire ; « dans chaque commune de montagne » en écarte une partie.
-    const universel =
-      role === 'lieu' &&
-      /(?<![\p{L}])(?:chaque|tout|toute)(?![\p{L}])/iu.test(c?.t ?? '') &&
-      pleins(c?.t ?? '').length === 1
-    if (c && z && !universel && libre(z.s, texteDe(z.s), z.debut, z.fin)) vus.set(`${z.s}:${z.debut}`, c.t)
-  }
-  const effet = zone(r.effet)
-  if (!effet) return [...vus.values()]
-  const texte = texteDe(effet.s)
-  const [debut, fin] = phrase(texte, effet)
-  const identifiants = [r.acte?.objet, r.destinataire, r.acte?.beneficiaire].flatMap((c) => zone(c) ?? [])
-  const reperes = [
-    ...[...texte.slice(debut, fin).matchAll(TEMPS)].map((m) => ({ m, temps: true })),
-    ...[...texte.slice(debut, fin).matchAll(PORTEE)].map((m) => ({ m, temps: false })),
+export function comptes(r: Regle, segments: Segment[], calcules: Lieu[]): Lieu[] {
+  const a = r.acte
+  if (!a) return calcules
+  const universel =
+    a.lieu && /(?<![\p{L}])(?:chaque|tout|toute)(?![\p{L}])/iu.test(a.lieu.t) && pleins(a.lieu.t).length === 1
+  const cites = [
+    a.verbe,
+    ...[a.objet, a.beneficiaire, a.acteur, r.destinataire].filter((c) => c && !TEMPS.test(c.t)),
+    universel ? a.lieu : null,
+    a.maniere && FORME_ACTE.test(a.maniere.t) && !TEMPS.test(a.maniere.t) ? a.maniere : null,
   ]
-  for (const { m, temps } of reperes) {
-    const a = debut + m.index
-    const reste = texte.slice(a + m[0].length, fin)
-    // Le complément s'arrête à la ponctuation : ce sont ses premiers mots pleins qui disent quand, ou dans quel champ.
-    const b = a + m[0].length + (/[,;:]/u.exec(reste)?.index ?? reste.length)
-    const premier = pleins(texte.slice(a + m[0].length, b))[0]
-    const tete = premier ? a + m[0].length + premier.index + premier[0].length : b
-    // « Les sommes au sens de l'article 3 » identifie l'objet ; un moment, lui, compte où qu'il soit rangé.
-    if (!temps && identifiants.some((k) => dans(k, effet.s, a, a + m[0].length))) continue
-    const couvert = premier
-      ? !libre(effet.s, texte, a + m[0].length, tete)
-      : calcules.some((k) => k.s === effet.s && k.debut < b && k.fin > a)
-    if (
-      couvert ||
-      [...vus.keys()].some((x) => x.startsWith(`${effet.s}:`) && Math.abs(Number(x.split(':')[1]) - a) < 3)
-    )
-      continue
-    vus.set(`${effet.s}:${a}`, texte.slice(a, Math.min(b, a + 90)))
-  }
-  return [...vus.values()]
+  return [
+    ...calcules,
+    ...cites.flatMap((c) => {
+      const z = c ? situer(c, segments) : ''
+      return c && typeof z !== 'string' ? [{ ...z, s: c.s }] : []
+    }),
+  ]
 }
 
-/** Phrase qui contient l'effet : de l'une à l'autre des ponctuations fortes. */
-export function phrase(texte: string, z: Zone): [number, number] {
-  const debut = Math.max(texte.lastIndexOf('. ', z.debut - 1), texte.lastIndexOf(';', z.debut - 1)) + 1
-  const suite = texte.slice(z.fin).search(/;|\.(?:\s|$)/u)
-  return [debut, suite < 0 ? texte.length : z.fin + suite]
+/**
+ * Phrase qui contient l'effet. Le point de « L. 243-4 » ne la termine pas : il en faut un après un mot d'au moins deux lettres, et une majuscule ensuite.
+ * Dans le doute deux phrases n'en font qu'une, ce qui ne peut que réserver davantage.
+ */
+export function phrase(texte: string, z: Zone): Zone {
+  const fins = [...texte.matchAll(/(?<=[\p{L}\d]{2}[)»]?)\s?\.\s+(?=[\p{Lu}«])/gu)].map(
+    (m) => m.index + m[0].length,
+  )
+  return {
+    debut: Math.max(0, ...fins.filter((f) => f <= z.debut)),
+    fin: Math.min(texte.length, ...fins.filter((f) => f >= z.fin)),
+  }
 }
 
 /**

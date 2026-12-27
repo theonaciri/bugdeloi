@@ -227,7 +227,7 @@ describe('contrôles', () => {
         'les absents sont réputés présents',
         'Le règlement peut prévoir',
       ),
-    ).toEqual(['FACULTE'])
+    ).toEqual(['FACULTE', 'NON_CALCULE'])
     expect(
       p(
         "Pour l'application du présent titre, le débiteur est assimilé à un employeur.",
@@ -236,7 +236,6 @@ describe('contrôles', () => {
       ),
     ).toEqual(['NON_CALCULE', 'NUANCE_OUBLIEE'])
     expect(p('Les statuts sont modifiés après agrément.', 'Les statuts sont modifiés', null)).toEqual([
-      'NON_CALCULE',
       'NON_CALCULE',
       'NUANCE_OUBLIEE',
       'MOT_OUBLIE',
@@ -528,7 +527,8 @@ describe('essais à l’aveugle et états', () => {
     })
     const t = source('Les décisions de refus sont transmises au préfet, avec leurs motifs.')
     expect(codes(p('sont transmises au préfet'), t)).toEqual(['NON_CALCULE', 'MOT_OUBLIE'])
-    expect(codes(p('Les décisions de refus sont transmises au préfet'), t)).toEqual([])
+    // « Avec leurs motifs » suit une virgule : personne ne le reprend, et la réponse l'ignore.
+    expect(codes(p('Les décisions de refus sont transmises au préfet'), t)).toEqual(['NON_CALCULE'])
   })
   test('toute réserve laisse la règle réservée', () => {
     for (const x of [
@@ -1347,17 +1347,17 @@ describe('règles fausses trouvées par la revue adverse du 26/12/2026', () => {
   })
   test('« ou » : aucun des deux ensemble écarte l’effet', async () => {
     const t = 'La carte est délivrée à la personne âgée ou invalide.'
-    const f = [fait('age', 'âgée', 'oui_non'), fait('invalide', 'invalide', 'oui_non')]
+    const f = [fait('age', 'personne âgée', 'oui_non'), fait('invalide', 'invalide', 'oui_non')]
     const r: Partial<Regle> = {
       genre: 'statut',
-      effet: c('La carte est délivrée à la personne'),
+      effet: c('La carte est délivrée'),
       si: { ou: [{ vrai: 'age' }, { vrai: 'invalide' }] },
     }
     const e = (a: boolean, i: boolean): Partial<Essai> => ({
       genre: 'statut',
       attendu: a || i ? 'applicable' : 'non_applicable',
       situation: [
-        { cite: c('âgée'), valeur: a },
+        { cite: c('personne âgée'), valeur: a },
         { cite: c('invalide'), valeur: i },
       ],
     })
@@ -2557,6 +2557,108 @@ describe('ce que la réponse ne regarde pas (relecture de #1671)', () => {
       segmenter(t),
     )
     expect(l).toEqual([])
+  })
+  // Seconde relecture de #1673 par Dot, SHA 107000e55 : aucune liste de tournures ne suffit.
+  test('un délai après une virgule, porté par une valeur, réserve l’obligation', () => {
+    const texte = 'Le maire notifie la décision, sous trois jours.'
+    const t = source(texte)
+    const acte = { verbe: 'notifie', objet: 'la décision' }
+    const notifier = regle('notifie la décision', acte, { destinataire: c('Le maire') })
+    const delai: Regle = {
+      ...notifier,
+      cle: 'delai',
+      genre: 'valeur',
+      effet: c('sous trois jours'),
+      destinataire: null,
+      acte: null,
+      calcul: { mesure: c('trois jours') },
+      borne: 'maximum',
+    }
+    const l = controlerRegles(
+      { segments: [{ s: 'A1', statut: 'regle', motif: '' }], faits: [], regles: [notifier, delai] },
+      t,
+      segmenter(t),
+    )
+    expect(l.filter((d) => d.regle === 'r').map((d) => d.code)).toEqual(['NON_CALCULE'])
+  })
+  test('aucun mot libre de la phrase, quelle que soit la tournure', () => {
+    for (const suite of [
+      ', sous trois jours',
+      ', en hiver',
+      ' ; ce, au plus vite',
+      ', au vu du dossier',
+      ', à Mayotte',
+      ' à 10 %',
+    ])
+      expect(
+        releves(
+          `Le maire notifie la décision${suite}.`,
+          regle(
+            'notifie la décision',
+            { verbe: 'notifie', objet: 'la décision' },
+            { destinataire: c('Le maire') },
+          ),
+        ),
+      ).toContain('NON_CALCULE')
+  })
+  test('« dans ce cas » renvoie à une condition que la règle doit porter', () => {
+    const r = (si: Regle['si'] = null) =>
+      regle(
+        'notifie la décision',
+        { verbe: 'notifie', objet: 'la décision' },
+        { destinataire: c('le maire'), si },
+      )
+    for (const tete of [
+      'Dans ce cas',
+      'Dans tous les autres cas',
+      'En pareil cas',
+      'À ce titre',
+      'Dans cette hypothèse',
+    ]) {
+      const t = `${tete}, le maire notifie la décision.`
+      expect(releves(t, r())).toContain('NON_CALCULE')
+      expect(releves(t, r({ vrai: 'cas' }), [['cas', tete]])).toEqual([])
+    }
+  })
+  test('un déclencheur calculé à moitié ne suffit pas', () => {
+    const t = 'Le maire informe les habitants après réception du dossier complet.'
+    const r = (x: Record<string, string>): Regle =>
+      regle(
+        x.maniere ? t.slice('Le maire '.length, -1) : 'informe les habitants',
+        { verbe: 'informe', objet: 'les habitants', ...x },
+        { destinataire: c('Le maire'), si: { vrai: 'recu' } },
+      )
+    expect(releves(t, r({ maniere: 'du dossier complet' }), [['recu', 'après réception']])).toContain(
+      'NON_CALCULE',
+    )
+    expect(releves(t, r({}), [['recu', 'après réception']])).toContain('NON_CALCULE')
+    expect(releves(t, r({}), [['recu', 'après réception du dossier complet']])).toEqual([])
+  })
+  test('#1672 : le point de « L. 243-4 » ne coupe pas la portée', () => {
+    const portee = "Pour l'application de l'article L. 243-4"
+    const t = `${portee}, le débiteur est assimilé à un employeur.`
+    const acte = { verbe: 'est assimilé', objet: 'le débiteur', beneficiaire: 'à un employeur' }
+    for (const x of [acte, { ...acte, maniere: portee }])
+      expect(releves(t, regle('le débiteur est assimilé à un employeur', x, { genre: 'statut' }))).toContain(
+        'NON_CALCULE',
+      )
+  })
+  test('une condition rangée dans la manière réserve la règle ; la forme de l’acte, non', () => {
+    for (const [maniere, libre] of [
+      ["par arrêté du ministre chargé de l'action sociale", true],
+      ["par décret en Conseil d'Etat", true],
+      ['en public', true],
+      ['par arrêté dans les trois mois', false],
+      ['par arrêté sous huitaine', false],
+      ['en montagne', false],
+      ['au profit des seuls agents titulaires', false],
+    ] as const)
+      expect(
+        releves(
+          `Le modèle est fixé ${maniere}.`,
+          regle(`Le modèle est fixé ${maniere}`, { verbe: 'est fixé', objet: 'Le modèle', maniere }),
+        ).includes('NON_CALCULE'),
+      ).toBe(!libre)
   })
   test('une règle dont seul le moment n’est pas calculé est réservée, jamais admise', () => {
     const r = regle('x', {})

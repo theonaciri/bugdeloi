@@ -67,10 +67,12 @@ Un quota atteint reporte le travail sans lui coûter d'essai.
 6. **Aucune règle voisine ne passe ces mêmes essais** : une condition ou une exception retirée, une borne décalée, une opération
    échangée ou une date comptée dans l'autre sens doit être rejetée.
 7. Aucune incertitude n'est déclarée. Si un renvoi n'est pas résolu ou si une note n'est pas lue, la règle reste **sous réserve**.
-8. **Rien de décoratif** (version 23). Chaque règle rend compte elle-même de sa phrase. Un moment, un lieu qui restreint, une portée (« pour l'application de ces articles ») ou un
-   mot de sa proposition que ni elle ni un autre acte ne reprend la laisse **réservée** : ses mots comptent, et sa réponse n'en dépend pas. Le contrôle part du texte, pas des rôles
-   déclarés : omettre un délai, ou le laisser à une autre règle, ne change rien. Une précision au participe (« le débiteur étant assimilé à l'employeur ») est refusée : détachée de
-   sa phrase, elle vaudrait partout. « Après agrément » peut limiter l'acte ou déclencher le devoir : la forme ne tranche pas, la règle est réservée.
+8. **Rien de décoratif** (version 23). Chaque règle rend compte elle-même de toute sa phrase. Chaque mot plein et chaque nombre doit être soit dans un rôle que la seconde lecture
+   confirme (verbe, objet, bénéficiaire, personne), soit dans ses propres conditions et mesures, soit dans l'acte d'une autre règle. Sinon la règle reste **réservée**. Le moment,
+   le lieu et la portée ne comptent que s'ils sont calculés. Une valeur séparée (« pendant deux ans ») ne suffit pas : rien ne la relie à l'acte. Il n'y a pas de liste de
+   tournures à compléter ; les seules listes disent ce qui est **admis** (mots de liaison, « par arrêté », « en public », « dans chaque département »). Une précision au participe
+   (« le débiteur étant assimilé à l'employeur ») est refusée : détachée de sa phrase, elle vaudrait partout. « Après agrément » peut limiter l'acte ou déclencher le devoir :
+   la forme ne tranche pas, la règle est réservée.
 
 Un essai mal formé peut encore contredire une règle ou la retenir, **jamais la confirmer** : le jeter effacerait une objection. Le journal compte les essais reçus et
 illisibles.
@@ -136,7 +138,9 @@ ailleurs, l'essai garde son poids. Le gros du gain doit venir de la consigne don
 - L'assimilation n'a pas de type propre (source, cible, champ). Sans son champ en condition, elle est réservée ou refusée (#1672). Le rôle `beneficiaire` d'un statut désigne sa cible.
 - **Une obligation et son délai ne sont pas reliés.** « Conserver pendant deux ans » donne une obligation réservée et une valeur de 24 mois, sans lien exécutable entre les deux.
   C'est la prochaine étape : une échéance rattachée à l'acte, calculée et éprouvée avec lui.
-- Hors de la proposition de l'effet, le temps et la portée sont repérés par une liste de tournures : une tournure absente de la liste passe. Il a été écrit d'après les cas relevés sur les articles de
+- **Le contrôle s'arrête à la phrase.** « Le maire notifie la décision. Ce délai est de trois jours. » : la seconde phrase ne réserve pas la première. Un mot de liaison peut aussi
+  porter un sens que la liste ignore.
+- Ce contrôle a été écrit d'après les cas relevés sur les articles de
   réglage, et rejugé sur eux : **ce rejeu n'est pas une mesure**. Seule une nouvelle épreuve en sera une.
 
 - Aucune altération n'échange encore l'objet ou ne réunit deux actes.
