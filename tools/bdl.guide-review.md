@@ -65,8 +65,8 @@ Ordre d'autorité : le texte officiel, puis la dernière fiche d'analyse, puis l
        --security-opt=no-new-privileges --security-opt=label=disable --cap-drop=ALL \
        --cpus=2 --memory=2g --pids-limit=128 \
        -v "$essai:/work:ro" --tmpfs /tmp:rw,nodev,nosuid,size=128m,mode=1777 \
-       --tmpfs /build:rw,nodev,nosuid,exec,size=1g,mode=1777 \
-       -e CLERK_BUILD_DIR=/build -e CLERK_TARGET_DIR=/build/targets \
+       --tmpfs /b:rw,nodev,nosuid,exec,size=1g,mode=1777 \
+       -e CLERK_BUILD_DIR=/b -e CLERK_TARGET_DIR=/b/targets \
        -w /work "$image" timeout -k 5s 300s clerk test --color=never "$fichier"
      ```
 

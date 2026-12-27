@@ -852,14 +852,14 @@ export function podmanRunner(root = repoRoot()): SandboxRunner {
           '--ipc=private',
           '--user=65534:65534',
           '--tmpfs=/tmp:rw,nodev,nosuid,size=128m,mode=1777',
-          '--tmpfs=/b:rw,nodev,nosuid,exec,size=1g,mode=1777',
+          '--tmpfs=/build:rw,nodev,nosuid,exec,size=1g,mode=1777',
           `--memory=${options.memoryMb}m`,
           `--memory-swap=${options.memoryMb}m`,
           `--cpus=${options.cpus}`,
           '--pids-limit=128',
           `--timeout=${Math.ceil(remainingMs / 1000) + 1}`,
-          '--env=CLERK_BUILD_DIR=/b',
-          '--env=CLERK_TARGET_DIR=/b/targets',
+          '--env=CLERK_BUILD_DIR=/build',
+          '--env=CLERK_TARGET_DIR=/build/targets',
           '--workdir=/work',
           '--mount',
           `type=bind,src=${source},dst=/work,ro,bind-nonrecursive`,
@@ -1000,9 +1000,9 @@ const MARKER = EDITOR_RUN_MARKER
 /** Script constant : le nom de fichier et le champ d'application passent en arguments positionnels. */
 const SCRIPT = [
   'f="$1"; s="$2"',
-  'clerk test --json --color=never --backend=interpret --build-dir=/b/b --target-dir=/b/t "$f"',
+  'clerk test --json --color=never --backend=interpret --build-dir=/build/b --target-dir=/build/t "$f"',
   `printf '\\n${MARKER}\\n'`,
-  'if [ "$s" != "-" ]; then clerk run --color=never --build-dir=/b/b --target-dir=/b/t -s "$s" "$f" 2>&1; fi',
+  'if [ "$s" != "-" ]; then clerk run --color=never --build-dir=/build/b --target-dir=/build/t -s "$s" "$f" 2>&1; fi',
 ].join('\n')
 
 interface ClerkError {
