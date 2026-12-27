@@ -1,0 +1,210 @@
+#### Article R621-44|LEGIARTI000021288754
+
+Le délai de recours contre les décisions individuelles prises par l'Autorité des marchés financiers est de dix jours, sauf en matière de sanctions, où il est de deux mois. Le délai court, pour les personnes qui font l'objet de la décision, à compter de sa notification et, pour les autres personnes intéressées, à compter de sa publication. La mise en ligne de ces décisions sur le site internet de l'Autorité des marchés financiers fait courir le délai de recours à l'égard des tiers. La date de mise en ligne est expressément mentionnée sur le site internet. L'Autorité des marchés financiers garantit l'accès effectif du public à ce site ainsi que la continuité de la mise en ligne pendant toute la durée du délai de recours. Elle assure la conservation et l'archivage des décisions mises en ligne.
+
+Interface `RecoursDécisionAMF@v1`. Version applicable à compter du 2009-11-20, sans date de fin connue.
+
+L'appelant décrit une décision individuelle, la qualité du requérant et les dates connues ; `Absent` signifie « date inconnue ». La date limite est le point de départ augmenté du délai, sans la règle des délais francs ni le report des jours fériés, dont l'article ne parle pas.
+
+```catala
+déclaration énumération RecoursDécisionAMFQualité:
+  -- PersonneVisée
+  -- AutrePersonneIntéressée
+  -- Tiers
+
+déclaration énumération RecoursDécisionAMFPointDeDépart:
+  -- Ferme contenu date
+  -- Inconnu
+
+déclaration champ d'application RecoursDécisionAMF:
+  entrée date_d_application contenu date
+  entrée matière_sanctions contenu booléen
+  entrée qualité_du_requérant contenu RecoursDécisionAMFQualité
+  entrée date_notification contenu optionnel de date
+  entrée date_publication contenu optionnel de date
+  entrée date_mise_en_ligne contenu optionnel de date
+  résultat durée_délai contenu durée
+  résultat point_de_départ contenu RecoursDécisionAMFPointDeDépart
+  résultat date_limite_recours contenu optionnel de date
+
+champ d'application RecoursDécisionAMF:
+  # LEGIARTI000021288754, version applicable du 2009-11-20 : la version ne vaut qu'à compter de cette date.
+  assertion date_d_application >= |2009-11-20|
+
+  # Article R. 621-44, première phrase : « est de dix jours ».
+  étiquette délai_général
+  définition durée_délai égal à 10 jour
+
+  # Article R. 621-44, première phrase : « sauf en matière de sanctions, où il est de deux mois ».
+  exception délai_général
+  définition durée_délai sous condition matière_sanctions conséquence égal à 2 mois
+
+  # Article R. 621-44, deuxième et troisième phrases : notification, publication ou mise en ligne selon la qualité du requérant.
+  définition point_de_départ égal à
+    selon (selon qualité_du_requérant sous forme
+           -- PersonneVisée : date_notification
+           -- AutrePersonneIntéressée : date_publication
+           -- Tiers : date_mise_en_ligne) sous forme
+    -- Présent contenu départ : Ferme contenu départ
+    -- Absent : Inconnu
+
+  # TODO juridique : fin de mois. Deux mois après le 31 décembre sont ramenés au dernier jour de février.
+  # Article R. 621-44 : date de départ augmentée du délai de recours.
+  définition date_limite_recours égal à
+    selon point_de_départ sous forme
+    -- Ferme contenu départ : Présent contenu (Date.ajout_arrondi_inférieur de départ, durée_délai)
+    -- Inconnu : Absent
+
+#[test]
+déclaration champ d'application TestR621_44_Base:
+  cas champ d'application RecoursDécisionAMF
+
+champ d'application TestR621_44_Base:
+  # LEGIARTI000021288754, date de début de la version : le cas s'applique dès le premier jour.
+  définition cas.date_d_application égal à |2009-11-20|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; notification le 2 mars 2026, dix jours plus tard le 12 mars 2026.
+  définition cas.matière_sanctions égal à faux
+  définition cas.qualité_du_requérant égal à PersonneVisée
+  définition cas.date_notification égal à Présent contenu |2026-03-02|
+  définition cas.date_publication égal à Présent contenu |2026-03-05|
+  définition cas.date_mise_en_ligne égal à Présent contenu |2026-03-09|
+  assertion cas.durée_délai = 10 jour
+  assertion cas.point_de_départ = Ferme contenu |2026-03-02|
+  assertion cas.date_limite_recours = Présent contenu |2026-03-12|
+
+#[test]
+déclaration champ d'application TestR621_44_AutrePersonne:
+  cas champ d'application RecoursDécisionAMF
+
+champ d'application TestR621_44_AutrePersonne:
+  # LEGIARTI000021288754, date de début de la version : le cas s'applique dès le premier jour.
+  définition cas.date_d_application égal à |2009-11-20|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; publication le 5 mars 2026.
+  définition cas.matière_sanctions égal à faux
+  définition cas.qualité_du_requérant égal à AutrePersonneIntéressée
+  définition cas.date_notification égal à Présent contenu |2026-03-02|
+  définition cas.date_publication égal à Présent contenu |2026-03-05|
+  définition cas.date_mise_en_ligne égal à Présent contenu |2026-03-09|
+  assertion cas.durée_délai = 10 jour
+  assertion cas.point_de_départ = Ferme contenu |2026-03-05|
+  assertion cas.date_limite_recours = Présent contenu |2026-03-15|
+
+#[test]
+déclaration champ d'application TestR621_44_Tiers:
+  cas champ d'application RecoursDécisionAMF
+
+champ d'application TestR621_44_Tiers:
+  # LEGIARTI000021288754, date de début de la version : le cas s'applique dès le premier jour.
+  définition cas.date_d_application égal à |2009-11-20|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; mise en ligne le 9 mars 2026.
+  définition cas.matière_sanctions égal à faux
+  définition cas.qualité_du_requérant égal à Tiers
+  définition cas.date_notification égal à Présent contenu |2026-03-02|
+  définition cas.date_publication égal à Présent contenu |2026-03-05|
+  définition cas.date_mise_en_ligne égal à Présent contenu |2026-03-09|
+  assertion cas.durée_délai = 10 jour
+  assertion cas.point_de_départ = Ferme contenu |2026-03-09|
+  assertion cas.date_limite_recours = Présent contenu |2026-03-19|
+
+#[test]
+déclaration champ d'application TestR621_44_Sanction:
+  cas champ d'application RecoursDécisionAMF
+
+champ d'application TestR621_44_Sanction:
+  # LEGIARTI000021288754, date de début de la version : le cas s'applique dès le premier jour.
+  définition cas.date_d_application égal à |2009-11-20|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; sanction notifiée le 2 mars 2026, deux mois.
+  définition cas.matière_sanctions égal à vrai
+  définition cas.qualité_du_requérant égal à PersonneVisée
+  définition cas.date_notification égal à Présent contenu |2026-03-02|
+  définition cas.date_publication égal à Présent contenu |2026-03-05|
+  définition cas.date_mise_en_ligne égal à Présent contenu |2026-03-09|
+  assertion cas.durée_délai = 2 mois
+  assertion cas.point_de_départ = Ferme contenu |2026-03-02|
+  assertion cas.date_limite_recours = Présent contenu |2026-05-02|
+
+#[test]
+déclaration champ d'application TestR621_44_SanctionTiers:
+  cas champ d'application RecoursDécisionAMF
+
+champ d'application TestR621_44_SanctionTiers:
+  # LEGIARTI000021288754, date de début de la version : le cas s'applique dès le premier jour.
+  définition cas.date_d_application égal à |2009-11-20|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; sanction mise en ligne le 9 mars 2026.
+  définition cas.matière_sanctions égal à vrai
+  définition cas.qualité_du_requérant égal à Tiers
+  définition cas.date_notification égal à Présent contenu |2026-03-02|
+  définition cas.date_publication égal à Présent contenu |2026-03-05|
+  définition cas.date_mise_en_ligne égal à Présent contenu |2026-03-09|
+  assertion cas.durée_délai = 2 mois
+  assertion cas.point_de_départ = Ferme contenu |2026-03-09|
+  assertion cas.date_limite_recours = Présent contenu |2026-05-09|
+
+#[test]
+déclaration champ d'application TestR621_44_SanctionFinDeMois:
+  cas champ d'application RecoursDécisionAMF
+
+champ d'application TestR621_44_SanctionFinDeMois:
+  # LEGIARTI000021288754, date de début de la version : le cas s'applique dès le premier jour.
+  définition cas.date_d_application égal à |2009-11-20|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; deux mois après le 31 décembre 2026 : 28 février 2027.
+  définition cas.matière_sanctions égal à vrai
+  définition cas.qualité_du_requérant égal à PersonneVisée
+  définition cas.date_notification égal à Présent contenu |2026-12-31|
+  définition cas.date_publication égal à Présent contenu |2026-03-05|
+  définition cas.date_mise_en_ligne égal à Présent contenu |2026-03-09|
+  assertion cas.durée_délai = 2 mois
+  assertion cas.point_de_départ = Ferme contenu |2026-12-31|
+  assertion cas.date_limite_recours = Présent contenu |2027-02-28|
+
+#[test]
+déclaration champ d'application TestR621_44_NotificationInconnue:
+  cas champ d'application RecoursDécisionAMF
+
+champ d'application TestR621_44_NotificationInconnue:
+  # LEGIARTI000021288754, date de début de la version : le cas s'applique dès le premier jour.
+  définition cas.date_d_application égal à |2009-11-20|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; notification non datée, autres dates connues.
+  définition cas.matière_sanctions égal à faux
+  définition cas.qualité_du_requérant égal à PersonneVisée
+  définition cas.date_notification égal à Absent
+  définition cas.date_publication égal à Présent contenu |2026-03-05|
+  définition cas.date_mise_en_ligne égal à Présent contenu |2026-03-09|
+  assertion cas.durée_délai = 10 jour
+  assertion cas.point_de_départ = Inconnu
+  assertion cas.date_limite_recours = Absent
+
+#[test]
+déclaration champ d'application TestR621_44_PublicationInconnue:
+  cas champ d'application RecoursDécisionAMF
+
+champ d'application TestR621_44_PublicationInconnue:
+  # LEGIARTI000021288754, date de début de la version : le cas s'applique dès le premier jour.
+  définition cas.date_d_application égal à |2009-11-20|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; publication non datée, autres dates connues.
+  définition cas.matière_sanctions égal à faux
+  définition cas.qualité_du_requérant égal à AutrePersonneIntéressée
+  définition cas.date_notification égal à Présent contenu |2026-03-02|
+  définition cas.date_publication égal à Absent
+  définition cas.date_mise_en_ligne égal à Présent contenu |2026-03-09|
+  assertion cas.durée_délai = 10 jour
+  assertion cas.point_de_départ = Inconnu
+  assertion cas.date_limite_recours = Absent
+
+#[test]
+déclaration champ d'application TestR621_44_MiseEnLigneInconnue:
+  cas champ d'application RecoursDécisionAMF
+
+champ d'application TestR621_44_MiseEnLigneInconnue:
+  # LEGIARTI000021288754, date de début de la version : le cas s'applique dès le premier jour.
+  définition cas.date_d_application égal à |2009-11-20|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; mise en ligne non datée, autres dates connues.
+  définition cas.matière_sanctions égal à faux
+  définition cas.qualité_du_requérant égal à Tiers
+  définition cas.date_notification égal à Présent contenu |2026-03-02|
+  définition cas.date_publication égal à Présent contenu |2026-03-05|
+  définition cas.date_mise_en_ligne égal à Absent
+  assertion cas.durée_délai = 10 jour
+  assertion cas.point_de_départ = Inconnu
+  assertion cas.date_limite_recours = Absent
+```

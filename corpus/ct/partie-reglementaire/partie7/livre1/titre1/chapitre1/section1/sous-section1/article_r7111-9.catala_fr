@@ -1,0 +1,425 @@
+#### Article R7111-9|LEGIARTI000018522023
+
+Lorsque, sans faute de sa part, un journaliste professionnel ayant possédé cette qualité pendant deux ans au moins se trouve momentanément privé de travail, la commission peut lui délivrer une carte provisoire d'identité de journaliste professionnel dont la durée est expressément limitée. Cette carte ne diffère de la carte ordinaire que par l'absence d'indication des publications, agences de presse ou entreprises de communication audiovisuelle dans lesquelles le titulaire est employé.
+
+Interface `TravailR7111_9@v1`. Version applicable à compter du 2008-05-01, sans date de fin connue.
+
+L'appelant fournit la durée de possession de la qualité de journaliste, en mois ou en années (Catala ne compare pas des jours à des années), la situation d'emploi, l'absence de faute et le contenu de la carte. Une durée portée sur la carte est strictement positive, comme le pose la fiche : une durée nulle ou négative est refusée. La commission garde sa faculté de délivrer ou non : la sortie dit seulement si les conditions du texte sont réunies.
+
+```catala
+déclaration énumération DuréeCarteProvisoireR7111_9:
+  -- DuréeNonIndiquée
+  -- DuréeIndiquée contenu durée
+  -- DuréeInconnue
+
+déclaration énumération ConditionsCarteProvisoireR7111_9:
+  -- ConditionsRéunies
+  -- ConditionsNonRéunies
+  -- ConditionsÀQualifier
+  -- ConditionsIndéterminées
+
+déclaration énumération ConformitéCarteProvisoireR7111_9:
+  -- HorsChamp
+  -- Conforme
+  -- NonConformeDuréeNonLimitée
+  -- NonConformeIndicationsDesEmployeurs
+  -- NonConformeDuréeEtIndications
+  -- ConformitéIndéterminée
+
+déclaration champ d'application TravailR7111_9:
+  entrée date_d_application contenu date
+  entrée durée_de_possession_de_la_qualité contenu optionnel de durée
+  entrée privé_momentanément_de_travail contenu booléen
+  entrée appréciation_absence_de_faute contenu optionnel de booléen
+  entrée carte_provisoire_délivrée contenu booléen
+  entrée durée_de_la_carte_provisoire contenu DuréeCarteProvisoireR7111_9
+  entrée indications_des_employeurs_figurant_sur_la_carte contenu booléen
+  résultat ancienneté_de_deux_ans_atteinte contenu optionnel de booléen
+  résultat conditions_de_délivrance contenu ConditionsCarteProvisoireR7111_9
+  résultat conformité_de_la_carte_provisoire contenu ConformitéCarteProvisoireR7111_9
+
+# Vrai si la durée est strictement positive, quelle que soit son unité (Catala ne compare pas des jours à des mois : deux dates sont comparées).
+déclaration durée_strictement_positive_R7111_9 contenu booléen
+  dépend de portée_par_la_carte contenu durée
+  égal à
+    # LEGIARTI000018522023, début de la version, 2008-05-01 : simple jour de repère, sans effet sur le signe de la durée.
+    (Date.ajout_arrondi_inférieur de |2008-05-01|, portée_par_la_carte) > |2008-05-01|
+
+champ d'application TravailR7111_9:
+  # LEGIARTI000018522023, version applicable du 2008-05-01 : la version ne vaut qu'à compter de cette date.
+  assertion date_d_application >= |2008-05-01|
+
+  # Article R. 7111-9, première phrase : « dont la durée est expressément limitée » ; cohérence des entrées (fiche) : « DuréeIndiquée porte
+  # une durée strictement positive ».
+  assertion (selon durée_de_la_carte_provisoire sous forme
+             -- DuréeIndiquée contenu limite : durée_strictement_positive_R7111_9 de limite
+             -- n'importe quel : vrai)
+
+  # Article R. 7111-9, première phrase : « ayant possédé cette qualité pendant deux ans au moins ».
+  définition ancienneté_de_deux_ans_atteinte égal à
+    selon durée_de_possession_de_la_qualité sous forme
+    # Article R. 7111-9, première phrase : deux ans, égalité comprise.
+    -- Présent contenu possession : Présent contenu (possession >= 2 an)
+    -- Absent : Absent
+
+  # Article R. 7111-9, première phrase : « sans faute de sa part », « momentanément privé de travail », conditions cumulatives ; une condition
+  # certainement fausse l'emporte sur une donnée manquante.
+  définition conditions_de_délivrance égal à
+    si non privé_momentanément_de_travail ou ancienneté_de_deux_ans_atteinte = Présent contenu faux ou appréciation_absence_de_faute = Présent contenu faux
+    alors ConditionsNonRéunies
+    sinon si appréciation_absence_de_faute = Absent alors ConditionsÀQualifier
+    sinon si ancienneté_de_deux_ans_atteinte = Absent alors ConditionsIndéterminées
+    sinon ConditionsRéunies
+
+  # Article R. 7111-9 : carte « dont la durée est expressément limitée » (première phrase), sans indication des employeurs (seconde phrase).
+  définition conformité_de_la_carte_provisoire égal à
+    si non carte_provisoire_délivrée alors HorsChamp
+    sinon (selon durée_de_la_carte_provisoire sous forme
+           -- DuréeNonIndiquée :
+             (si indications_des_employeurs_figurant_sur_la_carte alors NonConformeDuréeEtIndications sinon NonConformeDuréeNonLimitée)
+           -- DuréeIndiquée contenu limite :
+             (si indications_des_employeurs_figurant_sur_la_carte alors NonConformeIndicationsDesEmployeurs sinon Conforme)
+           -- DuréeInconnue :
+             (si indications_des_employeurs_figurant_sur_la_carte alors NonConformeIndicationsDesEmployeurs sinon ConformitéIndéterminée))
+
+#[test]
+déclaration champ d'application TestR7111_9_Base:
+  cas champ d'application TravailR7111_9
+
+champ d'application TestR7111_9_Base:
+  # LEGIARTI000018522023, date de début de la version : le cas s'applique dès le premier jour.
+  définition cas.date_d_application égal à |2008-05-01|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; trois ans de qualité, sans faute, carte de six mois sans employeur.
+  définition cas.durée_de_possession_de_la_qualité égal à Présent contenu 3 an
+  définition cas.privé_momentanément_de_travail égal à vrai
+  définition cas.appréciation_absence_de_faute égal à Présent contenu vrai
+  définition cas.carte_provisoire_délivrée égal à vrai
+  définition cas.durée_de_la_carte_provisoire égal à DuréeIndiquée contenu 6 mois
+  définition cas.indications_des_employeurs_figurant_sur_la_carte égal à faux
+  assertion cas.ancienneté_de_deux_ans_atteinte = Présent contenu vrai
+  assertion cas.conditions_de_délivrance = ConditionsRéunies
+  assertion cas.conformité_de_la_carte_provisoire = Conforme
+
+#[test]
+déclaration champ d'application TestR7111_9_VingtTroisMois:
+  cas champ d'application TravailR7111_9
+
+champ d'application TestR7111_9_VingtTroisMois:
+  # LEGIARTI000018522023, date de début de la version : le cas s'applique dès le premier jour.
+  définition cas.date_d_application égal à |2008-05-01|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; un mois sous deux ans.
+  définition cas.durée_de_possession_de_la_qualité égal à Présent contenu 23 mois
+  définition cas.privé_momentanément_de_travail égal à vrai
+  définition cas.appréciation_absence_de_faute égal à Présent contenu vrai
+  définition cas.carte_provisoire_délivrée égal à vrai
+  définition cas.durée_de_la_carte_provisoire égal à DuréeIndiquée contenu 6 mois
+  définition cas.indications_des_employeurs_figurant_sur_la_carte égal à faux
+  assertion cas.ancienneté_de_deux_ans_atteinte = Présent contenu faux
+  assertion cas.conditions_de_délivrance = ConditionsNonRéunies
+  assertion cas.conformité_de_la_carte_provisoire = Conforme
+
+#[test]
+déclaration champ d'application TestR7111_9_VingtQuatreMois:
+  cas champ d'application TravailR7111_9
+
+champ d'application TestR7111_9_VingtQuatreMois:
+  # LEGIARTI000018522023, date de début de la version : le cas s'applique dès le premier jour.
+  définition cas.date_d_application égal à |2008-05-01|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; deux ans exactement, en mois.
+  définition cas.durée_de_possession_de_la_qualité égal à Présent contenu 24 mois
+  définition cas.privé_momentanément_de_travail égal à vrai
+  définition cas.appréciation_absence_de_faute égal à Présent contenu vrai
+  définition cas.carte_provisoire_délivrée égal à vrai
+  définition cas.durée_de_la_carte_provisoire égal à DuréeIndiquée contenu 6 mois
+  définition cas.indications_des_employeurs_figurant_sur_la_carte égal à faux
+  assertion cas.ancienneté_de_deux_ans_atteinte = Présent contenu vrai
+  assertion cas.conditions_de_délivrance = ConditionsRéunies
+  assertion cas.conformité_de_la_carte_provisoire = Conforme
+
+#[test]
+déclaration champ d'application TestR7111_9_DeuxAns:
+  cas champ d'application TravailR7111_9
+
+champ d'application TestR7111_9_DeuxAns:
+  # LEGIARTI000018522023, date de début de la version : le cas s'applique dès le premier jour.
+  définition cas.date_d_application égal à |2008-05-01|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; deux ans exactement.
+  définition cas.durée_de_possession_de_la_qualité égal à Présent contenu 2 an
+  définition cas.privé_momentanément_de_travail égal à vrai
+  définition cas.appréciation_absence_de_faute égal à Présent contenu vrai
+  définition cas.carte_provisoire_délivrée égal à vrai
+  définition cas.durée_de_la_carte_provisoire égal à DuréeIndiquée contenu 6 mois
+  définition cas.indications_des_employeurs_figurant_sur_la_carte égal à faux
+  assertion cas.ancienneté_de_deux_ans_atteinte = Présent contenu vrai
+  assertion cas.conditions_de_délivrance = ConditionsRéunies
+  assertion cas.conformité_de_la_carte_provisoire = Conforme
+
+#[test]
+déclaration champ d'application TestR7111_9_VingtCinqMois:
+  cas champ d'application TravailR7111_9
+
+champ d'application TestR7111_9_VingtCinqMois:
+  # LEGIARTI000018522023, date de début de la version : le cas s'applique dès le premier jour.
+  définition cas.date_d_application égal à |2008-05-01|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; un mois au-delà.
+  définition cas.durée_de_possession_de_la_qualité égal à Présent contenu 25 mois
+  définition cas.privé_momentanément_de_travail égal à vrai
+  définition cas.appréciation_absence_de_faute égal à Présent contenu vrai
+  définition cas.carte_provisoire_délivrée égal à vrai
+  définition cas.durée_de_la_carte_provisoire égal à DuréeIndiquée contenu 6 mois
+  définition cas.indications_des_employeurs_figurant_sur_la_carte égal à faux
+  assertion cas.ancienneté_de_deux_ans_atteinte = Présent contenu vrai
+  assertion cas.conditions_de_délivrance = ConditionsRéunies
+  assertion cas.conformité_de_la_carte_provisoire = Conforme
+
+#[test]
+déclaration champ d'application TestR7111_9_DureeInconnue:
+  cas champ d'application TravailR7111_9
+
+champ d'application TestR7111_9_DureeInconnue:
+  # LEGIARTI000018522023, date de début de la version : le cas s'applique dès le premier jour.
+  définition cas.date_d_application égal à |2008-05-01|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; durée de possession inconnue.
+  définition cas.durée_de_possession_de_la_qualité égal à Absent
+  définition cas.privé_momentanément_de_travail égal à vrai
+  définition cas.appréciation_absence_de_faute égal à Présent contenu vrai
+  définition cas.carte_provisoire_délivrée égal à vrai
+  définition cas.durée_de_la_carte_provisoire égal à DuréeIndiquée contenu 6 mois
+  définition cas.indications_des_employeurs_figurant_sur_la_carte égal à faux
+  assertion cas.ancienneté_de_deux_ans_atteinte = Absent
+  assertion cas.conditions_de_délivrance = ConditionsIndéterminées
+  assertion cas.conformité_de_la_carte_provisoire = Conforme
+
+#[test]
+déclaration champ d'application TestR7111_9_EnActivite:
+  cas champ d'application TravailR7111_9
+
+champ d'application TestR7111_9_EnActivite:
+  # LEGIARTI000018522023, date de début de la version : le cas s'applique dès le premier jour.
+  définition cas.date_d_application égal à |2008-05-01|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; journaliste non privé de travail.
+  définition cas.durée_de_possession_de_la_qualité égal à Présent contenu 3 an
+  définition cas.privé_momentanément_de_travail égal à faux
+  définition cas.appréciation_absence_de_faute égal à Présent contenu vrai
+  définition cas.carte_provisoire_délivrée égal à vrai
+  définition cas.durée_de_la_carte_provisoire égal à DuréeIndiquée contenu 6 mois
+  définition cas.indications_des_employeurs_figurant_sur_la_carte égal à faux
+  assertion cas.ancienneté_de_deux_ans_atteinte = Présent contenu vrai
+  assertion cas.conditions_de_délivrance = ConditionsNonRéunies
+  assertion cas.conformité_de_la_carte_provisoire = Conforme
+
+#[test]
+déclaration champ d'application TestR7111_9_Faute:
+  cas champ d'application TravailR7111_9
+
+champ d'application TestR7111_9_Faute:
+  # LEGIARTI000018522023, date de début de la version : le cas s'applique dès le premier jour.
+  définition cas.date_d_application égal à |2008-05-01|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; faute établie.
+  définition cas.durée_de_possession_de_la_qualité égal à Présent contenu 3 an
+  définition cas.privé_momentanément_de_travail égal à vrai
+  définition cas.appréciation_absence_de_faute égal à Présent contenu faux
+  définition cas.carte_provisoire_délivrée égal à vrai
+  définition cas.durée_de_la_carte_provisoire égal à DuréeIndiquée contenu 6 mois
+  définition cas.indications_des_employeurs_figurant_sur_la_carte égal à faux
+  assertion cas.ancienneté_de_deux_ans_atteinte = Présent contenu vrai
+  assertion cas.conditions_de_délivrance = ConditionsNonRéunies
+  assertion cas.conformité_de_la_carte_provisoire = Conforme
+
+#[test]
+déclaration champ d'application TestR7111_9_FauteNonQualifiee:
+  cas champ d'application TravailR7111_9
+
+champ d'application TestR7111_9_FauteNonQualifiee:
+  # LEGIARTI000018522023, date de début de la version : le cas s'applique dès le premier jour.
+  définition cas.date_d_application égal à |2008-05-01|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; faute non qualifiée.
+  définition cas.durée_de_possession_de_la_qualité égal à Présent contenu 3 an
+  définition cas.privé_momentanément_de_travail égal à vrai
+  définition cas.appréciation_absence_de_faute égal à Absent
+  définition cas.carte_provisoire_délivrée égal à vrai
+  définition cas.durée_de_la_carte_provisoire égal à DuréeIndiquée contenu 6 mois
+  définition cas.indications_des_employeurs_figurant_sur_la_carte égal à faux
+  assertion cas.ancienneté_de_deux_ans_atteinte = Présent contenu vrai
+  assertion cas.conditions_de_délivrance = ConditionsÀQualifier
+  assertion cas.conformité_de_la_carte_provisoire = Conforme
+
+#[test]
+déclaration champ d'application TestR7111_9_DeuxInconnues:
+  cas champ d'application TravailR7111_9
+
+champ d'application TestR7111_9_DeuxInconnues:
+  # LEGIARTI000018522023, date de début de la version : le cas s'applique dès le premier jour.
+  définition cas.date_d_application égal à |2008-05-01|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; faute non qualifiée et durée inconnue.
+  définition cas.durée_de_possession_de_la_qualité égal à Absent
+  définition cas.privé_momentanément_de_travail égal à vrai
+  définition cas.appréciation_absence_de_faute égal à Absent
+  définition cas.carte_provisoire_délivrée égal à vrai
+  définition cas.durée_de_la_carte_provisoire égal à DuréeIndiquée contenu 6 mois
+  définition cas.indications_des_employeurs_figurant_sur_la_carte égal à faux
+  assertion cas.ancienneté_de_deux_ans_atteinte = Absent
+  assertion cas.conditions_de_délivrance = ConditionsÀQualifier
+  assertion cas.conformité_de_la_carte_provisoire = Conforme
+
+#[test]
+déclaration champ d'application TestR7111_9_FauteEtDureeInconnue:
+  cas champ d'application TravailR7111_9
+
+champ d'application TestR7111_9_FauteEtDureeInconnue:
+  # LEGIARTI000018522023, date de début de la version : le cas s'applique dès le premier jour.
+  définition cas.date_d_application égal à |2008-05-01|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; faute établie, durée inconnue.
+  définition cas.durée_de_possession_de_la_qualité égal à Absent
+  définition cas.privé_momentanément_de_travail égal à vrai
+  définition cas.appréciation_absence_de_faute égal à Présent contenu faux
+  définition cas.carte_provisoire_délivrée égal à vrai
+  définition cas.durée_de_la_carte_provisoire égal à DuréeIndiquée contenu 6 mois
+  définition cas.indications_des_employeurs_figurant_sur_la_carte égal à faux
+  assertion cas.ancienneté_de_deux_ans_atteinte = Absent
+  assertion cas.conditions_de_délivrance = ConditionsNonRéunies
+  assertion cas.conformité_de_la_carte_provisoire = Conforme
+
+#[test]
+déclaration champ d'application TestR7111_9_CarteNonDelivree:
+  cas champ d'application TravailR7111_9
+
+champ d'application TestR7111_9_CarteNonDelivree:
+  # LEGIARTI000018522023, date de début de la version : le cas s'applique dès le premier jour.
+  définition cas.date_d_application égal à |2008-05-01|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; aucune carte délivrée.
+  définition cas.durée_de_possession_de_la_qualité égal à Présent contenu 3 an
+  définition cas.privé_momentanément_de_travail égal à vrai
+  définition cas.appréciation_absence_de_faute égal à Présent contenu vrai
+  définition cas.carte_provisoire_délivrée égal à faux
+  définition cas.durée_de_la_carte_provisoire égal à DuréeInconnue
+  définition cas.indications_des_employeurs_figurant_sur_la_carte égal à faux
+  assertion cas.ancienneté_de_deux_ans_atteinte = Présent contenu vrai
+  assertion cas.conditions_de_délivrance = ConditionsRéunies
+  assertion cas.conformité_de_la_carte_provisoire = HorsChamp
+
+#[test]
+déclaration champ d'application TestR7111_9_SansDuree:
+  cas champ d'application TravailR7111_9
+
+champ d'application TestR7111_9_SansDuree:
+  # LEGIARTI000018522023, date de début de la version : le cas s'applique dès le premier jour.
+  définition cas.date_d_application égal à |2008-05-01|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; carte sans durée.
+  définition cas.durée_de_possession_de_la_qualité égal à Présent contenu 3 an
+  définition cas.privé_momentanément_de_travail égal à vrai
+  définition cas.appréciation_absence_de_faute égal à Présent contenu vrai
+  définition cas.carte_provisoire_délivrée égal à vrai
+  définition cas.durée_de_la_carte_provisoire égal à DuréeNonIndiquée
+  définition cas.indications_des_employeurs_figurant_sur_la_carte égal à faux
+  assertion cas.ancienneté_de_deux_ans_atteinte = Présent contenu vrai
+  assertion cas.conditions_de_délivrance = ConditionsRéunies
+  assertion cas.conformité_de_la_carte_provisoire = NonConformeDuréeNonLimitée
+
+#[test]
+déclaration champ d'application TestR7111_9_AvecEmployeur:
+  cas champ d'application TravailR7111_9
+
+champ d'application TestR7111_9_AvecEmployeur:
+  # LEGIARTI000018522023, date de début de la version : le cas s'applique dès le premier jour.
+  définition cas.date_d_application égal à |2008-05-01|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; carte limitée, employeur indiqué.
+  définition cas.durée_de_possession_de_la_qualité égal à Présent contenu 3 an
+  définition cas.privé_momentanément_de_travail égal à vrai
+  définition cas.appréciation_absence_de_faute égal à Présent contenu vrai
+  définition cas.carte_provisoire_délivrée égal à vrai
+  définition cas.durée_de_la_carte_provisoire égal à DuréeIndiquée contenu 6 mois
+  définition cas.indications_des_employeurs_figurant_sur_la_carte égal à vrai
+  assertion cas.ancienneté_de_deux_ans_atteinte = Présent contenu vrai
+  assertion cas.conditions_de_délivrance = ConditionsRéunies
+  assertion cas.conformité_de_la_carte_provisoire = NonConformeIndicationsDesEmployeurs
+
+#[test]
+déclaration champ d'application TestR7111_9_SansDureeAvecEmployeur:
+  cas champ d'application TravailR7111_9
+
+champ d'application TestR7111_9_SansDureeAvecEmployeur:
+  # LEGIARTI000018522023, date de début de la version : le cas s'applique dès le premier jour.
+  définition cas.date_d_application égal à |2008-05-01|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; deux défauts.
+  définition cas.durée_de_possession_de_la_qualité égal à Présent contenu 3 an
+  définition cas.privé_momentanément_de_travail égal à vrai
+  définition cas.appréciation_absence_de_faute égal à Présent contenu vrai
+  définition cas.carte_provisoire_délivrée égal à vrai
+  définition cas.durée_de_la_carte_provisoire égal à DuréeNonIndiquée
+  définition cas.indications_des_employeurs_figurant_sur_la_carte égal à vrai
+  assertion cas.ancienneté_de_deux_ans_atteinte = Présent contenu vrai
+  assertion cas.conditions_de_délivrance = ConditionsRéunies
+  assertion cas.conformité_de_la_carte_provisoire = NonConformeDuréeEtIndications
+
+#[test]
+déclaration champ d'application TestR7111_9_DureeCarteInconnue:
+  cas champ d'application TravailR7111_9
+
+champ d'application TestR7111_9_DureeCarteInconnue:
+  # LEGIARTI000018522023, date de début de la version : le cas s'applique dès le premier jour.
+  définition cas.date_d_application égal à |2008-05-01|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; durée de la carte inconnue.
+  définition cas.durée_de_possession_de_la_qualité égal à Présent contenu 3 an
+  définition cas.privé_momentanément_de_travail égal à vrai
+  définition cas.appréciation_absence_de_faute égal à Présent contenu vrai
+  définition cas.carte_provisoire_délivrée égal à vrai
+  définition cas.durée_de_la_carte_provisoire égal à DuréeInconnue
+  définition cas.indications_des_employeurs_figurant_sur_la_carte égal à faux
+  assertion cas.ancienneté_de_deux_ans_atteinte = Présent contenu vrai
+  assertion cas.conditions_de_délivrance = ConditionsRéunies
+  assertion cas.conformité_de_la_carte_provisoire = ConformitéIndéterminée
+
+#[test]
+déclaration champ d'application TestR7111_9_DureeCarteInconnueAvecEmployeur:
+  cas champ d'application TravailR7111_9
+
+champ d'application TestR7111_9_DureeCarteInconnueAvecEmployeur:
+  # LEGIARTI000018522023, date de début de la version : le cas s'applique dès le premier jour.
+  définition cas.date_d_application égal à |2008-05-01|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; employeur indiqué, durée inconnue.
+  définition cas.durée_de_possession_de_la_qualité égal à Présent contenu 3 an
+  définition cas.privé_momentanément_de_travail égal à vrai
+  définition cas.appréciation_absence_de_faute égal à Présent contenu vrai
+  définition cas.carte_provisoire_délivrée égal à vrai
+  définition cas.durée_de_la_carte_provisoire égal à DuréeInconnue
+  définition cas.indications_des_employeurs_figurant_sur_la_carte égal à vrai
+  assertion cas.ancienneté_de_deux_ans_atteinte = Présent contenu vrai
+  assertion cas.conditions_de_délivrance = ConditionsRéunies
+  assertion cas.conformité_de_la_carte_provisoire = NonConformeIndicationsDesEmployeurs
+
+#[test]
+déclaration champ d'application TestR7111_9_SigneDeLaDuree:
+  résultat un_mois_négatif contenu booléen
+  résultat durée_nulle contenu booléen
+  résultat un_jour contenu booléen
+  résultat un_mois contenu booléen
+
+champ d'application TestR7111_9_SigneDeLaDuree:
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; −1 mois et 0 mois sont refusés, 1 jour et 1 mois sont admis.
+  définition un_mois_négatif égal à durée_strictement_positive_R7111_9 de (0 mois - 1 mois)
+  définition durée_nulle égal à durée_strictement_positive_R7111_9 de 0 mois
+  définition un_jour égal à durée_strictement_positive_R7111_9 de 1 jour
+  définition un_mois égal à durée_strictement_positive_R7111_9 de 1 mois
+  assertion non un_mois_négatif
+  assertion non durée_nulle
+  assertion un_jour
+  assertion un_mois
+
+#[test]
+déclaration champ d'application TestR7111_9_CarteUnJour:
+  cas champ d'application TravailR7111_9
+
+champ d'application TestR7111_9_CarteUnJour:
+  # LEGIARTI000018522023, date de début de la version : le cas s'applique dès le premier jour.
+  définition cas.date_d_application égal à |2008-05-01|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; carte limitée à un jour, plus courte durée admise en jours.
+  définition cas.durée_de_possession_de_la_qualité égal à Présent contenu 3 an
+  définition cas.privé_momentanément_de_travail égal à vrai
+  définition cas.appréciation_absence_de_faute égal à Présent contenu vrai
+  définition cas.carte_provisoire_délivrée égal à vrai
+  définition cas.durée_de_la_carte_provisoire égal à DuréeIndiquée contenu 1 jour
+  définition cas.indications_des_employeurs_figurant_sur_la_carte égal à faux
+  assertion cas.conditions_de_délivrance = ConditionsRéunies
+  assertion cas.conformité_de_la_carte_provisoire = Conforme
+```
