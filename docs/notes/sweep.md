@@ -647,3 +647,21 @@ En masquant les cibles des codes chargés, les 28 cibles retenues sur 28 n’ava
 en vigueur au même numéro. Ce petit échantillon ne mesure pas la précision hors corpus.
 Le balayage à blanc du 26 décembre 2026 donne 25 candidats dans 20 articles. L’étiquette seule
 ne permet pas d’exclure une réattribution du numéro.
+
+<a name="numero-reutilise"></a>
+
+## Numéros réutilisés (`numero-reutilise@1.1.2`, #1603)
+
+Un article en vigueur cite un numéro abrogé, transféré ou périmé, puis repris après une interruption par un autre texte. Le renvoi paraît
+vivant. Type `REF_MORTE`, sous-type `numero_reutilise` : l'unité visée à l'entrée en vigueur du texte citant est abrogée.
+
+Le détecteur compare les mots de cinq lettres ou plus des deux textes. À 40 % de mots communs ou plus, il suppose une reprise et s'abstient.
+Il s'abstient aussi pour une rédaction datée, un renvoi écrit après l'interruption, une seconde interruption ou une abrogation après le réemploi.
+Une histoire incomplète ou incohérente (version liée non chargée ou d'un autre code, date ou état inconnu, chevauchement) ou un texte dont
+l'empreinte ne correspond pas laisse la source **non couverte** : aucun constat antérieur n'est alors retiré. Une version future déjà annoncée est admise.
+
+Balayage à blanc du 26/12/2026 : 37 826 articles, 27 numéros réemployés, 5 reprises écartées, **22 candidats, tous relus, aucune fausse
+alerte de fait**. Exemple : R1238-6 du code du travail punit d'une amende la méconnaissance de R1233-15, abrogé en 2013, dont le numéro porte
+depuis 2015 une définition. Les liens CITATION de LEGI
+sont montrés dans la preuve : 16 mènent à l'ancien article, 6 ne sont pas résolus, aucun ne mène au nouveau. Un lien vers le nouveau
+abaisserait le signal à « faible ». Limite : une disposition de coordination, dans un texte non ingéré, peut dire à quel article le renvoi correspond.

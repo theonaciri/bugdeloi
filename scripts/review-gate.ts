@@ -35,12 +35,19 @@ export interface Policy {
   coderabbit: boolean
   /** Une PR du corpus seul exige une revue consignée (statut `bugdeloi/local-review` ou approbation). */
   corpusReview: boolean
+  /** Une PR de documentation ou de mesures (`SANS_RISQUE`) exige une revue consignée. */
+  lowRiskReview: boolean
   /** Le robot arme la fusion automatique des PR admises qui n'ajoutent que des fichiers du corpus. */
   autoMergeCorpus: boolean
 }
 
 /** Règles d'avant le 14/12/2026 : il suffit de les remettre dans `POLICY` pour les réactiver. */
-export const PREVIOUS_POLICY: Policy = { coderabbit: true, corpusReview: true, autoMergeCorpus: true }
+export const PREVIOUS_POLICY: Policy = {
+  coderabbit: true,
+  corpusReview: true,
+  lowRiskReview: true,
+  autoMergeCorpus: true,
+}
 
 /**
  * Règles en vigueur (décisions du mainteneur des 14 et 26/12/2026) : CodeRabbit en pause, sa configuration gardée ; les PR
@@ -49,7 +56,12 @@ export const PREVIOUS_POLICY: Policy = { coderabbit: true, corpusReview: true, a
  * garde-fous ou aux contrôles exigent, comme les autres PR hors corpus, une revue indépendante sur leur commit.
  * Changer cette constante modifie un garde-fou : la PR reste soumise à cette revue.
  */
-export const POLICY: Policy = { coderabbit: false, corpusReview: false, autoMergeCorpus: false }
+export const POLICY: Policy = {
+  coderabbit: false,
+  corpusReview: false,
+  lowRiskReview: false,
+  autoMergeCorpus: false,
+}
 
 export interface PullState {
   id: string
@@ -66,7 +78,7 @@ export interface PullState {
   /** Qui a armé la fusion automatique, s'il y en a une. */
   autoMergeBy: string | null
   /** Fichiers de la PR ; « previousPath » est l'ancien chemin d'un fichier renommé. */
-  files: { path: string; previousPath?: string; status: string }[]
+  files: { path: string; previousPath?: string; status: string; mode?: string }[]
   changedFiles: number
   contribution?: { author: string; messages: string[] | null }
   reviews: {
@@ -165,6 +177,36 @@ export const VERIFICATION_PATHS = [
   'tsconfig.base.json',
 ]
 const checks = VERIFICATION_PATHS.map((pattern) => new Bun.Glob(pattern))
+
+/**
+ * Notes de travail que rien ne consomme (décision du mainteneur du 26/12/2026) : ni le site, ni un contrôle, ni une preuve, ni les
+ * consignes des agents. Liste nominative, car un dossier entier laisserait passer un test exécuté par la CI, un verdict publié par le
+ * site ou un critère de preuve. Un test refuse toute note que le code ou les consignes se mettent à citer. La CI reste exigée.
+ */
+export const SANS_RISQUE: readonly string[] = [
+  'docs/notes/audit-antigravity-2026-12-26.md',
+  'docs/notes/ci.md',
+  'docs/notes/eclairage-croisement-et-colonnes.md',
+  'docs/notes/freins-production-taches.md',
+  'docs/notes/lecons-usine-locale.md',
+  'docs/notes/page-impact.md',
+  'docs/notes/parlement.md',
+  'docs/notes/web.md',
+]
+
+/** Seule passe la modification d'un fichier ordinaire de la liste : ni ajout, ni renommage, ni lien, ni fichier exécutable. */
+export function lowRisk(pull: PullState): boolean {
+  return (
+    pull.files.length > 0 &&
+    pull.files.every(
+      (f) =>
+        SANS_RISQUE.includes(f.path) &&
+        f.previousPath === undefined &&
+        f.status === 'modified' &&
+        f.mode === '100644',
+    )
+  )
+}
 
 export function requiresCodeRabbit(pull: PullState): boolean {
   const matches = (path: string) => isGuardFile(path) || checks.some((glob) => glob.match(path))
@@ -371,6 +413,10 @@ export function evaluate(pull: PullState, policy: Policy = POLICY): Verdict {
   if (!policy.corpusReview && corpusOnly(pull)) {
     if (pull.base !== PROTECTED_BRANCH) return wait('La garde vise main.')
     return { state: 'success', reason: 'PR du corpus : vérifiée et fusionnée à la main, sans revue exigée.' }
+  }
+  if (!policy.lowRiskReview && lowRisk(pull)) {
+    if (pull.base !== PROTECTED_BRANCH) return wait('La garde vise main.')
+    return { state: 'success', reason: 'Documentation ou mesures seules : CI exigée, sans revue.' }
   }
   if (generatedCertificates(pull)) {
     if (pull.base !== PROTECTED_BRANCH) return wait('La garde vise main.')
@@ -865,6 +911,11 @@ async function readPull(number: number, seen: (glimpse: Glimpse) => void): Promi
         previousPath: f.previous_filename,
         status: f.status,
       }))
+  // L'API de comparaison ne donne pas le mode d'un fichier : un lien symbolique passerait pour une note.
+  if (files.length > 0 && files.every((f) => SANS_RISQUE.includes(f.path))) {
+    const notes = await api<GitTree>(`/repos/${repository}/git/trees/${pr.headRefOid}?recursive=1`)
+    for (const f of files) f.mode = notes.tree.find((e) => e.path === f.path && e.type === 'blob')?.mode
+  }
   const reviews = await all<Written & { state: string; submittedAt: string; commit: { oid: string } | null }>(
     number,
     'reviews()',
