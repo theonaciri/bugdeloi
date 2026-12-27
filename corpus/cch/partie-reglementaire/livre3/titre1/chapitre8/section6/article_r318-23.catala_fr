@@ -1,0 +1,219 @@
+#### Article R318-23|LEGIARTI000029716251
+
+Dans les situations prévues à la première phrase du 1 et au 2 du II de l'article 199 ter I du code général des impôts et si l'offre d'avance faite à l'emprunteur le mentionnait expressément, l'établissement de crédit ou la société de financement peut prévoir de rendre immédiatement exigible le remboursement par l'emprunteur de l'avance sans intérêt. Dans tous les cas, il doit indiquer dans le contrat de prêt les conditions générales de l'avance remboursable et les obligations d'information incombant à l'emprunteur, notamment en cas de changement de situation.
+
+Interface `ExigibilitéAnticipéeDeLAvanceR318_23@v1`. Version applicable à compter du 2014-11-06, sans date de fin connue.
+
+L'appelant désigne la situation de l'article 199 ter I du code général des impôts, dit si l'offre d'avance mentionnait expressément l'exigibilité immédiate, et donne l'état des deux mentions du contrat. L'exigibilité immédiate est une faculté du prêteur.
+
+```catala
+déclaration énumération SituationDe199TerI:
+  -- PremièrePhraseDu1DuII
+  -- DeuxièmeDuII
+  -- AucuneDeCesSituations
+
+déclaration énumération ÉtatDuneMention:
+  -- MentionPrésente
+  -- MentionManquante
+  -- MentionInconnue
+
+déclaration énumération MentionObligatoireDuContrat:
+  -- ConditionsGénéralesDeLAvance
+  -- ObligationsDInformationDeLEmprunteur
+
+déclaration énumération ÉtatDuContratR318_23:
+  -- ExigibilitéAnticipéePossible
+  -- ExigibilitéAnticipéeNonPossible
+  -- ContratIncomplet
+  -- ContratÀQualifier
+
+déclaration champ d'application ExigibilitéAnticipéeDeLAvanceR318_23:
+  entrée date_d_application contenu date
+  entrée situation_de_199_ter_I contenu SituationDe199TerI
+  entrée offre_d_avance_mentionnait_expressément_l_exigibilité contenu booléen
+  entrée conditions_générales_indiquées_au_contrat contenu ÉtatDuneMention
+  entrée obligations_d_information_indiquées_au_contrat contenu ÉtatDuneMention
+  résultat exigibilité_immédiate_possible contenu booléen
+  résultat mentions_manquantes contenu liste de MentionObligatoireDuContrat
+  résultat état_du_contrat contenu ÉtatDuContratR318_23
+
+champ d'application ExigibilitéAnticipéeDeLAvanceR318_23:
+  # LEGIARTI000029716251, version applicable du 2014-11-06 : la version ne vaut qu'à compter de cette date.
+  assertion date_d_application >= |2014-11-06|
+
+  # Article R. 318-23 : « Dans les situations prévues à la première phrase du 1 et au 2 du II de l'article 199 ter I du code général des impôts et si l'offre d'avance faite à l'emprunteur le mentionnait expressément »
+  définition exigibilité_immédiate_possible égal à
+    (non (situation_de_199_ter_I = AucuneDeCesSituations)) et offre_d_avance_mentionnait_expressément_l_exigibilité
+
+  # « Dans tous les cas, il doit indiquer dans le contrat de prêt les conditions générales de l'avance remboursable et les obligations d'information incombant à l'emprunteur »
+  définition mentions_manquantes égal à
+    (si conditions_générales_indiquées_au_contrat = MentionManquante alors [ConditionsGénéralesDeLAvance] sinon [])
+    ++ (si obligations_d_information_indiquées_au_contrat = MentionManquante alors [ObligationsDInformationDeLEmprunteur] sinon [])
+
+  définition état_du_contrat égal à
+    # Article R. 318-23 : « il doit indiquer dans le contrat de prêt » : une mention manquante suffit (seuil : aucune).
+    si nombre de mentions_manquantes > 0 alors ContratIncomplet
+    sinon si (conditions_générales_indiquées_au_contrat = MentionInconnue) ou (obligations_d_information_indiquées_au_contrat = MentionInconnue) alors ContratÀQualifier
+    sinon si exigibilité_immédiate_possible alors ExigibilitéAnticipéePossible
+    sinon ExigibilitéAnticipéeNonPossible
+
+#[test]
+déclaration champ d'application TestCchR318_23_Base:
+  cas champ d'application ExigibilitéAnticipéeDeLAvanceR318_23
+
+champ d'application TestCchR318_23_Base:
+  # LEGIARTI000029716251, date de début de la version : le cas s'applique dès le premier jour.
+  définition cas.date_d_application égal à |2014-11-06|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; situation de référence.
+  définition cas.situation_de_199_ter_I égal à PremièrePhraseDu1DuII
+  définition cas.offre_d_avance_mentionnait_expressément_l_exigibilité égal à vrai
+  définition cas.conditions_générales_indiquées_au_contrat égal à MentionPrésente
+  définition cas.obligations_d_information_indiquées_au_contrat égal à MentionPrésente
+  assertion cas.exigibilité_immédiate_possible = vrai
+  assertion cas.mentions_manquantes = []
+  assertion cas.état_du_contrat = ExigibilitéAnticipéePossible
+
+#[test]
+déclaration champ d'application TestCchR318_23_SituationDeuxièmeII:
+  cas champ d'application ExigibilitéAnticipéeDeLAvanceR318_23
+
+champ d'application TestCchR318_23_SituationDeuxièmeII:
+  # LEGIARTI000029716251, date de début de la version : le cas s'applique dès le premier jour.
+  définition cas.date_d_application égal à |2014-11-06|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; situation de l'article 199 ter I : DeuxièmeDuII ; les autres entrées sont celles de la référence.
+  définition cas.situation_de_199_ter_I égal à DeuxièmeDuII
+  définition cas.offre_d_avance_mentionnait_expressément_l_exigibilité égal à vrai
+  définition cas.conditions_générales_indiquées_au_contrat égal à MentionPrésente
+  définition cas.obligations_d_information_indiquées_au_contrat égal à MentionPrésente
+  assertion cas.exigibilité_immédiate_possible = vrai
+  assertion cas.mentions_manquantes = []
+  assertion cas.état_du_contrat = ExigibilitéAnticipéePossible
+
+#[test]
+déclaration champ d'application TestCchR318_23_SituationAucuneDeCesSituations:
+  cas champ d'application ExigibilitéAnticipéeDeLAvanceR318_23
+
+champ d'application TestCchR318_23_SituationAucuneDeCesSituations:
+  # LEGIARTI000029716251, date de début de la version : le cas s'applique dès le premier jour.
+  définition cas.date_d_application égal à |2014-11-06|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; situation de l'article 199 ter I : AucuneDeCesSituations ; les autres entrées sont celles de la référence.
+  définition cas.situation_de_199_ter_I égal à AucuneDeCesSituations
+  définition cas.offre_d_avance_mentionnait_expressément_l_exigibilité égal à vrai
+  définition cas.conditions_générales_indiquées_au_contrat égal à MentionPrésente
+  définition cas.obligations_d_information_indiquées_au_contrat égal à MentionPrésente
+  assertion cas.exigibilité_immédiate_possible = faux
+  assertion cas.mentions_manquantes = []
+  assertion cas.état_du_contrat = ExigibilitéAnticipéeNonPossible
+
+#[test]
+déclaration champ d'application TestCchR318_23_OffreFaux:
+  cas champ d'application ExigibilitéAnticipéeDeLAvanceR318_23
+
+champ d'application TestCchR318_23_OffreFaux:
+  # LEGIARTI000029716251, date de début de la version : le cas s'applique dès le premier jour.
+  définition cas.date_d_application égal à |2014-11-06|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; mention expresse dans l'offre : non ; les autres entrées sont celles de la référence.
+  définition cas.situation_de_199_ter_I égal à PremièrePhraseDu1DuII
+  définition cas.offre_d_avance_mentionnait_expressément_l_exigibilité égal à faux
+  définition cas.conditions_générales_indiquées_au_contrat égal à MentionPrésente
+  définition cas.obligations_d_information_indiquées_au_contrat égal à MentionPrésente
+  assertion cas.exigibilité_immédiate_possible = faux
+  assertion cas.mentions_manquantes = []
+  assertion cas.état_du_contrat = ExigibilitéAnticipéeNonPossible
+
+#[test]
+déclaration champ d'application TestCchR318_23_ConditionsManquante:
+  cas champ d'application ExigibilitéAnticipéeDeLAvanceR318_23
+
+champ d'application TestCchR318_23_ConditionsManquante:
+  # LEGIARTI000029716251, date de début de la version : le cas s'applique dès le premier jour.
+  définition cas.date_d_application égal à |2014-11-06|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; conditions générales indiquées : MentionManquante ; les autres entrées sont celles de la référence.
+  définition cas.situation_de_199_ter_I égal à PremièrePhraseDu1DuII
+  définition cas.offre_d_avance_mentionnait_expressément_l_exigibilité égal à vrai
+  définition cas.conditions_générales_indiquées_au_contrat égal à MentionManquante
+  définition cas.obligations_d_information_indiquées_au_contrat égal à MentionPrésente
+  assertion cas.exigibilité_immédiate_possible = vrai
+  assertion cas.mentions_manquantes = [ConditionsGénéralesDeLAvance]
+  assertion cas.état_du_contrat = ContratIncomplet
+
+#[test]
+déclaration champ d'application TestCchR318_23_ConditionsInconnue:
+  cas champ d'application ExigibilitéAnticipéeDeLAvanceR318_23
+
+champ d'application TestCchR318_23_ConditionsInconnue:
+  # LEGIARTI000029716251, date de début de la version : le cas s'applique dès le premier jour.
+  définition cas.date_d_application égal à |2014-11-06|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; conditions générales indiquées : MentionInconnue ; les autres entrées sont celles de la référence.
+  définition cas.situation_de_199_ter_I égal à PremièrePhraseDu1DuII
+  définition cas.offre_d_avance_mentionnait_expressément_l_exigibilité égal à vrai
+  définition cas.conditions_générales_indiquées_au_contrat égal à MentionInconnue
+  définition cas.obligations_d_information_indiquées_au_contrat égal à MentionPrésente
+  assertion cas.exigibilité_immédiate_possible = vrai
+  assertion cas.mentions_manquantes = []
+  assertion cas.état_du_contrat = ContratÀQualifier
+
+#[test]
+déclaration champ d'application TestCchR318_23_ObligationsManquante:
+  cas champ d'application ExigibilitéAnticipéeDeLAvanceR318_23
+
+champ d'application TestCchR318_23_ObligationsManquante:
+  # LEGIARTI000029716251, date de début de la version : le cas s'applique dès le premier jour.
+  définition cas.date_d_application égal à |2014-11-06|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; obligations d'information indiquées : MentionManquante ; les autres entrées sont celles de la référence.
+  définition cas.situation_de_199_ter_I égal à PremièrePhraseDu1DuII
+  définition cas.offre_d_avance_mentionnait_expressément_l_exigibilité égal à vrai
+  définition cas.conditions_générales_indiquées_au_contrat égal à MentionPrésente
+  définition cas.obligations_d_information_indiquées_au_contrat égal à MentionManquante
+  assertion cas.exigibilité_immédiate_possible = vrai
+  assertion cas.mentions_manquantes = [ObligationsDInformationDeLEmprunteur]
+  assertion cas.état_du_contrat = ContratIncomplet
+
+#[test]
+déclaration champ d'application TestCchR318_23_ObligationsInconnue:
+  cas champ d'application ExigibilitéAnticipéeDeLAvanceR318_23
+
+champ d'application TestCchR318_23_ObligationsInconnue:
+  # LEGIARTI000029716251, date de début de la version : le cas s'applique dès le premier jour.
+  définition cas.date_d_application égal à |2014-11-06|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; obligations d'information indiquées : MentionInconnue ; les autres entrées sont celles de la référence.
+  définition cas.situation_de_199_ter_I égal à PremièrePhraseDu1DuII
+  définition cas.offre_d_avance_mentionnait_expressément_l_exigibilité égal à vrai
+  définition cas.conditions_générales_indiquées_au_contrat égal à MentionPrésente
+  définition cas.obligations_d_information_indiquées_au_contrat égal à MentionInconnue
+  assertion cas.exigibilité_immédiate_possible = vrai
+  assertion cas.mentions_manquantes = []
+  assertion cas.état_du_contrat = ContratÀQualifier
+
+#[test]
+déclaration champ d'application TestCchR318_23_ManquanteMalgréInconnu:
+  cas champ d'application ExigibilitéAnticipéeDeLAvanceR318_23
+
+champ d'application TestCchR318_23_ManquanteMalgréInconnu:
+  # LEGIARTI000029716251, date de début de la version : le cas s'applique dès le premier jour.
+  définition cas.date_d_application égal à |2014-11-06|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; conditions générales indiquées : MentionInconnue ; obligations d'information indiquées : MentionManquante.
+  définition cas.situation_de_199_ter_I égal à PremièrePhraseDu1DuII
+  définition cas.offre_d_avance_mentionnait_expressément_l_exigibilité égal à vrai
+  définition cas.conditions_générales_indiquées_au_contrat égal à MentionInconnue
+  définition cas.obligations_d_information_indiquées_au_contrat égal à MentionManquante
+  assertion cas.exigibilité_immédiate_possible = vrai
+  assertion cas.mentions_manquantes = [ObligationsDInformationDeLEmprunteur]
+  assertion cas.état_du_contrat = ContratIncomplet
+
+#[test]
+déclaration champ d'application TestCchR318_23_DeuxManquantes:
+  cas champ d'application ExigibilitéAnticipéeDeLAvanceR318_23
+
+champ d'application TestCchR318_23_DeuxManquantes:
+  # LEGIARTI000029716251, date de début de la version : le cas s'applique dès le premier jour.
+  définition cas.date_d_application égal à |2014-11-06|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; conditions générales indiquées : MentionManquante ; obligations d'information indiquées : MentionManquante.
+  définition cas.situation_de_199_ter_I égal à PremièrePhraseDu1DuII
+  définition cas.offre_d_avance_mentionnait_expressément_l_exigibilité égal à vrai
+  définition cas.conditions_générales_indiquées_au_contrat égal à MentionManquante
+  définition cas.obligations_d_information_indiquées_au_contrat égal à MentionManquante
+  assertion cas.exigibilité_immédiate_possible = vrai
+  assertion cas.mentions_manquantes = [ConditionsGénéralesDeLAvance ; ObligationsDInformationDeLEmprunteur]
+  assertion cas.état_du_contrat = ContratIncomplet
+```
