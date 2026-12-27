@@ -11,12 +11,8 @@ const CREUX = new Set(
     ' ',
   ),
 )
-/** « Prévues aux articles 3 et 4 » : le participe annonce un renvoi, que LEGI suit. « Définies par arrêté » est un acte. */
-const RENVOI = /^(?:prévu|mentionné|visé|défini)e?s?\s+(?:à|aux?)(?![\p{L}])/iu
 const pleins = (t: string) =>
-  [...t.matchAll(/[\p{L}\d]+/gu)].filter(
-    (m) => !CREUX.has(m[0].toLowerCase()) && !RENVOI.test(t.slice(m.index)) && !/^\d/.test(m[0]),
-  )
+  [...t.matchAll(/[\p{L}\d]+/gu)].filter((m) => !CREUX.has(m[0].toLowerCase()) && !/^\d/.test(m[0]))
 
 /** Verbes complets sans objet. Liste fermée : un verbe absent d'ici demande un objet, au prix d'une abstention. */
 const SANS_OBJET =

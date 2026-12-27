@@ -132,8 +132,8 @@ ailleurs, l'essai garde son poids. Le gros du gain doit venir de la consigne don
   modèles se trompent de la même façon, la règle passe. Mesures sur les 14 articles de réglage,
   le 27/12/2026 : 5 règles admises sur 30 avec Muse comme essayeur, 3 sur 27 avec DeepSeek. **À réponses identiques, les contrôles de la version 21 en admettent autant : 5 et
   3.** La baisse par rapport aux 10 à 12 règles d'avant ne vient donc pas des nouveaux contrôles. Il reste l'essayeur, qui a changé, et le nouveau format demandé à
-  l'auteur : cette mesure ne les sépare pas. Avec les renvois
-  (« prévues aux articles… ») reconnus dans l'effet, on passe à 6 et 4 (L132-12).
+  l'auteur : cette mesure ne les sépare pas. Données et rejeu :
+  `bun replications/compilateur-pilote/comparer-controles.ts . v22` (Podman requis pour Catala).
 - Lieu, moment, manière et acteur ne sont pas encore relus par l'essayeur.
 - Un lot de version 21 se rejoue avec le code de la version 21, dans un autre dossier, sans toucher au dossier courant qui contient le lot :
 

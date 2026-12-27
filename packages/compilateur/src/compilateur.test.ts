@@ -1653,33 +1653,6 @@ describe('un effet, un acte (épreuve du 27/12/2026, #1667)', () => {
     expect(r('peut délivrer une autorisation', 'peut délivrer', 'une autorisation')).toEqual([])
   })
 
-  test('L132-12 : un renvoi dans l’effet n’est pas un mot sans rôle, et ne suffit pas comme objet', () => {
-    const t =
-      "les modalités d'application du présent chapitre sont déterminées par décret en Conseil d'Etat, et notamment celles prévues aux articles 3 et 4"
-    const acte = {
-      verbe: c('sont déterminées'),
-      objet: c("les modalités d'application du présent chapitre"),
-      maniere: c("par décret en Conseil d'Etat"),
-    }
-    expect(defauts(`${t}.`, { effet: c(t), acte })).toEqual([])
-    // Suivi de « par », le même participe est l'acte lui-même.
-    const arrete = 'Les conditions sont définies par arrêté'
-    expect(
-      defauts(`${arrete}.`, {
-        effet: c(arrete),
-        acte: { verbe: c('sont définies'), objet: c('Les conditions'), maniere: c('par arrêté') },
-      }),
-    ).toEqual([])
-    const renvoi = 'Le maire applique celles prévues aux articles 3 et 4.'
-    const effet = 'applique celles prévues aux articles 3 et 4'
-    expect(
-      defauts(renvoi, {
-        destinataire: c('Le maire'),
-        effet: c(effet),
-        acte: { verbe: c('applique'), objet: c('celles prévues aux articles 3 et 4') },
-      }),
-    ).toEqual(['EFFET_INCOMPLET'])
-  })
   test('deux objets d’un même acte ne sont pas deux actes', () => {
     const t = 'La convention précise le montant et la durée de la délégation.'
     expect(
