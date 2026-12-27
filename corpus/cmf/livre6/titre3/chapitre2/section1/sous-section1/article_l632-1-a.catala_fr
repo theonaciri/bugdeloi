@@ -1,0 +1,170 @@
+#### Article L632-1-A|LEGIARTI000028628128
+
+Les informations confidentielles reçues par l'Autorité de contrôle prudentiel et de résolution, la Banque de France et l'Autorité des marchés financiers de la part d'une autorité européenne de surveillance, du Comité européen du risque systémique, d'une autorité au sein d'un Etat membre de l'Union européenne ou d'un Etat partie à l'accord sur l'Espace économique européen ou d'un pays tiers ne peuvent être divulguées sans l'accord exprès de l'autorité ou du comité qui les a communiquées et, le cas échéant, aux seules fins pour lesquelles son accord a été donné.
+
+Interface `ConfidentialitéL632_1_A@v1`. Version applicable à compter du 2014-02-22, sans date de fin connue.
+
+L'appelant dit si l'information est confidentielle et vient d'une autorité ou d'un comité visé par l'article, si celui qui l'a communiquée a donné son accord exprès, et si la divulgation envisagée reste dans les fins de cet accord ; `Absent` signifie « non établi ». Un accord donné sans limiter les fins se déclare `Présent contenu vrai` pour les fins. `DivulgationAutorisée` ne lève que l'interdiction de cet article.
+
+```catala
+déclaration énumération ConfidentialitéL632_1_ADivulgation:
+  -- DivulgationAutorisée
+  -- DivulgationInterdite
+  -- DivulgationHorsChamp
+  -- DivulgationÀQualifier
+
+déclaration champ d'application ConfidentialitéL632_1_A:
+  entrée date_d_application contenu date
+  entrée information_confidentielle_reçue_d_une_autorité_visée contenu booléen
+  entrée accord_exprès_de_l_autorité_ou_du_comité_émetteur contenu optionnel de booléen
+  entrée divulgation_limitée_aux_fins_du_accord contenu optionnel de booléen
+  résultat possibilité_de_divulgation contenu ConfidentialitéL632_1_ADivulgation
+
+champ d'application ConfidentialitéL632_1_A:
+  # LEGIARTI000028628128, version applicable du 2014-02-22 : la version ne vaut qu'à compter de cette date.
+  assertion date_d_application >= |2014-02-22|
+
+  # Article L. 632-1-A : l'article ne vise que « Les informations confidentielles reçues […] de la part » des autorités et du comité cités.
+  définition possibilité_de_divulgation sous condition non information_confidentielle_reçue_d_une_autorité_visée
+  conséquence égal à DivulgationHorsChamp
+
+  # Article L. 632-1-A : « l'accord exprès » est donné et la divulgation est faite « aux seules fins pour lesquelles son accord a été donné ».
+  définition possibilité_de_divulgation sous condition
+    (information_confidentielle_reçue_d_une_autorité_visée)
+    et (accord_exprès_de_l_autorité_ou_du_comité_émetteur = Présent contenu vrai)
+    et (divulgation_limitée_aux_fins_du_accord = Présent contenu vrai)
+  conséquence égal à DivulgationAutorisée
+
+  # Article L. 632-1-A : les informations « ne peuvent être divulguées sans l'accord exprès », ni à d'autres fins.
+  définition possibilité_de_divulgation sous condition
+    (information_confidentielle_reçue_d_une_autorité_visée)
+    et ((accord_exprès_de_l_autorité_ou_du_comité_émetteur = Présent contenu faux)
+        ou (divulgation_limitée_aux_fins_du_accord = Présent contenu faux))
+  conséquence égal à DivulgationInterdite
+
+  # Article L. 632-1-A : rien n'est écarté, mais l'accord ou le respect de ses fins n'est pas établi.
+  définition possibilité_de_divulgation sous condition
+    (information_confidentielle_reçue_d_une_autorité_visée)
+    et non (accord_exprès_de_l_autorité_ou_du_comité_émetteur = Présent contenu faux)
+    et non (divulgation_limitée_aux_fins_du_accord = Présent contenu faux)
+    et (non (accord_exprès_de_l_autorité_ou_du_comité_émetteur = Présent contenu vrai)
+        ou non (divulgation_limitée_aux_fins_du_accord = Présent contenu vrai))
+  conséquence égal à DivulgationÀQualifier
+
+#[test]
+déclaration champ d'application TestL632_1_A_Base:
+  cas champ d'application ConfidentialitéL632_1_A
+
+champ d'application TestL632_1_A_Base:
+  # LEGIARTI000028628128, date de début de la version : le cas s'applique dès le premier jour.
+  définition cas.date_d_application égal à |2014-02-22|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; accord exprès, divulgation dans ses fins.
+  définition cas.information_confidentielle_reçue_d_une_autorité_visée égal à vrai
+  définition cas.accord_exprès_de_l_autorité_ou_du_comité_émetteur égal à Présent contenu vrai
+  définition cas.divulgation_limitée_aux_fins_du_accord égal à Présent contenu vrai
+  assertion cas.possibilité_de_divulgation = DivulgationAutorisée
+
+#[test]
+déclaration champ d'application TestL632_1_A_AutreInformation:
+  cas champ d'application ConfidentialitéL632_1_A
+
+champ d'application TestL632_1_A_AutreInformation:
+  # LEGIARTI000028628128, date de début de la version : le cas s'applique dès le premier jour.
+  définition cas.date_d_application égal à |2014-02-22|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; information non visée, sans accord.
+  définition cas.information_confidentielle_reçue_d_une_autorité_visée égal à faux
+  définition cas.accord_exprès_de_l_autorité_ou_du_comité_émetteur égal à Présent contenu faux
+  définition cas.divulgation_limitée_aux_fins_du_accord égal à Présent contenu vrai
+  assertion cas.possibilité_de_divulgation = DivulgationHorsChamp
+
+#[test]
+déclaration champ d'application TestL632_1_A_AutreInformationAccordInconnu:
+  cas champ d'application ConfidentialitéL632_1_A
+
+champ d'application TestL632_1_A_AutreInformationAccordInconnu:
+  # LEGIARTI000028628128, date de début de la version : le cas s'applique dès le premier jour.
+  définition cas.date_d_application égal à |2014-02-22|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; information non visée : l'accord inconnu ne change rien.
+  définition cas.information_confidentielle_reçue_d_une_autorité_visée égal à faux
+  définition cas.accord_exprès_de_l_autorité_ou_du_comité_émetteur égal à Absent
+  définition cas.divulgation_limitée_aux_fins_du_accord égal à Absent
+  assertion cas.possibilité_de_divulgation = DivulgationHorsChamp
+
+#[test]
+déclaration champ d'application TestL632_1_A_AccordÉcarté:
+  cas champ d'application ConfidentialitéL632_1_A
+
+champ d'application TestL632_1_A_AccordÉcarté:
+  # LEGIARTI000028628128, date de début de la version : le cas s'applique dès le premier jour.
+  définition cas.date_d_application égal à |2014-02-22|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; accord exprès : condition écartée, les autres réunies.
+  définition cas.information_confidentielle_reçue_d_une_autorité_visée égal à vrai
+  définition cas.accord_exprès_de_l_autorité_ou_du_comité_émetteur égal à Présent contenu faux
+  définition cas.divulgation_limitée_aux_fins_du_accord égal à Présent contenu vrai
+  assertion cas.possibilité_de_divulgation = DivulgationInterdite
+
+#[test]
+déclaration champ d'application TestL632_1_A_FinsÉcarté:
+  cas champ d'application ConfidentialitéL632_1_A
+
+champ d'application TestL632_1_A_FinsÉcarté:
+  # LEGIARTI000028628128, date de début de la version : le cas s'applique dès le premier jour.
+  définition cas.date_d_application égal à |2014-02-22|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; respect des fins de l'accord : condition écartée, les autres réunies.
+  définition cas.information_confidentielle_reçue_d_une_autorité_visée égal à vrai
+  définition cas.accord_exprès_de_l_autorité_ou_du_comité_émetteur égal à Présent contenu vrai
+  définition cas.divulgation_limitée_aux_fins_du_accord égal à Présent contenu faux
+  assertion cas.possibilité_de_divulgation = DivulgationInterdite
+
+#[test]
+déclaration champ d'application TestL632_1_A_AccordInconnu:
+  cas champ d'application ConfidentialitéL632_1_A
+
+champ d'application TestL632_1_A_AccordInconnu:
+  # LEGIARTI000028628128, date de début de la version : le cas s'applique dès le premier jour.
+  définition cas.date_d_application égal à |2014-02-22|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; accord exprès : état inconnu, les autres conditions réunies.
+  définition cas.information_confidentielle_reçue_d_une_autorité_visée égal à vrai
+  définition cas.accord_exprès_de_l_autorité_ou_du_comité_émetteur égal à Absent
+  définition cas.divulgation_limitée_aux_fins_du_accord égal à Présent contenu vrai
+  assertion cas.possibilité_de_divulgation = DivulgationÀQualifier
+
+#[test]
+déclaration champ d'application TestL632_1_A_FinsInconnu:
+  cas champ d'application ConfidentialitéL632_1_A
+
+champ d'application TestL632_1_A_FinsInconnu:
+  # LEGIARTI000028628128, date de début de la version : le cas s'applique dès le premier jour.
+  définition cas.date_d_application égal à |2014-02-22|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; respect des fins de l'accord : état inconnu, les autres conditions réunies.
+  définition cas.information_confidentielle_reçue_d_une_autorité_visée égal à vrai
+  définition cas.accord_exprès_de_l_autorité_ou_du_comité_émetteur égal à Présent contenu vrai
+  définition cas.divulgation_limitée_aux_fins_du_accord égal à Absent
+  assertion cas.possibilité_de_divulgation = DivulgationÀQualifier
+
+#[test]
+déclaration champ d'application TestL632_1_A_ÉcartéMalgréInconnu:
+  cas champ d'application ConfidentialitéL632_1_A
+
+champ d'application TestL632_1_A_ÉcartéMalgréInconnu:
+  # LEGIARTI000028628128, date de début de la version : le cas s'applique dès le premier jour.
+  définition cas.date_d_application égal à |2014-02-22|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; une condition écartée suffit, une autre est inconnue.
+  définition cas.information_confidentielle_reçue_d_une_autorité_visée égal à vrai
+  définition cas.accord_exprès_de_l_autorité_ou_du_comité_émetteur égal à Présent contenu faux
+  définition cas.divulgation_limitée_aux_fins_du_accord égal à Absent
+  assertion cas.possibilité_de_divulgation = DivulgationInterdite
+
+#[test]
+déclaration champ d'application TestL632_1_A_HorsFinsAccordInconnu:
+  cas champ d'application ConfidentialitéL632_1_A
+
+champ d'application TestL632_1_A_HorsFinsAccordInconnu:
+  # LEGIARTI000028628128, date de début de la version : le cas s'applique dès le premier jour.
+  définition cas.date_d_application égal à |2014-02-22|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; divulgation à d'autres fins : l'accord inconnu ne change rien.
+  définition cas.information_confidentielle_reçue_d_une_autorité_visée égal à vrai
+  définition cas.accord_exprès_de_l_autorité_ou_du_comité_émetteur égal à Absent
+  définition cas.divulgation_limitée_aux_fins_du_accord égal à Présent contenu faux
+  assertion cas.possibilité_de_divulgation = DivulgationInterdite
+```

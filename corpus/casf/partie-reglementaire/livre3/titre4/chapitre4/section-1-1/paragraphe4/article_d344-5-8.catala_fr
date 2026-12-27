@@ -1,0 +1,365 @@
+#### Article D344-5-8|LEGIARTI000020438237
+
+Lorsque la personne accueillie ou accompagnée consulte un professionnel de santé ou est admise temporairement dans un établissement de santé ou est accueillie de façon provisoire dans un établissement ou service de santé, social ou médico-social ou participe à un séjour de vacances adaptées organisées dans les conditions prévues aux articles R. 412-8 à R. 412-17 du code du tourisme, les établissements et services mentionnés à l'article D. 344-5-1 transmettent à l'établissement, au service ou au centre un dossier contenant : 1° Une fiche exposant de façon simple les principales caractéristiques et les précautions à prévoir pour le type de handicap présenté par la personne ; 2° Une fiche, à l'intention d'un médecin, présentant les informations médicales relatives à la personne ; 3° Une fiche de liaison paramédicale indiquant les soins quotidiens et les éventuelles aides techniques dont la personne a besoin ; 4° Une fiche sur les habitudes de vie et les conduites à tenir propres à la personne.
+
+Interface `TransmissionDossierD34458@v1`. Version applicable à compter du 2009-03-27, sans date de fin connue.
+
+L'appelant liste les cas constatés parmi les quatre du texte, et dit pour chacune des quatre fiches si elle figure au dossier transmis. Un séjour de vacances ne se déclare que s'il est organisé dans les conditions des articles R. 412-8 à R. 412-17 du code du tourisme. Une liste vide signifie qu'aucun cas n'est constaté : l'article ne demande alors aucun dossier. La sortie porte sur la présence des fiches, non sur leur contenu.
+
+```catala
+déclaration énumération MotifTransmission:
+  -- ConsultationProfessionnelDeSanté
+  -- AdmissionTemporaireÉtablissementDeSanté
+  -- AccueilProvisoireÉtablissementOuService
+  -- SéjourVacancesAdaptées
+
+déclaration énumération ÉtatFiche:
+  -- Présente
+  -- Manquante
+  -- Inconnue
+
+déclaration énumération FicheDossier:
+  -- FicheCaractéristiquesHandicap
+  -- FicheInformationsMédicales
+  -- FicheLiaisonParamédicale
+  -- FicheHabitudesDeVie
+
+déclaration énumération IssueDossier:
+  -- DossierComplet
+  -- DossierIncomplet
+  -- DossierÀQualifier
+  -- HorsChamp
+
+déclaration champ d'application TransmissionDossierD34458:
+  entrée date_d_application contenu date
+  entrée motifs_transmission contenu liste de MotifTransmission
+  entrée état_fiche_caractéristiques_handicap contenu ÉtatFiche
+  entrée état_fiche_informations_médicales contenu ÉtatFiche
+  entrée état_fiche_liaison_paramédicale contenu ÉtatFiche
+  entrée état_fiche_habitudes_de_vie contenu ÉtatFiche
+  résultat issue_dossier contenu IssueDossier
+  résultat fiches_manquantes contenu liste de FicheDossier
+
+champ d'application TransmissionDossierD34458:
+  # LEGIARTI000020438237, version applicable du 2009-03-27 : la version ne vaut qu'à compter de cette date.
+  assertion date_d_application >= |2009-03-27|
+
+  # Article D. 344-5-8 : aucun des quatre cas du texte n'est constaté.
+  définition issue_dossier sous condition nombre de motifs_transmission = 0
+  conséquence égal à HorsChamp
+
+  # Article D. 344-5-8, 1° à 4° : « un dossier contenant » les quatre fiches.
+  définition issue_dossier sous condition
+    (nombre de motifs_transmission > 0)
+    et (état_fiche_caractéristiques_handicap = Présente)
+    et (état_fiche_informations_médicales = Présente)
+    et (état_fiche_liaison_paramédicale = Présente)
+    et (état_fiche_habitudes_de_vie = Présente)
+  conséquence égal à DossierComplet
+
+  # Article D. 344-5-8, 1° à 4° : l'une des fiches manque.
+  définition issue_dossier sous condition
+    (nombre de motifs_transmission > 0)
+    et ((état_fiche_caractéristiques_handicap = Manquante)
+        ou (état_fiche_informations_médicales = Manquante)
+        ou (état_fiche_liaison_paramédicale = Manquante)
+        ou (état_fiche_habitudes_de_vie = Manquante))
+  conséquence égal à DossierIncomplet
+
+  # Article D. 344-5-8, 1° à 4° : aucune fiche ne manque, l'une au moins est inconnue.
+  définition issue_dossier sous condition
+    (nombre de motifs_transmission > 0)
+    et non (état_fiche_caractéristiques_handicap = Manquante)
+    et non (état_fiche_informations_médicales = Manquante)
+    et non (état_fiche_liaison_paramédicale = Manquante)
+    et non (état_fiche_habitudes_de_vie = Manquante)
+    et (non (état_fiche_caractéristiques_handicap = Présente)
+        ou non (état_fiche_informations_médicales = Présente)
+        ou non (état_fiche_liaison_paramédicale = Présente)
+        ou non (état_fiche_habitudes_de_vie = Présente))
+  conséquence égal à DossierÀQualifier
+
+  # Article D. 344-5-8 : sans cas constaté, aucune fiche n'est demandée.
+  définition fiches_manquantes sous condition nombre de motifs_transmission = 0
+  conséquence égal à []
+
+  # Article D. 344-5-8, 1° à 4° : les fiches manquantes, dans l'ordre du texte.
+  définition fiches_manquantes sous condition nombre de motifs_transmission > 0
+  conséquence égal à
+    (si état_fiche_caractéristiques_handicap = Manquante alors [FicheCaractéristiquesHandicap] sinon [])
+    ++ (si état_fiche_informations_médicales = Manquante alors [FicheInformationsMédicales] sinon [])
+    ++ (si état_fiche_liaison_paramédicale = Manquante alors [FicheLiaisonParamédicale] sinon [])
+    ++ (si état_fiche_habitudes_de_vie = Manquante alors [FicheHabitudesDeVie] sinon [])
+
+#[test]
+déclaration champ d'application TestD344_5_8_Base:
+  cas champ d'application TransmissionDossierD34458
+
+champ d'application TestD344_5_8_Base:
+  # LEGIARTI000020438237, date de début de la version : le cas s'applique dès le premier jour.
+  définition cas.date_d_application égal à |2009-03-27|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; consultation d'un professionnel de santé, quatre fiches présentes.
+  définition cas.motifs_transmission égal à [ConsultationProfessionnelDeSanté]
+  définition cas.état_fiche_caractéristiques_handicap égal à Présente
+  définition cas.état_fiche_informations_médicales égal à Présente
+  définition cas.état_fiche_liaison_paramédicale égal à Présente
+  définition cas.état_fiche_habitudes_de_vie égal à Présente
+  assertion cas.issue_dossier = DossierComplet
+  assertion cas.fiches_manquantes = []
+
+#[test]
+déclaration champ d'application TestD344_5_8_Admission:
+  cas champ d'application TransmissionDossierD34458
+
+champ d'application TestD344_5_8_Admission:
+  # LEGIARTI000020438237, date de début de la version : le cas s'applique dès le premier jour.
+  définition cas.date_d_application égal à |2009-03-27|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; admission temporaire dans un établissement de santé.
+  définition cas.motifs_transmission égal à [AdmissionTemporaireÉtablissementDeSanté]
+  définition cas.état_fiche_caractéristiques_handicap égal à Présente
+  définition cas.état_fiche_informations_médicales égal à Présente
+  définition cas.état_fiche_liaison_paramédicale égal à Présente
+  définition cas.état_fiche_habitudes_de_vie égal à Présente
+  assertion cas.issue_dossier = DossierComplet
+  assertion cas.fiches_manquantes = []
+
+#[test]
+déclaration champ d'application TestD344_5_8_Accueil:
+  cas champ d'application TransmissionDossierD34458
+
+champ d'application TestD344_5_8_Accueil:
+  # LEGIARTI000020438237, date de début de la version : le cas s'applique dès le premier jour.
+  définition cas.date_d_application égal à |2009-03-27|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; accueil provisoire.
+  définition cas.motifs_transmission égal à [AccueilProvisoireÉtablissementOuService]
+  définition cas.état_fiche_caractéristiques_handicap égal à Présente
+  définition cas.état_fiche_informations_médicales égal à Présente
+  définition cas.état_fiche_liaison_paramédicale égal à Présente
+  définition cas.état_fiche_habitudes_de_vie égal à Présente
+  assertion cas.issue_dossier = DossierComplet
+  assertion cas.fiches_manquantes = []
+
+#[test]
+déclaration champ d'application TestD344_5_8_Séjour:
+  cas champ d'application TransmissionDossierD34458
+
+champ d'application TestD344_5_8_Séjour:
+  # LEGIARTI000020438237, date de début de la version : le cas s'applique dès le premier jour.
+  définition cas.date_d_application égal à |2009-03-27|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; séjour de vacances adaptées.
+  définition cas.motifs_transmission égal à [SéjourVacancesAdaptées]
+  définition cas.état_fiche_caractéristiques_handicap égal à Présente
+  définition cas.état_fiche_informations_médicales égal à Présente
+  définition cas.état_fiche_liaison_paramédicale égal à Présente
+  définition cas.état_fiche_habitudes_de_vie égal à Présente
+  assertion cas.issue_dossier = DossierComplet
+  assertion cas.fiches_manquantes = []
+
+#[test]
+déclaration champ d'application TestD344_5_8_DeuxCas:
+  cas champ d'application TransmissionDossierD34458
+
+champ d'application TestD344_5_8_DeuxCas:
+  # LEGIARTI000020438237, date de début de la version : le cas s'applique dès le premier jour.
+  définition cas.date_d_application égal à |2009-03-27|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; deux cas constatés, une fiche manque.
+  définition cas.motifs_transmission égal à [ConsultationProfessionnelDeSanté; SéjourVacancesAdaptées]
+  définition cas.état_fiche_caractéristiques_handicap égal à Manquante
+  définition cas.état_fiche_informations_médicales égal à Présente
+  définition cas.état_fiche_liaison_paramédicale égal à Présente
+  définition cas.état_fiche_habitudes_de_vie égal à Présente
+  assertion cas.issue_dossier = DossierIncomplet
+  assertion cas.fiches_manquantes = [FicheCaractéristiquesHandicap]
+
+#[test]
+déclaration champ d'application TestD344_5_8_AucunCas:
+  cas champ d'application TransmissionDossierD34458
+
+champ d'application TestD344_5_8_AucunCas:
+  # LEGIARTI000020438237, date de début de la version : le cas s'applique dès le premier jour.
+  définition cas.date_d_application égal à |2009-03-27|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; aucun cas constaté, dossier complet.
+  définition cas.motifs_transmission égal à []
+  définition cas.état_fiche_caractéristiques_handicap égal à Présente
+  définition cas.état_fiche_informations_médicales égal à Présente
+  définition cas.état_fiche_liaison_paramédicale égal à Présente
+  définition cas.état_fiche_habitudes_de_vie égal à Présente
+  assertion cas.issue_dossier = HorsChamp
+  assertion cas.fiches_manquantes = []
+
+#[test]
+déclaration champ d'application TestD344_5_8_AucunCasFicheManquante:
+  cas champ d'application TransmissionDossierD34458
+
+champ d'application TestD344_5_8_AucunCasFicheManquante:
+  # LEGIARTI000020438237, date de début de la version : le cas s'applique dès le premier jour.
+  définition cas.date_d_application égal à |2009-03-27|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; aucun cas constaté : la fiche absente n'est pas demandée.
+  définition cas.motifs_transmission égal à []
+  définition cas.état_fiche_caractéristiques_handicap égal à Présente
+  définition cas.état_fiche_informations_médicales égal à Manquante
+  définition cas.état_fiche_liaison_paramédicale égal à Présente
+  définition cas.état_fiche_habitudes_de_vie égal à Présente
+  assertion cas.issue_dossier = HorsChamp
+  assertion cas.fiches_manquantes = []
+
+#[test]
+déclaration champ d'application TestD344_5_8_CaractéristiquesManquante:
+  cas champ d'application TransmissionDossierD34458
+
+champ d'application TestD344_5_8_CaractéristiquesManquante:
+  # LEGIARTI000020438237, date de début de la version : le cas s'applique dès le premier jour.
+  définition cas.date_d_application égal à |2009-03-27|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; 1° : fiche manquante.
+  définition cas.motifs_transmission égal à [ConsultationProfessionnelDeSanté]
+  définition cas.état_fiche_caractéristiques_handicap égal à Manquante
+  définition cas.état_fiche_informations_médicales égal à Présente
+  définition cas.état_fiche_liaison_paramédicale égal à Présente
+  définition cas.état_fiche_habitudes_de_vie égal à Présente
+  assertion cas.issue_dossier = DossierIncomplet
+  assertion cas.fiches_manquantes = [FicheCaractéristiquesHandicap]
+
+#[test]
+déclaration champ d'application TestD344_5_8_InformationsMédicalesManquante:
+  cas champ d'application TransmissionDossierD34458
+
+champ d'application TestD344_5_8_InformationsMédicalesManquante:
+  # LEGIARTI000020438237, date de début de la version : le cas s'applique dès le premier jour.
+  définition cas.date_d_application égal à |2009-03-27|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; 2° : fiche manquante.
+  définition cas.motifs_transmission égal à [ConsultationProfessionnelDeSanté]
+  définition cas.état_fiche_caractéristiques_handicap égal à Présente
+  définition cas.état_fiche_informations_médicales égal à Manquante
+  définition cas.état_fiche_liaison_paramédicale égal à Présente
+  définition cas.état_fiche_habitudes_de_vie égal à Présente
+  assertion cas.issue_dossier = DossierIncomplet
+  assertion cas.fiches_manquantes = [FicheInformationsMédicales]
+
+#[test]
+déclaration champ d'application TestD344_5_8_LiaisonManquante:
+  cas champ d'application TransmissionDossierD34458
+
+champ d'application TestD344_5_8_LiaisonManquante:
+  # LEGIARTI000020438237, date de début de la version : le cas s'applique dès le premier jour.
+  définition cas.date_d_application égal à |2009-03-27|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; 3° : fiche manquante.
+  définition cas.motifs_transmission égal à [ConsultationProfessionnelDeSanté]
+  définition cas.état_fiche_caractéristiques_handicap égal à Présente
+  définition cas.état_fiche_informations_médicales égal à Présente
+  définition cas.état_fiche_liaison_paramédicale égal à Manquante
+  définition cas.état_fiche_habitudes_de_vie égal à Présente
+  assertion cas.issue_dossier = DossierIncomplet
+  assertion cas.fiches_manquantes = [FicheLiaisonParamédicale]
+
+#[test]
+déclaration champ d'application TestD344_5_8_HabitudesManquante:
+  cas champ d'application TransmissionDossierD34458
+
+champ d'application TestD344_5_8_HabitudesManquante:
+  # LEGIARTI000020438237, date de début de la version : le cas s'applique dès le premier jour.
+  définition cas.date_d_application égal à |2009-03-27|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; 4° : fiche manquante.
+  définition cas.motifs_transmission égal à [ConsultationProfessionnelDeSanté]
+  définition cas.état_fiche_caractéristiques_handicap égal à Présente
+  définition cas.état_fiche_informations_médicales égal à Présente
+  définition cas.état_fiche_liaison_paramédicale égal à Présente
+  définition cas.état_fiche_habitudes_de_vie égal à Manquante
+  assertion cas.issue_dossier = DossierIncomplet
+  assertion cas.fiches_manquantes = [FicheHabitudesDeVie]
+
+#[test]
+déclaration champ d'application TestD344_5_8_CaractéristiquesInconnue:
+  cas champ d'application TransmissionDossierD34458
+
+champ d'application TestD344_5_8_CaractéristiquesInconnue:
+  # LEGIARTI000020438237, date de début de la version : le cas s'applique dès le premier jour.
+  définition cas.date_d_application égal à |2009-03-27|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; 1° : fiche inconnue.
+  définition cas.motifs_transmission égal à [ConsultationProfessionnelDeSanté]
+  définition cas.état_fiche_caractéristiques_handicap égal à Inconnue
+  définition cas.état_fiche_informations_médicales égal à Présente
+  définition cas.état_fiche_liaison_paramédicale égal à Présente
+  définition cas.état_fiche_habitudes_de_vie égal à Présente
+  assertion cas.issue_dossier = DossierÀQualifier
+  assertion cas.fiches_manquantes = []
+
+#[test]
+déclaration champ d'application TestD344_5_8_InformationsMédicalesInconnue:
+  cas champ d'application TransmissionDossierD34458
+
+champ d'application TestD344_5_8_InformationsMédicalesInconnue:
+  # LEGIARTI000020438237, date de début de la version : le cas s'applique dès le premier jour.
+  définition cas.date_d_application égal à |2009-03-27|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; 2° : fiche inconnue.
+  définition cas.motifs_transmission égal à [ConsultationProfessionnelDeSanté]
+  définition cas.état_fiche_caractéristiques_handicap égal à Présente
+  définition cas.état_fiche_informations_médicales égal à Inconnue
+  définition cas.état_fiche_liaison_paramédicale égal à Présente
+  définition cas.état_fiche_habitudes_de_vie égal à Présente
+  assertion cas.issue_dossier = DossierÀQualifier
+  assertion cas.fiches_manquantes = []
+
+#[test]
+déclaration champ d'application TestD344_5_8_LiaisonInconnue:
+  cas champ d'application TransmissionDossierD34458
+
+champ d'application TestD344_5_8_LiaisonInconnue:
+  # LEGIARTI000020438237, date de début de la version : le cas s'applique dès le premier jour.
+  définition cas.date_d_application égal à |2009-03-27|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; 3° : fiche inconnue.
+  définition cas.motifs_transmission égal à [ConsultationProfessionnelDeSanté]
+  définition cas.état_fiche_caractéristiques_handicap égal à Présente
+  définition cas.état_fiche_informations_médicales égal à Présente
+  définition cas.état_fiche_liaison_paramédicale égal à Inconnue
+  définition cas.état_fiche_habitudes_de_vie égal à Présente
+  assertion cas.issue_dossier = DossierÀQualifier
+  assertion cas.fiches_manquantes = []
+
+#[test]
+déclaration champ d'application TestD344_5_8_HabitudesInconnue:
+  cas champ d'application TransmissionDossierD34458
+
+champ d'application TestD344_5_8_HabitudesInconnue:
+  # LEGIARTI000020438237, date de début de la version : le cas s'applique dès le premier jour.
+  définition cas.date_d_application égal à |2009-03-27|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; 4° : fiche inconnue.
+  définition cas.motifs_transmission égal à [ConsultationProfessionnelDeSanté]
+  définition cas.état_fiche_caractéristiques_handicap égal à Présente
+  définition cas.état_fiche_informations_médicales égal à Présente
+  définition cas.état_fiche_liaison_paramédicale égal à Présente
+  définition cas.état_fiche_habitudes_de_vie égal à Inconnue
+  assertion cas.issue_dossier = DossierÀQualifier
+  assertion cas.fiches_manquantes = []
+
+#[test]
+déclaration champ d'application TestD344_5_8_ManquanteEtInconnue:
+  cas champ d'application TransmissionDossierD34458
+
+champ d'application TestD344_5_8_ManquanteEtInconnue:
+  # LEGIARTI000020438237, date de début de la version : le cas s'applique dès le premier jour.
+  définition cas.date_d_application égal à |2009-03-27|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; une fiche manque, une autre est inconnue.
+  définition cas.motifs_transmission égal à [ConsultationProfessionnelDeSanté]
+  définition cas.état_fiche_caractéristiques_handicap égal à Inconnue
+  définition cas.état_fiche_informations_médicales égal à Présente
+  définition cas.état_fiche_liaison_paramédicale égal à Présente
+  définition cas.état_fiche_habitudes_de_vie égal à Manquante
+  assertion cas.issue_dossier = DossierIncomplet
+  assertion cas.fiches_manquantes = [FicheHabitudesDeVie]
+
+#[test]
+déclaration champ d'application TestD344_5_8_ToutesManquantes:
+  cas champ d'application TransmissionDossierD34458
+
+champ d'application TestD344_5_8_ToutesManquantes:
+  # LEGIARTI000020438237, date de début de la version : le cas s'applique dès le premier jour.
+  définition cas.date_d_application égal à |2009-03-27|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; les quatre fiches manquent.
+  définition cas.motifs_transmission égal à [ConsultationProfessionnelDeSanté]
+  définition cas.état_fiche_caractéristiques_handicap égal à Manquante
+  définition cas.état_fiche_informations_médicales égal à Manquante
+  définition cas.état_fiche_liaison_paramédicale égal à Manquante
+  définition cas.état_fiche_habitudes_de_vie égal à Manquante
+  assertion cas.issue_dossier = DossierIncomplet
+  assertion cas.fiches_manquantes = [FicheCaractéristiquesHandicap; FicheInformationsMédicales; FicheLiaisonParamédicale; FicheHabitudesDeVie]
+```

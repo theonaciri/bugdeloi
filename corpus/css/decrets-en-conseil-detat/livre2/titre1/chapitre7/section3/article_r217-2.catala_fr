@@ -1,0 +1,232 @@
+#### Article R217-2|LEGIARTI000006748646
+
+Une délibération du conseil d'administration ou une décision du directeur général de la caisse nationale compétente définit les opérations immobilières mentionnées à l'article R. 217-1 ci-dessus qui ne pourront être réalisées qu'avec son agrément préalable.
+
+Interface `CssR217_2@v1`. Version applicable à compter du 2004-10-13, sans date de fin connue.
+
+L'appelant dit si l'opération immobilière est mentionnée à l'article R. 217-1, si une délibération ou une décision de la caisse nationale compétente la soumet à agrément préalable, et si cet agrément est obtenu ; `Absent` signifie « non connu ». `OperationRealisableAuRegardAgrementDéterminé contenu vrai` ne porte que sur la condition d'agrément : la décision du conseil et l'avis des domaines, prévus ailleurs, n'y sont pas.
+
+```catala
+déclaration énumération CssR217_2IssueAgrementPrealableRequis:
+  -- AgrementPrealableRequisDéterminé contenu booléen
+  -- AgrementPrealableRequisHorsChamp
+  -- AgrementPrealableRequisDonnéeManquante
+  -- AgrementPrealableRequisÀQualifier
+
+déclaration énumération CssR217_2IssueOperationRealisableAuRegardAgrement:
+  -- OperationRealisableAuRegardAgrementDéterminé contenu booléen
+  -- OperationRealisableAuRegardAgrementHorsChamp
+  -- OperationRealisableAuRegardAgrementDonnéeManquante
+  -- OperationRealisableAuRegardAgrementÀQualifier
+
+déclaration champ d'application CssR217_2:
+  entrée date_d_application contenu date
+  entrée operation_mentionnee_r217_1 contenu optionnel de booléen
+  entrée operation_definie_comme_soumise_agrement_prealable contenu optionnel de booléen
+  entrée agrement_prealable_obtenu contenu optionnel de booléen
+  résultat agrement_prealable_requis contenu CssR217_2IssueAgrementPrealableRequis
+  résultat operation_realisable_au_regard_agrement contenu CssR217_2IssueOperationRealisableAuRegardAgrement
+
+champ d'application CssR217_2:
+  # LEGIARTI000006748646, version applicable du 2004-10-13 : la version ne vaut qu'à compter de cette date.
+  assertion date_d_application >= |2004-10-13|
+
+  # Article R. 217-2 : l'article vise « les opérations immobilières mentionnées à l'article R. 217-1 ».
+  définition agrement_prealable_requis sous condition operation_mentionnee_r217_1 = Présent contenu faux
+  conséquence égal à AgrementPrealableRequisHorsChamp
+
+  # Article R. 217-2 : opération définie ou non comme ne pouvant être réalisée « qu'avec son agrément préalable ».
+  définition agrement_prealable_requis sous condition (operation_mentionnee_r217_1 = Présent contenu vrai) et (operation_definie_comme_soumise_agrement_prealable = Présent contenu vrai)
+  conséquence égal à AgrementPrealableRequisDéterminé contenu vrai
+
+  # Article R. 217-2 : l'opération n'est pas au nombre de celles que la caisse nationale soumet à agrément.
+  définition agrement_prealable_requis sous condition (operation_mentionnee_r217_1 = Présent contenu vrai) et (operation_definie_comme_soumise_agrement_prealable = Présent contenu faux)
+  conséquence égal à AgrementPrealableRequisDéterminé contenu faux
+
+  # Article R. 217-2 : l'un des deux faits manque et l'opération n'est pas hors champ.
+  définition agrement_prealable_requis sous condition
+    (operation_mentionnee_r217_1 = Absent)
+    ou ((operation_mentionnee_r217_1 = Présent contenu vrai) et (operation_definie_comme_soumise_agrement_prealable = Absent))
+  conséquence égal à AgrementPrealableRequisDonnéeManquante
+
+  # Article R. 217-2 : l'article ne règle pas une opération qui n'est pas mentionnée à l'article R. 217-1.
+  définition operation_realisable_au_regard_agrement sous condition operation_mentionnee_r217_1 = Présent contenu faux
+  conséquence égal à OperationRealisableAuRegardAgrementHorsChamp
+
+  # Article R. 217-2 : l'agrément n'est pas exigé, ou il est obtenu.
+  définition operation_realisable_au_regard_agrement sous condition
+    (operation_mentionnee_r217_1 = Présent contenu vrai)
+    et ((operation_definie_comme_soumise_agrement_prealable = Présent contenu faux)
+        ou (agrement_prealable_obtenu = Présent contenu vrai))
+  conséquence égal à OperationRealisableAuRegardAgrementDéterminé contenu vrai
+
+  # Article R. 217-2 : les opérations soumises à agrément « ne pourront être réalisées qu'avec son agrément préalable », qui n'est pas obtenu.
+  définition operation_realisable_au_regard_agrement sous condition
+    (operation_mentionnee_r217_1 = Présent contenu vrai)
+    et (operation_definie_comme_soumise_agrement_prealable = Présent contenu vrai)
+    et (agrement_prealable_obtenu = Présent contenu faux)
+  conséquence égal à OperationRealisableAuRegardAgrementDéterminé contenu faux
+
+  # Article R. 217-2 : un fait qui peut encore changer la réponse n'est pas connu.
+  définition operation_realisable_au_regard_agrement sous condition
+    (operation_mentionnee_r217_1 = Absent)
+    ou ((operation_mentionnee_r217_1 = Présent contenu vrai)
+        et non (operation_definie_comme_soumise_agrement_prealable = Présent contenu faux)
+        et non (agrement_prealable_obtenu = Présent contenu vrai)
+        et ((operation_definie_comme_soumise_agrement_prealable = Absent) ou (agrement_prealable_obtenu = Absent)))
+  conséquence égal à OperationRealisableAuRegardAgrementDonnéeManquante
+
+#[test]
+déclaration champ d'application TestR217_2_Base:
+  cas champ d'application CssR217_2
+
+champ d'application TestR217_2_Base:
+  # LEGIARTI000006748646, date de début de la version : le cas s'applique dès le premier jour.
+  définition cas.date_d_application égal à |2004-10-13|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; agrément exigé et obtenu.
+  définition cas.operation_mentionnee_r217_1 égal à Présent contenu vrai
+  définition cas.operation_definie_comme_soumise_agrement_prealable égal à Présent contenu vrai
+  définition cas.agrement_prealable_obtenu égal à Présent contenu vrai
+  assertion cas.agrement_prealable_requis = AgrementPrealableRequisDéterminé contenu vrai
+  assertion cas.operation_realisable_au_regard_agrement = OperationRealisableAuRegardAgrementDéterminé contenu vrai
+
+#[test]
+déclaration champ d'application TestR217_2_AgrémentRefusé:
+  cas champ d'application CssR217_2
+
+champ d'application TestR217_2_AgrémentRefusé:
+  # LEGIARTI000006748646, date de début de la version : le cas s'applique dès le premier jour.
+  définition cas.date_d_application égal à |2004-10-13|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; agrément exigé, non obtenu.
+  définition cas.operation_mentionnee_r217_1 égal à Présent contenu vrai
+  définition cas.operation_definie_comme_soumise_agrement_prealable égal à Présent contenu vrai
+  définition cas.agrement_prealable_obtenu égal à Présent contenu faux
+  assertion cas.agrement_prealable_requis = AgrementPrealableRequisDéterminé contenu vrai
+  assertion cas.operation_realisable_au_regard_agrement = OperationRealisableAuRegardAgrementDéterminé contenu faux
+
+#[test]
+déclaration champ d'application TestR217_2_AgrémentInconnu:
+  cas champ d'application CssR217_2
+
+champ d'application TestR217_2_AgrémentInconnu:
+  # LEGIARTI000006748646, date de début de la version : le cas s'applique dès le premier jour.
+  définition cas.date_d_application égal à |2004-10-13|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; agrément exigé, obtention inconnue.
+  définition cas.operation_mentionnee_r217_1 égal à Présent contenu vrai
+  définition cas.operation_definie_comme_soumise_agrement_prealable égal à Présent contenu vrai
+  définition cas.agrement_prealable_obtenu égal à Absent
+  assertion cas.agrement_prealable_requis = AgrementPrealableRequisDéterminé contenu vrai
+  assertion cas.operation_realisable_au_regard_agrement = OperationRealisableAuRegardAgrementDonnéeManquante
+
+#[test]
+déclaration champ d'application TestR217_2_NonSoumise:
+  cas champ d'application CssR217_2
+
+champ d'application TestR217_2_NonSoumise:
+  # LEGIARTI000006748646, date de début de la version : le cas s'applique dès le premier jour.
+  définition cas.date_d_application égal à |2004-10-13|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; opération non soumise à agrément.
+  définition cas.operation_mentionnee_r217_1 égal à Présent contenu vrai
+  définition cas.operation_definie_comme_soumise_agrement_prealable égal à Présent contenu faux
+  définition cas.agrement_prealable_obtenu égal à Présent contenu faux
+  assertion cas.agrement_prealable_requis = AgrementPrealableRequisDéterminé contenu faux
+  assertion cas.operation_realisable_au_regard_agrement = OperationRealisableAuRegardAgrementDéterminé contenu vrai
+
+#[test]
+déclaration champ d'application TestR217_2_NonSoumiseAgrémentInconnu:
+  cas champ d'application CssR217_2
+
+champ d'application TestR217_2_NonSoumiseAgrémentInconnu:
+  # LEGIARTI000006748646, date de début de la version : le cas s'applique dès le premier jour.
+  définition cas.date_d_application égal à |2004-10-13|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; opération non soumise : l'agrément inconnu ne change rien.
+  définition cas.operation_mentionnee_r217_1 égal à Présent contenu vrai
+  définition cas.operation_definie_comme_soumise_agrement_prealable égal à Présent contenu faux
+  définition cas.agrement_prealable_obtenu égal à Absent
+  assertion cas.agrement_prealable_requis = AgrementPrealableRequisDéterminé contenu faux
+  assertion cas.operation_realisable_au_regard_agrement = OperationRealisableAuRegardAgrementDéterminé contenu vrai
+
+#[test]
+déclaration champ d'application TestR217_2_SoumissionInconnueAgréée:
+  cas champ d'application CssR217_2
+
+champ d'application TestR217_2_SoumissionInconnueAgréée:
+  # LEGIARTI000006748646, date de début de la version : le cas s'applique dès le premier jour.
+  définition cas.date_d_application égal à |2004-10-13|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; soumission inconnue, agrément obtenu : la réalisation ne dépend plus de la donnée manquante.
+  définition cas.operation_mentionnee_r217_1 égal à Présent contenu vrai
+  définition cas.operation_definie_comme_soumise_agrement_prealable égal à Absent
+  définition cas.agrement_prealable_obtenu égal à Présent contenu vrai
+  assertion cas.agrement_prealable_requis = AgrementPrealableRequisDonnéeManquante
+  assertion cas.operation_realisable_au_regard_agrement = OperationRealisableAuRegardAgrementDéterminé contenu vrai
+
+#[test]
+déclaration champ d'application TestR217_2_SoumissionInconnue:
+  cas champ d'application CssR217_2
+
+champ d'application TestR217_2_SoumissionInconnue:
+  # LEGIARTI000006748646, date de début de la version : le cas s'applique dès le premier jour.
+  définition cas.date_d_application égal à |2004-10-13|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; soumission inconnue, agrément non obtenu.
+  définition cas.operation_mentionnee_r217_1 égal à Présent contenu vrai
+  définition cas.operation_definie_comme_soumise_agrement_prealable égal à Absent
+  définition cas.agrement_prealable_obtenu égal à Présent contenu faux
+  assertion cas.agrement_prealable_requis = AgrementPrealableRequisDonnéeManquante
+  assertion cas.operation_realisable_au_regard_agrement = OperationRealisableAuRegardAgrementDonnéeManquante
+
+#[test]
+déclaration champ d'application TestR217_2_SoumissionEtAgrémentInconnus:
+  cas champ d'application CssR217_2
+
+champ d'application TestR217_2_SoumissionEtAgrémentInconnus:
+  # LEGIARTI000006748646, date de début de la version : le cas s'applique dès le premier jour.
+  définition cas.date_d_application égal à |2004-10-13|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; soumission et agrément inconnus.
+  définition cas.operation_mentionnee_r217_1 égal à Présent contenu vrai
+  définition cas.operation_definie_comme_soumise_agrement_prealable égal à Absent
+  définition cas.agrement_prealable_obtenu égal à Absent
+  assertion cas.agrement_prealable_requis = AgrementPrealableRequisDonnéeManquante
+  assertion cas.operation_realisable_au_regard_agrement = OperationRealisableAuRegardAgrementDonnéeManquante
+
+#[test]
+déclaration champ d'application TestR217_2_HorsR217_1:
+  cas champ d'application CssR217_2
+
+champ d'application TestR217_2_HorsR217_1:
+  # LEGIARTI000006748646, date de début de la version : le cas s'applique dès le premier jour.
+  définition cas.date_d_application égal à |2004-10-13|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; opération non mentionnée à l'article R. 217-1.
+  définition cas.operation_mentionnee_r217_1 égal à Présent contenu faux
+  définition cas.operation_definie_comme_soumise_agrement_prealable égal à Présent contenu vrai
+  définition cas.agrement_prealable_obtenu égal à Présent contenu vrai
+  assertion cas.agrement_prealable_requis = AgrementPrealableRequisHorsChamp
+  assertion cas.operation_realisable_au_regard_agrement = OperationRealisableAuRegardAgrementHorsChamp
+
+#[test]
+déclaration champ d'application TestR217_2_HorsR217_1Inconnues:
+  cas champ d'application CssR217_2
+
+champ d'application TestR217_2_HorsR217_1Inconnues:
+  # LEGIARTI000006748646, date de début de la version : le cas s'applique dès le premier jour.
+  définition cas.date_d_application égal à |2004-10-13|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; opération non mentionnée : les autres faits inconnus ne changent rien.
+  définition cas.operation_mentionnee_r217_1 égal à Présent contenu faux
+  définition cas.operation_definie_comme_soumise_agrement_prealable égal à Absent
+  définition cas.agrement_prealable_obtenu égal à Absent
+  assertion cas.agrement_prealable_requis = AgrementPrealableRequisHorsChamp
+  assertion cas.operation_realisable_au_regard_agrement = OperationRealisableAuRegardAgrementHorsChamp
+
+#[test]
+déclaration champ d'application TestR217_2_OpérationInconnue:
+  cas champ d'application CssR217_2
+
+champ d'application TestR217_2_OpérationInconnue:
+  # LEGIARTI000006748646, date de début de la version : le cas s'applique dès le premier jour.
+  définition cas.date_d_application égal à |2004-10-13|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; rattachement à l'article R. 217-1 inconnu.
+  définition cas.operation_mentionnee_r217_1 égal à Absent
+  définition cas.operation_definie_comme_soumise_agrement_prealable égal à Présent contenu vrai
+  définition cas.agrement_prealable_obtenu égal à Présent contenu vrai
+  assertion cas.agrement_prealable_requis = AgrementPrealableRequisDonnéeManquante
+  assertion cas.operation_realisable_au_regard_agrement = OperationRealisableAuRegardAgrementDonnéeManquante
+```

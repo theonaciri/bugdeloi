@@ -1,0 +1,121 @@
+#### Article D912-3|LEGIARTI000030800954
+
+Un avis d'appel à la concurrence est inséré dans une publication à diffusion nationale habilitée à recevoir des annonces légales et dans une publication spécialisée dans le secteur des assurances.
+
+Interface `PublicationAvisD912_3@v1`. Version applicable à compter du 2015-06-29, sans date de fin connue.
+
+L'appelant dit si l'avis d'appel à la concurrence a été inséré dans chacune des deux publications. La sortie porte sur cette seule publicité, non sur le contenu de l'avis. Une insertion qui n'est pas encore faite se déclare `NonInséré` : la publicité n'est alors pas régulière à la date retenue.
+
+```catala
+déclaration énumération PublicationAvisD912_3_Insertion:
+  -- Inséré
+  -- NonInséré
+  -- InsertionInconnue
+
+déclaration énumération PublicationAvisD912_3_Publication:
+  -- PublicationRégulière
+  -- PublicationIrrégulière
+  -- PublicationIndéterminée
+
+déclaration champ d'application PublicationAvisD912_3:
+  entrée date_d_application contenu date
+  entrée insertion_dans_une_publication_nationale_habilitée_aux_annonces_légales contenu PublicationAvisD912_3_Insertion
+  entrée insertion_dans_une_publication_spécialisée_dans_les_assurances contenu PublicationAvisD912_3_Insertion
+  résultat publication_de_l_avis contenu PublicationAvisD912_3_Publication
+
+champ d'application PublicationAvisD912_3:
+  # LEGIARTI000030800954, version applicable du 2015-06-29 : la version ne vaut qu'à compter de cette date.
+  assertion date_d_application >= |2015-06-29|
+
+  # Article D. 912-3 : l'avis est inséré dans la publication nationale habilitée « et dans une publication spécialisée ».
+  définition publication_de_l_avis sous condition
+    (insertion_dans_une_publication_nationale_habilitée_aux_annonces_légales = Inséré)
+    et (insertion_dans_une_publication_spécialisée_dans_les_assurances = Inséré)
+  conséquence égal à PublicationRégulière
+
+  # Article D. 912-3 : l'une des deux insertions n'est pas faite.
+  définition publication_de_l_avis sous condition
+    (insertion_dans_une_publication_nationale_habilitée_aux_annonces_légales = NonInséré)
+    ou (insertion_dans_une_publication_spécialisée_dans_les_assurances = NonInséré)
+  conséquence égal à PublicationIrrégulière
+
+  # Article D. 912-3 : aucune insertion n'est écartée, l'une au moins est inconnue.
+  définition publication_de_l_avis sous condition
+    non (insertion_dans_une_publication_nationale_habilitée_aux_annonces_légales = NonInséré)
+    et non (insertion_dans_une_publication_spécialisée_dans_les_assurances = NonInséré)
+    et (non (insertion_dans_une_publication_nationale_habilitée_aux_annonces_légales = Inséré)
+        ou non (insertion_dans_une_publication_spécialisée_dans_les_assurances = Inséré))
+  conséquence égal à PublicationIndéterminée
+
+#[test]
+déclaration champ d'application TestD912_3_Base:
+  cas champ d'application PublicationAvisD912_3
+
+champ d'application TestD912_3_Base:
+  # LEGIARTI000030800954, date de début de la version : le cas s'applique dès le premier jour.
+  définition cas.date_d_application égal à |2015-06-29|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; les deux insertions sont faites.
+  définition cas.insertion_dans_une_publication_nationale_habilitée_aux_annonces_légales égal à Inséré
+  définition cas.insertion_dans_une_publication_spécialisée_dans_les_assurances égal à Inséré
+  assertion cas.publication_de_l_avis = PublicationRégulière
+
+#[test]
+déclaration champ d'application TestD912_3_PublicationNationaleÉcarté:
+  cas champ d'application PublicationAvisD912_3
+
+champ d'application TestD912_3_PublicationNationaleÉcarté:
+  # LEGIARTI000030800954, date de début de la version : le cas s'applique dès le premier jour.
+  définition cas.date_d_application égal à |2015-06-29|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; insertion dans la publication nationale habilitée : condition écartée, les autres réunies.
+  définition cas.insertion_dans_une_publication_nationale_habilitée_aux_annonces_légales égal à NonInséré
+  définition cas.insertion_dans_une_publication_spécialisée_dans_les_assurances égal à Inséré
+  assertion cas.publication_de_l_avis = PublicationIrrégulière
+
+#[test]
+déclaration champ d'application TestD912_3_PublicationSpécialiséeÉcarté:
+  cas champ d'application PublicationAvisD912_3
+
+champ d'application TestD912_3_PublicationSpécialiséeÉcarté:
+  # LEGIARTI000030800954, date de début de la version : le cas s'applique dès le premier jour.
+  définition cas.date_d_application égal à |2015-06-29|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; insertion dans la publication spécialisée : condition écartée, les autres réunies.
+  définition cas.insertion_dans_une_publication_nationale_habilitée_aux_annonces_légales égal à Inséré
+  définition cas.insertion_dans_une_publication_spécialisée_dans_les_assurances égal à NonInséré
+  assertion cas.publication_de_l_avis = PublicationIrrégulière
+
+#[test]
+déclaration champ d'application TestD912_3_PublicationNationaleInconnu:
+  cas champ d'application PublicationAvisD912_3
+
+champ d'application TestD912_3_PublicationNationaleInconnu:
+  # LEGIARTI000030800954, date de début de la version : le cas s'applique dès le premier jour.
+  définition cas.date_d_application égal à |2015-06-29|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; insertion dans la publication nationale habilitée : état inconnu, les autres conditions réunies.
+  définition cas.insertion_dans_une_publication_nationale_habilitée_aux_annonces_légales égal à InsertionInconnue
+  définition cas.insertion_dans_une_publication_spécialisée_dans_les_assurances égal à Inséré
+  assertion cas.publication_de_l_avis = PublicationIndéterminée
+
+#[test]
+déclaration champ d'application TestD912_3_PublicationSpécialiséeInconnu:
+  cas champ d'application PublicationAvisD912_3
+
+champ d'application TestD912_3_PublicationSpécialiséeInconnu:
+  # LEGIARTI000030800954, date de début de la version : le cas s'applique dès le premier jour.
+  définition cas.date_d_application égal à |2015-06-29|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; insertion dans la publication spécialisée : état inconnu, les autres conditions réunies.
+  définition cas.insertion_dans_une_publication_nationale_habilitée_aux_annonces_légales égal à Inséré
+  définition cas.insertion_dans_une_publication_spécialisée_dans_les_assurances égal à InsertionInconnue
+  assertion cas.publication_de_l_avis = PublicationIndéterminée
+
+#[test]
+déclaration champ d'application TestD912_3_ÉcartéMalgréInconnu:
+  cas champ d'application PublicationAvisD912_3
+
+champ d'application TestD912_3_ÉcartéMalgréInconnu:
+  # LEGIARTI000030800954, date de début de la version : le cas s'applique dès le premier jour.
+  définition cas.date_d_application égal à |2015-06-29|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; une condition écartée suffit, une autre est inconnue.
+  définition cas.insertion_dans_une_publication_nationale_habilitée_aux_annonces_légales égal à NonInséré
+  définition cas.insertion_dans_une_publication_spécialisée_dans_les_assurances égal à InsertionInconnue
+  assertion cas.publication_de_l_avis = PublicationIrrégulière
+```

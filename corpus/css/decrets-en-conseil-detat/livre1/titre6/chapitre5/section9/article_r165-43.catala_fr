@@ -1,0 +1,223 @@
+#### Article R165-43|LEGIARTI000026153106
+
+La prise en charge d'un produit ou d'une prestation inscrit sur la liste prévue à l'article L. 165-1 ne peut intervenir que si le produit ou la prestation a été effectivement délivré et, dans le cas où la prescription concerne un produit implantable, que si celui-ci a été effectivement implanté.
+
+Interface `PriseEnChargeProduitR165_43@v1`. Version applicable à compter du 2012-09-01, sans date de fin connue.
+
+L'appelant dit si le produit ou la prestation est inscrit sur la liste de l'article L. 165-1, si la prescription concerne un produit implantable, et si la délivrance et l'implantation sont effectives ; `Absent` signifie « non établi ». L'article pose une condition nécessaire : `ConditionsRempliesR165_43` ne dit pas que la prise en charge est accordée.
+
+```catala
+déclaration énumération IssuePriseEnChargeR165_43:
+  -- HorsChampL165_1R165_43
+  -- ConditionsRempliesR165_43
+  -- ConditionsNonRempliesR165_43
+  -- ConditionsIndéterminéesR165_43
+
+déclaration champ d'application PriseEnChargeProduitR165_43:
+  entrée date_d_application contenu date
+  entrée inscrit_sur_liste_l165_1 contenu booléen
+  entrée prescription_concerne_produit_implantable contenu booléen
+  entrée produit_ou_prestation_effectivement_délivré contenu optionnel de booléen
+  entrée produit_effectivement_implanté contenu optionnel de booléen
+  résultat issue_prise_en_charge contenu IssuePriseEnChargeR165_43
+
+champ d'application PriseEnChargeProduitR165_43:
+  # LEGIARTI000026153106, version applicable du 2012-09-01 : la version ne vaut qu'à compter de cette date.
+  assertion date_d_application >= |2012-09-01|
+
+  # Article R. 165-43 : l'article vise un produit ou une prestation « inscrit sur la liste prévue à l'article L. 165-1 ».
+  définition issue_prise_en_charge sous condition non inscrit_sur_liste_l165_1
+  conséquence égal à HorsChampL165_1R165_43
+
+  # Article R. 165-43 : « effectivement délivré et, dans le cas où la prescription concerne un produit implantable, […] effectivement implanté ».
+  définition issue_prise_en_charge sous condition
+    inscrit_sur_liste_l165_1
+    et (produit_ou_prestation_effectivement_délivré = Présent contenu vrai)
+    et ((non prescription_concerne_produit_implantable)
+        ou (produit_effectivement_implanté = Présent contenu vrai))
+  conséquence égal à ConditionsRempliesR165_43
+
+  # Article R. 165-43 : la délivrance est écartée, ou l'implantation d'un produit implantable l'est.
+  définition issue_prise_en_charge sous condition
+    inscrit_sur_liste_l165_1
+    et ((produit_ou_prestation_effectivement_délivré = Présent contenu faux)
+        ou (prescription_concerne_produit_implantable et (produit_effectivement_implanté = Présent contenu faux)))
+  conséquence égal à ConditionsNonRempliesR165_43
+
+  # Article R. 165-43 : aucune condition requise n'est écartée, l'une au moins n'est pas établie.
+  définition issue_prise_en_charge sous condition
+    inscrit_sur_liste_l165_1
+    et non (produit_ou_prestation_effectivement_délivré = Présent contenu faux)
+    et non (prescription_concerne_produit_implantable et (produit_effectivement_implanté = Présent contenu faux))
+    et ((produit_ou_prestation_effectivement_délivré = Absent)
+        ou (prescription_concerne_produit_implantable et (produit_effectivement_implanté = Absent)))
+  conséquence égal à ConditionsIndéterminéesR165_43
+
+#[test]
+déclaration champ d'application TestR165_43_Base:
+  cas champ d'application PriseEnChargeProduitR165_43
+
+champ d'application TestR165_43_Base:
+  # LEGIARTI000026153106, date de début de la version : le cas s'applique dès le premier jour.
+  définition cas.date_d_application égal à |2012-09-01|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; produit implantable délivré et implanté.
+  définition cas.inscrit_sur_liste_l165_1 égal à vrai
+  définition cas.prescription_concerne_produit_implantable égal à vrai
+  définition cas.produit_ou_prestation_effectivement_délivré égal à Présent contenu vrai
+  définition cas.produit_effectivement_implanté égal à Présent contenu vrai
+  assertion cas.issue_prise_en_charge = ConditionsRempliesR165_43
+
+#[test]
+déclaration champ d'application TestR165_43_NonInscrit:
+  cas champ d'application PriseEnChargeProduitR165_43
+
+champ d'application TestR165_43_NonInscrit:
+  # LEGIARTI000026153106, date de début de la version : le cas s'applique dès le premier jour.
+  définition cas.date_d_application égal à |2012-09-01|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; produit non inscrit sur la liste.
+  définition cas.inscrit_sur_liste_l165_1 égal à faux
+  définition cas.prescription_concerne_produit_implantable égal à vrai
+  définition cas.produit_ou_prestation_effectivement_délivré égal à Présent contenu vrai
+  définition cas.produit_effectivement_implanté égal à Présent contenu vrai
+  assertion cas.issue_prise_en_charge = HorsChampL165_1R165_43
+
+#[test]
+déclaration champ d'application TestR165_43_NonInscritNonDélivré:
+  cas champ d'application PriseEnChargeProduitR165_43
+
+champ d'application TestR165_43_NonInscritNonDélivré:
+  # LEGIARTI000026153106, date de début de la version : le cas s'applique dès le premier jour.
+  définition cas.date_d_application égal à |2012-09-01|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; produit non inscrit et non délivré : l'article ne règle rien.
+  définition cas.inscrit_sur_liste_l165_1 égal à faux
+  définition cas.prescription_concerne_produit_implantable égal à vrai
+  définition cas.produit_ou_prestation_effectivement_délivré égal à Présent contenu faux
+  définition cas.produit_effectivement_implanté égal à Présent contenu vrai
+  assertion cas.issue_prise_en_charge = HorsChampL165_1R165_43
+
+#[test]
+déclaration champ d'application TestR165_43_NonDélivré:
+  cas champ d'application PriseEnChargeProduitR165_43
+
+champ d'application TestR165_43_NonDélivré:
+  # LEGIARTI000026153106, date de début de la version : le cas s'applique dès le premier jour.
+  définition cas.date_d_application égal à |2012-09-01|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; produit non délivré.
+  définition cas.inscrit_sur_liste_l165_1 égal à vrai
+  définition cas.prescription_concerne_produit_implantable égal à vrai
+  définition cas.produit_ou_prestation_effectivement_délivré égal à Présent contenu faux
+  définition cas.produit_effectivement_implanté égal à Présent contenu vrai
+  assertion cas.issue_prise_en_charge = ConditionsNonRempliesR165_43
+
+#[test]
+déclaration champ d'application TestR165_43_DélivranceInconnue:
+  cas champ d'application PriseEnChargeProduitR165_43
+
+champ d'application TestR165_43_DélivranceInconnue:
+  # LEGIARTI000026153106, date de début de la version : le cas s'applique dès le premier jour.
+  définition cas.date_d_application égal à |2012-09-01|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; délivrance non établie.
+  définition cas.inscrit_sur_liste_l165_1 égal à vrai
+  définition cas.prescription_concerne_produit_implantable égal à vrai
+  définition cas.produit_ou_prestation_effectivement_délivré égal à Absent
+  définition cas.produit_effectivement_implanté égal à Présent contenu vrai
+  assertion cas.issue_prise_en_charge = ConditionsIndéterminéesR165_43
+
+#[test]
+déclaration champ d'application TestR165_43_NonImplanté:
+  cas champ d'application PriseEnChargeProduitR165_43
+
+champ d'application TestR165_43_NonImplanté:
+  # LEGIARTI000026153106, date de début de la version : le cas s'applique dès le premier jour.
+  définition cas.date_d_application égal à |2012-09-01|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; produit implantable délivré, non implanté.
+  définition cas.inscrit_sur_liste_l165_1 égal à vrai
+  définition cas.prescription_concerne_produit_implantable égal à vrai
+  définition cas.produit_ou_prestation_effectivement_délivré égal à Présent contenu vrai
+  définition cas.produit_effectivement_implanté égal à Présent contenu faux
+  assertion cas.issue_prise_en_charge = ConditionsNonRempliesR165_43
+
+#[test]
+déclaration champ d'application TestR165_43_ImplantationInconnue:
+  cas champ d'application PriseEnChargeProduitR165_43
+
+champ d'application TestR165_43_ImplantationInconnue:
+  # LEGIARTI000026153106, date de début de la version : le cas s'applique dès le premier jour.
+  définition cas.date_d_application égal à |2012-09-01|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; implantation non établie.
+  définition cas.inscrit_sur_liste_l165_1 égal à vrai
+  définition cas.prescription_concerne_produit_implantable égal à vrai
+  définition cas.produit_ou_prestation_effectivement_délivré égal à Présent contenu vrai
+  définition cas.produit_effectivement_implanté égal à Absent
+  assertion cas.issue_prise_en_charge = ConditionsIndéterminéesR165_43
+
+#[test]
+déclaration champ d'application TestR165_43_NonImplantéDélivranceInconnue:
+  cas champ d'application PriseEnChargeProduitR165_43
+
+champ d'application TestR165_43_NonImplantéDélivranceInconnue:
+  # LEGIARTI000026153106, date de début de la version : le cas s'applique dès le premier jour.
+  définition cas.date_d_application égal à |2012-09-01|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; implantation écartée : la délivrance inconnue ne change rien.
+  définition cas.inscrit_sur_liste_l165_1 égal à vrai
+  définition cas.prescription_concerne_produit_implantable égal à vrai
+  définition cas.produit_ou_prestation_effectivement_délivré égal à Absent
+  définition cas.produit_effectivement_implanté égal à Présent contenu faux
+  assertion cas.issue_prise_en_charge = ConditionsNonRempliesR165_43
+
+#[test]
+déclaration champ d'application TestR165_43_NonImplantable:
+  cas champ d'application PriseEnChargeProduitR165_43
+
+champ d'application TestR165_43_NonImplantable:
+  # LEGIARTI000026153106, date de début de la version : le cas s'applique dès le premier jour.
+  définition cas.date_d_application égal à |2012-09-01|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; produit non implantable : l'implantation n'est pas requise.
+  définition cas.inscrit_sur_liste_l165_1 égal à vrai
+  définition cas.prescription_concerne_produit_implantable égal à faux
+  définition cas.produit_ou_prestation_effectivement_délivré égal à Présent contenu vrai
+  définition cas.produit_effectivement_implanté égal à Présent contenu faux
+  assertion cas.issue_prise_en_charge = ConditionsRempliesR165_43
+
+#[test]
+déclaration champ d'application TestR165_43_NonImplantableImplantationInconnue:
+  cas champ d'application PriseEnChargeProduitR165_43
+
+champ d'application TestR165_43_NonImplantableImplantationInconnue:
+  # LEGIARTI000026153106, date de début de la version : le cas s'applique dès le premier jour.
+  définition cas.date_d_application égal à |2012-09-01|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; produit non implantable : l'implantation inconnue ne change rien.
+  définition cas.inscrit_sur_liste_l165_1 égal à vrai
+  définition cas.prescription_concerne_produit_implantable égal à faux
+  définition cas.produit_ou_prestation_effectivement_délivré égal à Présent contenu vrai
+  définition cas.produit_effectivement_implanté égal à Absent
+  assertion cas.issue_prise_en_charge = ConditionsRempliesR165_43
+
+#[test]
+déclaration champ d'application TestR165_43_NonImplantableNonDélivré:
+  cas champ d'application PriseEnChargeProduitR165_43
+
+champ d'application TestR165_43_NonImplantableNonDélivré:
+  # LEGIARTI000026153106, date de début de la version : le cas s'applique dès le premier jour.
+  définition cas.date_d_application égal à |2012-09-01|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; produit non implantable, non délivré.
+  définition cas.inscrit_sur_liste_l165_1 égal à vrai
+  définition cas.prescription_concerne_produit_implantable égal à faux
+  définition cas.produit_ou_prestation_effectivement_délivré égal à Présent contenu faux
+  définition cas.produit_effectivement_implanté égal à Absent
+  assertion cas.issue_prise_en_charge = ConditionsNonRempliesR165_43
+
+#[test]
+déclaration champ d'application TestR165_43_NonImplantableDélivranceInconnue:
+  cas champ d'application PriseEnChargeProduitR165_43
+
+champ d'application TestR165_43_NonImplantableDélivranceInconnue:
+  # LEGIARTI000026153106, date de début de la version : le cas s'applique dès le premier jour.
+  définition cas.date_d_application égal à |2012-09-01|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; produit non implantable, délivrance non établie.
+  définition cas.inscrit_sur_liste_l165_1 égal à vrai
+  définition cas.prescription_concerne_produit_implantable égal à faux
+  définition cas.produit_ou_prestation_effectivement_délivré égal à Absent
+  définition cas.produit_effectivement_implanté égal à Présent contenu faux
+  assertion cas.issue_prise_en_charge = ConditionsIndéterminéesR165_43
+```

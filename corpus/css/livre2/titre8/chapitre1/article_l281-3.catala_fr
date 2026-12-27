@@ -1,0 +1,319 @@
+#### Article L281-3|LEGIARTI000021941700
+
+L'autorité compétente de l'Etat peut : 1°) en cas d'irrégularités graves, de mauvaise gestion ou de carence du conseil ou du conseil d'administration d'une caisse d'allocations familiales ou d'une caisse primaire d'assurance maladie, d'une caisse d'assurance retraite et de la santé au travail ou d'une union de recouvrement des cotisations de sécurité sociale et d'allocations familiales, suspendre ou dissoudre ce conseil et nommer un administrateur provisoire ; 2°) si les irrégularités ou la mauvaise gestion sont imputables à un ou plusieurs membres du conseil ou du conseil d'administration, révoquer ceux-ci, après avis dudit conseil.
+
+Interface `PouvoirsDeContrôleL281_3@v1`. Version applicable à compter du 2010-02-26, sans date de fin connue.
+
+L'appelant qualifie la situation d'une caisse ou d'une union de recouvrement visée par l'article : irrégularités graves, mauvaise gestion, carence du conseil, imputabilité à un ou plusieurs membres ; `Absent` signifie « non qualifié ». Les sorties disent si les pouvoirs de l'autorité compétente de l'Etat sont ouverts ; elles ne disent pas s'ils seront exercés, ni ce qu'elle choisira.
+
+```catala
+déclaration énumération AvisL281_3:
+  -- AvisL281_3Rendu
+  -- AvisL281_3NonRendu
+  -- AvisL281_3Inconnu
+
+déclaration énumération MesureL281_3:
+  -- MesureL281_3Ouverte
+  -- MesureL281_3NonOuverte
+  -- MesureL281_3ÀQualifier
+
+déclaration énumération RévocationL281_3:
+  -- RévocationL281_3Ouverte
+  -- RévocationL281_3NonOuverte
+  -- RévocationL281_3AvisNonRendu
+  -- RévocationL281_3ÀQualifier
+
+déclaration champ d'application PouvoirsDeContrôleL281_3:
+  entrée date_d_application contenu date
+  entrée appréciation_irrégularités_graves contenu optionnel de booléen
+  entrée appréciation_mauvaise_gestion contenu optionnel de booléen
+  entrée appréciation_carence_du_conseil contenu optionnel de booléen
+  entrée appréciation_imputabilité_aux_membres contenu optionnel de booléen
+  entrée avis_du_conseil contenu AvisL281_3
+  résultat suspension_ou_dissolution_et_administrateur contenu MesureL281_3
+  résultat révocation_des_membres contenu RévocationL281_3
+  interne cause_du_2 contenu booléen
+  interne révocation_écartée contenu booléen
+
+champ d'application PouvoirsDeContrôleL281_3:
+  # LEGIARTI000021941700, version applicable du 2010-02-26 : la version ne vaut qu'à compter de cette date.
+  assertion date_d_application >= |2010-02-26|
+
+  # Article L. 281-3, 1° : « en cas d'irrégularités graves, de mauvaise gestion ou de carence du conseil ».
+  définition suspension_ou_dissolution_et_administrateur sous condition
+    (appréciation_irrégularités_graves = Présent contenu vrai)
+    ou (appréciation_mauvaise_gestion = Présent contenu vrai)
+    ou (appréciation_carence_du_conseil = Présent contenu vrai)
+  conséquence égal à MesureL281_3Ouverte
+
+  # Article L. 281-3, 1° : les trois causes sont écartées.
+  définition suspension_ou_dissolution_et_administrateur sous condition
+    (appréciation_irrégularités_graves = Présent contenu faux)
+    et (appréciation_mauvaise_gestion = Présent contenu faux)
+    et (appréciation_carence_du_conseil = Présent contenu faux)
+  conséquence égal à MesureL281_3NonOuverte
+
+  # Article L. 281-3, 1° : aucune cause n'est établie, l'une au moins n'est pas qualifiée.
+  définition suspension_ou_dissolution_et_administrateur sous condition
+    non (appréciation_irrégularités_graves = Présent contenu vrai)
+    et non (appréciation_mauvaise_gestion = Présent contenu vrai)
+    et non (appréciation_carence_du_conseil = Présent contenu vrai)
+    et ((appréciation_irrégularités_graves = Absent)
+        ou (appréciation_mauvaise_gestion = Absent)
+        ou (appréciation_carence_du_conseil = Absent))
+  conséquence égal à MesureL281_3ÀQualifier
+
+  # Article L. 281-3, 2° : « si les irrégularités ou la mauvaise gestion sont imputables à un ou plusieurs membres » ; la carence n'y figure pas.
+  définition cause_du_2 égal à (appréciation_irrégularités_graves = Présent contenu vrai) ou (appréciation_mauvaise_gestion = Présent contenu vrai)
+
+  # Article L. 281-3, 2° : ni irrégularités ni mauvaise gestion, ou aucune imputabilité.
+  définition révocation_écartée égal à
+    ((appréciation_irrégularités_graves = Présent contenu faux) et (appréciation_mauvaise_gestion = Présent contenu faux))
+    ou (appréciation_imputabilité_aux_membres = Présent contenu faux)
+
+  # Article L. 281-3, 2° : l'une des conditions est écartée.
+  définition révocation_des_membres sous condition révocation_écartée
+  conséquence égal à RévocationL281_3NonOuverte
+
+  # Article L. 281-3, 2° : révocation « après avis dudit conseil ».
+  définition révocation_des_membres sous condition
+    cause_du_2 et (appréciation_imputabilité_aux_membres = Présent contenu vrai) et (avis_du_conseil = AvisL281_3Rendu)
+  conséquence égal à RévocationL281_3Ouverte
+
+  # Article L. 281-3, 2° : les conditions de fond sont réunies, l'avis du conseil n'est pas rendu.
+  définition révocation_des_membres sous condition
+    cause_du_2 et (appréciation_imputabilité_aux_membres = Présent contenu vrai) et (avis_du_conseil = AvisL281_3NonRendu)
+  conséquence égal à RévocationL281_3AvisNonRendu
+
+  # Article L. 281-3, 2° : rien n'est écarté, mais une qualification ou l'état de l'avis manque.
+  définition révocation_des_membres sous condition
+    (non révocation_écartée)
+    et ((non cause_du_2)
+        ou (appréciation_imputabilité_aux_membres = Absent)
+        ou (avis_du_conseil = AvisL281_3Inconnu))
+  conséquence égal à RévocationL281_3ÀQualifier
+
+#[test]
+déclaration champ d'application TestL281_3_Base:
+  cas champ d'application PouvoirsDeContrôleL281_3
+
+champ d'application TestL281_3_Base:
+  # LEGIARTI000021941700, date de début de la version : le cas s'applique dès le premier jour.
+  définition cas.date_d_application égal à |2010-02-26|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; irrégularités graves imputables à des membres, avis rendu.
+  définition cas.appréciation_irrégularités_graves égal à Présent contenu vrai
+  définition cas.appréciation_mauvaise_gestion égal à Présent contenu faux
+  définition cas.appréciation_carence_du_conseil égal à Présent contenu faux
+  définition cas.appréciation_imputabilité_aux_membres égal à Présent contenu vrai
+  définition cas.avis_du_conseil égal à AvisL281_3Rendu
+  assertion cas.suspension_ou_dissolution_et_administrateur = MesureL281_3Ouverte
+  assertion cas.révocation_des_membres = RévocationL281_3Ouverte
+
+#[test]
+déclaration champ d'application TestL281_3_MauvaiseGestion:
+  cas champ d'application PouvoirsDeContrôleL281_3
+
+champ d'application TestL281_3_MauvaiseGestion:
+  # LEGIARTI000021941700, date de début de la version : le cas s'applique dès le premier jour.
+  définition cas.date_d_application égal à |2010-02-26|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; mauvaise gestion seule.
+  définition cas.appréciation_irrégularités_graves égal à Présent contenu faux
+  définition cas.appréciation_mauvaise_gestion égal à Présent contenu vrai
+  définition cas.appréciation_carence_du_conseil égal à Présent contenu faux
+  définition cas.appréciation_imputabilité_aux_membres égal à Présent contenu vrai
+  définition cas.avis_du_conseil égal à AvisL281_3Rendu
+  assertion cas.suspension_ou_dissolution_et_administrateur = MesureL281_3Ouverte
+  assertion cas.révocation_des_membres = RévocationL281_3Ouverte
+
+#[test]
+déclaration champ d'application TestL281_3_Carence:
+  cas champ d'application PouvoirsDeContrôleL281_3
+
+champ d'application TestL281_3_Carence:
+  # LEGIARTI000021941700, date de début de la version : le cas s'applique dès le premier jour.
+  définition cas.date_d_application égal à |2010-02-26|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; carence seule : le 2° ne la vise pas.
+  définition cas.appréciation_irrégularités_graves égal à Présent contenu faux
+  définition cas.appréciation_mauvaise_gestion égal à Présent contenu faux
+  définition cas.appréciation_carence_du_conseil égal à Présent contenu vrai
+  définition cas.appréciation_imputabilité_aux_membres égal à Présent contenu vrai
+  définition cas.avis_du_conseil égal à AvisL281_3Rendu
+  assertion cas.suspension_ou_dissolution_et_administrateur = MesureL281_3Ouverte
+  assertion cas.révocation_des_membres = RévocationL281_3NonOuverte
+
+#[test]
+déclaration champ d'application TestL281_3_AucuneCause:
+  cas champ d'application PouvoirsDeContrôleL281_3
+
+champ d'application TestL281_3_AucuneCause:
+  # LEGIARTI000021941700, date de début de la version : le cas s'applique dès le premier jour.
+  définition cas.date_d_application égal à |2010-02-26|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; aucune des trois causes.
+  définition cas.appréciation_irrégularités_graves égal à Présent contenu faux
+  définition cas.appréciation_mauvaise_gestion égal à Présent contenu faux
+  définition cas.appréciation_carence_du_conseil égal à Présent contenu faux
+  définition cas.appréciation_imputabilité_aux_membres égal à Présent contenu vrai
+  définition cas.avis_du_conseil égal à AvisL281_3Rendu
+  assertion cas.suspension_ou_dissolution_et_administrateur = MesureL281_3NonOuverte
+  assertion cas.révocation_des_membres = RévocationL281_3NonOuverte
+
+#[test]
+déclaration champ d'application TestL281_3_IrrégularitésInconnues:
+  cas champ d'application PouvoirsDeContrôleL281_3
+
+champ d'application TestL281_3_IrrégularitésInconnues:
+  # LEGIARTI000021941700, date de début de la version : le cas s'applique dès le premier jour.
+  définition cas.date_d_application égal à |2010-02-26|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; irrégularités non qualifiées, les autres causes écartées.
+  définition cas.appréciation_irrégularités_graves égal à Absent
+  définition cas.appréciation_mauvaise_gestion égal à Présent contenu faux
+  définition cas.appréciation_carence_du_conseil égal à Présent contenu faux
+  définition cas.appréciation_imputabilité_aux_membres égal à Présent contenu vrai
+  définition cas.avis_du_conseil égal à AvisL281_3Rendu
+  assertion cas.suspension_ou_dissolution_et_administrateur = MesureL281_3ÀQualifier
+  assertion cas.révocation_des_membres = RévocationL281_3ÀQualifier
+
+#[test]
+déclaration champ d'application TestL281_3_MauvaiseGestionInconnue:
+  cas champ d'application PouvoirsDeContrôleL281_3
+
+champ d'application TestL281_3_MauvaiseGestionInconnue:
+  # LEGIARTI000021941700, date de début de la version : le cas s'applique dès le premier jour.
+  définition cas.date_d_application égal à |2010-02-26|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; mauvaise gestion non qualifiée, les autres causes écartées.
+  définition cas.appréciation_irrégularités_graves égal à Présent contenu faux
+  définition cas.appréciation_mauvaise_gestion égal à Absent
+  définition cas.appréciation_carence_du_conseil égal à Présent contenu faux
+  définition cas.appréciation_imputabilité_aux_membres égal à Présent contenu vrai
+  définition cas.avis_du_conseil égal à AvisL281_3Rendu
+  assertion cas.suspension_ou_dissolution_et_administrateur = MesureL281_3ÀQualifier
+  assertion cas.révocation_des_membres = RévocationL281_3ÀQualifier
+
+#[test]
+déclaration champ d'application TestL281_3_CarenceInconnue:
+  cas champ d'application PouvoirsDeContrôleL281_3
+
+champ d'application TestL281_3_CarenceInconnue:
+  # LEGIARTI000021941700, date de début de la version : le cas s'applique dès le premier jour.
+  définition cas.date_d_application égal à |2010-02-26|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; carence non qualifiée, les autres causes écartées.
+  définition cas.appréciation_irrégularités_graves égal à Présent contenu faux
+  définition cas.appréciation_mauvaise_gestion égal à Présent contenu faux
+  définition cas.appréciation_carence_du_conseil égal à Absent
+  définition cas.appréciation_imputabilité_aux_membres égal à Présent contenu vrai
+  définition cas.avis_du_conseil égal à AvisL281_3Rendu
+  assertion cas.suspension_ou_dissolution_et_administrateur = MesureL281_3ÀQualifier
+  assertion cas.révocation_des_membres = RévocationL281_3NonOuverte
+
+#[test]
+déclaration champ d'application TestL281_3_UneCauseSuffit:
+  cas champ d'application PouvoirsDeContrôleL281_3
+
+champ d'application TestL281_3_UneCauseSuffit:
+  # LEGIARTI000021941700, date de début de la version : le cas s'applique dès le premier jour.
+  définition cas.date_d_application égal à |2010-02-26|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; une cause établie, les autres non qualifiées.
+  définition cas.appréciation_irrégularités_graves égal à Présent contenu vrai
+  définition cas.appréciation_mauvaise_gestion égal à Absent
+  définition cas.appréciation_carence_du_conseil égal à Absent
+  définition cas.appréciation_imputabilité_aux_membres égal à Présent contenu vrai
+  définition cas.avis_du_conseil égal à AvisL281_3Rendu
+  assertion cas.suspension_ou_dissolution_et_administrateur = MesureL281_3Ouverte
+  assertion cas.révocation_des_membres = RévocationL281_3Ouverte
+
+#[test]
+déclaration champ d'application TestL281_3_NonImputable:
+  cas champ d'application PouvoirsDeContrôleL281_3
+
+champ d'application TestL281_3_NonImputable:
+  # LEGIARTI000021941700, date de début de la version : le cas s'applique dès le premier jour.
+  définition cas.date_d_application égal à |2010-02-26|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; irrégularités non imputables à des membres.
+  définition cas.appréciation_irrégularités_graves égal à Présent contenu vrai
+  définition cas.appréciation_mauvaise_gestion égal à Présent contenu faux
+  définition cas.appréciation_carence_du_conseil égal à Présent contenu faux
+  définition cas.appréciation_imputabilité_aux_membres égal à Présent contenu faux
+  définition cas.avis_du_conseil égal à AvisL281_3Rendu
+  assertion cas.suspension_ou_dissolution_et_administrateur = MesureL281_3Ouverte
+  assertion cas.révocation_des_membres = RévocationL281_3NonOuverte
+
+#[test]
+déclaration champ d'application TestL281_3_NonImputableCauseInconnue:
+  cas champ d'application PouvoirsDeContrôleL281_3
+
+champ d'application TestL281_3_NonImputableCauseInconnue:
+  # LEGIARTI000021941700, date de début de la version : le cas s'applique dès le premier jour.
+  définition cas.date_d_application égal à |2010-02-26|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; imputabilité écartée : la cause non qualifiée ne change rien au 2°.
+  définition cas.appréciation_irrégularités_graves égal à Absent
+  définition cas.appréciation_mauvaise_gestion égal à Présent contenu faux
+  définition cas.appréciation_carence_du_conseil égal à Présent contenu faux
+  définition cas.appréciation_imputabilité_aux_membres égal à Présent contenu faux
+  définition cas.avis_du_conseil égal à AvisL281_3Rendu
+  assertion cas.suspension_ou_dissolution_et_administrateur = MesureL281_3ÀQualifier
+  assertion cas.révocation_des_membres = RévocationL281_3NonOuverte
+
+#[test]
+déclaration champ d'application TestL281_3_ImputabilitéInconnue:
+  cas champ d'application PouvoirsDeContrôleL281_3
+
+champ d'application TestL281_3_ImputabilitéInconnue:
+  # LEGIARTI000021941700, date de début de la version : le cas s'applique dès le premier jour.
+  définition cas.date_d_application égal à |2010-02-26|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; imputabilité non qualifiée.
+  définition cas.appréciation_irrégularités_graves égal à Présent contenu vrai
+  définition cas.appréciation_mauvaise_gestion égal à Présent contenu faux
+  définition cas.appréciation_carence_du_conseil égal à Présent contenu faux
+  définition cas.appréciation_imputabilité_aux_membres égal à Absent
+  définition cas.avis_du_conseil égal à AvisL281_3Rendu
+  assertion cas.suspension_ou_dissolution_et_administrateur = MesureL281_3Ouverte
+  assertion cas.révocation_des_membres = RévocationL281_3ÀQualifier
+
+#[test]
+déclaration champ d'application TestL281_3_AvisNonRendu:
+  cas champ d'application PouvoirsDeContrôleL281_3
+
+champ d'application TestL281_3_AvisNonRendu:
+  # LEGIARTI000021941700, date de début de la version : le cas s'applique dès le premier jour.
+  définition cas.date_d_application égal à |2010-02-26|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; avis du conseil non rendu.
+  définition cas.appréciation_irrégularités_graves égal à Présent contenu vrai
+  définition cas.appréciation_mauvaise_gestion égal à Présent contenu faux
+  définition cas.appréciation_carence_du_conseil égal à Présent contenu faux
+  définition cas.appréciation_imputabilité_aux_membres égal à Présent contenu vrai
+  définition cas.avis_du_conseil égal à AvisL281_3NonRendu
+  assertion cas.suspension_ou_dissolution_et_administrateur = MesureL281_3Ouverte
+  assertion cas.révocation_des_membres = RévocationL281_3AvisNonRendu
+
+#[test]
+déclaration champ d'application TestL281_3_AvisInconnu:
+  cas champ d'application PouvoirsDeContrôleL281_3
+
+champ d'application TestL281_3_AvisInconnu:
+  # LEGIARTI000021941700, date de début de la version : le cas s'applique dès le premier jour.
+  définition cas.date_d_application égal à |2010-02-26|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; avis du conseil inconnu.
+  définition cas.appréciation_irrégularités_graves égal à Présent contenu vrai
+  définition cas.appréciation_mauvaise_gestion égal à Présent contenu faux
+  définition cas.appréciation_carence_du_conseil égal à Présent contenu faux
+  définition cas.appréciation_imputabilité_aux_membres égal à Présent contenu vrai
+  définition cas.avis_du_conseil égal à AvisL281_3Inconnu
+  assertion cas.suspension_ou_dissolution_et_administrateur = MesureL281_3Ouverte
+  assertion cas.révocation_des_membres = RévocationL281_3ÀQualifier
+
+#[test]
+déclaration champ d'application TestL281_3_AvisNonRenduNonImputable:
+  cas champ d'application PouvoirsDeContrôleL281_3
+
+champ d'application TestL281_3_AvisNonRenduNonImputable:
+  # LEGIARTI000021941700, date de début de la version : le cas s'applique dès le premier jour.
+  définition cas.date_d_application égal à |2010-02-26|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; avis non rendu, mais imputabilité écartée.
+  définition cas.appréciation_irrégularités_graves égal à Présent contenu vrai
+  définition cas.appréciation_mauvaise_gestion égal à Présent contenu faux
+  définition cas.appréciation_carence_du_conseil égal à Présent contenu faux
+  définition cas.appréciation_imputabilité_aux_membres égal à Présent contenu faux
+  définition cas.avis_du_conseil égal à AvisL281_3NonRendu
+  assertion cas.suspension_ou_dissolution_et_administrateur = MesureL281_3Ouverte
+  assertion cas.révocation_des_membres = RévocationL281_3NonOuverte
+```

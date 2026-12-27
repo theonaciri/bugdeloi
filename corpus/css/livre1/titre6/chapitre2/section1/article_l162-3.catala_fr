@@ -1,0 +1,180 @@
+#### Article L162-3|LEGIARTI000021536267
+
+Les consultations médicales sont données au cabinet du praticien, sauf lorsque l'assuré ne peut se déplacer en raison de son état ou lorsqu'il s'agit d'une activité de télémédecine telle que définie à l'article L. 6316-1 du code de la santé publique. Les consultations médicales sont également données dans les maisons médicales.
+
+Interface `LieuConsultationL162_3@v1`. Version applicable à compter du 2009-12-28, sans date de fin connue.
+
+L'appelant dit où la consultation est donnée, si l'assuré peut se déplacer et si l'acte est une activité de télémédecine au sens de l'article L. 6316-1 du code de la santé publique ; `Absent` signifie « non établi ». La sortie dit si l'article prévoit ce lieu. `ConsultationHorsDesCasPrévus` ne dit rien du remboursement de la consultation.
+
+```catala
+déclaration énumération LieuDeConsultationL162_3:
+  -- CabinetDuPraticien
+  -- MaisonMédicale
+  -- AutreLieu
+
+déclaration énumération IssueLieuConsultationL162_3:
+  -- ConsultationAuCabinetDuPraticien
+  -- ConsultationEnMaisonMédicale
+  -- ConsultationHorsCabinetParException
+  -- ConsultationHorsDesCasPrévus
+  -- LieuDeConsultationÀQualifier
+
+déclaration champ d'application LieuConsultationL162_3:
+  entrée date_d_application contenu date
+  entrée lieu_de_la_consultation contenu LieuDeConsultationL162_3
+  entrée assuré_ne_peut_se_déplacer_en_raison_de_son_état contenu optionnel de booléen
+  entrée activité_de_télémédecine_au_sens_de_L6316_1 contenu optionnel de booléen
+  résultat lieu_prévu contenu IssueLieuConsultationL162_3
+
+champ d'application LieuConsultationL162_3:
+  # LEGIARTI000021536267, version applicable du 2009-12-28 : la version ne vaut qu'à compter de cette date.
+  assertion date_d_application >= |2009-12-28|
+
+  # Article L. 162-3, première phrase : « Les consultations médicales sont données au cabinet du praticien ».
+  définition lieu_prévu sous condition lieu_de_la_consultation = CabinetDuPraticien
+  conséquence égal à ConsultationAuCabinetDuPraticien
+
+  # Article L. 162-3, seconde phrase : elles « sont également données dans les maisons médicales ».
+  définition lieu_prévu sous condition lieu_de_la_consultation = MaisonMédicale
+  conséquence égal à ConsultationEnMaisonMédicale
+
+  # Article L. 162-3, première phrase : « sauf lorsque l'assuré ne peut se déplacer en raison de son état ou lorsqu'il s'agit d'une activité de télémédecine ».
+  définition lieu_prévu sous condition
+    (lieu_de_la_consultation = AutreLieu)
+    et ((assuré_ne_peut_se_déplacer_en_raison_de_son_état = Présent contenu vrai)
+        ou (activité_de_télémédecine_au_sens_de_L6316_1 = Présent contenu vrai))
+  conséquence égal à ConsultationHorsCabinetParException
+
+  # Article L. 162-3, première phrase : les deux exceptions sont écartées.
+  définition lieu_prévu sous condition
+    (lieu_de_la_consultation = AutreLieu)
+    et (assuré_ne_peut_se_déplacer_en_raison_de_son_état = Présent contenu faux)
+    et (activité_de_télémédecine_au_sens_de_L6316_1 = Présent contenu faux)
+  conséquence égal à ConsultationHorsDesCasPrévus
+
+  # Article L. 162-3, première phrase : aucune exception n'est établie, l'une au moins n'est pas écartée.
+  définition lieu_prévu sous condition
+    (lieu_de_la_consultation = AutreLieu)
+    et non (assuré_ne_peut_se_déplacer_en_raison_de_son_état = Présent contenu vrai)
+    et non (activité_de_télémédecine_au_sens_de_L6316_1 = Présent contenu vrai)
+    et ((assuré_ne_peut_se_déplacer_en_raison_de_son_état = Absent)
+        ou (activité_de_télémédecine_au_sens_de_L6316_1 = Absent))
+  conséquence égal à LieuDeConsultationÀQualifier
+
+#[test]
+déclaration champ d'application TestL162_3_Base:
+  cas champ d'application LieuConsultationL162_3
+
+champ d'application TestL162_3_Base:
+  # LEGIARTI000021536267, date de début de la version : le cas s'applique dès le premier jour.
+  définition cas.date_d_application égal à |2009-12-28|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; consultation au cabinet.
+  définition cas.lieu_de_la_consultation égal à CabinetDuPraticien
+  définition cas.assuré_ne_peut_se_déplacer_en_raison_de_son_état égal à Présent contenu faux
+  définition cas.activité_de_télémédecine_au_sens_de_L6316_1 égal à Présent contenu faux
+  assertion cas.lieu_prévu = ConsultationAuCabinetDuPraticien
+
+#[test]
+déclaration champ d'application TestL162_3_CabinetFaitsInconnus:
+  cas champ d'application LieuConsultationL162_3
+
+champ d'application TestL162_3_CabinetFaitsInconnus:
+  # LEGIARTI000021536267, date de début de la version : le cas s'applique dès le premier jour.
+  définition cas.date_d_application égal à |2009-12-28|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; consultation au cabinet : les faits inconnus ne changent rien.
+  définition cas.lieu_de_la_consultation égal à CabinetDuPraticien
+  définition cas.assuré_ne_peut_se_déplacer_en_raison_de_son_état égal à Absent
+  définition cas.activité_de_télémédecine_au_sens_de_L6316_1 égal à Absent
+  assertion cas.lieu_prévu = ConsultationAuCabinetDuPraticien
+
+#[test]
+déclaration champ d'application TestL162_3_MaisonMédicale:
+  cas champ d'application LieuConsultationL162_3
+
+champ d'application TestL162_3_MaisonMédicale:
+  # LEGIARTI000021536267, date de début de la version : le cas s'applique dès le premier jour.
+  définition cas.date_d_application égal à |2009-12-28|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; consultation en maison médicale.
+  définition cas.lieu_de_la_consultation égal à MaisonMédicale
+  définition cas.assuré_ne_peut_se_déplacer_en_raison_de_son_état égal à Présent contenu faux
+  définition cas.activité_de_télémédecine_au_sens_de_L6316_1 égal à Présent contenu faux
+  assertion cas.lieu_prévu = ConsultationEnMaisonMédicale
+
+#[test]
+déclaration champ d'application TestL162_3_Déplacement:
+  cas champ d'application LieuConsultationL162_3
+
+champ d'application TestL162_3_Déplacement:
+  # LEGIARTI000021536267, date de début de la version : le cas s'applique dès le premier jour.
+  définition cas.date_d_application égal à |2009-12-28|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; autre lieu, déplacement impossible.
+  définition cas.lieu_de_la_consultation égal à AutreLieu
+  définition cas.assuré_ne_peut_se_déplacer_en_raison_de_son_état égal à Présent contenu vrai
+  définition cas.activité_de_télémédecine_au_sens_de_L6316_1 égal à Présent contenu faux
+  assertion cas.lieu_prévu = ConsultationHorsCabinetParException
+
+#[test]
+déclaration champ d'application TestL162_3_Télémédecine:
+  cas champ d'application LieuConsultationL162_3
+
+champ d'application TestL162_3_Télémédecine:
+  # LEGIARTI000021536267, date de début de la version : le cas s'applique dès le premier jour.
+  définition cas.date_d_application égal à |2009-12-28|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; autre lieu, télémédecine.
+  définition cas.lieu_de_la_consultation égal à AutreLieu
+  définition cas.assuré_ne_peut_se_déplacer_en_raison_de_son_état égal à Présent contenu faux
+  définition cas.activité_de_télémédecine_au_sens_de_L6316_1 égal à Présent contenu vrai
+  assertion cas.lieu_prévu = ConsultationHorsCabinetParException
+
+#[test]
+déclaration champ d'application TestL162_3_AutreLieu:
+  cas champ d'application LieuConsultationL162_3
+
+champ d'application TestL162_3_AutreLieu:
+  # LEGIARTI000021536267, date de début de la version : le cas s'applique dès le premier jour.
+  définition cas.date_d_application égal à |2009-12-28|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; autre lieu, aucune exception.
+  définition cas.lieu_de_la_consultation égal à AutreLieu
+  définition cas.assuré_ne_peut_se_déplacer_en_raison_de_son_état égal à Présent contenu faux
+  définition cas.activité_de_télémédecine_au_sens_de_L6316_1 égal à Présent contenu faux
+  assertion cas.lieu_prévu = ConsultationHorsDesCasPrévus
+
+#[test]
+déclaration champ d'application TestL162_3_DéplacementInconnu:
+  cas champ d'application LieuConsultationL162_3
+
+champ d'application TestL162_3_DéplacementInconnu:
+  # LEGIARTI000021536267, date de début de la version : le cas s'applique dès le premier jour.
+  définition cas.date_d_application égal à |2009-12-28|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; autre lieu, capacité de se déplacer inconnue.
+  définition cas.lieu_de_la_consultation égal à AutreLieu
+  définition cas.assuré_ne_peut_se_déplacer_en_raison_de_son_état égal à Absent
+  définition cas.activité_de_télémédecine_au_sens_de_L6316_1 égal à Présent contenu faux
+  assertion cas.lieu_prévu = LieuDeConsultationÀQualifier
+
+#[test]
+déclaration champ d'application TestL162_3_TélémédecineInconnue:
+  cas champ d'application LieuConsultationL162_3
+
+champ d'application TestL162_3_TélémédecineInconnue:
+  # LEGIARTI000021536267, date de début de la version : le cas s'applique dès le premier jour.
+  définition cas.date_d_application égal à |2009-12-28|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; autre lieu, télémédecine non établie.
+  définition cas.lieu_de_la_consultation égal à AutreLieu
+  définition cas.assuré_ne_peut_se_déplacer_en_raison_de_son_état égal à Présent contenu faux
+  définition cas.activité_de_télémédecine_au_sens_de_L6316_1 égal à Absent
+  assertion cas.lieu_prévu = LieuDeConsultationÀQualifier
+
+#[test]
+déclaration champ d'application TestL162_3_ExceptionMalgréInconnue:
+  cas champ d'application LieuConsultationL162_3
+
+champ d'application TestL162_3_ExceptionMalgréInconnue:
+  # LEGIARTI000021536267, date de début de la version : le cas s'applique dès le premier jour.
+  définition cas.date_d_application égal à |2009-12-28|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; une exception établie suffit, l'autre est inconnue.
+  définition cas.lieu_de_la_consultation égal à AutreLieu
+  définition cas.assuré_ne_peut_se_déplacer_en_raison_de_son_état égal à Absent
+  définition cas.activité_de_télémédecine_au_sens_de_L6316_1 égal à Présent contenu vrai
+  assertion cas.lieu_prévu = ConsultationHorsCabinetParException
+```
