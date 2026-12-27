@@ -49,8 +49,6 @@ if [[ $partie == lot ]]; then
     LOT_COURT=oui
     n2=1 n3=1
   fi
-  # Une seule copie du corpus pour les quatre parties N2, dans le dossier jetable de ce lot.
-  export LOT_COPIE="$travail/copien2"
   attendues=(integrite-1)
   for ((i = 1; i <= n2; i++)); do attendues+=("traductions-$i"); done
   for ((i = 1; i <= n3; i++)); do attendues+=("oracles-$i"); done
@@ -120,8 +118,8 @@ tirer() {
 }
 
 # catala <étape> <motif du refus> <dossier monté> <commande…> : aucun réseau, lecture seule.
-# Le dossier de construction s'appelle /b : clerk répète son chemin pour chaque dossier du corpus dans une seule
-# commande, limitée à 131 072 octets. Avec /build, le corpus atteint cette limite (« Argument list too long »).
+# Le dossier de construction s'appelle /b : clerk répète son chemin pour chaque dossier du projet dans une seule
+# commande, limitée à 131 072 octets.
 catala() {
   local etape=$1 refus=$2 dossier=$3 status=0
   shift 3
@@ -246,20 +244,41 @@ case "$partie" in
     repartir
     ((${#LOT[@]})) || finish SKIPPED 'N2 · rien à essayer sur cette machine' 0
     tirer
-    # Copie sans tirets dans les noms de dossiers : voir tools/stage-corpus.sh (défaut de clerk 1.3.2).
-    copie=${LOT_COPIE:-"$travail/copie"}
-    if [[ ! -d $copie ]]; then
-      mkdir "$copie"
-      tools/stage-corpus.sh corpus "$copie" > "$log" 2>&1 || finish REJECTED 'N2 · copie du corpus' "$?"
-    fi
-    for i in "${!LOT[@]}"; do
-      dir=${LOT[$i]%/*}
-      LOT[i]=${dir//-/_}/${LOT[$i]##*/}
-    done
     chmod a+rX "$travail"
     printf 'N2 · %s fichiers sur cette machine (%s/%s)\n' "${#LOT[@]}" "$rang" "$total"
-    catala traductions 'N2 · clerk test' "$copie" clerk test --color=never "${LOT[@]}"
-    essaye 'N2'
+    # clerk répète chaque dossier du projet dans une seule commande, limitée en taille : un groupe de dossiers à la
+    # fois, chacun dans sa propre copie (tools/stage-corpus.sh).
+    mapfile -d '' -t LOT < <(printf '%s\0' "${LOT[@]}" | LC_ALL=C sort -z)
+    : > "$travail/essais"
+    groupes=0
+    essayer() {
+      local copie="$travail/copie$((++groupes))" f dir
+      local -a chemins=()
+      mkdir "$copie"
+      tools/stage-corpus.sh corpus "$copie" "$@" > "$log" 2>&1 || finish REJECTED 'N2 · copie du corpus' "$?"
+      for f; do
+        dir=${f%/*}
+        chemins+=("${dir//-/_}/${f##*/}")
+      done
+      catala traductions 'N2 · clerk test' "$copie" clerk test --color=never "${chemins[@]}"
+      # Groupe par groupe : un groupe sans essai ne doit pas passer grâce aux autres.
+      essaye 'N2'
+      cat "$log" >> "$travail/essais"
+    }
+    groupe=() dossiers=0 precedent=''
+    for f in "${LOT[@]}"; do
+      if [[ ${f%/*} != "$precedent" ]]; then
+        if ((dossiers == 500)); then
+          essayer "${groupe[@]}"
+          groupe=() dossiers=0
+        fi
+        precedent=${f%/*}
+        dossiers=$((dossiers + 1))
+      fi
+      groupe+=("$f")
+    done
+    essayer "${groupe[@]}"
+    cp "$travail/essais" "$log"
     finish 'ACCEPTED (N2 Compilé)' 'N2 · clerk test' 0
     ;;
 
