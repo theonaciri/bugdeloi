@@ -136,6 +136,8 @@ s'abstient, et le taux de reconnaissance baisse. Ce taux n'est jamais une raison
 | Renvoi à une version abrogée ou à une subdivision disparue                     | `renvoi_non_resolu` (R731-19 et D6322-79 citent un article disparu) |
 | D2135-34 (revue de #1214) : le « II » visé est abrogé                          | `localiser` lit la subdivision dans la version visée                |
 | L224-70 (revue de #1214) : alinéa général après le « 4° » final                | `localiser` refuse un dernier numéro suivi d'un alinéa sans titre   |
+| R3243-1 (revue de #1664) : le « b) » qui suit un « 2° » du « a) »              | `localiser` refuse un numéro suivi d'une lettre autre que « a »     |
+| L311-3 CSS (revue de #1214) : deux versions en vigueur à la date d'examen      | `confronter` compare les versions de l'article à cette date         |
 | Revue de #1214 : « uniquement sur demande », « tous les deux jours »           | lexique fermé                                                       |
 | Revue de #1214 : acte le jour même du départ                                   | réponse `OrdreDuJourÀÉtablir`                                       |
 | Revue de #1222 : « entraîne le retrait de l'agrément et son auteur… »          | vocabulaire fermé des faits, verbes conjugués comptés               |

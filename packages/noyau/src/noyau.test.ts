@@ -521,6 +521,10 @@ describe('certificat', () => {
     expect(
       ok('prévu au b du 1° de', ['1° Fixer :', 'a) Un ;', 'b) Deux.', 'Un décret les fixe.', '2° Agir.']),
     ).toBe(false)
+    // Revue de #1664, réel dans R3243-1 : le « b) » qui suit continue la liste du « a) », pas le 2°.
+    const imbriquee = ['a) Fixer :', '1° Le montant ;', '2° Le taux ;', 'b) Verser la somme.']
+    expect(ok('prévu au 1° de', imbriquee)).toBe(true)
+    expect(ok('prévu au 2° de', imbriquee)).toBe(false)
     // Des sous-titres ou des tirets appartiennent bien au dernier numéro.
     expect(ok('prévu au 2° de', ['1° Un ;', '2° Les enfants :', 'a) Mineurs ;', 'b) Infirmes.'])).toBe(true)
   })

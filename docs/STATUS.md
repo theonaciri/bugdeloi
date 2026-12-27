@@ -48,6 +48,8 @@
 
 ## Journal des décisions
 
+- 27/12/2026 · Anthropic · PR #1664 (b5b21db4) fusionnée : le noyau refuse un dernier numéro suivi d'un alinéa général. 138 certificats conservés.
+
 - 26/12/2026 · OpenAI · Retours Muse : pause MCP `continuer:false` sans tâche supplémentaire ; reçus privés
   `cle_depot` transactionnels (rejeu après coupure, conflit de formulaire, prochaine remise atomique et chiffrée,
   consultation par bail+clé). Régulation de la file d’admission mesurée (32 dépôts prêts/en PR, fin des suites

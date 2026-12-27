@@ -58,6 +58,9 @@ function bloc(lignes: string[], titre: string, forme: Titre, superieurs: Titre[]
   if (forme === LETTRE && /^1 ?°/.test(lignes[fin] ?? '')) return null
   if (forme === LETTRE && /^[a-z]\) ?\d+ ?°/.test(lignes[debut] ?? '')) return null
   if (suite.slice(1).some(etranger)) return null
+  // « a) 1° … 2° … b) … » : une première lettre autre que « a » continue une liste ouverte plus haut, pas ce numéro.
+  const lettre = suite.slice(1).find((l) => LETTRE.possible.test(l))
+  if (forme !== LETTRE && lettre && LETTRE.base.exec(lettre)?.[1] !== 'a') return null
   // Après le dernier numéro d'une liste, un alinéa sans titre peut valoir pour toute la liste : rien ne le rattache au numéro.
   const dernier = fin < 0 || !forme.possible.test(lignes[fin] ?? '')
   if (forme !== ROMAIN && dernier && suite.slice(1).some((l) => !numerotee(l))) return null

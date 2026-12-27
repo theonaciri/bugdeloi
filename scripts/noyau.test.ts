@@ -137,6 +137,16 @@ describe('falsifications', () => {
         { id: 'LEGIARTI000000000002', num: epingle.num },
       ]).join(),
     ).toContain('plusieurs versions')
+    // L311-3 (sécurité sociale) : deux versions le 28/02/2025, une seule ensuite. La date d'examen décide.
+    const ancien = {
+      id: 'LEGIARTI000000000003',
+      etat: 'MODIFIE',
+      dateDebut: '2016-07-01',
+      dateFin: '2025-03-01',
+    }
+    const chaine = { ...legi, versions: [{ ...legi }, ancien] }
+    expect(ecarts(epingle, chaine, '2025-02-28').join()).toContain('autres versions')
+    expect(ecarts(epingle, chaine, '2025-03-01').join()).not.toContain('autres versions')
     expect(homonymes(epingle, []).join()).toContain('introuvable')
     expect(ecarts(epingle, null, '2026-12-22')).toEqual(['inconnu de LEGI'])
   })
