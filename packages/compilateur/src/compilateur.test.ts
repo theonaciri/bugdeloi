@@ -3,6 +3,7 @@ import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { sha256Hex } from '@bugdeloi/core/legi'
+import { groupeNominal, groupeVerbal, phrase } from './acte.ts'
 import { programme } from './catala.ts'
 import { dependants, rejeter, transposer } from './chaine.ts'
 import { PROPOSER } from './consignes.ts'
@@ -227,21 +228,22 @@ describe('contrôles', () => {
         'les absents sont réputés présents',
         'Le règlement peut prévoir',
       ),
-    ).toEqual(['FACULTE'])
+    ).toEqual(['FACULTE', 'NON_CALCULE'])
     expect(
       p(
         "Pour l'application du présent titre, le débiteur est assimilé à un employeur.",
         'le débiteur est assimilé à un employeur',
         null,
       ),
-    ).toEqual(['NUANCE_OUBLIEE'])
+    ).toEqual(['NON_CALCULE', 'NON_CALCULE', 'NUANCE_OUBLIEE'])
     expect(p('Les statuts sont modifiés après agrément.', 'Les statuts sont modifiés', null)).toEqual([
+      'NON_CALCULE',
       'NUANCE_OUBLIEE',
       'MOT_OUBLIE',
     ])
     expect(
       p('Les statuts sont modifiés après agrément.', 'Les statuts sont modifiés après agrément', null),
-    ).toEqual([])
+    ).toEqual(['NON_CALCULE'])
   })
   test('une note de LEGI non lue bloque', () =>
     expect(codes(base, source(TEXTE, { note: true }))).toEqual(['RENVOI']))
@@ -525,8 +527,9 @@ describe('essais à l’aveugle et états', () => {
       ],
     })
     const t = source('Les décisions de refus sont transmises au préfet, avec leurs motifs.')
-    expect(codes(p('sont transmises au préfet'), t)).toEqual(['MOT_OUBLIE'])
-    expect(codes(p('Les décisions de refus sont transmises au préfet'), t)).toEqual([])
+    expect(codes(p('sont transmises au préfet'), t)).toEqual(['NON_CALCULE', 'MOT_OUBLIE'])
+    // « Avec leurs motifs » suit une virgule : personne ne le reprend, et la réponse l'ignore.
+    expect(codes(p('Les décisions de refus sont transmises au préfet'), t)).toEqual(['NON_CALCULE'])
   })
   test('toute réserve laisse la règle réservée', () => {
     for (const x of [
@@ -1345,17 +1348,17 @@ describe('règles fausses trouvées par la revue adverse du 26/12/2026', () => {
   })
   test('« ou » : aucun des deux ensemble écarte l’effet', async () => {
     const t = 'La carte est délivrée à la personne âgée ou invalide.'
-    const f = [fait('age', 'âgée', 'oui_non'), fait('invalide', 'invalide', 'oui_non')]
+    const f = [fait('age', 'personne âgée', 'oui_non'), fait('invalide', 'invalide', 'oui_non')]
     const r: Partial<Regle> = {
       genre: 'statut',
-      effet: c('La carte est délivrée à la personne'),
+      effet: c('La carte est délivrée'),
       si: { ou: [{ vrai: 'age' }, { vrai: 'invalide' }] },
     }
     const e = (a: boolean, i: boolean): Partial<Essai> => ({
       genre: 'statut',
       attendu: a || i ? 'applicable' : 'non_applicable',
       situation: [
-        { cite: c('âgée'), valeur: a },
+        { cite: c('personne âgée'), valeur: a },
         { cite: c('invalide'), valeur: i },
       ],
     })
@@ -2111,7 +2114,9 @@ describe('un effet, un acte (épreuve du 27/12/2026, #1667)', () => {
       const articles = { verbe: "s'appliquent", objet: 'Les dispositions', beneficiaire: 'au recouvrement' }
       expect(verifier(0, "Les dispositions s'appliquent au recouvrement", articles)).toEqual([])
       const revision = { verbe: 'prend effet', objet: 'La révision', moment: 'le premier jour du mois' }
-      expect(verifier(1, 'La révision prend effet le premier jour du mois', revision)).toEqual([])
+      expect(verifier(1, 'La révision prend effet le premier jour du mois', revision).join()).toContain(
+        "la réponse n'en dépend pas",
+      )
     })
     test('une réponse illisible n’est jamais lue comme « aucun » (circuit de lecture réel)', async () => {
       const s = source(`Le maire ${don}.`)
@@ -2313,13 +2318,14 @@ describe('un effet, un acte (épreuve du 27/12/2026, #1667)', () => {
       expect(await juge(t, complet, lu('ne peut transmettre', 'que le dossier'))).toBe('admise')
       // Rattaché au verbe par l'un, à l'objet par l'autre : la même place dans le texte.
       expect(await juge(t, complet, lu('ne peut transmettre que', 'le dossier'))).toBe('admise')
-      for (const [suite, v, o, oubli] of [
-        ['transmet seulement le dossier', 'transmet', 'seulement le dossier', 'le dossier'],
-        ['transmet le seul dossier', 'transmet', 'le seul dossier', 'dossier'],
-        ['transmet le dossier sans délai', 'transmet', 'le dossier sans délai', 'le dossier'],
+      for (const [suite, v, o, oubli, etat] of [
+        ['transmet seulement le dossier', 'transmet', 'seulement le dossier', 'le dossier', 'admise'],
+        ['transmet le seul dossier', 'transmet', 'le seul dossier', 'dossier', 'admise'],
+        // Relu à l'identique, mais « sans délai » n'est pas un objet : la réponse l'ignore.
+        ['transmet le dossier sans délai', 'transmet', 'le dossier sans délai', 'le dossier', 'reservee'],
       ] as const) {
         const acte = { verbe: c(v), objet: c(o) }
-        expect([suite, await juge(suite, acte, lu(v, o))]).toEqual([suite, 'admise'])
+        expect([suite, await juge(suite, acte, lu(v, o))]).toEqual([suite, etat])
         expect([suite, await juge(suite, acte, lu(v, oubli))]).toEqual([suite, 'a_eprouver'])
         expect([suite, await juge(suite, { ...acte, objet: c(oubli) }, lu(v, o))]).toEqual([suite, 'refusee'])
       }
@@ -2338,5 +2344,451 @@ describe('un effet, un acte (épreuve du 27/12/2026, #1667)', () => {
     if (!lu.ok) throw new Error(lu.message)
     const s = source(texte)
     expect(controlerRegles(lu.valeur, s, segmenter(s))).toEqual([])
+  })
+})
+
+/** Relecture de #1671 par Dot : ces règles étaient admises alors que la réponse ignorait une partie du texte cité. */
+describe('ce que la réponse ne regarde pas (relecture de #1671)', () => {
+  const c = (t: string) => ({ s: 'A1', t })
+  const regle = (effet: string, acte: Record<string, string>, x: Partial<Regle> = {}): Regle => ({
+    ...prime,
+    cle: 'r',
+    genre: 'obligation',
+    effet: c(effet),
+    acte: Object.fromEntries(Object.entries(acte).map(([k, t]) => [k, c(t)])) as unknown as Regle['acte'],
+    destinataire: null,
+    si: null,
+    sauf: [],
+    calcul: null,
+    ...x,
+  })
+  const releves = (texte: string, r: Regle, faits: [string, string][] = []) => {
+    const t = source(texte)
+    return controlerRegles(
+      {
+        segments: [{ s: 'A1', statut: 'regle', motif: '' }],
+        faits: faits.map(([id, m]) => ({ id, cite: c(m), nature: 'oui_non' as const })),
+        regles: [r],
+      },
+      t,
+      segmenter(t),
+    ).map((d) => d.code)
+  }
+  const pv = "Le président proclame les résultats, dès l'établissement du procès-verbal."
+  const proclame = { verbe: 'proclame', objet: 'les résultats' }
+  const president = { destinataire: c('Le président') }
+
+  test('R766-28 : un déclencheur cité comme moment est signalé, le même en condition est calculé', () => {
+    const des = "dès l'établissement du procès-verbal"
+    expect(
+      releves(pv, regle(`proclame les résultats, ${des}`, { ...proclame, moment: des }, president)),
+    ).toEqual(['NON_CALCULE'])
+    expect(
+      releves(pv, regle('proclame les résultats', proclame, { ...president, si: { vrai: 'pv' } }), [
+        ['pv', des],
+      ]),
+    ).toEqual([])
+  })
+  test('un délai rangé dans un autre rôle est signalé aussi', () => {
+    const t = 'Le versement est effectué dans un délai raisonnable.'
+    for (const role of ['moment', 'maniere', 'lieu'])
+      expect(
+        releves(
+          t,
+          regle(t.slice(0, -1), {
+            verbe: 'est effectué',
+            objet: 'Le versement',
+            [role]: 'dans un délai raisonnable',
+          }),
+        ),
+      ).toEqual(['NON_CALCULE'])
+    expect(
+      releves(
+        t,
+        regle(t.slice(0, -1), {
+          verbe: 'est effectué',
+          objet: 'Le versement est effectué dans un délai raisonnable',
+        }),
+      ),
+    ).not.toEqual([])
+  })
+  test('un lieu qui restreint est signalé, un lieu universel ne l’est pas', () => {
+    for (const [lieu, attendu] of [
+      ['dans les communes de montagne', ['NON_CALCULE']],
+      ['dans chaque département', []],
+    ] as const)
+      expect(
+        releves(
+          `Une aide est versée ${lieu}.`,
+          regle(`Une aide est versée ${lieu}`, { verbe: 'est versée', objet: 'Une aide', lieu }),
+        ),
+      ).toEqual([...attendu])
+  })
+  test('la manière d’agir décrit l’acte exigé : elle ne réserve pas la règle', () =>
+    expect(
+      releves(
+        'Le modèle est fixé par arrêté.',
+        regle('Le modèle est fixé par arrêté', {
+          verbe: 'est fixé',
+          objet: 'Le modèle',
+          maniere: 'par arrêté',
+        }),
+      ),
+    ).toEqual([]))
+  test('R246-1 : une assimilation au participe ne devient pas une règle générale', () => {
+    const t = "Ces dispositions s'appliquent au recouvrement, le débiteur étant assimilé à l'employeur."
+    const r = regle(
+      "le débiteur étant assimilé à l'employeur",
+      { verbe: 'étant assimilé', objet: 'le débiteur', beneficiaire: "à l'employeur" },
+      { genre: 'statut' },
+    )
+    expect(releves(t, r)).toContain('PORTEE_PERDUE')
+  })
+  test('R246-1 (#1672) : une portée que la règle ne cite pas la réserve quand même', () => {
+    const t = "Pour l'application de ces articles, le débiteur est assimilé à un employeur."
+    const acte = { verbe: 'est assimilé', objet: 'le débiteur', beneficiaire: 'à un employeur' }
+    const effet = 'le débiteur est assimilé à un employeur'
+    const r = (x: Partial<Regle> = {}) => regle(effet, acte, { genre: 'statut', ...x })
+    expect(releves(t, r())).toContain('NON_CALCULE')
+    expect(
+      releves(t, r({ si: { vrai: 'champ' } }), [['champ', "Pour l'application de ces articles"]]),
+    ).toEqual([])
+    // Une autre phrase a sa propre portée.
+    expect(
+      releves(
+        `${t} Le délai est prorogé.`,
+        regle('Le délai est prorogé', { verbe: 'est prorogé', objet: 'Le délai' }),
+      ),
+    ).not.toContain('NON_CALCULE')
+  })
+  test('L512-5 : l’agrément est exigé avant l’acte, il n’oblige pas à agir', () => {
+    const t = "Les statuts sont modifiés après agrément de l'organe central."
+    const acte = { verbe: 'sont modifiés', objet: 'Les statuts' }
+    const apres = "après agrément de l'organe central"
+    const si = { si: { vrai: 'agrement' } }
+    expect(releves(t, regle('Les statuts sont modifiés', acte, si), [['agrement', apres]])).toEqual([
+      'PREALABLE',
+    ])
+    // Une faculté ouverte par un avis est bien conditionnée par lui.
+    const peut = "Le préfet peut fermer l'établissement après avis de la commission."
+    const ferme = regle(
+      "peut fermer l'établissement",
+      { verbe: 'peut fermer', objet: "l'établissement" },
+      { genre: 'faculte', destinataire: c('Le préfet'), si: { vrai: 'avis' } },
+    )
+    expect(releves(peut, ferme, [['avis', 'après avis de la commission']])).toEqual([])
+  })
+  // Relecture de #1673 par Dot, SHA 04ab9cb58.
+  test('R131-44 : omettre le délai ne fait pas admettre la règle', () => {
+    const texte = 'Les réponses doivent être conservées pendant deux ans.'
+    const t = source(texte)
+    const acte = { verbe: 'doivent être conservées', objet: 'Les réponses' }
+    const conserver = regle('Les réponses doivent être conservées', acte)
+    const duree: Regle = {
+      ...conserver,
+      cle: 'duree',
+      genre: 'valeur',
+      effet: c('Les réponses doivent être conservées pendant deux ans'),
+      acte: null,
+      calcul: { mesure: c('deux ans') },
+      borne: 'exacte',
+    }
+    const l = controlerRegles(
+      { segments: [{ s: 'A1', statut: 'regle', motif: '' }], faits: [], regles: [conserver, duree] },
+      t,
+      segmenter(t),
+    )
+    expect(l.filter((d) => d.regle === 'r').map((d) => d.code)).toContain('NON_CALCULE')
+    expect(l.filter((d) => d.regle === 'duree')).toEqual([])
+  })
+  test('un moment omis est relevé aussi hors de la proposition, dans la même phrase', () => {
+    expect(releves(pv, regle('proclame les résultats', proclame, president))).toContain('NON_CALCULE')
+    const tete = 'Avant le vote, le président proclame les résultats.'
+    const r = regle('proclame les résultats', proclame, { destinataire: c('le président') })
+    expect(releves(tete, r)).toContain('NON_CALCULE')
+  })
+  test('« avantage » n’est pas « avant »', () => {
+    for (const objet of ['un avantage', 'des avantages', 'un avantage durable'])
+      expect(
+        releves(
+          `Le salarié reçoit ${objet}.`,
+          regle(
+            `reçoit ${objet}`,
+            { verbe: 'reçoit', objet },
+            { genre: 'droit', destinataire: c('Le salarié') },
+          ),
+        ),
+      ).toEqual([])
+    const t = "Une aide est versée jusqu'au départ."
+    const acte = { verbe: 'est versée', objet: 'Une aide', moment: "jusqu'au départ" }
+    expect(releves(t, regle("Une aide est versée jusqu'au départ", acte))).toEqual(['NON_CALCULE'])
+  })
+  test('« chaque commune de montagne » n’est pas partout', () => {
+    for (const lieu of ['dans chaque commune de montagne', 'dans toute zone humide'])
+      expect(
+        releves(
+          `Une aide est versée ${lieu}.`,
+          regle(`Une aide est versée ${lieu}`, { verbe: 'est versée', objet: 'Une aide', lieu }),
+        ),
+      ).toEqual(['NON_CALCULE'])
+  })
+  test('« après autorisation » : la règle est réservée, pas refusée', () => {
+    const t = 'Après autorisation, le maire informe les habitants.'
+    const r = regle(
+      'informe les habitants',
+      { verbe: 'informe', objet: 'les habitants' },
+      { destinataire: c('le maire'), si: { vrai: 'accord' } },
+    )
+    expect(releves(t, r, [['accord', 'Après autorisation']])).toEqual(['PREALABLE'])
+  })
+  test('deux actes d’une même proposition ne se réservent pas l’un l’autre', () => {
+    const t = source('Le rachat est annulé et les versements sont remboursés.')
+    const l = controlerRegles(
+      {
+        segments: [{ s: 'A1', statut: 'regle', motif: '' }],
+        faits: [],
+        regles: [
+          { ...regle('Le rachat est annulé', { verbe: 'est annulé', objet: 'Le rachat' }), cle: 'a' },
+          {
+            ...regle('les versements sont remboursés', { verbe: 'sont remboursés', objet: 'les versements' }),
+            cle: 'b',
+          },
+        ],
+      },
+      t,
+      segmenter(t),
+    )
+    expect(l).toEqual([])
+  })
+  // Seconde relecture de #1673 par Dot, SHA 107000e55 : aucune liste de tournures ne suffit.
+  test('un délai après une virgule, porté par une valeur, réserve l’obligation', () => {
+    const texte = 'Le maire notifie la décision, sous trois jours.'
+    const t = source(texte)
+    const acte = { verbe: 'notifie', objet: 'la décision' }
+    const notifier = regle('notifie la décision', acte, { destinataire: c('Le maire') })
+    const delai: Regle = {
+      ...notifier,
+      cle: 'delai',
+      genre: 'valeur',
+      effet: c('sous trois jours'),
+      destinataire: null,
+      acte: null,
+      calcul: { mesure: c('trois jours') },
+      borne: 'maximum',
+    }
+    const l = controlerRegles(
+      { segments: [{ s: 'A1', statut: 'regle', motif: '' }], faits: [], regles: [notifier, delai] },
+      t,
+      segmenter(t),
+    )
+    expect(l.filter((d) => d.regle === 'r').map((d) => d.code)).toEqual(['NON_CALCULE'])
+  })
+  test('aucun mot libre de la phrase, quelle que soit la tournure', () => {
+    for (const suite of [
+      ', sous trois jours',
+      ', en hiver',
+      ' ; ce, au plus vite',
+      ', au vu du dossier',
+      ', à Mayotte',
+      ' à 10 %',
+    ])
+      expect(
+        releves(
+          `Le maire notifie la décision${suite}.`,
+          regle(
+            'notifie la décision',
+            { verbe: 'notifie', objet: 'la décision' },
+            { destinataire: c('Le maire') },
+          ),
+        ),
+      ).toContain('NON_CALCULE')
+  })
+  test('« dans ce cas » renvoie à une condition que la règle doit porter', () => {
+    const r = (si: Regle['si'] = null) =>
+      regle(
+        'notifie la décision',
+        { verbe: 'notifie', objet: 'la décision' },
+        { destinataire: c('le maire'), si },
+      )
+    for (const tete of [
+      'Dans ce cas',
+      'Dans tous les autres cas',
+      'En pareil cas',
+      'À ce titre',
+      'Dans cette hypothèse',
+    ]) {
+      const t = `${tete}, le maire notifie la décision.`
+      expect(releves(t, r())).toContain('NON_CALCULE')
+      expect(releves(t, r({ vrai: 'cas' }), [['cas', tete]])).toEqual([])
+    }
+  })
+  test('un déclencheur calculé à moitié ne suffit pas', () => {
+    const t = 'Le maire informe les habitants après réception du dossier complet.'
+    const r = (x: Record<string, string>): Regle =>
+      regle(
+        x.maniere ? t.slice('Le maire '.length, -1) : 'informe les habitants',
+        { verbe: 'informe', objet: 'les habitants', ...x },
+        { destinataire: c('Le maire'), si: { vrai: 'recu' } },
+      )
+    expect(releves(t, r({ maniere: 'du dossier complet' }), [['recu', 'après réception']])).toContain(
+      'NON_CALCULE',
+    )
+    expect(releves(t, r({}), [['recu', 'après réception']])).toContain('NON_CALCULE')
+    expect(releves(t, r({}), [['recu', 'après réception du dossier complet']])).toEqual([])
+  })
+  test('#1672 : le point de « L. 243-4 » ne coupe pas la portée', () => {
+    const portee = "Pour l'application de l'article L. 243-4"
+    const t = `${portee}, le débiteur est assimilé à un employeur.`
+    const acte = { verbe: 'est assimilé', objet: 'le débiteur', beneficiaire: 'à un employeur' }
+    for (const x of [acte, { ...acte, maniere: portee }])
+      expect(releves(t, regle('le débiteur est assimilé à un employeur', x, { genre: 'statut' }))).toContain(
+        'NON_CALCULE',
+      )
+  })
+  test('une condition rangée dans la manière réserve la règle ; la forme de l’acte, non', () => {
+    for (const [maniere, libre] of [
+      ["par arrêté du ministre chargé de l'action sociale", true],
+      ["par décret en Conseil d'Etat", true],
+      ['en public', true],
+      ['par arrêté dans les trois mois', false],
+      ['par arrêté sous huitaine', false],
+      ['en montagne', false],
+      ['au profit des seuls agents titulaires', false],
+    ] as const)
+      expect(
+        releves(
+          `Le modèle est fixé ${maniere}.`,
+          regle(`Le modèle est fixé ${maniere}`, { verbe: 'est fixé', objet: 'Le modèle', maniere }),
+        ).includes('NON_CALCULE'),
+      ).toBe(!libre)
+  })
+  // Troisième relecture de #1673 par Dot, SHA ea921a1f9 : un rôle ne peut pas contenir autre chose que son type.
+  test('un délai ou un déclencheur caché dans le verbe, l’objet ou la personne réserve la règle', () => {
+    for (const [verbe, objet, personne] of [
+      ['informe après réception', 'les habitants', 'Le maire'],
+      ['informe sans délai', 'les habitants', 'Le maire'],
+      ['informe immédiatement', 'les habitants', 'Le maire'],
+      ['informe', 'les habitants en hiver', 'Le maire'],
+      ['informe', 'les habitants sans délai', 'Le maire'],
+      ['informe', 'les habitants', 'Le maire qui a reçu le dossier'],
+      ['informe', 'les habitants', 'Le maire dans les communes de montagne'],
+    ] as const) {
+      const t = `${personne} ${verbe} ${objet}.`
+      expect(
+        releves(t, regle(`${verbe} ${objet}`, { verbe, objet }, { destinataire: c(personne) })),
+      ).toContain('NON_CALCULE')
+    }
+  })
+  test('un verbe avec ses auxiliaires, un nom avec ses compléments : rien à signaler', () => {
+    for (const verbe of [
+      'informe',
+      'doit informer',
+      'ne peut pas informer',
+      'est tenu',
+      'cessent d’avoir effet',
+      'prend effet',
+    ])
+      expect(groupeVerbal(verbe)).toBe(true)
+    for (const verbe of ['est', 'informe et notifie', 'informe, notifie', 'est informé par lettre'])
+      expect(groupeVerbal(verbe)).toBe(false)
+    for (const nom of [
+      "les modalités d'application du présent chapitre",
+      'le siège, la circonscription territoriale et la durée de la société',
+      "les règlements prévus à l'article L. 371-12",
+      'au salarié',
+      "à l'égard de la ou des caisses",
+      'les deux parties et tous les membres de la commission',
+      'le montant de la pension et la durée du séjour',
+    ])
+      expect(groupeNominal(nom)).toBe(true)
+    for (const nom of [
+      'la décision dont il est saisi sous trois jours',
+      'la proportion dans laquelle chacun contribue',
+      'la décision à Mayotte',
+      'la décision le lendemain',
+      'le rapport chaque année',
+      "l'avis deux fois",
+      'les habitants au printemps',
+      "les habitants jusqu'au départ",
+    ])
+      expect(groupeNominal(nom)).toBe(false)
+  })
+  test('#1672 : « art. L. », « chap. II », et aucune assimilation sans champ', () => {
+    for (const renvoi of ["l'art. L. 243-4", 'du chap. II', "l'art. R243-4", 'la sect. IV']) {
+      const portee = `Pour l'application de ${renvoi}`
+      const t = `${portee}, le débiteur est assimilé à un employeur.`
+      const acte = { verbe: 'est assimilé', objet: 'le débiteur', beneficiaire: 'à un employeur' }
+      const r = regle(
+        'le débiteur est assimilé à un employeur',
+        { ...acte, maniere: portee },
+        { genre: 'statut' },
+      )
+      expect(releves(t, r)).toContain('NON_CALCULE')
+      expect(phrase(t, { debut: t.indexOf('le débiteur'), fin: t.length - 1 })).toEqual({
+        debut: 0,
+        fin: t.length,
+      })
+    }
+    const seul = 'Le débiteur est assimilé à un employeur.'
+    const acte = { verbe: 'est assimilé', objet: 'Le débiteur', beneficiaire: 'à un employeur' }
+    expect(releves(seul, regle(seul.slice(0, -1), acte, { genre: 'statut' }))).toEqual(['NON_CALCULE'])
+  })
+  // Quatrième relecture de #1673 par Dot, SHA bf8bf42d2.
+  test('un groupe nominal rangé dans un rôle que personne ne relit ne compte pas', () => {
+    const t = 'Le maire informe les habitants après réception du dossier complet.'
+    const r = (x: Record<string, string>, y: Partial<Regle> = {}) =>
+      regle(
+        t.slice('Le maire '.length, -1),
+        { verbe: 'informe', objet: 'les habitants', ...x },
+        { destinataire: c('Le maire'), si: { vrai: 'recu' }, ...y },
+      )
+    expect(releves(t, r({ acteur: 'du dossier complet' }), [['recu', 'après réception']])).toContain(
+      'NON_CALCULE',
+    )
+    expect(
+      releves(t, r({ acteur: 'Le maire' }, { destinataire: null }), [
+        ['recu', 'après réception du dossier complet'],
+      ]),
+    ).toEqual([])
+    // Pour un droit ou un statut, l'essayeur ne relit pas l'acteur non plus.
+    for (const genre of ['droit', 'statut'] as const)
+      expect(
+        releves(
+          "L'employeur verse une aide.",
+          regle(
+            "L'employeur verse une aide",
+            { verbe: 'verse', objet: 'une aide', acteur: "L'employeur" },
+            { genre },
+          ),
+        ),
+      ).toEqual(['NON_CALCULE'])
+  })
+  test('une règle dont seul le moment n’est pas calculé est réservée, jamais admise', () => {
+    const r = regle('x', {})
+    const pieces = {
+      proposition: { segments: [], faits: [], regles: [r] },
+      diagnostics: [{ code: 'NON_CALCULE', message: 'm', regle: 'r' }],
+      analyse: { mortes: [], sans_frein: [], indecises: [], anomalies: [] },
+      resultats: [
+        {
+          essai: 0,
+          verdict: 'accord',
+          sens: 'applicable',
+          regles: ['r'],
+          confirme: ['genre', 'acte', 'personne'],
+          doute: [],
+          ignores: [],
+          detail: '',
+          donnees: {},
+        },
+      ],
+      catala: new Set(['r']),
+      rejete: () => true,
+    } as unknown as Parameters<typeof juger>[1]
+    expect(juger(r, pieces)).toEqual({ cle: 'r', etat: 'reservee', motifs: ['NON_CALCULE : m'] })
+    expect(juger(r, { ...pieces, diagnostics: [{ code: 'PREALABLE', message: 'm', regle: 'r' }] }).etat).toBe(
+      'reservee',
+    )
+    expect(juger(r, { ...pieces, diagnostics: [] }).etat).toBe('admise')
   })
 })

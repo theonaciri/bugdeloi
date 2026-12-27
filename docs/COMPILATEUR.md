@@ -37,15 +37,15 @@ posent souvent une), le texte est **ambigu** (deux lectures écrites, règle jam
 
 ## États d'une règle
 
-| État         | Sens                                                                                                                | Sortie                                 |
-| ------------ | ------------------------------------------------------------------------------------------------------------------- | -------------------------------------- |
-| `refusee`    | Un contrôle sans modèle échoue                                                                                      | reprise, deux fois au plus             |
-| `ambigue`    | Deux lectures du texte changent la réponse                                                                          | décision d'interprétation, hors chaîne |
-| `contestee`  | Un essai indépendant, ou une autre règle, la contredit                                                              | reprise, puis arbitrage                |
-| `reservee`   | Tous les critères sont réunis, mais une note de LEGI ou un article visé n'a pas été lu. Jamais comptée comme admise | source lue                             |
-| `a_eprouver` | Rien ne la contredit, mais un de ses éléments n'est mis en jeu par aucun essai indépendant                          | complément d'essais, deux fois au plus |
-| `admise`     | Tous les critères ci-dessous                                                                                        | lot publié                             |
-| `perimee`    | Sa source, un renvoi ou un contrôle a changé                                                                        | nouvelle proposition                   |
+| État         | Sens                                                                                                                                                                       | Sortie                                 |
+| ------------ | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | -------------------------------------- |
+| `refusee`    | Un contrôle sans modèle échoue                                                                                                                                             | reprise, deux fois au plus             |
+| `ambigue`    | Deux lectures du texte changent la réponse                                                                                                                                 | décision d'interprétation, hors chaîne |
+| `contestee`  | Un essai indépendant, ou une autre règle, la contredit                                                                                                                     | reprise, puis arbitrage                |
+| `reservee`   | Tous les critères sont réunis, mais une note de LEGI ou un article visé n'a pas été lu, ou la réponse ignore un moment, un lieu ou une portée. Jamais comptée comme admise | source lue, ou élément calculé         |
+| `a_eprouver` | Rien ne la contredit, mais un de ses éléments n'est mis en jeu par aucun essai indépendant                                                                                 | complément d'essais, deux fois au plus |
+| `admise`     | Tous les critères ci-dessous                                                                                                                                               | lot publié                             |
+| `perimee`    | Sa source, un renvoi ou un contrôle a changé                                                                                                                               | nouvelle proposition                   |
 
 Le travail passe par une seule file persistante (`proposer`, `eprouver`, `verifier`, `reparer`). La clé d'un travail est l'empreinte
 de son entrée : le demander deux fois ne le crée qu'une fois. Trop de vérifications en attente ferment les nouvelles propositions.
@@ -67,6 +67,18 @@ Un quota atteint reporte le travail sans lui coûter d'essai.
 6. **Aucune règle voisine ne passe ces mêmes essais** : une condition ou une exception retirée, une borne décalée, une opération
    échangée ou une date comptée dans l'autre sens doit être rejetée.
 7. Aucune incertitude n'est déclarée. Si un renvoi n'est pas résolu ou si une note n'est pas lue, la règle reste **sous réserve**.
+8. **Rien de décoratif visible** (version 23). Chaque règle rend compte elle-même de toute sa phrase, et chaque rôle a un **type** :
+
+   | Rôle                          | Type                                                                                                           |
+   | ----------------------------- | -------------------------------------------------------------------------------------------------------------- |
+   | verbe                         | un seul verbe, ses auxiliaires et sa négation, ou une locution connue (« prend effet »)                        |
+   | objet, bénéficiaire, personne | un nom, ses adjectifs, ses compléments en « de » et ses renvois ; aucune autre préposition, relative ou incise |
+   | manière                       | la forme de l'acte : « par arrêté », « en public »                                                             |
+   | moment, lieu, portée          | jamais comptés, sauf s'ils sont repris par une condition ou une mesure, ou si le lieu est universel            |
+
+   Un rôle que la seconde lecture ne relit pas ne compte pas. Un mot plein ou un nombre qui n'est ni dans un rôle de son type, ni dans une condition ou une mesure de la règle, ni dans l'acte d'une autre règle la laisse **réservée**. Ce que
+   le format ne sait pas typer est donc réservé, pas admis. Une valeur séparée (« pendant deux ans ») ne suffit pas : rien ne la relie à l'acte. Une assimilation sans champ
+   déclaré en condition est réservée ; au participe (« étant assimilé »), elle est refusée. « Après agrément » peut limiter l'acte ou déclencher le devoir : la règle est réservée.
 
 Un essai mal formé peut encore contredire une règle ou la retenir, **jamais la confirmer** : le jeter effacerait une objection. Le journal compte les essais reçus et
 illisibles.
@@ -75,6 +87,8 @@ Un essai montré à l'auteur pour une reprise peut encore le contredire ; il ne 
 
 ## Ce qu'« admise » ne veut pas dire
 
+- « Applicable » dit que l'obligation, le droit ou le statut existe dans ce cas. Cela ne dit **jamais qu'il est respecté** : ni la forme de l'acte (« par arrêté », « en public »), ni
+  son accomplissement ne sont vérifiés.
 - **Pas une preuve de fidélité à la loi.** Z3 et Catala établissent des propriétés du programme. Le lien avec la loi repose sur deux
   lectures concordantes, qui peuvent partager la même erreur. Le mot « certifié » reste réservé au [noyau](NOYAU.md).
 - Pas un niveau N0 à N4. L'accord de deux modèles n'est pas un marqueur (AGENTS.md §4.2).
@@ -125,12 +139,23 @@ Un essai ne vaut donc `non_vise` que dans deux cas étroits : il nie un objet ou
 département »). Un lecteur indépendant doit avoir conclu lui-même que l'effet ne s'applique pas. Il ne retient pas la règle et **ne la confirme jamais**. Partout
 ailleurs, l'essai garde son poids. Le gros du gain doit venir de la consigne donnée à l'essayeur : ne pas nier ce qui identifie l'acte. Il reste à mesurer.
 
-## Ce que la version 22 ne fait pas encore
+## Ce que la version 23 ne fait pas encore
+
+- L'assimilation n'a pas de type propre (source, cible, champ). Sans son champ en condition, elle est réservée ou refusée (#1672). Le rôle `beneficiaire` d'un statut désigne sa cible.
+- **Une obligation et son délai ne sont pas reliés.** « Conserver pendant deux ans » donne une obligation réservée et une valeur de 24 mois, sans lien exécutable entre les deux.
+  C'est la prochaine étape : une échéance rattachée à l'acte, calculée et éprouvée avec lui.
+- **Le contrôle s'arrête à la phrase.** « Le maire notifie la décision. Ce délai est de trois jours. » : la seconde phrase ne réserve pas la première.
+- **Ces contrôles sont des garde-fous du prototype, pas un invariant de fidélité.** Quatre relectures de #1673 ont chacune trouvé une façon de déplacer un délai ou une condition.
+  La correction de fond est une représentation où chaque qualifiant est lié à son concept (#1674). Aucune autre série de règles de langue ne sera ajoutée ici.
+- **Le typage est grammatical, pas sémantique.** Il lit des mots, pas une analyse de la phrase. Un adjectif peut restreindre (« le salarié étranger ») : seule la seconde lecture le voit.
+  Le prix est une couverture plus faible : l'obligation de L512-5 sur le capital, jugée fidèle, est réservée parce que son objet contient des relatives.
+- Ce contrôle a été écrit d'après les cas relevés sur les articles de
+  réglage, et rejugé sur eux : **ce rejeu n'est pas une mesure**. Seule une nouvelle épreuve en sera une.
 
 - Aucune altération n'échange encore l'objet ou ne réunit deux actes.
 - **La forme ne démontre pas « un effet, un acte ».** Elle écarte les fragments et les doubles visibles. Le reste repose sur la seconde lecture : si les deux
   modèles se trompent de la même façon, la règle passe. Voir la mesure ci-dessous.
-- Lieu, moment, manière et acteur ne sont pas encore relus par l'essayeur.
+- Lieu, moment, manière et acteur ne sont pas relus par l'essayeur. Le moment et le lieu réservent la règle ; la manière et l'acteur restent sans seconde lecture.
 - Un lot de version 21 se rejoue avec le code de la version 21, dans un autre dossier, sans toucher au dossier courant qui contient le lot :
 
 ```bash
@@ -193,7 +218,10 @@ bun replications/compilateur-pilote/comparer-controles.ts ../compilateur-v21 v21
 bun replications/compilateur-pilote/fiche-lecture.ts > replications/compilateur-pilote/lecture-reglage.md
 ```
 
-La version 22 ne sera pas éprouvée avant que ces points soient fermés, sur un nouveau tirage.
+**Avec les contrôles de la version 23**, les mêmes réponses donnent 5 règles admises au lieu de 11 : la règle fausse est refusée, quatre des cinq douteuses et une des cinq fidèles
+sont réservées, et une douteuse (L132-12) reste admise. Ces contrôles ont été écrits d'après ces cas : ce n'est pas une mesure.
+
+La version 23 ne sera pas éprouvée avant que ces points soient fermés, sur un nouveau tirage.
 
 ## Commandes
 

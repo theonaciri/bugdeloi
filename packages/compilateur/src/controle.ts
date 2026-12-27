@@ -1,7 +1,8 @@
 /** Contrôles sans modèle : citations, types, constantes, conditions et renvois que la proposition aurait laissés de côté. */
 import { poseUneRegle } from '@bugdeloi/core/fiche'
-import { defautsActe } from './acte.ts'
+import { comptes, defautsActe, PREALABLE, participe, phrase, pleins, sansChamp } from './acte.ts'
 import {
+  booleens,
   type Citation,
   citationsDe,
   type Diagnostic,
@@ -37,6 +38,9 @@ const MAXIMUM =
 
 const RESERVE = /(?<![\p{L}])sous (?:la |les |toutes? )?réserves?(?![\p{L}])/iu
 
+const ANAPHORE =
+  /(?<![\p{L}])(?:(?:dans|en)\s+(?:(?:tous|toutes|ces?|cet|cette|les?|la|un|une|chaque|pareil|tel|tels|de tels|deux|trois|premier|second|dernier|autres?|seuls?|mêmes?)\s+)+(?:cas|hypothèses?|conditions?|circonstances?)|à ce titre)(?![\p{L}])/giu
+
 export function segmentsDe(r: Regle, p: Proposition): string[] {
   return [...new Set(citationsDe(r, p.faits).map((c) => c.s))]
 }
@@ -63,6 +67,9 @@ export const CODES = [
   'EFFET_INCOMPLET',
   'ACTES_REUNIS',
   'FORME_DOUTEUSE',
+  'NON_CALCULE',
+  'PORTEE_PERDUE',
+  'PREALABLE',
 ] as const
 
 export function controler(p: Proposition, source: Source, segments: Segment[]): Diagnostic[] {
@@ -100,6 +107,82 @@ export function controler(p: Proposition, source: Source, segments: Segment[]): 
       autres.flatMap((c) => zone(c, segments) ?? []),
     ))
       dire(d.code, d.message, ou)
+    const calcules = [...mesuresDe(r), ...faitsDe(r).flatMap((id) => faits.get(id)?.cite ?? [])]
+    if (r.genre !== 'valeur') {
+      // Un autre acte de la phrase peut dire ses propres mots. Une valeur, une condition ou un moment d'ailleurs peuvent valoir aussi pour celui-ci.
+      const autresActes = p.regles.flatMap((x) =>
+        x.cle !== r.cle && x.genre !== 'valeur' ? comptes(x, segments, []) : [],
+      )
+      const siennes = comptes(
+        r,
+        segments,
+        calcules.flatMap((x) => zone(x, segments) ?? []),
+      )
+      const ze = zone(r.effet, segments)
+      const t = segments.find((s) => s.id === ze?.s)?.texte ?? ''
+      const omis = ze
+        ? motsOublies(
+            t,
+            ze,
+            // « Si », « sauf », « toutefois » : CONDITION_OUBLIEE vérifie déjà que ce qu'ils ouvrent est repris.
+            [...[...siennes, ...autresActes].filter((x) => x.s === ze.s), ...ouvertures(t)],
+            phrase(t, ze),
+          ).filter((m) => pleins(m).length)
+        : []
+      // « Dans ce cas », « à ce titre » : des mots de liaison qui renvoient à une condition posée ailleurs. Un nombre n'est pas un mot, mais il compte.
+      if (ze) {
+        const bornes = phrase(t, ze)
+        const libre = (debut: number, fin: number) =>
+          debut >= bornes.debut &&
+          fin <= bornes.fin &&
+          ![...siennes, ...autresActes].some((k) => k.s === ze.s && k.debut <= debut && k.fin >= fin)
+        const portes = ouvertures(t)
+        for (const m of t.matchAll(ANAPHORE))
+          if (
+            libre(m.index, m.index + m[0].length) &&
+            !portes.some((o) => o.debut < m.index + m[0].length && o.fin > m.index)
+          )
+            omis.push(m[0])
+        const s = segments.find((x) => x.id === ze.s)
+        for (const n of s ? constantesDuTexte(s) : [])
+          if (
+            n.debut >= bornes.debut &&
+            n.debut < bornes.fin &&
+            ![...siennes, ...autresActes].some((k) => k.s === ze.s && chevauchement(k, n) > 0)
+          )
+            omis.push(n.texte)
+      }
+      // Un rôle peut citer un autre segment que l'effet.
+      const ailleurs = [r.acte?.moment, r.acte?.lieu, r.acte?.maniere].flatMap((c) => {
+        const z = c && c.s !== r.effet.s ? zone(c, segments) : null
+        return c && z && !siennes.some((k) => k.s === z.s && k.debut <= z.debut && k.fin >= z.fin)
+          ? [c.t]
+          : []
+      })
+      const champ = sansChamp(r) ? [r.acte?.verbe.t ?? ''] : []
+      for (const m of [...(omis.length ? [omis.join(' ')] : []), ...ailleurs, ...champ])
+        dire(
+          'NON_CALCULE',
+          `« ${m} » porte sur cet effet, mais la réponse n'en dépend pas : fais-en une condition si le texte le permet`,
+          ou,
+        )
+    }
+    if (participe(r))
+      dire(
+        'PORTEE_PERDUE',
+        `« ${r.acte?.verbe.t} » dépend de la phrase qui le contient : seule, cette règle vaudrait hors de ce cas`,
+        ou,
+      )
+    if (r.genre === 'obligation' && r.si)
+      for (const id of booleens(r.si)) {
+        const t = faits.get(id)?.cite.t
+        if (t && PREALABLE.test(t))
+          dire(
+            'PREALABLE',
+            `« ${t} » : exigé pour agir, ou déclencheur du devoir ? La forme ne le dit pas`,
+            ou,
+          )
+      }
     for (const c of mesuresDe(r))
       if (!lireConstante(c.t))
         dire('CONSTANTE', `« ${c.t} » : cite le nombre et son unité, sans autre mot`, ou)
@@ -249,10 +332,11 @@ const LIAISON = new Set(
 const DE_CE_TEXTE =
   /^présente?s? (?:codes?|articles?|chapitres?|titres?|sections?|livres?|alinéas?|décrets?|lois?|paragraphes?|parties?)/iu
 /** Mots pleins de la proposition où se trouve l'effet, qu'aucune règle ne cite. La virgule et le deux-points la bornent. */
-function motsOublies(t: string, z: Zone, portees: Zone[]): string[] {
-  const debut = Math.max(...[',', ';', ':', '. '].map((x) => t.lastIndexOf(x, z.debut - 1) + 1), 0)
+function motsOublies(t: string, z: Zone, portees: Zone[], bornes?: Zone): string[] {
+  const debut =
+    bornes?.debut ?? Math.max(...[',', ';', ':', '. '].map((x) => t.lastIndexOf(x, z.debut - 1) + 1), 0)
   const suite = t.slice(z.fin).search(/[,;:]|\.(?:\s|$)/u)
-  const fin = suite < 0 ? t.length : z.fin + suite
+  const fin = bornes?.fin ?? (suite < 0 ? t.length : z.fin + suite)
   return [...t.slice(debut, fin).matchAll(/[\p{L}\d]+(?:-[\p{L}\d]+)*/gu)]
     .filter((m) => {
       const a = debut + m.index
