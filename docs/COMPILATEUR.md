@@ -175,10 +175,10 @@ recouvrement de R246-1, les modalités des articles visés de L132-12), 4 nouvel
 - **Lecture face au texte** des 22 règles admises (`lecture-reglage.md`), par Dot, de la famille OpenAI comme l'essayeur, donc pas un tiers complet
   ([relecture de #1671](https://github.com/theonaciri/bugdeloi/pull/1671)) :
 
-| Version | Fidèles dans leur périmètre | Douteuses ou incomplètes | Sens faux ou trop large |
-| ------- | --------------------------: | -----------------------: | ----------------------: |
-| 22      |                           5 |                        5 |   1 (assimilation de R246-1) |
-| 21      |                           4 |                        6 | 1 (agrément de L512-5) |
+| Version | Fidèles dans leur périmètre | Douteuses ou incomplètes |    Sens faux ou trop large |
+| ------- | --------------------------: | -----------------------: | -------------------------: |
+| 22      |                           5 |                        5 | 1 (assimilation de R246-1) |
+| 21      |                           4 |                        6 |     1 (agrément de L512-5) |
 
 - **Défaut commun en version 22 :** le moment, la manière et la portée sont cités, mais la réponse n'en tient pas compte. Un versement fait après cinq mois donne la même réponse
   qu'un versement fait après un mois, alors que D634-2-4 fixe trois mois. L'assimilation de R246-1 ne vaut que pour le recouvrement, et la règle ne le demande pas.
