@@ -1277,8 +1277,8 @@ check_task() {
       "$engine" run --rm "${id_flags[@]}" --pull=never --network=none --read-only \
         --security-opt=no-new-privileges --security-opt=label=disable --cap-drop=ALL --cpus=2 --memory=2g --pids-limit=128 \
         -v "$sheet_dir:/work:ro" --tmpfs /tmp:rw,nodev,nosuid,size=128m,mode=1777 \
-        --tmpfs /build:rw,nodev,nosuid,exec,size=1g,mode=1777 \
-        -e CLERK_BUILD_DIR=/build -e CLERK_TARGET_DIR=/build/targets \
+        --tmpfs /b:rw,nodev,nosuid,exec,size=1g,mode=1777 \
+        -e CLERK_BUILD_DIR=/b -e CLERK_TARGET_DIR=/b/targets \
         -w /work "$image" \
         sh -c 'for f; do out=$(clerk typecheck --color=never "$f" 2>&1) || { printf "%s\n" "$out"; exit 1; }; done' \
         sh "${emitted_sheets[@]}"
@@ -1304,8 +1304,8 @@ check_task() {
     "$engine" run --rm --pull=never --network=none --read-only \
       --security-opt=no-new-privileges --security-opt=label=disable --cap-drop=ALL --cpus=2 --memory=2g --pids-limit=128 \
       -v "$corpus_dir:/work:ro" --tmpfs /tmp:rw,nodev,nosuid,size=128m,mode=1777 \
-      --tmpfs /build:rw,nodev,nosuid,exec,size=1g,mode=1777 \
-      -e CLERK_BUILD_DIR=/build -e CLERK_TARGET_DIR=/build/targets \
+      --tmpfs /b:rw,nodev,nosuid,exec,size=1g,mode=1777 \
+      -e CLERK_BUILD_DIR=/b -e CLERK_TARGET_DIR=/b/targets \
       -w /work "$image" clerk test --color=never "${catala_paths[@]}"
   fi
   check_cleanup
@@ -1358,8 +1358,8 @@ try_sheet() {
   "$engine" run --rm "${id_flags[@]}" --pull=never --network=none --read-only \
     --security-opt=no-new-privileges --security-opt=label=disable --cap-drop=ALL --cpus=2 --memory=2g --pids-limit=128 \
     -v "$sheet_dir:/work:ro" --tmpfs /tmp:rw,nodev,nosuid,size=128m,mode=1777 \
-    --tmpfs /build:rw,nodev,nosuid,exec,size=1g,mode=1777 \
-    -e CLERK_BUILD_DIR=/build -e CLERK_TARGET_DIR=/build/targets \
+    --tmpfs /b:rw,nodev,nosuid,exec,size=1g,mode=1777 \
+    -e CLERK_BUILD_DIR=/b -e CLERK_TARGET_DIR=/b/targets \
     -w /work "$image" timeout -k 5s 300s clerk test --color=never essai.catala_fr > "$sheet_dir/sortie" 2>&1 || status=$?
   cat -- "$sheet_dir/sortie"
   # Sans test découvert, clerk réussit : ce serait un faux vert.

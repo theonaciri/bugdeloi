@@ -1,0 +1,133 @@
+#### Article D1226-8|LEGIARTI000018537756
+
+L'ancienneté prise en compte pour la détermination du droit à l'indemnité complémentaire s'apprécie au premier jour de l'absence.
+
+Interface `AnciennetéIndemnitéComplémentaireD1226_8@v1`. Version applicable à compter du 2008-05-01, sans date de fin connue.
+
+L'unité est une absence d'un salarié. La durée d'ancienneté est comptée en jours entre son début et le premier jour de l'absence. Le seuil d'ancienneté et l'indemnité complémentaire relèvent d'autres articles et ne sont pas calculés. Un début d'ancienneté postérieur au premier jour de l'absence est une entrée incohérente, refusée.
+
+```catala
+déclaration énumération DébutDAbsenceD1226_8:
+  -- AbsenceInexistante
+  -- AbsenceDébutéeLe contenu date
+  -- DébutDAbsenceInconnu
+
+déclaration énumération AnciennetéD1226_8:
+  -- AnciennetéÉtablie contenu durée
+  -- AnciennetéNonÉtablie
+  -- AnciennetéSansObjet
+
+déclaration champ d'application AnciennetéIndemnitéComplémentaireD1226_8:
+  entrée date_d_application contenu date
+  entrée début_de_l_absence contenu DébutDAbsenceD1226_8
+  entrée début_de_l_ancienneté contenu optionnel de date
+  résultat ancienneté_au_premier_jour_de_l_absence contenu AnciennetéD1226_8
+
+champ d'application AnciennetéIndemnitéComplémentaireD1226_8:
+  # LEGIARTI000018537756, version applicable du 2008-05-01 : la version ne vaut qu'à compter de cette date.
+  assertion date_d_application >= |2008-05-01|
+
+  # Fiche : « début_de_l_ancienneté <= premier jour de l'absence » quand les deux dates sont connues.
+  assertion
+    selon début_de_l_absence sous forme
+    -- AbsenceDébutéeLe contenu premier_jour :
+      (selon début_de_l_ancienneté sous forme
+      -- Absent : vrai
+      -- Présent contenu début : début <= premier_jour)
+    -- n'importe quel : vrai
+
+  # Article D. 1226-8 : l'ancienneté « s'apprécie au premier jour de l'absence ».
+  définition ancienneté_au_premier_jour_de_l_absence égal à
+    selon début_de_l_absence sous forme
+    -- AbsenceInexistante : AnciennetéSansObjet
+    -- DébutDAbsenceInconnu : AnciennetéNonÉtablie
+    -- AbsenceDébutéeLe contenu premier_jour :
+      (selon début_de_l_ancienneté sous forme
+      -- Absent : AnciennetéNonÉtablie
+      # Article D. 1226-8 : « au premier jour de l'absence ».
+      -- Présent contenu début : AnciennetéÉtablie contenu (premier_jour - début))
+
+#[test]
+déclaration champ d'application TestD1226_8_Base:
+  cas champ d'application AnciennetéIndemnitéComplémentaireD1226_8
+
+champ d'application TestD1226_8_Base:
+  # LEGIARTI000018537756, date de début de la version : le cas s'applique dès le premier jour.
+  définition cas.date_d_application égal à |2008-05-01|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; situation de référence.
+  définition cas.début_de_l_absence égal à AbsenceDébutéeLe contenu |2026-03-10|
+  définition cas.début_de_l_ancienneté égal à Présent contenu |2025-03-10|
+  assertion cas.ancienneté_au_premier_jour_de_l_absence = AnciennetéÉtablie contenu (365 jour)
+
+#[test]
+déclaration champ d'application TestD1226_8_MêmeJour:
+  cas champ d'application AnciennetéIndemnitéComplémentaireD1226_8
+
+champ d'application TestD1226_8_MêmeJour:
+  # LEGIARTI000018537756, date de début de la version : le cas s'applique dès le premier jour.
+  définition cas.date_d_application égal à |2008-05-01|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; début de l'ancienneté : |2026-03-10|.
+  définition cas.début_de_l_absence égal à AbsenceDébutéeLe contenu |2026-03-10|
+  définition cas.début_de_l_ancienneté égal à Présent contenu |2026-03-10|
+  assertion cas.ancienneté_au_premier_jour_de_l_absence = AnciennetéÉtablie contenu (0 jour)
+
+#[test]
+déclaration champ d'application TestD1226_8_LaVeille:
+  cas champ d'application AnciennetéIndemnitéComplémentaireD1226_8
+
+champ d'application TestD1226_8_LaVeille:
+  # LEGIARTI000018537756, date de début de la version : le cas s'applique dès le premier jour.
+  définition cas.date_d_application égal à |2008-05-01|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; début de l'ancienneté : |2026-03-09|.
+  définition cas.début_de_l_absence égal à AbsenceDébutéeLe contenu |2026-03-10|
+  définition cas.début_de_l_ancienneté égal à Présent contenu |2026-03-09|
+  assertion cas.ancienneté_au_premier_jour_de_l_absence = AnciennetéÉtablie contenu (1 jour)
+
+#[test]
+déclaration champ d'application TestD1226_8_AnciennetéInconnue:
+  cas champ d'application AnciennetéIndemnitéComplémentaireD1226_8
+
+champ d'application TestD1226_8_AnciennetéInconnue:
+  # LEGIARTI000018537756, date de début de la version : le cas s'applique dès le premier jour.
+  définition cas.date_d_application égal à |2008-05-01|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; début de l'ancienneté : non reçu.
+  définition cas.début_de_l_absence égal à AbsenceDébutéeLe contenu |2026-03-10|
+  définition cas.début_de_l_ancienneté égal à Absent
+  assertion cas.ancienneté_au_premier_jour_de_l_absence = AnciennetéNonÉtablie
+
+#[test]
+déclaration champ d'application TestD1226_8_SansAbsence:
+  cas champ d'application AnciennetéIndemnitéComplémentaireD1226_8
+
+champ d'application TestD1226_8_SansAbsence:
+  # LEGIARTI000018537756, date de début de la version : le cas s'applique dès le premier jour.
+  définition cas.date_d_application égal à |2008-05-01|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; début de l'absence : AbsenceInexistante.
+  définition cas.début_de_l_absence égal à AbsenceInexistante
+  définition cas.début_de_l_ancienneté égal à Présent contenu |2025-03-10|
+  assertion cas.ancienneté_au_premier_jour_de_l_absence = AnciennetéSansObjet
+
+#[test]
+déclaration champ d'application TestD1226_8_SansAbsenceNiDate:
+  cas champ d'application AnciennetéIndemnitéComplémentaireD1226_8
+
+champ d'application TestD1226_8_SansAbsenceNiDate:
+  # LEGIARTI000018537756, date de début de la version : le cas s'applique dès le premier jour.
+  définition cas.date_d_application égal à |2008-05-01|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; début de l'absence : AbsenceInexistante ; début de l'ancienneté : non reçu.
+  définition cas.début_de_l_absence égal à AbsenceInexistante
+  définition cas.début_de_l_ancienneté égal à Absent
+  assertion cas.ancienneté_au_premier_jour_de_l_absence = AnciennetéSansObjet
+
+#[test]
+déclaration champ d'application TestD1226_8_AbsenceDeDateInconnue:
+  cas champ d'application AnciennetéIndemnitéComplémentaireD1226_8
+
+champ d'application TestD1226_8_AbsenceDeDateInconnue:
+  # LEGIARTI000018537756, date de début de la version : le cas s'applique dès le premier jour.
+  définition cas.date_d_application égal à |2008-05-01|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; début de l'absence : DébutDAbsenceInconnu.
+  définition cas.début_de_l_absence égal à DébutDAbsenceInconnu
+  définition cas.début_de_l_ancienneté égal à Présent contenu |2025-03-10|
+  assertion cas.ancienneté_au_premier_jour_de_l_absence = AnciennetéNonÉtablie
+```

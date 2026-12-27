@@ -120,14 +120,16 @@ tirer() {
 }
 
 # catala <étape> <motif du refus> <dossier monté> <commande…> : aucun réseau, lecture seule.
+# Le dossier de construction s'appelle /b : clerk répète son chemin pour chaque dossier du corpus dans une seule
+# commande, limitée à 131 072 octets. Avec /build, le corpus atteint cette limite (« Argument list too long »).
 catala() {
   local etape=$1 refus=$2 dossier=$3 status=0
   shift 3
   docker run --rm --pull=never --network=none --read-only \
     --cpus="$(nproc)" --memory=3g --memory-swap=3g --pids-limit=256 \
     --tmpfs /tmp:rw,nodev,nosuid,size=128m,mode=1777 \
-    --tmpfs /build:rw,nodev,nosuid,exec,size=1g,mode=1777 \
-    -e CLERK_BUILD_DIR=/build -e CLERK_TARGET_DIR=/build/targets \
+    --tmpfs /b:rw,nodev,nosuid,exec,size=1g,mode=1777 \
+    -e CLERK_BUILD_DIR=/b -e CLERK_TARGET_DIR=/b/targets \
     -v "$dossier:/work:ro" -w /work "$IMAGE" "$@" > "$log" 2>&1 || status=$?
   case "$status" in
     0) ;;
