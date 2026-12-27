@@ -77,7 +77,7 @@ test.skipIf(!available)('exécute Catala et garde les sources en lecture seule',
       command: [
         'sh',
         '-ec',
-        'catala --version; clerk test --json --color=never Smoke.catala_en; touch /tmp/ok /build/ok; if touch /work/intrus; then exit 1; fi',
+        'catala --version; clerk test --json --color=never Smoke.catala_en; touch /tmp/ok /b/ok; if touch /work/intrus; then exit 1; fi',
       ],
     })
     expect(result.exitCode).toBe(0)

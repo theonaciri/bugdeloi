@@ -29,9 +29,9 @@ export const EDITOR_RUN_MARKER = '@@BDL-RUN@@'
 /** Script constant du mode `editor` : le fichier d'entrée et le champ d'application passent en arguments positionnels. */
 const EDITOR_RUN_SCRIPT = [
   'f="$1"; s="$2"',
-  'clerk test --json --color=never --backend=interpret --build-dir=/build/b --target-dir=/build/t "$f"',
+  'clerk test --json --color=never --backend=interpret --build-dir=/b/b --target-dir=/b/t "$f"',
   `printf '\\n${EDITOR_RUN_MARKER}\\n'`,
-  'if [ "$s" != "-" ]; then clerk run --color=never --build-dir=/build/b --target-dir=/build/t -s "$s" "$f" 2>&1; fi',
+  'if [ "$s" != "-" ]; then clerk run --color=never --build-dir=/b/b --target-dir=/b/t -s "$s" "$f" 2>&1; fi',
 ].join('\n')
 
 export interface SandboxRunPayload {
