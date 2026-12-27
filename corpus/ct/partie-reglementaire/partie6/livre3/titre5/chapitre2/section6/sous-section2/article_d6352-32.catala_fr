@@ -1,0 +1,192 @@
+#### Article D6352-32|LEGIARTI000018522282
+
+Les stagiaires des centres d'entreprises sont recrutés soit parmi le personnel de l'entreprise, soit parmi les candidats présentés par le service public de l'emploi. Les stagiaires des centres collectifs sont recrutés parmi les candidats présentés par le service public de l'emploi.
+
+Interface `CentresRecrutementStagiaires@v1`. Version applicable à compter du 2008-05-01, sans date de fin connue.
+
+L'unité est un candidat à un stage et un type de centre. La sortie ne dit que si l'origine du candidat figure parmi celles où ce type de centre recrute.
+
+```catala
+déclaration énumération CentresRecrutementStagiairesType:
+  -- CentreDEntreprise
+  -- CentreCollectif
+  -- CentreAutreType
+  -- TypeDeCentreInconnu
+
+déclaration énumération CentresRecrutementStagiairesIssue:
+  -- OrigineAdmissiblePourCeCentre
+  -- OrigineNonAdmissiblePourCeCentre
+  -- RecrutementDonnéeManquante
+  -- RecrutementHorsChamp
+
+déclaration champ d'application CentresRecrutementStagiaires:
+  entrée date_d_application contenu date
+  # Type du centre : centre d'entreprise, centre collectif, autre type, ou type inconnu.
+  entrée type_de_centre contenu CentresRecrutementStagiairesType
+  # Le candidat fait partie du personnel de l'entreprise ; Absent si inconnu.
+  entrée candidat_parmi_le_personnel_de_l_entreprise contenu optionnel de booléen
+  # Le candidat est présenté par le service public de l'emploi ; Absent si inconnu.
+  entrée candidat_présenté_par_le_service_public_de_l_emploi contenu optionnel de booléen
+  # L'origine du candidat est-elle parmi celles où ce type de centre recrute ses stagiaires ?
+  résultat admissibilité_de_l_origine_du_candidat contenu CentresRecrutementStagiairesIssue
+
+champ d'application CentresRecrutementStagiaires:
+  # LEGIARTI000018522282, version applicable du 2008-05-01 : la version ne vaut qu'à compter de cette date.
+  assertion date_d_application >= |2008-05-01|
+
+  # Article D. 6352-32 : « soit parmi le personnel de l'entreprise, soit parmi les candidats présentés par le service public de l'emploi » ;
+  # « Les stagiaires des centres collectifs sont recrutés parmi les candidats présentés par le service public de l'emploi. »
+  définition admissibilité_de_l_origine_du_candidat égal à
+    si type_de_centre = CentreAutreType
+    alors RecrutementHorsChamp
+    sinon si type_de_centre = TypeDeCentreInconnu
+    alors RecrutementDonnéeManquante
+    sinon si candidat_présenté_par_le_service_public_de_l_emploi = Présent contenu vrai ou (type_de_centre = CentreDEntreprise et candidat_parmi_le_personnel_de_l_entreprise = Présent contenu vrai)
+    alors OrigineAdmissiblePourCeCentre
+    sinon si candidat_présenté_par_le_service_public_de_l_emploi = Présent contenu faux et (type_de_centre = CentreCollectif ou candidat_parmi_le_personnel_de_l_entreprise = Présent contenu faux)
+    alors OrigineNonAdmissiblePourCeCentre
+    sinon RecrutementDonnéeManquante
+
+#[test]
+déclaration champ d'application TestD6352_32_Base:
+  cas champ d'application CentresRecrutementStagiaires
+
+champ d'application TestD6352_32_Base:
+  # LEGIARTI000018522282, date de début de la version : le cas s'applique dès le premier jour.
+  définition cas.date_d_application égal à |2008-05-01|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; situation de référence.
+  définition cas.type_de_centre égal à CentreDEntreprise
+  définition cas.candidat_parmi_le_personnel_de_l_entreprise égal à Présent contenu vrai
+  définition cas.candidat_présenté_par_le_service_public_de_l_emploi égal à Présent contenu faux
+  assertion cas.admissibilité_de_l_origine_du_candidat = OrigineAdmissiblePourCeCentre
+
+#[test]
+déclaration champ d'application TestD6352_32_TypeCentreCollectif:
+  cas champ d'application CentresRecrutementStagiaires
+
+champ d'application TestD6352_32_TypeCentreCollectif:
+  # LEGIARTI000018522282, date de début de la version : le cas s'applique dès le premier jour.
+  définition cas.date_d_application égal à |2008-05-01|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; type de centre : CentreCollectif ; les autres entrées sont celles de la référence.
+  définition cas.type_de_centre égal à CentreCollectif
+  définition cas.candidat_parmi_le_personnel_de_l_entreprise égal à Présent contenu vrai
+  définition cas.candidat_présenté_par_le_service_public_de_l_emploi égal à Présent contenu faux
+  assertion cas.admissibilité_de_l_origine_du_candidat = OrigineNonAdmissiblePourCeCentre
+
+#[test]
+déclaration champ d'application TestD6352_32_TypeCentreAutreType:
+  cas champ d'application CentresRecrutementStagiaires
+
+champ d'application TestD6352_32_TypeCentreAutreType:
+  # LEGIARTI000018522282, date de début de la version : le cas s'applique dès le premier jour.
+  définition cas.date_d_application égal à |2008-05-01|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; type de centre : CentreAutreType ; les autres entrées sont celles de la référence.
+  définition cas.type_de_centre égal à CentreAutreType
+  définition cas.candidat_parmi_le_personnel_de_l_entreprise égal à Présent contenu vrai
+  définition cas.candidat_présenté_par_le_service_public_de_l_emploi égal à Présent contenu faux
+  assertion cas.admissibilité_de_l_origine_du_candidat = RecrutementHorsChamp
+
+#[test]
+déclaration champ d'application TestD6352_32_TypeTypeDeCentreInconnu:
+  cas champ d'application CentresRecrutementStagiaires
+
+champ d'application TestD6352_32_TypeTypeDeCentreInconnu:
+  # LEGIARTI000018522282, date de début de la version : le cas s'applique dès le premier jour.
+  définition cas.date_d_application égal à |2008-05-01|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; type de centre : TypeDeCentreInconnu ; les autres entrées sont celles de la référence.
+  définition cas.type_de_centre égal à TypeDeCentreInconnu
+  définition cas.candidat_parmi_le_personnel_de_l_entreprise égal à Présent contenu vrai
+  définition cas.candidat_présenté_par_le_service_public_de_l_emploi égal à Présent contenu faux
+  assertion cas.admissibilité_de_l_origine_du_candidat = RecrutementDonnéeManquante
+
+#[test]
+déclaration champ d'application TestD6352_32_PersonnelFaux:
+  cas champ d'application CentresRecrutementStagiaires
+
+champ d'application TestD6352_32_PersonnelFaux:
+  # LEGIARTI000018522282, date de début de la version : le cas s'applique dès le premier jour.
+  définition cas.date_d_application égal à |2008-05-01|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; candidat du personnel de l'entreprise : non ; les autres entrées sont celles de la référence.
+  définition cas.type_de_centre égal à CentreDEntreprise
+  définition cas.candidat_parmi_le_personnel_de_l_entreprise égal à Présent contenu faux
+  définition cas.candidat_présenté_par_le_service_public_de_l_emploi égal à Présent contenu faux
+  assertion cas.admissibilité_de_l_origine_du_candidat = OrigineNonAdmissiblePourCeCentre
+
+#[test]
+déclaration champ d'application TestD6352_32_PersonnelNonReçu:
+  cas champ d'application CentresRecrutementStagiaires
+
+champ d'application TestD6352_32_PersonnelNonReçu:
+  # LEGIARTI000018522282, date de début de la version : le cas s'applique dès le premier jour.
+  définition cas.date_d_application égal à |2008-05-01|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; candidat du personnel de l'entreprise : non reçu ; les autres entrées sont celles de la référence.
+  définition cas.type_de_centre égal à CentreDEntreprise
+  définition cas.candidat_parmi_le_personnel_de_l_entreprise égal à Absent
+  définition cas.candidat_présenté_par_le_service_public_de_l_emploi égal à Présent contenu faux
+  assertion cas.admissibilité_de_l_origine_du_candidat = RecrutementDonnéeManquante
+
+#[test]
+déclaration champ d'application TestD6352_32_PrésentéVrai:
+  cas champ d'application CentresRecrutementStagiaires
+
+champ d'application TestD6352_32_PrésentéVrai:
+  # LEGIARTI000018522282, date de début de la version : le cas s'applique dès le premier jour.
+  définition cas.date_d_application égal à |2008-05-01|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; candidat présenté par le service public de l'emploi : oui ; les autres entrées sont celles de la référence.
+  définition cas.type_de_centre égal à CentreDEntreprise
+  définition cas.candidat_parmi_le_personnel_de_l_entreprise égal à Présent contenu vrai
+  définition cas.candidat_présenté_par_le_service_public_de_l_emploi égal à Présent contenu vrai
+  assertion cas.admissibilité_de_l_origine_du_candidat = OrigineAdmissiblePourCeCentre
+
+#[test]
+déclaration champ d'application TestD6352_32_PrésentéNonReçu:
+  cas champ d'application CentresRecrutementStagiaires
+
+champ d'application TestD6352_32_PrésentéNonReçu:
+  # LEGIARTI000018522282, date de début de la version : le cas s'applique dès le premier jour.
+  définition cas.date_d_application égal à |2008-05-01|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; candidat présenté par le service public de l'emploi : non reçu ; les autres entrées sont celles de la référence.
+  définition cas.type_de_centre égal à CentreDEntreprise
+  définition cas.candidat_parmi_le_personnel_de_l_entreprise égal à Présent contenu vrai
+  définition cas.candidat_présenté_par_le_service_public_de_l_emploi égal à Absent
+  assertion cas.admissibilité_de_l_origine_du_candidat = OrigineAdmissiblePourCeCentre
+
+#[test]
+déclaration champ d'application TestD6352_32_CollectifPrésenté:
+  cas champ d'application CentresRecrutementStagiaires
+
+champ d'application TestD6352_32_CollectifPrésenté:
+  # LEGIARTI000018522282, date de début de la version : le cas s'applique dès le premier jour.
+  définition cas.date_d_application égal à |2008-05-01|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; type de centre : CentreCollectif ; candidat présenté par le service public de l'emploi : oui.
+  définition cas.type_de_centre égal à CentreCollectif
+  définition cas.candidat_parmi_le_personnel_de_l_entreprise égal à Présent contenu vrai
+  définition cas.candidat_présenté_par_le_service_public_de_l_emploi égal à Présent contenu vrai
+  assertion cas.admissibilité_de_l_origine_du_candidat = OrigineAdmissiblePourCeCentre
+
+#[test]
+déclaration champ d'application TestD6352_32_CollectifInconnu:
+  cas champ d'application CentresRecrutementStagiaires
+
+champ d'application TestD6352_32_CollectifInconnu:
+  # LEGIARTI000018522282, date de début de la version : le cas s'applique dès le premier jour.
+  définition cas.date_d_application égal à |2008-05-01|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; type de centre : CentreCollectif ; candidat du personnel de l'entreprise : oui ; candidat présenté par le service public de l'emploi : non reçu.
+  définition cas.type_de_centre égal à CentreCollectif
+  définition cas.candidat_parmi_le_personnel_de_l_entreprise égal à Présent contenu vrai
+  définition cas.candidat_présenté_par_le_service_public_de_l_emploi égal à Absent
+  assertion cas.admissibilité_de_l_origine_du_candidat = RecrutementDonnéeManquante
+
+#[test]
+déclaration champ d'application TestD6352_32_EntreprisePrésenté:
+  cas champ d'application CentresRecrutementStagiaires
+
+champ d'application TestD6352_32_EntreprisePrésenté:
+  # LEGIARTI000018522282, date de début de la version : le cas s'applique dès le premier jour.
+  définition cas.date_d_application égal à |2008-05-01|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; candidat du personnel de l'entreprise : non ; candidat présenté par le service public de l'emploi : oui.
+  définition cas.type_de_centre égal à CentreDEntreprise
+  définition cas.candidat_parmi_le_personnel_de_l_entreprise égal à Présent contenu faux
+  définition cas.candidat_présenté_par_le_service_public_de_l_emploi égal à Présent contenu vrai
+  assertion cas.admissibilité_de_l_origine_du_candidat = OrigineAdmissiblePourCeCentre
+```

@@ -1,0 +1,364 @@
+#### Article L214-138|LEGIARTI000027810682
+
+Lorsque sont admises à la négociation sur un marché d'instruments financiers mentionné à l'article L. 421-1 ou un système multilatéral de négociation mentionné à l'article L. 424-1, les parts ou actions d'un fonds d'investissement de type fermé constitué sur le fondement d'un droit étranger, l'entreprise de marché ou le gestionnaire du système vérifie que ce fonds est soumis à des règles permettant d'assurer la sécurité des opérations et garantissant l'intérêt des investisseurs ainsi qu'à des règles de rachat et de détention de ses propres parts ou actions au moins équivalentes à celles fixées par le présent paragraphe.
+
+Interface `VérificationFondsFerméÉtrangerL214_138@v1`. Version applicable à compter du 2013-07-28, sans date de fin connue.
+
+L'appelant dit où les parts ou actions du fonds sont admises à la négociation, si le fonds est un fonds de type fermé de droit étranger, si l'entreprise de marché ou le gestionnaire du système a fait la vérification, et si les règles du fonds répondent aux trois exigences du texte. Leur caractère suffisant et leur équivalence aux règles du paragraphe sont des appréciations reçues. `Absent` signifie « non reçu ».
+
+```catala
+déclaration énumération CmfL214_138Marché:
+  -- MarchéRéglementéL421_1
+  -- SystèmeMultilatéralL424_1
+  -- NonAdmisÀLaNégociation
+  -- MarchéInconnu
+
+déclaration énumération CmfL214_138Vérification:
+  -- VérificationSansObjet
+  -- VérificationRequiseNonFaite
+  -- VérificationFaiteFondsConforme
+  -- VérificationFaiteFondsNonConforme
+  -- VérificationÀQualifier
+
+déclaration champ d'application VérificationFondsFerméÉtrangerL214_138:
+  entrée date_d_application contenu date
+  entrée marché_d_admission contenu CmfL214_138Marché
+  entrée fonds_de_type_fermé_constitué_sur_le_fondement_d_un_droit_étranger contenu optionnel de booléen
+  entrée règles_de_sécurité_des_opérations contenu optionnel de booléen
+  entrée règles_garantissant_l_intérêt_des_investisseurs contenu optionnel de booléen
+  entrée règles_de_rachat_et_de_détention_au_moins_équivalentes contenu optionnel de booléen
+  entrée vérification_effectuée_par_l_entreprise_de_marché_ou_le_gestionnaire contenu optionnel de booléen
+  résultat état_de_la_vérification contenu CmfL214_138Vérification
+  interne champ_écarté contenu booléen
+  interne champ_établi contenu booléen
+  interne une_règle_manque contenu booléen
+  interne règles_toutes_établies contenu booléen
+
+champ d'application VérificationFondsFerméÉtrangerL214_138:
+  # LEGIARTI000027810682, version applicable du 2013-07-28 : la version ne vaut qu'à compter de cette date.
+  assertion date_d_application >= |2013-07-28|
+
+  # Article L. 214-138 : « Lorsque sont admises à la négociation […], les parts ou actions d'un fonds d'investissement de type fermé constitué sur le fondement d'un droit étranger ».
+  définition champ_écarté égal à
+    (marché_d_admission = NonAdmisÀLaNégociation)
+    ou (fonds_de_type_fermé_constitué_sur_le_fondement_d_un_droit_étranger = Présent contenu faux)
+
+  # Article L. 214-138 : « un marché d'instruments financiers mentionné à l'article L. 421-1 ou un système multilatéral de négociation mentionné à l'article L. 424-1 ».
+  définition champ_établi égal à
+    ((marché_d_admission = MarchéRéglementéL421_1) ou (marché_d_admission = SystèmeMultilatéralL424_1))
+    et (fonds_de_type_fermé_constitué_sur_le_fondement_d_un_droit_étranger = Présent contenu vrai)
+
+  # Article L. 214-138 : règles « permettant d'assurer la sécurité des opérations et garantissant l'intérêt des investisseurs ainsi qu'à des règles de rachat et de détention […] au moins équivalentes ».
+  définition une_règle_manque égal à
+    (règles_de_sécurité_des_opérations = Présent contenu faux)
+    ou (règles_garantissant_l_intérêt_des_investisseurs = Présent contenu faux)
+    ou (règles_de_rachat_et_de_détention_au_moins_équivalentes = Présent contenu faux)
+
+  # Article L. 214-138 : les trois exigences sont cumulatives.
+  définition règles_toutes_établies égal à
+    (règles_de_sécurité_des_opérations = Présent contenu vrai)
+    et (règles_garantissant_l_intérêt_des_investisseurs = Présent contenu vrai)
+    et (règles_de_rachat_et_de_détention_au_moins_équivalentes = Présent contenu vrai)
+
+  # Article L. 214-138 : hors du champ, aucune vérification n'est demandée par cet article.
+  définition état_de_la_vérification sous condition champ_écarté
+  conséquence égal à VérificationSansObjet
+
+  # Article L. 214-138 : « l'entreprise de marché ou le gestionnaire du système vérifie ».
+  définition état_de_la_vérification sous condition
+    champ_établi et (vérification_effectuée_par_l_entreprise_de_marché_ou_le_gestionnaire = Présent contenu faux)
+  conséquence égal à VérificationRequiseNonFaite
+
+  # Article L. 214-138 : vérification faite, trois exigences établies.
+  définition état_de_la_vérification sous condition
+    champ_établi et (vérification_effectuée_par_l_entreprise_de_marché_ou_le_gestionnaire = Présent contenu vrai)
+    et règles_toutes_établies
+  conséquence égal à VérificationFaiteFondsConforme
+
+  # Article L. 214-138 : vérification faite, une exigence au moins n'est pas satisfaite.
+  définition état_de_la_vérification sous condition
+    champ_établi et (vérification_effectuée_par_l_entreprise_de_marché_ou_le_gestionnaire = Présent contenu vrai)
+    et une_règle_manque
+  conséquence égal à VérificationFaiteFondsNonConforme
+
+  # Article L. 214-138 : le champ, la vérification ou une règle déterminante n'est pas reçu.
+  définition état_de_la_vérification sous condition
+    (non champ_écarté)
+    et ((non champ_établi)
+        ou (vérification_effectuée_par_l_entreprise_de_marché_ou_le_gestionnaire = Absent)
+        ou ((vérification_effectuée_par_l_entreprise_de_marché_ou_le_gestionnaire = Présent contenu vrai)
+            et (non une_règle_manque) et (non règles_toutes_établies)))
+  conséquence égal à VérificationÀQualifier
+
+#[test]
+déclaration champ d'application TestL214_138_Base:
+  cas champ d'application VérificationFondsFerméÉtrangerL214_138
+
+champ d'application TestL214_138_Base:
+  # LEGIARTI000027810682, date de début de la version : le cas s'applique dès le premier jour.
+  définition cas.date_d_application égal à |2013-07-28|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; vérification faite, trois exigences établies.
+  définition cas.marché_d_admission égal à MarchéRéglementéL421_1
+  définition cas.fonds_de_type_fermé_constitué_sur_le_fondement_d_un_droit_étranger égal à Présent contenu vrai
+  définition cas.règles_de_sécurité_des_opérations égal à Présent contenu vrai
+  définition cas.règles_garantissant_l_intérêt_des_investisseurs égal à Présent contenu vrai
+  définition cas.règles_de_rachat_et_de_détention_au_moins_équivalentes égal à Présent contenu vrai
+  définition cas.vérification_effectuée_par_l_entreprise_de_marché_ou_le_gestionnaire égal à Présent contenu vrai
+  assertion cas.état_de_la_vérification = VérificationFaiteFondsConforme
+
+#[test]
+déclaration champ d'application TestL214_138_SystèmeMultilatéral:
+  cas champ d'application VérificationFondsFerméÉtrangerL214_138
+
+champ d'application TestL214_138_SystèmeMultilatéral:
+  # LEGIARTI000027810682, date de début de la version : le cas s'applique dès le premier jour.
+  définition cas.date_d_application égal à |2013-07-28|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; admission sur un système multilatéral de négociation.
+  définition cas.marché_d_admission égal à SystèmeMultilatéralL424_1
+  définition cas.fonds_de_type_fermé_constitué_sur_le_fondement_d_un_droit_étranger égal à Présent contenu vrai
+  définition cas.règles_de_sécurité_des_opérations égal à Présent contenu vrai
+  définition cas.règles_garantissant_l_intérêt_des_investisseurs égal à Présent contenu vrai
+  définition cas.règles_de_rachat_et_de_détention_au_moins_équivalentes égal à Présent contenu vrai
+  définition cas.vérification_effectuée_par_l_entreprise_de_marché_ou_le_gestionnaire égal à Présent contenu vrai
+  assertion cas.état_de_la_vérification = VérificationFaiteFondsConforme
+
+#[test]
+déclaration champ d'application TestL214_138_NonAdmis:
+  cas champ d'application VérificationFondsFerméÉtrangerL214_138
+
+champ d'application TestL214_138_NonAdmis:
+  # LEGIARTI000027810682, date de début de la version : le cas s'applique dès le premier jour.
+  définition cas.date_d_application égal à |2013-07-28|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; parts non admises à la négociation.
+  définition cas.marché_d_admission égal à NonAdmisÀLaNégociation
+  définition cas.fonds_de_type_fermé_constitué_sur_le_fondement_d_un_droit_étranger égal à Présent contenu vrai
+  définition cas.règles_de_sécurité_des_opérations égal à Présent contenu vrai
+  définition cas.règles_garantissant_l_intérêt_des_investisseurs égal à Présent contenu vrai
+  définition cas.règles_de_rachat_et_de_détention_au_moins_équivalentes égal à Présent contenu vrai
+  définition cas.vérification_effectuée_par_l_entreprise_de_marché_ou_le_gestionnaire égal à Présent contenu vrai
+  assertion cas.état_de_la_vérification = VérificationSansObjet
+
+#[test]
+déclaration champ d'application TestL214_138_AutreFonds:
+  cas champ d'application VérificationFondsFerméÉtrangerL214_138
+
+champ d'application TestL214_138_AutreFonds:
+  # LEGIARTI000027810682, date de début de la version : le cas s'applique dès le premier jour.
+  définition cas.date_d_application égal à |2013-07-28|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; le fonds n'est pas un fonds fermé de droit étranger.
+  définition cas.marché_d_admission égal à MarchéRéglementéL421_1
+  définition cas.fonds_de_type_fermé_constitué_sur_le_fondement_d_un_droit_étranger égal à Présent contenu faux
+  définition cas.règles_de_sécurité_des_opérations égal à Présent contenu vrai
+  définition cas.règles_garantissant_l_intérêt_des_investisseurs égal à Présent contenu vrai
+  définition cas.règles_de_rachat_et_de_détention_au_moins_équivalentes égal à Présent contenu vrai
+  définition cas.vérification_effectuée_par_l_entreprise_de_marché_ou_le_gestionnaire égal à Présent contenu vrai
+  assertion cas.état_de_la_vérification = VérificationSansObjet
+
+#[test]
+déclaration champ d'application TestL214_138_AutreFondsMarchéInconnu:
+  cas champ d'application VérificationFondsFerméÉtrangerL214_138
+
+champ d'application TestL214_138_AutreFondsMarchéInconnu:
+  # LEGIARTI000027810682, date de début de la version : le cas s'applique dès le premier jour.
+  définition cas.date_d_application égal à |2013-07-28|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; le fonds est hors du champ : le marché inconnu ne change rien.
+  définition cas.marché_d_admission égal à MarchéInconnu
+  définition cas.fonds_de_type_fermé_constitué_sur_le_fondement_d_un_droit_étranger égal à Présent contenu faux
+  définition cas.règles_de_sécurité_des_opérations égal à Présent contenu vrai
+  définition cas.règles_garantissant_l_intérêt_des_investisseurs égal à Présent contenu vrai
+  définition cas.règles_de_rachat_et_de_détention_au_moins_équivalentes égal à Présent contenu vrai
+  définition cas.vérification_effectuée_par_l_entreprise_de_marché_ou_le_gestionnaire égal à Présent contenu vrai
+  assertion cas.état_de_la_vérification = VérificationSansObjet
+
+#[test]
+déclaration champ d'application TestL214_138_MarchéInconnu:
+  cas champ d'application VérificationFondsFerméÉtrangerL214_138
+
+champ d'application TestL214_138_MarchéInconnu:
+  # LEGIARTI000027810682, date de début de la version : le cas s'applique dès le premier jour.
+  définition cas.date_d_application égal à |2013-07-28|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; marché d'admission inconnu.
+  définition cas.marché_d_admission égal à MarchéInconnu
+  définition cas.fonds_de_type_fermé_constitué_sur_le_fondement_d_un_droit_étranger égal à Présent contenu vrai
+  définition cas.règles_de_sécurité_des_opérations égal à Présent contenu vrai
+  définition cas.règles_garantissant_l_intérêt_des_investisseurs égal à Présent contenu vrai
+  définition cas.règles_de_rachat_et_de_détention_au_moins_équivalentes égal à Présent contenu vrai
+  définition cas.vérification_effectuée_par_l_entreprise_de_marché_ou_le_gestionnaire égal à Présent contenu vrai
+  assertion cas.état_de_la_vérification = VérificationÀQualifier
+
+#[test]
+déclaration champ d'application TestL214_138_FondsNonQualifié:
+  cas champ d'application VérificationFondsFerméÉtrangerL214_138
+
+champ d'application TestL214_138_FondsNonQualifié:
+  # LEGIARTI000027810682, date de début de la version : le cas s'applique dès le premier jour.
+  définition cas.date_d_application égal à |2013-07-28|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; nature du fonds non reçue.
+  définition cas.marché_d_admission égal à MarchéRéglementéL421_1
+  définition cas.fonds_de_type_fermé_constitué_sur_le_fondement_d_un_droit_étranger égal à Absent
+  définition cas.règles_de_sécurité_des_opérations égal à Présent contenu vrai
+  définition cas.règles_garantissant_l_intérêt_des_investisseurs égal à Présent contenu vrai
+  définition cas.règles_de_rachat_et_de_détention_au_moins_équivalentes égal à Présent contenu vrai
+  définition cas.vérification_effectuée_par_l_entreprise_de_marché_ou_le_gestionnaire égal à Présent contenu vrai
+  assertion cas.état_de_la_vérification = VérificationÀQualifier
+
+#[test]
+déclaration champ d'application TestL214_138_NonFaite:
+  cas champ d'application VérificationFondsFerméÉtrangerL214_138
+
+champ d'application TestL214_138_NonFaite:
+  # LEGIARTI000027810682, date de début de la version : le cas s'applique dès le premier jour.
+  définition cas.date_d_application égal à |2013-07-28|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; vérification requise et non faite.
+  définition cas.marché_d_admission égal à MarchéRéglementéL421_1
+  définition cas.fonds_de_type_fermé_constitué_sur_le_fondement_d_un_droit_étranger égal à Présent contenu vrai
+  définition cas.règles_de_sécurité_des_opérations égal à Présent contenu vrai
+  définition cas.règles_garantissant_l_intérêt_des_investisseurs égal à Présent contenu vrai
+  définition cas.règles_de_rachat_et_de_détention_au_moins_équivalentes égal à Présent contenu vrai
+  définition cas.vérification_effectuée_par_l_entreprise_de_marché_ou_le_gestionnaire égal à Présent contenu faux
+  assertion cas.état_de_la_vérification = VérificationRequiseNonFaite
+
+#[test]
+déclaration champ d'application TestL214_138_NonFaiteRèglesInconnues:
+  cas champ d'application VérificationFondsFerméÉtrangerL214_138
+
+champ d'application TestL214_138_NonFaiteRèglesInconnues:
+  # LEGIARTI000027810682, date de début de la version : le cas s'applique dès le premier jour.
+  définition cas.date_d_application égal à |2013-07-28|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; vérification non faite : les règles inconnues ne changent rien.
+  définition cas.marché_d_admission égal à MarchéRéglementéL421_1
+  définition cas.fonds_de_type_fermé_constitué_sur_le_fondement_d_un_droit_étranger égal à Présent contenu vrai
+  définition cas.règles_de_sécurité_des_opérations égal à Absent
+  définition cas.règles_garantissant_l_intérêt_des_investisseurs égal à Présent contenu vrai
+  définition cas.règles_de_rachat_et_de_détention_au_moins_équivalentes égal à Présent contenu vrai
+  définition cas.vérification_effectuée_par_l_entreprise_de_marché_ou_le_gestionnaire égal à Présent contenu faux
+  assertion cas.état_de_la_vérification = VérificationRequiseNonFaite
+
+#[test]
+déclaration champ d'application TestL214_138_VérificationInconnue:
+  cas champ d'application VérificationFondsFerméÉtrangerL214_138
+
+champ d'application TestL214_138_VérificationInconnue:
+  # LEGIARTI000027810682, date de début de la version : le cas s'applique dès le premier jour.
+  définition cas.date_d_application égal à |2013-07-28|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; vérification non reçue.
+  définition cas.marché_d_admission égal à MarchéRéglementéL421_1
+  définition cas.fonds_de_type_fermé_constitué_sur_le_fondement_d_un_droit_étranger égal à Présent contenu vrai
+  définition cas.règles_de_sécurité_des_opérations égal à Présent contenu vrai
+  définition cas.règles_garantissant_l_intérêt_des_investisseurs égal à Présent contenu vrai
+  définition cas.règles_de_rachat_et_de_détention_au_moins_équivalentes égal à Présent contenu vrai
+  définition cas.vérification_effectuée_par_l_entreprise_de_marché_ou_le_gestionnaire égal à Absent
+  assertion cas.état_de_la_vérification = VérificationÀQualifier
+
+#[test]
+déclaration champ d'application TestL214_138_SécuritéManquante:
+  cas champ d'application VérificationFondsFerméÉtrangerL214_138
+
+champ d'application TestL214_138_SécuritéManquante:
+  # LEGIARTI000027810682, date de début de la version : le cas s'applique dès le premier jour.
+  définition cas.date_d_application égal à |2013-07-28|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; la sécurité des opérations n'est pas assurée.
+  définition cas.marché_d_admission égal à MarchéRéglementéL421_1
+  définition cas.fonds_de_type_fermé_constitué_sur_le_fondement_d_un_droit_étranger égal à Présent contenu vrai
+  définition cas.règles_de_sécurité_des_opérations égal à Présent contenu faux
+  définition cas.règles_garantissant_l_intérêt_des_investisseurs égal à Présent contenu vrai
+  définition cas.règles_de_rachat_et_de_détention_au_moins_équivalentes égal à Présent contenu vrai
+  définition cas.vérification_effectuée_par_l_entreprise_de_marché_ou_le_gestionnaire égal à Présent contenu vrai
+  assertion cas.état_de_la_vérification = VérificationFaiteFondsNonConforme
+
+#[test]
+déclaration champ d'application TestL214_138_IntérêtManquant:
+  cas champ d'application VérificationFondsFerméÉtrangerL214_138
+
+champ d'application TestL214_138_IntérêtManquant:
+  # LEGIARTI000027810682, date de début de la version : le cas s'applique dès le premier jour.
+  définition cas.date_d_application égal à |2013-07-28|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; l'intérêt des investisseurs n'est pas garanti.
+  définition cas.marché_d_admission égal à MarchéRéglementéL421_1
+  définition cas.fonds_de_type_fermé_constitué_sur_le_fondement_d_un_droit_étranger égal à Présent contenu vrai
+  définition cas.règles_de_sécurité_des_opérations égal à Présent contenu vrai
+  définition cas.règles_garantissant_l_intérêt_des_investisseurs égal à Présent contenu faux
+  définition cas.règles_de_rachat_et_de_détention_au_moins_équivalentes égal à Présent contenu vrai
+  définition cas.vérification_effectuée_par_l_entreprise_de_marché_ou_le_gestionnaire égal à Présent contenu vrai
+  assertion cas.état_de_la_vérification = VérificationFaiteFondsNonConforme
+
+#[test]
+déclaration champ d'application TestL214_138_ÉquivalenceManquante:
+  cas champ d'application VérificationFondsFerméÉtrangerL214_138
+
+champ d'application TestL214_138_ÉquivalenceManquante:
+  # LEGIARTI000027810682, date de début de la version : le cas s'applique dès le premier jour.
+  définition cas.date_d_application égal à |2013-07-28|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; règles de rachat et de détention moins exigeantes.
+  définition cas.marché_d_admission égal à MarchéRéglementéL421_1
+  définition cas.fonds_de_type_fermé_constitué_sur_le_fondement_d_un_droit_étranger égal à Présent contenu vrai
+  définition cas.règles_de_sécurité_des_opérations égal à Présent contenu vrai
+  définition cas.règles_garantissant_l_intérêt_des_investisseurs égal à Présent contenu vrai
+  définition cas.règles_de_rachat_et_de_détention_au_moins_équivalentes égal à Présent contenu faux
+  définition cas.vérification_effectuée_par_l_entreprise_de_marché_ou_le_gestionnaire égal à Présent contenu vrai
+  assertion cas.état_de_la_vérification = VérificationFaiteFondsNonConforme
+
+#[test]
+déclaration champ d'application TestL214_138_ManqueEtInconnue:
+  cas champ d'application VérificationFondsFerméÉtrangerL214_138
+
+champ d'application TestL214_138_ManqueEtInconnue:
+  # LEGIARTI000027810682, date de début de la version : le cas s'applique dès le premier jour.
+  définition cas.date_d_application égal à |2013-07-28|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; une exigence manque : l'autre, inconnue, ne change rien.
+  définition cas.marché_d_admission égal à MarchéRéglementéL421_1
+  définition cas.fonds_de_type_fermé_constitué_sur_le_fondement_d_un_droit_étranger égal à Présent contenu vrai
+  définition cas.règles_de_sécurité_des_opérations égal à Absent
+  définition cas.règles_garantissant_l_intérêt_des_investisseurs égal à Présent contenu vrai
+  définition cas.règles_de_rachat_et_de_détention_au_moins_équivalentes égal à Présent contenu faux
+  définition cas.vérification_effectuée_par_l_entreprise_de_marché_ou_le_gestionnaire égal à Présent contenu vrai
+  assertion cas.état_de_la_vérification = VérificationFaiteFondsNonConforme
+
+#[test]
+déclaration champ d'application TestL214_138_SécuritéInconnue:
+  cas champ d'application VérificationFondsFerméÉtrangerL214_138
+
+champ d'application TestL214_138_SécuritéInconnue:
+  # LEGIARTI000027810682, date de début de la version : le cas s'applique dès le premier jour.
+  définition cas.date_d_application égal à |2013-07-28|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; sécurité des opérations non reçue.
+  définition cas.marché_d_admission égal à MarchéRéglementéL421_1
+  définition cas.fonds_de_type_fermé_constitué_sur_le_fondement_d_un_droit_étranger égal à Présent contenu vrai
+  définition cas.règles_de_sécurité_des_opérations égal à Absent
+  définition cas.règles_garantissant_l_intérêt_des_investisseurs égal à Présent contenu vrai
+  définition cas.règles_de_rachat_et_de_détention_au_moins_équivalentes égal à Présent contenu vrai
+  définition cas.vérification_effectuée_par_l_entreprise_de_marché_ou_le_gestionnaire égal à Présent contenu vrai
+  assertion cas.état_de_la_vérification = VérificationÀQualifier
+
+#[test]
+déclaration champ d'application TestL214_138_IntérêtInconnu:
+  cas champ d'application VérificationFondsFerméÉtrangerL214_138
+
+champ d'application TestL214_138_IntérêtInconnu:
+  # LEGIARTI000027810682, date de début de la version : le cas s'applique dès le premier jour.
+  définition cas.date_d_application égal à |2013-07-28|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; intérêt des investisseurs non reçu.
+  définition cas.marché_d_admission égal à MarchéRéglementéL421_1
+  définition cas.fonds_de_type_fermé_constitué_sur_le_fondement_d_un_droit_étranger égal à Présent contenu vrai
+  définition cas.règles_de_sécurité_des_opérations égal à Présent contenu vrai
+  définition cas.règles_garantissant_l_intérêt_des_investisseurs égal à Absent
+  définition cas.règles_de_rachat_et_de_détention_au_moins_équivalentes égal à Présent contenu vrai
+  définition cas.vérification_effectuée_par_l_entreprise_de_marché_ou_le_gestionnaire égal à Présent contenu vrai
+  assertion cas.état_de_la_vérification = VérificationÀQualifier
+
+#[test]
+déclaration champ d'application TestL214_138_ÉquivalenceInconnue:
+  cas champ d'application VérificationFondsFerméÉtrangerL214_138
+
+champ d'application TestL214_138_ÉquivalenceInconnue:
+  # LEGIARTI000027810682, date de début de la version : le cas s'applique dès le premier jour.
+  définition cas.date_d_application égal à |2013-07-28|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; équivalence non appréciée.
+  définition cas.marché_d_admission égal à MarchéRéglementéL421_1
+  définition cas.fonds_de_type_fermé_constitué_sur_le_fondement_d_un_droit_étranger égal à Présent contenu vrai
+  définition cas.règles_de_sécurité_des_opérations égal à Présent contenu vrai
+  définition cas.règles_garantissant_l_intérêt_des_investisseurs égal à Présent contenu vrai
+  définition cas.règles_de_rachat_et_de_détention_au_moins_équivalentes égal à Absent
+  définition cas.vérification_effectuée_par_l_entreprise_de_marché_ou_le_gestionnaire égal à Présent contenu vrai
+  assertion cas.état_de_la_vérification = VérificationÀQualifier
+```

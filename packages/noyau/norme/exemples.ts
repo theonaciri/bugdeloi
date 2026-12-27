@@ -18,7 +18,7 @@ import type {
   Unite,
 } from './format.ts'
 import { type Segment, type Source, segmenter } from './lire.ts'
-import type { Contexte } from './question.ts'
+import { lireContexte } from './question.ts'
 import textes from './textes.json'
 
 const sources = new Map<string, Source & { segments: Segment[] }>(
@@ -79,15 +79,31 @@ const chequier: Exemple = {
     ...entete('R131-44'),
     domaine: [],
     concepts: [
-      { id: 'banquier', nom: 'banquier', passages: a('A1', 'Tout banquier') },
-      { id: 'formules', nom: 'formules de chèques', passages: a('A1', 'formules de chèques') },
+      { id: 'banquier', nature: 'personne', nom: 'banquier', passages: a('A1', 'Tout banquier') },
+      {
+        id: 'formules',
+        nature: 'chose',
+        nom: 'formules de chèques',
+        passages: a('A1', 'formules de chèques'),
+      },
       {
         id: 'interrogation',
+        nature: 'acte',
         nom: 'interrogation de la Banque de France',
         passages: a('A1', 'interroger la Banque de France'),
       },
-      { id: 'reponses', nom: 'réponses de la Banque de France', passages: a('A2', 'Les réponses') },
-      { id: 'titulaire', nom: 'titulaire du compte', passages: a('A1', 'titulaire de compte') },
+      {
+        id: 'reponses',
+        nature: 'document',
+        nom: 'réponses de la Banque de France',
+        passages: a('A2', 'Les réponses'),
+      },
+      {
+        id: 'titulaire',
+        nature: 'personne',
+        nom: 'titulaire du compte',
+        passages: a('A1', 'titulaire de compte'),
+      },
     ],
     faits: [
       {
@@ -176,15 +192,31 @@ const rachat: Exemple = {
     ...entete('D634-2-4'),
     domaine: [],
     concepts: [
-      { id: 'versement', nom: 'versement complémentaire', passages: b('A1', 'versement complémentaire') },
-      { id: 'assure', nom: 'assuré', passages: b('A3', "l'assuré") },
-      { id: 'decompte', nom: 'décompte de rachat', passages: b('A1', 'décompte de rachat') },
+      {
+        id: 'versement',
+        nature: 'acte',
+        nom: 'versement complémentaire',
+        passages: b('A1', 'versement complémentaire'),
+      },
+      { id: 'assure', nature: 'personne', nom: 'assuré', passages: b('A3', "l'assuré") },
+      {
+        id: 'decompte',
+        nature: 'document',
+        nom: 'décompte de rachat',
+        passages: b('A1', 'décompte de rachat'),
+      },
       {
         id: 'cotisations',
+        nature: 'grandeur',
         nom: 'cotisations dues au titre du rachat',
         passages: b('A3', 'cotisations dues au titre du rachat'),
       },
-      { id: 'versements', nom: 'versements effectués', passages: b('A3', 'les versements effectués') },
+      {
+        id: 'versements',
+        nature: 'grandeur',
+        nom: 'versements effectués',
+        passages: b('A3', 'les versements effectués'),
+      },
     ],
     faits: [
       {
@@ -321,18 +353,25 @@ const retraite: Exemple = {
     concepts: [
       {
         id: 'debiteur',
+        nature: 'personne',
         nom: 'débiteur des avantages de retraite',
         passages: c('A2', 'le débiteur des avantages de retraite'),
       },
-      { id: 'employeur', nom: 'employeur', passages: c('A2', 'un employeur') },
-      { id: 'avantage', nom: 'avantage de retraite', passages: c('A2', "l'avantage de retraite") },
-      { id: 'salaire', nom: 'salaire', passages: c('A2', 'un salaire') },
+      { id: 'employeur', nature: 'personne', nom: 'employeur', passages: c('A2', 'un employeur') },
+      {
+        id: 'avantage',
+        nature: 'chose',
+        nom: 'avantage de retraite',
+        passages: c('A2', "l'avantage de retraite"),
+      },
+      { id: 'salaire', nature: 'chose', nom: 'salaire', passages: c('A2', 'un salaire') },
       {
         id: 'beneficiaire',
+        nature: 'personne',
         nom: 'bénéficiaire de ces avantages',
         passages: c('A2', 'le bénéficiaire de ces avantages'),
       },
-      { id: 'salarie', nom: 'salarié', passages: c('A2', 'un salarié') },
+      { id: 'salarie', nature: 'personne', nom: 'salarié', passages: c('A2', 'un salarié') },
     ],
     faits: [],
     noeuds: [
@@ -373,18 +412,26 @@ const statuts: Exemple = {
     concepts: [
       {
         id: 'statuts',
+        nature: 'document',
         nom: 'statuts de la banque populaire',
         passages: e('A1.1', 'Les statuts de chaque banque populaire'),
       },
-      { id: 'siege', nom: 'siège', passages: e('A1.1', 'le siège') },
+      { id: 'siege', nature: 'chose', nom: 'siège', passages: e('A1.1', 'le siège') },
       {
         id: 'circonscription',
+        nature: 'chose',
         nom: 'circonscription territoriale',
         passages: e('A1.1', 'la circonscription territoriale'),
       },
-      { id: 'duree', nom: 'durée de la société', passages: e('A1.1', 'la durée de la société') },
+      {
+        id: 'duree',
+        nature: 'grandeur',
+        nom: 'durée de la société',
+        passages: e('A1.1', 'la durée de la société'),
+      },
       {
         id: 'agrement',
+        nature: 'acte',
         nom: "agrément de l'organe central",
         passages: e('A4.2', "agrément de l'organe central"),
       },
@@ -501,9 +548,9 @@ const suppleants: Exemple = {
     ...entete('R182-2'),
     domaine: [],
     concepts: [
-      { id: 'suppleant', nom: 'suppléant', passages: f('A2', 'Les suppléants') },
-      { id: 'conseil', nom: 'conseil', passages: f('A2', 'conseil') },
-      { id: 'titulaire_du_siege', nom: 'titulaire', passages: f('A2', 'titulaires') },
+      { id: 'suppleant', nature: 'personne', nom: 'suppléant', passages: f('A2', 'Les suppléants') },
+      { id: 'conseil', nature: 'personne', nom: 'conseil', passages: f('A2', 'conseil') },
+      { id: 'titulaire_du_siege', nature: 'personne', nom: 'titulaire', passages: f('A2', 'titulaires') },
     ],
     faits: [
       {
@@ -738,16 +785,32 @@ const impot: Exemple = {
       ),
     ],
     concepts: [
-      { id: 'contribuable', nom: 'contribuable', passages: p193('A1', 'contribuable') },
-      { id: 'nombre_de_parts', nom: 'nombre de parts', passages: p194('A1', 'nombre de parts') },
+      { id: 'contribuable', nature: 'personne', nom: 'contribuable', passages: p193('A1', 'contribuable') },
+      {
+        id: 'nombre_de_parts',
+        nature: 'grandeur',
+        nom: 'nombre de parts',
+        passages: p194('A1', 'nombre de parts'),
+      },
       {
         id: 'impot',
+        nature: 'grandeur',
         nom: "impôt sur le revenu d'un célibataire",
         passages: p193('A1', "l'impôt sur le revenu"),
       },
-      { id: 'revenu', nom: 'revenu imposable', passages: p193('A1', 'le revenu imposable') },
-      { id: 'enfant', nom: 'enfant à charge', passages: p194('A8', 'enfant à charge') },
-      { id: 'recouvrement', nom: 'mise en recouvrement', passages: p1657('A7.2', 'mises en recouvrement') },
+      {
+        id: 'revenu',
+        nature: 'grandeur',
+        nom: 'revenu imposable',
+        passages: p193('A1', 'le revenu imposable'),
+      },
+      { id: 'enfant', nature: 'personne', nom: 'enfant à charge', passages: p194('A8', 'enfant à charge') },
+      {
+        id: 'recouvrement',
+        nature: 'acte',
+        nom: 'mise en recouvrement',
+        passages: p1657('A7.2', 'mises en recouvrement'),
+      },
     ],
     faits: [
       ...SITUATIONS.map(([id, concept, passages, valeurs]) => ({
@@ -907,4 +970,4 @@ const impot: Exemple = {
 
 export const EXEMPLES = { chequier, rachat, retraite, statuts, suppleants, impot }
 /** Extrait de LEGI au 27/12/2026 : les seuls articles dont les exemples ont besoin. */
-export const CONTEXTE = contexte as Contexte
+export const CONTEXTE = lireContexte(contexte)

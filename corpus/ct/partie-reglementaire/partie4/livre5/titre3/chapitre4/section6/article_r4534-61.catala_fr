@@ -1,0 +1,179 @@
+#### Article R4534-61|LEGIARTI000018529190
+
+Aucun travailleur ne peut être chargé d'un travail de démolition ou de démontage pour lequel il n'est pas compétent et qui comporte, pour lui ou pour les autres travailleurs du chantier, un risque anormal.
+
+Interface `AffectationDémolition@v1`. Version applicable à compter du 2008-05-01, sans date de fin connue.
+
+L'unité est un travail de démolition ou de démontage confié à un travailleur. La phrase admet deux lectures de « et » : un seul manquement suffit, ou les deux doivent être réunis. L'appelant choisit la lecture ou la laisse ouverte.
+
+```catala
+déclaration énumération LectureConjonctionR4534_61:
+  -- UnManquementSuffit
+  -- LesDeuxDoiventÊtreRéunis
+  -- LectureNonChoisie
+
+déclaration énumération IssueAffectationR4534_61:
+  -- AffectationInterdite
+  -- AffectationNonInterdite
+  -- AffectationÀQualifier
+
+déclaration champ d'application AffectationDémolition:
+  entrée date_d_application contenu date
+  entrée travailleur_compétent_pour_le_travail contenu booléen
+  entrée risque_anormal_pour_lui_ou_les_autres contenu booléen
+  entrée appréciation_lecture_de_la_conjonction contenu LectureConjonctionR4534_61
+  résultat interdite_si_un_manquement_suffit contenu booléen
+  résultat interdite_si_les_deux_sont_réunis contenu booléen
+  résultat issue_affectation contenu IssueAffectationR4534_61
+
+champ d'application AffectationDémolition:
+  # LEGIARTI000018529190, version applicable du 2008-05-01 : la version ne vaut qu'à compter de cette date.
+  assertion date_d_application >= |2008-05-01|
+
+  # Article R. 4534-61, première lecture : le défaut de compétence ou le risque anormal suffit.
+  définition interdite_si_un_manquement_suffit égal à
+    (non travailleur_compétent_pour_le_travail) ou risque_anormal_pour_lui_ou_les_autres
+
+  # Article R. 4534-61, seconde lecture : « il n'est pas compétent et qui comporte » un risque anormal.
+  définition interdite_si_les_deux_sont_réunis égal à
+    (non travailleur_compétent_pour_le_travail) et risque_anormal_pour_lui_ou_les_autres
+
+  # Article R. 4534-61 : « Aucun travailleur ne peut être chargé » ; la lecture retenue, ou les deux lectures, interdisent.
+  définition issue_affectation sous condition
+    (appréciation_lecture_de_la_conjonction = UnManquementSuffit et interdite_si_un_manquement_suffit)
+    ou (appréciation_lecture_de_la_conjonction != UnManquementSuffit et interdite_si_les_deux_sont_réunis)
+  conséquence égal à AffectationInterdite
+
+  # Article R. 4534-61 : la lecture retenue, ou les deux lectures, n'interdisent pas.
+  définition issue_affectation sous condition
+    (appréciation_lecture_de_la_conjonction = LesDeuxDoiventÊtreRéunis et (non interdite_si_les_deux_sont_réunis))
+    ou (appréciation_lecture_de_la_conjonction != LesDeuxDoiventÊtreRéunis et (non interdite_si_un_manquement_suffit))
+  conséquence égal à AffectationNonInterdite
+
+  # Article R. 4534-61 : aucune lecture choisie et les deux lectures divergent.
+  définition issue_affectation sous condition
+    appréciation_lecture_de_la_conjonction = LectureNonChoisie
+    et interdite_si_un_manquement_suffit
+    et (non interdite_si_les_deux_sont_réunis)
+  conséquence égal à AffectationÀQualifier
+
+#[test]
+déclaration champ d'application TestR4534_61_Base:
+  cas champ d'application AffectationDémolition
+
+champ d'application TestR4534_61_Base:
+  # LEGIARTI000018529190, date de début de la version : le cas s'applique dès le premier jour.
+  définition cas.date_d_application égal à |2008-05-01|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; situation de référence.
+  définition cas.travailleur_compétent_pour_le_travail égal à faux
+  définition cas.risque_anormal_pour_lui_ou_les_autres égal à faux
+  définition cas.appréciation_lecture_de_la_conjonction égal à LectureNonChoisie
+  assertion cas.interdite_si_un_manquement_suffit = vrai
+  assertion cas.interdite_si_les_deux_sont_réunis = faux
+  assertion cas.issue_affectation = AffectationÀQualifier
+
+#[test]
+déclaration champ d'application TestR4534_61_CompétentVrai:
+  cas champ d'application AffectationDémolition
+
+champ d'application TestR4534_61_CompétentVrai:
+  # LEGIARTI000018529190, date de début de la version : le cas s'applique dès le premier jour.
+  définition cas.date_d_application égal à |2008-05-01|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; travailleur compétent pour le travail : oui ; les autres entrées sont celles de la référence.
+  définition cas.travailleur_compétent_pour_le_travail égal à vrai
+  définition cas.risque_anormal_pour_lui_ou_les_autres égal à faux
+  définition cas.appréciation_lecture_de_la_conjonction égal à LectureNonChoisie
+  assertion cas.interdite_si_un_manquement_suffit = faux
+  assertion cas.interdite_si_les_deux_sont_réunis = faux
+  assertion cas.issue_affectation = AffectationNonInterdite
+
+#[test]
+déclaration champ d'application TestR4534_61_RisqueVrai:
+  cas champ d'application AffectationDémolition
+
+champ d'application TestR4534_61_RisqueVrai:
+  # LEGIARTI000018529190, date de début de la version : le cas s'applique dès le premier jour.
+  définition cas.date_d_application égal à |2008-05-01|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; risque anormal pour lui ou pour les autres : oui ; les autres entrées sont celles de la référence.
+  définition cas.travailleur_compétent_pour_le_travail égal à faux
+  définition cas.risque_anormal_pour_lui_ou_les_autres égal à vrai
+  définition cas.appréciation_lecture_de_la_conjonction égal à LectureNonChoisie
+  assertion cas.interdite_si_un_manquement_suffit = vrai
+  assertion cas.interdite_si_les_deux_sont_réunis = vrai
+  assertion cas.issue_affectation = AffectationInterdite
+
+#[test]
+déclaration champ d'application TestR4534_61_LectureUnManquementSuffit:
+  cas champ d'application AffectationDémolition
+
+champ d'application TestR4534_61_LectureUnManquementSuffit:
+  # LEGIARTI000018529190, date de début de la version : le cas s'applique dès le premier jour.
+  définition cas.date_d_application égal à |2008-05-01|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; lecture de la conjonction : UnManquementSuffit ; les autres entrées sont celles de la référence.
+  définition cas.travailleur_compétent_pour_le_travail égal à faux
+  définition cas.risque_anormal_pour_lui_ou_les_autres égal à faux
+  définition cas.appréciation_lecture_de_la_conjonction égal à UnManquementSuffit
+  assertion cas.interdite_si_un_manquement_suffit = vrai
+  assertion cas.interdite_si_les_deux_sont_réunis = faux
+  assertion cas.issue_affectation = AffectationInterdite
+
+#[test]
+déclaration champ d'application TestR4534_61_LectureLesDeuxDoiventÊtreRéunis:
+  cas champ d'application AffectationDémolition
+
+champ d'application TestR4534_61_LectureLesDeuxDoiventÊtreRéunis:
+  # LEGIARTI000018529190, date de début de la version : le cas s'applique dès le premier jour.
+  définition cas.date_d_application égal à |2008-05-01|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; lecture de la conjonction : LesDeuxDoiventÊtreRéunis ; les autres entrées sont celles de la référence.
+  définition cas.travailleur_compétent_pour_le_travail égal à faux
+  définition cas.risque_anormal_pour_lui_ou_les_autres égal à faux
+  définition cas.appréciation_lecture_de_la_conjonction égal à LesDeuxDoiventÊtreRéunis
+  assertion cas.interdite_si_un_manquement_suffit = vrai
+  assertion cas.interdite_si_les_deux_sont_réunis = faux
+  assertion cas.issue_affectation = AffectationNonInterdite
+
+#[test]
+déclaration champ d'application TestR4534_61_CompétentAvecRisqueUnSuffit:
+  cas champ d'application AffectationDémolition
+
+champ d'application TestR4534_61_CompétentAvecRisqueUnSuffit:
+  # LEGIARTI000018529190, date de début de la version : le cas s'applique dès le premier jour.
+  définition cas.date_d_application égal à |2008-05-01|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; travailleur compétent pour le travail : oui ; risque anormal pour lui ou pour les autres : oui ; lecture de la conjonction : UnManquementSuffit.
+  définition cas.travailleur_compétent_pour_le_travail égal à vrai
+  définition cas.risque_anormal_pour_lui_ou_les_autres égal à vrai
+  définition cas.appréciation_lecture_de_la_conjonction égal à UnManquementSuffit
+  assertion cas.interdite_si_un_manquement_suffit = vrai
+  assertion cas.interdite_si_les_deux_sont_réunis = faux
+  assertion cas.issue_affectation = AffectationInterdite
+
+#[test]
+déclaration champ d'application TestR4534_61_CompétentAvecRisqueDeux:
+  cas champ d'application AffectationDémolition
+
+champ d'application TestR4534_61_CompétentAvecRisqueDeux:
+  # LEGIARTI000018529190, date de début de la version : le cas s'applique dès le premier jour.
+  définition cas.date_d_application égal à |2008-05-01|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; travailleur compétent pour le travail : oui ; risque anormal pour lui ou pour les autres : oui ; lecture de la conjonction : LesDeuxDoiventÊtreRéunis.
+  définition cas.travailleur_compétent_pour_le_travail égal à vrai
+  définition cas.risque_anormal_pour_lui_ou_les_autres égal à vrai
+  définition cas.appréciation_lecture_de_la_conjonction égal à LesDeuxDoiventÊtreRéunis
+  assertion cas.interdite_si_un_manquement_suffit = vrai
+  assertion cas.interdite_si_les_deux_sont_réunis = faux
+  assertion cas.issue_affectation = AffectationNonInterdite
+
+#[test]
+déclaration champ d'application TestR4534_61_CompétentAvecRisqueOuvert:
+  cas champ d'application AffectationDémolition
+
+champ d'application TestR4534_61_CompétentAvecRisqueOuvert:
+  # LEGIARTI000018529190, date de début de la version : le cas s'applique dès le premier jour.
+  définition cas.date_d_application égal à |2008-05-01|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; travailleur compétent pour le travail : oui ; risque anormal pour lui ou pour les autres : oui.
+  définition cas.travailleur_compétent_pour_le_travail égal à vrai
+  définition cas.risque_anormal_pour_lui_ou_les_autres égal à vrai
+  définition cas.appréciation_lecture_de_la_conjonction égal à LectureNonChoisie
+  assertion cas.interdite_si_un_manquement_suffit = vrai
+  assertion cas.interdite_si_les_deux_sont_réunis = faux
+  assertion cas.issue_affectation = AffectationÀQualifier
+```

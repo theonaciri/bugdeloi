@@ -1,0 +1,483 @@
+#### Article R4534-132|LEGIARTI000018529015
+
+Des appareils respiratoires empêchant l'inhalation des vapeurs ou poussières nocives sont mis à la disposition des travailleurs qui réalisent des travaux de soudage, de rivetage ou de découpage sur des éléments recouverts de peinture au minium de plomb, ainsi qu'à la disposition des travailleurs qui réalisent des travaux de métallisation ou de sablage. Ces appareils sont maintenus en bon état de fonctionnement et désinfectés avant d'être attribués à un nouveau titulaire.
+
+Interface `AppareilsRespiratoiresR4534_132@v1`. Version applicable à compter du 2008-05-01, sans date de fin connue.
+
+L'unité est un groupe de travailleurs, leurs travaux et les appareils respiratoires. L'appelant dit quels travaux sont réalisés, si des appareils sont mis à disposition, s'ils empêchent l'inhalation, s'ils sont en bon état, et où en est la désinfection par rapport à une attribution à un nouveau titulaire. `Absent` signifie « non reçu ». Tant qu'aucune attribution à un nouveau titulaire n'a eu lieu, la désinfection n'est pas encore exigée.
+
+```catala
+déclaration énumération AppareilsRespiratoiresR4534_132Désinfection:
+  -- AppareilsRespiratoiresR4534_132PasEncoreAttribuésÀUnNouveauTitulaire
+  -- AppareilsRespiratoiresR4534_132DésinfectésAvantAttributionÀUnNouveauTitulaire
+  -- AppareilsRespiratoiresR4534_132AttribuésSansDésinfectionPréalable
+  -- AppareilsRespiratoiresR4534_132DésinfectionInconnue
+
+déclaration énumération AppareilsRespiratoiresR4534_132MiseIssue:
+  -- AppareilsRespiratoiresR4534_132MiseHorsChamp
+  -- AppareilsRespiratoiresR4534_132MiseConforme
+  -- AppareilsRespiratoiresR4534_132MiseNonConforme
+  -- AppareilsRespiratoiresR4534_132MiseIndéterminée
+
+déclaration énumération AppareilsRespiratoiresR4534_132EntretienIssue:
+  -- AppareilsRespiratoiresR4534_132EntretienHorsChamp
+  -- AppareilsRespiratoiresR4534_132EntretienConforme
+  -- AppareilsRespiratoiresR4534_132EntretienNonConforme
+  -- AppareilsRespiratoiresR4534_132EntretienIndéterminé
+
+déclaration champ d'application AppareilsRespiratoiresR4534_132:
+  entrée date_d_application contenu date
+  entrée travaux_soudage_rivetage_decoupage_sur_elements_minium_de_plomb contenu optionnel de booléen
+  entrée travaux_de_metallisation_ou_de_sablage contenu optionnel de booléen
+  entrée appareils_respiratoires_mis_à_la_disposition_des_travailleurs_concernés contenu optionnel de booléen
+  entrée appréciation_appareils_empêchant_l_inhalation_des_vapeurs_ou_poussières_nocives contenu optionnel de booléen
+  entrée appréciation_bon_état_de_fonctionnement_des_appareils contenu optionnel de booléen
+  entrée état_de_la_désinfection_relative_à_l_attribution_à_un_nouveau_titulaire contenu AppareilsRespiratoiresR4534_132Désinfection
+  résultat statut_de_la_mise_à_disposition contenu AppareilsRespiratoiresR4534_132MiseIssue
+  résultat statut_de_l_entretien_et_de_la_désinfection contenu AppareilsRespiratoiresR4534_132EntretienIssue
+  interne champ_établi contenu booléen
+  interne hors_champ contenu booléen
+  interne mise_écartée contenu booléen
+  interne mise_établie contenu booléen
+  interne entretien_écarté contenu booléen
+  interne entretien_établi contenu booléen
+
+champ d'application AppareilsRespiratoiresR4534_132:
+  # LEGIARTI000018529015, version applicable du 2008-05-01 : la version ne vaut qu'à compter de cette date.
+  assertion date_d_application >= |2008-05-01|
+
+  # Article R. 4534-132, première phrase : soudage, rivetage ou découpage sur éléments au minium de plomb, ou métallisation ou sablage.
+  définition champ_établi égal à
+    travaux_soudage_rivetage_decoupage_sur_elements_minium_de_plomb = Présent contenu vrai
+    ou travaux_de_metallisation_ou_de_sablage = Présent contenu vrai
+
+  définition hors_champ égal à
+    travaux_soudage_rivetage_decoupage_sur_elements_minium_de_plomb = Présent contenu faux
+    et travaux_de_metallisation_ou_de_sablage = Présent contenu faux
+
+  # Article R. 4534-132, première phrase : appareils « empêchant l'inhalation » et « mis à la disposition des travailleurs ».
+  définition mise_écartée égal à
+    appareils_respiratoires_mis_à_la_disposition_des_travailleurs_concernés = Présent contenu faux
+    ou appréciation_appareils_empêchant_l_inhalation_des_vapeurs_ou_poussières_nocives = Présent contenu faux
+
+  définition mise_établie égal à
+    appareils_respiratoires_mis_à_la_disposition_des_travailleurs_concernés = Présent contenu vrai
+    et appréciation_appareils_empêchant_l_inhalation_des_vapeurs_ou_poussières_nocives = Présent contenu vrai
+
+  définition statut_de_la_mise_à_disposition sous condition hors_champ
+  conséquence égal à AppareilsRespiratoiresR4534_132MiseHorsChamp
+
+  définition statut_de_la_mise_à_disposition sous condition champ_établi et mise_écartée
+  conséquence égal à AppareilsRespiratoiresR4534_132MiseNonConforme
+
+  définition statut_de_la_mise_à_disposition sous condition champ_établi et mise_établie
+  conséquence égal à AppareilsRespiratoiresR4534_132MiseConforme
+
+  # Article R. 4534-132, première phrase : les travaux ou, pour des travaux visés, les appareils ne sont pas connus.
+  définition statut_de_la_mise_à_disposition sous condition
+    ((non champ_établi) et (non hors_champ))
+    ou (champ_établi et (non mise_écartée) et (non mise_établie))
+  conséquence égal à AppareilsRespiratoiresR4534_132MiseIndéterminée
+
+  # Article R. 4534-132, seconde phrase : « maintenus en bon état […] et désinfectés avant d'être attribués à un nouveau titulaire ».
+  définition entretien_écarté égal à
+    appréciation_bon_état_de_fonctionnement_des_appareils = Présent contenu faux
+    ou état_de_la_désinfection_relative_à_l_attribution_à_un_nouveau_titulaire
+       = AppareilsRespiratoiresR4534_132AttribuésSansDésinfectionPréalable
+
+  définition entretien_établi égal à
+    appréciation_bon_état_de_fonctionnement_des_appareils = Présent contenu vrai
+    et (état_de_la_désinfection_relative_à_l_attribution_à_un_nouveau_titulaire
+          = AppareilsRespiratoiresR4534_132PasEncoreAttribuésÀUnNouveauTitulaire
+        ou état_de_la_désinfection_relative_à_l_attribution_à_un_nouveau_titulaire
+          = AppareilsRespiratoiresR4534_132DésinfectésAvantAttributionÀUnNouveauTitulaire)
+
+  définition statut_de_l_entretien_et_de_la_désinfection sous condition hors_champ
+  conséquence égal à AppareilsRespiratoiresR4534_132EntretienHorsChamp
+
+  définition statut_de_l_entretien_et_de_la_désinfection sous condition champ_établi et entretien_écarté
+  conséquence égal à AppareilsRespiratoiresR4534_132EntretienNonConforme
+
+  définition statut_de_l_entretien_et_de_la_désinfection sous condition champ_établi et entretien_établi
+  conséquence égal à AppareilsRespiratoiresR4534_132EntretienConforme
+
+  # Article R. 4534-132, seconde phrase : les travaux ou, pour des travaux visés, l'entretien ne sont pas connus.
+  définition statut_de_l_entretien_et_de_la_désinfection sous condition
+    ((non champ_établi) et (non hors_champ))
+    ou (champ_établi et (non entretien_écarté) et (non entretien_établi))
+  conséquence égal à AppareilsRespiratoiresR4534_132EntretienIndéterminé
+
+#[test]
+déclaration champ d'application TestR4534_132_Base:
+  cas champ d'application AppareilsRespiratoiresR4534_132
+
+champ d'application TestR4534_132_Base:
+  # LEGIARTI000018529015, date de début de la version : le cas s'applique dès le premier jour.
+  définition cas.date_d_application égal à |2008-05-01|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; situation de référence.
+  définition cas.travaux_soudage_rivetage_decoupage_sur_elements_minium_de_plomb égal à Présent contenu vrai
+  définition cas.travaux_de_metallisation_ou_de_sablage égal à Présent contenu faux
+  définition cas.appareils_respiratoires_mis_à_la_disposition_des_travailleurs_concernés égal à Présent contenu vrai
+  définition cas.appréciation_appareils_empêchant_l_inhalation_des_vapeurs_ou_poussières_nocives égal à Présent contenu vrai
+  définition cas.appréciation_bon_état_de_fonctionnement_des_appareils égal à Présent contenu vrai
+  définition cas.état_de_la_désinfection_relative_à_l_attribution_à_un_nouveau_titulaire égal à AppareilsRespiratoiresR4534_132DésinfectésAvantAttributionÀUnNouveauTitulaire
+  assertion cas.statut_de_la_mise_à_disposition = AppareilsRespiratoiresR4534_132MiseConforme
+  assertion cas.statut_de_l_entretien_et_de_la_désinfection = AppareilsRespiratoiresR4534_132EntretienConforme
+
+#[test]
+déclaration champ d'application TestR4534_132_SoudageFaux:
+  cas champ d'application AppareilsRespiratoiresR4534_132
+
+champ d'application TestR4534_132_SoudageFaux:
+  # LEGIARTI000018529015, date de début de la version : le cas s'applique dès le premier jour.
+  définition cas.date_d_application égal à |2008-05-01|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; soudage, rivetage ou découpage sur éléments peints au minium de plomb : non ; les autres entrées sont celles de la référence.
+  définition cas.travaux_soudage_rivetage_decoupage_sur_elements_minium_de_plomb égal à Présent contenu faux
+  définition cas.travaux_de_metallisation_ou_de_sablage égal à Présent contenu faux
+  définition cas.appareils_respiratoires_mis_à_la_disposition_des_travailleurs_concernés égal à Présent contenu vrai
+  définition cas.appréciation_appareils_empêchant_l_inhalation_des_vapeurs_ou_poussières_nocives égal à Présent contenu vrai
+  définition cas.appréciation_bon_état_de_fonctionnement_des_appareils égal à Présent contenu vrai
+  définition cas.état_de_la_désinfection_relative_à_l_attribution_à_un_nouveau_titulaire égal à AppareilsRespiratoiresR4534_132DésinfectésAvantAttributionÀUnNouveauTitulaire
+  assertion cas.statut_de_la_mise_à_disposition = AppareilsRespiratoiresR4534_132MiseHorsChamp
+  assertion cas.statut_de_l_entretien_et_de_la_désinfection = AppareilsRespiratoiresR4534_132EntretienHorsChamp
+
+#[test]
+déclaration champ d'application TestR4534_132_SoudageNonReçu:
+  cas champ d'application AppareilsRespiratoiresR4534_132
+
+champ d'application TestR4534_132_SoudageNonReçu:
+  # LEGIARTI000018529015, date de début de la version : le cas s'applique dès le premier jour.
+  définition cas.date_d_application égal à |2008-05-01|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; soudage, rivetage ou découpage sur éléments peints au minium de plomb : non reçu ; les autres entrées sont celles de la référence.
+  définition cas.travaux_soudage_rivetage_decoupage_sur_elements_minium_de_plomb égal à Absent
+  définition cas.travaux_de_metallisation_ou_de_sablage égal à Présent contenu faux
+  définition cas.appareils_respiratoires_mis_à_la_disposition_des_travailleurs_concernés égal à Présent contenu vrai
+  définition cas.appréciation_appareils_empêchant_l_inhalation_des_vapeurs_ou_poussières_nocives égal à Présent contenu vrai
+  définition cas.appréciation_bon_état_de_fonctionnement_des_appareils égal à Présent contenu vrai
+  définition cas.état_de_la_désinfection_relative_à_l_attribution_à_un_nouveau_titulaire égal à AppareilsRespiratoiresR4534_132DésinfectésAvantAttributionÀUnNouveauTitulaire
+  assertion cas.statut_de_la_mise_à_disposition = AppareilsRespiratoiresR4534_132MiseIndéterminée
+  assertion cas.statut_de_l_entretien_et_de_la_désinfection = AppareilsRespiratoiresR4534_132EntretienIndéterminé
+
+#[test]
+déclaration champ d'application TestR4534_132_SablageVrai:
+  cas champ d'application AppareilsRespiratoiresR4534_132
+
+champ d'application TestR4534_132_SablageVrai:
+  # LEGIARTI000018529015, date de début de la version : le cas s'applique dès le premier jour.
+  définition cas.date_d_application égal à |2008-05-01|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; métallisation ou sablage : oui ; les autres entrées sont celles de la référence.
+  définition cas.travaux_soudage_rivetage_decoupage_sur_elements_minium_de_plomb égal à Présent contenu vrai
+  définition cas.travaux_de_metallisation_ou_de_sablage égal à Présent contenu vrai
+  définition cas.appareils_respiratoires_mis_à_la_disposition_des_travailleurs_concernés égal à Présent contenu vrai
+  définition cas.appréciation_appareils_empêchant_l_inhalation_des_vapeurs_ou_poussières_nocives égal à Présent contenu vrai
+  définition cas.appréciation_bon_état_de_fonctionnement_des_appareils égal à Présent contenu vrai
+  définition cas.état_de_la_désinfection_relative_à_l_attribution_à_un_nouveau_titulaire égal à AppareilsRespiratoiresR4534_132DésinfectésAvantAttributionÀUnNouveauTitulaire
+  assertion cas.statut_de_la_mise_à_disposition = AppareilsRespiratoiresR4534_132MiseConforme
+  assertion cas.statut_de_l_entretien_et_de_la_désinfection = AppareilsRespiratoiresR4534_132EntretienConforme
+
+#[test]
+déclaration champ d'application TestR4534_132_SablageNonReçu:
+  cas champ d'application AppareilsRespiratoiresR4534_132
+
+champ d'application TestR4534_132_SablageNonReçu:
+  # LEGIARTI000018529015, date de début de la version : le cas s'applique dès le premier jour.
+  définition cas.date_d_application égal à |2008-05-01|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; métallisation ou sablage : non reçu ; les autres entrées sont celles de la référence.
+  définition cas.travaux_soudage_rivetage_decoupage_sur_elements_minium_de_plomb égal à Présent contenu vrai
+  définition cas.travaux_de_metallisation_ou_de_sablage égal à Absent
+  définition cas.appareils_respiratoires_mis_à_la_disposition_des_travailleurs_concernés égal à Présent contenu vrai
+  définition cas.appréciation_appareils_empêchant_l_inhalation_des_vapeurs_ou_poussières_nocives égal à Présent contenu vrai
+  définition cas.appréciation_bon_état_de_fonctionnement_des_appareils égal à Présent contenu vrai
+  définition cas.état_de_la_désinfection_relative_à_l_attribution_à_un_nouveau_titulaire égal à AppareilsRespiratoiresR4534_132DésinfectésAvantAttributionÀUnNouveauTitulaire
+  assertion cas.statut_de_la_mise_à_disposition = AppareilsRespiratoiresR4534_132MiseConforme
+  assertion cas.statut_de_l_entretien_et_de_la_désinfection = AppareilsRespiratoiresR4534_132EntretienConforme
+
+#[test]
+déclaration champ d'application TestR4534_132_MiseFaux:
+  cas champ d'application AppareilsRespiratoiresR4534_132
+
+champ d'application TestR4534_132_MiseFaux:
+  # LEGIARTI000018529015, date de début de la version : le cas s'applique dès le premier jour.
+  définition cas.date_d_application égal à |2008-05-01|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; appareils mis à disposition : non ; les autres entrées sont celles de la référence.
+  définition cas.travaux_soudage_rivetage_decoupage_sur_elements_minium_de_plomb égal à Présent contenu vrai
+  définition cas.travaux_de_metallisation_ou_de_sablage égal à Présent contenu faux
+  définition cas.appareils_respiratoires_mis_à_la_disposition_des_travailleurs_concernés égal à Présent contenu faux
+  définition cas.appréciation_appareils_empêchant_l_inhalation_des_vapeurs_ou_poussières_nocives égal à Présent contenu vrai
+  définition cas.appréciation_bon_état_de_fonctionnement_des_appareils égal à Présent contenu vrai
+  définition cas.état_de_la_désinfection_relative_à_l_attribution_à_un_nouveau_titulaire égal à AppareilsRespiratoiresR4534_132DésinfectésAvantAttributionÀUnNouveauTitulaire
+  assertion cas.statut_de_la_mise_à_disposition = AppareilsRespiratoiresR4534_132MiseNonConforme
+  assertion cas.statut_de_l_entretien_et_de_la_désinfection = AppareilsRespiratoiresR4534_132EntretienConforme
+
+#[test]
+déclaration champ d'application TestR4534_132_MiseNonReçu:
+  cas champ d'application AppareilsRespiratoiresR4534_132
+
+champ d'application TestR4534_132_MiseNonReçu:
+  # LEGIARTI000018529015, date de début de la version : le cas s'applique dès le premier jour.
+  définition cas.date_d_application égal à |2008-05-01|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; appareils mis à disposition : non reçu ; les autres entrées sont celles de la référence.
+  définition cas.travaux_soudage_rivetage_decoupage_sur_elements_minium_de_plomb égal à Présent contenu vrai
+  définition cas.travaux_de_metallisation_ou_de_sablage égal à Présent contenu faux
+  définition cas.appareils_respiratoires_mis_à_la_disposition_des_travailleurs_concernés égal à Absent
+  définition cas.appréciation_appareils_empêchant_l_inhalation_des_vapeurs_ou_poussières_nocives égal à Présent contenu vrai
+  définition cas.appréciation_bon_état_de_fonctionnement_des_appareils égal à Présent contenu vrai
+  définition cas.état_de_la_désinfection_relative_à_l_attribution_à_un_nouveau_titulaire égal à AppareilsRespiratoiresR4534_132DésinfectésAvantAttributionÀUnNouveauTitulaire
+  assertion cas.statut_de_la_mise_à_disposition = AppareilsRespiratoiresR4534_132MiseIndéterminée
+  assertion cas.statut_de_l_entretien_et_de_la_désinfection = AppareilsRespiratoiresR4534_132EntretienConforme
+
+#[test]
+déclaration champ d'application TestR4534_132_QualitéFaux:
+  cas champ d'application AppareilsRespiratoiresR4534_132
+
+champ d'application TestR4534_132_QualitéFaux:
+  # LEGIARTI000018529015, date de début de la version : le cas s'applique dès le premier jour.
+  définition cas.date_d_application égal à |2008-05-01|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; appareils empêchant l'inhalation : non ; les autres entrées sont celles de la référence.
+  définition cas.travaux_soudage_rivetage_decoupage_sur_elements_minium_de_plomb égal à Présent contenu vrai
+  définition cas.travaux_de_metallisation_ou_de_sablage égal à Présent contenu faux
+  définition cas.appareils_respiratoires_mis_à_la_disposition_des_travailleurs_concernés égal à Présent contenu vrai
+  définition cas.appréciation_appareils_empêchant_l_inhalation_des_vapeurs_ou_poussières_nocives égal à Présent contenu faux
+  définition cas.appréciation_bon_état_de_fonctionnement_des_appareils égal à Présent contenu vrai
+  définition cas.état_de_la_désinfection_relative_à_l_attribution_à_un_nouveau_titulaire égal à AppareilsRespiratoiresR4534_132DésinfectésAvantAttributionÀUnNouveauTitulaire
+  assertion cas.statut_de_la_mise_à_disposition = AppareilsRespiratoiresR4534_132MiseNonConforme
+  assertion cas.statut_de_l_entretien_et_de_la_désinfection = AppareilsRespiratoiresR4534_132EntretienConforme
+
+#[test]
+déclaration champ d'application TestR4534_132_QualitéNonReçu:
+  cas champ d'application AppareilsRespiratoiresR4534_132
+
+champ d'application TestR4534_132_QualitéNonReçu:
+  # LEGIARTI000018529015, date de début de la version : le cas s'applique dès le premier jour.
+  définition cas.date_d_application égal à |2008-05-01|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; appareils empêchant l'inhalation : non reçu ; les autres entrées sont celles de la référence.
+  définition cas.travaux_soudage_rivetage_decoupage_sur_elements_minium_de_plomb égal à Présent contenu vrai
+  définition cas.travaux_de_metallisation_ou_de_sablage égal à Présent contenu faux
+  définition cas.appareils_respiratoires_mis_à_la_disposition_des_travailleurs_concernés égal à Présent contenu vrai
+  définition cas.appréciation_appareils_empêchant_l_inhalation_des_vapeurs_ou_poussières_nocives égal à Absent
+  définition cas.appréciation_bon_état_de_fonctionnement_des_appareils égal à Présent contenu vrai
+  définition cas.état_de_la_désinfection_relative_à_l_attribution_à_un_nouveau_titulaire égal à AppareilsRespiratoiresR4534_132DésinfectésAvantAttributionÀUnNouveauTitulaire
+  assertion cas.statut_de_la_mise_à_disposition = AppareilsRespiratoiresR4534_132MiseIndéterminée
+  assertion cas.statut_de_l_entretien_et_de_la_désinfection = AppareilsRespiratoiresR4534_132EntretienConforme
+
+#[test]
+déclaration champ d'application TestR4534_132_BonÉtatFaux:
+  cas champ d'application AppareilsRespiratoiresR4534_132
+
+champ d'application TestR4534_132_BonÉtatFaux:
+  # LEGIARTI000018529015, date de début de la version : le cas s'applique dès le premier jour.
+  définition cas.date_d_application égal à |2008-05-01|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; bon état de fonctionnement : non ; les autres entrées sont celles de la référence.
+  définition cas.travaux_soudage_rivetage_decoupage_sur_elements_minium_de_plomb égal à Présent contenu vrai
+  définition cas.travaux_de_metallisation_ou_de_sablage égal à Présent contenu faux
+  définition cas.appareils_respiratoires_mis_à_la_disposition_des_travailleurs_concernés égal à Présent contenu vrai
+  définition cas.appréciation_appareils_empêchant_l_inhalation_des_vapeurs_ou_poussières_nocives égal à Présent contenu vrai
+  définition cas.appréciation_bon_état_de_fonctionnement_des_appareils égal à Présent contenu faux
+  définition cas.état_de_la_désinfection_relative_à_l_attribution_à_un_nouveau_titulaire égal à AppareilsRespiratoiresR4534_132DésinfectésAvantAttributionÀUnNouveauTitulaire
+  assertion cas.statut_de_la_mise_à_disposition = AppareilsRespiratoiresR4534_132MiseConforme
+  assertion cas.statut_de_l_entretien_et_de_la_désinfection = AppareilsRespiratoiresR4534_132EntretienNonConforme
+
+#[test]
+déclaration champ d'application TestR4534_132_BonÉtatNonReçu:
+  cas champ d'application AppareilsRespiratoiresR4534_132
+
+champ d'application TestR4534_132_BonÉtatNonReçu:
+  # LEGIARTI000018529015, date de début de la version : le cas s'applique dès le premier jour.
+  définition cas.date_d_application égal à |2008-05-01|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; bon état de fonctionnement : non reçu ; les autres entrées sont celles de la référence.
+  définition cas.travaux_soudage_rivetage_decoupage_sur_elements_minium_de_plomb égal à Présent contenu vrai
+  définition cas.travaux_de_metallisation_ou_de_sablage égal à Présent contenu faux
+  définition cas.appareils_respiratoires_mis_à_la_disposition_des_travailleurs_concernés égal à Présent contenu vrai
+  définition cas.appréciation_appareils_empêchant_l_inhalation_des_vapeurs_ou_poussières_nocives égal à Présent contenu vrai
+  définition cas.appréciation_bon_état_de_fonctionnement_des_appareils égal à Absent
+  définition cas.état_de_la_désinfection_relative_à_l_attribution_à_un_nouveau_titulaire égal à AppareilsRespiratoiresR4534_132DésinfectésAvantAttributionÀUnNouveauTitulaire
+  assertion cas.statut_de_la_mise_à_disposition = AppareilsRespiratoiresR4534_132MiseConforme
+  assertion cas.statut_de_l_entretien_et_de_la_désinfection = AppareilsRespiratoiresR4534_132EntretienIndéterminé
+
+#[test]
+déclaration champ d'application TestR4534_132_DésinfectionAppareilsRespiratoiresPasEncoreAttribuésÀUnNouveauTitulaire:
+  cas champ d'application AppareilsRespiratoiresR4534_132
+
+champ d'application TestR4534_132_DésinfectionAppareilsRespiratoiresPasEncoreAttribuésÀUnNouveauTitulaire:
+  # LEGIARTI000018529015, date de début de la version : le cas s'applique dès le premier jour.
+  définition cas.date_d_application égal à |2008-05-01|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; état de la désinfection : AppareilsRespiratoiresR4534_132PasEncoreAttribuésÀUnNouveauTitulaire ; les autres entrées sont celles de la référence.
+  définition cas.travaux_soudage_rivetage_decoupage_sur_elements_minium_de_plomb égal à Présent contenu vrai
+  définition cas.travaux_de_metallisation_ou_de_sablage égal à Présent contenu faux
+  définition cas.appareils_respiratoires_mis_à_la_disposition_des_travailleurs_concernés égal à Présent contenu vrai
+  définition cas.appréciation_appareils_empêchant_l_inhalation_des_vapeurs_ou_poussières_nocives égal à Présent contenu vrai
+  définition cas.appréciation_bon_état_de_fonctionnement_des_appareils égal à Présent contenu vrai
+  définition cas.état_de_la_désinfection_relative_à_l_attribution_à_un_nouveau_titulaire égal à AppareilsRespiratoiresR4534_132PasEncoreAttribuésÀUnNouveauTitulaire
+  assertion cas.statut_de_la_mise_à_disposition = AppareilsRespiratoiresR4534_132MiseConforme
+  assertion cas.statut_de_l_entretien_et_de_la_désinfection = AppareilsRespiratoiresR4534_132EntretienConforme
+
+#[test]
+déclaration champ d'application TestR4534_132_DésinfectionAppareilsRespiratoiresAttribuésSansDésinfectionPréalable:
+  cas champ d'application AppareilsRespiratoiresR4534_132
+
+champ d'application TestR4534_132_DésinfectionAppareilsRespiratoiresAttribuésSansDésinfectionPréalable:
+  # LEGIARTI000018529015, date de début de la version : le cas s'applique dès le premier jour.
+  définition cas.date_d_application égal à |2008-05-01|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; état de la désinfection : AppareilsRespiratoiresR4534_132AttribuésSansDésinfectionPréalable ; les autres entrées sont celles de la référence.
+  définition cas.travaux_soudage_rivetage_decoupage_sur_elements_minium_de_plomb égal à Présent contenu vrai
+  définition cas.travaux_de_metallisation_ou_de_sablage égal à Présent contenu faux
+  définition cas.appareils_respiratoires_mis_à_la_disposition_des_travailleurs_concernés égal à Présent contenu vrai
+  définition cas.appréciation_appareils_empêchant_l_inhalation_des_vapeurs_ou_poussières_nocives égal à Présent contenu vrai
+  définition cas.appréciation_bon_état_de_fonctionnement_des_appareils égal à Présent contenu vrai
+  définition cas.état_de_la_désinfection_relative_à_l_attribution_à_un_nouveau_titulaire égal à AppareilsRespiratoiresR4534_132AttribuésSansDésinfectionPréalable
+  assertion cas.statut_de_la_mise_à_disposition = AppareilsRespiratoiresR4534_132MiseConforme
+  assertion cas.statut_de_l_entretien_et_de_la_désinfection = AppareilsRespiratoiresR4534_132EntretienNonConforme
+
+#[test]
+déclaration champ d'application TestR4534_132_DésinfectionAppareilsRespiratoiresDésinfectionInconnue:
+  cas champ d'application AppareilsRespiratoiresR4534_132
+
+champ d'application TestR4534_132_DésinfectionAppareilsRespiratoiresDésinfectionInconnue:
+  # LEGIARTI000018529015, date de début de la version : le cas s'applique dès le premier jour.
+  définition cas.date_d_application égal à |2008-05-01|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; état de la désinfection : AppareilsRespiratoiresR4534_132DésinfectionInconnue ; les autres entrées sont celles de la référence.
+  définition cas.travaux_soudage_rivetage_decoupage_sur_elements_minium_de_plomb égal à Présent contenu vrai
+  définition cas.travaux_de_metallisation_ou_de_sablage égal à Présent contenu faux
+  définition cas.appareils_respiratoires_mis_à_la_disposition_des_travailleurs_concernés égal à Présent contenu vrai
+  définition cas.appréciation_appareils_empêchant_l_inhalation_des_vapeurs_ou_poussières_nocives égal à Présent contenu vrai
+  définition cas.appréciation_bon_état_de_fonctionnement_des_appareils égal à Présent contenu vrai
+  définition cas.état_de_la_désinfection_relative_à_l_attribution_à_un_nouveau_titulaire égal à AppareilsRespiratoiresR4534_132DésinfectionInconnue
+  assertion cas.statut_de_la_mise_à_disposition = AppareilsRespiratoiresR4534_132MiseConforme
+  assertion cas.statut_de_l_entretien_et_de_la_désinfection = AppareilsRespiratoiresR4534_132EntretienIndéterminé
+
+#[test]
+déclaration champ d'application TestR4534_132_SablageSeul:
+  cas champ d'application AppareilsRespiratoiresR4534_132
+
+champ d'application TestR4534_132_SablageSeul:
+  # LEGIARTI000018529015, date de début de la version : le cas s'applique dès le premier jour.
+  définition cas.date_d_application égal à |2008-05-01|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; soudage, rivetage ou découpage sur éléments peints au minium de plomb : non ; métallisation ou sablage : oui.
+  définition cas.travaux_soudage_rivetage_decoupage_sur_elements_minium_de_plomb égal à Présent contenu faux
+  définition cas.travaux_de_metallisation_ou_de_sablage égal à Présent contenu vrai
+  définition cas.appareils_respiratoires_mis_à_la_disposition_des_travailleurs_concernés égal à Présent contenu vrai
+  définition cas.appréciation_appareils_empêchant_l_inhalation_des_vapeurs_ou_poussières_nocives égal à Présent contenu vrai
+  définition cas.appréciation_bon_état_de_fonctionnement_des_appareils égal à Présent contenu vrai
+  définition cas.état_de_la_désinfection_relative_à_l_attribution_à_un_nouveau_titulaire égal à AppareilsRespiratoiresR4534_132DésinfectésAvantAttributionÀUnNouveauTitulaire
+  assertion cas.statut_de_la_mise_à_disposition = AppareilsRespiratoiresR4534_132MiseConforme
+  assertion cas.statut_de_l_entretien_et_de_la_désinfection = AppareilsRespiratoiresR4534_132EntretienConforme
+
+#[test]
+déclaration champ d'application TestR4534_132_SoudageInconnuSablageÉtabli:
+  cas champ d'application AppareilsRespiratoiresR4534_132
+
+champ d'application TestR4534_132_SoudageInconnuSablageÉtabli:
+  # LEGIARTI000018529015, date de début de la version : le cas s'applique dès le premier jour.
+  définition cas.date_d_application égal à |2008-05-01|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; soudage, rivetage ou découpage sur éléments peints au minium de plomb : non reçu ; métallisation ou sablage : oui.
+  définition cas.travaux_soudage_rivetage_decoupage_sur_elements_minium_de_plomb égal à Absent
+  définition cas.travaux_de_metallisation_ou_de_sablage égal à Présent contenu vrai
+  définition cas.appareils_respiratoires_mis_à_la_disposition_des_travailleurs_concernés égal à Présent contenu vrai
+  définition cas.appréciation_appareils_empêchant_l_inhalation_des_vapeurs_ou_poussières_nocives égal à Présent contenu vrai
+  définition cas.appréciation_bon_état_de_fonctionnement_des_appareils égal à Présent contenu vrai
+  définition cas.état_de_la_désinfection_relative_à_l_attribution_à_un_nouveau_titulaire égal à AppareilsRespiratoiresR4534_132DésinfectésAvantAttributionÀUnNouveauTitulaire
+  assertion cas.statut_de_la_mise_à_disposition = AppareilsRespiratoiresR4534_132MiseConforme
+  assertion cas.statut_de_l_entretien_et_de_la_désinfection = AppareilsRespiratoiresR4534_132EntretienConforme
+
+#[test]
+déclaration champ d'application TestR4534_132_TravauxInconnus:
+  cas champ d'application AppareilsRespiratoiresR4534_132
+
+champ d'application TestR4534_132_TravauxInconnus:
+  # LEGIARTI000018529015, date de début de la version : le cas s'applique dès le premier jour.
+  définition cas.date_d_application égal à |2008-05-01|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; soudage, rivetage ou découpage sur éléments peints au minium de plomb : non reçu ; métallisation ou sablage : non reçu.
+  définition cas.travaux_soudage_rivetage_decoupage_sur_elements_minium_de_plomb égal à Absent
+  définition cas.travaux_de_metallisation_ou_de_sablage égal à Absent
+  définition cas.appareils_respiratoires_mis_à_la_disposition_des_travailleurs_concernés égal à Présent contenu vrai
+  définition cas.appréciation_appareils_empêchant_l_inhalation_des_vapeurs_ou_poussières_nocives égal à Présent contenu vrai
+  définition cas.appréciation_bon_état_de_fonctionnement_des_appareils égal à Présent contenu vrai
+  définition cas.état_de_la_désinfection_relative_à_l_attribution_à_un_nouveau_titulaire égal à AppareilsRespiratoiresR4534_132DésinfectésAvantAttributionÀUnNouveauTitulaire
+  assertion cas.statut_de_la_mise_à_disposition = AppareilsRespiratoiresR4534_132MiseIndéterminée
+  assertion cas.statut_de_l_entretien_et_de_la_désinfection = AppareilsRespiratoiresR4534_132EntretienIndéterminé
+
+#[test]
+déclaration champ d'application TestR4534_132_TravauxInconnusSansAppareil:
+  cas champ d'application AppareilsRespiratoiresR4534_132
+
+champ d'application TestR4534_132_TravauxInconnusSansAppareil:
+  # LEGIARTI000018529015, date de début de la version : le cas s'applique dès le premier jour.
+  définition cas.date_d_application égal à |2008-05-01|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; soudage, rivetage ou découpage sur éléments peints au minium de plomb : non reçu ; appareils mis à disposition : non ; bon état de fonctionnement : non.
+  définition cas.travaux_soudage_rivetage_decoupage_sur_elements_minium_de_plomb égal à Absent
+  définition cas.travaux_de_metallisation_ou_de_sablage égal à Présent contenu faux
+  définition cas.appareils_respiratoires_mis_à_la_disposition_des_travailleurs_concernés égal à Présent contenu faux
+  définition cas.appréciation_appareils_empêchant_l_inhalation_des_vapeurs_ou_poussières_nocives égal à Présent contenu vrai
+  définition cas.appréciation_bon_état_de_fonctionnement_des_appareils égal à Présent contenu faux
+  définition cas.état_de_la_désinfection_relative_à_l_attribution_à_un_nouveau_titulaire égal à AppareilsRespiratoiresR4534_132DésinfectésAvantAttributionÀUnNouveauTitulaire
+  assertion cas.statut_de_la_mise_à_disposition = AppareilsRespiratoiresR4534_132MiseIndéterminée
+  assertion cas.statut_de_l_entretien_et_de_la_désinfection = AppareilsRespiratoiresR4534_132EntretienIndéterminé
+
+#[test]
+déclaration champ d'application TestR4534_132_HorsChampSansAppareil:
+  cas champ d'application AppareilsRespiratoiresR4534_132
+
+champ d'application TestR4534_132_HorsChampSansAppareil:
+  # LEGIARTI000018529015, date de début de la version : le cas s'applique dès le premier jour.
+  définition cas.date_d_application égal à |2008-05-01|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; soudage, rivetage ou découpage sur éléments peints au minium de plomb : non ; appareils mis à disposition : non ; bon état de fonctionnement : non.
+  définition cas.travaux_soudage_rivetage_decoupage_sur_elements_minium_de_plomb égal à Présent contenu faux
+  définition cas.travaux_de_metallisation_ou_de_sablage égal à Présent contenu faux
+  définition cas.appareils_respiratoires_mis_à_la_disposition_des_travailleurs_concernés égal à Présent contenu faux
+  définition cas.appréciation_appareils_empêchant_l_inhalation_des_vapeurs_ou_poussières_nocives égal à Présent contenu vrai
+  définition cas.appréciation_bon_état_de_fonctionnement_des_appareils égal à Présent contenu faux
+  définition cas.état_de_la_désinfection_relative_à_l_attribution_à_un_nouveau_titulaire égal à AppareilsRespiratoiresR4534_132DésinfectésAvantAttributionÀUnNouveauTitulaire
+  assertion cas.statut_de_la_mise_à_disposition = AppareilsRespiratoiresR4534_132MiseHorsChamp
+  assertion cas.statut_de_l_entretien_et_de_la_désinfection = AppareilsRespiratoiresR4534_132EntretienHorsChamp
+
+#[test]
+déclaration champ d'application TestR4534_132_SansAppareilQualitéInconnue:
+  cas champ d'application AppareilsRespiratoiresR4534_132
+
+champ d'application TestR4534_132_SansAppareilQualitéInconnue:
+  # LEGIARTI000018529015, date de début de la version : le cas s'applique dès le premier jour.
+  définition cas.date_d_application égal à |2008-05-01|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; appareils mis à disposition : non ; appareils empêchant l'inhalation : non reçu.
+  définition cas.travaux_soudage_rivetage_decoupage_sur_elements_minium_de_plomb égal à Présent contenu vrai
+  définition cas.travaux_de_metallisation_ou_de_sablage égal à Présent contenu faux
+  définition cas.appareils_respiratoires_mis_à_la_disposition_des_travailleurs_concernés égal à Présent contenu faux
+  définition cas.appréciation_appareils_empêchant_l_inhalation_des_vapeurs_ou_poussières_nocives égal à Absent
+  définition cas.appréciation_bon_état_de_fonctionnement_des_appareils égal à Présent contenu vrai
+  définition cas.état_de_la_désinfection_relative_à_l_attribution_à_un_nouveau_titulaire égal à AppareilsRespiratoiresR4534_132DésinfectésAvantAttributionÀUnNouveauTitulaire
+  assertion cas.statut_de_la_mise_à_disposition = AppareilsRespiratoiresR4534_132MiseNonConforme
+  assertion cas.statut_de_l_entretien_et_de_la_désinfection = AppareilsRespiratoiresR4534_132EntretienConforme
+
+#[test]
+déclaration champ d'application TestR4534_132_SansDésinfectionÉtatInconnu:
+  cas champ d'application AppareilsRespiratoiresR4534_132
+
+champ d'application TestR4534_132_SansDésinfectionÉtatInconnu:
+  # LEGIARTI000018529015, date de début de la version : le cas s'applique dès le premier jour.
+  définition cas.date_d_application égal à |2008-05-01|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; bon état de fonctionnement : non reçu ; état de la désinfection : AppareilsRespiratoiresR4534_132AttribuésSansDésinfectionPréalable.
+  définition cas.travaux_soudage_rivetage_decoupage_sur_elements_minium_de_plomb égal à Présent contenu vrai
+  définition cas.travaux_de_metallisation_ou_de_sablage égal à Présent contenu faux
+  définition cas.appareils_respiratoires_mis_à_la_disposition_des_travailleurs_concernés égal à Présent contenu vrai
+  définition cas.appréciation_appareils_empêchant_l_inhalation_des_vapeurs_ou_poussières_nocives égal à Présent contenu vrai
+  définition cas.appréciation_bon_état_de_fonctionnement_des_appareils égal à Absent
+  définition cas.état_de_la_désinfection_relative_à_l_attribution_à_un_nouveau_titulaire égal à AppareilsRespiratoiresR4534_132AttribuésSansDésinfectionPréalable
+  assertion cas.statut_de_la_mise_à_disposition = AppareilsRespiratoiresR4534_132MiseConforme
+  assertion cas.statut_de_l_entretien_et_de_la_désinfection = AppareilsRespiratoiresR4534_132EntretienNonConforme
+
+#[test]
+déclaration champ d'application TestR4534_132_MauvaisÉtatDésinfectionInconnue:
+  cas champ d'application AppareilsRespiratoiresR4534_132
+
+champ d'application TestR4534_132_MauvaisÉtatDésinfectionInconnue:
+  # LEGIARTI000018529015, date de début de la version : le cas s'applique dès le premier jour.
+  définition cas.date_d_application égal à |2008-05-01|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; bon état de fonctionnement : non ; état de la désinfection : AppareilsRespiratoiresR4534_132DésinfectionInconnue.
+  définition cas.travaux_soudage_rivetage_decoupage_sur_elements_minium_de_plomb égal à Présent contenu vrai
+  définition cas.travaux_de_metallisation_ou_de_sablage égal à Présent contenu faux
+  définition cas.appareils_respiratoires_mis_à_la_disposition_des_travailleurs_concernés égal à Présent contenu vrai
+  définition cas.appréciation_appareils_empêchant_l_inhalation_des_vapeurs_ou_poussières_nocives égal à Présent contenu vrai
+  définition cas.appréciation_bon_état_de_fonctionnement_des_appareils égal à Présent contenu faux
+  définition cas.état_de_la_désinfection_relative_à_l_attribution_à_un_nouveau_titulaire égal à AppareilsRespiratoiresR4534_132DésinfectionInconnue
+  assertion cas.statut_de_la_mise_à_disposition = AppareilsRespiratoiresR4534_132MiseConforme
+  assertion cas.statut_de_l_entretien_et_de_la_désinfection = AppareilsRespiratoiresR4534_132EntretienNonConforme
+```

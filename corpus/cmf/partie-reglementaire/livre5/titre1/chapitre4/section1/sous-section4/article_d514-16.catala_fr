@@ -1,0 +1,230 @@
+#### Article D514-16|LEGIARTI000020001228
+
+Les ventes sont annoncées au moins dix jours à l'avance par affiches publiques ou, s'il y a lieu, par catalogues imprimés et distribués, avis particuliers et exposition publique des objets à vendre. L'affiche contient l'indication des dates d'échéance des prêts, dont les biens gagés sont présentés à la vente, ainsi que de la nature des objets et des conditions de la vente.
+
+Interface `VentesAuxEnchèresD514_16@v1`. Version applicable à compter du 2008-12-27, sans date de fin connue.
+
+Le nombre de jours d'avance est l'écart entre l'annonce et la vente ; dix jours satisfont « au moins dix jours ». Une date non reçue laisse le délai à qualifier. L'affiche est non conforme dès qu'une des trois mentions manque. Le mode d'annonce n'est pas contrôlé.
+
+```catala
+déclaration énumération MentionD514_16:
+  -- MentionD514_16Présente
+  -- MentionD514_16Manquante
+  -- MentionD514_16Inconnue
+
+déclaration énumération IssueD514_16:
+  -- IssueD514_16Conforme
+  -- IssueD514_16NonConforme
+  -- IssueD514_16ÀQualifier
+
+déclaration champ d'application VentesAuxEnchèresD514_16:
+  entrée date_d_application contenu date
+  entrée date_de_l_annonce contenu optionnel de date
+  entrée date_de_la_vente contenu optionnel de date
+  entrée mention_dates_d_échéance_des_prêts contenu MentionD514_16
+  entrée mention_nature_des_objets contenu MentionD514_16
+  entrée mention_conditions_de_la_vente contenu MentionD514_16
+  résultat nombre_de_jours_d_avance contenu optionnel de entier
+  résultat délai_de_dix_jours_respecté contenu IssueD514_16
+  résultat affiche_complète contenu IssueD514_16
+
+champ d'application VentesAuxEnchèresD514_16:
+  # LEGIARTI000020001228, version applicable du 2008-12-27 : la version ne vaut qu'à compter de cette date.
+  assertion date_d_application >= |2008-12-27|
+
+  définition nombre_de_jours_d_avance égal à
+    selon date_de_l_annonce sous forme
+    -- Absent : Absent
+    -- Présent contenu a :
+      (selon date_de_la_vente sous forme
+       -- Absent : Absent
+       # Code monétaire et financier, article D514-16, alinéa 1 : « au moins dix jours à l'avance » (écart compté en jours).
+       -- Présent contenu v : Présent contenu (entier de ((v - a) / 1 jour)))
+
+  définition délai_de_dix_jours_respecté égal à
+    selon nombre_de_jours_d_avance sous forme
+    -- Absent : IssueD514_16ÀQualifier
+    # Code monétaire et financier, article D514-16, alinéa 1 : « au moins dix jours à l'avance » (écart compté en jours).
+    -- Présent contenu n : (si n >= 10 alors IssueD514_16Conforme sinon IssueD514_16NonConforme)
+
+  définition affiche_complète égal à
+    si mention_dates_d_échéance_des_prêts sous forme MentionD514_16Manquante
+      ou mention_nature_des_objets sous forme MentionD514_16Manquante
+      ou mention_conditions_de_la_vente sous forme MentionD514_16Manquante
+    alors IssueD514_16NonConforme
+    sinon si mention_dates_d_échéance_des_prêts sous forme MentionD514_16Présente
+      et mention_nature_des_objets sous forme MentionD514_16Présente
+      et mention_conditions_de_la_vente sous forme MentionD514_16Présente
+    alors IssueD514_16Conforme
+    sinon IssueD514_16ÀQualifier
+
+#[test]
+déclaration champ d'application TestD514_16Base:
+  cas champ d'application VentesAuxEnchèresD514_16
+
+champ d'application TestD514_16Base:
+  # Cas d'essai synthétique : date d'évaluation postérieure au début de la version.
+  définition cas.date_d_application égal à |2026-06-01|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; annonce vingt jours avant, trois mentions présentes.
+  définition cas.date_de_l_annonce égal à Présent contenu |2026-05-01|
+  définition cas.date_de_la_vente égal à Présent contenu |2026-05-21|
+  définition cas.mention_dates_d_échéance_des_prêts égal à MentionD514_16Présente
+  définition cas.mention_nature_des_objets égal à MentionD514_16Présente
+  définition cas.mention_conditions_de_la_vente égal à MentionD514_16Présente
+  assertion cas.nombre_de_jours_d_avance = Présent contenu 20
+  assertion cas.délai_de_dix_jours_respecté = IssueD514_16Conforme
+  assertion cas.affiche_complète = IssueD514_16Conforme
+
+#[test]
+déclaration champ d'application TestD514_16DixJours:
+  cas champ d'application VentesAuxEnchèresD514_16
+
+champ d'application TestD514_16DixJours:
+  # Cas d'essai synthétique : date d'évaluation postérieure au début de la version.
+  définition cas.date_d_application égal à |2026-06-01|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; annonce exactement dix jours avant.
+  définition cas.date_de_l_annonce égal à Présent contenu |2026-05-11|
+  définition cas.date_de_la_vente égal à Présent contenu |2026-05-21|
+  définition cas.mention_dates_d_échéance_des_prêts égal à MentionD514_16Présente
+  définition cas.mention_nature_des_objets égal à MentionD514_16Présente
+  définition cas.mention_conditions_de_la_vente égal à MentionD514_16Présente
+  assertion cas.nombre_de_jours_d_avance = Présent contenu 10
+  assertion cas.délai_de_dix_jours_respecté = IssueD514_16Conforme
+  assertion cas.affiche_complète = IssueD514_16Conforme
+
+#[test]
+déclaration champ d'application TestD514_16NeufJours:
+  cas champ d'application VentesAuxEnchèresD514_16
+
+champ d'application TestD514_16NeufJours:
+  # Cas d'essai synthétique : date d'évaluation postérieure au début de la version.
+  définition cas.date_d_application égal à |2026-06-01|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; annonce neuf jours avant.
+  définition cas.date_de_l_annonce égal à Présent contenu |2026-05-12|
+  définition cas.date_de_la_vente égal à Présent contenu |2026-05-21|
+  définition cas.mention_dates_d_échéance_des_prêts égal à MentionD514_16Présente
+  définition cas.mention_nature_des_objets égal à MentionD514_16Présente
+  définition cas.mention_conditions_de_la_vente égal à MentionD514_16Présente
+  assertion cas.nombre_de_jours_d_avance = Présent contenu 9
+  assertion cas.délai_de_dix_jours_respecté = IssueD514_16NonConforme
+  assertion cas.affiche_complète = IssueD514_16Conforme
+
+#[test]
+déclaration champ d'application TestD514_16OnzeJours:
+  cas champ d'application VentesAuxEnchèresD514_16
+
+champ d'application TestD514_16OnzeJours:
+  # Cas d'essai synthétique : date d'évaluation postérieure au début de la version.
+  définition cas.date_d_application égal à |2026-06-01|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; annonce onze jours avant.
+  définition cas.date_de_l_annonce égal à Présent contenu |2026-05-10|
+  définition cas.date_de_la_vente égal à Présent contenu |2026-05-21|
+  définition cas.mention_dates_d_échéance_des_prêts égal à MentionD514_16Présente
+  définition cas.mention_nature_des_objets égal à MentionD514_16Présente
+  définition cas.mention_conditions_de_la_vente égal à MentionD514_16Présente
+  assertion cas.nombre_de_jours_d_avance = Présent contenu 11
+  assertion cas.délai_de_dix_jours_respecté = IssueD514_16Conforme
+  assertion cas.affiche_complète = IssueD514_16Conforme
+
+#[test]
+déclaration champ d'application TestD514_16AnnonceApresVente:
+  cas champ d'application VentesAuxEnchèresD514_16
+
+champ d'application TestD514_16AnnonceApresVente:
+  # Cas d'essai synthétique : date d'évaluation postérieure au début de la version.
+  définition cas.date_d_application égal à |2026-06-01|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; annonce après la vente.
+  définition cas.date_de_l_annonce égal à Présent contenu |2026-05-22|
+  définition cas.date_de_la_vente égal à Présent contenu |2026-05-21|
+  définition cas.mention_dates_d_échéance_des_prêts égal à MentionD514_16Présente
+  définition cas.mention_nature_des_objets égal à MentionD514_16Présente
+  définition cas.mention_conditions_de_la_vente égal à MentionD514_16Présente
+  assertion cas.nombre_de_jours_d_avance = Présent contenu -1
+  assertion cas.délai_de_dix_jours_respecté = IssueD514_16NonConforme
+  assertion cas.affiche_complète = IssueD514_16Conforme
+
+#[test]
+déclaration champ d'application TestD514_16SansAnnonce:
+  cas champ d'application VentesAuxEnchèresD514_16
+
+champ d'application TestD514_16SansAnnonce:
+  # Cas d'essai synthétique : date d'évaluation postérieure au début de la version.
+  définition cas.date_d_application égal à |2026-06-01|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; date d annonce non reçue.
+  définition cas.date_de_l_annonce égal à Absent
+  définition cas.date_de_la_vente égal à Présent contenu |2026-05-21|
+  définition cas.mention_dates_d_échéance_des_prêts égal à MentionD514_16Présente
+  définition cas.mention_nature_des_objets égal à MentionD514_16Présente
+  définition cas.mention_conditions_de_la_vente égal à MentionD514_16Présente
+  assertion cas.nombre_de_jours_d_avance = Absent
+  assertion cas.délai_de_dix_jours_respecté = IssueD514_16ÀQualifier
+  assertion cas.affiche_complète = IssueD514_16Conforme
+
+#[test]
+déclaration champ d'application TestD514_16SansVente:
+  cas champ d'application VentesAuxEnchèresD514_16
+
+champ d'application TestD514_16SansVente:
+  # Cas d'essai synthétique : date d'évaluation postérieure au début de la version.
+  définition cas.date_d_application égal à |2026-06-01|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; date de vente non reçue.
+  définition cas.date_de_l_annonce égal à Présent contenu |2026-05-01|
+  définition cas.date_de_la_vente égal à Absent
+  définition cas.mention_dates_d_échéance_des_prêts égal à MentionD514_16Présente
+  définition cas.mention_nature_des_objets égal à MentionD514_16Présente
+  définition cas.mention_conditions_de_la_vente égal à MentionD514_16Présente
+  assertion cas.nombre_de_jours_d_avance = Absent
+  assertion cas.délai_de_dix_jours_respecté = IssueD514_16ÀQualifier
+  assertion cas.affiche_complète = IssueD514_16Conforme
+
+#[test]
+déclaration champ d'application TestD514_16MentionManquante:
+  cas champ d'application VentesAuxEnchèresD514_16
+
+champ d'application TestD514_16MentionManquante:
+  # Cas d'essai synthétique : date d'évaluation postérieure au début de la version.
+  définition cas.date_d_application égal à |2026-06-01|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; dates d échéance manquantes.
+  définition cas.date_de_l_annonce égal à Présent contenu |2026-05-01|
+  définition cas.date_de_la_vente égal à Présent contenu |2026-05-21|
+  définition cas.mention_dates_d_échéance_des_prêts égal à MentionD514_16Manquante
+  définition cas.mention_nature_des_objets égal à MentionD514_16Présente
+  définition cas.mention_conditions_de_la_vente égal à MentionD514_16Présente
+  assertion cas.nombre_de_jours_d_avance = Présent contenu 20
+  assertion cas.délai_de_dix_jours_respecté = IssueD514_16Conforme
+  assertion cas.affiche_complète = IssueD514_16NonConforme
+
+#[test]
+déclaration champ d'application TestD514_16ManquanteMalgreInconnue:
+  cas champ d'application VentesAuxEnchèresD514_16
+
+champ d'application TestD514_16ManquanteMalgreInconnue:
+  # Cas d'essai synthétique : date d'évaluation postérieure au début de la version.
+  définition cas.date_d_application égal à |2026-06-01|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; une mention manque, une autre est inconnue.
+  définition cas.date_de_l_annonce égal à Présent contenu |2026-05-01|
+  définition cas.date_de_la_vente égal à Présent contenu |2026-05-21|
+  définition cas.mention_dates_d_échéance_des_prêts égal à MentionD514_16Inconnue
+  définition cas.mention_nature_des_objets égal à MentionD514_16Manquante
+  définition cas.mention_conditions_de_la_vente égal à MentionD514_16Présente
+  assertion cas.nombre_de_jours_d_avance = Présent contenu 20
+  assertion cas.délai_de_dix_jours_respecté = IssueD514_16Conforme
+  assertion cas.affiche_complète = IssueD514_16NonConforme
+
+#[test]
+déclaration champ d'application TestD514_16MentionInconnue:
+  cas champ d'application VentesAuxEnchèresD514_16
+
+champ d'application TestD514_16MentionInconnue:
+  # Cas d'essai synthétique : date d'évaluation postérieure au début de la version.
+  définition cas.date_d_application égal à |2026-06-01|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; conditions de la vente non reçues.
+  définition cas.date_de_l_annonce égal à Présent contenu |2026-05-01|
+  définition cas.date_de_la_vente égal à Présent contenu |2026-05-21|
+  définition cas.mention_dates_d_échéance_des_prêts égal à MentionD514_16Présente
+  définition cas.mention_nature_des_objets égal à MentionD514_16Présente
+  définition cas.mention_conditions_de_la_vente égal à MentionD514_16Inconnue
+  assertion cas.nombre_de_jours_d_avance = Présent contenu 20
+  assertion cas.délai_de_dix_jours_respecté = IssueD514_16Conforme
+  assertion cas.affiche_complète = IssueD514_16ÀQualifier
+```

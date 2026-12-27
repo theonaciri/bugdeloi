@@ -6,12 +6,16 @@ import type { Document, Expression, Fait, Formule, Noeud } from './format.ts'
 import { interroger, type Reponse } from './interprete.ts'
 import { lire, type Source, usages } from './lire.ts'
 import { ajouterMois, ecrireJour, ecrireQ, lireJour, lireQ, plus, q } from './nombre.ts'
-import type { Contexte, Disposition, Observation, Question } from './question.ts'
+import type { ContexteLu, Disposition, Observation, Question } from './question.ts'
 
 export interface Alteration {
   noeud: string
   quoi: string
-  issue: 'refusee' | 'temoin' | 'sans_temoin'
+  /**
+   * `temoin` : une réponse calculée change. `libelle` : seule la décision affichée change ; ce rôle est montré, il n'est pas éprouvé, et cela ne compte
+   * pas comme un contrôle.
+   */
+  issue: 'refusee' | 'temoin' | 'libelle' | 'sans_temoin'
   detail: string
 }
 
@@ -66,8 +70,9 @@ function variantes(n: Noeud, d: Document): { quoi: string; noeud: Noeud }[] {
     }
     for (const role of ['sujet', 'destinataire'] as const) {
       const ici = n.acte[role]
+      const agit = role === 'sujet' ? ['personne', 'document'] : ['personne']
       const x = autre(
-        d.concepts.map((c) => c.id),
+        d.concepts.filter((c) => agit.includes(c.nature)).map((c) => c.id),
         ici ?? '',
       )
       if (x)
@@ -219,7 +224,7 @@ function variantes(n: Noeud, d: Document): { quoi: string; noeud: Noeud }[] {
 
 const AU = '2030-06-15'
 /** Valeurs à essayer pour un fait : l'inconnu, l'absence, et des dates ou des nombres placés de part et d'autre de chaque terme et de chaque seuil. */
-function domaine(f: Fait, d: Document): (Observation | null)[] {
+export function domaine(f: Fait, d: Document): (Observation | null)[] {
   const u = usages(d.noeuds)
   if (f.genre === 'etat') return [null, ...f.valeurs.map((v) => ({ valeur: v.id }))]
   if (f.genre === 'appreciation') return [null, { juge: true }, { juge: false }]
@@ -246,7 +251,7 @@ function domaine(f: Fait, d: Document): (Observation | null)[] {
   ]
 }
 /** Tirage reproductible : même document, mêmes situations. */
-function* situations(d: Document, contexte: Contexte, max: number): Generator<Question> {
+export function* situations(d: Document, contexte: ContexteLu, max: number): Generator<Question> {
   // Les articles que LEGI situe, et un article qu'elle ne connaît pas.
   const refs: (Disposition | null)[] = [null, { code: 'CSS', article: 'L999-1' }]
   if (d.noeuds.some((n) => n.champ.some((c) => c.genre === 'dispositions')))
@@ -302,8 +307,9 @@ function* situations(d: Document, contexte: Contexte, max: number): Generator<Qu
     yield { droit, au: AU, disposition, faits }
   }
 }
-const ecrire = (r: Reponse | undefined) =>
-  r && JSON.stringify({ ...r, valeur: r.valeur && ecrireQ(r.valeur) })
+const ecrire = (r: Reponse | undefined, avecLibelle: boolean) =>
+  r &&
+  JSON.stringify({ ...r, valeur: r.valeur && ecrireQ(r.valeur), decision: avecLibelle ? r.decision : null })
 
 /**
  * Altère chaque nœud et cherche, pour chaque altération que le lecteur accepte, une situation où la réponse change. `fournies` : situations proposées par
@@ -312,22 +318,35 @@ const ecrire = (r: Reponse | undefined) =>
 export function alterer(
   d: Document,
   sources: Source[],
-  contexte: Contexte,
+  contexte: ContexteLu,
   fournies: Question[] = [],
   max = 4000,
 ): Alteration[] {
   const questions = [...fournies, ...situations(d, contexte, max)]
-  const reference = questions.map((x) => interroger(d, x, contexte))
+  // Écrites une fois : la même référence sert à toutes les altérations.
+  const reference = questions.map((x) => {
+    const r = interroger(d, x, contexte)
+    return new Map([...r].map(([id, y]) => [id, { sans: ecrire(y, false), avec: ecrire(y, true) }]))
+  })
   const essayer = (autre: Document, noeud: string, quoi: string): Alteration => {
     const lu = lire(autre, sources)
     if (!lu.ok) return { noeud, quoi, issue: 'refusee', detail: lu.defauts[0] ?? '' }
     const vus = d.noeuds.filter((n) => noeud === 'domaine' || n.id === noeud)
-    const k = questions.findIndex((x, j) => {
+    // Une réponse calculée d'abord. À défaut, la première différence de libellé.
+    let libelle = -1
+    for (const [k, x] of questions.entries()) {
       const r = interroger(autre, x, contexte)
-      return vus.some((n) => ecrire(r.get(n.id)) !== ecrire(reference[j]?.get(n.id)))
-    })
-    if (k < 0) return { noeud, quoi, issue: 'sans_temoin', detail: '' }
-    return { noeud, quoi, issue: 'temoin', detail: JSON.stringify(questions[k]) }
+      const change = (avecLibelle: boolean) =>
+        vus.some((n) => {
+          const y = reference[k]?.get(n.id)
+          return ecrire(r.get(n.id), avecLibelle) !== (avecLibelle ? y?.avec : y?.sans)
+        })
+      if (change(false)) return { noeud, quoi, issue: 'temoin', detail: JSON.stringify(x) }
+      if (libelle < 0 && change(true)) libelle = k
+    }
+    return libelle < 0
+      ? { noeud, quoi, issue: 'sans_temoin', detail: '' }
+      : { noeud, quoi, issue: 'libelle', detail: JSON.stringify(questions[libelle]) }
   }
   return [
     ...d.domaine.map((h, i) =>

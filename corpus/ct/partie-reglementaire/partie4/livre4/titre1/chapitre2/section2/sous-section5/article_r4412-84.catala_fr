@@ -1,0 +1,156 @@
+#### Article R4412-84|LEGIARTI000018530743
+
+L'employeur met à la disposition des travailleurs autorisés à travailler dans la zone affectée par l'incident ou l'accident un vêtement de protection et un équipement individuel de protection respiratoire. Il veille à ce qu'ils soient effectivement portés.
+
+Interface `ÉquipementsDeProtectionR4412_84@v1`. Version applicable à compter du 2008-05-01, sans date de fin connue.
+
+L'unité est un travailleur autorisé à travailler dans la zone affectée par un incident ou un accident. L'appelant donne l'état des deux équipements et de leur port effectif ; `MoyenInconnu` signifie « on ne sait pas ». L'article ne dit pas qui est autorisé à travailler dans la zone.
+
+```catala
+déclaration énumération ÉtatDuMoyenR4412_84:
+  -- MoyenPrésent
+  -- MoyenManquant
+  -- MoyenInconnu
+
+déclaration énumération IssueDesÉquipementsR4412_84:
+  -- ÉquipementsRéunis
+  -- ÉquipementsIncomplets
+  -- ÉquipementsÀQualifier
+
+déclaration champ d'application ÉquipementsDeProtectionR4412_84:
+  entrée date_d_application contenu date
+  entrée vêtement_de_protection_mis_à_disposition contenu ÉtatDuMoyenR4412_84
+  entrée équipement_individuel_respiratoire_mis_à_disposition contenu ÉtatDuMoyenR4412_84
+  entrée équipements_effectivement_portés contenu ÉtatDuMoyenR4412_84
+  résultat issue_des_équipements contenu IssueDesÉquipementsR4412_84
+  interne éléments contenu liste de ÉtatDuMoyenR4412_84
+
+champ d'application ÉquipementsDeProtectionR4412_84:
+  # LEGIARTI000018530743, version applicable du 2008-05-01 : la version ne vaut qu'à compter de cette date.
+  assertion date_d_application >= |2008-05-01|
+
+  # Article R. 4412-84 : « un vêtement de protection et un équipement individuel de protection respiratoire », « effectivement portés ».
+  définition éléments égal à
+    [vêtement_de_protection_mis_à_disposition;
+     équipement_individuel_respiratoire_mis_à_disposition;
+     équipements_effectivement_portés]
+
+  # Article R. 4412-84 : les exigences se cumulent ; une seule non remplie suffit, même si une autre est inconnue.
+  définition issue_des_équipements sous condition
+    existe élément parmi éléments tel que élément = MoyenManquant
+  conséquence égal à ÉquipementsIncomplets
+
+  définition issue_des_équipements sous condition
+    pour tout élément parmi éléments on a élément = MoyenPrésent
+  conséquence égal à ÉquipementsRéunis
+
+  # Article R. 4412-84 : aucune exigence ne manque, l'une au moins est inconnue.
+  définition issue_des_équipements sous condition
+    (non (existe élément parmi éléments tel que élément = MoyenManquant))
+    et (existe élément parmi éléments tel que élément != MoyenPrésent)
+  conséquence égal à ÉquipementsÀQualifier
+
+#[test]
+déclaration champ d'application TestR4412_84_Base:
+  cas champ d'application ÉquipementsDeProtectionR4412_84
+
+champ d'application TestR4412_84_Base:
+  # LEGIARTI000018530743, date de début de la version : le cas s'applique dès le premier jour.
+  définition cas.date_d_application égal à |2008-05-01|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; situation de référence.
+  définition cas.vêtement_de_protection_mis_à_disposition égal à MoyenPrésent
+  définition cas.équipement_individuel_respiratoire_mis_à_disposition égal à MoyenPrésent
+  définition cas.équipements_effectivement_portés égal à MoyenPrésent
+  assertion cas.issue_des_équipements = ÉquipementsRéunis
+
+#[test]
+déclaration champ d'application TestR4412_84_VêtementMoyenManquant:
+  cas champ d'application ÉquipementsDeProtectionR4412_84
+
+champ d'application TestR4412_84_VêtementMoyenManquant:
+  # LEGIARTI000018530743, date de début de la version : le cas s'applique dès le premier jour.
+  définition cas.date_d_application égal à |2008-05-01|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; vêtement de protection : MoyenManquant ; les autres entrées sont celles de la référence.
+  définition cas.vêtement_de_protection_mis_à_disposition égal à MoyenManquant
+  définition cas.équipement_individuel_respiratoire_mis_à_disposition égal à MoyenPrésent
+  définition cas.équipements_effectivement_portés égal à MoyenPrésent
+  assertion cas.issue_des_équipements = ÉquipementsIncomplets
+
+#[test]
+déclaration champ d'application TestR4412_84_VêtementMoyenInconnu:
+  cas champ d'application ÉquipementsDeProtectionR4412_84
+
+champ d'application TestR4412_84_VêtementMoyenInconnu:
+  # LEGIARTI000018530743, date de début de la version : le cas s'applique dès le premier jour.
+  définition cas.date_d_application égal à |2008-05-01|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; vêtement de protection : MoyenInconnu ; les autres entrées sont celles de la référence.
+  définition cas.vêtement_de_protection_mis_à_disposition égal à MoyenInconnu
+  définition cas.équipement_individuel_respiratoire_mis_à_disposition égal à MoyenPrésent
+  définition cas.équipements_effectivement_portés égal à MoyenPrésent
+  assertion cas.issue_des_équipements = ÉquipementsÀQualifier
+
+#[test]
+déclaration champ d'application TestR4412_84_RespiratoireMoyenManquant:
+  cas champ d'application ÉquipementsDeProtectionR4412_84
+
+champ d'application TestR4412_84_RespiratoireMoyenManquant:
+  # LEGIARTI000018530743, date de début de la version : le cas s'applique dès le premier jour.
+  définition cas.date_d_application égal à |2008-05-01|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; équipement individuel de protection respiratoire : MoyenManquant ; les autres entrées sont celles de la référence.
+  définition cas.vêtement_de_protection_mis_à_disposition égal à MoyenPrésent
+  définition cas.équipement_individuel_respiratoire_mis_à_disposition égal à MoyenManquant
+  définition cas.équipements_effectivement_portés égal à MoyenPrésent
+  assertion cas.issue_des_équipements = ÉquipementsIncomplets
+
+#[test]
+déclaration champ d'application TestR4412_84_RespiratoireMoyenInconnu:
+  cas champ d'application ÉquipementsDeProtectionR4412_84
+
+champ d'application TestR4412_84_RespiratoireMoyenInconnu:
+  # LEGIARTI000018530743, date de début de la version : le cas s'applique dès le premier jour.
+  définition cas.date_d_application égal à |2008-05-01|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; équipement individuel de protection respiratoire : MoyenInconnu ; les autres entrées sont celles de la référence.
+  définition cas.vêtement_de_protection_mis_à_disposition égal à MoyenPrésent
+  définition cas.équipement_individuel_respiratoire_mis_à_disposition égal à MoyenInconnu
+  définition cas.équipements_effectivement_portés égal à MoyenPrésent
+  assertion cas.issue_des_équipements = ÉquipementsÀQualifier
+
+#[test]
+déclaration champ d'application TestR4412_84_PortMoyenManquant:
+  cas champ d'application ÉquipementsDeProtectionR4412_84
+
+champ d'application TestR4412_84_PortMoyenManquant:
+  # LEGIARTI000018530743, date de début de la version : le cas s'applique dès le premier jour.
+  définition cas.date_d_application égal à |2008-05-01|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; port effectif des équipements : MoyenManquant ; les autres entrées sont celles de la référence.
+  définition cas.vêtement_de_protection_mis_à_disposition égal à MoyenPrésent
+  définition cas.équipement_individuel_respiratoire_mis_à_disposition égal à MoyenPrésent
+  définition cas.équipements_effectivement_portés égal à MoyenManquant
+  assertion cas.issue_des_équipements = ÉquipementsIncomplets
+
+#[test]
+déclaration champ d'application TestR4412_84_PortMoyenInconnu:
+  cas champ d'application ÉquipementsDeProtectionR4412_84
+
+champ d'application TestR4412_84_PortMoyenInconnu:
+  # LEGIARTI000018530743, date de début de la version : le cas s'applique dès le premier jour.
+  définition cas.date_d_application égal à |2008-05-01|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; port effectif des équipements : MoyenInconnu ; les autres entrées sont celles de la référence.
+  définition cas.vêtement_de_protection_mis_à_disposition égal à MoyenPrésent
+  définition cas.équipement_individuel_respiratoire_mis_à_disposition égal à MoyenPrésent
+  définition cas.équipements_effectivement_portés égal à MoyenInconnu
+  assertion cas.issue_des_équipements = ÉquipementsÀQualifier
+
+#[test]
+déclaration champ d'application TestR4412_84_ManquantEtInconnu:
+  cas champ d'application ÉquipementsDeProtectionR4412_84
+
+champ d'application TestR4412_84_ManquantEtInconnu:
+  # LEGIARTI000018530743, date de début de la version : le cas s'applique dès le premier jour.
+  définition cas.date_d_application égal à |2008-05-01|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; vêtement de protection : MoyenInconnu ; port effectif des équipements : MoyenManquant.
+  définition cas.vêtement_de_protection_mis_à_disposition égal à MoyenInconnu
+  définition cas.équipement_individuel_respiratoire_mis_à_disposition égal à MoyenPrésent
+  définition cas.équipements_effectivement_portés égal à MoyenManquant
+  assertion cas.issue_des_équipements = ÉquipementsIncomplets
+```

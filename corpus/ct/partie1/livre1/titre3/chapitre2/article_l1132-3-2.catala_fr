@@ -1,0 +1,442 @@
+#### Article L1132-3-2|LEGIARTI000027417669
+
+Aucun salarié ne peut être sanctionné, licencié ou faire l'objet d'une mesure discriminatoire mentionnée à l'article L. 1132-1 pour avoir refusé en raison de son orientation sexuelle une mutation géographique dans un Etat incriminant l'homosexualité.
+
+Interface `ProtectionRefusMutationL1132_3_2@v1`. Version applicable à compter du 2013-05-19, sans date de fin connue.
+
+L'appelant décrit un salarié, le refus d'une mutation géographique et les mesures prises. Le droit de l'État de destination, le caractère discriminatoire d'une mesure au sens de l'article L. 1132-1 et le lien entre la mesure et le refus sont reçus, jamais déduits ; `Absent` signifie « non établi ». `MesureNonInterdite` signifie « non interdite par cet article » : une autre règle peut l'interdire.
+
+```catala
+déclaration énumération MotifDeRefus:
+  -- RefusPourOrientationSexuelle
+  -- RefusPourAutreMotif
+  -- MotifNonÉtabli
+
+déclaration énumération IssueProtectionRefus:
+  -- RefusHorsChamp
+  -- RefusProtégé
+  -- RefusNonProtégé
+  -- RefusDonnéeInconnue
+
+déclaration énumération IssueMesureL1132_3_2:
+  -- MesureInterdite
+  -- MesureNonInterdite
+  -- AucuneMesurePrononcée
+  -- MesureHorsChamp
+  -- MesureDonnéeInconnue
+  -- MesureÀQualifier
+
+déclaration champ d'application ProtectionRefusMutationL1132_3_2:
+  entrée date_d_application contenu date
+  entrée mutation_géographique_refusée contenu booléen
+  entrée mutation_dans_un_état_incriminant_l_homosexualité contenu optionnel de booléen
+  entrée motif_du_refus contenu MotifDeRefus
+  entrée sanction_prononcée contenu booléen
+  entrée licenciement_prononcé contenu booléen
+  entrée appréciation_mesure_discriminatoire_au_sens_de_l_1132_1 contenu optionnel de booléen
+  entrée appréciation_lien_entre_la_mesure_et_le_refus contenu optionnel de booléen
+  résultat protection_du_refus contenu IssueProtectionRefus
+  résultat issue_mesure contenu IssueMesureL1132_3_2
+  interne mesure_établie contenu booléen
+  interne mesure_écartée contenu booléen
+
+champ d'application ProtectionRefusMutationL1132_3_2:
+  # LEGIARTI000027417669, version applicable du 2013-05-19 : la version ne vaut qu'à compter de cette date.
+  assertion date_d_application >= |2013-05-19|
+
+  # Article L. 1132-3-2 : l'article vise le salarié qui a « refusé […] une mutation géographique ».
+  définition protection_du_refus sous condition non mutation_géographique_refusée
+  conséquence égal à RefusHorsChamp
+
+  # Article L. 1132-3-2 : refus « en raison de son orientation sexuelle », mutation « dans un Etat incriminant l'homosexualité » ; l'une des deux conditions est écartée.
+  définition protection_du_refus sous condition
+    mutation_géographique_refusée
+    et ((motif_du_refus = RefusPourAutreMotif)
+        ou (mutation_dans_un_état_incriminant_l_homosexualité = Présent contenu faux))
+  conséquence égal à RefusNonProtégé
+
+  # Article L. 1132-3-2 : les deux conditions sont établies.
+  définition protection_du_refus sous condition
+    mutation_géographique_refusée
+    et (motif_du_refus = RefusPourOrientationSexuelle)
+    et (mutation_dans_un_état_incriminant_l_homosexualité = Présent contenu vrai)
+  conséquence égal à RefusProtégé
+
+  # Article L. 1132-3-2 : aucune condition n'est écartée, mais l'une au moins n'est pas établie.
+  définition protection_du_refus sous condition
+    mutation_géographique_refusée
+    et non (motif_du_refus = RefusPourAutreMotif)
+    et non (mutation_dans_un_état_incriminant_l_homosexualité = Présent contenu faux)
+    et ((motif_du_refus = MotifNonÉtabli)
+        ou (mutation_dans_un_état_incriminant_l_homosexualité = Absent))
+  conséquence égal à RefusDonnéeInconnue
+
+  # Article L. 1132-3-2 : « sanctionné, licencié ou faire l'objet d'une mesure discriminatoire mentionnée à l'article L. 1132-1 ».
+  définition mesure_établie égal à
+    sanction_prononcée ou licenciement_prononcé
+    ou (appréciation_mesure_discriminatoire_au_sens_de_l_1132_1 = Présent contenu vrai)
+
+  # Article L. 1132-3-2 : aucune des trois mesures n'a été prise.
+  définition mesure_écartée égal à
+    (non sanction_prononcée) et (non licenciement_prononcé)
+    et (appréciation_mesure_discriminatoire_au_sens_de_l_1132_1 = Présent contenu faux)
+
+  # Article L. 1132-3-2 : « Aucun salarié ne peut être sanctionné, licencié […] pour avoir refusé ».
+  définition issue_mesure sous condition
+    mesure_établie et (protection_du_refus = RefusProtégé)
+    et (appréciation_lien_entre_la_mesure_et_le_refus = Présent contenu vrai)
+  conséquence égal à MesureInterdite
+
+  # Article L. 1132-3-2 : sans mesure, l'interdiction n'a pas d'objet.
+  définition issue_mesure sous condition mesure_écartée
+  conséquence égal à AucuneMesurePrononcée
+
+  # Article L. 1132-3-2 : sans refus de mutation, l'article ne règle pas la mesure.
+  définition issue_mesure sous condition (non mesure_écartée) et (protection_du_refus = RefusHorsChamp)
+  conséquence égal à MesureHorsChamp
+
+  # Article L. 1132-3-2 : le refus n'est pas protégé, ou la mesure n'est pas prise « pour avoir refusé ».
+  définition issue_mesure sous condition
+    (non mesure_écartée)
+    et ((protection_du_refus = RefusNonProtégé)
+        ou ((protection_du_refus = RefusProtégé ou protection_du_refus = RefusDonnéeInconnue)
+            et (appréciation_lien_entre_la_mesure_et_le_refus = Présent contenu faux)))
+  conséquence égal à MesureNonInterdite
+
+  # Article L. 1132-3-2 : le motif du refus ou l'incrimination dans l'État de destination n'est pas établi.
+  définition issue_mesure sous condition
+    (non mesure_écartée) et (protection_du_refus = RefusDonnéeInconnue)
+    et non (appréciation_lien_entre_la_mesure_et_le_refus = Présent contenu faux)
+  conséquence égal à MesureDonnéeInconnue
+
+  # Article L. 1132-3-2 : refus protégé, mais le lien n'est pas établi ou la mesure reste à qualifier au sens de l'article L. 1132-1.
+  définition issue_mesure sous condition
+    (non mesure_écartée) et (protection_du_refus = RefusProtégé)
+    et non (appréciation_lien_entre_la_mesure_et_le_refus = Présent contenu faux)
+    et ((non mesure_établie) ou (appréciation_lien_entre_la_mesure_et_le_refus = Absent))
+  conséquence égal à MesureÀQualifier
+
+#[test]
+déclaration champ d'application TestL1132_3_2_Base:
+  cas champ d'application ProtectionRefusMutationL1132_3_2
+
+champ d'application TestL1132_3_2_Base:
+  # LEGIARTI000027417669, date de début de la version : le cas s'applique dès le premier jour.
+  définition cas.date_d_application égal à |2013-05-19|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; refus protégé et sanction prise pour ce refus.
+  définition cas.mutation_géographique_refusée égal à vrai
+  définition cas.mutation_dans_un_état_incriminant_l_homosexualité égal à Présent contenu vrai
+  définition cas.motif_du_refus égal à RefusPourOrientationSexuelle
+  définition cas.sanction_prononcée égal à vrai
+  définition cas.licenciement_prononcé égal à faux
+  définition cas.appréciation_mesure_discriminatoire_au_sens_de_l_1132_1 égal à Présent contenu faux
+  définition cas.appréciation_lien_entre_la_mesure_et_le_refus égal à Présent contenu vrai
+  assertion cas.protection_du_refus = RefusProtégé
+  assertion cas.issue_mesure = MesureInterdite
+
+#[test]
+déclaration champ d'application TestL1132_3_2_Licenciement:
+  cas champ d'application ProtectionRefusMutationL1132_3_2
+
+champ d'application TestL1132_3_2_Licenciement:
+  # LEGIARTI000027417669, date de début de la version : le cas s'applique dès le premier jour.
+  définition cas.date_d_application égal à |2013-05-19|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; licenciement seul, pris pour ce refus.
+  définition cas.mutation_géographique_refusée égal à vrai
+  définition cas.mutation_dans_un_état_incriminant_l_homosexualité égal à Présent contenu vrai
+  définition cas.motif_du_refus égal à RefusPourOrientationSexuelle
+  définition cas.sanction_prononcée égal à faux
+  définition cas.licenciement_prononcé égal à vrai
+  définition cas.appréciation_mesure_discriminatoire_au_sens_de_l_1132_1 égal à Présent contenu faux
+  définition cas.appréciation_lien_entre_la_mesure_et_le_refus égal à Présent contenu vrai
+  assertion cas.protection_du_refus = RefusProtégé
+  assertion cas.issue_mesure = MesureInterdite
+
+#[test]
+déclaration champ d'application TestL1132_3_2_MesureDiscriminatoire:
+  cas champ d'application ProtectionRefusMutationL1132_3_2
+
+champ d'application TestL1132_3_2_MesureDiscriminatoire:
+  # LEGIARTI000027417669, date de début de la version : le cas s'applique dès le premier jour.
+  définition cas.date_d_application égal à |2013-05-19|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; mesure qualifiée au sens de l'article L. 1132-1, sans sanction ni licenciement.
+  définition cas.mutation_géographique_refusée égal à vrai
+  définition cas.mutation_dans_un_état_incriminant_l_homosexualité égal à Présent contenu vrai
+  définition cas.motif_du_refus égal à RefusPourOrientationSexuelle
+  définition cas.sanction_prononcée égal à faux
+  définition cas.licenciement_prononcé égal à faux
+  définition cas.appréciation_mesure_discriminatoire_au_sens_de_l_1132_1 égal à Présent contenu vrai
+  définition cas.appréciation_lien_entre_la_mesure_et_le_refus égal à Présent contenu vrai
+  assertion cas.protection_du_refus = RefusProtégé
+  assertion cas.issue_mesure = MesureInterdite
+
+#[test]
+déclaration champ d'application TestL1132_3_2_SanctionSansQualification:
+  cas champ d'application ProtectionRefusMutationL1132_3_2
+
+champ d'application TestL1132_3_2_SanctionSansQualification:
+  # LEGIARTI000027417669, date de début de la version : le cas s'applique dès le premier jour.
+  définition cas.date_d_application égal à |2013-05-19|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; la sanction suffit, même sans qualification au sens de l'article L. 1132-1.
+  définition cas.mutation_géographique_refusée égal à vrai
+  définition cas.mutation_dans_un_état_incriminant_l_homosexualité égal à Présent contenu vrai
+  définition cas.motif_du_refus égal à RefusPourOrientationSexuelle
+  définition cas.sanction_prononcée égal à vrai
+  définition cas.licenciement_prononcé égal à faux
+  définition cas.appréciation_mesure_discriminatoire_au_sens_de_l_1132_1 égal à Absent
+  définition cas.appréciation_lien_entre_la_mesure_et_le_refus égal à Présent contenu vrai
+  assertion cas.protection_du_refus = RefusProtégé
+  assertion cas.issue_mesure = MesureInterdite
+
+#[test]
+déclaration champ d'application TestL1132_3_2_MesureNonQualifiée:
+  cas champ d'application ProtectionRefusMutationL1132_3_2
+
+champ d'application TestL1132_3_2_MesureNonQualifiée:
+  # LEGIARTI000027417669, date de début de la version : le cas s'applique dès le premier jour.
+  définition cas.date_d_application égal à |2013-05-19|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; ni sanction ni licenciement, mesure discriminatoire non qualifiée.
+  définition cas.mutation_géographique_refusée égal à vrai
+  définition cas.mutation_dans_un_état_incriminant_l_homosexualité égal à Présent contenu vrai
+  définition cas.motif_du_refus égal à RefusPourOrientationSexuelle
+  définition cas.sanction_prononcée égal à faux
+  définition cas.licenciement_prononcé égal à faux
+  définition cas.appréciation_mesure_discriminatoire_au_sens_de_l_1132_1 égal à Absent
+  définition cas.appréciation_lien_entre_la_mesure_et_le_refus égal à Présent contenu vrai
+  assertion cas.protection_du_refus = RefusProtégé
+  assertion cas.issue_mesure = MesureÀQualifier
+
+#[test]
+déclaration champ d'application TestL1132_3_2_AucuneMesure:
+  cas champ d'application ProtectionRefusMutationL1132_3_2
+
+champ d'application TestL1132_3_2_AucuneMesure:
+  # LEGIARTI000027417669, date de début de la version : le cas s'applique dès le premier jour.
+  définition cas.date_d_application égal à |2013-05-19|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; aucune des trois mesures.
+  définition cas.mutation_géographique_refusée égal à vrai
+  définition cas.mutation_dans_un_état_incriminant_l_homosexualité égal à Présent contenu vrai
+  définition cas.motif_du_refus égal à RefusPourOrientationSexuelle
+  définition cas.sanction_prononcée égal à faux
+  définition cas.licenciement_prononcé égal à faux
+  définition cas.appréciation_mesure_discriminatoire_au_sens_de_l_1132_1 égal à Présent contenu faux
+  définition cas.appréciation_lien_entre_la_mesure_et_le_refus égal à Présent contenu vrai
+  assertion cas.protection_du_refus = RefusProtégé
+  assertion cas.issue_mesure = AucuneMesurePrononcée
+
+#[test]
+déclaration champ d'application TestL1132_3_2_SansRefus:
+  cas champ d'application ProtectionRefusMutationL1132_3_2
+
+champ d'application TestL1132_3_2_SansRefus:
+  # LEGIARTI000027417669, date de début de la version : le cas s'applique dès le premier jour.
+  définition cas.date_d_application égal à |2013-05-19|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; aucune mutation refusée.
+  définition cas.mutation_géographique_refusée égal à faux
+  définition cas.mutation_dans_un_état_incriminant_l_homosexualité égal à Présent contenu vrai
+  définition cas.motif_du_refus égal à RefusPourOrientationSexuelle
+  définition cas.sanction_prononcée égal à vrai
+  définition cas.licenciement_prononcé égal à faux
+  définition cas.appréciation_mesure_discriminatoire_au_sens_de_l_1132_1 égal à Présent contenu faux
+  définition cas.appréciation_lien_entre_la_mesure_et_le_refus égal à Présent contenu vrai
+  assertion cas.protection_du_refus = RefusHorsChamp
+  assertion cas.issue_mesure = MesureHorsChamp
+
+#[test]
+déclaration champ d'application TestL1132_3_2_SansRefusLienÉcarté:
+  cas champ d'application ProtectionRefusMutationL1132_3_2
+
+champ d'application TestL1132_3_2_SansRefusLienÉcarté:
+  # LEGIARTI000027417669, date de début de la version : le cas s'applique dès le premier jour.
+  définition cas.date_d_application égal à |2013-05-19|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; aucune mutation refusée, lien écarté : l'article reste sans prise.
+  définition cas.mutation_géographique_refusée égal à faux
+  définition cas.mutation_dans_un_état_incriminant_l_homosexualité égal à Présent contenu vrai
+  définition cas.motif_du_refus égal à RefusPourOrientationSexuelle
+  définition cas.sanction_prononcée égal à vrai
+  définition cas.licenciement_prononcé égal à faux
+  définition cas.appréciation_mesure_discriminatoire_au_sens_de_l_1132_1 égal à Présent contenu faux
+  définition cas.appréciation_lien_entre_la_mesure_et_le_refus égal à Présent contenu faux
+  assertion cas.protection_du_refus = RefusHorsChamp
+  assertion cas.issue_mesure = MesureHorsChamp
+
+#[test]
+déclaration champ d'application TestL1132_3_2_SansRefusSansMesure:
+  cas champ d'application ProtectionRefusMutationL1132_3_2
+
+champ d'application TestL1132_3_2_SansRefusSansMesure:
+  # LEGIARTI000027417669, date de début de la version : le cas s'applique dès le premier jour.
+  définition cas.date_d_application égal à |2013-05-19|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; ni refus ni mesure.
+  définition cas.mutation_géographique_refusée égal à faux
+  définition cas.mutation_dans_un_état_incriminant_l_homosexualité égal à Présent contenu vrai
+  définition cas.motif_du_refus égal à RefusPourOrientationSexuelle
+  définition cas.sanction_prononcée égal à faux
+  définition cas.licenciement_prononcé égal à faux
+  définition cas.appréciation_mesure_discriminatoire_au_sens_de_l_1132_1 égal à Présent contenu faux
+  définition cas.appréciation_lien_entre_la_mesure_et_le_refus égal à Présent contenu vrai
+  assertion cas.protection_du_refus = RefusHorsChamp
+  assertion cas.issue_mesure = AucuneMesurePrononcée
+
+#[test]
+déclaration champ d'application TestL1132_3_2_AutreMotif:
+  cas champ d'application ProtectionRefusMutationL1132_3_2
+
+champ d'application TestL1132_3_2_AutreMotif:
+  # LEGIARTI000027417669, date de début de la version : le cas s'applique dès le premier jour.
+  définition cas.date_d_application égal à |2013-05-19|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; refus pour un autre motif.
+  définition cas.mutation_géographique_refusée égal à vrai
+  définition cas.mutation_dans_un_état_incriminant_l_homosexualité égal à Présent contenu vrai
+  définition cas.motif_du_refus égal à RefusPourAutreMotif
+  définition cas.sanction_prononcée égal à vrai
+  définition cas.licenciement_prononcé égal à faux
+  définition cas.appréciation_mesure_discriminatoire_au_sens_de_l_1132_1 égal à Présent contenu faux
+  définition cas.appréciation_lien_entre_la_mesure_et_le_refus égal à Présent contenu vrai
+  assertion cas.protection_du_refus = RefusNonProtégé
+  assertion cas.issue_mesure = MesureNonInterdite
+
+#[test]
+déclaration champ d'application TestL1132_3_2_ÉtatNIncriminantPas:
+  cas champ d'application ProtectionRefusMutationL1132_3_2
+
+champ d'application TestL1132_3_2_ÉtatNIncriminantPas:
+  # LEGIARTI000027417669, date de début de la version : le cas s'applique dès le premier jour.
+  définition cas.date_d_application égal à |2013-05-19|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; l'État de destination n'incrimine pas l'homosexualité.
+  définition cas.mutation_géographique_refusée égal à vrai
+  définition cas.mutation_dans_un_état_incriminant_l_homosexualité égal à Présent contenu faux
+  définition cas.motif_du_refus égal à RefusPourOrientationSexuelle
+  définition cas.sanction_prononcée égal à vrai
+  définition cas.licenciement_prononcé égal à faux
+  définition cas.appréciation_mesure_discriminatoire_au_sens_de_l_1132_1 égal à Présent contenu faux
+  définition cas.appréciation_lien_entre_la_mesure_et_le_refus égal à Présent contenu vrai
+  assertion cas.protection_du_refus = RefusNonProtégé
+  assertion cas.issue_mesure = MesureNonInterdite
+
+#[test]
+déclaration champ d'application TestL1132_3_2_ConditionÉcartéeMotifInconnu:
+  cas champ d'application ProtectionRefusMutationL1132_3_2
+
+champ d'application TestL1132_3_2_ConditionÉcartéeMotifInconnu:
+  # LEGIARTI000027417669, date de début de la version : le cas s'applique dès le premier jour.
+  définition cas.date_d_application égal à |2013-05-19|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; l'État n'incrimine pas l'homosexualité : le motif inconnu ne change rien.
+  définition cas.mutation_géographique_refusée égal à vrai
+  définition cas.mutation_dans_un_état_incriminant_l_homosexualité égal à Présent contenu faux
+  définition cas.motif_du_refus égal à MotifNonÉtabli
+  définition cas.sanction_prononcée égal à vrai
+  définition cas.licenciement_prononcé égal à faux
+  définition cas.appréciation_mesure_discriminatoire_au_sens_de_l_1132_1 égal à Présent contenu faux
+  définition cas.appréciation_lien_entre_la_mesure_et_le_refus égal à Présent contenu vrai
+  assertion cas.protection_du_refus = RefusNonProtégé
+  assertion cas.issue_mesure = MesureNonInterdite
+
+#[test]
+déclaration champ d'application TestL1132_3_2_AutreMotifÉtatInconnu:
+  cas champ d'application ProtectionRefusMutationL1132_3_2
+
+champ d'application TestL1132_3_2_AutreMotifÉtatInconnu:
+  # LEGIARTI000027417669, date de début de la version : le cas s'applique dès le premier jour.
+  définition cas.date_d_application égal à |2013-05-19|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; autre motif établi : l'incrimination inconnue ne change rien.
+  définition cas.mutation_géographique_refusée égal à vrai
+  définition cas.mutation_dans_un_état_incriminant_l_homosexualité égal à Absent
+  définition cas.motif_du_refus égal à RefusPourAutreMotif
+  définition cas.sanction_prononcée égal à vrai
+  définition cas.licenciement_prononcé égal à faux
+  définition cas.appréciation_mesure_discriminatoire_au_sens_de_l_1132_1 égal à Présent contenu faux
+  définition cas.appréciation_lien_entre_la_mesure_et_le_refus égal à Présent contenu vrai
+  assertion cas.protection_du_refus = RefusNonProtégé
+  assertion cas.issue_mesure = MesureNonInterdite
+
+#[test]
+déclaration champ d'application TestL1132_3_2_MotifInconnu:
+  cas champ d'application ProtectionRefusMutationL1132_3_2
+
+champ d'application TestL1132_3_2_MotifInconnu:
+  # LEGIARTI000027417669, date de début de la version : le cas s'applique dès le premier jour.
+  définition cas.date_d_application égal à |2013-05-19|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; motif du refus non établi.
+  définition cas.mutation_géographique_refusée égal à vrai
+  définition cas.mutation_dans_un_état_incriminant_l_homosexualité égal à Présent contenu vrai
+  définition cas.motif_du_refus égal à MotifNonÉtabli
+  définition cas.sanction_prononcée égal à vrai
+  définition cas.licenciement_prononcé égal à faux
+  définition cas.appréciation_mesure_discriminatoire_au_sens_de_l_1132_1 égal à Présent contenu faux
+  définition cas.appréciation_lien_entre_la_mesure_et_le_refus égal à Présent contenu vrai
+  assertion cas.protection_du_refus = RefusDonnéeInconnue
+  assertion cas.issue_mesure = MesureDonnéeInconnue
+
+#[test]
+déclaration champ d'application TestL1132_3_2_IncriminationInconnue:
+  cas champ d'application ProtectionRefusMutationL1132_3_2
+
+champ d'application TestL1132_3_2_IncriminationInconnue:
+  # LEGIARTI000027417669, date de début de la version : le cas s'applique dès le premier jour.
+  définition cas.date_d_application égal à |2013-05-19|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; incrimination dans l'État de destination non établie.
+  définition cas.mutation_géographique_refusée égal à vrai
+  définition cas.mutation_dans_un_état_incriminant_l_homosexualité égal à Absent
+  définition cas.motif_du_refus égal à RefusPourOrientationSexuelle
+  définition cas.sanction_prononcée égal à vrai
+  définition cas.licenciement_prononcé égal à faux
+  définition cas.appréciation_mesure_discriminatoire_au_sens_de_l_1132_1 égal à Présent contenu faux
+  définition cas.appréciation_lien_entre_la_mesure_et_le_refus égal à Présent contenu vrai
+  assertion cas.protection_du_refus = RefusDonnéeInconnue
+  assertion cas.issue_mesure = MesureDonnéeInconnue
+
+#[test]
+déclaration champ d'application TestL1132_3_2_MotifInconnuLienÉcarté:
+  cas champ d'application ProtectionRefusMutationL1132_3_2
+
+champ d'application TestL1132_3_2_MotifInconnuLienÉcarté:
+  # LEGIARTI000027417669, date de début de la version : le cas s'applique dès le premier jour.
+  définition cas.date_d_application égal à |2013-05-19|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; la mesure est sans lien avec le refus : le motif inconnu ne change rien.
+  définition cas.mutation_géographique_refusée égal à vrai
+  définition cas.mutation_dans_un_état_incriminant_l_homosexualité égal à Présent contenu vrai
+  définition cas.motif_du_refus égal à MotifNonÉtabli
+  définition cas.sanction_prononcée égal à vrai
+  définition cas.licenciement_prononcé égal à faux
+  définition cas.appréciation_mesure_discriminatoire_au_sens_de_l_1132_1 égal à Présent contenu faux
+  définition cas.appréciation_lien_entre_la_mesure_et_le_refus égal à Présent contenu faux
+  assertion cas.protection_du_refus = RefusDonnéeInconnue
+  assertion cas.issue_mesure = MesureNonInterdite
+
+#[test]
+déclaration champ d'application TestL1132_3_2_LienÉcarté:
+  cas champ d'application ProtectionRefusMutationL1132_3_2
+
+champ d'application TestL1132_3_2_LienÉcarté:
+  # LEGIARTI000027417669, date de début de la version : le cas s'applique dès le premier jour.
+  définition cas.date_d_application égal à |2013-05-19|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; refus protégé, mesure prise pour une autre raison.
+  définition cas.mutation_géographique_refusée égal à vrai
+  définition cas.mutation_dans_un_état_incriminant_l_homosexualité égal à Présent contenu vrai
+  définition cas.motif_du_refus égal à RefusPourOrientationSexuelle
+  définition cas.sanction_prononcée égal à vrai
+  définition cas.licenciement_prononcé égal à faux
+  définition cas.appréciation_mesure_discriminatoire_au_sens_de_l_1132_1 égal à Présent contenu faux
+  définition cas.appréciation_lien_entre_la_mesure_et_le_refus égal à Présent contenu faux
+  assertion cas.protection_du_refus = RefusProtégé
+  assertion cas.issue_mesure = MesureNonInterdite
+
+#[test]
+déclaration champ d'application TestL1132_3_2_LienNonÉtabli:
+  cas champ d'application ProtectionRefusMutationL1132_3_2
+
+champ d'application TestL1132_3_2_LienNonÉtabli:
+  # LEGIARTI000027417669, date de début de la version : le cas s'applique dès le premier jour.
+  définition cas.date_d_application égal à |2013-05-19|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; refus protégé, lien non établi.
+  définition cas.mutation_géographique_refusée égal à vrai
+  définition cas.mutation_dans_un_état_incriminant_l_homosexualité égal à Présent contenu vrai
+  définition cas.motif_du_refus égal à RefusPourOrientationSexuelle
+  définition cas.sanction_prononcée égal à vrai
+  définition cas.licenciement_prononcé égal à faux
+  définition cas.appréciation_mesure_discriminatoire_au_sens_de_l_1132_1 égal à Présent contenu faux
+  définition cas.appréciation_lien_entre_la_mesure_et_le_refus égal à Absent
+  assertion cas.protection_du_refus = RefusProtégé
+  assertion cas.issue_mesure = MesureÀQualifier
+```

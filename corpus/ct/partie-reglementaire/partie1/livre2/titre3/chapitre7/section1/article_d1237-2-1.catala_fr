@@ -1,0 +1,200 @@
+#### Article D1237-2-1|LEGIARTI000020080277
+
+Le délai mentionné au septième alinéa de l'article L. 1237-5 est fixé à trois mois avant l'anniversaire du salarié. Le délai mentionné au huitième alinéa du même article est fixé à un mois à compter de la date à laquelle l'employeur a interrogé le salarié.
+
+Interface `TravailD1237_2_1@v1`. Version applicable à compter du 2009-01-01, sans date de fin connue.
+
+L'appelant fournit la date de l'anniversaire du salarié et celle à laquelle l'employeur l'a interrogé. Les sorties sont les deux dates limites ; leurs effets relèvent de l'article L. 1237-5. Quand le quantième n'existe pas dans le mois d'arrivée, la convention est une entrée.
+
+```catala
+déclaration énumération ConventionMensuelleD1237_2_1:
+  -- DernierJourDuMois
+  -- JourExcédentaireReporté
+
+déclaration énumération DateLimiteD1237_2_1:
+  -- DateLimiteFixée contenu date
+  -- DateLimiteÀQualifier
+
+déclaration champ d'application TravailD1237_2_1:
+  entrée date_d_application contenu date
+  entrée date_anniversaire_salarié contenu date
+  entrée date_interrogation_salarié contenu date
+  # TODO juridique : quand le quantième n'existe pas dans le mois d'arrivée (anniversaire le 31 mai, interrogatoire le 31 janvier), le texte ne tranche pas entre le dernier jour du mois et le report du jour excédentaire.
+  entrée appréciation_convention_mensuelle contenu optionnel de ConventionMensuelleD1237_2_1
+  résultat date_limite_septieme_alinea_l1237_5 contenu DateLimiteD1237_2_1
+  résultat date_limite_huitieme_alinea_l1237_5 contenu DateLimiteD1237_2_1
+
+# TODO juridique : quand le quantième n'existe pas dans le mois d'arrivée, le texte ne tranche pas entre le dernier jour du mois et le report
+# des jours excédentaires sur le mois suivant.
+déclaration date_limite_D1237_2_1 contenu DateLimiteD1237_2_1
+  dépend de
+    départ contenu date,
+    arrivée_au_dernier_jour contenu date,
+    convention contenu optionnel de ConventionMensuelleD1237_2_1
+  égal à
+    soit jours_excédentaires égal à (Date.accès_jour de départ) - (Date.accès_jour de arrivée_au_dernier_jour) dans
+    # Article D. 1237-2-1 : zéro jour excédentaire quand le quantième existe dans le mois d'arrivée.
+    si jours_excédentaires = 0 alors DateLimiteFixée contenu arrivée_au_dernier_jour
+    sinon (selon convention sous forme
+           -- Absent : DateLimiteÀQualifier
+           -- Présent contenu choix :
+             DateLimiteFixée contenu
+               # Article D. 1237-2-1, report : un jour par jour excédentaire.
+               (si choix = DernierJourDuMois alors arrivée_au_dernier_jour sinon arrivée_au_dernier_jour + 1 jour * jours_excédentaires))
+
+champ d'application TravailD1237_2_1:
+  # LEGIARTI000020080277, version applicable du 2009-01-01 : la version ne vaut qu'à compter de cette date.
+  assertion date_d_application >= |2009-01-01|
+
+  # Article D. 1237-2-1, première phrase : « trois mois avant l'anniversaire du salarié ».
+  définition date_limite_septieme_alinea_l1237_5 égal à
+    date_limite_D1237_2_1 de
+      # Article D. 1237-2-1, première phrase : trois mois, dernier jour du mois si le quantième manque.
+      date_anniversaire_salarié, (Date.soustraction_arrondi_inférieur de date_anniversaire_salarié, 3 mois), appréciation_convention_mensuelle
+
+  # Article D. 1237-2-1, seconde phrase : « un mois à compter de la date à laquelle l'employeur a interrogé le salarié ».
+  définition date_limite_huitieme_alinea_l1237_5 égal à
+    date_limite_D1237_2_1 de
+      # Article D. 1237-2-1, seconde phrase : un mois, dernier jour du mois si le quantième manque.
+      date_interrogation_salarié, (Date.ajout_arrondi_inférieur de date_interrogation_salarié, 1 mois), appréciation_convention_mensuelle
+
+#[test]
+déclaration champ d'application TestD1237_2_1_Base:
+  cas champ d'application TravailD1237_2_1
+
+champ d'application TestD1237_2_1_Base:
+  # LEGIARTI000020080277, date de début de la version : le cas s'applique dès le premier jour.
+  définition cas.date_d_application égal à |2009-01-01|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; 15 juin moins trois mois, 10 janvier plus un mois.
+  définition cas.date_anniversaire_salarié égal à |2025-06-15|
+  définition cas.date_interrogation_salarié égal à |2025-01-10|
+  définition cas.appréciation_convention_mensuelle égal à Absent
+  assertion cas.date_limite_septieme_alinea_l1237_5 = DateLimiteFixée contenu |2025-03-15|
+  assertion cas.date_limite_huitieme_alinea_l1237_5 = DateLimiteFixée contenu |2025-02-10|
+
+#[test]
+déclaration champ d'application TestD1237_2_1_OrdinaireDernierJour:
+  cas champ d'application TravailD1237_2_1
+
+champ d'application TestD1237_2_1_OrdinaireDernierJour:
+  # LEGIARTI000020080277, date de début de la version : le cas s'applique dès le premier jour.
+  définition cas.date_d_application égal à |2009-01-01|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; convention sans effet quand le quantième existe.
+  définition cas.date_anniversaire_salarié égal à |2025-06-15|
+  définition cas.date_interrogation_salarié égal à |2025-01-10|
+  définition cas.appréciation_convention_mensuelle égal à Présent contenu DernierJourDuMois
+  assertion cas.date_limite_septieme_alinea_l1237_5 = DateLimiteFixée contenu |2025-03-15|
+  assertion cas.date_limite_huitieme_alinea_l1237_5 = DateLimiteFixée contenu |2025-02-10|
+
+#[test]
+déclaration champ d'application TestD1237_2_1_OrdinaireReport:
+  cas champ d'application TravailD1237_2_1
+
+champ d'application TestD1237_2_1_OrdinaireReport:
+  # LEGIARTI000020080277, date de début de la version : le cas s'applique dès le premier jour.
+  définition cas.date_d_application égal à |2009-01-01|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; convention sans effet quand le quantième existe.
+  définition cas.date_anniversaire_salarié égal à |2025-06-15|
+  définition cas.date_interrogation_salarié égal à |2025-01-10|
+  définition cas.appréciation_convention_mensuelle égal à Présent contenu JourExcédentaireReporté
+  assertion cas.date_limite_septieme_alinea_l1237_5 = DateLimiteFixée contenu |2025-03-15|
+  assertion cas.date_limite_huitieme_alinea_l1237_5 = DateLimiteFixée contenu |2025-02-10|
+
+#[test]
+déclaration champ d'application TestD1237_2_1_FinDeMoisSansConvention:
+  cas champ d'application TravailD1237_2_1
+
+champ d'application TestD1237_2_1_FinDeMoisSansConvention:
+  # LEGIARTI000020080277, date de début de la version : le cas s'applique dès le premier jour.
+  définition cas.date_d_application égal à |2009-01-01|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; 31 mai et 31 janvier, sans 31 février.
+  définition cas.date_anniversaire_salarié égal à |2025-05-31|
+  définition cas.date_interrogation_salarié égal à |2025-01-31|
+  définition cas.appréciation_convention_mensuelle égal à Absent
+  assertion cas.date_limite_septieme_alinea_l1237_5 = DateLimiteÀQualifier
+  assertion cas.date_limite_huitieme_alinea_l1237_5 = DateLimiteÀQualifier
+
+#[test]
+déclaration champ d'application TestD1237_2_1_FinDeMoisDernierJour:
+  cas champ d'application TravailD1237_2_1
+
+champ d'application TestD1237_2_1_FinDeMoisDernierJour:
+  # LEGIARTI000020080277, date de début de la version : le cas s'applique dès le premier jour.
+  définition cas.date_d_application égal à |2009-01-01|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; ramenés au 28 février 2025.
+  définition cas.date_anniversaire_salarié égal à |2025-05-31|
+  définition cas.date_interrogation_salarié égal à |2025-01-31|
+  définition cas.appréciation_convention_mensuelle égal à Présent contenu DernierJourDuMois
+  assertion cas.date_limite_septieme_alinea_l1237_5 = DateLimiteFixée contenu |2025-02-28|
+  assertion cas.date_limite_huitieme_alinea_l1237_5 = DateLimiteFixée contenu |2025-02-28|
+
+#[test]
+déclaration champ d'application TestD1237_2_1_FinDeMoisReport:
+  cas champ d'application TravailD1237_2_1
+
+champ d'application TestD1237_2_1_FinDeMoisReport:
+  # LEGIARTI000020080277, date de début de la version : le cas s'applique dès le premier jour.
+  définition cas.date_d_application égal à |2009-01-01|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; 31 − 28 = 3 jours reportés en mars.
+  définition cas.date_anniversaire_salarié égal à |2025-05-31|
+  définition cas.date_interrogation_salarié égal à |2025-01-31|
+  définition cas.appréciation_convention_mensuelle égal à Présent contenu JourExcédentaireReporté
+  assertion cas.date_limite_septieme_alinea_l1237_5 = DateLimiteFixée contenu |2025-03-03|
+  assertion cas.date_limite_huitieme_alinea_l1237_5 = DateLimiteFixée contenu |2025-03-03|
+
+#[test]
+déclaration champ d'application TestD1237_2_1_QuantiemeDernierExistant:
+  cas champ d'application TravailD1237_2_1
+
+champ d'application TestD1237_2_1_QuantiemeDernierExistant:
+  # LEGIARTI000020080277, date de début de la version : le cas s'applique dès le premier jour.
+  définition cas.date_d_application égal à |2009-01-01|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; 28 mai et 28 janvier 2025 : le 28 février existe.
+  définition cas.date_anniversaire_salarié égal à |2025-05-28|
+  définition cas.date_interrogation_salarié égal à |2025-01-28|
+  définition cas.appréciation_convention_mensuelle égal à Absent
+  assertion cas.date_limite_septieme_alinea_l1237_5 = DateLimiteFixée contenu |2025-02-28|
+  assertion cas.date_limite_huitieme_alinea_l1237_5 = DateLimiteFixée contenu |2025-02-28|
+
+#[test]
+déclaration champ d'application TestD1237_2_1_QuantiemePremierManquant:
+  cas champ d'application TravailD1237_2_1
+
+champ d'application TestD1237_2_1_QuantiemePremierManquant:
+  # LEGIARTI000020080277, date de début de la version : le cas s'applique dès le premier jour.
+  définition cas.date_d_application égal à |2009-01-01|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; 29 mai et 29 janvier 2025 : un jour reporté.
+  définition cas.date_anniversaire_salarié égal à |2025-05-29|
+  définition cas.date_interrogation_salarié égal à |2025-01-29|
+  définition cas.appréciation_convention_mensuelle égal à Présent contenu JourExcédentaireReporté
+  assertion cas.date_limite_septieme_alinea_l1237_5 = DateLimiteFixée contenu |2025-03-01|
+  assertion cas.date_limite_huitieme_alinea_l1237_5 = DateLimiteFixée contenu |2025-03-01|
+
+#[test]
+déclaration champ d'application TestD1237_2_1_Bissextile:
+  cas champ d'application TravailD1237_2_1
+
+champ d'application TestD1237_2_1_Bissextile:
+  # LEGIARTI000020080277, date de début de la version : le cas s'applique dès le premier jour.
+  définition cas.date_d_application égal à |2009-01-01|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; 29 mai et 29 janvier 2024 : le 29 février existe.
+  définition cas.date_anniversaire_salarié égal à |2024-05-29|
+  définition cas.date_interrogation_salarié égal à |2024-01-29|
+  définition cas.appréciation_convention_mensuelle égal à Absent
+  assertion cas.date_limite_septieme_alinea_l1237_5 = DateLimiteFixée contenu |2024-02-29|
+  assertion cas.date_limite_huitieme_alinea_l1237_5 = DateLimiteFixée contenu |2024-02-29|
+
+#[test]
+déclaration champ d'application TestD1237_2_1_UnSeulACompleter:
+  cas champ d'application TravailD1237_2_1
+
+champ d'application TestD1237_2_1_UnSeulACompleter:
+  # LEGIARTI000020080277, date de début de la version : le cas s'applique dès le premier jour.
+  définition cas.date_d_application égal à |2009-01-01|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; seul le second délai tombe sur un quantième absent.
+  définition cas.date_anniversaire_salarié égal à |2025-06-15|
+  définition cas.date_interrogation_salarié égal à |2025-03-31|
+  définition cas.appréciation_convention_mensuelle égal à Absent
+  assertion cas.date_limite_septieme_alinea_l1237_5 = DateLimiteFixée contenu |2025-03-15|
+  assertion cas.date_limite_huitieme_alinea_l1237_5 = DateLimiteÀQualifier
+```

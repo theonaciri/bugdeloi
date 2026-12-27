@@ -22,10 +22,23 @@ export interface Contexte {
   /** Dernier jour où LEGI a été lue. Le droit d'après n'est pas connu. */
   controle_au: string
   /** Par code, puis par numéro : les versions, avec leurs divisions du livre à la section. */
-  articles: Record<
-    string,
-    Record<string, { partie: Partie | null; chemin: string[]; date_debut: string; date_fin: string | null }[]>
-  >
+  articles: Record<string, Record<string, VersionSituee[]>>
+}
+export interface VersionSituee {
+  partie: Partie | null
+  chemin: string[]
+  /** Toutes les divisions de l'article sont là. Sinon, un niveau absent est inconnu : il ne prouve pas que l'article est ailleurs. */
+  complet: boolean
+  date_debut: string
+  date_fin: string | null
+}
+/** Contexte relu et figé. Seul `lireContexte` en produit : un contexte contradictoire ne donne aucune réponse. */
+export type ContexteLu = Contexte & { readonly [LU]: true }
+declare const LU: unique symbol
+const lus = new WeakSet<object>()
+const figer = <T>(x: T): T => {
+  if (x && typeof x === 'object') for (const e of Object.values(x)) figer(e)
+  return Object.freeze(x)
 }
 export interface Question {
   /** Jour dont on applique le droit. */
@@ -56,6 +69,56 @@ const exact = (x: unknown, ou: string, cles: string[]): Record<string, unknown> 
 }
 const jour = (x: unknown, ou: string): number =>
   (typeof x === 'string' ? lireJour(x) : null) ?? refuser(`${ou}, date illisible`)
+
+/** « livre II », « chapitre 3 », « section 3 bis ». */
+export const DIVISION =
+  /^(?:livre|titre|chapitre|section|sous-section|paragraphe) (?:[IVXLC]+|\d+)(?: (?:bis|ter|quater))?$/
+
+const NIVEAUX = ['livre', 'titre', 'chapitre', 'section', 'sous-section', 'paragraphe']
+export const niveau = (division: string): number => NIVEAUX.indexOf(division.split(' ')[0] ?? '')
+/** Du plus large au plus étroit, un niveau une seule fois. */
+export const ordonne = (chemin: string[]): boolean =>
+  chemin.every((e, i) => i === 0 || niveau(chemin[i - 1] ?? '') < niveau(e))
+
+/** LEGI contient des périodes vides ou qui se chevauchent. Deux versions un même jour : on refuse, on ne choisit pas. */
+export function lireContexte(x: unknown): ContexteLu {
+  const copie = structuredClone(x)
+  const o = exact(copie, 'contexte', ['controle_au', 'articles'])
+  jour(o.controle_au, 'contexte')
+  if (!o.articles || typeof o.articles !== 'object' || Array.isArray(o.articles))
+    refuser('contexte, articles attendus')
+  for (const [code, l] of Object.entries(o.articles as Record<string, unknown>)) {
+    if (!l || typeof l !== 'object' || Array.isArray(l)) refuser(`contexte, ${code} : articles attendus`)
+    for (const [num, versions] of Object.entries(l as Record<string, unknown>)) {
+      const ou = `contexte, ${code} ${num}`
+      if (!NUMERO.test(num)) refuser(`${ou} : numéro illisible`)
+      if (!Array.isArray(versions) || !versions.length) refuser(`${ou} : versions attendues`)
+      const periodes = (versions as unknown[])
+        .map((y) => {
+          const w = exact(y, ou, ['partie', 'chemin', 'complet', 'date_debut', 'date_fin'])
+          if (![null, 'legislative', 'reglementaire'].includes(w.partie as null))
+            refuser(`${ou} : partie inconnue`)
+          if (!Array.isArray(w.chemin) || w.chemin.some((e) => typeof e !== 'string' || !DIVISION.test(e)))
+            refuser(`${ou} : division illisible`)
+          if (!ordonne(w.chemin as string[])) refuser(`${ou} : divisions en désordre ou répétées`)
+          if (typeof w.complet !== 'boolean') refuser(`${ou} : « complet » attendu`)
+          const [a, b] = [
+            jour(w.date_debut, ou),
+            w.date_fin === null ? Number.POSITIVE_INFINITY : jour(w.date_fin, ou),
+          ]
+          if (a >= b) refuser(`${ou} : période vide`)
+          return [a, b] as const
+        })
+        .sort((s, t) => s[0] - t[0])
+      if (periodes.some((y, i) => i > 0 && y[0] < (periodes[i - 1]?.[1] ?? 0)))
+        refuser(`${ou} : deux versions le même jour`)
+    }
+  }
+  const lu = figer(copie) as ContexteLu
+  lus.add(lu)
+  return lu
+}
+export const estLu = (x: object): x is ContexteLu => lus.has(x)
 
 /** Refuse toute variante, tout champ et tout type imprévus. « inconnu » ne s'écrit pas : on omet le fait. */
 export function lireQuestion(x: unknown, d: Document): Question {

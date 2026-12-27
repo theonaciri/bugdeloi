@@ -1,0 +1,281 @@
+#### Article R4534-142-1|LEGIARTI000019993410
+
+Les travailleurs disposent soit d'un local permettant leur accueil dans des conditions de nature à préserver leur santé et leur sécurité en cas de survenance de conditions climatiques susceptibles d'y porter atteinte, soit d'aménagements de chantiers les garantissant dans des conditions équivalentes.
+
+Interface `AccueilDesTravailleursR4534_142_1@v1`. Version applicable à compter du 2008-12-25, sans date de fin connue.
+
+L'unité est un chantier et les moyens d'accueil offerts aux travailleurs. L'appelant dit si un local et des aménagements sont disponibles et apprécie s'ils préservent la santé et la sécurité quand surviennent des conditions climatiques susceptibles d'y porter atteinte ; `Absent` signifie « non reçu ». `AccueilDonnéesManquantes` signale une disponibilité inconnue, `AccueilÀQualifier` une appréciation manquante.
+
+```catala
+déclaration énumération IssueAccueilR4534_142_1:
+  -- AccueilGaranti
+  -- AccueilNonGaranti
+  -- AccueilDonnéesManquantes
+  -- AccueilÀQualifier
+
+déclaration champ d'application AccueilDesTravailleursR4534_142_1:
+  entrée date_d_application contenu date
+  entrée local_d_accueil_disponible contenu optionnel de booléen
+  entrée appréciation_local_préserve_santé_et_sécurité contenu optionnel de booléen
+  entrée aménagements_de_chantier_disponibles contenu optionnel de booléen
+  entrée appréciation_aménagements_garantissent_conditions_équivalentes contenu optionnel de booléen
+  résultat statut_de_l_accueil contenu IssueAccueilR4534_142_1
+  interne local_convient contenu booléen
+  interne local_exclu contenu booléen
+  interne aménagements_conviennent contenu booléen
+  interne aménagements_exclus contenu booléen
+  interne issue_ouverte contenu booléen
+
+champ d'application AccueilDesTravailleursR4534_142_1:
+  # LEGIARTI000019993410, version applicable du 2008-12-25 : la version ne vaut qu'à compter de cette date.
+  assertion date_d_application >= |2008-12-25|
+
+  # Article R. 4534-142-1 : « soit d'un local permettant leur accueil dans des conditions de nature à préserver leur santé et leur sécurité ».
+  définition local_convient égal à
+    local_d_accueil_disponible = Présent contenu vrai
+    et appréciation_local_préserve_santé_et_sécurité = Présent contenu vrai
+
+  définition local_exclu égal à
+    local_d_accueil_disponible = Présent contenu faux
+    ou appréciation_local_préserve_santé_et_sécurité = Présent contenu faux
+
+  # Article R. 4534-142-1 : « soit d'aménagements de chantiers les garantissant dans des conditions équivalentes ».
+  définition aménagements_conviennent égal à
+    aménagements_de_chantier_disponibles = Présent contenu vrai
+    et appréciation_aménagements_garantissent_conditions_équivalentes = Présent contenu vrai
+
+  définition aménagements_exclus égal à
+    aménagements_de_chantier_disponibles = Présent contenu faux
+    ou appréciation_aménagements_garantissent_conditions_équivalentes = Présent contenu faux
+
+  # Article R. 4534-142-1 : « soit […] soit » ; l'un des deux moyens suffit.
+  définition statut_de_l_accueil sous condition local_convient ou aménagements_conviennent
+  conséquence égal à AccueilGaranti
+
+  définition statut_de_l_accueil sous condition local_exclu et aménagements_exclus
+  conséquence égal à AccueilNonGaranti
+
+  définition issue_ouverte égal à
+    (non local_convient) et (non aménagements_conviennent) et (non (local_exclu et aménagements_exclus))
+
+  # Article R. 4534-142-1 : aucun moyen n'est établi, l'un au moins peut encore l'être.
+  définition statut_de_l_accueil sous condition
+    issue_ouverte
+    et (local_d_accueil_disponible = Absent ou aménagements_de_chantier_disponibles = Absent)
+  conséquence égal à AccueilDonnéesManquantes
+
+  définition statut_de_l_accueil sous condition
+    issue_ouverte
+    et local_d_accueil_disponible != Absent et aménagements_de_chantier_disponibles != Absent
+  conséquence égal à AccueilÀQualifier
+
+#[test]
+déclaration champ d'application TestR4534_142_1_Base:
+  cas champ d'application AccueilDesTravailleursR4534_142_1
+
+champ d'application TestR4534_142_1_Base:
+  # LEGIARTI000019993410, date de début de la version : le cas s'applique dès le premier jour.
+  définition cas.date_d_application égal à |2008-12-25|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; situation de référence.
+  définition cas.local_d_accueil_disponible égal à Présent contenu vrai
+  définition cas.appréciation_local_préserve_santé_et_sécurité égal à Présent contenu vrai
+  définition cas.aménagements_de_chantier_disponibles égal à Présent contenu faux
+  définition cas.appréciation_aménagements_garantissent_conditions_équivalentes égal à Présent contenu faux
+  assertion cas.statut_de_l_accueil = AccueilGaranti
+
+#[test]
+déclaration champ d'application TestR4534_142_1_LocalFaux:
+  cas champ d'application AccueilDesTravailleursR4534_142_1
+
+champ d'application TestR4534_142_1_LocalFaux:
+  # LEGIARTI000019993410, date de début de la version : le cas s'applique dès le premier jour.
+  définition cas.date_d_application égal à |2008-12-25|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; local d'accueil disponible : non ; les autres entrées sont celles de la référence.
+  définition cas.local_d_accueil_disponible égal à Présent contenu faux
+  définition cas.appréciation_local_préserve_santé_et_sécurité égal à Présent contenu vrai
+  définition cas.aménagements_de_chantier_disponibles égal à Présent contenu faux
+  définition cas.appréciation_aménagements_garantissent_conditions_équivalentes égal à Présent contenu faux
+  assertion cas.statut_de_l_accueil = AccueilNonGaranti
+
+#[test]
+déclaration champ d'application TestR4534_142_1_LocalNonReçu:
+  cas champ d'application AccueilDesTravailleursR4534_142_1
+
+champ d'application TestR4534_142_1_LocalNonReçu:
+  # LEGIARTI000019993410, date de début de la version : le cas s'applique dès le premier jour.
+  définition cas.date_d_application égal à |2008-12-25|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; local d'accueil disponible : non reçu ; les autres entrées sont celles de la référence.
+  définition cas.local_d_accueil_disponible égal à Absent
+  définition cas.appréciation_local_préserve_santé_et_sécurité égal à Présent contenu vrai
+  définition cas.aménagements_de_chantier_disponibles égal à Présent contenu faux
+  définition cas.appréciation_aménagements_garantissent_conditions_équivalentes égal à Présent contenu faux
+  assertion cas.statut_de_l_accueil = AccueilDonnéesManquantes
+
+#[test]
+déclaration champ d'application TestR4534_142_1_PréservationFaux:
+  cas champ d'application AccueilDesTravailleursR4534_142_1
+
+champ d'application TestR4534_142_1_PréservationFaux:
+  # LEGIARTI000019993410, date de début de la version : le cas s'applique dès le premier jour.
+  définition cas.date_d_application égal à |2008-12-25|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; local préservant la santé et la sécurité : non ; les autres entrées sont celles de la référence.
+  définition cas.local_d_accueil_disponible égal à Présent contenu vrai
+  définition cas.appréciation_local_préserve_santé_et_sécurité égal à Présent contenu faux
+  définition cas.aménagements_de_chantier_disponibles égal à Présent contenu faux
+  définition cas.appréciation_aménagements_garantissent_conditions_équivalentes égal à Présent contenu faux
+  assertion cas.statut_de_l_accueil = AccueilNonGaranti
+
+#[test]
+déclaration champ d'application TestR4534_142_1_PréservationNonReçu:
+  cas champ d'application AccueilDesTravailleursR4534_142_1
+
+champ d'application TestR4534_142_1_PréservationNonReçu:
+  # LEGIARTI000019993410, date de début de la version : le cas s'applique dès le premier jour.
+  définition cas.date_d_application égal à |2008-12-25|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; local préservant la santé et la sécurité : non reçu ; les autres entrées sont celles de la référence.
+  définition cas.local_d_accueil_disponible égal à Présent contenu vrai
+  définition cas.appréciation_local_préserve_santé_et_sécurité égal à Absent
+  définition cas.aménagements_de_chantier_disponibles égal à Présent contenu faux
+  définition cas.appréciation_aménagements_garantissent_conditions_équivalentes égal à Présent contenu faux
+  assertion cas.statut_de_l_accueil = AccueilÀQualifier
+
+#[test]
+déclaration champ d'application TestR4534_142_1_AménagementsVrai:
+  cas champ d'application AccueilDesTravailleursR4534_142_1
+
+champ d'application TestR4534_142_1_AménagementsVrai:
+  # LEGIARTI000019993410, date de début de la version : le cas s'applique dès le premier jour.
+  définition cas.date_d_application égal à |2008-12-25|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; aménagements de chantier disponibles : oui ; les autres entrées sont celles de la référence.
+  définition cas.local_d_accueil_disponible égal à Présent contenu vrai
+  définition cas.appréciation_local_préserve_santé_et_sécurité égal à Présent contenu vrai
+  définition cas.aménagements_de_chantier_disponibles égal à Présent contenu vrai
+  définition cas.appréciation_aménagements_garantissent_conditions_équivalentes égal à Présent contenu faux
+  assertion cas.statut_de_l_accueil = AccueilGaranti
+
+#[test]
+déclaration champ d'application TestR4534_142_1_AménagementsNonReçu:
+  cas champ d'application AccueilDesTravailleursR4534_142_1
+
+champ d'application TestR4534_142_1_AménagementsNonReçu:
+  # LEGIARTI000019993410, date de début de la version : le cas s'applique dès le premier jour.
+  définition cas.date_d_application égal à |2008-12-25|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; aménagements de chantier disponibles : non reçu ; les autres entrées sont celles de la référence.
+  définition cas.local_d_accueil_disponible égal à Présent contenu vrai
+  définition cas.appréciation_local_préserve_santé_et_sécurité égal à Présent contenu vrai
+  définition cas.aménagements_de_chantier_disponibles égal à Absent
+  définition cas.appréciation_aménagements_garantissent_conditions_équivalentes égal à Présent contenu faux
+  assertion cas.statut_de_l_accueil = AccueilGaranti
+
+#[test]
+déclaration champ d'application TestR4534_142_1_ÉquivalenceVrai:
+  cas champ d'application AccueilDesTravailleursR4534_142_1
+
+champ d'application TestR4534_142_1_ÉquivalenceVrai:
+  # LEGIARTI000019993410, date de début de la version : le cas s'applique dès le premier jour.
+  définition cas.date_d_application égal à |2008-12-25|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; aménagements garantissant des conditions équivalentes : oui ; les autres entrées sont celles de la référence.
+  définition cas.local_d_accueil_disponible égal à Présent contenu vrai
+  définition cas.appréciation_local_préserve_santé_et_sécurité égal à Présent contenu vrai
+  définition cas.aménagements_de_chantier_disponibles égal à Présent contenu faux
+  définition cas.appréciation_aménagements_garantissent_conditions_équivalentes égal à Présent contenu vrai
+  assertion cas.statut_de_l_accueil = AccueilGaranti
+
+#[test]
+déclaration champ d'application TestR4534_142_1_ÉquivalenceNonReçu:
+  cas champ d'application AccueilDesTravailleursR4534_142_1
+
+champ d'application TestR4534_142_1_ÉquivalenceNonReçu:
+  # LEGIARTI000019993410, date de début de la version : le cas s'applique dès le premier jour.
+  définition cas.date_d_application égal à |2008-12-25|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; aménagements garantissant des conditions équivalentes : non reçu ; les autres entrées sont celles de la référence.
+  définition cas.local_d_accueil_disponible égal à Présent contenu vrai
+  définition cas.appréciation_local_préserve_santé_et_sécurité égal à Présent contenu vrai
+  définition cas.aménagements_de_chantier_disponibles égal à Présent contenu faux
+  définition cas.appréciation_aménagements_garantissent_conditions_équivalentes égal à Absent
+  assertion cas.statut_de_l_accueil = AccueilGaranti
+
+#[test]
+déclaration champ d'application TestR4534_142_1_AménagementsSeuls:
+  cas champ d'application AccueilDesTravailleursR4534_142_1
+
+champ d'application TestR4534_142_1_AménagementsSeuls:
+  # LEGIARTI000019993410, date de début de la version : le cas s'applique dès le premier jour.
+  définition cas.date_d_application égal à |2008-12-25|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; local d'accueil disponible : non ; local préservant la santé et la sécurité : non ; aménagements de chantier disponibles : oui ; aménagements garantissant des conditions équivalentes : oui.
+  définition cas.local_d_accueil_disponible égal à Présent contenu faux
+  définition cas.appréciation_local_préserve_santé_et_sécurité égal à Présent contenu faux
+  définition cas.aménagements_de_chantier_disponibles égal à Présent contenu vrai
+  définition cas.appréciation_aménagements_garantissent_conditions_équivalentes égal à Présent contenu vrai
+  assertion cas.statut_de_l_accueil = AccueilGaranti
+
+#[test]
+déclaration champ d'application TestR4534_142_1_LocalInconnuAménagementsSûrs:
+  cas champ d'application AccueilDesTravailleursR4534_142_1
+
+champ d'application TestR4534_142_1_LocalInconnuAménagementsSûrs:
+  # LEGIARTI000019993410, date de début de la version : le cas s'applique dès le premier jour.
+  définition cas.date_d_application égal à |2008-12-25|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; local d'accueil disponible : non reçu ; aménagements de chantier disponibles : oui ; aménagements garantissant des conditions équivalentes : oui.
+  définition cas.local_d_accueil_disponible égal à Absent
+  définition cas.appréciation_local_préserve_santé_et_sécurité égal à Présent contenu vrai
+  définition cas.aménagements_de_chantier_disponibles égal à Présent contenu vrai
+  définition cas.appréciation_aménagements_garantissent_conditions_équivalentes égal à Présent contenu vrai
+  assertion cas.statut_de_l_accueil = AccueilGaranti
+
+#[test]
+déclaration champ d'application TestR4534_142_1_LocalInsuffisantAménagementsInconnus:
+  cas champ d'application AccueilDesTravailleursR4534_142_1
+
+champ d'application TestR4534_142_1_LocalInsuffisantAménagementsInconnus:
+  # LEGIARTI000019993410, date de début de la version : le cas s'applique dès le premier jour.
+  définition cas.date_d_application égal à |2008-12-25|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; local préservant la santé et la sécurité : non ; aménagements de chantier disponibles : non reçu ; aménagements garantissant des conditions équivalentes : oui.
+  définition cas.local_d_accueil_disponible égal à Présent contenu vrai
+  définition cas.appréciation_local_préserve_santé_et_sécurité égal à Présent contenu faux
+  définition cas.aménagements_de_chantier_disponibles égal à Absent
+  définition cas.appréciation_aménagements_garantissent_conditions_équivalentes égal à Présent contenu vrai
+  assertion cas.statut_de_l_accueil = AccueilDonnéesManquantes
+
+#[test]
+déclaration champ d'application TestR4534_142_1_LocalInsuffisantÉquivalenceInconnue:
+  cas champ d'application AccueilDesTravailleursR4534_142_1
+
+champ d'application TestR4534_142_1_LocalInsuffisantÉquivalenceInconnue:
+  # LEGIARTI000019993410, date de début de la version : le cas s'applique dès le premier jour.
+  définition cas.date_d_application égal à |2008-12-25|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; local préservant la santé et la sécurité : non ; aménagements de chantier disponibles : oui ; aménagements garantissant des conditions équivalentes : non reçu.
+  définition cas.local_d_accueil_disponible égal à Présent contenu vrai
+  définition cas.appréciation_local_préserve_santé_et_sécurité égal à Présent contenu faux
+  définition cas.aménagements_de_chantier_disponibles égal à Présent contenu vrai
+  définition cas.appréciation_aménagements_garantissent_conditions_équivalentes égal à Absent
+  assertion cas.statut_de_l_accueil = AccueilÀQualifier
+
+#[test]
+déclaration champ d'application TestR4534_142_1_ExclusMalgréInconnues:
+  cas champ d'application AccueilDesTravailleursR4534_142_1
+
+champ d'application TestR4534_142_1_ExclusMalgréInconnues:
+  # LEGIARTI000019993410, date de début de la version : le cas s'applique dès le premier jour.
+  définition cas.date_d_application égal à |2008-12-25|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; local d'accueil disponible : non reçu ; local préservant la santé et la sécurité : non ; aménagements garantissant des conditions équivalentes : non reçu.
+  définition cas.local_d_accueil_disponible égal à Absent
+  définition cas.appréciation_local_préserve_santé_et_sécurité égal à Présent contenu faux
+  définition cas.aménagements_de_chantier_disponibles égal à Présent contenu faux
+  définition cas.appréciation_aménagements_garantissent_conditions_équivalentes égal à Absent
+  assertion cas.statut_de_l_accueil = AccueilNonGaranti
+
+#[test]
+déclaration champ d'application TestR4534_142_1_AménagementsInsuffisants:
+  cas champ d'application AccueilDesTravailleursR4534_142_1
+
+champ d'application TestR4534_142_1_AménagementsInsuffisants:
+  # LEGIARTI000019993410, date de début de la version : le cas s'applique dès le premier jour.
+  définition cas.date_d_application égal à |2008-12-25|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; local d'accueil disponible : non ; aménagements de chantier disponibles : oui.
+  définition cas.local_d_accueil_disponible égal à Présent contenu faux
+  définition cas.appréciation_local_préserve_santé_et_sécurité égal à Présent contenu vrai
+  définition cas.aménagements_de_chantier_disponibles égal à Présent contenu vrai
+  définition cas.appréciation_aménagements_garantissent_conditions_équivalentes égal à Présent contenu faux
+  assertion cas.statut_de_l_accueil = AccueilNonGaranti
+```

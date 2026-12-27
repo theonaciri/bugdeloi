@@ -1,0 +1,144 @@
+#### Article R4324-8|LEGIARTI000018531256
+
+La mise en marche des équipements de travail ne peut être obtenue que par l'action d'un opérateur sur l'organe de service prévu à cet effet, sauf si cette mise en marche, obtenue autrement, ne présente aucun risque pour les opérateurs intéressés. Cette disposition ne s'applique pas à la mise en marche d'un équipement de travail résultant de la séquence normale d'un cycle automatique.
+
+Interface `MiseEnMarcheDesÉquipementsR4324_8@v1`. Version applicable à compter du 2008-05-01, sans date de fin connue.
+
+L'unité est une mise en marche d'un équipement de travail. L'appelant dit si elle est obtenue par l'action d'un opérateur sur l'organe de service prévu à cet effet, si une mise en marche obtenue autrement est sans risque pour les opérateurs intéressés (`Absent` : non établi), et si elle résulte de la séquence normale d'un cycle automatique.
+
+```catala
+déclaration énumération IssueDeLaMiseEnMarcheR4324_8:
+  -- MiseEnMarcheConforme
+  -- MiseEnMarcheNonConforme
+  -- MiseEnMarcheÀQualifier
+  -- MiseEnMarcheSansObjet
+
+déclaration champ d'application MiseEnMarcheDesÉquipementsR4324_8:
+  entrée date_d_application contenu date
+  entrée action_de_l_opérateur_sur_l_organe contenu booléen
+  entrée mise_en_marche_autrement_sans_risque contenu optionnel de booléen
+  entrée résulte_de_la_séquence_normale_d_un_cycle_automatique contenu booléen
+  résultat issue_de_la_mise_en_marche contenu IssueDeLaMiseEnMarcheR4324_8
+
+champ d'application MiseEnMarcheDesÉquipementsR4324_8:
+  # LEGIARTI000018531256, version applicable du 2008-05-01 : la version ne vaut qu'à compter de cette date.
+  assertion date_d_application >= |2008-05-01|
+
+  # Article R. 4324-8, seconde phrase : « Cette disposition ne s'applique pas à la mise en marche […] résultant de la séquence normale d'un cycle automatique. »
+  définition issue_de_la_mise_en_marche sous condition résulte_de_la_séquence_normale_d_un_cycle_automatique
+  conséquence égal à MiseEnMarcheSansObjet
+
+  # Article R. 4324-8, première phrase : mise en marche obtenue « par l'action d'un opérateur sur l'organe de service prévu à cet effet ».
+  définition issue_de_la_mise_en_marche sous condition
+    (non résulte_de_la_séquence_normale_d_un_cycle_automatique) et action_de_l_opérateur_sur_l_organe
+  conséquence égal à MiseEnMarcheConforme
+
+  # Article R. 4324-8, première phrase : « sauf si cette mise en marche, obtenue autrement, ne présente aucun risque pour les opérateurs intéressés ».
+  définition issue_de_la_mise_en_marche sous condition
+    (non résulte_de_la_séquence_normale_d_un_cycle_automatique) et (non action_de_l_opérateur_sur_l_organe)
+    et (mise_en_marche_autrement_sans_risque = Présent contenu vrai)
+  conséquence égal à MiseEnMarcheConforme
+
+  # Article R. 4324-8, première phrase : obtenue autrement et avec un risque, elle sort de la règle et de sa réserve.
+  définition issue_de_la_mise_en_marche sous condition
+    (non résulte_de_la_séquence_normale_d_un_cycle_automatique) et (non action_de_l_opérateur_sur_l_organe)
+    et (mise_en_marche_autrement_sans_risque = Présent contenu faux)
+  conséquence égal à MiseEnMarcheNonConforme
+
+  # Article R. 4324-8, première phrase : l'absence de risque n'est pas établie.
+  définition issue_de_la_mise_en_marche sous condition
+    (non résulte_de_la_séquence_normale_d_un_cycle_automatique) et (non action_de_l_opérateur_sur_l_organe)
+    et (mise_en_marche_autrement_sans_risque = Absent)
+  conséquence égal à MiseEnMarcheÀQualifier
+
+#[test]
+déclaration champ d'application TestR4324_8_Base:
+  cas champ d'application MiseEnMarcheDesÉquipementsR4324_8
+
+champ d'application TestR4324_8_Base:
+  # LEGIARTI000018531256, date de début de la version : le cas s'applique dès le premier jour.
+  définition cas.date_d_application égal à |2008-05-01|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; action de l'opérateur sur l'organe prévu.
+  définition cas.action_de_l_opérateur_sur_l_organe égal à vrai
+  définition cas.mise_en_marche_autrement_sans_risque égal à Absent
+  définition cas.résulte_de_la_séquence_normale_d_un_cycle_automatique égal à faux
+  assertion cas.issue_de_la_mise_en_marche = MiseEnMarcheConforme
+
+#[test]
+déclaration champ d'application TestR4324_8_AutrementSansRisque:
+  cas champ d'application MiseEnMarcheDesÉquipementsR4324_8
+
+champ d'application TestR4324_8_AutrementSansRisque:
+  # LEGIARTI000018531256, date de début de la version : le cas s'applique dès le premier jour.
+  définition cas.date_d_application égal à |2008-05-01|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; obtenue autrement, sans risque.
+  définition cas.action_de_l_opérateur_sur_l_organe égal à faux
+  définition cas.mise_en_marche_autrement_sans_risque égal à Présent contenu vrai
+  définition cas.résulte_de_la_séquence_normale_d_un_cycle_automatique égal à faux
+  assertion cas.issue_de_la_mise_en_marche = MiseEnMarcheConforme
+
+#[test]
+déclaration champ d'application TestR4324_8_AutrementAvecRisque:
+  cas champ d'application MiseEnMarcheDesÉquipementsR4324_8
+
+champ d'application TestR4324_8_AutrementAvecRisque:
+  # LEGIARTI000018531256, date de début de la version : le cas s'applique dès le premier jour.
+  définition cas.date_d_application égal à |2008-05-01|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; obtenue autrement, avec un risque.
+  définition cas.action_de_l_opérateur_sur_l_organe égal à faux
+  définition cas.mise_en_marche_autrement_sans_risque égal à Présent contenu faux
+  définition cas.résulte_de_la_séquence_normale_d_un_cycle_automatique égal à faux
+  assertion cas.issue_de_la_mise_en_marche = MiseEnMarcheNonConforme
+
+#[test]
+déclaration champ d'application TestR4324_8_AutrementRisqueInconnu:
+  cas champ d'application MiseEnMarcheDesÉquipementsR4324_8
+
+champ d'application TestR4324_8_AutrementRisqueInconnu:
+  # LEGIARTI000018531256, date de début de la version : le cas s'applique dès le premier jour.
+  définition cas.date_d_application égal à |2008-05-01|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; obtenue autrement, risque non établi.
+  définition cas.action_de_l_opérateur_sur_l_organe égal à faux
+  définition cas.mise_en_marche_autrement_sans_risque égal à Absent
+  définition cas.résulte_de_la_séquence_normale_d_un_cycle_automatique égal à faux
+  assertion cas.issue_de_la_mise_en_marche = MiseEnMarcheÀQualifier
+
+#[test]
+déclaration champ d'application TestR4324_8_ActionEtRisqueAutrement:
+  cas champ d'application MiseEnMarcheDesÉquipementsR4324_8
+
+champ d'application TestR4324_8_ActionEtRisqueAutrement:
+  # LEGIARTI000018531256, date de début de la version : le cas s'applique dès le premier jour.
+  définition cas.date_d_application égal à |2008-05-01|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; action de l'opérateur : le risque d'un autre mode ne change rien.
+  définition cas.action_de_l_opérateur_sur_l_organe égal à vrai
+  définition cas.mise_en_marche_autrement_sans_risque égal à Présent contenu faux
+  définition cas.résulte_de_la_séquence_normale_d_un_cycle_automatique égal à faux
+  assertion cas.issue_de_la_mise_en_marche = MiseEnMarcheConforme
+
+#[test]
+déclaration champ d'application TestR4324_8_CycleAutomatique:
+  cas champ d'application MiseEnMarcheDesÉquipementsR4324_8
+
+champ d'application TestR4324_8_CycleAutomatique:
+  # LEGIARTI000018531256, date de début de la version : le cas s'applique dès le premier jour.
+  définition cas.date_d_application égal à |2008-05-01|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; séquence normale d'un cycle automatique, sans action de l'opérateur.
+  définition cas.action_de_l_opérateur_sur_l_organe égal à faux
+  définition cas.mise_en_marche_autrement_sans_risque égal à Présent contenu faux
+  définition cas.résulte_de_la_séquence_normale_d_un_cycle_automatique égal à vrai
+  assertion cas.issue_de_la_mise_en_marche = MiseEnMarcheSansObjet
+
+#[test]
+déclaration champ d'application TestR4324_8_CycleAutomatiqueAvecAction:
+  cas champ d'application MiseEnMarcheDesÉquipementsR4324_8
+
+champ d'application TestR4324_8_CycleAutomatiqueAvecAction:
+  # LEGIARTI000018531256, date de début de la version : le cas s'applique dès le premier jour.
+  définition cas.date_d_application égal à |2008-05-01|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; séquence normale d'un cycle automatique : la disposition ne s'applique pas.
+  définition cas.action_de_l_opérateur_sur_l_organe égal à vrai
+  définition cas.mise_en_marche_autrement_sans_risque égal à Absent
+  définition cas.résulte_de_la_séquence_normale_d_un_cycle_automatique égal à vrai
+  assertion cas.issue_de_la_mise_en_marche = MiseEnMarcheSansObjet
+```

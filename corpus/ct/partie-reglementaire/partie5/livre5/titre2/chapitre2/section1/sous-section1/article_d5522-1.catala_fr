@@ -1,0 +1,210 @@
+#### Article D5522-1|LEGIARTI000018524608
+
+La demande de bénéfice de l'aide prévue dans le cadre du contrat jeune en entreprise, mentionnée à l'article L. 5522-3, est déposée auprès de l'organisme gestionnaire après l'embauche du salarié et au plus tard trois mois après celle-ci. Elle est transmise par l'organisme gestionnaire au directeur du travail, de l'emploi et de la formation professionnelle, à Saint-Pierre-et-Miquelon au chef du service du travail, de l'emploi et de la formation professionnelle et, à Saint-Barthélemy et Saint-Martin, au représentant de l'Etat.
+
+Interface `DépôtDemandeAideContratJeuneD5522_1@v1`. Version applicable à compter du 2008-05-01, sans date de fin connue.
+
+L'appelant fournit la date d'embauche et l'état du dépôt de la demande ; la sortie situe le dépôt par rapport au délai. La transmission par l'organisme gestionnaire, dans la seconde phrase, n'est pas calculée.
+
+```catala
+déclaration énumération D5522_1DateDeDépôt:
+  -- DépôtFait contenu date
+  -- AucunDépôt
+  -- DateDeDépôtInconnue
+
+déclaration énumération D5522_1Dépôt:
+  -- DépôtDansLeDélai
+  -- DépôtAvantLEmbauche
+  -- DépôtAprèsLeDélai
+  -- DépôtNonFait
+  -- DépôtÀQualifier
+
+déclaration champ d'application DépôtDemandeAideContratJeuneD5522_1:
+  entrée date_d_application contenu date
+  entrée date_d_embauche_du_salarié contenu optionnel de date
+  entrée dépôt_de_la_demande contenu D5522_1DateDeDépôt
+  résultat état_du_dépôt contenu D5522_1Dépôt
+  interne terme_du_délai contenu optionnel de date
+
+champ d'application DépôtDemandeAideContratJeuneD5522_1:
+  # LEGIARTI000018524608, version applicable du 2008-05-01 : la version ne vaut qu'à compter de cette date.
+  assertion date_d_application >= |2008-05-01|
+
+  # TODO juridique : « trois mois après » ne dit pas que faire d'un quantième absent (embauche le 30 novembre) ; le terme est ramené au
+  # dernier jour du mois.
+  définition terme_du_délai égal à
+    selon date_d_embauche_du_salarié sous forme
+    # Article D. 5522-1, première phrase : « au plus tard trois mois après celle-ci ».
+    -- Présent contenu embauche : Présent contenu (Date.ajout_arrondi_inférieur de embauche, 3 mois)
+    -- Absent : Absent
+
+  # Article D. 5522-1, première phrase : dépôt « après l'embauche du salarié et au plus tard trois mois après celle-ci ».
+  définition état_du_dépôt égal à
+    selon dépôt_de_la_demande sous forme
+    -- AucunDépôt : DépôtNonFait
+    -- DateDeDépôtInconnue : DépôtÀQualifier
+    -- DépôtFait contenu dépôt :
+      (selon date_d_embauche_du_salarié sous forme
+       -- Absent : DépôtÀQualifier
+       -- Présent contenu embauche :
+         (si dépôt < embauche alors DépôtAvantLEmbauche
+          sinon (selon terme_du_délai sous forme
+                 -- Présent contenu terme : (si dépôt <= terme alors DépôtDansLeDélai sinon DépôtAprèsLeDélai)
+                 -- Absent : DépôtÀQualifier)))
+
+#[test]
+déclaration champ d'application TestD5522_1_Base:
+  cas champ d'application DépôtDemandeAideContratJeuneD5522_1
+
+champ d'application TestD5522_1_Base:
+  # LEGIARTI000018524608, date de début de la version : le cas s'applique dès le premier jour.
+  définition cas.date_d_application égal à |2008-05-01|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; embauche le 15 janvier 2026, terme le 15 avril 2026.
+  définition cas.date_d_embauche_du_salarié égal à Présent contenu |2026-01-15|
+  définition cas.dépôt_de_la_demande égal à DépôtFait contenu |2026-02-20|
+  assertion cas.état_du_dépôt = DépôtDansLeDélai
+
+#[test]
+déclaration champ d'application TestD5522_1_VeilleEmbauche:
+  cas champ d'application DépôtDemandeAideContratJeuneD5522_1
+
+champ d'application TestD5522_1_VeilleEmbauche:
+  # LEGIARTI000018524608, date de début de la version : le cas s'applique dès le premier jour.
+  définition cas.date_d_application égal à |2008-05-01|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; veille de l’embauche.
+  définition cas.date_d_embauche_du_salarié égal à Présent contenu |2026-01-15|
+  définition cas.dépôt_de_la_demande égal à DépôtFait contenu |2026-01-14|
+  assertion cas.état_du_dépôt = DépôtAvantLEmbauche
+
+#[test]
+déclaration champ d'application TestD5522_1_JourEmbauche:
+  cas champ d'application DépôtDemandeAideContratJeuneD5522_1
+
+champ d'application TestD5522_1_JourEmbauche:
+  # LEGIARTI000018524608, date de début de la version : le cas s'applique dès le premier jour.
+  définition cas.date_d_application égal à |2008-05-01|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; jour de l’embauche.
+  définition cas.date_d_embauche_du_salarié égal à Présent contenu |2026-01-15|
+  définition cas.dépôt_de_la_demande égal à DépôtFait contenu |2026-01-15|
+  assertion cas.état_du_dépôt = DépôtDansLeDélai
+
+#[test]
+déclaration champ d'application TestD5522_1_LendemainEmbauche:
+  cas champ d'application DépôtDemandeAideContratJeuneD5522_1
+
+champ d'application TestD5522_1_LendemainEmbauche:
+  # LEGIARTI000018524608, date de début de la version : le cas s'applique dès le premier jour.
+  définition cas.date_d_application égal à |2008-05-01|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; lendemain de l’embauche.
+  définition cas.date_d_embauche_du_salarié égal à Présent contenu |2026-01-15|
+  définition cas.dépôt_de_la_demande égal à DépôtFait contenu |2026-01-16|
+  assertion cas.état_du_dépôt = DépôtDansLeDélai
+
+#[test]
+déclaration champ d'application TestD5522_1_VeilleTerme:
+  cas champ d'application DépôtDemandeAideContratJeuneD5522_1
+
+champ d'application TestD5522_1_VeilleTerme:
+  # LEGIARTI000018524608, date de début de la version : le cas s'applique dès le premier jour.
+  définition cas.date_d_application égal à |2008-05-01|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; veille du terme.
+  définition cas.date_d_embauche_du_salarié égal à Présent contenu |2026-01-15|
+  définition cas.dépôt_de_la_demande égal à DépôtFait contenu |2026-04-14|
+  assertion cas.état_du_dépôt = DépôtDansLeDélai
+
+#[test]
+déclaration champ d'application TestD5522_1_JourTerme:
+  cas champ d'application DépôtDemandeAideContratJeuneD5522_1
+
+champ d'application TestD5522_1_JourTerme:
+  # LEGIARTI000018524608, date de début de la version : le cas s'applique dès le premier jour.
+  définition cas.date_d_application égal à |2008-05-01|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; jour du terme.
+  définition cas.date_d_embauche_du_salarié égal à Présent contenu |2026-01-15|
+  définition cas.dépôt_de_la_demande égal à DépôtFait contenu |2026-04-15|
+  assertion cas.état_du_dépôt = DépôtDansLeDélai
+
+#[test]
+déclaration champ d'application TestD5522_1_LendemainTerme:
+  cas champ d'application DépôtDemandeAideContratJeuneD5522_1
+
+champ d'application TestD5522_1_LendemainTerme:
+  # LEGIARTI000018524608, date de début de la version : le cas s'applique dès le premier jour.
+  définition cas.date_d_application égal à |2008-05-01|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; lendemain du terme.
+  définition cas.date_d_embauche_du_salarié égal à Présent contenu |2026-01-15|
+  définition cas.dépôt_de_la_demande égal à DépôtFait contenu |2026-04-16|
+  assertion cas.état_du_dépôt = DépôtAprèsLeDélai
+
+#[test]
+déclaration champ d'application TestD5522_1_AucunDepot:
+  cas champ d'application DépôtDemandeAideContratJeuneD5522_1
+
+champ d'application TestD5522_1_AucunDepot:
+  # LEGIARTI000018524608, date de début de la version : le cas s'applique dès le premier jour.
+  définition cas.date_d_application égal à |2008-05-01|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; aucune demande déposée.
+  définition cas.date_d_embauche_du_salarié égal à Présent contenu |2026-01-15|
+  définition cas.dépôt_de_la_demande égal à AucunDépôt
+  assertion cas.état_du_dépôt = DépôtNonFait
+
+#[test]
+déclaration champ d'application TestD5522_1_AucunDepotEmbaucheInconnue:
+  cas champ d'application DépôtDemandeAideContratJeuneD5522_1
+
+champ d'application TestD5522_1_AucunDepotEmbaucheInconnue:
+  # LEGIARTI000018524608, date de début de la version : le cas s'applique dès le premier jour.
+  définition cas.date_d_application égal à |2008-05-01|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; aucune demande déposée, embauche non datée.
+  définition cas.date_d_embauche_du_salarié égal à Absent
+  définition cas.dépôt_de_la_demande égal à AucunDépôt
+  assertion cas.état_du_dépôt = DépôtNonFait
+
+#[test]
+déclaration champ d'application TestD5522_1_DepotInconnu:
+  cas champ d'application DépôtDemandeAideContratJeuneD5522_1
+
+champ d'application TestD5522_1_DepotInconnu:
+  # LEGIARTI000018524608, date de début de la version : le cas s'applique dès le premier jour.
+  définition cas.date_d_application égal à |2008-05-01|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; date de dépôt inconnue.
+  définition cas.date_d_embauche_du_salarié égal à Présent contenu |2026-01-15|
+  définition cas.dépôt_de_la_demande égal à DateDeDépôtInconnue
+  assertion cas.état_du_dépôt = DépôtÀQualifier
+
+#[test]
+déclaration champ d'application TestD5522_1_EmbaucheInconnue:
+  cas champ d'application DépôtDemandeAideContratJeuneD5522_1
+
+champ d'application TestD5522_1_EmbaucheInconnue:
+  # LEGIARTI000018524608, date de début de la version : le cas s'applique dès le premier jour.
+  définition cas.date_d_application égal à |2008-05-01|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; date d’embauche inconnue.
+  définition cas.date_d_embauche_du_salarié égal à Absent
+  définition cas.dépôt_de_la_demande égal à DépôtFait contenu |2026-02-20|
+  assertion cas.état_du_dépôt = DépôtÀQualifier
+
+#[test]
+déclaration champ d'application TestD5522_1_FinDeMois:
+  cas champ d'application DépôtDemandeAideContratJeuneD5522_1
+
+champ d'application TestD5522_1_FinDeMois:
+  # LEGIARTI000018524608, date de début de la version : le cas s'applique dès le premier jour.
+  définition cas.date_d_application égal à |2008-05-01|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; trois mois après le 30 novembre 2026 : 28 février 2027.
+  définition cas.date_d_embauche_du_salarié égal à Présent contenu |2026-11-30|
+  définition cas.dépôt_de_la_demande égal à DépôtFait contenu |2027-02-28|
+  assertion cas.état_du_dépôt = DépôtDansLeDélai
+
+#[test]
+déclaration champ d'application TestD5522_1_FinDeMoisLendemain:
+  cas champ d'application DépôtDemandeAideContratJeuneD5522_1
+
+champ d'application TestD5522_1_FinDeMoisLendemain:
+  # LEGIARTI000018524608, date de début de la version : le cas s'applique dès le premier jour.
+  définition cas.date_d_application égal à |2008-05-01|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; lendemain du terme ramené au 28 février 2027.
+  définition cas.date_d_embauche_du_salarié égal à Présent contenu |2026-11-30|
+  définition cas.dépôt_de_la_demande égal à DépôtFait contenu |2027-03-01|
+  assertion cas.état_du_dépôt = DépôtAprèsLeDélai
+```

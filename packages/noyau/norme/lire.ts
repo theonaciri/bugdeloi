@@ -15,13 +15,14 @@ import {
   type Expression,
   type Fait,
   type Formule,
+  NATURES,
   type Noeud,
   type Passage,
   type Unite,
   VERSION,
 } from './format.ts'
 import { compare, lireJour, lireQ, q } from './nombre.ts'
-import { NUMERO } from './question.ts'
+import { DIVISION, NUMERO, ordonne } from './question.ts'
 
 /** Version de LEGI. Le texte est donné par son HTML : le lecteur en refait l'empreinte et le découpage. Les dates viennent de LEGI et ne se recalculent pas. */
 export interface Source {
@@ -91,12 +92,7 @@ const rang: Lecteur = (x, ou) =>
 const numero: Lecteur = (x, ou) =>
   typeof x === 'string' && NUMERO.test(x) ? undefined : refuser(ou, "numéro d'article sans point attendu")
 const division: Lecteur = (x, ou) =>
-  typeof x === 'string' &&
-  /^(?:livre|titre|chapitre|section|sous-section|paragraphe) (?:[IVXLC]+|\d+)(?: (?:bis|ter|quater))?$/.test(
-    x,
-  )
-    ? undefined
-    : refuser(ou, 'division attendue : « chapitre 3 »')
+  typeof x === 'string' && DIVISION.test(x) ? undefined : refuser(ou, 'division attendue : « chapitre 3 »')
 const date: Lecteur = (x, ou) =>
   typeof x === 'string' && lireJour(x) !== null ? undefined : refuser(ou, 'date attendue')
 const decimal: Lecteur = (x, ou) =>
@@ -264,7 +260,7 @@ const document = objet({
   version: parmi(VERSION),
   sources: liste(objet({ legiarti, sha256, date_debut: date, date_fin: nul(date) }), 1, 40),
   domaine: liste(objet({ si: formule, motif: texte, passages }), 0, 20),
-  concepts: liste(objet({ id: ident, nom: texte, passages }), 1),
+  concepts: liste(objet({ id: ident, nature: parmi(...NATURES), nom: texte, passages }), 1),
   faits: liste(fait),
   noeuds: liste(noeud, 1),
   couverture: liste(objet({ legiarti, segment: texte, statut: parmi(...COUVERTURES), motif: texte }), 1, 400),
@@ -537,12 +533,25 @@ export function lire(x: unknown, sources: Source[]): Lu {
           return false
         }
         const manque = attendu.find((x) => !present(x))
+        if (v.genre === 'division' && !ordonne(v.chemin)) dire(`${n.id} : divisions en désordre ou répétées`)
         // Sans autre mention, un renvoi vise le code du texte qui l'écrit.
         const [code] = v.passages.map((p) => lues.get(p.legiarti)?.code)
         if (v.code !== code) dire(`${n.id} : « ${t} » vise le code ${code}, pas ${v.code}`)
         if (manque) dire(`${n.id} : « ${manque} » ne se lit pas dans « ${t} »`)
       }
 
+  for (const x of d.faits) {
+    const c = concepts.get(x.concept)
+    if (
+      x.genre === 'quantite' &&
+      c &&
+      c.nature !== 'grandeur' &&
+      !(x.unite === 'nombre' && c.nature === 'personne')
+    )
+      dire(`fait « ${x.id} » : « ${c.id} » ne se mesure pas en ${x.unite}`)
+    const juge = x.genre === 'appreciation' ? concepts.get(x.auteur) : undefined
+    if (juge && juge.nature !== 'personne') dire(`fait « ${x.id} » : « ${juge.id} » n'apprécie rien`)
+  }
   if (!defauts.length)
     for (const h of d.domaine)
       try {
@@ -572,7 +581,14 @@ export function lire(x: unknown, sources: Source[]): Lu {
         if (!(e instanceof Incompatible)) throw e
         dire(`${n.id} : ${e.message}`)
       }
+      const nature = (id: string | null, admises: readonly Concept['nature'][], quoi: string) => {
+        const c = id === null ? undefined : concepts.get(id)
+        if (c && !admises.includes(c.nature)) dire(`${n.id} : « ${c.id} » est ${c.nature}, pas ${quoi}`)
+      }
+      if (n.genre === 'valeur') nature(n.concept, ['grandeur'], 'une grandeur')
       if ('acte' in n) {
+        nature(n.acte.sujet, ['personne', 'document'], 'quelqu’un qui agit')
+        nature(n.acte.destinataire, ['personne'], 'une personne')
         for (const o of n.acte.objets) evenement(o.accompli)
         if (new Set(n.acte.objets.map((o) => o.accompli)).size !== n.acte.objets.length)
           dire(`${n.id} : deux objets partagent le même événement`)

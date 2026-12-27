@@ -1,0 +1,404 @@
+#### Article R4321-4|LEGIARTI000018531553
+
+L'employeur met à la disposition des travailleurs, en tant que de besoin, les équipements de protection individuelle appropriés et, lorsque le caractère particulièrement insalubre ou salissant des travaux l'exige, les vêtements de travail appropriés. Il veille à leur utilisation effective.
+
+Interface `MiseÀDispositionR4321_4@v1`. Version applicable à compter du 2008-05-01, sans date de fin connue.
+
+L'unité est un travailleur et les travaux considérés. Les équipements de protection individuelle sont dus « en tant que de besoin » et les vêtements quand le caractère particulièrement insalubre ou salissant des travaux l'exige : ces deux déclencheurs sont des appréciations reçues, comme le caractère approprié de ce qui est mis à disposition. `NonÉtabli` signifie que le contraire du fait est établi ; `FaitÀQualifier`, que l'on ne sait pas.
+
+```catala
+déclaration énumération FaitR4321_4:
+  -- Établi
+  -- NonÉtabli
+  -- FaitÀQualifier
+
+déclaration énumération ExigenceR4321_4:
+  -- ExigenceSatisfaite
+  -- ExigenceNonSatisfaite
+  -- ExigenceÀQualifier
+  -- ExigenceNonApplicableÀCetteSituation
+
+déclaration champ d'application MiseÀDispositionR4321_4:
+  entrée date_d_application contenu date
+  entrée appréciation_besoin_d_équipements_de_protection_individuelle contenu FaitR4321_4
+  entrée appréciation_équipements_de_protection_individuelle_appropriés_mis_à_disposition contenu FaitR4321_4
+  entrée appréciation_travaux_particulièrement_insalubres_ou_salissants_exigeant_des_vêtements_de_travail contenu FaitR4321_4
+  entrée appréciation_vêtements_de_travail_appropriés_mis_à_disposition contenu FaitR4321_4
+  entrée employeur_veille_à_l_utilisation_effective contenu FaitR4321_4
+  résultat exigence_de_mise_à_disposition contenu ExigenceR4321_4
+  interne aucune_obligation contenu booléen
+  interne manquement_équipements contenu booléen
+  interne manquement_vêtements contenu booléen
+  interne branche_équipements_réglée contenu booléen
+  interne branche_vêtements_réglée contenu booléen
+  interne obligation_établie contenu booléen
+  interne satisfaite contenu booléen
+
+champ d'application MiseÀDispositionR4321_4:
+  # LEGIARTI000018531553, version applicable du 2008-05-01 : la version ne vaut qu'à compter de cette date.
+  assertion date_d_application >= |2008-05-01|
+
+  # Article R. 4321-4, première phrase : « en tant que de besoin » et « lorsque le caractère […] des travaux l'exige ».
+  définition aucune_obligation égal à
+    appréciation_besoin_d_équipements_de_protection_individuelle = NonÉtabli
+    et appréciation_travaux_particulièrement_insalubres_ou_salissants_exigeant_des_vêtements_de_travail = NonÉtabli
+
+  # Article R. 4321-4 : équipements appropriés dus et non fournis, ou utilisation effective non surveillée (seconde phrase).
+  définition manquement_équipements égal à
+    appréciation_besoin_d_équipements_de_protection_individuelle = Établi
+    et (appréciation_équipements_de_protection_individuelle_appropriés_mis_à_disposition = NonÉtabli
+        ou employeur_veille_à_l_utilisation_effective = NonÉtabli)
+
+  # Article R. 4321-4 : vêtements appropriés dus et non fournis, ou utilisation effective non surveillée (seconde phrase).
+  définition manquement_vêtements égal à
+    appréciation_travaux_particulièrement_insalubres_ou_salissants_exigeant_des_vêtements_de_travail = Établi
+    et (appréciation_vêtements_de_travail_appropriés_mis_à_disposition = NonÉtabli
+        ou employeur_veille_à_l_utilisation_effective = NonÉtabli)
+
+  # Article R. 4321-4 : une branche est réglée si rien n'est dû, ou si l'objet approprié est fourni et son utilisation surveillée.
+  définition branche_équipements_réglée égal à
+    appréciation_besoin_d_équipements_de_protection_individuelle = NonÉtabli
+    ou (appréciation_équipements_de_protection_individuelle_appropriés_mis_à_disposition = Établi
+        et employeur_veille_à_l_utilisation_effective = Établi)
+
+  définition branche_vêtements_réglée égal à
+    appréciation_travaux_particulièrement_insalubres_ou_salissants_exigeant_des_vêtements_de_travail = NonÉtabli
+    ou (appréciation_vêtements_de_travail_appropriés_mis_à_disposition = Établi
+        et employeur_veille_à_l_utilisation_effective = Établi)
+
+  définition obligation_établie égal à
+    appréciation_besoin_d_équipements_de_protection_individuelle = Établi
+    ou appréciation_travaux_particulièrement_insalubres_ou_salissants_exigeant_des_vêtements_de_travail = Établi
+
+  définition satisfaite égal à
+    obligation_établie et branche_équipements_réglée et branche_vêtements_réglée
+
+  définition exigence_de_mise_à_disposition sous condition aucune_obligation
+  conséquence égal à ExigenceNonApplicableÀCetteSituation
+
+  # Article R. 4321-4 : un manquement établi suffit, même si l'autre branche est inconnue.
+  définition exigence_de_mise_à_disposition sous condition manquement_équipements ou manquement_vêtements
+  conséquence égal à ExigenceNonSatisfaite
+
+  définition exigence_de_mise_à_disposition sous condition satisfaite
+  conséquence égal à ExigenceSatisfaite
+
+  définition exigence_de_mise_à_disposition sous condition
+    (non aucune_obligation) et (non manquement_équipements) et (non manquement_vêtements) et (non satisfaite)
+  conséquence égal à ExigenceÀQualifier
+
+#[test]
+déclaration champ d'application TestR4321_4_Base:
+  cas champ d'application MiseÀDispositionR4321_4
+
+champ d'application TestR4321_4_Base:
+  # LEGIARTI000018531553, date de début de la version : le cas s'applique dès le premier jour.
+  définition cas.date_d_application égal à |2008-05-01|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; situation de référence.
+  définition cas.appréciation_besoin_d_équipements_de_protection_individuelle égal à Établi
+  définition cas.appréciation_équipements_de_protection_individuelle_appropriés_mis_à_disposition égal à Établi
+  définition cas.appréciation_travaux_particulièrement_insalubres_ou_salissants_exigeant_des_vêtements_de_travail égal à Établi
+  définition cas.appréciation_vêtements_de_travail_appropriés_mis_à_disposition égal à Établi
+  définition cas.employeur_veille_à_l_utilisation_effective égal à Établi
+  assertion cas.exigence_de_mise_à_disposition = ExigenceSatisfaite
+
+#[test]
+déclaration champ d'application TestR4321_4_BesoinNonÉtabli:
+  cas champ d'application MiseÀDispositionR4321_4
+
+champ d'application TestR4321_4_BesoinNonÉtabli:
+  # LEGIARTI000018531553, date de début de la version : le cas s'applique dès le premier jour.
+  définition cas.date_d_application égal à |2008-05-01|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; besoin d'équipements de protection individuelle : NonÉtabli ; les autres entrées sont celles de la référence.
+  définition cas.appréciation_besoin_d_équipements_de_protection_individuelle égal à NonÉtabli
+  définition cas.appréciation_équipements_de_protection_individuelle_appropriés_mis_à_disposition égal à Établi
+  définition cas.appréciation_travaux_particulièrement_insalubres_ou_salissants_exigeant_des_vêtements_de_travail égal à Établi
+  définition cas.appréciation_vêtements_de_travail_appropriés_mis_à_disposition égal à Établi
+  définition cas.employeur_veille_à_l_utilisation_effective égal à Établi
+  assertion cas.exigence_de_mise_à_disposition = ExigenceSatisfaite
+
+#[test]
+déclaration champ d'application TestR4321_4_BesoinFaitÀQualifier:
+  cas champ d'application MiseÀDispositionR4321_4
+
+champ d'application TestR4321_4_BesoinFaitÀQualifier:
+  # LEGIARTI000018531553, date de début de la version : le cas s'applique dès le premier jour.
+  définition cas.date_d_application égal à |2008-05-01|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; besoin d'équipements de protection individuelle : FaitÀQualifier ; les autres entrées sont celles de la référence.
+  définition cas.appréciation_besoin_d_équipements_de_protection_individuelle égal à FaitÀQualifier
+  définition cas.appréciation_équipements_de_protection_individuelle_appropriés_mis_à_disposition égal à Établi
+  définition cas.appréciation_travaux_particulièrement_insalubres_ou_salissants_exigeant_des_vêtements_de_travail égal à Établi
+  définition cas.appréciation_vêtements_de_travail_appropriés_mis_à_disposition égal à Établi
+  définition cas.employeur_veille_à_l_utilisation_effective égal à Établi
+  assertion cas.exigence_de_mise_à_disposition = ExigenceSatisfaite
+
+#[test]
+déclaration champ d'application TestR4321_4_ÉquipementsNonÉtabli:
+  cas champ d'application MiseÀDispositionR4321_4
+
+champ d'application TestR4321_4_ÉquipementsNonÉtabli:
+  # LEGIARTI000018531553, date de début de la version : le cas s'applique dès le premier jour.
+  définition cas.date_d_application égal à |2008-05-01|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; équipements appropriés mis à disposition : NonÉtabli ; les autres entrées sont celles de la référence.
+  définition cas.appréciation_besoin_d_équipements_de_protection_individuelle égal à Établi
+  définition cas.appréciation_équipements_de_protection_individuelle_appropriés_mis_à_disposition égal à NonÉtabli
+  définition cas.appréciation_travaux_particulièrement_insalubres_ou_salissants_exigeant_des_vêtements_de_travail égal à Établi
+  définition cas.appréciation_vêtements_de_travail_appropriés_mis_à_disposition égal à Établi
+  définition cas.employeur_veille_à_l_utilisation_effective égal à Établi
+  assertion cas.exigence_de_mise_à_disposition = ExigenceNonSatisfaite
+
+#[test]
+déclaration champ d'application TestR4321_4_ÉquipementsFaitÀQualifier:
+  cas champ d'application MiseÀDispositionR4321_4
+
+champ d'application TestR4321_4_ÉquipementsFaitÀQualifier:
+  # LEGIARTI000018531553, date de début de la version : le cas s'applique dès le premier jour.
+  définition cas.date_d_application égal à |2008-05-01|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; équipements appropriés mis à disposition : FaitÀQualifier ; les autres entrées sont celles de la référence.
+  définition cas.appréciation_besoin_d_équipements_de_protection_individuelle égal à Établi
+  définition cas.appréciation_équipements_de_protection_individuelle_appropriés_mis_à_disposition égal à FaitÀQualifier
+  définition cas.appréciation_travaux_particulièrement_insalubres_ou_salissants_exigeant_des_vêtements_de_travail égal à Établi
+  définition cas.appréciation_vêtements_de_travail_appropriés_mis_à_disposition égal à Établi
+  définition cas.employeur_veille_à_l_utilisation_effective égal à Établi
+  assertion cas.exigence_de_mise_à_disposition = ExigenceÀQualifier
+
+#[test]
+déclaration champ d'application TestR4321_4_TravauxNonÉtabli:
+  cas champ d'application MiseÀDispositionR4321_4
+
+champ d'application TestR4321_4_TravauxNonÉtabli:
+  # LEGIARTI000018531553, date de début de la version : le cas s'applique dès le premier jour.
+  définition cas.date_d_application égal à |2008-05-01|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; travaux particulièrement insalubres ou salissants exigeant des vêtements : NonÉtabli ; les autres entrées sont celles de la référence.
+  définition cas.appréciation_besoin_d_équipements_de_protection_individuelle égal à Établi
+  définition cas.appréciation_équipements_de_protection_individuelle_appropriés_mis_à_disposition égal à Établi
+  définition cas.appréciation_travaux_particulièrement_insalubres_ou_salissants_exigeant_des_vêtements_de_travail égal à NonÉtabli
+  définition cas.appréciation_vêtements_de_travail_appropriés_mis_à_disposition égal à Établi
+  définition cas.employeur_veille_à_l_utilisation_effective égal à Établi
+  assertion cas.exigence_de_mise_à_disposition = ExigenceSatisfaite
+
+#[test]
+déclaration champ d'application TestR4321_4_TravauxFaitÀQualifier:
+  cas champ d'application MiseÀDispositionR4321_4
+
+champ d'application TestR4321_4_TravauxFaitÀQualifier:
+  # LEGIARTI000018531553, date de début de la version : le cas s'applique dès le premier jour.
+  définition cas.date_d_application égal à |2008-05-01|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; travaux particulièrement insalubres ou salissants exigeant des vêtements : FaitÀQualifier ; les autres entrées sont celles de la référence.
+  définition cas.appréciation_besoin_d_équipements_de_protection_individuelle égal à Établi
+  définition cas.appréciation_équipements_de_protection_individuelle_appropriés_mis_à_disposition égal à Établi
+  définition cas.appréciation_travaux_particulièrement_insalubres_ou_salissants_exigeant_des_vêtements_de_travail égal à FaitÀQualifier
+  définition cas.appréciation_vêtements_de_travail_appropriés_mis_à_disposition égal à Établi
+  définition cas.employeur_veille_à_l_utilisation_effective égal à Établi
+  assertion cas.exigence_de_mise_à_disposition = ExigenceSatisfaite
+
+#[test]
+déclaration champ d'application TestR4321_4_VêtementsNonÉtabli:
+  cas champ d'application MiseÀDispositionR4321_4
+
+champ d'application TestR4321_4_VêtementsNonÉtabli:
+  # LEGIARTI000018531553, date de début de la version : le cas s'applique dès le premier jour.
+  définition cas.date_d_application égal à |2008-05-01|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; vêtements de travail appropriés mis à disposition : NonÉtabli ; les autres entrées sont celles de la référence.
+  définition cas.appréciation_besoin_d_équipements_de_protection_individuelle égal à Établi
+  définition cas.appréciation_équipements_de_protection_individuelle_appropriés_mis_à_disposition égal à Établi
+  définition cas.appréciation_travaux_particulièrement_insalubres_ou_salissants_exigeant_des_vêtements_de_travail égal à Établi
+  définition cas.appréciation_vêtements_de_travail_appropriés_mis_à_disposition égal à NonÉtabli
+  définition cas.employeur_veille_à_l_utilisation_effective égal à Établi
+  assertion cas.exigence_de_mise_à_disposition = ExigenceNonSatisfaite
+
+#[test]
+déclaration champ d'application TestR4321_4_VêtementsFaitÀQualifier:
+  cas champ d'application MiseÀDispositionR4321_4
+
+champ d'application TestR4321_4_VêtementsFaitÀQualifier:
+  # LEGIARTI000018531553, date de début de la version : le cas s'applique dès le premier jour.
+  définition cas.date_d_application égal à |2008-05-01|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; vêtements de travail appropriés mis à disposition : FaitÀQualifier ; les autres entrées sont celles de la référence.
+  définition cas.appréciation_besoin_d_équipements_de_protection_individuelle égal à Établi
+  définition cas.appréciation_équipements_de_protection_individuelle_appropriés_mis_à_disposition égal à Établi
+  définition cas.appréciation_travaux_particulièrement_insalubres_ou_salissants_exigeant_des_vêtements_de_travail égal à Établi
+  définition cas.appréciation_vêtements_de_travail_appropriés_mis_à_disposition égal à FaitÀQualifier
+  définition cas.employeur_veille_à_l_utilisation_effective égal à Établi
+  assertion cas.exigence_de_mise_à_disposition = ExigenceÀQualifier
+
+#[test]
+déclaration champ d'application TestR4321_4_UtilisationNonÉtabli:
+  cas champ d'application MiseÀDispositionR4321_4
+
+champ d'application TestR4321_4_UtilisationNonÉtabli:
+  # LEGIARTI000018531553, date de début de la version : le cas s'applique dès le premier jour.
+  définition cas.date_d_application égal à |2008-05-01|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; veille à l'utilisation effective : NonÉtabli ; les autres entrées sont celles de la référence.
+  définition cas.appréciation_besoin_d_équipements_de_protection_individuelle égal à Établi
+  définition cas.appréciation_équipements_de_protection_individuelle_appropriés_mis_à_disposition égal à Établi
+  définition cas.appréciation_travaux_particulièrement_insalubres_ou_salissants_exigeant_des_vêtements_de_travail égal à Établi
+  définition cas.appréciation_vêtements_de_travail_appropriés_mis_à_disposition égal à Établi
+  définition cas.employeur_veille_à_l_utilisation_effective égal à NonÉtabli
+  assertion cas.exigence_de_mise_à_disposition = ExigenceNonSatisfaite
+
+#[test]
+déclaration champ d'application TestR4321_4_UtilisationFaitÀQualifier:
+  cas champ d'application MiseÀDispositionR4321_4
+
+champ d'application TestR4321_4_UtilisationFaitÀQualifier:
+  # LEGIARTI000018531553, date de début de la version : le cas s'applique dès le premier jour.
+  définition cas.date_d_application égal à |2008-05-01|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; veille à l'utilisation effective : FaitÀQualifier ; les autres entrées sont celles de la référence.
+  définition cas.appréciation_besoin_d_équipements_de_protection_individuelle égal à Établi
+  définition cas.appréciation_équipements_de_protection_individuelle_appropriés_mis_à_disposition égal à Établi
+  définition cas.appréciation_travaux_particulièrement_insalubres_ou_salissants_exigeant_des_vêtements_de_travail égal à Établi
+  définition cas.appréciation_vêtements_de_travail_appropriés_mis_à_disposition égal à Établi
+  définition cas.employeur_veille_à_l_utilisation_effective égal à FaitÀQualifier
+  assertion cas.exigence_de_mise_à_disposition = ExigenceÀQualifier
+
+#[test]
+déclaration champ d'application TestR4321_4_AucunDéclencheur:
+  cas champ d'application MiseÀDispositionR4321_4
+
+champ d'application TestR4321_4_AucunDéclencheur:
+  # LEGIARTI000018531553, date de début de la version : le cas s'applique dès le premier jour.
+  définition cas.date_d_application égal à |2008-05-01|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; besoin d'équipements de protection individuelle : NonÉtabli ; travaux particulièrement insalubres ou salissants exigeant des vêtements : NonÉtabli ; équipements appropriés mis à disposition : NonÉtabli ; vêtements de travail appropriés mis à disposition : NonÉtabli ; veille à l'utilisation effective : NonÉtabli.
+  définition cas.appréciation_besoin_d_équipements_de_protection_individuelle égal à NonÉtabli
+  définition cas.appréciation_équipements_de_protection_individuelle_appropriés_mis_à_disposition égal à NonÉtabli
+  définition cas.appréciation_travaux_particulièrement_insalubres_ou_salissants_exigeant_des_vêtements_de_travail égal à NonÉtabli
+  définition cas.appréciation_vêtements_de_travail_appropriés_mis_à_disposition égal à NonÉtabli
+  définition cas.employeur_veille_à_l_utilisation_effective égal à NonÉtabli
+  assertion cas.exigence_de_mise_à_disposition = ExigenceNonApplicableÀCetteSituation
+
+#[test]
+déclaration champ d'application TestR4321_4_ManquementAutreBrancheInconnue:
+  cas champ d'application MiseÀDispositionR4321_4
+
+champ d'application TestR4321_4_ManquementAutreBrancheInconnue:
+  # LEGIARTI000018531553, date de début de la version : le cas s'applique dès le premier jour.
+  définition cas.date_d_application égal à |2008-05-01|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; besoin d'équipements de protection individuelle : FaitÀQualifier ; vêtements de travail appropriés mis à disposition : NonÉtabli.
+  définition cas.appréciation_besoin_d_équipements_de_protection_individuelle égal à FaitÀQualifier
+  définition cas.appréciation_équipements_de_protection_individuelle_appropriés_mis_à_disposition égal à Établi
+  définition cas.appréciation_travaux_particulièrement_insalubres_ou_salissants_exigeant_des_vêtements_de_travail égal à Établi
+  définition cas.appréciation_vêtements_de_travail_appropriés_mis_à_disposition égal à NonÉtabli
+  définition cas.employeur_veille_à_l_utilisation_effective égal à Établi
+  assertion cas.exigence_de_mise_à_disposition = ExigenceNonSatisfaite
+
+#[test]
+déclaration champ d'application TestR4321_4_BesoinInconnuTravauxNon:
+  cas champ d'application MiseÀDispositionR4321_4
+
+champ d'application TestR4321_4_BesoinInconnuTravauxNon:
+  # LEGIARTI000018531553, date de début de la version : le cas s'applique dès le premier jour.
+  définition cas.date_d_application égal à |2008-05-01|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; besoin d'équipements de protection individuelle : FaitÀQualifier ; travaux particulièrement insalubres ou salissants exigeant des vêtements : NonÉtabli.
+  définition cas.appréciation_besoin_d_équipements_de_protection_individuelle égal à FaitÀQualifier
+  définition cas.appréciation_équipements_de_protection_individuelle_appropriés_mis_à_disposition égal à Établi
+  définition cas.appréciation_travaux_particulièrement_insalubres_ou_salissants_exigeant_des_vêtements_de_travail égal à NonÉtabli
+  définition cas.appréciation_vêtements_de_travail_appropriés_mis_à_disposition égal à Établi
+  définition cas.employeur_veille_à_l_utilisation_effective égal à Établi
+  assertion cas.exigence_de_mise_à_disposition = ExigenceÀQualifier
+
+#[test]
+déclaration champ d'application TestR4321_4_BesoinInconnuÉquipementsNonFournis:
+  cas champ d'application MiseÀDispositionR4321_4
+
+champ d'application TestR4321_4_BesoinInconnuÉquipementsNonFournis:
+  # LEGIARTI000018531553, date de début de la version : le cas s'applique dès le premier jour.
+  définition cas.date_d_application égal à |2008-05-01|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; besoin d'équipements de protection individuelle : FaitÀQualifier ; équipements appropriés mis à disposition : NonÉtabli.
+  définition cas.appréciation_besoin_d_équipements_de_protection_individuelle égal à FaitÀQualifier
+  définition cas.appréciation_équipements_de_protection_individuelle_appropriés_mis_à_disposition égal à NonÉtabli
+  définition cas.appréciation_travaux_particulièrement_insalubres_ou_salissants_exigeant_des_vêtements_de_travail égal à Établi
+  définition cas.appréciation_vêtements_de_travail_appropriés_mis_à_disposition égal à Établi
+  définition cas.employeur_veille_à_l_utilisation_effective égal à Établi
+  assertion cas.exigence_de_mise_à_disposition = ExigenceÀQualifier
+
+#[test]
+déclaration champ d'application TestR4321_4_TravauxInconnusVêtementsNonFournis:
+  cas champ d'application MiseÀDispositionR4321_4
+
+champ d'application TestR4321_4_TravauxInconnusVêtementsNonFournis:
+  # LEGIARTI000018531553, date de début de la version : le cas s'applique dès le premier jour.
+  définition cas.date_d_application égal à |2008-05-01|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; travaux particulièrement insalubres ou salissants exigeant des vêtements : FaitÀQualifier ; vêtements de travail appropriés mis à disposition : NonÉtabli.
+  définition cas.appréciation_besoin_d_équipements_de_protection_individuelle égal à Établi
+  définition cas.appréciation_équipements_de_protection_individuelle_appropriés_mis_à_disposition égal à Établi
+  définition cas.appréciation_travaux_particulièrement_insalubres_ou_salissants_exigeant_des_vêtements_de_travail égal à FaitÀQualifier
+  définition cas.appréciation_vêtements_de_travail_appropriés_mis_à_disposition égal à NonÉtabli
+  définition cas.employeur_veille_à_l_utilisation_effective égal à Établi
+  assertion cas.exigence_de_mise_à_disposition = ExigenceÀQualifier
+
+#[test]
+déclaration champ d'application TestR4321_4_SansBesoinNiÉquipements:
+  cas champ d'application MiseÀDispositionR4321_4
+
+champ d'application TestR4321_4_SansBesoinNiÉquipements:
+  # LEGIARTI000018531553, date de début de la version : le cas s'applique dès le premier jour.
+  définition cas.date_d_application égal à |2008-05-01|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; besoin d'équipements de protection individuelle : NonÉtabli ; équipements appropriés mis à disposition : NonÉtabli.
+  définition cas.appréciation_besoin_d_équipements_de_protection_individuelle égal à NonÉtabli
+  définition cas.appréciation_équipements_de_protection_individuelle_appropriés_mis_à_disposition égal à NonÉtabli
+  définition cas.appréciation_travaux_particulièrement_insalubres_ou_salissants_exigeant_des_vêtements_de_travail égal à Établi
+  définition cas.appréciation_vêtements_de_travail_appropriés_mis_à_disposition égal à Établi
+  définition cas.employeur_veille_à_l_utilisation_effective égal à Établi
+  assertion cas.exigence_de_mise_à_disposition = ExigenceSatisfaite
+
+#[test]
+déclaration champ d'application TestR4321_4_SansTravauxNiVêtements:
+  cas champ d'application MiseÀDispositionR4321_4
+
+champ d'application TestR4321_4_SansTravauxNiVêtements:
+  # LEGIARTI000018531553, date de début de la version : le cas s'applique dès le premier jour.
+  définition cas.date_d_application égal à |2008-05-01|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; travaux particulièrement insalubres ou salissants exigeant des vêtements : NonÉtabli ; vêtements de travail appropriés mis à disposition : NonÉtabli.
+  définition cas.appréciation_besoin_d_équipements_de_protection_individuelle égal à Établi
+  définition cas.appréciation_équipements_de_protection_individuelle_appropriés_mis_à_disposition égal à Établi
+  définition cas.appréciation_travaux_particulièrement_insalubres_ou_salissants_exigeant_des_vêtements_de_travail égal à NonÉtabli
+  définition cas.appréciation_vêtements_de_travail_appropriés_mis_à_disposition égal à NonÉtabli
+  définition cas.employeur_veille_à_l_utilisation_effective égal à Établi
+  assertion cas.exigence_de_mise_à_disposition = ExigenceSatisfaite
+
+#[test]
+déclaration champ d'application TestR4321_4_SansBesoinNiVeille:
+  cas champ d'application MiseÀDispositionR4321_4
+
+champ d'application TestR4321_4_SansBesoinNiVeille:
+  # LEGIARTI000018531553, date de début de la version : le cas s'applique dès le premier jour.
+  définition cas.date_d_application égal à |2008-05-01|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; besoin d'équipements de protection individuelle : NonÉtabli ; veille à l'utilisation effective : NonÉtabli.
+  définition cas.appréciation_besoin_d_équipements_de_protection_individuelle égal à NonÉtabli
+  définition cas.appréciation_équipements_de_protection_individuelle_appropriés_mis_à_disposition égal à Établi
+  définition cas.appréciation_travaux_particulièrement_insalubres_ou_salissants_exigeant_des_vêtements_de_travail égal à Établi
+  définition cas.appréciation_vêtements_de_travail_appropriés_mis_à_disposition égal à Établi
+  définition cas.employeur_veille_à_l_utilisation_effective égal à NonÉtabli
+  assertion cas.exigence_de_mise_à_disposition = ExigenceNonSatisfaite
+
+#[test]
+déclaration champ d'application TestR4321_4_SansTravauxNiVeille:
+  cas champ d'application MiseÀDispositionR4321_4
+
+champ d'application TestR4321_4_SansTravauxNiVeille:
+  # LEGIARTI000018531553, date de début de la version : le cas s'applique dès le premier jour.
+  définition cas.date_d_application égal à |2008-05-01|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; travaux particulièrement insalubres ou salissants exigeant des vêtements : NonÉtabli ; veille à l'utilisation effective : NonÉtabli.
+  définition cas.appréciation_besoin_d_équipements_de_protection_individuelle égal à Établi
+  définition cas.appréciation_équipements_de_protection_individuelle_appropriés_mis_à_disposition égal à Établi
+  définition cas.appréciation_travaux_particulièrement_insalubres_ou_salissants_exigeant_des_vêtements_de_travail égal à NonÉtabli
+  définition cas.appréciation_vêtements_de_travail_appropriés_mis_à_disposition égal à Établi
+  définition cas.employeur_veille_à_l_utilisation_effective égal à NonÉtabli
+  assertion cas.exigence_de_mise_à_disposition = ExigenceNonSatisfaite
+
+#[test]
+déclaration champ d'application TestR4321_4_DéclencheursInconnusSansVeille:
+  cas champ d'application MiseÀDispositionR4321_4
+
+champ d'application TestR4321_4_DéclencheursInconnusSansVeille:
+  # LEGIARTI000018531553, date de début de la version : le cas s'applique dès le premier jour.
+  définition cas.date_d_application égal à |2008-05-01|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; besoin d'équipements de protection individuelle : FaitÀQualifier ; travaux particulièrement insalubres ou salissants exigeant des vêtements : FaitÀQualifier ; veille à l'utilisation effective : NonÉtabli.
+  définition cas.appréciation_besoin_d_équipements_de_protection_individuelle égal à FaitÀQualifier
+  définition cas.appréciation_équipements_de_protection_individuelle_appropriés_mis_à_disposition égal à Établi
+  définition cas.appréciation_travaux_particulièrement_insalubres_ou_salissants_exigeant_des_vêtements_de_travail égal à FaitÀQualifier
+  définition cas.appréciation_vêtements_de_travail_appropriés_mis_à_disposition égal à Établi
+  définition cas.employeur_veille_à_l_utilisation_effective égal à NonÉtabli
+  assertion cas.exigence_de_mise_à_disposition = ExigenceÀQualifier
+```
