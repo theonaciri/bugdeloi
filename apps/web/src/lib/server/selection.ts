@@ -413,6 +413,47 @@ export const SELECTION: Groupe[] = [
     ],
   },
   {
+    id: 'supprime',
+    titre: 'La loi a supprimé l’article, la base l’affiche encore',
+    chapeau: 'La base officielle donne l’article en vigueur, alors qu’une loi en a fixé la suppression.',
+    cas: [
+      {
+        constats: [],
+        issue: 1649,
+        pieces: ['LEGIARTI000006648072'],
+        titre: 'Une cotisation sur les ruptures de contrat des salariés âgés, supprimée en 2008',
+        explication:
+          'L’employeur versait une cotisation pour certaines ruptures de contrat de salariés âgés, quand elles ouvraient droit au chômage. Une loi de 2006 a supprimé cet article à partir du 1er janvier 2008, et la Cour de cassation l’a rappelé en 2016. La base officielle le donne toujours en vigueur, sans date de fin.',
+        citant: p(
+          'CT',
+          'L321-13',
+          '000018124442',
+          "entraîne l'obligation pour l'employeur de verser à l'institution mentionnée à l'article L.311-7 une cotisation dont le montant est fixé par décret",
+        ),
+        reserve:
+          'C’est la date de la rupture qui compte : une rupture d’avant 2008 peut rester concernée, même payée plus tard. En 2007, une ordonnance a gardé cet article en abrogeant l’ancien code du travail, puis une loi de février 2008 a changé l’organisme qui reçoit la cotisation. Cela peut expliquer l’affichage. L’écart est entre la loi et la base, pas entre deux règles.',
+        sources: [
+          {
+            nom: 'Loi 2006-1770, article 50',
+            url: 'https://www.legifrance.gouv.fr/jorf/id/JORFTEXT000000458333',
+          },
+          {
+            nom: 'Cour de cassation, 29 septembre 2016',
+            url: 'https://www.courdecassation.fr/decision/5fd91f5e15b9b2bc491c5123',
+          },
+          {
+            nom: 'Ordonnance 2007-329, article 13',
+            url: 'https://www.legifrance.gouv.fr/jorf/id/JORFARTI000001886423',
+          },
+          {
+            nom: 'Loi 2008-126',
+            url: 'https://www.legifrance.gouv.fr/jorf/id/JORFTEXT000018117826',
+          },
+        ],
+      },
+    ],
+  },
+  {
     id: 'dates',
     titre: 'La date limite est passée',
     chapeau: 'Ces articles sont en vigueur, mais une date limite écrite dans leur texte est passée.',
