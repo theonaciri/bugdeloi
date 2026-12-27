@@ -135,6 +135,8 @@ Une observation inconnue de B est indéterminée si elle peut changer le constat
 
 Pour R246-1, le nœud d'assimilation reçoit le contexte des dispositions applicables ; hors contexte, aucune assimilation générale n'est conclue.
 
+La première version de ce format, son lecteur et son interprète sont décrits dans [NORME.md](NORME.md).
+
 ## 4. Admission par construction et vérification indépendante
 
 ### Invariants impératifs
