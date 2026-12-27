@@ -1291,9 +1291,10 @@ check_task() {
   elif (( ${#catala_paths[@]} )); then
     local corpus_dir=$PWD/corpus
     if [[ -n $(find corpus -mindepth 1 -type d -name '*-*' -print -quit) ]]; then
-      # clerk 1.3.2 écarte certains dossiers à tiret : contrôler une copie renommée (tools/stage-corpus.sh).
+      # clerk 1.3.2 écarte certains dossiers à tiret : contrôler une copie renommée (tools/stage-corpus.sh), réduite
+      # aux dossiers utiles, car sur tout le corpus la commande de clerk dépasse la limite du système.
       stage_dir=$(shared_tmpdir)
-      tools/stage-corpus.sh corpus "$stage_dir"
+      tools/stage-corpus.sh corpus "$stage_dir" "${catala_paths[@]}"
       corpus_dir=$stage_dir
       local i dir
       for i in "${!catala_paths[@]}"; do

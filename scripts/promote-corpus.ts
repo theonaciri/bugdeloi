@@ -26,7 +26,7 @@ import { n4ContestFlags, runN4Checks } from './check-n4.ts'
 import { runOracleChecks } from './check-oracles.ts'
 import { sheetHash } from './corpus-sheet.ts'
 import { type SetAside, splitByLegi, suspiciousSetAside } from './lib/promotion-isolation.ts'
-import { stagedPath, withStagedCorpus } from './stage-corpus.ts'
+import { lotsParDossiers, stagedPath, withStagedCorpus } from './stage-corpus.ts'
 
 const checkOnly = process.argv.includes('--check-only')
 const workdir = 'corpus'
@@ -133,21 +133,26 @@ if (skipClerk) {
   console.log(
     `[N2] Exécution de clerk test sur ${testable.length} fichier(s) dans le bac à sable Catala 1.3.2…`,
   )
-  const sandbox = await withStagedCorpus(workdir, (staged) =>
-    runInSandbox({
-      workdir: staged,
-      command: ['clerk', 'test', '--color=never', ...testable.map(stagedPath)],
-      timeoutMs: 300_000,
-      memoryMb: 1536,
-      cpus: 2,
-      network: false,
-    }),
-  )
-  process.stdout.write(sandbox.stdout)
-  process.stderr.write(sandbox.stderr)
-  if (sandbox.exitCode !== 0) {
-    console.error(`[N2 ECHEC] clerk test a échoué (code ${sandbox.exitCode}).`)
-    process.exit(sandbox.exitCode || 1)
+  for (const lot of lotsParDossiers(testable)) {
+    const sandbox = await withStagedCorpus(
+      workdir,
+      (staged) =>
+        runInSandbox({
+          workdir: staged,
+          command: ['clerk', 'test', '--color=never', ...lot.map(stagedPath)],
+          timeoutMs: 300_000,
+          memoryMb: 1536,
+          cpus: 2,
+          network: false,
+        }),
+      lot,
+    )
+    process.stdout.write(sandbox.stdout)
+    process.stderr.write(sandbox.stderr)
+    if (sandbox.exitCode !== 0) {
+      console.error(`[N2 ECHEC] clerk test a échoué (code ${sandbox.exitCode}).`)
+      process.exit(sandbox.exitCode || 1)
+    }
   }
 }
 

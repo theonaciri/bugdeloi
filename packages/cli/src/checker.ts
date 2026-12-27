@@ -2,6 +2,7 @@ import { lstat, readdir, readFile, realpath } from 'node:fs/promises'
 import { basename, dirname, join, relative, resolve, sep } from 'node:path'
 import { GIT_SHA_RE, LEGIARTI_RE, legalTextHash } from '@bugdeloi/core'
 import { runInSandbox } from '@bugdeloi/runner'
+import { stagedPath, withStagedCorpus } from '../../../scripts/stage-corpus.ts'
 import {
   digestPattern,
   errorMessage,
@@ -473,8 +474,7 @@ export async function checkContribution(options: CheckOptions): Promise<Verdict>
           : dirname(target)
       if (catala.some((path) => !inside(workdir, path)))
         throw new Error('Fichiers Catala hors du projet Clerk.')
-      for (const path of catala) {
-        const file = `./${relative(workdir, path)}`
+      const essayer = async (projet: string, file: string) => {
         for (const command of [
           ['clerk', 'typecheck', '--color=never', '--build-dir=/build', file],
           [
@@ -489,7 +489,7 @@ export async function checkContribution(options: CheckOptions): Promise<Verdict>
           ],
         ]) {
           const run = await runInSandbox({
-            workdir,
+            workdir: projet,
             command,
             timeoutMs: 120_000,
             memoryMb: 1024,
@@ -502,9 +502,19 @@ export async function checkContribution(options: CheckOptions): Promise<Verdict>
             result.diagnostics.push(
               `${file} : échec de clerk ${command[1]}. ${(run.stderr || run.stdout).trim().slice(0, 4000)}`,
             )
-            return reject()
+            return false
           }
         }
+        return true
+      }
+      for (const path of catala) {
+        const file = relative(workdir, path)
+        // Le corpus entier dépasse la limite de commande de clerk : seuls les dossiers utiles sont copiés.
+        const passe =
+          workdir === corpus
+            ? await withStagedCorpus(corpus, (copie) => essayer(copie, `./${stagedPath(file)}`), [file])
+            : await essayer(workdir, `./${file}`)
+        if (!passe) return reject()
       }
       result.sandbox = 'PASSED'
     }
