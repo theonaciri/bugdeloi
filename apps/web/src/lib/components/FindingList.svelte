@@ -78,6 +78,7 @@ function readableClaim(claim: string) {
       {#if !data.removed}<a href="/feed.atom?category={data.category}">Flux Atom</a>{/if}
       {#if data.removed && data.category}<a href="/anomalies/cimetiere">Tous les constats du cimetière</a>{/if}
       {#if !data.removed}<a href="/anomalies/cimetiere">Cimetière des constats</a>{/if}
+      <a href="/anomalies/selection">Constats choisis et expliqués</a>
       <a href="/anomalies/arrondis">Points d’arrondi du corpus</a>
     </nav>
   </div>
