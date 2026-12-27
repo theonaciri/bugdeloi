@@ -58,15 +58,16 @@ export function mention(source: Version, l: LinkRow, doutes: Set<string>) {
     if (
       !via.startsWith(attendu) ||
       /^,?\s+applicables?\b/u.test(via.slice(attendu.length)) ||
-      !/^(?:$|[.,;:)]| (?:sont|est|se|ci-après|et dans|et les|et du|ou dans)\b)/u.test(
+      !/^(?:$|[.,;:)]| (?:sont|est|se|s['’]appliquent|ci-après|et dans|et les|et du|ou dans)\b)/u.test(
         via.slice(attendu.length),
       )
     )
       continue
     // La désignation extraite peut être tronquée avant la relative territoriale.
-    const suite = source.contentText.slice(c.end).split(/[.;!?]/u, 1)[0] ?? ''
+    const suite =
+      source.contentText.slice(c.end).split(/[;!?]|\.(?=\s+(?![LRDA]\*?\.?\*?\s*\d)\p{Lu})/u, 1)[0] ?? ''
     if (
-      /\bapplicables?\s+(?:à|en|dans|au|aux)\s+[^.;!?]*(?:Mayotte|collectivité|Nouvelle-Calédonie|Polynésie|Wallis|Saint-Pierre-et-Miquelon|territoire|outre-mer)/iu.test(
+      /\bapplicables?\s+(?:à|en|dans|au|aux)\s+[\s\S]*?(?:Mayotte|collectivité|Nouvelle-Calédonie|Polynésie|Wallis|Saint-Pierre-et-Miquelon|territoire|outre-mer)/iu.test(
         suite,
       )
     )

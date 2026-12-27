@@ -145,3 +145,26 @@ test('preuve stable pour deux identifiants cibles et un doublon', () => {
     { proof: { links: [{ target_id: lien.targetId }, { target_id: autre.targetId }] } },
   ])
 })
+
+test('la portée territoriale s’étend à toute la liste et cesse à la phrase suivante', () => {
+  const local = (num: string, cible: string) =>
+    link(id, cible, num, {
+      targetCid: 'LEGITEXT000006070162',
+      label: `CODE DES COMMUNES. - art. ${num} (Ab)`,
+    })
+  const liens = [local('L131-3', 'LEGIARTI000006345471'), local('L131-13', 'LEGIARTI000006345480')]
+  const compter = (html: string) => scan(contexte(html, liens)).candidates.length
+  const liste = 'Les règles des articles L. 131-3 et L. 131-13 du code des communes'
+  const relative = ", qui est applicable à Mayotte, s'appliquent."
+  expect(compter(liste + relative)).toBe(0)
+  expect(compter(liste + " s'appliquent.")).toBe(2)
+  for (const milieu of ['L. 131-4', 'R*. 131-4']) {
+    const trois = liste.replace(' et', ', ' + milieu + ' et')
+    expect(compter(trois + relative)).toBe(0)
+    expect(compter(trois + " s'appliquent.")).toBe(2)
+  }
+  expect(compter(liste + ', qui est applicable dans les conditions de l’article R.* 123-1 à Mayotte.')).toBe(
+    0,
+  )
+  expect(compter(liste + " s'appliquent. Une autre règle est applicable à Mayotte.")).toBe(2)
+})
