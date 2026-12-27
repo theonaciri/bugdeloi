@@ -1,0 +1,185 @@
+#### Article R4324-15|LEGIARTI000018531242
+
+Chaque machine est munie d'un ou de plusieurs dispositifs d'arrêt d'urgence clairement identifiables, accessibles et en nombre suffisant, permettant d'éviter des situations dangereuses risquant ou en train de se produire. Sont exclues de cette obligation : 1° Les machines pour lesquelles un dispositif d'arrêt d'urgence ne serait pas en mesure de réduire le risque, soit parce qu'il ne réduirait pas le temps d'obtention de l'arrêt normal, soit parce qu'il ne permettrait pas de prendre les mesures particulières nécessitées par le risque ; 2° Les machines portatives et les machines guidées à la main.
+
+Interface `ArrêtDUrgenceR4324_15@v1`. Version applicable à compter du 2008-05-01, sans date de fin connue.
+
+L'unité est une machine. `Absent` signifie « constat ou appréciation non reçus », jamais « non ». Les exclusions du 1° et du 2° sont indépendantes : une seule suffit.
+
+```catala
+déclaration énumération ArrêtDUrgenceR4324_15Issue:
+  -- DispositifsExigésEtPrésents
+  -- DispositifsExigésEtAbsents
+  -- DispositifsNonExigés
+  -- DispositifsÀQualifier
+
+déclaration champ d'application ArrêtDUrgenceR4324_15:
+  entrée date_d_application contenu date
+  entrée machine_portative_ou_guidée_à_la_main contenu optionnel de booléen
+  entrée appréciation_arrêt_d_urgence_en_mesure_de_réduire_le_risque contenu optionnel de booléen
+  entrée dispositifs_d_arrêt_d_urgence_présents_identifiables_accessibles_et_suffisants contenu optionnel de booléen
+  résultat issue_des_dispositifs contenu ArrêtDUrgenceR4324_15Issue
+
+champ d'application ArrêtDUrgenceR4324_15:
+  # LEGIARTI000018531242, version applicable du 2008-05-01 : la version ne vaut qu'à compter de cette date.
+  assertion date_d_application >= |2008-05-01|
+
+  # Article R. 4324-15 : « Sont exclues de cette obligation » ; l'une des deux exclusions établie suffit.
+  définition issue_des_dispositifs sous condition
+    machine_portative_ou_guidée_à_la_main = Présent contenu vrai
+    ou appréciation_arrêt_d_urgence_en_mesure_de_réduire_le_risque = Présent contenu faux
+  conséquence égal à DispositifsNonExigés
+
+  # Article R. 4324-15 : aucune exclusion, et les dispositifs exigés sont là.
+  définition issue_des_dispositifs sous condition
+    machine_portative_ou_guidée_à_la_main = Présent contenu faux
+    et appréciation_arrêt_d_urgence_en_mesure_de_réduire_le_risque = Présent contenu vrai
+    et dispositifs_d_arrêt_d_urgence_présents_identifiables_accessibles_et_suffisants = Présent contenu vrai
+  conséquence égal à DispositifsExigésEtPrésents
+
+  # Article R. 4324-15 : « Chaque machine est munie » ; l'obligation s'applique et les dispositifs manquent.
+  définition issue_des_dispositifs sous condition
+    machine_portative_ou_guidée_à_la_main = Présent contenu faux
+    et appréciation_arrêt_d_urgence_en_mesure_de_réduire_le_risque = Présent contenu vrai
+    et dispositifs_d_arrêt_d_urgence_présents_identifiables_accessibles_et_suffisants = Présent contenu faux
+  conséquence égal à DispositifsExigésEtAbsents
+
+  # Article R. 4324-15 : une exclusion reste possible, ou le constat des dispositifs manque.
+  définition issue_des_dispositifs sous condition
+    machine_portative_ou_guidée_à_la_main != Présent contenu vrai
+    et appréciation_arrêt_d_urgence_en_mesure_de_réduire_le_risque != Présent contenu faux
+    et (machine_portative_ou_guidée_à_la_main = Absent
+        ou appréciation_arrêt_d_urgence_en_mesure_de_réduire_le_risque = Absent
+        ou dispositifs_d_arrêt_d_urgence_présents_identifiables_accessibles_et_suffisants = Absent)
+  conséquence égal à DispositifsÀQualifier
+
+#[test]
+déclaration champ d'application TestR4324_15_Base:
+  cas champ d'application ArrêtDUrgenceR4324_15
+
+champ d'application TestR4324_15_Base:
+  # LEGIARTI000018531242, date de début de la version : le cas s'applique dès le premier jour.
+  définition cas.date_d_application égal à |2008-05-01|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; situation de référence.
+  définition cas.machine_portative_ou_guidée_à_la_main égal à Présent contenu faux
+  définition cas.appréciation_arrêt_d_urgence_en_mesure_de_réduire_le_risque égal à Présent contenu vrai
+  définition cas.dispositifs_d_arrêt_d_urgence_présents_identifiables_accessibles_et_suffisants égal à Présent contenu vrai
+  assertion cas.issue_des_dispositifs = DispositifsExigésEtPrésents
+
+#[test]
+déclaration champ d'application TestR4324_15_PortativeVrai:
+  cas champ d'application ArrêtDUrgenceR4324_15
+
+champ d'application TestR4324_15_PortativeVrai:
+  # LEGIARTI000018531242, date de début de la version : le cas s'applique dès le premier jour.
+  définition cas.date_d_application égal à |2008-05-01|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; machine portative ou guidée à la main : oui ; les autres entrées sont celles de la référence.
+  définition cas.machine_portative_ou_guidée_à_la_main égal à Présent contenu vrai
+  définition cas.appréciation_arrêt_d_urgence_en_mesure_de_réduire_le_risque égal à Présent contenu vrai
+  définition cas.dispositifs_d_arrêt_d_urgence_présents_identifiables_accessibles_et_suffisants égal à Présent contenu vrai
+  assertion cas.issue_des_dispositifs = DispositifsNonExigés
+
+#[test]
+déclaration champ d'application TestR4324_15_PortativeNonReçu:
+  cas champ d'application ArrêtDUrgenceR4324_15
+
+champ d'application TestR4324_15_PortativeNonReçu:
+  # LEGIARTI000018531242, date de début de la version : le cas s'applique dès le premier jour.
+  définition cas.date_d_application égal à |2008-05-01|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; machine portative ou guidée à la main : non reçu ; les autres entrées sont celles de la référence.
+  définition cas.machine_portative_ou_guidée_à_la_main égal à Absent
+  définition cas.appréciation_arrêt_d_urgence_en_mesure_de_réduire_le_risque égal à Présent contenu vrai
+  définition cas.dispositifs_d_arrêt_d_urgence_présents_identifiables_accessibles_et_suffisants égal à Présent contenu vrai
+  assertion cas.issue_des_dispositifs = DispositifsÀQualifier
+
+#[test]
+déclaration champ d'application TestR4324_15_UtileFaux:
+  cas champ d'application ArrêtDUrgenceR4324_15
+
+champ d'application TestR4324_15_UtileFaux:
+  # LEGIARTI000018531242, date de début de la version : le cas s'applique dès le premier jour.
+  définition cas.date_d_application égal à |2008-05-01|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; arrêt d'urgence en mesure de réduire le risque : non ; les autres entrées sont celles de la référence.
+  définition cas.machine_portative_ou_guidée_à_la_main égal à Présent contenu faux
+  définition cas.appréciation_arrêt_d_urgence_en_mesure_de_réduire_le_risque égal à Présent contenu faux
+  définition cas.dispositifs_d_arrêt_d_urgence_présents_identifiables_accessibles_et_suffisants égal à Présent contenu vrai
+  assertion cas.issue_des_dispositifs = DispositifsNonExigés
+
+#[test]
+déclaration champ d'application TestR4324_15_UtileNonReçu:
+  cas champ d'application ArrêtDUrgenceR4324_15
+
+champ d'application TestR4324_15_UtileNonReçu:
+  # LEGIARTI000018531242, date de début de la version : le cas s'applique dès le premier jour.
+  définition cas.date_d_application égal à |2008-05-01|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; arrêt d'urgence en mesure de réduire le risque : non reçu ; les autres entrées sont celles de la référence.
+  définition cas.machine_portative_ou_guidée_à_la_main égal à Présent contenu faux
+  définition cas.appréciation_arrêt_d_urgence_en_mesure_de_réduire_le_risque égal à Absent
+  définition cas.dispositifs_d_arrêt_d_urgence_présents_identifiables_accessibles_et_suffisants égal à Présent contenu vrai
+  assertion cas.issue_des_dispositifs = DispositifsÀQualifier
+
+#[test]
+déclaration champ d'application TestR4324_15_PrésentsFaux:
+  cas champ d'application ArrêtDUrgenceR4324_15
+
+champ d'application TestR4324_15_PrésentsFaux:
+  # LEGIARTI000018531242, date de début de la version : le cas s'applique dès le premier jour.
+  définition cas.date_d_application égal à |2008-05-01|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; dispositifs d'arrêt d'urgence présents, identifiables, accessibles et suffisants : non ; les autres entrées sont celles de la référence.
+  définition cas.machine_portative_ou_guidée_à_la_main égal à Présent contenu faux
+  définition cas.appréciation_arrêt_d_urgence_en_mesure_de_réduire_le_risque égal à Présent contenu vrai
+  définition cas.dispositifs_d_arrêt_d_urgence_présents_identifiables_accessibles_et_suffisants égal à Présent contenu faux
+  assertion cas.issue_des_dispositifs = DispositifsExigésEtAbsents
+
+#[test]
+déclaration champ d'application TestR4324_15_PrésentsNonReçu:
+  cas champ d'application ArrêtDUrgenceR4324_15
+
+champ d'application TestR4324_15_PrésentsNonReçu:
+  # LEGIARTI000018531242, date de début de la version : le cas s'applique dès le premier jour.
+  définition cas.date_d_application égal à |2008-05-01|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; dispositifs d'arrêt d'urgence présents, identifiables, accessibles et suffisants : non reçu ; les autres entrées sont celles de la référence.
+  définition cas.machine_portative_ou_guidée_à_la_main égal à Présent contenu faux
+  définition cas.appréciation_arrêt_d_urgence_en_mesure_de_réduire_le_risque égal à Présent contenu vrai
+  définition cas.dispositifs_d_arrêt_d_urgence_présents_identifiables_accessibles_et_suffisants égal à Absent
+  assertion cas.issue_des_dispositifs = DispositifsÀQualifier
+
+#[test]
+déclaration champ d'application TestR4324_15_PortativeSansDispositifs:
+  cas champ d'application ArrêtDUrgenceR4324_15
+
+champ d'application TestR4324_15_PortativeSansDispositifs:
+  # LEGIARTI000018531242, date de début de la version : le cas s'applique dès le premier jour.
+  définition cas.date_d_application égal à |2008-05-01|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; machine portative ou guidée à la main : oui ; dispositifs d'arrêt d'urgence présents, identifiables, accessibles et suffisants : non.
+  définition cas.machine_portative_ou_guidée_à_la_main égal à Présent contenu vrai
+  définition cas.appréciation_arrêt_d_urgence_en_mesure_de_réduire_le_risque égal à Présent contenu vrai
+  définition cas.dispositifs_d_arrêt_d_urgence_présents_identifiables_accessibles_et_suffisants égal à Présent contenu faux
+  assertion cas.issue_des_dispositifs = DispositifsNonExigés
+
+#[test]
+déclaration champ d'application TestR4324_15_ExclusionInconnueSansDispositifs:
+  cas champ d'application ArrêtDUrgenceR4324_15
+
+champ d'application TestR4324_15_ExclusionInconnueSansDispositifs:
+  # LEGIARTI000018531242, date de début de la version : le cas s'applique dès le premier jour.
+  définition cas.date_d_application égal à |2008-05-01|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; machine portative ou guidée à la main : non reçu ; dispositifs d'arrêt d'urgence présents, identifiables, accessibles et suffisants : non.
+  définition cas.machine_portative_ou_guidée_à_la_main égal à Absent
+  définition cas.appréciation_arrêt_d_urgence_en_mesure_de_réduire_le_risque égal à Présent contenu vrai
+  définition cas.dispositifs_d_arrêt_d_urgence_présents_identifiables_accessibles_et_suffisants égal à Présent contenu faux
+  assertion cas.issue_des_dispositifs = DispositifsÀQualifier
+
+#[test]
+déclaration champ d'application TestR4324_15_InutileMalgréInconnue:
+  cas champ d'application ArrêtDUrgenceR4324_15
+
+champ d'application TestR4324_15_InutileMalgréInconnue:
+  # LEGIARTI000018531242, date de début de la version : le cas s'applique dès le premier jour.
+  définition cas.date_d_application égal à |2008-05-01|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; machine portative ou guidée à la main : non reçu ; arrêt d'urgence en mesure de réduire le risque : non ; dispositifs d'arrêt d'urgence présents, identifiables, accessibles et suffisants : non reçu.
+  définition cas.machine_portative_ou_guidée_à_la_main égal à Absent
+  définition cas.appréciation_arrêt_d_urgence_en_mesure_de_réduire_le_risque égal à Présent contenu faux
+  définition cas.dispositifs_d_arrêt_d_urgence_présents_identifiables_accessibles_et_suffisants égal à Absent
+  assertion cas.issue_des_dispositifs = DispositifsNonExigés
+```
