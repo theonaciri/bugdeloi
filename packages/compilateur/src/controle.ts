@@ -1,5 +1,6 @@
 /** Contrôles sans modèle : citations, types, constantes, conditions et renvois que la proposition aurait laissés de côté. */
 import { poseUneRegle } from '@bugdeloi/core/fiche'
+import { defautsActe } from './acte.ts'
 import {
   type Citation,
   citationsDe,
@@ -59,6 +60,8 @@ export const CODES = [
   'CONDITION_OUBLIEE',
   'MOT_OUBLIE',
   'EFFET_LARGE',
+  'EFFET_INCOMPLET',
+  'ACTES_REUNIS',
 ] as const
 
 export function controler(p: Proposition, source: Source, segments: Segment[]): Diagnostic[] {
@@ -88,6 +91,14 @@ export function controler(p: Proposition, source: Source, segments: Segment[]): 
       const z = situer(c, segments)
       if (typeof z === 'string') dire('CITATION', z, ou)
     }
+    const autres = [...(r.destinataire ? [r.destinataire] : []), ...mesuresDe(r)]
+    for (const id of faitsDe(r)) autres.push(...[faits.get(id)?.cite ?? []].flat())
+    for (const d of defautsActe(
+      r,
+      segments,
+      autres.flatMap((c) => zone(c, segments) ?? []),
+    ))
+      dire(d.code, d.message, ou)
     for (const c of mesuresDe(r))
       if (!lireConstante(c.t))
         dire('CONSTANTE', `« ${c.t} » : cite le nombre et son unité, sans autre mot`, ou)

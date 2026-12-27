@@ -5,8 +5,9 @@ import { join } from 'node:path'
 import { sha256Hex } from '@bugdeloi/core/legi'
 import { programme } from './catala.ts'
 import { dependants, rejeter, transposer } from './chaine.ts'
+import { PROPOSER } from './consignes.ts'
 import { type Fait, lireProposition, type Proposition, type Regle, VERSION } from './contrat.ts'
-import { controler } from './controle.ts'
+import { controler as controlerRegles } from './controle.ts'
 import { confronter, type Essai } from './essais.ts'
 import { juger } from './etats.ts'
 import { analyser, appliquer, decaler, lireDonnee, monde, situations } from './logique.ts'
@@ -70,6 +71,25 @@ const essai = (
   personne: { s: 'A1', t: "L'employeur" },
   pourquoi: '',
 })
+/** Ces tests décrivent l'effet d'un trait. L'acte s'en déduit : le dernier mot plein est l'objet, le reste le verbe. */
+const acter = (r: Regle): Regle => {
+  if (r.genre === 'valeur' || r.acte !== undefined) return r
+  const l = [...r.effet.t.matchAll(/[\p{L}\d]+/gu)].filter(
+    (m) => m[0].length > 3 && !/^(?:doit|peut|sont|dans|avec|pour)$/.test(m[0]),
+  )
+  const dernier = l.at(-1)
+  const cite = (t: string) => ({ ...r.effet, t })
+  const verbe = r.effet.t.slice(0, dernier?.index ?? 0).trim()
+  return {
+    ...r,
+    acte:
+      l.length > 1
+        ? { verbe: cite(verbe), objet: cite(r.effet.t.slice(dernier?.index)) }
+        : { verbe: r.effet, objet: null },
+  }
+}
+const controler = (p: Proposition, s: Source, g: ReturnType<typeof segmenter>) =>
+  controlerRegles({ ...p, regles: p.regles.map(acter) }, s, g)
 const src = source(TEXTE)
 const seg = segmenter(src)
 const codes = (p: Proposition, s = src) => controler(p, s, segmenter(s)).map((d) => d.code)
@@ -1506,4 +1526,133 @@ test('un millième d’euro ne devient pas un centime dans les entrées Catala',
   expect(lireDonnee(f, '0.001')).toBeNull()
   expect(lireDonnee(f, '-0.005')).toBeNull()
   expect(lireDonnee(f, '0.010')).toEqual({ unite: 'centime', n: 1n, d: 1n })
+})
+
+describe('un effet, un acte (épreuve du 27/12/2026, #1667)', () => {
+  const c = (t: string, n?: number) => ({ s: 'A1', t, ...(n ? { n } : {}) })
+  const defauts = (texte: string, r: Partial<Regle>, faits: Fait[] = []) => {
+    const s = source(texte)
+    const g = segmenter(s)
+    const regle: Regle = {
+      ...prime,
+      genre: 'obligation',
+      destinataire: null,
+      si: null,
+      sauf: [],
+      calcul: null,
+      ...r,
+    }
+    return controlerRegles({ ...base, faits, regles: [regle] }, s, g)
+      .map((d) => d.code)
+      .filter((x) => x === 'EFFET_INCOMPLET' || x === 'ACTES_REUNIS')
+  }
+  const SUPPLEANTS =
+    "Les suppléants sont appelés à siéger au conseil en l'absence des titulaires et à remplacer ceux dont le siège deviendrait vacant."
+
+  test('R182-2 : siéger en l’absence et remplacer un siège vacant sont deux actes', () => {
+    const destinataire = c('Les suppléants')
+    const effet =
+      "sont appelés à siéger au conseil en l'absence des titulaires et à remplacer ceux dont le siège deviendrait vacant"
+    const verbe = c('sont appelés à siéger')
+    const objet = c('au conseil')
+    expect(defauts(SUPPLEANTS, { destinataire, effet: c(effet), acte: { verbe, objet } })).toEqual([
+      'ACTES_REUNIS',
+    ])
+    // Cacher le second acte dans l'objet ne change rien.
+    const cache = c(effet.slice('sont appelés à siéger '.length))
+    expect(defauts(SUPPLEANTS, { destinataire, effet: c(effet), acte: { verbe, objet: cache } })).toEqual([
+      'ACTES_REUNIS',
+    ])
+    expect(
+      defauts(SUPPLEANTS, {
+        destinataire,
+        effet: c('sont appelés à siéger au conseil'),
+        acte: { verbe, objet },
+      }),
+    ).toEqual([])
+    expect(
+      defauts(SUPPLEANTS, {
+        destinataire,
+        effet: c('à remplacer ceux dont le siège deviendrait vacant'),
+        acte: { verbe: c('à remplacer'), objet: c('ceux dont le siège deviendrait vacant') },
+      }),
+    ).toEqual([])
+  })
+
+  test('L211-2, D432-7, R345-7, R131-15 : un effet sans objet est un fragment', () => {
+    const union =
+      'Il peut être créé : -dans chaque département, une fédération départementale dite union départementale des associations familiales.'
+    const creation = { genre: 'faculte', effet: c('Il peut être créé') } as const
+    expect(defauts(union, creation)).toEqual(['EFFET_INCOMPLET'])
+    expect(defauts(union, { ...creation, acte: { verbe: c('peut être créé'), objet: null } })).toEqual([
+      'EFFET_INCOMPLET',
+    ])
+    expect(defauts(union, { ...creation, acte: { verbe: c('peut être créé'), objet: c('Il') } })).toEqual([
+      'EFFET_INCOMPLET',
+    ])
+    expect(
+      defauts(union, {
+        ...creation,
+        acte: {
+          verbe: c('peut être créé'),
+          objet: c('une fédération départementale dite union départementale des associations familiales'),
+          lieu: c('dans chaque département'),
+        },
+      }),
+    ).toEqual([])
+    for (const [texte, effet] of [
+      ["Le comité peut décider, s'il l'estime utile, que les paiements seront échelonnés.", 'peut décider'],
+      ['Le barème tient compte notamment des ressources de la personne.', 'tient compte notamment'],
+      ["Le tiré lui interdit d'émettre des chèques.", 'lui interdit'],
+    ] as const)
+      expect(defauts(texte, { effet: c(effet), acte: { verbe: c(effet), objet: null } })).toEqual([
+        'EFFET_INCOMPLET',
+      ])
+  })
+
+  test('un verbe vide, un rôle partagé ou un mot sans rôle est refusé', () => {
+    const t = 'Le maire peut délivrer une autorisation au commerçant.'
+    const r = (effet: string, verbe: string, objet: string) =>
+      defauts(t, { destinataire: c('Le maire'), effet: c(effet), acte: { verbe: c(verbe), objet: c(objet) } })
+    expect(r('peut délivrer une autorisation', 'peut', 'une autorisation')).toEqual(['EFFET_INCOMPLET'])
+    expect(r('peut délivrer une autorisation', 'peut délivrer une', 'délivrer une autorisation')).toEqual([
+      'EFFET_INCOMPLET',
+    ])
+    expect(r('peut délivrer une autorisation au commerçant', 'peut délivrer', 'une autorisation')).toEqual([
+      'EFFET_INCOMPLET',
+    ])
+    expect(r('peut délivrer une autorisation', 'peut délivrer', 'une autorisation')).toEqual([])
+  })
+
+  test('deux objets d’un même acte ne sont pas deux actes', () => {
+    const t = 'La convention précise le montant et la durée de la délégation.'
+    expect(
+      defauts(t, {
+        effet: c('précise le montant et la durée de la délégation'),
+        acte: { verbe: c('précise'), objet: c('le montant et la durée de la délégation') },
+      }),
+    ).toEqual([])
+    for (const effet of [
+      'crée ou supprime des emplois',
+      'peut suspendre ou retirer la licence',
+      'ne peut ni annuler ni réformer la décision',
+    ])
+      expect(
+        defauts(`Le conseil ${effet}.`, {
+          effet: c(effet),
+          acte: {
+            verbe: c(effet.split(' ').slice(0, -2).join(' ')),
+            objet: c(effet.split(' ').slice(-2).join(' ')),
+          },
+        }).length,
+      ).toBe(1)
+  })
+
+  test('l’exemple donné à l’auteur respecte ses propres règles', () => {
+    const texte = /Exemple\. A1 : « (.*?) » \(/.exec(PROPOSER)?.[1] ?? ''
+    const lu = lireProposition(JSON.parse(PROPOSER.slice(PROPOSER.lastIndexOf('\n{"segments"') + 1)))
+    if (!lu.ok) throw new Error(lu.message)
+    const s = source(texte)
+    expect(controlerRegles(lu.valeur, s, segmenter(s))).toEqual([])
+  })
 })

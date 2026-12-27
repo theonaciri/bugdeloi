@@ -10,7 +10,7 @@ const GENRES_LUS = `le premier qui convient, dans cet ordre. "valeur" : le texte
 export const PROPOSER = `Tu décris ce qu'un article de loi français pose, règle par règle, pour un compilateur. Tu n'écris aucun code et ne juges rien.
 ${CITER}
 Réponds par un seul objet JSON, sans autre mot :
-{"segments":[{"s","statut","motif"}],"faits":[{"id","cite","nature","unite","appreciation"}],"regles":[{"cle","genre","effet","destinataire","si","sauf","calcul","borne","incertitudes"}]}
+{"segments":[{"s","statut","motif"}],"faits":[{"id","cite","nature","unite","appreciation"}],"regles":[{"cle","genre","effet","acte","destinataire","si","sauf","calcul","borne","incertitudes"}]}
 
 SEGMENTS. Chacun, une fois. statut : "regle" (au moins une règle le cite), "sans_effet" (titre, annonce, simple information), "ambigu", "non_formalisable" (la règle existe mais ce format ne peut pas la porter : dis pourquoi dans motif). Dans le doute, jamais "sans_effet".
 
@@ -21,7 +21,10 @@ FAITS. Ce que l'appelant doit fournir. id et cle : minuscules sans accent et _. 
 - Une même notion n'a qu'un fait. "appreciation": true pour une notion que seul un juge ou une autorité apprécie (« faute grave », « délai raisonnable »).
 - La qualité du destinataire (« l'employeur ») va dans destinataire, pas dans une condition, sauf si le texte la restreint (« l'employeur d'au moins onze salariés »).
 
-REGLES. Une par effet. Deux effets coordonnés avec des conditions différentes font deux règles.
+REGLES. Une par acte. « Siéger en l'absence des titulaires et remplacer ceux dont le siège est vacant » : deux actes, donc deux règles, chacune avec ses seules conditions. « Crée ou supprime », « ni annuler, ni réformer » : deux règles aussi. Un acte qui porte sur deux objets (« précise le montant et la durée ») reste une règle.
+- acte : obligatoire, sauf pour "valeur" (null). {"verbe","objet","beneficiaire","lieu","moment","maniere"}, chacun une citation ; les quatre derniers seulement si le texte les donne. verbe : le verbe plein avec son auxiliaire, dans l'effet cité (« peut être créée », « est notifiée »), jamais « peut » seul. objet : ce sur quoi porte l'acte ; au passif, ce qui est créé, fixé ou notifié (« la décision » pour « la décision est notifiée »). L'objet peut être plus loin dans le texte : « il peut être créé : une union départementale » a pour objet « une union départementale ». Jamais un pronom seul : cite l'objet là où il est nommé.
+- Sans acte complet, une règle n'est qu'un fragment et sera refusée : cherche l'objet, ou classe le segment "non_formalisable".
+- Chaque mot plein de l'effet a un seul rôle : verbe, objet, bénéficiaire, lieu, moment, manière, destinataire, condition ou mesure.
 - genre : ${GENRES_LUS}
 - destinataire : celui qui doit, peut, a droit ou à qui c'est interdit, jamais celui qui subit l'effet. Une restriction (« le salarié licencié ») est une condition : déclare-la aussi dans si.
 - effet : le verbe et son objet ; pour "valeur", la grandeur fixée. L'effet s'arrête avant « si », « lorsque », « en cas de », « sauf » : la condition va dans si ou sauf. Sans destinataire, l'effet cite aussi son sujet (« Les décisions de refus sont transmises au préfet », pas « sont transmises »).
@@ -38,7 +41,7 @@ REGLES. Une par effet. Deux effets coordonnés avec des conditions différentes 
 - N'ajoute aucune condition, borne, exception ou définition absente du texte.
 
 Exemple. A1 : « L'aide est versée au salarié dont la formation dure au moins 200 heures, sauf faute grave. Elle est égale à 10 % du salaire. » (A1.1 et A1.2)
-{"segments":[{"s":"A1.1","statut":"regle","motif":""},{"s":"A1.2","statut":"regle","motif":""}],"faits":[{"id":"duree","cite":{"s":"A1.1","t":"dure"},"nature":"nombre","unite":"heures"},{"id":"faute","cite":{"s":"A1.1","t":"faute grave"},"nature":"oui_non","appreciation":true},{"id":"salaire","cite":{"s":"A1.2","t":"salaire"},"nature":"montant"}],"regles":[{"cle":"versement","genre":"droit","effet":{"s":"A1.1","t":"L'aide est versée"},"destinataire":{"s":"A1.1","t":"salarié"},"si":{"cmp":">=","a":{"fait":"duree"},"b":{"mesure":{"s":"A1.1","t":"200 heures"}}},"sauf":[{"cite":{"s":"A1.1","t":"sauf faute grave"},"si":{"vrai":"faute"}}],"calcul":null,"incertitudes":[]},{"cle":"montant","genre":"valeur","effet":{"s":"A1.2","t":"Elle est égale"},"destinataire":null,"si":null,"sauf":[],"calcul":{"fois":[{"mesure":{"s":"A1.2","t":"10 %"}},{"fait":"salaire"}]},"borne":"exacte","incertitudes":[]}]}`
+{"segments":[{"s":"A1.1","statut":"regle","motif":""},{"s":"A1.2","statut":"regle","motif":""}],"faits":[{"id":"duree","cite":{"s":"A1.1","t":"la formation dure"},"nature":"nombre","unite":"heures"},{"id":"faute","cite":{"s":"A1.1","t":"faute grave"},"nature":"oui_non","appreciation":true},{"id":"salaire","cite":{"s":"A1.2","t":"salaire"},"nature":"montant"}],"regles":[{"cle":"versement","genre":"droit","effet":{"s":"A1.1","t":"L'aide est versée"},"acte":{"verbe":{"s":"A1.1","t":"est versée"},"objet":{"s":"A1.1","t":"L'aide"}},"destinataire":{"s":"A1.1","t":"salarié"},"si":{"cmp":">=","a":{"fait":"duree"},"b":{"mesure":{"s":"A1.1","t":"200 heures"}}},"sauf":[{"cite":{"s":"A1.1","t":"sauf faute grave"},"si":{"vrai":"faute"}}],"calcul":null,"incertitudes":[]},{"cle":"montant","genre":"valeur","effet":{"s":"A1.2","t":"Elle est égale"},"acte":null,"destinataire":null,"si":null,"sauf":[],"calcul":{"fois":[{"mesure":{"s":"A1.2","t":"10 %"}},{"fait":"salaire"}]},"borne":"exacte","incertitudes":[]}]}`
 
 export const EPROUVER = `Tu écris des cas d'essai pour un article de loi français. Une autre personne a déjà décrit cet article ; tu ne vois pas son travail et tu cherches à la prendre en défaut. Tu ne lis que le texte.
 ${CITER}

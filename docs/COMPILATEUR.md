@@ -17,13 +17,16 @@ L'unité de travail est la **règle**, pas l'article. Une règle douteuse ne blo
 
 Une proposition a trois listes ([contrat.ts](../packages/compilateur/src/contrat.ts)). Tout champ inconnu est refusé.
 
-| Élément   | Contenu                                                                                                                                    |
-| --------- | ------------------------------------------------------------------------------------------------------------------------------------------ |
-| `segment` | Passage du découpage officiel et sa lecture : `regle`, `sans_effet`, `ambigu`, `non_formalisable`, avec le motif                           |
-| `fait`    | Donnée fournie par l'appelant : citation exacte, nature (`oui_non`, `montant`, `taux`, `nombre` et son unité, `date`), appréciation ou non |
-| `regle`   | Genre, effet cité, destinataire cité, condition, exceptions citées, calcul et sa borne, incertitudes                                       |
+| Élément   | Contenu                                                                                                                                                |
+| --------- | ------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| `segment` | Passage du découpage officiel et sa lecture : `regle`, `sans_effet`, `ambigu`, `non_formalisable`, avec le motif                                       |
+| `fait`    | Donnée fournie par l'appelant : citation exacte, nature (`oui_non`, `montant`, `taux`, `nombre` et son unité, `date`), appréciation ou non             |
+| `regle`   | Genre, effet cité, **acte** (verbe, objet, bénéficiaire, lieu, moment, manière), destinataire, condition, exceptions, calcul et sa borne, incertitudes |
 
 - **Une citation est la seule façon de désigner quelque chose** : `{s: "A2.1", t: "mots exacts", n: rang}`.
+- **Un effet, un acte** (version 22). Le verbe et l'objet sont obligatoires, sauf pour une valeur. « Il peut être créé », sans dire quoi, est un fragment : il
+  n'est ni admis, ni compté dans la couverture. « Siéger en l'absence des titulaires et remplacer ceux dont le siège est vacant » fait deux règles. Chaque
+  mot plein de l'effet a un seul rôle. Contrôle sans modèle : [`acte.ts`](../packages/compilateur/src/acte.ts). Raison : [l'épreuve](COMPILATEUR-PILOTE.md) et #1667.
 - Les **constantes** ne sont jamais écrites par l'agent : il cite « dix-huit mois », le programme lit le nombre.
 - Les **renvois** ne sont jamais déclarés par l'agent : le programme les relève et les relie à une version de LEGI.
 - Les conditions n'ont que `vrai`, `non`, `et`, `ou`, `cmp` ; les calculs, que `+ - × min max` et le décalage d'une date. Tout ce
@@ -53,6 +56,7 @@ Un quota atteint reporte le travail sans lui coûter d'essai.
 1. Chaque citation est dans le texte, chaque constante est relue, les types et les unités concordent. « Cinq jours ouvrables » n'est
    pas « cinq jours ».
 2. Dans les segments cités, aucun nombre, aucun « si », « sauf », « sous réserve », « après »… n'est laissé sans règle.
+   Un effet sans objet, ou qui réunit deux actes, est refusé.
 3. Z3 : la règle peut s'appliquer, peut être écartée, et n'en contredit aucune autre de l'article.
 4. Catala et l'évaluateur, écrits séparément, donnent la même réponse sur chaque situation engendrée (seuils, voisins, inconnues).
 5. Des essais d'une **autre famille**, écrits depuis le seul texte, la voient s'appliquer et, si elle a une condition, être écartée.
@@ -106,6 +110,16 @@ Un essai montré à l'auteur pour une reprise peut encore le contredire ; il ne 
   admise et compte celles qui survivent.
 - Dans un lot, l'état et les motifs d'une règle en attente sont annoncés, pas rejoués : seules les règles admises se rejouent.
 - Changer le sens d'un contrôle ou du Catala engendré change `VERSION` : tout est alors recalculé.
+
+## Ce que la version 22 ne fait pas encore
+
+- L'essayeur ne nomme pas les rôles : un essai qui change l'objet ou le lieu (« pour une région ») est encore lu comme une condition absente, et retient la règle.
+- Aucune altération n'échange encore l'objet ou ne réunit deux actes.
+- Le contrôle du second acte lit des formes de mots. Un verbe conjugué joint par « et » n'est vu que s'il reste sans rôle ; un modèle qui le cacherait dans
+  l'objet passerait. Les essais croisés doivent le fermer.
+- Un lot de version 21 se rejoue avec le code de la version 21 : `git checkout 845a45bff`, puis `cli.ts verifier`.
+
+La version 22 ne sera pas éprouvée avant que ces points soient fermés, sur un nouveau tirage.
 
 ## Commandes
 
