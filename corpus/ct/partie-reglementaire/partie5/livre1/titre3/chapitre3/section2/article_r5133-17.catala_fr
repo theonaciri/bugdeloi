@@ -1,0 +1,183 @@
+#### Article R5133-17|LEGIARTI000020529425
+
+En l'absence de convention d'orientation prévue à l'article L. 262-32 du code de l'action sociale et des familles, le préfet répartit les crédits qui lui sont notifiés au titre de l'article R. 5133-14 du présent code entre les organismes chargés du service du revenu de solidarité active. L'aide personnalisée de retour à l'emploi est alors servie par les organismes aux bénéficiaires du revenu de solidarité active relevant des dispositions de l'article L. 262-28 du code de l'action sociale et des familles et qui ont débuté ou repris une activité professionnelle au cours de l'année. Les dispositions des articles L. 262-45 à L. 262-53 du même code sont applicables.
+
+Interface `ApreR5133_17@v1`. Version applicable à compter du 2009-06-01, sans date de fin connue.
+
+L'appelant dit si une convention d'orientation existe, si la personne est un bénéficiaire du revenu de solidarité active relevant de l'article L. 262-28 du code de l'action sociale et des familles, et si elle a débuté ou repris une activité professionnelle au cours de l'année. Les sorties disent si le préfet répartit les crédits et si l'aide est servie au titre de cet article ; ni la clé de répartition ni le montant de l'aide ne sont fixés ici. `ApreNonServie` signifie qu'une condition énoncée manque.
+
+```catala
+déclaration énumération ServiceApre:
+  -- ApreServie
+  -- ApreNonServie
+  -- ServiceRégléAilleurs
+  -- ServiceÀQualifier
+
+déclaration champ d'application ApreR5133_17:
+  entrée date_d_application contenu date
+  entrée convention_orientation_conclue contenu booléen
+  entrée bénéficiaire_rsa_l262_28 contenu booléen
+  entrée activité_débutée_ou_reprise_dans_l_année contenu booléen
+  entrée appréciation_service_conditionné_à_l_absence_de_convention contenu optionnel de booléen
+  résultat répartition_des_crédits_par_le_préfet contenu booléen
+  résultat service_apre contenu ServiceApre
+  interne conditions_du_bénéficiaire_réunies contenu booléen
+
+champ d'application ApreR5133_17:
+  # LEGIARTI000020529425, version applicable du 2009-06-01 : la version ne vaut qu'à compter de cette date.
+  assertion date_d_application >= |2009-06-01|
+
+  # Article R. 5133-17, première phrase : « En l'absence de convention d'orientation […], le préfet répartit les crédits ».
+  définition répartition_des_crédits_par_le_préfet égal à non convention_orientation_conclue
+
+  # Article R. 5133-17, deuxième phrase : bénéficiaires « relevant des dispositions de l'article L. 262-28 […] et qui ont débuté ou repris une activité professionnelle au cours de l'année ».
+  # TODO juridique : le texte ne dit pas de quelle année il s'agit (année civile, de la demande ou de la convention) ; le fait est reçu.
+  définition conditions_du_bénéficiaire_réunies égal à bénéficiaire_rsa_l262_28 et activité_débutée_ou_reprise_dans_l_année
+
+  # Article R. 5133-17, deuxième phrase : une condition énoncée manque, quelle que soit la lecture de « alors ».
+  définition service_apre sous condition non conditions_du_bénéficiaire_réunies
+  conséquence égal à ApreNonServie
+
+  # Article R. 5133-17, première et deuxième phrases : sans convention, « L'aide […] est alors servie ».
+  définition service_apre sous condition conditions_du_bénéficiaire_réunies et non convention_orientation_conclue
+  conséquence égal à ApreServie
+
+  # TODO juridique : « alors » peut subordonner le service à l'absence de convention ou marquer un simple enchaînement ; la lecture est reçue.
+  # Article R. 5133-17, deuxième phrase, « alors » lu comme un enchaînement : l'aide est servie aussi quand une convention existe.
+  définition service_apre sous condition
+    conditions_du_bénéficiaire_réunies et convention_orientation_conclue
+    et (appréciation_service_conditionné_à_l_absence_de_convention = Présent contenu faux)
+  conséquence égal à ApreServie
+
+  # Article R. 5133-17, deuxième phrase, « alors » lu comme une condition : avec une convention, cet article ne règle pas le service.
+  définition service_apre sous condition
+    conditions_du_bénéficiaire_réunies et convention_orientation_conclue
+    et (appréciation_service_conditionné_à_l_absence_de_convention = Présent contenu vrai)
+  conséquence égal à ServiceRégléAilleurs
+
+  # Article R. 5133-17, deuxième phrase : les deux lectures divergent et aucune n'est choisie.
+  définition service_apre sous condition
+    conditions_du_bénéficiaire_réunies et convention_orientation_conclue
+    et (appréciation_service_conditionné_à_l_absence_de_convention = Absent)
+  conséquence égal à ServiceÀQualifier
+
+#[test]
+déclaration champ d'application TestR5133_17_Base:
+  cas champ d'application ApreR5133_17
+
+champ d'application TestR5133_17_Base:
+  # LEGIARTI000020529425, date de début de la version : le cas s'applique dès le premier jour.
+  définition cas.date_d_application égal à |2009-06-01|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; sans convention, conditions réunies.
+  définition cas.convention_orientation_conclue égal à faux
+  définition cas.bénéficiaire_rsa_l262_28 égal à vrai
+  définition cas.activité_débutée_ou_reprise_dans_l_année égal à vrai
+  définition cas.appréciation_service_conditionné_à_l_absence_de_convention égal à Absent
+  assertion cas.répartition_des_crédits_par_le_préfet = vrai
+  assertion cas.service_apre = ApreServie
+
+#[test]
+déclaration champ d'application TestR5133_17_SansBénéficiaire:
+  cas champ d'application ApreR5133_17
+
+champ d'application TestR5133_17_SansBénéficiaire:
+  # LEGIARTI000020529425, date de début de la version : le cas s'applique dès le premier jour.
+  définition cas.date_d_application égal à |2009-06-01|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; la personne ne relève pas de l'article L. 262-28.
+  définition cas.convention_orientation_conclue égal à faux
+  définition cas.bénéficiaire_rsa_l262_28 égal à faux
+  définition cas.activité_débutée_ou_reprise_dans_l_année égal à vrai
+  définition cas.appréciation_service_conditionné_à_l_absence_de_convention égal à Absent
+  assertion cas.répartition_des_crédits_par_le_préfet = vrai
+  assertion cas.service_apre = ApreNonServie
+
+#[test]
+déclaration champ d'application TestR5133_17_SansActivité:
+  cas champ d'application ApreR5133_17
+
+champ d'application TestR5133_17_SansActivité:
+  # LEGIARTI000020529425, date de début de la version : le cas s'applique dès le premier jour.
+  définition cas.date_d_application égal à |2009-06-01|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; aucune activité débutée ou reprise dans l'année.
+  définition cas.convention_orientation_conclue égal à faux
+  définition cas.bénéficiaire_rsa_l262_28 égal à vrai
+  définition cas.activité_débutée_ou_reprise_dans_l_année égal à faux
+  définition cas.appréciation_service_conditionné_à_l_absence_de_convention égal à Absent
+  assertion cas.répartition_des_crédits_par_le_préfet = vrai
+  assertion cas.service_apre = ApreNonServie
+
+#[test]
+déclaration champ d'application TestR5133_17_ConventionSansLecture:
+  cas champ d'application ApreR5133_17
+
+champ d'application TestR5133_17_ConventionSansLecture:
+  # LEGIARTI000020529425, date de début de la version : le cas s'applique dès le premier jour.
+  définition cas.date_d_application égal à |2009-06-01|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; convention conclue, lecture de « alors » non choisie.
+  définition cas.convention_orientation_conclue égal à vrai
+  définition cas.bénéficiaire_rsa_l262_28 égal à vrai
+  définition cas.activité_débutée_ou_reprise_dans_l_année égal à vrai
+  définition cas.appréciation_service_conditionné_à_l_absence_de_convention égal à Absent
+  assertion cas.répartition_des_crédits_par_le_préfet = faux
+  assertion cas.service_apre = ServiceÀQualifier
+
+#[test]
+déclaration champ d'application TestR5133_17_ConventionServiceConditionné:
+  cas champ d'application ApreR5133_17
+
+champ d'application TestR5133_17_ConventionServiceConditionné:
+  # LEGIARTI000020529425, date de début de la version : le cas s'applique dès le premier jour.
+  définition cas.date_d_application égal à |2009-06-01|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; convention conclue, service subordonné à son absence.
+  définition cas.convention_orientation_conclue égal à vrai
+  définition cas.bénéficiaire_rsa_l262_28 égal à vrai
+  définition cas.activité_débutée_ou_reprise_dans_l_année égal à vrai
+  définition cas.appréciation_service_conditionné_à_l_absence_de_convention égal à Présent contenu vrai
+  assertion cas.répartition_des_crédits_par_le_préfet = faux
+  assertion cas.service_apre = ServiceRégléAilleurs
+
+#[test]
+déclaration champ d'application TestR5133_17_ConventionServiceInconditionnel:
+  cas champ d'application ApreR5133_17
+
+champ d'application TestR5133_17_ConventionServiceInconditionnel:
+  # LEGIARTI000020529425, date de début de la version : le cas s'applique dès le premier jour.
+  définition cas.date_d_application égal à |2009-06-01|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; convention conclue, service non subordonné à son absence.
+  définition cas.convention_orientation_conclue égal à vrai
+  définition cas.bénéficiaire_rsa_l262_28 égal à vrai
+  définition cas.activité_débutée_ou_reprise_dans_l_année égal à vrai
+  définition cas.appréciation_service_conditionné_à_l_absence_de_convention égal à Présent contenu faux
+  assertion cas.répartition_des_crédits_par_le_préfet = faux
+  assertion cas.service_apre = ApreServie
+
+#[test]
+déclaration champ d'application TestR5133_17_ConventionSansBénéficiaire:
+  cas champ d'application ApreR5133_17
+
+champ d'application TestR5133_17_ConventionSansBénéficiaire:
+  # LEGIARTI000020529425, date de début de la version : le cas s'applique dès le premier jour.
+  définition cas.date_d_application égal à |2009-06-01|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; convention conclue, mais la personne ne relève pas de l'article L. 262-28 : lecture sans effet.
+  définition cas.convention_orientation_conclue égal à vrai
+  définition cas.bénéficiaire_rsa_l262_28 égal à faux
+  définition cas.activité_débutée_ou_reprise_dans_l_année égal à vrai
+  définition cas.appréciation_service_conditionné_à_l_absence_de_convention égal à Absent
+  assertion cas.répartition_des_crédits_par_le_préfet = faux
+  assertion cas.service_apre = ApreNonServie
+
+#[test]
+déclaration champ d'application TestR5133_17_LectureSansEffetSansConvention:
+  cas champ d'application ApreR5133_17
+
+champ d'application TestR5133_17_LectureSansEffetSansConvention:
+  # LEGIARTI000020529425, date de début de la version : le cas s'applique dès le premier jour.
+  définition cas.date_d_application égal à |2009-06-01|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; sans convention, les deux lectures donnent la même réponse.
+  définition cas.convention_orientation_conclue égal à faux
+  définition cas.bénéficiaire_rsa_l262_28 égal à vrai
+  définition cas.activité_débutée_ou_reprise_dans_l_année égal à vrai
+  définition cas.appréciation_service_conditionné_à_l_absence_de_convention égal à Présent contenu vrai
+  assertion cas.répartition_des_crédits_par_le_préfet = vrai
+  assertion cas.service_apre = ApreServie
+```

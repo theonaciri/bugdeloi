@@ -1,0 +1,415 @@
+#### Article R4313-70|LEGIARTI000019761047
+
+Le fabricant autorise l'organisme notifié à accéder aux lieux d'inspection, d'essais et de stockage des équipements de protection individuelle et fournit toute information nécessaire, notamment : 1° La documentation sur le système d'assurance qualité, y compris les manuels de qualité ; 2° La documentation technique.
+
+Interface `AccèsEtInformationsR4313_70@v1`. Version applicable à compter du 2009-12-29, sans date de fin connue.
+
+L'appelant dit, pour chaque lieu, si le fabricant autorise l'accès de l'organisme notifié, et, pour chaque document, s'il est fourni ; `Absent` signifie « inconnu ». Comme « notamment » laisse la liste ouverte, la suffisance des informations au-delà des documents nommés est une appréciation reçue : sans elle, les informations ne sont jamais dites fournies.
+
+```catala
+déclaration énumération ÉtatAccèsR4313_70:
+  -- AccèsAutorisé
+  -- AccèsRefusé
+  -- AccèsIndéterminé
+
+déclaration énumération ÉtatInformationR4313_70:
+  -- InformationFournie
+  -- InformationManquante
+  -- InformationÀQualifier
+  -- InformationIndéterminée
+
+déclaration champ d'application AccèsEtInformationsR4313_70:
+  entrée date_d_application contenu date
+  entrée accès_lieux_inspection contenu optionnel de booléen
+  entrée accès_lieux_essais contenu optionnel de booléen
+  entrée accès_lieux_stockage contenu optionnel de booléen
+  entrée documentation_système_assurance_qualité contenu optionnel de booléen
+  entrée manuels_qualité contenu optionnel de booléen
+  entrée documentation_technique contenu optionnel de booléen
+  entrée appréciation_informations_nécessaires_complètes contenu optionnel de booléen
+  résultat état_de_l_accès contenu ÉtatAccèsR4313_70
+  résultat état_des_informations contenu ÉtatInformationR4313_70
+  interne accès contenu liste de optionnel de booléen
+  interne documents contenu liste de optionnel de booléen
+  interne une_information_manque contenu booléen
+  interne un_document_est_inconnu contenu booléen
+
+champ d'application AccèsEtInformationsR4313_70:
+  # LEGIARTI000019761047, version applicable du 2009-12-29 : la version ne vaut qu'à compter de cette date.
+  assertion date_d_application >= |2009-12-29|
+
+  # Article R. 4313-70 : « Le fabricant autorise l'organisme notifié à accéder aux lieux d'inspection, d'essais et de stockage ».
+  définition accès égal à [accès_lieux_inspection; accès_lieux_essais; accès_lieux_stockage]
+
+  # Article R. 4313-70, 1° et 2° : documentation du système d'assurance qualité, « y compris les manuels de qualité », et documentation technique.
+  définition documents égal à [documentation_système_assurance_qualité; manuels_qualité; documentation_technique]
+
+  # Article R. 4313-70 : les trois lieux sont exigés ensemble (« et ») ; un refus suffit.
+  définition état_de_l_accès sous condition
+    existe lieu parmi accès tel que lieu = Présent contenu faux
+  conséquence égal à AccèsRefusé
+
+  # Article R. 4313-70 : l'accès aux trois lieux est autorisé.
+  définition état_de_l_accès sous condition
+    pour tout lieu parmi accès on a lieu = Présent contenu vrai
+  conséquence égal à AccèsAutorisé
+
+  # Article R. 4313-70 : aucun refus, un accès au moins est inconnu.
+  définition état_de_l_accès sous condition
+    (non (existe lieu parmi accès tel que lieu = Présent contenu faux))
+    et (existe lieu parmi accès tel que lieu = Absent)
+  conséquence égal à AccèsIndéterminé
+
+  # Article R. 4313-70 : « fournit toute information nécessaire, notamment » les documents des 1° et 2° ; un défaut suffit.
+  définition une_information_manque égal à
+    (existe document parmi documents tel que document = Présent contenu faux)
+    ou (appréciation_informations_nécessaires_complètes = Présent contenu faux)
+
+  # Article R. 4313-70, 1° et 2° : la fourniture d'un document nommé est inconnue.
+  définition un_document_est_inconnu égal à
+    existe document parmi documents tel que document = Absent
+
+  # Article R. 4313-70 : une information exigée manque.
+  définition état_des_informations sous condition une_information_manque
+  conséquence égal à InformationManquante
+
+  # Article R. 4313-70 : aucun manque établi, un document nommé est inconnu.
+  définition état_des_informations sous condition (non une_information_manque) et un_document_est_inconnu
+  conséquence égal à InformationIndéterminée
+
+  # Article R. 4313-70 : documents nommés fournis, « toute information nécessaire » reste à apprécier.
+  définition état_des_informations sous condition
+    (non une_information_manque) et (non un_document_est_inconnu)
+    et (appréciation_informations_nécessaires_complètes = Absent)
+  conséquence égal à InformationÀQualifier
+
+  # Article R. 4313-70 : documents nommés fournis et aucune autre information nécessaire ne manque.
+  définition état_des_informations sous condition
+    (non une_information_manque) et (non un_document_est_inconnu)
+    et (appréciation_informations_nécessaires_complètes = Présent contenu vrai)
+  conséquence égal à InformationFournie
+
+#[test]
+déclaration champ d'application TestR4313_70_Base:
+  cas champ d'application AccèsEtInformationsR4313_70
+
+champ d'application TestR4313_70_Base:
+  # LEGIARTI000019761047, date de début de la version : le cas s'applique dès le premier jour.
+  définition cas.date_d_application égal à |2009-12-29|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; trois accès autorisés, informations complètes.
+  définition cas.accès_lieux_inspection égal à Présent contenu vrai
+  définition cas.accès_lieux_essais égal à Présent contenu vrai
+  définition cas.accès_lieux_stockage égal à Présent contenu vrai
+  définition cas.documentation_système_assurance_qualité égal à Présent contenu vrai
+  définition cas.manuels_qualité égal à Présent contenu vrai
+  définition cas.documentation_technique égal à Présent contenu vrai
+  définition cas.appréciation_informations_nécessaires_complètes égal à Présent contenu vrai
+  assertion cas.état_de_l_accès = AccèsAutorisé
+  assertion cas.état_des_informations = InformationFournie
+
+#[test]
+déclaration champ d'application TestR4313_70_RefusInspection:
+  cas champ d'application AccèsEtInformationsR4313_70
+
+champ d'application TestR4313_70_RefusInspection:
+  # LEGIARTI000019761047, date de début de la version : le cas s'applique dès le premier jour.
+  définition cas.date_d_application égal à |2009-12-29|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; accès refusé aux lieux d'inspection.
+  définition cas.accès_lieux_inspection égal à Présent contenu faux
+  définition cas.accès_lieux_essais égal à Présent contenu vrai
+  définition cas.accès_lieux_stockage égal à Présent contenu vrai
+  définition cas.documentation_système_assurance_qualité égal à Présent contenu vrai
+  définition cas.manuels_qualité égal à Présent contenu vrai
+  définition cas.documentation_technique égal à Présent contenu vrai
+  définition cas.appréciation_informations_nécessaires_complètes égal à Présent contenu vrai
+  assertion cas.état_de_l_accès = AccèsRefusé
+  assertion cas.état_des_informations = InformationFournie
+
+#[test]
+déclaration champ d'application TestR4313_70_RefusEssais:
+  cas champ d'application AccèsEtInformationsR4313_70
+
+champ d'application TestR4313_70_RefusEssais:
+  # LEGIARTI000019761047, date de début de la version : le cas s'applique dès le premier jour.
+  définition cas.date_d_application égal à |2009-12-29|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; accès refusé aux lieux d'essais.
+  définition cas.accès_lieux_inspection égal à Présent contenu vrai
+  définition cas.accès_lieux_essais égal à Présent contenu faux
+  définition cas.accès_lieux_stockage égal à Présent contenu vrai
+  définition cas.documentation_système_assurance_qualité égal à Présent contenu vrai
+  définition cas.manuels_qualité égal à Présent contenu vrai
+  définition cas.documentation_technique égal à Présent contenu vrai
+  définition cas.appréciation_informations_nécessaires_complètes égal à Présent contenu vrai
+  assertion cas.état_de_l_accès = AccèsRefusé
+  assertion cas.état_des_informations = InformationFournie
+
+#[test]
+déclaration champ d'application TestR4313_70_RefusStockage:
+  cas champ d'application AccèsEtInformationsR4313_70
+
+champ d'application TestR4313_70_RefusStockage:
+  # LEGIARTI000019761047, date de début de la version : le cas s'applique dès le premier jour.
+  définition cas.date_d_application égal à |2009-12-29|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; accès refusé aux lieux de stockage.
+  définition cas.accès_lieux_inspection égal à Présent contenu vrai
+  définition cas.accès_lieux_essais égal à Présent contenu vrai
+  définition cas.accès_lieux_stockage égal à Présent contenu faux
+  définition cas.documentation_système_assurance_qualité égal à Présent contenu vrai
+  définition cas.manuels_qualité égal à Présent contenu vrai
+  définition cas.documentation_technique égal à Présent contenu vrai
+  définition cas.appréciation_informations_nécessaires_complètes égal à Présent contenu vrai
+  assertion cas.état_de_l_accès = AccèsRefusé
+  assertion cas.état_des_informations = InformationFournie
+
+#[test]
+déclaration champ d'application TestR4313_70_InconnuInspection:
+  cas champ d'application AccèsEtInformationsR4313_70
+
+champ d'application TestR4313_70_InconnuInspection:
+  # LEGIARTI000019761047, date de début de la version : le cas s'applique dès le premier jour.
+  définition cas.date_d_application égal à |2009-12-29|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; accès inconnu aux lieux d'inspection.
+  définition cas.accès_lieux_inspection égal à Absent
+  définition cas.accès_lieux_essais égal à Présent contenu vrai
+  définition cas.accès_lieux_stockage égal à Présent contenu vrai
+  définition cas.documentation_système_assurance_qualité égal à Présent contenu vrai
+  définition cas.manuels_qualité égal à Présent contenu vrai
+  définition cas.documentation_technique égal à Présent contenu vrai
+  définition cas.appréciation_informations_nécessaires_complètes égal à Présent contenu vrai
+  assertion cas.état_de_l_accès = AccèsIndéterminé
+  assertion cas.état_des_informations = InformationFournie
+
+#[test]
+déclaration champ d'application TestR4313_70_InconnuEssais:
+  cas champ d'application AccèsEtInformationsR4313_70
+
+champ d'application TestR4313_70_InconnuEssais:
+  # LEGIARTI000019761047, date de début de la version : le cas s'applique dès le premier jour.
+  définition cas.date_d_application égal à |2009-12-29|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; accès inconnu aux lieux d'essais.
+  définition cas.accès_lieux_inspection égal à Présent contenu vrai
+  définition cas.accès_lieux_essais égal à Absent
+  définition cas.accès_lieux_stockage égal à Présent contenu vrai
+  définition cas.documentation_système_assurance_qualité égal à Présent contenu vrai
+  définition cas.manuels_qualité égal à Présent contenu vrai
+  définition cas.documentation_technique égal à Présent contenu vrai
+  définition cas.appréciation_informations_nécessaires_complètes égal à Présent contenu vrai
+  assertion cas.état_de_l_accès = AccèsIndéterminé
+  assertion cas.état_des_informations = InformationFournie
+
+#[test]
+déclaration champ d'application TestR4313_70_InconnuStockage:
+  cas champ d'application AccèsEtInformationsR4313_70
+
+champ d'application TestR4313_70_InconnuStockage:
+  # LEGIARTI000019761047, date de début de la version : le cas s'applique dès le premier jour.
+  définition cas.date_d_application égal à |2009-12-29|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; accès inconnu aux lieux de stockage.
+  définition cas.accès_lieux_inspection égal à Présent contenu vrai
+  définition cas.accès_lieux_essais égal à Présent contenu vrai
+  définition cas.accès_lieux_stockage égal à Absent
+  définition cas.documentation_système_assurance_qualité égal à Présent contenu vrai
+  définition cas.manuels_qualité égal à Présent contenu vrai
+  définition cas.documentation_technique égal à Présent contenu vrai
+  définition cas.appréciation_informations_nécessaires_complètes égal à Présent contenu vrai
+  assertion cas.état_de_l_accès = AccèsIndéterminé
+  assertion cas.état_des_informations = InformationFournie
+
+#[test]
+déclaration champ d'application TestR4313_70_RefusMalgréInconnue:
+  cas champ d'application AccèsEtInformationsR4313_70
+
+champ d'application TestR4313_70_RefusMalgréInconnue:
+  # LEGIARTI000019761047, date de début de la version : le cas s'applique dès le premier jour.
+  définition cas.date_d_application égal à |2009-12-29|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; un refus suffit, un autre accès est inconnu.
+  définition cas.accès_lieux_inspection égal à Absent
+  définition cas.accès_lieux_essais égal à Présent contenu vrai
+  définition cas.accès_lieux_stockage égal à Présent contenu faux
+  définition cas.documentation_système_assurance_qualité égal à Présent contenu vrai
+  définition cas.manuels_qualité égal à Présent contenu vrai
+  définition cas.documentation_technique égal à Présent contenu vrai
+  définition cas.appréciation_informations_nécessaires_complètes égal à Présent contenu vrai
+  assertion cas.état_de_l_accès = AccèsRefusé
+  assertion cas.état_des_informations = InformationFournie
+
+#[test]
+déclaration champ d'application TestR4313_70_SansDocumentationQualité:
+  cas champ d'application AccèsEtInformationsR4313_70
+
+champ d'application TestR4313_70_SansDocumentationQualité:
+  # LEGIARTI000019761047, date de début de la version : le cas s'applique dès le premier jour.
+  définition cas.date_d_application égal à |2009-12-29|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; documentation du système d'assurance qualité non fournie.
+  définition cas.accès_lieux_inspection égal à Présent contenu vrai
+  définition cas.accès_lieux_essais égal à Présent contenu vrai
+  définition cas.accès_lieux_stockage égal à Présent contenu vrai
+  définition cas.documentation_système_assurance_qualité égal à Présent contenu faux
+  définition cas.manuels_qualité égal à Présent contenu vrai
+  définition cas.documentation_technique égal à Présent contenu vrai
+  définition cas.appréciation_informations_nécessaires_complètes égal à Présent contenu vrai
+  assertion cas.état_de_l_accès = AccèsAutorisé
+  assertion cas.état_des_informations = InformationManquante
+
+#[test]
+déclaration champ d'application TestR4313_70_SansManuels:
+  cas champ d'application AccèsEtInformationsR4313_70
+
+champ d'application TestR4313_70_SansManuels:
+  # LEGIARTI000019761047, date de début de la version : le cas s'applique dès le premier jour.
+  définition cas.date_d_application égal à |2009-12-29|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; manuels de qualité non fournis.
+  définition cas.accès_lieux_inspection égal à Présent contenu vrai
+  définition cas.accès_lieux_essais égal à Présent contenu vrai
+  définition cas.accès_lieux_stockage égal à Présent contenu vrai
+  définition cas.documentation_système_assurance_qualité égal à Présent contenu vrai
+  définition cas.manuels_qualité égal à Présent contenu faux
+  définition cas.documentation_technique égal à Présent contenu vrai
+  définition cas.appréciation_informations_nécessaires_complètes égal à Présent contenu vrai
+  assertion cas.état_de_l_accès = AccèsAutorisé
+  assertion cas.état_des_informations = InformationManquante
+
+#[test]
+déclaration champ d'application TestR4313_70_SansDocumentationTechnique:
+  cas champ d'application AccèsEtInformationsR4313_70
+
+champ d'application TestR4313_70_SansDocumentationTechnique:
+  # LEGIARTI000019761047, date de début de la version : le cas s'applique dès le premier jour.
+  définition cas.date_d_application égal à |2009-12-29|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; documentation technique non fournie.
+  définition cas.accès_lieux_inspection égal à Présent contenu vrai
+  définition cas.accès_lieux_essais égal à Présent contenu vrai
+  définition cas.accès_lieux_stockage égal à Présent contenu vrai
+  définition cas.documentation_système_assurance_qualité égal à Présent contenu vrai
+  définition cas.manuels_qualité égal à Présent contenu vrai
+  définition cas.documentation_technique égal à Présent contenu faux
+  définition cas.appréciation_informations_nécessaires_complètes égal à Présent contenu vrai
+  assertion cas.état_de_l_accès = AccèsAutorisé
+  assertion cas.état_des_informations = InformationManquante
+
+#[test]
+déclaration champ d'application TestR4313_70_InconnuDocumentationQualité:
+  cas champ d'application AccèsEtInformationsR4313_70
+
+champ d'application TestR4313_70_InconnuDocumentationQualité:
+  # LEGIARTI000019761047, date de début de la version : le cas s'applique dès le premier jour.
+  définition cas.date_d_application égal à |2009-12-29|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; documentation du système d'assurance qualité : fourniture inconnue.
+  définition cas.accès_lieux_inspection égal à Présent contenu vrai
+  définition cas.accès_lieux_essais égal à Présent contenu vrai
+  définition cas.accès_lieux_stockage égal à Présent contenu vrai
+  définition cas.documentation_système_assurance_qualité égal à Absent
+  définition cas.manuels_qualité égal à Présent contenu vrai
+  définition cas.documentation_technique égal à Présent contenu vrai
+  définition cas.appréciation_informations_nécessaires_complètes égal à Présent contenu vrai
+  assertion cas.état_de_l_accès = AccèsAutorisé
+  assertion cas.état_des_informations = InformationIndéterminée
+
+#[test]
+déclaration champ d'application TestR4313_70_InconnuManuels:
+  cas champ d'application AccèsEtInformationsR4313_70
+
+champ d'application TestR4313_70_InconnuManuels:
+  # LEGIARTI000019761047, date de début de la version : le cas s'applique dès le premier jour.
+  définition cas.date_d_application égal à |2009-12-29|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; manuels de qualité : fourniture inconnue.
+  définition cas.accès_lieux_inspection égal à Présent contenu vrai
+  définition cas.accès_lieux_essais égal à Présent contenu vrai
+  définition cas.accès_lieux_stockage égal à Présent contenu vrai
+  définition cas.documentation_système_assurance_qualité égal à Présent contenu vrai
+  définition cas.manuels_qualité égal à Absent
+  définition cas.documentation_technique égal à Présent contenu vrai
+  définition cas.appréciation_informations_nécessaires_complètes égal à Présent contenu vrai
+  assertion cas.état_de_l_accès = AccèsAutorisé
+  assertion cas.état_des_informations = InformationIndéterminée
+
+#[test]
+déclaration champ d'application TestR4313_70_InconnuDocumentationTechnique:
+  cas champ d'application AccèsEtInformationsR4313_70
+
+champ d'application TestR4313_70_InconnuDocumentationTechnique:
+  # LEGIARTI000019761047, date de début de la version : le cas s'applique dès le premier jour.
+  définition cas.date_d_application égal à |2009-12-29|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; documentation technique : fourniture inconnue.
+  définition cas.accès_lieux_inspection égal à Présent contenu vrai
+  définition cas.accès_lieux_essais égal à Présent contenu vrai
+  définition cas.accès_lieux_stockage égal à Présent contenu vrai
+  définition cas.documentation_système_assurance_qualité égal à Présent contenu vrai
+  définition cas.manuels_qualité égal à Présent contenu vrai
+  définition cas.documentation_technique égal à Absent
+  définition cas.appréciation_informations_nécessaires_complètes égal à Présent contenu vrai
+  assertion cas.état_de_l_accès = AccèsAutorisé
+  assertion cas.état_des_informations = InformationIndéterminée
+
+#[test]
+déclaration champ d'application TestR4313_70_AutreInformationManquante:
+  cas champ d'application AccèsEtInformationsR4313_70
+
+champ d'application TestR4313_70_AutreInformationManquante:
+  # LEGIARTI000019761047, date de début de la version : le cas s'applique dès le premier jour.
+  définition cas.date_d_application égal à |2009-12-29|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; une autre information nécessaire manque.
+  définition cas.accès_lieux_inspection égal à Présent contenu vrai
+  définition cas.accès_lieux_essais égal à Présent contenu vrai
+  définition cas.accès_lieux_stockage égal à Présent contenu vrai
+  définition cas.documentation_système_assurance_qualité égal à Présent contenu vrai
+  définition cas.manuels_qualité égal à Présent contenu vrai
+  définition cas.documentation_technique égal à Présent contenu vrai
+  définition cas.appréciation_informations_nécessaires_complètes égal à Présent contenu faux
+  assertion cas.état_de_l_accès = AccèsAutorisé
+  assertion cas.état_des_informations = InformationManquante
+
+#[test]
+déclaration champ d'application TestR4313_70_NonAppréciée:
+  cas champ d'application AccèsEtInformationsR4313_70
+
+champ d'application TestR4313_70_NonAppréciée:
+  # LEGIARTI000019761047, date de début de la version : le cas s'applique dès le premier jour.
+  définition cas.date_d_application égal à |2009-12-29|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; documents nommés fournis, suffisance non appréciée.
+  définition cas.accès_lieux_inspection égal à Présent contenu vrai
+  définition cas.accès_lieux_essais égal à Présent contenu vrai
+  définition cas.accès_lieux_stockage égal à Présent contenu vrai
+  définition cas.documentation_système_assurance_qualité égal à Présent contenu vrai
+  définition cas.manuels_qualité égal à Présent contenu vrai
+  définition cas.documentation_technique égal à Présent contenu vrai
+  définition cas.appréciation_informations_nécessaires_complètes égal à Absent
+  assertion cas.état_de_l_accès = AccèsAutorisé
+  assertion cas.état_des_informations = InformationÀQualifier
+
+#[test]
+déclaration champ d'application TestR4313_70_ManqueMalgréInconnue:
+  cas champ d'application AccèsEtInformationsR4313_70
+
+champ d'application TestR4313_70_ManqueMalgréInconnue:
+  # LEGIARTI000019761047, date de début de la version : le cas s'applique dès le premier jour.
+  définition cas.date_d_application égal à |2009-12-29|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; un document manque : l'autre, inconnu, ne change rien.
+  définition cas.accès_lieux_inspection égal à Présent contenu vrai
+  définition cas.accès_lieux_essais égal à Présent contenu vrai
+  définition cas.accès_lieux_stockage égal à Présent contenu vrai
+  définition cas.documentation_système_assurance_qualité égal à Absent
+  définition cas.manuels_qualité égal à Présent contenu vrai
+  définition cas.documentation_technique égal à Présent contenu faux
+  définition cas.appréciation_informations_nécessaires_complètes égal à Présent contenu vrai
+  assertion cas.état_de_l_accès = AccèsAutorisé
+  assertion cas.état_des_informations = InformationManquante
+
+#[test]
+déclaration champ d'application TestR4313_70_InconnueEtNonAppréciée:
+  cas champ d'application AccèsEtInformationsR4313_70
+
+champ d'application TestR4313_70_InconnueEtNonAppréciée:
+  # LEGIARTI000019761047, date de début de la version : le cas s'applique dès le premier jour.
+  définition cas.date_d_application égal à |2009-12-29|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; document inconnu et suffisance non appréciée.
+  définition cas.accès_lieux_inspection égal à Présent contenu vrai
+  définition cas.accès_lieux_essais égal à Présent contenu vrai
+  définition cas.accès_lieux_stockage égal à Présent contenu vrai
+  définition cas.documentation_système_assurance_qualité égal à Présent contenu vrai
+  définition cas.manuels_qualité égal à Absent
+  définition cas.documentation_technique égal à Présent contenu vrai
+  définition cas.appréciation_informations_nécessaires_complètes égal à Absent
+  assertion cas.état_de_l_accès = AccèsAutorisé
+  assertion cas.état_des_informations = InformationIndéterminée
+```

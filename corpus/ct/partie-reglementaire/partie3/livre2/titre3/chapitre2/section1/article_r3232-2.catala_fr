@@ -1,0 +1,193 @@
+#### Article R3232-2|LEGIARTI000018533844
+
+Lors du paiement de l'allocation complémentaire, il est remis au salarié un document indiquant : 1° Le taux du salaire minimum de croissance ; 2° Le nombre d'heures correspondant à la durée légale du travail ; 3° Les déductions obligatoires ayant permis de déterminer le montant de la rémunération mensuelle minimale ; 4° Les montants du salaire et des diverses allocations constituant les éléments de la rémunération mensuelle minimale versée au salarié.
+
+Interface `DocumentDeLAllocationComplémentaireR3232_2@v1`. Version applicable à compter du 2008-05-01, sans date de fin connue.
+
+L'unité est le document remis au salarié lors du paiement de l'allocation complémentaire. L'appelant donne l'état de chacune des quatre mentions ; `MentionInconnue` signifie « on ne sait pas ». La sortie porte sur la présence des mentions, pas sur l'exactitude des taux, heures et montants indiqués.
+
+```catala
+déclaration énumération ÉtatDeLaMentionR3232_2:
+  -- MentionPrésente
+  -- MentionManquante
+  -- MentionInconnue
+
+déclaration énumération IssueDuDocumentR3232_2:
+  -- DocumentComplet
+  -- DocumentIncomplet
+  -- DocumentÀQualifier
+
+déclaration champ d'application DocumentDeLAllocationComplémentaireR3232_2:
+  entrée date_d_application contenu date
+  entrée mention_du_taux_du_smic contenu ÉtatDeLaMentionR3232_2
+  entrée mention_du_nombre_d_heures_légales contenu ÉtatDeLaMentionR3232_2
+  entrée mention_des_déductions_obligatoires contenu ÉtatDeLaMentionR3232_2
+  entrée mention_des_montants_de_la_rémunération_minimale contenu ÉtatDeLaMentionR3232_2
+  résultat issue_du_document contenu IssueDuDocumentR3232_2
+  interne mentions contenu liste de ÉtatDeLaMentionR3232_2
+
+champ d'application DocumentDeLAllocationComplémentaireR3232_2:
+  # LEGIARTI000018533844, version applicable du 2008-05-01 : la version ne vaut qu'à compter de cette date.
+  assertion date_d_application >= |2008-05-01|
+
+  # Article R. 3232-2, 1° à 4° : taux du salaire minimum de croissance, durée légale en heures, déductions obligatoires, montants du salaire et des allocations.
+  définition mentions égal à
+    [mention_du_taux_du_smic; mention_du_nombre_d_heures_légales;
+     mention_des_déductions_obligatoires; mention_des_montants_de_la_rémunération_minimale]
+
+  # Article R. 3232-2 : « un document indiquant » les quatre éléments ; une mention manquante suffit.
+  définition issue_du_document sous condition
+    existe mention parmi mentions tel que mention = MentionManquante
+  conséquence égal à DocumentIncomplet
+
+  # Article R. 3232-2 : les quatre mentions sont présentes.
+  définition issue_du_document sous condition
+    pour tout mention parmi mentions on a mention = MentionPrésente
+  conséquence égal à DocumentComplet
+
+  # Article R. 3232-2 : aucune mention ne manque, l'une au moins est inconnue.
+  définition issue_du_document sous condition
+    (non (existe mention parmi mentions tel que mention = MentionManquante))
+    et (existe mention parmi mentions tel que mention = MentionInconnue)
+  conséquence égal à DocumentÀQualifier
+
+#[test]
+déclaration champ d'application TestR3232_2_Base:
+  cas champ d'application DocumentDeLAllocationComplémentaireR3232_2
+
+champ d'application TestR3232_2_Base:
+  # LEGIARTI000018533844, date de début de la version : le cas s'applique dès le premier jour.
+  définition cas.date_d_application égal à |2008-05-01|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; quatre mentions présentes.
+  définition cas.mention_du_taux_du_smic égal à MentionPrésente
+  définition cas.mention_du_nombre_d_heures_légales égal à MentionPrésente
+  définition cas.mention_des_déductions_obligatoires égal à MentionPrésente
+  définition cas.mention_des_montants_de_la_rémunération_minimale égal à MentionPrésente
+  assertion cas.issue_du_document = DocumentComplet
+
+#[test]
+déclaration champ d'application TestR3232_2_TauxManquant:
+  cas champ d'application DocumentDeLAllocationComplémentaireR3232_2
+
+champ d'application TestR3232_2_TauxManquant:
+  # LEGIARTI000018533844, date de début de la version : le cas s'applique dès le premier jour.
+  définition cas.date_d_application égal à |2008-05-01|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; 1° : seule mention manquante.
+  définition cas.mention_du_taux_du_smic égal à MentionManquante
+  définition cas.mention_du_nombre_d_heures_légales égal à MentionPrésente
+  définition cas.mention_des_déductions_obligatoires égal à MentionPrésente
+  définition cas.mention_des_montants_de_la_rémunération_minimale égal à MentionPrésente
+  assertion cas.issue_du_document = DocumentIncomplet
+
+#[test]
+déclaration champ d'application TestR3232_2_HeuresManquant:
+  cas champ d'application DocumentDeLAllocationComplémentaireR3232_2
+
+champ d'application TestR3232_2_HeuresManquant:
+  # LEGIARTI000018533844, date de début de la version : le cas s'applique dès le premier jour.
+  définition cas.date_d_application égal à |2008-05-01|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; 2° : seule mention manquante.
+  définition cas.mention_du_taux_du_smic égal à MentionPrésente
+  définition cas.mention_du_nombre_d_heures_légales égal à MentionManquante
+  définition cas.mention_des_déductions_obligatoires égal à MentionPrésente
+  définition cas.mention_des_montants_de_la_rémunération_minimale égal à MentionPrésente
+  assertion cas.issue_du_document = DocumentIncomplet
+
+#[test]
+déclaration champ d'application TestR3232_2_DéductionsManquant:
+  cas champ d'application DocumentDeLAllocationComplémentaireR3232_2
+
+champ d'application TestR3232_2_DéductionsManquant:
+  # LEGIARTI000018533844, date de début de la version : le cas s'applique dès le premier jour.
+  définition cas.date_d_application égal à |2008-05-01|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; 3° : seule mention manquante.
+  définition cas.mention_du_taux_du_smic égal à MentionPrésente
+  définition cas.mention_du_nombre_d_heures_légales égal à MentionPrésente
+  définition cas.mention_des_déductions_obligatoires égal à MentionManquante
+  définition cas.mention_des_montants_de_la_rémunération_minimale égal à MentionPrésente
+  assertion cas.issue_du_document = DocumentIncomplet
+
+#[test]
+déclaration champ d'application TestR3232_2_MontantsManquant:
+  cas champ d'application DocumentDeLAllocationComplémentaireR3232_2
+
+champ d'application TestR3232_2_MontantsManquant:
+  # LEGIARTI000018533844, date de début de la version : le cas s'applique dès le premier jour.
+  définition cas.date_d_application égal à |2008-05-01|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; 4° : seule mention manquante.
+  définition cas.mention_du_taux_du_smic égal à MentionPrésente
+  définition cas.mention_du_nombre_d_heures_légales égal à MentionPrésente
+  définition cas.mention_des_déductions_obligatoires égal à MentionPrésente
+  définition cas.mention_des_montants_de_la_rémunération_minimale égal à MentionManquante
+  assertion cas.issue_du_document = DocumentIncomplet
+
+#[test]
+déclaration champ d'application TestR3232_2_TauxInconnu:
+  cas champ d'application DocumentDeLAllocationComplémentaireR3232_2
+
+champ d'application TestR3232_2_TauxInconnu:
+  # LEGIARTI000018533844, date de début de la version : le cas s'applique dès le premier jour.
+  définition cas.date_d_application égal à |2008-05-01|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; 1° : seule mention inconnue.
+  définition cas.mention_du_taux_du_smic égal à MentionInconnue
+  définition cas.mention_du_nombre_d_heures_légales égal à MentionPrésente
+  définition cas.mention_des_déductions_obligatoires égal à MentionPrésente
+  définition cas.mention_des_montants_de_la_rémunération_minimale égal à MentionPrésente
+  assertion cas.issue_du_document = DocumentÀQualifier
+
+#[test]
+déclaration champ d'application TestR3232_2_HeuresInconnu:
+  cas champ d'application DocumentDeLAllocationComplémentaireR3232_2
+
+champ d'application TestR3232_2_HeuresInconnu:
+  # LEGIARTI000018533844, date de début de la version : le cas s'applique dès le premier jour.
+  définition cas.date_d_application égal à |2008-05-01|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; 2° : seule mention inconnue.
+  définition cas.mention_du_taux_du_smic égal à MentionPrésente
+  définition cas.mention_du_nombre_d_heures_légales égal à MentionInconnue
+  définition cas.mention_des_déductions_obligatoires égal à MentionPrésente
+  définition cas.mention_des_montants_de_la_rémunération_minimale égal à MentionPrésente
+  assertion cas.issue_du_document = DocumentÀQualifier
+
+#[test]
+déclaration champ d'application TestR3232_2_DéductionsInconnu:
+  cas champ d'application DocumentDeLAllocationComplémentaireR3232_2
+
+champ d'application TestR3232_2_DéductionsInconnu:
+  # LEGIARTI000018533844, date de début de la version : le cas s'applique dès le premier jour.
+  définition cas.date_d_application égal à |2008-05-01|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; 3° : seule mention inconnue.
+  définition cas.mention_du_taux_du_smic égal à MentionPrésente
+  définition cas.mention_du_nombre_d_heures_légales égal à MentionPrésente
+  définition cas.mention_des_déductions_obligatoires égal à MentionInconnue
+  définition cas.mention_des_montants_de_la_rémunération_minimale égal à MentionPrésente
+  assertion cas.issue_du_document = DocumentÀQualifier
+
+#[test]
+déclaration champ d'application TestR3232_2_MontantsInconnu:
+  cas champ d'application DocumentDeLAllocationComplémentaireR3232_2
+
+champ d'application TestR3232_2_MontantsInconnu:
+  # LEGIARTI000018533844, date de début de la version : le cas s'applique dès le premier jour.
+  définition cas.date_d_application égal à |2008-05-01|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; 4° : seule mention inconnue.
+  définition cas.mention_du_taux_du_smic égal à MentionPrésente
+  définition cas.mention_du_nombre_d_heures_légales égal à MentionPrésente
+  définition cas.mention_des_déductions_obligatoires égal à MentionPrésente
+  définition cas.mention_des_montants_de_la_rémunération_minimale égal à MentionInconnue
+  assertion cas.issue_du_document = DocumentÀQualifier
+
+#[test]
+déclaration champ d'application TestR3232_2_ManquanteEtInconnue:
+  cas champ d'application DocumentDeLAllocationComplémentaireR3232_2
+
+champ d'application TestR3232_2_ManquanteEtInconnue:
+  # LEGIARTI000018533844, date de début de la version : le cas s'applique dès le premier jour.
+  définition cas.date_d_application égal à |2008-05-01|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; une mention manque : l'autre, inconnue, ne change rien.
+  définition cas.mention_du_taux_du_smic égal à MentionInconnue
+  définition cas.mention_du_nombre_d_heures_légales égal à MentionPrésente
+  définition cas.mention_des_déductions_obligatoires égal à MentionPrésente
+  définition cas.mention_des_montants_de_la_rémunération_minimale égal à MentionManquante
+  assertion cas.issue_du_document = DocumentIncomplet
+```
