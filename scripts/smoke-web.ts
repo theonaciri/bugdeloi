@@ -25,6 +25,7 @@ const ROUTES = [
   '/api/v1/reference',
   '/anomalies',
   '/anomalies/arrondis',
+  '/anomalies/selection',
   '/journal',
   '/references',
   '/status',
