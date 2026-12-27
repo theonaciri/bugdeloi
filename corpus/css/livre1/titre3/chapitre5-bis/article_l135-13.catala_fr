@@ -4,9 +4,9 @@ Tout membre du directoire doit informer le président du conseil de surveillance
 
 Interface `ParticipationDélibérationDirectoire@v1`. Version applicable à compter du 2002-01-01, sans date de fin connue.
 
-Le guichet fournit la date d'application, les dates de délibération et de représentation, et deux booléens d'appréciation. La sortie est une issue parmi autorisée, interdite pour intérêt, interdite pour représentation récente, ou à qualifier (représentation sans date, ou datée du jour exact où s'ouvrent les dix-huit mois).
+Le guichet fournit la date d'application, les dates de délibération et de représentation, et deux booléens d'appréciation. La sortie est une issue parmi autorisée, interdite pour intérêt, interdite pour représentation récente, ou à qualifier (représentation sans date, datée du jour même de la délibération, ou du jour exact où s'ouvrent les dix-huit mois).
 
-Les dix-huit mois sont comptés de date à date en remontant depuis la délibération ; si le mois d'arrivée n'a pas ce quantième, le terme est son dernier jour. Le texte ne dit pas si ce jour exact est compris dans la période (candidat AMBIGUITE de la fiche) : l'issue est alors à qualifier, jamais autorisée ni interdite. L'interface n'a qu'une variante « à qualifier », partagée avec la date inconnue ; une représentation datée la distingue.
+Les dix-huit mois sont comptés de date à date en remontant depuis la délibération ; si le mois d'arrivée n'a pas ce quantième, le terme est son dernier jour. Le texte ne dit pas si ce jour exact est compris dans la période (candidat AMBIGUITE de la fiche) : l'issue est alors à qualifier, jamais autorisée ni interdite. L'interface n'a qu'une variante « à qualifier », partagée avec la date inconnue ; une représentation datée la distingue. Le texte vise une représentation « précédant la délibération » : les entrées sont des dates, sans ordre entre deux événements d'un même jour, donc une représentation datée du jour de la délibération est aussi à qualifier.
 
 ```catala
 déclaration énumération IssueParticipation:
@@ -26,6 +26,7 @@ déclaration champ d'application ParticipationDélibérationDirectoire:
   interne ouverture_des_dix_huit_mois contenu date
   interne fenêtre_de_représentation_ouverte contenu booléen
   interne représentation_au_jour_d_ouverture contenu booléen
+  interne représentation_au_jour_de_la_délibération contenu booléen
 
 champ d'application ParticipationDélibérationDirectoire:
   # LEGIARTI000006741124, version applicable à compter du 2002-01-01.
@@ -44,17 +45,21 @@ champ d'application ParticipationDélibérationDirectoire:
   # CSS, article L135-13, quatrième phrase : la représentation est postérieure au jour d'ouverture, dans les deux lectures de la borne.
   définition fenêtre_de_représentation_ouverte égal à
     selon date_de_la_représentation sous forme
-    -- Présent contenu date_rep : (date_rep <= date_de_la_délibération et date_rep > ouverture_des_dix_huit_mois)
+    -- Présent contenu date_rep : (date_rep < date_de_la_délibération et date_rep > ouverture_des_dix_huit_mois)
     -- Absent : faux
 
   # TODO juridique : borne incluse ou exclue, le texte ne tranche pas (candidat AMBIGUITE de la fiche).
   définition représentation_au_jour_d_ouverture égal à
     date_de_la_représentation = Présent contenu ouverture_des_dix_huit_mois
 
+  # CSS, article L135-13, quatrième phrase : « précédant la délibération » ; le même jour, les dates ne disent pas lequel précède.
+  définition représentation_au_jour_de_la_délibération égal à
+    date_de_la_représentation = Présent contenu date_de_la_délibération
+
   définition issue_de_la_participation égal à
     si appréciation_intérêt_dans_l_affaire alors InterdictionPourIntérêt
     sinon si non a_représenté_une_partie_intéressée alors ParticipationAutorisée
-    sinon si non représentation_datée ou représentation_au_jour_d_ouverture alors AQualifierDateDeReprésentation
+    sinon si non représentation_datée ou représentation_au_jour_d_ouverture ou représentation_au_jour_de_la_délibération alors AQualifierDateDeReprésentation
     sinon si fenêtre_de_représentation_ouverte alors InterdictionPourReprésentationRécente
     sinon ParticipationAutorisée
 
@@ -212,3 +217,31 @@ champ d'application TestReprésentationVeilleDuJourDOuverture:
   définition x.date_de_la_représentation égal à Présent contenu |2024-12-29|
   assertion x.issue_de_la_participation = ParticipationAutorisée
 ```
+
+#[test]
+déclaration champ d'application TestReprésentationJourDeLaDélibération:
+  x champ d'application ParticipationDélibérationDirectoire
+
+champ d'application TestReprésentationJourDeLaDélibération:
+  # LEGIARTI000006741124 : date de début de la version.
+  définition x.date_d_application égal à |2002-01-01|
+  # Cas d'essai synthétique : représentation le jour de la délibération, ordre inconnu ; à qualifier.
+  définition x.date_de_la_délibération égal à |2026-06-30|
+  définition x.appréciation_intérêt_dans_l_affaire égal à faux
+  définition x.a_représenté_une_partie_intéressée égal à vrai
+  définition x.date_de_la_représentation égal à Présent contenu |2026-06-30|
+  assertion x.issue_de_la_participation = AQualifierDateDeReprésentation
+
+#[test]
+déclaration champ d'application TestReprésentationVeilleDeLaDélibération:
+  x champ d'application ParticipationDélibérationDirectoire
+
+champ d'application TestReprésentationVeilleDeLaDélibération:
+  # LEGIARTI000006741124 : date de début de la version.
+  définition x.date_d_application égal à |2002-01-01|
+  # Cas d'essai synthétique : représentation la veille de la délibération ; interdiction.
+  définition x.date_de_la_délibération égal à |2026-06-30|
+  définition x.appréciation_intérêt_dans_l_affaire égal à faux
+  définition x.a_représenté_une_partie_intéressée égal à vrai
+  définition x.date_de_la_représentation égal à Présent contenu |2026-06-29|
+  assertion x.issue_de_la_participation = InterdictionPourReprésentationRécente
