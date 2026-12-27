@@ -1,0 +1,227 @@
+#### Article R114-22|LEGIARTI000021120912
+
+L'agrément est délivré pour trois ans. Il est renouvelable pour la même durée. La demande de renouvellement est présentée par la personne physique ou morale agréée au plus tard trois mois avant l'expiration de l'agrément. Les dispositions du III et IV de l'article R. 114-21 sont applicables.
+
+Interface `AgrémentR114_22@v1`. Version applicable à compter du 2009-10-08, sans date de fin connue.
+
+L'agrément dure trois ans ; la demande de renouvellement se présente au plus tard trois mois avant l'expiration. Le recul de trois mois se lit en mois calendaires ou en quatre-vingt-dix jours ; sans lecture choisie, le verdict n'est ferme que si les deux concordent. Les III et IV de l'article R. 114-21 ne sont pas traités.
+
+```catala
+déclaration énumération AgrémentR114_22ConventionMois:
+  -- MoisCalendaire
+  -- TrenteJours
+
+déclaration énumération AgrémentR114_22DateLimite:
+  -- Ferme contenu date
+  -- ÀQualifier contenu liste de date
+
+déclaration énumération AgrémentR114_22DemandeRenouvellement:
+  -- NonPrésentée
+  -- Présentée contenu date
+  -- DateInconnue
+
+déclaration énumération AgrémentR114_22IssueDemande:
+  -- DansLeDélai
+  -- HorsDélai
+  -- AucuneDemande
+  -- IssueInconnue
+  -- IssueÀQualifier
+
+déclaration champ d'application AgrémentR114_22:
+  entrée date_d_application contenu date
+  entrée date_délivrance_agrément contenu date
+  entrée demande_renouvellement contenu AgrémentR114_22DemandeRenouvellement
+  entrée appréciation_lecture_recul_trois_mois contenu optionnel de AgrémentR114_22ConventionMois
+  résultat durée_agrément contenu durée
+  résultat durée_renouvellement contenu durée
+  résultat date_expiration_agrément contenu date
+  résultat date_limite_demande_renouvellement contenu AgrémentR114_22DateLimite
+  résultat issue_demande_renouvellement contenu AgrémentR114_22IssueDemande
+
+champ d'application AgrémentR114_22:
+  date arrondi inférieur
+
+  # LEGIARTI000021120912, version applicable du 2009-10-08 : la version ne vaut qu'à compter de cette date.
+  assertion date_d_application >= |2009-10-08|
+
+  assertion date_délivrance_agrément <= date_d_application
+  assertion selon demande_renouvellement sous forme
+    -- NonPrésentée : vrai
+    -- DateInconnue : vrai
+    -- Présentée contenu instant : instant >= date_délivrance_agrément et instant <= date_d_application
+
+  # Code de la sécurité sociale, article R114-22, alinéa 1 : « L'agrément est délivré pour trois ans. »
+  définition durée_agrément égal à 3 an
+
+  # Code de la sécurité sociale, article R114-22, alinéa 1 : « renouvelable pour la même durée ».
+  définition durée_renouvellement égal à 3 an
+
+  # Code de la sécurité sociale, article R114-22, alinéa 1 : « délivré pour trois ans ».
+  définition date_expiration_agrément égal à date_délivrance_agrément + 3 an
+
+  définition date_limite_demande_renouvellement égal à
+    # Code de la sécurité sociale, article R114-22, alinéa 1 : « au plus tard trois mois avant l'expiration ».
+    soit en_mois égal à Date.ajout_arrondi_inférieur de date_expiration_agrément, -3 mois dans
+    # Code de la sécurité sociale, article R114-22, alinéa 1 : « trois mois avant ».
+    soit en_jours égal à date_expiration_agrément - 90 jour dans
+    selon appréciation_lecture_recul_trois_mois sous forme
+    -- Présent contenu lecture :
+      (selon lecture sous forme
+       -- MoisCalendaire : Ferme contenu en_mois
+       -- TrenteJours : Ferme contenu en_jours)
+    -- Absent : (si en_mois = en_jours alors Ferme contenu en_mois sinon AgrémentR114_22DateLimite.ÀQualifier contenu [en_mois; en_jours])
+
+  définition issue_demande_renouvellement égal à
+    soit en_mois égal à Date.ajout_arrondi_inférieur de (date_délivrance_agrément + 3 an), -3 mois dans
+    soit en_jours égal à (date_délivrance_agrément + 3 an) - 90 jour dans
+    soit première égal à (selon appréciation_lecture_recul_trois_mois sous forme
+      -- Présent contenu lecture : (selon lecture sous forme -- MoisCalendaire : en_mois -- TrenteJours : en_jours)
+      -- Absent : (si en_mois <= en_jours alors en_mois sinon en_jours)) dans
+    soit dernière égal à (selon appréciation_lecture_recul_trois_mois sous forme
+      -- Présent contenu lecture : (selon lecture sous forme -- MoisCalendaire : en_mois -- TrenteJours : en_jours)
+      -- Absent : (si en_mois <= en_jours alors en_jours sinon en_mois)) dans
+    selon demande_renouvellement sous forme
+    -- NonPrésentée : AucuneDemande
+    -- DateInconnue : IssueInconnue
+    -- Présentée contenu instant :
+      # Code de la sécurité sociale, article R114-22, alinéa 1 : « au plus tard trois mois avant ».
+      (si instant <= première alors DansLeDélai
+       sinon si instant > dernière alors HorsDélai
+       sinon IssueÀQualifier)
+
+#[test]
+déclaration champ d'application TestR114_22Base:
+  cas champ d'application AgrémentR114_22
+
+champ d'application TestR114_22Base:
+  # Cas d'essai synthétique : date d'évaluation postérieure au début de la version.
+  définition cas.date_d_application égal à |2026-06-01|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; situation de référence.
+  définition cas.date_délivrance_agrément égal à |2023-08-15|
+  définition cas.demande_renouvellement égal à Présentée contenu |2026-05-15|
+  définition cas.appréciation_lecture_recul_trois_mois égal à Absent
+  assertion cas.durée_agrément = 3 an
+  assertion cas.durée_renouvellement = 3 an
+  assertion cas.date_expiration_agrément = |2026-08-15|
+  assertion cas.date_limite_demande_renouvellement = AgrémentR114_22DateLimite.ÀQualifier contenu [|2026-05-15|; |2026-05-17|]
+  assertion cas.issue_demande_renouvellement = DansLeDélai
+
+#[test]
+déclaration champ d'application TestR114_22Entre:
+  cas champ d'application AgrémentR114_22
+
+champ d'application TestR114_22Entre:
+  # Cas d'essai synthétique : date d'évaluation postérieure au début de la version.
+  définition cas.date_d_application égal à |2026-06-01|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; présentation entre les deux lectures.
+  définition cas.date_délivrance_agrément égal à |2023-08-15|
+  définition cas.demande_renouvellement égal à Présentée contenu |2026-05-16|
+  définition cas.appréciation_lecture_recul_trois_mois égal à Absent
+  assertion cas.durée_agrément = 3 an
+  assertion cas.durée_renouvellement = 3 an
+  assertion cas.date_expiration_agrément = |2026-08-15|
+  assertion cas.date_limite_demande_renouvellement = AgrémentR114_22DateLimite.ÀQualifier contenu [|2026-05-15|; |2026-05-17|]
+  assertion cas.issue_demande_renouvellement = IssueÀQualifier
+
+#[test]
+déclaration champ d'application TestR114_22Après:
+  cas champ d'application AgrémentR114_22
+
+champ d'application TestR114_22Après:
+  # Cas d'essai synthétique : date d'évaluation postérieure au début de la version.
+  définition cas.date_d_application égal à |2026-06-01|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; présentation après les deux limites.
+  définition cas.date_délivrance_agrément égal à |2023-08-15|
+  définition cas.demande_renouvellement égal à Présentée contenu |2026-05-18|
+  définition cas.appréciation_lecture_recul_trois_mois égal à Absent
+  assertion cas.durée_agrément = 3 an
+  assertion cas.durée_renouvellement = 3 an
+  assertion cas.date_expiration_agrément = |2026-08-15|
+  assertion cas.date_limite_demande_renouvellement = AgrémentR114_22DateLimite.ÀQualifier contenu [|2026-05-15|; |2026-05-17|]
+  assertion cas.issue_demande_renouvellement = HorsDélai
+
+#[test]
+déclaration champ d'application TestR114_22Mois:
+  cas champ d'application AgrémentR114_22
+
+champ d'application TestR114_22Mois:
+  # Cas d'essai synthétique : date d'évaluation postérieure au début de la version.
+  définition cas.date_d_application égal à |2026-06-01|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; lecture en mois calendaires.
+  définition cas.date_délivrance_agrément égal à |2023-08-15|
+  définition cas.demande_renouvellement égal à Présentée contenu |2026-05-16|
+  définition cas.appréciation_lecture_recul_trois_mois égal à Présent contenu MoisCalendaire
+  assertion cas.durée_agrément = 3 an
+  assertion cas.durée_renouvellement = 3 an
+  assertion cas.date_expiration_agrément = |2026-08-15|
+  assertion cas.date_limite_demande_renouvellement = Ferme contenu |2026-05-15|
+  assertion cas.issue_demande_renouvellement = HorsDélai
+
+#[test]
+déclaration champ d'application TestR114_22Jours:
+  cas champ d'application AgrémentR114_22
+
+champ d'application TestR114_22Jours:
+  # Cas d'essai synthétique : date d'évaluation postérieure au début de la version.
+  définition cas.date_d_application égal à |2026-06-01|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; lecture en quatre-vingt-dix jours, jour limite.
+  définition cas.date_délivrance_agrément égal à |2023-08-15|
+  définition cas.demande_renouvellement égal à Présentée contenu |2026-05-17|
+  définition cas.appréciation_lecture_recul_trois_mois égal à Présent contenu TrenteJours
+  assertion cas.durée_agrément = 3 an
+  assertion cas.durée_renouvellement = 3 an
+  assertion cas.date_expiration_agrément = |2026-08-15|
+  assertion cas.date_limite_demande_renouvellement = Ferme contenu |2026-05-17|
+  assertion cas.issue_demande_renouvellement = DansLeDélai
+
+#[test]
+déclaration champ d'application TestR114_22Concordance:
+  cas champ d'application AgrémentR114_22
+
+champ d'application TestR114_22Concordance:
+  # Cas d'essai synthétique : date d'évaluation postérieure au début de la version.
+  définition cas.date_d_application égal à |2026-12-20|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; les deux lectures coïncident.
+  définition cas.date_délivrance_agrément égal à |2024-03-15|
+  définition cas.demande_renouvellement égal à Présentée contenu |2026-12-16|
+  définition cas.appréciation_lecture_recul_trois_mois égal à Absent
+  assertion cas.durée_agrément = 3 an
+  assertion cas.durée_renouvellement = 3 an
+  assertion cas.date_expiration_agrément = |2027-03-15|
+  assertion cas.date_limite_demande_renouvellement = Ferme contenu |2026-12-15|
+  assertion cas.issue_demande_renouvellement = HorsDélai
+
+#[test]
+déclaration champ d'application TestR114_22Aucune:
+  cas champ d'application AgrémentR114_22
+
+champ d'application TestR114_22Aucune:
+  # Cas d'essai synthétique : date d'évaluation postérieure au début de la version.
+  définition cas.date_d_application égal à |2026-06-01|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; aucune demande.
+  définition cas.date_délivrance_agrément égal à |2023-08-15|
+  définition cas.demande_renouvellement égal à NonPrésentée
+  définition cas.appréciation_lecture_recul_trois_mois égal à Absent
+  assertion cas.durée_agrément = 3 an
+  assertion cas.durée_renouvellement = 3 an
+  assertion cas.date_expiration_agrément = |2026-08-15|
+  assertion cas.date_limite_demande_renouvellement = AgrémentR114_22DateLimite.ÀQualifier contenu [|2026-05-15|; |2026-05-17|]
+  assertion cas.issue_demande_renouvellement = AucuneDemande
+
+#[test]
+déclaration champ d'application TestR114_22Inconnue:
+  cas champ d'application AgrémentR114_22
+
+champ d'application TestR114_22Inconnue:
+  # Cas d'essai synthétique : date d'évaluation postérieure au début de la version.
+  définition cas.date_d_application égal à |2026-06-01|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; date de la demande inconnue.
+  définition cas.date_délivrance_agrément égal à |2023-08-15|
+  définition cas.demande_renouvellement égal à DateInconnue
+  définition cas.appréciation_lecture_recul_trois_mois égal à Absent
+  assertion cas.durée_agrément = 3 an
+  assertion cas.durée_renouvellement = 3 an
+  assertion cas.date_expiration_agrément = |2026-08-15|
+  assertion cas.date_limite_demande_renouvellement = AgrémentR114_22DateLimite.ÀQualifier contenu [|2026-05-15|; |2026-05-17|]
+  assertion cas.issue_demande_renouvellement = IssueInconnue
+```

@@ -1,0 +1,218 @@
+#### Article R224-12|LEGIARTI000006905452
+
+La situation des enfants définitivement admis en qualité de pupilles de l'Etat en application de l'article L. 224-4 doit être examinée par le conseil de famille dans un délai de deux mois à compter de la date d'admission même lorsque celle-ci a fait l'objet d'un recours. Lorsque la décision d'admission a fait l'objet d'un recours, le conseil de famille doit à nouveau examiner la situation du pupille dans un délai de deux mois à compter de la date à laquelle la décision juridictionnelle est devenue définitive, sans préjudice de l'examen annuel prescrit au deuxième alinéa de l'article L. 224-1.
+
+Interface `ExamenSituationPupilleR22412@v1`. Version applicable à compter du 2004-10-26, sans date de fin connue.
+
+La situation du pupille est examinée dans les deux mois de l'admission, puis dans les deux mois de la décision devenue définitive en cas de recours. La manière d'ajouter les mois et la borne sont des appréciations. L'examen annuel n'est pas calculé.
+
+```catala
+déclaration énumération ModeAjoutDeMois:
+  -- ConservationDuJour
+  -- RepliEnFinDeMois
+
+déclaration énumération BorneDuDelai:
+  -- BorneAuJourAnniversaire
+  -- BorneLaVeilleDuJourAnniversaire
+
+déclaration énumération ÉchéancePremierExamen:
+  -- PremierExamenFixe contenu date
+  -- PremierExamenAQualifier
+
+déclaration énumération ÉchéanceNouvelExamen:
+  -- NouvelExamenFixe contenu date
+  -- NouvelExamenAQualifier
+  -- NouvelExamenSansRecours
+  -- NouvelExamenEnAttenteDecisionDefinitive
+
+déclaration champ d'application ExamenSituationPupilleR22412:
+  entrée date_d_application contenu date
+  entrée date_admission contenu date
+  entrée admission_contestee contenu booléen
+  entrée date_decision_definitive contenu optionnel de date
+  entrée appréciation_mode_ajout_de_mois contenu optionnel de ModeAjoutDeMois
+  entrée appréciation_borne_du_delai contenu optionnel de BorneDuDelai
+  résultat date_limite_premier_examen contenu ÉchéancePremierExamen
+  résultat date_limite_nouvel_examen contenu ÉchéanceNouvelExamen
+
+champ d'application ExamenSituationPupilleR22412:
+  date arrondi inférieur
+
+  # LEGIARTI000006905452, version applicable du 2004-10-26 : la version ne vaut qu'à compter de cette date.
+  assertion date_d_application >= |2004-10-26|
+
+  assertion date_admission <= date_d_application
+  assertion selon date_decision_definitive sous forme
+    -- Absent : vrai
+    -- Présent contenu instant : admission_contestee et instant >= date_admission et instant <= date_d_application
+
+  définition date_limite_premier_examen égal à
+    # Code de l'action sociale et des familles, article R224-12, alinéa 1 : « dans un délai de deux mois à compter de la date d'admission ».
+    soit conservation égal à date_admission + 2 mois dans
+      soit repli égal à (date_admission + 1 mois) + 1 mois dans
+      soit bas égal à (selon appréciation_mode_ajout_de_mois sous forme
+        -- Présent contenu m : (selon m sous forme -- ConservationDuJour : conservation -- RepliEnFinDeMois : repli)
+        -- Absent : repli) dans
+      soit haut égal à (selon appréciation_mode_ajout_de_mois sous forme
+        -- Présent contenu m : (selon m sous forme -- ConservationDuJour : conservation -- RepliEnFinDeMois : repli)
+        -- Absent : conservation) dans
+      soit premier égal à (selon appréciation_borne_du_delai sous forme
+        -- Présent contenu b : (selon b sous forme -- BorneAuJourAnniversaire : bas -- BorneLaVeilleDuJourAnniversaire : bas - 1 jour)
+        -- Absent : bas - 1 jour) dans
+      soit dernier égal à (selon appréciation_borne_du_delai sous forme
+        -- Présent contenu b : (selon b sous forme -- BorneAuJourAnniversaire : haut -- BorneLaVeilleDuJourAnniversaire : haut - 1 jour)
+        -- Absent : haut) dans
+    si premier = dernier alors PremierExamenFixe contenu premier
+    sinon PremierExamenAQualifier
+
+  définition date_limite_nouvel_examen égal à
+    si non admission_contestee alors NouvelExamenSansRecours
+    sinon selon date_decision_definitive sous forme
+    -- Absent : NouvelExamenEnAttenteDecisionDefinitive
+    -- Présent contenu instant :
+      # Code de l'action sociale et des familles, article R224-12, alinéa 1 : « dans un délai de deux mois à compter de la date à laquelle la décision juridictionnelle est devenue définitive ».
+      (soit conservation égal à instant + 2 mois dans
+      soit repli égal à (instant + 1 mois) + 1 mois dans
+      soit bas égal à (selon appréciation_mode_ajout_de_mois sous forme
+        -- Présent contenu m : (selon m sous forme -- ConservationDuJour : conservation -- RepliEnFinDeMois : repli)
+        -- Absent : repli) dans
+      soit haut égal à (selon appréciation_mode_ajout_de_mois sous forme
+        -- Présent contenu m : (selon m sous forme -- ConservationDuJour : conservation -- RepliEnFinDeMois : repli)
+        -- Absent : conservation) dans
+      soit premier égal à (selon appréciation_borne_du_delai sous forme
+        -- Présent contenu b : (selon b sous forme -- BorneAuJourAnniversaire : bas -- BorneLaVeilleDuJourAnniversaire : bas - 1 jour)
+        -- Absent : bas - 1 jour) dans
+      soit dernier égal à (selon appréciation_borne_du_delai sous forme
+        -- Présent contenu b : (selon b sous forme -- BorneAuJourAnniversaire : haut -- BorneLaVeilleDuJourAnniversaire : haut - 1 jour)
+        -- Absent : haut) dans
+      si premier = dernier alors NouvelExamenFixe contenu premier
+      sinon NouvelExamenAQualifier)
+
+#[test]
+déclaration champ d'application TestR224_12Base:
+  cas champ d'application ExamenSituationPupilleR22412
+
+champ d'application TestR224_12Base:
+  # Cas d'essai synthétique : date d'évaluation postérieure au début de la version.
+  définition cas.date_d_application égal à |2026-06-01|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; situation de référence.
+  définition cas.date_admission égal à |2026-01-15|
+  définition cas.admission_contestee égal à faux
+  définition cas.date_decision_definitive égal à Absent
+  définition cas.appréciation_mode_ajout_de_mois égal à Absent
+  définition cas.appréciation_borne_du_delai égal à Présent contenu BorneAuJourAnniversaire
+  assertion cas.date_limite_premier_examen = PremierExamenFixe contenu |2026-03-15|
+  assertion cas.date_limite_nouvel_examen = NouvelExamenSansRecours
+
+#[test]
+déclaration champ d'application TestR224_12Veille:
+  cas champ d'application ExamenSituationPupilleR22412
+
+champ d'application TestR224_12Veille:
+  # Cas d'essai synthétique : date d'évaluation postérieure au début de la version.
+  définition cas.date_d_application égal à |2026-06-01|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; borne à la veille.
+  définition cas.date_admission égal à |2026-01-15|
+  définition cas.admission_contestee égal à faux
+  définition cas.date_decision_definitive égal à Absent
+  définition cas.appréciation_mode_ajout_de_mois égal à Absent
+  définition cas.appréciation_borne_du_delai égal à Présent contenu BorneLaVeilleDuJourAnniversaire
+  assertion cas.date_limite_premier_examen = PremierExamenFixe contenu |2026-03-14|
+  assertion cas.date_limite_nouvel_examen = NouvelExamenSansRecours
+
+#[test]
+déclaration champ d'application TestR224_12BorneAbsente:
+  cas champ d'application ExamenSituationPupilleR22412
+
+champ d'application TestR224_12BorneAbsente:
+  # Cas d'essai synthétique : date d'évaluation postérieure au début de la version.
+  définition cas.date_d_application égal à |2026-06-01|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; borne non choisie.
+  définition cas.date_admission égal à |2026-01-15|
+  définition cas.admission_contestee égal à faux
+  définition cas.date_decision_definitive égal à Absent
+  définition cas.appréciation_mode_ajout_de_mois égal à Absent
+  définition cas.appréciation_borne_du_delai égal à Absent
+  assertion cas.date_limite_premier_examen = PremierExamenAQualifier
+  assertion cas.date_limite_nouvel_examen = NouvelExamenSansRecours
+
+#[test]
+déclaration champ d'application TestR224_12FinDeMois:
+  cas champ d'application ExamenSituationPupilleR22412
+
+champ d'application TestR224_12FinDeMois:
+  # Cas d'essai synthétique : date d'évaluation postérieure au début de la version.
+  définition cas.date_d_application égal à |2026-06-01|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; quantième absent sans mode choisi.
+  définition cas.date_admission égal à |2026-01-31|
+  définition cas.admission_contestee égal à faux
+  définition cas.date_decision_definitive égal à Absent
+  définition cas.appréciation_mode_ajout_de_mois égal à Absent
+  définition cas.appréciation_borne_du_delai égal à Présent contenu BorneAuJourAnniversaire
+  assertion cas.date_limite_premier_examen = PremierExamenAQualifier
+  assertion cas.date_limite_nouvel_examen = NouvelExamenSansRecours
+
+#[test]
+déclaration champ d'application TestR224_12Conservation:
+  cas champ d'application ExamenSituationPupilleR22412
+
+champ d'application TestR224_12Conservation:
+  # Cas d'essai synthétique : date d'évaluation postérieure au début de la version.
+  définition cas.date_d_application égal à |2026-06-01|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; quantième conservé.
+  définition cas.date_admission égal à |2026-01-31|
+  définition cas.admission_contestee égal à faux
+  définition cas.date_decision_definitive égal à Absent
+  définition cas.appréciation_mode_ajout_de_mois égal à Présent contenu ConservationDuJour
+  définition cas.appréciation_borne_du_delai égal à Présent contenu BorneAuJourAnniversaire
+  assertion cas.date_limite_premier_examen = PremierExamenFixe contenu |2026-03-31|
+  assertion cas.date_limite_nouvel_examen = NouvelExamenSansRecours
+
+#[test]
+déclaration champ d'application TestR224_12Repli:
+  cas champ d'application ExamenSituationPupilleR22412
+
+champ d'application TestR224_12Repli:
+  # Cas d'essai synthétique : date d'évaluation postérieure au début de la version.
+  définition cas.date_d_application égal à |2026-06-01|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; repli en fin de mois.
+  définition cas.date_admission égal à |2026-01-31|
+  définition cas.admission_contestee égal à faux
+  définition cas.date_decision_definitive égal à Absent
+  définition cas.appréciation_mode_ajout_de_mois égal à Présent contenu RepliEnFinDeMois
+  définition cas.appréciation_borne_du_delai égal à Présent contenu BorneAuJourAnniversaire
+  assertion cas.date_limite_premier_examen = PremierExamenFixe contenu |2026-03-28|
+  assertion cas.date_limite_nouvel_examen = NouvelExamenSansRecours
+
+#[test]
+déclaration champ d'application TestR224_12Attente:
+  cas champ d'application ExamenSituationPupilleR22412
+
+champ d'application TestR224_12Attente:
+  # Cas d'essai synthétique : date d'évaluation postérieure au début de la version.
+  définition cas.date_d_application égal à |2026-06-01|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; recours sans décision définitive datée.
+  définition cas.date_admission égal à |2026-01-15|
+  définition cas.admission_contestee égal à vrai
+  définition cas.date_decision_definitive égal à Absent
+  définition cas.appréciation_mode_ajout_de_mois égal à Absent
+  définition cas.appréciation_borne_du_delai égal à Présent contenu BorneAuJourAnniversaire
+  assertion cas.date_limite_premier_examen = PremierExamenFixe contenu |2026-03-15|
+  assertion cas.date_limite_nouvel_examen = NouvelExamenEnAttenteDecisionDefinitive
+
+#[test]
+déclaration champ d'application TestR224_12Définitive:
+  cas champ d'application ExamenSituationPupilleR22412
+
+champ d'application TestR224_12Définitive:
+  # Cas d'essai synthétique : date d'évaluation postérieure au début de la version.
+  définition cas.date_d_application égal à |2026-06-01|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; décision devenue définitive.
+  définition cas.date_admission égal à |2026-01-15|
+  définition cas.admission_contestee égal à vrai
+  définition cas.date_decision_definitive égal à Présent contenu |2026-03-10|
+  définition cas.appréciation_mode_ajout_de_mois égal à Absent
+  définition cas.appréciation_borne_du_delai égal à Présent contenu BorneAuJourAnniversaire
+  assertion cas.date_limite_premier_examen = PremierExamenFixe contenu |2026-03-15|
+  assertion cas.date_limite_nouvel_examen = NouvelExamenFixe contenu |2026-05-10|
+```
