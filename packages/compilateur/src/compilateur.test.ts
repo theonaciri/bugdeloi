@@ -2026,6 +2026,59 @@ describe('un effet, un acte (épreuve du 27/12/2026, #1667)', () => {
       const deux = "informe le conjoint et le créancier, puis l'héritier du conjoint ou du créancier"
       expect(await juge(deux, acte, lu('informe', 'conjoint ou du créancier'))).not.toBe('admise')
     })
+    test('L512-5 : celui qui agit sans être tenu, et un objet lu par un pronom', async () => {
+      const t = 'Les statuts de la banque déterminent le siège. Ils sont publiés.'
+      const s = source(t)
+      const g = segmenter(s)
+      const [un] = g
+      const d = (x: string) => ({ s: un?.id ?? '', t: x })
+      const regle: Regle = {
+        ...prime,
+        genre: 'obligation',
+        effet: d('Les statuts de la banque déterminent le siège'),
+        acte: { verbe: d('déterminent'), objet: d('le siège'), acteur: d('Les statuts de la banque') },
+        destinataire: null,
+        si: null,
+        sauf: [],
+        calcul: null,
+      }
+      const p: Proposition = { ...base, faits: [], regles: [regle] }
+      const lire = (personne: string | null, objet = 'le siège') =>
+        confronterEssais(
+          p,
+          [
+            {
+              effet: regle.effet,
+              situation: [],
+              attendu: 'applicable',
+              resultat: null,
+              genre: 'obligation',
+              personne: personne ? d(personne) : null,
+              acte: { verbe: d('déterminent'), objet: d(objet), beneficiaire: null },
+              pourquoi: '',
+            },
+          ],
+          g,
+        )[0]
+      expect(lire('Les statuts de la banque')).toMatchObject({
+        verdict: 'accord',
+        confirme: ['genre', 'personne', 'acte'],
+      })
+      expect(lire('le siège')?.verdict).toBe('contraire')
+      // Sans lecture de l'acteur, l'obligation n'est pas confirmée.
+      const j = juger(regle, {
+        proposition: p,
+        diagnostics: [],
+        analyse: await analyser(p),
+        resultats: [lire(null)].flatMap((x) => x ?? []),
+        catala: new Set([regle.cle]),
+        rejete: () => true,
+      })
+      expect(j.motifs).toEqual(['aucun essai indépendant ne confirme la personne visée'])
+      // « Ils » ne nomme rien : doute, pas contradiction.
+      const pronom = { verbe: c('publie'), objet: c('les statuts') }
+      expect(await juge('publie les statuts', pronom, lu('publie', 'les'))).toBe('a_eprouver')
+    })
     test('la négation de l’acte et le possessif se comparent', async () => {
       const nie = 'peut ne pas transmettre le dossier'
       const objet = c('le dossier')
@@ -2043,6 +2096,26 @@ describe('un effet, un acte (épreuve du 27/12/2026, #1667)', () => {
       expect(await juge(sien, acte('dossier'), lu('transmet', 'son dossier', 'au greffe'))).not.toBe('admise')
       expect(await juge(sien, acte('son dossier'), lu('transmet', 'dossier', 'au greffe'))).not.toBe('admise')
       expect(await juge(sien, acte('son dossier'), lu('transmet', 'son dossier', 'au greffe'))).toBe('admise')
+    })
+    test('« ne … que », « seul », « sans » : un opérateur sans rôle, ou lu d’un seul côté, ne passe pas', async () => {
+      const t = 'ne peut transmettre que le dossier'
+      const [verbe, objet] = [c('ne peut transmettre'), c('le dossier')]
+      const complet = { verbe, objet: c('que le dossier') }
+      expect(await juge(t, { verbe, objet }, lu('ne peut transmettre que', 'le dossier'))).toBe('refusee')
+      expect(await juge(t, complet, lu('ne peut transmettre', 'le dossier'))).toBe('a_eprouver')
+      expect(await juge(t, complet, lu('ne peut transmettre', 'que le dossier'))).toBe('admise')
+      // Rattaché au verbe par l'un, à l'objet par l'autre : la même place dans le texte.
+      expect(await juge(t, complet, lu('ne peut transmettre que', 'le dossier'))).toBe('admise')
+      for (const [suite, v, o, oubli] of [
+        ['transmet seulement le dossier', 'transmet', 'seulement le dossier', 'le dossier'],
+        ['transmet le seul dossier', 'transmet', 'le seul dossier', 'dossier'],
+        ['transmet le dossier sans délai', 'transmet', 'le dossier sans délai', 'le dossier'],
+      ] as const) {
+        const acte = { verbe: c(v), objet: c(o) }
+        expect([suite, await juge(suite, acte, lu(v, o))]).toEqual([suite, 'admise'])
+        expect([suite, await juge(suite, acte, lu(v, oubli))]).toEqual([suite, 'a_eprouver'])
+        expect([suite, await juge(suite, { ...acte, objet: c(oubli) }, lu(v, o))]).toEqual([suite, 'refusee'])
+      }
     })
     test('un second acte caché dans l’objet n’est pas confirmé, quel que soit celui que l’essai lit', async () => {
       const suite = 'délivre une autorisation et remet au préfet le dossier'

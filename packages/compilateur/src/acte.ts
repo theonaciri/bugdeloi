@@ -76,6 +76,15 @@ function second(t: string): { passage: string; douteux: boolean } | null {
 const HORS_VERBE =
   /^(?:après|avant|avec|chez|contre|depuis|dès|devant|durant|envers|hors|jusque?|lors|malgré|moyennant|parmi|selon|sauf|sinon|voire|vers|outre|concernant|également|notamment|toutefois|soit)$/iu
 
+/**
+ * Opérateurs de portée : négation, restriction, quantité. Classe fermée de la grammaire. Ils changent l'acte sans changer aucun mot plein : « ne
+ * peut transmettre » interdit, « ne peut transmettre que le dossier » permet le dossier seul, « peut ne pas transmettre » permet de s'abstenir. Chacun
+ * doit donc être cité par un rôle, et relu à la même place par la seconde lecture.
+ */
+const OPERATEUR =
+  /(?<![\p{L}])(?:ne|non|pas|point|que|sans|sauf|hormis|excepté|jamais|guère|plus|moins|seule?s?|seulement|uniquement|exclusivement|strictement|aucune?s?|nulle?s?)(?![\p{L}])|(?<![\p{L}])(?:n|qu)['’]/giu
+const operateurs = (t: string) => [...t.matchAll(OPERATEUR)].map((m) => ({ mot: m[0], index: m.index }))
+
 export const ROLES = ['verbe', 'objet', 'acteur', 'beneficiaire', 'lieu', 'moment', 'maniere'] as const
 
 export const citationsActe = (a: Acte | null | undefined): Citation[] =>
@@ -115,10 +124,6 @@ export function defautsActe(
   if (!effet || !verbe || (acte.objet && !objet)) return []
   if (verbe.s !== effet.s || verbe.debut < effet.debut || verbe.fin > effet.fin)
     return incomplet(`« ${acte.verbe.t} » n'est pas dans l'effet cité`)
-  if (negations(r.effet.t) > negations(acte.verbe.t) + (acte.objet ? negations(acte.objet.t) : 0))
-    return incomplet(
-      `« ${r.effet.t} » contient une négation que le verbe cité ne reprend pas : cite-la avec lui`,
-    )
   // Un nom a un déterminant, un verbe n'en a pas. Avec un pronom (« les informe »), l'objet n'est pas nommé : même refus.
   const tete = (z: Zone & { s: string }) => APRES_DET.test(texteDe(z.s).slice(0, z.debut))
   if (DEBUT_NOM.test(acte.verbe.t) || tete(verbe))
@@ -159,6 +164,14 @@ export function defautsActe(
   const zones = [...citationsActe(acte).flatMap((c) => zone(c) ?? []), ...portees].filter(
     (z) => z.s === effet.s,
   )
+  const libre = operateurs(texte.slice(effet.debut, effet.fin)).find((o) => {
+    const a = effet.debut + o.index
+    return !zones.some((z) => z.debut <= a && z.fin >= a + o.mot.length)
+  })
+  if (libre)
+    return incomplet(
+      `« ${libre.mot} » change la portée de l'effet et aucun rôle ne le cite : ajoute-le au verbe ou à l'objet qu'il restreint`,
+    )
   const seuls = pleins(texte.slice(effet.debut, effet.fin)).filter((m) => {
     const a = effet.debut + m.index
     return !zones.some((z) => z.debut <= a && z.fin >= a + m[0].length)
@@ -202,9 +215,6 @@ export function roleNomme(
 const ARTICLE = /^(?:les?|la|l|une?|des?|du|d|aux?|à)$/iu
 const sansDans = (t: string) => t.replace(/^(?:dans|en|sur)\s+/iu, '')
 /** Mots qui portent un sens : noms, verbes, et aussi « et », « ou », « ni », négations, nombres et quantités. */
-/** « Peut ne pas transmettre » n'est pas « peut transmettre », et le genre ne le dit pas : la négation se compare avec le verbe. */
-const NIE = /(?<![\p{L}])(?:ne|n['’]|non)(?![\p{L}])|(?<![\p{L}])n['’]/giu
-const negations = (t: string) => [...t.matchAll(NIE)].length
 const porteurs = (t: string) => [...t.matchAll(/[\p{L}\d]+/gu)].filter((m) => !ARTICLE.test(m[0]))
 const nu = (m: string) => m.toLowerCase().replace(/[sx]$/, '')
 
@@ -233,10 +243,15 @@ export function comparerActes(
       doute ??= role
       continue
     }
-    if (role === 'verbe' && negations(x.t) !== negations(y.t)) doute ??= role
-    // Le genre porte « doit » et « peut » : le verbe se compare par ses mots pleins, et par sa négation.
-    const sens = role === 'verbe' ? pleins : porteurs
+    // Le genre porte « doit » et « peut » : le verbe se compare par ses mots pleins, et par ses opérateurs, plus bas.
+    const sens = (t: string) =>
+      (role === 'verbe' ? pleins(t) : porteurs(t)).filter((w) => !operateurs(w[0]).length)
     const [m, n] = [sens(x.t), sens(y.t)]
+    // « Ils sont modifiés » : un pronom ne nomme rien. Il ne contredit pas, et ne confirme pas.
+    if (!pleins(x.t).length || !pleins(y.t).length) {
+      doute ??= role
+      continue
+    }
     if (!pleins(x.t).some((u) => pleins(y.t).some((v) => nu(u[0]) === nu(v[0]))))
       return { accord: 'autre', role }
     const memePlace =
@@ -246,5 +261,18 @@ export function comparerActes(
     // Les mêmes mots ailleurs dans le texte (« la décision » du maire, puis celle du préfet) ne nomment pas forcément la même chose.
     if (!memePlace) doute ??= role
   }
+  // « Ne … que » peut être cité d'un côté avec le verbe, de l'autre avec l'objet : seule compte sa place dans le texte.
+  const places = (l: (Citation | null | undefined)[]) =>
+    l
+      .flatMap((c) => {
+        const z = c ? situer(c, segments) : null
+        return c && z && typeof z !== 'string'
+          ? operateurs(c.t).map((o) => `${c.s}:${z.debut + o.index}`)
+          : []
+      })
+      .sort()
+      .join()
+  if (places([a.verbe, a.objet, a.beneficiaire]) !== places([lu.verbe, lu.objet, lu.beneficiaire]))
+    doute ??= 'verbe'
   return doute ? { accord: 'incertain', role: doute } : { accord: 'meme' }
 }

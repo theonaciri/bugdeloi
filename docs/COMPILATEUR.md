@@ -60,7 +60,7 @@ Un quota atteint reporte le travail sans lui coûter d'essai.
 3. Z3 : la règle peut s'appliquer, peut être écartée, et n'en contredit aucune autre de l'article.
 4. Catala et l'évaluateur, écrits séparément, donnent la même réponse sur chaque situation engendrée (seuils, voisins, inconnues).
 5. **Une lecture indépendante donne le même verbe, le même objet et le même bénéficiaire**, au même passage du texte, « et » et « ou » compris. Une citation
-   introuvable ne confirme rien. Un échange ou un second acte dans l'objet n'est pas confirmé.
+   introuvable ne confirme rien. Chaque négation, restriction ou quantité de l'effet (« ne », « que », « seul », « sans ») est citée par un rôle et relue à la même place. Un échange ou un second acte dans l'objet n'est pas confirmé.
    Des essais d'une **autre famille**, écrits depuis le seul texte, la voient s'appliquer et, si elle a une condition, être écartée.
    Ils confirment aussi le genre de l'effet (interdire n'est pas obliger), la personne visée et, pour une valeur, le montant obtenu
    et le sens de la limite.
@@ -126,7 +126,8 @@ ailleurs, l'essai garde son poids. Le gros du gain doit venir de la consigne don
 
 - Aucune altération n'échange encore l'objet ou ne réunit deux actes.
 - **La forme ne démontre pas « un effet, un acte ».** Elle écarte les fragments et les doubles visibles. Le reste repose sur la seconde lecture : si les deux
-  modèles se trompent de la même façon, la règle passe. Rien n'est encore mesuré sur de vrais articles.
+  modèles se trompent de la même façon, la règle passe. Première mesure sur les 14 articles de réglage, le 27/12/2026, avec DeepSeek comme
+  essayeur : 3 règles admises sur 27, contre 10 à 12 pour les versions 20 et 21 avec un autre essayeur. La couverture a donc beaucoup baissé.
 - Lieu, moment, manière et acteur ne sont pas encore relus par l'essayeur.
 - Un lot de version 21 se rejoue avec le code de la version 21, dans un autre dossier, sans toucher au dossier courant qui contient le lot :
 

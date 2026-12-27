@@ -137,6 +137,9 @@ const opposes = (a: Genre, b: Genre) =>
     b === 'interdiction' ||
     (a === 'obligation' && b === 'faculte') ||
     (b === 'obligation' && a === 'faculte'))
+/** Personne visée, ou à défaut l'acteur. Pour un droit, l'acteur est celui qui doit : ce n'est pas la personne visée. */
+export const quiAgit = (r: Regle): Citation | null =>
+  r.destinataire ?? (r.genre === 'droit' ? null : (r.acte?.acteur ?? null))
 const CORRELATIFS: Genre[] = ['droit', 'obligation']
 
 const nu = (m: string) => m.replace(/[sx]$/, '')
@@ -295,7 +298,11 @@ export function confronter(p: Proposition, essais: Essai[], segments: Segment[])
     )
     const personne = memeFace && e.personne && place(e.personne) ? e.personne : null
     if (personne) {
-      const vises = regles.flatMap((r) => (r.destinataire ? [{ r, c: r.destinataire }] : []))
+      // « Les statuts déterminent le siège » : celui qui agit est nommé, sans être une personne tenue. L'essayeur le lit au même endroit.
+      const vises = regles.flatMap((r) => {
+        const c = quiAgit(r)
+        return c ? [{ r, c }] : []
+      })
       const lues = e.situation.map((d) => d.cite.t)
       const comparer = ({ r, c }: (typeof vises)[number]) =>
         comparerPersonnes(
@@ -308,7 +315,7 @@ export function confronter(p: Proposition, essais: Essai[], segments: Segment[])
       if (ailleurs)
         return rendre('contraire', cles, `personne lue : « ${personne.t} », décrite : « ${ailleurs.t} »`)
       const muette = regles.find(
-        (r) => !r.destinataire && ['obligation', 'interdiction', 'faculte', 'droit'].includes(r.genre),
+        (r) => !quiAgit(r) && ['obligation', 'interdiction', 'faculte', 'droit'].includes(r.genre),
       )
       if (muette) return rendre('contraire', cles, `personne lue : « ${personne.t} », aucune décrite`)
       if (vises.length === regles.length && vises.every((v) => comparer(v) === 'meme'))

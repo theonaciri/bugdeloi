@@ -1,7 +1,7 @@
 /** Une seule machine d'états, par règle. Toute règle a exactement un état, et l'état dit pourquoi. */
 import type { Diagnostic, Proposition, Regle } from './contrat.ts'
 import { bloquants, segmentsDe } from './controle.ts'
-import { essaisDeRegle, type Resultat } from './essais.ts'
+import { essaisDeRegle, quiAgit, type Resultat } from './essais.ts'
 import type { Analyse } from './logique.ts'
 import { mutants } from './mutants.ts'
 
@@ -98,7 +98,8 @@ export function juger(r: Regle, x: Pieces): Jugement {
           ...lire(['FORME_DOUTEUSE'], true),
         ]
       : []),
-    ...(r.destinataire && !confirme.has('personne')
+    // Un statut (« ces articles s'appliquent ») ne vise personne : son acteur est déjà relu avec l'acte.
+    ...((r.destinataire || (r.genre !== 'statut' && quiAgit(r))) && !confirme.has('personne')
       ? ['aucun essai indépendant ne confirme la personne visée']
       : []),
   ]
