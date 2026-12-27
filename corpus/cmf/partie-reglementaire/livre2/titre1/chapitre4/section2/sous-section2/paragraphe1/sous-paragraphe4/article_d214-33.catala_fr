@@ -1,0 +1,107 @@
+#### Article D214-33|LEGIARTI000027776059
+
+Le rapport semestriel est publié dans les deux mois à compter de la fin de la période à laquelle il se réfère.
+
+Interface `PublicationRapportSemestrielD214_33@v1`. Version applicable à compter du 2013-07-31, sans date de fin connue.
+
+L'échéance est la fin de la période augmentée de deux mois. Quand le quantième manque dans le mois visé, les deux reports sont exposés.
+
+```catala
+déclaration énumération PublicationRapportSemestrielD214_33LectureDuReportDeFinDeMois:
+  -- DernierJourDuMois
+  -- PremierJourDuMoisSuivant
+
+déclaration structure PublicationRapportSemestrielD214_33IntervalleDÉchéance:
+  donnée plus_tôt contenu date
+  donnée plus_tard contenu date
+
+déclaration énumération PublicationRapportSemestrielD214_33ÉchéanceDePublication:
+  -- ÉchéanceIndéterminée
+  -- ÉchéanceConnue contenu date
+  -- ÉchéanceÀQualifier contenu PublicationRapportSemestrielD214_33IntervalleDÉchéance
+
+déclaration champ d'application PublicationRapportSemestrielD214_33:
+  entrée date_d_application contenu date
+  entrée date_fin_période_du_rapport contenu optionnel de date
+  entrée appréciation_lecture_du_report_de_fin_de_mois contenu optionnel de PublicationRapportSemestrielD214_33LectureDuReportDeFinDeMois
+  résultat échéance_de_publication contenu PublicationRapportSemestrielD214_33ÉchéanceDePublication
+
+champ d'application PublicationRapportSemestrielD214_33:
+  # LEGIARTI000027776059, version applicable du 2013-07-31 : la version ne vaut qu'à compter de cette date.
+  assertion date_d_application >= |2013-07-31|
+
+  définition échéance_de_publication égal à
+    selon date_fin_période_du_rapport sous forme
+    -- Absent : ÉchéanceIndéterminée
+    # Code monétaire et financier, article D214-33, alinéa 1 : « dans les deux mois à compter de la fin de la période ».
+    -- Présent contenu fin :
+      (soit bas égal à Date.ajout_arrondi_inférieur de fin, 2 mois dans
+       soit haut égal à Date.ajout_arrondi_supérieur de fin, 2 mois dans
+       si bas = haut alors ÉchéanceConnue contenu bas
+       sinon selon appréciation_lecture_du_report_de_fin_de_mois sous forme
+       -- Absent : ÉchéanceÀQualifier contenu PublicationRapportSemestrielD214_33IntervalleDÉchéance { -- plus_tôt: bas -- plus_tard: haut }
+       -- Présent contenu lecture :
+         (selon lecture sous forme
+          -- DernierJourDuMois : ÉchéanceConnue contenu bas
+          -- PremierJourDuMoisSuivant : ÉchéanceConnue contenu haut))
+
+#[test]
+déclaration champ d'application TestD214_33Base:
+  cas champ d'application PublicationRapportSemestrielD214_33
+
+champ d'application TestD214_33Base:
+  # Cas d'essai synthétique : date d'évaluation postérieure au début de la version.
+  définition cas.date_d_application égal à |2026-06-01|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; situation de référence.
+  définition cas.date_fin_période_du_rapport égal à Présent contenu |2026-01-15|
+  définition cas.appréciation_lecture_du_report_de_fin_de_mois égal à Absent
+  assertion cas.échéance_de_publication = ÉchéanceConnue contenu |2026-03-15|
+
+#[test]
+déclaration champ d'application TestD214_33FinInconnue:
+  cas champ d'application PublicationRapportSemestrielD214_33
+
+champ d'application TestD214_33FinInconnue:
+  # Cas d'essai synthétique : date d'évaluation postérieure au début de la version.
+  définition cas.date_d_application égal à |2026-06-01|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; fin de période inconnue.
+  définition cas.date_fin_période_du_rapport égal à Absent
+  définition cas.appréciation_lecture_du_report_de_fin_de_mois égal à Absent
+  assertion cas.échéance_de_publication = ÉchéanceIndéterminée
+
+#[test]
+déclaration champ d'application TestD214_33ÀQualifier:
+  cas champ d'application PublicationRapportSemestrielD214_33
+
+champ d'application TestD214_33ÀQualifier:
+  # Cas d'essai synthétique : date d'évaluation postérieure au début de la version.
+  définition cas.date_d_application égal à |2026-06-01|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; quantième absent sans lecture choisie.
+  définition cas.date_fin_période_du_rapport égal à Présent contenu |2025-12-31|
+  définition cas.appréciation_lecture_du_report_de_fin_de_mois égal à Absent
+  assertion cas.échéance_de_publication = ÉchéanceÀQualifier contenu PublicationRapportSemestrielD214_33IntervalleDÉchéance { -- plus_tôt: |2026-02-28| -- plus_tard: |2026-03-01| }
+
+#[test]
+déclaration champ d'application TestD214_33DernierJour:
+  cas champ d'application PublicationRapportSemestrielD214_33
+
+champ d'application TestD214_33DernierJour:
+  # Cas d'essai synthétique : date d'évaluation postérieure au début de la version.
+  définition cas.date_d_application égal à |2026-06-01|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; lecture du dernier jour du mois.
+  définition cas.date_fin_période_du_rapport égal à Présent contenu |2025-12-31|
+  définition cas.appréciation_lecture_du_report_de_fin_de_mois égal à Présent contenu DernierJourDuMois
+  assertion cas.échéance_de_publication = ÉchéanceConnue contenu |2026-02-28|
+
+#[test]
+déclaration champ d'application TestD214_33MoisSuivant:
+  cas champ d'application PublicationRapportSemestrielD214_33
+
+champ d'application TestD214_33MoisSuivant:
+  # Cas d'essai synthétique : date d'évaluation postérieure au début de la version.
+  définition cas.date_d_application égal à |2026-06-01|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; lecture du premier jour du mois suivant.
+  définition cas.date_fin_période_du_rapport égal à Présent contenu |2025-12-31|
+  définition cas.appréciation_lecture_du_report_de_fin_de_mois égal à Présent contenu PremierJourDuMoisSuivant
+  assertion cas.échéance_de_publication = ÉchéanceConnue contenu |2026-03-01|
+```

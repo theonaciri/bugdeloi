@@ -1,0 +1,131 @@
+#### Article R145-62|LEGIARTI000027628808
+
+La décision de la section des assurances sociales du conseil national ou l'ordonnance du président de cette chambre prise en application des articles L. 145-9, L. 145-9-2 et R. 145-20 devient définitive le jour où le professionnel en reçoit notification. Si la notification est retournée non réclamée au secrétariat, elle devient définitive à la date de présentation du pli à l'adresse du professionnel. Si la notification est retournée avec la mention " n'habite pas à l'adresse indiquée ”, elle devient définitive à la date du cachet de la poste. Si la notification est faite directement par huissier, elle devient définitive à dater de cette signification.
+
+Interface `DateDefinitiveR145_62@v1`. Version applicable à compter du 2013-09-01, sans date de fin connue.
+
+La date à laquelle la décision devient définitive est celle que désigne le mode de notification suivi : réception, présentation du pli, cachet de la poste ou signification.
+
+```catala
+déclaration énumération ModeDeNotificationR145_62:
+  -- RéceptionParLeProfessionnel
+  -- RetourNonRéclaméAuSecrétariat
+  -- RetourNhabitePasÀLAdresseIndiquée
+  -- SignificationParHuissier
+  -- ModeInconnu
+
+déclaration énumération ÉtatDateDéfinitiveR145_62:
+  -- DateDéfinitiveConnue
+  -- DateDéfinitiveÀQualifier
+
+déclaration champ d'application DateDefinitiveR145_62:
+  entrée date_d_application contenu date
+  entrée mode_de_notification contenu ModeDeNotificationR145_62
+  entrée date_correspondant_au_mode contenu optionnel de date
+  résultat date_à_laquelle_la_décision_devient_définitive contenu optionnel de date
+  résultat état_de_la_date_définitive contenu ÉtatDateDéfinitiveR145_62
+
+champ d'application DateDefinitiveR145_62:
+  # LEGIARTI000027628808, version applicable du 2013-09-01 : la version ne vaut qu'à compter de cette date.
+  assertion date_d_application >= |2013-09-01|
+
+  # Cohérence des entrées : un fait donné pour accompli n'est pas postérieur à la date retenue pour l'apprécier.
+  assertion selon date_correspondant_au_mode sous forme
+    -- Absent : vrai
+    -- Présent contenu instant : instant <= date_d_application
+
+  définition date_à_laquelle_la_décision_devient_définitive égal à
+    selon mode_de_notification sous forme
+    -- ModeInconnu : Absent
+    # Code de la sécurité sociale, article R145-62, alinéa 1 : « le jour où le professionnel en reçoit notification ».
+    -- RéceptionParLeProfessionnel : date_correspondant_au_mode
+    # Code de la sécurité sociale, article R145-62, alinéa 1 : « à la date de présentation du pli à l'adresse du professionnel ».
+    -- RetourNonRéclaméAuSecrétariat : date_correspondant_au_mode
+    # Code de la sécurité sociale, article R145-62, alinéa 1 : « à la date du cachet de la poste ».
+    -- RetourNhabitePasÀLAdresseIndiquée : date_correspondant_au_mode
+    # Code de la sécurité sociale, article R145-62, alinéa 1 : « à dater de cette signification ».
+    -- SignificationParHuissier : date_correspondant_au_mode
+
+  définition état_de_la_date_définitive égal à
+    selon date_à_laquelle_la_décision_devient_définitive sous forme
+    -- Absent : DateDéfinitiveÀQualifier
+    -- Présent contenu instant : DateDéfinitiveConnue
+
+#[test]
+déclaration champ d'application TestR145_62Base:
+  cas champ d'application DateDefinitiveR145_62
+
+champ d'application TestR145_62Base:
+  # Cas d'essai synthétique : date d'évaluation postérieure au début de la version.
+  définition cas.date_d_application égal à |2026-06-01|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; situation de référence.
+  définition cas.mode_de_notification égal à RéceptionParLeProfessionnel
+  définition cas.date_correspondant_au_mode égal à Présent contenu |2026-04-02|
+  assertion cas.date_à_laquelle_la_décision_devient_définitive = Présent contenu |2026-04-02|
+  assertion cas.état_de_la_date_définitive = DateDéfinitiveConnue
+
+#[test]
+déclaration champ d'application TestR145_62NonRéclamée:
+  cas champ d'application DateDefinitiveR145_62
+
+champ d'application TestR145_62NonRéclamée:
+  # Cas d'essai synthétique : date d'évaluation postérieure au début de la version.
+  définition cas.date_d_application égal à |2026-06-01|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; pli non réclamé.
+  définition cas.mode_de_notification égal à RetourNonRéclaméAuSecrétariat
+  définition cas.date_correspondant_au_mode égal à Présent contenu |2026-04-02|
+  assertion cas.date_à_laquelle_la_décision_devient_définitive = Présent contenu |2026-04-02|
+  assertion cas.état_de_la_date_définitive = DateDéfinitiveConnue
+
+#[test]
+déclaration champ d'application TestR145_62Adresse:
+  cas champ d'application DateDefinitiveR145_62
+
+champ d'application TestR145_62Adresse:
+  # Cas d'essai synthétique : date d'évaluation postérieure au début de la version.
+  définition cas.date_d_application égal à |2026-06-01|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; mention n habite pas à l adresse.
+  définition cas.mode_de_notification égal à RetourNhabitePasÀLAdresseIndiquée
+  définition cas.date_correspondant_au_mode égal à Présent contenu |2026-04-02|
+  assertion cas.date_à_laquelle_la_décision_devient_définitive = Présent contenu |2026-04-02|
+  assertion cas.état_de_la_date_définitive = DateDéfinitiveConnue
+
+#[test]
+déclaration champ d'application TestR145_62Huissier:
+  cas champ d'application DateDefinitiveR145_62
+
+champ d'application TestR145_62Huissier:
+  # Cas d'essai synthétique : date d'évaluation postérieure au début de la version.
+  définition cas.date_d_application égal à |2026-06-01|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; signification par huissier.
+  définition cas.mode_de_notification égal à SignificationParHuissier
+  définition cas.date_correspondant_au_mode égal à Présent contenu |2026-04-02|
+  assertion cas.date_à_laquelle_la_décision_devient_définitive = Présent contenu |2026-04-02|
+  assertion cas.état_de_la_date_définitive = DateDéfinitiveConnue
+
+#[test]
+déclaration champ d'application TestR145_62ModeInconnu:
+  cas champ d'application DateDefinitiveR145_62
+
+champ d'application TestR145_62ModeInconnu:
+  # Cas d'essai synthétique : date d'évaluation postérieure au début de la version.
+  définition cas.date_d_application égal à |2026-06-01|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; mode inconnu.
+  définition cas.mode_de_notification égal à ModeInconnu
+  définition cas.date_correspondant_au_mode égal à Présent contenu |2026-04-02|
+  assertion cas.date_à_laquelle_la_décision_devient_définitive = Absent
+  assertion cas.état_de_la_date_définitive = DateDéfinitiveÀQualifier
+
+#[test]
+déclaration champ d'application TestR145_62DateInconnue:
+  cas champ d'application DateDefinitiveR145_62
+
+champ d'application TestR145_62DateInconnue:
+  # Cas d'essai synthétique : date d'évaluation postérieure au début de la version.
+  définition cas.date_d_application égal à |2026-06-01|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; date inconnue.
+  définition cas.mode_de_notification égal à RéceptionParLeProfessionnel
+  définition cas.date_correspondant_au_mode égal à Absent
+  assertion cas.date_à_laquelle_la_décision_devient_définitive = Absent
+  assertion cas.état_de_la_date_définitive = DateDéfinitiveÀQualifier
+```

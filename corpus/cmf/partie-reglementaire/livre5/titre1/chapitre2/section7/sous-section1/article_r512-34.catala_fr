@@ -1,0 +1,194 @@
+#### Article R512-34|LEGIARTI000020763556
+
+En cas d'urgence, la suspension du directeur général de la Société centrale du crédit maritime mutuel et celle d'un directeur de caisse régionale ou d'union sont prononcées par le directeur général de l'organe central des caisses d'épargne et des banques populaires, qui saisit immédiatement le conseil d'administration de cet établissement. Aucune suspension ne peut excéder six mois.
+
+Interface `SuspensionCréditMaritime@v1`. Version applicable à compter du 2009-07-31, sans date de fin connue.
+
+Une suspension ne peut excéder six mois ; elle peut finir le jour de la limite. Quand le quantième manque, le verdict n'est ferme que si les deux reports concordent ou si une lecture est choisie.
+
+```catala
+déclaration énumération SuspensionCréditMaritimeFin:
+  -- EnCours
+  -- Terminée contenu date
+  -- Inconnue
+
+déclaration énumération SuspensionCréditMaritimeLectureFinDeMois:
+  -- DernierJourDuMois
+  -- PremierJourDuMoisSuivant
+
+déclaration énumération SuspensionCréditMaritimeDateLimite:
+  -- LimiteDéterminée contenu date
+  -- LimiteÀQualifier
+
+déclaration énumération SuspensionCréditMaritimeIssueDélai:
+  -- DansLaLimite
+  -- DélaiDépassé
+  -- ÀQualifier
+  -- FinInconnue
+
+déclaration champ d'application SuspensionCréditMaritime:
+  entrée date_d_application contenu date
+  entrée date_de_la_suspension contenu date
+  entrée fin_de_la_suspension contenu SuspensionCréditMaritimeFin
+  entrée lecture_fin_de_mois contenu optionnel de SuspensionCréditMaritimeLectureFinDeMois
+  résultat date_limite_dernier_jour_du_mois contenu date
+  résultat date_limite_premier_jour_du_mois_suivant contenu date
+  résultat date_limite_retenue contenu SuspensionCréditMaritimeDateLimite
+  résultat issue_du_délai contenu SuspensionCréditMaritimeIssueDélai
+
+champ d'application SuspensionCréditMaritime:
+  # LEGIARTI000020763556, version applicable du 2009-07-31 : la version ne vaut qu'à compter de cette date.
+  assertion date_d_application >= |2009-07-31|
+
+  # Cohérence des entrées : un fait donné pour accompli n'est pas postérieur à la date retenue pour l'apprécier.
+  assertion selon fin_de_la_suspension sous forme
+    -- EnCours : vrai
+    -- Inconnue : vrai
+    -- Terminée contenu instant : instant <= date_d_application
+
+  assertion selon fin_de_la_suspension sous forme
+    -- Terminée contenu instant : instant >= date_de_la_suspension
+    -- EnCours : date_d_application >= date_de_la_suspension
+    -- Inconnue : vrai
+
+  # Code monétaire et financier, article R512-34, alinéa 1 : « Aucune suspension ne peut excéder six mois. »
+  définition date_limite_dernier_jour_du_mois égal à Date.ajout_arrondi_inférieur de date_de_la_suspension, 6 mois
+  # Code monétaire et financier, article R512-34, alinéa 1 : « excéder six mois ».
+  définition date_limite_premier_jour_du_mois_suivant égal à Date.ajout_arrondi_supérieur de date_de_la_suspension, 6 mois
+
+  définition date_limite_retenue égal à
+    soit première_borne égal à (selon lecture_fin_de_mois sous forme
+       -- Absent : date_limite_dernier_jour_du_mois
+       -- Présent contenu lecture :
+         (selon lecture sous forme
+          -- DernierJourDuMois : date_limite_dernier_jour_du_mois
+          -- PremierJourDuMoisSuivant : date_limite_premier_jour_du_mois_suivant)) dans
+    soit dernière_borne égal à (selon lecture_fin_de_mois sous forme
+       -- Absent : date_limite_premier_jour_du_mois_suivant
+       -- Présent contenu lecture :
+         (selon lecture sous forme
+          -- DernierJourDuMois : date_limite_dernier_jour_du_mois
+          -- PremierJourDuMoisSuivant : date_limite_premier_jour_du_mois_suivant)) dans
+    si première_borne = dernière_borne alors LimiteDéterminée contenu première_borne
+    sinon LimiteÀQualifier
+
+  définition issue_du_délai égal à
+    soit première_borne égal à (selon lecture_fin_de_mois sous forme
+       -- Absent : date_limite_dernier_jour_du_mois
+       -- Présent contenu lecture :
+         (selon lecture sous forme
+          -- DernierJourDuMois : date_limite_dernier_jour_du_mois
+          -- PremierJourDuMoisSuivant : date_limite_premier_jour_du_mois_suivant)) dans
+    soit dernière_borne égal à (selon lecture_fin_de_mois sous forme
+       -- Absent : date_limite_premier_jour_du_mois_suivant
+       -- Présent contenu lecture :
+         (selon lecture sous forme
+          -- DernierJourDuMois : date_limite_dernier_jour_du_mois
+          -- PremierJourDuMoisSuivant : date_limite_premier_jour_du_mois_suivant)) dans
+    soit date_comparée égal à (selon fin_de_la_suspension sous forme
+      -- Terminée contenu instant : instant
+      -- n'importe quel : date_d_application) dans
+    selon fin_de_la_suspension sous forme
+    -- Inconnue : FinInconnue
+    -- n'importe quel :
+      # Code monétaire et financier, article R512-34, alinéa 1 : « Aucune suspension ne peut excéder six mois. »
+      (si date_comparée <= première_borne alors DansLaLimite
+       sinon si date_comparée > dernière_borne alors DélaiDépassé
+       sinon ÀQualifier)
+
+#[test]
+déclaration champ d'application TestR512_34Base:
+  cas champ d'application SuspensionCréditMaritime
+
+champ d'application TestR512_34Base:
+  # Cas d'essai synthétique : date d'évaluation postérieure au début de la version.
+  définition cas.date_d_application égal à |2026-09-01|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; situation de référence.
+  définition cas.date_de_la_suspension égal à |2026-01-15|
+  définition cas.fin_de_la_suspension égal à Terminée contenu |2026-07-15|
+  définition cas.lecture_fin_de_mois égal à Absent
+  assertion cas.date_limite_dernier_jour_du_mois = |2026-07-15|
+  assertion cas.date_limite_premier_jour_du_mois_suivant = |2026-07-15|
+  assertion cas.date_limite_retenue = LimiteDéterminée contenu |2026-07-15|
+  assertion cas.issue_du_délai = DansLaLimite
+
+#[test]
+déclaration champ d'application TestR512_34Lendemain:
+  cas champ d'application SuspensionCréditMaritime
+
+champ d'application TestR512_34Lendemain:
+  # Cas d'essai synthétique : date d'évaluation postérieure au début de la version.
+  définition cas.date_d_application égal à |2026-09-01|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; fin le lendemain de la limite.
+  définition cas.date_de_la_suspension égal à |2026-01-15|
+  définition cas.fin_de_la_suspension égal à Terminée contenu |2026-07-16|
+  définition cas.lecture_fin_de_mois égal à Absent
+  assertion cas.date_limite_dernier_jour_du_mois = |2026-07-15|
+  assertion cas.date_limite_premier_jour_du_mois_suivant = |2026-07-15|
+  assertion cas.date_limite_retenue = LimiteDéterminée contenu |2026-07-15|
+  assertion cas.issue_du_délai = DélaiDépassé
+
+#[test]
+déclaration champ d'application TestR512_34EnCoursDépassée:
+  cas champ d'application SuspensionCréditMaritime
+
+champ d'application TestR512_34EnCoursDépassée:
+  # Cas d'essai synthétique : date d'évaluation postérieure au début de la version.
+  définition cas.date_d_application égal à |2026-09-01|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; suspension en cours après la limite.
+  définition cas.date_de_la_suspension égal à |2026-01-15|
+  définition cas.fin_de_la_suspension égal à EnCours
+  définition cas.lecture_fin_de_mois égal à Absent
+  assertion cas.date_limite_dernier_jour_du_mois = |2026-07-15|
+  assertion cas.date_limite_premier_jour_du_mois_suivant = |2026-07-15|
+  assertion cas.date_limite_retenue = LimiteDéterminée contenu |2026-07-15|
+  assertion cas.issue_du_délai = DélaiDépassé
+
+#[test]
+déclaration champ d'application TestR512_34EnCoursDansLaLimite:
+  cas champ d'application SuspensionCréditMaritime
+
+champ d'application TestR512_34EnCoursDansLaLimite:
+  # Cas d'essai synthétique : date d'évaluation postérieure au début de la version.
+  définition cas.date_d_application égal à |2026-03-01|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; suspension en cours avant la limite.
+  définition cas.date_de_la_suspension égal à |2026-01-15|
+  définition cas.fin_de_la_suspension égal à EnCours
+  définition cas.lecture_fin_de_mois égal à Absent
+  assertion cas.date_limite_dernier_jour_du_mois = |2026-07-15|
+  assertion cas.date_limite_premier_jour_du_mois_suivant = |2026-07-15|
+  assertion cas.date_limite_retenue = LimiteDéterminée contenu |2026-07-15|
+  assertion cas.issue_du_délai = DansLaLimite
+
+#[test]
+déclaration champ d'application TestR512_34FinInconnue:
+  cas champ d'application SuspensionCréditMaritime
+
+champ d'application TestR512_34FinInconnue:
+  # Cas d'essai synthétique : date d'évaluation postérieure au début de la version.
+  définition cas.date_d_application égal à |2026-09-01|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; fin inconnue.
+  définition cas.date_de_la_suspension égal à |2026-01-15|
+  définition cas.fin_de_la_suspension égal à Inconnue
+  définition cas.lecture_fin_de_mois égal à Absent
+  assertion cas.date_limite_dernier_jour_du_mois = |2026-07-15|
+  assertion cas.date_limite_premier_jour_du_mois_suivant = |2026-07-15|
+  assertion cas.date_limite_retenue = LimiteDéterminée contenu |2026-07-15|
+  assertion cas.issue_du_délai = FinInconnue
+
+#[test]
+déclaration champ d'application TestR512_34FinDeMois:
+  cas champ d'application SuspensionCréditMaritime
+
+champ d'application TestR512_34FinDeMois:
+  # Cas d'essai synthétique : date d'évaluation postérieure au début de la version.
+  définition cas.date_d_application égal à |2026-09-01|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; quantième absent sans lecture.
+  définition cas.date_de_la_suspension égal à |2025-08-31|
+  définition cas.fin_de_la_suspension égal à Terminée contenu |2026-03-01|
+  définition cas.lecture_fin_de_mois égal à Absent
+  assertion cas.date_limite_dernier_jour_du_mois = |2026-02-28|
+  assertion cas.date_limite_premier_jour_du_mois_suivant = |2026-03-01|
+  assertion cas.date_limite_retenue = LimiteÀQualifier
+  assertion cas.issue_du_délai = ÀQualifier
+```

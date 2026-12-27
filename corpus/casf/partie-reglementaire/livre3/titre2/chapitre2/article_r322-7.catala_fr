@@ -1,0 +1,179 @@
+#### Article R322-7|LEGIARTI000028251600
+
+Le préfet ou le président du conseil départemental doit être avisé, dans le mois, des changements qui interviennent, concernant : 1° La propriété de l'immeuble ou les modalités juridiques de sa jouissance ; 2° Les dispositions statutaires relatives à l'objet, aux moyens d'action et aux règles générales présidant à la constitution des organes délibérants.
+
+Interface `AvisDesChangementsÉtablissementAccueilAdultes@v1`. Version applicable à compter du 2015-03-22, sans date de fin connue.
+
+Un changement visé au 1° ou au 2° doit être signalé dans le mois ; le jour d'échéance est compris. Le destinataire n'est pas contrôlé.
+
+```catala
+déclaration énumération ÉtatDeLAvisDonné:
+  -- AvisDonné contenu date
+  -- AvisNonDonné
+  -- AvisInconnu
+
+déclaration énumération ÉtatDeLAvis:
+  -- AvisSansObjet
+  -- AvisDansLeDélai
+  -- AvisHorsDélai
+  -- AvisEnAttente
+  -- AvisNonConnu
+
+déclaration champ d'application AvisDesChangementsÉtablissementAccueilAdultes:
+  entrée date_d_application contenu date
+  entrée date_du_changement contenu date
+  entrée changement_sur_la_propriété_ou_la_jouissance contenu booléen
+  entrée changement_sur_les_dispositions_statutaires contenu booléen
+  entrée date_d_évaluation contenu date
+  entrée état_de_l_avis_donné contenu ÉtatDeLAvisDonné
+  résultat changement_concerné contenu booléen
+  résultat échéance_de_l_avis contenu date
+  résultat état_de_l_avis contenu ÉtatDeLAvis
+
+champ d'application AvisDesChangementsÉtablissementAccueilAdultes:
+  date arrondi inférieur
+
+  # LEGIARTI000028251600, version applicable du 2015-03-22 : la version ne vaut qu'à compter de cette date.
+  assertion date_d_application >= |2015-03-22|
+
+  # Cohérence des entrées : un fait donné pour accompli n'est pas postérieur à la date retenue pour l'apprécier.
+  assertion date_du_changement <= date_d_évaluation
+
+  # Cohérence des entrées : un fait donné pour accompli n'est pas postérieur à la date retenue pour l'apprécier.
+  assertion selon état_de_l_avis_donné sous forme
+    -- AvisNonDonné : vrai
+    -- AvisInconnu : vrai
+    -- AvisDonné contenu instant : instant <= date_d_évaluation
+
+  définition changement_concerné égal à
+    changement_sur_la_propriété_ou_la_jouissance ou changement_sur_les_dispositions_statutaires
+
+  # Code de l'action sociale et des familles, article R322-7, alinéa 1 : « doit être avisé, dans le mois, des changements ».
+  définition échéance_de_l_avis égal à date_du_changement + 1 mois
+
+  définition état_de_l_avis égal à
+    si non changement_concerné alors AvisSansObjet
+    sinon selon état_de_l_avis_donné sous forme
+    -- AvisInconnu : AvisNonConnu
+    -- AvisDonné contenu instant : (si instant <= échéance_de_l_avis alors AvisDansLeDélai sinon AvisHorsDélai)
+    -- AvisNonDonné : (si date_d_évaluation > échéance_de_l_avis alors AvisHorsDélai sinon AvisEnAttente)
+
+#[test]
+déclaration champ d'application TestR322_7Base:
+  cas champ d'application AvisDesChangementsÉtablissementAccueilAdultes
+
+champ d'application TestR322_7Base:
+  # Cas d'essai synthétique : date d'évaluation postérieure au début de la version.
+  définition cas.date_d_application égal à |2026-06-01|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; situation de référence.
+  définition cas.date_du_changement égal à |2026-03-10|
+  définition cas.changement_sur_la_propriété_ou_la_jouissance égal à vrai
+  définition cas.changement_sur_les_dispositions_statutaires égal à faux
+  définition cas.date_d_évaluation égal à |2026-05-01|
+  définition cas.état_de_l_avis_donné égal à AvisDonné contenu |2026-04-10|
+  assertion cas.changement_concerné = vrai
+  assertion cas.échéance_de_l_avis = |2026-04-10|
+  assertion cas.état_de_l_avis = AvisDansLeDélai
+
+#[test]
+déclaration champ d'application TestR322_7Lendemain:
+  cas champ d'application AvisDesChangementsÉtablissementAccueilAdultes
+
+champ d'application TestR322_7Lendemain:
+  # Cas d'essai synthétique : date d'évaluation postérieure au début de la version.
+  définition cas.date_d_application égal à |2026-06-01|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; avis le lendemain de l échéance.
+  définition cas.date_du_changement égal à |2026-03-10|
+  définition cas.changement_sur_la_propriété_ou_la_jouissance égal à vrai
+  définition cas.changement_sur_les_dispositions_statutaires égal à faux
+  définition cas.date_d_évaluation égal à |2026-05-01|
+  définition cas.état_de_l_avis_donné égal à AvisDonné contenu |2026-04-11|
+  assertion cas.changement_concerné = vrai
+  assertion cas.échéance_de_l_avis = |2026-04-10|
+  assertion cas.état_de_l_avis = AvisHorsDélai
+
+#[test]
+déclaration champ d'application TestR322_7EnAttente:
+  cas champ d'application AvisDesChangementsÉtablissementAccueilAdultes
+
+champ d'application TestR322_7EnAttente:
+  # Cas d'essai synthétique : date d'évaluation postérieure au début de la version.
+  définition cas.date_d_application égal à |2026-06-01|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; aucun avis le jour de l échéance.
+  définition cas.date_du_changement égal à |2026-03-10|
+  définition cas.changement_sur_la_propriété_ou_la_jouissance égal à vrai
+  définition cas.changement_sur_les_dispositions_statutaires égal à faux
+  définition cas.date_d_évaluation égal à |2026-04-10|
+  définition cas.état_de_l_avis_donné égal à AvisNonDonné
+  assertion cas.changement_concerné = vrai
+  assertion cas.échéance_de_l_avis = |2026-04-10|
+  assertion cas.état_de_l_avis = AvisEnAttente
+
+#[test]
+déclaration champ d'application TestR322_7Expiré:
+  cas champ d'application AvisDesChangementsÉtablissementAccueilAdultes
+
+champ d'application TestR322_7Expiré:
+  # Cas d'essai synthétique : date d'évaluation postérieure au début de la version.
+  définition cas.date_d_application égal à |2026-06-01|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; aucun avis après l échéance.
+  définition cas.date_du_changement égal à |2026-03-10|
+  définition cas.changement_sur_la_propriété_ou_la_jouissance égal à vrai
+  définition cas.changement_sur_les_dispositions_statutaires égal à faux
+  définition cas.date_d_évaluation égal à |2026-05-01|
+  définition cas.état_de_l_avis_donné égal à AvisNonDonné
+  assertion cas.changement_concerné = vrai
+  assertion cas.échéance_de_l_avis = |2026-04-10|
+  assertion cas.état_de_l_avis = AvisHorsDélai
+
+#[test]
+déclaration champ d'application TestR322_7Statuts:
+  cas champ d'application AvisDesChangementsÉtablissementAccueilAdultes
+
+champ d'application TestR322_7Statuts:
+  # Cas d'essai synthétique : date d'évaluation postérieure au début de la version.
+  définition cas.date_d_application égal à |2026-06-01|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; changement statutaire.
+  définition cas.date_du_changement égal à |2026-03-10|
+  définition cas.changement_sur_la_propriété_ou_la_jouissance égal à faux
+  définition cas.changement_sur_les_dispositions_statutaires égal à vrai
+  définition cas.date_d_évaluation égal à |2026-05-01|
+  définition cas.état_de_l_avis_donné égal à AvisDonné contenu |2026-04-10|
+  assertion cas.changement_concerné = vrai
+  assertion cas.échéance_de_l_avis = |2026-04-10|
+  assertion cas.état_de_l_avis = AvisDansLeDélai
+
+#[test]
+déclaration champ d'application TestR322_7NonVisé:
+  cas champ d'application AvisDesChangementsÉtablissementAccueilAdultes
+
+champ d'application TestR322_7NonVisé:
+  # Cas d'essai synthétique : date d'évaluation postérieure au début de la version.
+  définition cas.date_d_application égal à |2026-06-01|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; autre changement.
+  définition cas.date_du_changement égal à |2026-03-10|
+  définition cas.changement_sur_la_propriété_ou_la_jouissance égal à faux
+  définition cas.changement_sur_les_dispositions_statutaires égal à faux
+  définition cas.date_d_évaluation égal à |2026-05-01|
+  définition cas.état_de_l_avis_donné égal à AvisDonné contenu |2026-04-10|
+  assertion cas.changement_concerné = faux
+  assertion cas.échéance_de_l_avis = |2026-04-10|
+  assertion cas.état_de_l_avis = AvisSansObjet
+
+#[test]
+déclaration champ d'application TestR322_7Inconnu:
+  cas champ d'application AvisDesChangementsÉtablissementAccueilAdultes
+
+champ d'application TestR322_7Inconnu:
+  # Cas d'essai synthétique : date d'évaluation postérieure au début de la version.
+  définition cas.date_d_application égal à |2026-06-01|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; avis inconnu.
+  définition cas.date_du_changement égal à |2026-03-10|
+  définition cas.changement_sur_la_propriété_ou_la_jouissance égal à vrai
+  définition cas.changement_sur_les_dispositions_statutaires égal à faux
+  définition cas.date_d_évaluation égal à |2026-05-01|
+  définition cas.état_de_l_avis_donné égal à AvisInconnu
+  assertion cas.changement_concerné = vrai
+  assertion cas.échéance_de_l_avis = |2026-04-10|
+  assertion cas.état_de_l_avis = AvisNonConnu
+```

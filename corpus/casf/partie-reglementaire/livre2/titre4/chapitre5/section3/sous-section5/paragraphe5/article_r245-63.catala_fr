@@ -1,0 +1,91 @@
+#### Article R245-63|LEGIARTI000028251859
+
+En cas de modification des tarifs de l'élément lié à un besoin d'aides humaines ou en cas de modification du statut du ou des aidants, le président du conseil départemental procède à un nouveau calcul du montant de la prestation avec effet à compter du mois où cette modification est intervenue.
+
+Interface `RecalculPrestationR245_63@v1`. Version applicable à compter du 2015-03-22, sans date de fin connue.
+
+Le nouveau calcul prend effet au premier jour du mois de la modification. Le montant n'est pas calculé ici.
+
+```catala
+déclaration énumération RecalculPrestationR245_63Motif:
+  -- ModificationDesTarifsDeLAideHumaine
+  -- ModificationDuStatutDesAidants
+  -- AucuneModification
+
+déclaration énumération RecalculPrestationR245_63DateDEffet:
+  -- NouveauCalculÀCompterDu contenu date
+  -- AucunNouveauCalcul
+  -- DateDEffetÀQualifier
+
+déclaration champ d'application RecalculPrestationR245_63:
+  entrée date_d_application contenu date
+  entrée motif contenu RecalculPrestationR245_63Motif
+  entrée date_de_la_modification contenu optionnel de date
+  résultat date_d_effet_du_recalcul contenu RecalculPrestationR245_63DateDEffet
+
+champ d'application RecalculPrestationR245_63:
+  # LEGIARTI000028251859, version applicable du 2015-03-22 : la version ne vaut qu'à compter de cette date.
+  assertion date_d_application >= |2015-03-22|
+
+  # Cohérence des entrées : un fait donné pour accompli n'est pas postérieur à la date retenue pour l'apprécier.
+  assertion selon date_de_la_modification sous forme
+    -- Absent : vrai
+    -- Présent contenu instant : instant <= date_d_application
+
+  définition date_d_effet_du_recalcul égal à
+    selon motif sous forme
+    -- AucuneModification : AucunNouveauCalcul
+    -- n'importe quel :
+      (selon date_de_la_modification sous forme
+       -- Absent : DateDEffetÀQualifier
+       # Code de l'action sociale et des familles, article R245-63, alinéa 1 : « à compter du mois où cette modification est intervenue ».
+       -- Présent contenu instant : NouveauCalculÀCompterDu contenu (Date.premier_jour_du_mois de instant))
+
+#[test]
+déclaration champ d'application TestR245_63Base:
+  cas champ d'application RecalculPrestationR245_63
+
+champ d'application TestR245_63Base:
+  # Cas d'essai synthétique : date d'évaluation postérieure au début de la version.
+  définition cas.date_d_application égal à |2026-06-01|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; situation de référence.
+  définition cas.motif égal à ModificationDesTarifsDeLAideHumaine
+  définition cas.date_de_la_modification égal à Présent contenu |2026-05-20|
+  assertion cas.date_d_effet_du_recalcul = NouveauCalculÀCompterDu contenu |2026-05-01|
+
+#[test]
+déclaration champ d'application TestR245_63Aidants:
+  cas champ d'application RecalculPrestationR245_63
+
+champ d'application TestR245_63Aidants:
+  # Cas d'essai synthétique : date d'évaluation postérieure au début de la version.
+  définition cas.date_d_application égal à |2026-06-01|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; changement de statut d un aidant le premier du mois.
+  définition cas.motif égal à ModificationDuStatutDesAidants
+  définition cas.date_de_la_modification égal à Présent contenu |2026-04-01|
+  assertion cas.date_d_effet_du_recalcul = NouveauCalculÀCompterDu contenu |2026-04-01|
+
+#[test]
+déclaration champ d'application TestR245_63Aucune:
+  cas champ d'application RecalculPrestationR245_63
+
+champ d'application TestR245_63Aucune:
+  # Cas d'essai synthétique : date d'évaluation postérieure au début de la version.
+  définition cas.date_d_application égal à |2026-06-01|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; aucune modification.
+  définition cas.motif égal à AucuneModification
+  définition cas.date_de_la_modification égal à Absent
+  assertion cas.date_d_effet_du_recalcul = AucunNouveauCalcul
+
+#[test]
+déclaration champ d'application TestR245_63DateInconnue:
+  cas champ d'application RecalculPrestationR245_63
+
+champ d'application TestR245_63DateInconnue:
+  # Cas d'essai synthétique : date d'évaluation postérieure au début de la version.
+  définition cas.date_d_application égal à |2026-06-01|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; date inconnue.
+  définition cas.motif égal à ModificationDesTarifsDeLAideHumaine
+  définition cas.date_de_la_modification égal à Absent
+  assertion cas.date_d_effet_du_recalcul = DateDEffetÀQualifier
+```

@@ -1,0 +1,160 @@
+#### Article R421-33|LEGIARTI000006907515
+
+Le mandat des membres de la commission est d'une durée de six ans, renouvelable. En cas de vacance, pour quelque cause que ce soit, du siège d'un représentant du département, un nouveau représentant est désigné, pour la durée du mandat en cours, dans les conditions prévues à l'article R. 421-29. En cas de vacance, pour quelque cause que ce soit, du siège d'un représentant des assistants maternels et des assistants familiaux, le suppléant de celui-ci devient titulaire et est remplacé par le premier candidat non élu de la même liste.
+
+Interface `ActionSocialeR421_33@v2`. Version applicable à compter du 2007-01-01, sans date de fin connue.
+
+Le mandat dure six ans à compter de son début. Chaque siège vacant a son mode de remplacement. Les désignations elles-mêmes ne sont pas contrôlées.
+
+```catala
+déclaration énumération ActionSocialeR421_33Vacance:
+  -- AucuneVacance
+  -- VacanceDuSiègeDUnReprésentantDuDépartement
+  -- VacanceDuSiègeDUnReprésentantDesAssistants
+  -- VacanceNonQualifiée
+
+déclaration énumération ActionSocialeR421_33Remplacement:
+  -- AucunRemplacement
+  -- NouveauReprésentantDésigné
+  -- SuppléantDevientTitulaire
+  -- RemplacementNonQualifié
+
+déclaration énumération ActionSocialeR421_33LectureAjout:
+  -- AjoutDernierJourDuMoisCible
+  -- AjoutPremierJourDuMoisSuivant
+
+déclaration champ d'application ActionSocialeR421_33:
+  entrée date_d_application contenu date
+  entrée date_de_début_du_mandat contenu date
+  entrée vacance contenu ActionSocialeR421_33Vacance
+  entrée appréciation_lecture_de_l_ajout_de_six_ans contenu optionnel de ActionSocialeR421_33LectureAjout
+  résultat date_de_fin_du_mandat contenu optionnel de date
+  résultat mode_de_remplacement contenu ActionSocialeR421_33Remplacement
+
+champ d'application ActionSocialeR421_33:
+  date arrondi inférieur
+
+  # LEGIARTI000006907515, version applicable du 2007-01-01 : la version ne vaut qu'à compter de cette date.
+  assertion date_d_application >= |2007-01-01|
+
+  assertion date_de_début_du_mandat <= date_d_application
+
+  définition date_de_fin_du_mandat égal à
+    # Code de l'action sociale et des familles, article R421-33, alinéa 1 : « d'une durée de six ans ».
+    soit bas égal à Date.ajout_arrondi_inférieur de date_de_début_du_mandat, 6 an dans
+    # Code de l'action sociale et des familles, article R421-33, alinéa 1 : « six ans, renouvelable ».
+    soit haut égal à Date.ajout_arrondi_supérieur de date_de_début_du_mandat, 6 an dans
+    si bas = haut alors Présent contenu bas
+    sinon selon appréciation_lecture_de_l_ajout_de_six_ans sous forme
+    -- Absent : Absent
+    -- Présent contenu lecture :
+      (selon lecture sous forme
+       -- AjoutDernierJourDuMoisCible : Présent contenu bas
+       -- AjoutPremierJourDuMoisSuivant : Présent contenu haut)
+
+  # Code de l'action sociale et des familles, article R421-33, alinéa 1 : « En cas de vacance, pour quelque cause que ce soit ».
+  définition mode_de_remplacement égal à
+    selon vacance sous forme
+    -- AucuneVacance : AucunRemplacement
+    -- VacanceDuSiègeDUnReprésentantDuDépartement : NouveauReprésentantDésigné
+    -- VacanceDuSiègeDUnReprésentantDesAssistants : SuppléantDevientTitulaire
+    -- VacanceNonQualifiée : RemplacementNonQualifié
+
+#[test]
+déclaration champ d'application TestR421_33Base:
+  cas champ d'application ActionSocialeR421_33
+
+champ d'application TestR421_33Base:
+  # Cas d'essai synthétique : date d'évaluation postérieure au début de la version.
+  définition cas.date_d_application égal à |2026-06-01|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; situation de référence.
+  définition cas.date_de_début_du_mandat égal à |2023-04-10|
+  définition cas.vacance égal à AucuneVacance
+  définition cas.appréciation_lecture_de_l_ajout_de_six_ans égal à Absent
+  assertion cas.date_de_fin_du_mandat = Présent contenu |2029-04-10|
+  assertion cas.mode_de_remplacement = AucunRemplacement
+
+#[test]
+déclaration champ d'application TestR421_33Département:
+  cas champ d'application ActionSocialeR421_33
+
+champ d'application TestR421_33Département:
+  # Cas d'essai synthétique : date d'évaluation postérieure au début de la version.
+  définition cas.date_d_application égal à |2026-06-01|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; vacance côté département.
+  définition cas.date_de_début_du_mandat égal à |2023-04-10|
+  définition cas.vacance égal à VacanceDuSiègeDUnReprésentantDuDépartement
+  définition cas.appréciation_lecture_de_l_ajout_de_six_ans égal à Absent
+  assertion cas.date_de_fin_du_mandat = Présent contenu |2029-04-10|
+  assertion cas.mode_de_remplacement = NouveauReprésentantDésigné
+
+#[test]
+déclaration champ d'application TestR421_33Assistants:
+  cas champ d'application ActionSocialeR421_33
+
+champ d'application TestR421_33Assistants:
+  # Cas d'essai synthétique : date d'évaluation postérieure au début de la version.
+  définition cas.date_d_application égal à |2026-06-01|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; vacance côté assistants.
+  définition cas.date_de_début_du_mandat égal à |2023-04-10|
+  définition cas.vacance égal à VacanceDuSiègeDUnReprésentantDesAssistants
+  définition cas.appréciation_lecture_de_l_ajout_de_six_ans égal à Absent
+  assertion cas.date_de_fin_du_mandat = Présent contenu |2029-04-10|
+  assertion cas.mode_de_remplacement = SuppléantDevientTitulaire
+
+#[test]
+déclaration champ d'application TestR421_33NonQualifiée:
+  cas champ d'application ActionSocialeR421_33
+
+champ d'application TestR421_33NonQualifiée:
+  # Cas d'essai synthétique : date d'évaluation postérieure au début de la version.
+  définition cas.date_d_application égal à |2026-06-01|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; vacance non qualifiée.
+  définition cas.date_de_début_du_mandat égal à |2023-04-10|
+  définition cas.vacance égal à VacanceNonQualifiée
+  définition cas.appréciation_lecture_de_l_ajout_de_six_ans égal à Absent
+  assertion cas.date_de_fin_du_mandat = Présent contenu |2029-04-10|
+  assertion cas.mode_de_remplacement = RemplacementNonQualifié
+
+#[test]
+déclaration champ d'application TestR421_3329Février:
+  cas champ d'application ActionSocialeR421_33
+
+champ d'application TestR421_3329Février:
+  # Cas d'essai synthétique : date d'évaluation postérieure au début de la version.
+  définition cas.date_d_application égal à |2026-06-01|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; début un 29 février sans lecture.
+  définition cas.date_de_début_du_mandat égal à |2024-02-29|
+  définition cas.vacance égal à AucuneVacance
+  définition cas.appréciation_lecture_de_l_ajout_de_six_ans égal à Absent
+  assertion cas.date_de_fin_du_mandat = Absent
+  assertion cas.mode_de_remplacement = AucunRemplacement
+
+#[test]
+déclaration champ d'application TestR421_33DernierJour:
+  cas champ d'application ActionSocialeR421_33
+
+champ d'application TestR421_33DernierJour:
+  # Cas d'essai synthétique : date d'évaluation postérieure au début de la version.
+  définition cas.date_d_application égal à |2026-06-01|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; lecture du dernier jour.
+  définition cas.date_de_début_du_mandat égal à |2024-02-29|
+  définition cas.vacance égal à AucuneVacance
+  définition cas.appréciation_lecture_de_l_ajout_de_six_ans égal à Présent contenu AjoutDernierJourDuMoisCible
+  assertion cas.date_de_fin_du_mandat = Présent contenu |2030-02-28|
+  assertion cas.mode_de_remplacement = AucunRemplacement
+
+#[test]
+déclaration champ d'application TestR421_33PremierMars:
+  cas champ d'application ActionSocialeR421_33
+
+champ d'application TestR421_33PremierMars:
+  # Cas d'essai synthétique : date d'évaluation postérieure au début de la version.
+  définition cas.date_d_application égal à |2026-06-01|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; lecture du premier jour suivant.
+  définition cas.date_de_début_du_mandat égal à |2024-02-29|
+  définition cas.vacance égal à AucuneVacance
+  définition cas.appréciation_lecture_de_l_ajout_de_six_ans égal à Présent contenu AjoutPremierJourDuMoisSuivant
+  assertion cas.date_de_fin_du_mandat = Présent contenu |2030-03-01|
+  assertion cas.mode_de_remplacement = AucunRemplacement
+```

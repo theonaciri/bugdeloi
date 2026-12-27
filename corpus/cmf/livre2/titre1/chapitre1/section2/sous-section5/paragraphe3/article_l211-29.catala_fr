@@ -1,0 +1,102 @@
+#### Article L211-29|LEGIARTI000020096120
+
+La pension devient opposable aux tiers dès la livraison, dont les modalités sont fixées par décret, des titres financiers.
+
+Interface `PensionOpposableL211_29@v1`. Version applicable à compter du 2009-01-10, sans date de fin connue.
+
+La pension est opposable aux tiers à compter de la livraison, le jour même compris. Les modalités de livraison, fixées par décret, ne sont pas contrôlées.
+
+```catala
+déclaration énumération LivraisonTitresFinanciers:
+  -- LivraisonFaite contenu date
+  -- LivraisonNonFaite
+  -- DateDeLivraisonInconnue
+
+déclaration énumération OpposabilitéPensionL211_29:
+  -- OpposableAuxTiers
+  -- NonOpposableAuxTiers
+  -- OpposabilitéPensionÀQualifier
+
+déclaration champ d'application PensionOpposableL211_29:
+  entrée date_d_application contenu date
+  entrée livraison_des_titres_financiers contenu LivraisonTitresFinanciers
+  entrée date_d_évaluation contenu date
+  résultat opposabilité_aux_tiers contenu OpposabilitéPensionL211_29
+
+champ d'application PensionOpposableL211_29:
+  # LEGIARTI000020096120, version applicable du 2009-01-10 : la version ne vaut qu'à compter de cette date.
+  assertion date_d_application >= |2009-01-10|
+
+  # Cohérence des entrées : un fait donné pour accompli n'est pas postérieur à la date retenue pour l'apprécier.
+  assertion selon livraison_des_titres_financiers sous forme
+    -- LivraisonNonFaite : vrai
+    -- DateDeLivraisonInconnue : vrai
+    -- LivraisonFaite contenu instant : instant <= date_d_application
+
+  définition opposabilité_aux_tiers égal à
+    selon livraison_des_titres_financiers sous forme
+    # Code monétaire et financier, article L211-29, alinéa 1 : « dès la livraison ».
+    -- LivraisonFaite contenu livraison : (si livraison <= date_d_évaluation alors OpposableAuxTiers sinon NonOpposableAuxTiers)
+    -- LivraisonNonFaite : NonOpposableAuxTiers
+    -- DateDeLivraisonInconnue : OpposabilitéPensionÀQualifier
+
+#[test]
+déclaration champ d'application TestL211_29Base:
+  cas champ d'application PensionOpposableL211_29
+
+champ d'application TestL211_29Base:
+  # Cas d'essai synthétique : date d'évaluation postérieure au début de la version.
+  définition cas.date_d_application égal à |2026-06-01|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; situation de référence.
+  définition cas.livraison_des_titres_financiers égal à LivraisonFaite contenu |2026-05-01|
+  définition cas.date_d_évaluation égal à |2026-05-15|
+  assertion cas.opposabilité_aux_tiers = OpposableAuxTiers
+
+#[test]
+déclaration champ d'application TestL211_29JourDeLivraison:
+  cas champ d'application PensionOpposableL211_29
+
+champ d'application TestL211_29JourDeLivraison:
+  # Cas d'essai synthétique : date d'évaluation postérieure au début de la version.
+  définition cas.date_d_application égal à |2026-06-01|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; évaluation le jour de la livraison.
+  définition cas.livraison_des_titres_financiers égal à LivraisonFaite contenu |2026-05-01|
+  définition cas.date_d_évaluation égal à |2026-05-01|
+  assertion cas.opposabilité_aux_tiers = OpposableAuxTiers
+
+#[test]
+déclaration champ d'application TestL211_29Veille:
+  cas champ d'application PensionOpposableL211_29
+
+champ d'application TestL211_29Veille:
+  # Cas d'essai synthétique : date d'évaluation postérieure au début de la version.
+  définition cas.date_d_application égal à |2026-06-01|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; évaluation la veille de la livraison.
+  définition cas.livraison_des_titres_financiers égal à LivraisonFaite contenu |2026-05-01|
+  définition cas.date_d_évaluation égal à |2026-04-30|
+  assertion cas.opposabilité_aux_tiers = NonOpposableAuxTiers
+
+#[test]
+déclaration champ d'application TestL211_29NonLivrés:
+  cas champ d'application PensionOpposableL211_29
+
+champ d'application TestL211_29NonLivrés:
+  # Cas d'essai synthétique : date d'évaluation postérieure au début de la version.
+  définition cas.date_d_application égal à |2026-06-01|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; titres non livrés.
+  définition cas.livraison_des_titres_financiers égal à LivraisonNonFaite
+  définition cas.date_d_évaluation égal à |2026-05-15|
+  assertion cas.opposabilité_aux_tiers = NonOpposableAuxTiers
+
+#[test]
+déclaration champ d'application TestL211_29DateInconnue:
+  cas champ d'application PensionOpposableL211_29
+
+champ d'application TestL211_29DateInconnue:
+  # Cas d'essai synthétique : date d'évaluation postérieure au début de la version.
+  définition cas.date_d_application égal à |2026-06-01|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; date de livraison inconnue.
+  définition cas.livraison_des_titres_financiers égal à DateDeLivraisonInconnue
+  définition cas.date_d_évaluation égal à |2026-05-15|
+  assertion cas.opposabilité_aux_tiers = OpposabilitéPensionÀQualifier
+```
