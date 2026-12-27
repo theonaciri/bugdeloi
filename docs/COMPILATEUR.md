@@ -134,7 +134,7 @@ ailleurs, l'essai garde son poids. Le gros du gain doit venir de la consigne don
 - Un lot de version 21 se rejoue avec le code de la version 21, dans un autre dossier, sans toucher au dossier courant qui contient le lot :
 
 ```bash
-git worktree add ../compilateur-v21 845a45bff && (cd ../compilateur-v21 && bun install --frozen-lockfile)
+git worktree add ../compilateur-v21 845a45bff469ec829c8c2916368143b4a62b2470 && (cd ../compilateur-v21 && bun install --frozen-lockfile)
 bun ../compilateur-v21/packages/compilateur/src/cli.ts verifier "$PWD/replications/compilateur-pilote/lot-epreuve"
 ```
 
@@ -153,10 +153,11 @@ Mesure du 27/12/2026 sur 14 articles de réglage : les mêmes propositions et le
   articles, avec un autre essayeur et des propositions écrites au format précédent. Cet écart peut venir de l'essayeur, du format, ou de l'effet des contrôles sur ces anciennes
   réponses. La mesure ne les sépare pas.
 - DeepSeek n'a que 13 cas : un article n'a pas été mené au bout.
-- Rejeu, qui échoue si le lot, le code ou une règle diffère (Podman requis pour Catala) :
+- Rejeu, qui échoue si le lot, le commit, un fichier du dépôt ou une règle diffère. Le dépôt épingle son code, `bun.lock`, Z3 et l'image Catala. La version de Bun et le
+  contenu de `node_modules` viennent de la machine : la version est affichée, rien n'est contrôlé. Podman est requis :
 
 ```bash
-git worktree add ../compilateur-v22 d4bde84c && (cd ../compilateur-v22 && bun install --frozen-lockfile)
+git worktree add ../compilateur-v22 d4bde84cc6b06f0052e5c7a18fb951b2aa9019a8 && (cd ../compilateur-v22 && bun install --frozen-lockfile)
 bun replications/compilateur-pilote/comparer-controles.ts ../compilateur-v22 v22
 bun replications/compilateur-pilote/comparer-controles.ts ../compilateur-v21 v21
 ```
