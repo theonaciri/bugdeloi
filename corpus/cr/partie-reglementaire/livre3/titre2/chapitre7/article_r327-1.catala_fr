@@ -2,123 +2,1225 @@
 
 I.-Dans le cas prévu à l'article L. 327-2 où le propriétaire a donné son accord pour céder son véhicule à l'assureur, celui-ci déclare l'achat au ministre de l'intérieur dans les conditions fixées à l'article R. 322-4. II.-Dans le cas prévu à l'article L. 327-3 où le propriétaire a refusé de céder son véhicule à l'assureur, ce dernier en informe le ministre de l'intérieur par voie électronique dans un délai de quinze jours à compter du refus. Le ministre de l'intérieur procède à l'inscription d'une opposition au transfert du certificat d'immatriculation. III.-Les rapports d'expertise mentionnés aux articles L. 327-1 à L. 327-3 sont établis par un expert en automobile justifiant de la qualification prévue à l'article R. 326-17. Le rapport visé à l'article L. 327-1 comporte la liste des réparations à effectuer si le véhicule est techniquement réparable. Les rapports visés aux L. 327-2 et L. 327-3 sont adressés au ministre de l'intérieur par voie électronique dans un délai de six mois à compter de leur date d'établissement. Ils attestent également que le véhicule n'a pas subi de transformation notable au sens de l'article R. 321-16, ni de transformation susceptible de modifier les caractéristiques indiquées sur le certificat d'immatriculation.
 
-Interface `RouteR327_1@v1`.
+Interface `RouteR327_1@v2`. Version applicable à compter du 2024-06-12, sans date de fin connue.
+
+L'appelant décrit la réponse du propriétaire et les démarches de l'assureur (I et II), et un rapport d'expertise (III). L'envoi au ministre dans les six mois ne vise que les rapports des articles L. 327-2 et L. 327-3. `Absent` signifie « donnée non reçue » ; une réponse n'est rendue que si elle vaut pour toutes les valeurs possibles des données inconnues, une date inconnue d'un fait accompli étant au plus tard la date d'application.
 
 ```catala
+# Cohérence des entrées de l'article R327-1 : deux dates reçues se suivent. Une date inconnue n'est jamais refusée.
+déclaration dates_ordonnées_R327_1 contenu booléen
+  dépend de première contenu optionnel de date,
+            seconde contenu optionnel de date
+  égal à
+    selon première sous forme
+    -- Absent : vrai
+    -- Présent contenu jour_un :
+      (selon seconde sous forme
+      -- Absent : vrai
+      -- Présent contenu jour_deux : jour_un <= jour_deux)
+
+# Un fait accompli l'a-t-il été dans le délai, à coup sûr ? Jour du fait inconnu : la date d'application est le dernier jour possible.
+déclaration dans_le_délai_R327_1 contenu booléen
+  dépend de jour_du_fait contenu optionnel de date,
+            limite contenu optionnel de date,
+            date_d_application contenu date
+  égal à
+    selon limite sous forme
+    -- Absent : faux
+    -- Présent contenu dernier_jour :
+      (selon jour_du_fait sous forme
+      -- Présent contenu jour_connu : jour_connu <= dernier_jour
+      -- Absent : date_d_application <= dernier_jour)
+
+# Un fait accompli l'a-t-il été après le délai, à coup sûr ?
+déclaration après_le_délai_R327_1 contenu booléen
+  dépend de jour_du_fait contenu optionnel de date,
+            limite contenu optionnel de date
+  égal à
+    selon limite sous forme
+    -- Absent : faux
+    -- Présent contenu dernier_jour :
+      (selon jour_du_fait sous forme
+      -- Présent contenu jour_connu : jour_connu > dernier_jour
+      -- Absent : faux)
+
+déclaration énumération RéponseR327_1:
+  -- AccordDeCessionR327_1
+  -- RefusDeCessionR327_1
+  -- AucuneRéponseR327_1
+
+déclaration énumération RapportR327_1:
+  -- RapportDeL327_1R327_1
+  -- RapportDeL327_2R327_1
+  -- RapportDeL327_3R327_1
+
+déclaration énumération AchatR327_1:
+  -- AchatDéclaréDansLeDélaiR327_1
+  -- AchatDéclaréTardivementR327_1
+  -- AchatAttenduR327_1
+  -- AchatNonDéclaréDélaiExpiréR327_1
+  -- AchatHorsChampR327_1
+  -- AchatDonnéeManquanteR327_1
+
+déclaration énumération InformationR327_1:
+  -- InformationDansLeDélaiR327_1
+  -- InformationTardiveR327_1
+  -- InformationAttendueR327_1
+  -- InformationNonFaiteDélaiExpiréR327_1
+  -- InformationHorsChampR327_1
+  -- InformationDonnéeManquanteR327_1
+
+déclaration énumération OppositionR327_1:
+  -- OppositionInscriteR327_1
+  -- OppositionNonInscriteR327_1
+  -- OppositionHorsChampR327_1
+  -- OppositionDonnéeManquanteR327_1
+
+déclaration énumération AuteurR327_1:
+  -- AuteurQualifiéR327_1
+  -- AuteurNonQualifiéR327_1
+  -- AuteurDonnéeManquanteR327_1
+
+déclaration énumération ContenuR327_1:
+  -- ContenuConformeR327_1
+  -- ContenuNonConformeR327_1
+  -- ContenuDonnéeManquanteR327_1
+
+déclaration énumération EnvoiR327_1:
+  -- EnvoiDansLeDélaiR327_1
+  -- EnvoiTardifR327_1
+  -- EnvoiAttenduR327_1
+  -- EnvoiNonFaitDélaiExpiréR327_1
+  -- EnvoiHorsChampR327_1
+  -- EnvoiDonnéeManquanteR327_1
+
 déclaration champ d'application RouteR327_1:
   entrée date_d_application contenu date
-  entrée cession_acceptée_par_propriétaire contenu booléen
-  entrée achat_déclaré contenu booléen
-  entrée refus_de_cession contenu booléen
-  entrée délai_information_jours contenu entier
-  entrée véhicule_réparable contenu booléen
-  entrée réparations_listées contenu booléen
-  entrée rapport_qualifié contenu booléen
-  entrée rapport_envoyé_électroniquement contenu booléen
-  entrée mois_depuis_établissement_rapport contenu entier
-  entrée pas_de_transformation_notable_attestée contenu booléen
-  résultat déclaration_achat_régulière contenu booléen
-  résultat information_refus_régulière contenu booléen
-  résultat liste_réparations_régulière contenu booléen
-  résultat rapport_régulier contenu booléen
+  entrée réponse_du_propriétaire contenu optionnel de RéponseR327_1
+  entrée cession_à_l_assureur_réalisée contenu optionnel de booléen
+  entrée date_de_la_transaction contenu optionnel de date
+  entrée achat_déclaré_selon_R322_4 contenu optionnel de booléen
+  entrée date_de_la_déclaration_d_achat contenu optionnel de date
+  entrée valeur_du_véhicule_atteignant_le_seuil_de_L327_3 contenu optionnel de booléen
+  entrée date_du_refus contenu optionnel de date
+  entrée ministre_informé_par_voie_électronique contenu optionnel de booléen
+  entrée date_de_l_information contenu optionnel de date
+  entrée opposition_au_transfert_inscrite contenu optionnel de booléen
+  entrée article_qui_vise_le_rapport contenu optionnel de RapportR327_1
+  entrée expert_qualifié_pour_les_véhicules_endommagés contenu optionnel de booléen
+  entrée véhicule_techniquement_réparable contenu optionnel de booléen
+  entrée liste_des_réparations_portée contenu optionnel de booléen
+  entrée absence_de_transformation_attestée contenu optionnel de booléen
+  entrée date_d_établissement_du_rapport contenu optionnel de date
+  entrée rapport_adressé_par_voie_électronique contenu optionnel de booléen
+  entrée date_de_l_envoi_du_rapport contenu optionnel de date
+  résultat déclaration_d_achat contenu AchatR327_1
+  résultat information_du_refus contenu InformationR327_1
+  résultat opposition_au_transfert contenu OppositionR327_1
+  résultat auteur_du_rapport contenu AuteurR327_1
+  résultat contenu_du_rapport contenu ContenuR327_1
+  résultat envoi_du_rapport contenu EnvoiR327_1
+  # Données non reçues que le contrat des entrées permet de déduire : un achat déclaré suppose la transaction, la
+  # transaction suppose l'accord, une date de refus suppose le refus, une date de démarche suppose la démarche.
+  interne achat_déclaré_déduit contenu optionnel de booléen
+  interne cession_déduite contenu optionnel de booléen
+  interne réponse_déduite contenu optionnel de RéponseR327_1
+  interne information_déduite contenu optionnel de booléen
+  interne envoi_déduit contenu optionnel de booléen
+  interne limite_de_la_déclaration_d_achat contenu optionnel de date
+  interne limite_de_l_information contenu optionnel de date
+  interne limite_de_l_envoi contenu optionnel de date
+  interne accord_et_transaction contenu booléen
+  interne refus_dans_le_champ contenu optionnel de booléen
+  interne rapport_à_envoyer contenu booléen
+  interne mention_du_rapport_de_L327_1 contenu optionnel de booléen
+  interne mention_des_autres_rapports contenu optionnel de booléen
 
 champ d'application RouteR327_1:
-  # Début de version LEGI 2024-06-12 · LEGIARTI000049692384
+  # Code de la route, article R327-1, LEGIARTI000049692384 : version applicable à compter du 2024-06-12.
   assertion date_d_application >= |2024-06-12|
-  # Article R327-1 | LEGIARTI000049692384@2024-06-12 — I. Cession acceptée par le propriétaire (L327-2) : l'assureur déclare l'achat au ministre de l'intérieur (R322-4). II. Refus de cession (L327-3) : l'assureur en informe le ministre de l'intérieur par voie électronique dans QUINZE jours à compter du refus (constante) ; le ministre inscrit une opposition au transfert du certificat. III. Rapports d'expertise (L327-1 à L327-3) établis par un expert qualifié (R326-17, hors lot) ; le rapport L327-1 liste les réparations si le véhicule est techniquement réparable ; les rapports L327-2 et L327-3 sont envoyés par voie électronique dans SIX mois (constante) à compter de leur établissement, et attestent l'absence de transformation notable (R321-16). Renvois : R322-4, R326-17, R321-16.
-  assertion délai_information_jours >= 0
-  assertion mois_depuis_établissement_rapport >= 0
-  définition déclaration_achat_régulière égal à non cession_acceptée_par_propriétaire ou achat_déclaré
-  # Source : article R327-1 (LEGIARTI000049692384), voir le détail par alinéa ci-dessus.
-  définition information_refus_régulière égal à non refus_de_cession ou délai_information_jours <= 15
-  définition liste_réparations_régulière égal à non véhicule_réparable ou réparations_listées
-  définition rapport_régulier égal à rapport_qualifié et pas_de_transformation_notable_attestée et rapport_envoyé_électroniquement et mois_depuis_établissement_rapport <= 6
-```
 
-```catala
+  # Cohérence des entrées (fiche v2 de l'article R327-1) : aucun fait reçu n'est postérieur à la date d'application.
+  assertion dates_ordonnées_R327_1 de date_de_la_transaction, Présent contenu date_d_application
+  assertion dates_ordonnées_R327_1 de date_de_la_déclaration_d_achat, Présent contenu date_d_application
+  assertion dates_ordonnées_R327_1 de date_du_refus, Présent contenu date_d_application
+  assertion dates_ordonnées_R327_1 de date_de_l_information, Présent contenu date_d_application
+  assertion dates_ordonnées_R327_1 de date_d_établissement_du_rapport, Présent contenu date_d_application
+  assertion dates_ordonnées_R327_1 de date_de_l_envoi_du_rapport, Présent contenu date_d_application
+
+  # Cohérence des entrées (fiche v2 de l'article R327-1) : une démarche ne précède pas le fait dont elle dépend.
+  assertion dates_ordonnées_R327_1 de date_de_la_transaction, date_de_la_déclaration_d_achat
+  assertion dates_ordonnées_R327_1 de date_du_refus, date_de_l_information
+  assertion dates_ordonnées_R327_1 de date_d_établissement_du_rapport, date_de_l_envoi_du_rapport
+
+  # Cohérence des entrées (fiche v2 de l'article R327-1) : une date n'est pas reçue pour un fait qui n'a pas eu lieu.
+  assertion non (achat_déclaré_selon_R322_4 = Présent contenu faux) ou date_de_la_déclaration_d_achat = Absent
+  assertion non (ministre_informé_par_voie_électronique = Présent contenu faux) ou date_de_l_information = Absent
+  assertion non (rapport_adressé_par_voie_électronique = Présent contenu faux) ou date_de_l_envoi_du_rapport = Absent
+
+  # Cohérence des entrées (fiche v2 de l'article R327-1) : la transaction suppose l'accord, une date de refus suppose le refus.
+  assertion non (cession_déduite = Présent contenu vrai)
+    ou (non (cession_à_l_assureur_réalisée = Présent contenu faux)
+      et date_du_refus = Absent
+      et (réponse_du_propriétaire = Absent ou réponse_du_propriétaire = Présent contenu AccordDeCessionR327_1))
+  assertion date_du_refus = Absent ou réponse_du_propriétaire = Absent
+    ou réponse_du_propriétaire = Présent contenu RefusDeCessionR327_1
+
+  définition achat_déclaré_déduit égal à
+    si date_de_la_déclaration_d_achat = Absent alors achat_déclaré_selon_R322_4 sinon Présent contenu vrai
+  définition cession_déduite égal à
+    si achat_déclaré_déduit = Présent contenu vrai ou non (date_de_la_transaction = Absent)
+    alors Présent contenu vrai
+    sinon cession_à_l_assureur_réalisée
+  définition réponse_déduite égal à
+    si cession_déduite = Présent contenu vrai alors Présent contenu AccordDeCessionR327_1
+    sinon si non (date_du_refus = Absent) alors Présent contenu RefusDeCessionR327_1
+    sinon réponse_du_propriétaire
+  définition information_déduite égal à
+    si date_de_l_information = Absent alors ministre_informé_par_voie_électronique sinon Présent contenu vrai
+  définition envoi_déduit égal à
+    si date_de_l_envoi_du_rapport = Absent alors rapport_adressé_par_voie_électronique sinon Présent contenu vrai
+
+  # TODO juridique : le texte ne dit pas si le jour de départ compte dans les quinze jours ; il n'est pas compté, et le dernier jour est compris.
+  définition limite_de_la_déclaration_d_achat égal à
+    selon date_de_la_transaction sous forme
+    # Article R327-1, I, renvoyant à l'article R322-4, III : « dans les quinze jours suivant la transaction ».
+    -- Présent contenu jour_de_départ : Présent contenu (jour_de_départ + 15 jour)
+    -- Absent : Absent
+  définition limite_de_l_information égal à
+    selon date_du_refus sous forme
+    # Article R327-1, II : « dans un délai de quinze jours à compter du refus ».
+    -- Présent contenu jour_de_départ : Présent contenu (jour_de_départ + 15 jour)
+    -- Absent : Absent
+  # TODO juridique : quand le quantième n'existe pas dans le mois d'arrivée, le dernier jour de ce mois est retenu ; le texte ne le dit pas.
+  définition limite_de_l_envoi égal à
+    selon date_d_établissement_du_rapport sous forme
+    # Article R327-1, III : « dans un délai de six mois à compter de leur date d'établissement ».
+    -- Présent contenu jour_de_départ : Présent contenu (Date.ajout_arrondi_inférieur de jour_de_départ, 6 mois)
+    -- Absent : Absent
+
+  # Fiche v2, règles : tant qu'aucune règle ci-dessous n'est certaine, une donnée inconnue peut changer la réponse.
+  # Article R327-1, I : « où le propriétaire a donné son accord pour céder son véhicule à l'assureur, celui-ci déclare l'achat ».
+  définition accord_et_transaction égal à cession_déduite = Présent contenu vrai
+  étiquette achat_incertain
+  définition déclaration_d_achat égal à AchatDonnéeManquanteR327_1
+  exception achat_incertain
+  définition déclaration_d_achat sous condition
+    réponse_déduite = Présent contenu RefusDeCessionR327_1 ou réponse_déduite = Présent contenu AucuneRéponseR327_1
+  conséquence égal à AchatHorsChampR327_1
+  # Article R327-1, I : transaction non réalisée, ou délai de l'article R322-4 en cours.
+  exception achat_incertain
+  définition déclaration_d_achat sous condition
+    (réponse_déduite = Présent contenu AccordDeCessionR327_1 et cession_déduite = Présent contenu faux)
+    ou (accord_et_transaction et achat_déclaré_déduit = Présent contenu faux
+      et (dans_le_délai_R327_1 de Absent, limite_de_la_déclaration_d_achat, date_d_application))
+  conséquence égal à AchatAttenduR327_1
+  exception achat_incertain
+  définition déclaration_d_achat sous condition
+    accord_et_transaction et achat_déclaré_déduit = Présent contenu vrai
+    et (dans_le_délai_R327_1 de date_de_la_déclaration_d_achat, limite_de_la_déclaration_d_achat, date_d_application)
+  conséquence égal à AchatDéclaréDansLeDélaiR327_1
+  exception achat_incertain
+  définition déclaration_d_achat sous condition
+    accord_et_transaction et achat_déclaré_déduit = Présent contenu vrai
+    et (après_le_délai_R327_1 de date_de_la_déclaration_d_achat, limite_de_la_déclaration_d_achat)
+  conséquence égal à AchatDéclaréTardivementR327_1
+  exception achat_incertain
+  définition déclaration_d_achat sous condition
+    accord_et_transaction et achat_déclaré_déduit = Présent contenu faux
+    et (après_le_délai_R327_1 de Présent contenu date_d_application, limite_de_la_déclaration_d_achat)
+  conséquence égal à AchatNonDéclaréDélaiExpiréR327_1
+
+  # Article R327-1, II : « où le propriétaire a refusé de céder son véhicule » ; article L327-3, dernier alinéa : valeur à partir de laquelle il s'applique.
+  étiquette refus_incertain
+  définition refus_dans_le_champ égal à Absent
+  exception refus_incertain
+  définition refus_dans_le_champ sous condition
+    réponse_déduite = Présent contenu AccordDeCessionR327_1
+    ou réponse_déduite = Présent contenu AucuneRéponseR327_1
+    ou valeur_du_véhicule_atteignant_le_seuil_de_L327_3 = Présent contenu faux
+  conséquence égal à Présent contenu faux
+  exception refus_incertain
+  définition refus_dans_le_champ sous condition
+    réponse_déduite = Présent contenu RefusDeCessionR327_1
+    et valeur_du_véhicule_atteignant_le_seuil_de_L327_3 = Présent contenu vrai
+  conséquence égal à Présent contenu vrai
+
+  # Article R327-1, II : « ce dernier en informe le ministre de l'intérieur par voie électronique dans un délai de quinze jours à compter du refus ».
+  étiquette information_incertaine
+  définition information_du_refus égal à InformationDonnéeManquanteR327_1
+  exception information_incertaine
+  définition information_du_refus sous condition refus_dans_le_champ = Présent contenu faux
+  conséquence égal à InformationHorsChampR327_1
+  exception information_incertaine
+  définition information_du_refus sous condition
+    refus_dans_le_champ = Présent contenu vrai et information_déduite = Présent contenu vrai
+    et (dans_le_délai_R327_1 de date_de_l_information, limite_de_l_information, date_d_application)
+  conséquence égal à InformationDansLeDélaiR327_1
+  exception information_incertaine
+  définition information_du_refus sous condition
+    refus_dans_le_champ = Présent contenu vrai et information_déduite = Présent contenu vrai
+    et (après_le_délai_R327_1 de date_de_l_information, limite_de_l_information)
+  conséquence égal à InformationTardiveR327_1
+  exception information_incertaine
+  définition information_du_refus sous condition
+    refus_dans_le_champ = Présent contenu vrai et information_déduite = Présent contenu faux
+    et (dans_le_délai_R327_1 de Absent, limite_de_l_information, date_d_application)
+  conséquence égal à InformationAttendueR327_1
+  exception information_incertaine
+  définition information_du_refus sous condition
+    refus_dans_le_champ = Présent contenu vrai et information_déduite = Présent contenu faux
+    et (après_le_délai_R327_1 de Présent contenu date_d_application, limite_de_l_information)
+  conséquence égal à InformationNonFaiteDélaiExpiréR327_1
+
+  # Article R327-1, II : « Le ministre de l'intérieur procède à l'inscription d'une opposition au transfert du certificat d'immatriculation. »
+  étiquette opposition_incertaine
+  définition opposition_au_transfert égal à OppositionDonnéeManquanteR327_1
+  exception opposition_incertaine
+  définition opposition_au_transfert sous condition refus_dans_le_champ = Présent contenu faux
+  conséquence égal à OppositionHorsChampR327_1
+  exception opposition_incertaine
+  définition opposition_au_transfert sous condition
+    refus_dans_le_champ = Présent contenu vrai et opposition_au_transfert_inscrite = Présent contenu vrai
+  conséquence égal à OppositionInscriteR327_1
+  exception opposition_incertaine
+  définition opposition_au_transfert sous condition
+    refus_dans_le_champ = Présent contenu vrai et opposition_au_transfert_inscrite = Présent contenu faux
+  conséquence égal à OppositionNonInscriteR327_1
+
+  # Article R327-1, III : les trois rapports « sont établis par un expert en automobile justifiant de la qualification prévue à l'article R. 326-17 ».
+  # TODO juridique : l'article R326-17 est abrogé depuis le 2011-07-01 (LEGIARTI000020517875) ; la qualification est reçue (candidat REF_MORTE de la fiche).
+  définition auteur_du_rapport égal à
+    selon expert_qualifié_pour_les_véhicules_endommagés sous forme
+    -- Présent contenu qualifié : (si qualifié alors AuteurQualifiéR327_1 sinon AuteurNonQualifiéR327_1)
+    -- Absent : AuteurDonnéeManquanteR327_1
+
+  # Article R327-1, III : « Le rapport visé à l'article L. 327-1 comporte la liste des réparations à effectuer si le véhicule est techniquement réparable. »
+  étiquette mention_incertaine
+  définition mention_du_rapport_de_L327_1 égal à Absent
+  exception mention_incertaine
+  définition mention_du_rapport_de_L327_1 sous condition
+    véhicule_techniquement_réparable = Présent contenu faux ou liste_des_réparations_portée = Présent contenu vrai
+  conséquence égal à Présent contenu vrai
+  exception mention_incertaine
+  définition mention_du_rapport_de_L327_1 sous condition
+    véhicule_techniquement_réparable = Présent contenu vrai et liste_des_réparations_portée = Présent contenu faux
+  conséquence égal à Présent contenu faux
+  # Article R327-1, III : « Ils attestent également que le véhicule n'a pas subi de transformation notable », pour les rapports des articles L. 327-2 et L. 327-3.
+  définition mention_des_autres_rapports égal à absence_de_transformation_attestée
+
+  # Article R327-1, III : mention propre au rapport ; rapport inconnu, la réponse n'est certaine que si les deux mentions sont dans le même état.
+  étiquette contenu_incertain
+  définition contenu_du_rapport égal à ContenuDonnéeManquanteR327_1
+  exception contenu_incertain
+  définition contenu_du_rapport sous condition
+    (mention_du_rapport_de_L327_1 = Présent contenu vrai
+      ou article_qui_vise_le_rapport = Présent contenu RapportDeL327_2R327_1
+      ou article_qui_vise_le_rapport = Présent contenu RapportDeL327_3R327_1)
+    et (mention_des_autres_rapports = Présent contenu vrai
+      ou article_qui_vise_le_rapport = Présent contenu RapportDeL327_1R327_1)
+  conséquence égal à ContenuConformeR327_1
+  exception contenu_incertain
+  définition contenu_du_rapport sous condition
+    (mention_du_rapport_de_L327_1 = Présent contenu faux
+      ou article_qui_vise_le_rapport = Présent contenu RapportDeL327_2R327_1
+      ou article_qui_vise_le_rapport = Présent contenu RapportDeL327_3R327_1)
+    et (mention_des_autres_rapports = Présent contenu faux
+      ou article_qui_vise_le_rapport = Présent contenu RapportDeL327_1R327_1)
+  conséquence égal à ContenuNonConformeR327_1
+
+  # Article R327-1, III : « Les rapports visés aux L. 327-2 et L. 327-3 sont adressés au ministre de l'intérieur par voie électronique » ; pas celui de l'article L. 327-1.
+  définition rapport_à_envoyer égal à
+    article_qui_vise_le_rapport = Présent contenu RapportDeL327_2R327_1
+    ou article_qui_vise_le_rapport = Présent contenu RapportDeL327_3R327_1
+  étiquette envoi_incertain
+  définition envoi_du_rapport égal à EnvoiDonnéeManquanteR327_1
+  exception envoi_incertain
+  définition envoi_du_rapport sous condition article_qui_vise_le_rapport = Présent contenu RapportDeL327_1R327_1
+  conséquence égal à EnvoiHorsChampR327_1
+  exception envoi_incertain
+  définition envoi_du_rapport sous condition
+    rapport_à_envoyer et envoi_déduit = Présent contenu vrai
+    et (dans_le_délai_R327_1 de date_de_l_envoi_du_rapport, limite_de_l_envoi, date_d_application)
+  conséquence égal à EnvoiDansLeDélaiR327_1
+  exception envoi_incertain
+  définition envoi_du_rapport sous condition
+    rapport_à_envoyer et envoi_déduit = Présent contenu vrai
+    et (après_le_délai_R327_1 de date_de_l_envoi_du_rapport, limite_de_l_envoi)
+  conséquence égal à EnvoiTardifR327_1
+  exception envoi_incertain
+  définition envoi_du_rapport sous condition
+    rapport_à_envoyer et envoi_déduit = Présent contenu faux
+    et (dans_le_délai_R327_1 de Absent, limite_de_l_envoi, date_d_application)
+  conséquence égal à EnvoiAttenduR327_1
+  exception envoi_incertain
+  définition envoi_du_rapport sous condition
+    rapport_à_envoyer et envoi_déduit = Présent contenu faux
+    et (après_le_délai_R327_1 de Présent contenu date_d_application, limite_de_l_envoi)
+  conséquence égal à EnvoiNonFaitDélaiExpiréR327_1
+
 #[test]
-déclaration champ d'application TestRouteR327_1:
-  cas1 champ d'application RouteR327_1
-  cas2 champ d'application RouteR327_1
-  cas3 champ d'application RouteR327_1
-  cas4 champ d'application RouteR327_1
-  cas5 champ d'application RouteR327_1
+déclaration champ d'application TestR327_1RapportDeLArticleL3271JamaisEnvoyéDéfautSignalé:
+  cas champ d'application RouteR327_1
 
-champ d'application TestRouteR327_1:
-  # R327-1 · refus sous quinze jours et rapport sous six mois · LEGIARTI000049692384@2024-06-12
-  # Cas d'essai synthétique : R327-1, refus sous quinze jours et rapport sous six mois (cas 1).
-  définition cas1.date_d_application égal à |2024-06-12|
-  définition cas1.cession_acceptée_par_propriétaire égal à faux
-  définition cas1.achat_déclaré égal à faux
-  définition cas1.refus_de_cession égal à vrai
-  définition cas1.délai_information_jours égal à 14
-  définition cas1.véhicule_réparable égal à vrai
-  définition cas1.réparations_listées égal à vrai
-  définition cas1.rapport_qualifié égal à vrai
-  définition cas1.rapport_envoyé_électroniquement égal à vrai
-  définition cas1.mois_depuis_établissement_rapport égal à 5
-  définition cas1.pas_de_transformation_notable_attestée égal à vrai
-  assertion cas1.information_refus_régulière = vrai
-  assertion cas1.liste_réparations_régulière = vrai
-  assertion cas1.rapport_régulier = vrai
-  # Cas d'essai synthétique : R327-1, refus sous quinze jours et rapport sous six mois (cas 2).
-  définition cas2.date_d_application égal à |2024-06-12|
-  définition cas2.cession_acceptée_par_propriétaire égal à faux
-  définition cas2.achat_déclaré égal à faux
-  définition cas2.refus_de_cession égal à vrai
-  définition cas2.délai_information_jours égal à 15
-  définition cas2.véhicule_réparable égal à vrai
-  définition cas2.réparations_listées égal à vrai
-  définition cas2.rapport_qualifié égal à vrai
-  définition cas2.rapport_envoyé_électroniquement égal à vrai
-  définition cas2.mois_depuis_établissement_rapport égal à 6
-  définition cas2.pas_de_transformation_notable_attestée égal à vrai
-  assertion cas2.information_refus_régulière = vrai
-  assertion cas2.liste_réparations_régulière = vrai
-  assertion cas2.rapport_régulier = vrai
-  # Cas d'essai synthétique : R327-1, refus sous quinze jours et rapport sous six mois (cas 3).
-  définition cas3.date_d_application égal à |2024-06-12|
-  définition cas3.cession_acceptée_par_propriétaire égal à faux
-  définition cas3.achat_déclaré égal à faux
-  définition cas3.refus_de_cession égal à vrai
-  définition cas3.délai_information_jours égal à 16
-  définition cas3.véhicule_réparable égal à vrai
-  définition cas3.réparations_listées égal à vrai
-  définition cas3.rapport_qualifié égal à vrai
-  définition cas3.rapport_envoyé_électroniquement égal à vrai
-  définition cas3.mois_depuis_établissement_rapport égal à 7
-  définition cas3.pas_de_transformation_notable_attestée égal à vrai
-  assertion cas3.information_refus_régulière = faux
-  assertion cas3.liste_réparations_régulière = vrai
-  assertion cas3.rapport_régulier = faux
-  # Cas d'essai synthétique : R327-1, refus sous quinze jours et rapport sous six mois (cas 4).
-  définition cas4.date_d_application égal à |2024-06-12|
-  définition cas4.cession_acceptée_par_propriétaire égal à vrai
-  définition cas4.achat_déclaré égal à vrai
-  définition cas4.refus_de_cession égal à faux
-  définition cas4.délai_information_jours égal à 0
-  définition cas4.véhicule_réparable égal à vrai
-  définition cas4.réparations_listées égal à faux
-  définition cas4.rapport_qualifié égal à vrai
-  définition cas4.rapport_envoyé_électroniquement égal à vrai
-  définition cas4.mois_depuis_établissement_rapport égal à 1
-  définition cas4.pas_de_transformation_notable_attestée égal à vrai
-  assertion cas4.déclaration_achat_régulière = vrai
-  assertion cas4.liste_réparations_régulière = faux
-  assertion cas4.rapport_régulier = vrai
-  # Cas d'essai synthétique : R327-1, refus sous quinze jours et rapport sous six mois (cas 5).
-  définition cas5.date_d_application égal à |2024-06-12|
-  définition cas5.cession_acceptée_par_propriétaire égal à vrai
-  définition cas5.achat_déclaré égal à faux
-  définition cas5.refus_de_cession égal à faux
-  définition cas5.délai_information_jours égal à 0
-  définition cas5.véhicule_réparable égal à vrai
-  définition cas5.réparations_listées égal à vrai
-  définition cas5.rapport_qualifié égal à vrai
-  définition cas5.rapport_envoyé_électroniquement égal à vrai
-  définition cas5.mois_depuis_établissement_rapport égal à 1
-  définition cas5.pas_de_transformation_notable_attestée égal à vrai
-  assertion cas5.déclaration_achat_régulière = faux
-  assertion cas5.liste_réparations_régulière = vrai
-  assertion cas5.rapport_régulier = vrai
+champ d'application TestR327_1RapportDeLArticleL3271JamaisEnvoyéDéfautSignalé:
+  définition cas.date_d_application égal à |2026-06-01|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; exemple de la fiche v2, rapport de l'article L. 327-1 jamais envoyé (défaut signalé).
+  définition cas.réponse_du_propriétaire égal à Présent contenu AucuneRéponseR327_1
+  définition cas.cession_à_l_assureur_réalisée égal à Absent
+  définition cas.date_de_la_transaction égal à Absent
+  définition cas.achat_déclaré_selon_R322_4 égal à Absent
+  définition cas.date_de_la_déclaration_d_achat égal à Absent
+  définition cas.valeur_du_véhicule_atteignant_le_seuil_de_L327_3 égal à Absent
+  définition cas.date_du_refus égal à Absent
+  définition cas.ministre_informé_par_voie_électronique égal à Absent
+  définition cas.date_de_l_information égal à Absent
+  définition cas.opposition_au_transfert_inscrite égal à Absent
+  définition cas.article_qui_vise_le_rapport égal à Présent contenu RapportDeL327_1R327_1
+  définition cas.expert_qualifié_pour_les_véhicules_endommagés égal à Présent contenu vrai
+  définition cas.véhicule_techniquement_réparable égal à Présent contenu vrai
+  définition cas.liste_des_réparations_portée égal à Présent contenu vrai
+  définition cas.absence_de_transformation_attestée égal à Absent
+  définition cas.date_d_établissement_du_rapport égal à Présent contenu |2025-01-15|
+  définition cas.rapport_adressé_par_voie_électronique égal à Présent contenu faux
+  définition cas.date_de_l_envoi_du_rapport égal à Absent
+  assertion cas.déclaration_d_achat = AchatHorsChampR327_1
+  assertion cas.information_du_refus = InformationHorsChampR327_1
+  assertion cas.opposition_au_transfert = OppositionHorsChampR327_1
+  assertion cas.auteur_du_rapport = AuteurQualifiéR327_1
+  assertion cas.contenu_du_rapport = ContenuConformeR327_1
+  assertion cas.envoi_du_rapport = EnvoiHorsChampR327_1
+
+#[test]
+déclaration champ d'application TestR327_1MêmeRapportListeAbsente:
+  cas champ d'application RouteR327_1
+
+champ d'application TestR327_1MêmeRapportListeAbsente:
+  définition cas.date_d_application égal à |2026-06-01|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; exemple de la fiche v2, même rapport, liste absente.
+  définition cas.réponse_du_propriétaire égal à Présent contenu AucuneRéponseR327_1
+  définition cas.cession_à_l_assureur_réalisée égal à Absent
+  définition cas.date_de_la_transaction égal à Absent
+  définition cas.achat_déclaré_selon_R322_4 égal à Absent
+  définition cas.date_de_la_déclaration_d_achat égal à Absent
+  définition cas.valeur_du_véhicule_atteignant_le_seuil_de_L327_3 égal à Absent
+  définition cas.date_du_refus égal à Absent
+  définition cas.ministre_informé_par_voie_électronique égal à Absent
+  définition cas.date_de_l_information égal à Absent
+  définition cas.opposition_au_transfert_inscrite égal à Absent
+  définition cas.article_qui_vise_le_rapport égal à Présent contenu RapportDeL327_1R327_1
+  définition cas.expert_qualifié_pour_les_véhicules_endommagés égal à Présent contenu vrai
+  définition cas.véhicule_techniquement_réparable égal à Présent contenu vrai
+  définition cas.liste_des_réparations_portée égal à Présent contenu faux
+  définition cas.absence_de_transformation_attestée égal à Absent
+  définition cas.date_d_établissement_du_rapport égal à Absent
+  définition cas.rapport_adressé_par_voie_électronique égal à Absent
+  définition cas.date_de_l_envoi_du_rapport égal à Absent
+  assertion cas.déclaration_d_achat = AchatHorsChampR327_1
+  assertion cas.information_du_refus = InformationHorsChampR327_1
+  assertion cas.opposition_au_transfert = OppositionHorsChampR327_1
+  assertion cas.auteur_du_rapport = AuteurQualifiéR327_1
+  assertion cas.contenu_du_rapport = ContenuNonConformeR327_1
+  assertion cas.envoi_du_rapport = EnvoiHorsChampR327_1
+
+#[test]
+déclaration champ d'application TestR327_1SecondRapportEnvoyéLeDernierJour:
+  cas champ d'application RouteR327_1
+
+champ d'application TestR327_1SecondRapportEnvoyéLeDernierJour:
+  définition cas.date_d_application égal à |2026-06-01|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; exemple de la fiche v2, second rapport envoyé le dernier jour.
+  définition cas.réponse_du_propriétaire égal à Présent contenu RefusDeCessionR327_1
+  définition cas.cession_à_l_assureur_réalisée égal à Absent
+  définition cas.date_de_la_transaction égal à Absent
+  définition cas.achat_déclaré_selon_R322_4 égal à Absent
+  définition cas.date_de_la_déclaration_d_achat égal à Absent
+  définition cas.valeur_du_véhicule_atteignant_le_seuil_de_L327_3 égal à Présent contenu vrai
+  définition cas.date_du_refus égal à Présent contenu |2025-10-01|
+  définition cas.ministre_informé_par_voie_électronique égal à Présent contenu vrai
+  définition cas.date_de_l_information égal à Présent contenu |2025-10-16|
+  définition cas.opposition_au_transfert_inscrite égal à Présent contenu vrai
+  définition cas.article_qui_vise_le_rapport égal à Présent contenu RapportDeL327_3R327_1
+  définition cas.expert_qualifié_pour_les_véhicules_endommagés égal à Présent contenu vrai
+  définition cas.véhicule_techniquement_réparable égal à Absent
+  définition cas.liste_des_réparations_portée égal à Absent
+  définition cas.absence_de_transformation_attestée égal à Présent contenu vrai
+  définition cas.date_d_établissement_du_rapport égal à Présent contenu |2025-11-10|
+  définition cas.rapport_adressé_par_voie_électronique égal à Présent contenu vrai
+  définition cas.date_de_l_envoi_du_rapport égal à Présent contenu |2026-05-10|
+  assertion cas.déclaration_d_achat = AchatHorsChampR327_1
+  assertion cas.information_du_refus = InformationDansLeDélaiR327_1
+  assertion cas.opposition_au_transfert = OppositionInscriteR327_1
+  assertion cas.auteur_du_rapport = AuteurQualifiéR327_1
+  assertion cas.contenu_du_rapport = ContenuConformeR327_1
+  assertion cas.envoi_du_rapport = EnvoiDansLeDélaiR327_1
+
+#[test]
+déclaration champ d'application TestR327_1SecondRapportEnvoyéLeLendemainInformationAuSeizièmeJour:
+  cas champ d'application RouteR327_1
+
+champ d'application TestR327_1SecondRapportEnvoyéLeLendemainInformationAuSeizièmeJour:
+  définition cas.date_d_application égal à |2026-06-01|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; exemple de la fiche v2, second rapport envoyé le lendemain, information au seizième jour.
+  définition cas.réponse_du_propriétaire égal à Présent contenu RefusDeCessionR327_1
+  définition cas.cession_à_l_assureur_réalisée égal à Absent
+  définition cas.date_de_la_transaction égal à Absent
+  définition cas.achat_déclaré_selon_R322_4 égal à Absent
+  définition cas.date_de_la_déclaration_d_achat égal à Absent
+  définition cas.valeur_du_véhicule_atteignant_le_seuil_de_L327_3 égal à Présent contenu vrai
+  définition cas.date_du_refus égal à Présent contenu |2025-10-01|
+  définition cas.ministre_informé_par_voie_électronique égal à Présent contenu vrai
+  définition cas.date_de_l_information égal à Présent contenu |2025-10-17|
+  définition cas.opposition_au_transfert_inscrite égal à Présent contenu faux
+  définition cas.article_qui_vise_le_rapport égal à Présent contenu RapportDeL327_3R327_1
+  définition cas.expert_qualifié_pour_les_véhicules_endommagés égal à Présent contenu faux
+  définition cas.véhicule_techniquement_réparable égal à Absent
+  définition cas.liste_des_réparations_portée égal à Absent
+  définition cas.absence_de_transformation_attestée égal à Présent contenu faux
+  définition cas.date_d_établissement_du_rapport égal à Présent contenu |2025-11-10|
+  définition cas.rapport_adressé_par_voie_électronique égal à Présent contenu vrai
+  définition cas.date_de_l_envoi_du_rapport égal à Présent contenu |2026-05-11|
+  assertion cas.déclaration_d_achat = AchatHorsChampR327_1
+  assertion cas.information_du_refus = InformationTardiveR327_1
+  assertion cas.opposition_au_transfert = OppositionNonInscriteR327_1
+  assertion cas.auteur_du_rapport = AuteurNonQualifiéR327_1
+  assertion cas.contenu_du_rapport = ContenuNonConformeR327_1
+  assertion cas.envoi_du_rapport = EnvoiTardifR327_1
+
+#[test]
+déclaration champ d'application TestR327_1AchatDéclaréLeQuinzièmeJour:
+  cas champ d'application RouteR327_1
+
+champ d'application TestR327_1AchatDéclaréLeQuinzièmeJour:
+  définition cas.date_d_application égal à |2026-06-01|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; exemple de la fiche v2, achat déclaré le quinzième jour.
+  définition cas.réponse_du_propriétaire égal à Présent contenu AccordDeCessionR327_1
+  définition cas.cession_à_l_assureur_réalisée égal à Présent contenu vrai
+  définition cas.date_de_la_transaction égal à Présent contenu |2026-04-01|
+  définition cas.achat_déclaré_selon_R322_4 égal à Présent contenu vrai
+  définition cas.date_de_la_déclaration_d_achat égal à Présent contenu |2026-04-16|
+  définition cas.valeur_du_véhicule_atteignant_le_seuil_de_L327_3 égal à Absent
+  définition cas.date_du_refus égal à Absent
+  définition cas.ministre_informé_par_voie_électronique égal à Absent
+  définition cas.date_de_l_information égal à Absent
+  définition cas.opposition_au_transfert_inscrite égal à Absent
+  définition cas.article_qui_vise_le_rapport égal à Présent contenu RapportDeL327_2R327_1
+  définition cas.expert_qualifié_pour_les_véhicules_endommagés égal à Présent contenu vrai
+  définition cas.véhicule_techniquement_réparable égal à Absent
+  définition cas.liste_des_réparations_portée égal à Absent
+  définition cas.absence_de_transformation_attestée égal à Présent contenu vrai
+  définition cas.date_d_établissement_du_rapport égal à Présent contenu |2026-05-20|
+  définition cas.rapport_adressé_par_voie_électronique égal à Présent contenu faux
+  définition cas.date_de_l_envoi_du_rapport égal à Absent
+  assertion cas.déclaration_d_achat = AchatDéclaréDansLeDélaiR327_1
+  assertion cas.information_du_refus = InformationHorsChampR327_1
+  assertion cas.opposition_au_transfert = OppositionHorsChampR327_1
+  assertion cas.auteur_du_rapport = AuteurQualifiéR327_1
+  assertion cas.contenu_du_rapport = ContenuConformeR327_1
+  assertion cas.envoi_du_rapport = EnvoiAttenduR327_1
+
+#[test]
+déclaration champ d'application TestR327_1AchatNonDéclaréAprèsLeQuinzièmeJour:
+  cas champ d'application RouteR327_1
+
+champ d'application TestR327_1AchatNonDéclaréAprèsLeQuinzièmeJour:
+  définition cas.date_d_application égal à |2026-04-17|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; exemple de la fiche v2, achat non déclaré après le quinzième jour.
+  définition cas.réponse_du_propriétaire égal à Présent contenu AccordDeCessionR327_1
+  définition cas.cession_à_l_assureur_réalisée égal à Présent contenu vrai
+  définition cas.date_de_la_transaction égal à Présent contenu |2026-04-01|
+  définition cas.achat_déclaré_selon_R322_4 égal à Présent contenu faux
+  définition cas.date_de_la_déclaration_d_achat égal à Absent
+  définition cas.valeur_du_véhicule_atteignant_le_seuil_de_L327_3 égal à Absent
+  définition cas.date_du_refus égal à Absent
+  définition cas.ministre_informé_par_voie_électronique égal à Absent
+  définition cas.date_de_l_information égal à Absent
+  définition cas.opposition_au_transfert_inscrite égal à Absent
+  définition cas.article_qui_vise_le_rapport égal à Présent contenu RapportDeL327_2R327_1
+  définition cas.expert_qualifié_pour_les_véhicules_endommagés égal à Présent contenu vrai
+  définition cas.véhicule_techniquement_réparable égal à Absent
+  définition cas.liste_des_réparations_portée égal à Absent
+  définition cas.absence_de_transformation_attestée égal à Présent contenu vrai
+  définition cas.date_d_établissement_du_rapport égal à Présent contenu |2025-10-16|
+  définition cas.rapport_adressé_par_voie_électronique égal à Présent contenu faux
+  définition cas.date_de_l_envoi_du_rapport égal à Absent
+  assertion cas.déclaration_d_achat = AchatNonDéclaréDélaiExpiréR327_1
+  assertion cas.information_du_refus = InformationHorsChampR327_1
+  assertion cas.opposition_au_transfert = OppositionHorsChampR327_1
+  assertion cas.auteur_du_rapport = AuteurQualifiéR327_1
+  assertion cas.contenu_du_rapport = ContenuConformeR327_1
+  assertion cas.envoi_du_rapport = EnvoiNonFaitDélaiExpiréR327_1
+
+#[test]
+déclaration champ d'application TestR327_1AccordDonnéTransactionÀVenir:
+  cas champ d'application RouteR327_1
+
+champ d'application TestR327_1AccordDonnéTransactionÀVenir:
+  définition cas.date_d_application égal à |2026-06-01|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; exemple de la fiche v2, accord donné, transaction à venir.
+  définition cas.réponse_du_propriétaire égal à Présent contenu AccordDeCessionR327_1
+  définition cas.cession_à_l_assureur_réalisée égal à Présent contenu faux
+  définition cas.date_de_la_transaction égal à Absent
+  définition cas.achat_déclaré_selon_R322_4 égal à Absent
+  définition cas.date_de_la_déclaration_d_achat égal à Absent
+  définition cas.valeur_du_véhicule_atteignant_le_seuil_de_L327_3 égal à Absent
+  définition cas.date_du_refus égal à Absent
+  définition cas.ministre_informé_par_voie_électronique égal à Absent
+  définition cas.date_de_l_information égal à Absent
+  définition cas.opposition_au_transfert_inscrite égal à Absent
+  définition cas.article_qui_vise_le_rapport égal à Présent contenu RapportDeL327_2R327_1
+  définition cas.expert_qualifié_pour_les_véhicules_endommagés égal à Présent contenu vrai
+  définition cas.véhicule_techniquement_réparable égal à Absent
+  définition cas.liste_des_réparations_portée égal à Absent
+  définition cas.absence_de_transformation_attestée égal à Présent contenu vrai
+  définition cas.date_d_établissement_du_rapport égal à Présent contenu |2026-01-05|
+  définition cas.rapport_adressé_par_voie_électronique égal à Présent contenu vrai
+  définition cas.date_de_l_envoi_du_rapport égal à Absent
+  assertion cas.déclaration_d_achat = AchatAttenduR327_1
+  assertion cas.information_du_refus = InformationHorsChampR327_1
+  assertion cas.opposition_au_transfert = OppositionHorsChampR327_1
+  assertion cas.auteur_du_rapport = AuteurQualifiéR327_1
+  assertion cas.contenu_du_rapport = ContenuConformeR327_1
+  assertion cas.envoi_du_rapport = EnvoiDansLeDélaiR327_1
+
+#[test]
+déclaration champ d'application TestR327_1DateDuRefusInconnueMinistreNonInformé:
+  cas champ d'application RouteR327_1
+
+champ d'application TestR327_1DateDuRefusInconnueMinistreNonInformé:
+  définition cas.date_d_application égal à |2026-06-01|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; exemple de la fiche v2, date du refus inconnue, ministre non informé.
+  définition cas.réponse_du_propriétaire égal à Présent contenu RefusDeCessionR327_1
+  définition cas.cession_à_l_assureur_réalisée égal à Absent
+  définition cas.date_de_la_transaction égal à Absent
+  définition cas.achat_déclaré_selon_R322_4 égal à Absent
+  définition cas.date_de_la_déclaration_d_achat égal à Absent
+  définition cas.valeur_du_véhicule_atteignant_le_seuil_de_L327_3 égal à Présent contenu vrai
+  définition cas.date_du_refus égal à Absent
+  définition cas.ministre_informé_par_voie_électronique égal à Présent contenu faux
+  définition cas.date_de_l_information égal à Absent
+  définition cas.opposition_au_transfert_inscrite égal à Présent contenu faux
+  définition cas.article_qui_vise_le_rapport égal à Présent contenu RapportDeL327_1R327_1
+  définition cas.expert_qualifié_pour_les_véhicules_endommagés égal à Présent contenu vrai
+  définition cas.véhicule_techniquement_réparable égal à Présent contenu faux
+  définition cas.liste_des_réparations_portée égal à Absent
+  définition cas.absence_de_transformation_attestée égal à Absent
+  définition cas.date_d_établissement_du_rapport égal à Absent
+  définition cas.rapport_adressé_par_voie_électronique égal à Absent
+  définition cas.date_de_l_envoi_du_rapport égal à Absent
+  assertion cas.déclaration_d_achat = AchatHorsChampR327_1
+  assertion cas.information_du_refus = InformationDonnéeManquanteR327_1
+  assertion cas.opposition_au_transfert = OppositionNonInscriteR327_1
+  assertion cas.auteur_du_rapport = AuteurQualifiéR327_1
+  assertion cas.contenu_du_rapport = ContenuConformeR327_1
+  assertion cas.envoi_du_rapport = EnvoiHorsChampR327_1
+
+#[test]
+déclaration champ d'application TestR327_1RapportInconnuAucuneMentionNiListe:
+  cas champ d'application RouteR327_1
+
+champ d'application TestR327_1RapportInconnuAucuneMentionNiListe:
+  définition cas.date_d_application égal à |2026-06-01|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; exemple de la fiche v2, rapport inconnu, aucune mention ni liste.
+  définition cas.réponse_du_propriétaire égal à Présent contenu AucuneRéponseR327_1
+  définition cas.cession_à_l_assureur_réalisée égal à Absent
+  définition cas.date_de_la_transaction égal à Absent
+  définition cas.achat_déclaré_selon_R322_4 égal à Absent
+  définition cas.date_de_la_déclaration_d_achat égal à Absent
+  définition cas.valeur_du_véhicule_atteignant_le_seuil_de_L327_3 égal à Absent
+  définition cas.date_du_refus égal à Absent
+  définition cas.ministre_informé_par_voie_électronique égal à Absent
+  définition cas.date_de_l_information égal à Absent
+  définition cas.opposition_au_transfert_inscrite égal à Absent
+  définition cas.article_qui_vise_le_rapport égal à Absent
+  définition cas.expert_qualifié_pour_les_véhicules_endommagés égal à Présent contenu vrai
+  définition cas.véhicule_techniquement_réparable égal à Présent contenu vrai
+  définition cas.liste_des_réparations_portée égal à Présent contenu faux
+  définition cas.absence_de_transformation_attestée égal à Présent contenu faux
+  définition cas.date_d_établissement_du_rapport égal à Présent contenu |2026-05-01|
+  définition cas.rapport_adressé_par_voie_électronique égal à Présent contenu faux
+  définition cas.date_de_l_envoi_du_rapport égal à Absent
+  assertion cas.déclaration_d_achat = AchatHorsChampR327_1
+  assertion cas.information_du_refus = InformationHorsChampR327_1
+  assertion cas.opposition_au_transfert = OppositionHorsChampR327_1
+  assertion cas.auteur_du_rapport = AuteurQualifiéR327_1
+  assertion cas.contenu_du_rapport = ContenuNonConformeR327_1
+  assertion cas.envoi_du_rapport = EnvoiDonnéeManquanteR327_1
+
+#[test]
+déclaration champ d'application TestR327_1RefusVéhiculeSousLeSeuilDeLArticleL3273:
+  cas champ d'application RouteR327_1
+
+champ d'application TestR327_1RefusVéhiculeSousLeSeuilDeLArticleL3273:
+  définition cas.date_d_application égal à |2026-06-01|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; exemple de la fiche v2, refus, véhicule sous le seuil de l'article L. 327-3.
+  définition cas.réponse_du_propriétaire égal à Présent contenu RefusDeCessionR327_1
+  définition cas.cession_à_l_assureur_réalisée égal à Absent
+  définition cas.date_de_la_transaction égal à Absent
+  définition cas.achat_déclaré_selon_R322_4 égal à Absent
+  définition cas.date_de_la_déclaration_d_achat égal à Absent
+  définition cas.valeur_du_véhicule_atteignant_le_seuil_de_L327_3 égal à Présent contenu faux
+  définition cas.date_du_refus égal à Absent
+  définition cas.ministre_informé_par_voie_électronique égal à Présent contenu faux
+  définition cas.date_de_l_information égal à Absent
+  définition cas.opposition_au_transfert_inscrite égal à Présent contenu faux
+  définition cas.article_qui_vise_le_rapport égal à Présent contenu RapportDeL327_1R327_1
+  définition cas.expert_qualifié_pour_les_véhicules_endommagés égal à Présent contenu vrai
+  définition cas.véhicule_techniquement_réparable égal à Présent contenu faux
+  définition cas.liste_des_réparations_portée égal à Absent
+  définition cas.absence_de_transformation_attestée égal à Absent
+  définition cas.date_d_établissement_du_rapport égal à Absent
+  définition cas.rapport_adressé_par_voie_électronique égal à Absent
+  définition cas.date_de_l_envoi_du_rapport égal à Absent
+  assertion cas.déclaration_d_achat = AchatHorsChampR327_1
+  assertion cas.information_du_refus = InformationHorsChampR327_1
+  assertion cas.opposition_au_transfert = OppositionHorsChampR327_1
+  assertion cas.auteur_du_rapport = AuteurQualifiéR327_1
+  assertion cas.contenu_du_rapport = ContenuConformeR327_1
+  assertion cas.envoi_du_rapport = EnvoiHorsChampR327_1
+
+#[test]
+déclaration champ d'application TestR327_1RefusLeJourOùLaVersionCommenceInformationAttendue:
+  cas champ d'application RouteR327_1
+
+champ d'application TestR327_1RefusLeJourOùLaVersionCommenceInformationAttendue:
+  # LEGIARTI000049692384, date de début de la version.
+  définition cas.date_d_application égal à |2024-06-12|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; refus le jour où la version commence, information attendue.
+  définition cas.réponse_du_propriétaire égal à Présent contenu RefusDeCessionR327_1
+  définition cas.cession_à_l_assureur_réalisée égal à Absent
+  définition cas.date_de_la_transaction égal à Absent
+  définition cas.achat_déclaré_selon_R322_4 égal à Absent
+  définition cas.date_de_la_déclaration_d_achat égal à Absent
+  définition cas.valeur_du_véhicule_atteignant_le_seuil_de_L327_3 égal à Présent contenu vrai
+  définition cas.date_du_refus égal à Présent contenu |2024-06-12|
+  définition cas.ministre_informé_par_voie_électronique égal à Présent contenu faux
+  définition cas.date_de_l_information égal à Absent
+  définition cas.opposition_au_transfert_inscrite égal à Présent contenu vrai
+  définition cas.article_qui_vise_le_rapport égal à Présent contenu RapportDeL327_3R327_1
+  définition cas.expert_qualifié_pour_les_véhicules_endommagés égal à Présent contenu vrai
+  définition cas.véhicule_techniquement_réparable égal à Absent
+  définition cas.liste_des_réparations_portée égal à Absent
+  définition cas.absence_de_transformation_attestée égal à Présent contenu vrai
+  définition cas.date_d_établissement_du_rapport égal à Présent contenu |2024-06-12|
+  définition cas.rapport_adressé_par_voie_électronique égal à Présent contenu faux
+  définition cas.date_de_l_envoi_du_rapport égal à Absent
+  assertion cas.déclaration_d_achat = AchatHorsChampR327_1
+  assertion cas.information_du_refus = InformationAttendueR327_1
+  assertion cas.opposition_au_transfert = OppositionInscriteR327_1
+  assertion cas.auteur_du_rapport = AuteurQualifiéR327_1
+  assertion cas.contenu_du_rapport = ContenuConformeR327_1
+  assertion cas.envoi_du_rapport = EnvoiAttenduR327_1
+
+#[test]
+déclaration champ d'application TestR327_1MinistreNonInforméQuinzièmeJour:
+  cas champ d'application RouteR327_1
+
+champ d'application TestR327_1MinistreNonInforméQuinzièmeJour:
+  définition cas.date_d_application égal à |2026-05-16|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; ministre non informé, quinzième jour.
+  définition cas.réponse_du_propriétaire égal à Présent contenu RefusDeCessionR327_1
+  définition cas.cession_à_l_assureur_réalisée égal à Absent
+  définition cas.date_de_la_transaction égal à Absent
+  définition cas.achat_déclaré_selon_R322_4 égal à Absent
+  définition cas.date_de_la_déclaration_d_achat égal à Absent
+  définition cas.valeur_du_véhicule_atteignant_le_seuil_de_L327_3 égal à Présent contenu vrai
+  définition cas.date_du_refus égal à Présent contenu |2026-05-01|
+  définition cas.ministre_informé_par_voie_électronique égal à Présent contenu faux
+  définition cas.date_de_l_information égal à Absent
+  définition cas.opposition_au_transfert_inscrite égal à Présent contenu vrai
+  définition cas.article_qui_vise_le_rapport égal à Présent contenu RapportDeL327_3R327_1
+  définition cas.expert_qualifié_pour_les_véhicules_endommagés égal à Présent contenu vrai
+  définition cas.véhicule_techniquement_réparable égal à Absent
+  définition cas.liste_des_réparations_portée égal à Absent
+  définition cas.absence_de_transformation_attestée égal à Présent contenu vrai
+  définition cas.date_d_établissement_du_rapport égal à Présent contenu |2025-08-31|
+  définition cas.rapport_adressé_par_voie_électronique égal à Présent contenu faux
+  définition cas.date_de_l_envoi_du_rapport égal à Absent
+  assertion cas.déclaration_d_achat = AchatHorsChampR327_1
+  assertion cas.information_du_refus = InformationAttendueR327_1
+  assertion cas.opposition_au_transfert = OppositionInscriteR327_1
+  assertion cas.auteur_du_rapport = AuteurQualifiéR327_1
+  assertion cas.contenu_du_rapport = ContenuConformeR327_1
+  assertion cas.envoi_du_rapport = EnvoiNonFaitDélaiExpiréR327_1
+
+#[test]
+déclaration champ d'application TestR327_1MinistreNonInforméSeizièmeJour:
+  cas champ d'application RouteR327_1
+
+champ d'application TestR327_1MinistreNonInforméSeizièmeJour:
+  définition cas.date_d_application égal à |2026-05-17|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; ministre non informé, seizième jour.
+  définition cas.réponse_du_propriétaire égal à Présent contenu RefusDeCessionR327_1
+  définition cas.cession_à_l_assureur_réalisée égal à Absent
+  définition cas.date_de_la_transaction égal à Absent
+  définition cas.achat_déclaré_selon_R322_4 égal à Absent
+  définition cas.date_de_la_déclaration_d_achat égal à Absent
+  définition cas.valeur_du_véhicule_atteignant_le_seuil_de_L327_3 égal à Présent contenu vrai
+  définition cas.date_du_refus égal à Présent contenu |2026-05-01|
+  définition cas.ministre_informé_par_voie_électronique égal à Présent contenu faux
+  définition cas.date_de_l_information égal à Absent
+  définition cas.opposition_au_transfert_inscrite égal à Présent contenu vrai
+  définition cas.article_qui_vise_le_rapport égal à Présent contenu RapportDeL327_3R327_1
+  définition cas.expert_qualifié_pour_les_véhicules_endommagés égal à Présent contenu vrai
+  définition cas.véhicule_techniquement_réparable égal à Absent
+  définition cas.liste_des_réparations_portée égal à Absent
+  définition cas.absence_de_transformation_attestée égal à Présent contenu vrai
+  définition cas.date_d_établissement_du_rapport égal à Présent contenu |2025-08-31|
+  définition cas.rapport_adressé_par_voie_électronique égal à Présent contenu faux
+  définition cas.date_de_l_envoi_du_rapport égal à Absent
+  assertion cas.déclaration_d_achat = AchatHorsChampR327_1
+  assertion cas.information_du_refus = InformationNonFaiteDélaiExpiréR327_1
+  assertion cas.opposition_au_transfert = OppositionInscriteR327_1
+  assertion cas.auteur_du_rapport = AuteurQualifiéR327_1
+  assertion cas.contenu_du_rapport = ContenuConformeR327_1
+  assertion cas.envoi_du_rapport = EnvoiNonFaitDélaiExpiréR327_1
+
+#[test]
+déclaration champ d'application TestR327_1SixMoisAprèsLe31Août2025DernierJourDeFévrier:
+  cas champ d'application RouteR327_1
+
+champ d'application TestR327_1SixMoisAprèsLe31Août2025DernierJourDeFévrier:
+  définition cas.date_d_application égal à |2026-02-28|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; six mois après le 31 août 2025 : dernier jour de février.
+  définition cas.réponse_du_propriétaire égal à Présent contenu RefusDeCessionR327_1
+  définition cas.cession_à_l_assureur_réalisée égal à Absent
+  définition cas.date_de_la_transaction égal à Absent
+  définition cas.achat_déclaré_selon_R322_4 égal à Absent
+  définition cas.date_de_la_déclaration_d_achat égal à Absent
+  définition cas.valeur_du_véhicule_atteignant_le_seuil_de_L327_3 égal à Présent contenu vrai
+  définition cas.date_du_refus égal à Présent contenu |2026-02-13|
+  définition cas.ministre_informé_par_voie_électronique égal à Présent contenu faux
+  définition cas.date_de_l_information égal à Absent
+  définition cas.opposition_au_transfert_inscrite égal à Présent contenu vrai
+  définition cas.article_qui_vise_le_rapport égal à Présent contenu RapportDeL327_3R327_1
+  définition cas.expert_qualifié_pour_les_véhicules_endommagés égal à Présent contenu vrai
+  définition cas.véhicule_techniquement_réparable égal à Absent
+  définition cas.liste_des_réparations_portée égal à Absent
+  définition cas.absence_de_transformation_attestée égal à Présent contenu vrai
+  définition cas.date_d_établissement_du_rapport égal à Présent contenu |2025-08-31|
+  définition cas.rapport_adressé_par_voie_électronique égal à Présent contenu faux
+  définition cas.date_de_l_envoi_du_rapport égal à Absent
+  assertion cas.déclaration_d_achat = AchatHorsChampR327_1
+  assertion cas.information_du_refus = InformationAttendueR327_1
+  assertion cas.opposition_au_transfert = OppositionInscriteR327_1
+  assertion cas.auteur_du_rapport = AuteurQualifiéR327_1
+  assertion cas.contenu_du_rapport = ContenuConformeR327_1
+  assertion cas.envoi_du_rapport = EnvoiAttenduR327_1
+
+#[test]
+déclaration champ d'application TestR327_1LendemainDeCeDernierJour:
+  cas champ d'application RouteR327_1
+
+champ d'application TestR327_1LendemainDeCeDernierJour:
+  définition cas.date_d_application égal à |2026-03-01|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; lendemain de ce dernier jour.
+  définition cas.réponse_du_propriétaire égal à Présent contenu RefusDeCessionR327_1
+  définition cas.cession_à_l_assureur_réalisée égal à Absent
+  définition cas.date_de_la_transaction égal à Absent
+  définition cas.achat_déclaré_selon_R322_4 égal à Absent
+  définition cas.date_de_la_déclaration_d_achat égal à Absent
+  définition cas.valeur_du_véhicule_atteignant_le_seuil_de_L327_3 égal à Présent contenu vrai
+  définition cas.date_du_refus égal à Présent contenu |2026-02-13|
+  définition cas.ministre_informé_par_voie_électronique égal à Présent contenu faux
+  définition cas.date_de_l_information égal à Absent
+  définition cas.opposition_au_transfert_inscrite égal à Présent contenu vrai
+  définition cas.article_qui_vise_le_rapport égal à Présent contenu RapportDeL327_3R327_1
+  définition cas.expert_qualifié_pour_les_véhicules_endommagés égal à Présent contenu vrai
+  définition cas.véhicule_techniquement_réparable égal à Absent
+  définition cas.liste_des_réparations_portée égal à Absent
+  définition cas.absence_de_transformation_attestée égal à Présent contenu vrai
+  définition cas.date_d_établissement_du_rapport égal à Présent contenu |2025-08-31|
+  définition cas.rapport_adressé_par_voie_électronique égal à Présent contenu faux
+  définition cas.date_de_l_envoi_du_rapport égal à Absent
+  assertion cas.déclaration_d_achat = AchatHorsChampR327_1
+  assertion cas.information_du_refus = InformationNonFaiteDélaiExpiréR327_1
+  assertion cas.opposition_au_transfert = OppositionInscriteR327_1
+  assertion cas.auteur_du_rapport = AuteurQualifiéR327_1
+  assertion cas.contenu_du_rapport = ContenuConformeR327_1
+  assertion cas.envoi_du_rapport = EnvoiNonFaitDélaiExpiréR327_1
+
+#[test]
+déclaration champ d'application TestR327_1MinistreInforméÀUneDateInconnueDélaiEncoreEnCoursInforméÀTemps:
+  cas champ d'application RouteR327_1
+
+champ d'application TestR327_1MinistreInforméÀUneDateInconnueDélaiEncoreEnCoursInforméÀTemps:
+  définition cas.date_d_application égal à |2026-05-16|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; ministre informé à une date inconnue, délai encore en cours : informé à temps.
+  définition cas.réponse_du_propriétaire égal à Présent contenu RefusDeCessionR327_1
+  définition cas.cession_à_l_assureur_réalisée égal à Absent
+  définition cas.date_de_la_transaction égal à Absent
+  définition cas.achat_déclaré_selon_R322_4 égal à Absent
+  définition cas.date_de_la_déclaration_d_achat égal à Absent
+  définition cas.valeur_du_véhicule_atteignant_le_seuil_de_L327_3 égal à Présent contenu vrai
+  définition cas.date_du_refus égal à Présent contenu |2026-05-01|
+  définition cas.ministre_informé_par_voie_électronique égal à Présent contenu vrai
+  définition cas.date_de_l_information égal à Absent
+  définition cas.opposition_au_transfert_inscrite égal à Présent contenu vrai
+  définition cas.article_qui_vise_le_rapport égal à Présent contenu RapportDeL327_3R327_1
+  définition cas.expert_qualifié_pour_les_véhicules_endommagés égal à Présent contenu vrai
+  définition cas.véhicule_techniquement_réparable égal à Absent
+  définition cas.liste_des_réparations_portée égal à Absent
+  définition cas.absence_de_transformation_attestée égal à Présent contenu vrai
+  définition cas.date_d_établissement_du_rapport égal à Présent contenu |2025-08-31|
+  définition cas.rapport_adressé_par_voie_électronique égal à Présent contenu faux
+  définition cas.date_de_l_envoi_du_rapport égal à Absent
+  assertion cas.déclaration_d_achat = AchatHorsChampR327_1
+  assertion cas.information_du_refus = InformationDansLeDélaiR327_1
+  assertion cas.opposition_au_transfert = OppositionInscriteR327_1
+  assertion cas.auteur_du_rapport = AuteurQualifiéR327_1
+  assertion cas.contenu_du_rapport = ContenuConformeR327_1
+  assertion cas.envoi_du_rapport = EnvoiNonFaitDélaiExpiréR327_1
+
+#[test]
+déclaration champ d'application TestR327_1MinistreInforméÀUneDateInconnueDélaiPassé:
+  cas champ d'application RouteR327_1
+
+champ d'application TestR327_1MinistreInforméÀUneDateInconnueDélaiPassé:
+  définition cas.date_d_application égal à |2026-05-17|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; ministre informé à une date inconnue, délai passé.
+  définition cas.réponse_du_propriétaire égal à Présent contenu RefusDeCessionR327_1
+  définition cas.cession_à_l_assureur_réalisée égal à Absent
+  définition cas.date_de_la_transaction égal à Absent
+  définition cas.achat_déclaré_selon_R322_4 égal à Absent
+  définition cas.date_de_la_déclaration_d_achat égal à Absent
+  définition cas.valeur_du_véhicule_atteignant_le_seuil_de_L327_3 égal à Présent contenu vrai
+  définition cas.date_du_refus égal à Présent contenu |2026-05-01|
+  définition cas.ministre_informé_par_voie_électronique égal à Présent contenu vrai
+  définition cas.date_de_l_information égal à Absent
+  définition cas.opposition_au_transfert_inscrite égal à Présent contenu vrai
+  définition cas.article_qui_vise_le_rapport égal à Présent contenu RapportDeL327_3R327_1
+  définition cas.expert_qualifié_pour_les_véhicules_endommagés égal à Présent contenu vrai
+  définition cas.véhicule_techniquement_réparable égal à Absent
+  définition cas.liste_des_réparations_portée égal à Absent
+  définition cas.absence_de_transformation_attestée égal à Présent contenu vrai
+  définition cas.date_d_établissement_du_rapport égal à Présent contenu |2025-08-31|
+  définition cas.rapport_adressé_par_voie_électronique égal à Présent contenu faux
+  définition cas.date_de_l_envoi_du_rapport égal à Absent
+  assertion cas.déclaration_d_achat = AchatHorsChampR327_1
+  assertion cas.information_du_refus = InformationDonnéeManquanteR327_1
+  assertion cas.opposition_au_transfert = OppositionInscriteR327_1
+  assertion cas.auteur_du_rapport = AuteurQualifiéR327_1
+  assertion cas.contenu_du_rapport = ContenuConformeR327_1
+  assertion cas.envoi_du_rapport = EnvoiNonFaitDélaiExpiréR327_1
+
+#[test]
+déclaration champ d'application TestR327_1AchatDéclaréLeSeizièmeJour:
+  cas champ d'application RouteR327_1
+
+champ d'application TestR327_1AchatDéclaréLeSeizièmeJour:
+  définition cas.date_d_application égal à |2026-06-01|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; achat déclaré le seizième jour.
+  définition cas.réponse_du_propriétaire égal à Présent contenu AccordDeCessionR327_1
+  définition cas.cession_à_l_assureur_réalisée égal à Présent contenu vrai
+  définition cas.date_de_la_transaction égal à Présent contenu |2026-04-01|
+  définition cas.achat_déclaré_selon_R322_4 égal à Présent contenu vrai
+  définition cas.date_de_la_déclaration_d_achat égal à Présent contenu |2026-04-17|
+  définition cas.valeur_du_véhicule_atteignant_le_seuil_de_L327_3 égal à Absent
+  définition cas.date_du_refus égal à Absent
+  définition cas.ministre_informé_par_voie_électronique égal à Absent
+  définition cas.date_de_l_information égal à Absent
+  définition cas.opposition_au_transfert_inscrite égal à Absent
+  définition cas.article_qui_vise_le_rapport égal à Absent
+  définition cas.expert_qualifié_pour_les_véhicules_endommagés égal à Présent contenu faux
+  définition cas.véhicule_techniquement_réparable égal à Absent
+  définition cas.liste_des_réparations_portée égal à Absent
+  définition cas.absence_de_transformation_attestée égal à Absent
+  définition cas.date_d_établissement_du_rapport égal à Absent
+  définition cas.rapport_adressé_par_voie_électronique égal à Absent
+  définition cas.date_de_l_envoi_du_rapport égal à Absent
+  assertion cas.déclaration_d_achat = AchatDéclaréTardivementR327_1
+  assertion cas.information_du_refus = InformationHorsChampR327_1
+  assertion cas.opposition_au_transfert = OppositionHorsChampR327_1
+  assertion cas.auteur_du_rapport = AuteurNonQualifiéR327_1
+  assertion cas.contenu_du_rapport = ContenuDonnéeManquanteR327_1
+  assertion cas.envoi_du_rapport = EnvoiDonnéeManquanteR327_1
+
+#[test]
+déclaration champ d'application TestR327_1AchatNonDéclaréQuinzièmeJour:
+  cas champ d'application RouteR327_1
+
+champ d'application TestR327_1AchatNonDéclaréQuinzièmeJour:
+  définition cas.date_d_application égal à |2026-04-16|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; achat non déclaré, quinzième jour.
+  définition cas.réponse_du_propriétaire égal à Présent contenu AccordDeCessionR327_1
+  définition cas.cession_à_l_assureur_réalisée égal à Présent contenu vrai
+  définition cas.date_de_la_transaction égal à Présent contenu |2026-04-01|
+  définition cas.achat_déclaré_selon_R322_4 égal à Présent contenu faux
+  définition cas.date_de_la_déclaration_d_achat égal à Absent
+  définition cas.valeur_du_véhicule_atteignant_le_seuil_de_L327_3 égal à Absent
+  définition cas.date_du_refus égal à Absent
+  définition cas.ministre_informé_par_voie_électronique égal à Absent
+  définition cas.date_de_l_information égal à Absent
+  définition cas.opposition_au_transfert_inscrite égal à Absent
+  définition cas.article_qui_vise_le_rapport égal à Absent
+  définition cas.expert_qualifié_pour_les_véhicules_endommagés égal à Présent contenu faux
+  définition cas.véhicule_techniquement_réparable égal à Absent
+  définition cas.liste_des_réparations_portée égal à Absent
+  définition cas.absence_de_transformation_attestée égal à Absent
+  définition cas.date_d_établissement_du_rapport égal à Absent
+  définition cas.rapport_adressé_par_voie_électronique égal à Absent
+  définition cas.date_de_l_envoi_du_rapport égal à Absent
+  assertion cas.déclaration_d_achat = AchatAttenduR327_1
+  assertion cas.information_du_refus = InformationHorsChampR327_1
+  assertion cas.opposition_au_transfert = OppositionHorsChampR327_1
+  assertion cas.auteur_du_rapport = AuteurNonQualifiéR327_1
+  assertion cas.contenu_du_rapport = ContenuDonnéeManquanteR327_1
+  assertion cas.envoi_du_rapport = EnvoiDonnéeManquanteR327_1
+
+#[test]
+déclaration champ d'application TestR327_1DateDeTransactionReçueSeuleElleSupposeLAccordEtLaCession:
+  cas champ d'application RouteR327_1
+
+champ d'application TestR327_1DateDeTransactionReçueSeuleElleSupposeLAccordEtLaCession:
+  définition cas.date_d_application égal à |2026-04-16|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; date de transaction reçue seule : elle suppose l'accord et la cession.
+  définition cas.réponse_du_propriétaire égal à Absent
+  définition cas.cession_à_l_assureur_réalisée égal à Absent
+  définition cas.date_de_la_transaction égal à Présent contenu |2026-04-01|
+  définition cas.achat_déclaré_selon_R322_4 égal à Présent contenu faux
+  définition cas.date_de_la_déclaration_d_achat égal à Absent
+  définition cas.valeur_du_véhicule_atteignant_le_seuil_de_L327_3 égal à Absent
+  définition cas.date_du_refus égal à Absent
+  définition cas.ministre_informé_par_voie_électronique égal à Absent
+  définition cas.date_de_l_information égal à Absent
+  définition cas.opposition_au_transfert_inscrite égal à Absent
+  définition cas.article_qui_vise_le_rapport égal à Absent
+  définition cas.expert_qualifié_pour_les_véhicules_endommagés égal à Absent
+  définition cas.véhicule_techniquement_réparable égal à Absent
+  définition cas.liste_des_réparations_portée égal à Absent
+  définition cas.absence_de_transformation_attestée égal à Absent
+  définition cas.date_d_établissement_du_rapport égal à Absent
+  définition cas.rapport_adressé_par_voie_électronique égal à Absent
+  définition cas.date_de_l_envoi_du_rapport égal à Absent
+  assertion cas.déclaration_d_achat = AchatAttenduR327_1
+  assertion cas.information_du_refus = InformationHorsChampR327_1
+  assertion cas.opposition_au_transfert = OppositionHorsChampR327_1
+  assertion cas.auteur_du_rapport = AuteurDonnéeManquanteR327_1
+  assertion cas.contenu_du_rapport = ContenuDonnéeManquanteR327_1
+  assertion cas.envoi_du_rapport = EnvoiDonnéeManquanteR327_1
+
+#[test]
+déclaration champ d'application TestR327_1DateDeRefusReçueSansLaRéponse:
+  cas champ d'application RouteR327_1
+
+champ d'application TestR327_1DateDeRefusReçueSansLaRéponse:
+  définition cas.date_d_application égal à |2026-05-16|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; date de refus reçue sans la réponse.
+  définition cas.réponse_du_propriétaire égal à Absent
+  définition cas.cession_à_l_assureur_réalisée égal à Absent
+  définition cas.date_de_la_transaction égal à Absent
+  définition cas.achat_déclaré_selon_R322_4 égal à Absent
+  définition cas.date_de_la_déclaration_d_achat égal à Absent
+  définition cas.valeur_du_véhicule_atteignant_le_seuil_de_L327_3 égal à Présent contenu vrai
+  définition cas.date_du_refus égal à Présent contenu |2026-05-01|
+  définition cas.ministre_informé_par_voie_électronique égal à Présent contenu faux
+  définition cas.date_de_l_information égal à Absent
+  définition cas.opposition_au_transfert_inscrite égal à Présent contenu vrai
+  définition cas.article_qui_vise_le_rapport égal à Présent contenu RapportDeL327_3R327_1
+  définition cas.expert_qualifié_pour_les_véhicules_endommagés égal à Présent contenu vrai
+  définition cas.véhicule_techniquement_réparable égal à Absent
+  définition cas.liste_des_réparations_portée égal à Absent
+  définition cas.absence_de_transformation_attestée égal à Présent contenu vrai
+  définition cas.date_d_établissement_du_rapport égal à Présent contenu |2025-08-31|
+  définition cas.rapport_adressé_par_voie_électronique égal à Présent contenu faux
+  définition cas.date_de_l_envoi_du_rapport égal à Absent
+  assertion cas.déclaration_d_achat = AchatHorsChampR327_1
+  assertion cas.information_du_refus = InformationAttendueR327_1
+  assertion cas.opposition_au_transfert = OppositionInscriteR327_1
+  assertion cas.auteur_du_rapport = AuteurQualifiéR327_1
+  assertion cas.contenu_du_rapport = ContenuConformeR327_1
+  assertion cas.envoi_du_rapport = EnvoiNonFaitDélaiExpiréR327_1
+
+#[test]
+déclaration champ d'application TestR327_1RéponseInconnue:
+  cas champ d'application RouteR327_1
+
+champ d'application TestR327_1RéponseInconnue:
+  définition cas.date_d_application égal à |2026-06-01|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; réponse inconnue.
+  définition cas.réponse_du_propriétaire égal à Absent
+  définition cas.cession_à_l_assureur_réalisée égal à Absent
+  définition cas.date_de_la_transaction égal à Absent
+  définition cas.achat_déclaré_selon_R322_4 égal à Absent
+  définition cas.date_de_la_déclaration_d_achat égal à Absent
+  définition cas.valeur_du_véhicule_atteignant_le_seuil_de_L327_3 égal à Présent contenu vrai
+  définition cas.date_du_refus égal à Absent
+  définition cas.ministre_informé_par_voie_électronique égal à Présent contenu faux
+  définition cas.date_de_l_information égal à Absent
+  définition cas.opposition_au_transfert_inscrite égal à Présent contenu vrai
+  définition cas.article_qui_vise_le_rapport égal à Présent contenu RapportDeL327_3R327_1
+  définition cas.expert_qualifié_pour_les_véhicules_endommagés égal à Présent contenu vrai
+  définition cas.véhicule_techniquement_réparable égal à Absent
+  définition cas.liste_des_réparations_portée égal à Absent
+  définition cas.absence_de_transformation_attestée égal à Présent contenu vrai
+  définition cas.date_d_établissement_du_rapport égal à Présent contenu |2025-08-31|
+  définition cas.rapport_adressé_par_voie_électronique égal à Présent contenu faux
+  définition cas.date_de_l_envoi_du_rapport égal à Absent
+  assertion cas.déclaration_d_achat = AchatDonnéeManquanteR327_1
+  assertion cas.information_du_refus = InformationDonnéeManquanteR327_1
+  assertion cas.opposition_au_transfert = OppositionDonnéeManquanteR327_1
+  assertion cas.auteur_du_rapport = AuteurQualifiéR327_1
+  assertion cas.contenu_du_rapport = ContenuConformeR327_1
+  assertion cas.envoi_du_rapport = EnvoiNonFaitDélaiExpiréR327_1
+
+#[test]
+déclaration champ d'application TestR327_1RapportInconnuLesDeuxMentionsEnOrdre:
+  cas champ d'application RouteR327_1
+
+champ d'application TestR327_1RapportInconnuLesDeuxMentionsEnOrdre:
+  définition cas.date_d_application égal à |2026-06-01|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; rapport inconnu, les deux mentions en ordre.
+  définition cas.réponse_du_propriétaire égal à Présent contenu RefusDeCessionR327_1
+  définition cas.cession_à_l_assureur_réalisée égal à Absent
+  définition cas.date_de_la_transaction égal à Absent
+  définition cas.achat_déclaré_selon_R322_4 égal à Absent
+  définition cas.date_de_la_déclaration_d_achat égal à Absent
+  définition cas.valeur_du_véhicule_atteignant_le_seuil_de_L327_3 égal à Présent contenu vrai
+  définition cas.date_du_refus égal à Présent contenu |2026-05-01|
+  définition cas.ministre_informé_par_voie_électronique égal à Présent contenu faux
+  définition cas.date_de_l_information égal à Absent
+  définition cas.opposition_au_transfert_inscrite égal à Présent contenu vrai
+  définition cas.article_qui_vise_le_rapport égal à Absent
+  définition cas.expert_qualifié_pour_les_véhicules_endommagés égal à Présent contenu vrai
+  définition cas.véhicule_techniquement_réparable égal à Présent contenu faux
+  définition cas.liste_des_réparations_portée égal à Absent
+  définition cas.absence_de_transformation_attestée égal à Présent contenu vrai
+  définition cas.date_d_établissement_du_rapport égal à Présent contenu |2025-08-31|
+  définition cas.rapport_adressé_par_voie_électronique égal à Présent contenu faux
+  définition cas.date_de_l_envoi_du_rapport égal à Absent
+  assertion cas.déclaration_d_achat = AchatHorsChampR327_1
+  assertion cas.information_du_refus = InformationNonFaiteDélaiExpiréR327_1
+  assertion cas.opposition_au_transfert = OppositionInscriteR327_1
+  assertion cas.auteur_du_rapport = AuteurQualifiéR327_1
+  assertion cas.contenu_du_rapport = ContenuConformeR327_1
+  assertion cas.envoi_du_rapport = EnvoiDonnéeManquanteR327_1
+
+#[test]
+déclaration champ d'application TestR327_1RapportInconnuUneSeuleDesDeuxMentionsEnOrdre:
+  cas champ d'application RouteR327_1
+
+champ d'application TestR327_1RapportInconnuUneSeuleDesDeuxMentionsEnOrdre:
+  définition cas.date_d_application égal à |2026-06-01|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; rapport inconnu, une seule des deux mentions en ordre.
+  définition cas.réponse_du_propriétaire égal à Présent contenu RefusDeCessionR327_1
+  définition cas.cession_à_l_assureur_réalisée égal à Absent
+  définition cas.date_de_la_transaction égal à Absent
+  définition cas.achat_déclaré_selon_R322_4 égal à Absent
+  définition cas.date_de_la_déclaration_d_achat égal à Absent
+  définition cas.valeur_du_véhicule_atteignant_le_seuil_de_L327_3 égal à Présent contenu vrai
+  définition cas.date_du_refus égal à Présent contenu |2026-05-01|
+  définition cas.ministre_informé_par_voie_électronique égal à Présent contenu faux
+  définition cas.date_de_l_information égal à Absent
+  définition cas.opposition_au_transfert_inscrite égal à Présent contenu vrai
+  définition cas.article_qui_vise_le_rapport égal à Absent
+  définition cas.expert_qualifié_pour_les_véhicules_endommagés égal à Présent contenu vrai
+  définition cas.véhicule_techniquement_réparable égal à Présent contenu vrai
+  définition cas.liste_des_réparations_portée égal à Présent contenu faux
+  définition cas.absence_de_transformation_attestée égal à Présent contenu vrai
+  définition cas.date_d_établissement_du_rapport égal à Présent contenu |2025-08-31|
+  définition cas.rapport_adressé_par_voie_électronique égal à Présent contenu faux
+  définition cas.date_de_l_envoi_du_rapport égal à Absent
+  assertion cas.déclaration_d_achat = AchatHorsChampR327_1
+  assertion cas.information_du_refus = InformationNonFaiteDélaiExpiréR327_1
+  assertion cas.opposition_au_transfert = OppositionInscriteR327_1
+  assertion cas.auteur_du_rapport = AuteurQualifiéR327_1
+  assertion cas.contenu_du_rapport = ContenuDonnéeManquanteR327_1
+  assertion cas.envoi_du_rapport = EnvoiDonnéeManquanteR327_1
+
+#[test]
+déclaration champ d'application TestR327_1RapportDeLArticleL3272SansAttestation:
+  cas champ d'application RouteR327_1
+
+champ d'application TestR327_1RapportDeLArticleL3272SansAttestation:
+  définition cas.date_d_application égal à |2026-06-01|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; rapport de l'article L. 327-2 sans attestation.
+  définition cas.réponse_du_propriétaire égal à Présent contenu RefusDeCessionR327_1
+  définition cas.cession_à_l_assureur_réalisée égal à Absent
+  définition cas.date_de_la_transaction égal à Absent
+  définition cas.achat_déclaré_selon_R322_4 égal à Absent
+  définition cas.date_de_la_déclaration_d_achat égal à Absent
+  définition cas.valeur_du_véhicule_atteignant_le_seuil_de_L327_3 égal à Présent contenu vrai
+  définition cas.date_du_refus égal à Présent contenu |2026-05-01|
+  définition cas.ministre_informé_par_voie_électronique égal à Présent contenu faux
+  définition cas.date_de_l_information égal à Absent
+  définition cas.opposition_au_transfert_inscrite égal à Présent contenu vrai
+  définition cas.article_qui_vise_le_rapport égal à Présent contenu RapportDeL327_2R327_1
+  définition cas.expert_qualifié_pour_les_véhicules_endommagés égal à Présent contenu vrai
+  définition cas.véhicule_techniquement_réparable égal à Absent
+  définition cas.liste_des_réparations_portée égal à Absent
+  définition cas.absence_de_transformation_attestée égal à Présent contenu faux
+  définition cas.date_d_établissement_du_rapport égal à Présent contenu |2025-08-31|
+  définition cas.rapport_adressé_par_voie_électronique égal à Présent contenu faux
+  définition cas.date_de_l_envoi_du_rapport égal à Absent
+  assertion cas.déclaration_d_achat = AchatHorsChampR327_1
+  assertion cas.information_du_refus = InformationNonFaiteDélaiExpiréR327_1
+  assertion cas.opposition_au_transfert = OppositionInscriteR327_1
+  assertion cas.auteur_du_rapport = AuteurQualifiéR327_1
+  assertion cas.contenu_du_rapport = ContenuNonConformeR327_1
+  assertion cas.envoi_du_rapport = EnvoiNonFaitDélaiExpiréR327_1
+
+#[test]
+déclaration champ d'application TestR327_1AchatDéclaréRéponseEtTransactionNonReçuesEllesSEnDéduisent:
+  cas champ d'application RouteR327_1
+
+champ d'application TestR327_1AchatDéclaréRéponseEtTransactionNonReçuesEllesSEnDéduisent:
+  définition cas.date_d_application égal à |2026-06-01|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; achat déclaré, réponse et transaction non reçues : elles s'en déduisent.
+  définition cas.réponse_du_propriétaire égal à Absent
+  définition cas.cession_à_l_assureur_réalisée égal à Absent
+  définition cas.date_de_la_transaction égal à Absent
+  définition cas.achat_déclaré_selon_R322_4 égal à Présent contenu vrai
+  définition cas.date_de_la_déclaration_d_achat égal à Absent
+  définition cas.valeur_du_véhicule_atteignant_le_seuil_de_L327_3 égal à Présent contenu vrai
+  définition cas.date_du_refus égal à Absent
+  définition cas.ministre_informé_par_voie_électronique égal à Absent
+  définition cas.date_de_l_information égal à Absent
+  définition cas.opposition_au_transfert_inscrite égal à Absent
+  définition cas.article_qui_vise_le_rapport égal à Absent
+  définition cas.expert_qualifié_pour_les_véhicules_endommagés égal à Absent
+  définition cas.véhicule_techniquement_réparable égal à Absent
+  définition cas.liste_des_réparations_portée égal à Absent
+  définition cas.absence_de_transformation_attestée égal à Absent
+  définition cas.date_d_établissement_du_rapport égal à Absent
+  définition cas.rapport_adressé_par_voie_électronique égal à Absent
+  définition cas.date_de_l_envoi_du_rapport égal à Absent
+  assertion cas.déclaration_d_achat = AchatDonnéeManquanteR327_1
+  assertion cas.information_du_refus = InformationHorsChampR327_1
+  assertion cas.opposition_au_transfert = OppositionHorsChampR327_1
+  assertion cas.auteur_du_rapport = AuteurDonnéeManquanteR327_1
+  assertion cas.contenu_du_rapport = ContenuDonnéeManquanteR327_1
+  assertion cas.envoi_du_rapport = EnvoiDonnéeManquanteR327_1
+
+#[test]
+déclaration champ d'application TestR327_1AucuneDonnéeReçue:
+  cas champ d'application RouteR327_1
+
+champ d'application TestR327_1AucuneDonnéeReçue:
+  définition cas.date_d_application égal à |2026-06-01|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; aucune donnée reçue.
+  définition cas.réponse_du_propriétaire égal à Absent
+  définition cas.cession_à_l_assureur_réalisée égal à Absent
+  définition cas.date_de_la_transaction égal à Absent
+  définition cas.achat_déclaré_selon_R322_4 égal à Absent
+  définition cas.date_de_la_déclaration_d_achat égal à Absent
+  définition cas.valeur_du_véhicule_atteignant_le_seuil_de_L327_3 égal à Absent
+  définition cas.date_du_refus égal à Absent
+  définition cas.ministre_informé_par_voie_électronique égal à Absent
+  définition cas.date_de_l_information égal à Absent
+  définition cas.opposition_au_transfert_inscrite égal à Absent
+  définition cas.article_qui_vise_le_rapport égal à Absent
+  définition cas.expert_qualifié_pour_les_véhicules_endommagés égal à Absent
+  définition cas.véhicule_techniquement_réparable égal à Absent
+  définition cas.liste_des_réparations_portée égal à Absent
+  définition cas.absence_de_transformation_attestée égal à Absent
+  définition cas.date_d_établissement_du_rapport égal à Absent
+  définition cas.rapport_adressé_par_voie_électronique égal à Absent
+  définition cas.date_de_l_envoi_du_rapport égal à Absent
+  assertion cas.déclaration_d_achat = AchatDonnéeManquanteR327_1
+  assertion cas.information_du_refus = InformationDonnéeManquanteR327_1
+  assertion cas.opposition_au_transfert = OppositionDonnéeManquanteR327_1
+  assertion cas.auteur_du_rapport = AuteurDonnéeManquanteR327_1
+  assertion cas.contenu_du_rapport = ContenuDonnéeManquanteR327_1
+  assertion cas.envoi_du_rapport = EnvoiDonnéeManquanteR327_1
 ```

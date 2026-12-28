@@ -2,42 +2,423 @@
 
 Les réseaux routiers départementaux sont définis par arrêté des préfets de département concernés, après avis des autorités gestionnaires des voies empruntées. Cet arrêté précise les éventuelles restrictions à la circulation. Les réseaux routiers nationaux sont définis par arrêté du ministre chargé de la sécurité routière et du ministre chargé des transports en agrégeant les réseaux routiers départementaux définis à l'alinéa précédent.
 
-Interface `RouteR433_2_1@v1`.
+Interface `RouteR433_2_1@v2`. Version applicable à compter du 2017-03-01, sans date de fin connue.
+
+L'appelant décrit un réseau départemental et un réseau national, examinés séparément. Le réseau national dépend d'un arrêté de deux ministres, jamais du seul état des réseaux départementaux. `Absent` signifie « donnée non reçue » ; une réponse n'est rendue que si elle vaut pour toutes les valeurs possibles des données inconnues. La sortie ne dit rien de la validité d'un arrêté.
 
 ```catala
+déclaration énumération DépartementalR433_2_1:
+  -- RéseauDépartementalDéfiniR433_2_1
+  -- RéseauDépartementalSansAvisR433_2_1
+  -- RéseauDépartementalNonDéfiniR433_2_1
+  -- DépartementalDonnéeManquanteR433_2_1
+
+déclaration énumération RestrictionsR433_2_1:
+  -- RestrictionsPréciséesR433_2_1
+  -- RestrictionsNonPréciséesR433_2_1
+  -- RestrictionsSansObjetR433_2_1
+  -- RestrictionsDonnéeManquanteR433_2_1
+
+déclaration énumération NationalR433_2_1:
+  -- RéseauNationalDéfiniR433_2_1
+  -- RéseauNationalSansAgrégationR433_2_1
+  -- RéseauNationalNonDéfiniR433_2_1
+  -- NationalDonnéeManquanteR433_2_1
+
 déclaration champ d'application RouteR433_2_1:
   entrée date_d_application contenu date
-  entrée avis_gestionnaires_recueilli contenu booléen
-  entrée reseau_departemental_arrete contenu booléen
-  entrée reseaux_departementaux_definis contenu booléen
-  résultat reseau_national_defini contenu booléen
-  résultat reseau_departemental_valide contenu booléen
+  entrée arrêté_du_préfet_du_département_concerné_pris contenu optionnel de booléen
+  entrée avis_des_gestionnaires_des_voies_préalable contenu optionnel de booléen
+  entrée restrictions_à_la_circulation_sur_le_réseau contenu optionnel de booléen
+  entrée restrictions_précisées_par_l_arrêté contenu optionnel de booléen
+  entrée arrêté_du_ministre_chargé_de_la_sécurité_routière contenu optionnel de booléen
+  entrée arrêté_du_ministre_chargé_des_transports contenu optionnel de booléen
+  entrée réseaux_départementaux_agrégés contenu optionnel de booléen
+  résultat réseau_départemental contenu DépartementalR433_2_1
+  résultat restrictions contenu RestrictionsR433_2_1
+  résultat réseau_national contenu NationalR433_2_1
+  # Des restrictions précisées par l'arrêté supposent cet arrêté et ces restrictions : une donnée non reçue s'en déduit.
+  interne arrêté_préfectoral_déduit contenu optionnel de booléen
+  interne restrictions_déduites contenu optionnel de booléen
 
 champ d'application RouteR433_2_1:
-  # Début de version LEGI 2017-03-01 · LEGIARTI000033840236
+  # Code de la route, article R433-2-1, LEGIARTI000033840236 : version applicable à compter du 2017-03-01.
   assertion date_d_application >= |2017-03-01|
-  # Article R433-2-1 | LEGIARTI000033840236@2017-03-01 — Réseaux routiers : les réseaux départementaux sont définis par arrêté de chaque préfet concerné, après avis des gestionnaires, avec les restrictions éventuelles ; le réseau national est défini par arrêté conjoint des ministres chargés de la sécurité routière et des transports, en agrégeant les réseaux départementaux. Procédure pour l'autorité, sans sanction. Sorties : existence du réseau national et validité du réseau départemental.
-  définition reseau_national_defini égal à reseaux_departementaux_definis
-  définition reseau_departemental_valide égal à avis_gestionnaires_recueilli et reseau_departemental_arrete
-```
 
-```catala
+  # Cohérence des entrées (fiche v2 de l'article R433-2-1) : un arrêté qui n'existe pas ne précise rien et n'agrège rien.
+  assertion non (restrictions_précisées_par_l_arrêté = Présent contenu vrai)
+    ou (non (arrêté_du_préfet_du_département_concerné_pris = Présent contenu faux)
+      et non (restrictions_à_la_circulation_sur_le_réseau = Présent contenu faux))
+  assertion non (réseaux_départementaux_agrégés = Présent contenu vrai)
+    ou non (arrêté_du_ministre_chargé_de_la_sécurité_routière = Présent contenu faux)
+    ou non (arrêté_du_ministre_chargé_des_transports = Présent contenu faux)
+
+  définition arrêté_préfectoral_déduit égal à
+    si restrictions_précisées_par_l_arrêté = Présent contenu vrai alors Présent contenu vrai
+    sinon arrêté_du_préfet_du_département_concerné_pris
+  définition restrictions_déduites égal à
+    si restrictions_précisées_par_l_arrêté = Présent contenu vrai alors Présent contenu vrai
+    sinon restrictions_à_la_circulation_sur_le_réseau
+
+  # Fiche v2, règles : tant qu'aucune règle ci-dessous n'est certaine, une donnée inconnue peut changer la réponse.
+  # Article R433-2-1, alinéa 1 : « définis par arrêté des préfets de département concernés, après avis des autorités gestionnaires des voies empruntées ».
+  étiquette départemental_incertain
+  définition réseau_départemental égal à DépartementalDonnéeManquanteR433_2_1
+  exception départemental_incertain
+  définition réseau_départemental sous condition arrêté_préfectoral_déduit = Présent contenu faux
+  conséquence égal à RéseauDépartementalNonDéfiniR433_2_1
+  exception départemental_incertain
+  définition réseau_départemental sous condition
+    arrêté_préfectoral_déduit = Présent contenu vrai
+    et avis_des_gestionnaires_des_voies_préalable = Présent contenu vrai
+  conséquence égal à RéseauDépartementalDéfiniR433_2_1
+  exception départemental_incertain
+  définition réseau_départemental sous condition
+    arrêté_préfectoral_déduit = Présent contenu vrai
+    et avis_des_gestionnaires_des_voies_préalable = Présent contenu faux
+  conséquence égal à RéseauDépartementalSansAvisR433_2_1
+
+  # Article R433-2-1, alinéa 1 : « Cet arrêté précise les éventuelles restrictions à la circulation. »
+  étiquette restrictions_incertaines
+  définition restrictions égal à RestrictionsDonnéeManquanteR433_2_1
+  exception restrictions_incertaines
+  définition restrictions sous condition
+    arrêté_préfectoral_déduit = Présent contenu faux
+    ou restrictions_déduites = Présent contenu faux
+  conséquence égal à RestrictionsSansObjetR433_2_1
+  exception restrictions_incertaines
+  définition restrictions sous condition restrictions_précisées_par_l_arrêté = Présent contenu vrai
+  conséquence égal à RestrictionsPréciséesR433_2_1
+  exception restrictions_incertaines
+  définition restrictions sous condition
+    arrêté_préfectoral_déduit = Présent contenu vrai
+    et restrictions_déduites = Présent contenu vrai
+    et restrictions_précisées_par_l_arrêté = Présent contenu faux
+  conséquence égal à RestrictionsNonPréciséesR433_2_1
+
+  # Article R433-2-1, alinéa 2 : « définis par arrêté du ministre chargé de la sécurité routière et du ministre chargé des transports ».
+  étiquette national_incertain
+  définition réseau_national égal à NationalDonnéeManquanteR433_2_1
+  exception national_incertain
+  définition réseau_national sous condition
+    arrêté_du_ministre_chargé_de_la_sécurité_routière = Présent contenu faux
+    ou arrêté_du_ministre_chargé_des_transports = Présent contenu faux
+  conséquence égal à RéseauNationalNonDéfiniR433_2_1
+  # Article R433-2-1, alinéa 2 : « en agrégeant les réseaux routiers départementaux définis à l'alinéa précédent ».
+  exception national_incertain
+  définition réseau_national sous condition
+    arrêté_du_ministre_chargé_de_la_sécurité_routière = Présent contenu vrai
+    et arrêté_du_ministre_chargé_des_transports = Présent contenu vrai
+    et réseaux_départementaux_agrégés = Présent contenu vrai
+  conséquence égal à RéseauNationalDéfiniR433_2_1
+  exception national_incertain
+  définition réseau_national sous condition
+    arrêté_du_ministre_chargé_de_la_sécurité_routière = Présent contenu vrai
+    et arrêté_du_ministre_chargé_des_transports = Présent contenu vrai
+    et réseaux_départementaux_agrégés = Présent contenu faux
+  conséquence égal à RéseauNationalSansAgrégationR433_2_1
+
 #[test]
-déclaration champ d'application TestRouteR433_2_1:
-  cas_1 champ d'application RouteR433_2_1
-  cas_2 champ d'application RouteR433_2_1
+déclaration champ d'application TestR433_2_1RéseauDépartementalDéfiniAucunArrêtéMinistérielDéfautSignalé:
+  cas champ d'application RouteR433_2_1
 
-champ d'application TestRouteR433_2_1:
-  # Cas d'essai synthétique : article R433-2-1 (LEGIARTI000033840236), scénario 1, version du 2017-03-01.
-  définition cas_1.date_d_application égal à |2017-03-01|
-  définition cas_1.avis_gestionnaires_recueilli égal à vrai
-  définition cas_1.reseau_departemental_arrete égal à vrai
-  définition cas_1.reseaux_departementaux_definis égal à vrai
-  assertion cas_1.reseau_national_defini = vrai
-  # Cas d'essai synthétique : article R433-2-1 (LEGIARTI000033840236), scénario 2, version du 2017-03-01.
-  définition cas_2.date_d_application égal à |2017-03-01|
-  définition cas_2.avis_gestionnaires_recueilli égal à vrai
-  définition cas_2.reseau_departemental_arrete égal à vrai
-  définition cas_2.reseaux_departementaux_definis égal à faux
-  assertion cas_2.reseau_national_defini = faux
+champ d'application TestR433_2_1RéseauDépartementalDéfiniAucunArrêtéMinistérielDéfautSignalé:
+  # LEGIARTI000033840236, date de début de la version.
+  définition cas.date_d_application égal à |2017-03-01|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; exemple de la fiche v2, réseau départemental défini, aucun arrêté ministériel (défaut signalé).
+  définition cas.arrêté_du_préfet_du_département_concerné_pris égal à Présent contenu vrai
+  définition cas.avis_des_gestionnaires_des_voies_préalable égal à Présent contenu vrai
+  définition cas.restrictions_à_la_circulation_sur_le_réseau égal à Présent contenu faux
+  définition cas.restrictions_précisées_par_l_arrêté égal à Absent
+  définition cas.arrêté_du_ministre_chargé_de_la_sécurité_routière égal à Présent contenu faux
+  définition cas.arrêté_du_ministre_chargé_des_transports égal à Présent contenu faux
+  définition cas.réseaux_départementaux_agrégés égal à Absent
+  assertion cas.réseau_départemental = RéseauDépartementalDéfiniR433_2_1
+  assertion cas.restrictions = RestrictionsSansObjetR433_2_1
+  assertion cas.réseau_national = RéseauNationalNonDéfiniR433_2_1
+
+#[test]
+déclaration champ d'application TestR433_2_1DeuxRéseauxDéfinis:
+  cas champ d'application RouteR433_2_1
+
+champ d'application TestR433_2_1DeuxRéseauxDéfinis:
+  # LEGIARTI000033840236, date de début de la version.
+  définition cas.date_d_application égal à |2017-03-01|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; exemple de la fiche v2, deux réseaux définis.
+  définition cas.arrêté_du_préfet_du_département_concerné_pris égal à Présent contenu vrai
+  définition cas.avis_des_gestionnaires_des_voies_préalable égal à Présent contenu vrai
+  définition cas.restrictions_à_la_circulation_sur_le_réseau égal à Présent contenu vrai
+  définition cas.restrictions_précisées_par_l_arrêté égal à Présent contenu vrai
+  définition cas.arrêté_du_ministre_chargé_de_la_sécurité_routière égal à Présent contenu vrai
+  définition cas.arrêté_du_ministre_chargé_des_transports égal à Présent contenu vrai
+  définition cas.réseaux_départementaux_agrégés égal à Présent contenu vrai
+  assertion cas.réseau_départemental = RéseauDépartementalDéfiniR433_2_1
+  assertion cas.restrictions = RestrictionsPréciséesR433_2_1
+  assertion cas.réseau_national = RéseauNationalDéfiniR433_2_1
+
+#[test]
+déclaration champ d'application TestR433_2_1ArrêtéDUnSeulMinistreLAutreInconnu:
+  cas champ d'application RouteR433_2_1
+
+champ d'application TestR433_2_1ArrêtéDUnSeulMinistreLAutreInconnu:
+  # LEGIARTI000033840236, date de début de la version.
+  définition cas.date_d_application égal à |2017-03-01|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; exemple de la fiche v2, arrêté d'un seul ministre, l'autre inconnu.
+  définition cas.arrêté_du_préfet_du_département_concerné_pris égal à Présent contenu vrai
+  définition cas.avis_des_gestionnaires_des_voies_préalable égal à Présent contenu vrai
+  définition cas.restrictions_à_la_circulation_sur_le_réseau égal à Présent contenu faux
+  définition cas.restrictions_précisées_par_l_arrêté égal à Absent
+  définition cas.arrêté_du_ministre_chargé_de_la_sécurité_routière égal à Présent contenu vrai
+  définition cas.arrêté_du_ministre_chargé_des_transports égal à Absent
+  définition cas.réseaux_départementaux_agrégés égal à Présent contenu vrai
+  assertion cas.réseau_départemental = RéseauDépartementalDéfiniR433_2_1
+  assertion cas.restrictions = RestrictionsSansObjetR433_2_1
+  assertion cas.réseau_national = NationalDonnéeManquanteR433_2_1
+
+#[test]
+déclaration champ d'application TestR433_2_1UnMinistreManqueResteInconnu:
+  cas champ d'application RouteR433_2_1
+
+champ d'application TestR433_2_1UnMinistreManqueResteInconnu:
+  # LEGIARTI000033840236, date de début de la version.
+  définition cas.date_d_application égal à |2017-03-01|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; exemple de la fiche v2, un ministre manque, reste inconnu.
+  définition cas.arrêté_du_préfet_du_département_concerné_pris égal à Présent contenu vrai
+  définition cas.avis_des_gestionnaires_des_voies_préalable égal à Absent
+  définition cas.restrictions_à_la_circulation_sur_le_réseau égal à Présent contenu vrai
+  définition cas.restrictions_précisées_par_l_arrêté égal à Présent contenu faux
+  définition cas.arrêté_du_ministre_chargé_de_la_sécurité_routière égal à Absent
+  définition cas.arrêté_du_ministre_chargé_des_transports égal à Présent contenu faux
+  définition cas.réseaux_départementaux_agrégés égal à Absent
+  assertion cas.réseau_départemental = DépartementalDonnéeManquanteR433_2_1
+  assertion cas.restrictions = RestrictionsNonPréciséesR433_2_1
+  assertion cas.réseau_national = RéseauNationalNonDéfiniR433_2_1
+
+#[test]
+déclaration champ d'application TestR433_2_1UnGestionnaireNonConsulté:
+  cas champ d'application RouteR433_2_1
+
+champ d'application TestR433_2_1UnGestionnaireNonConsulté:
+  # LEGIARTI000033840236, date de début de la version.
+  définition cas.date_d_application égal à |2017-03-01|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; exemple de la fiche v2, un gestionnaire non consulté.
+  définition cas.arrêté_du_préfet_du_département_concerné_pris égal à Présent contenu vrai
+  définition cas.avis_des_gestionnaires_des_voies_préalable égal à Présent contenu faux
+  définition cas.restrictions_à_la_circulation_sur_le_réseau égal à Présent contenu faux
+  définition cas.restrictions_précisées_par_l_arrêté égal à Absent
+  définition cas.arrêté_du_ministre_chargé_de_la_sécurité_routière égal à Présent contenu vrai
+  définition cas.arrêté_du_ministre_chargé_des_transports égal à Présent contenu vrai
+  définition cas.réseaux_départementaux_agrégés égal à Présent contenu faux
+  assertion cas.réseau_départemental = RéseauDépartementalSansAvisR433_2_1
+  assertion cas.restrictions = RestrictionsSansObjetR433_2_1
+  assertion cas.réseau_national = RéseauNationalSansAgrégationR433_2_1
+
+#[test]
+déclaration champ d'application TestR433_2_1AucunArrêtéPréfectoralResteInconnu:
+  cas champ d'application RouteR433_2_1
+
+champ d'application TestR433_2_1AucunArrêtéPréfectoralResteInconnu:
+  # LEGIARTI000033840236, date de début de la version.
+  définition cas.date_d_application égal à |2017-03-01|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; exemple de la fiche v2, aucun arrêté préfectoral, reste inconnu.
+  définition cas.arrêté_du_préfet_du_département_concerné_pris égal à Présent contenu faux
+  définition cas.avis_des_gestionnaires_des_voies_préalable égal à Absent
+  définition cas.restrictions_à_la_circulation_sur_le_réseau égal à Absent
+  définition cas.restrictions_précisées_par_l_arrêté égal à Absent
+  définition cas.arrêté_du_ministre_chargé_de_la_sécurité_routière égal à Absent
+  définition cas.arrêté_du_ministre_chargé_des_transports égal à Absent
+  définition cas.réseaux_départementaux_agrégés égal à Absent
+  assertion cas.réseau_départemental = RéseauDépartementalNonDéfiniR433_2_1
+  assertion cas.restrictions = RestrictionsSansObjetR433_2_1
+  assertion cas.réseau_national = NationalDonnéeManquanteR433_2_1
+
+#[test]
+déclaration champ d'application TestR433_2_1RéseauxDépartementauxDéfinisArrêtéDuSeulMinistreChargéDeLaSécuritéRoutière:
+  cas champ d'application RouteR433_2_1
+
+champ d'application TestR433_2_1RéseauxDépartementauxDéfinisArrêtéDuSeulMinistreChargéDeLaSécuritéRoutière:
+  # LEGIARTI000033840236, date de début de la version.
+  définition cas.date_d_application égal à |2017-03-01|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; réseaux départementaux définis, arrêté du seul ministre chargé de la sécurité routière.
+  définition cas.arrêté_du_préfet_du_département_concerné_pris égal à Présent contenu vrai
+  définition cas.avis_des_gestionnaires_des_voies_préalable égal à Présent contenu vrai
+  définition cas.restrictions_à_la_circulation_sur_le_réseau égal à Présent contenu vrai
+  définition cas.restrictions_précisées_par_l_arrêté égal à Présent contenu vrai
+  définition cas.arrêté_du_ministre_chargé_de_la_sécurité_routière égal à Présent contenu vrai
+  définition cas.arrêté_du_ministre_chargé_des_transports égal à Présent contenu faux
+  définition cas.réseaux_départementaux_agrégés égal à Présent contenu faux
+  assertion cas.réseau_départemental = RéseauDépartementalDéfiniR433_2_1
+  assertion cas.restrictions = RestrictionsPréciséesR433_2_1
+  assertion cas.réseau_national = RéseauNationalNonDéfiniR433_2_1
+
+#[test]
+déclaration champ d'application TestR433_2_1RéseauxDépartementauxDéfinisArrêtéDuSeulMinistreChargéDesTransports:
+  cas champ d'application RouteR433_2_1
+
+champ d'application TestR433_2_1RéseauxDépartementauxDéfinisArrêtéDuSeulMinistreChargéDesTransports:
+  # LEGIARTI000033840236, date de début de la version.
+  définition cas.date_d_application égal à |2017-03-01|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; réseaux départementaux définis, arrêté du seul ministre chargé des transports.
+  définition cas.arrêté_du_préfet_du_département_concerné_pris égal à Présent contenu vrai
+  définition cas.avis_des_gestionnaires_des_voies_préalable égal à Présent contenu vrai
+  définition cas.restrictions_à_la_circulation_sur_le_réseau égal à Présent contenu vrai
+  définition cas.restrictions_précisées_par_l_arrêté égal à Présent contenu vrai
+  définition cas.arrêté_du_ministre_chargé_de_la_sécurité_routière égal à Présent contenu faux
+  définition cas.arrêté_du_ministre_chargé_des_transports égal à Présent contenu vrai
+  définition cas.réseaux_départementaux_agrégés égal à Présent contenu faux
+  assertion cas.réseau_départemental = RéseauDépartementalDéfiniR433_2_1
+  assertion cas.restrictions = RestrictionsPréciséesR433_2_1
+  assertion cas.réseau_national = RéseauNationalNonDéfiniR433_2_1
+
+#[test]
+déclaration champ d'application TestR433_2_1RéseauNationalDéfiniRéseauDépartementalExaminéNonDéfini:
+  cas champ d'application RouteR433_2_1
+
+champ d'application TestR433_2_1RéseauNationalDéfiniRéseauDépartementalExaminéNonDéfini:
+  # LEGIARTI000033840236, date de début de la version.
+  définition cas.date_d_application égal à |2017-03-01|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; réseau national défini, réseau départemental examiné non défini.
+  définition cas.arrêté_du_préfet_du_département_concerné_pris égal à Présent contenu faux
+  définition cas.avis_des_gestionnaires_des_voies_préalable égal à Présent contenu vrai
+  définition cas.restrictions_à_la_circulation_sur_le_réseau égal à Présent contenu vrai
+  définition cas.restrictions_précisées_par_l_arrêté égal à Présent contenu faux
+  définition cas.arrêté_du_ministre_chargé_de_la_sécurité_routière égal à Présent contenu vrai
+  définition cas.arrêté_du_ministre_chargé_des_transports égal à Présent contenu vrai
+  définition cas.réseaux_départementaux_agrégés égal à Présent contenu vrai
+  assertion cas.réseau_départemental = RéseauDépartementalNonDéfiniR433_2_1
+  assertion cas.restrictions = RestrictionsSansObjetR433_2_1
+  assertion cas.réseau_national = RéseauNationalDéfiniR433_2_1
+
+#[test]
+déclaration champ d'application TestR433_2_1RestrictionsNonPrécisées:
+  cas champ d'application RouteR433_2_1
+
+champ d'application TestR433_2_1RestrictionsNonPrécisées:
+  # LEGIARTI000033840236, date de début de la version.
+  définition cas.date_d_application égal à |2017-03-01|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; restrictions non précisées.
+  définition cas.arrêté_du_préfet_du_département_concerné_pris égal à Présent contenu vrai
+  définition cas.avis_des_gestionnaires_des_voies_préalable égal à Présent contenu vrai
+  définition cas.restrictions_à_la_circulation_sur_le_réseau égal à Présent contenu vrai
+  définition cas.restrictions_précisées_par_l_arrêté égal à Présent contenu faux
+  définition cas.arrêté_du_ministre_chargé_de_la_sécurité_routière égal à Présent contenu vrai
+  définition cas.arrêté_du_ministre_chargé_des_transports égal à Présent contenu vrai
+  définition cas.réseaux_départementaux_agrégés égal à Présent contenu vrai
+  assertion cas.réseau_départemental = RéseauDépartementalDéfiniR433_2_1
+  assertion cas.restrictions = RestrictionsNonPréciséesR433_2_1
+  assertion cas.réseau_national = RéseauNationalDéfiniR433_2_1
+
+#[test]
+déclaration champ d'application TestR433_2_1RestrictionsPréciséesLArrêtéEtLesRestrictionsSEnDéduisent:
+  cas champ d'application RouteR433_2_1
+
+champ d'application TestR433_2_1RestrictionsPréciséesLArrêtéEtLesRestrictionsSEnDéduisent:
+  # LEGIARTI000033840236, date de début de la version.
+  définition cas.date_d_application égal à |2017-03-01|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; restrictions précisées : l'arrêté et les restrictions s'en déduisent.
+  définition cas.arrêté_du_préfet_du_département_concerné_pris égal à Absent
+  définition cas.avis_des_gestionnaires_des_voies_préalable égal à Présent contenu vrai
+  définition cas.restrictions_à_la_circulation_sur_le_réseau égal à Absent
+  définition cas.restrictions_précisées_par_l_arrêté égal à Présent contenu vrai
+  définition cas.arrêté_du_ministre_chargé_de_la_sécurité_routière égal à Présent contenu vrai
+  définition cas.arrêté_du_ministre_chargé_des_transports égal à Présent contenu vrai
+  définition cas.réseaux_départementaux_agrégés égal à Présent contenu vrai
+  assertion cas.réseau_départemental = RéseauDépartementalDéfiniR433_2_1
+  assertion cas.restrictions = RestrictionsPréciséesR433_2_1
+  assertion cas.réseau_national = RéseauNationalDéfiniR433_2_1
+
+#[test]
+déclaration champ d'application TestR433_2_1AgrégationInconnue:
+  cas champ d'application RouteR433_2_1
+
+champ d'application TestR433_2_1AgrégationInconnue:
+  # LEGIARTI000033840236, date de début de la version.
+  définition cas.date_d_application égal à |2017-03-01|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; agrégation inconnue.
+  définition cas.arrêté_du_préfet_du_département_concerné_pris égal à Présent contenu vrai
+  définition cas.avis_des_gestionnaires_des_voies_préalable égal à Présent contenu vrai
+  définition cas.restrictions_à_la_circulation_sur_le_réseau égal à Présent contenu vrai
+  définition cas.restrictions_précisées_par_l_arrêté égal à Présent contenu vrai
+  définition cas.arrêté_du_ministre_chargé_de_la_sécurité_routière égal à Présent contenu vrai
+  définition cas.arrêté_du_ministre_chargé_des_transports égal à Présent contenu vrai
+  définition cas.réseaux_départementaux_agrégés égal à Absent
+  assertion cas.réseau_départemental = RéseauDépartementalDéfiniR433_2_1
+  assertion cas.restrictions = RestrictionsPréciséesR433_2_1
+  assertion cas.réseau_national = NationalDonnéeManquanteR433_2_1
+
+#[test]
+déclaration champ d'application TestR433_2_1ExistenceDeRestrictionsInconnue:
+  cas champ d'application RouteR433_2_1
+
+champ d'application TestR433_2_1ExistenceDeRestrictionsInconnue:
+  # LEGIARTI000033840236, date de début de la version.
+  définition cas.date_d_application égal à |2017-03-01|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; existence de restrictions inconnue.
+  définition cas.arrêté_du_préfet_du_département_concerné_pris égal à Présent contenu vrai
+  définition cas.avis_des_gestionnaires_des_voies_préalable égal à Présent contenu vrai
+  définition cas.restrictions_à_la_circulation_sur_le_réseau égal à Absent
+  définition cas.restrictions_précisées_par_l_arrêté égal à Présent contenu faux
+  définition cas.arrêté_du_ministre_chargé_de_la_sécurité_routière égal à Présent contenu vrai
+  définition cas.arrêté_du_ministre_chargé_des_transports égal à Présent contenu vrai
+  définition cas.réseaux_départementaux_agrégés égal à Présent contenu vrai
+  assertion cas.réseau_départemental = RéseauDépartementalDéfiniR433_2_1
+  assertion cas.restrictions = RestrictionsDonnéeManquanteR433_2_1
+  assertion cas.réseau_national = RéseauNationalDéfiniR433_2_1
+
+#[test]
+déclaration champ d'application TestR433_2_1AgrégationParLArrêtéDUnSeulDesDeuxMinistres:
+  cas champ d'application RouteR433_2_1
+
+champ d'application TestR433_2_1AgrégationParLArrêtéDUnSeulDesDeuxMinistres:
+  # LEGIARTI000033840236, date de début de la version.
+  définition cas.date_d_application égal à |2017-03-01|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; agrégation par l'arrêté d'un seul des deux ministres.
+  définition cas.arrêté_du_préfet_du_département_concerné_pris égal à Présent contenu vrai
+  définition cas.avis_des_gestionnaires_des_voies_préalable égal à Présent contenu vrai
+  définition cas.restrictions_à_la_circulation_sur_le_réseau égal à Présent contenu vrai
+  définition cas.restrictions_précisées_par_l_arrêté égal à Présent contenu vrai
+  définition cas.arrêté_du_ministre_chargé_de_la_sécurité_routière égal à Présent contenu faux
+  définition cas.arrêté_du_ministre_chargé_des_transports égal à Présent contenu vrai
+  définition cas.réseaux_départementaux_agrégés égal à Présent contenu vrai
+  assertion cas.réseau_départemental = RéseauDépartementalDéfiniR433_2_1
+  assertion cas.restrictions = RestrictionsPréciséesR433_2_1
+  assertion cas.réseau_national = RéseauNationalNonDéfiniR433_2_1
+
+#[test]
+déclaration champ d'application TestR433_2_1AgrégationParLArrêtéDeLAutreMinistre:
+  cas champ d'application RouteR433_2_1
+
+champ d'application TestR433_2_1AgrégationParLArrêtéDeLAutreMinistre:
+  # LEGIARTI000033840236, date de début de la version.
+  définition cas.date_d_application égal à |2017-03-01|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; agrégation par l'arrêté de l'autre ministre.
+  définition cas.arrêté_du_préfet_du_département_concerné_pris égal à Présent contenu vrai
+  définition cas.avis_des_gestionnaires_des_voies_préalable égal à Présent contenu vrai
+  définition cas.restrictions_à_la_circulation_sur_le_réseau égal à Présent contenu vrai
+  définition cas.restrictions_précisées_par_l_arrêté égal à Présent contenu vrai
+  définition cas.arrêté_du_ministre_chargé_de_la_sécurité_routière égal à Présent contenu vrai
+  définition cas.arrêté_du_ministre_chargé_des_transports égal à Présent contenu faux
+  définition cas.réseaux_départementaux_agrégés égal à Présent contenu vrai
+  assertion cas.réseau_départemental = RéseauDépartementalDéfiniR433_2_1
+  assertion cas.restrictions = RestrictionsPréciséesR433_2_1
+  assertion cas.réseau_national = RéseauNationalNonDéfiniR433_2_1
+
+#[test]
+déclaration champ d'application TestR433_2_1AucuneDonnéeReçue:
+  cas champ d'application RouteR433_2_1
+
+champ d'application TestR433_2_1AucuneDonnéeReçue:
+  # LEGIARTI000033840236, date de début de la version.
+  définition cas.date_d_application égal à |2017-03-01|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; aucune donnée reçue.
+  définition cas.arrêté_du_préfet_du_département_concerné_pris égal à Absent
+  définition cas.avis_des_gestionnaires_des_voies_préalable égal à Absent
+  définition cas.restrictions_à_la_circulation_sur_le_réseau égal à Absent
+  définition cas.restrictions_précisées_par_l_arrêté égal à Absent
+  définition cas.arrêté_du_ministre_chargé_de_la_sécurité_routière égal à Absent
+  définition cas.arrêté_du_ministre_chargé_des_transports égal à Absent
+  définition cas.réseaux_départementaux_agrégés égal à Absent
+  assertion cas.réseau_départemental = DépartementalDonnéeManquanteR433_2_1
+  assertion cas.restrictions = RestrictionsDonnéeManquanteR433_2_1
+  assertion cas.réseau_national = NationalDonnéeManquanteR433_2_1
 ```

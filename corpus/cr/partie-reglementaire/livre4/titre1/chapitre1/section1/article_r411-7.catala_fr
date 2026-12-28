@@ -2,92 +2,852 @@
 
 I.-Les intersections dans lesquelles le passage des véhicules est organisé par une signalisation spéciale ou par des feux de signalisation lumineux, sont désignées : 1° Hors agglomération : a) Par arrêté du préfet pour les intersections de routes appartenant à la voirie nationale ; b) Par arrêté du président du conseil exécutif de Corse, pour les intersections de routes prévues à l'article L. 4424-30 du code général des collectivités territoriales ; c) Par arrêté du président du conseil départemental pour les intersections de routes départementales ; d) Par arrêté du maire pour les intersections de routes appartenant à la voirie communale ; e) Par arrêté conjoint du préfet et du président du conseil départemental ou du maire lorsque l'intersection est formée par une route nationale ou une route à grande circulation et une route classée ou non à grande circulation relevant de la voirie départementale ou communale ; f) Par arrêté conjoint du président du conseil départemental et du maire lorsque l'intersection est formée par une route départementale non classée à grande circulation et une route appartenant à la voirie communale non classée à grande circulation ; g) Dans les départements des Hauts-de-Seine, de la Seine-Saint-Denis et du Val-de-Marne, par arrêté du préfet, après consultation du président du conseil départemental ou du maire, lorsque l'intersection est formée par une route à grande circulation et une route classée ou non à grande circulation relevant de la voirie départementale ou communale ; 2° En agglomération, par arrêté du maire ou, pour les routes à grande circulation, par arrêté conjoint du préfet et du maire et, dans les départements des Hauts-de-Seine, de la Seine-Saint-Denis et du Val-de-Marne, par arrêté du préfet, après consultation du maire. II. (abrogé)
 
-Interface `RouteR411_7@v1`.
+Interface `RouteR411_7@v2`. Version applicable à compter du 2015-03-22, sans date de fin connue.
+
+L'appelant décrit une intersection : agglomération, voiries présentes, grande circulation, département. La sortie nomme l'arrêté qui désigne l'intersection ; un arrêté conjoint est un seul acte. `Absent` signifie « donnée non reçue ». Le programme applique les règles à chaque situation complète compatible avec les données reçues : si toutes donnent le même arrêté, il est rendu.
 
 ```catala
+# Valeurs possibles d'un fait : la valeur reçue ou, à défaut, les deux.
+déclaration valeurs_possibles_R411_7 contenu liste de booléen
+  dépend de fait contenu optionnel de booléen
+  égal à
+    selon fait sous forme
+    -- Présent contenu valeur : [valeur]
+    -- Absent : [vrai; faux]
+
+# Une situation complète est-elle possible ? Contrat des entrées de la fiche v2 de l'article R411-7.
+déclaration situation_possible_R411_7 contenu booléen
+  dépend de nationale contenu booléen,
+            corse contenu booléen,
+            départementale contenu booléen,
+            communale contenu booléen,
+            grande_circulation contenu booléen,
+            grande_circulation_et_autre contenu booléen,
+            trois_départements contenu booléen
+  égal à
+    # L'intersection est formée de routes d'une des quatre voiries.
+    (nationale ou corse ou départementale ou communale)
+    # Une route à grande circulation et une autre route départementale ou communale.
+    et (non grande_circulation_et_autre ou (grande_circulation et (départementale ou communale)))
+    # Sans route nationale ni route visée au b, la route classée et l'autre route sont départementales ou communales.
+    et (non grande_circulation ou nationale ou corse ou grande_circulation_et_autre)
+    # Une route de Corse n'est dans aucun des trois départements.
+    et non (corse et trois_départements)
+
+# Arrêté qui désigne l'intersection quand tous les faits sont connus et les lectures choisies (règles 1 à 8 de la
+# fiche v2, dans leur ordre : une règle ne s'applique que si aucune précédente n'a fixé le résultat).
+déclaration arrêté_de_la_situation_R411_7 contenu ArrêtéR411_7
+  dépend de signalisation contenu booléen,
+            agglomération contenu booléen,
+            nationale contenu booléen,
+            corse contenu booléen,
+            départementale contenu booléen,
+            communale contenu booléen,
+            grande_circulation contenu booléen,
+            grande_circulation_et_autre contenu booléen,
+            trois_départements contenu booléen,
+            lecture_voirie contenu LectureVoirieR411_7,
+            lecture_départements contenu LectureDépartementsR411_7
+  égal à
+    # Article R411-7, I : « dans lesquelles le passage des véhicules est organisé par une signalisation spéciale ou par des feux ».
+    si non signalisation alors ArrêtéHorsChampR411_7
+    # Article R411-7, I, 2° : « dans les départements des Hauts-de-Seine, de la Seine-Saint-Denis et du Val-de-Marne, par arrêté du préfet, après consultation du maire ».
+    sinon si agglomération et trois_départements
+      et (grande_circulation ou lecture_départements = PourToutesLesIntersectionsR411_7)
+    alors ArrêtéDuPréfetAprèsConsultationDuMaireR411_7
+    # Article R411-7, I, 2° : « pour les routes à grande circulation, par arrêté conjoint du préfet et du maire ».
+    sinon si agglomération et grande_circulation alors ArrêtéConjointDuPréfetEtDuMaireR411_7
+    # Article R411-7, I, 2° : « En agglomération, par arrêté du maire ».
+    sinon si agglomération alors ArrêtéDuMaireR411_7
+    # Article R411-7, I, 1°, c : « Par arrêté du président du conseil départemental pour les intersections de routes départementales ».
+    sinon si départementale et non nationale et non corse et non communale
+      et (non grande_circulation_et_autre ou lecture_voirie = VoirieUniqueR411_7)
+    alors ArrêtéDuPrésidentDuConseilDépartementalR411_7
+    # Article R411-7, I, 1°, d : « Par arrêté du maire pour les intersections de routes appartenant à la voirie communale ».
+    sinon si communale et non nationale et non corse et non départementale
+      et (non grande_circulation_et_autre ou lecture_voirie = VoirieUniqueR411_7)
+    alors ArrêtéDuMaireR411_7
+    # Article R411-7, I, 1°, g : dans les trois départements, « par arrêté du préfet, après consultation du président du conseil départemental ou du maire ».
+    sinon si grande_circulation_et_autre et trois_départements alors ArrêtéDuPréfetAprèsConsultationLocaleR411_7
+    # Article R411-7, I, 1°, e : « Par arrêté conjoint du préfet et du président du conseil départemental ou du maire ».
+    sinon si (grande_circulation_et_autre ou nationale) et départementale et communale
+    alors ArrêtéConjointDuPréfetEtDUneAutoritéLocaleR411_7
+    sinon si (grande_circulation_et_autre ou nationale) et départementale
+    alors ArrêtéConjointDuPréfetEtDuPrésidentR411_7
+    sinon si (grande_circulation_et_autre ou nationale) et communale
+    alors ArrêtéConjointDuPréfetEtDuMaireR411_7
+    # Article R411-7, I, 1°, a : « Par arrêté du préfet pour les intersections de routes appartenant à la voirie nationale ».
+    sinon si nationale et non corse alors ArrêtéDuPréfetR411_7
+    # Article R411-7, I, 1°, b : « Par arrêté du président du conseil exécutif de Corse ».
+    sinon si corse et non nationale et non départementale et non communale
+    alors ArrêtéDuPrésidentDuConseilExécutifR411_7
+    # Article R411-7, I, 1°, f : « Par arrêté conjoint du président du conseil départemental et du maire ».
+    sinon si départementale et communale et non corse alors ArrêtéConjointDuPrésidentEtDuMaireR411_7
+    # TODO juridique : aucune lettre du 1° ne règle ces combinaisons (candidat VIDE de la fiche).
+    sinon ArrêtéNonPrévuR411_7
+
+déclaration énumération LectureVoirieR411_7:
+  -- VoirieUniqueR411_7
+  -- RouteÀGrandeCirculationR411_7
+
+déclaration énumération LectureDépartementsR411_7:
+  -- PourLesRoutesÀGrandeCirculationR411_7
+  -- PourToutesLesIntersectionsR411_7
+
+déclaration énumération ArrêtéR411_7:
+  -- ArrêtéDuPréfetR411_7
+  -- ArrêtéDuPrésidentDuConseilExécutifR411_7
+  -- ArrêtéDuPrésidentDuConseilDépartementalR411_7
+  -- ArrêtéDuMaireR411_7
+  -- ArrêtéConjointDuPréfetEtDuPrésidentR411_7
+  -- ArrêtéConjointDuPréfetEtDuMaireR411_7
+  -- ArrêtéConjointDuPréfetEtDUneAutoritéLocaleR411_7
+  -- ArrêtéConjointDuPrésidentEtDuMaireR411_7
+  -- ArrêtéDuPréfetAprèsConsultationLocaleR411_7
+  -- ArrêtéDuPréfetAprèsConsultationDuMaireR411_7
+  -- ArrêtéNonPrévuR411_7
+  -- ArrêtéHorsChampR411_7
+  -- ArrêtéDonnéeManquanteR411_7
+  -- ArrêtéÀQualifierR411_7
+
 déclaration champ d'application RouteR411_7:
   entrée date_d_application contenu date
-  entrée intersection_signalisée contenu booléen
-  entrée en_agglomération contenu booléen
-  entrée intersection_voirie_nationale contenu booléen
-  entrée intersection_routes_départementales contenu booléen
-  entrée intersection_voirie_communale contenu booléen
-  entrée route_grande_circulation contenu booléen
-  entrée département_petite_couronne contenu booléen
-  résultat arrêté_du_préfet contenu booléen
-  résultat arrêté_du_président_du_conseil_départemental contenu booléen
-  résultat arrêté_du_maire contenu booléen
-  résultat arrêté_conjoint_préfet_et_maire contenu booléen
+  entrée passage_organisé_par_signalisation_spéciale_ou_feux contenu optionnel de booléen
+  entrée en_agglomération contenu optionnel de booléen
+  entrée route_de_la_voirie_nationale contenu optionnel de booléen
+  entrée route_de_la_collectivité_de_Corse_visée_au_b contenu optionnel de booléen
+  entrée route_départementale contenu optionnel de booléen
+  entrée route_communale contenu optionnel de booléen
+  entrée route_à_grande_circulation contenu optionnel de booléen
+  entrée route_à_grande_circulation_et_autre_route_départementale_ou_communale contenu optionnel de booléen
+  entrée dans_les_Hauts_de_Seine_la_Seine_Saint_Denis_ou_le_Val_de_Marne contenu optionnel de booléen
+  entrée appréciation_lecture_d_une_voirie_unique_à_grande_circulation contenu optionnel de LectureVoirieR411_7
+  entrée appréciation_lecture_des_trois_départements_en_agglomération contenu optionnel de LectureDépartementsR411_7
+  résultat arrêté_de_désignation contenu ArrêtéR411_7
+  interne arrêtés_possibles contenu liste de ArrêtéR411_7
+    dépend de lecture_voirie contenu LectureVoirieR411_7, lecture_départements contenu LectureDépartementsR411_7
+  interne arrêté_selon contenu ArrêtéR411_7
+    dépend de lecture_voirie contenu LectureVoirieR411_7, lecture_départements contenu LectureDépartementsR411_7
+  interne arrêtés_des_lectures contenu liste de ArrêtéR411_7
+  interne nombre_d_arrêtés_certain contenu entier
 
 champ d'application RouteR411_7:
-  # Début de version LEGI 2015-03-22 · LEGIARTI000028250951
+  # Code de la route, article R411-7, LEGIARTI000028250951 : version applicable à compter du 2015-03-22.
   assertion date_d_application >= |2015-03-22|
-  # Article R411-7 | LEGIARTI000028250951@2015-03-22 — I : désignation de l'autorité qui arrête les intersections à signalisation spéciale ou à feux. Traduit ici : (1° hors agglomération) a) intersection de routes de voirie nationale : arrêté du préfet ; c) intersection de routes départementales : arrêté du président du conseil départemental ; d) intersection de routes communales : arrêté du maire ; (2° en agglomération) arrêté du maire, sauf routes à grande circulation : arrêté conjoint préfet et maire ; règle des Hauts-de-Seine, Seine-Saint-Denis et Val-de-Marne (arrêté du préfet après consultation du maire) traduite pour les routes à grande circulation. Non traduits : 1° b (Corse, article L. 4424-30 CGCT), 1° e (intersections mixtes nationale ou grande circulation avec voirie locale), 1° f (intersection départementale et communale non classées), 1° g (intersections à grande circulation dans les trois départements, hors agglomération). TODO juridique : le texte ne dit pas si la règle des trois départements (2°) vise toutes les intersections en agglomération ou seulement les routes à grande circulation ; lecture retenue : routes à grande circulation. II : abrogé, rien à traduire.
-  définition arrêté_du_préfet égal à intersection_signalisée et (((non en_agglomération) et intersection_voirie_nationale) ou (en_agglomération et route_grande_circulation et département_petite_couronne))
-  définition arrêté_du_président_du_conseil_départemental égal à intersection_signalisée et (non en_agglomération) et intersection_routes_départementales
-  définition arrêté_du_maire égal à intersection_signalisée et (((non en_agglomération) et intersection_voirie_communale) ou (en_agglomération et (non route_grande_circulation)))
-  définition arrêté_conjoint_préfet_et_maire égal à intersection_signalisée et en_agglomération et route_grande_circulation et (non département_petite_couronne)
-```
 
-```catala
+  # Arrêtés que donnent les situations complètes compatibles avec les données reçues, pour une lecture de chaque passage.
+  définition arrêtés_possibles de lecture_voirie, lecture_départements égal à
+    liste de arrêté parmi [
+      ArrêtéDuPréfetR411_7;
+      ArrêtéDuPrésidentDuConseilExécutifR411_7;
+      ArrêtéDuPrésidentDuConseilDépartementalR411_7;
+      ArrêtéDuMaireR411_7;
+      ArrêtéConjointDuPréfetEtDuPrésidentR411_7;
+      ArrêtéConjointDuPréfetEtDuMaireR411_7;
+      ArrêtéConjointDuPréfetEtDUneAutoritéLocaleR411_7;
+      ArrêtéConjointDuPrésidentEtDuMaireR411_7;
+      ArrêtéDuPréfetAprèsConsultationLocaleR411_7;
+      ArrêtéDuPréfetAprèsConsultationDuMaireR411_7;
+      ArrêtéNonPrévuR411_7;
+      ArrêtéHorsChampR411_7
+    ] tel que
+      (existe signalisation parmi (valeurs_possibles_R411_7 de passage_organisé_par_signalisation_spéciale_ou_feux) tel que
+      (existe agglomération parmi (valeurs_possibles_R411_7 de en_agglomération) tel que
+      (existe nationale parmi (valeurs_possibles_R411_7 de route_de_la_voirie_nationale) tel que
+      (existe corse parmi (valeurs_possibles_R411_7 de route_de_la_collectivité_de_Corse_visée_au_b) tel que
+      (existe départementale parmi (valeurs_possibles_R411_7 de route_départementale) tel que
+      (existe communale parmi (valeurs_possibles_R411_7 de route_communale) tel que
+      (existe classée parmi (valeurs_possibles_R411_7 de route_à_grande_circulation) tel que
+      (existe classée_et_autre parmi (valeurs_possibles_R411_7 de route_à_grande_circulation_et_autre_route_départementale_ou_communale) tel que
+      (existe trois_départements parmi (valeurs_possibles_R411_7 de dans_les_Hauts_de_Seine_la_Seine_Saint_Denis_ou_le_Val_de_Marne) tel que
+        (situation_possible_R411_7 de
+          nationale, corse, départementale, communale, classée, classée_et_autre, trois_départements)
+        et arrêté = (arrêté_de_la_situation_R411_7 de
+          signalisation, agglomération, nationale, corse, départementale, communale, classée, classée_et_autre,
+          trois_départements, lecture_voirie, lecture_départements))))))))))
+
+  # Cohérence des entrées (fiche v2 de l'article R411-7) : des données qu'aucune situation ne peut réunir sont refusées.
+  assertion nombre de (arrêtés_possibles de VoirieUniqueR411_7, PourLesRoutesÀGrandeCirculationR411_7) >= 1
+
+  # Fiche v2, règles : l'arrêté est certain, pour une lecture donnée, si toutes les situations possibles donnent le même.
+  définition arrêté_selon de lecture_voirie, lecture_départements égal à
+    soit possibles égal à (arrêtés_possibles de lecture_voirie, lecture_départements) dans
+    selon (Liste.premier_élément de possibles) sous forme
+    -- Présent contenu premier : (si (nombre de possibles) = nombre_d_arrêtés_certain alors premier sinon ArrêtéDonnéeManquanteR411_7)
+    -- Absent : ArrêtéDonnéeManquanteR411_7
+  # Interface de l'article R411-7 : une réponse certaine est une réponse unique.
+  définition nombre_d_arrêtés_certain égal à 1
+
+  # TODO juridique : les c et d règlent-ils une intersection d'une seule voirie dont une route est à grande circulation, ou le e et le g ?
+  # TODO juridique : au 2°, la règle des trois départements ne vaut-elle que pour les routes à grande circulation ? (candidats AMBIGUITE de la fiche)
+  définition arrêtés_des_lectures égal à
+    soit première_voirie égal à
+      (selon appréciation_lecture_d_une_voirie_unique_à_grande_circulation sous forme
+      -- Présent contenu lecture : lecture
+      -- Absent : VoirieUniqueR411_7) dans
+    soit seconde_voirie égal à
+      (selon appréciation_lecture_d_une_voirie_unique_à_grande_circulation sous forme
+      -- Présent contenu lecture : lecture
+      -- Absent : RouteÀGrandeCirculationR411_7) dans
+    soit premiers_départements égal à
+      (selon appréciation_lecture_des_trois_départements_en_agglomération sous forme
+      -- Présent contenu lecture : lecture
+      -- Absent : PourLesRoutesÀGrandeCirculationR411_7) dans
+    soit seconds_départements égal à
+      (selon appréciation_lecture_des_trois_départements_en_agglomération sous forme
+      -- Présent contenu lecture : lecture
+      -- Absent : PourToutesLesIntersectionsR411_7) dans
+    [
+      arrêté_selon de première_voirie, premiers_départements;
+      arrêté_selon de première_voirie, seconds_départements;
+      arrêté_selon de seconde_voirie, premiers_départements;
+      arrêté_selon de seconde_voirie, seconds_départements
+    ]
+
+  # Fiche v2, règles : une donnée inconnue peut changer la réponse, ou seule la lecture la change, ou elle est certaine.
+  étiquette à_qualifier
+  définition arrêté_de_désignation égal à ArrêtéÀQualifierR411_7
+  exception à_qualifier
+  définition arrêté_de_désignation sous condition
+    pour tout arrêté parmi arrêtés_des_lectures on a
+      Présent contenu arrêté = (Liste.premier_élément de arrêtés_des_lectures)
+  conséquence égal à
+    selon (Liste.premier_élément de arrêtés_des_lectures) sous forme
+    -- Présent contenu arrêté : arrêté
+    -- Absent : ArrêtéDonnéeManquanteR411_7
+  exception à_qualifier
+  définition arrêté_de_désignation sous condition
+    (existe arrêté parmi arrêtés_des_lectures tel que arrêté = ArrêtéDonnéeManquanteR411_7)
+    et (existe arrêté parmi arrêtés_des_lectures tel que non (arrêté = ArrêtéDonnéeManquanteR411_7))
+  conséquence égal à ArrêtéDonnéeManquanteR411_7
+
 #[test]
-déclaration champ d'application TestRouteR411_7:
-  cas_1 champ d'application RouteR411_7
-  cas_2 champ d'application RouteR411_7
-  cas_3 champ d'application RouteR411_7
-  cas_4 champ d'application RouteR411_7
-  cas_5 champ d'application RouteR411_7
+déclaration champ d'application TestR411_7RouteNationaleEtRouteDépartementaleHorsAgglomérationDéfautSignalé:
+  cas champ d'application RouteR411_7
 
-champ d'application TestRouteR411_7:
-  # Cas d'essai synthétique : article R411-7 (LEGIARTI000028250951), scénario 1, version du 2015-03-22.
-  définition cas_1.date_d_application égal à |2015-03-22|
-  définition cas_1.intersection_signalisée égal à vrai
-  définition cas_1.en_agglomération égal à faux
-  définition cas_1.intersection_voirie_nationale égal à vrai
-  définition cas_1.intersection_routes_départementales égal à faux
-  définition cas_1.intersection_voirie_communale égal à faux
-  définition cas_1.route_grande_circulation égal à faux
-  définition cas_1.département_petite_couronne égal à faux
-  assertion cas_1.arrêté_du_préfet = vrai
-  # Cas d'essai synthétique : article R411-7 (LEGIARTI000028250951), scénario 2, version du 2015-03-22.
-  définition cas_2.date_d_application égal à |2015-03-22|
-  définition cas_2.intersection_signalisée égal à vrai
-  définition cas_2.en_agglomération égal à faux
-  définition cas_2.intersection_voirie_nationale égal à faux
-  définition cas_2.intersection_routes_départementales égal à vrai
-  définition cas_2.intersection_voirie_communale égal à faux
-  définition cas_2.route_grande_circulation égal à faux
-  définition cas_2.département_petite_couronne égal à faux
-  assertion cas_2.arrêté_du_président_du_conseil_départemental = vrai
-  # Cas d'essai synthétique : article R411-7 (LEGIARTI000028250951), scénario 3, version du 2015-03-22.
-  définition cas_3.date_d_application égal à |2015-03-22|
-  définition cas_3.intersection_signalisée égal à vrai
-  définition cas_3.en_agglomération égal à faux
-  définition cas_3.intersection_voirie_nationale égal à faux
-  définition cas_3.intersection_routes_départementales égal à faux
-  définition cas_3.intersection_voirie_communale égal à vrai
-  définition cas_3.route_grande_circulation égal à faux
-  définition cas_3.département_petite_couronne égal à faux
-  assertion cas_3.arrêté_du_maire = vrai
-  # Cas d'essai synthétique : article R411-7 (LEGIARTI000028250951), scénario 4, version du 2015-03-22.
-  définition cas_4.date_d_application égal à |2015-03-22|
-  définition cas_4.intersection_signalisée égal à vrai
-  définition cas_4.en_agglomération égal à vrai
-  définition cas_4.intersection_voirie_nationale égal à faux
-  définition cas_4.intersection_routes_départementales égal à faux
-  définition cas_4.intersection_voirie_communale égal à faux
-  définition cas_4.route_grande_circulation égal à vrai
-  définition cas_4.département_petite_couronne égal à faux
-  assertion cas_4.arrêté_conjoint_préfet_et_maire = vrai
-  # Cas d'essai synthétique : article R411-7 (LEGIARTI000028250951), scénario 5, version du 2015-03-22.
-  définition cas_5.date_d_application égal à |2015-03-22|
-  définition cas_5.intersection_signalisée égal à vrai
-  définition cas_5.en_agglomération égal à vrai
-  définition cas_5.intersection_voirie_nationale égal à faux
-  définition cas_5.intersection_routes_départementales égal à faux
-  définition cas_5.intersection_voirie_communale égal à vrai
-  définition cas_5.route_grande_circulation égal à faux
-  définition cas_5.département_petite_couronne égal à faux
-  assertion cas_5.arrêté_conjoint_préfet_et_maire = faux
-  assertion cas_5.arrêté_du_maire = vrai
+champ d'application TestR411_7RouteNationaleEtRouteDépartementaleHorsAgglomérationDéfautSignalé:
+  # LEGIARTI000028250951, date de début de la version.
+  définition cas.date_d_application égal à |2015-03-22|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; exemple de la fiche v2, route nationale et route départementale, hors agglomération (défaut signalé).
+  définition cas.passage_organisé_par_signalisation_spéciale_ou_feux égal à Présent contenu vrai
+  définition cas.en_agglomération égal à Présent contenu faux
+  définition cas.route_de_la_voirie_nationale égal à Présent contenu vrai
+  définition cas.route_de_la_collectivité_de_Corse_visée_au_b égal à Présent contenu faux
+  définition cas.route_départementale égal à Présent contenu vrai
+  définition cas.route_communale égal à Présent contenu faux
+  définition cas.route_à_grande_circulation égal à Présent contenu faux
+  définition cas.route_à_grande_circulation_et_autre_route_départementale_ou_communale égal à Présent contenu faux
+  définition cas.dans_les_Hauts_de_Seine_la_Seine_Saint_Denis_ou_le_Val_de_Marne égal à Présent contenu faux
+  définition cas.appréciation_lecture_d_une_voirie_unique_à_grande_circulation égal à Absent
+  définition cas.appréciation_lecture_des_trois_départements_en_agglomération égal à Absent
+  assertion cas.arrêté_de_désignation = ArrêtéConjointDuPréfetEtDuPrésidentR411_7
+
+#[test]
+déclaration champ d'application TestR411_7RouteNationaleEtVoieCommunale:
+  cas champ d'application RouteR411_7
+
+champ d'application TestR411_7RouteNationaleEtVoieCommunale:
+  # LEGIARTI000028250951, date de début de la version.
+  définition cas.date_d_application égal à |2015-03-22|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; exemple de la fiche v2, route nationale et voie communale.
+  définition cas.passage_organisé_par_signalisation_spéciale_ou_feux égal à Présent contenu vrai
+  définition cas.en_agglomération égal à Présent contenu faux
+  définition cas.route_de_la_voirie_nationale égal à Présent contenu vrai
+  définition cas.route_de_la_collectivité_de_Corse_visée_au_b égal à Présent contenu faux
+  définition cas.route_départementale égal à Présent contenu faux
+  définition cas.route_communale égal à Présent contenu vrai
+  définition cas.route_à_grande_circulation égal à Absent
+  définition cas.route_à_grande_circulation_et_autre_route_départementale_ou_communale égal à Absent
+  définition cas.dans_les_Hauts_de_Seine_la_Seine_Saint_Denis_ou_le_Val_de_Marne égal à Présent contenu faux
+  définition cas.appréciation_lecture_d_une_voirie_unique_à_grande_circulation égal à Absent
+  définition cas.appréciation_lecture_des_trois_départements_en_agglomération égal à Absent
+  assertion cas.arrêté_de_désignation = ArrêtéConjointDuPréfetEtDuMaireR411_7
+
+#[test]
+déclaration champ d'application TestR411_7RouteDépartementaleEtVoieCommunaleAucuneÀGrandeCirculation:
+  cas champ d'application RouteR411_7
+
+champ d'application TestR411_7RouteDépartementaleEtVoieCommunaleAucuneÀGrandeCirculation:
+  # LEGIARTI000028250951, date de début de la version.
+  définition cas.date_d_application égal à |2015-03-22|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; exemple de la fiche v2, route départementale et voie communale, aucune à grande circulation.
+  définition cas.passage_organisé_par_signalisation_spéciale_ou_feux égal à Présent contenu vrai
+  définition cas.en_agglomération égal à Présent contenu faux
+  définition cas.route_de_la_voirie_nationale égal à Présent contenu faux
+  définition cas.route_de_la_collectivité_de_Corse_visée_au_b égal à Présent contenu faux
+  définition cas.route_départementale égal à Présent contenu vrai
+  définition cas.route_communale égal à Présent contenu vrai
+  définition cas.route_à_grande_circulation égal à Présent contenu faux
+  définition cas.route_à_grande_circulation_et_autre_route_départementale_ou_communale égal à Absent
+  définition cas.dans_les_Hauts_de_Seine_la_Seine_Saint_Denis_ou_le_Val_de_Marne égal à Absent
+  définition cas.appréciation_lecture_d_une_voirie_unique_à_grande_circulation égal à Absent
+  définition cas.appréciation_lecture_des_trois_départements_en_agglomération égal à Absent
+  assertion cas.arrêté_de_désignation = ArrêtéConjointDuPrésidentEtDuMaireR411_7
+
+#[test]
+déclaration champ d'application TestR411_7RouteDépartementaleÀGrandeCirculationEtVoieCommunale:
+  cas champ d'application RouteR411_7
+
+champ d'application TestR411_7RouteDépartementaleÀGrandeCirculationEtVoieCommunale:
+  # LEGIARTI000028250951, date de début de la version.
+  définition cas.date_d_application égal à |2015-03-22|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; exemple de la fiche v2, route départementale à grande circulation et voie communale.
+  définition cas.passage_organisé_par_signalisation_spéciale_ou_feux égal à Présent contenu vrai
+  définition cas.en_agglomération égal à Présent contenu faux
+  définition cas.route_de_la_voirie_nationale égal à Présent contenu faux
+  définition cas.route_de_la_collectivité_de_Corse_visée_au_b égal à Présent contenu faux
+  définition cas.route_départementale égal à Présent contenu vrai
+  définition cas.route_communale égal à Présent contenu vrai
+  définition cas.route_à_grande_circulation égal à Présent contenu vrai
+  définition cas.route_à_grande_circulation_et_autre_route_départementale_ou_communale égal à Présent contenu vrai
+  définition cas.dans_les_Hauts_de_Seine_la_Seine_Saint_Denis_ou_le_Val_de_Marne égal à Présent contenu faux
+  définition cas.appréciation_lecture_d_une_voirie_unique_à_grande_circulation égal à Absent
+  définition cas.appréciation_lecture_des_trois_départements_en_agglomération égal à Absent
+  assertion cas.arrêté_de_désignation = ArrêtéConjointDuPréfetEtDUneAutoritéLocaleR411_7
+
+#[test]
+déclaration champ d'application TestR411_7MêmeIntersectionDansLeValDeMarne:
+  cas champ d'application RouteR411_7
+
+champ d'application TestR411_7MêmeIntersectionDansLeValDeMarne:
+  # LEGIARTI000028250951, date de début de la version.
+  définition cas.date_d_application égal à |2015-03-22|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; exemple de la fiche v2, même intersection dans le Val-de-Marne.
+  définition cas.passage_organisé_par_signalisation_spéciale_ou_feux égal à Présent contenu vrai
+  définition cas.en_agglomération égal à Présent contenu faux
+  définition cas.route_de_la_voirie_nationale égal à Présent contenu faux
+  définition cas.route_de_la_collectivité_de_Corse_visée_au_b égal à Présent contenu faux
+  définition cas.route_départementale égal à Présent contenu vrai
+  définition cas.route_communale égal à Présent contenu vrai
+  définition cas.route_à_grande_circulation égal à Présent contenu vrai
+  définition cas.route_à_grande_circulation_et_autre_route_départementale_ou_communale égal à Présent contenu vrai
+  définition cas.dans_les_Hauts_de_Seine_la_Seine_Saint_Denis_ou_le_Val_de_Marne égal à Présent contenu vrai
+  définition cas.appréciation_lecture_d_une_voirie_unique_à_grande_circulation égal à Absent
+  définition cas.appréciation_lecture_des_trois_départements_en_agglomération égal à Absent
+  assertion cas.arrêté_de_désignation = ArrêtéDuPréfetAprèsConsultationLocaleR411_7
+
+#[test]
+déclaration champ d'application TestR411_7RouteNationaleNonClasséeEtRouteDépartementaleValDeMarne:
+  cas champ d'application RouteR411_7
+
+champ d'application TestR411_7RouteNationaleNonClasséeEtRouteDépartementaleValDeMarne:
+  # LEGIARTI000028250951, date de début de la version.
+  définition cas.date_d_application égal à |2015-03-22|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; exemple de la fiche v2, route nationale non classée et route départementale, Val-de-Marne.
+  définition cas.passage_organisé_par_signalisation_spéciale_ou_feux égal à Présent contenu vrai
+  définition cas.en_agglomération égal à Présent contenu faux
+  définition cas.route_de_la_voirie_nationale égal à Présent contenu vrai
+  définition cas.route_de_la_collectivité_de_Corse_visée_au_b égal à Présent contenu faux
+  définition cas.route_départementale égal à Présent contenu vrai
+  définition cas.route_communale égal à Présent contenu faux
+  définition cas.route_à_grande_circulation égal à Présent contenu faux
+  définition cas.route_à_grande_circulation_et_autre_route_départementale_ou_communale égal à Absent
+  définition cas.dans_les_Hauts_de_Seine_la_Seine_Saint_Denis_ou_le_Val_de_Marne égal à Présent contenu vrai
+  définition cas.appréciation_lecture_d_une_voirie_unique_à_grande_circulation égal à Absent
+  définition cas.appréciation_lecture_des_trois_départements_en_agglomération égal à Absent
+  assertion cas.arrêté_de_désignation = ArrêtéConjointDuPréfetEtDuPrésidentR411_7
+
+#[test]
+déclaration champ d'application TestR411_7DeuxRoutesDépartementalesDontUneÀGrandeCirculation:
+  cas champ d'application RouteR411_7
+
+champ d'application TestR411_7DeuxRoutesDépartementalesDontUneÀGrandeCirculation:
+  # LEGIARTI000028250951, date de début de la version.
+  définition cas.date_d_application égal à |2015-03-22|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; exemple de la fiche v2, deux routes départementales, dont une à grande circulation.
+  définition cas.passage_organisé_par_signalisation_spéciale_ou_feux égal à Présent contenu vrai
+  définition cas.en_agglomération égal à Présent contenu faux
+  définition cas.route_de_la_voirie_nationale égal à Présent contenu faux
+  définition cas.route_de_la_collectivité_de_Corse_visée_au_b égal à Présent contenu faux
+  définition cas.route_départementale égal à Présent contenu vrai
+  définition cas.route_communale égal à Présent contenu faux
+  définition cas.route_à_grande_circulation égal à Présent contenu vrai
+  définition cas.route_à_grande_circulation_et_autre_route_départementale_ou_communale égal à Présent contenu vrai
+  définition cas.dans_les_Hauts_de_Seine_la_Seine_Saint_Denis_ou_le_Val_de_Marne égal à Présent contenu faux
+  définition cas.appréciation_lecture_d_une_voirie_unique_à_grande_circulation égal à Absent
+  définition cas.appréciation_lecture_des_trois_départements_en_agglomération égal à Absent
+  assertion cas.arrêté_de_désignation = ArrêtéÀQualifierR411_7
+
+#[test]
+déclaration champ d'application TestR411_7RoutesNationalesSeulementResteInconnu:
+  cas champ d'application RouteR411_7
+
+champ d'application TestR411_7RoutesNationalesSeulementResteInconnu:
+  # LEGIARTI000028250951, date de début de la version.
+  définition cas.date_d_application égal à |2015-03-22|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; exemple de la fiche v2, routes nationales seulement, reste inconnu.
+  définition cas.passage_organisé_par_signalisation_spéciale_ou_feux égal à Présent contenu vrai
+  définition cas.en_agglomération égal à Présent contenu faux
+  définition cas.route_de_la_voirie_nationale égal à Présent contenu vrai
+  définition cas.route_de_la_collectivité_de_Corse_visée_au_b égal à Présent contenu faux
+  définition cas.route_départementale égal à Présent contenu faux
+  définition cas.route_communale égal à Présent contenu faux
+  définition cas.route_à_grande_circulation égal à Absent
+  définition cas.route_à_grande_circulation_et_autre_route_départementale_ou_communale égal à Absent
+  définition cas.dans_les_Hauts_de_Seine_la_Seine_Saint_Denis_ou_le_Val_de_Marne égal à Absent
+  définition cas.appréciation_lecture_d_une_voirie_unique_à_grande_circulation égal à Absent
+  définition cas.appréciation_lecture_des_trois_départements_en_agglomération égal à Absent
+  assertion cas.arrêté_de_désignation = ArrêtéDuPréfetR411_7
+
+#[test]
+déclaration champ d'application TestR411_7RoutesDeCorseViséesAuB:
+  cas champ d'application RouteR411_7
+
+champ d'application TestR411_7RoutesDeCorseViséesAuB:
+  # LEGIARTI000028250951, date de début de la version.
+  définition cas.date_d_application égal à |2015-03-22|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; exemple de la fiche v2, routes de Corse visées au b.
+  définition cas.passage_organisé_par_signalisation_spéciale_ou_feux égal à Présent contenu vrai
+  définition cas.en_agglomération égal à Présent contenu faux
+  définition cas.route_de_la_voirie_nationale égal à Présent contenu faux
+  définition cas.route_de_la_collectivité_de_Corse_visée_au_b égal à Présent contenu vrai
+  définition cas.route_départementale égal à Présent contenu faux
+  définition cas.route_communale égal à Présent contenu faux
+  définition cas.route_à_grande_circulation égal à Absent
+  définition cas.route_à_grande_circulation_et_autre_route_départementale_ou_communale égal à Absent
+  définition cas.dans_les_Hauts_de_Seine_la_Seine_Saint_Denis_ou_le_Val_de_Marne égal à Absent
+  définition cas.appréciation_lecture_d_une_voirie_unique_à_grande_circulation égal à Absent
+  définition cas.appréciation_lecture_des_trois_départements_en_agglomération égal à Absent
+  assertion cas.arrêté_de_désignation = ArrêtéDuPrésidentDuConseilExécutifR411_7
+
+#[test]
+déclaration champ d'application TestR411_7RouteDeCorseViséeAuBEtVoieCommunaleNonClassée:
+  cas champ d'application RouteR411_7
+
+champ d'application TestR411_7RouteDeCorseViséeAuBEtVoieCommunaleNonClassée:
+  # LEGIARTI000028250951, date de début de la version.
+  définition cas.date_d_application égal à |2015-03-22|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; exemple de la fiche v2, route de Corse visée au b et voie communale non classée.
+  définition cas.passage_organisé_par_signalisation_spéciale_ou_feux égal à Présent contenu vrai
+  définition cas.en_agglomération égal à Présent contenu faux
+  définition cas.route_de_la_voirie_nationale égal à Présent contenu faux
+  définition cas.route_de_la_collectivité_de_Corse_visée_au_b égal à Présent contenu vrai
+  définition cas.route_départementale égal à Présent contenu faux
+  définition cas.route_communale égal à Présent contenu vrai
+  définition cas.route_à_grande_circulation égal à Présent contenu faux
+  définition cas.route_à_grande_circulation_et_autre_route_départementale_ou_communale égal à Absent
+  définition cas.dans_les_Hauts_de_Seine_la_Seine_Saint_Denis_ou_le_Val_de_Marne égal à Absent
+  définition cas.appréciation_lecture_d_une_voirie_unique_à_grande_circulation égal à Absent
+  définition cas.appréciation_lecture_des_trois_départements_en_agglomération égal à Absent
+  assertion cas.arrêté_de_désignation = ArrêtéNonPrévuR411_7
+
+#[test]
+déclaration champ d'application TestR411_7EnAgglomérationTroisDépartementsSansGrandeCirculation:
+  cas champ d'application RouteR411_7
+
+champ d'application TestR411_7EnAgglomérationTroisDépartementsSansGrandeCirculation:
+  # LEGIARTI000028250951, date de début de la version.
+  définition cas.date_d_application égal à |2015-03-22|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; exemple de la fiche v2, en agglomération, trois départements, sans grande circulation.
+  définition cas.passage_organisé_par_signalisation_spéciale_ou_feux égal à Présent contenu vrai
+  définition cas.en_agglomération égal à Présent contenu vrai
+  définition cas.route_de_la_voirie_nationale égal à Absent
+  définition cas.route_de_la_collectivité_de_Corse_visée_au_b égal à Absent
+  définition cas.route_départementale égal à Absent
+  définition cas.route_communale égal à Absent
+  définition cas.route_à_grande_circulation égal à Présent contenu faux
+  définition cas.route_à_grande_circulation_et_autre_route_départementale_ou_communale égal à Absent
+  définition cas.dans_les_Hauts_de_Seine_la_Seine_Saint_Denis_ou_le_Val_de_Marne égal à Présent contenu vrai
+  définition cas.appréciation_lecture_d_une_voirie_unique_à_grande_circulation égal à Absent
+  définition cas.appréciation_lecture_des_trois_départements_en_agglomération égal à Absent
+  assertion cas.arrêté_de_désignation = ArrêtéÀQualifierR411_7
+
+#[test]
+déclaration champ d'application TestR411_7EnAgglomérationGrandeCirculationAutreDépartement:
+  cas champ d'application RouteR411_7
+
+champ d'application TestR411_7EnAgglomérationGrandeCirculationAutreDépartement:
+  # LEGIARTI000028250951, date de début de la version.
+  définition cas.date_d_application égal à |2015-03-22|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; exemple de la fiche v2, en agglomération, grande circulation, autre département.
+  définition cas.passage_organisé_par_signalisation_spéciale_ou_feux égal à Présent contenu vrai
+  définition cas.en_agglomération égal à Présent contenu vrai
+  définition cas.route_de_la_voirie_nationale égal à Absent
+  définition cas.route_de_la_collectivité_de_Corse_visée_au_b égal à Absent
+  définition cas.route_départementale égal à Absent
+  définition cas.route_communale égal à Absent
+  définition cas.route_à_grande_circulation égal à Présent contenu vrai
+  définition cas.route_à_grande_circulation_et_autre_route_départementale_ou_communale égal à Absent
+  définition cas.dans_les_Hauts_de_Seine_la_Seine_Saint_Denis_ou_le_Val_de_Marne égal à Présent contenu faux
+  définition cas.appréciation_lecture_d_une_voirie_unique_à_grande_circulation égal à Absent
+  définition cas.appréciation_lecture_des_trois_départements_en_agglomération égal à Absent
+  assertion cas.arrêté_de_désignation = ArrêtéConjointDuPréfetEtDuMaireR411_7
+
+#[test]
+déclaration champ d'application TestR411_7EnAgglomérationSansGrandeCirculationAutreDépartement:
+  cas champ d'application RouteR411_7
+
+champ d'application TestR411_7EnAgglomérationSansGrandeCirculationAutreDépartement:
+  # LEGIARTI000028250951, date de début de la version.
+  définition cas.date_d_application égal à |2015-03-22|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; exemple de la fiche v2, en agglomération, sans grande circulation, autre département.
+  définition cas.passage_organisé_par_signalisation_spéciale_ou_feux égal à Présent contenu vrai
+  définition cas.en_agglomération égal à Présent contenu vrai
+  définition cas.route_de_la_voirie_nationale égal à Absent
+  définition cas.route_de_la_collectivité_de_Corse_visée_au_b égal à Absent
+  définition cas.route_départementale égal à Absent
+  définition cas.route_communale égal à Absent
+  définition cas.route_à_grande_circulation égal à Présent contenu faux
+  définition cas.route_à_grande_circulation_et_autre_route_départementale_ou_communale égal à Absent
+  définition cas.dans_les_Hauts_de_Seine_la_Seine_Saint_Denis_ou_le_Val_de_Marne égal à Présent contenu faux
+  définition cas.appréciation_lecture_d_une_voirie_unique_à_grande_circulation égal à Absent
+  définition cas.appréciation_lecture_des_trois_départements_en_agglomération égal à Absent
+  assertion cas.arrêté_de_désignation = ArrêtéDuMaireR411_7
+
+#[test]
+déclaration champ d'application TestR411_7ClassementDeLaRouteInconnuEnAgglomération:
+  cas champ d'application RouteR411_7
+
+champ d'application TestR411_7ClassementDeLaRouteInconnuEnAgglomération:
+  # LEGIARTI000028250951, date de début de la version.
+  définition cas.date_d_application égal à |2015-03-22|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; exemple de la fiche v2, classement de la route inconnu, en agglomération.
+  définition cas.passage_organisé_par_signalisation_spéciale_ou_feux égal à Présent contenu vrai
+  définition cas.en_agglomération égal à Présent contenu vrai
+  définition cas.route_de_la_voirie_nationale égal à Absent
+  définition cas.route_de_la_collectivité_de_Corse_visée_au_b égal à Absent
+  définition cas.route_départementale égal à Absent
+  définition cas.route_communale égal à Absent
+  définition cas.route_à_grande_circulation égal à Absent
+  définition cas.route_à_grande_circulation_et_autre_route_départementale_ou_communale égal à Absent
+  définition cas.dans_les_Hauts_de_Seine_la_Seine_Saint_Denis_ou_le_Val_de_Marne égal à Présent contenu faux
+  définition cas.appréciation_lecture_d_une_voirie_unique_à_grande_circulation égal à Absent
+  définition cas.appréciation_lecture_des_trois_départements_en_agglomération égal à Absent
+  assertion cas.arrêté_de_désignation = ArrêtéDonnéeManquanteR411_7
+
+#[test]
+déclaration champ d'application TestR411_7AucuneSignalisationSpéciale:
+  cas champ d'application RouteR411_7
+
+champ d'application TestR411_7AucuneSignalisationSpéciale:
+  # LEGIARTI000028250951, date de début de la version.
+  définition cas.date_d_application égal à |2015-03-22|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; exemple de la fiche v2, aucune signalisation spéciale.
+  définition cas.passage_organisé_par_signalisation_spéciale_ou_feux égal à Présent contenu faux
+  définition cas.en_agglomération égal à Absent
+  définition cas.route_de_la_voirie_nationale égal à Absent
+  définition cas.route_de_la_collectivité_de_Corse_visée_au_b égal à Absent
+  définition cas.route_départementale égal à Absent
+  définition cas.route_communale égal à Absent
+  définition cas.route_à_grande_circulation égal à Absent
+  définition cas.route_à_grande_circulation_et_autre_route_départementale_ou_communale égal à Absent
+  définition cas.dans_les_Hauts_de_Seine_la_Seine_Saint_Denis_ou_le_Val_de_Marne égal à Absent
+  définition cas.appréciation_lecture_d_une_voirie_unique_à_grande_circulation égal à Absent
+  définition cas.appréciation_lecture_des_trois_départements_en_agglomération égal à Absent
+  assertion cas.arrêté_de_désignation = ArrêtéHorsChampR411_7
+
+#[test]
+déclaration champ d'application TestR411_7DeuxRoutesDépartementalesNonClassées:
+  cas champ d'application RouteR411_7
+
+champ d'application TestR411_7DeuxRoutesDépartementalesNonClassées:
+  # LEGIARTI000028250951, date de début de la version.
+  définition cas.date_d_application égal à |2015-03-22|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; deux routes départementales non classées.
+  définition cas.passage_organisé_par_signalisation_spéciale_ou_feux égal à Présent contenu vrai
+  définition cas.en_agglomération égal à Présent contenu faux
+  définition cas.route_de_la_voirie_nationale égal à Présent contenu faux
+  définition cas.route_de_la_collectivité_de_Corse_visée_au_b égal à Présent contenu faux
+  définition cas.route_départementale égal à Présent contenu vrai
+  définition cas.route_communale égal à Présent contenu faux
+  définition cas.route_à_grande_circulation égal à Présent contenu faux
+  définition cas.route_à_grande_circulation_et_autre_route_départementale_ou_communale égal à Présent contenu faux
+  définition cas.dans_les_Hauts_de_Seine_la_Seine_Saint_Denis_ou_le_Val_de_Marne égal à Présent contenu faux
+  définition cas.appréciation_lecture_d_une_voirie_unique_à_grande_circulation égal à Absent
+  définition cas.appréciation_lecture_des_trois_départements_en_agglomération égal à Absent
+  assertion cas.arrêté_de_désignation = ArrêtéDuPrésidentDuConseilDépartementalR411_7
+
+#[test]
+déclaration champ d'application TestR411_7DeuxVoiesCommunalesNonClassées:
+  cas champ d'application RouteR411_7
+
+champ d'application TestR411_7DeuxVoiesCommunalesNonClassées:
+  # LEGIARTI000028250951, date de début de la version.
+  définition cas.date_d_application égal à |2015-03-22|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; deux voies communales non classées.
+  définition cas.passage_organisé_par_signalisation_spéciale_ou_feux égal à Présent contenu vrai
+  définition cas.en_agglomération égal à Présent contenu faux
+  définition cas.route_de_la_voirie_nationale égal à Présent contenu faux
+  définition cas.route_de_la_collectivité_de_Corse_visée_au_b égal à Présent contenu faux
+  définition cas.route_départementale égal à Présent contenu faux
+  définition cas.route_communale égal à Présent contenu vrai
+  définition cas.route_à_grande_circulation égal à Présent contenu faux
+  définition cas.route_à_grande_circulation_et_autre_route_départementale_ou_communale égal à Présent contenu faux
+  définition cas.dans_les_Hauts_de_Seine_la_Seine_Saint_Denis_ou_le_Val_de_Marne égal à Présent contenu faux
+  définition cas.appréciation_lecture_d_une_voirie_unique_à_grande_circulation égal à Absent
+  définition cas.appréciation_lecture_des_trois_départements_en_agglomération égal à Absent
+  assertion cas.arrêté_de_désignation = ArrêtéDuMaireR411_7
+
+#[test]
+déclaration champ d'application TestR411_7DeuxRoutesDépartementalesDontUneClasséeChaqueVoirieUniqueGardeSaRègle:
+  cas champ d'application RouteR411_7
+
+champ d'application TestR411_7DeuxRoutesDépartementalesDontUneClasséeChaqueVoirieUniqueGardeSaRègle:
+  # LEGIARTI000028250951, date de début de la version.
+  définition cas.date_d_application égal à |2015-03-22|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; deux routes départementales dont une classée, chaque voirie unique garde sa règle.
+  définition cas.passage_organisé_par_signalisation_spéciale_ou_feux égal à Présent contenu vrai
+  définition cas.en_agglomération égal à Présent contenu faux
+  définition cas.route_de_la_voirie_nationale égal à Présent contenu faux
+  définition cas.route_de_la_collectivité_de_Corse_visée_au_b égal à Présent contenu faux
+  définition cas.route_départementale égal à Présent contenu vrai
+  définition cas.route_communale égal à Présent contenu faux
+  définition cas.route_à_grande_circulation égal à Présent contenu vrai
+  définition cas.route_à_grande_circulation_et_autre_route_départementale_ou_communale égal à Présent contenu vrai
+  définition cas.dans_les_Hauts_de_Seine_la_Seine_Saint_Denis_ou_le_Val_de_Marne égal à Présent contenu faux
+  définition cas.appréciation_lecture_d_une_voirie_unique_à_grande_circulation égal à Présent contenu VoirieUniqueR411_7
+  définition cas.appréciation_lecture_des_trois_départements_en_agglomération égal à Absent
+  assertion cas.arrêté_de_désignation = ArrêtéDuPrésidentDuConseilDépartementalR411_7
+
+#[test]
+déclaration champ d'application TestR411_7DeuxRoutesDépartementalesDontUneClasséeLaGrandeCirculationLEmporte:
+  cas champ d'application RouteR411_7
+
+champ d'application TestR411_7DeuxRoutesDépartementalesDontUneClasséeLaGrandeCirculationLEmporte:
+  # LEGIARTI000028250951, date de début de la version.
+  définition cas.date_d_application égal à |2015-03-22|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; deux routes départementales dont une classée, la grande circulation l'emporte.
+  définition cas.passage_organisé_par_signalisation_spéciale_ou_feux égal à Présent contenu vrai
+  définition cas.en_agglomération égal à Présent contenu faux
+  définition cas.route_de_la_voirie_nationale égal à Présent contenu faux
+  définition cas.route_de_la_collectivité_de_Corse_visée_au_b égal à Présent contenu faux
+  définition cas.route_départementale égal à Présent contenu vrai
+  définition cas.route_communale égal à Présent contenu faux
+  définition cas.route_à_grande_circulation égal à Présent contenu vrai
+  définition cas.route_à_grande_circulation_et_autre_route_départementale_ou_communale égal à Présent contenu vrai
+  définition cas.dans_les_Hauts_de_Seine_la_Seine_Saint_Denis_ou_le_Val_de_Marne égal à Présent contenu faux
+  définition cas.appréciation_lecture_d_une_voirie_unique_à_grande_circulation égal à Présent contenu RouteÀGrandeCirculationR411_7
+  définition cas.appréciation_lecture_des_trois_départements_en_agglomération égal à Absent
+  assertion cas.arrêté_de_désignation = ArrêtéConjointDuPréfetEtDuPrésidentR411_7
+
+#[test]
+déclaration champ d'application TestR411_7DeuxVoiesCommunalesDontUneClasséeLaGrandeCirculationLEmporte:
+  cas champ d'application RouteR411_7
+
+champ d'application TestR411_7DeuxVoiesCommunalesDontUneClasséeLaGrandeCirculationLEmporte:
+  # LEGIARTI000028250951, date de début de la version.
+  définition cas.date_d_application égal à |2015-03-22|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; deux voies communales dont une classée, la grande circulation l'emporte.
+  définition cas.passage_organisé_par_signalisation_spéciale_ou_feux égal à Présent contenu vrai
+  définition cas.en_agglomération égal à Présent contenu faux
+  définition cas.route_de_la_voirie_nationale égal à Présent contenu faux
+  définition cas.route_de_la_collectivité_de_Corse_visée_au_b égal à Présent contenu faux
+  définition cas.route_départementale égal à Présent contenu faux
+  définition cas.route_communale égal à Présent contenu vrai
+  définition cas.route_à_grande_circulation égal à Présent contenu vrai
+  définition cas.route_à_grande_circulation_et_autre_route_départementale_ou_communale égal à Présent contenu vrai
+  définition cas.dans_les_Hauts_de_Seine_la_Seine_Saint_Denis_ou_le_Val_de_Marne égal à Présent contenu faux
+  définition cas.appréciation_lecture_d_une_voirie_unique_à_grande_circulation égal à Présent contenu RouteÀGrandeCirculationR411_7
+  définition cas.appréciation_lecture_des_trois_départements_en_agglomération égal à Absent
+  assertion cas.arrêté_de_désignation = ArrêtéConjointDuPréfetEtDuMaireR411_7
+
+#[test]
+déclaration champ d'application TestR411_7DeuxVoiesCommunalesDontUneClasséeDansLesHautsDeSeineLaGrandeCirculationLEmporte:
+  cas champ d'application RouteR411_7
+
+champ d'application TestR411_7DeuxVoiesCommunalesDontUneClasséeDansLesHautsDeSeineLaGrandeCirculationLEmporte:
+  # LEGIARTI000028250951, date de début de la version.
+  définition cas.date_d_application égal à |2015-03-22|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; deux voies communales dont une classée, dans les Hauts-de-Seine, la grande circulation l'emporte.
+  définition cas.passage_organisé_par_signalisation_spéciale_ou_feux égal à Présent contenu vrai
+  définition cas.en_agglomération égal à Présent contenu faux
+  définition cas.route_de_la_voirie_nationale égal à Présent contenu faux
+  définition cas.route_de_la_collectivité_de_Corse_visée_au_b égal à Présent contenu faux
+  définition cas.route_départementale égal à Présent contenu faux
+  définition cas.route_communale égal à Présent contenu vrai
+  définition cas.route_à_grande_circulation égal à Présent contenu vrai
+  définition cas.route_à_grande_circulation_et_autre_route_départementale_ou_communale égal à Présent contenu vrai
+  définition cas.dans_les_Hauts_de_Seine_la_Seine_Saint_Denis_ou_le_Val_de_Marne égal à Présent contenu vrai
+  définition cas.appréciation_lecture_d_une_voirie_unique_à_grande_circulation égal à Présent contenu RouteÀGrandeCirculationR411_7
+  définition cas.appréciation_lecture_des_trois_départements_en_agglomération égal à Absent
+  assertion cas.arrêté_de_désignation = ArrêtéDuPréfetAprèsConsultationLocaleR411_7
+
+#[test]
+déclaration champ d'application TestR411_7RoutesNationaleDépartementaleEtCommunale:
+  cas champ d'application RouteR411_7
+
+champ d'application TestR411_7RoutesNationaleDépartementaleEtCommunale:
+  # LEGIARTI000028250951, date de début de la version.
+  définition cas.date_d_application égal à |2015-03-22|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; routes nationale, départementale et communale.
+  définition cas.passage_organisé_par_signalisation_spéciale_ou_feux égal à Présent contenu vrai
+  définition cas.en_agglomération égal à Présent contenu faux
+  définition cas.route_de_la_voirie_nationale égal à Présent contenu vrai
+  définition cas.route_de_la_collectivité_de_Corse_visée_au_b égal à Présent contenu faux
+  définition cas.route_départementale égal à Présent contenu vrai
+  définition cas.route_communale égal à Présent contenu vrai
+  définition cas.route_à_grande_circulation égal à Présent contenu faux
+  définition cas.route_à_grande_circulation_et_autre_route_départementale_ou_communale égal à Présent contenu faux
+  définition cas.dans_les_Hauts_de_Seine_la_Seine_Saint_Denis_ou_le_Val_de_Marne égal à Présent contenu faux
+  définition cas.appréciation_lecture_d_une_voirie_unique_à_grande_circulation égal à Absent
+  définition cas.appréciation_lecture_des_trois_départements_en_agglomération égal à Absent
+  assertion cas.arrêté_de_désignation = ArrêtéConjointDuPréfetEtDUneAutoritéLocaleR411_7
+
+#[test]
+déclaration champ d'application TestR411_7UneSeuleVoirieReçuePossibleElleSEnDéduit:
+  cas champ d'application RouteR411_7
+
+champ d'application TestR411_7UneSeuleVoirieReçuePossibleElleSEnDéduit:
+  # LEGIARTI000028250951, date de début de la version.
+  définition cas.date_d_application égal à |2015-03-22|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; une seule voirie reçue possible : elle s'en déduit.
+  définition cas.passage_organisé_par_signalisation_spéciale_ou_feux égal à Présent contenu vrai
+  définition cas.en_agglomération égal à Présent contenu faux
+  définition cas.route_de_la_voirie_nationale égal à Présent contenu faux
+  définition cas.route_de_la_collectivité_de_Corse_visée_au_b égal à Présent contenu faux
+  définition cas.route_départementale égal à Absent
+  définition cas.route_communale égal à Présent contenu faux
+  définition cas.route_à_grande_circulation égal à Présent contenu faux
+  définition cas.route_à_grande_circulation_et_autre_route_départementale_ou_communale égal à Présent contenu faux
+  définition cas.dans_les_Hauts_de_Seine_la_Seine_Saint_Denis_ou_le_Val_de_Marne égal à Présent contenu faux
+  définition cas.appréciation_lecture_d_une_voirie_unique_à_grande_circulation égal à Absent
+  définition cas.appréciation_lecture_des_trois_départements_en_agglomération égal à Absent
+  assertion cas.arrêté_de_désignation = ArrêtéDuPrésidentDuConseilDépartementalR411_7
+
+#[test]
+déclaration champ d'application TestR411_7RouteDeCorseEtRouteNationale:
+  cas champ d'application RouteR411_7
+
+champ d'application TestR411_7RouteDeCorseEtRouteNationale:
+  # LEGIARTI000028250951, date de début de la version.
+  définition cas.date_d_application égal à |2015-03-22|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; route de Corse et route nationale.
+  définition cas.passage_organisé_par_signalisation_spéciale_ou_feux égal à Présent contenu vrai
+  définition cas.en_agglomération égal à Présent contenu faux
+  définition cas.route_de_la_voirie_nationale égal à Présent contenu vrai
+  définition cas.route_de_la_collectivité_de_Corse_visée_au_b égal à Présent contenu vrai
+  définition cas.route_départementale égal à Présent contenu faux
+  définition cas.route_communale égal à Présent contenu faux
+  définition cas.route_à_grande_circulation égal à Présent contenu faux
+  définition cas.route_à_grande_circulation_et_autre_route_départementale_ou_communale égal à Présent contenu faux
+  définition cas.dans_les_Hauts_de_Seine_la_Seine_Saint_Denis_ou_le_Val_de_Marne égal à Présent contenu faux
+  définition cas.appréciation_lecture_d_une_voirie_unique_à_grande_circulation égal à Absent
+  définition cas.appréciation_lecture_des_trois_départements_en_agglomération égal à Absent
+  assertion cas.arrêté_de_désignation = ArrêtéNonPrévuR411_7
+
+#[test]
+déclaration champ d'application TestR411_7RouteDeCorseÀGrandeCirculationEtRouteDépartementale:
+  cas champ d'application RouteR411_7
+
+champ d'application TestR411_7RouteDeCorseÀGrandeCirculationEtRouteDépartementale:
+  # LEGIARTI000028250951, date de début de la version.
+  définition cas.date_d_application égal à |2015-03-22|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; route de Corse à grande circulation et route départementale.
+  définition cas.passage_organisé_par_signalisation_spéciale_ou_feux égal à Présent contenu vrai
+  définition cas.en_agglomération égal à Présent contenu faux
+  définition cas.route_de_la_voirie_nationale égal à Présent contenu faux
+  définition cas.route_de_la_collectivité_de_Corse_visée_au_b égal à Présent contenu vrai
+  définition cas.route_départementale égal à Présent contenu vrai
+  définition cas.route_communale égal à Présent contenu faux
+  définition cas.route_à_grande_circulation égal à Présent contenu vrai
+  définition cas.route_à_grande_circulation_et_autre_route_départementale_ou_communale égal à Présent contenu vrai
+  définition cas.dans_les_Hauts_de_Seine_la_Seine_Saint_Denis_ou_le_Val_de_Marne égal à Présent contenu faux
+  définition cas.appréciation_lecture_d_une_voirie_unique_à_grande_circulation égal à Absent
+  définition cas.appréciation_lecture_des_trois_départements_en_agglomération égal à Absent
+  assertion cas.arrêté_de_désignation = ArrêtéConjointDuPréfetEtDuPrésidentR411_7
+
+#[test]
+déclaration champ d'application TestR411_7EnAgglomérationGrandeCirculationTroisDépartements:
+  cas champ d'application RouteR411_7
+
+champ d'application TestR411_7EnAgglomérationGrandeCirculationTroisDépartements:
+  # LEGIARTI000028250951, date de début de la version.
+  définition cas.date_d_application égal à |2015-03-22|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; en agglomération, grande circulation, trois départements.
+  définition cas.passage_organisé_par_signalisation_spéciale_ou_feux égal à Présent contenu vrai
+  définition cas.en_agglomération égal à Présent contenu vrai
+  définition cas.route_de_la_voirie_nationale égal à Présent contenu faux
+  définition cas.route_de_la_collectivité_de_Corse_visée_au_b égal à Présent contenu faux
+  définition cas.route_départementale égal à Présent contenu vrai
+  définition cas.route_communale égal à Présent contenu vrai
+  définition cas.route_à_grande_circulation égal à Présent contenu vrai
+  définition cas.route_à_grande_circulation_et_autre_route_départementale_ou_communale égal à Présent contenu vrai
+  définition cas.dans_les_Hauts_de_Seine_la_Seine_Saint_Denis_ou_le_Val_de_Marne égal à Présent contenu vrai
+  définition cas.appréciation_lecture_d_une_voirie_unique_à_grande_circulation égal à Absent
+  définition cas.appréciation_lecture_des_trois_départements_en_agglomération égal à Absent
+  assertion cas.arrêté_de_désignation = ArrêtéDuPréfetAprèsConsultationDuMaireR411_7
+
+#[test]
+déclaration champ d'application TestR411_7EnAgglomérationTroisDépartementsRèglePropreÀLaGrandeCirculation:
+  cas champ d'application RouteR411_7
+
+champ d'application TestR411_7EnAgglomérationTroisDépartementsRèglePropreÀLaGrandeCirculation:
+  # LEGIARTI000028250951, date de début de la version.
+  définition cas.date_d_application égal à |2015-03-22|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; en agglomération, trois départements, règle propre à la grande circulation.
+  définition cas.passage_organisé_par_signalisation_spéciale_ou_feux égal à Présent contenu vrai
+  définition cas.en_agglomération égal à Présent contenu vrai
+  définition cas.route_de_la_voirie_nationale égal à Présent contenu faux
+  définition cas.route_de_la_collectivité_de_Corse_visée_au_b égal à Présent contenu faux
+  définition cas.route_départementale égal à Présent contenu faux
+  définition cas.route_communale égal à Présent contenu vrai
+  définition cas.route_à_grande_circulation égal à Présent contenu faux
+  définition cas.route_à_grande_circulation_et_autre_route_départementale_ou_communale égal à Présent contenu faux
+  définition cas.dans_les_Hauts_de_Seine_la_Seine_Saint_Denis_ou_le_Val_de_Marne égal à Présent contenu vrai
+  définition cas.appréciation_lecture_d_une_voirie_unique_à_grande_circulation égal à Absent
+  définition cas.appréciation_lecture_des_trois_départements_en_agglomération égal à Présent contenu PourLesRoutesÀGrandeCirculationR411_7
+  assertion cas.arrêté_de_désignation = ArrêtéDuMaireR411_7
+
+#[test]
+déclaration champ d'application TestR411_7EnAgglomérationTroisDépartementsRègleÉtendueÀToutesLesIntersections:
+  cas champ d'application RouteR411_7
+
+champ d'application TestR411_7EnAgglomérationTroisDépartementsRègleÉtendueÀToutesLesIntersections:
+  # LEGIARTI000028250951, date de début de la version.
+  définition cas.date_d_application égal à |2015-03-22|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; en agglomération, trois départements, règle étendue à toutes les intersections.
+  définition cas.passage_organisé_par_signalisation_spéciale_ou_feux égal à Présent contenu vrai
+  définition cas.en_agglomération égal à Présent contenu vrai
+  définition cas.route_de_la_voirie_nationale égal à Présent contenu faux
+  définition cas.route_de_la_collectivité_de_Corse_visée_au_b égal à Présent contenu faux
+  définition cas.route_départementale égal à Présent contenu faux
+  définition cas.route_communale égal à Présent contenu vrai
+  définition cas.route_à_grande_circulation égal à Présent contenu faux
+  définition cas.route_à_grande_circulation_et_autre_route_départementale_ou_communale égal à Présent contenu faux
+  définition cas.dans_les_Hauts_de_Seine_la_Seine_Saint_Denis_ou_le_Val_de_Marne égal à Présent contenu vrai
+  définition cas.appréciation_lecture_d_une_voirie_unique_à_grande_circulation égal à Absent
+  définition cas.appréciation_lecture_des_trois_départements_en_agglomération égal à Présent contenu PourToutesLesIntersectionsR411_7
+  assertion cas.arrêté_de_désignation = ArrêtéDuPréfetAprèsConsultationDuMaireR411_7
+
+#[test]
+déclaration champ d'application TestR411_7HorsOuEnAgglomérationInconnuVoiesCommunalesLeMaireDansLesDeuxCas:
+  cas champ d'application RouteR411_7
+
+champ d'application TestR411_7HorsOuEnAgglomérationInconnuVoiesCommunalesLeMaireDansLesDeuxCas:
+  # LEGIARTI000028250951, date de début de la version.
+  définition cas.date_d_application égal à |2015-03-22|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; hors ou en agglomération, inconnu, voies communales : le maire dans les deux cas.
+  définition cas.passage_organisé_par_signalisation_spéciale_ou_feux égal à Présent contenu vrai
+  définition cas.en_agglomération égal à Absent
+  définition cas.route_de_la_voirie_nationale égal à Présent contenu faux
+  définition cas.route_de_la_collectivité_de_Corse_visée_au_b égal à Présent contenu faux
+  définition cas.route_départementale égal à Présent contenu faux
+  définition cas.route_communale égal à Présent contenu vrai
+  définition cas.route_à_grande_circulation égal à Présent contenu faux
+  définition cas.route_à_grande_circulation_et_autre_route_départementale_ou_communale égal à Présent contenu faux
+  définition cas.dans_les_Hauts_de_Seine_la_Seine_Saint_Denis_ou_le_Val_de_Marne égal à Présent contenu faux
+  définition cas.appréciation_lecture_d_une_voirie_unique_à_grande_circulation égal à Absent
+  définition cas.appréciation_lecture_des_trois_départements_en_agglomération égal à Absent
+  assertion cas.arrêté_de_désignation = ArrêtéDuMaireR411_7
+
+#[test]
+déclaration champ d'application TestR411_7AucuneDonnéeReçue:
+  cas champ d'application RouteR411_7
+
+champ d'application TestR411_7AucuneDonnéeReçue:
+  # LEGIARTI000028250951, date de début de la version.
+  définition cas.date_d_application égal à |2015-03-22|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; aucune donnée reçue.
+  définition cas.passage_organisé_par_signalisation_spéciale_ou_feux égal à Absent
+  définition cas.en_agglomération égal à Absent
+  définition cas.route_de_la_voirie_nationale égal à Absent
+  définition cas.route_de_la_collectivité_de_Corse_visée_au_b égal à Absent
+  définition cas.route_départementale égal à Absent
+  définition cas.route_communale égal à Absent
+  définition cas.route_à_grande_circulation égal à Absent
+  définition cas.route_à_grande_circulation_et_autre_route_départementale_ou_communale égal à Absent
+  définition cas.dans_les_Hauts_de_Seine_la_Seine_Saint_Denis_ou_le_Val_de_Marne égal à Absent
+  définition cas.appréciation_lecture_d_une_voirie_unique_à_grande_circulation égal à Absent
+  définition cas.appréciation_lecture_des_trois_départements_en_agglomération égal à Absent
+  assertion cas.arrêté_de_désignation = ArrêtéDonnéeManquanteR411_7
 ```

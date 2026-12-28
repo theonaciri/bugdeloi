@@ -2,70 +2,312 @@
 
 Sous réserve des traités et accords internationaux régulièrement ratifiés ou approuvés et des règlements européens, sont affiliées à un régime obligatoire de sécurité sociale dans le cadre du présent code, quel que soit leur lieu de résidence, toutes les personnes : 1° Qui exercent sur le territoire français : a) Une activité pour le compte d'un ou de plusieurs employeurs, ayant ou non un établissement en France ; b) Une activité professionnelle non salariée ; 2° Qui exercent une activité professionnelle à l'étranger et sont soumises à la législation française de sécurité sociale en application des règlements européens ou des conventions internationales.
 
-Interface `AffiliationObligatoireL111_2_2@v1`. Version applicable à compter du 2016-01-01, sans date de fin connue.
+Interface `AffiliationObligatoireL111_2_2@v2`. Version applicable à compter du 2016-01-01, sans date de fin connue.
 
-L'appelant indique la date d'évaluation et les deux conditions d'activité prévues par l'article ; la sortie vaut vrai si l'une d'elles est remplie, le lieu de résidence étant indifférent.
+L'appelant décrit les activités d'une personne et dit si un traité, un accord ou un règlement européen écarte l'affiliation en France. Tant que cette réserve est inconnue, l'affiliation n'est pas affirmée. `Absent` signifie « donnée non reçue ». Le lieu de résidence est indifférent et n'est pas une entrée ; le régime d'affiliation n'est pas dit.
 
 ```catala
-# Déclaration : seulement les types, aucune règle.
+déclaration énumération AffiliationL111_2_2:
+  -- AffiliationObligatoireL111_2_2
+  -- AffiliationÉcartéeParUnTexteInternationalL111_2_2
+  -- AffiliationNonFondéeSurCetArticleL111_2_2
+  -- AffiliationDonnéeManquanteL111_2_2
+
 déclaration champ d'application AffiliationObligatoireL111_2_2:
   entrée date_d_application contenu date
-  entrée exerce_une_activité_sur_le_territoire_français contenu booléen
-  entrée activité_à_l_étranger_soumise_à_la_législation_française contenu booléen
-  résultat affilié_à_un_régime_obligatoire contenu booléen
+  entrée activité_en_France_pour_un_employeur contenu optionnel de booléen
+  entrée activité_non_salariée_en_France contenu optionnel de booléen
+  entrée activité_professionnelle_à_l_étranger contenu optionnel de booléen
+  entrée législation_française_applicable_à_l_activité_à_l_étranger contenu optionnel de booléen
+  entrée affiliation_écartée_par_un_texte_international contenu optionnel de booléen
+  résultat affiliation contenu AffiliationL111_2_2
+  # Les mêmes textes ne peuvent soumettre la personne à la législation française et l'en écarter ; la soumission
+  # suppose une activité à l'étranger. Une donnée non reçue se déduit de ces deux exclusions.
+  interne activité_à_l_étranger_soumise contenu optionnel de booléen
+  interne réserve_internationale contenu optionnel de booléen
+  interne cas_de_l_article_réuni contenu optionnel de booléen
 
-# Corps : l'assertion de date va ICI, en premier, puis les règles.
 champ d'application AffiliationObligatoireL111_2_2:
-  # LEGIARTI000031686324, version applicable du 2016-01-01 : la version ne vaut qu'à compter de cette date.
+  # Code de la sécurité sociale, article L111-2-2, LEGIARTI000031686324 : version applicable à compter du 2016-01-01.
   assertion date_d_application >= |2016-01-01|
-  # Article L111-2-2, chapeau, 1° et 2° : sont affiliées à un régime obligatoire les personnes qui exercent une activité sur le territoire français ou une activité à l'étranger soumise à la législation française, quel que soit leur lieu de résidence.
-  définition affilié_à_un_régime_obligatoire égal à exerce_une_activité_sur_le_territoire_français ou activité_à_l_étranger_soumise_à_la_législation_française
+
+  # Cohérence des entrées (fiche v2 de l'article L111-2-2).
+  assertion non (législation_française_applicable_à_l_activité_à_l_étranger = Présent contenu vrai)
+    ou (non (activité_professionnelle_à_l_étranger = Présent contenu faux)
+      et non (affiliation_écartée_par_un_texte_international = Présent contenu vrai))
+
+  # Article L111-2-2, 2° : « Qui exercent une activité professionnelle à l'étranger et sont soumises à la législation française de sécurité sociale ».
+  définition activité_à_l_étranger_soumise égal à
+    si activité_professionnelle_à_l_étranger = Présent contenu faux
+      ou affiliation_écartée_par_un_texte_international = Présent contenu vrai
+    alors Présent contenu faux
+    sinon législation_française_applicable_à_l_activité_à_l_étranger
+
+  # Article L111-2-2, premier alinéa : « Sous réserve des traités et accords internationaux régulièrement ratifiés ou approuvés et des règlements européens ».
+  définition réserve_internationale égal à
+    si législation_française_applicable_à_l_activité_à_l_étranger = Présent contenu vrai
+    alors Présent contenu faux
+    sinon affiliation_écartée_par_un_texte_international
+
+  # Article L111-2-2, 1°, a et b, et 2° : un seul des trois cas suffit.
+  étiquette cas_incertain
+  définition cas_de_l_article_réuni égal à Absent
+  exception cas_incertain
+  définition cas_de_l_article_réuni sous condition
+    activité_en_France_pour_un_employeur = Présent contenu vrai
+    ou activité_non_salariée_en_France = Présent contenu vrai
+    ou activité_à_l_étranger_soumise = Présent contenu vrai
+  conséquence égal à Présent contenu vrai
+  exception cas_incertain
+  définition cas_de_l_article_réuni sous condition
+    activité_en_France_pour_un_employeur = Présent contenu faux
+    et activité_non_salariée_en_France = Présent contenu faux
+    et activité_à_l_étranger_soumise = Présent contenu faux
+  conséquence égal à Présent contenu faux
+
+  # Fiche v2, règles : tant qu'aucune règle ci-dessous n'est certaine, une donnée inconnue peut changer la réponse.
+  étiquette affiliation_incertaine
+  définition affiliation égal à AffiliationDonnéeManquanteL111_2_2
+
+  # Article L111-2-2 : aucun des cas énumérés aux 1° et 2°.
+  exception affiliation_incertaine
+  définition affiliation sous condition cas_de_l_article_réuni = Présent contenu faux
+  conséquence égal à AffiliationNonFondéeSurCetArticleL111_2_2
+
+  # Article L111-2-2, premier alinéa : « Sous réserve des traités et accords internationaux […] et des règlements européens ».
+  exception affiliation_incertaine
+  définition affiliation sous condition
+    cas_de_l_article_réuni = Présent contenu vrai et réserve_internationale = Présent contenu vrai
+  conséquence égal à AffiliationÉcartéeParUnTexteInternationalL111_2_2
+
+  # Article L111-2-2, premier alinéa : « sont affiliées à un régime obligatoire de sécurité sociale […], quel que soit leur lieu de résidence ».
+  exception affiliation_incertaine
+  définition affiliation sous condition
+    cas_de_l_article_réuni = Présent contenu vrai et réserve_internationale = Présent contenu faux
+  conséquence égal à AffiliationObligatoireL111_2_2
 
 #[test]
-déclaration champ d'application TestAffiliationObligatoireL111_2_2DeuxConditions:
+déclaration champ d'application TestL111_2_2SalariéDétachéEnFranceSoumisÀLaLégislationDUnAutreÉtatDéfautSignalé:
   cas champ d'application AffiliationObligatoireL111_2_2
 
-champ d'application TestAffiliationObligatoireL111_2_2DeuxConditions:
-  # LEGIARTI000031686324, date de début de la version : le cas s'applique dès le premier jour.
+champ d'application TestL111_2_2SalariéDétachéEnFranceSoumisÀLaLégislationDUnAutreÉtatDéfautSignalé:
+  # LEGIARTI000031686324, date de début de la version.
   définition cas.date_d_application égal à |2016-01-01|
-  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; les deux conditions sont remplies, donc affiliation.
-  définition cas.exerce_une_activité_sur_le_territoire_français égal à vrai
-  définition cas.activité_à_l_étranger_soumise_à_la_législation_française égal à vrai
-  assertion cas.affilié_à_un_régime_obligatoire = vrai
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; exemple de la fiche v2, salarié détaché en France, soumis à la législation d'un autre État (défaut signalé).
+  définition cas.activité_en_France_pour_un_employeur égal à Présent contenu vrai
+  définition cas.activité_non_salariée_en_France égal à Présent contenu faux
+  définition cas.activité_professionnelle_à_l_étranger égal à Présent contenu faux
+  définition cas.législation_française_applicable_à_l_activité_à_l_étranger égal à Absent
+  définition cas.affiliation_écartée_par_un_texte_international égal à Présent contenu vrai
+  assertion cas.affiliation = AffiliationÉcartéeParUnTexteInternationalL111_2_2
 
 #[test]
-déclaration champ d'application TestAffiliationObligatoireL111_2_2ActivitéEnFranceSeule:
+déclaration champ d'application TestL111_2_2SalariéEnFranceAucunTexteContraire:
   cas champ d'application AffiliationObligatoireL111_2_2
 
-champ d'application TestAffiliationObligatoireL111_2_2ActivitéEnFranceSeule:
-  # LEGIARTI000031686324, date de début de la version : le cas s'applique dès le premier jour.
+champ d'application TestL111_2_2SalariéEnFranceAucunTexteContraire:
+  # LEGIARTI000031686324, date de début de la version.
   définition cas.date_d_application égal à |2016-01-01|
-  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; seule l'activité en France est remplie, ce qui suffit à l'affiliation.
-  définition cas.exerce_une_activité_sur_le_territoire_français égal à vrai
-  définition cas.activité_à_l_étranger_soumise_à_la_législation_française égal à faux
-  assertion cas.affilié_à_un_régime_obligatoire = vrai
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; exemple de la fiche v2, salarié en France, aucun texte contraire.
+  définition cas.activité_en_France_pour_un_employeur égal à Présent contenu vrai
+  définition cas.activité_non_salariée_en_France égal à Absent
+  définition cas.activité_professionnelle_à_l_étranger égal à Absent
+  définition cas.législation_française_applicable_à_l_activité_à_l_étranger égal à Absent
+  définition cas.affiliation_écartée_par_un_texte_international égal à Présent contenu faux
+  assertion cas.affiliation = AffiliationObligatoireL111_2_2
 
 #[test]
-déclaration champ d'application TestAffiliationObligatoireL111_2_2ActivitéÀLÉtrangerSeule:
+déclaration champ d'application TestL111_2_2SalariéEnFranceTextesInternationauxInconnus:
   cas champ d'application AffiliationObligatoireL111_2_2
 
-champ d'application TestAffiliationObligatoireL111_2_2ActivitéÀLÉtrangerSeule:
-  # LEGIARTI000031686324, date de début de la version : le cas s'applique dès le premier jour.
+champ d'application TestL111_2_2SalariéEnFranceTextesInternationauxInconnus:
+  # LEGIARTI000031686324, date de début de la version.
   définition cas.date_d_application égal à |2016-01-01|
-  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; seule l'activité à l'étranger soumise à la législation française est remplie, ce qui suffit à l'affiliation.
-  définition cas.exerce_une_activité_sur_le_territoire_français égal à faux
-  définition cas.activité_à_l_étranger_soumise_à_la_législation_française égal à vrai
-  assertion cas.affilié_à_un_régime_obligatoire = vrai
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; exemple de la fiche v2, salarié en France, textes internationaux inconnus.
+  définition cas.activité_en_France_pour_un_employeur égal à Présent contenu vrai
+  définition cas.activité_non_salariée_en_France égal à Absent
+  définition cas.activité_professionnelle_à_l_étranger égal à Absent
+  définition cas.législation_française_applicable_à_l_activité_à_l_étranger égal à Absent
+  définition cas.affiliation_écartée_par_un_texte_international égal à Absent
+  assertion cas.affiliation = AffiliationDonnéeManquanteL111_2_2
 
 #[test]
-déclaration champ d'application TestAffiliationObligatoireL111_2_2AucuneCondition:
+déclaration champ d'application TestL111_2_2ActivitéNonSalariéeEnFranceAucunTexteContraire:
   cas champ d'application AffiliationObligatoireL111_2_2
 
-champ d'application TestAffiliationObligatoireL111_2_2AucuneCondition:
-  # LEGIARTI000031686324, date de début de la version : le cas s'applique dès le premier jour.
+champ d'application TestL111_2_2ActivitéNonSalariéeEnFranceAucunTexteContraire:
+  # LEGIARTI000031686324, date de début de la version.
   définition cas.date_d_application égal à |2016-01-01|
-  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; aucune des deux conditions n'est remplie, donc pas d'affiliation.
-  définition cas.exerce_une_activité_sur_le_territoire_français égal à faux
-  définition cas.activité_à_l_étranger_soumise_à_la_législation_française égal à faux
-  assertion cas.affilié_à_un_régime_obligatoire = faux
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; exemple de la fiche v2, activité non salariée en France, aucun texte contraire.
+  définition cas.activité_en_France_pour_un_employeur égal à Présent contenu faux
+  définition cas.activité_non_salariée_en_France égal à Présent contenu vrai
+  définition cas.activité_professionnelle_à_l_étranger égal à Absent
+  définition cas.législation_française_applicable_à_l_activité_à_l_étranger égal à Absent
+  définition cas.affiliation_écartée_par_un_texte_international égal à Présent contenu faux
+  assertion cas.affiliation = AffiliationObligatoireL111_2_2
+
+#[test]
+déclaration champ d'application TestL111_2_2ActivitéÀLÉtrangerSoumiseÀLaLégislationFrançaise:
+  cas champ d'application AffiliationObligatoireL111_2_2
+
+champ d'application TestL111_2_2ActivitéÀLÉtrangerSoumiseÀLaLégislationFrançaise:
+  # LEGIARTI000031686324, date de début de la version.
+  définition cas.date_d_application égal à |2016-01-01|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; exemple de la fiche v2, activité à l'étranger soumise à la législation française.
+  définition cas.activité_en_France_pour_un_employeur égal à Présent contenu faux
+  définition cas.activité_non_salariée_en_France égal à Présent contenu faux
+  définition cas.activité_professionnelle_à_l_étranger égal à Présent contenu vrai
+  définition cas.législation_française_applicable_à_l_activité_à_l_étranger égal à Présent contenu vrai
+  définition cas.affiliation_écartée_par_un_texte_international égal à Absent
+  assertion cas.affiliation = AffiliationObligatoireL111_2_2
+
+#[test]
+déclaration champ d'application TestL111_2_2ActivitéÀLÉtrangerSansSoumission:
+  cas champ d'application AffiliationObligatoireL111_2_2
+
+champ d'application TestL111_2_2ActivitéÀLÉtrangerSansSoumission:
+  # LEGIARTI000031686324, date de début de la version.
+  définition cas.date_d_application égal à |2016-01-01|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; exemple de la fiche v2, activité à l'étranger, sans soumission.
+  définition cas.activité_en_France_pour_un_employeur égal à Présent contenu faux
+  définition cas.activité_non_salariée_en_France égal à Présent contenu faux
+  définition cas.activité_professionnelle_à_l_étranger égal à Présent contenu vrai
+  définition cas.législation_française_applicable_à_l_activité_à_l_étranger égal à Présent contenu faux
+  définition cas.affiliation_écartée_par_un_texte_international égal à Absent
+  assertion cas.affiliation = AffiliationNonFondéeSurCetArticleL111_2_2
+
+#[test]
+déclaration champ d'application TestL111_2_2AucuneActivitéResteInconnu:
+  cas champ d'application AffiliationObligatoireL111_2_2
+
+champ d'application TestL111_2_2AucuneActivitéResteInconnu:
+  # LEGIARTI000031686324, date de début de la version.
+  définition cas.date_d_application égal à |2016-01-01|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; exemple de la fiche v2, aucune activité, reste inconnu.
+  définition cas.activité_en_France_pour_un_employeur égal à Présent contenu faux
+  définition cas.activité_non_salariée_en_France égal à Présent contenu faux
+  définition cas.activité_professionnelle_à_l_étranger égal à Présent contenu faux
+  définition cas.législation_française_applicable_à_l_activité_à_l_étranger égal à Absent
+  définition cas.affiliation_écartée_par_un_texte_international égal à Absent
+  assertion cas.affiliation = AffiliationNonFondéeSurCetArticleL111_2_2
+
+#[test]
+déclaration champ d'application TestL111_2_2ActivitéNonSalariéeEnFranceÉcartéeParUnTexteInternational:
+  cas champ d'application AffiliationObligatoireL111_2_2
+
+champ d'application TestL111_2_2ActivitéNonSalariéeEnFranceÉcartéeParUnTexteInternational:
+  # LEGIARTI000031686324, date de début de la version.
+  définition cas.date_d_application égal à |2016-01-01|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; activité non salariée en France, écartée par un texte international.
+  définition cas.activité_en_France_pour_un_employeur égal à Présent contenu faux
+  définition cas.activité_non_salariée_en_France égal à Présent contenu vrai
+  définition cas.activité_professionnelle_à_l_étranger égal à Présent contenu faux
+  définition cas.législation_française_applicable_à_l_activité_à_l_étranger égal à Absent
+  définition cas.affiliation_écartée_par_un_texte_international égal à Présent contenu vrai
+  assertion cas.affiliation = AffiliationÉcartéeParUnTexteInternationalL111_2_2
+
+#[test]
+déclaration champ d'application TestL111_2_2SalariéEnFranceTousLesFaitsConnusAucunTexteContraire:
+  cas champ d'application AffiliationObligatoireL111_2_2
+
+champ d'application TestL111_2_2SalariéEnFranceTousLesFaitsConnusAucunTexteContraire:
+  # LEGIARTI000031686324, date de début de la version.
+  définition cas.date_d_application égal à |2016-01-01|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; salarié en France, tous les faits connus, aucun texte contraire.
+  définition cas.activité_en_France_pour_un_employeur égal à Présent contenu vrai
+  définition cas.activité_non_salariée_en_France égal à Présent contenu faux
+  définition cas.activité_professionnelle_à_l_étranger égal à Présent contenu faux
+  définition cas.législation_française_applicable_à_l_activité_à_l_étranger égal à Présent contenu faux
+  définition cas.affiliation_écartée_par_un_texte_international égal à Présent contenu faux
+  assertion cas.affiliation = AffiliationObligatoireL111_2_2
+
+#[test]
+déclaration champ d'application TestL111_2_2ActivitéÀLÉtrangerSoumissionInconnueAucunTexteContraire:
+  cas champ d'application AffiliationObligatoireL111_2_2
+
+champ d'application TestL111_2_2ActivitéÀLÉtrangerSoumissionInconnueAucunTexteContraire:
+  # LEGIARTI000031686324, date de début de la version.
+  définition cas.date_d_application égal à |2016-01-01|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; activité à l'étranger, soumission inconnue, aucun texte contraire.
+  définition cas.activité_en_France_pour_un_employeur égal à Présent contenu faux
+  définition cas.activité_non_salariée_en_France égal à Présent contenu faux
+  définition cas.activité_professionnelle_à_l_étranger égal à Présent contenu vrai
+  définition cas.législation_française_applicable_à_l_activité_à_l_étranger égal à Absent
+  définition cas.affiliation_écartée_par_un_texte_international égal à Présent contenu faux
+  assertion cas.affiliation = AffiliationDonnéeManquanteL111_2_2
+
+#[test]
+déclaration champ d'application TestL111_2_2ActivitéÀLÉtrangerSoumissionInconnueTexteQuiÉcarteLAffiliationLaSoumissionEstExclue:
+  cas champ d'application AffiliationObligatoireL111_2_2
+
+champ d'application TestL111_2_2ActivitéÀLÉtrangerSoumissionInconnueTexteQuiÉcarteLAffiliationLaSoumissionEstExclue:
+  # LEGIARTI000031686324, date de début de la version.
+  définition cas.date_d_application égal à |2016-01-01|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; activité à l'étranger, soumission inconnue, texte qui écarte l'affiliation : la soumission est exclue.
+  définition cas.activité_en_France_pour_un_employeur égal à Présent contenu faux
+  définition cas.activité_non_salariée_en_France égal à Présent contenu faux
+  définition cas.activité_professionnelle_à_l_étranger égal à Présent contenu vrai
+  définition cas.législation_française_applicable_à_l_activité_à_l_étranger égal à Absent
+  définition cas.affiliation_écartée_par_un_texte_international égal à Présent contenu vrai
+  assertion cas.affiliation = AffiliationNonFondéeSurCetArticleL111_2_2
+
+#[test]
+déclaration champ d'application TestL111_2_2ActivitéEnFranceEtSoumissionÀLaLégislationFrançaisePourLÉtranger:
+  cas champ d'application AffiliationObligatoireL111_2_2
+
+champ d'application TestL111_2_2ActivitéEnFranceEtSoumissionÀLaLégislationFrançaisePourLÉtranger:
+  # LEGIARTI000031686324, date de début de la version.
+  définition cas.date_d_application égal à |2016-01-01|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; activité en France et soumission à la législation française pour l'étranger.
+  définition cas.activité_en_France_pour_un_employeur égal à Présent contenu vrai
+  définition cas.activité_non_salariée_en_France égal à Absent
+  définition cas.activité_professionnelle_à_l_étranger égal à Absent
+  définition cas.législation_française_applicable_à_l_activité_à_l_étranger égal à Présent contenu vrai
+  définition cas.affiliation_écartée_par_un_texte_international égal à Absent
+  assertion cas.affiliation = AffiliationObligatoireL111_2_2
+
+#[test]
+déclaration champ d'application TestL111_2_2ActivitésEnFranceInconnuesTexteQuiÉcarteLAffiliation:
+  cas champ d'application AffiliationObligatoireL111_2_2
+
+champ d'application TestL111_2_2ActivitésEnFranceInconnuesTexteQuiÉcarteLAffiliation:
+  # LEGIARTI000031686324, date de début de la version.
+  définition cas.date_d_application égal à |2016-01-01|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; activités en France inconnues, texte qui écarte l'affiliation.
+  définition cas.activité_en_France_pour_un_employeur égal à Absent
+  définition cas.activité_non_salariée_en_France égal à Absent
+  définition cas.activité_professionnelle_à_l_étranger égal à Absent
+  définition cas.législation_française_applicable_à_l_activité_à_l_étranger égal à Absent
+  définition cas.affiliation_écartée_par_un_texte_international égal à Présent contenu vrai
+  assertion cas.affiliation = AffiliationDonnéeManquanteL111_2_2
+
+#[test]
+déclaration champ d'application TestL111_2_2ActivitéÀLÉtrangerSoumiseAucunTexteContraire:
+  cas champ d'application AffiliationObligatoireL111_2_2
+
+champ d'application TestL111_2_2ActivitéÀLÉtrangerSoumiseAucunTexteContraire:
+  # LEGIARTI000031686324, date de début de la version.
+  définition cas.date_d_application égal à |2016-01-01|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; activité à l'étranger soumise, aucun texte contraire.
+  définition cas.activité_en_France_pour_un_employeur égal à Présent contenu faux
+  définition cas.activité_non_salariée_en_France égal à Présent contenu faux
+  définition cas.activité_professionnelle_à_l_étranger égal à Présent contenu vrai
+  définition cas.législation_française_applicable_à_l_activité_à_l_étranger égal à Présent contenu vrai
+  définition cas.affiliation_écartée_par_un_texte_international égal à Présent contenu faux
+  assertion cas.affiliation = AffiliationObligatoireL111_2_2
+
+#[test]
+déclaration champ d'application TestL111_2_2AucuneDonnéeReçue:
+  cas champ d'application AffiliationObligatoireL111_2_2
+
+champ d'application TestL111_2_2AucuneDonnéeReçue:
+  # LEGIARTI000031686324, date de début de la version.
+  définition cas.date_d_application égal à |2016-01-01|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; aucune donnée reçue.
+  définition cas.activité_en_France_pour_un_employeur égal à Absent
+  définition cas.activité_non_salariée_en_France égal à Absent
+  définition cas.activité_professionnelle_à_l_étranger égal à Absent
+  définition cas.législation_française_applicable_à_l_activité_à_l_étranger égal à Absent
+  définition cas.affiliation_écartée_par_un_texte_international égal à Absent
+  assertion cas.affiliation = AffiliationDonnéeManquanteL111_2_2
 ```
