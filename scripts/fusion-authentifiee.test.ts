@@ -1,6 +1,13 @@
 import { describe, expect, test } from 'bun:test'
 import { generateKeyPairSync } from 'node:crypto'
-import { type Commentaire, decider, type Etat, type Fichier, traiter } from './fusion-authentifiee.ts'
+import {
+  type Commentaire,
+  decider,
+  type Etat,
+  type Fichier,
+  toutesLesPages,
+  traiter,
+} from './fusion-authentifiee.ts'
 import { signer, type Verdict } from './lib/verdict.ts'
 
 const paire = () => {
@@ -215,6 +222,7 @@ describe('revue Codex', () => {
 
   test('un commentaire du robot supprimé retient la fusion', () => {
     expect(seule([dit()], { supprimes: ['chatgpt-codex-connector'] })).toBe('attendre')
+    expect(seule([dit()], { supprimes: [''] })).toBe('attendre')
   })
 
   test('un verdict signé tronqué retient la fusion, même avec la revue Codex', () => {
@@ -277,5 +285,15 @@ describe('traiter', () => {
     const d = depot(etat(), etat(e))
     expect(await traiter(d, 7, true, CLES, [])).toMatchObject({ action: 'attendre', fusionnee: false })
     expect(d.fusions).toEqual([])
+  })
+})
+
+describe('toutesLesPages', () => {
+  test('lit jusqu’à la première page incomplète', async () => {
+    const tailles = [100, 100, 3]
+    const lues = await toutesLesPages(async (page) =>
+      Array.from({ length: tailles[page - 1] ?? 0 }, () => page),
+    )
+    expect(lues).toHaveLength(203)
   })
 })

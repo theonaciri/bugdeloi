@@ -158,7 +158,9 @@ export function decider(e: Etat, cles: Readonly<Record<string, readonly string[]
   if (!e.aJour) raisons.push('la branche ne contient pas le dernier commit de main')
 
   const favorables: string[] = []
-  if (e.supprimes.includes(ROBOT)) raisons.push('un commentaire du robot de relecture a été supprimé')
+  // Un auteur inconnu ('') ne prouve pas que le commentaire supprimé n’était pas celui du robot.
+  if (e.supprimes.some((auteur) => auteur === ROBOT || auteur === ''))
+    raisons.push('un commentaire du robot de relecture, ou d’auteur inconnu, a été supprimé')
   const robot = avisRobot(e.robot, e.tete)
   if (robot === false) raisons.push('la revue Codex de la tête n’est pas terminée sans constat')
   else if (robot && !auteurs.families.has('openai')) favorables.push('openai (revue Codex)')
@@ -344,10 +346,20 @@ const github: Depot = {
   },
 }
 
+/** Lit toutes les pages de 100 éléments : une liste coupée ne doit pas passer pour complète. */
+export async function toutesLesPages<T>(lire: (page: number) => Promise<T[]>): Promise<T[]> {
+  const tout: T[] = []
+  for (let page = 1; ; page++) {
+    const lot = await lire(page)
+    tout.push(...lot)
+    if (lot.length < 100) return tout
+  }
+}
+
 if (import.meta.main) {
   const actif = process.env.BUGDELOI_FUSION === 'active'
-  const ouvertes = await api<{ number: number }[]>(
-    `/repos/${repository}/pulls?state=open&base=main&per_page=100`,
+  const ouvertes = await toutesLesPages((page) =>
+    api<{ number: number }[]>(`/repos/${repository}/pulls?state=open&base=main&per_page=100&page=${page}`),
   )
   let echecs = 0
   for (const { number } of ouvertes) {
