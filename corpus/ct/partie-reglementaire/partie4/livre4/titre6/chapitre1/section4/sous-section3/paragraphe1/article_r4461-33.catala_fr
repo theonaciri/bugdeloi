@@ -1,0 +1,529 @@
+#### Article R4461-33|LEGIARTI000023414600
+
+Pour délivrer l'habilitation mentionnée au 1° de l'article R. 4461-29, l'autorité administrative compétente s'assure en particulier que les modalités et conditions d'organisation répondent aux exigences fixées par les arrêtés mentionnés à l'article R. 4461-30. Lorsque les modalités et conditions d'organisation ne répondent plus aux exigences fixées par les arrêtés mentionnés à l'article R. 4461-30, l'autorité administrative compétente retire l'habilitation délivrée. Le retrait est prononcé par décision motivée après l'expiration d'un délai de trente jours suivant la notification d'une mise en demeure au titulaire de l'habilitation précisant les griefs formulés à son encontre.
+
+Interface `RetraitHabilitationHyperbareR4461_33@v2`. Version applicable à compter du 2011-01-14, sans date de fin connue.
+
+L'appelant décrit la décision de retrait et la mise en demeure qui l'a précédée. Les trente jours sont des jours calendaires ; le jour de la notification n'est pas compté et le trentième jour appartient encore au délai. `Absent` signifie « donnée non reçue » : une réponse n'est rendue que si elle vaut pour toutes les valeurs possibles des données inconnues. Une décision non datée est au plus tard du jour de la date d'application.
+
+```catala
+# Cohérence des entrées de l'article R4461-33 : un fait reçu n'est pas postérieur à la date d'application. Une date inconnue n'est jamais refusée.
+déclaration non_postérieure_R4461_33 contenu booléen
+  dépend de jour_du_fait contenu optionnel de date,
+            date_d_application contenu date
+  égal à
+    selon jour_du_fait sous forme
+    -- Absent : vrai
+    -- Présent contenu jour_connu : jour_connu <= date_d_application
+
+# Cohérence des entrées de l'article R4461-33 : deux dates reçues se suivent. Une date inconnue n'est jamais refusée.
+déclaration dates_ordonnées_R4461_33 contenu booléen
+  dépend de première contenu optionnel de date,
+            seconde contenu optionnel de date
+  égal à
+    selon première sous forme
+    -- Absent : vrai
+    -- Présent contenu jour_un :
+      (selon seconde sous forme
+      -- Absent : vrai
+      -- Présent contenu jour_deux : jour_un <= jour_deux)
+
+déclaration énumération RetraitR4461_33:
+  -- RetraitConformeR4461_33
+  -- RetraitNonConformeR4461_33
+  -- RetraitHorsChampR4461_33
+  -- RetraitDonnéeManquanteR4461_33
+
+déclaration champ d'application RetraitHabilitationHyperbareR4461_33:
+  entrée date_d_application contenu date
+  entrée retrait_prononcé contenu optionnel de booléen
+  entrée appréciation_exigences_encore_remplies contenu optionnel de booléen
+  entrée décision_motivée contenu optionnel de booléen
+  entrée mise_en_demeure_notifiée_précisant_les_griefs contenu optionnel de booléen
+  entrée date_de_notification_de_la_mise_en_demeure contenu optionnel de date
+  entrée date_de_la_décision_de_retrait contenu optionnel de date
+  résultat régularité_du_retrait contenu RetraitR4461_33
+  interne retrait_déduit contenu optionnel de booléen
+  interne délai_expiré_au_retrait contenu optionnel de booléen
+
+champ d'application RetraitHabilitationHyperbareR4461_33:
+  # Code du travail, article R4461-33, LEGIARTI000023414600 : version applicable à compter du 2011-01-14.
+  assertion date_d_application >= |2011-01-14|
+
+  # Cohérence des entrées (fiche v2 de l'article R4461-33) : ni la notification ni la décision n'est postérieure à la date d'application.
+  assertion non_postérieure_R4461_33 de date_de_notification_de_la_mise_en_demeure, date_d_application
+  assertion non_postérieure_R4461_33 de date_de_la_décision_de_retrait, date_d_application
+
+  # Cohérence des entrées (fiche v2 de l'article R4461-33) : une décision datée suppose le retrait, et une mise en demeure qui a précédé le retrait n'est pas notifiée après lui.
+  assertion date_de_la_décision_de_retrait = Absent ou non (retrait_prononcé = Présent contenu faux)
+  assertion non (mise_en_demeure_notifiée_précisant_les_griefs = Présent contenu vrai)
+    ou (dates_ordonnées_R4461_33 de date_de_notification_de_la_mise_en_demeure, date_de_la_décision_de_retrait)
+
+  # Donnée non reçue que le contrat des entrées permet de déduire : une décision datée suppose le retrait.
+  définition retrait_déduit égal à
+    si date_de_la_décision_de_retrait = Absent alors retrait_prononcé sinon Présent contenu vrai
+
+  # TODO juridique : le texte ne dit pas si le jour de la notification compte dans les trente jours ; il n'est pas compté, comme dans la fiche.
+  définition délai_expiré_au_retrait égal à
+    selon date_de_notification_de_la_mise_en_demeure sous forme
+    -- Absent : Absent
+    -- Présent contenu jour_de_notification :
+      (selon date_de_la_décision_de_retrait sous forme
+      # Article R4461-33, troisième phrase : « après l'expiration d'un délai de trente jours suivant la notification d'une mise en demeure ».
+      -- Présent contenu jour_de_la_décision : Présent contenu (jour_de_la_décision > jour_de_notification + 30 jour)
+      -- Absent :
+        # Article R4461-33, troisième phrase : « délai de trente jours » ; une décision non datée ne peut l'avoir respecté s'il court encore.
+        (si date_d_application <= jour_de_notification + 30 jour alors Présent contenu faux sinon Absent))
+
+  # Fiche v2, règles : tant qu'aucune règle ci-dessous n'est certaine, une donnée inconnue peut changer la réponse.
+  étiquette retrait_incertain
+  définition régularité_du_retrait égal à RetraitDonnéeManquanteR4461_33
+
+  # Article R4461-33 : aucun retrait prononcé, la troisième phrase est sans objet.
+  exception retrait_incertain
+  définition régularité_du_retrait sous condition
+    retrait_déduit = Présent contenu faux
+  conséquence égal à RetraitHorsChampR4461_33
+
+  # Article R4461-33, deuxième phrase : « Lorsque les modalités et conditions d'organisation ne répondent plus aux exigences » ;
+  # troisième phrase : « par décision motivée après l'expiration d'un délai de trente jours suivant la notification d'une mise en demeure ».
+  exception retrait_incertain
+  définition régularité_du_retrait sous condition
+    retrait_déduit = Présent contenu vrai
+    et appréciation_exigences_encore_remplies = Présent contenu faux
+    et décision_motivée = Présent contenu vrai
+    et mise_en_demeure_notifiée_précisant_les_griefs = Présent contenu vrai
+    et délai_expiré_au_retrait = Présent contenu vrai
+  conséquence égal à RetraitConformeR4461_33
+
+  # Article R4461-33, deuxième et troisième phrases : une condition écartée suffit ; la mise en demeure doit être « précisant les griefs formulés à son encontre ».
+  exception retrait_incertain
+  définition régularité_du_retrait sous condition
+    retrait_déduit = Présent contenu vrai
+    et (appréciation_exigences_encore_remplies = Présent contenu vrai
+      ou décision_motivée = Présent contenu faux
+      ou mise_en_demeure_notifiée_précisant_les_griefs = Présent contenu faux
+      ou délai_expiré_au_retrait = Présent contenu faux)
+  conséquence égal à RetraitNonConformeR4461_33
+
+#[test]
+déclaration champ d'application TestR4461_33MiseEnDemeureSansGriefs:
+  cas champ d'application RetraitHabilitationHyperbareR4461_33
+
+champ d'application TestR4461_33MiseEnDemeureSansGriefs:
+  définition cas.date_d_application égal à |2026-06-01|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; exemple de la fiche v2, mise en demeure sans griefs.
+  définition cas.retrait_prononcé égal à Présent contenu vrai
+  définition cas.appréciation_exigences_encore_remplies égal à Présent contenu faux
+  définition cas.décision_motivée égal à Présent contenu vrai
+  définition cas.mise_en_demeure_notifiée_précisant_les_griefs égal à Présent contenu faux
+  définition cas.date_de_notification_de_la_mise_en_demeure égal à Présent contenu |2026-03-01|
+  définition cas.date_de_la_décision_de_retrait égal à Présent contenu |2026-04-20|
+  assertion cas.régularité_du_retrait = RetraitNonConformeR4461_33
+
+#[test]
+déclaration champ d'application TestR4461_33RetraitRégulier:
+  cas champ d'application RetraitHabilitationHyperbareR4461_33
+
+champ d'application TestR4461_33RetraitRégulier:
+  définition cas.date_d_application égal à |2026-06-01|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; exemple de la fiche v2, retrait régulier.
+  définition cas.retrait_prononcé égal à Présent contenu vrai
+  définition cas.appréciation_exigences_encore_remplies égal à Présent contenu faux
+  définition cas.décision_motivée égal à Présent contenu vrai
+  définition cas.mise_en_demeure_notifiée_précisant_les_griefs égal à Présent contenu vrai
+  définition cas.date_de_notification_de_la_mise_en_demeure égal à Présent contenu |2026-03-01|
+  définition cas.date_de_la_décision_de_retrait égal à Présent contenu |2026-04-20|
+  assertion cas.régularité_du_retrait = RetraitConformeR4461_33
+
+#[test]
+déclaration champ d'application TestR4461_33TrentièmeJour:
+  cas champ d'application RetraitHabilitationHyperbareR4461_33
+
+champ d'application TestR4461_33TrentièmeJour:
+  définition cas.date_d_application égal à |2026-06-01|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; exemple de la fiche v2, trentième jour.
+  définition cas.retrait_prononcé égal à Présent contenu vrai
+  définition cas.appréciation_exigences_encore_remplies égal à Présent contenu faux
+  définition cas.décision_motivée égal à Présent contenu vrai
+  définition cas.mise_en_demeure_notifiée_précisant_les_griefs égal à Présent contenu vrai
+  définition cas.date_de_notification_de_la_mise_en_demeure égal à Présent contenu |2026-03-01|
+  définition cas.date_de_la_décision_de_retrait égal à Présent contenu |2026-03-31|
+  assertion cas.régularité_du_retrait = RetraitNonConformeR4461_33
+
+#[test]
+déclaration champ d'application TestR4461_33TrenteEtUnièmeJour:
+  cas champ d'application RetraitHabilitationHyperbareR4461_33
+
+champ d'application TestR4461_33TrenteEtUnièmeJour:
+  définition cas.date_d_application égal à |2026-06-01|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; exemple de la fiche v2, trente et unième jour.
+  définition cas.retrait_prononcé égal à Présent contenu vrai
+  définition cas.appréciation_exigences_encore_remplies égal à Présent contenu faux
+  définition cas.décision_motivée égal à Présent contenu vrai
+  définition cas.mise_en_demeure_notifiée_précisant_les_griefs égal à Présent contenu vrai
+  définition cas.date_de_notification_de_la_mise_en_demeure égal à Présent contenu |2026-03-01|
+  définition cas.date_de_la_décision_de_retrait égal à Présent contenu |2026-04-01|
+  assertion cas.régularité_du_retrait = RetraitConformeR4461_33
+
+#[test]
+déclaration champ d'application TestR4461_33NonMotivéDatesInconnues:
+  cas champ d'application RetraitHabilitationHyperbareR4461_33
+
+champ d'application TestR4461_33NonMotivéDatesInconnues:
+  définition cas.date_d_application égal à |2026-06-01|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; exemple de la fiche v2, non motivé, dates inconnues.
+  définition cas.retrait_prononcé égal à Présent contenu vrai
+  définition cas.appréciation_exigences_encore_remplies égal à Absent
+  définition cas.décision_motivée égal à Présent contenu faux
+  définition cas.mise_en_demeure_notifiée_précisant_les_griefs égal à Absent
+  définition cas.date_de_notification_de_la_mise_en_demeure égal à Absent
+  définition cas.date_de_la_décision_de_retrait égal à Absent
+  assertion cas.régularité_du_retrait = RetraitNonConformeR4461_33
+
+#[test]
+déclaration champ d'application TestR4461_33DateDeNotificationInconnue:
+  cas champ d'application RetraitHabilitationHyperbareR4461_33
+
+champ d'application TestR4461_33DateDeNotificationInconnue:
+  définition cas.date_d_application égal à |2026-06-01|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; exemple de la fiche v2, date de notification inconnue.
+  définition cas.retrait_prononcé égal à Présent contenu vrai
+  définition cas.appréciation_exigences_encore_remplies égal à Présent contenu faux
+  définition cas.décision_motivée égal à Présent contenu vrai
+  définition cas.mise_en_demeure_notifiée_précisant_les_griefs égal à Présent contenu vrai
+  définition cas.date_de_notification_de_la_mise_en_demeure égal à Absent
+  définition cas.date_de_la_décision_de_retrait égal à Présent contenu |2026-04-20|
+  assertion cas.régularité_du_retrait = RetraitDonnéeManquanteR4461_33
+
+#[test]
+déclaration champ d'application TestR4461_33MiseEnDemeureTropRécenteDécisionNonDatée:
+  cas champ d'application RetraitHabilitationHyperbareR4461_33
+
+champ d'application TestR4461_33MiseEnDemeureTropRécenteDécisionNonDatée:
+  définition cas.date_d_application égal à |2026-06-01|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; exemple de la fiche v2, mise en demeure trop récente, décision non datée.
+  définition cas.retrait_prononcé égal à Présent contenu vrai
+  définition cas.appréciation_exigences_encore_remplies égal à Présent contenu faux
+  définition cas.décision_motivée égal à Présent contenu vrai
+  définition cas.mise_en_demeure_notifiée_précisant_les_griefs égal à Présent contenu vrai
+  définition cas.date_de_notification_de_la_mise_en_demeure égal à Présent contenu |2026-05-15|
+  définition cas.date_de_la_décision_de_retrait égal à Absent
+  assertion cas.régularité_du_retrait = RetraitNonConformeR4461_33
+
+#[test]
+déclaration champ d'application TestR4461_33AucunRetrait:
+  cas champ d'application RetraitHabilitationHyperbareR4461_33
+
+champ d'application TestR4461_33AucunRetrait:
+  définition cas.date_d_application égal à |2026-06-01|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; exemple de la fiche v2, aucun retrait.
+  définition cas.retrait_prononcé égal à Présent contenu faux
+  définition cas.appréciation_exigences_encore_remplies égal à Absent
+  définition cas.décision_motivée égal à Absent
+  définition cas.mise_en_demeure_notifiée_précisant_les_griefs égal à Absent
+  définition cas.date_de_notification_de_la_mise_en_demeure égal à Absent
+  définition cas.date_de_la_décision_de_retrait égal à Absent
+  assertion cas.régularité_du_retrait = RetraitHorsChampR4461_33
+
+#[test]
+déclaration champ d'application TestR4461_33CasDeBase:
+  cas champ d'application RetraitHabilitationHyperbareR4461_33
+
+champ d'application TestR4461_33CasDeBase:
+  définition cas.date_d_application égal à |2026-06-01|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; cas de base.
+  définition cas.retrait_prononcé égal à Présent contenu vrai
+  définition cas.appréciation_exigences_encore_remplies égal à Présent contenu faux
+  définition cas.décision_motivée égal à Présent contenu vrai
+  définition cas.mise_en_demeure_notifiée_précisant_les_griefs égal à Présent contenu vrai
+  définition cas.date_de_notification_de_la_mise_en_demeure égal à Présent contenu |2026-01-30|
+  définition cas.date_de_la_décision_de_retrait égal à Présent contenu |2026-03-02|
+  assertion cas.régularité_du_retrait = RetraitConformeR4461_33
+
+#[test]
+déclaration champ d'application TestR4461_33TrentièmeJourFinFévrier:
+  cas champ d'application RetraitHabilitationHyperbareR4461_33
+
+champ d'application TestR4461_33TrentièmeJourFinFévrier:
+  définition cas.date_d_application égal à |2026-06-01|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; trentième jour, fin février.
+  définition cas.retrait_prononcé égal à Présent contenu vrai
+  définition cas.appréciation_exigences_encore_remplies égal à Présent contenu faux
+  définition cas.décision_motivée égal à Présent contenu vrai
+  définition cas.mise_en_demeure_notifiée_précisant_les_griefs égal à Présent contenu vrai
+  définition cas.date_de_notification_de_la_mise_en_demeure égal à Présent contenu |2026-01-30|
+  définition cas.date_de_la_décision_de_retrait égal à Présent contenu |2026-03-01|
+  assertion cas.régularité_du_retrait = RetraitNonConformeR4461_33
+
+#[test]
+déclaration champ d'application TestR4461_33RetraitInconnuDécisionDatée:
+  cas champ d'application RetraitHabilitationHyperbareR4461_33
+
+champ d'application TestR4461_33RetraitInconnuDécisionDatée:
+  définition cas.date_d_application égal à |2026-06-01|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; retrait inconnu, décision datée.
+  définition cas.retrait_prononcé égal à Absent
+  définition cas.appréciation_exigences_encore_remplies égal à Présent contenu faux
+  définition cas.décision_motivée égal à Présent contenu vrai
+  définition cas.mise_en_demeure_notifiée_précisant_les_griefs égal à Présent contenu vrai
+  définition cas.date_de_notification_de_la_mise_en_demeure égal à Présent contenu |2026-01-30|
+  définition cas.date_de_la_décision_de_retrait égal à Présent contenu |2026-03-02|
+  assertion cas.régularité_du_retrait = RetraitConformeR4461_33
+
+#[test]
+déclaration champ d'application TestR4461_33RetraitInconnuDécisionNonDatée:
+  cas champ d'application RetraitHabilitationHyperbareR4461_33
+
+champ d'application TestR4461_33RetraitInconnuDécisionNonDatée:
+  définition cas.date_d_application égal à |2026-06-01|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; retrait inconnu, décision non datée.
+  définition cas.retrait_prononcé égal à Absent
+  définition cas.appréciation_exigences_encore_remplies égal à Présent contenu faux
+  définition cas.décision_motivée égal à Présent contenu vrai
+  définition cas.mise_en_demeure_notifiée_précisant_les_griefs égal à Présent contenu vrai
+  définition cas.date_de_notification_de_la_mise_en_demeure égal à Présent contenu |2026-01-30|
+  définition cas.date_de_la_décision_de_retrait égal à Absent
+  assertion cas.régularité_du_retrait = RetraitDonnéeManquanteR4461_33
+
+#[test]
+déclaration champ d'application TestR4461_33ExigencesEncoreRempliesResteInconnu:
+  cas champ d'application RetraitHabilitationHyperbareR4461_33
+
+champ d'application TestR4461_33ExigencesEncoreRempliesResteInconnu:
+  définition cas.date_d_application égal à |2026-06-01|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; exigences encore remplies, reste inconnu.
+  définition cas.retrait_prononcé égal à Présent contenu vrai
+  définition cas.appréciation_exigences_encore_remplies égal à Présent contenu vrai
+  définition cas.décision_motivée égal à Absent
+  définition cas.mise_en_demeure_notifiée_précisant_les_griefs égal à Absent
+  définition cas.date_de_notification_de_la_mise_en_demeure égal à Absent
+  définition cas.date_de_la_décision_de_retrait égal à Absent
+  assertion cas.régularité_du_retrait = RetraitNonConformeR4461_33
+
+#[test]
+déclaration champ d'application TestR4461_33DécisionNonDatéeTrenteJoursÀLaDateDApplication:
+  cas champ d'application RetraitHabilitationHyperbareR4461_33
+
+champ d'application TestR4461_33DécisionNonDatéeTrenteJoursÀLaDateDApplication:
+  définition cas.date_d_application égal à |2026-06-01|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; décision non datée, trente jours à la date d'application.
+  définition cas.retrait_prononcé égal à Présent contenu vrai
+  définition cas.appréciation_exigences_encore_remplies égal à Présent contenu faux
+  définition cas.décision_motivée égal à Présent contenu vrai
+  définition cas.mise_en_demeure_notifiée_précisant_les_griefs égal à Présent contenu vrai
+  définition cas.date_de_notification_de_la_mise_en_demeure égal à Présent contenu |2026-05-02|
+  définition cas.date_de_la_décision_de_retrait égal à Absent
+  assertion cas.régularité_du_retrait = RetraitNonConformeR4461_33
+
+#[test]
+déclaration champ d'application TestR4461_33DécisionNonDatéeTrenteEtUnJoursÀLaDateDApplication:
+  cas champ d'application RetraitHabilitationHyperbareR4461_33
+
+champ d'application TestR4461_33DécisionNonDatéeTrenteEtUnJoursÀLaDateDApplication:
+  définition cas.date_d_application égal à |2026-06-01|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; décision non datée, trente et un jours à la date d'application.
+  définition cas.retrait_prononcé égal à Présent contenu vrai
+  définition cas.appréciation_exigences_encore_remplies égal à Présent contenu faux
+  définition cas.décision_motivée égal à Présent contenu vrai
+  définition cas.mise_en_demeure_notifiée_précisant_les_griefs égal à Présent contenu vrai
+  définition cas.date_de_notification_de_la_mise_en_demeure égal à Présent contenu |2026-05-01|
+  définition cas.date_de_la_décision_de_retrait égal à Absent
+  assertion cas.régularité_du_retrait = RetraitDonnéeManquanteR4461_33
+
+#[test]
+déclaration champ d'application TestR4461_33GriefsInconnusDélaiTropCourt:
+  cas champ d'application RetraitHabilitationHyperbareR4461_33
+
+champ d'application TestR4461_33GriefsInconnusDélaiTropCourt:
+  définition cas.date_d_application égal à |2026-06-01|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; griefs inconnus, délai trop court.
+  définition cas.retrait_prononcé égal à Présent contenu vrai
+  définition cas.appréciation_exigences_encore_remplies égal à Présent contenu faux
+  définition cas.décision_motivée égal à Présent contenu vrai
+  définition cas.mise_en_demeure_notifiée_précisant_les_griefs égal à Absent
+  définition cas.date_de_notification_de_la_mise_en_demeure égal à Présent contenu |2026-02-01|
+  définition cas.date_de_la_décision_de_retrait égal à Présent contenu |2026-03-02|
+  assertion cas.régularité_du_retrait = RetraitNonConformeR4461_33
+
+#[test]
+déclaration champ d'application TestR4461_33GriefsInconnusNotificationAprèsLaDécision:
+  cas champ d'application RetraitHabilitationHyperbareR4461_33
+
+champ d'application TestR4461_33GriefsInconnusNotificationAprèsLaDécision:
+  définition cas.date_d_application égal à |2026-06-01|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; griefs inconnus, notification après la décision.
+  définition cas.retrait_prononcé égal à Présent contenu vrai
+  définition cas.appréciation_exigences_encore_remplies égal à Présent contenu faux
+  définition cas.décision_motivée égal à Présent contenu vrai
+  définition cas.mise_en_demeure_notifiée_précisant_les_griefs égal à Absent
+  définition cas.date_de_notification_de_la_mise_en_demeure égal à Présent contenu |2026-03-03|
+  définition cas.date_de_la_décision_de_retrait égal à Présent contenu |2026-03-02|
+  assertion cas.régularité_du_retrait = RetraitNonConformeR4461_33
+
+#[test]
+déclaration champ d'application TestR4461_33MiseEnDemeureSansGriefsNotifiéeAprèsLaDécision:
+  cas champ d'application RetraitHabilitationHyperbareR4461_33
+
+champ d'application TestR4461_33MiseEnDemeureSansGriefsNotifiéeAprèsLaDécision:
+  définition cas.date_d_application égal à |2026-06-01|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; mise en demeure sans griefs, notifiée après la décision.
+  définition cas.retrait_prononcé égal à Présent contenu vrai
+  définition cas.appréciation_exigences_encore_remplies égal à Présent contenu faux
+  définition cas.décision_motivée égal à Présent contenu vrai
+  définition cas.mise_en_demeure_notifiée_précisant_les_griefs égal à Présent contenu faux
+  définition cas.date_de_notification_de_la_mise_en_demeure égal à Présent contenu |2026-03-03|
+  définition cas.date_de_la_décision_de_retrait égal à Présent contenu |2026-03-02|
+  assertion cas.régularité_du_retrait = RetraitNonConformeR4461_33
+
+#[test]
+déclaration champ d'application TestR4461_33DécisionLeJourDeLAppréciation:
+  cas champ d'application RetraitHabilitationHyperbareR4461_33
+
+champ d'application TestR4461_33DécisionLeJourDeLAppréciation:
+  définition cas.date_d_application égal à |2026-06-01|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; décision le jour de l'appréciation.
+  définition cas.retrait_prononcé égal à Présent contenu vrai
+  définition cas.appréciation_exigences_encore_remplies égal à Présent contenu faux
+  définition cas.décision_motivée égal à Présent contenu vrai
+  définition cas.mise_en_demeure_notifiée_précisant_les_griefs égal à Présent contenu vrai
+  définition cas.date_de_notification_de_la_mise_en_demeure égal à Présent contenu |2026-05-01|
+  définition cas.date_de_la_décision_de_retrait égal à Présent contenu |2026-06-01|
+  assertion cas.régularité_du_retrait = RetraitConformeR4461_33
+
+#[test]
+déclaration champ d'application TestR4461_33PremierJourDeLaVersion:
+  cas champ d'application RetraitHabilitationHyperbareR4461_33
+
+champ d'application TestR4461_33PremierJourDeLaVersion:
+  # LEGIARTI000023414600, date de début de la version.
+  définition cas.date_d_application égal à |2011-01-14|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; premier jour de la version.
+  définition cas.retrait_prononcé égal à Présent contenu vrai
+  définition cas.appréciation_exigences_encore_remplies égal à Présent contenu faux
+  définition cas.décision_motivée égal à Présent contenu vrai
+  définition cas.mise_en_demeure_notifiée_précisant_les_griefs égal à Présent contenu vrai
+  définition cas.date_de_notification_de_la_mise_en_demeure égal à Présent contenu |2010-12-14|
+  définition cas.date_de_la_décision_de_retrait égal à Présent contenu |2011-01-14|
+  assertion cas.régularité_du_retrait = RetraitConformeR4461_33
+
+#[test]
+déclaration champ d'application TestR4461_33CasDeBaseDonnéeAppréciation_exigences_encore_rempliesNonReçue:
+  cas champ d'application RetraitHabilitationHyperbareR4461_33
+
+champ d'application TestR4461_33CasDeBaseDonnéeAppréciation_exigences_encore_rempliesNonReçue:
+  définition cas.date_d_application égal à |2026-06-01|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; cas de base, donnée appréciation_exigences_encore_remplies non reçue.
+  définition cas.retrait_prononcé égal à Présent contenu vrai
+  définition cas.appréciation_exigences_encore_remplies égal à Absent
+  définition cas.décision_motivée égal à Présent contenu vrai
+  définition cas.mise_en_demeure_notifiée_précisant_les_griefs égal à Présent contenu vrai
+  définition cas.date_de_notification_de_la_mise_en_demeure égal à Présent contenu |2026-01-30|
+  définition cas.date_de_la_décision_de_retrait égal à Présent contenu |2026-03-02|
+  assertion cas.régularité_du_retrait = RetraitDonnéeManquanteR4461_33
+
+#[test]
+déclaration champ d'application TestR4461_33CasDeBaseAppréciation_exigences_encore_rempliesVrai:
+  cas champ d'application RetraitHabilitationHyperbareR4461_33
+
+champ d'application TestR4461_33CasDeBaseAppréciation_exigences_encore_rempliesVrai:
+  définition cas.date_d_application égal à |2026-06-01|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; cas de base, appréciation_exigences_encore_remplies : vrai.
+  définition cas.retrait_prononcé égal à Présent contenu vrai
+  définition cas.appréciation_exigences_encore_remplies égal à Présent contenu vrai
+  définition cas.décision_motivée égal à Présent contenu vrai
+  définition cas.mise_en_demeure_notifiée_précisant_les_griefs égal à Présent contenu vrai
+  définition cas.date_de_notification_de_la_mise_en_demeure égal à Présent contenu |2026-01-30|
+  définition cas.date_de_la_décision_de_retrait égal à Présent contenu |2026-03-02|
+  assertion cas.régularité_du_retrait = RetraitNonConformeR4461_33
+
+#[test]
+déclaration champ d'application TestR4461_33CasDeBaseDonnéeDécision_motivéeNonReçue:
+  cas champ d'application RetraitHabilitationHyperbareR4461_33
+
+champ d'application TestR4461_33CasDeBaseDonnéeDécision_motivéeNonReçue:
+  définition cas.date_d_application égal à |2026-06-01|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; cas de base, donnée décision_motivée non reçue.
+  définition cas.retrait_prononcé égal à Présent contenu vrai
+  définition cas.appréciation_exigences_encore_remplies égal à Présent contenu faux
+  définition cas.décision_motivée égal à Absent
+  définition cas.mise_en_demeure_notifiée_précisant_les_griefs égal à Présent contenu vrai
+  définition cas.date_de_notification_de_la_mise_en_demeure égal à Présent contenu |2026-01-30|
+  définition cas.date_de_la_décision_de_retrait égal à Présent contenu |2026-03-02|
+  assertion cas.régularité_du_retrait = RetraitDonnéeManquanteR4461_33
+
+#[test]
+déclaration champ d'application TestR4461_33CasDeBaseDécision_motivéeFaux:
+  cas champ d'application RetraitHabilitationHyperbareR4461_33
+
+champ d'application TestR4461_33CasDeBaseDécision_motivéeFaux:
+  définition cas.date_d_application égal à |2026-06-01|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; cas de base, décision_motivée : faux.
+  définition cas.retrait_prononcé égal à Présent contenu vrai
+  définition cas.appréciation_exigences_encore_remplies égal à Présent contenu faux
+  définition cas.décision_motivée égal à Présent contenu faux
+  définition cas.mise_en_demeure_notifiée_précisant_les_griefs égal à Présent contenu vrai
+  définition cas.date_de_notification_de_la_mise_en_demeure égal à Présent contenu |2026-01-30|
+  définition cas.date_de_la_décision_de_retrait égal à Présent contenu |2026-03-02|
+  assertion cas.régularité_du_retrait = RetraitNonConformeR4461_33
+
+#[test]
+déclaration champ d'application TestR4461_33CasDeBaseDonnéeMise_en_demeure_notifiée_précisant_les_griefsNonReçue:
+  cas champ d'application RetraitHabilitationHyperbareR4461_33
+
+champ d'application TestR4461_33CasDeBaseDonnéeMise_en_demeure_notifiée_précisant_les_griefsNonReçue:
+  définition cas.date_d_application égal à |2026-06-01|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; cas de base, donnée mise_en_demeure_notifiée_précisant_les_griefs non reçue.
+  définition cas.retrait_prononcé égal à Présent contenu vrai
+  définition cas.appréciation_exigences_encore_remplies égal à Présent contenu faux
+  définition cas.décision_motivée égal à Présent contenu vrai
+  définition cas.mise_en_demeure_notifiée_précisant_les_griefs égal à Absent
+  définition cas.date_de_notification_de_la_mise_en_demeure égal à Présent contenu |2026-01-30|
+  définition cas.date_de_la_décision_de_retrait égal à Présent contenu |2026-03-02|
+  assertion cas.régularité_du_retrait = RetraitDonnéeManquanteR4461_33
+
+#[test]
+déclaration champ d'application TestR4461_33CasDeBaseMise_en_demeure_notifiée_précisant_les_griefsFaux:
+  cas champ d'application RetraitHabilitationHyperbareR4461_33
+
+champ d'application TestR4461_33CasDeBaseMise_en_demeure_notifiée_précisant_les_griefsFaux:
+  définition cas.date_d_application égal à |2026-06-01|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; cas de base, mise_en_demeure_notifiée_précisant_les_griefs : faux.
+  définition cas.retrait_prononcé égal à Présent contenu vrai
+  définition cas.appréciation_exigences_encore_remplies égal à Présent contenu faux
+  définition cas.décision_motivée égal à Présent contenu vrai
+  définition cas.mise_en_demeure_notifiée_précisant_les_griefs égal à Présent contenu faux
+  définition cas.date_de_notification_de_la_mise_en_demeure égal à Présent contenu |2026-01-30|
+  définition cas.date_de_la_décision_de_retrait égal à Présent contenu |2026-03-02|
+  assertion cas.régularité_du_retrait = RetraitNonConformeR4461_33
+
+#[test]
+déclaration champ d'application TestR4461_33CasDeBaseDonnéeDate_de_notification_de_la_mise_en_demeureNonReçue:
+  cas champ d'application RetraitHabilitationHyperbareR4461_33
+
+champ d'application TestR4461_33CasDeBaseDonnéeDate_de_notification_de_la_mise_en_demeureNonReçue:
+  définition cas.date_d_application égal à |2026-06-01|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; cas de base, donnée date_de_notification_de_la_mise_en_demeure non reçue.
+  définition cas.retrait_prononcé égal à Présent contenu vrai
+  définition cas.appréciation_exigences_encore_remplies égal à Présent contenu faux
+  définition cas.décision_motivée égal à Présent contenu vrai
+  définition cas.mise_en_demeure_notifiée_précisant_les_griefs égal à Présent contenu vrai
+  définition cas.date_de_notification_de_la_mise_en_demeure égal à Absent
+  définition cas.date_de_la_décision_de_retrait égal à Présent contenu |2026-03-02|
+  assertion cas.régularité_du_retrait = RetraitDonnéeManquanteR4461_33
+
+#[test]
+déclaration champ d'application TestR4461_33CasDeBaseDonnéeDate_de_la_décision_de_retraitNonReçue:
+  cas champ d'application RetraitHabilitationHyperbareR4461_33
+
+champ d'application TestR4461_33CasDeBaseDonnéeDate_de_la_décision_de_retraitNonReçue:
+  définition cas.date_d_application égal à |2026-06-01|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; cas de base, donnée date_de_la_décision_de_retrait non reçue.
+  définition cas.retrait_prononcé égal à Présent contenu vrai
+  définition cas.appréciation_exigences_encore_remplies égal à Présent contenu faux
+  définition cas.décision_motivée égal à Présent contenu vrai
+  définition cas.mise_en_demeure_notifiée_précisant_les_griefs égal à Présent contenu vrai
+  définition cas.date_de_notification_de_la_mise_en_demeure égal à Présent contenu |2026-01-30|
+  définition cas.date_de_la_décision_de_retrait égal à Absent
+  assertion cas.régularité_du_retrait = RetraitDonnéeManquanteR4461_33
+```

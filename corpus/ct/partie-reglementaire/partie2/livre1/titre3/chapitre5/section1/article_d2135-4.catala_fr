@@ -1,0 +1,362 @@
+#### Article D2135-4|LEGIARTI000030190833
+
+Les comptes annuels des syndicats professionnels de salariés ou d'employeurs et de leurs unions, et des associations de salariés ou d'employeurs mentionnés à l'article L. 2135-1 dont les ressources au sens de l'article D. 2135-9 sont inférieures à 2 000 euros à la clôture d'un exercice peuvent être établis sous la forme d'un livre mentionnant chronologiquement le montant et l'origine des ressources qu'ils perçoivent et des dépenses qu'ils effectuent, ainsi que les références aux pièces justificatives. Pour les ressources, il distingue les règlements en espèces des autres règlements. Une fois par année civile, un total des ressources et des dépenses est établi.
+
+Interface `LivreDesComptesD2135_4@v2`. Version applicable à compter du 2015-02-01, sans date de fin connue.
+
+L'appelant donne les ressources de l'exercice au sens de l'article D. 2135-9 et décrit le livre. La faculté de tenir un livre est rendue à part. Un livre non conforme ne préjuge pas de comptes établis sous une autre forme. `Absent` signifie « donnée non reçue » : une réponse n'est rendue que si elle vaut pour toutes les valeurs possibles des données inconnues.
+
+```catala
+# Cohérence des entrées de l'article D2135-4 : un montant reçu n'est pas négatif. Une valeur inconnue n'est jamais refusée.
+déclaration non_négatif_D2135_4 contenu booléen
+  dépend de valeur contenu optionnel de argent
+  égal à
+    selon valeur sous forme
+    -- Absent : vrai
+    # Cohérence des entrées, article D2135-4 : 0 est admis.
+    -- Présent contenu valeur_connue : valeur_connue >= 0 €
+
+# Une ressource connue est-elle strictement en dessous d'un seuil, à coup sûr ? Une ressource inconnue ne permet pas de le dire.
+déclaration en_dessous_D2135_4 contenu booléen
+  dépend de ressources contenu optionnel de argent,
+            seuil contenu argent
+  égal à
+    selon ressources sous forme
+    -- Absent : faux
+    -- Présent contenu ressources_connues : ressources_connues < seuil
+
+# Une ressource connue est-elle au moins égale à un seuil, à coup sûr ? Une ressource inconnue ne permet pas de le dire.
+déclaration au_moins_D2135_4 contenu booléen
+  dépend de ressources contenu optionnel de argent,
+            seuil contenu argent
+  égal à
+    selon ressources sous forme
+    -- Absent : faux
+    -- Présent contenu ressources_connues : ressources_connues >= seuil
+
+déclaration énumération FacultéD2135_4:
+  -- FacultéOuverteD2135_4
+  -- FacultéNonOuverteD2135_4
+  -- FacultéDonnéeManquanteD2135_4
+
+déclaration énumération LivreD2135_4:
+  -- LivreConformeD2135_4
+  -- LivreNonConformeD2135_4
+  -- LivreDonnéeManquanteD2135_4
+
+déclaration champ d'application LivreDesComptesD2135_4:
+  entrée date_d_application contenu date
+  entrée ressources_à_la_clôture contenu optionnel de argent
+  entrée livre_mentionne_chronologiquement_ressources_et_dépenses contenu optionnel de booléen
+  entrée livre_référence_les_pièces_justificatives contenu optionnel de booléen
+  entrée livre_distingue_les_règlements_en_espèces contenu optionnel de booléen
+  entrée total_annuel_établi contenu optionnel de booléen
+  résultat faculté_de_tenir_un_livre contenu FacultéD2135_4
+  résultat livre contenu LivreD2135_4
+
+champ d'application LivreDesComptesD2135_4:
+  # Code du travail, article D2135-4, LEGIARTI000030190833 : version applicable à compter du 2015-02-01.
+  assertion date_d_application >= |2015-02-01|
+
+  # Cohérence des entrées (fiche v2 de l'article D2135-4) : les ressources ne sont pas négatives.
+  assertion non_négatif_D2135_4 de ressources_à_la_clôture
+
+  # Fiche v2, règles : tant qu'aucune règle ci-dessous n'est certaine, une donnée inconnue peut changer la réponse.
+  étiquette faculté_incertaine
+  définition faculté_de_tenir_un_livre égal à FacultéDonnéeManquanteD2135_4
+
+  # Article D2135-4 : ressources « inférieures à 2 000 euros à la clôture d'un exercice » ; le seuil est exclu.
+  exception faculté_incertaine
+  définition faculté_de_tenir_un_livre sous condition
+    # Article D2135-4 : « inférieures à 2 000 euros ».
+    en_dessous_D2135_4 de ressources_à_la_clôture, 2 000 €
+  conséquence égal à FacultéOuverteD2135_4
+
+  # Article D2135-4 : ressources de 2 000 euros ou plus.
+  exception faculté_incertaine
+  définition faculté_de_tenir_un_livre sous condition
+    # Article D2135-4 : « inférieures à 2 000 euros ».
+    au_moins_D2135_4 de ressources_à_la_clôture, 2 000 €
+  conséquence égal à FacultéNonOuverteD2135_4
+
+  # Fiche v2, règles : tant qu'aucune règle ci-dessous n'est certaine, une donnée inconnue peut changer la réponse.
+  étiquette livre_incertain
+  définition livre égal à LivreDonnéeManquanteD2135_4
+
+  # Article D2135-4 : « un livre mentionnant chronologiquement le montant et l'origine des ressources qu'ils perçoivent et des dépenses qu'ils effectuent, ainsi que les références aux pièces justificatives » ;
+  # « il distingue les règlements en espèces des autres règlements » ; « Une fois par année civile, un total des ressources et des dépenses est établi. »
+  exception livre_incertain
+  définition livre sous condition
+    faculté_de_tenir_un_livre = FacultéOuverteD2135_4
+    et livre_mentionne_chronologiquement_ressources_et_dépenses = Présent contenu vrai
+    et livre_référence_les_pièces_justificatives = Présent contenu vrai
+    et livre_distingue_les_règlements_en_espèces = Présent contenu vrai
+    et total_annuel_établi = Présent contenu vrai
+  conséquence égal à LivreConformeD2135_4
+
+  # Article D2135-4 : faculté non ouverte, ou livre incomplet ; un seul défaut suffit.
+  exception livre_incertain
+  définition livre sous condition
+    faculté_de_tenir_un_livre = FacultéNonOuverteD2135_4
+    ou livre_mentionne_chronologiquement_ressources_et_dépenses = Présent contenu faux
+    ou livre_référence_les_pièces_justificatives = Présent contenu faux
+    ou livre_distingue_les_règlements_en_espèces = Présent contenu faux
+    ou total_annuel_établi = Présent contenu faux
+  conséquence égal à LivreNonConformeD2135_4
+
+#[test]
+déclaration champ d'application TestD2135_4RéférencesAbsentesRessourcesInconnues:
+  cas champ d'application LivreDesComptesD2135_4
+
+champ d'application TestD2135_4RéférencesAbsentesRessourcesInconnues:
+  # LEGIARTI000030190833, date de début de la version.
+  définition cas.date_d_application égal à |2015-02-01|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; exemple de la fiche v2, références absentes, ressources inconnues.
+  définition cas.ressources_à_la_clôture égal à Absent
+  définition cas.livre_mentionne_chronologiquement_ressources_et_dépenses égal à Absent
+  définition cas.livre_référence_les_pièces_justificatives égal à Présent contenu faux
+  définition cas.livre_distingue_les_règlements_en_espèces égal à Absent
+  définition cas.total_annuel_établi égal à Absent
+  assertion cas.faculté_de_tenir_un_livre = FacultéDonnéeManquanteD2135_4
+  assertion cas.livre = LivreNonConformeD2135_4
+
+#[test]
+déclaration champ d'application TestD2135_4LivreCompletSousLeSeuil:
+  cas champ d'application LivreDesComptesD2135_4
+
+champ d'application TestD2135_4LivreCompletSousLeSeuil:
+  # LEGIARTI000030190833, date de début de la version.
+  définition cas.date_d_application égal à |2015-02-01|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; exemple de la fiche v2, livre complet sous le seuil.
+  définition cas.ressources_à_la_clôture égal à Présent contenu 1 999 €
+  définition cas.livre_mentionne_chronologiquement_ressources_et_dépenses égal à Présent contenu vrai
+  définition cas.livre_référence_les_pièces_justificatives égal à Présent contenu vrai
+  définition cas.livre_distingue_les_règlements_en_espèces égal à Présent contenu vrai
+  définition cas.total_annuel_établi égal à Présent contenu vrai
+  assertion cas.faculté_de_tenir_un_livre = FacultéOuverteD2135_4
+  assertion cas.livre = LivreConformeD2135_4
+
+#[test]
+déclaration champ d'application TestD2135_4RessourcesAuSeuil:
+  cas champ d'application LivreDesComptesD2135_4
+
+champ d'application TestD2135_4RessourcesAuSeuil:
+  # LEGIARTI000030190833, date de début de la version.
+  définition cas.date_d_application égal à |2015-02-01|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; exemple de la fiche v2, ressources au seuil.
+  définition cas.ressources_à_la_clôture égal à Présent contenu 2 000 €
+  définition cas.livre_mentionne_chronologiquement_ressources_et_dépenses égal à Présent contenu vrai
+  définition cas.livre_référence_les_pièces_justificatives égal à Présent contenu vrai
+  définition cas.livre_distingue_les_règlements_en_espèces égal à Présent contenu vrai
+  définition cas.total_annuel_établi égal à Présent contenu vrai
+  assertion cas.faculté_de_tenir_un_livre = FacultéNonOuverteD2135_4
+  assertion cas.livre = LivreNonConformeD2135_4
+
+#[test]
+déclaration champ d'application TestD2135_4LivreCompletRessourcesInconnues:
+  cas champ d'application LivreDesComptesD2135_4
+
+champ d'application TestD2135_4LivreCompletRessourcesInconnues:
+  # LEGIARTI000030190833, date de début de la version.
+  définition cas.date_d_application égal à |2015-02-01|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; exemple de la fiche v2, livre complet, ressources inconnues.
+  définition cas.ressources_à_la_clôture égal à Absent
+  définition cas.livre_mentionne_chronologiquement_ressources_et_dépenses égal à Présent contenu vrai
+  définition cas.livre_référence_les_pièces_justificatives égal à Présent contenu vrai
+  définition cas.livre_distingue_les_règlements_en_espèces égal à Présent contenu vrai
+  définition cas.total_annuel_établi égal à Présent contenu vrai
+  assertion cas.faculté_de_tenir_un_livre = FacultéDonnéeManquanteD2135_4
+  assertion cas.livre = LivreDonnéeManquanteD2135_4
+
+#[test]
+déclaration champ d'application TestD2135_4CasDeBase:
+  cas champ d'application LivreDesComptesD2135_4
+
+champ d'application TestD2135_4CasDeBase:
+  # LEGIARTI000030190833, date de début de la version.
+  définition cas.date_d_application égal à |2015-02-01|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; cas de base.
+  définition cas.ressources_à_la_clôture égal à Présent contenu 1 999,99 €
+  définition cas.livre_mentionne_chronologiquement_ressources_et_dépenses égal à Présent contenu vrai
+  définition cas.livre_référence_les_pièces_justificatives égal à Présent contenu vrai
+  définition cas.livre_distingue_les_règlements_en_espèces égal à Présent contenu vrai
+  définition cas.total_annuel_établi égal à Présent contenu vrai
+  assertion cas.faculté_de_tenir_un_livre = FacultéOuverteD2135_4
+  assertion cas.livre = LivreConformeD2135_4
+
+#[test]
+déclaration champ d'application TestD2135_4UnCentimeAuDessusDuSeuil:
+  cas champ d'application LivreDesComptesD2135_4
+
+champ d'application TestD2135_4UnCentimeAuDessusDuSeuil:
+  # LEGIARTI000030190833, date de début de la version.
+  définition cas.date_d_application égal à |2015-02-01|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; un centime au-dessus du seuil.
+  définition cas.ressources_à_la_clôture égal à Présent contenu 2 000,01 €
+  définition cas.livre_mentionne_chronologiquement_ressources_et_dépenses égal à Présent contenu vrai
+  définition cas.livre_référence_les_pièces_justificatives égal à Présent contenu vrai
+  définition cas.livre_distingue_les_règlements_en_espèces égal à Présent contenu vrai
+  définition cas.total_annuel_établi égal à Présent contenu vrai
+  assertion cas.faculté_de_tenir_un_livre = FacultéNonOuverteD2135_4
+  assertion cas.livre = LivreNonConformeD2135_4
+
+#[test]
+déclaration champ d'application TestD2135_4RessourcesNulles:
+  cas champ d'application LivreDesComptesD2135_4
+
+champ d'application TestD2135_4RessourcesNulles:
+  # LEGIARTI000030190833, date de début de la version.
+  définition cas.date_d_application égal à |2015-02-01|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; ressources nulles.
+  définition cas.ressources_à_la_clôture égal à Présent contenu 0 €
+  définition cas.livre_mentionne_chronologiquement_ressources_et_dépenses égal à Présent contenu vrai
+  définition cas.livre_référence_les_pièces_justificatives égal à Présent contenu vrai
+  définition cas.livre_distingue_les_règlements_en_espèces égal à Présent contenu vrai
+  définition cas.total_annuel_établi égal à Présent contenu vrai
+  assertion cas.faculté_de_tenir_un_livre = FacultéOuverteD2135_4
+  assertion cas.livre = LivreConformeD2135_4
+
+#[test]
+déclaration champ d'application TestD2135_4AuDessusDuSeuilLivreInconnu:
+  cas champ d'application LivreDesComptesD2135_4
+
+champ d'application TestD2135_4AuDessusDuSeuilLivreInconnu:
+  # LEGIARTI000030190833, date de début de la version.
+  définition cas.date_d_application égal à |2015-02-01|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; au-dessus du seuil, livre inconnu.
+  définition cas.ressources_à_la_clôture égal à Présent contenu 5 000 €
+  définition cas.livre_mentionne_chronologiquement_ressources_et_dépenses égal à Absent
+  définition cas.livre_référence_les_pièces_justificatives égal à Absent
+  définition cas.livre_distingue_les_règlements_en_espèces égal à Absent
+  définition cas.total_annuel_établi égal à Absent
+  assertion cas.faculté_de_tenir_un_livre = FacultéNonOuverteD2135_4
+  assertion cas.livre = LivreNonConformeD2135_4
+
+#[test]
+déclaration champ d'application TestD2135_4CasDeBaseDonnéeLivre_mentionne_chronologiquement_ressources_et_dépensesNonReçue:
+  cas champ d'application LivreDesComptesD2135_4
+
+champ d'application TestD2135_4CasDeBaseDonnéeLivre_mentionne_chronologiquement_ressources_et_dépensesNonReçue:
+  # LEGIARTI000030190833, date de début de la version.
+  définition cas.date_d_application égal à |2015-02-01|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; cas de base, donnée livre_mentionne_chronologiquement_ressources_et_dépenses non reçue.
+  définition cas.ressources_à_la_clôture égal à Présent contenu 1 999,99 €
+  définition cas.livre_mentionne_chronologiquement_ressources_et_dépenses égal à Absent
+  définition cas.livre_référence_les_pièces_justificatives égal à Présent contenu vrai
+  définition cas.livre_distingue_les_règlements_en_espèces égal à Présent contenu vrai
+  définition cas.total_annuel_établi égal à Présent contenu vrai
+  assertion cas.faculté_de_tenir_un_livre = FacultéOuverteD2135_4
+  assertion cas.livre = LivreDonnéeManquanteD2135_4
+
+#[test]
+déclaration champ d'application TestD2135_4CasDeBaseLivre_mentionne_chronologiquement_ressources_et_dépensesFaux:
+  cas champ d'application LivreDesComptesD2135_4
+
+champ d'application TestD2135_4CasDeBaseLivre_mentionne_chronologiquement_ressources_et_dépensesFaux:
+  # LEGIARTI000030190833, date de début de la version.
+  définition cas.date_d_application égal à |2015-02-01|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; cas de base, livre_mentionne_chronologiquement_ressources_et_dépenses : faux.
+  définition cas.ressources_à_la_clôture égal à Présent contenu 1 999,99 €
+  définition cas.livre_mentionne_chronologiquement_ressources_et_dépenses égal à Présent contenu faux
+  définition cas.livre_référence_les_pièces_justificatives égal à Présent contenu vrai
+  définition cas.livre_distingue_les_règlements_en_espèces égal à Présent contenu vrai
+  définition cas.total_annuel_établi égal à Présent contenu vrai
+  assertion cas.faculté_de_tenir_un_livre = FacultéOuverteD2135_4
+  assertion cas.livre = LivreNonConformeD2135_4
+
+#[test]
+déclaration champ d'application TestD2135_4CasDeBaseDonnéeLivre_référence_les_pièces_justificativesNonReçue:
+  cas champ d'application LivreDesComptesD2135_4
+
+champ d'application TestD2135_4CasDeBaseDonnéeLivre_référence_les_pièces_justificativesNonReçue:
+  # LEGIARTI000030190833, date de début de la version.
+  définition cas.date_d_application égal à |2015-02-01|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; cas de base, donnée livre_référence_les_pièces_justificatives non reçue.
+  définition cas.ressources_à_la_clôture égal à Présent contenu 1 999,99 €
+  définition cas.livre_mentionne_chronologiquement_ressources_et_dépenses égal à Présent contenu vrai
+  définition cas.livre_référence_les_pièces_justificatives égal à Absent
+  définition cas.livre_distingue_les_règlements_en_espèces égal à Présent contenu vrai
+  définition cas.total_annuel_établi égal à Présent contenu vrai
+  assertion cas.faculté_de_tenir_un_livre = FacultéOuverteD2135_4
+  assertion cas.livre = LivreDonnéeManquanteD2135_4
+
+#[test]
+déclaration champ d'application TestD2135_4CasDeBaseLivre_référence_les_pièces_justificativesFaux:
+  cas champ d'application LivreDesComptesD2135_4
+
+champ d'application TestD2135_4CasDeBaseLivre_référence_les_pièces_justificativesFaux:
+  # LEGIARTI000030190833, date de début de la version.
+  définition cas.date_d_application égal à |2015-02-01|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; cas de base, livre_référence_les_pièces_justificatives : faux.
+  définition cas.ressources_à_la_clôture égal à Présent contenu 1 999,99 €
+  définition cas.livre_mentionne_chronologiquement_ressources_et_dépenses égal à Présent contenu vrai
+  définition cas.livre_référence_les_pièces_justificatives égal à Présent contenu faux
+  définition cas.livre_distingue_les_règlements_en_espèces égal à Présent contenu vrai
+  définition cas.total_annuel_établi égal à Présent contenu vrai
+  assertion cas.faculté_de_tenir_un_livre = FacultéOuverteD2135_4
+  assertion cas.livre = LivreNonConformeD2135_4
+
+#[test]
+déclaration champ d'application TestD2135_4CasDeBaseDonnéeLivre_distingue_les_règlements_en_espècesNonReçue:
+  cas champ d'application LivreDesComptesD2135_4
+
+champ d'application TestD2135_4CasDeBaseDonnéeLivre_distingue_les_règlements_en_espècesNonReçue:
+  # LEGIARTI000030190833, date de début de la version.
+  définition cas.date_d_application égal à |2015-02-01|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; cas de base, donnée livre_distingue_les_règlements_en_espèces non reçue.
+  définition cas.ressources_à_la_clôture égal à Présent contenu 1 999,99 €
+  définition cas.livre_mentionne_chronologiquement_ressources_et_dépenses égal à Présent contenu vrai
+  définition cas.livre_référence_les_pièces_justificatives égal à Présent contenu vrai
+  définition cas.livre_distingue_les_règlements_en_espèces égal à Absent
+  définition cas.total_annuel_établi égal à Présent contenu vrai
+  assertion cas.faculté_de_tenir_un_livre = FacultéOuverteD2135_4
+  assertion cas.livre = LivreDonnéeManquanteD2135_4
+
+#[test]
+déclaration champ d'application TestD2135_4CasDeBaseLivre_distingue_les_règlements_en_espècesFaux:
+  cas champ d'application LivreDesComptesD2135_4
+
+champ d'application TestD2135_4CasDeBaseLivre_distingue_les_règlements_en_espècesFaux:
+  # LEGIARTI000030190833, date de début de la version.
+  définition cas.date_d_application égal à |2015-02-01|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; cas de base, livre_distingue_les_règlements_en_espèces : faux.
+  définition cas.ressources_à_la_clôture égal à Présent contenu 1 999,99 €
+  définition cas.livre_mentionne_chronologiquement_ressources_et_dépenses égal à Présent contenu vrai
+  définition cas.livre_référence_les_pièces_justificatives égal à Présent contenu vrai
+  définition cas.livre_distingue_les_règlements_en_espèces égal à Présent contenu faux
+  définition cas.total_annuel_établi égal à Présent contenu vrai
+  assertion cas.faculté_de_tenir_un_livre = FacultéOuverteD2135_4
+  assertion cas.livre = LivreNonConformeD2135_4
+
+#[test]
+déclaration champ d'application TestD2135_4CasDeBaseDonnéeTotal_annuel_établiNonReçue:
+  cas champ d'application LivreDesComptesD2135_4
+
+champ d'application TestD2135_4CasDeBaseDonnéeTotal_annuel_établiNonReçue:
+  # LEGIARTI000030190833, date de début de la version.
+  définition cas.date_d_application égal à |2015-02-01|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; cas de base, donnée total_annuel_établi non reçue.
+  définition cas.ressources_à_la_clôture égal à Présent contenu 1 999,99 €
+  définition cas.livre_mentionne_chronologiquement_ressources_et_dépenses égal à Présent contenu vrai
+  définition cas.livre_référence_les_pièces_justificatives égal à Présent contenu vrai
+  définition cas.livre_distingue_les_règlements_en_espèces égal à Présent contenu vrai
+  définition cas.total_annuel_établi égal à Absent
+  assertion cas.faculté_de_tenir_un_livre = FacultéOuverteD2135_4
+  assertion cas.livre = LivreDonnéeManquanteD2135_4
+
+#[test]
+déclaration champ d'application TestD2135_4CasDeBaseTotal_annuel_établiFaux:
+  cas champ d'application LivreDesComptesD2135_4
+
+champ d'application TestD2135_4CasDeBaseTotal_annuel_établiFaux:
+  # LEGIARTI000030190833, date de début de la version.
+  définition cas.date_d_application égal à |2015-02-01|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; cas de base, total_annuel_établi : faux.
+  définition cas.ressources_à_la_clôture égal à Présent contenu 1 999,99 €
+  définition cas.livre_mentionne_chronologiquement_ressources_et_dépenses égal à Présent contenu vrai
+  définition cas.livre_référence_les_pièces_justificatives égal à Présent contenu vrai
+  définition cas.livre_distingue_les_règlements_en_espèces égal à Présent contenu vrai
+  définition cas.total_annuel_établi égal à Présent contenu faux
+  assertion cas.faculté_de_tenir_un_livre = FacultéOuverteD2135_4
+  assertion cas.livre = LivreNonConformeD2135_4
+```

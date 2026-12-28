@@ -1,0 +1,330 @@
+#### Article R2122-59|LEGIARTI000024280487
+
+Chaque organisation syndicale candidate au niveau national et interprofessionnel peut désigner cinq délégués habilités à contrôler l'ensemble des opérations du vote et à faire mentionner au procès-verbal toute observation. L'accès au bureau de vote est assuré à ces délégués, dans la limite de deux délégués à la fois par organisation.
+
+Interface `DéléguésContrôleVoteR2122_59@v2`. Version applicable à compter du 2011-07-01, sans date de fin connue.
+
+L'appelant compte les délégués désignés par une organisation et, parmi eux, ceux qui sont présents en même temps au bureau de vote. Une personne non désignée n'est pas comptée. `Absent` signifie « donnée non reçue » : une réponse n'est rendue que si elle vaut pour toutes les valeurs possibles des données inconnues. Un des deux nombres suffit parfois à borner l'autre.
+
+```catala
+# Cohérence des entrées de l'article R2122-59 : un nombre reçu n'est pas négatif. Une valeur inconnue n'est jamais refusée.
+déclaration nombre_non_négatif_R2122_59 contenu booléen
+  dépend de valeur contenu optionnel de entier
+  égal à
+    selon valeur sous forme
+    -- Absent : vrai
+    # Cohérence des entrées, article R2122-59 : 0 est admis.
+    -- Présent contenu valeur_connue : valeur_connue >= 0
+
+# Un nombre reçu respecte-t-il un maximum, à coup sûr ? Un nombre inconnu ne permet pas de le dire.
+déclaration au_plus_R2122_59 contenu booléen
+  dépend de nombre_reçu contenu optionnel de entier,
+            plafond contenu entier
+  égal à
+    selon nombre_reçu sous forme
+    -- Absent : faux
+    -- Présent contenu nombre_connu : nombre_connu <= plafond
+
+# Un nombre reçu dépasse-t-il un maximum, à coup sûr ?
+déclaration plus_de_R2122_59 contenu booléen
+  dépend de nombre_reçu contenu optionnel de entier,
+            plafond contenu entier
+  égal à
+    selon nombre_reçu sous forme
+    -- Absent : faux
+    -- Présent contenu nombre_connu : nombre_connu > plafond
+
+déclaration énumération DésignationR2122_59:
+  -- DésignationDansLaLimiteR2122_59
+  -- DésignationAuDelàDeLaLimiteR2122_59
+  -- DésignationDonnéeManquanteR2122_59
+
+déclaration énumération AccèsR2122_59:
+  -- AccèsDansLaLimiteR2122_59
+  -- AccèsAuDelàDeLaLimiteR2122_59
+  -- AccèsDonnéeManquanteR2122_59
+
+déclaration champ d'application DéléguésContrôleVoteR2122_59:
+  entrée date_d_application contenu date
+  entrée nombre_de_délégués_désignés contenu optionnel de entier
+  entrée nombre_de_ces_délégués_présents_ensemble_au_bureau contenu optionnel de entier
+  résultat limite_de_désignation contenu DésignationR2122_59
+  résultat limite_d_accès contenu AccèsR2122_59
+
+champ d'application DéléguésContrôleVoteR2122_59:
+  # Code du travail, article R2122-59, LEGIARTI000024280487 : version applicable à compter du 2011-07-01.
+  assertion date_d_application >= |2011-07-01|
+
+  # Cohérence des entrées (fiche v2 de l'article R2122-59) : un nombre n'est pas négatif, et les délégués présents sont parmi les délégués désignés.
+  assertion nombre_non_négatif_R2122_59 de nombre_de_délégués_désignés
+  assertion nombre_non_négatif_R2122_59 de nombre_de_ces_délégués_présents_ensemble_au_bureau
+  assertion (selon nombre_de_délégués_désignés sous forme
+    -- Absent : vrai
+    -- Présent contenu désignés :
+      (selon nombre_de_ces_délégués_présents_ensemble_au_bureau sous forme
+      -- Absent : vrai
+      -- Présent contenu présents : présents <= désignés))
+
+  # Fiche v2, règles : tant qu'aucune règle ci-dessous n'est certaine, une donnée inconnue peut changer la réponse.
+  étiquette désignation_incertaine
+  définition limite_de_désignation égal à DésignationDonnéeManquanteR2122_59
+
+  # Article R2122-59, première phrase : « peut désigner cinq délégués », lu comme un maximum.
+  exception désignation_incertaine
+  définition limite_de_désignation sous condition
+    # Article R2122-59, première phrase : « cinq délégués ».
+    au_plus_R2122_59 de nombre_de_délégués_désignés, 5
+  conséquence égal à DésignationDansLaLimiteR2122_59
+
+  # Article R2122-59, première phrase : « peut désigner cinq délégués » ; il y a au moins autant de désignés que de présents.
+  exception désignation_incertaine
+  définition limite_de_désignation sous condition
+    # Article R2122-59, première phrase : « cinq délégués ».
+    (plus_de_R2122_59 de nombre_de_délégués_désignés, 5)
+    ou (nombre_de_délégués_désignés = Absent
+      # Article R2122-59, première phrase : « cinq délégués ».
+      et (plus_de_R2122_59 de nombre_de_ces_délégués_présents_ensemble_au_bureau, 5))
+  conséquence égal à DésignationAuDelàDeLaLimiteR2122_59
+
+  # Fiche v2, règles : tant qu'aucune règle ci-dessous n'est certaine, une donnée inconnue peut changer la réponse.
+  étiquette accès_incertain
+  définition limite_d_accès égal à AccèsDonnéeManquanteR2122_59
+
+  # Article R2122-59, seconde phrase : « dans la limite de deux délégués à la fois par organisation » ; il n'y a pas plus de présents que de désignés.
+  exception accès_incertain
+  définition limite_d_accès sous condition
+    # Article R2122-59, seconde phrase : « deux délégués à la fois ».
+    (au_plus_R2122_59 de nombre_de_ces_délégués_présents_ensemble_au_bureau, 2)
+    ou (nombre_de_ces_délégués_présents_ensemble_au_bureau = Absent
+      # Article R2122-59, seconde phrase : « deux délégués à la fois ».
+      et (au_plus_R2122_59 de nombre_de_délégués_désignés, 2))
+  conséquence égal à AccèsDansLaLimiteR2122_59
+
+  # Article R2122-59, seconde phrase : « dans la limite de deux délégués à la fois par organisation ».
+  exception accès_incertain
+  définition limite_d_accès sous condition
+    # Article R2122-59, seconde phrase : « deux délégués à la fois ».
+    plus_de_R2122_59 de nombre_de_ces_délégués_présents_ensemble_au_bureau, 2
+  conséquence égal à AccèsAuDelàDeLaLimiteR2122_59
+
+#[test]
+déclaration champ d'application TestR2122_59DeuxDésignésPrésenceInconnue:
+  cas champ d'application DéléguésContrôleVoteR2122_59
+
+champ d'application TestR2122_59DeuxDésignésPrésenceInconnue:
+  # LEGIARTI000024280487, date de début de la version.
+  définition cas.date_d_application égal à |2011-07-01|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; exemple de la fiche v2, deux désignés, présence inconnue.
+  définition cas.nombre_de_délégués_désignés égal à Présent contenu 2
+  définition cas.nombre_de_ces_délégués_présents_ensemble_au_bureau égal à Absent
+  assertion cas.limite_de_désignation = DésignationDansLaLimiteR2122_59
+  assertion cas.limite_d_accès = AccèsDansLaLimiteR2122_59
+
+#[test]
+déclaration champ d'application TestR2122_59CinqEtDeux:
+  cas champ d'application DéléguésContrôleVoteR2122_59
+
+champ d'application TestR2122_59CinqEtDeux:
+  # LEGIARTI000024280487, date de début de la version.
+  définition cas.date_d_application égal à |2011-07-01|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; exemple de la fiche v2, cinq et deux.
+  définition cas.nombre_de_délégués_désignés égal à Présent contenu 5
+  définition cas.nombre_de_ces_délégués_présents_ensemble_au_bureau égal à Présent contenu 2
+  assertion cas.limite_de_désignation = DésignationDansLaLimiteR2122_59
+  assertion cas.limite_d_accès = AccèsDansLaLimiteR2122_59
+
+#[test]
+déclaration champ d'application TestR2122_59SixEtTrois:
+  cas champ d'application DéléguésContrôleVoteR2122_59
+
+champ d'application TestR2122_59SixEtTrois:
+  # LEGIARTI000024280487, date de début de la version.
+  définition cas.date_d_application égal à |2011-07-01|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; exemple de la fiche v2, six et trois.
+  définition cas.nombre_de_délégués_désignés égal à Présent contenu 6
+  définition cas.nombre_de_ces_délégués_présents_ensemble_au_bureau égal à Présent contenu 3
+  assertion cas.limite_de_désignation = DésignationAuDelàDeLaLimiteR2122_59
+  assertion cas.limite_d_accès = AccèsAuDelàDeLaLimiteR2122_59
+
+#[test]
+déclaration champ d'application TestR2122_59TroisPrésentsDésignationInconnue:
+  cas champ d'application DéléguésContrôleVoteR2122_59
+
+champ d'application TestR2122_59TroisPrésentsDésignationInconnue:
+  # LEGIARTI000024280487, date de début de la version.
+  définition cas.date_d_application égal à |2011-07-01|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; exemple de la fiche v2, trois présents, désignation inconnue.
+  définition cas.nombre_de_délégués_désignés égal à Absent
+  définition cas.nombre_de_ces_délégués_présents_ensemble_au_bureau égal à Présent contenu 3
+  assertion cas.limite_de_désignation = DésignationDonnéeManquanteR2122_59
+  assertion cas.limite_d_accès = AccèsAuDelàDeLaLimiteR2122_59
+
+#[test]
+déclaration champ d'application TestR2122_59CasDeBase:
+  cas champ d'application DéléguésContrôleVoteR2122_59
+
+champ d'application TestR2122_59CasDeBase:
+  # LEGIARTI000024280487, date de début de la version.
+  définition cas.date_d_application égal à |2011-07-01|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; cas de base.
+  définition cas.nombre_de_délégués_désignés égal à Présent contenu 4
+  définition cas.nombre_de_ces_délégués_présents_ensemble_au_bureau égal à Présent contenu 1
+  assertion cas.limite_de_désignation = DésignationDansLaLimiteR2122_59
+  assertion cas.limite_d_accès = AccèsDansLaLimiteR2122_59
+
+#[test]
+déclaration champ d'application TestR2122_59SixDésignésDeuxPrésents:
+  cas champ d'application DéléguésContrôleVoteR2122_59
+
+champ d'application TestR2122_59SixDésignésDeuxPrésents:
+  # LEGIARTI000024280487, date de début de la version.
+  définition cas.date_d_application égal à |2011-07-01|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; six désignés, deux présents.
+  définition cas.nombre_de_délégués_désignés égal à Présent contenu 6
+  définition cas.nombre_de_ces_délégués_présents_ensemble_au_bureau égal à Présent contenu 2
+  assertion cas.limite_de_désignation = DésignationAuDelàDeLaLimiteR2122_59
+  assertion cas.limite_d_accès = AccèsDansLaLimiteR2122_59
+
+#[test]
+déclaration champ d'application TestR2122_59TroisDésignésTroisPrésents:
+  cas champ d'application DéléguésContrôleVoteR2122_59
+
+champ d'application TestR2122_59TroisDésignésTroisPrésents:
+  # LEGIARTI000024280487, date de début de la version.
+  définition cas.date_d_application égal à |2011-07-01|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; trois désignés, trois présents.
+  définition cas.nombre_de_délégués_désignés égal à Présent contenu 3
+  définition cas.nombre_de_ces_délégués_présents_ensemble_au_bureau égal à Présent contenu 3
+  assertion cas.limite_de_désignation = DésignationDansLaLimiteR2122_59
+  assertion cas.limite_d_accès = AccèsAuDelàDeLaLimiteR2122_59
+
+#[test]
+déclaration champ d'application TestR2122_59SixPrésentsDésignationInconnue:
+  cas champ d'application DéléguésContrôleVoteR2122_59
+
+champ d'application TestR2122_59SixPrésentsDésignationInconnue:
+  # LEGIARTI000024280487, date de début de la version.
+  définition cas.date_d_application égal à |2011-07-01|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; six présents, désignation inconnue.
+  définition cas.nombre_de_délégués_désignés égal à Absent
+  définition cas.nombre_de_ces_délégués_présents_ensemble_au_bureau égal à Présent contenu 6
+  assertion cas.limite_de_désignation = DésignationAuDelàDeLaLimiteR2122_59
+  assertion cas.limite_d_accès = AccèsAuDelàDeLaLimiteR2122_59
+
+#[test]
+déclaration champ d'application TestR2122_59CinqPrésentsDésignationInconnue:
+  cas champ d'application DéléguésContrôleVoteR2122_59
+
+champ d'application TestR2122_59CinqPrésentsDésignationInconnue:
+  # LEGIARTI000024280487, date de début de la version.
+  définition cas.date_d_application égal à |2011-07-01|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; cinq présents, désignation inconnue.
+  définition cas.nombre_de_délégués_désignés égal à Absent
+  définition cas.nombre_de_ces_délégués_présents_ensemble_au_bureau égal à Présent contenu 5
+  assertion cas.limite_de_désignation = DésignationDonnéeManquanteR2122_59
+  assertion cas.limite_d_accès = AccèsAuDelàDeLaLimiteR2122_59
+
+#[test]
+déclaration champ d'application TestR2122_59DeuxPrésentsDésignationInconnue:
+  cas champ d'application DéléguésContrôleVoteR2122_59
+
+champ d'application TestR2122_59DeuxPrésentsDésignationInconnue:
+  # LEGIARTI000024280487, date de début de la version.
+  définition cas.date_d_application égal à |2011-07-01|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; deux présents, désignation inconnue.
+  définition cas.nombre_de_délégués_désignés égal à Absent
+  définition cas.nombre_de_ces_délégués_présents_ensemble_au_bureau égal à Présent contenu 2
+  assertion cas.limite_de_désignation = DésignationDonnéeManquanteR2122_59
+  assertion cas.limite_d_accès = AccèsDansLaLimiteR2122_59
+
+#[test]
+déclaration champ d'application TestR2122_59TroisDésignésPrésenceInconnue:
+  cas champ d'application DéléguésContrôleVoteR2122_59
+
+champ d'application TestR2122_59TroisDésignésPrésenceInconnue:
+  # LEGIARTI000024280487, date de début de la version.
+  définition cas.date_d_application égal à |2011-07-01|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; trois désignés, présence inconnue.
+  définition cas.nombre_de_délégués_désignés égal à Présent contenu 3
+  définition cas.nombre_de_ces_délégués_présents_ensemble_au_bureau égal à Absent
+  assertion cas.limite_de_désignation = DésignationDansLaLimiteR2122_59
+  assertion cas.limite_d_accès = AccèsDonnéeManquanteR2122_59
+
+#[test]
+déclaration champ d'application TestR2122_59SixDésignésPrésenceInconnue:
+  cas champ d'application DéléguésContrôleVoteR2122_59
+
+champ d'application TestR2122_59SixDésignésPrésenceInconnue:
+  # LEGIARTI000024280487, date de début de la version.
+  définition cas.date_d_application égal à |2011-07-01|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; six désignés, présence inconnue.
+  définition cas.nombre_de_délégués_désignés égal à Présent contenu 6
+  définition cas.nombre_de_ces_délégués_présents_ensemble_au_bureau égal à Absent
+  assertion cas.limite_de_désignation = DésignationAuDelàDeLaLimiteR2122_59
+  assertion cas.limite_d_accès = AccèsDonnéeManquanteR2122_59
+
+#[test]
+déclaration champ d'application TestR2122_59RienNEstConnu:
+  cas champ d'application DéléguésContrôleVoteR2122_59
+
+champ d'application TestR2122_59RienNEstConnu:
+  # LEGIARTI000024280487, date de début de la version.
+  définition cas.date_d_application égal à |2011-07-01|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; rien n'est connu.
+  définition cas.nombre_de_délégués_désignés égal à Absent
+  définition cas.nombre_de_ces_délégués_présents_ensemble_au_bureau égal à Absent
+  assertion cas.limite_de_désignation = DésignationDonnéeManquanteR2122_59
+  assertion cas.limite_d_accès = AccèsDonnéeManquanteR2122_59
+
+#[test]
+déclaration champ d'application TestR2122_59AucunDélégué:
+  cas champ d'application DéléguésContrôleVoteR2122_59
+
+champ d'application TestR2122_59AucunDélégué:
+  # LEGIARTI000024280487, date de début de la version.
+  définition cas.date_d_application égal à |2011-07-01|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; aucun délégué.
+  définition cas.nombre_de_délégués_désignés égal à Présent contenu 0
+  définition cas.nombre_de_ces_délégués_présents_ensemble_au_bureau égal à Présent contenu 0
+  assertion cas.limite_de_désignation = DésignationDansLaLimiteR2122_59
+  assertion cas.limite_d_accès = AccèsDansLaLimiteR2122_59
+
+#[test]
+déclaration champ d'application TestR2122_59AucunDésignéPrésenceInconnue:
+  cas champ d'application DéléguésContrôleVoteR2122_59
+
+champ d'application TestR2122_59AucunDésignéPrésenceInconnue:
+  # LEGIARTI000024280487, date de début de la version.
+  définition cas.date_d_application égal à |2011-07-01|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; aucun désigné, présence inconnue.
+  définition cas.nombre_de_délégués_désignés égal à Présent contenu 0
+  définition cas.nombre_de_ces_délégués_présents_ensemble_au_bureau égal à Absent
+  assertion cas.limite_de_désignation = DésignationDansLaLimiteR2122_59
+  assertion cas.limite_d_accès = AccèsDansLaLimiteR2122_59
+
+#[test]
+déclaration champ d'application TestR2122_59CasDeBaseDonnéeNombre_de_délégués_désignésNonReçue:
+  cas champ d'application DéléguésContrôleVoteR2122_59
+
+champ d'application TestR2122_59CasDeBaseDonnéeNombre_de_délégués_désignésNonReçue:
+  # LEGIARTI000024280487, date de début de la version.
+  définition cas.date_d_application égal à |2011-07-01|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; cas de base, donnée nombre_de_délégués_désignés non reçue.
+  définition cas.nombre_de_délégués_désignés égal à Absent
+  définition cas.nombre_de_ces_délégués_présents_ensemble_au_bureau égal à Présent contenu 1
+  assertion cas.limite_de_désignation = DésignationDonnéeManquanteR2122_59
+  assertion cas.limite_d_accès = AccèsDansLaLimiteR2122_59
+
+#[test]
+déclaration champ d'application TestR2122_59CasDeBaseDonnéeNombre_de_ces_délégués_présents_ensemble_au_bureauNonReçue:
+  cas champ d'application DéléguésContrôleVoteR2122_59
+
+champ d'application TestR2122_59CasDeBaseDonnéeNombre_de_ces_délégués_présents_ensemble_au_bureauNonReçue:
+  # LEGIARTI000024280487, date de début de la version.
+  définition cas.date_d_application égal à |2011-07-01|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; cas de base, donnée nombre_de_ces_délégués_présents_ensemble_au_bureau non reçue.
+  définition cas.nombre_de_délégués_désignés égal à Présent contenu 4
+  définition cas.nombre_de_ces_délégués_présents_ensemble_au_bureau égal à Absent
+  assertion cas.limite_de_désignation = DésignationDansLaLimiteR2122_59
+  assertion cas.limite_d_accès = AccèsDonnéeManquanteR2122_59
+```

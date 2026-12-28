@@ -1,0 +1,257 @@
+#### Article D356-12|LEGIARTI000023397496
+
+Lorsque le versement de l'allocation a été interrompu, le conjoint survivant peut prétendre à son rétablissement à compter : 1° Soit du premier jour du mois au cours duquel il est constaté que la condition est à nouveau remplie, si l'interruption était intervenue au titre du 1° de l'article D. 356-2 ; 2° Soit du premier jour du mois suivant celui au cours duquel il est constaté que les conditions sont à nouveau remplies au regard des cas mentionnés aux 3° et 4° de l'article D. 356-2. Le rétablissement de l'allocation s'effectue sans préjudice des dispositions fixées en application du troisième alinéa de l'article L. 356-1.
+
+Interface `RetablissementAllocationVeuvageD356_12@v2`. Version applicable à compter du 2011-01-01, sans date de fin connue.
+
+L'appelant dit si le conjoint survivant a encore droit à l'allocation, pourquoi le versement a été interrompu et quand il est constaté que les conditions sont à nouveau remplies. L'article ne fixe que la date d'effet. `Absent` signifie « donnée non reçue » : une réponse n'est rendue que si elle vaut pour toutes les valeurs possibles des données inconnues.
+
+```catala
+# Cohérence des entrées de l'article D356-12 : un fait reçu n'est pas postérieur à la date d'application. Une date inconnue n'est jamais refusée.
+déclaration non_postérieure_D356_12 contenu booléen
+  dépend de jour_du_fait contenu optionnel de date,
+            date_d_application contenu date
+  égal à
+    selon jour_du_fait sous forme
+    -- Absent : vrai
+    -- Présent contenu jour_connu : jour_connu <= date_d_application
+
+déclaration énumération MotifD356_12:
+  -- MotifDu1D356_12
+  -- MotifDu3OuDu4D356_12
+  -- AutreMotifD356_12
+
+déclaration énumération RétablissementD356_12:
+  -- RétablissementÀCompterDuD356_12 contenu date
+  -- RétablissementHorsChampD356_12
+  -- RétablissementDonnéeManquanteD356_12
+
+déclaration champ d'application RetablissementAllocationVeuvageD356_12:
+  entrée date_d_application contenu date
+  entrée droit_au_rétablissement_ouvert contenu optionnel de booléen
+  entrée motif_de_l_interruption contenu optionnel de MotifD356_12
+  entrée date_du_constat contenu optionnel de date
+  résultat date_de_rétablissement contenu RétablissementD356_12
+
+champ d'application RetablissementAllocationVeuvageD356_12:
+  # Code de la sécurité sociale, article D356-12, LEGIARTI000023397496 : version applicable à compter du 2011-01-01.
+  assertion date_d_application >= |2011-01-01|
+
+  # Cohérence des entrées (fiche v2 de l'article D356-12) : le constat n'est pas postérieur à la date d'application.
+  assertion non_postérieure_D356_12 de date_du_constat, date_d_application
+
+  # Fiche v2, règles : tant qu'aucune règle ci-dessous n'est certaine, une donnée inconnue peut changer la réponse.
+  étiquette rétablissement_incertain
+  définition date_de_rétablissement égal à RétablissementDonnéeManquanteD356_12
+
+  # Article D356-12 : « le conjoint survivant peut prétendre à son rétablissement » ; droit non ouvert, ou motif que ni le 1° ni le 2° ne règle.
+  exception rétablissement_incertain
+  définition date_de_rétablissement sous condition
+    droit_au_rétablissement_ouvert = Présent contenu faux
+    ou motif_de_l_interruption = Présent contenu AutreMotifD356_12
+  conséquence égal à RétablissementHorsChampD356_12
+
+  # Article D356-12, 1° : « Soit du premier jour du mois au cours duquel il est constaté que la condition est à nouveau remplie ».
+  exception rétablissement_incertain
+  définition date_de_rétablissement sous condition
+    droit_au_rétablissement_ouvert = Présent contenu vrai
+    et motif_de_l_interruption = Présent contenu MotifDu1D356_12
+  conséquence égal à
+    (selon date_du_constat sous forme
+    -- Présent contenu jour_du_constat :
+      RétablissementÀCompterDuD356_12 contenu (Date.premier_jour_du_mois de jour_du_constat)
+    -- Absent : RétablissementDonnéeManquanteD356_12)
+
+  # Article D356-12, 2° : « Soit du premier jour du mois suivant celui au cours duquel il est constaté que les conditions sont à nouveau remplies ».
+  exception rétablissement_incertain
+  définition date_de_rétablissement sous condition
+    droit_au_rétablissement_ouvert = Présent contenu vrai
+    et motif_de_l_interruption = Présent contenu MotifDu3OuDu4D356_12
+  conséquence égal à
+    (selon date_du_constat sous forme
+    -- Présent contenu jour_du_constat :
+      # Article D356-12, 2° : « du mois suivant », soit un mois après le premier jour du mois du constat.
+      RétablissementÀCompterDuD356_12 contenu ((Date.premier_jour_du_mois de jour_du_constat) + 1 mois)
+    -- Absent : RétablissementDonnéeManquanteD356_12)
+
+#[test]
+déclaration champ d'application TestD356_12DroitExpiré:
+  cas champ d'application RetablissementAllocationVeuvageD356_12
+
+champ d'application TestD356_12DroitExpiré:
+  définition cas.date_d_application égal à |2026-06-01|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; exemple de la fiche v2, droit expiré.
+  définition cas.droit_au_rétablissement_ouvert égal à Présent contenu faux
+  définition cas.motif_de_l_interruption égal à Présent contenu MotifDu1D356_12
+  définition cas.date_du_constat égal à Présent contenu |2026-01-31|
+  assertion cas.date_de_rétablissement = RétablissementHorsChampD356_12
+
+#[test]
+déclaration champ d'application TestD356_12MotifDu1:
+  cas champ d'application RetablissementAllocationVeuvageD356_12
+
+champ d'application TestD356_12MotifDu1:
+  définition cas.date_d_application égal à |2026-06-01|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; exemple de la fiche v2, motif du 1°.
+  définition cas.droit_au_rétablissement_ouvert égal à Présent contenu vrai
+  définition cas.motif_de_l_interruption égal à Présent contenu MotifDu1D356_12
+  définition cas.date_du_constat égal à Présent contenu |2026-01-31|
+  assertion cas.date_de_rétablissement = RétablissementÀCompterDuD356_12 contenu |2026-01-01|
+
+#[test]
+déclaration champ d'application TestD356_12MotifDu3ConstatDeDécembre:
+  cas champ d'application RetablissementAllocationVeuvageD356_12
+
+champ d'application TestD356_12MotifDu3ConstatDeDécembre:
+  définition cas.date_d_application égal à |2026-06-01|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; exemple de la fiche v2, motif du 3°, constat de décembre.
+  définition cas.droit_au_rétablissement_ouvert égal à Présent contenu vrai
+  définition cas.motif_de_l_interruption égal à Présent contenu MotifDu3OuDu4D356_12
+  définition cas.date_du_constat égal à Présent contenu |2025-12-31|
+  assertion cas.date_de_rétablissement = RétablissementÀCompterDuD356_12 contenu |2026-01-01|
+
+#[test]
+déclaration champ d'application TestD356_12DroitInconnu:
+  cas champ d'application RetablissementAllocationVeuvageD356_12
+
+champ d'application TestD356_12DroitInconnu:
+  définition cas.date_d_application égal à |2026-06-01|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; exemple de la fiche v2, droit inconnu.
+  définition cas.droit_au_rétablissement_ouvert égal à Absent
+  définition cas.motif_de_l_interruption égal à Présent contenu MotifDu1D356_12
+  définition cas.date_du_constat égal à Présent contenu |2026-01-31|
+  assertion cas.date_de_rétablissement = RétablissementDonnéeManquanteD356_12
+
+#[test]
+déclaration champ d'application TestD356_12MotifInconnu:
+  cas champ d'application RetablissementAllocationVeuvageD356_12
+
+champ d'application TestD356_12MotifInconnu:
+  définition cas.date_d_application égal à |2026-06-01|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; exemple de la fiche v2, motif inconnu.
+  définition cas.droit_au_rétablissement_ouvert égal à Présent contenu vrai
+  définition cas.motif_de_l_interruption égal à Absent
+  définition cas.date_du_constat égal à Présent contenu |2026-01-31|
+  assertion cas.date_de_rétablissement = RétablissementDonnéeManquanteD356_12
+
+#[test]
+déclaration champ d'application TestD356_12MotifNonViséResteInconnu:
+  cas champ d'application RetablissementAllocationVeuvageD356_12
+
+champ d'application TestD356_12MotifNonViséResteInconnu:
+  définition cas.date_d_application égal à |2026-06-01|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; exemple de la fiche v2, motif non visé, reste inconnu.
+  définition cas.droit_au_rétablissement_ouvert égal à Absent
+  définition cas.motif_de_l_interruption égal à Présent contenu AutreMotifD356_12
+  définition cas.date_du_constat égal à Absent
+  assertion cas.date_de_rétablissement = RétablissementHorsChampD356_12
+
+#[test]
+déclaration champ d'application TestD356_12CasDeBase:
+  cas champ d'application RetablissementAllocationVeuvageD356_12
+
+champ d'application TestD356_12CasDeBase:
+  définition cas.date_d_application égal à |2026-06-01|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; cas de base.
+  définition cas.droit_au_rétablissement_ouvert égal à Présent contenu vrai
+  définition cas.motif_de_l_interruption égal à Présent contenu MotifDu3OuDu4D356_12
+  définition cas.date_du_constat égal à Présent contenu |2026-01-31|
+  assertion cas.date_de_rétablissement = RétablissementÀCompterDuD356_12 contenu |2026-02-01|
+
+#[test]
+déclaration champ d'application TestD356_12ConstatLePremierJourDuMois:
+  cas champ d'application RetablissementAllocationVeuvageD356_12
+
+champ d'application TestD356_12ConstatLePremierJourDuMois:
+  définition cas.date_d_application égal à |2026-06-01|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; constat le premier jour du mois.
+  définition cas.droit_au_rétablissement_ouvert égal à Présent contenu vrai
+  définition cas.motif_de_l_interruption égal à Présent contenu MotifDu3OuDu4D356_12
+  définition cas.date_du_constat égal à Présent contenu |2026-02-01|
+  assertion cas.date_de_rétablissement = RétablissementÀCompterDuD356_12 contenu |2026-03-01|
+
+#[test]
+déclaration champ d'application TestD356_12ConstatLeJourDeLAppréciationEffetAuMoisSuivant:
+  cas champ d'application RetablissementAllocationVeuvageD356_12
+
+champ d'application TestD356_12ConstatLeJourDeLAppréciationEffetAuMoisSuivant:
+  définition cas.date_d_application égal à |2026-06-30|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; constat le jour de l'appréciation, effet au mois suivant.
+  définition cas.droit_au_rétablissement_ouvert égal à Présent contenu vrai
+  définition cas.motif_de_l_interruption égal à Présent contenu MotifDu3OuDu4D356_12
+  définition cas.date_du_constat égal à Présent contenu |2026-06-30|
+  assertion cas.date_de_rétablissement = RétablissementÀCompterDuD356_12 contenu |2026-07-01|
+
+#[test]
+déclaration champ d'application TestD356_12MotifDu1PremierJourDuMois:
+  cas champ d'application RetablissementAllocationVeuvageD356_12
+
+champ d'application TestD356_12MotifDu1PremierJourDuMois:
+  définition cas.date_d_application égal à |2026-06-01|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; motif du 1, premier jour du mois.
+  définition cas.droit_au_rétablissement_ouvert égal à Présent contenu vrai
+  définition cas.motif_de_l_interruption égal à Présent contenu MotifDu1D356_12
+  définition cas.date_du_constat égal à Présent contenu |2026-02-01|
+  assertion cas.date_de_rétablissement = RétablissementÀCompterDuD356_12 contenu |2026-02-01|
+
+#[test]
+déclaration champ d'application TestD356_12PremierJourDeLaVersion:
+  cas champ d'application RetablissementAllocationVeuvageD356_12
+
+champ d'application TestD356_12PremierJourDeLaVersion:
+  # LEGIARTI000023397496, date de début de la version.
+  définition cas.date_d_application égal à |2011-01-01|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; premier jour de la version.
+  définition cas.droit_au_rétablissement_ouvert égal à Présent contenu vrai
+  définition cas.motif_de_l_interruption égal à Présent contenu MotifDu1D356_12
+  définition cas.date_du_constat égal à Présent contenu |2011-01-01|
+  assertion cas.date_de_rétablissement = RétablissementÀCompterDuD356_12 contenu |2011-01-01|
+
+#[test]
+déclaration champ d'application TestD356_12CasDeBaseDonnéeDroit_au_rétablissement_ouvertNonReçue:
+  cas champ d'application RetablissementAllocationVeuvageD356_12
+
+champ d'application TestD356_12CasDeBaseDonnéeDroit_au_rétablissement_ouvertNonReçue:
+  définition cas.date_d_application égal à |2026-06-01|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; cas de base, donnée droit_au_rétablissement_ouvert non reçue.
+  définition cas.droit_au_rétablissement_ouvert égal à Absent
+  définition cas.motif_de_l_interruption égal à Présent contenu MotifDu3OuDu4D356_12
+  définition cas.date_du_constat égal à Présent contenu |2026-01-31|
+  assertion cas.date_de_rétablissement = RétablissementDonnéeManquanteD356_12
+
+#[test]
+déclaration champ d'application TestD356_12CasDeBaseDroit_au_rétablissement_ouvertFaux:
+  cas champ d'application RetablissementAllocationVeuvageD356_12
+
+champ d'application TestD356_12CasDeBaseDroit_au_rétablissement_ouvertFaux:
+  définition cas.date_d_application égal à |2026-06-01|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; cas de base, droit_au_rétablissement_ouvert : faux.
+  définition cas.droit_au_rétablissement_ouvert égal à Présent contenu faux
+  définition cas.motif_de_l_interruption égal à Présent contenu MotifDu3OuDu4D356_12
+  définition cas.date_du_constat égal à Présent contenu |2026-01-31|
+  assertion cas.date_de_rétablissement = RétablissementHorsChampD356_12
+
+#[test]
+déclaration champ d'application TestD356_12CasDeBaseMotif_de_l_interruptionAutreMotifD356_12:
+  cas champ d'application RetablissementAllocationVeuvageD356_12
+
+champ d'application TestD356_12CasDeBaseMotif_de_l_interruptionAutreMotifD356_12:
+  définition cas.date_d_application égal à |2026-06-01|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; cas de base, motif_de_l_interruption : AutreMotifD356_12.
+  définition cas.droit_au_rétablissement_ouvert égal à Présent contenu vrai
+  définition cas.motif_de_l_interruption égal à Présent contenu AutreMotifD356_12
+  définition cas.date_du_constat égal à Présent contenu |2026-01-31|
+  assertion cas.date_de_rétablissement = RétablissementHorsChampD356_12
+
+#[test]
+déclaration champ d'application TestD356_12CasDeBaseDonnéeDate_du_constatNonReçue:
+  cas champ d'application RetablissementAllocationVeuvageD356_12
+
+champ d'application TestD356_12CasDeBaseDonnéeDate_du_constatNonReçue:
+  définition cas.date_d_application égal à |2026-06-01|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; cas de base, donnée date_du_constat non reçue.
+  définition cas.droit_au_rétablissement_ouvert égal à Présent contenu vrai
+  définition cas.motif_de_l_interruption égal à Présent contenu MotifDu3OuDu4D356_12
+  définition cas.date_du_constat égal à Absent
+  assertion cas.date_de_rétablissement = RétablissementDonnéeManquanteD356_12
+```

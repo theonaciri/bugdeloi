@@ -1,0 +1,597 @@
+#### Article R642-8-2|LEGIARTI000028225584
+
+Dans le délai maximal d'un mois à compter de l'accord du préfet sur l'échéancier de réalisation des travaux et de mise en location, le titulaire du droit d'usage lui transmet, par lettre recommandée avec demande d'avis de réception, le ou les devis acceptés des travaux nécessaires. Par décision motivée, le préfet peut réduire à quinze jours le délai de transmission des devis. Il informe le titulaire du droit d'usage de cette possibilité lors de la notification de son intention de réquisitionner.
+
+Interface `TransmissionDevisR642_8_2@v2`. Version applicable à compter du 2013-11-25, sans date de fin connue.
+
+L'appelant donne la date de l'accord du préfet, dit si le délai a été réduit, et décrit la transmission des devis. Une transmission antérieure à l'accord a son propre état : l'article ne dit pas si elle vaut pour l'échéancier accordé ensuite. `Absent` signifie « donnée non reçue » : une réponse n'est rendue que si elle vaut pour toutes les valeurs possibles des données inconnues. Quand la réduction est inconnue, la transmission est jugée contre les deux dates limites possibles.
+
+```catala
+# Cohérence des entrées de l'article R642-8-2 : un fait reçu n'est pas postérieur à la date d'application. Une date inconnue n'est jamais refusée.
+déclaration non_postérieure_R642_8_2 contenu booléen
+  dépend de jour_du_fait contenu optionnel de date,
+            date_d_application contenu date
+  égal à
+    selon jour_du_fait sous forme
+    -- Absent : vrai
+    -- Présent contenu jour_connu : jour_connu <= date_d_application
+
+# Un jour connu est-il au plus tard à la limite, à coup sûr ? Une date inconnue ne permet pas de le dire.
+déclaration dans_le_délai_R642_8_2 contenu booléen
+  dépend de jour_examiné contenu optionnel de date,
+            limite contenu optionnel de date
+  égal à
+    selon jour_examiné sous forme
+    -- Absent : faux
+    -- Présent contenu jour_connu :
+      (selon limite sous forme
+      -- Absent : faux
+      -- Présent contenu dernier_jour : jour_connu <= dernier_jour)
+
+# Un jour connu est-il après la limite, à coup sûr ?
+déclaration après_le_délai_R642_8_2 contenu booléen
+  dépend de jour_examiné contenu optionnel de date,
+            limite contenu optionnel de date
+  égal à
+    selon jour_examiné sous forme
+    -- Absent : faux
+    -- Présent contenu jour_connu :
+      (selon limite sous forme
+      -- Absent : faux
+      -- Présent contenu dernier_jour : jour_connu > dernier_jour)
+
+déclaration énumération DateLimiteR642_8_2:
+  -- DateLimiteDéterminéeR642_8_2 contenu date
+  -- DateLimiteDonnéeManquanteR642_8_2
+
+déclaration énumération TransmissionR642_8_2:
+  -- TransmissionConformeR642_8_2
+  -- TransmissionTardiveR642_8_2
+  -- TransmissionHorsFormeR642_8_2
+  -- TransmissionAntérieureÀLAccordR642_8_2
+  -- NonTransmisDansLeDélaiR642_8_2
+  -- NonTransmisDélaiExpiréR642_8_2
+  -- TransmissionDonnéeManquanteR642_8_2
+
+déclaration champ d'application TransmissionDevisR642_8_2:
+  entrée date_d_application contenu date
+  entrée date_de_l_accord_du_préfet contenu optionnel de date
+  entrée délai_réduit_à_quinze_jours contenu optionnel de booléen
+  entrée devis_transmis contenu optionnel de booléen
+  entrée date_de_transmission contenu optionnel de date
+  entrée par_lettre_recommandée_avec_demande_d_avis_de_réception contenu optionnel de booléen
+  résultat date_limite contenu DateLimiteR642_8_2
+  résultat état_de_la_transmission contenu TransmissionR642_8_2
+  interne transmission_déduite contenu optionnel de booléen
+  interne limite_d_un_mois contenu optionnel de date
+  interne limite_de_quinze_jours contenu optionnel de date
+  interne limite_la_plus_proche contenu optionnel de date
+  interne limite_la_plus_lointaine contenu optionnel de date
+  interne transmis_dans_le_délai contenu booléen
+
+champ d'application TransmissionDevisR642_8_2:
+  # Code de la construction et de l'habitation, article R642-8-2, LEGIARTI000028225584 : version applicable à compter du 2013-11-25.
+  assertion date_d_application >= |2013-11-25|
+
+  # Cohérence des entrées (fiche v2 de l'article R642-8-2) : ni l'accord ni la transmission n'est postérieur à la date d'application, et une date de transmission suppose des devis transmis.
+  assertion non_postérieure_R642_8_2 de date_de_l_accord_du_préfet, date_d_application
+  assertion non_postérieure_R642_8_2 de date_de_transmission, date_d_application
+  assertion date_de_transmission = Absent ou non (devis_transmis = Présent contenu faux)
+
+  # Donnée non reçue que le contrat des entrées permet de déduire : une date de transmission suppose la transmission.
+  définition transmission_déduite égal à
+    si date_de_transmission = Absent alors devis_transmis sinon Présent contenu vrai
+
+  # TODO juridique : quand le quantième n'existe pas dans le mois d'arrivée, le dernier jour de ce mois est retenu ; le texte ne le dit pas.
+  définition limite_d_un_mois égal à
+    selon date_de_l_accord_du_préfet sous forme
+    -- Absent : Absent
+    # Article R642-8-2, première phrase : « Dans le délai maximal d'un mois à compter de l'accord du préfet ».
+    -- Présent contenu jour_de_l_accord : Présent contenu (Date.ajout_arrondi_inférieur de jour_de_l_accord, 1 mois)
+  # TODO juridique : le texte ne dit pas si le jour de l'accord compte dans les quinze jours ; il n'est pas compté, comme dans la fiche.
+  définition limite_de_quinze_jours égal à
+    selon date_de_l_accord_du_préfet sous forme
+    -- Absent : Absent
+    # Article R642-8-2, deuxième phrase : « le préfet peut réduire à quinze jours le délai de transmission des devis ».
+    -- Présent contenu jour_de_l_accord : Présent contenu (jour_de_l_accord + 15 jour)
+
+  # Article R642-8-2 : un mois ou quinze jours ; réduction inconnue, ce sont la limite la plus lointaine et la plus proche.
+  définition limite_la_plus_proche égal à
+    si délai_réduit_à_quinze_jours = Présent contenu faux alors limite_d_un_mois sinon limite_de_quinze_jours
+  définition limite_la_plus_lointaine égal à
+    si délai_réduit_à_quinze_jours = Présent contenu vrai alors limite_de_quinze_jours sinon limite_d_un_mois
+
+  # Fiche v2, règles : tant qu'aucune règle ci-dessous n'est certaine, une donnée inconnue peut changer la réponse.
+  étiquette limite_incertaine
+  définition date_limite égal à DateLimiteDonnéeManquanteR642_8_2
+
+  # Article R642-8-2, première phrase : « Dans le délai maximal d'un mois à compter de l'accord du préfet ».
+  exception limite_incertaine
+  définition date_limite sous condition
+    délai_réduit_à_quinze_jours = Présent contenu faux
+  conséquence égal à
+    (selon limite_d_un_mois sous forme
+    -- Présent contenu dernier_jour : DateLimiteDéterminéeR642_8_2 contenu dernier_jour
+    -- Absent : DateLimiteDonnéeManquanteR642_8_2)
+
+  # Article R642-8-2, deuxième phrase : « Par décision motivée, le préfet peut réduire à quinze jours le délai ».
+  exception limite_incertaine
+  définition date_limite sous condition
+    délai_réduit_à_quinze_jours = Présent contenu vrai
+  conséquence égal à
+    (selon limite_de_quinze_jours sous forme
+    -- Présent contenu dernier_jour : DateLimiteDéterminéeR642_8_2 contenu dernier_jour
+    -- Absent : DateLimiteDonnéeManquanteR642_8_2)
+
+  # Article R642-8-2 : le délai court « à compter de l'accord du préfet » ; la transmission est-elle faite depuis l'accord et dans le délai, à coup sûr ?
+  définition transmis_dans_le_délai égal à
+    transmission_déduite = Présent contenu vrai
+    et (dans_le_délai_R642_8_2 de date_de_l_accord_du_préfet, date_de_transmission)
+    et (dans_le_délai_R642_8_2 de date_de_transmission, limite_la_plus_proche)
+
+  # Fiche v2, règles : tant qu'aucune règle ci-dessous n'est certaine, une donnée inconnue peut changer la réponse.
+  étiquette transmission_incertaine
+  définition état_de_la_transmission égal à TransmissionDonnéeManquanteR642_8_2
+
+  # Article R642-8-2 : rien n'est transmis et le délai court encore à la date d'application.
+  exception transmission_incertaine
+  définition état_de_la_transmission sous condition
+    transmission_déduite = Présent contenu faux
+    et (dans_le_délai_R642_8_2 de Présent contenu date_d_application, limite_la_plus_proche)
+  conséquence égal à NonTransmisDansLeDélaiR642_8_2
+
+  # Article R642-8-2 : rien n'est transmis et le délai est expiré à la date d'application.
+  exception transmission_incertaine
+  définition état_de_la_transmission sous condition
+    transmission_déduite = Présent contenu faux
+    et (après_le_délai_R642_8_2 de Présent contenu date_d_application, limite_la_plus_lointaine)
+  conséquence égal à NonTransmisDélaiExpiréR642_8_2
+
+  # Article R642-8-2 : « à compter de l'accord du préfet » ; transmission faite avant lui.
+  # TODO juridique : l'article ne dit pas si des devis transmis avant l'accord valent pour l'échéancier accordé ensuite ; aucune conclusion n'en est tirée.
+  exception transmission_incertaine
+  définition état_de_la_transmission sous condition
+    après_le_délai_R642_8_2 de date_de_l_accord_du_préfet, date_de_transmission
+  conséquence égal à TransmissionAntérieureÀLAccordR642_8_2
+
+  # Article R642-8-2, première phrase : transmission après le dernier jour du délai, quelle que soit la forme.
+  exception transmission_incertaine
+  définition état_de_la_transmission sous condition
+    après_le_délai_R642_8_2 de date_de_transmission, limite_la_plus_lointaine
+  conséquence égal à TransmissionTardiveR642_8_2
+
+  # Article R642-8-2, première phrase : « par lettre recommandée avec demande d'avis de réception ».
+  exception transmission_incertaine
+  définition état_de_la_transmission sous condition
+    transmis_dans_le_délai
+    et par_lettre_recommandée_avec_demande_d_avis_de_réception = Présent contenu vrai
+  conséquence égal à TransmissionConformeR642_8_2
+
+  # Article R642-8-2, première phrase : dans le délai, mais pas « par lettre recommandée avec demande d'avis de réception ».
+  exception transmission_incertaine
+  définition état_de_la_transmission sous condition
+    transmis_dans_le_délai
+    et par_lettre_recommandée_avec_demande_d_avis_de_réception = Présent contenu faux
+  conséquence égal à TransmissionHorsFormeR642_8_2
+
+#[test]
+déclaration champ d'application TestR642_8_2RienDeTransmisDélaiExpiré:
+  cas champ d'application TransmissionDevisR642_8_2
+
+champ d'application TestR642_8_2RienDeTransmisDélaiExpiré:
+  définition cas.date_d_application égal à |2026-06-01|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; exemple de la fiche v2, rien de transmis, délai expiré.
+  définition cas.date_de_l_accord_du_préfet égal à Présent contenu |2026-03-10|
+  définition cas.délai_réduit_à_quinze_jours égal à Présent contenu faux
+  définition cas.devis_transmis égal à Présent contenu faux
+  définition cas.date_de_transmission égal à Absent
+  définition cas.par_lettre_recommandée_avec_demande_d_avis_de_réception égal à Absent
+  assertion cas.date_limite = DateLimiteDéterminéeR642_8_2 contenu |2026-04-10|
+  assertion cas.état_de_la_transmission = NonTransmisDélaiExpiréR642_8_2
+
+#[test]
+déclaration champ d'application TestR642_8_2RienDeTransmisDernierJour:
+  cas champ d'application TransmissionDevisR642_8_2
+
+champ d'application TestR642_8_2RienDeTransmisDernierJour:
+  définition cas.date_d_application égal à |2026-04-10|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; exemple de la fiche v2, rien de transmis, dernier jour.
+  définition cas.date_de_l_accord_du_préfet égal à Présent contenu |2026-03-10|
+  définition cas.délai_réduit_à_quinze_jours égal à Présent contenu faux
+  définition cas.devis_transmis égal à Présent contenu faux
+  définition cas.date_de_transmission égal à Absent
+  définition cas.par_lettre_recommandée_avec_demande_d_avis_de_réception égal à Absent
+  assertion cas.date_limite = DateLimiteDéterminéeR642_8_2 contenu |2026-04-10|
+  assertion cas.état_de_la_transmission = NonTransmisDansLeDélaiR642_8_2
+
+#[test]
+déclaration champ d'application TestR642_8_2TransmisAvantLAccord:
+  cas champ d'application TransmissionDevisR642_8_2
+
+champ d'application TestR642_8_2TransmisAvantLAccord:
+  définition cas.date_d_application égal à |2026-06-01|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; exemple de la fiche v2, transmis avant l'accord.
+  définition cas.date_de_l_accord_du_préfet égal à Présent contenu |2026-03-10|
+  définition cas.délai_réduit_à_quinze_jours égal à Présent contenu faux
+  définition cas.devis_transmis égal à Présent contenu vrai
+  définition cas.date_de_transmission égal à Présent contenu |2026-03-09|
+  définition cas.par_lettre_recommandée_avec_demande_d_avis_de_réception égal à Présent contenu vrai
+  assertion cas.date_limite = DateLimiteDéterminéeR642_8_2 contenu |2026-04-10|
+  assertion cas.état_de_la_transmission = TransmissionAntérieureÀLAccordR642_8_2
+
+#[test]
+déclaration champ d'application TestR642_8_2DernierJour:
+  cas champ d'application TransmissionDevisR642_8_2
+
+champ d'application TestR642_8_2DernierJour:
+  définition cas.date_d_application égal à |2026-06-01|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; exemple de la fiche v2, dernier jour.
+  définition cas.date_de_l_accord_du_préfet égal à Présent contenu |2026-03-10|
+  définition cas.délai_réduit_à_quinze_jours égal à Présent contenu faux
+  définition cas.devis_transmis égal à Présent contenu vrai
+  définition cas.date_de_transmission égal à Présent contenu |2026-04-10|
+  définition cas.par_lettre_recommandée_avec_demande_d_avis_de_réception égal à Présent contenu vrai
+  assertion cas.date_limite = DateLimiteDéterminéeR642_8_2 contenu |2026-04-10|
+  assertion cas.état_de_la_transmission = TransmissionConformeR642_8_2
+
+#[test]
+déclaration champ d'application TestR642_8_2LeLendemainFormeInconnue:
+  cas champ d'application TransmissionDevisR642_8_2
+
+champ d'application TestR642_8_2LeLendemainFormeInconnue:
+  définition cas.date_d_application égal à |2026-06-01|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; exemple de la fiche v2, le lendemain, forme inconnue.
+  définition cas.date_de_l_accord_du_préfet égal à Présent contenu |2026-03-10|
+  définition cas.délai_réduit_à_quinze_jours égal à Présent contenu faux
+  définition cas.devis_transmis égal à Présent contenu vrai
+  définition cas.date_de_transmission égal à Présent contenu |2026-04-11|
+  définition cas.par_lettre_recommandée_avec_demande_d_avis_de_réception égal à Absent
+  assertion cas.date_limite = DateLimiteDéterminéeR642_8_2 contenu |2026-04-10|
+  assertion cas.état_de_la_transmission = TransmissionTardiveR642_8_2
+
+#[test]
+déclaration champ d'application TestR642_8_2DélaiRéduit:
+  cas champ d'application TransmissionDevisR642_8_2
+
+champ d'application TestR642_8_2DélaiRéduit:
+  définition cas.date_d_application égal à |2026-06-01|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; exemple de la fiche v2, délai réduit.
+  définition cas.date_de_l_accord_du_préfet égal à Présent contenu |2026-03-10|
+  définition cas.délai_réduit_à_quinze_jours égal à Présent contenu vrai
+  définition cas.devis_transmis égal à Présent contenu vrai
+  définition cas.date_de_transmission égal à Présent contenu |2026-03-26|
+  définition cas.par_lettre_recommandée_avec_demande_d_avis_de_réception égal à Présent contenu vrai
+  assertion cas.date_limite = DateLimiteDéterminéeR642_8_2 contenu |2026-03-25|
+  assertion cas.état_de_la_transmission = TransmissionTardiveR642_8_2
+
+#[test]
+déclaration champ d'application TestR642_8_2RéductionInconnueTransmissionRapide:
+  cas champ d'application TransmissionDevisR642_8_2
+
+champ d'application TestR642_8_2RéductionInconnueTransmissionRapide:
+  définition cas.date_d_application égal à |2026-06-01|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; exemple de la fiche v2, réduction inconnue, transmission rapide.
+  définition cas.date_de_l_accord_du_préfet égal à Présent contenu |2026-03-10|
+  définition cas.délai_réduit_à_quinze_jours égal à Absent
+  définition cas.devis_transmis égal à Présent contenu vrai
+  définition cas.date_de_transmission égal à Présent contenu |2026-03-20|
+  définition cas.par_lettre_recommandée_avec_demande_d_avis_de_réception égal à Présent contenu vrai
+  assertion cas.date_limite = DateLimiteDonnéeManquanteR642_8_2
+  assertion cas.état_de_la_transmission = TransmissionConformeR642_8_2
+
+#[test]
+déclaration champ d'application TestR642_8_2CasDeBase:
+  cas champ d'application TransmissionDevisR642_8_2
+
+champ d'application TestR642_8_2CasDeBase:
+  définition cas.date_d_application égal à |2026-06-01|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; cas de base.
+  définition cas.date_de_l_accord_du_préfet égal à Présent contenu |2026-01-31|
+  définition cas.délai_réduit_à_quinze_jours égal à Présent contenu faux
+  définition cas.devis_transmis égal à Présent contenu vrai
+  définition cas.date_de_transmission égal à Présent contenu |2026-02-28|
+  définition cas.par_lettre_recommandée_avec_demande_d_avis_de_réception égal à Présent contenu vrai
+  assertion cas.date_limite = DateLimiteDéterminéeR642_8_2 contenu |2026-02-28|
+  assertion cas.état_de_la_transmission = TransmissionConformeR642_8_2
+
+#[test]
+déclaration champ d'application TestR642_8_2LendemainDeLaFinDeMois:
+  cas champ d'application TransmissionDevisR642_8_2
+
+champ d'application TestR642_8_2LendemainDeLaFinDeMois:
+  définition cas.date_d_application égal à |2026-06-01|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; lendemain de la fin de mois.
+  définition cas.date_de_l_accord_du_préfet égal à Présent contenu |2026-01-31|
+  définition cas.délai_réduit_à_quinze_jours égal à Présent contenu faux
+  définition cas.devis_transmis égal à Présent contenu vrai
+  définition cas.date_de_transmission égal à Présent contenu |2026-03-01|
+  définition cas.par_lettre_recommandée_avec_demande_d_avis_de_réception égal à Présent contenu vrai
+  assertion cas.date_limite = DateLimiteDéterminéeR642_8_2 contenu |2026-02-28|
+  assertion cas.état_de_la_transmission = TransmissionTardiveR642_8_2
+
+#[test]
+déclaration champ d'application TestR642_8_2HorsDeLaForme:
+  cas champ d'application TransmissionDevisR642_8_2
+
+champ d'application TestR642_8_2HorsDeLaForme:
+  définition cas.date_d_application égal à |2026-06-01|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; hors de la forme.
+  définition cas.date_de_l_accord_du_préfet égal à Présent contenu |2026-01-31|
+  définition cas.délai_réduit_à_quinze_jours égal à Présent contenu faux
+  définition cas.devis_transmis égal à Présent contenu vrai
+  définition cas.date_de_transmission égal à Présent contenu |2026-02-28|
+  définition cas.par_lettre_recommandée_avec_demande_d_avis_de_réception égal à Présent contenu faux
+  assertion cas.date_limite = DateLimiteDéterminéeR642_8_2 contenu |2026-02-28|
+  assertion cas.état_de_la_transmission = TransmissionHorsFormeR642_8_2
+
+#[test]
+déclaration champ d'application TestR642_8_2FormeInconnueDansLeDélai:
+  cas champ d'application TransmissionDevisR642_8_2
+
+champ d'application TestR642_8_2FormeInconnueDansLeDélai:
+  définition cas.date_d_application égal à |2026-06-01|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; forme inconnue, dans le délai.
+  définition cas.date_de_l_accord_du_préfet égal à Présent contenu |2026-01-31|
+  définition cas.délai_réduit_à_quinze_jours égal à Présent contenu faux
+  définition cas.devis_transmis égal à Présent contenu vrai
+  définition cas.date_de_transmission égal à Présent contenu |2026-02-28|
+  définition cas.par_lettre_recommandée_avec_demande_d_avis_de_réception égal à Absent
+  assertion cas.date_limite = DateLimiteDéterminéeR642_8_2 contenu |2026-02-28|
+  assertion cas.état_de_la_transmission = TransmissionDonnéeManquanteR642_8_2
+
+#[test]
+déclaration champ d'application TestR642_8_2QuinzièmeJourDélaiRéduit:
+  cas champ d'application TransmissionDevisR642_8_2
+
+champ d'application TestR642_8_2QuinzièmeJourDélaiRéduit:
+  définition cas.date_d_application égal à |2026-06-01|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; quinzième jour, délai réduit.
+  définition cas.date_de_l_accord_du_préfet égal à Présent contenu |2026-01-31|
+  définition cas.délai_réduit_à_quinze_jours égal à Présent contenu vrai
+  définition cas.devis_transmis égal à Présent contenu vrai
+  définition cas.date_de_transmission égal à Présent contenu |2026-02-15|
+  définition cas.par_lettre_recommandée_avec_demande_d_avis_de_réception égal à Présent contenu vrai
+  assertion cas.date_limite = DateLimiteDéterminéeR642_8_2 contenu |2026-02-15|
+  assertion cas.état_de_la_transmission = TransmissionConformeR642_8_2
+
+#[test]
+déclaration champ d'application TestR642_8_2SeizièmeJourDélaiRéduit:
+  cas champ d'application TransmissionDevisR642_8_2
+
+champ d'application TestR642_8_2SeizièmeJourDélaiRéduit:
+  définition cas.date_d_application égal à |2026-06-01|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; seizième jour, délai réduit.
+  définition cas.date_de_l_accord_du_préfet égal à Présent contenu |2026-01-31|
+  définition cas.délai_réduit_à_quinze_jours égal à Présent contenu vrai
+  définition cas.devis_transmis égal à Présent contenu vrai
+  définition cas.date_de_transmission égal à Présent contenu |2026-02-16|
+  définition cas.par_lettre_recommandée_avec_demande_d_avis_de_réception égal à Présent contenu vrai
+  assertion cas.date_limite = DateLimiteDéterminéeR642_8_2 contenu |2026-02-15|
+  assertion cas.état_de_la_transmission = TransmissionTardiveR642_8_2
+
+#[test]
+déclaration champ d'application TestR642_8_2RéductionInconnueSeizièmeJour:
+  cas champ d'application TransmissionDevisR642_8_2
+
+champ d'application TestR642_8_2RéductionInconnueSeizièmeJour:
+  définition cas.date_d_application égal à |2026-06-01|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; réduction inconnue, seizième jour.
+  définition cas.date_de_l_accord_du_préfet égal à Présent contenu |2026-01-31|
+  définition cas.délai_réduit_à_quinze_jours égal à Absent
+  définition cas.devis_transmis égal à Présent contenu vrai
+  définition cas.date_de_transmission égal à Présent contenu |2026-02-16|
+  définition cas.par_lettre_recommandée_avec_demande_d_avis_de_réception égal à Présent contenu vrai
+  assertion cas.date_limite = DateLimiteDonnéeManquanteR642_8_2
+  assertion cas.état_de_la_transmission = TransmissionDonnéeManquanteR642_8_2
+
+#[test]
+déclaration champ d'application TestR642_8_2RéductionInconnueAprèsUnMois:
+  cas champ d'application TransmissionDevisR642_8_2
+
+champ d'application TestR642_8_2RéductionInconnueAprèsUnMois:
+  définition cas.date_d_application égal à |2026-06-01|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; réduction inconnue, après un mois.
+  définition cas.date_de_l_accord_du_préfet égal à Présent contenu |2026-01-31|
+  définition cas.délai_réduit_à_quinze_jours égal à Absent
+  définition cas.devis_transmis égal à Présent contenu vrai
+  définition cas.date_de_transmission égal à Présent contenu |2026-03-01|
+  définition cas.par_lettre_recommandée_avec_demande_d_avis_de_réception égal à Présent contenu vrai
+  assertion cas.date_limite = DateLimiteDonnéeManquanteR642_8_2
+  assertion cas.état_de_la_transmission = TransmissionTardiveR642_8_2
+
+#[test]
+déclaration champ d'application TestR642_8_2RéductionInconnueAvantLAccord:
+  cas champ d'application TransmissionDevisR642_8_2
+
+champ d'application TestR642_8_2RéductionInconnueAvantLAccord:
+  définition cas.date_d_application égal à |2026-06-01|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; réduction inconnue, avant l'accord.
+  définition cas.date_de_l_accord_du_préfet égal à Présent contenu |2026-01-31|
+  définition cas.délai_réduit_à_quinze_jours égal à Absent
+  définition cas.devis_transmis égal à Présent contenu vrai
+  définition cas.date_de_transmission égal à Présent contenu |2026-01-30|
+  définition cas.par_lettre_recommandée_avec_demande_d_avis_de_réception égal à Présent contenu vrai
+  assertion cas.date_limite = DateLimiteDonnéeManquanteR642_8_2
+  assertion cas.état_de_la_transmission = TransmissionAntérieureÀLAccordR642_8_2
+
+#[test]
+déclaration champ d'application TestR642_8_2TransmisLeJourDeLAccord:
+  cas champ d'application TransmissionDevisR642_8_2
+
+champ d'application TestR642_8_2TransmisLeJourDeLAccord:
+  définition cas.date_d_application égal à |2026-06-01|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; transmis le jour de l'accord.
+  définition cas.date_de_l_accord_du_préfet égal à Présent contenu |2026-01-31|
+  définition cas.délai_réduit_à_quinze_jours égal à Présent contenu faux
+  définition cas.devis_transmis égal à Présent contenu vrai
+  définition cas.date_de_transmission égal à Présent contenu |2026-01-31|
+  définition cas.par_lettre_recommandée_avec_demande_d_avis_de_réception égal à Présent contenu vrai
+  assertion cas.date_limite = DateLimiteDéterminéeR642_8_2 contenu |2026-02-28|
+  assertion cas.état_de_la_transmission = TransmissionConformeR642_8_2
+
+#[test]
+déclaration champ d'application TestR642_8_2TransmissionDatéeÉtatNonReçu:
+  cas champ d'application TransmissionDevisR642_8_2
+
+champ d'application TestR642_8_2TransmissionDatéeÉtatNonReçu:
+  définition cas.date_d_application égal à |2026-06-01|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; transmission datée, état non reçu.
+  définition cas.date_de_l_accord_du_préfet égal à Présent contenu |2026-01-31|
+  définition cas.délai_réduit_à_quinze_jours égal à Présent contenu faux
+  définition cas.devis_transmis égal à Absent
+  définition cas.date_de_transmission égal à Présent contenu |2026-02-28|
+  définition cas.par_lettre_recommandée_avec_demande_d_avis_de_réception égal à Présent contenu vrai
+  assertion cas.date_limite = DateLimiteDéterminéeR642_8_2 contenu |2026-02-28|
+  assertion cas.état_de_la_transmission = TransmissionConformeR642_8_2
+
+#[test]
+déclaration champ d'application TestR642_8_2TransmisDateInconnue:
+  cas champ d'application TransmissionDevisR642_8_2
+
+champ d'application TestR642_8_2TransmisDateInconnue:
+  définition cas.date_d_application égal à |2026-06-01|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; transmis, date inconnue.
+  définition cas.date_de_l_accord_du_préfet égal à Présent contenu |2026-01-31|
+  définition cas.délai_réduit_à_quinze_jours égal à Présent contenu faux
+  définition cas.devis_transmis égal à Présent contenu vrai
+  définition cas.date_de_transmission égal à Absent
+  définition cas.par_lettre_recommandée_avec_demande_d_avis_de_réception égal à Présent contenu vrai
+  assertion cas.date_limite = DateLimiteDéterminéeR642_8_2 contenu |2026-02-28|
+  assertion cas.état_de_la_transmission = TransmissionDonnéeManquanteR642_8_2
+
+#[test]
+déclaration champ d'application TestR642_8_2TransmisAvantLAccordFormeInconnue:
+  cas champ d'application TransmissionDevisR642_8_2
+
+champ d'application TestR642_8_2TransmisAvantLAccordFormeInconnue:
+  définition cas.date_d_application égal à |2026-06-01|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; transmis avant l'accord, forme inconnue.
+  définition cas.date_de_l_accord_du_préfet égal à Présent contenu |2026-01-31|
+  définition cas.délai_réduit_à_quinze_jours égal à Présent contenu faux
+  définition cas.devis_transmis égal à Présent contenu vrai
+  définition cas.date_de_transmission égal à Présent contenu |2026-01-30|
+  définition cas.par_lettre_recommandée_avec_demande_d_avis_de_réception égal à Absent
+  assertion cas.date_limite = DateLimiteDéterminéeR642_8_2 contenu |2026-02-28|
+  assertion cas.état_de_la_transmission = TransmissionAntérieureÀLAccordR642_8_2
+
+#[test]
+déclaration champ d'application TestR642_8_2RienDeTransmisRéductionInconnueSeizièmeJour:
+  cas champ d'application TransmissionDevisR642_8_2
+
+champ d'application TestR642_8_2RienDeTransmisRéductionInconnueSeizièmeJour:
+  définition cas.date_d_application égal à |2026-02-16|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; rien de transmis, réduction inconnue, seizième jour.
+  définition cas.date_de_l_accord_du_préfet égal à Présent contenu |2026-01-31|
+  définition cas.délai_réduit_à_quinze_jours égal à Absent
+  définition cas.devis_transmis égal à Présent contenu faux
+  définition cas.date_de_transmission égal à Absent
+  définition cas.par_lettre_recommandée_avec_demande_d_avis_de_réception égal à Absent
+  assertion cas.date_limite = DateLimiteDonnéeManquanteR642_8_2
+  assertion cas.état_de_la_transmission = TransmissionDonnéeManquanteR642_8_2
+
+#[test]
+déclaration champ d'application TestR642_8_2RienDeTransmisRéductionInconnueQuinzièmeJour:
+  cas champ d'application TransmissionDevisR642_8_2
+
+champ d'application TestR642_8_2RienDeTransmisRéductionInconnueQuinzièmeJour:
+  définition cas.date_d_application égal à |2026-02-15|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; rien de transmis, réduction inconnue, quinzième jour.
+  définition cas.date_de_l_accord_du_préfet égal à Présent contenu |2026-01-31|
+  définition cas.délai_réduit_à_quinze_jours égal à Absent
+  définition cas.devis_transmis égal à Présent contenu faux
+  définition cas.date_de_transmission égal à Absent
+  définition cas.par_lettre_recommandée_avec_demande_d_avis_de_réception égal à Absent
+  assertion cas.date_limite = DateLimiteDonnéeManquanteR642_8_2
+  assertion cas.état_de_la_transmission = NonTransmisDansLeDélaiR642_8_2
+
+#[test]
+déclaration champ d'application TestR642_8_2RienDeTransmisRéductionInconnueAprèsUnMois:
+  cas champ d'application TransmissionDevisR642_8_2
+
+champ d'application TestR642_8_2RienDeTransmisRéductionInconnueAprèsUnMois:
+  définition cas.date_d_application égal à |2026-03-01|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; rien de transmis, réduction inconnue, après un mois.
+  définition cas.date_de_l_accord_du_préfet égal à Présent contenu |2026-01-31|
+  définition cas.délai_réduit_à_quinze_jours égal à Absent
+  définition cas.devis_transmis égal à Présent contenu faux
+  définition cas.date_de_transmission égal à Absent
+  définition cas.par_lettre_recommandée_avec_demande_d_avis_de_réception égal à Absent
+  assertion cas.date_limite = DateLimiteDonnéeManquanteR642_8_2
+  assertion cas.état_de_la_transmission = NonTransmisDélaiExpiréR642_8_2
+
+#[test]
+déclaration champ d'application TestR642_8_2RienDeTransmisDélaiRéduitExpiré:
+  cas champ d'application TransmissionDevisR642_8_2
+
+champ d'application TestR642_8_2RienDeTransmisDélaiRéduitExpiré:
+  définition cas.date_d_application égal à |2026-02-16|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; rien de transmis, délai réduit expiré.
+  définition cas.date_de_l_accord_du_préfet égal à Présent contenu |2026-01-31|
+  définition cas.délai_réduit_à_quinze_jours égal à Présent contenu vrai
+  définition cas.devis_transmis égal à Présent contenu faux
+  définition cas.date_de_transmission égal à Absent
+  définition cas.par_lettre_recommandée_avec_demande_d_avis_de_réception égal à Absent
+  assertion cas.date_limite = DateLimiteDéterminéeR642_8_2 contenu |2026-02-15|
+  assertion cas.état_de_la_transmission = NonTransmisDélaiExpiréR642_8_2
+
+#[test]
+déclaration champ d'application TestR642_8_2AccordInconnuTransmissionDatée:
+  cas champ d'application TransmissionDevisR642_8_2
+
+champ d'application TestR642_8_2AccordInconnuTransmissionDatée:
+  définition cas.date_d_application égal à |2026-06-01|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; accord inconnu, transmission datée.
+  définition cas.date_de_l_accord_du_préfet égal à Absent
+  définition cas.délai_réduit_à_quinze_jours égal à Présent contenu faux
+  définition cas.devis_transmis égal à Présent contenu vrai
+  définition cas.date_de_transmission égal à Présent contenu |2026-02-28|
+  définition cas.par_lettre_recommandée_avec_demande_d_avis_de_réception égal à Présent contenu vrai
+  assertion cas.date_limite = DateLimiteDonnéeManquanteR642_8_2
+  assertion cas.état_de_la_transmission = TransmissionDonnéeManquanteR642_8_2
+
+#[test]
+déclaration champ d'application TestR642_8_2PremierJourDeLaVersion:
+  cas champ d'application TransmissionDevisR642_8_2
+
+champ d'application TestR642_8_2PremierJourDeLaVersion:
+  # LEGIARTI000028225584, date de début de la version.
+  définition cas.date_d_application égal à |2013-11-25|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; premier jour de la version.
+  définition cas.date_de_l_accord_du_préfet égal à Présent contenu |2013-10-25|
+  définition cas.délai_réduit_à_quinze_jours égal à Présent contenu faux
+  définition cas.devis_transmis égal à Présent contenu vrai
+  définition cas.date_de_transmission égal à Présent contenu |2013-11-25|
+  définition cas.par_lettre_recommandée_avec_demande_d_avis_de_réception égal à Présent contenu vrai
+  assertion cas.date_limite = DateLimiteDéterminéeR642_8_2 contenu |2013-11-25|
+  assertion cas.état_de_la_transmission = TransmissionConformeR642_8_2
+
+#[test]
+déclaration champ d'application TestR642_8_2CasDeBaseDonnéeDélai_réduit_à_quinze_joursNonReçue:
+  cas champ d'application TransmissionDevisR642_8_2
+
+champ d'application TestR642_8_2CasDeBaseDonnéeDélai_réduit_à_quinze_joursNonReçue:
+  définition cas.date_d_application égal à |2026-06-01|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; cas de base, donnée délai_réduit_à_quinze_jours non reçue.
+  définition cas.date_de_l_accord_du_préfet égal à Présent contenu |2026-01-31|
+  définition cas.délai_réduit_à_quinze_jours égal à Absent
+  définition cas.devis_transmis égal à Présent contenu vrai
+  définition cas.date_de_transmission égal à Présent contenu |2026-02-28|
+  définition cas.par_lettre_recommandée_avec_demande_d_avis_de_réception égal à Présent contenu vrai
+  assertion cas.date_limite = DateLimiteDonnéeManquanteR642_8_2
+  assertion cas.état_de_la_transmission = TransmissionDonnéeManquanteR642_8_2
+
+#[test]
+déclaration champ d'application TestR642_8_2CasDeBaseDélai_réduit_à_quinze_joursVrai:
+  cas champ d'application TransmissionDevisR642_8_2
+
+champ d'application TestR642_8_2CasDeBaseDélai_réduit_à_quinze_joursVrai:
+  définition cas.date_d_application égal à |2026-06-01|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; cas de base, délai_réduit_à_quinze_jours : vrai.
+  définition cas.date_de_l_accord_du_préfet égal à Présent contenu |2026-01-31|
+  définition cas.délai_réduit_à_quinze_jours égal à Présent contenu vrai
+  définition cas.devis_transmis égal à Présent contenu vrai
+  définition cas.date_de_transmission égal à Présent contenu |2026-02-28|
+  définition cas.par_lettre_recommandée_avec_demande_d_avis_de_réception égal à Présent contenu vrai
+  assertion cas.date_limite = DateLimiteDéterminéeR642_8_2 contenu |2026-02-15|
+  assertion cas.état_de_la_transmission = TransmissionTardiveR642_8_2
+```

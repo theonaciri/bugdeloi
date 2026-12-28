@@ -1,0 +1,365 @@
+#### Article D2135-2|LEGIARTI000030190848
+
+Les comptes annuels des syndicats professionnels de salariés ou d'employeurs et de leurs unions, et des associations de salariés ou d'employeurs mentionnés à l'article L. 2135-1 dont les ressources au sens de l'article D. 2135-9 sont supérieures à 230 000 euros à la clôture d'un exercice comprennent un bilan, un compte de résultat et une annexe selon des modalités définies par règlement de l'Autorité des normes comptables. Les prescriptions comptables applicables à ces organisations sont fixées par règlement de l'Autorité des normes comptables.
+
+Interface `ComptesAnnuelsD2135_2@v2`. Version applicable à compter du 2015-02-01, sans date de fin connue.
+
+L'appelant donne les ressources de l'exercice au sens de l'article D. 2135-9, dit quelles pièces les comptes comprennent et apprécie si elles suivent le règlement de l'Autorité des normes comptables. Jusqu'à 230 000 euros inclus, cet article n'impose rien ; un autre peut le faire. `Absent` signifie « donnée non reçue » : une réponse n'est rendue que si elle vaut pour toutes les valeurs possibles des données inconnues.
+
+```catala
+# Cohérence des entrées de l'article D2135-2 : un montant reçu n'est pas négatif. Une valeur inconnue n'est jamais refusée.
+déclaration non_négatif_D2135_2 contenu booléen
+  dépend de valeur contenu optionnel de argent
+  égal à
+    selon valeur sous forme
+    -- Absent : vrai
+    # Cohérence des entrées, article D2135-2 : 0 est admis.
+    -- Présent contenu valeur_connue : valeur_connue >= 0 €
+
+# Une ressource connue est-elle strictement au-dessus d'un seuil, à coup sûr ? Une ressource inconnue ne permet pas de le dire.
+déclaration au_dessus_D2135_2 contenu booléen
+  dépend de ressources contenu optionnel de argent,
+            seuil contenu argent
+  égal à
+    selon ressources sous forme
+    -- Absent : faux
+    -- Présent contenu ressources_connues : ressources_connues > seuil
+
+# Une ressource connue est-elle au plus égale à un seuil, à coup sûr ? Une ressource inconnue ne permet pas de le dire.
+déclaration au_plus_D2135_2 contenu booléen
+  dépend de ressources contenu optionnel de argent,
+            seuil contenu argent
+  égal à
+    selon ressources sous forme
+    -- Absent : faux
+    -- Présent contenu ressources_connues : ressources_connues <= seuil
+
+déclaration énumération ComptesD2135_2:
+  -- ComptesConformesD2135_2
+  -- ComptesNonConformesD2135_2
+  -- ComptesHorsChampD2135_2
+  -- ComptesDonnéeManquanteD2135_2
+
+déclaration champ d'application ComptesAnnuelsD2135_2:
+  entrée date_d_application contenu date
+  entrée ressources_à_la_clôture contenu optionnel de argent
+  entrée bilan_établi contenu optionnel de booléen
+  entrée compte_de_résultat_établi contenu optionnel de booléen
+  entrée annexe_établie contenu optionnel de booléen
+  entrée appréciation_modalités_du_règlement_comptable_respectées contenu optionnel de booléen
+  résultat comptes_annuels contenu ComptesD2135_2
+  interne dans_le_champ contenu booléen
+
+champ d'application ComptesAnnuelsD2135_2:
+  # Code du travail, article D2135-2, LEGIARTI000030190848 : version applicable à compter du 2015-02-01.
+  assertion date_d_application >= |2015-02-01|
+
+  # Cohérence des entrées (fiche v2 de l'article D2135-2) : les ressources ne sont pas négatives.
+  assertion non_négatif_D2135_2 de ressources_à_la_clôture
+
+  # Article D2135-2 : « supérieures à 230 000 euros à la clôture d'un exercice » ; le seuil est exclu.
+  définition dans_le_champ égal à
+    # Article D2135-2 : « supérieures à 230 000 euros ».
+    au_dessus_D2135_2 de ressources_à_la_clôture, 230 000 €
+
+  # Fiche v2, règles : tant qu'aucune règle ci-dessous n'est certaine, une donnée inconnue peut changer la réponse.
+  étiquette comptes_incertains
+  définition comptes_annuels égal à ComptesDonnéeManquanteD2135_2
+
+  # Article D2135-2 : ressources de 230 000 euros ou moins.
+  exception comptes_incertains
+  définition comptes_annuels sous condition
+    # Article D2135-2 : « supérieures à 230 000 euros ».
+    au_plus_D2135_2 de ressources_à_la_clôture, 230 000 €
+  conséquence égal à ComptesHorsChampD2135_2
+
+  # Article D2135-2 : « comprennent un bilan, un compte de résultat et une annexe selon des modalités définies par règlement de l'Autorité des normes comptables ».
+  exception comptes_incertains
+  définition comptes_annuels sous condition
+    dans_le_champ
+    et bilan_établi = Présent contenu vrai
+    et compte_de_résultat_établi = Présent contenu vrai
+    et annexe_établie = Présent contenu vrai
+    et appréciation_modalités_du_règlement_comptable_respectées = Présent contenu vrai
+  conséquence égal à ComptesConformesD2135_2
+
+  # Article D2135-2 : les exigences se cumulent, une seule qui manque suffit.
+  exception comptes_incertains
+  définition comptes_annuels sous condition
+    dans_le_champ
+    et (bilan_établi = Présent contenu faux
+      ou compte_de_résultat_établi = Présent contenu faux
+      ou annexe_établie = Présent contenu faux
+      ou appréciation_modalités_du_règlement_comptable_respectées = Présent contenu faux)
+  conséquence égal à ComptesNonConformesD2135_2
+
+#[test]
+déclaration champ d'application TestD2135_2TroisPiècesRèglementNonSuivi:
+  cas champ d'application ComptesAnnuelsD2135_2
+
+champ d'application TestD2135_2TroisPiècesRèglementNonSuivi:
+  # LEGIARTI000030190848, date de début de la version.
+  définition cas.date_d_application égal à |2015-02-01|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; exemple de la fiche v2, trois pièces, règlement non suivi.
+  définition cas.ressources_à_la_clôture égal à Présent contenu 300 000 €
+  définition cas.bilan_établi égal à Présent contenu vrai
+  définition cas.compte_de_résultat_établi égal à Présent contenu vrai
+  définition cas.annexe_établie égal à Présent contenu vrai
+  définition cas.appréciation_modalités_du_règlement_comptable_respectées égal à Présent contenu faux
+  assertion cas.comptes_annuels = ComptesNonConformesD2135_2
+
+#[test]
+déclaration champ d'application TestD2135_2SeuilExact:
+  cas champ d'application ComptesAnnuelsD2135_2
+
+champ d'application TestD2135_2SeuilExact:
+  # LEGIARTI000030190848, date de début de la version.
+  définition cas.date_d_application égal à |2015-02-01|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; exemple de la fiche v2, seuil exact.
+  définition cas.ressources_à_la_clôture égal à Présent contenu 230 000 €
+  définition cas.bilan_établi égal à Présent contenu faux
+  définition cas.compte_de_résultat_établi égal à Absent
+  définition cas.annexe_établie égal à Absent
+  définition cas.appréciation_modalités_du_règlement_comptable_respectées égal à Absent
+  assertion cas.comptes_annuels = ComptesHorsChampD2135_2
+
+#[test]
+déclaration champ d'application TestD2135_2JusteAuDessusToutConforme:
+  cas champ d'application ComptesAnnuelsD2135_2
+
+champ d'application TestD2135_2JusteAuDessusToutConforme:
+  # LEGIARTI000030190848, date de début de la version.
+  définition cas.date_d_application égal à |2015-02-01|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; exemple de la fiche v2, juste au-dessus, tout conforme.
+  définition cas.ressources_à_la_clôture égal à Présent contenu 230 001 €
+  définition cas.bilan_établi égal à Présent contenu vrai
+  définition cas.compte_de_résultat_établi égal à Présent contenu vrai
+  définition cas.annexe_établie égal à Présent contenu vrai
+  définition cas.appréciation_modalités_du_règlement_comptable_respectées égal à Présent contenu vrai
+  assertion cas.comptes_annuels = ComptesConformesD2135_2
+
+#[test]
+déclaration champ d'application TestD2135_2RèglementNonApprécié:
+  cas champ d'application ComptesAnnuelsD2135_2
+
+champ d'application TestD2135_2RèglementNonApprécié:
+  # LEGIARTI000030190848, date de début de la version.
+  définition cas.date_d_application égal à |2015-02-01|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; exemple de la fiche v2, règlement non apprécié.
+  définition cas.ressources_à_la_clôture égal à Présent contenu 300 000 €
+  définition cas.bilan_établi égal à Présent contenu vrai
+  définition cas.compte_de_résultat_établi égal à Présent contenu vrai
+  définition cas.annexe_établie égal à Présent contenu vrai
+  définition cas.appréciation_modalités_du_règlement_comptable_respectées égal à Absent
+  assertion cas.comptes_annuels = ComptesDonnéeManquanteD2135_2
+
+#[test]
+déclaration champ d'application TestD2135_2RessourcesInconnuesAnnexeAbsente:
+  cas champ d'application ComptesAnnuelsD2135_2
+
+champ d'application TestD2135_2RessourcesInconnuesAnnexeAbsente:
+  # LEGIARTI000030190848, date de début de la version.
+  définition cas.date_d_application égal à |2015-02-01|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; exemple de la fiche v2, ressources inconnues, annexe absente.
+  définition cas.ressources_à_la_clôture égal à Absent
+  définition cas.bilan_établi égal à Absent
+  définition cas.compte_de_résultat_établi égal à Absent
+  définition cas.annexe_établie égal à Présent contenu faux
+  définition cas.appréciation_modalités_du_règlement_comptable_respectées égal à Absent
+  assertion cas.comptes_annuels = ComptesDonnéeManquanteD2135_2
+
+#[test]
+déclaration champ d'application TestD2135_2CasDeBase:
+  cas champ d'application ComptesAnnuelsD2135_2
+
+champ d'application TestD2135_2CasDeBase:
+  # LEGIARTI000030190848, date de début de la version.
+  définition cas.date_d_application égal à |2015-02-01|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; cas de base.
+  définition cas.ressources_à_la_clôture égal à Présent contenu 230 000,01 €
+  définition cas.bilan_établi égal à Présent contenu vrai
+  définition cas.compte_de_résultat_établi égal à Présent contenu vrai
+  définition cas.annexe_établie égal à Présent contenu vrai
+  définition cas.appréciation_modalités_du_règlement_comptable_respectées égal à Présent contenu vrai
+  assertion cas.comptes_annuels = ComptesConformesD2135_2
+
+#[test]
+déclaration champ d'application TestD2135_2UnCentimeSousLeSeuil:
+  cas champ d'application ComptesAnnuelsD2135_2
+
+champ d'application TestD2135_2UnCentimeSousLeSeuil:
+  # LEGIARTI000030190848, date de début de la version.
+  définition cas.date_d_application égal à |2015-02-01|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; un centime sous le seuil.
+  définition cas.ressources_à_la_clôture égal à Présent contenu 229 999,99 €
+  définition cas.bilan_établi égal à Présent contenu vrai
+  définition cas.compte_de_résultat_établi égal à Présent contenu vrai
+  définition cas.annexe_établie égal à Présent contenu vrai
+  définition cas.appréciation_modalités_du_règlement_comptable_respectées égal à Présent contenu vrai
+  assertion cas.comptes_annuels = ComptesHorsChampD2135_2
+
+#[test]
+déclaration champ d'application TestD2135_2RessourcesNulles:
+  cas champ d'application ComptesAnnuelsD2135_2
+
+champ d'application TestD2135_2RessourcesNulles:
+  # LEGIARTI000030190848, date de début de la version.
+  définition cas.date_d_application égal à |2015-02-01|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; ressources nulles.
+  définition cas.ressources_à_la_clôture égal à Présent contenu 0 €
+  définition cas.bilan_établi égal à Présent contenu vrai
+  définition cas.compte_de_résultat_établi égal à Présent contenu vrai
+  définition cas.annexe_établie égal à Présent contenu vrai
+  définition cas.appréciation_modalités_du_règlement_comptable_respectées égal à Présent contenu vrai
+  assertion cas.comptes_annuels = ComptesHorsChampD2135_2
+
+#[test]
+déclaration champ d'application TestD2135_2PièceAbsenteAutresInconnues:
+  cas champ d'application ComptesAnnuelsD2135_2
+
+champ d'application TestD2135_2PièceAbsenteAutresInconnues:
+  # LEGIARTI000030190848, date de début de la version.
+  définition cas.date_d_application égal à |2015-02-01|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; pièce absente, autres inconnues.
+  définition cas.ressources_à_la_clôture égal à Présent contenu 230 000,01 €
+  définition cas.bilan_établi égal à Présent contenu faux
+  définition cas.compte_de_résultat_établi égal à Absent
+  définition cas.annexe_établie égal à Absent
+  définition cas.appréciation_modalités_du_règlement_comptable_respectées égal à Absent
+  assertion cas.comptes_annuels = ComptesNonConformesD2135_2
+
+#[test]
+déclaration champ d'application TestD2135_2CasDeBaseDonnéeRessources_à_la_clôtureNonReçue:
+  cas champ d'application ComptesAnnuelsD2135_2
+
+champ d'application TestD2135_2CasDeBaseDonnéeRessources_à_la_clôtureNonReçue:
+  # LEGIARTI000030190848, date de début de la version.
+  définition cas.date_d_application égal à |2015-02-01|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; cas de base, donnée ressources_à_la_clôture non reçue.
+  définition cas.ressources_à_la_clôture égal à Absent
+  définition cas.bilan_établi égal à Présent contenu vrai
+  définition cas.compte_de_résultat_établi égal à Présent contenu vrai
+  définition cas.annexe_établie égal à Présent contenu vrai
+  définition cas.appréciation_modalités_du_règlement_comptable_respectées égal à Présent contenu vrai
+  assertion cas.comptes_annuels = ComptesDonnéeManquanteD2135_2
+
+#[test]
+déclaration champ d'application TestD2135_2CasDeBaseDonnéeBilan_établiNonReçue:
+  cas champ d'application ComptesAnnuelsD2135_2
+
+champ d'application TestD2135_2CasDeBaseDonnéeBilan_établiNonReçue:
+  # LEGIARTI000030190848, date de début de la version.
+  définition cas.date_d_application égal à |2015-02-01|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; cas de base, donnée bilan_établi non reçue.
+  définition cas.ressources_à_la_clôture égal à Présent contenu 230 000,01 €
+  définition cas.bilan_établi égal à Absent
+  définition cas.compte_de_résultat_établi égal à Présent contenu vrai
+  définition cas.annexe_établie égal à Présent contenu vrai
+  définition cas.appréciation_modalités_du_règlement_comptable_respectées égal à Présent contenu vrai
+  assertion cas.comptes_annuels = ComptesDonnéeManquanteD2135_2
+
+#[test]
+déclaration champ d'application TestD2135_2CasDeBaseBilan_établiFaux:
+  cas champ d'application ComptesAnnuelsD2135_2
+
+champ d'application TestD2135_2CasDeBaseBilan_établiFaux:
+  # LEGIARTI000030190848, date de début de la version.
+  définition cas.date_d_application égal à |2015-02-01|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; cas de base, bilan_établi : faux.
+  définition cas.ressources_à_la_clôture égal à Présent contenu 230 000,01 €
+  définition cas.bilan_établi égal à Présent contenu faux
+  définition cas.compte_de_résultat_établi égal à Présent contenu vrai
+  définition cas.annexe_établie égal à Présent contenu vrai
+  définition cas.appréciation_modalités_du_règlement_comptable_respectées égal à Présent contenu vrai
+  assertion cas.comptes_annuels = ComptesNonConformesD2135_2
+
+#[test]
+déclaration champ d'application TestD2135_2CasDeBaseDonnéeCompte_de_résultat_établiNonReçue:
+  cas champ d'application ComptesAnnuelsD2135_2
+
+champ d'application TestD2135_2CasDeBaseDonnéeCompte_de_résultat_établiNonReçue:
+  # LEGIARTI000030190848, date de début de la version.
+  définition cas.date_d_application égal à |2015-02-01|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; cas de base, donnée compte_de_résultat_établi non reçue.
+  définition cas.ressources_à_la_clôture égal à Présent contenu 230 000,01 €
+  définition cas.bilan_établi égal à Présent contenu vrai
+  définition cas.compte_de_résultat_établi égal à Absent
+  définition cas.annexe_établie égal à Présent contenu vrai
+  définition cas.appréciation_modalités_du_règlement_comptable_respectées égal à Présent contenu vrai
+  assertion cas.comptes_annuels = ComptesDonnéeManquanteD2135_2
+
+#[test]
+déclaration champ d'application TestD2135_2CasDeBaseCompte_de_résultat_établiFaux:
+  cas champ d'application ComptesAnnuelsD2135_2
+
+champ d'application TestD2135_2CasDeBaseCompte_de_résultat_établiFaux:
+  # LEGIARTI000030190848, date de début de la version.
+  définition cas.date_d_application égal à |2015-02-01|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; cas de base, compte_de_résultat_établi : faux.
+  définition cas.ressources_à_la_clôture égal à Présent contenu 230 000,01 €
+  définition cas.bilan_établi égal à Présent contenu vrai
+  définition cas.compte_de_résultat_établi égal à Présent contenu faux
+  définition cas.annexe_établie égal à Présent contenu vrai
+  définition cas.appréciation_modalités_du_règlement_comptable_respectées égal à Présent contenu vrai
+  assertion cas.comptes_annuels = ComptesNonConformesD2135_2
+
+#[test]
+déclaration champ d'application TestD2135_2CasDeBaseDonnéeAnnexe_établieNonReçue:
+  cas champ d'application ComptesAnnuelsD2135_2
+
+champ d'application TestD2135_2CasDeBaseDonnéeAnnexe_établieNonReçue:
+  # LEGIARTI000030190848, date de début de la version.
+  définition cas.date_d_application égal à |2015-02-01|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; cas de base, donnée annexe_établie non reçue.
+  définition cas.ressources_à_la_clôture égal à Présent contenu 230 000,01 €
+  définition cas.bilan_établi égal à Présent contenu vrai
+  définition cas.compte_de_résultat_établi égal à Présent contenu vrai
+  définition cas.annexe_établie égal à Absent
+  définition cas.appréciation_modalités_du_règlement_comptable_respectées égal à Présent contenu vrai
+  assertion cas.comptes_annuels = ComptesDonnéeManquanteD2135_2
+
+#[test]
+déclaration champ d'application TestD2135_2CasDeBaseAnnexe_établieFaux:
+  cas champ d'application ComptesAnnuelsD2135_2
+
+champ d'application TestD2135_2CasDeBaseAnnexe_établieFaux:
+  # LEGIARTI000030190848, date de début de la version.
+  définition cas.date_d_application égal à |2015-02-01|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; cas de base, annexe_établie : faux.
+  définition cas.ressources_à_la_clôture égal à Présent contenu 230 000,01 €
+  définition cas.bilan_établi égal à Présent contenu vrai
+  définition cas.compte_de_résultat_établi égal à Présent contenu vrai
+  définition cas.annexe_établie égal à Présent contenu faux
+  définition cas.appréciation_modalités_du_règlement_comptable_respectées égal à Présent contenu vrai
+  assertion cas.comptes_annuels = ComptesNonConformesD2135_2
+
+#[test]
+déclaration champ d'application TestD2135_2CasDeBaseDonnéeAppréciation_modalités_du_règlement_comptable_respectéesNonReçue:
+  cas champ d'application ComptesAnnuelsD2135_2
+
+champ d'application TestD2135_2CasDeBaseDonnéeAppréciation_modalités_du_règlement_comptable_respectéesNonReçue:
+  # LEGIARTI000030190848, date de début de la version.
+  définition cas.date_d_application égal à |2015-02-01|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; cas de base, donnée appréciation_modalités_du_règlement_comptable_respectées non reçue.
+  définition cas.ressources_à_la_clôture égal à Présent contenu 230 000,01 €
+  définition cas.bilan_établi égal à Présent contenu vrai
+  définition cas.compte_de_résultat_établi égal à Présent contenu vrai
+  définition cas.annexe_établie égal à Présent contenu vrai
+  définition cas.appréciation_modalités_du_règlement_comptable_respectées égal à Absent
+  assertion cas.comptes_annuels = ComptesDonnéeManquanteD2135_2
+
+#[test]
+déclaration champ d'application TestD2135_2CasDeBaseAppréciation_modalités_du_règlement_comptable_respectéesFaux:
+  cas champ d'application ComptesAnnuelsD2135_2
+
+champ d'application TestD2135_2CasDeBaseAppréciation_modalités_du_règlement_comptable_respectéesFaux:
+  # LEGIARTI000030190848, date de début de la version.
+  définition cas.date_d_application égal à |2015-02-01|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; cas de base, appréciation_modalités_du_règlement_comptable_respectées : faux.
+  définition cas.ressources_à_la_clôture égal à Présent contenu 230 000,01 €
+  définition cas.bilan_établi égal à Présent contenu vrai
+  définition cas.compte_de_résultat_établi égal à Présent contenu vrai
+  définition cas.annexe_établie égal à Présent contenu vrai
+  définition cas.appréciation_modalités_du_règlement_comptable_respectées égal à Présent contenu faux
+  assertion cas.comptes_annuels = ComptesNonConformesD2135_2
+```
