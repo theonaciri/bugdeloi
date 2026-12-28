@@ -44,9 +44,19 @@ describe('contexte.json', () => {
     expect(controlerContexte(faux, trace)).toEqual(['entrée sans trace : CASF D344-5-4 2009-03-27'])
   })
 
-  test('situe les 58 articles du lot à leur date', () => {
-    const trace = new Map(lireTrace().map((l) => [l.id, l]))
+  test('trace exactement les 58 articles du lot et leurs cibles, une fois chacun', () => {
+    const cibles = lot.articles.flatMap((a) =>
+      a.renvois.flatMap((r: { cibles: { legiarti: string }[] | null }) => r.cibles ?? []),
+    )
+    const attendus = new Set([...lot.articles, ...cibles].map((a) => a.legiarti))
+    const traces = lireTrace().map((l) => l.id)
     expect(lot.articles).toHaveLength(58)
+    expect(traces).toHaveLength(new Set(traces).size)
+    expect(traces.toSorted()).toEqual([...attendus].toSorted())
+  })
+
+  test('situe les articles du lot à leur date', () => {
+    const trace = new Map(lireTrace().map((l) => [l.id, l]))
     for (const a of lot.articles) {
       const ligne = trace.get(a.legiarti)
       expect([ligne?.num, ligne?.date_debut]).toEqual([a.num, a.date_debut])
