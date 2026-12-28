@@ -1,0 +1,164 @@
+import { describe, expect, test } from 'bun:test'
+import { generateKeyPairSync } from 'node:crypto'
+import { decider, type Etat, type Fichier, traiter } from './fusion-authentifiee.ts'
+import { signer, type Verdict } from './lib/verdict.ts'
+
+const paire = () => {
+  const { publicKey, privateKey } = generateKeyPairSync('ed25519')
+  return {
+    publique: publicKey.export({ format: 'der', type: 'spki' }).toString('base64'),
+    privee: privateKey.export({ format: 'pem', type: 'pkcs8' }).toString(),
+  }
+}
+const openai = paire()
+const anthropic = paire()
+const CLES = { anthropic: [anthropic.publique], openai: [openai.publique] }
+
+const TETE = 'a'.repeat(40)
+const DEPOT = 'theonaciri/bugdeloi'
+
+const revue = (v: Partial<Verdict> = {}, cle = openai.privee, heure = '2026-12-28T10:00:00Z') => ({
+  body: `Relu.\n\n${signer(
+    {
+      depot: DEPOT,
+      pr: 7,
+      commit: TETE,
+      famille: 'openai',
+      avis: 'favorable',
+      defauts: 0,
+      date: heure,
+      ...v,
+    },
+    cle,
+  )}`,
+  submittedAt: heure,
+  lastEditedAt: null,
+  commit: { oid: v.commit ?? TETE },
+})
+
+const fichier = (path = 'corpus/cch/livre1/article_l111-1.catala_fr', f: Partial<Fichier> = {}) => ({
+  path,
+  change: 'ADDED',
+  mode: '100644',
+  ...f,
+})
+
+const succes = (name: string, workflow: string) =>
+  ({ kind: 'run', name, workflow, producer: 'github-actions', state: 'success' }) as const
+
+const etat = (e: Partial<Etat> = {}): Etat => ({
+  depot: DEPOT,
+  numero: 7,
+  tete: TETE,
+  base: 'b'.repeat(40),
+  branche: 'main',
+  brouillon: false,
+  fork: false,
+  description: '',
+  fichiers: [fichier()],
+  commits: [{ message: 'corpus: x\n\nBugDeLoi-Family: anthropic' }],
+  checks: [succes('verify', 'Vérification'), succes('corpus-check', 'Vérification du corpus Catala')],
+  revues: [revue()],
+  filsOuverts: 0,
+  tronque: false,
+  ...e,
+})
+
+const action = (e: Partial<Etat> = {}) => decider(etat(e), CLES).action
+
+describe('fusion authentifiée', () => {
+  test('autorise le cas ordinaire : traduction, CI verte, avis signé d’une autre famille', () => {
+    expect(decider(etat(), CLES)).toEqual({ action: 'fusionner', raisons: ['openai'] })
+  })
+
+  // Les cinq contre-cas de la proposition (#1714).
+  test('une famille seulement déclarée ne vaut pas attestation', () => {
+    const libre = { ...revue(), body: 'Favorable.\n\nBugDeLoi-Local-Review: openai' }
+    expect(action({ revues: [libre] })).toBe('attendre')
+  })
+
+  test('un refus signé postérieur retire l’avis, sur le même commit', () => {
+    const refus = revue({ avis: 'defavorable', defauts: 1 }, openai.privee, '2026-12-28T11:00:00Z')
+    expect(action({ revues: [revue(), refus] })).toBe('attendre')
+  })
+
+  test.each(['scripts/catala-test-assertions.ts', 'scripts/une-seule.sh'])('%s reste manuel', (path) => {
+    expect(action({ fichiers: [fichier(), fichier(path, { change: 'MODIFIED' })] })).toBe('manuel')
+  })
+
+  test('une famille contributrice, correcteur compris, ne s’approuve pas', () => {
+    const commits = [
+      { message: 'x\n\nBugDeLoi-Family: openai' },
+      { message: 'y\n\nBugDeLoi-Family: anthropic\nBugDeLoi-Role: correction' },
+    ]
+    const soi = revue({ famille: 'anthropic' }, anthropic.privee)
+    expect(action({ commits, revues: [soi] })).toBe('attendre')
+  })
+
+  test.each<[string, Partial<Etat>]>([
+    ['aucun avis', { revues: [] }],
+    ['clé qui n’est pas enregistrée', { revues: [revue({}, paire().privee)] }],
+    ['autre commit', { revues: [revue({ commit: 'c'.repeat(40) })] }],
+    ['autre PR', { revues: [revue({ pr: 8 })] }],
+    ['remarques en ligne', { revues: [revue({ defauts: 1 })] }],
+    ['revue modifiée', { revues: [{ ...revue(), lastEditedAt: '2026-12-28T12:00:00Z' }] }],
+    ['brouillon', { brouillon: true }],
+    ['fil ouvert', { filsOuverts: 1 }],
+    ['liste tronquée', { tronque: true }],
+    ['CI absente', { checks: [] }],
+    [
+      'contrôle homonyme',
+      { checks: [succes('verify', 'Autre'), succes('corpus-check', 'Vérification du corpus Catala')] },
+    ],
+  ])('attend : %s', (_, e) => {
+    expect(action(e)).toBe('attendre')
+  })
+
+  test.each<[string, Partial<Etat>]>([
+    ['autre branche', { branche: 'dev' }],
+    ['fork', { fork: true }],
+    ['oracle', { fichiers: [fichier('corpus/oracles/cch/legiarti000000000001.yaml')] }],
+    ['lien symbolique', { fichiers: [fichier(undefined, { mode: '120000' })] }],
+    ['renommage', { fichiers: [fichier(undefined, { change: 'RENAMED' })] }],
+    ['suppression', { fichiers: [fichier(undefined, { change: 'DELETED', mode: null })] }],
+    ['commit sans famille', { commits: [{ message: 'x' }] }],
+  ])('laisse à la main : %s', (_, e) => {
+    expect(action(e)).toBe('manuel')
+  })
+})
+
+describe('traiter', () => {
+  const depot = (...etats: Etat[]) => {
+    const fusions: string[] = []
+    let i = 0
+    return {
+      fusions,
+      lire: async () => etats[Math.min(i++, etats.length - 1)] as Etat,
+      fusionner: async (_: number, tete: string) => {
+        fusions.push(tete)
+      },
+    }
+  }
+
+  test('en mode ombre, aucun appel de fusion', async () => {
+    const d = depot(etat())
+    expect(await traiter(d, 7, false, CLES)).toMatchObject({ action: 'fusionner', fusionnee: false })
+    expect(d.fusions).toEqual([])
+  })
+
+  test('actif, fusionne la tête relue', async () => {
+    const d = depot(etat())
+    expect(await traiter(d, 7, true, CLES)).toMatchObject({ fusionnee: true })
+    expect(d.fusions).toEqual([TETE])
+  })
+
+  test.each<[string, Partial<Etat>]>([
+    ['un fil s’ouvre', { filsOuverts: 1 }],
+    ['la base change', { base: 'd'.repeat(40) }],
+    ['la tête change', { tete: 'e'.repeat(40) }],
+  ])('ne fusionne pas si %s entre les deux lectures', async (_, e) => {
+    const d = depot(etat(), etat(e))
+    expect(await traiter(d, 7, true, CLES)).toMatchObject({ action: 'attendre', fusionnee: false })
+    expect(d.fusions).toEqual([])
+  })
+})

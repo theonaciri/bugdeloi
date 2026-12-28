@@ -1,0 +1,254 @@
+/**
+ * Fusion directe d'une PR de corpus sur verdict signé (docs/review/fusion-authentifiee.md).
+ *
+ *   bun scripts/fusion-authentifiee.ts          juge les PR ouvertes et écrit ses décisions, sans rien fusionner
+ *
+ * Par défaut, mode ombre : aucun appel de fusion. Une fusion réelle demande `BUGDELOI_FUSION=active` et un jeton
+ * qui écrit le contenu ; le workflow versionné ne fournit ni l'un ni l'autre. Aucune fusion n'est jamais armée.
+ * Toute information absente ou illisible vaut attente, jamais succès.
+ */
+import { avisEnVigueur, CLES, lireVerdict, type Revue } from './lib/verdict.ts'
+import { authorFamilies, type Check, ciState, normalizeRollup } from './review-gate-independent.ts'
+
+export interface Fichier {
+  path: string
+  /** `changeType` de GitHub : ADDED, MODIFIED, DELETED, RENAMED, COPIED ou CHANGED. */
+  change: string
+  /** Mode Git du fichier à la tête ; null s'il n'y est pas. */
+  mode: string | null
+}
+
+export interface Etat {
+  depot: string
+  numero: number
+  tete: string
+  base: string
+  branche: string
+  brouillon: boolean
+  fork: boolean
+  description: string
+  fichiers: Fichier[]
+  commits: { message: string }[]
+  checks: Check[]
+  /** Revues des seuls comptes du dépôt. */
+  revues: Revue[]
+  filsOuverts: number
+  /** Une liste n'a pas pu être lue en entier. */
+  tronque: boolean
+}
+
+export type Decision = { action: 'fusionner' | 'attendre' | 'manuel'; raisons: string[] }
+
+/**
+ * Liste positive : traductions ordinaires et fiches d'analyse. Tout le reste (oracles, certificats, notes de preuve,
+ * scripts, infrastructure, garde) reste à la main.
+ */
+const PERMIS = [
+  /^corpus\/(?:[a-z0-9][a-z0-9_-]*\/)+article_[a-z0-9_-]+\.catala_fr$/,
+  /^corpus\/analyses\/LEGIARTI\d{12}(?:\.v2)?\.md$/,
+]
+
+/** Ce qui sort la PR de l'automatisme, quel que soit l'avis. */
+export function horsListe(fichiers: readonly Fichier[]): string[] {
+  return fichiers
+    .filter(
+      (f) =>
+        !PERMIS.some((p) => p.test(f.path)) ||
+        (f.change !== 'ADDED' && f.change !== 'MODIFIED') ||
+        f.mode !== '100644',
+    )
+    .map((f) => f.path)
+}
+
+export function decider(e: Etat, cles: Readonly<Record<string, readonly string[]>> = CLES): Decision {
+  const manuel = (raison: string): Decision => ({ action: 'manuel', raisons: [raison] })
+  if (e.branche !== 'main') return manuel('la PR ne vise pas main')
+  if (e.fork) return manuel('la PR vient d’un autre dépôt')
+  if (e.tronque || !e.fichiers.length) return { action: 'attendre', raisons: ['lecture incomplète de la PR'] }
+  const exclus = horsListe(e.fichiers)
+  if (exclus.length) return manuel(`hors de la liste positive : ${exclus.slice(0, 3).join(', ')}`)
+
+  const auteurs = authorFamilies(e.commits, e.description)
+  if (auteurs.unknown.length || auteurs.undeclared || !auteurs.families.size)
+    return manuel('famille d’un contributeur non déclarée ou inconnue')
+
+  const raisons: string[] = []
+  if (e.brouillon) raisons.push('brouillon')
+  const ci = ciState(e.checks)
+  if (ci.state !== 'success') raisons.push(`CI ${ci.state} : ${ci.names.join(', ')}`)
+  if (e.filsOuverts) raisons.push(`${e.filsOuverts} fil(s) ouvert(s)`)
+
+  const favorables: string[] = []
+  for (const famille of Object.keys(cles)) {
+    const signes = e.revues.some((r) => {
+      const v = lireVerdict(r.body, cles)
+      return v?.famille === famille && v.pr === e.numero && v.depot === e.depot
+    })
+    if (!signes) continue
+    const avis = avisEnVigueur(e.revues, { depot: e.depot, pr: e.numero, famille }, cles)
+    // Un refus signé, ou un avis retiré, bloque même s'il vient d'une famille qui a contribué.
+    if (!avis) raisons.push(`avis ${famille} défavorable, retiré ou illisible`)
+    else if (
+      avis.verdict.commit === e.tete &&
+      avis.verdict.defauts === 0 &&
+      !auteurs.families.has(famille as never)
+    )
+      favorables.push(famille)
+  }
+  if (!favorables.length) raisons.push('aucun avis signé d’une autre famille sur la tête exacte')
+  return raisons.length ? { action: 'attendre', raisons } : { action: 'fusionner', raisons: favorables }
+}
+
+export interface Depot {
+  lire: (numero: number) => Promise<Etat>
+  fusionner: (numero: number, tete: string) => Promise<void>
+}
+
+/** Décide, puis relit tout juste avant de fusionner : tête et base doivent être inchangées. */
+export async function traiter(
+  depot: Depot,
+  numero: number,
+  actif: boolean,
+  cles: Readonly<Record<string, readonly string[]>> = CLES,
+): Promise<Decision & { numero: number; tete: string; base: string; fusionnee: boolean }> {
+  const etat = await depot.lire(numero)
+  const decision = decider(etat, cles)
+  const trace = { ...decision, numero, tete: etat.tete, base: etat.base, fusionnee: false }
+  if (decision.action !== 'fusionner' || !actif) return trace
+  const relu = await depot.lire(numero)
+  const seconde = decider(relu, cles)
+  if (seconde.action !== 'fusionner' || relu.tete !== etat.tete || relu.base !== etat.base)
+    return { ...trace, action: 'attendre', raisons: ['la PR a changé pendant la décision'] }
+  await depot.fusionner(numero, etat.tete)
+  return { ...trace, fusionnee: true }
+}
+
+// ── GitHub ────────────────────────────────────────────────────────────────────────────────────────
+
+const repository = process.env.GITHUB_REPOSITORY ?? 'theonaciri/bugdeloi'
+const [owner = '', name = ''] = repository.split('/')
+const DE_CONFIANCE = new Set(['OWNER', 'MEMBER', 'COLLABORATOR'])
+
+async function api<T>(chemin: string, method = 'GET', corps?: unknown): Promise<T> {
+  const reponse = await fetch(`https://api.github.com${chemin}`, {
+    method,
+    body: corps === undefined ? undefined : JSON.stringify(corps),
+    headers: {
+      accept: 'application/vnd.github+json',
+      authorization: `Bearer ${process.env.GITHUB_TOKEN}`,
+      'user-agent': 'bugdeloi-fusion-authentifiee',
+    },
+    signal: AbortSignal.timeout(30_000),
+  })
+  if (!reponse.ok) throw new Error(`${method} ${chemin} : HTTP ${reponse.status}`)
+  return (await reponse.json()) as T
+}
+
+async function graphql<T>(query: string, variables: Record<string, unknown>): Promise<T> {
+  const r = await api<{ data?: T; errors?: { message: string }[] }>('/graphql', 'POST', { query, variables })
+  if (r.errors?.length || !r.data) throw new Error(r.errors?.map((x) => x.message).join(' ; '))
+  return r.data
+}
+
+const PR = `query($owner:String!,$name:String!,$numero:Int!){repository(owner:$owner,name:$name){pullRequest(number:$numero){
+  isDraft isCrossRepository body headRefOid baseRefName baseRefOid changedFiles
+  files(first:100){totalCount nodes{path changeType}}
+  commits(first:100){totalCount nodes{commit{message}}}
+  reviews(first:100){totalCount nodes{body submittedAt lastEditedAt authorAssociation commit{oid}}}
+  reviewThreads(first:100){totalCount nodes{isResolved}}
+  head:commits(last:1){nodes{commit{oid statusCheckRollup{contexts(first:100){totalCount nodes{__typename
+    ... on CheckRun{name status conclusion checkSuite{app{slug} workflowRun{workflow{name}}}}
+    ... on StatusContext{context state description creator{login}}}}}}}}
+}}}`
+
+interface Liste<T> {
+  totalCount: number
+  nodes: T[]
+}
+
+interface Donnees {
+  isDraft: boolean
+  isCrossRepository: boolean
+  body: string
+  headRefOid: string
+  baseRefName: string
+  baseRefOid: string
+  changedFiles: number
+  files: Liste<{ path: string; changeType: string }>
+  commits: Liste<{ commit: { message: string } }>
+  reviews: Liste<Revue & { authorAssociation: string }>
+  reviewThreads: Liste<{ isResolved: boolean }>
+  head: {
+    nodes: {
+      commit: {
+        oid: string
+        statusCheckRollup: { contexts: Liste<Parameters<typeof normalizeRollup>[0][number]> } | null
+      }
+    }[]
+  }
+}
+
+const github: Depot = {
+  async lire(numero) {
+    const { repository: depot } = await graphql<{ repository: { pullRequest: Donnees } }>(PR, {
+      owner,
+      name,
+      numero,
+    })
+    const pr = depot.pullRequest
+    const arbre = await api<{ truncated: boolean; tree: { path: string; mode: string }[] }>(
+      `/repos/${repository}/git/trees/${pr.headRefOid}?recursive=1`,
+    )
+    const modes = new Map(arbre.tree.map((t) => [t.path, t.mode]))
+    const dernier = pr.head.nodes[0]?.commit
+    const checks = dernier?.statusCheckRollup?.contexts
+    const incomplete = <T>(l: Liste<T>) => l.totalCount > l.nodes.length
+    return {
+      depot: repository,
+      numero,
+      tete: pr.headRefOid,
+      base: pr.baseRefOid,
+      branche: pr.baseRefName,
+      brouillon: pr.isDraft,
+      fork: pr.isCrossRepository,
+      description: pr.body,
+      fichiers: pr.files.nodes.map((f) => ({
+        path: f.path,
+        change: f.changeType,
+        mode: modes.get(f.path) ?? null,
+      })),
+      commits: pr.commits.nodes.map((c) => c.commit),
+      checks: normalizeRollup(checks?.nodes ?? []),
+      revues: pr.reviews.nodes.filter((r) => DE_CONFIANCE.has(r.authorAssociation)),
+      filsOuverts: pr.reviewThreads.nodes.filter((t) => !t.isResolved).length,
+      tronque:
+        arbre.truncated ||
+        dernier?.oid !== pr.headRefOid ||
+        !checks ||
+        pr.files.totalCount !== pr.changedFiles ||
+        [pr.files, pr.commits, pr.reviews, pr.reviewThreads, checks].some(incomplete),
+    }
+  },
+  async fusionner(numero, tete) {
+    await api(`/repos/${repository}/pulls/${numero}/merge`, 'PUT', { sha: tete, merge_method: 'squash' })
+  },
+}
+
+if (import.meta.main) {
+  const actif = process.env.BUGDELOI_FUSION === 'active'
+  const ouvertes = await api<{ number: number }[]>(
+    `/repos/${repository}/pulls?state=open&base=main&per_page=100`,
+  )
+  let echecs = 0
+  for (const { number } of ouvertes) {
+    try {
+      console.log(
+        JSON.stringify({ mode: actif ? 'actif' : 'ombre', ...(await traiter(github, number, actif)) }),
+      )
+    } catch (erreur) {
+      echecs++
+      console.error(`#${number} : ${erreur instanceof Error ? erreur.message : erreur}`)
+    }
+  }
+  if (echecs) process.exit(1)
+}
