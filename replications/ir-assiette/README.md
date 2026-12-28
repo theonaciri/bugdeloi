@@ -1,7 +1,7 @@
 # Assiette IR sur les revenus 2025
 
-Depuis la racine, avec le binaire verrouillé de C0.10 dans `.compare/mlang/dgfip-m`
-(construction par `infra/mlang/build.sh`) et l’image Catala 1.3.2 du dépôt :
+Depuis la racine, avec le binaire du protocole v2 dans `.compare/mlang/dgfip-m-presence`
+(construction par `infra/mlang/build.sh`, verrou `infra/mlang/presence.lock.json`, arm64 seulement à ce jour) et l’image Catala 1.3.2 du dépôt :
 
 ```sh
 bun test replications/ir-assiette
@@ -19,8 +19,8 @@ Les situations de paie réelle et les autres charges et catégories de revenus n
 Le nouveau lot reprend les 10 240 foyers historiques et ajoute un témoin pour deux demi-abattements.
 Il compare les six montants, le solde avant abattements, le déficit, le montant exact du rattachement
 et les états de qualification. L'attendu du contrat est calculé séparément de l'ancienne référence
-exacte. Le mode `--strict` échoue si un écart M n'est pas classé, une grandeur M requise vaut zéro (présence indéterminée), une valeur Catala diverge du
-contrat ou une abstention prévue n'est pas respectée. Le lot contient notamment un foyer sans revenu : avec le pont M actuel, sa présence indéterminée empêche une réussite stricte. Il ne représente pas un niveau de preuve
+exacte. Le mode `--strict` échoue si un écart M n'est pas classé, une grandeur M requise n'est pas définie, une valeur Catala diverge du
+contrat ou une abstention prévue n'est pas respectée. Le lot contient notamment un foyer sans revenu, dont M calcule réellement les zéros. Il ne représente pas un niveau de preuve
 ni une équivalence globale à M. Les comparaisons à M et à l'attendu du contrat restent distinctes.
 
 La commande écrit un artefact JSON : identifiants des cas, déclarations M, résultats bruts,
@@ -77,7 +77,7 @@ Dans l’ordre des sorties de l’interface et des tableaux du rapport :
 | abattement_157_bis      | ABVIE              |
 | revenu_net_imposable    | RNI                |
 
-Le pont C de C0.10 refuse un nom de variable inconnu mais lit une variable indéfinie comme zéro. Les contrôles synthétiques positifs, exécutés avant le lot, doivent retrouver chaque sortie non nulle sur une déclaration appropriée. Un champ absent ou non numérique est refusé. Les zéros sont énumérés dans l'artefact et leur état défini/indéfini n'est pas attestable avec ce binaire verrouillé ; aucun zéro requis n'est utilisé comme preuve de présence. Les sorties de catégories/personnes non déclarées sont hors du domaine de contrôle pour la présence, mais un revenu net global et imposable sont toujours requis ; les abattements ou revenus de catégories déclarés sont également requis. Tout zéro requis donne la classe « indéterminé » ; la classe numérique ne figure plus que parmi les diagnostics. Les écarts Catala/M sur ces foyers ne sont pas comptés comme déterminés. Faire évoluer le pont et reconstruire les verrous M sur les deux architectures est nécessaire pour lever cette limite. Les cas ciblés
+Le pont C refuse un nom de variable inconnu. Le protocole historique de C0.10 écrit 0 pour une variable que M n'a pas définie ; il reste celui des certificats C0.10. Cette comparaison lit le protocole v2, qui écrit alors `NA` : « non définie », « zéro calculé » et « autre valeur » restent trois états jusqu'au rapport. Une grandeur requise non définie donne la classe « indéterminé » ; un zéro calculé se compare comme toute valeur. Sont toujours requis le revenu net global et le revenu imposable, et les revenus ou abattements des catégories déclarées. Les autres grandeurs non définies sont relevées dans l'artefact (`absentesM`) et comptent pour zéro dans les totaux. Les contrôles synthétiques positifs, exécutés avant le lot, doivent retrouver chaque sortie non nulle sur une déclaration appropriée. Les cas ciblés
 précèdent le tirage (graine 20251223), sauf le témoin supplémentaire ajouté à la fin, pour conserver les indices historiques. Les seuils de revenu net sont construits
 en ajoutant puis retranchant 5 000 € de frais. Les entrées synthétiques ne
 modélisent ni les justificatifs ni la plausibilité de chaque combinaison de revenus.
@@ -136,3 +136,18 @@ Le relevé historique ne couvre pas le témoin supplémentaire, les nouveaux ét
 ### Contrôles locaux du 25 décembre 2026
 
 Le compilateur Catala 1.3.2 et son runtime Python proviennent du blob OCI AMD64 vérifié par SHA-256. La cible Python générée a exécuté 46 tests de l'assiette, 23 du noyau IR et 32 du CGI 83. Le harnais a rendu les six montants et états attendus par le contrat corrigé sur 10 241 foyers (0 divergence). Ce contrôle d'intégration ne constitue ni une comparaison indépendante de la loi ni un rejeu M : le binaire Mlang verrouillé n'était pas disponible localement.
+
+### Rejeu M du 28 décembre 2026 (protocole v2, arm64)
+
+`compare.ts --catala --strict` réussit sur les 10 241 foyers : 1 736 identiques, 7 344 arrondis, 383 frais, 756 imputations, 22 cumuls,
+aucun résidu, aucun indéterminé. Les différences brutes par sortie sont celles du rejeu historique (5 832, 4 559, 7 593, 2 022, 225, 7 522).
+Catala suit l'attendu du contrat partout (0 écart, 0 abstention). Il diffère de M sur 8 251 foyers : ce sont les classes ci-dessus, à instruire, pas des erreurs établies d'un côté ou de l'autre.
+
+- Les dix sorties sont définies par M sur tous les foyers : les zéros que l'ancien pont laissait indéterminés étaient des zéros calculés. Le
+  binaire distingue bien les états : pour un célibataire sans revenu, la case `1AJ` lue en sortie donne `NA` si elle est omise et `0` si elle est saisie à zéro.
+- Le binaire historique n'a pas pu être reconstruit ici à l'empreinte de son verrou, avec les sources de `main` comme avec celles-ci (`f97d994a…` dans les
+  deux cas). L'écart, déjà noté dans C0.10, n'est pas expliqué. Ce binaire et celui du protocole v2 donnent les mêmes nombres sur les
+  10 241 foyers et les 4 contrôles.
+- Le binaire v2 a la même empreinte dans trois constructions sur la même machine. Il redonne les 36 valeurs M consignées dans les trois certificats C0.10, produites par
+  le binaire verrouillé.
+- Le protocole v2 n'est ni construit ni verrouillé pour amd64.

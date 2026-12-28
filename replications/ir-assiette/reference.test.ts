@@ -1,4 +1,5 @@
 import { expect, test } from 'bun:test'
+import { lireSortiesM } from '../../packages/compare/src/dgfip.ts'
 import { catala } from './catala.ts'
 import { cases, checkMapping, controls, ensureChecks, outputs, report } from './compare.ts'
 import { calcul, expectedCatala, foyer, generate, personne, reference } from './reference.ts'
@@ -102,13 +103,37 @@ test('contrôles positifs du mapping : sorties manquantes ou nulles refusées', 
   ).toThrow('Résultat M absent')
 })
 
-test('zéro M requis : diagnostiqué mais jamais concordance définitive', () => {
+test('trois états de M, du pont au rapport : non définie, zéro calculé, valeur', () => {
   const x = foyer(personne())
-  const m = Object.fromEntries(outputs.map((v) => [v, 0]))
-  const result = report([x], [m], [expectedCatala(x)])
-  expect(result.stats).toEqual({ indéterminé: 1 })
-  expect(result.diagnosticStats).toEqual({ identique: 1 })
-  expect(result.records[0]?.zerosMRequisIndéterminés).toEqual(['RNG', 'RNI'])
-  expect(() => ensureChecks(result, false)).not.toThrow()
-  expect(() => ensureChecks(result, true)).toThrow('présence des sorties M à zéro non attestable')
+  const lire = (rng: string, protocole: 1 | 2 = 2) =>
+    lireSortiesM(`${outputs.map((v) => (v === 'RNG' ? rng : '0')).join('\t')}\n`, 1, [...outputs], protocole)
+  const juger = (rng: string) => report([x], lire(rng), [expectedCatala(x)])
+  // Requise et non définie : indéterminé, et le mode strict échoue.
+  const absente = juger('NA')
+  expect(absente.stats).toEqual({ indéterminé: 1 })
+  expect(absente.records[0]?.rawM.RNG).toBeNull()
+  expect(absente.records[0]?.absentesMRequises).toEqual(['RNG'])
+  expect(() => ensureChecks(absente, false)).not.toThrow()
+  expect(() => ensureChecks(absente, true)).toThrow('sortie M requise non définie')
+  // Vrai zéro : comparé comme toute autre valeur.
+  const zero = juger('0')
+  expect(zero.stats).toEqual({ identique: 1 })
+  expect(zero.records[0]?.absentesMRequises).toEqual([])
+  expect(() => ensureChecks(zero, true)).not.toThrow()
+  expect(juger('7').stats).toEqual({ résidu: 1 })
+  // Le protocole historique refuse le mot du v2, au lieu de le lire comme zéro.
+  expect(() => lire('NA', 1)).toThrow('Sorties DGFiP invalides')
+  for (const v of ['', 'na', 'nan', 'inf', '1,5']) expect(() => lire(v)).toThrow('Sorties DGFiP invalides')
+  expect(() => lireSortiesM('0\t0\n', 1, [...outputs], 2)).toThrow('Sorties DGFiP invalides')
+  expect(() => lireSortiesM('0\n0\n', 1, ['RNG'], 2)).toThrow('Nombre de sorties')
+})
+test('une sortie facultative non définie est relevée sans rendre le foyer indéterminé', () => {
+  const x = foyer(personne(10000))
+  const m = Object.fromEntries(
+    outputs.map((v) => [v, v === 'TSNV' || v === 'RNG' || v === 'RNI' ? 9000 : null]),
+  )
+  const r = report([x], [m], [expectedCatala(x)])
+  expect(r.stats).toEqual({ identique: 1 })
+  expect(r.records[0]?.absentesM).toEqual(['TSNC', 'TSN1', 'PRNV', 'PRNC', 'PRN1', 'ABMAR', 'ABVIE'])
+  expect(report([x], [{ ...m, TSNV: null }]).stats).toEqual({ indéterminé: 1 })
 })

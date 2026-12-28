@@ -38,6 +38,13 @@ int main(int argc, char **argv) {
             char defined = 0;
             double value = 0.0;
             lis_varinfo(data, ESPACE_PAR_DEFAUT, variable, &defined, &value);
+#ifdef PRESENCE
+            /* Protocol v2: a variable M left undefined is written NA, never 0. */
+            if (!defined) {
+                printf("%sNA", i == 1 ? "" : "\t");
+                continue;
+            }
+#endif
             printf("%s%.17g", i == 1 ? "" : "\t", defined ? value : 0.0);
         }
         putchar('\n');
