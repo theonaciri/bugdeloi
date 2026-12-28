@@ -44,6 +44,7 @@ déclaration champ d'application CchL222_4:
   interne date_d_évaluation_retenue contenu date
   interne limite_calendaire contenu date
   interne limite_trente_jours contenu date
+  interne effet_du_décompte_du_mois contenu EffetRésolution
 
 # Corps : l'assertion de date va ICI, en premier, puis les règles.
 champ d'application CchL222_4:
@@ -70,6 +71,15 @@ champ d'application CchL222_4:
   # LEGIARTI000032042882, ambiguïté 1, lecture B : « un mois » est un délai de trente jours.
   définition limite_trente_jours égal à Date.ajout_arrondi_inférieur de date_de_mise_en_demeure, 30 jour
 
+  # Article L222-4, phrase 1 : décompte du mois selon la lecture retenue.
+  définition effet_du_décompte_du_mois égal à
+    selon appréciation_lecture_délai sous forme
+    -- Présent contenu lecture : (selon lecture sous forme
+      -- LectureMoisCalendaire : si date_d_évaluation_retenue < limite_calendaire alors RésolutionPasEncoreEffective sinon RésolutionPeutProduireEffet
+      -- LectureTrenteJours : si date_d_évaluation_retenue < limite_trente_jours alors RésolutionPasEncoreEffective sinon RésolutionPeutProduireEffet)
+    # LEGIARTI000032042882, ambiguïté 1 : deux lectures admises, le texte ne désigne pas la bonne.
+    -- Absent : si date_d_évaluation_retenue < limite_calendaire et date_d_évaluation_retenue < limite_trente_jours alors RésolutionPasEncoreEffective sinon si date_d_évaluation_retenue >= limite_calendaire et date_d_évaluation_retenue >= limite_trente_jours alors RésolutionPeutProduireEffet sinon RésolutionÀQualifier
+
   # Article L222-4 : les effets se qualifient par priorité, du plus décisif au plus préalable.
   définition effet_de_la_résolution égal à
     # Phrase 1 : seul un paiement intégral écarte l’article ; un paiement partiel (Absent) n’est pas tranché par le texte.
@@ -92,13 +102,10 @@ champ d'application CchL222_4:
     sinon si demande_délai_pendante = Présent contenu vrai alors RésolutionÀQualifier
     # Phrase 2 : fait non renseigné.
     sinon si demande_délai_pendante = Absent alors RésolutionInconnue
-    # Phrase 1 : décompte du mois selon la lecture retenue.
-    sinon (selon appréciation_lecture_délai sous forme
-      -- Présent contenu lecture : (selon lecture sous forme
-        -- LectureMoisCalendaire : si date_d_évaluation_retenue < limite_calendaire alors RésolutionPasEncoreEffective sinon RésolutionPeutProduireEffet
-        -- LectureTrenteJours : si date_d_évaluation_retenue < limite_trente_jours alors RésolutionPasEncoreEffective sinon RésolutionPeutProduireEffet)
-      # LEGIARTI000032042882, ambiguïté 1 : deux lectures admises, le texte ne désigne pas la bonne.
-      -- Absent : si date_d_évaluation_retenue < limite_calendaire et date_d_évaluation_retenue < limite_trente_jours alors RésolutionPasEncoreEffective sinon si date_d_évaluation_retenue >= limite_calendaire et date_d_évaluation_retenue >= limite_trente_jours alors RésolutionPeutProduireEffet sinon RésolutionÀQualifier)
+    # Phrase 1 : mise en demeure « restée infructueuse ». Si le paiement n’est pas connu ou n’est que partiel, l’effet n’est pas affirmé.
+    sinon si paiement_intégral_intervenu = Absent et effet_du_décompte_du_mois != RésolutionPasEncoreEffective alors RésolutionInconnue
+    # Phrase 1 : décompte du mois.
+    sinon effet_du_décompte_du_mois
 
 #[test]
 déclaration champ d'application TestCchL222_4Calendaire:
@@ -311,10 +318,58 @@ déclaration champ d'application TestCchL222_4PaiementPartiel:
 champ d'application TestCchL222_4PaiementPartiel:
   # LEGIARTI000032042882, date de début de la version.
   définition cas.date_d_application égal à |2016-10-01|
-  # Cas d’essai synthétique : paiement partiel (Absent), lecture non tranchée par le texte ; le mois calendaire est échu.
+  # Cas d’essai synthétique : paiement partiel (Absent), lecture non tranchée par le texte ; le mois calendaire est échu, l’effet n’est pas affirmé.
   définition cas.mise_en_demeure égal à MiseEnDemeureLe contenu |2020-01-15|
   définition cas.paiement_intégral_intervenu égal à Absent
   définition cas.date_d_évaluation égal à DateÉvaluéeLe contenu |2020-03-01|
+  définition cas.appréciation_lecture_délai égal à Présent contenu LectureMoisCalendaire
+  définition cas.demande_délai_pendante égal à Présent contenu faux
+  définition cas.délai_octroyé_par_juge égal à Présent contenu faux
+  définition cas.libération_selon_conditions_du_juge égal à Présent contenu faux
+  assertion cas.effet_de_la_résolution = RésolutionInconnue
+
+#[test]
+déclaration champ d'application TestCchL222_4PaiementInconnuAvantTerme:
+  cas champ d'application CchL222_4
+
+champ d'application TestCchL222_4PaiementInconnuAvantTerme:
+  # Cas d'essai synthétique : paiement inconnu la veille du terme, les effets ne sont pas encore possibles.
+  définition cas.date_d_application égal à |2016-10-01|
+  définition cas.mise_en_demeure égal à MiseEnDemeureLe contenu |2020-01-15|
+  définition cas.paiement_intégral_intervenu égal à Absent
+  définition cas.date_d_évaluation égal à DateÉvaluéeLe contenu |2020-02-14|
+  définition cas.appréciation_lecture_délai égal à Présent contenu LectureMoisCalendaire
+  définition cas.demande_délai_pendante égal à Présent contenu faux
+  définition cas.délai_octroyé_par_juge égal à Présent contenu faux
+  définition cas.libération_selon_conditions_du_juge égal à Présent contenu faux
+  assertion cas.effet_de_la_résolution = RésolutionPasEncoreEffective
+
+#[test]
+déclaration champ d'application TestCchL222_4PaiementInconnuAuTerme:
+  cas champ d'application CchL222_4
+
+champ d'application TestCchL222_4PaiementInconnuAuTerme:
+  # Cas d'essai synthétique : paiement inconnu le jour du terme.
+  définition cas.date_d_application égal à |2016-10-01|
+  définition cas.mise_en_demeure égal à MiseEnDemeureLe contenu |2020-01-15|
+  définition cas.paiement_intégral_intervenu égal à Absent
+  définition cas.date_d_évaluation égal à DateÉvaluéeLe contenu |2020-02-15|
+  définition cas.appréciation_lecture_délai égal à Présent contenu LectureMoisCalendaire
+  définition cas.demande_délai_pendante égal à Présent contenu faux
+  définition cas.délai_octroyé_par_juge égal à Présent contenu faux
+  définition cas.libération_selon_conditions_du_juge égal à Présent contenu faux
+  assertion cas.effet_de_la_résolution = RésolutionInconnue
+
+#[test]
+déclaration champ d'application TestCchL222_4SansPaiementAuTerme:
+  cas champ d'application CchL222_4
+
+champ d'application TestCchL222_4SansPaiementAuTerme:
+  # Cas d'essai synthétique : aucun paiement intégral le jour du terme.
+  définition cas.date_d_application égal à |2016-10-01|
+  définition cas.mise_en_demeure égal à MiseEnDemeureLe contenu |2020-01-15|
+  définition cas.paiement_intégral_intervenu égal à Présent contenu faux
+  définition cas.date_d_évaluation égal à DateÉvaluéeLe contenu |2020-02-15|
   définition cas.appréciation_lecture_délai égal à Présent contenu LectureMoisCalendaire
   définition cas.demande_délai_pendante égal à Présent contenu faux
   définition cas.délai_octroyé_par_juge égal à Présent contenu faux

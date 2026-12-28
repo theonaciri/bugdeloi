@@ -23,10 +23,12 @@ déclaration champ d'application RouteR312_2:
 champ d'application RouteR312_2:
   # Début de version LEGI 2016-04-15 · LEGIARTI000032401231
   assertion date_d_application >= |2016-04-15|
-  # Article R312-2 | LEGIARTI000032401231@2016-04-15 — Premier alinéa : le poids réel ne doit pas excéder le poids total autorisé en charge inscrit au certificat, la charge réelle d'un essieu ne doit pas excéder son poids maximal, et le poids total roulant réel d'un ensemble (véhicule articulé, train double, véhicule plus remorque) ne doit pas excéder le poids total roulant autorisé. Sanctions : la contravention de quatrième classe est prononcée par tranches de 0,5 tonne (poids autorisé inférieur ou égal à 3,5 tonnes, entrée poids_autorisé_faible) ou de 1,0 tonne au-delà. Le nombre de tranches entamées est fourni par l'appelant. Non modélisés : tranches de 0,3 tonne par essieu, concours avec R312-4 et R312-5 ou R312-6 (infraction la plus grave seulement), immobilisation au-delà de 5 %, arrêté ministériel de modalités.
+  # Article R312-2 | LEGIARTI000032401231@2016-04-15 — Premier alinéa : le poids réel ne doit pas excéder le poids total autorisé en charge inscrit au certificat, la charge réelle d'un essieu ne doit pas excéder son poids maximal, et le poids total roulant réel d'un ensemble (véhicule articulé, train double, véhicule plus remorque) ne doit pas excéder le poids total roulant autorisé. Sanctions : la contravention de quatrième classe est prononcée par tranches de 0,5 tonne (poids autorisé inférieur ou égal à 3,5 tonnes, entrée poids_autorisé_faible) ou de 1,0 tonne au-delà. Le nombre de tranches entamées est fourni par l'appelant. Non modélisés : plusieurs essieux, concours avec R312-4 et R312-5 ou R312-6 (infraction la plus grave seulement), immobilisation au-delà de 5 %, arrêté ministériel de modalités.
   assertion tranches_entamées >= 0
   définition infraction_poids égal à (poids_réel > poids_autorisé) ou (charge_essieu > charge_max_essieu) ou (ensemble_routier et poids_roulant_réel > poids_roulant_autorisé)
-  définition tranche_dépassement_tonnes égal à si poids_autorisé_faible alors 0,5 sinon 1,0
+  # Article R312-2, e) : tranches de 0,3 tonne pour l'essieu, quand il est seul en dépassement. a) à d) : 0,5 ou 1 tonne.
+  # TODO juridique : si l'essieu et le poids total dépassent ensemble, chaque infraction a sa tranche ; la sortie unique donne celle du poids.
+  définition tranche_dépassement_tonnes égal à si (charge_essieu > charge_max_essieu) et non (poids_réel > poids_autorisé) et non (ensemble_routier et poids_roulant_réel > poids_roulant_autorisé) alors 0,3 sinon si poids_autorisé_faible alors 0,5 sinon 1,0
   # Source : article R312-2 (LEGIARTI000032401231), voir le détail par alinéa ci-dessus.
   définition amendes_quatrième_classe égal à si infraction_poids alors tranches_entamées sinon 0
 ```
@@ -249,4 +251,63 @@ champ d'application TestRouteR312_2:
   définition cas_15.poids_autorisé_faible égal à faux
   définition cas_15.tranches_entamées égal à 1
   assertion cas_15.infraction_poids = vrai
+
+#[test]
+déclaration champ d'application TestRouteR312_2EssieuSeul:
+  cas champ d'application RouteR312_2
+
+champ d'application TestRouteR312_2EssieuSeul:
+  # Cas d'essai synthétique : article R312-2, e), essieu à 6,4 tonnes pour 6 autorisées, poids total respecté ; deux tranches.
+  définition cas.date_d_application égal à |2016-04-15|
+  définition cas.poids_réel égal à 10,0
+  définition cas.poids_autorisé égal à 12,0
+  définition cas.charge_essieu égal à 6,4
+  définition cas.charge_max_essieu égal à 6,0
+  définition cas.ensemble_routier égal à faux
+  définition cas.poids_roulant_réel égal à 0,0
+  définition cas.poids_roulant_autorisé égal à 0,0
+  définition cas.poids_autorisé_faible égal à faux
+  définition cas.tranches_entamées égal à 2
+  assertion cas.infraction_poids = vrai
+  assertion cas.tranche_dépassement_tonnes = 0,3
+  assertion cas.amendes_quatrième_classe = 2
+
+#[test]
+déclaration champ d'application TestRouteR312_2EssieuÀLaLimite:
+  cas champ d'application RouteR312_2
+
+champ d'application TestRouteR312_2EssieuÀLaLimite:
+  # Cas d'essai synthétique : article R312-2, e), essieu à sa limite exacte.
+  définition cas.date_d_application égal à |2016-04-15|
+  définition cas.poids_réel égal à 10,0
+  définition cas.poids_autorisé égal à 12,0
+  définition cas.charge_essieu égal à 6,0
+  définition cas.charge_max_essieu égal à 6,0
+  définition cas.ensemble_routier égal à faux
+  définition cas.poids_roulant_réel égal à 0,0
+  définition cas.poids_roulant_autorisé égal à 0,0
+  définition cas.poids_autorisé_faible égal à faux
+  définition cas.tranches_entamées égal à 0
+  assertion cas.infraction_poids = faux
+  assertion cas.tranche_dépassement_tonnes = 1,0
+  assertion cas.amendes_quatrième_classe = 0
+
+#[test]
+déclaration champ d'application TestRouteR312_2EssieuEtPoids:
+  cas champ d'application RouteR312_2
+
+champ d'application TestRouteR312_2EssieuEtPoids:
+  # Cas d'essai synthétique : article R312-2, c) et e), essieu et poids total dépassés ensemble.
+  définition cas.date_d_application égal à |2016-04-15|
+  définition cas.poids_réel égal à 12,5
+  définition cas.poids_autorisé égal à 12,0
+  définition cas.charge_essieu égal à 6,4
+  définition cas.charge_max_essieu égal à 6,0
+  définition cas.ensemble_routier égal à faux
+  définition cas.poids_roulant_réel égal à 0,0
+  définition cas.poids_roulant_autorisé égal à 0,0
+  définition cas.poids_autorisé_faible égal à faux
+  définition cas.tranches_entamées égal à 1
+  assertion cas.infraction_poids = vrai
+  assertion cas.tranche_dépassement_tonnes = 1,0
 ```
