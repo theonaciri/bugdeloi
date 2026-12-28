@@ -39,6 +39,15 @@ champ d'application ExécutionDesDélibérationsDeLaCaisseDesFrançaisDeLÉtrang
   # LEGIARTI000006744263, alinéa 2 : le point de départ du délai est la communication des délibérations aux autorités.
   définition date_d_échéance_du_délai égal à date_de_communication_aux_autorités + délai_d_opposition_fixé_par_décret
 
+  # LEGIARTI000006744263, alinéa 2 : le délai court à partir de la communication ; il ne peut pas être négatif.
+  assertion date_d_échéance_du_délai >= date_de_communication_aux_autorités
+  # LEGIARTI000006744263, alinéa 2 : la communication et l'opposition sont reçues comme des faits survenus. Au jour de l'évaluation,
+  # aucune ne peut être à venir, et l'opposition ne précède pas la communication qui ouvre le délai.
+  assertion date_de_communication_aux_autorités <= date_d_évaluation
+  assertion (selon opposition sous forme
+    -- ForméeLe contenu date_formée : date_formée >= date_de_communication_aux_autorités et date_formée <= date_d_évaluation
+    -- n'importe quel : vrai)
+
   # LEGIARTI000006744263, alinéa 2 : une délibération ne devient exécutoire que s'il n'y a pas opposition dans le délai.
   définition état_d_exécution égal à
     selon opposition sous forme
@@ -57,8 +66,8 @@ champ d'application ExécutionDesDélibérationsDeLaCaisseDesFrançaisDeLÉtrang
     # LEGIARTI000006744263, alinéa 2 : opposition formée à une date connue.
     -- ForméeLe contenu date_de_l_opposition :
         (si date_de_l_opposition < date_d_échéance_du_délai alors OppositionForméeDansLeDélai
-         sinon si date_de_l_opposition > date_d_échéance_du_délai alors
-           (si date_d_évaluation < date_d_échéance_du_délai alors EnAttenteDeLExpirationDuDélai sinon Exécutoire)
+         # LEGIARTI000006744263, alinéa 2 : opposition tardive ; l'évaluation, qui la suit, est elle aussi après l'échéance.
+         sinon si date_de_l_opposition > date_d_échéance_du_délai alors Exécutoire
          sinon
            (selon appréciation_jour_d_échéance_compris_dans_le_délai sous forme
             # LEGIARTI000006744263, alinéa 2, ambiguïté du dernier jour du délai : appréciation reçue en entrée.
@@ -252,4 +261,49 @@ champ d'application TestAucuneOppositionLendemainDEchéanceCompris:
   définition cas.appréciation_jour_d_échéance_compris_dans_le_délai égal à Présent contenu vrai
   assertion cas.état_d_exécution = Exécutoire
   assertion cas.délibération_exécutoire = vrai
+
+#[test]
+déclaration champ d'application TestOppositionLeJourDeLÉvaluation:
+  cas champ d'application ExécutionDesDélibérationsDeLaCaisseDesFrançaisDeLÉtranger
+
+champ d'application TestOppositionLeJourDeLÉvaluation:
+  # Cas d'essai synthétique : évaluation le 2024-03-20, avant l'échéance du 2024-04-01, opposition formée ce jour-là.
+  définition cas.date_d_application égal à |2002-01-01|
+  définition cas.date_de_communication_aux_autorités égal à |2024-03-01|
+  définition cas.délai_d_opposition_fixé_par_décret égal à 1 mois
+  définition cas.opposition égal à ForméeLe contenu |2024-03-20|
+  définition cas.date_d_évaluation égal à |2024-03-20|
+  définition cas.appréciation_jour_d_échéance_compris_dans_le_délai égal à Absent
+  assertion cas.état_d_exécution = OppositionForméeDansLeDélai
+  assertion cas.délibération_exécutoire = faux
+
+#[test]
+déclaration champ d'application TestOppositionPasEncoreFormée:
+  cas champ d'application ExécutionDesDélibérationsDeLaCaisseDesFrançaisDeLÉtranger
+
+champ d'application TestOppositionPasEncoreFormée:
+  # Cas d'essai synthétique : évaluation le 2024-03-10 ; l'opposition qui sera formée le 2024-03-20 n'existe pas encore, le délai court.
+  définition cas.date_d_application égal à |2002-01-01|
+  définition cas.date_de_communication_aux_autorités égal à |2024-03-01|
+  définition cas.délai_d_opposition_fixé_par_décret égal à 1 mois
+  définition cas.opposition égal à AucuneOpposition
+  définition cas.date_d_évaluation égal à |2024-03-10|
+  définition cas.appréciation_jour_d_échéance_compris_dans_le_délai égal à Absent
+  assertion cas.état_d_exécution = EnAttenteDeLExpirationDuDélai
+  assertion cas.délibération_exécutoire = faux
+
+#[test]
+déclaration champ d'application TestOppositionLeJourDeLaCommunication:
+  cas champ d'application ExécutionDesDélibérationsDeLaCaisseDesFrançaisDeLÉtranger
+
+champ d'application TestOppositionLeJourDeLaCommunication:
+  # Cas d'essai synthétique : communication, opposition et évaluation le même jour.
+  définition cas.date_d_application égal à |2002-01-01|
+  définition cas.date_de_communication_aux_autorités égal à |2024-03-01|
+  définition cas.délai_d_opposition_fixé_par_décret égal à 1 mois
+  définition cas.opposition égal à ForméeLe contenu |2024-03-01|
+  définition cas.date_d_évaluation égal à |2024-03-01|
+  définition cas.appréciation_jour_d_échéance_compris_dans_le_délai égal à Absent
+  assertion cas.état_d_exécution = OppositionForméeDansLeDélai
+  assertion cas.délibération_exécutoire = faux
 ```

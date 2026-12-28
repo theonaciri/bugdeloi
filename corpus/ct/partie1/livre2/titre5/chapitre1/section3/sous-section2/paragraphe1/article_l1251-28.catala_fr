@@ -38,6 +38,15 @@ champ d'application PréavisRuptureMissionL1251_28:
   # LEGIARTI000031087473, version applicable du 2015-08-19 : la version ne vaut qu’à compter de cette date.
   assertion date_d_application >= |2015-08-19|
 
+  # Article L1251-28, troisième phrase, 1° et 2° : durée du contrat ou durée accomplie ; une durée négative est une donnée impossible.
+  assertion durée_totale_du_contrat_ou_durée_accomplie_en_semaines >= 0,0
+
+  # Article L1251-28, troisième phrase : « Sauf accord des parties ». Une dispense de préavis vaut zéro jour, jamais un nombre négatif.
+  # Les bornes d’un jour et de deux semaines ne sont pas opposées à l’accord : le texte ne le dit pas.
+  assertion (selon préavis_convenu sous forme
+    -- PréavisConvenuDeJours contenu nombre_de_jours : nombre_de_jours >= 0
+    -- PréavisConvenuInconnu : vrai)
+
   # Article L1251-28, première et deuxième phrases : les dommages et intérêts sont ouverts à l’entreprise de travail temporaire, sauf CDI justifié par le salarié.
   définition droit_à_dommages_et_intérêts_ouvert égal à non salarié_justifie_de_la_conclusion_d_un_CDI
 
@@ -271,4 +280,36 @@ champ d'application TestPréavisRuptureMissionL1251_28AccordSansCdi:
   définition cas.appréciation_arrondi_des_semaines égal à Absent
   assertion cas.préavis_dû = AucunPréavis
   assertion cas.droit_à_dommages_et_intérêts_ouvert = vrai
+
+#[test]
+déclaration champ d'application TestPréavisRuptureMissionL1251_28Dispense:
+  cas champ d'application PréavisRuptureMissionL1251_28
+
+champ d'application TestPréavisRuptureMissionL1251_28Dispense:
+  définition cas.date_d_application égal à |2015-08-19|
+  # Cas d’essai synthétique : dispense convenue, zéro jour ; la plus petite valeur admise.
+  définition cas.salarié_justifie_de_la_conclusion_d_un_CDI égal à vrai
+  définition cas.contrat_comporte_un_terme_précis égal à vrai
+  définition cas.durée_totale_du_contrat_ou_durée_accomplie_en_semaines égal à 3,0
+  définition cas.accord_des_parties_sur_le_préavis égal à vrai
+  définition cas.préavis_convenu égal à PréavisConvenuDeJours contenu 0
+  définition cas.appréciation_arrondi_des_semaines égal à Absent
+  assertion cas.préavis_dû = PréavisDeJours contenu 0
+  assertion cas.droit_à_dommages_et_intérêts_ouvert = faux
+
+#[test]
+déclaration champ d'application TestPréavisRuptureMissionL1251_28DuréeNulle:
+  cas champ d'application PréavisRuptureMissionL1251_28
+
+champ d'application TestPréavisRuptureMissionL1251_28DuréeNulle:
+  définition cas.date_d_application égal à |2015-08-19|
+  # Cas d’essai synthétique : rupture le jour même, durée nulle, la plus petite admise ; le plancher d’un jour s’applique.
+  définition cas.salarié_justifie_de_la_conclusion_d_un_CDI égal à vrai
+  définition cas.contrat_comporte_un_terme_précis égal à vrai
+  définition cas.durée_totale_du_contrat_ou_durée_accomplie_en_semaines égal à 0,0
+  définition cas.accord_des_parties_sur_le_préavis égal à faux
+  définition cas.préavis_convenu égal à PréavisConvenuInconnu
+  définition cas.appréciation_arrondi_des_semaines égal à Absent
+  assertion cas.préavis_dû = PréavisDeJours contenu 1
+  assertion cas.droit_à_dommages_et_intérêts_ouvert = faux
 ```
