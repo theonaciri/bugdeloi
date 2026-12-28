@@ -1,0 +1,155 @@
+#### Article R4323-87|LEGIARTI000018531328
+
+Les échelles d'accès sont d'une longueur telle qu'elles dépassent d'au moins un mètre le niveau d'accès, à moins que d'autres mesures aient été prises pour garantir une prise sûre.
+
+Interface `LongueurDesÉchellesDAccès@v2`. Version applicable à compter du 2008-05-01, sans date de fin connue.
+
+Le dépassement au-dessus du niveau d'accès se fournit en millimètres, arrondi au millimètre inférieur ; il est négatif si l'échelle n'atteint pas ce niveau. Le texte ne dit pas si le mètre se mesure à la verticale ou le long de l'échelle : l'appelant documente sa mesure.
+
+```catala
+déclaration énumération ÉchelleR4323_87:
+  -- ÉchelleConformeR4323_87
+  -- ÉchelleNonConformeR4323_87
+  -- ÉchelleDonnéeManquanteR4323_87
+
+déclaration champ d'application LongueurDesÉchellesDAccès:
+  entrée date_d_application contenu date
+  entrée dépassement_au_dessus_du_niveau_d_accès_en_millimètres contenu optionnel de entier
+  entrée appréciation_autres_mesures_garantissant_une_prise_sûre contenu optionnel de booléen
+  résultat longueur_de_l_échelle contenu ÉchelleR4323_87
+  interne dépassement_suffisant contenu booléen
+    dépend de supposé contenu booléen
+
+champ d'application LongueurDesÉchellesDAccès:
+  # LEGIARTI000018531328, version applicable du 2008-05-01 : la version ne vaut qu'à compter de cette date.
+  assertion date_d_application >= |2008-05-01|
+
+  # Code du travail, article R4323-87 : « elles dépassent d'au moins un mètre le niveau d'accès », soit 1 000 millimètres, ce seuil compris.
+  # TODO juridique : le texte ne dit pas si le mètre se mesure à la verticale ou le long de l'échelle ; la mesure est reçue.
+  définition dépassement_suffisant de supposé égal à
+    (selon dépassement_au_dessus_du_niveau_d_accès_en_millimètres sous forme -- Présent contenu mesure : mesure >= 1000 -- Absent : supposé)
+
+  # Code du travail, article R4323-87 : « Les échelles d'accès sont d'une longueur telle qu'elles dépassent d'au moins un mètre le niveau d'accès, à moins que d'autres mesures aient été prises pour garantir une prise sûre ».
+  définition longueur_de_l_échelle sous condition (dépassement_suffisant de faux)
+    ou appréciation_autres_mesures_garantissant_une_prise_sûre = Présent contenu vrai
+  conséquence égal à ÉchelleConformeR4323_87
+
+  # Code du travail, article R4323-87 : « à moins que d'autres mesures aient été prises » : ni dépassement suffisant, ni autres mesures.
+  définition longueur_de_l_échelle sous condition non (dépassement_suffisant de vrai)
+    et appréciation_autres_mesures_garantissant_une_prise_sûre = Présent contenu faux
+  conséquence égal à ÉchelleNonConformeR4323_87
+
+  # Fiche v2, règles : une donnée inconnue peut encore changer la réponse.
+  définition longueur_de_l_échelle sous condition non (dépassement_suffisant de faux)
+    et non (appréciation_autres_mesures_garantissant_une_prise_sûre = Présent contenu vrai)
+    et ((dépassement_suffisant de vrai) ou appréciation_autres_mesures_garantissant_une_prise_sûre = Absent)
+  conséquence égal à ÉchelleDonnéeManquanteR4323_87
+
+#[test]
+déclaration champ d'application TestR4323_87UnMètreAutresMesuresInconnues:
+  cas champ d'application LongueurDesÉchellesDAccès
+
+champ d'application TestR4323_87UnMètreAutresMesuresInconnues:
+  # Cas d'essai synthétique : date d'appréciation postérieure au début de la version.
+  définition cas.date_d_application égal à |2026-06-01|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; exemple de la fiche v2 : un mètre, autres mesures inconnues.
+  définition cas.dépassement_au_dessus_du_niveau_d_accès_en_millimètres égal à Présent contenu 1000
+  définition cas.appréciation_autres_mesures_garantissant_une_prise_sûre égal à Absent
+  assertion cas.longueur_de_l_échelle = ÉchelleConformeR4323_87
+
+#[test]
+déclaration champ d'application TestR4323_87JusteEnDessousSansAutreMesure:
+  cas champ d'application LongueurDesÉchellesDAccès
+
+champ d'application TestR4323_87JusteEnDessousSansAutreMesure:
+  # Cas d'essai synthétique : date d'appréciation postérieure au début de la version.
+  définition cas.date_d_application égal à |2026-06-01|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; exemple de la fiche v2 : juste en dessous sans autre mesure.
+  définition cas.dépassement_au_dessus_du_niveau_d_accès_en_millimètres égal à Présent contenu 999
+  définition cas.appréciation_autres_mesures_garantissant_une_prise_sûre égal à Présent contenu faux
+  assertion cas.longueur_de_l_échelle = ÉchelleNonConformeR4323_87
+
+#[test]
+déclaration champ d'application TestR4323_87AutresMesuresDépassementInconnu:
+  cas champ d'application LongueurDesÉchellesDAccès
+
+champ d'application TestR4323_87AutresMesuresDépassementInconnu:
+  # Cas d'essai synthétique : date d'appréciation postérieure au début de la version.
+  définition cas.date_d_application égal à |2026-06-01|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; exemple de la fiche v2 : autres mesures, dépassement inconnu.
+  définition cas.dépassement_au_dessus_du_niveau_d_accès_en_millimètres égal à Absent
+  définition cas.appréciation_autres_mesures_garantissant_une_prise_sûre égal à Présent contenu vrai
+  assertion cas.longueur_de_l_échelle = ÉchelleConformeR4323_87
+
+#[test]
+déclaration champ d'application TestR4323_87JusteEnDessousAutresMesuresInconnues:
+  cas champ d'application LongueurDesÉchellesDAccès
+
+champ d'application TestR4323_87JusteEnDessousAutresMesuresInconnues:
+  # Cas d'essai synthétique : date d'appréciation postérieure au début de la version.
+  définition cas.date_d_application égal à |2026-06-01|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; exemple de la fiche v2 : juste en dessous, autres mesures inconnues.
+  définition cas.dépassement_au_dessus_du_niveau_d_accès_en_millimètres égal à Présent contenu 999
+  définition cas.appréciation_autres_mesures_garantissant_une_prise_sûre égal à Absent
+  assertion cas.longueur_de_l_échelle = ÉchelleDonnéeManquanteR4323_87
+
+#[test]
+déclaration champ d'application TestR4323_87PremierJourDeLaVersion:
+  cas champ d'application LongueurDesÉchellesDAccès
+
+champ d'application TestR4323_87PremierJourDeLaVersion:
+  # LEGIARTI000018531328, date de début de la version : le cas s'applique dès le premier jour.
+  définition cas.date_d_application égal à |2008-05-01|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; dépassement de 1 001 millimètres sans autre mesure, au premier jour de la version.
+  définition cas.dépassement_au_dessus_du_niveau_d_accès_en_millimètres égal à Présent contenu 1001
+  définition cas.appréciation_autres_mesures_garantissant_une_prise_sûre égal à Présent contenu faux
+  assertion cas.longueur_de_l_échelle = ÉchelleConformeR4323_87
+
+#[test]
+déclaration champ d'application TestR4323_87UnMètreSansAutreMesure:
+  cas champ d'application LongueurDesÉchellesDAccès
+
+champ d'application TestR4323_87UnMètreSansAutreMesure:
+  # Cas d'essai synthétique : date d'appréciation postérieure au début de la version.
+  définition cas.date_d_application égal à |2026-06-01|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; 1 000 millimètres exactement, sans autre mesure.
+  définition cas.dépassement_au_dessus_du_niveau_d_accès_en_millimètres égal à Présent contenu 1000
+  définition cas.appréciation_autres_mesures_garantissant_une_prise_sûre égal à Présent contenu faux
+  assertion cas.longueur_de_l_échelle = ÉchelleConformeR4323_87
+
+#[test]
+déclaration champ d'application TestR4323_87NiveauNonAtteint:
+  cas champ d'application LongueurDesÉchellesDAccès
+
+champ d'application TestR4323_87NiveauNonAtteint:
+  # Cas d'essai synthétique : date d'appréciation postérieure au début de la version.
+  définition cas.date_d_application égal à |2026-06-01|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; échelle s'arrêtant 200 millimètres sous le niveau, sans autre mesure.
+  définition cas.dépassement_au_dessus_du_niveau_d_accès_en_millimètres égal à Présent contenu -200
+  définition cas.appréciation_autres_mesures_garantissant_une_prise_sûre égal à Présent contenu faux
+  assertion cas.longueur_de_l_échelle = ÉchelleNonConformeR4323_87
+
+#[test]
+déclaration champ d'application TestR4323_87NiveauNonAtteintAutresMesures:
+  cas champ d'application LongueurDesÉchellesDAccès
+
+champ d'application TestR4323_87NiveauNonAtteintAutresMesures:
+  # Cas d'essai synthétique : date d'appréciation postérieure au début de la version.
+  définition cas.date_d_application égal à |2026-06-01|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; échelle s'arrêtant sous le niveau, autres mesures prises.
+  définition cas.dépassement_au_dessus_du_niveau_d_accès_en_millimètres égal à Présent contenu -200
+  définition cas.appréciation_autres_mesures_garantissant_une_prise_sûre égal à Présent contenu vrai
+  assertion cas.longueur_de_l_échelle = ÉchelleConformeR4323_87
+
+#[test]
+déclaration champ d'application TestR4323_87DépassementInconnuSansAutreMesure:
+  cas champ d'application LongueurDesÉchellesDAccès
+
+champ d'application TestR4323_87DépassementInconnuSansAutreMesure:
+  # Cas d'essai synthétique : date d'appréciation postérieure au début de la version.
+  définition cas.date_d_application égal à |2026-06-01|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; dépassement inconnu, aucune autre mesure.
+  définition cas.dépassement_au_dessus_du_niveau_d_accès_en_millimètres égal à Absent
+  définition cas.appréciation_autres_mesures_garantissant_une_prise_sûre égal à Présent contenu faux
+  assertion cas.longueur_de_l_échelle = ÉchelleDonnéeManquanteR4323_87
+```

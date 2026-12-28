@@ -1,0 +1,283 @@
+#### Article R514-26|LEGIARTI000020000978
+
+Le maire peut accorder l'honorariat de leurs fonctions aux membres du conseil d'orientation et de surveillance qui cessent leurs fonctions, dès lors qu'ils ont exercé ces dernières pendant douze années.
+
+Interface `HonorariatR514_26@v2`. Version applicable à compter du 2008-12-27, sans date de fin connue.
+
+Les durées se fournissent en mois révolus : douze années font 144 mois. La plus longue durée continue ne dépasse pas la durée cumulée : une durée continue suffisante établit le cumul, un cumul insuffisant écarte la durée continue. Que les conditions soient réunies ne dit pas que le maire accorde l'honorariat.
+
+```catala
+déclaration énumération LectureExerciceR514_26:
+  -- ExerciceCumuléR514_26
+  -- ExerciceContinuR514_26
+
+déclaration énumération ConditionHonorariatR514_26:
+  -- HonorariatPossibleR514_26
+  -- HonorariatDuréeInsuffisanteR514_26
+  -- ConditionHonorariatHorsChampR514_26
+  -- ConditionHonorariatDonnéeManquanteR514_26
+  -- ConditionHonorariatÀQualifierR514_26
+
+déclaration champ d'application HonorariatR514_26:
+  entrée date_d_application contenu date
+  entrée fonctions_cessées contenu optionnel de booléen
+  entrée durée_cumulée_en_mois contenu optionnel de entier
+  entrée plus_longue_durée_continue_en_mois contenu optionnel de entier
+  entrée appréciation_lecture_de_la_durée contenu optionnel de LectureExerciceR514_26
+  résultat condition_de_l_honorariat contenu ConditionHonorariatR514_26
+  interne douze_années_établies contenu booléen
+    dépend de lecture contenu LectureExerciceR514_26
+  interne douze_années_possibles contenu booléen
+    dépend de lecture contenu LectureExerciceR514_26
+  interne condition_selon contenu ConditionHonorariatR514_26
+    dépend de lecture contenu LectureExerciceR514_26
+
+champ d'application HonorariatR514_26:
+  # LEGIARTI000020000978, version applicable du 2008-12-27 : la version ne vaut qu'à compter de cette date.
+  assertion date_d_application >= |2008-12-27|
+
+  # Cohérence des entrées, Code monétaire et financier, article R514-26 (contrat de la fiche) : une durée cumulée n'est pas négative.
+  assertion (selon durée_cumulée_en_mois sous forme -- Absent : vrai -- Présent contenu quantité : quantité >= 0)
+
+  # Cohérence des entrées, Code monétaire et financier, article R514-26 (contrat de la fiche) : une durée continue n'est pas négative.
+  assertion (selon plus_longue_durée_continue_en_mois sous forme -- Absent : vrai -- Présent contenu quantité : quantité >= 0)
+
+  # Cohérence des entrées, Code monétaire et financier, article R514-26 (contrat de la fiche) : la plus longue durée continue ne dépasse pas la durée cumulée.
+  assertion (selon plus_longue_durée_continue_en_mois sous forme
+    -- Absent : vrai
+    -- Présent contenu continue :
+      (selon durée_cumulée_en_mois sous forme -- Absent : vrai -- Présent contenu cumulée : continue <= cumulée))
+
+  # Code monétaire et financier, article R514-26 : « dès lors qu'ils ont exercé ces dernières pendant douze années », soit 144 mois ; une durée continue suffisante suffit au cumul.
+  définition douze_années_établies de lecture égal à
+    (selon plus_longue_durée_continue_en_mois sous forme -- Présent contenu quantité : quantité >= 144 -- Absent : faux)
+    # Code monétaire et financier, article R514-26 : « pendant douze années », soit 144 mois, toutes périodes additionnées.
+    ou (lecture = ExerciceCumuléR514_26 et (selon durée_cumulée_en_mois sous forme -- Présent contenu quantité : quantité >= 144 -- Absent : faux))
+
+  # Code monétaire et financier, article R514-26 : « pendant douze années », soit 144 mois ; un cumul insuffisant écarte aussi la durée continue.
+  définition douze_années_possibles de lecture égal à
+    (selon durée_cumulée_en_mois sous forme -- Présent contenu quantité : quantité >= 144 -- Absent : vrai)
+    # Code monétaire et financier, article R514-26 : « pendant douze années », soit 144 mois, sans interruption.
+    et (lecture = ExerciceCumuléR514_26 ou (selon plus_longue_durée_continue_en_mois sous forme -- Présent contenu quantité : quantité >= 144 -- Absent : vrai))
+
+  # Code monétaire et financier, article R514-26 : « dès lors qu'ils ont exercé ces dernières pendant douze années ».
+  définition condition_selon de lecture sous condition douze_années_établies de lecture
+  conséquence égal à HonorariatPossibleR514_26
+
+  # Code monétaire et financier, article R514-26 : « pendant douze années » : durée insuffisante.
+  définition condition_selon de lecture sous condition non (douze_années_possibles de lecture)
+    et non (douze_années_établies de lecture)
+  conséquence égal à HonorariatDuréeInsuffisanteR514_26
+
+  # Fiche v2, règles : une donnée inconnue peut encore changer la réponse.
+  définition condition_selon de lecture sous condition (douze_années_possibles de lecture)
+    et non (douze_années_établies de lecture)
+  conséquence égal à ConditionHonorariatDonnéeManquanteR514_26
+
+  # Code monétaire et financier, article R514-26 : « aux membres du conseil d'orientation et de surveillance qui cessent leurs fonctions » : fonctions non cessées.
+  définition condition_de_l_honorariat sous condition fonctions_cessées = Présent contenu faux
+  conséquence égal à ConditionHonorariatHorsChampR514_26
+
+  # Fiche v2, règles : le champ dépend d'une donnée inconnue.
+  définition condition_de_l_honorariat sous condition fonctions_cessées = Absent
+  conséquence égal à ConditionHonorariatDonnéeManquanteR514_26
+
+  # Fiche v2, règles : la lecture choisie est appliquée.
+  définition condition_de_l_honorariat sous condition fonctions_cessées = Présent contenu vrai
+    et appréciation_lecture_de_la_durée = Présent contenu ExerciceCumuléR514_26
+  conséquence égal à condition_selon de ExerciceCumuléR514_26
+
+  # Fiche v2, règles : la lecture choisie est appliquée.
+  définition condition_de_l_honorariat sous condition fonctions_cessées = Présent contenu vrai
+    et appréciation_lecture_de_la_durée = Présent contenu ExerciceContinuR514_26
+  conséquence égal à condition_selon de ExerciceContinuR514_26
+
+  # Fiche v2, règles : sans lecture choisie, une réponse commune aux deux lectures est rendue.
+  définition condition_de_l_honorariat sous condition fonctions_cessées = Présent contenu vrai
+    et appréciation_lecture_de_la_durée = Absent
+    et (condition_selon de ExerciceCumuléR514_26) = (condition_selon de ExerciceContinuR514_26)
+  conséquence égal à condition_selon de ExerciceCumuléR514_26
+
+  # Fiche v2, règles : une donnée inconnue peut encore changer la réponse sous l'une des lectures.
+  définition condition_de_l_honorariat sous condition fonctions_cessées = Présent contenu vrai
+    et appréciation_lecture_de_la_durée = Absent
+    et non ((condition_selon de ExerciceCumuléR514_26) = (condition_selon de ExerciceContinuR514_26))
+    et ((condition_selon de ExerciceCumuléR514_26) = ConditionHonorariatDonnéeManquanteR514_26 ou (condition_selon de ExerciceContinuR514_26) = ConditionHonorariatDonnéeManquanteR514_26)
+  conséquence égal à ConditionHonorariatDonnéeManquanteR514_26
+
+  # TODO juridique : « pendant douze années » : durée cumulée, ou ininterrompue ? (candidat AMBIGUITE de la fiche)
+  définition condition_de_l_honorariat sous condition fonctions_cessées = Présent contenu vrai
+    et appréciation_lecture_de_la_durée = Absent
+    et non ((condition_selon de ExerciceCumuléR514_26) = (condition_selon de ExerciceContinuR514_26))
+    et non ((condition_selon de ExerciceCumuléR514_26) = ConditionHonorariatDonnéeManquanteR514_26)
+    et non ((condition_selon de ExerciceContinuR514_26) = ConditionHonorariatDonnéeManquanteR514_26)
+  conséquence égal à ConditionHonorariatÀQualifierR514_26
+
+#[test]
+déclaration champ d'application TestR514_26CumulInsuffisantDuréeContinueInconnue:
+  cas champ d'application HonorariatR514_26
+
+champ d'application TestR514_26CumulInsuffisantDuréeContinueInconnue:
+  # Cas d'essai synthétique : date d'appréciation postérieure au début de la version.
+  définition cas.date_d_application égal à |2026-06-01|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; exemple de la fiche v2 : cumul insuffisant, durée continue inconnue.
+  définition cas.fonctions_cessées égal à Présent contenu vrai
+  définition cas.durée_cumulée_en_mois égal à Présent contenu 143
+  définition cas.plus_longue_durée_continue_en_mois égal à Absent
+  définition cas.appréciation_lecture_de_la_durée égal à Absent
+  assertion cas.condition_de_l_honorariat = HonorariatDuréeInsuffisanteR514_26
+
+#[test]
+déclaration champ d'application TestR514_26DouzeAnnéesContinuesCumulInconnu:
+  cas champ d'application HonorariatR514_26
+
+champ d'application TestR514_26DouzeAnnéesContinuesCumulInconnu:
+  # Cas d'essai synthétique : date d'appréciation postérieure au début de la version.
+  définition cas.date_d_application égal à |2026-06-01|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; exemple de la fiche v2 : douze années continues, cumul inconnu.
+  définition cas.fonctions_cessées égal à Présent contenu vrai
+  définition cas.durée_cumulée_en_mois égal à Absent
+  définition cas.plus_longue_durée_continue_en_mois égal à Présent contenu 144
+  définition cas.appréciation_lecture_de_la_durée égal à Absent
+  assertion cas.condition_de_l_honorariat = HonorariatPossibleR514_26
+
+#[test]
+déclaration champ d'application TestR514_26SeptAnsPuisCinqAns:
+  cas champ d'application HonorariatR514_26
+
+champ d'application TestR514_26SeptAnsPuisCinqAns:
+  # Cas d'essai synthétique : date d'appréciation postérieure au début de la version.
+  définition cas.date_d_application égal à |2026-06-01|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; exemple de la fiche v2 : sept ans puis cinq ans.
+  définition cas.fonctions_cessées égal à Présent contenu vrai
+  définition cas.durée_cumulée_en_mois égal à Présent contenu 144
+  définition cas.plus_longue_durée_continue_en_mois égal à Présent contenu 84
+  définition cas.appréciation_lecture_de_la_durée égal à Absent
+  assertion cas.condition_de_l_honorariat = ConditionHonorariatÀQualifierR514_26
+
+#[test]
+déclaration champ d'application TestR514_26MêmeCasLectureCumulée:
+  cas champ d'application HonorariatR514_26
+
+champ d'application TestR514_26MêmeCasLectureCumulée:
+  # Cas d'essai synthétique : date d'appréciation postérieure au début de la version.
+  définition cas.date_d_application égal à |2026-06-01|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; exemple de la fiche v2 : même cas, lecture cumulée.
+  définition cas.fonctions_cessées égal à Présent contenu vrai
+  définition cas.durée_cumulée_en_mois égal à Présent contenu 144
+  définition cas.plus_longue_durée_continue_en_mois égal à Présent contenu 84
+  définition cas.appréciation_lecture_de_la_durée égal à Présent contenu ExerciceCumuléR514_26
+  assertion cas.condition_de_l_honorariat = HonorariatPossibleR514_26
+
+#[test]
+déclaration champ d'application TestR514_26FonctionsEnCours:
+  cas champ d'application HonorariatR514_26
+
+champ d'application TestR514_26FonctionsEnCours:
+  # Cas d'essai synthétique : date d'appréciation postérieure au début de la version.
+  définition cas.date_d_application égal à |2026-06-01|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; exemple de la fiche v2 : fonctions en cours.
+  définition cas.fonctions_cessées égal à Présent contenu faux
+  définition cas.durée_cumulée_en_mois égal à Absent
+  définition cas.plus_longue_durée_continue_en_mois égal à Absent
+  définition cas.appréciation_lecture_de_la_durée égal à Absent
+  assertion cas.condition_de_l_honorariat = ConditionHonorariatHorsChampR514_26
+
+#[test]
+déclaration champ d'application TestR514_26PremierJourDeLaVersion:
+  cas champ d'application HonorariatR514_26
+
+champ d'application TestR514_26PremierJourDeLaVersion:
+  # LEGIARTI000020000978, date de début de la version : le cas s'applique dès le premier jour.
+  définition cas.date_d_application égal à |2008-12-27|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; 144 mois continus, au premier jour de la version.
+  définition cas.fonctions_cessées égal à Présent contenu vrai
+  définition cas.durée_cumulée_en_mois égal à Présent contenu 144
+  définition cas.plus_longue_durée_continue_en_mois égal à Présent contenu 144
+  définition cas.appréciation_lecture_de_la_durée égal à Absent
+  assertion cas.condition_de_l_honorariat = HonorariatPossibleR514_26
+
+#[test]
+déclaration champ d'application TestR514_26LectureContinue:
+  cas champ d'application HonorariatR514_26
+
+champ d'application TestR514_26LectureContinue:
+  # Cas d'essai synthétique : date d'appréciation postérieure au début de la version.
+  définition cas.date_d_application égal à |2026-06-01|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; 144 mois cumulés dont 84 continus, lecture de la durée ininterrompue.
+  définition cas.fonctions_cessées égal à Présent contenu vrai
+  définition cas.durée_cumulée_en_mois égal à Présent contenu 144
+  définition cas.plus_longue_durée_continue_en_mois égal à Présent contenu 84
+  définition cas.appréciation_lecture_de_la_durée égal à Présent contenu ExerciceContinuR514_26
+  assertion cas.condition_de_l_honorariat = HonorariatDuréeInsuffisanteR514_26
+
+#[test]
+déclaration champ d'application TestR514_26JusteSousLeSeuil:
+  cas champ d'application HonorariatR514_26
+
+champ d'application TestR514_26JusteSousLeSeuil:
+  # Cas d'essai synthétique : date d'appréciation postérieure au début de la version.
+  définition cas.date_d_application égal à |2026-06-01|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; 143 mois continus.
+  définition cas.fonctions_cessées égal à Présent contenu vrai
+  définition cas.durée_cumulée_en_mois égal à Présent contenu 143
+  définition cas.plus_longue_durée_continue_en_mois égal à Présent contenu 143
+  définition cas.appréciation_lecture_de_la_durée égal à Absent
+  assertion cas.condition_de_l_honorariat = HonorariatDuréeInsuffisanteR514_26
+
+#[test]
+déclaration champ d'application TestR514_26JusteAuDessus:
+  cas champ d'application HonorariatR514_26
+
+champ d'application TestR514_26JusteAuDessus:
+  # Cas d'essai synthétique : date d'appréciation postérieure au début de la version.
+  définition cas.date_d_application égal à |2026-06-01|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; 145 mois continus.
+  définition cas.fonctions_cessées égal à Présent contenu vrai
+  définition cas.durée_cumulée_en_mois égal à Présent contenu 145
+  définition cas.plus_longue_durée_continue_en_mois égal à Présent contenu 145
+  définition cas.appréciation_lecture_de_la_durée égal à Absent
+  assertion cas.condition_de_l_honorariat = HonorariatPossibleR514_26
+
+#[test]
+déclaration champ d'application TestR514_26CumulSuffisantContinuInconnu:
+  cas champ d'application HonorariatR514_26
+
+champ d'application TestR514_26CumulSuffisantContinuInconnu:
+  # Cas d'essai synthétique : date d'appréciation postérieure au début de la version.
+  définition cas.date_d_application égal à |2026-06-01|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; 144 mois cumulés, durée continue inconnue, aucune lecture choisie.
+  définition cas.fonctions_cessées égal à Présent contenu vrai
+  définition cas.durée_cumulée_en_mois égal à Présent contenu 144
+  définition cas.plus_longue_durée_continue_en_mois égal à Absent
+  définition cas.appréciation_lecture_de_la_durée égal à Absent
+  assertion cas.condition_de_l_honorariat = ConditionHonorariatDonnéeManquanteR514_26
+
+#[test]
+déclaration champ d'application TestR514_26ContinuInsuffisantCumulInconnuLectureContinue:
+  cas champ d'application HonorariatR514_26
+
+champ d'application TestR514_26ContinuInsuffisantCumulInconnuLectureContinue:
+  # Cas d'essai synthétique : date d'appréciation postérieure au début de la version.
+  définition cas.date_d_application égal à |2026-06-01|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; 143 mois continus, cumul inconnu, lecture de la durée ininterrompue.
+  définition cas.fonctions_cessées égal à Présent contenu vrai
+  définition cas.durée_cumulée_en_mois égal à Absent
+  définition cas.plus_longue_durée_continue_en_mois égal à Présent contenu 143
+  définition cas.appréciation_lecture_de_la_durée égal à Présent contenu ExerciceContinuR514_26
+  assertion cas.condition_de_l_honorariat = HonorariatDuréeInsuffisanteR514_26
+
+#[test]
+déclaration champ d'application TestR514_26CessationInconnue:
+  cas champ d'application HonorariatR514_26
+
+champ d'application TestR514_26CessationInconnue:
+  # Cas d'essai synthétique : date d'appréciation postérieure au début de la version.
+  définition cas.date_d_application égal à |2026-06-01|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; douze années continues, cessation des fonctions inconnue.
+  définition cas.fonctions_cessées égal à Absent
+  définition cas.durée_cumulée_en_mois égal à Présent contenu 144
+  définition cas.plus_longue_durée_continue_en_mois égal à Présent contenu 144
+  définition cas.appréciation_lecture_de_la_durée égal à Absent
+  assertion cas.condition_de_l_honorariat = ConditionHonorariatDonnéeManquanteR514_26
+```

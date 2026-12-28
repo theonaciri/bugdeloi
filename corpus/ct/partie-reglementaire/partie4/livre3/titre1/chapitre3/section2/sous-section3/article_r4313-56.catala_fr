@@ -1,0 +1,297 @@
+#### Article R4313-56|LEGIARTI000019761101
+
+Lorsque l'organisme estime que les conditions nécessaires à l'approbation du système de qualité ne sont plus remplies, il retire cette approbation. Ce retrait interdit la mise sur le marché de la machine.
+
+Interface `RetraitApprobationQualitéMachine@v2`. Version applicable à compter du 2009-12-29, sans date de fin connue.
+
+L'estimation appartient à l'organisme : elle est reçue. Un retrait en vigueur est par là même prononcé ; le dire non prononcé est refusé. La lecture de « ce retrait » (décision, ou prise d'effet) est une entrée. « Non interdite par cet article » ne dit rien des autres règles.
+
+```catala
+déclaration énumération LectureRetraitR4313_56:
+  -- RetraitDèsSonPrononcéR4313_56
+  -- RetraitÀSaPriseDEffetR4313_56
+
+déclaration énumération ObligationRetraitR4313_56:
+  -- RetraitÀPrononcerR4313_56
+  -- AucunRetraitÀPrononcerR4313_56
+  -- ObligationRetraitDonnéeManquanteR4313_56
+
+déclaration énumération MiseSurLeMarchéR4313_56:
+  -- MiseSurLeMarchéInterditeR4313_56
+  -- MiseSurLeMarchéNonInterditeParCetArticleR4313_56
+  -- MiseSurLeMarchéDonnéeManquanteR4313_56
+  -- MiseSurLeMarchéÀQualifierR4313_56
+
+déclaration champ d'application RetraitApprobationQualitéMachine:
+  entrée date_d_application contenu date
+  entrée organisme_estime_les_conditions_non_remplies contenu optionnel de booléen
+  entrée retrait_prononcé contenu optionnel de booléen
+  entrée retrait_en_vigueur contenu optionnel de booléen
+  entrée appréciation_lecture_du_retrait contenu optionnel de LectureRetraitR4313_56
+  résultat obligation_de_retirer contenu ObligationRetraitR4313_56
+  résultat mise_sur_le_marché contenu MiseSurLeMarchéR4313_56
+  interne retrait_prononcé_établi contenu booléen
+  interne interdiction_établie contenu booléen
+    dépend de lecture contenu LectureRetraitR4313_56
+  interne interdiction_écartée contenu booléen
+    dépend de lecture contenu LectureRetraitR4313_56
+  interne mise_selon contenu MiseSurLeMarchéR4313_56
+    dépend de lecture contenu LectureRetraitR4313_56
+
+champ d'application RetraitApprobationQualitéMachine:
+  # LEGIARTI000019761101, version applicable du 2009-12-29 : la version ne vaut qu'à compter de cette date.
+  assertion date_d_application >= |2009-12-29|
+
+  # Cohérence des entrées, Code du travail, article R4313-56 (contrat de la fiche) : un retrait en vigueur est prononcé.
+  assertion non (retrait_en_vigueur = Présent contenu vrai et retrait_prononcé = Présent contenu faux)
+
+  # Code du travail, article R4313-56, phrase 1 : « il retire cette approbation » ; un retrait en vigueur suppose un retrait prononcé (contrat de la fiche).
+  définition retrait_prononcé_établi égal à
+    retrait_prononcé = Présent contenu vrai
+    ou (retrait_en_vigueur = Présent contenu vrai et non (retrait_prononcé = Présent contenu faux))
+
+  # Code du travail, article R4313-56, phrase 1 : « Lorsque l'organisme estime que les conditions […] ne sont plus remplies, il retire cette approbation ».
+  définition obligation_de_retirer sous condition organisme_estime_les_conditions_non_remplies = Présent contenu vrai
+    et retrait_prononcé = Présent contenu faux
+  conséquence égal à RetraitÀPrononcerR4313_56
+
+  # Code du travail, article R4313-56, phrase 1 : « Lorsque l'organisme estime » : conditions estimées remplies, ou approbation déjà retirée.
+  définition obligation_de_retirer sous condition organisme_estime_les_conditions_non_remplies = Présent contenu faux
+    ou retrait_prononcé_établi
+  conséquence égal à AucunRetraitÀPrononcerR4313_56
+
+  # Fiche v2, règles : une donnée inconnue peut encore changer la réponse.
+  définition obligation_de_retirer sous condition non retrait_prononcé_établi
+    et ((organisme_estime_les_conditions_non_remplies = Présent contenu vrai et retrait_prononcé = Absent)
+      ou organisme_estime_les_conditions_non_remplies = Absent)
+  conséquence égal à ObligationRetraitDonnéeManquanteR4313_56
+
+  # Code du travail, article R4313-56, phrase 2 : « Ce retrait interdit la mise sur le marché de la machine ».
+  définition interdiction_établie de lecture égal à
+    (retrait_en_vigueur = Présent contenu vrai et non (retrait_prononcé = Présent contenu faux))
+    ou (lecture = RetraitDèsSonPrononcéR4313_56 et retrait_prononcé = Présent contenu vrai)
+
+  # Code du travail, article R4313-56, phrase 2 : « Ce retrait » : sans retrait prononcé, il n'y a rien en vigueur non plus.
+  définition interdiction_écartée de lecture égal à
+    retrait_prononcé = Présent contenu faux
+    ou (lecture = RetraitÀSaPriseDEffetR4313_56 et retrait_en_vigueur = Présent contenu faux)
+
+  # Code du travail, article R4313-56, phrase 2 : « Ce retrait interdit la mise sur le marché de la machine ».
+  définition mise_selon de lecture sous condition interdiction_établie de lecture
+  conséquence égal à MiseSurLeMarchéInterditeR4313_56
+
+  # Code du travail, article R4313-56, phrase 2 : « Ce retrait interdit » : sans retrait, cet article n'interdit rien.
+  définition mise_selon de lecture sous condition interdiction_écartée de lecture
+  conséquence égal à MiseSurLeMarchéNonInterditeParCetArticleR4313_56
+
+  # Fiche v2, règles : une donnée inconnue peut encore changer la réponse.
+  définition mise_selon de lecture sous condition non (interdiction_établie de lecture)
+    et non (interdiction_écartée de lecture)
+  conséquence égal à MiseSurLeMarchéDonnéeManquanteR4313_56
+
+  # Fiche v2, règles : la lecture choisie est appliquée.
+  définition mise_sur_le_marché sous condition appréciation_lecture_du_retrait = Présent contenu RetraitDèsSonPrononcéR4313_56
+  conséquence égal à mise_selon de RetraitDèsSonPrononcéR4313_56
+
+  # Fiche v2, règles : la lecture choisie est appliquée.
+  définition mise_sur_le_marché sous condition appréciation_lecture_du_retrait = Présent contenu RetraitÀSaPriseDEffetR4313_56
+  conséquence égal à mise_selon de RetraitÀSaPriseDEffetR4313_56
+
+  # Fiche v2, règles : sans lecture choisie, une réponse commune aux deux lectures est rendue.
+  définition mise_sur_le_marché sous condition appréciation_lecture_du_retrait = Absent
+    et (mise_selon de RetraitDèsSonPrononcéR4313_56) = (mise_selon de RetraitÀSaPriseDEffetR4313_56)
+  conséquence égal à mise_selon de RetraitDèsSonPrononcéR4313_56
+
+  # Fiche v2, règles : une donnée inconnue peut encore changer la réponse sous l'une des lectures.
+  définition mise_sur_le_marché sous condition appréciation_lecture_du_retrait = Absent
+    et non ((mise_selon de RetraitDèsSonPrononcéR4313_56) = (mise_selon de RetraitÀSaPriseDEffetR4313_56))
+    et ((mise_selon de RetraitDèsSonPrononcéR4313_56) = MiseSurLeMarchéDonnéeManquanteR4313_56 ou (mise_selon de RetraitÀSaPriseDEffetR4313_56) = MiseSurLeMarchéDonnéeManquanteR4313_56)
+  conséquence égal à MiseSurLeMarchéDonnéeManquanteR4313_56
+
+  # TODO juridique : « Ce retrait » : la décision de retrait, ou sa prise d'effet ? (candidat AMBIGUITE de la fiche)
+  définition mise_sur_le_marché sous condition appréciation_lecture_du_retrait = Absent
+    et non ((mise_selon de RetraitDèsSonPrononcéR4313_56) = (mise_selon de RetraitÀSaPriseDEffetR4313_56))
+    et non ((mise_selon de RetraitDèsSonPrononcéR4313_56) = MiseSurLeMarchéDonnéeManquanteR4313_56)
+    et non ((mise_selon de RetraitÀSaPriseDEffetR4313_56) = MiseSurLeMarchéDonnéeManquanteR4313_56)
+  conséquence égal à MiseSurLeMarchéÀQualifierR4313_56
+
+#[test]
+déclaration champ d'application TestR4313_56ConditionsPerduesRienDePrononcé:
+  cas champ d'application RetraitApprobationQualitéMachine
+
+champ d'application TestR4313_56ConditionsPerduesRienDePrononcé:
+  # Cas d'essai synthétique : date d'appréciation postérieure au début de la version.
+  définition cas.date_d_application égal à |2026-06-01|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; exemple de la fiche v2 : conditions perdues, rien de prononcé.
+  définition cas.organisme_estime_les_conditions_non_remplies égal à Présent contenu vrai
+  définition cas.retrait_prononcé égal à Présent contenu faux
+  définition cas.retrait_en_vigueur égal à Absent
+  définition cas.appréciation_lecture_du_retrait égal à Absent
+  assertion cas.obligation_de_retirer = RetraitÀPrononcerR4313_56
+  assertion cas.mise_sur_le_marché = MiseSurLeMarchéNonInterditeParCetArticleR4313_56
+
+#[test]
+déclaration champ d'application TestR4313_56RetraitPrononcéEffetDifféré:
+  cas champ d'application RetraitApprobationQualitéMachine
+
+champ d'application TestR4313_56RetraitPrononcéEffetDifféré:
+  # Cas d'essai synthétique : date d'appréciation postérieure au début de la version.
+  définition cas.date_d_application égal à |2026-06-01|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; exemple de la fiche v2 : retrait prononcé, effet différé.
+  définition cas.organisme_estime_les_conditions_non_remplies égal à Présent contenu vrai
+  définition cas.retrait_prononcé égal à Présent contenu vrai
+  définition cas.retrait_en_vigueur égal à Présent contenu faux
+  définition cas.appréciation_lecture_du_retrait égal à Absent
+  assertion cas.obligation_de_retirer = AucunRetraitÀPrononcerR4313_56
+  assertion cas.mise_sur_le_marché = MiseSurLeMarchéÀQualifierR4313_56
+
+#[test]
+déclaration champ d'application TestR4313_56RetraitEnVigueur:
+  cas champ d'application RetraitApprobationQualitéMachine
+
+champ d'application TestR4313_56RetraitEnVigueur:
+  # Cas d'essai synthétique : date d'appréciation postérieure au début de la version.
+  définition cas.date_d_application égal à |2026-06-01|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; exemple de la fiche v2 : retrait en vigueur.
+  définition cas.organisme_estime_les_conditions_non_remplies égal à Absent
+  définition cas.retrait_prononcé égal à Absent
+  définition cas.retrait_en_vigueur égal à Présent contenu vrai
+  définition cas.appréciation_lecture_du_retrait égal à Absent
+  assertion cas.obligation_de_retirer = AucunRetraitÀPrononcerR4313_56
+  assertion cas.mise_sur_le_marché = MiseSurLeMarchéInterditeR4313_56
+
+#[test]
+déclaration champ d'application TestR4313_56PrononcéInconnu:
+  cas champ d'application RetraitApprobationQualitéMachine
+
+champ d'application TestR4313_56PrononcéInconnu:
+  # Cas d'essai synthétique : date d'appréciation postérieure au début de la version.
+  définition cas.date_d_application égal à |2026-06-01|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; exemple de la fiche v2 : prononcé inconnu.
+  définition cas.organisme_estime_les_conditions_non_remplies égal à Présent contenu vrai
+  définition cas.retrait_prononcé égal à Absent
+  définition cas.retrait_en_vigueur égal à Absent
+  définition cas.appréciation_lecture_du_retrait égal à Absent
+  assertion cas.obligation_de_retirer = ObligationRetraitDonnéeManquanteR4313_56
+  assertion cas.mise_sur_le_marché = MiseSurLeMarchéDonnéeManquanteR4313_56
+
+#[test]
+déclaration champ d'application TestR4313_56PremierJourDeLaVersion:
+  cas champ d'application RetraitApprobationQualitéMachine
+
+champ d'application TestR4313_56PremierJourDeLaVersion:
+  # LEGIARTI000019761101, date de début de la version : le cas s'applique dès le premier jour.
+  définition cas.date_d_application égal à |2009-12-29|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; conditions estimées remplies, aucun retrait, au premier jour de la version.
+  définition cas.organisme_estime_les_conditions_non_remplies égal à Présent contenu faux
+  définition cas.retrait_prononcé égal à Présent contenu faux
+  définition cas.retrait_en_vigueur égal à Présent contenu faux
+  définition cas.appréciation_lecture_du_retrait égal à Absent
+  assertion cas.obligation_de_retirer = AucunRetraitÀPrononcerR4313_56
+  assertion cas.mise_sur_le_marché = MiseSurLeMarchéNonInterditeParCetArticleR4313_56
+
+#[test]
+déclaration champ d'application TestR4313_56EffetDifféréLectureDuPrononcé:
+  cas champ d'application RetraitApprobationQualitéMachine
+
+champ d'application TestR4313_56EffetDifféréLectureDuPrononcé:
+  # Cas d'essai synthétique : date d'appréciation postérieure au début de la version.
+  définition cas.date_d_application égal à |2026-06-01|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; retrait prononcé à effet différé, lecture de la décision.
+  définition cas.organisme_estime_les_conditions_non_remplies égal à Présent contenu vrai
+  définition cas.retrait_prononcé égal à Présent contenu vrai
+  définition cas.retrait_en_vigueur égal à Présent contenu faux
+  définition cas.appréciation_lecture_du_retrait égal à Présent contenu RetraitDèsSonPrononcéR4313_56
+  assertion cas.obligation_de_retirer = AucunRetraitÀPrononcerR4313_56
+  assertion cas.mise_sur_le_marché = MiseSurLeMarchéInterditeR4313_56
+
+#[test]
+déclaration champ d'application TestR4313_56EffetDifféréLectureDeLEffet:
+  cas champ d'application RetraitApprobationQualitéMachine
+
+champ d'application TestR4313_56EffetDifféréLectureDeLEffet:
+  # Cas d'essai synthétique : date d'appréciation postérieure au début de la version.
+  définition cas.date_d_application égal à |2026-06-01|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; retrait prononcé à effet différé, lecture de la prise d'effet.
+  définition cas.organisme_estime_les_conditions_non_remplies égal à Présent contenu vrai
+  définition cas.retrait_prononcé égal à Présent contenu vrai
+  définition cas.retrait_en_vigueur égal à Présent contenu faux
+  définition cas.appréciation_lecture_du_retrait égal à Présent contenu RetraitÀSaPriseDEffetR4313_56
+  assertion cas.obligation_de_retirer = AucunRetraitÀPrononcerR4313_56
+  assertion cas.mise_sur_le_marché = MiseSurLeMarchéNonInterditeParCetArticleR4313_56
+
+#[test]
+déclaration champ d'application TestR4313_56EffetInconnuSansLecture:
+  cas champ d'application RetraitApprobationQualitéMachine
+
+champ d'application TestR4313_56EffetInconnuSansLecture:
+  # Cas d'essai synthétique : date d'appréciation postérieure au début de la version.
+  définition cas.date_d_application égal à |2026-06-01|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; retrait prononcé, prise d'effet inconnue, aucune lecture choisie.
+  définition cas.organisme_estime_les_conditions_non_remplies égal à Présent contenu vrai
+  définition cas.retrait_prononcé égal à Présent contenu vrai
+  définition cas.retrait_en_vigueur égal à Absent
+  définition cas.appréciation_lecture_du_retrait égal à Absent
+  assertion cas.obligation_de_retirer = AucunRetraitÀPrononcerR4313_56
+  assertion cas.mise_sur_le_marché = MiseSurLeMarchéDonnéeManquanteR4313_56
+
+#[test]
+déclaration champ d'application TestR4313_56EffetInconnuLectureDuPrononcé:
+  cas champ d'application RetraitApprobationQualitéMachine
+
+champ d'application TestR4313_56EffetInconnuLectureDuPrononcé:
+  # Cas d'essai synthétique : date d'appréciation postérieure au début de la version.
+  définition cas.date_d_application égal à |2026-06-01|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; retrait prononcé, prise d'effet inconnue, lecture de la décision.
+  définition cas.organisme_estime_les_conditions_non_remplies égal à Présent contenu vrai
+  définition cas.retrait_prononcé égal à Présent contenu vrai
+  définition cas.retrait_en_vigueur égal à Absent
+  définition cas.appréciation_lecture_du_retrait égal à Présent contenu RetraitDèsSonPrononcéR4313_56
+  assertion cas.obligation_de_retirer = AucunRetraitÀPrononcerR4313_56
+  assertion cas.mise_sur_le_marché = MiseSurLeMarchéInterditeR4313_56
+
+#[test]
+déclaration champ d'application TestR4313_56PrononcéInconnuSansEffet:
+  cas champ d'application RetraitApprobationQualitéMachine
+
+champ d'application TestR4313_56PrononcéInconnuSansEffet:
+  # Cas d'essai synthétique : date d'appréciation postérieure au début de la version.
+  définition cas.date_d_application égal à |2026-06-01|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; retrait sans effet, prononcé inconnu, lecture de la prise d'effet.
+  définition cas.organisme_estime_les_conditions_non_remplies égal à Présent contenu vrai
+  définition cas.retrait_prononcé égal à Absent
+  définition cas.retrait_en_vigueur égal à Présent contenu faux
+  définition cas.appréciation_lecture_du_retrait égal à Présent contenu RetraitÀSaPriseDEffetR4313_56
+  assertion cas.obligation_de_retirer = ObligationRetraitDonnéeManquanteR4313_56
+  assertion cas.mise_sur_le_marché = MiseSurLeMarchéNonInterditeParCetArticleR4313_56
+
+#[test]
+déclaration champ d'application TestR4313_56EstimationInconnueRienDePrononcé:
+  cas champ d'application RetraitApprobationQualitéMachine
+
+champ d'application TestR4313_56EstimationInconnueRienDePrononcé:
+  # Cas d'essai synthétique : date d'appréciation postérieure au début de la version.
+  définition cas.date_d_application égal à |2026-06-01|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; estimation inconnue, aucun retrait prononcé.
+  définition cas.organisme_estime_les_conditions_non_remplies égal à Absent
+  définition cas.retrait_prononcé égal à Présent contenu faux
+  définition cas.retrait_en_vigueur égal à Absent
+  définition cas.appréciation_lecture_du_retrait égal à Absent
+  assertion cas.obligation_de_retirer = ObligationRetraitDonnéeManquanteR4313_56
+  assertion cas.mise_sur_le_marché = MiseSurLeMarchéNonInterditeParCetArticleR4313_56
+
+#[test]
+déclaration champ d'application TestR4313_56ConditionsRempliesPrononcéInconnu:
+  cas champ d'application RetraitApprobationQualitéMachine
+
+champ d'application TestR4313_56ConditionsRempliesPrononcéInconnu:
+  # Cas d'essai synthétique : date d'appréciation postérieure au début de la version.
+  définition cas.date_d_application égal à |2026-06-01|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; conditions estimées remplies, retrait inconnu.
+  définition cas.organisme_estime_les_conditions_non_remplies égal à Présent contenu faux
+  définition cas.retrait_prononcé égal à Absent
+  définition cas.retrait_en_vigueur égal à Absent
+  définition cas.appréciation_lecture_du_retrait égal à Absent
+  assertion cas.obligation_de_retirer = AucunRetraitÀPrononcerR4313_56
+  assertion cas.mise_sur_le_marché = MiseSurLeMarchéDonnéeManquanteR4313_56
+```

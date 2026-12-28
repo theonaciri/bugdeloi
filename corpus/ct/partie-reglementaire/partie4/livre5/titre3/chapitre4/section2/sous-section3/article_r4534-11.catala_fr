@@ -1,0 +1,224 @@
+#### Article R4534-11|LEGIARTI000018529308
+
+Lorsque le conducteur d'un camion exécute une manœuvre, notamment de recul, dans des conditions de visibilité insuffisantes, un ou plusieurs travailleurs dirigent le conducteur et avertissent, par la voix ou par des signaux conventionnels, les personnes survenant dans la zone où évolue le véhicule. Les mêmes mesures sont prises lors du déchargement d'une benne de camion.
+
+Interface `ManœuvreCamionR4534_11@v2`. Version applicable à compter du 2008-05-01, sans date de fin connue.
+
+Le mode de l'avertissement fait partie du constat : un message écrit ne suffit pas. Un seul des deux déclencheurs suffit, le déchargement d'une benne ne dépendant pas de la visibilité.
+
+```catala
+déclaration énumération GuidageR4534_11:
+  -- GuidageAssuréR4534_11
+  -- GuidageNonAssuréR4534_11
+  -- GuidageHorsChampR4534_11
+  -- GuidageDonnéeManquanteR4534_11
+
+déclaration champ d'application ManœuvreCamionR4534_11:
+  entrée date_d_application contenu date
+  entrée manœuvre_en_visibilité_insuffisante contenu optionnel de booléen
+  entrée déchargement_d_une_benne contenu optionnel de booléen
+  entrée travailleurs_dirigent_le_conducteur contenu optionnel de booléen
+  entrée personnes_averties_par_la_voix_ou_signaux_conventionnels contenu optionnel de booléen
+  résultat mesures_de_guidage contenu GuidageR4534_11
+  interne situation_visée contenu booléen
+  interne situation_exclue contenu booléen
+  interne mesures_réunies contenu booléen
+  interne mesures_en_défaut contenu booléen
+
+champ d'application ManœuvreCamionR4534_11:
+  # LEGIARTI000018529308, version applicable du 2008-05-01 : la version ne vaut qu'à compter de cette date.
+  assertion date_d_application >= |2008-05-01|
+
+  # Code du travail, article R4534-11, phrase 1 : « une manœuvre, notamment de recul, dans des conditions de visibilité insuffisantes » ; phrase 2 : « Les mêmes mesures sont prises lors du déchargement d'une benne de camion ».
+  définition situation_visée égal à
+    manœuvre_en_visibilité_insuffisante = Présent contenu vrai
+    ou déchargement_d_une_benne = Présent contenu vrai
+
+  # Code du travail, article R4534-11, phrases 1 et 2 : aucun des deux déclencheurs.
+  définition situation_exclue égal à
+    manœuvre_en_visibilité_insuffisante = Présent contenu faux
+    et déchargement_d_une_benne = Présent contenu faux
+
+  # Code du travail, article R4534-11, phrase 1 : « dirigent le conducteur et avertissent, par la voix ou par des signaux conventionnels, les personnes survenant dans la zone » : toutes les conditions sont établies.
+  définition mesures_réunies égal à
+    travailleurs_dirigent_le_conducteur = Présent contenu vrai
+    et personnes_averties_par_la_voix_ou_signaux_conventionnels = Présent contenu vrai
+
+  # Code du travail, article R4534-11, phrase 1 : « dirigent le conducteur et avertissent, par la voix ou par des signaux conventionnels, les personnes survenant dans la zone » : une condition au moins est écartée.
+  définition mesures_en_défaut égal à
+    travailleurs_dirigent_le_conducteur = Présent contenu faux
+    ou personnes_averties_par_la_voix_ou_signaux_conventionnels = Présent contenu faux
+
+  # Code du travail, article R4534-11, phrases 1 et 2 : ni « manœuvre […] dans des conditions de visibilité insuffisantes », ni « déchargement d'une benne de camion ».
+  définition mesures_de_guidage sous condition situation_exclue
+  conséquence égal à GuidageHorsChampR4534_11
+
+  # Code du travail, article R4534-11, phrase 1 : « dirigent le conducteur et avertissent, par la voix ou par des signaux conventionnels, les personnes survenant dans la zone ».
+  définition mesures_de_guidage sous condition situation_visée
+    et mesures_réunies
+  conséquence égal à GuidageAssuréR4534_11
+
+  # Code du travail, article R4534-11, phrase 1 : « dirigent le conducteur et avertissent, par la voix ou par des signaux conventionnels, les personnes survenant dans la zone » : une condition au moins manque.
+  définition mesures_de_guidage sous condition situation_visée
+    et mesures_en_défaut
+  conséquence égal à GuidageNonAssuréR4534_11
+
+  # Fiche v2, règles : une donnée inconnue peut encore changer la réponse.
+  définition mesures_de_guidage sous condition non (situation_exclue)
+    et (non (situation_visée) ou (non mesures_réunies et non mesures_en_défaut))
+  conséquence égal à GuidageDonnéeManquanteR4534_11
+
+#[test]
+déclaration champ d'application TestR4534_11AvertissementÉcritSeulement:
+  cas champ d'application ManœuvreCamionR4534_11
+
+champ d'application TestR4534_11AvertissementÉcritSeulement:
+  # Cas d'essai synthétique : date d'appréciation postérieure au début de la version.
+  définition cas.date_d_application égal à |2026-06-01|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; exemple de la fiche v2 : avertissement écrit seulement.
+  définition cas.manœuvre_en_visibilité_insuffisante égal à Présent contenu vrai
+  définition cas.déchargement_d_une_benne égal à Absent
+  définition cas.travailleurs_dirigent_le_conducteur égal à Présent contenu vrai
+  définition cas.personnes_averties_par_la_voix_ou_signaux_conventionnels égal à Présent contenu faux
+  assertion cas.mesures_de_guidage = GuidageNonAssuréR4534_11
+
+#[test]
+déclaration champ d'application TestR4534_11MesuresComplètes:
+  cas champ d'application ManœuvreCamionR4534_11
+
+champ d'application TestR4534_11MesuresComplètes:
+  # Cas d'essai synthétique : date d'appréciation postérieure au début de la version.
+  définition cas.date_d_application égal à |2026-06-01|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; exemple de la fiche v2 : mesures complètes.
+  définition cas.manœuvre_en_visibilité_insuffisante égal à Présent contenu vrai
+  définition cas.déchargement_d_une_benne égal à Absent
+  définition cas.travailleurs_dirigent_le_conducteur égal à Présent contenu vrai
+  définition cas.personnes_averties_par_la_voix_ou_signaux_conventionnels égal à Présent contenu vrai
+  assertion cas.mesures_de_guidage = GuidageAssuréR4534_11
+
+#[test]
+déclaration champ d'application TestR4534_11DéchargementVisibilitéInconnue:
+  cas champ d'application ManœuvreCamionR4534_11
+
+champ d'application TestR4534_11DéchargementVisibilitéInconnue:
+  # Cas d'essai synthétique : date d'appréciation postérieure au début de la version.
+  définition cas.date_d_application égal à |2026-06-01|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; exemple de la fiche v2 : déchargement, visibilité inconnue.
+  définition cas.manœuvre_en_visibilité_insuffisante égal à Absent
+  définition cas.déchargement_d_une_benne égal à Présent contenu vrai
+  définition cas.travailleurs_dirigent_le_conducteur égal à Présent contenu vrai
+  définition cas.personnes_averties_par_la_voix_ou_signaux_conventionnels égal à Présent contenu vrai
+  assertion cas.mesures_de_guidage = GuidageAssuréR4534_11
+
+#[test]
+déclaration champ d'application TestR4534_11DéclencheursInconnus:
+  cas champ d'application ManœuvreCamionR4534_11
+
+champ d'application TestR4534_11DéclencheursInconnus:
+  # Cas d'essai synthétique : date d'appréciation postérieure au début de la version.
+  définition cas.date_d_application égal à |2026-06-01|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; exemple de la fiche v2 : déclencheurs inconnus.
+  définition cas.manœuvre_en_visibilité_insuffisante égal à Absent
+  définition cas.déchargement_d_une_benne égal à Absent
+  définition cas.travailleurs_dirigent_le_conducteur égal à Présent contenu vrai
+  définition cas.personnes_averties_par_la_voix_ou_signaux_conventionnels égal à Présent contenu vrai
+  assertion cas.mesures_de_guidage = GuidageDonnéeManquanteR4534_11
+
+#[test]
+déclaration champ d'application TestR4534_11AucunDéclencheur:
+  cas champ d'application ManœuvreCamionR4534_11
+
+champ d'application TestR4534_11AucunDéclencheur:
+  # Cas d'essai synthétique : date d'appréciation postérieure au début de la version.
+  définition cas.date_d_application égal à |2026-06-01|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; exemple de la fiche v2 : aucun déclencheur.
+  définition cas.manœuvre_en_visibilité_insuffisante égal à Présent contenu faux
+  définition cas.déchargement_d_une_benne égal à Présent contenu faux
+  définition cas.travailleurs_dirigent_le_conducteur égal à Absent
+  définition cas.personnes_averties_par_la_voix_ou_signaux_conventionnels égal à Absent
+  assertion cas.mesures_de_guidage = GuidageHorsChampR4534_11
+
+#[test]
+déclaration champ d'application TestR4534_11PremierJourDeLaVersion:
+  cas champ d'application ManœuvreCamionR4534_11
+
+champ d'application TestR4534_11PremierJourDeLaVersion:
+  # LEGIARTI000018529308, date de début de la version : le cas s'applique dès le premier jour.
+  définition cas.date_d_application égal à |2008-05-01|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; toutes les conditions remplies, au premier jour de la version.
+  définition cas.manœuvre_en_visibilité_insuffisante égal à Présent contenu vrai
+  définition cas.déchargement_d_une_benne égal à Présent contenu faux
+  définition cas.travailleurs_dirigent_le_conducteur égal à Présent contenu vrai
+  définition cas.personnes_averties_par_la_voix_ou_signaux_conventionnels égal à Présent contenu vrai
+  assertion cas.mesures_de_guidage = GuidageAssuréR4534_11
+
+#[test]
+déclaration champ d'application TestR4534_11ConducteurNonDirigéSeul:
+  cas champ d'application ManœuvreCamionR4534_11
+
+champ d'application TestR4534_11ConducteurNonDirigéSeul:
+  # Cas d'essai synthétique : date d'appréciation postérieure au début de la version.
+  définition cas.date_d_application égal à |2026-06-01|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; toutes les autres conditions remplies, personne ne dirige le conducteur.
+  définition cas.manœuvre_en_visibilité_insuffisante égal à Présent contenu vrai
+  définition cas.déchargement_d_une_benne égal à Présent contenu faux
+  définition cas.travailleurs_dirigent_le_conducteur égal à Présent contenu faux
+  définition cas.personnes_averties_par_la_voix_ou_signaux_conventionnels égal à Présent contenu vrai
+  assertion cas.mesures_de_guidage = GuidageNonAssuréR4534_11
+
+#[test]
+déclaration champ d'application TestR4534_11PersonnesNonAvertiesSeul:
+  cas champ d'application ManœuvreCamionR4534_11
+
+champ d'application TestR4534_11PersonnesNonAvertiesSeul:
+  # Cas d'essai synthétique : date d'appréciation postérieure au début de la version.
+  définition cas.date_d_application égal à |2026-06-01|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; toutes les autres conditions remplies, personnes non averties.
+  définition cas.manœuvre_en_visibilité_insuffisante égal à Présent contenu vrai
+  définition cas.déchargement_d_une_benne égal à Présent contenu faux
+  définition cas.travailleurs_dirigent_le_conducteur égal à Présent contenu vrai
+  définition cas.personnes_averties_par_la_voix_ou_signaux_conventionnels égal à Présent contenu faux
+  assertion cas.mesures_de_guidage = GuidageNonAssuréR4534_11
+
+#[test]
+déclaration champ d'application TestR4534_11DéchargementSansManœuvre:
+  cas champ d'application ManœuvreCamionR4534_11
+
+champ d'application TestR4534_11DéchargementSansManœuvre:
+  # Cas d'essai synthétique : date d'appréciation postérieure au début de la version.
+  définition cas.date_d_application égal à |2026-06-01|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; déchargement de benne, bonne visibilité, conducteur non dirigé.
+  définition cas.manœuvre_en_visibilité_insuffisante égal à Présent contenu faux
+  définition cas.déchargement_d_une_benne égal à Présent contenu vrai
+  définition cas.travailleurs_dirigent_le_conducteur égal à Présent contenu faux
+  définition cas.personnes_averties_par_la_voix_ou_signaux_conventionnels égal à Présent contenu vrai
+  assertion cas.mesures_de_guidage = GuidageNonAssuréR4534_11
+
+#[test]
+déclaration champ d'application TestR4534_11UnDéclencheurInconnu:
+  cas champ d'application ManœuvreCamionR4534_11
+
+champ d'application TestR4534_11UnDéclencheurInconnu:
+  # Cas d'essai synthétique : date d'appréciation postérieure au début de la version.
+  définition cas.date_d_application égal à |2026-06-01|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; pas de manœuvre visée, déchargement inconnu.
+  définition cas.manœuvre_en_visibilité_insuffisante égal à Présent contenu faux
+  définition cas.déchargement_d_une_benne égal à Absent
+  définition cas.travailleurs_dirigent_le_conducteur égal à Présent contenu vrai
+  définition cas.personnes_averties_par_la_voix_ou_signaux_conventionnels égal à Présent contenu vrai
+  assertion cas.mesures_de_guidage = GuidageDonnéeManquanteR4534_11
+
+#[test]
+déclaration champ d'application TestR4534_11DirectionInconnue:
+  cas champ d'application ManœuvreCamionR4534_11
+
+champ d'application TestR4534_11DirectionInconnue:
+  # Cas d'essai synthétique : date d'appréciation postérieure au début de la version.
+  définition cas.date_d_application égal à |2026-06-01|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; manœuvre visée, direction du conducteur inconnue.
+  définition cas.manœuvre_en_visibilité_insuffisante égal à Présent contenu vrai
+  définition cas.déchargement_d_une_benne égal à Présent contenu faux
+  définition cas.travailleurs_dirigent_le_conducteur égal à Absent
+  définition cas.personnes_averties_par_la_voix_ou_signaux_conventionnels égal à Présent contenu vrai
+  assertion cas.mesures_de_guidage = GuidageDonnéeManquanteR4534_11
+```

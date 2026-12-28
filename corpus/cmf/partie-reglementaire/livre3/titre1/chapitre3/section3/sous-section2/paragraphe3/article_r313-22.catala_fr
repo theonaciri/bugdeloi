@@ -1,0 +1,130 @@
+#### Article R313-22|LEGIARTI000006684221
+
+Une sûreté immobilière, conférant une garantie équivalente à une hypothèque de 1er rang au sens de l'article L. 313-42, est celle qui confère au créancier, quelle que soit la situation juridique du débiteur, le droit de faire procéder à la vente de l'immeuble grevé par cette sûreté dans quelques mains qu'il se trouve et de se faire payer sur le prix de vente par préférence aux autres créanciers.
+
+Interface `SûretéImmobilièreR313_22@v2`. Version applicable à compter du 2005-08-25, sans date de fin connue.
+
+L'appelant dit, pour une sûreté immobilière, si chacun des trois effets nommés par l'article est établi, écarté ou inconnu. L'équivalence se déduit de ces effets : elle n'est pas demandée en entrée. « Donnée manquante » n'est rendue que si une donnée inconnue peut encore changer la réponse.
+
+```catala
+déclaration énumération GarantieR313_22:
+  -- GarantieÉquivalenteR313_22
+  -- GarantieNonÉquivalenteR313_22
+  -- GarantieDonnéeManquanteR313_22
+
+déclaration champ d'application SûretéImmobilièreR313_22:
+  entrée date_d_application contenu date
+  entrée droit_de_faire_vendre_l_immeuble_en_toutes_mains contenu optionnel de booléen
+  entrée paiement_par_préférence_sur_le_prix contenu optionnel de booléen
+  entrée droits_indépendants_de_la_situation_du_débiteur contenu optionnel de booléen
+  résultat garantie_équivalente contenu GarantieR313_22
+  interne effets_réunies contenu booléen
+  interne effets_en_défaut contenu booléen
+
+champ d'application SûretéImmobilièreR313_22:
+  # LEGIARTI000006684221, version applicable du 2005-08-25 : la version ne vaut qu'à compter de cette date.
+  assertion date_d_application >= |2005-08-25|
+
+  # Code monétaire et financier, article R313-22 : « quelle que soit la situation juridique du débiteur, le droit de faire procéder à la vente […] dans quelques mains qu'il se trouve et de se faire payer sur le prix de vente par préférence » : toutes les conditions sont établies.
+  définition effets_réunies égal à
+    droit_de_faire_vendre_l_immeuble_en_toutes_mains = Présent contenu vrai
+    et paiement_par_préférence_sur_le_prix = Présent contenu vrai
+    et droits_indépendants_de_la_situation_du_débiteur = Présent contenu vrai
+
+  # Code monétaire et financier, article R313-22 : « quelle que soit la situation juridique du débiteur, le droit de faire procéder à la vente […] dans quelques mains qu'il se trouve et de se faire payer sur le prix de vente par préférence » : une condition au moins est écartée.
+  définition effets_en_défaut égal à
+    droit_de_faire_vendre_l_immeuble_en_toutes_mains = Présent contenu faux
+    ou paiement_par_préférence_sur_le_prix = Présent contenu faux
+    ou droits_indépendants_de_la_situation_du_débiteur = Présent contenu faux
+
+  # Code monétaire et financier, article R313-22 : « quelle que soit la situation juridique du débiteur, le droit de faire procéder à la vente […] dans quelques mains qu'il se trouve et de se faire payer sur le prix de vente par préférence ».
+  définition garantie_équivalente sous condition effets_réunies
+  conséquence égal à GarantieÉquivalenteR313_22
+
+  # Code monétaire et financier, article R313-22 : « quelle que soit la situation juridique du débiteur, le droit de faire procéder à la vente […] dans quelques mains qu'il se trouve et de se faire payer sur le prix de vente par préférence » : une condition au moins manque.
+  définition garantie_équivalente sous condition effets_en_défaut
+  conséquence égal à GarantieNonÉquivalenteR313_22
+
+  # Fiche v2, règles : une donnée inconnue peut encore changer la réponse.
+  définition garantie_équivalente sous condition non effets_réunies
+    et non effets_en_défaut
+  conséquence égal à GarantieDonnéeManquanteR313_22
+
+#[test]
+déclaration champ d'application TestR313_22TroisEffetsÉtablis:
+  cas champ d'application SûretéImmobilièreR313_22
+
+champ d'application TestR313_22TroisEffetsÉtablis:
+  # Cas d'essai synthétique : date d'appréciation postérieure au début de la version.
+  définition cas.date_d_application égal à |2026-06-01|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; exemple de la fiche v2 : trois effets établis.
+  définition cas.droit_de_faire_vendre_l_immeuble_en_toutes_mains égal à Présent contenu vrai
+  définition cas.paiement_par_préférence_sur_le_prix égal à Présent contenu vrai
+  définition cas.droits_indépendants_de_la_situation_du_débiteur égal à Présent contenu vrai
+  assertion cas.garantie_équivalente = GarantieÉquivalenteR313_22
+
+#[test]
+déclaration champ d'application TestR313_22PréférenceÉcartéeResteInconnu:
+  cas champ d'application SûretéImmobilièreR313_22
+
+champ d'application TestR313_22PréférenceÉcartéeResteInconnu:
+  # Cas d'essai synthétique : date d'appréciation postérieure au début de la version.
+  définition cas.date_d_application égal à |2026-06-01|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; exemple de la fiche v2 : préférence écartée, reste inconnu.
+  définition cas.droit_de_faire_vendre_l_immeuble_en_toutes_mains égal à Absent
+  définition cas.paiement_par_préférence_sur_le_prix égal à Présent contenu faux
+  définition cas.droits_indépendants_de_la_situation_du_débiteur égal à Absent
+  assertion cas.garantie_équivalente = GarantieNonÉquivalenteR313_22
+
+#[test]
+déclaration champ d'application TestR313_22IndépendanceInconnue:
+  cas champ d'application SûretéImmobilièreR313_22
+
+champ d'application TestR313_22IndépendanceInconnue:
+  # Cas d'essai synthétique : date d'appréciation postérieure au début de la version.
+  définition cas.date_d_application égal à |2026-06-01|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; exemple de la fiche v2 : indépendance inconnue.
+  définition cas.droit_de_faire_vendre_l_immeuble_en_toutes_mains égal à Présent contenu vrai
+  définition cas.paiement_par_préférence_sur_le_prix égal à Présent contenu vrai
+  définition cas.droits_indépendants_de_la_situation_du_débiteur égal à Absent
+  assertion cas.garantie_équivalente = GarantieDonnéeManquanteR313_22
+
+#[test]
+déclaration champ d'application TestR313_22DroitDeFaireVendreÉcartéSeul:
+  cas champ d'application SûretéImmobilièreR313_22
+
+champ d'application TestR313_22DroitDeFaireVendreÉcartéSeul:
+  # Cas d'essai synthétique : date d'appréciation postérieure au début de la version.
+  définition cas.date_d_application égal à |2026-06-01|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; toutes les autres conditions remplies, pas de droit de faire vendre en toutes mains.
+  définition cas.droit_de_faire_vendre_l_immeuble_en_toutes_mains égal à Présent contenu faux
+  définition cas.paiement_par_préférence_sur_le_prix égal à Présent contenu vrai
+  définition cas.droits_indépendants_de_la_situation_du_débiteur égal à Présent contenu vrai
+  assertion cas.garantie_équivalente = GarantieNonÉquivalenteR313_22
+
+#[test]
+déclaration champ d'application TestR313_22PréférenceÉcartéeSeul:
+  cas champ d'application SûretéImmobilièreR313_22
+
+champ d'application TestR313_22PréférenceÉcartéeSeul:
+  # Cas d'essai synthétique : date d'appréciation postérieure au début de la version.
+  définition cas.date_d_application égal à |2026-06-01|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; toutes les autres conditions remplies, pas de paiement par préférence.
+  définition cas.droit_de_faire_vendre_l_immeuble_en_toutes_mains égal à Présent contenu vrai
+  définition cas.paiement_par_préférence_sur_le_prix égal à Présent contenu faux
+  définition cas.droits_indépendants_de_la_situation_du_débiteur égal à Présent contenu vrai
+  assertion cas.garantie_équivalente = GarantieNonÉquivalenteR313_22
+
+#[test]
+déclaration champ d'application TestR313_22DépendantDeLaSituationDuDébiteurSeul:
+  cas champ d'application SûretéImmobilièreR313_22
+
+champ d'application TestR313_22DépendantDeLaSituationDuDébiteurSeul:
+  # Cas d'essai synthétique : date d'appréciation postérieure au début de la version.
+  définition cas.date_d_application égal à |2026-06-01|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; toutes les autres conditions remplies, droits liés à la situation du débiteur.
+  définition cas.droit_de_faire_vendre_l_immeuble_en_toutes_mains égal à Présent contenu vrai
+  définition cas.paiement_par_préférence_sur_le_prix égal à Présent contenu vrai
+  définition cas.droits_indépendants_de_la_situation_du_débiteur égal à Présent contenu faux
+  assertion cas.garantie_équivalente = GarantieNonÉquivalenteR313_22
+```

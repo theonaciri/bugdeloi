@@ -1,0 +1,162 @@
+#### Article R7422-16|LEGIARTI000020398105
+
+Le fait de méconnaître les dispositions des premier à troisième alinéa de l'article L. 7422-9 et de l'article L. 7422-10 ou des règlements pris pour leur application, est puni de l'amende prévue pour les contraventions de la quatrième classe, prononcée autant de fois qu'il y a de travailleurs concernés.
+
+Interface `TravailDomicileR7422_16@v2`. Version applicable à compter du 2009-03-16, sans date de fin connue.
+
+La méconnaissance est une qualification reçue. Le résultat décrit les faits matériels que l'article punit : il ne dit rien de l'intention, d'une cause d'irresponsabilité ni du montant de l'amende. Aucun travailleur concerné exclut la méconnaissance, d'après le contrat des entrées de la fiche.
+
+```catala
+déclaration énumération FaitsR7422_16:
+  -- FaitsDécritsRéunisR7422_16
+  -- FaitsDécritsNonRéunisR7422_16
+  -- FaitsDonnéeManquanteR7422_16
+
+déclaration énumération AmendesR7422_16:
+  -- AmendesPrévuesR7422_16 contenu entier
+  -- AmendesHorsChampR7422_16
+  -- AmendesDonnéeManquanteR7422_16
+
+déclaration champ d'application TravailDomicileR7422_16:
+  entrée date_d_application contenu date
+  entrée dispositions_méconnues contenu optionnel de booléen
+  entrée nombre_de_travailleurs_concernés contenu optionnel de entier
+  résultat faits_décrits_par_l_article contenu FaitsR7422_16
+  résultat nombre_d_amendes_prévues contenu AmendesR7422_16
+  interne méconnaissance_écartée contenu booléen
+
+champ d'application TravailDomicileR7422_16:
+  # LEGIARTI000020398105, version applicable du 2009-03-16 : la version ne vaut qu'à compter de cette date.
+  assertion date_d_application >= |2009-03-16|
+
+  # Cohérence des entrées, Code du travail, article R7422-16 (contrat de la fiche) : un nombre de travailleurs n'est pas négatif.
+  assertion (selon nombre_de_travailleurs_concernés sous forme -- Absent : vrai -- Présent contenu quantité : quantité >= 0)
+
+  # Cohérence des entrées, Code du travail, article R7422-16 (contrat de la fiche) : une méconnaissance concerne au moins un travailleur.
+  assertion (selon nombre_de_travailleurs_concernés sous forme -- Absent : vrai -- Présent contenu quantité : quantité >= 1 ou non (dispositions_méconnues = Présent contenu vrai))
+
+  # Code du travail, article R7422-16 : « Le fait de méconnaître les dispositions » ; zéro travailleur concerné exclut la méconnaissance (contrat de la fiche).
+  définition méconnaissance_écartée égal à
+    dispositions_méconnues = Présent contenu faux
+    ou (dispositions_méconnues = Absent et nombre_de_travailleurs_concernés = Présent contenu 0)
+
+  # Code du travail, article R7422-16 : « Le fait de méconnaître les dispositions des premier à troisième alinéa de l'article L. 7422-9 et de l'article L. 7422-10 ou des règlements pris pour leur application ».
+  définition faits_décrits_par_l_article sous condition dispositions_méconnues = Présent contenu vrai
+  conséquence égal à FaitsDécritsRéunisR7422_16
+
+  # Code du travail, article R7422-16 : « Le fait de méconnaître les dispositions » : aucune méconnaissance.
+  définition faits_décrits_par_l_article sous condition méconnaissance_écartée
+  conséquence égal à FaitsDécritsNonRéunisR7422_16
+
+  # Fiche v2, règles : une donnée inconnue peut encore changer la réponse.
+  définition faits_décrits_par_l_article sous condition dispositions_méconnues = Absent
+    et non méconnaissance_écartée
+  conséquence égal à FaitsDonnéeManquanteR7422_16
+
+  # Code du travail, article R7422-16 : « prononcée autant de fois qu'il y a de travailleurs concernés ».
+  définition nombre_d_amendes_prévues sous condition dispositions_méconnues = Présent contenu vrai
+  conséquence égal à
+    selon nombre_de_travailleurs_concernés sous forme
+    -- Absent : AmendesDonnéeManquanteR7422_16
+    -- Présent contenu quantité : AmendesPrévuesR7422_16 contenu quantité
+
+  # Code du travail, article R7422-16 : « prononcée autant de fois » : aucune méconnaissance, aucune amende prévue par cet article.
+  définition nombre_d_amendes_prévues sous condition méconnaissance_écartée
+  conséquence égal à AmendesHorsChampR7422_16
+
+  # Fiche v2, règles : une donnée inconnue peut encore changer la réponse.
+  définition nombre_d_amendes_prévues sous condition dispositions_méconnues = Absent
+    et non méconnaissance_écartée
+  conséquence égal à AmendesDonnéeManquanteR7422_16
+
+#[test]
+déclaration champ d'application TestR7422_16TroisTravailleurs:
+  cas champ d'application TravailDomicileR7422_16
+
+champ d'application TestR7422_16TroisTravailleurs:
+  # Cas d'essai synthétique : date d'appréciation postérieure au début de la version.
+  définition cas.date_d_application égal à |2026-06-01|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; exemple de la fiche v2 : trois travailleurs.
+  définition cas.dispositions_méconnues égal à Présent contenu vrai
+  définition cas.nombre_de_travailleurs_concernés égal à Présent contenu 3
+  assertion cas.faits_décrits_par_l_article = FaitsDécritsRéunisR7422_16
+  assertion cas.nombre_d_amendes_prévues = AmendesPrévuesR7422_16 contenu 3
+
+#[test]
+déclaration champ d'application TestR7422_16NombreInconnu:
+  cas champ d'application TravailDomicileR7422_16
+
+champ d'application TestR7422_16NombreInconnu:
+  # Cas d'essai synthétique : date d'appréciation postérieure au début de la version.
+  définition cas.date_d_application égal à |2026-06-01|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; exemple de la fiche v2 : nombre inconnu.
+  définition cas.dispositions_méconnues égal à Présent contenu vrai
+  définition cas.nombre_de_travailleurs_concernés égal à Absent
+  assertion cas.faits_décrits_par_l_article = FaitsDécritsRéunisR7422_16
+  assertion cas.nombre_d_amendes_prévues = AmendesDonnéeManquanteR7422_16
+
+#[test]
+déclaration champ d'application TestR7422_16AucuneMéconnaissance:
+  cas champ d'application TravailDomicileR7422_16
+
+champ d'application TestR7422_16AucuneMéconnaissance:
+  # Cas d'essai synthétique : date d'appréciation postérieure au début de la version.
+  définition cas.date_d_application égal à |2026-06-01|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; exemple de la fiche v2 : aucune méconnaissance.
+  définition cas.dispositions_méconnues égal à Présent contenu faux
+  définition cas.nombre_de_travailleurs_concernés égal à Absent
+  assertion cas.faits_décrits_par_l_article = FaitsDécritsNonRéunisR7422_16
+  assertion cas.nombre_d_amendes_prévues = AmendesHorsChampR7422_16
+
+#[test]
+déclaration champ d'application TestR7422_16PremierJourDeLaVersion:
+  cas champ d'application TravailDomicileR7422_16
+
+champ d'application TestR7422_16PremierJourDeLaVersion:
+  # LEGIARTI000020398105, date de début de la version : le cas s'applique dès le premier jour.
+  définition cas.date_d_application égal à |2009-03-16|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; un travailleur concerné, au premier jour de la version.
+  définition cas.dispositions_méconnues égal à Présent contenu vrai
+  définition cas.nombre_de_travailleurs_concernés égal à Présent contenu 1
+  assertion cas.faits_décrits_par_l_article = FaitsDécritsRéunisR7422_16
+  assertion cas.nombre_d_amendes_prévues = AmendesPrévuesR7422_16 contenu 1
+
+#[test]
+déclaration champ d'application TestR7422_16ZéroTravailleurQualificationInconnue:
+  cas champ d'application TravailDomicileR7422_16
+
+champ d'application TestR7422_16ZéroTravailleurQualificationInconnue:
+  # Cas d'essai synthétique : date d'appréciation postérieure au début de la version.
+  définition cas.date_d_application égal à |2026-06-01|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; aucun travailleur concerné, qualification inconnue : la méconnaissance est exclue.
+  définition cas.dispositions_méconnues égal à Absent
+  définition cas.nombre_de_travailleurs_concernés égal à Présent contenu 0
+  assertion cas.faits_décrits_par_l_article = FaitsDécritsNonRéunisR7422_16
+  assertion cas.nombre_d_amendes_prévues = AmendesHorsChampR7422_16
+
+#[test]
+déclaration champ d'application TestR7422_16QualificationInconnue:
+  cas champ d'application TravailDomicileR7422_16
+
+champ d'application TestR7422_16QualificationInconnue:
+  # Cas d'essai synthétique : date d'appréciation postérieure au début de la version.
+  définition cas.date_d_application égal à |2026-06-01|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; trois travailleurs, qualification inconnue.
+  définition cas.dispositions_méconnues égal à Absent
+  définition cas.nombre_de_travailleurs_concernés égal à Présent contenu 3
+  assertion cas.faits_décrits_par_l_article = FaitsDonnéeManquanteR7422_16
+  assertion cas.nombre_d_amendes_prévues = AmendesDonnéeManquanteR7422_16
+
+#[test]
+déclaration champ d'application TestR7422_16AucuneMéconnaissanceNombreReçu:
+  cas champ d'application TravailDomicileR7422_16
+
+champ d'application TestR7422_16AucuneMéconnaissanceNombreReçu:
+  # Cas d'essai synthétique : date d'appréciation postérieure au début de la version.
+  définition cas.date_d_application égal à |2026-06-01|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; aucune méconnaissance, trois travailleurs dans l'entreprise.
+  définition cas.dispositions_méconnues égal à Présent contenu faux
+  définition cas.nombre_de_travailleurs_concernés égal à Présent contenu 3
+  assertion cas.faits_décrits_par_l_article = FaitsDécritsNonRéunisR7422_16
+  assertion cas.nombre_d_amendes_prévues = AmendesHorsChampR7422_16
+```

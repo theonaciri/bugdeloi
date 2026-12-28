@@ -1,0 +1,299 @@
+#### Article R4214-2|LEGIARTI000018532517
+
+Les bâtiments et leurs équipements sont conçus et réalisés de telle sorte que les surfaces vitrées en élévation ou en toiture puissent être nettoyées sans danger pour les travailleurs accomplissant ce travail et pour ceux présents dans le bâtiment et autour de celui-ci. Chaque fois que possible, des solutions de protection collective sont choisies.
+
+Interface `BâtimentR4214_2@v2`. Version applicable à compter du 2008-05-01, sans date de fin connue.
+
+Une protection collective dite choisie est par là même possible : la dire impossible est refusé. À l'inverse, une protection collective impossible n'a pas à être choisie. Les deux résultats sont indépendants : un nettoyage dangereux n'empêche pas de conclure sur la protection collective.
+
+```catala
+déclaration énumération NettoyageR4214_2:
+  -- NettoyageConformeR4214_2
+  -- NettoyageNonConformeR4214_2
+  -- NettoyageHorsChampR4214_2
+  -- NettoyageDonnéeManquanteR4214_2
+
+déclaration énumération ProtectionR4214_2:
+  -- ProtectionConformeR4214_2
+  -- ProtectionNonConformeR4214_2
+  -- ProtectionHorsChampR4214_2
+  -- ProtectionDonnéeManquanteR4214_2
+
+déclaration champ d'application BâtimentR4214_2:
+  entrée date_d_application contenu date
+  entrée surfaces_vitrées_en_élévation_ou_en_toiture contenu optionnel de booléen
+  entrée nettoyage_des_surfaces_vitrées_possible contenu optionnel de booléen
+  entrée appréciation_nettoyage_sans_danger_pour_les_travailleurs contenu optionnel de booléen
+  entrée appréciation_nettoyage_sans_danger_pour_les_personnes_présentes contenu optionnel de booléen
+  entrée protection_collective_possible contenu optionnel de booléen
+  entrée protection_collective_choisie contenu optionnel de booléen
+  résultat conformité_du_nettoyage contenu NettoyageR4214_2
+  résultat priorité_de_la_protection_collective contenu ProtectionR4214_2
+  interne conditions_du_nettoyage_réunies contenu booléen
+  interne conditions_du_nettoyage_en_défaut contenu booléen
+
+champ d'application BâtimentR4214_2:
+  # LEGIARTI000018532517, version applicable du 2008-05-01 : la version ne vaut qu'à compter de cette date.
+  assertion date_d_application >= |2008-05-01|
+
+  # Cohérence des entrées, Code du travail, article R4214-2 (contrat de la fiche) : une protection collective choisie est possible.
+  assertion non (protection_collective_choisie = Présent contenu vrai et protection_collective_possible = Présent contenu faux)
+
+  # Code du travail, article R4214-2, phrase 1 : « puissent être nettoyées sans danger pour les travailleurs accomplissant ce travail et pour ceux présents dans le bâtiment et autour de celui-ci » : toutes les conditions sont établies.
+  définition conditions_du_nettoyage_réunies égal à
+    nettoyage_des_surfaces_vitrées_possible = Présent contenu vrai
+    et appréciation_nettoyage_sans_danger_pour_les_travailleurs = Présent contenu vrai
+    et appréciation_nettoyage_sans_danger_pour_les_personnes_présentes = Présent contenu vrai
+
+  # Code du travail, article R4214-2, phrase 1 : « puissent être nettoyées sans danger pour les travailleurs accomplissant ce travail et pour ceux présents dans le bâtiment et autour de celui-ci » : une condition au moins est écartée.
+  définition conditions_du_nettoyage_en_défaut égal à
+    nettoyage_des_surfaces_vitrées_possible = Présent contenu faux
+    ou appréciation_nettoyage_sans_danger_pour_les_travailleurs = Présent contenu faux
+    ou appréciation_nettoyage_sans_danger_pour_les_personnes_présentes = Présent contenu faux
+
+  # Code du travail, article R4214-2, phrase 1 : « les surfaces vitrées en élévation ou en toiture » : le bâtiment n'en a pas.
+  définition conformité_du_nettoyage sous condition surfaces_vitrées_en_élévation_ou_en_toiture = Présent contenu faux
+  conséquence égal à NettoyageHorsChampR4214_2
+
+  # Code du travail, article R4214-2, phrase 1 : « puissent être nettoyées sans danger pour les travailleurs accomplissant ce travail et pour ceux présents dans le bâtiment et autour de celui-ci ».
+  définition conformité_du_nettoyage sous condition surfaces_vitrées_en_élévation_ou_en_toiture = Présent contenu vrai
+    et conditions_du_nettoyage_réunies
+  conséquence égal à NettoyageConformeR4214_2
+
+  # Code du travail, article R4214-2, phrase 1 : « puissent être nettoyées sans danger pour les travailleurs accomplissant ce travail et pour ceux présents dans le bâtiment et autour de celui-ci » : une condition au moins manque.
+  définition conformité_du_nettoyage sous condition surfaces_vitrées_en_élévation_ou_en_toiture = Présent contenu vrai
+    et conditions_du_nettoyage_en_défaut
+  conséquence égal à NettoyageNonConformeR4214_2
+
+  # Fiche v2, règles : une donnée inconnue peut encore changer la réponse.
+  définition conformité_du_nettoyage sous condition non (surfaces_vitrées_en_élévation_ou_en_toiture = Présent contenu faux)
+    et (non (surfaces_vitrées_en_élévation_ou_en_toiture = Présent contenu vrai) ou (non conditions_du_nettoyage_réunies et non conditions_du_nettoyage_en_défaut))
+  conséquence égal à NettoyageDonnéeManquanteR4214_2
+
+  # Code du travail, article R4214-2, phrase 1 : « les surfaces vitrées en élévation ou en toiture » : le bâtiment n'en a pas.
+  définition priorité_de_la_protection_collective sous condition surfaces_vitrées_en_élévation_ou_en_toiture = Présent contenu faux
+  conséquence égal à ProtectionHorsChampR4214_2
+
+  # Code du travail, article R4214-2, phrase 2 : « Chaque fois que possible, des solutions de protection collective sont choisies ».
+  définition priorité_de_la_protection_collective sous condition surfaces_vitrées_en_élévation_ou_en_toiture = Présent contenu vrai
+    et (protection_collective_choisie = Présent contenu vrai ou protection_collective_possible = Présent contenu faux)
+  conséquence égal à ProtectionConformeR4214_2
+
+  # Code du travail, article R4214-2, phrase 2 : « Chaque fois que possible » : protection collective possible et non choisie.
+  définition priorité_de_la_protection_collective sous condition surfaces_vitrées_en_élévation_ou_en_toiture = Présent contenu vrai
+    et protection_collective_possible = Présent contenu vrai
+    et protection_collective_choisie = Présent contenu faux
+  conséquence égal à ProtectionNonConformeR4214_2
+
+  # Fiche v2, règles : une donnée inconnue peut encore changer la réponse.
+  définition priorité_de_la_protection_collective sous condition surfaces_vitrées_en_élévation_ou_en_toiture = Absent
+    ou (surfaces_vitrées_en_élévation_ou_en_toiture = Présent contenu vrai
+      et non (protection_collective_choisie = Présent contenu vrai)
+      et non (protection_collective_possible = Présent contenu faux)
+      et (protection_collective_possible = Absent ou protection_collective_choisie = Absent))
+  conséquence égal à ProtectionDonnéeManquanteR4214_2
+
+#[test]
+déclaration champ d'application TestR4214_2ChoixÉtabliPossibilitéInconnue:
+  cas champ d'application BâtimentR4214_2
+
+champ d'application TestR4214_2ChoixÉtabliPossibilitéInconnue:
+  # Cas d'essai synthétique : date d'appréciation postérieure au début de la version.
+  définition cas.date_d_application égal à |2026-06-01|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; exemple de la fiche v2 : choix établi, possibilité inconnue.
+  définition cas.surfaces_vitrées_en_élévation_ou_en_toiture égal à Présent contenu vrai
+  définition cas.nettoyage_des_surfaces_vitrées_possible égal à Présent contenu vrai
+  définition cas.appréciation_nettoyage_sans_danger_pour_les_travailleurs égal à Présent contenu vrai
+  définition cas.appréciation_nettoyage_sans_danger_pour_les_personnes_présentes égal à Présent contenu vrai
+  définition cas.protection_collective_possible égal à Absent
+  définition cas.protection_collective_choisie égal à Présent contenu vrai
+  assertion cas.conformité_du_nettoyage = NettoyageConformeR4214_2
+  assertion cas.priorité_de_la_protection_collective = ProtectionConformeR4214_2
+
+#[test]
+déclaration champ d'application TestR4214_2PossibleEtNonChoisie:
+  cas champ d'application BâtimentR4214_2
+
+champ d'application TestR4214_2PossibleEtNonChoisie:
+  # Cas d'essai synthétique : date d'appréciation postérieure au début de la version.
+  définition cas.date_d_application égal à |2026-06-01|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; exemple de la fiche v2 : possible et non choisie.
+  définition cas.surfaces_vitrées_en_élévation_ou_en_toiture égal à Présent contenu vrai
+  définition cas.nettoyage_des_surfaces_vitrées_possible égal à Présent contenu vrai
+  définition cas.appréciation_nettoyage_sans_danger_pour_les_travailleurs égal à Présent contenu vrai
+  définition cas.appréciation_nettoyage_sans_danger_pour_les_personnes_présentes égal à Présent contenu vrai
+  définition cas.protection_collective_possible égal à Présent contenu vrai
+  définition cas.protection_collective_choisie égal à Présent contenu faux
+  assertion cas.conformité_du_nettoyage = NettoyageConformeR4214_2
+  assertion cas.priorité_de_la_protection_collective = ProtectionNonConformeR4214_2
+
+#[test]
+déclaration champ d'application TestR4214_2DangerÉtabliPourLesPassants:
+  cas champ d'application BâtimentR4214_2
+
+champ d'application TestR4214_2DangerÉtabliPourLesPassants:
+  # Cas d'essai synthétique : date d'appréciation postérieure au début de la version.
+  définition cas.date_d_application égal à |2026-06-01|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; exemple de la fiche v2 : danger établi pour les passants.
+  définition cas.surfaces_vitrées_en_élévation_ou_en_toiture égal à Présent contenu vrai
+  définition cas.nettoyage_des_surfaces_vitrées_possible égal à Absent
+  définition cas.appréciation_nettoyage_sans_danger_pour_les_travailleurs égal à Absent
+  définition cas.appréciation_nettoyage_sans_danger_pour_les_personnes_présentes égal à Présent contenu faux
+  définition cas.protection_collective_possible égal à Présent contenu faux
+  définition cas.protection_collective_choisie égal à Absent
+  assertion cas.conformité_du_nettoyage = NettoyageNonConformeR4214_2
+  assertion cas.priorité_de_la_protection_collective = ProtectionConformeR4214_2
+
+#[test]
+déclaration champ d'application TestR4214_2NonChoisiePossibilitéInconnue:
+  cas champ d'application BâtimentR4214_2
+
+champ d'application TestR4214_2NonChoisiePossibilitéInconnue:
+  # Cas d'essai synthétique : date d'appréciation postérieure au début de la version.
+  définition cas.date_d_application égal à |2026-06-01|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; exemple de la fiche v2 : non choisie, possibilité inconnue.
+  définition cas.surfaces_vitrées_en_élévation_ou_en_toiture égal à Présent contenu vrai
+  définition cas.nettoyage_des_surfaces_vitrées_possible égal à Présent contenu vrai
+  définition cas.appréciation_nettoyage_sans_danger_pour_les_travailleurs égal à Présent contenu vrai
+  définition cas.appréciation_nettoyage_sans_danger_pour_les_personnes_présentes égal à Présent contenu vrai
+  définition cas.protection_collective_possible égal à Absent
+  définition cas.protection_collective_choisie égal à Présent contenu faux
+  assertion cas.conformité_du_nettoyage = NettoyageConformeR4214_2
+  assertion cas.priorité_de_la_protection_collective = ProtectionDonnéeManquanteR4214_2
+
+#[test]
+déclaration champ d'application TestR4214_2AucuneSurfaceVitrée:
+  cas champ d'application BâtimentR4214_2
+
+champ d'application TestR4214_2AucuneSurfaceVitrée:
+  # Cas d'essai synthétique : date d'appréciation postérieure au début de la version.
+  définition cas.date_d_application égal à |2026-06-01|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; exemple de la fiche v2 : aucune surface vitrée.
+  définition cas.surfaces_vitrées_en_élévation_ou_en_toiture égal à Présent contenu faux
+  définition cas.nettoyage_des_surfaces_vitrées_possible égal à Absent
+  définition cas.appréciation_nettoyage_sans_danger_pour_les_travailleurs égal à Absent
+  définition cas.appréciation_nettoyage_sans_danger_pour_les_personnes_présentes égal à Absent
+  définition cas.protection_collective_possible égal à Absent
+  définition cas.protection_collective_choisie égal à Absent
+  assertion cas.conformité_du_nettoyage = NettoyageHorsChampR4214_2
+  assertion cas.priorité_de_la_protection_collective = ProtectionHorsChampR4214_2
+
+#[test]
+déclaration champ d'application TestR4214_2PremierJourDeLaVersion:
+  cas champ d'application BâtimentR4214_2
+
+champ d'application TestR4214_2PremierJourDeLaVersion:
+  # LEGIARTI000018532517, date de début de la version : le cas s'applique dès le premier jour.
+  définition cas.date_d_application égal à |2008-05-01|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; toutes les conditions remplies, au premier jour de la version.
+  définition cas.surfaces_vitrées_en_élévation_ou_en_toiture égal à Présent contenu vrai
+  définition cas.nettoyage_des_surfaces_vitrées_possible égal à Présent contenu vrai
+  définition cas.appréciation_nettoyage_sans_danger_pour_les_travailleurs égal à Présent contenu vrai
+  définition cas.appréciation_nettoyage_sans_danger_pour_les_personnes_présentes égal à Présent contenu vrai
+  définition cas.protection_collective_possible égal à Présent contenu vrai
+  définition cas.protection_collective_choisie égal à Présent contenu vrai
+  assertion cas.conformité_du_nettoyage = NettoyageConformeR4214_2
+  assertion cas.priorité_de_la_protection_collective = ProtectionConformeR4214_2
+
+#[test]
+déclaration champ d'application TestR4214_2NettoyageImpossibleSeul:
+  cas champ d'application BâtimentR4214_2
+
+champ d'application TestR4214_2NettoyageImpossibleSeul:
+  # Cas d'essai synthétique : date d'appréciation postérieure au début de la version.
+  définition cas.date_d_application égal à |2026-06-01|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; toutes les autres conditions remplies, nettoyage impossible.
+  définition cas.surfaces_vitrées_en_élévation_ou_en_toiture égal à Présent contenu vrai
+  définition cas.nettoyage_des_surfaces_vitrées_possible égal à Présent contenu faux
+  définition cas.appréciation_nettoyage_sans_danger_pour_les_travailleurs égal à Présent contenu vrai
+  définition cas.appréciation_nettoyage_sans_danger_pour_les_personnes_présentes égal à Présent contenu vrai
+  définition cas.protection_collective_possible égal à Présent contenu vrai
+  définition cas.protection_collective_choisie égal à Présent contenu vrai
+  assertion cas.conformité_du_nettoyage = NettoyageNonConformeR4214_2
+  assertion cas.priorité_de_la_protection_collective = ProtectionConformeR4214_2
+
+#[test]
+déclaration champ d'application TestR4214_2DangerPourLesTravailleursSeul:
+  cas champ d'application BâtimentR4214_2
+
+champ d'application TestR4214_2DangerPourLesTravailleursSeul:
+  # Cas d'essai synthétique : date d'appréciation postérieure au début de la version.
+  définition cas.date_d_application égal à |2026-06-01|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; toutes les autres conditions remplies, danger pour les travailleurs.
+  définition cas.surfaces_vitrées_en_élévation_ou_en_toiture égal à Présent contenu vrai
+  définition cas.nettoyage_des_surfaces_vitrées_possible égal à Présent contenu vrai
+  définition cas.appréciation_nettoyage_sans_danger_pour_les_travailleurs égal à Présent contenu faux
+  définition cas.appréciation_nettoyage_sans_danger_pour_les_personnes_présentes égal à Présent contenu vrai
+  définition cas.protection_collective_possible égal à Présent contenu vrai
+  définition cas.protection_collective_choisie égal à Présent contenu vrai
+  assertion cas.conformité_du_nettoyage = NettoyageNonConformeR4214_2
+  assertion cas.priorité_de_la_protection_collective = ProtectionConformeR4214_2
+
+#[test]
+déclaration champ d'application TestR4214_2DangerPourLesPersonnesPrésentesSeul:
+  cas champ d'application BâtimentR4214_2
+
+champ d'application TestR4214_2DangerPourLesPersonnesPrésentesSeul:
+  # Cas d'essai synthétique : date d'appréciation postérieure au début de la version.
+  définition cas.date_d_application égal à |2026-06-01|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; toutes les autres conditions remplies, danger pour les personnes présentes.
+  définition cas.surfaces_vitrées_en_élévation_ou_en_toiture égal à Présent contenu vrai
+  définition cas.nettoyage_des_surfaces_vitrées_possible égal à Présent contenu vrai
+  définition cas.appréciation_nettoyage_sans_danger_pour_les_travailleurs égal à Présent contenu vrai
+  définition cas.appréciation_nettoyage_sans_danger_pour_les_personnes_présentes égal à Présent contenu faux
+  définition cas.protection_collective_possible égal à Présent contenu vrai
+  définition cas.protection_collective_choisie égal à Présent contenu vrai
+  assertion cas.conformité_du_nettoyage = NettoyageNonConformeR4214_2
+  assertion cas.priorité_de_la_protection_collective = ProtectionConformeR4214_2
+
+#[test]
+déclaration champ d'application TestR4214_2ProtectionPossibleChoixInconnu:
+  cas champ d'application BâtimentR4214_2
+
+champ d'application TestR4214_2ProtectionPossibleChoixInconnu:
+  # Cas d'essai synthétique : date d'appréciation postérieure au début de la version.
+  définition cas.date_d_application égal à |2026-06-01|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; protection collective possible, choix inconnu.
+  définition cas.surfaces_vitrées_en_élévation_ou_en_toiture égal à Présent contenu vrai
+  définition cas.nettoyage_des_surfaces_vitrées_possible égal à Présent contenu vrai
+  définition cas.appréciation_nettoyage_sans_danger_pour_les_travailleurs égal à Présent contenu vrai
+  définition cas.appréciation_nettoyage_sans_danger_pour_les_personnes_présentes égal à Présent contenu vrai
+  définition cas.protection_collective_possible égal à Présent contenu vrai
+  définition cas.protection_collective_choisie égal à Absent
+  assertion cas.conformité_du_nettoyage = NettoyageConformeR4214_2
+  assertion cas.priorité_de_la_protection_collective = ProtectionDonnéeManquanteR4214_2
+
+#[test]
+déclaration champ d'application TestR4214_2ProtectionImpossibleNonChoisie:
+  cas champ d'application BâtimentR4214_2
+
+champ d'application TestR4214_2ProtectionImpossibleNonChoisie:
+  # Cas d'essai synthétique : date d'appréciation postérieure au début de la version.
+  définition cas.date_d_application égal à |2026-06-01|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; protection collective impossible et non choisie.
+  définition cas.surfaces_vitrées_en_élévation_ou_en_toiture égal à Présent contenu vrai
+  définition cas.nettoyage_des_surfaces_vitrées_possible égal à Présent contenu vrai
+  définition cas.appréciation_nettoyage_sans_danger_pour_les_travailleurs égal à Présent contenu vrai
+  définition cas.appréciation_nettoyage_sans_danger_pour_les_personnes_présentes égal à Présent contenu vrai
+  définition cas.protection_collective_possible égal à Présent contenu faux
+  définition cas.protection_collective_choisie égal à Présent contenu faux
+  assertion cas.conformité_du_nettoyage = NettoyageConformeR4214_2
+  assertion cas.priorité_de_la_protection_collective = ProtectionConformeR4214_2
+
+#[test]
+déclaration champ d'application TestR4214_2SurfacesInconnues:
+  cas champ d'application BâtimentR4214_2
+
+champ d'application TestR4214_2SurfacesInconnues:
+  # Cas d'essai synthétique : date d'appréciation postérieure au début de la version.
+  définition cas.date_d_application égal à |2026-06-01|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; présence de surfaces vitrées inconnue.
+  définition cas.surfaces_vitrées_en_élévation_ou_en_toiture égal à Absent
+  définition cas.nettoyage_des_surfaces_vitrées_possible égal à Présent contenu vrai
+  définition cas.appréciation_nettoyage_sans_danger_pour_les_travailleurs égal à Présent contenu vrai
+  définition cas.appréciation_nettoyage_sans_danger_pour_les_personnes_présentes égal à Présent contenu vrai
+  définition cas.protection_collective_possible égal à Présent contenu vrai
+  définition cas.protection_collective_choisie égal à Présent contenu vrai
+  assertion cas.conformité_du_nettoyage = NettoyageDonnéeManquanteR4214_2
+  assertion cas.priorité_de_la_protection_collective = ProtectionDonnéeManquanteR4214_2
+```

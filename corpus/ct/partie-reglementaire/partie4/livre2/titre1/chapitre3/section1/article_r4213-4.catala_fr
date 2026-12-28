@@ -1,0 +1,256 @@
+#### Article R4213-4|LEGIARTI000018532539
+
+Le maître d'ouvrage consigne dans une notice d'instructions qu'il transmet à l'employeur les niveaux minimum d'éclairement, pendant les périodes de travail, des locaux, dégagements et emplacements, ainsi que les informations nécessaires à la détermination par l'employeur des règles d'entretien du matériel.
+
+Interface `LumiereR4213_4@v2`. Version applicable à compter du 2008-05-01, sans date de fin connue.
+
+Une notice transmise est par là même établie : si l'établissement n'est pas renseigné, il se déduit de la transmission ; le dire faux est refusé. L'exactitude des niveaux consignés n'est pas contrôlée.
+
+```catala
+déclaration énumération ObligationR4213_4:
+  -- ObligationRespectéeR4213_4
+  -- ObligationNonRespectéeR4213_4
+  -- ObligationDonnéeManquanteR4213_4
+
+déclaration champ d'application LumiereR4213_4:
+  entrée date_d_application contenu date
+  entrée notice_établie contenu optionnel de booléen
+  entrée notice_transmise_à_l_employeur contenu optionnel de booléen
+  entrée niveaux_d_éclairement_des_locaux_consignés contenu optionnel de booléen
+  entrée niveaux_d_éclairement_des_dégagements_consignés contenu optionnel de booléen
+  entrée niveaux_d_éclairement_des_emplacements_consignés contenu optionnel de booléen
+  entrée appréciation_informations_nécessaires_à_l_entretien_consignées contenu optionnel de booléen
+  résultat état_de_l_obligation contenu ObligationR4213_4
+  interne actes_et_mentions_réunies contenu booléen
+  interne actes_et_mentions_en_défaut contenu booléen
+
+champ d'application LumiereR4213_4:
+  # LEGIARTI000018532539, version applicable du 2008-05-01 : la version ne vaut qu'à compter de cette date.
+  assertion date_d_application >= |2008-05-01|
+
+  # Cohérence des entrées, Code du travail, article R4213-4 (contrat de la fiche) : une notice transmise est établie.
+  assertion non (notice_transmise_à_l_employeur = Présent contenu vrai et notice_établie = Présent contenu faux)
+
+  # Code du travail, article R4213-4 : « consigne dans une notice d'instructions qu'il transmet à l'employeur les niveaux minimum d'éclairement […] des locaux, dégagements et emplacements, ainsi que les informations nécessaires […] » : toutes les conditions sont établies ; la transmission suppose la notice établie.
+  définition actes_et_mentions_réunies égal à
+    non (notice_établie = Présent contenu faux)
+    et notice_transmise_à_l_employeur = Présent contenu vrai
+    et niveaux_d_éclairement_des_locaux_consignés = Présent contenu vrai
+    et niveaux_d_éclairement_des_dégagements_consignés = Présent contenu vrai
+    et niveaux_d_éclairement_des_emplacements_consignés = Présent contenu vrai
+    et appréciation_informations_nécessaires_à_l_entretien_consignées = Présent contenu vrai
+
+  # Code du travail, article R4213-4 : « consigne dans une notice d'instructions qu'il transmet à l'employeur les niveaux minimum d'éclairement […] des locaux, dégagements et emplacements, ainsi que les informations nécessaires […] » : une condition au moins est écartée.
+  définition actes_et_mentions_en_défaut égal à
+    notice_établie = Présent contenu faux
+    ou notice_transmise_à_l_employeur = Présent contenu faux
+    ou niveaux_d_éclairement_des_locaux_consignés = Présent contenu faux
+    ou niveaux_d_éclairement_des_dégagements_consignés = Présent contenu faux
+    ou niveaux_d_éclairement_des_emplacements_consignés = Présent contenu faux
+    ou appréciation_informations_nécessaires_à_l_entretien_consignées = Présent contenu faux
+
+  # Code du travail, article R4213-4 : « consigne dans une notice d'instructions qu'il transmet à l'employeur les niveaux minimum d'éclairement […] des locaux, dégagements et emplacements, ainsi que les informations nécessaires […] ».
+  définition état_de_l_obligation sous condition actes_et_mentions_réunies
+  conséquence égal à ObligationRespectéeR4213_4
+
+  # Code du travail, article R4213-4 : « consigne dans une notice d'instructions qu'il transmet à l'employeur les niveaux minimum d'éclairement […] des locaux, dégagements et emplacements, ainsi que les informations nécessaires […] » : une condition au moins manque.
+  définition état_de_l_obligation sous condition actes_et_mentions_en_défaut
+  conséquence égal à ObligationNonRespectéeR4213_4
+
+  # Fiche v2, règles : une donnée inconnue peut encore changer la réponse.
+  définition état_de_l_obligation sous condition non actes_et_mentions_réunies
+    et non actes_et_mentions_en_défaut
+  conséquence égal à ObligationDonnéeManquanteR4213_4
+
+#[test]
+déclaration champ d'application TestR4213_4MentionAbsenteÉtablissementNonRenseigné:
+  cas champ d'application LumiereR4213_4
+
+champ d'application TestR4213_4MentionAbsenteÉtablissementNonRenseigné:
+  # Cas d'essai synthétique : date d'appréciation postérieure au début de la version.
+  définition cas.date_d_application égal à |2026-06-01|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; exemple de la fiche v2 : mention absente, établissement non renseigné.
+  définition cas.notice_établie égal à Absent
+  définition cas.notice_transmise_à_l_employeur égal à Présent contenu vrai
+  définition cas.niveaux_d_éclairement_des_locaux_consignés égal à Présent contenu faux
+  définition cas.niveaux_d_éclairement_des_dégagements_consignés égal à Présent contenu vrai
+  définition cas.niveaux_d_éclairement_des_emplacements_consignés égal à Présent contenu vrai
+  définition cas.appréciation_informations_nécessaires_à_l_entretien_consignées égal à Présent contenu vrai
+  assertion cas.état_de_l_obligation = ObligationNonRespectéeR4213_4
+
+#[test]
+déclaration champ d'application TestR4213_4NoticeComplèteÉtablissementNonRenseigné:
+  cas champ d'application LumiereR4213_4
+
+champ d'application TestR4213_4NoticeComplèteÉtablissementNonRenseigné:
+  # Cas d'essai synthétique : date d'appréciation postérieure au début de la version.
+  définition cas.date_d_application égal à |2026-06-01|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; exemple de la fiche v2 : notice complète, établissement non renseigné.
+  définition cas.notice_établie égal à Absent
+  définition cas.notice_transmise_à_l_employeur égal à Présent contenu vrai
+  définition cas.niveaux_d_éclairement_des_locaux_consignés égal à Présent contenu vrai
+  définition cas.niveaux_d_éclairement_des_dégagements_consignés égal à Présent contenu vrai
+  définition cas.niveaux_d_éclairement_des_emplacements_consignés égal à Présent contenu vrai
+  définition cas.appréciation_informations_nécessaires_à_l_entretien_consignées égal à Présent contenu vrai
+  assertion cas.état_de_l_obligation = ObligationRespectéeR4213_4
+
+#[test]
+déclaration champ d'application TestR4213_4NoticeNonTransmise:
+  cas champ d'application LumiereR4213_4
+
+champ d'application TestR4213_4NoticeNonTransmise:
+  # Cas d'essai synthétique : date d'appréciation postérieure au début de la version.
+  définition cas.date_d_application égal à |2026-06-01|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; exemple de la fiche v2 : notice non transmise.
+  définition cas.notice_établie égal à Présent contenu vrai
+  définition cas.notice_transmise_à_l_employeur égal à Présent contenu faux
+  définition cas.niveaux_d_éclairement_des_locaux_consignés égal à Absent
+  définition cas.niveaux_d_éclairement_des_dégagements_consignés égal à Absent
+  définition cas.niveaux_d_éclairement_des_emplacements_consignés égal à Absent
+  définition cas.appréciation_informations_nécessaires_à_l_entretien_consignées égal à Absent
+  assertion cas.état_de_l_obligation = ObligationNonRespectéeR4213_4
+
+#[test]
+déclaration champ d'application TestR4213_4InformationDEntretienNonAppréciée:
+  cas champ d'application LumiereR4213_4
+
+champ d'application TestR4213_4InformationDEntretienNonAppréciée:
+  # Cas d'essai synthétique : date d'appréciation postérieure au début de la version.
+  définition cas.date_d_application égal à |2026-06-01|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; exemple de la fiche v2 : information d'entretien non appréciée.
+  définition cas.notice_établie égal à Présent contenu vrai
+  définition cas.notice_transmise_à_l_employeur égal à Présent contenu vrai
+  définition cas.niveaux_d_éclairement_des_locaux_consignés égal à Présent contenu vrai
+  définition cas.niveaux_d_éclairement_des_dégagements_consignés égal à Présent contenu vrai
+  définition cas.niveaux_d_éclairement_des_emplacements_consignés égal à Présent contenu vrai
+  définition cas.appréciation_informations_nécessaires_à_l_entretien_consignées égal à Absent
+  assertion cas.état_de_l_obligation = ObligationDonnéeManquanteR4213_4
+
+#[test]
+déclaration champ d'application TestR4213_4PremierJourDeLaVersion:
+  cas champ d'application LumiereR4213_4
+
+champ d'application TestR4213_4PremierJourDeLaVersion:
+  # LEGIARTI000018532539, date de début de la version : le cas s'applique dès le premier jour.
+  définition cas.date_d_application égal à |2008-05-01|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; toutes les conditions remplies, au premier jour de la version.
+  définition cas.notice_établie égal à Présent contenu vrai
+  définition cas.notice_transmise_à_l_employeur égal à Présent contenu vrai
+  définition cas.niveaux_d_éclairement_des_locaux_consignés égal à Présent contenu vrai
+  définition cas.niveaux_d_éclairement_des_dégagements_consignés égal à Présent contenu vrai
+  définition cas.niveaux_d_éclairement_des_emplacements_consignés égal à Présent contenu vrai
+  définition cas.appréciation_informations_nécessaires_à_l_entretien_consignées égal à Présent contenu vrai
+  assertion cas.état_de_l_obligation = ObligationRespectéeR4213_4
+
+#[test]
+déclaration champ d'application TestR4213_4NoticeNonTransmiseSeul:
+  cas champ d'application LumiereR4213_4
+
+champ d'application TestR4213_4NoticeNonTransmiseSeul:
+  # Cas d'essai synthétique : date d'appréciation postérieure au début de la version.
+  définition cas.date_d_application égal à |2026-06-01|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; toutes les autres conditions remplies, notice non transmise.
+  définition cas.notice_établie égal à Présent contenu vrai
+  définition cas.notice_transmise_à_l_employeur égal à Présent contenu faux
+  définition cas.niveaux_d_éclairement_des_locaux_consignés égal à Présent contenu vrai
+  définition cas.niveaux_d_éclairement_des_dégagements_consignés égal à Présent contenu vrai
+  définition cas.niveaux_d_éclairement_des_emplacements_consignés égal à Présent contenu vrai
+  définition cas.appréciation_informations_nécessaires_à_l_entretien_consignées égal à Présent contenu vrai
+  assertion cas.état_de_l_obligation = ObligationNonRespectéeR4213_4
+
+#[test]
+déclaration champ d'application TestR4213_4LocauxOmisSeul:
+  cas champ d'application LumiereR4213_4
+
+champ d'application TestR4213_4LocauxOmisSeul:
+  # Cas d'essai synthétique : date d'appréciation postérieure au début de la version.
+  définition cas.date_d_application égal à |2026-06-01|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; toutes les autres conditions remplies, niveaux des locaux non consignés.
+  définition cas.notice_établie égal à Présent contenu vrai
+  définition cas.notice_transmise_à_l_employeur égal à Présent contenu vrai
+  définition cas.niveaux_d_éclairement_des_locaux_consignés égal à Présent contenu faux
+  définition cas.niveaux_d_éclairement_des_dégagements_consignés égal à Présent contenu vrai
+  définition cas.niveaux_d_éclairement_des_emplacements_consignés égal à Présent contenu vrai
+  définition cas.appréciation_informations_nécessaires_à_l_entretien_consignées égal à Présent contenu vrai
+  assertion cas.état_de_l_obligation = ObligationNonRespectéeR4213_4
+
+#[test]
+déclaration champ d'application TestR4213_4DégagementsOmisSeul:
+  cas champ d'application LumiereR4213_4
+
+champ d'application TestR4213_4DégagementsOmisSeul:
+  # Cas d'essai synthétique : date d'appréciation postérieure au début de la version.
+  définition cas.date_d_application égal à |2026-06-01|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; toutes les autres conditions remplies, niveaux des dégagements non consignés.
+  définition cas.notice_établie égal à Présent contenu vrai
+  définition cas.notice_transmise_à_l_employeur égal à Présent contenu vrai
+  définition cas.niveaux_d_éclairement_des_locaux_consignés égal à Présent contenu vrai
+  définition cas.niveaux_d_éclairement_des_dégagements_consignés égal à Présent contenu faux
+  définition cas.niveaux_d_éclairement_des_emplacements_consignés égal à Présent contenu vrai
+  définition cas.appréciation_informations_nécessaires_à_l_entretien_consignées égal à Présent contenu vrai
+  assertion cas.état_de_l_obligation = ObligationNonRespectéeR4213_4
+
+#[test]
+déclaration champ d'application TestR4213_4EmplacementsOmisSeul:
+  cas champ d'application LumiereR4213_4
+
+champ d'application TestR4213_4EmplacementsOmisSeul:
+  # Cas d'essai synthétique : date d'appréciation postérieure au début de la version.
+  définition cas.date_d_application égal à |2026-06-01|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; toutes les autres conditions remplies, niveaux des emplacements non consignés.
+  définition cas.notice_établie égal à Présent contenu vrai
+  définition cas.notice_transmise_à_l_employeur égal à Présent contenu vrai
+  définition cas.niveaux_d_éclairement_des_locaux_consignés égal à Présent contenu vrai
+  définition cas.niveaux_d_éclairement_des_dégagements_consignés égal à Présent contenu vrai
+  définition cas.niveaux_d_éclairement_des_emplacements_consignés égal à Présent contenu faux
+  définition cas.appréciation_informations_nécessaires_à_l_entretien_consignées égal à Présent contenu vrai
+  assertion cas.état_de_l_obligation = ObligationNonRespectéeR4213_4
+
+#[test]
+déclaration champ d'application TestR4213_4EntretienOmisSeul:
+  cas champ d'application LumiereR4213_4
+
+champ d'application TestR4213_4EntretienOmisSeul:
+  # Cas d'essai synthétique : date d'appréciation postérieure au début de la version.
+  définition cas.date_d_application égal à |2026-06-01|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; toutes les autres conditions remplies, informations d'entretien non consignées.
+  définition cas.notice_établie égal à Présent contenu vrai
+  définition cas.notice_transmise_à_l_employeur égal à Présent contenu vrai
+  définition cas.niveaux_d_éclairement_des_locaux_consignés égal à Présent contenu vrai
+  définition cas.niveaux_d_éclairement_des_dégagements_consignés égal à Présent contenu vrai
+  définition cas.niveaux_d_éclairement_des_emplacements_consignés égal à Présent contenu vrai
+  définition cas.appréciation_informations_nécessaires_à_l_entretien_consignées égal à Présent contenu faux
+  assertion cas.état_de_l_obligation = ObligationNonRespectéeR4213_4
+
+#[test]
+déclaration champ d'application TestR4213_4AucuneNotice:
+  cas champ d'application LumiereR4213_4
+
+champ d'application TestR4213_4AucuneNotice:
+  # Cas d'essai synthétique : date d'appréciation postérieure au début de la version.
+  définition cas.date_d_application égal à |2026-06-01|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; aucune notice établie, reste inconnu.
+  définition cas.notice_établie égal à Présent contenu faux
+  définition cas.notice_transmise_à_l_employeur égal à Absent
+  définition cas.niveaux_d_éclairement_des_locaux_consignés égal à Absent
+  définition cas.niveaux_d_éclairement_des_dégagements_consignés égal à Absent
+  définition cas.niveaux_d_éclairement_des_emplacements_consignés égal à Absent
+  définition cas.appréciation_informations_nécessaires_à_l_entretien_consignées égal à Absent
+  assertion cas.état_de_l_obligation = ObligationNonRespectéeR4213_4
+
+#[test]
+déclaration champ d'application TestR4213_4TransmissionInconnue:
+  cas champ d'application LumiereR4213_4
+
+champ d'application TestR4213_4TransmissionInconnue:
+  # Cas d'essai synthétique : date d'appréciation postérieure au début de la version.
+  définition cas.date_d_application égal à |2026-06-01|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; notice établie et complète, transmission inconnue.
+  définition cas.notice_établie égal à Présent contenu vrai
+  définition cas.notice_transmise_à_l_employeur égal à Absent
+  définition cas.niveaux_d_éclairement_des_locaux_consignés égal à Présent contenu vrai
+  définition cas.niveaux_d_éclairement_des_dégagements_consignés égal à Présent contenu vrai
+  définition cas.niveaux_d_éclairement_des_emplacements_consignés égal à Présent contenu vrai
+  définition cas.appréciation_informations_nécessaires_à_l_entretien_consignées égal à Présent contenu vrai
+  assertion cas.état_de_l_obligation = ObligationDonnéeManquanteR4213_4
+```

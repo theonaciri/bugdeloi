@@ -1,0 +1,260 @@
+#### Article D7112-5|LEGIARTI000018521943
+
+La commission arbitrale comprend deux arbitres désignés par les organisations professionnelles d'employeurs et deux arbitres désignés par les organisations syndicales de salariés.
+
+Interface `TravailD71125CommissionArbitrale@v2`. Version applicable à compter du 2008-05-01, sans date de fin connue.
+
+Chaque côté compte les arbitres désignés par ses organisations et ceux que le président du tribunal judiciaire a nommés à leur place (articles L. 7112-4 et D. 7112-6 du code du travail). Un côté qui compte déjà plus de deux arbitres suffit à conclure, même si les autres nombres sont inconnus.
+
+```catala
+déclaration énumération CompositionD7112_5:
+  -- CompositionConformeD7112_5
+  -- CompositionNonConformeD7112_5
+  -- CompositionDonnéeManquanteD7112_5
+
+déclaration champ d'application TravailD71125CommissionArbitrale:
+  entrée date_d_application contenu date
+  entrée arbitres_désignés_par_les_organisations_d_employeurs contenu optionnel de entier
+  entrée arbitres_nommés_par_le_juge_pour_les_employeurs contenu optionnel de entier
+  entrée arbitres_désignés_par_les_organisations_de_salariés contenu optionnel de entier
+  entrée arbitres_nommés_par_le_juge_pour_les_salariés contenu optionnel de entier
+  résultat composition_en_arbitres contenu CompositionD7112_5
+  interne minimum_côté_employeurs contenu entier
+  interne côté_employeurs_complet contenu booléen
+  interne côté_employeurs_en_défaut contenu booléen
+  interne minimum_côté_salariés contenu entier
+  interne côté_salariés_complet contenu booléen
+  interne côté_salariés_en_défaut contenu booléen
+
+champ d'application TravailD71125CommissionArbitrale:
+  # LEGIARTI000018521943, version applicable du 2008-05-01 : la version ne vaut qu'à compter de cette date.
+  assertion date_d_application >= |2008-05-01|
+
+  # Cohérence des entrées, Code du travail, article D7112-5 (contrat de la fiche) : un nombre d'arbitres n'est pas négatif.
+  assertion (selon arbitres_désignés_par_les_organisations_d_employeurs sous forme -- Absent : vrai -- Présent contenu quantité : quantité >= 0)
+
+  # Cohérence des entrées, Code du travail, article D7112-5 (contrat de la fiche) : un nombre d'arbitres n'est pas négatif.
+  assertion (selon arbitres_nommés_par_le_juge_pour_les_employeurs sous forme -- Absent : vrai -- Présent contenu quantité : quantité >= 0)
+
+  # Cohérence des entrées, Code du travail, article D7112-5 (contrat de la fiche) : un nombre d'arbitres n'est pas négatif.
+  assertion (selon arbitres_désignés_par_les_organisations_de_salariés sous forme -- Absent : vrai -- Présent contenu quantité : quantité >= 0)
+
+  # Cohérence des entrées, Code du travail, article D7112-5 (contrat de la fiche) : un nombre d'arbitres n'est pas négatif.
+  assertion (selon arbitres_nommés_par_le_juge_pour_les_salariés sous forme -- Absent : vrai -- Présent contenu quantité : quantité >= 0)
+
+  # Code du travail, article D7112-5 : « deux arbitres désignés par les organisations professionnelles d'employeurs » ; un nombre inconnu compte ici pour zéro, son minimum.
+  définition minimum_côté_employeurs égal à
+    (selon arbitres_désignés_par_les_organisations_d_employeurs sous forme -- Présent contenu quantité : quantité -- Absent : 0)
+    + (selon arbitres_nommés_par_le_juge_pour_les_employeurs sous forme -- Présent contenu quantité : quantité -- Absent : 0)
+
+  # Code du travail, article D7112-5 : « deux arbitres désignés par les organisations professionnelles d'employeurs ».
+  définition côté_employeurs_complet égal à
+    minimum_côté_employeurs = 2
+    et non (arbitres_désignés_par_les_organisations_d_employeurs = Absent)
+    et non (arbitres_nommés_par_le_juge_pour_les_employeurs = Absent)
+
+  # Code du travail, article D7112-5 : « deux arbitres désignés par les organisations professionnelles d'employeurs » : plus de deux arbitres, ou un nombre entièrement connu et différent de deux.
+  définition côté_employeurs_en_défaut égal à
+    minimum_côté_employeurs > 2
+    ou (non (arbitres_désignés_par_les_organisations_d_employeurs = Absent) et non (arbitres_nommés_par_le_juge_pour_les_employeurs = Absent) et minimum_côté_employeurs < 2)
+
+  # Code du travail, article D7112-5 : « deux arbitres désignés par les organisations syndicales de salariés » ; un nombre inconnu compte ici pour zéro, son minimum.
+  définition minimum_côté_salariés égal à
+    (selon arbitres_désignés_par_les_organisations_de_salariés sous forme -- Présent contenu quantité : quantité -- Absent : 0)
+    + (selon arbitres_nommés_par_le_juge_pour_les_salariés sous forme -- Présent contenu quantité : quantité -- Absent : 0)
+
+  # Code du travail, article D7112-5 : « deux arbitres désignés par les organisations syndicales de salariés ».
+  définition côté_salariés_complet égal à
+    minimum_côté_salariés = 2
+    et non (arbitres_désignés_par_les_organisations_de_salariés = Absent)
+    et non (arbitres_nommés_par_le_juge_pour_les_salariés = Absent)
+
+  # Code du travail, article D7112-5 : « deux arbitres désignés par les organisations syndicales de salariés » : plus de deux arbitres, ou un nombre entièrement connu et différent de deux.
+  définition côté_salariés_en_défaut égal à
+    minimum_côté_salariés > 2
+    ou (non (arbitres_désignés_par_les_organisations_de_salariés = Absent) et non (arbitres_nommés_par_le_juge_pour_les_salariés = Absent) et minimum_côté_salariés < 2)
+
+  # Code du travail, article D7112-5 : « comprend deux arbitres désignés par les organisations professionnelles d'employeurs et deux arbitres désignés par les organisations syndicales de salariés ».
+  définition composition_en_arbitres sous condition côté_employeurs_complet
+    et côté_salariés_complet
+  conséquence égal à CompositionConformeD7112_5
+
+  # Code du travail, article D7112-5 : « comprend deux arbitres […] et deux arbitres » : un côté au moins n'en a pas deux.
+  définition composition_en_arbitres sous condition côté_employeurs_en_défaut
+    ou côté_salariés_en_défaut
+  conséquence égal à CompositionNonConformeD7112_5
+
+  # Fiche v2, règles : une donnée inconnue peut encore changer la réponse.
+  définition composition_en_arbitres sous condition non (côté_employeurs_complet et côté_salariés_complet)
+    et non côté_employeurs_en_défaut
+    et non côté_salariés_en_défaut
+  conséquence égal à CompositionDonnéeManquanteD7112_5
+
+#[test]
+déclaration champ d'application TestD7112_5EmployeursDéfaillantsJugeSaisi:
+  cas champ d'application TravailD71125CommissionArbitrale
+
+champ d'application TestD7112_5EmployeursDéfaillantsJugeSaisi:
+  # Cas d'essai synthétique : date d'appréciation postérieure au début de la version.
+  définition cas.date_d_application égal à |2026-06-01|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; exemple de la fiche v2 : employeurs défaillants, juge saisi.
+  définition cas.arbitres_désignés_par_les_organisations_d_employeurs égal à Présent contenu 0
+  définition cas.arbitres_nommés_par_le_juge_pour_les_employeurs égal à Présent contenu 2
+  définition cas.arbitres_désignés_par_les_organisations_de_salariés égal à Présent contenu 2
+  définition cas.arbitres_nommés_par_le_juge_pour_les_salariés égal à Présent contenu 0
+  assertion cas.composition_en_arbitres = CompositionConformeD7112_5
+
+#[test]
+déclaration champ d'application TestD7112_5EmployeursDéfaillantsAucuneNomination:
+  cas champ d'application TravailD71125CommissionArbitrale
+
+champ d'application TestD7112_5EmployeursDéfaillantsAucuneNomination:
+  # Cas d'essai synthétique : date d'appréciation postérieure au début de la version.
+  définition cas.date_d_application égal à |2026-06-01|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; exemple de la fiche v2 : employeurs défaillants, aucune nomination.
+  définition cas.arbitres_désignés_par_les_organisations_d_employeurs égal à Présent contenu 0
+  définition cas.arbitres_nommés_par_le_juge_pour_les_employeurs égal à Présent contenu 0
+  définition cas.arbitres_désignés_par_les_organisations_de_salariés égal à Présent contenu 2
+  définition cas.arbitres_nommés_par_le_juge_pour_les_salariés égal à Présent contenu 0
+  assertion cas.composition_en_arbitres = CompositionNonConformeD7112_5
+
+#[test]
+déclaration champ d'application TestD7112_5TroisArbitresDésignésResteInconnu:
+  cas champ d'application TravailD71125CommissionArbitrale
+
+champ d'application TestD7112_5TroisArbitresDésignésResteInconnu:
+  # Cas d'essai synthétique : date d'appréciation postérieure au début de la version.
+  définition cas.date_d_application égal à |2026-06-01|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; exemple de la fiche v2 : trois arbitres désignés, reste inconnu.
+  définition cas.arbitres_désignés_par_les_organisations_d_employeurs égal à Présent contenu 3
+  définition cas.arbitres_nommés_par_le_juge_pour_les_employeurs égal à Absent
+  définition cas.arbitres_désignés_par_les_organisations_de_salariés égal à Absent
+  définition cas.arbitres_nommés_par_le_juge_pour_les_salariés égal à Absent
+  assertion cas.composition_en_arbitres = CompositionNonConformeD7112_5
+
+#[test]
+déclaration champ d'application TestD7112_5NominationParLeJugeInconnue:
+  cas champ d'application TravailD71125CommissionArbitrale
+
+champ d'application TestD7112_5NominationParLeJugeInconnue:
+  # Cas d'essai synthétique : date d'appréciation postérieure au début de la version.
+  définition cas.date_d_application égal à |2026-06-01|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; exemple de la fiche v2 : nomination par le juge inconnue.
+  définition cas.arbitres_désignés_par_les_organisations_d_employeurs égal à Présent contenu 0
+  définition cas.arbitres_nommés_par_le_juge_pour_les_employeurs égal à Absent
+  définition cas.arbitres_désignés_par_les_organisations_de_salariés égal à Présent contenu 2
+  définition cas.arbitres_nommés_par_le_juge_pour_les_salariés égal à Présent contenu 0
+  assertion cas.composition_en_arbitres = CompositionDonnéeManquanteD7112_5
+
+#[test]
+déclaration champ d'application TestD7112_5DésignationsDirectes:
+  cas champ d'application TravailD71125CommissionArbitrale
+
+champ d'application TestD7112_5DésignationsDirectes:
+  # Cas d'essai synthétique : date d'appréciation postérieure au début de la version.
+  définition cas.date_d_application égal à |2026-06-01|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; exemple de la fiche v2 : désignations directes.
+  définition cas.arbitres_désignés_par_les_organisations_d_employeurs égal à Présent contenu 2
+  définition cas.arbitres_nommés_par_le_juge_pour_les_employeurs égal à Présent contenu 0
+  définition cas.arbitres_désignés_par_les_organisations_de_salariés égal à Présent contenu 2
+  définition cas.arbitres_nommés_par_le_juge_pour_les_salariés égal à Présent contenu 0
+  assertion cas.composition_en_arbitres = CompositionConformeD7112_5
+
+#[test]
+déclaration champ d'application TestD7112_5UnArbitreEmployeur:
+  cas champ d'application TravailD71125CommissionArbitrale
+
+champ d'application TestD7112_5UnArbitreEmployeur:
+  # Cas d'essai synthétique : date d'appréciation postérieure au début de la version.
+  définition cas.date_d_application égal à |2026-06-01|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; un seul arbitre du côté des employeurs, aucune nomination.
+  définition cas.arbitres_désignés_par_les_organisations_d_employeurs égal à Présent contenu 1
+  définition cas.arbitres_nommés_par_le_juge_pour_les_employeurs égal à Présent contenu 0
+  définition cas.arbitres_désignés_par_les_organisations_de_salariés égal à Présent contenu 2
+  définition cas.arbitres_nommés_par_le_juge_pour_les_salariés égal à Présent contenu 0
+  assertion cas.composition_en_arbitres = CompositionNonConformeD7112_5
+
+#[test]
+déclaration champ d'application TestD7112_5TroisArbitresSalariés:
+  cas champ d'application TravailD71125CommissionArbitrale
+
+champ d'application TestD7112_5TroisArbitresSalariés:
+  # Cas d'essai synthétique : date d'appréciation postérieure au début de la version.
+  définition cas.date_d_application égal à |2026-06-01|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; trois arbitres du côté des salariés.
+  définition cas.arbitres_désignés_par_les_organisations_d_employeurs égal à Présent contenu 2
+  définition cas.arbitres_nommés_par_le_juge_pour_les_employeurs égal à Présent contenu 0
+  définition cas.arbitres_désignés_par_les_organisations_de_salariés égal à Présent contenu 3
+  définition cas.arbitres_nommés_par_le_juge_pour_les_salariés égal à Présent contenu 0
+  assertion cas.composition_en_arbitres = CompositionNonConformeD7112_5
+
+#[test]
+déclaration champ d'application TestD7112_5UnArbitreSalarié:
+  cas champ d'application TravailD71125CommissionArbitrale
+
+champ d'application TestD7112_5UnArbitreSalarié:
+  # Cas d'essai synthétique : date d'appréciation postérieure au début de la version.
+  définition cas.date_d_application égal à |2026-06-01|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; un seul arbitre du côté des salariés.
+  définition cas.arbitres_désignés_par_les_organisations_d_employeurs égal à Présent contenu 2
+  définition cas.arbitres_nommés_par_le_juge_pour_les_employeurs égal à Présent contenu 0
+  définition cas.arbitres_désignés_par_les_organisations_de_salariés égal à Présent contenu 1
+  définition cas.arbitres_nommés_par_le_juge_pour_les_salariés égal à Présent contenu 0
+  assertion cas.composition_en_arbitres = CompositionNonConformeD7112_5
+
+#[test]
+déclaration champ d'application TestD7112_5UnDésignéUnNommé:
+  cas champ d'application TravailD71125CommissionArbitrale
+
+champ d'application TestD7112_5UnDésignéUnNommé:
+  # Cas d'essai synthétique : date d'appréciation postérieure au début de la version.
+  définition cas.date_d_application égal à |2026-06-01|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; un arbitre désigné et un nommé de chaque côté.
+  définition cas.arbitres_désignés_par_les_organisations_d_employeurs égal à Présent contenu 1
+  définition cas.arbitres_nommés_par_le_juge_pour_les_employeurs égal à Présent contenu 1
+  définition cas.arbitres_désignés_par_les_organisations_de_salariés égal à Présent contenu 1
+  définition cas.arbitres_nommés_par_le_juge_pour_les_salariés égal à Présent contenu 1
+  assertion cas.composition_en_arbitres = CompositionConformeD7112_5
+
+#[test]
+déclaration champ d'application TestD7112_5DésignésEtNommésEnTrop:
+  cas champ d'application TravailD71125CommissionArbitrale
+
+champ d'application TestD7112_5DésignésEtNommésEnTrop:
+  # Cas d'essai synthétique : date d'appréciation postérieure au début de la version.
+  définition cas.date_d_application égal à |2026-06-01|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; deux arbitres désignés et un nommé en plus du côté des salariés.
+  définition cas.arbitres_désignés_par_les_organisations_d_employeurs égal à Présent contenu 2
+  définition cas.arbitres_nommés_par_le_juge_pour_les_employeurs égal à Présent contenu 0
+  définition cas.arbitres_désignés_par_les_organisations_de_salariés égal à Présent contenu 2
+  définition cas.arbitres_nommés_par_le_juge_pour_les_salariés égal à Présent contenu 1
+  assertion cas.composition_en_arbitres = CompositionNonConformeD7112_5
+
+#[test]
+déclaration champ d'application TestD7112_5DeuxDésignésNominationInconnue:
+  cas champ d'application TravailD71125CommissionArbitrale
+
+champ d'application TestD7112_5DeuxDésignésNominationInconnue:
+  # Cas d'essai synthétique : date d'appréciation postérieure au début de la version.
+  définition cas.date_d_application égal à |2026-06-01|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; deux arbitres désignés, nomination par le juge inconnue : un troisième reste possible.
+  définition cas.arbitres_désignés_par_les_organisations_d_employeurs égal à Présent contenu 2
+  définition cas.arbitres_nommés_par_le_juge_pour_les_employeurs égal à Présent contenu 0
+  définition cas.arbitres_désignés_par_les_organisations_de_salariés égal à Présent contenu 2
+  définition cas.arbitres_nommés_par_le_juge_pour_les_salariés égal à Absent
+  assertion cas.composition_en_arbitres = CompositionDonnéeManquanteD7112_5
+
+#[test]
+déclaration champ d'application TestD7112_5UnCôtéEnDéfautAutreInconnu:
+  cas champ d'application TravailD71125CommissionArbitrale
+
+champ d'application TestD7112_5UnCôtéEnDéfautAutreInconnu:
+  # Cas d'essai synthétique : date d'appréciation postérieure au début de la version.
+  définition cas.date_d_application égal à |2026-06-01|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; un arbitre du côté des employeurs, côté des salariés inconnu.
+  définition cas.arbitres_désignés_par_les_organisations_d_employeurs égal à Présent contenu 1
+  définition cas.arbitres_nommés_par_le_juge_pour_les_employeurs égal à Présent contenu 0
+  définition cas.arbitres_désignés_par_les_organisations_de_salariés égal à Absent
+  définition cas.arbitres_nommés_par_le_juge_pour_les_salariés égal à Absent
+  assertion cas.composition_en_arbitres = CompositionNonConformeD7112_5
+```
