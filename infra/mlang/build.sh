@@ -34,8 +34,8 @@ image_id=$(podman image inspect --format '{{.Id}}' "$image")
 build=$(mktemp -d)
 output="$root/.compare/mlang"
 mkdir -p "$output"
-binary=$(mktemp "$output/.dgfip-m.XXXXXX")
-trap 'rm -rf -- "$build"; rm -f -- "$binary"' EXIT
+attente=$(mktemp -d "$output/.attente.XXXXXX")
+trap 'rm -rf -- "$build" "$attente"' EXIT
 fetch() {
     local name=$1 commit
     commit=$(locked ".$name.commit")
@@ -49,11 +49,29 @@ fetch dgfip
 
 nice podman run --rm --pull=never --network=none --cpus=1 --user=0 \
     -v "$build:/work" -v "$infra:/infra:ro" "$image_id" bash /infra/compile.sh "$(locked .gcc)" "$(locked .dune)"
-actual_binary=$(sha256sum "$build/dgfip-m")
-if [[ "${actual_binary%% *}" != "$(locked .binarySha256)" ]]; then
-    echo "Binaire DGFiP différent du verrou : $actual_binary" >&2
-    exit 1
+presence_lock=$infra/presence.lock.json
+# installer <nom> <empreinte attendue> : la copie est contrôlée avant de remplacer le binaire en place, d'un seul
+# renommage. Appelée avec « || », la fonction n'a plus errexit : chaque échec est rendu explicitement.
+installer() {
+    local copie=$attente/$1 actual
+    install -m 755 "$build/$1" "$copie" || return 1
+    actual=$(sha256sum "$copie") || return 1
+    if [[ "${actual%% *}" != "$2" ]]; then
+        echo "Binaire $1 différent du verrou ($2) : ${actual%% *}" >&2
+        return 1
+    fi
+    # -T : un dossier déjà présent à cette place est un échec, jamais un lieu où ranger le binaire.
+    mv -fT -- "$copie" "$output/$1" || return 1
+    printf '%s  %s\n' "$2" "$output/$1"
+}
+status=0
+installer dgfip-m "$(locked .binarySha256)" || status=1
+# Protocole v2, verrouillé à part : image.lock*.json est consigné dans des certificats et ne change pas. Les deux
+# binaires sont jugés séparément, car l'historique arm64 ne se reconstruit pas partout à l'identique.
+presence=$(jq -r --arg arch "$(locked .arch)" '.[$arch].binarySha256 // empty' "$presence_lock")
+if [[ -z $presence ]]; then
+    echo "Protocole v2 sans verrou pour $(locked .arch) : $(sha256sum "$build/dgfip-m-presence")" >&2
+else
+    installer dgfip-m-presence "$presence" || status=1
 fi
-install -m 755 "$build/dgfip-m" "$binary"
-mv -f -- "$binary" "$output/dgfip-m"
-sha256sum "$output/dgfip-m"
+exit "$status"

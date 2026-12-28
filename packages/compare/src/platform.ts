@@ -1,6 +1,7 @@
 import { IMAGE_ARCHS, type ImageArch, imageArch, imageRef, readImageLock } from '@bugdeloi/runner'
 import lockAmd64 from '../../../infra/mlang/image.lock.amd64.json'
 import lockArm64 from '../../../infra/mlang/image.lock.json'
+import presence from '../../../infra/mlang/presence.lock.json'
 import { hashOf } from '../../sweep/src/certificate.ts'
 import type { Certificate } from './compare.ts'
 
@@ -9,6 +10,12 @@ import type { Certificate } from './compare.ts'
  * consignée dans les certificats C0.10.
  */
 export const mlangLocks: Record<ImageArch, typeof lockArm64> = { arm64: lockArm64, amd64: lockAmd64 }
+
+/**
+ * Binaires du protocole v2, qui distingue une sortie non définie d'un zéro. Mêmes sources et mêmes règles M que ci-dessus. Verrou séparé : une
+ * architecture absente n'a pas encore été construite.
+ */
+export const presenceLocks: Partial<Record<ImageArch, { binarySha256: string }>> = presence
 
 export function hostArch(): ImageArch {
   const arch = imageArch()

@@ -7,7 +7,7 @@ import { hashOf } from '../../sweep/src/certificate.ts'
 import irMapping from '../mappings/LEGIARTI000053542636.v1.dgfip-m.v1.json'
 import type { SimulatorResult } from './engines.ts'
 import type { Mapping } from './mapping.ts'
-import { hostArch, mlangLocks } from './platform.ts'
+import { hostArch, mlangLocks, presenceLocks } from './platform.ts'
 
 type Output = { variable: string; tolerance: number; excludeComponent?: string }
 export type DgfipMapping = Omit<typeof irMapping, 'outputs'> & { outputs: Record<string, Output> }
@@ -68,14 +68,69 @@ export function dgfipInputs(scenario: Scenario, mapping: DgfipMapping) {
   return fields
 }
 
+// Ce que `%.17g` écrit pour un nombre fini. Ni hexadécimal, ni espace, ni signe « + ».
+const NOMBRE_C = /^-?\d+(?:\.\d+)?(?:e[+-]\d{2,3})?$/
+
+/** Un nombre écrit par le pont. Trop petit ou trop grand pour un double, il n'en vient pas : le lire donnerait un faux zéro ou l'infini. */
+function nombreDuPont(v: string): boolean {
+  if (!NOMBRE_C.test(v)) return false
+  const n = Number(v)
+  return Number.isFinite(n) && (n !== 0 || !/[1-9]/.test(v.split('e')[0] ?? ''))
+}
+
+/** Sorties du pont C. En protocole v2, `NA` dit qu'une variable n'est pas définie ; le v1, historique, écrit alors 0. */
+export function lireSortiesM(
+  stdout: string,
+  foyers: number,
+  outputs: string[],
+  protocole: 1 | 2,
+): Record<string, number | null>[] {
+  // Seule la fin de ligne finale se retire : une tabulation en trop est une colonne en trop.
+  const lines = stdout.replace(/\r?\n$/, '').split(/\r?\n/)
+  if (lines.length !== foyers) throw new Error('Nombre de sorties DGFiP incohérent.')
+  return lines.map((line) => {
+    const fields = line.split('\t')
+    const absente = (v: string) => protocole === 2 && v === 'NA'
+    if (fields.length !== outputs.length || fields.some((v) => !absente(v) && !nombreDuPont(v))) {
+      throw new Error('Sorties DGFiP invalides.')
+    }
+    return Object.fromEntries(
+      outputs.map((name, i) => [name, absente(fields[i] ?? '') ? null : Number(fields[i])]),
+    )
+  })
+}
+
+/** Protocole historique, celui des certificats C0.10 : une variable non définie vaut 0. */
 export async function runM(inputs: Record<string, number>[], outputs: string[], executablePath: string) {
+  const { binarySha256 } = mlangLocks[hostArch()]
+  const stdout = await executer(inputs, outputs, executablePath, binarySha256)
+  return lireSortiesM(stdout, inputs.length, outputs, 1) as Record<string, number>[]
+}
+
+/** Protocole v2 : une variable non définie vaut `null`, un zéro calculé vaut 0. */
+export async function runMPresence(
+  inputs: Record<string, number>[],
+  outputs: string[],
+  executablePath: string,
+) {
+  const lock = presenceLocks[hostArch()]
+  if (!lock) throw new Error(`Aucun binaire DGFiP v2 verrouillé pour ${hostArch()}.`)
+  const stdout = await executer(inputs, outputs, executablePath, lock.binarySha256)
+  return lireSortiesM(stdout, inputs.length, outputs, 2)
+}
+
+async function executer(
+  inputs: Record<string, number>[],
+  outputs: string[],
+  executablePath: string,
+  sha256: string,
+) {
   const binary = Bun.file(executablePath)
   if (!(await binary.exists())) throw new Error('Construire le moteur DGFiP avec infra/mlang/build.sh.')
   const executable = await binary.bytes()
   const digest = new Bun.CryptoHasher('sha256').update(executable).digest('hex')
-  if (digest !== mlangLocks[hostArch()].binarySha256) throw new Error('Binaire DGFiP différent du verrou.')
+  if (digest !== sha256) throw new Error('Binaire DGFiP différent du verrou.')
   const workdir = await mkdtemp(join(tmpdir(), 'bdl-dgfip-'))
-  let stdout: string
   try {
     await chmod(workdir, 0o755)
     const program = join(workdir, 'dgfip-m')
@@ -96,19 +151,10 @@ export async function runM(inputs: Record<string, number>[], outputs: string[], 
     if (result.timedOut || result.exitCode !== 0) {
       throw new Error(`Code M (état ${result.exitCode})\n${result.stderr}`)
     }
-    stdout = result.stdout
+    return result.stdout
   } finally {
     await rm(workdir, { recursive: true, force: true })
   }
-  const lines = stdout.trim().split('\n')
-  if (lines.length !== inputs.length) throw new Error('Nombre de sorties DGFiP incohérent.')
-  return lines.map((line) => {
-    const fields = line.split('\t')
-    if (fields.length !== outputs.length || fields.some((v) => !v.trim() || !Number.isFinite(Number(v)))) {
-      throw new Error('Sorties DGFiP invalides.')
-    }
-    return Object.fromEntries(outputs.map((name, i) => [name, Number(fields[i])]))
-  })
 }
 
 export const dgfipEngine: DgfipEngine = {

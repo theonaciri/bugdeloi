@@ -38,3 +38,5 @@ for source in *.c; do
     gcc -O0 -c "$source"
 done
 gcc -O0 -I. /infra/bridge.c /work/mlang/examples/dgfip_c/ml_primitif/c_driver/irdata.c ./*.o -lm -o /work/dgfip-m
+# Même calcul, protocole v2 : une sortie que M n'a pas définie s'écrit NA. Le binaire historique ne change pas.
+gcc -O0 -DPRESENCE -I. /infra/bridge.c /work/mlang/examples/dgfip_c/ml_primitif/c_driver/irdata.c ./*.o -lm -o /work/dgfip-m-presence

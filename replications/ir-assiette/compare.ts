@@ -1,7 +1,7 @@
 import { mkdir } from 'node:fs/promises'
 import { dirname } from 'node:path'
-import { runM } from '../../packages/compare/src/dgfip.ts'
-import { hostArch, mlangLocks } from '../../packages/compare/src/platform.ts'
+import { runMPresence } from '../../packages/compare/src/dgfip.ts'
+import { hostArch, mlangLocks, presenceLocks } from '../../packages/compare/src/platform.ts'
 import { catala } from './catala.ts'
 import {
   type CatalaObservation,
@@ -52,7 +52,7 @@ export const outputs = [
   'ABVIE',
   'RNI',
 ] as const
-export const mappingVersion = 'assiette-ir-2025-v3'
+export const mappingVersion = 'assiette-ir-2025-v4'
 
 // Contrôles positifs du mapping : chaque variable doit répondre à un cas non nul.
 // Cas synthétiques délibérément simples, pas des exemples officiels ni des oracles N3.
@@ -87,25 +87,30 @@ export const controls: { id: string; input: Foyer; expected: Record<string, numb
     expected: { ABVIE: 2822, RNG: 9000, RNI: 6178 },
   },
 ]
-export function assertMRow(row: Record<string, number> | undefined) {
-  if (!row || outputs.some((name) => !Object.hasOwn(row, name) || !Number.isFinite(row[name])))
+/** Une ligne de M. `null` : M n'a pas défini la variable. */
+type LigneM = Record<string, number | null>
+export function assertMRow(row: LigneM | undefined) {
+  if (
+    !row ||
+    outputs.some((name) => !Object.hasOwn(row, name) || (row[name] !== null && !Number.isFinite(row[name])))
+  )
     throw new Error('Résultat M absent ou champ non numérique')
-  return row as Record<(typeof outputs)[number], number>
+  return row as Record<(typeof outputs)[number], number | null>
 }
-export function checkMapping(rows: Record<string, number>[]) {
+export function checkMapping(rows: LigneM[]) {
   if (rows.length !== controls.length) throw new Error('Nombre de contrôles M incohérent')
   for (const [i, { id, expected }] of controls.entries()) {
     const row = assertMRow(rows[i])
     for (const [name, value] of Object.entries(expected)) {
-      const observed = (row as Record<string, number>)[name]
+      const observed = (row as LigneM)[name]
       if (observed !== value) throw new Error(`Mapping ${id} : ${name} = ${observed}, attendu ${value}`)
     }
   }
 }
 
 // Une grandeur non requise par les cases déclarées peut être indéfinie sans changer
-// la composition (par exemple salaire du conjoint absent). Pour toute grandeur
-// requise, zéro ne distingue pas une valeur calculée et une variable indéfinie.
+// la composition (par exemple salaire du conjoint absent). Une grandeur requise
+// que M n'a pas définie laisse le foyer indéterminé ; un zéro calculé est une valeur.
 function requiredMOutputs(x: Foyer) {
   type Output = (typeof outputs)[number]
   const names: Output[] = ['RNG', 'RNI']
@@ -135,7 +140,7 @@ export function sameCatala(c: CatalaObservation, expected: CatalaObservation) {
     c.exactAttachment === expected.exactAttachment
   )
 }
-export function report(rows: Foyer[], ms: Record<string, number>[], compiled?: CatalaObservation[]) {
+export function report(rows: Foyer[], ms: LigneM[], compiled?: CatalaObservation[]) {
   if (rows.length !== ms.length || (compiled && rows.length !== compiled.length))
     throw new Error('Nombre de sorties incohérent')
   const stats: Record<string, number> = {}
@@ -145,11 +150,18 @@ export function report(rows: Foyer[], ms: Record<string, number>[], compiled?: C
   const records = []
   for (const [i, x] of rows.entries()) {
     const m = assertMRow(ms[i])
-    // Le pont C historique rend 0 pour une variable M indéfinie. Les contrôles
-    // positifs ci-dessus détectent un mauvais nom de variable ; ils ne changent
-    // pas cette convention de sortie pour un cas particulier.
-    const requiredZeros = requiredMOutputs(x).filter((name) => m[name] === 0)
-    const actual = [m.TSNV + m.TSNC + m.TSN1, m.PRNV + m.PRNC + m.PRN1, m.RNG, m.ABMAR, m.ABVIE, m.RNI]
+    const requisesAbsentes = requiredMOutputs(x).filter((name) => m[name] === null)
+    // Une variable non définie et non requise (le salaire d'un conjoint qui n'existe pas) ne contribue pas au total. Si elle est requise, le foyer
+    // est déjà indéterminé : le vecteur ne sert plus qu'au diagnostic.
+    const v = (name: (typeof outputs)[number]) => m[name] ?? 0
+    const actual = [
+      v('TSNV') + v('TSNC') + v('TSN1'),
+      v('PRNV') + v('PRNC') + v('PRN1'),
+      v('RNG'),
+      v('ABMAR'),
+      v('ABVIE'),
+      v('RNI'),
+    ]
     const same = (v: number[]) => sameVector(v, actual)
     const exact = reference(x)
     exact.forEach((v, j) => {
@@ -162,7 +174,7 @@ export function report(rows: Foyer[], ms: Record<string, number>[], compiled?: C
       const abstains = c.values.some((v) => v === null)
       if (abstains) cat.abstentions++
       if (c.values.some((v, j) => v === null && expected.values[j] !== null)) cat.abstentionsImprevues++
-      if (!abstains && !requiredZeros.length && !sameVector(c.values, actual)) cat.ecartsM++
+      if (!abstains && !requisesAbsentes.length && !sameVector(c.values, actual)) cat.ecartsM++
       if (!sameCatala(c, expected)) cat.ecartsContrat++
     }
     const key = same(exact)
@@ -179,7 +191,7 @@ export function report(rows: Foyer[], ms: Record<string, number>[], compiled?: C
                 ? 'cumul'
                 : 'résidu'
     diagnosticStats[key] = (diagnosticStats[key] ?? 0) + 1
-    const classeM = requiredZeros.length ? 'indéterminé' : key
+    const classeM = requisesAbsentes.length ? 'indéterminé' : key
     stats[classeM] = (stats[classeM] ?? 0) + 1
     records.push({
       id: `foyer-${i}`,
@@ -187,9 +199,9 @@ export function report(rows: Foyer[], ms: Record<string, number>[], compiled?: C
       mapping: cases(x),
       reference: exact,
       rawM: m,
-      zerosMNonDistinguables: outputs.filter((name) => m[name] === 0),
+      absentesM: outputs.filter((name) => m[name] === null),
       actualM: actual,
-      zerosMRequisIndéterminés: requiredZeros,
+      absentesMRequises: requisesAbsentes,
       classeM,
       diagnosticM: key,
       catala: c,
@@ -210,8 +222,7 @@ export function ensureChecks(result: ReturnType<typeof report>, strict: boolean)
   if (result.diagnosticStats.résidu) throw new Error('Écart M non classé')
   if (strict && (!result.catala || result.catala.ecartsContrat || result.catala.abstentionsImprevues))
     throw new Error('Échec strict : résultats Catala divergents ou abstentions imprévues')
-  if (strict && result.stats.indéterminé)
-    throw new Error('Échec strict : présence des sorties M à zéro non attestable')
+  if (strict && result.stats.indéterminé) throw new Error('Échec strict : sortie M requise non définie')
 }
 
 if (import.meta.main) {
@@ -232,10 +243,10 @@ if (import.meta.main) {
   if (strict && !runCatala) throw new Error('--strict exige --catala')
   const rows = generate()
   const compiled = runCatala ? await catala(rows, path) : undefined
-  const ms = await runM(
+  const ms = await runMPresence(
     [...controls.map((c) => cases(c.input)), ...rows.map(cases)],
     [...outputs],
-    '.compare/mlang/dgfip-m',
+    '.compare/mlang/dgfip-m-presence',
   )
   const controlRows = ms.splice(0, controls.length)
   checkMapping(controlRows)
@@ -250,6 +261,7 @@ if (import.meta.main) {
         mappingVersion,
         revision: revision.exitCode === 0 ? revision.stdout.toString().trim() : null,
         mlangLock: lock,
+        mlangPresenceLock: presenceLocks[hostArch()],
         catalaSources: compiled?.fingerprints,
         controls: controls.map((c, i) => ({ ...c, observed: controlRows[i] })),
         ...result,

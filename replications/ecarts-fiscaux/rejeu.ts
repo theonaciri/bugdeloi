@@ -400,8 +400,10 @@ async function assiette(revision: string) {
  * Sorties du code M reconstituées depuis les hypothèses du README d'ir-assiette, au format attendu par `report`.
  * Les revenus sont répartis par personne, car `report` cherche un zéro sur chaque grandeur déclarée. Le plafond des
  * pensions vaut pour le foyer : l'excédent d'abattement refusé est rendu à la plus grosse pension, par convention.
+ * Un vecteur reconstitué ne sait pas si M aurait défini une variable nulle : elle reste non définie, comme dans le
+ * relevé historique, où un zéro ne se distinguait pas d'une absence.
  */
-export function vecteurM(x: Foyer): Record<string, number> {
+export function vecteurM(x: Foyer): Record<string, number | null> {
   const hypotheses = { arrondi: true, favorable: true, impute: true }
   const [salaires, pensions, net, rattachement, age, revenu] = calcul(x, hypotheses) as [
     number,
@@ -434,7 +436,8 @@ export function vecteurM(x: Foyer): Record<string, number> {
     ['V', 'C', '1'].reduce((total, suffixe) => total + (ligne[`${prefixe}${suffixe}`] ?? 0), 0)
   if (somme('TSN') !== salaires || somme('PRN') !== pensions)
     throw new Error('Répartition par personne différente du total du foyer.')
-  return { ...ligne, RNG: net, ABMAR: rattachement, ABVIE: age, RNI: revenu }
+  const vecteur = { ...ligne, RNG: net, ABMAR: rattachement, ABVIE: age, RNI: revenu }
+  return Object.fromEntries(Object.entries(vecteur).map(([nom, v]) => [nom, v === 0 ? null : v]))
 }
 
 /** Le plafond des pensions joue et une pension est ramenée à zéro par le minimum : la part de chacun dans M est inconnue. */
