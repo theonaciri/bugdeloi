@@ -1,14 +1,14 @@
 # Garde de relecture
 
-## Règles en vigueur depuis les décisions des 14 et 26/12/2026
+## Règles en vigueur depuis les décisions des 14, 26 et 28/12/2026
 
 Décision du mainteneur : CodeRabbit est en pause. Sa configuration reste dans le dépôt pour le
 réactiver plus tard. Les règles actives sont la constante `POLICY` de [la garde](../../scripts/review-gate.ts).
 
 - Une PR du corpus, dont tous les fichiers sont sous `corpus/` et aucun dans `VERIFICATION_PATHS`,
-  réussit `coderabbit-gate` sans revue. L'agent orchestrateur la vérifie, la corrige si besoin, puis la
-  fusionne lui-même après la CI verte, en imposant le SHA vérifié (`--match-head-commit`). Le robot
-  n'arme plus de fusion automatique et retire celle qu'il trouve armée.
+  réussit `coderabbit-gate` sans revue. Sans revue consignée, l'agent orchestrateur la vérifie, la corrige si besoin,
+  puis la fusionne lui-même après la CI verte, en imposant le SHA vérifié (`--match-head-commit`).
+- La CI fusionne seule quand toutes les conditions sont réunies (voir « Fusion automatique »).
 - Toute autre PR exige la relecture indépendante décrite plus bas, y compris les garde-fous et
   les contrôles (décision du 26/12/2026). Aucune revue administrateur séparée n'est exigée ; la phrase
   « garde-fous approuvés » ne vaut pas avis indépendant. L'exemption des certificats engendrés et signés reste inchangée.
@@ -197,13 +197,31 @@ Pour l'arrêter : `systemctl --user stop bugdeloi-review-requests.timer`, puis `
 
 ## Fusion automatique
 
-Suspendue depuis le 14/12/2026 (voir plus haut). Règle antérieure :
+Depuis le 28/12/2026 (décision du mainteneur : « la CI devrait le faire automatiquement lorsque toutes les conditions
+sont remplies »), le robot arme la fusion d'une PR qui réunit tout ceci :
 
-Une PR admise qui vise `main`, réussit `corpus-check` et n'ajoute que des fichiers `corpus/**/*.catala_fr` ou
-`corpus/analyses/*.md` fusionne sans humain, y compris depuis un fork. Le robot n'arme pas la fusion des autres PR : l'agent
-orchestrateur les fusionne selon la procédure d'[AGENTS.md §10](../../AGENTS.md#10-quand-tarrêter-et-qui-décide). Une
-fusion armée par le robot est retirée dès qu'une de ces conditions manque, verdict compris, ou que la PR ne
-peut pas être lue. Si le retrait échoue, le statut passe en échec.
+1. elle vise `main`, n'est pas un brouillon, réussit `corpus-check` et le statut de la garde ; la protection de branche
+   exige en plus `verify` et les fils clos ;
+2. une revue d'une autre famille que celles des commits est consignée sur le commit de tête ;
+3. elle ne touche à aucun fichier de `VERIFICATION_PATHS` ni à la garde : ces PR restent au mainteneur.
+
+### Consigner la revue
+
+Le relecteur termine une revue GitHub de type « Comment », sur le commit relu, par cette ligne exacte, et seulement si
+son avis est favorable :
+
+```text
+BugDeLoi-Local-Review: openai
+```
+
+Seule compte la dernière revue rédigée par un compte de confiance sur ce commit, jamais modifiée. Une revue plus
+récente sans la ligne la retire ; une réponse dans un fil ne change rien. Le statut de commit
+`bugdeloi/local-review`, s'il existe, l'emporte. La ligne a la même valeur que ce statut : qui détient le jeton du
+compte peut l'écrire, et la règle « on ne valide pas son propre travail » reste à la charge de celui qui l'utilise.
+
+Une fusion armée par le robot est retirée dès qu'une condition manque. Si le retrait échoue, le statut passe en échec.
+Une fusion faite avec le jeton des Actions ne déclenche pas les workflows de `push` : le contrôle horaire de `main`
+reste le filet.
 
 ## Limites
 

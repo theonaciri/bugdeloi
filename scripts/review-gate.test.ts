@@ -1054,13 +1054,71 @@ describe('règles en vigueur depuis le 14/12/2026', () => {
   const corpus = (over: Partial<PullState> = {}) => pull({ files: [fiche], reviews: [], ...over })
   const now = Date.parse('2026-11-30T12:00:00Z')
 
-  test('CodeRabbit est en pause et le robot n’arme plus de fusion', () => {
+  test('CodeRabbit est en pause et le robot ne fusionne qu’après revue', () => {
     expect(POLICY).toEqual({
       coderabbit: false,
       corpusReview: false,
       lowRiskReview: false,
       autoMergeCorpus: false,
+      autoMergeReviewed: true,
     })
+  })
+
+  const relu = (body: Partial<PullState['reviews'][number]> = {}) => ({
+    author: 'theonaciri',
+    bot: false,
+    state: 'COMMENTED',
+    commit: head,
+    submittedAt: '2026-11-30T10:00:00Z',
+    written: true,
+    localLine: 'openai',
+    ...body,
+  })
+  const auteur = {
+    author: 'theonaciri',
+    messages: ['corpus\n\nBugDeLoi-Family: anthropic'],
+  }
+  const merge = (over: Partial<PullState> = {}) => {
+    const state = corpus({ contribution: auteur, reviews: [relu()], ...over })
+    return mergeActionWith({ autoMergeBy: null, pull: state }, evaluateWith(state, POLICY), POLICY)
+  }
+
+  test('fusionne seul une PR relue par une autre famille sur son commit, y compris une correction', () => {
+    expect(merge()).toBe('arm')
+    expect(merge({ files: [{ ...fiche, status: 'modified' }] })).toBe('arm')
+  })
+
+  test('ne fusionne jamais sans revue d’une autre famille sur le commit', () => {
+    expect(merge({ reviews: [] })).toBe('none')
+    expect(merge({ reviews: [relu({ localLine: undefined })] })).toBe('none')
+    expect(merge({ reviews: [relu({ localLine: 'anthropic' })] })).toBe('none')
+    expect(merge({ reviews: [relu({ commit: 'b'.repeat(40) })] })).toBe('none')
+    expect(merge({ reviews: [relu({ bot: true })] })).toBe('none')
+    expect(merge({ reviews: [relu({ author: 'inconnu' })] })).toBe('none')
+    expect(merge({ threads: [{ openedBy: 'theonaciri', resolved: false, resolvedBy: null }] })).toBe('none')
+    expect(merge({ isDraft: true })).toBe('none')
+  })
+
+  test('une revue rédigée plus récente sans la ligne retire la précédente, une réponse vide non', () => {
+    const later = { submittedAt: '2026-11-30T11:00:00Z', localLine: undefined }
+    expect(merge({ reviews: [relu(), relu(later)] })).toBe('none')
+    expect(merge({ reviews: [relu(), relu({ ...later, written: false })] })).toBe('arm')
+  })
+
+  test('un statut posé sur le commit l’emporte sur la ligne d’une revue', () => {
+    const statut = {
+      state: 'failure',
+      description: null,
+      author: 'theonaciri',
+      bot: false,
+      createdAt: '2026-11-30T09:00:00Z',
+    }
+    expect(merge({ localStatuses: [statut] })).toBe('none')
+  })
+
+  test('laisse au mainteneur les PR qui touchent aux garde-fous ou aux contrôles', () => {
+    for (const path of ['.github/workflows/x.yml', 'scripts/review-gate.ts', 'scripts/check-oracles.ts'])
+      expect(merge({ files: [{ path, status: 'modified' }] })).toBe('none')
   })
 
   test('une PR du corpus seul passe la garde sans revue, vers main seulement', () => {

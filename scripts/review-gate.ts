@@ -39,6 +39,8 @@ export interface Policy {
   lowRiskReview: boolean
   /** Le robot arme la fusion automatique des PR admises qui n'ajoutent que des fichiers du corpus. */
   autoMergeCorpus: boolean
+  /** Le robot arme la fusion automatique d'une PR admise, relue par une autre famille et sans garde-fou modifié. */
+  autoMergeReviewed: boolean
 }
 
 /** Règles d'avant le 14/12/2026 : il suffit de les remettre dans `POLICY` pour les réactiver. */
@@ -47,13 +49,14 @@ export const PREVIOUS_POLICY: Policy = {
   corpusReview: true,
   lowRiskReview: true,
   autoMergeCorpus: true,
+  autoMergeReviewed: false,
 }
 
 /**
- * Règles en vigueur (décisions du mainteneur des 14 et 26/12/2026) : CodeRabbit en pause, sa configuration gardée ; les PR
- * du corpus seul passent la garde sans revue et sont fusionnées à la main, après vérification et CI verte, sur le
- * commit vérifié ; le robot n'arme plus de fusion et retire celle qu'il avait armée. Les PR qui touchent aux
- * garde-fous ou aux contrôles exigent, comme les autres PR hors corpus, une revue indépendante sur leur commit.
+ * Règles en vigueur (décisions du mainteneur des 14, 26 et 28/12/2026) : CodeRabbit en pause, sa configuration gardée ;
+ * les PR du corpus seul passent la garde sans revue. La CI fusionne seule quand toutes les conditions sont réunies : revue
+ * d'une autre famille consignée sur le commit, contrôles exigés verts, fils clos. Sans cette revue, la fusion reste à la
+ * main. Les PR qui touchent aux garde-fous ou aux contrôles exigent une revue indépendante et restent fusionnées à la main.
  * Changer cette constante modifie un garde-fou : la PR reste soumise à cette revue.
  */
 export const POLICY: Policy = {
@@ -61,6 +64,7 @@ export const POLICY: Policy = {
   corpusReview: false,
   lowRiskReview: false,
   autoMergeCorpus: false,
+  autoMergeReviewed: true,
 }
 
 export interface PullState {
@@ -83,6 +87,10 @@ export interface PullState {
   contribution?: { author: string; messages: string[] | null }
   reviews: {
     peerFamily?: string
+    /** Famille consignée par la dernière ligne « BugDeLoi-Local-Review: <famille> » d'une revue jamais modifiée. */
+    localLine?: string
+    /** La revue a un texte : une réponse dans un fil n'en a pas. */
+    written?: boolean
     author: string
     bot: boolean
     state: string
@@ -286,7 +294,22 @@ function correctedOnly(pull: PullState, messages: string[], reviewer: string): b
   return author
 }
 
-function peerApproved(pull: PullState): boolean {
+/**
+ * Revue locale écrite dans une revue GitHub, pour un relecteur qui peut commenter mais pas poser de statut : seule compte
+ * la dernière revue rédigée d'un compte de confiance sur ce commit. Une revue plus récente sans la ligne la retire.
+ */
+export function localLineReview(pull: PullState): Decision | undefined {
+  const redigees = pull.reviews
+    .filter((r) => r.written && !r.bot && TRUSTED.has(r.author.toLowerCase()) && r.commit === pull.head)
+    .sort((a, b) => a.submittedAt.localeCompare(b.submittedAt))
+  const last = redigees.at(-1)
+  const previous = redigees.at(-2)
+  if (!last?.localLine || last.state !== 'COMMENTED' || previous?.submittedAt === last.submittedAt)
+    return undefined
+  return { ...last, localFamily: last.localLine }
+}
+
+export function peerApproved(pull: PullState): boolean {
   const info = pull.contribution
   if (!info?.author || !info.messages?.length || pull.threads.some((t) => !t.resolved)) return false
   const messages = info.messages
@@ -298,7 +321,9 @@ function peerApproved(pull: PullState): boolean {
   }
   const trusted = (r: Decision) => !r.bot && TRUSTED.has(r.author.toLowerCase()) && r.commit === pull.head
   // Les revues GitHub ne portent jamais de revue locale : seul le statut `bugdeloi/local-review` en consigne une.
-  const status = localStatusReview(pull)
+  const line = localLineReview(pull)
+  // Un statut posé sur le commit l'emporte sur la ligne d'une revue : il peut la retirer.
+  const status = pull.localStatuses?.length ? localStatusReview(pull) : line
   const decisions: Decision[] = [
     ...pull.reviews
       .filter((r) => trusted(r) && ['APPROVED', 'CHANGES_REQUESTED', 'DISMISSED'].includes(r.state))
@@ -475,7 +500,7 @@ export function needsReview(pull: PullState, now: number, policy: Policy = POLIC
   )
 }
 
-/** La fusion sans humain ne prend que des fichiers nouveaux du corpus. */
+/** La fusion sans revue ne prend que des fichiers nouveaux du corpus. */
 export function autoMergeable(pull: PullState): boolean {
   return (
     pull.files.length > 0 &&
@@ -486,6 +511,19 @@ export function autoMergeable(pull: PullState): boolean {
         ((f.path.startsWith('corpus/') && f.path.endsWith('.catala_fr')) ||
           /^corpus\/analyses\/[^/]+\.md$/.test(f.path)),
     )
+  )
+}
+
+/**
+ * La fusion après revue exige la revue d'une autre famille sur le commit, et ne prend aucun garde-fou ni contrôle : une
+ * PR qui change les règles de sa propre fusion reste au mainteneur.
+ */
+export function reviewedMergeable(pull: PullState): boolean {
+  return (
+    pull.files.length > 0 &&
+    pull.files.length === pull.changedFiles &&
+    !requiresCodeRabbit(pull) &&
+    peerApproved(pull)
   )
 }
 
@@ -511,12 +549,11 @@ export function mergeAction(
   policy: Policy = POLICY,
 ): 'arm' | 'disarm' | 'none' {
   const allowed =
-    policy.autoMergeCorpus &&
     pull !== null &&
     verdict.state === 'success' &&
     pull.base === PROTECTED_BRANCH &&
     pull.corpusPassed &&
-    autoMergeable(pull)
+    ((policy.autoMergeCorpus && autoMergeable(pull)) || (policy.autoMergeReviewed && reviewedMergeable(pull)))
   if (robotArmed(autoMergeBy) && !allowed) return 'disarm'
   return allowed && autoMergeBy === null ? 'arm' : 'none'
 }
@@ -999,6 +1036,11 @@ async function readPull(number: number, seen: (glimpse: Glimpse) => void): Promi
     files,
     changedFiles: large ? expectedCount(files, pr.changedFiles) : pr.changedFiles,
     reviews: reviews.nodes.map((r) => ({
+      written: r.body.trim().length > 0,
+      localLine:
+        r.author?.__typename === 'User' && r.userContentEdits.nodes.length === 0
+          ? /(?:^|\n)BugDeLoi-Local-Review: ([a-z-]+)\s*$/.exec(r.body)?.[1]
+          : undefined,
       peerFamily:
         r.author?.__typename === 'User' && r.userContentEdits.nodes.length === 0
           ? /^BugDeLoi-Review: ([a-z-]+)$/.exec(r.body.trim())?.[1]
