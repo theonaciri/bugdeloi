@@ -1,0 +1,508 @@
+#### Article R522-19|LEGIARTI000006907936
+
+Le secrétariat du conseil d'administration est assuré par le directeur. Les procès-verbaux des séances sont signés par le président et adressés par le directeur aux membres du conseil d'administration dans les quinze jours qui suivent la date de la séance.
+
+Interface `ProcèsVerbauxR522_19@v3`. Version applicable à compter du 2004-10-26, sans date de fin connue.
+
+L'appelant date la séance, la signature et la transmission, ou dit qu'elles n'ont pas eu lieu au jour d'observation. Le quinzième jour qui suit la séance est encore dans le délai. L'article ne fixe aucune conséquence au retard.
+
+```catala
+déclaration énumération ProcèsVerbauxR522_19Séance:
+  -- SéanceTenueLe contenu date
+  -- AucuneSéanceTenue
+  -- SéanceTenueDateInconnue
+
+déclaration énumération ProcèsVerbauxR522_19SignatureFaite:
+  -- SignatureFaiteLe contenu date
+  -- SignaturePasFaite
+  -- SignatureFaitInconnu
+
+déclaration énumération ProcèsVerbauxR522_19TransmissionFaite:
+  -- TransmissionFaiteLe contenu date
+  -- TransmissionPasFaite
+  -- TransmissionFaitInconnu
+
+déclaration énumération ProcèsVerbauxR522_19LecturePortée:
+  -- DélaiDeQuinzeJoursPourLaSeuleTransmission
+  -- DélaiDeQuinzeJoursPourSignatureEtTransmission
+
+déclaration énumération ProcèsVerbauxR522_19Échéance:
+  -- ÉchéanceFixéeLe contenu date
+  -- ÉchéanceDonnéeManquante
+  -- PasDÉchéanceSansSéance
+
+déclaration énumération ProcèsVerbauxR522_19Signature:
+  -- SignatureFaiteDansLeDélai
+  -- SignatureFaiteHorsDélai
+  -- SignatureFaiteSansDélaiFixéDansLArticle
+  -- SignaturePasEncoreFaiteDansLeDélai
+  -- SignaturePasEncoreFaiteAprèsLeDélai
+  -- SignaturePasEncoreFaiteSansDélaiFixéDansLArticle
+  -- SignatureÀQualifier
+  -- SignatureDonnéeManquante
+  -- SignatureNonÉvaluableFauteDeDateDeSéance
+  -- SignatureSansObjetSansSéance
+
+déclaration énumération ProcèsVerbauxR522_19Transmission:
+  -- TransmissionFaiteDansLeDélai
+  -- TransmissionFaiteHorsDélai
+  -- TransmissionPasEncoreFaiteDansLeDélai
+  -- TransmissionPasEncoreFaiteAprèsLeDélai
+  -- TransmissionDonnéeManquante
+  -- TransmissionNonÉvaluableFauteDeDateDeSéance
+  -- TransmissionSansObjetSansSéance
+
+# Jour auquel un fait daté est jugé ; Absent s'il n'a pas de date.
+déclaration jour_de_signature_R522_19 contenu optionnel de date
+  dépend de fait contenu ProcèsVerbauxR522_19SignatureFaite
+  égal à
+    selon fait sous forme
+    -- SignatureFaiteLe contenu jour_du_fait : Présent contenu jour_du_fait
+    -- n'importe quel : Absent
+déclaration jour_de_transmission_R522_19 contenu optionnel de date
+  dépend de fait contenu ProcèsVerbauxR522_19TransmissionFaite
+  égal à
+    selon fait sous forme
+    -- TransmissionFaiteLe contenu jour_du_fait : Présent contenu jour_du_fait
+    -- n'importe quel : Absent
+
+# La première date, si elle est connue, n'est pas après la seconde, si elle l'est aussi.
+déclaration ordonnées_R522_19 contenu booléen
+  dépend de première contenu optionnel de date,
+            seconde contenu optionnel de date
+  égal à
+    selon première sous forme
+    -- Absent : vrai
+    -- Présent contenu jour_un :
+      (selon seconde sous forme
+      -- Absent : vrai
+      -- Présent contenu jour_deux : jour_un <= jour_deux)
+
+déclaration champ d'application ProcèsVerbauxR522_19:
+  entrée date_d_application contenu date
+  entrée séance contenu ProcèsVerbauxR522_19Séance
+  entrée signature contenu ProcèsVerbauxR522_19SignatureFaite
+  entrée transmission contenu ProcèsVerbauxR522_19TransmissionFaite
+  entrée date_d_observation contenu date
+  entrée appréciation_lecture_de_la_portée_du_délai_de_quinze_jours contenu optionnel de ProcèsVerbauxR522_19LecturePortée
+  résultat échéance_des_quinze_jours contenu ProcèsVerbauxR522_19Échéance
+  résultat signature_par_le_président contenu ProcèsVerbauxR522_19Signature
+  résultat transmission_aux_membres contenu ProcèsVerbauxR522_19Transmission
+  interne jour_de_la_séance contenu optionnel de date
+  interne signature_datée contenu optionnel de date
+  interne transmission_datée contenu optionnel de date
+  interne quinzième_jour contenu optionnel de date
+
+champ d'application ProcèsVerbauxR522_19:
+  # Code de l'action sociale et des familles, article R522-19, LEGIARTI000006907936 : version applicable à compter du 2004-10-26.
+  assertion date_d_application >= |2004-10-26|
+
+  définition jour_de_la_séance égal à
+    selon séance sous forme
+    -- SéanceTenueLe contenu jour_de_réunion : Présent contenu jour_de_réunion
+    -- n'importe quel : Absent
+  définition signature_datée égal à jour_de_signature_R522_19 de signature
+  définition transmission_datée égal à jour_de_transmission_R522_19 de transmission
+
+  # Cohérence des entrées de l'article R522-19 : aucun fait daté ni l'observation n'est à venir.
+  assertion ordonnées_R522_19 de jour_de_la_séance, Présent contenu date_d_application
+  assertion ordonnées_R522_19 de signature_datée, Présent contenu date_d_application
+  assertion ordonnées_R522_19 de transmission_datée, Présent contenu date_d_application
+  assertion date_d_observation <= date_d_application
+  # Cohérence des entrées de l'article R522-19 : le procès-verbal rend compte d'une séance déjà tenue.
+  assertion ordonnées_R522_19 de jour_de_la_séance, signature_datée
+  assertion ordonnées_R522_19 de jour_de_la_séance, transmission_datée
+  assertion non (signature = SignaturePasFaite ou transmission = TransmissionPasFaite)
+    ou (ordonnées_R522_19 de jour_de_la_séance, Présent contenu date_d_observation)
+  assertion non (séance = AucuneSéanceTenue) ou (signature_datée = Absent et transmission_datée = Absent)
+
+  # Article R522-19 : « dans les quinze jours qui suivent la date de la séance » ; le jour de la séance n'est pas compté.
+  définition quinzième_jour égal à
+    selon jour_de_la_séance sous forme
+    -- Absent : Absent
+    # Article R522-19 : « dans les quinze jours qui suivent », soit 15 jours après la séance.
+    -- Présent contenu jour_de_réunion : Présent contenu (jour_de_réunion + 15 jour)
+
+  définition échéance_des_quinze_jours égal à
+    selon séance sous forme
+    -- AucuneSéanceTenue : PasDÉchéanceSansSéance
+    -- SéanceTenueDateInconnue : ÉchéanceDonnéeManquante
+    # Article R522-19 : quinzième jour, compté depuis le lendemain, soit 15 jours après la séance.
+    -- SéanceTenueLe contenu jour_de_réunion : ÉchéanceFixéeLe contenu (jour_de_réunion + 15 jour)
+
+  # Article R522-19 : les procès-verbaux sont « adressés par le directeur aux membres du conseil d'administration dans les quinze jours ».
+  définition transmission_aux_membres égal à
+    si séance = AucuneSéanceTenue alors TransmissionSansObjetSansSéance
+    sinon si transmission = TransmissionFaitInconnu alors TransmissionDonnéeManquante
+    sinon si séance = SéanceTenueDateInconnue alors TransmissionNonÉvaluableFauteDeDateDeSéance
+    sinon si transmission = TransmissionPasFaite alors
+      (si ordonnées_R522_19 de (Présent contenu date_d_observation), quinzième_jour
+      alors TransmissionPasEncoreFaiteDansLeDélai sinon TransmissionPasEncoreFaiteAprèsLeDélai)
+    sinon
+      (si ordonnées_R522_19 de transmission_datée, quinzième_jour
+      alors TransmissionFaiteDansLeDélai sinon TransmissionFaiteHorsDélai)
+
+  # Article R522-19 : les procès-verbaux « sont signés par le président ».
+  # TODO juridique : le délai de quinze jours vise-t-il aussi la signature ? La lecture est reçue ; sans elle, un fait après l'échéance reste à qualifier.
+  définition signature_par_le_président égal à
+    si séance = AucuneSéanceTenue alors SignatureSansObjetSansSéance
+    sinon si signature = SignatureFaitInconnu alors SignatureDonnéeManquante
+    sinon si séance = SéanceTenueDateInconnue alors SignatureNonÉvaluableFauteDeDateDeSéance
+    sinon si signature = SignaturePasFaite alors
+      (si ordonnées_R522_19 de (Présent contenu date_d_observation), quinzième_jour
+      alors SignaturePasEncoreFaiteDansLeDélai
+      sinon
+        (selon appréciation_lecture_de_la_portée_du_délai_de_quinze_jours sous forme
+        -- Absent : SignatureÀQualifier
+        -- Présent contenu portée :
+          (selon portée sous forme
+          -- DélaiDeQuinzeJoursPourLaSeuleTransmission : SignaturePasEncoreFaiteSansDélaiFixéDansLArticle
+          -- DélaiDeQuinzeJoursPourSignatureEtTransmission : SignaturePasEncoreFaiteAprèsLeDélai)))
+    sinon
+      (si ordonnées_R522_19 de signature_datée, quinzième_jour
+      alors SignatureFaiteDansLeDélai
+      sinon
+        (selon appréciation_lecture_de_la_portée_du_délai_de_quinze_jours sous forme
+        -- Absent : SignatureÀQualifier
+        -- Présent contenu portée :
+          (selon portée sous forme
+          -- DélaiDeQuinzeJoursPourLaSeuleTransmission : SignatureFaiteSansDélaiFixéDansLArticle
+          -- DélaiDeQuinzeJoursPourSignatureEtTransmission : SignatureFaiteHorsDélai)))
+
+#[test]
+déclaration champ d'application TestR522_19TransmissionLeQuinzièmeJour:
+  cas champ d'application ProcèsVerbauxR522_19
+
+champ d'application TestR522_19TransmissionLeQuinzièmeJour:
+  définition cas.date_d_application égal à |2026-06-01|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; transmission le quinzième jour.
+  définition cas.séance égal à SéanceTenueLe contenu |2026-01-10|
+  définition cas.signature égal à SignatureFaiteLe contenu |2026-01-12|
+  définition cas.transmission égal à TransmissionFaiteLe contenu |2026-01-25|
+  définition cas.date_d_observation égal à |2026-06-01|
+  définition cas.appréciation_lecture_de_la_portée_du_délai_de_quinze_jours égal à Absent
+  assertion cas.échéance_des_quinze_jours = ÉchéanceFixéeLe contenu |2026-01-25|
+  assertion cas.signature_par_le_président = SignatureFaiteDansLeDélai
+  assertion cas.transmission_aux_membres = TransmissionFaiteDansLeDélai
+
+#[test]
+déclaration champ d'application TestR522_19TransmissionLeSeizièmeJour:
+  cas champ d'application ProcèsVerbauxR522_19
+
+champ d'application TestR522_19TransmissionLeSeizièmeJour:
+  définition cas.date_d_application égal à |2026-06-01|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; transmission le seizième jour.
+  définition cas.séance égal à SéanceTenueLe contenu |2026-01-10|
+  définition cas.signature égal à SignatureFaiteLe contenu |2026-01-12|
+  définition cas.transmission égal à TransmissionFaiteLe contenu |2026-01-26|
+  définition cas.date_d_observation égal à |2026-06-01|
+  définition cas.appréciation_lecture_de_la_portée_du_délai_de_quinze_jours égal à Absent
+  assertion cas.échéance_des_quinze_jours = ÉchéanceFixéeLe contenu |2026-01-25|
+  assertion cas.signature_par_le_président = SignatureFaiteDansLeDélai
+  assertion cas.transmission_aux_membres = TransmissionFaiteHorsDélai
+
+#[test]
+déclaration champ d'application TestR522_19TransmissionLeQuatorzièmeJour:
+  cas champ d'application ProcèsVerbauxR522_19
+
+champ d'application TestR522_19TransmissionLeQuatorzièmeJour:
+  définition cas.date_d_application égal à |2026-06-01|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; transmission le quatorzième jour.
+  définition cas.séance égal à SéanceTenueLe contenu |2026-01-10|
+  définition cas.signature égal à SignatureFaiteLe contenu |2026-01-12|
+  définition cas.transmission égal à TransmissionFaiteLe contenu |2026-01-24|
+  définition cas.date_d_observation égal à |2026-06-01|
+  définition cas.appréciation_lecture_de_la_portée_du_délai_de_quinze_jours égal à Absent
+  assertion cas.échéance_des_quinze_jours = ÉchéanceFixéeLe contenu |2026-01-25|
+  assertion cas.signature_par_le_président = SignatureFaiteDansLeDélai
+  assertion cas.transmission_aux_membres = TransmissionFaiteDansLeDélai
+
+#[test]
+déclaration champ d'application TestR522_19SignatureLeVingtièmeJourPortéeNonChoisie:
+  cas champ d'application ProcèsVerbauxR522_19
+
+champ d'application TestR522_19SignatureLeVingtièmeJourPortéeNonChoisie:
+  définition cas.date_d_application égal à |2026-06-01|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; signature le vingtième jour, portée non choisie.
+  définition cas.séance égal à SéanceTenueLe contenu |2026-01-10|
+  définition cas.signature égal à SignatureFaiteLe contenu |2026-01-30|
+  définition cas.transmission égal à TransmissionFaiteLe contenu |2026-01-20|
+  définition cas.date_d_observation égal à |2026-06-01|
+  définition cas.appréciation_lecture_de_la_portée_du_délai_de_quinze_jours égal à Absent
+  assertion cas.échéance_des_quinze_jours = ÉchéanceFixéeLe contenu |2026-01-25|
+  assertion cas.signature_par_le_président = SignatureÀQualifier
+  assertion cas.transmission_aux_membres = TransmissionFaiteDansLeDélai
+
+#[test]
+déclaration champ d'application TestR522_19SignatureLeVingtièmeJourDélaiDeLaSeuleTransmission:
+  cas champ d'application ProcèsVerbauxR522_19
+
+champ d'application TestR522_19SignatureLeVingtièmeJourDélaiDeLaSeuleTransmission:
+  définition cas.date_d_application égal à |2026-06-01|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; signature le vingtième jour, délai de la seule transmission.
+  définition cas.séance égal à SéanceTenueLe contenu |2026-01-10|
+  définition cas.signature égal à SignatureFaiteLe contenu |2026-01-30|
+  définition cas.transmission égal à TransmissionFaiteLe contenu |2026-01-20|
+  définition cas.date_d_observation égal à |2026-06-01|
+  définition cas.appréciation_lecture_de_la_portée_du_délai_de_quinze_jours égal à Présent contenu DélaiDeQuinzeJoursPourLaSeuleTransmission
+  assertion cas.échéance_des_quinze_jours = ÉchéanceFixéeLe contenu |2026-01-25|
+  assertion cas.signature_par_le_président = SignatureFaiteSansDélaiFixéDansLArticle
+  assertion cas.transmission_aux_membres = TransmissionFaiteDansLeDélai
+
+#[test]
+déclaration champ d'application TestR522_19SignatureLeVingtièmeJourDélaiDesDeuxActes:
+  cas champ d'application ProcèsVerbauxR522_19
+
+champ d'application TestR522_19SignatureLeVingtièmeJourDélaiDesDeuxActes:
+  définition cas.date_d_application égal à |2026-06-01|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; signature le vingtième jour, délai des deux actes.
+  définition cas.séance égal à SéanceTenueLe contenu |2026-01-10|
+  définition cas.signature égal à SignatureFaiteLe contenu |2026-01-30|
+  définition cas.transmission égal à TransmissionFaiteLe contenu |2026-01-20|
+  définition cas.date_d_observation égal à |2026-06-01|
+  définition cas.appréciation_lecture_de_la_portée_du_délai_de_quinze_jours égal à Présent contenu DélaiDeQuinzeJoursPourSignatureEtTransmission
+  assertion cas.échéance_des_quinze_jours = ÉchéanceFixéeLe contenu |2026-01-25|
+  assertion cas.signature_par_le_président = SignatureFaiteHorsDélai
+  assertion cas.transmission_aux_membres = TransmissionFaiteDansLeDélai
+
+#[test]
+déclaration champ d'application TestR522_19SignatureLeQuinzièmeJourPortéeNonChoisie:
+  cas champ d'application ProcèsVerbauxR522_19
+
+champ d'application TestR522_19SignatureLeQuinzièmeJourPortéeNonChoisie:
+  définition cas.date_d_application égal à |2026-06-01|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; signature le quinzième jour, portée non choisie.
+  définition cas.séance égal à SéanceTenueLe contenu |2026-01-10|
+  définition cas.signature égal à SignatureFaiteLe contenu |2026-01-25|
+  définition cas.transmission égal à TransmissionFaiteLe contenu |2026-01-25|
+  définition cas.date_d_observation égal à |2026-06-01|
+  définition cas.appréciation_lecture_de_la_portée_du_délai_de_quinze_jours égal à Absent
+  assertion cas.échéance_des_quinze_jours = ÉchéanceFixéeLe contenu |2026-01-25|
+  assertion cas.signature_par_le_président = SignatureFaiteDansLeDélai
+  assertion cas.transmission_aux_membres = TransmissionFaiteDansLeDélai
+
+#[test]
+déclaration champ d'application TestR522_19RienDeFaitLeQuinzièmeJour:
+  cas champ d'application ProcèsVerbauxR522_19
+
+champ d'application TestR522_19RienDeFaitLeQuinzièmeJour:
+  définition cas.date_d_application égal à |2026-06-01|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; rien de fait le quinzième jour.
+  définition cas.séance égal à SéanceTenueLe contenu |2026-01-10|
+  définition cas.signature égal à SignaturePasFaite
+  définition cas.transmission égal à TransmissionPasFaite
+  définition cas.date_d_observation égal à |2026-01-25|
+  définition cas.appréciation_lecture_de_la_portée_du_délai_de_quinze_jours égal à Absent
+  assertion cas.échéance_des_quinze_jours = ÉchéanceFixéeLe contenu |2026-01-25|
+  assertion cas.signature_par_le_président = SignaturePasEncoreFaiteDansLeDélai
+  assertion cas.transmission_aux_membres = TransmissionPasEncoreFaiteDansLeDélai
+
+#[test]
+déclaration champ d'application TestR522_19RienDeFaitLeSeizièmeJour:
+  cas champ d'application ProcèsVerbauxR522_19
+
+champ d'application TestR522_19RienDeFaitLeSeizièmeJour:
+  définition cas.date_d_application égal à |2026-06-01|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; rien de fait le seizième jour.
+  définition cas.séance égal à SéanceTenueLe contenu |2026-01-10|
+  définition cas.signature égal à SignaturePasFaite
+  définition cas.transmission égal à TransmissionPasFaite
+  définition cas.date_d_observation égal à |2026-01-26|
+  définition cas.appréciation_lecture_de_la_portée_du_délai_de_quinze_jours égal à Absent
+  assertion cas.échéance_des_quinze_jours = ÉchéanceFixéeLe contenu |2026-01-25|
+  assertion cas.signature_par_le_président = SignatureÀQualifier
+  assertion cas.transmission_aux_membres = TransmissionPasEncoreFaiteAprèsLeDélai
+
+#[test]
+déclaration champ d'application TestR522_19RienDeFaitLeSeizièmeJourDélaiDeLaSeuleTransmission:
+  cas champ d'application ProcèsVerbauxR522_19
+
+champ d'application TestR522_19RienDeFaitLeSeizièmeJourDélaiDeLaSeuleTransmission:
+  définition cas.date_d_application égal à |2026-06-01|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; rien de fait le seizième jour, délai de la seule transmission.
+  définition cas.séance égal à SéanceTenueLe contenu |2026-01-10|
+  définition cas.signature égal à SignaturePasFaite
+  définition cas.transmission égal à TransmissionPasFaite
+  définition cas.date_d_observation égal à |2026-01-26|
+  définition cas.appréciation_lecture_de_la_portée_du_délai_de_quinze_jours égal à Présent contenu DélaiDeQuinzeJoursPourLaSeuleTransmission
+  assertion cas.échéance_des_quinze_jours = ÉchéanceFixéeLe contenu |2026-01-25|
+  assertion cas.signature_par_le_président = SignaturePasEncoreFaiteSansDélaiFixéDansLArticle
+  assertion cas.transmission_aux_membres = TransmissionPasEncoreFaiteAprèsLeDélai
+
+#[test]
+déclaration champ d'application TestR522_19RienDeFaitLeSeizièmeJourDélaiDesDeuxActes:
+  cas champ d'application ProcèsVerbauxR522_19
+
+champ d'application TestR522_19RienDeFaitLeSeizièmeJourDélaiDesDeuxActes:
+  définition cas.date_d_application égal à |2026-06-01|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; rien de fait le seizième jour, délai des deux actes.
+  définition cas.séance égal à SéanceTenueLe contenu |2026-01-10|
+  définition cas.signature égal à SignaturePasFaite
+  définition cas.transmission égal à TransmissionPasFaite
+  définition cas.date_d_observation égal à |2026-01-26|
+  définition cas.appréciation_lecture_de_la_portée_du_délai_de_quinze_jours égal à Présent contenu DélaiDeQuinzeJoursPourSignatureEtTransmission
+  assertion cas.échéance_des_quinze_jours = ÉchéanceFixéeLe contenu |2026-01-25|
+  assertion cas.signature_par_le_président = SignaturePasEncoreFaiteAprèsLeDélai
+  assertion cas.transmission_aux_membres = TransmissionPasEncoreFaiteAprèsLeDélai
+
+#[test]
+déclaration champ d'application TestR522_19AucuneSéance:
+  cas champ d'application ProcèsVerbauxR522_19
+
+champ d'application TestR522_19AucuneSéance:
+  définition cas.date_d_application égal à |2026-06-01|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; aucune séance.
+  définition cas.séance égal à AucuneSéanceTenue
+  définition cas.signature égal à SignaturePasFaite
+  définition cas.transmission égal à TransmissionPasFaite
+  définition cas.date_d_observation égal à |2026-06-01|
+  définition cas.appréciation_lecture_de_la_portée_du_délai_de_quinze_jours égal à Absent
+  assertion cas.échéance_des_quinze_jours = PasDÉchéanceSansSéance
+  assertion cas.signature_par_le_président = SignatureSansObjetSansSéance
+  assertion cas.transmission_aux_membres = TransmissionSansObjetSansSéance
+
+#[test]
+déclaration champ d'application TestR522_19SéanceÀDateInconnue:
+  cas champ d'application ProcèsVerbauxR522_19
+
+champ d'application TestR522_19SéanceÀDateInconnue:
+  définition cas.date_d_application égal à |2026-06-01|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; séance à date inconnue.
+  définition cas.séance égal à SéanceTenueDateInconnue
+  définition cas.signature égal à SignatureFaiteLe contenu |2026-01-12|
+  définition cas.transmission égal à TransmissionFaiteLe contenu |2026-01-20|
+  définition cas.date_d_observation égal à |2026-06-01|
+  définition cas.appréciation_lecture_de_la_portée_du_délai_de_quinze_jours égal à Absent
+  assertion cas.échéance_des_quinze_jours = ÉchéanceDonnéeManquante
+  assertion cas.signature_par_le_président = SignatureNonÉvaluableFauteDeDateDeSéance
+  assertion cas.transmission_aux_membres = TransmissionNonÉvaluableFauteDeDateDeSéance
+
+#[test]
+déclaration champ d'application TestR522_19FaitsInconnus:
+  cas champ d'application ProcèsVerbauxR522_19
+
+champ d'application TestR522_19FaitsInconnus:
+  définition cas.date_d_application égal à |2026-06-01|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; faits inconnus.
+  définition cas.séance égal à SéanceTenueLe contenu |2026-01-10|
+  définition cas.signature égal à SignatureFaitInconnu
+  définition cas.transmission égal à TransmissionFaitInconnu
+  définition cas.date_d_observation égal à |2026-06-01|
+  définition cas.appréciation_lecture_de_la_portée_du_délai_de_quinze_jours égal à Absent
+  assertion cas.échéance_des_quinze_jours = ÉchéanceFixéeLe contenu |2026-01-25|
+  assertion cas.signature_par_le_président = SignatureDonnéeManquante
+  assertion cas.transmission_aux_membres = TransmissionDonnéeManquante
+
+#[test]
+déclaration champ d'application TestR522_19SignatureLeSeizièmeJourDélaiDesDeuxActes:
+  cas champ d'application ProcèsVerbauxR522_19
+
+champ d'application TestR522_19SignatureLeSeizièmeJourDélaiDesDeuxActes:
+  définition cas.date_d_application égal à |2026-06-01|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; signature le seizième jour, délai des deux actes.
+  définition cas.séance égal à SéanceTenueLe contenu |2026-01-10|
+  définition cas.signature égal à SignatureFaiteLe contenu |2026-01-26|
+  définition cas.transmission égal à TransmissionFaiteLe contenu |2026-01-20|
+  définition cas.date_d_observation égal à |2026-06-01|
+  définition cas.appréciation_lecture_de_la_portée_du_délai_de_quinze_jours égal à Présent contenu DélaiDeQuinzeJoursPourSignatureEtTransmission
+  assertion cas.échéance_des_quinze_jours = ÉchéanceFixéeLe contenu |2026-01-25|
+  assertion cas.signature_par_le_président = SignatureFaiteHorsDélai
+  assertion cas.transmission_aux_membres = TransmissionFaiteDansLeDélai
+
+#[test]
+déclaration champ d'application TestR522_19ToutLeJourDeLaSéance:
+  cas champ d'application ProcèsVerbauxR522_19
+
+champ d'application TestR522_19ToutLeJourDeLaSéance:
+  définition cas.date_d_application égal à |2026-06-01|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; tout le jour de la séance.
+  définition cas.séance égal à SéanceTenueLe contenu |2026-01-10|
+  définition cas.signature égal à SignatureFaiteLe contenu |2026-01-10|
+  définition cas.transmission égal à TransmissionFaiteLe contenu |2026-01-10|
+  définition cas.date_d_observation égal à |2026-06-01|
+  définition cas.appréciation_lecture_de_la_portée_du_délai_de_quinze_jours égal à Absent
+  assertion cas.échéance_des_quinze_jours = ÉchéanceFixéeLe contenu |2026-01-25|
+  assertion cas.signature_par_le_président = SignatureFaiteDansLeDélai
+  assertion cas.transmission_aux_membres = TransmissionFaiteDansLeDélai
+
+#[test]
+déclaration champ d'application TestR522_19SéanceNonTenueFaitsInconnus:
+  cas champ d'application ProcèsVerbauxR522_19
+
+champ d'application TestR522_19SéanceNonTenueFaitsInconnus:
+  définition cas.date_d_application égal à |2026-06-01|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; séance non tenue, faits inconnus.
+  définition cas.séance égal à AucuneSéanceTenue
+  définition cas.signature égal à SignatureFaitInconnu
+  définition cas.transmission égal à TransmissionFaitInconnu
+  définition cas.date_d_observation égal à |2026-06-01|
+  définition cas.appréciation_lecture_de_la_portée_du_délai_de_quinze_jours égal à Absent
+  assertion cas.échéance_des_quinze_jours = PasDÉchéanceSansSéance
+  assertion cas.signature_par_le_président = SignatureSansObjetSansSéance
+  assertion cas.transmission_aux_membres = TransmissionSansObjetSansSéance
+
+#[test]
+déclaration champ d'application TestR522_19ObservationLeJourDeLaSéance:
+  cas champ d'application ProcèsVerbauxR522_19
+
+champ d'application TestR522_19ObservationLeJourDeLaSéance:
+  définition cas.date_d_application égal à |2026-06-01|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; observation le jour de la séance.
+  définition cas.séance égal à SéanceTenueLe contenu |2026-01-10|
+  définition cas.signature égal à SignaturePasFaite
+  définition cas.transmission égal à TransmissionPasFaite
+  définition cas.date_d_observation égal à |2026-01-10|
+  définition cas.appréciation_lecture_de_la_portée_du_délai_de_quinze_jours égal à Absent
+  assertion cas.échéance_des_quinze_jours = ÉchéanceFixéeLe contenu |2026-01-25|
+  assertion cas.signature_par_le_président = SignaturePasEncoreFaiteDansLeDélai
+  assertion cas.transmission_aux_membres = TransmissionPasEncoreFaiteDansLeDélai
+
+#[test]
+déclaration champ d'application TestR522_19FaitsDatésObservationAntérieureSansEffet:
+  cas champ d'application ProcèsVerbauxR522_19
+
+champ d'application TestR522_19FaitsDatésObservationAntérieureSansEffet:
+  définition cas.date_d_application égal à |2026-06-01|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; faits datés, observation antérieure sans effet.
+  définition cas.séance égal à SéanceTenueLe contenu |2026-01-10|
+  définition cas.signature égal à SignatureFaiteLe contenu |2026-01-12|
+  définition cas.transmission égal à TransmissionFaiteLe contenu |2026-01-20|
+  définition cas.date_d_observation égal à |2026-01-01|
+  définition cas.appréciation_lecture_de_la_portée_du_délai_de_quinze_jours égal à Absent
+  assertion cas.échéance_des_quinze_jours = ÉchéanceFixéeLe contenu |2026-01-25|
+  assertion cas.signature_par_le_président = SignatureFaiteDansLeDélai
+  assertion cas.transmission_aux_membres = TransmissionFaiteDansLeDélai
+
+#[test]
+déclaration champ d'application TestR522_19FinDeFévrier:
+  cas champ d'application ProcèsVerbauxR522_19
+
+champ d'application TestR522_19FinDeFévrier:
+  définition cas.date_d_application égal à |2026-06-01|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; fin de février.
+  définition cas.séance égal à SéanceTenueLe contenu |2026-02-20|
+  définition cas.signature égal à SignatureFaiteLe contenu |2026-02-20|
+  définition cas.transmission égal à TransmissionFaiteLe contenu |2026-03-07|
+  définition cas.date_d_observation égal à |2026-06-01|
+  définition cas.appréciation_lecture_de_la_portée_du_délai_de_quinze_jours égal à Absent
+  assertion cas.échéance_des_quinze_jours = ÉchéanceFixéeLe contenu |2026-03-07|
+  assertion cas.signature_par_le_président = SignatureFaiteDansLeDélai
+  assertion cas.transmission_aux_membres = TransmissionFaiteDansLeDélai
+
+#[test]
+déclaration champ d'application TestR522_19PremierJourDeLaVersion:
+  cas champ d'application ProcèsVerbauxR522_19
+
+champ d'application TestR522_19PremierJourDeLaVersion:
+  # LEGIARTI000006907936, date de début de la version.
+  définition cas.date_d_application égal à |2004-10-26|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; premier jour de la version.
+  définition cas.séance égal à SéanceTenueLe contenu |2004-10-20|
+  définition cas.signature égal à SignaturePasFaite
+  définition cas.transmission égal à TransmissionPasFaite
+  définition cas.date_d_observation égal à |2004-10-26|
+  définition cas.appréciation_lecture_de_la_portée_du_délai_de_quinze_jours égal à Absent
+  assertion cas.échéance_des_quinze_jours = ÉchéanceFixéeLe contenu |2004-11-04|
+  assertion cas.signature_par_le_président = SignaturePasEncoreFaiteDansLeDélai
+  assertion cas.transmission_aux_membres = TransmissionPasEncoreFaiteDansLeDélai
+```

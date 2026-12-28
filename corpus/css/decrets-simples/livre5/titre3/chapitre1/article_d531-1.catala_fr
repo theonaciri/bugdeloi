@@ -1,0 +1,548 @@
+#### Article D531-1|LEGIARTI000006737316
+
+L'âge limite de versement de la prestation d'accueil du jeune enfant mentionné au premier alinéa de l'article L. 531-1 est fixé à trois ans.
+
+Interface `CssD531_1@v2`. Version applicable à compter du 2004-01-01, sans date de fin connue.
+
+L'appelant dit si la prestation en cause est la prestation d'accueil du jeune enfant et donne la naissance et le jour examiné. Le résultat ne porte que sur l'âge : il n'ouvre pas un droit. L'âge doit être « inférieur » à la limite, selon le premier alinéa de l'article L. 531-1 (LEGIARTI000006743221) auquel l'article renvoie : le jour des trois ans donne faux. `Absent` signifie « donnée non connue » ou « lecture non choisie ».
+
+```catala
+déclaration énumération CssD531_1IssueDansLaLimiteDÂge:
+  -- DansLaLimiteDÂgeDéterminé contenu booléen
+  -- DansLaLimiteDÂgeHorsChamp
+  -- DansLaLimiteDÂgeDonnéeManquante
+  -- DansLaLimiteDÂgeÀQualifier
+
+déclaration énumération CssD531_1Lecture:
+  -- Anniversaire28Février
+  -- Anniversaire1erMars
+
+# Troisième anniversaire. Lecture : vrai pour le 28 février, faux pour le 1er mars, quand l'enfant est né un 29 février.
+déclaration troisième_anniversaire_D531_1 contenu date
+  dépend de naissance contenu date,
+            au_28_février contenu booléen
+  égal à
+    # Article D531-1, alinéa unique : « fixé à trois ans ».
+    si au_28_février alors Date.ajout_arrondi_inférieur de naissance, 3 an
+    # Article D531-1, alinéa unique : mêmes trois ans, 29 février reporté au 1er mars.
+    sinon Date.ajout_arrondi_supérieur de naissance, 3 an
+
+déclaration champ d'application CssD531_1:
+  entrée date_d_application contenu date
+  entrée prestation_visée_par_l531_1 contenu optionnel de booléen
+  entrée enfant_né_avant_2004_relevant_de_la_prestation contenu optionnel de booléen
+  entrée date_de_naissance_de_l_enfant contenu optionnel de date
+  entrée date_d_examen contenu optionnel de date
+  entrée appréciation_lecture_de_l_anniversaire contenu optionnel de CssD531_1Lecture
+  résultat dans_la_limite_d_âge contenu CssD531_1IssueDansLaLimiteDÂge
+  interne anniversaire_au_plus_tôt contenu optionnel de date
+  interne anniversaire_au_plus_tard contenu optionnel de date
+  interne hors_du_champ contenu booléen
+  interne relève_de_la_prestation contenu booléen
+
+champ d'application CssD531_1:
+  # Code de la sécurité sociale, article D531-1, LEGIARTI000006737316 : version applicable à compter du 2004-01-01.
+  assertion date_d_application >= |2004-01-01|
+
+  # Cohérence des entrées de l'article D531-1 : la naissance est un fait accompli.
+  assertion (selon date_de_naissance_de_l_enfant sous forme
+    -- Absent : vrai
+    -- Présent contenu naissance : naissance <= date_d_application)
+  # Date à venir admise : date_d_examen — jour pour lequel la question est posée, qui peut être futur.
+
+  # Article D531-1 : une naissance de date inconnue est au plus tard le jour d'application ; ce jour borne alors l'anniversaire.
+  # TODO juridique : le texte ne dit pas quel jour un enfant né un 29 février a trois ans ; la lecture est reçue.
+  définition anniversaire_au_plus_tôt égal à
+    selon date_de_naissance_de_l_enfant sous forme
+    -- Absent : Absent
+    -- Présent contenu naissance :
+      Présent contenu (troisième_anniversaire_D531_1 de naissance,
+        (non (appréciation_lecture_de_l_anniversaire = Présent contenu Anniversaire1erMars)))
+  définition anniversaire_au_plus_tard égal à
+    soit naissance_au_plus_tard égal à
+      (selon date_de_naissance_de_l_enfant sous forme
+      -- Absent : date_d_application
+      -- Présent contenu naissance : naissance)
+    dans
+    Présent contenu (troisième_anniversaire_D531_1 de naissance_au_plus_tard,
+      (appréciation_lecture_de_l_anniversaire = Présent contenu Anniversaire28Février))
+
+  # Fiche v2 de l'article D531-1, règles 1 à 4 : autre prestation, régime antérieur, article pas encore en vigueur, enfant pas encore né.
+  définition hors_du_champ égal à
+    prestation_visée_par_l531_1 = Présent contenu faux
+    ou (selon date_de_naissance_de_l_enfant sous forme
+        -- Absent : faux
+        -- Présent contenu naissance :
+          # Article D531-1, note LEGI : entrée en vigueur le 1er janvier 2004, dans les conditions du VIII de l'article 60 de la loi du 18 décembre 2003.
+          (naissance < |2004-01-01| et enfant_né_avant_2004_relevant_de_la_prestation = Présent contenu faux)
+          ou (selon date_d_examen sous forme
+              -- Absent : faux
+              -- Présent contenu examen : examen < naissance))
+    ou (selon date_d_examen sous forme
+        -- Absent : faux
+        # Article D531-1, note LEGI : l'article entre en vigueur le 1er janvier 2004.
+        -- Présent contenu examen : examen < |2004-01-01|)
+
+  # Fiche v2 de l'article D531-1, règle 2 : le régime antérieur ne concerne que les enfants nés avant 2004.
+  définition relève_de_la_prestation égal à
+    prestation_visée_par_l531_1 = Présent contenu vrai
+    et (enfant_né_avant_2004_relevant_de_la_prestation = Présent contenu vrai
+        ou (selon date_de_naissance_de_l_enfant sous forme
+            -- Absent : faux
+            # Article D531-1, note LEGI : enfants nés à compter du 1er janvier 2004.
+            -- Présent contenu naissance : naissance >= |2004-01-01|))
+
+  # Fiche v2 de l'article D531-1 : une donnée inconnue peut changer la réponse.
+  étiquette réponse_incertaine
+  définition dans_la_limite_d_âge égal à DansLaLimiteDÂgeDonnéeManquante
+
+  exception réponse_incertaine
+  définition dans_la_limite_d_âge sous condition hors_du_champ
+  conséquence égal à DansLaLimiteDÂgeHorsChamp
+
+  # Article D531-1, alinéa unique : « L'âge limite de versement […] est fixé à trois ans » : l'âge est encore inférieur à trois ans, quelle que soit la lecture.
+  exception réponse_incertaine
+  définition dans_la_limite_d_âge sous condition
+    relève_de_la_prestation et non hors_du_champ
+    et (selon date_d_examen sous forme
+        -- Absent : faux
+        -- Présent contenu examen :
+          (selon anniversaire_au_plus_tôt sous forme
+          -- Absent : faux
+          -- Présent contenu anniversaire : examen < anniversaire))
+  conséquence égal à DansLaLimiteDÂgeDéterminé contenu vrai
+
+  # Article D531-1, alinéa unique : trois ans atteints, ce jour compris, quelles que soient la lecture et la date de naissance encore possible.
+  exception réponse_incertaine
+  définition dans_la_limite_d_âge sous condition
+    relève_de_la_prestation et non hors_du_champ
+    et (selon date_d_examen sous forme
+        -- Absent : faux
+        -- Présent contenu examen :
+          (selon anniversaire_au_plus_tard sous forme
+          -- Absent : faux
+          -- Présent contenu anniversaire : examen >= anniversaire))
+  conséquence égal à DansLaLimiteDÂgeDéterminé contenu faux
+
+  # Fiche v2 de l'article D531-1, règle 6 : seule la lecture de l'anniversaire d'un 29 février change la réponse.
+  exception réponse_incertaine
+  définition dans_la_limite_d_âge sous condition
+    relève_de_la_prestation et non hors_du_champ
+    et (selon date_d_examen sous forme
+        -- Absent : faux
+        -- Présent contenu examen :
+          (selon anniversaire_au_plus_tôt sous forme
+          -- Absent : faux
+          -- Présent contenu tôt :
+            (selon anniversaire_au_plus_tard sous forme
+            -- Absent : faux
+            -- Présent contenu tard : tôt <= examen et examen < tard)))
+  conséquence égal à DansLaLimiteDÂgeÀQualifier
+
+#[test]
+déclaration champ d'application TestD531_1MoinsDeTroisAns:
+  cas champ d'application CssD531_1
+
+champ d'application TestD531_1MoinsDeTroisAns:
+  définition cas.date_d_application égal à |2026-06-01|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; moins de trois ans.
+  définition cas.prestation_visée_par_l531_1 égal à Présent contenu vrai
+  définition cas.enfant_né_avant_2004_relevant_de_la_prestation égal à Absent
+  définition cas.date_de_naissance_de_l_enfant égal à Présent contenu |2024-03-15|
+  définition cas.date_d_examen égal à Présent contenu |2026-01-01|
+  définition cas.appréciation_lecture_de_l_anniversaire égal à Absent
+  assertion cas.dans_la_limite_d_âge = DansLaLimiteDÂgeDéterminé contenu vrai
+
+#[test]
+déclaration champ d'application TestD531_1VeilleDesTroisAns:
+  cas champ d'application CssD531_1
+
+champ d'application TestD531_1VeilleDesTroisAns:
+  définition cas.date_d_application égal à |2026-06-01|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; veille des trois ans.
+  définition cas.prestation_visée_par_l531_1 égal à Présent contenu vrai
+  définition cas.enfant_né_avant_2004_relevant_de_la_prestation égal à Absent
+  définition cas.date_de_naissance_de_l_enfant égal à Présent contenu |2024-03-15|
+  définition cas.date_d_examen égal à Présent contenu |2027-03-14|
+  définition cas.appréciation_lecture_de_l_anniversaire égal à Absent
+  assertion cas.dans_la_limite_d_âge = DansLaLimiteDÂgeDéterminé contenu vrai
+
+#[test]
+déclaration champ d'application TestD531_1JourDesTroisAns:
+  cas champ d'application CssD531_1
+
+champ d'application TestD531_1JourDesTroisAns:
+  définition cas.date_d_application égal à |2026-06-01|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; jour des trois ans.
+  définition cas.prestation_visée_par_l531_1 égal à Présent contenu vrai
+  définition cas.enfant_né_avant_2004_relevant_de_la_prestation égal à Absent
+  définition cas.date_de_naissance_de_l_enfant égal à Présent contenu |2024-03-15|
+  définition cas.date_d_examen égal à Présent contenu |2027-03-15|
+  définition cas.appréciation_lecture_de_l_anniversaire égal à Absent
+  assertion cas.dans_la_limite_d_âge = DansLaLimiteDÂgeDéterminé contenu faux
+
+#[test]
+déclaration champ d'application TestD531_1LendemainDesTroisAns:
+  cas champ d'application CssD531_1
+
+champ d'application TestD531_1LendemainDesTroisAns:
+  définition cas.date_d_application égal à |2026-06-01|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; lendemain des trois ans.
+  définition cas.prestation_visée_par_l531_1 égal à Présent contenu vrai
+  définition cas.enfant_né_avant_2004_relevant_de_la_prestation égal à Absent
+  définition cas.date_de_naissance_de_l_enfant égal à Présent contenu |2024-03-15|
+  définition cas.date_d_examen égal à Présent contenu |2027-03-16|
+  définition cas.appréciation_lecture_de_l_anniversaire égal à Absent
+  assertion cas.dans_la_limite_d_âge = DansLaLimiteDÂgeDéterminé contenu faux
+
+#[test]
+déclaration champ d'application TestD531_1NéUn29Février27Février:
+  cas champ d'application CssD531_1
+
+champ d'application TestD531_1NéUn29Février27Février:
+  définition cas.date_d_application égal à |2026-06-01|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; né un 29 février, 27 février.
+  définition cas.prestation_visée_par_l531_1 égal à Présent contenu vrai
+  définition cas.enfant_né_avant_2004_relevant_de_la_prestation égal à Absent
+  définition cas.date_de_naissance_de_l_enfant égal à Présent contenu |2024-02-29|
+  définition cas.date_d_examen égal à Présent contenu |2027-02-27|
+  définition cas.appréciation_lecture_de_l_anniversaire égal à Absent
+  assertion cas.dans_la_limite_d_âge = DansLaLimiteDÂgeDéterminé contenu vrai
+
+#[test]
+déclaration champ d'application TestD531_1NéUn29Février28FévrierSansLecture:
+  cas champ d'application CssD531_1
+
+champ d'application TestD531_1NéUn29Février28FévrierSansLecture:
+  définition cas.date_d_application égal à |2026-06-01|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; né un 29 février, 28 février, sans lecture.
+  définition cas.prestation_visée_par_l531_1 égal à Présent contenu vrai
+  définition cas.enfant_né_avant_2004_relevant_de_la_prestation égal à Absent
+  définition cas.date_de_naissance_de_l_enfant égal à Présent contenu |2024-02-29|
+  définition cas.date_d_examen égal à Présent contenu |2027-02-28|
+  définition cas.appréciation_lecture_de_l_anniversaire égal à Absent
+  assertion cas.dans_la_limite_d_âge = DansLaLimiteDÂgeÀQualifier
+
+#[test]
+déclaration champ d'application TestD531_1NéUn29Février28FévrierAnniversaireLe28:
+  cas champ d'application CssD531_1
+
+champ d'application TestD531_1NéUn29Février28FévrierAnniversaireLe28:
+  définition cas.date_d_application égal à |2026-06-01|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; né un 29 février, 28 février, anniversaire le 28.
+  définition cas.prestation_visée_par_l531_1 égal à Présent contenu vrai
+  définition cas.enfant_né_avant_2004_relevant_de_la_prestation égal à Absent
+  définition cas.date_de_naissance_de_l_enfant égal à Présent contenu |2024-02-29|
+  définition cas.date_d_examen égal à Présent contenu |2027-02-28|
+  définition cas.appréciation_lecture_de_l_anniversaire égal à Présent contenu Anniversaire28Février
+  assertion cas.dans_la_limite_d_âge = DansLaLimiteDÂgeDéterminé contenu faux
+
+#[test]
+déclaration champ d'application TestD531_1NéUn29Février28FévrierAnniversaireLe1erMars:
+  cas champ d'application CssD531_1
+
+champ d'application TestD531_1NéUn29Février28FévrierAnniversaireLe1erMars:
+  définition cas.date_d_application égal à |2026-06-01|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; né un 29 février, 28 février, anniversaire le 1er mars.
+  définition cas.prestation_visée_par_l531_1 égal à Présent contenu vrai
+  définition cas.enfant_né_avant_2004_relevant_de_la_prestation égal à Absent
+  définition cas.date_de_naissance_de_l_enfant égal à Présent contenu |2024-02-29|
+  définition cas.date_d_examen égal à Présent contenu |2027-02-28|
+  définition cas.appréciation_lecture_de_l_anniversaire égal à Présent contenu Anniversaire1erMars
+  assertion cas.dans_la_limite_d_âge = DansLaLimiteDÂgeDéterminé contenu vrai
+
+#[test]
+déclaration champ d'application TestD531_1NéUn29Février1erMarsSansLecture:
+  cas champ d'application CssD531_1
+
+champ d'application TestD531_1NéUn29Février1erMarsSansLecture:
+  définition cas.date_d_application égal à |2026-06-01|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; né un 29 février, 1er mars, sans lecture.
+  définition cas.prestation_visée_par_l531_1 égal à Présent contenu vrai
+  définition cas.enfant_né_avant_2004_relevant_de_la_prestation égal à Absent
+  définition cas.date_de_naissance_de_l_enfant égal à Présent contenu |2024-02-29|
+  définition cas.date_d_examen égal à Présent contenu |2027-03-01|
+  définition cas.appréciation_lecture_de_l_anniversaire égal à Absent
+  assertion cas.dans_la_limite_d_âge = DansLaLimiteDÂgeDéterminé contenu faux
+
+#[test]
+déclaration champ d'application TestD531_1NéAvant2004RégimeAntérieur:
+  cas champ d'application CssD531_1
+
+champ d'application TestD531_1NéAvant2004RégimeAntérieur:
+  définition cas.date_d_application égal à |2026-06-01|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; né avant 2004, régime antérieur.
+  définition cas.prestation_visée_par_l531_1 égal à Présent contenu vrai
+  définition cas.enfant_né_avant_2004_relevant_de_la_prestation égal à Présent contenu faux
+  définition cas.date_de_naissance_de_l_enfant égal à Présent contenu |2003-06-01|
+  définition cas.date_d_examen égal à Présent contenu |2004-02-01|
+  définition cas.appréciation_lecture_de_l_anniversaire égal à Absent
+  assertion cas.dans_la_limite_d_âge = DansLaLimiteDÂgeHorsChamp
+
+#[test]
+déclaration champ d'application TestD531_1NéAvant2004RelevantDeLaPrestation:
+  cas champ d'application CssD531_1
+
+champ d'application TestD531_1NéAvant2004RelevantDeLaPrestation:
+  définition cas.date_d_application égal à |2026-06-01|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; né avant 2004, relevant de la prestation.
+  définition cas.prestation_visée_par_l531_1 égal à Présent contenu vrai
+  définition cas.enfant_né_avant_2004_relevant_de_la_prestation égal à Présent contenu vrai
+  définition cas.date_de_naissance_de_l_enfant égal à Présent contenu |2003-12-20|
+  définition cas.date_d_examen égal à Présent contenu |2004-02-01|
+  définition cas.appréciation_lecture_de_l_anniversaire égal à Absent
+  assertion cas.dans_la_limite_d_âge = DansLaLimiteDÂgeDéterminé contenu vrai
+
+#[test]
+déclaration champ d'application TestD531_1NéAvant2004RégimeInconnu:
+  cas champ d'application CssD531_1
+
+champ d'application TestD531_1NéAvant2004RégimeInconnu:
+  définition cas.date_d_application égal à |2026-06-01|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; né avant 2004, régime inconnu.
+  définition cas.prestation_visée_par_l531_1 égal à Présent contenu vrai
+  définition cas.enfant_né_avant_2004_relevant_de_la_prestation égal à Absent
+  définition cas.date_de_naissance_de_l_enfant égal à Présent contenu |2003-06-01|
+  définition cas.date_d_examen égal à Présent contenu |2004-02-01|
+  définition cas.appréciation_lecture_de_l_anniversaire égal à Absent
+  assertion cas.dans_la_limite_d_âge = DansLaLimiteDÂgeDonnéeManquante
+
+#[test]
+déclaration champ d'application TestD531_1NéLe1erJanvier2004RégimeSansObjet:
+  cas champ d'application CssD531_1
+
+champ d'application TestD531_1NéLe1erJanvier2004RégimeSansObjet:
+  définition cas.date_d_application égal à |2026-06-01|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; né le 1er janvier 2004, régime sans objet.
+  définition cas.prestation_visée_par_l531_1 égal à Présent contenu vrai
+  définition cas.enfant_né_avant_2004_relevant_de_la_prestation égal à Présent contenu faux
+  définition cas.date_de_naissance_de_l_enfant égal à Présent contenu |2004-01-01|
+  définition cas.date_d_examen égal à Présent contenu |2004-02-01|
+  définition cas.appréciation_lecture_de_l_anniversaire égal à Absent
+  assertion cas.dans_la_limite_d_âge = DansLaLimiteDÂgeDéterminé contenu vrai
+
+#[test]
+déclaration champ d'application TestD531_1NéLe31Décembre2003RégimeAntérieur:
+  cas champ d'application CssD531_1
+
+champ d'application TestD531_1NéLe31Décembre2003RégimeAntérieur:
+  définition cas.date_d_application égal à |2026-06-01|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; né le 31 décembre 2003, régime antérieur.
+  définition cas.prestation_visée_par_l531_1 égal à Présent contenu vrai
+  définition cas.enfant_né_avant_2004_relevant_de_la_prestation égal à Présent contenu faux
+  définition cas.date_de_naissance_de_l_enfant égal à Présent contenu |2003-12-31|
+  définition cas.date_d_examen égal à Présent contenu |2004-02-01|
+  définition cas.appréciation_lecture_de_l_anniversaire égal à Absent
+  assertion cas.dans_la_limite_d_âge = DansLaLimiteDÂgeHorsChamp
+
+#[test]
+déclaration champ d'application TestD531_1NéAvant2004TroisAnsAtteints:
+  cas champ d'application CssD531_1
+
+champ d'application TestD531_1NéAvant2004TroisAnsAtteints:
+  définition cas.date_d_application égal à |2026-06-01|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; né avant 2004, trois ans atteints.
+  définition cas.prestation_visée_par_l531_1 égal à Présent contenu vrai
+  définition cas.enfant_né_avant_2004_relevant_de_la_prestation égal à Présent contenu vrai
+  définition cas.date_de_naissance_de_l_enfant égal à Présent contenu |2003-06-01|
+  définition cas.date_d_examen égal à Présent contenu |2006-06-01|
+  définition cas.appréciation_lecture_de_l_anniversaire égal à Absent
+  assertion cas.dans_la_limite_d_âge = DansLaLimiteDÂgeDéterminé contenu faux
+
+#[test]
+déclaration champ d'application TestD531_1NaissanceInconnue:
+  cas champ d'application CssD531_1
+
+champ d'application TestD531_1NaissanceInconnue:
+  définition cas.date_d_application égal à |2026-06-01|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; naissance inconnue.
+  définition cas.prestation_visée_par_l531_1 égal à Présent contenu vrai
+  définition cas.enfant_né_avant_2004_relevant_de_la_prestation égal à Absent
+  définition cas.date_de_naissance_de_l_enfant égal à Absent
+  définition cas.date_d_examen égal à Présent contenu |2026-01-01|
+  définition cas.appréciation_lecture_de_l_anniversaire égal à Absent
+  assertion cas.dans_la_limite_d_âge = DansLaLimiteDÂgeDonnéeManquante
+
+#[test]
+déclaration champ d'application TestD531_1NaissanceInconnueExamenTroisAnsAprèsLeJourDApplication:
+  cas champ d'application CssD531_1
+
+champ d'application TestD531_1NaissanceInconnueExamenTroisAnsAprèsLeJourDApplication:
+  définition cas.date_d_application égal à |2026-06-01|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; naissance inconnue, examen trois ans après le jour d'application.
+  définition cas.prestation_visée_par_l531_1 égal à Présent contenu vrai
+  définition cas.enfant_né_avant_2004_relevant_de_la_prestation égal à Présent contenu vrai
+  définition cas.date_de_naissance_de_l_enfant égal à Absent
+  définition cas.date_d_examen égal à Présent contenu |2029-06-01|
+  définition cas.appréciation_lecture_de_l_anniversaire égal à Absent
+  assertion cas.dans_la_limite_d_âge = DansLaLimiteDÂgeDéterminé contenu faux
+
+#[test]
+déclaration champ d'application TestD531_1NaissanceInconnueLaVeille:
+  cas champ d'application CssD531_1
+
+champ d'application TestD531_1NaissanceInconnueLaVeille:
+  définition cas.date_d_application égal à |2026-06-01|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; naissance inconnue, la veille.
+  définition cas.prestation_visée_par_l531_1 égal à Présent contenu vrai
+  définition cas.enfant_né_avant_2004_relevant_de_la_prestation égal à Présent contenu vrai
+  définition cas.date_de_naissance_de_l_enfant égal à Absent
+  définition cas.date_d_examen égal à Présent contenu |2029-05-31|
+  définition cas.appréciation_lecture_de_l_anniversaire égal à Absent
+  assertion cas.dans_la_limite_d_âge = DansLaLimiteDÂgeDonnéeManquante
+
+#[test]
+déclaration champ d'application TestD531_1NaissanceEtRégimeInconnusTroisAnsAprès:
+  cas champ d'application CssD531_1
+
+champ d'application TestD531_1NaissanceEtRégimeInconnusTroisAnsAprès:
+  définition cas.date_d_application égal à |2026-06-01|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; naissance et régime inconnus, trois ans après.
+  définition cas.prestation_visée_par_l531_1 égal à Présent contenu vrai
+  définition cas.enfant_né_avant_2004_relevant_de_la_prestation égal à Absent
+  définition cas.date_de_naissance_de_l_enfant égal à Absent
+  définition cas.date_d_examen égal à Présent contenu |2029-06-01|
+  définition cas.appréciation_lecture_de_l_anniversaire égal à Absent
+  assertion cas.dans_la_limite_d_âge = DansLaLimiteDÂgeDonnéeManquante
+
+#[test]
+déclaration champ d'application TestD531_1AutrePrestation:
+  cas champ d'application CssD531_1
+
+champ d'application TestD531_1AutrePrestation:
+  définition cas.date_d_application égal à |2026-06-01|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; autre prestation.
+  définition cas.prestation_visée_par_l531_1 égal à Présent contenu faux
+  définition cas.enfant_né_avant_2004_relevant_de_la_prestation égal à Absent
+  définition cas.date_de_naissance_de_l_enfant égal à Présent contenu |2024-03-15|
+  définition cas.date_d_examen égal à Présent contenu |2026-01-01|
+  définition cas.appréciation_lecture_de_l_anniversaire égal à Absent
+  assertion cas.dans_la_limite_d_âge = DansLaLimiteDÂgeHorsChamp
+
+#[test]
+déclaration champ d'application TestD531_1AutrePrestationToutEstInconnu:
+  cas champ d'application CssD531_1
+
+champ d'application TestD531_1AutrePrestationToutEstInconnu:
+  définition cas.date_d_application égal à |2026-06-01|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; autre prestation, tout est inconnu.
+  définition cas.prestation_visée_par_l531_1 égal à Présent contenu faux
+  définition cas.enfant_né_avant_2004_relevant_de_la_prestation égal à Absent
+  définition cas.date_de_naissance_de_l_enfant égal à Absent
+  définition cas.date_d_examen égal à Absent
+  définition cas.appréciation_lecture_de_l_anniversaire égal à Absent
+  assertion cas.dans_la_limite_d_âge = DansLaLimiteDÂgeHorsChamp
+
+#[test]
+déclaration champ d'application TestD531_1PrestationInconnue:
+  cas champ d'application CssD531_1
+
+champ d'application TestD531_1PrestationInconnue:
+  définition cas.date_d_application égal à |2026-06-01|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; prestation inconnue.
+  définition cas.prestation_visée_par_l531_1 égal à Absent
+  définition cas.enfant_né_avant_2004_relevant_de_la_prestation égal à Absent
+  définition cas.date_de_naissance_de_l_enfant égal à Présent contenu |2024-03-15|
+  définition cas.date_d_examen égal à Présent contenu |2026-01-01|
+  définition cas.appréciation_lecture_de_l_anniversaire égal à Absent
+  assertion cas.dans_la_limite_d_âge = DansLaLimiteDÂgeDonnéeManquante
+
+#[test]
+déclaration champ d'application TestD531_1PrestationInconnueRégimeAntérieur:
+  cas champ d'application CssD531_1
+
+champ d'application TestD531_1PrestationInconnueRégimeAntérieur:
+  définition cas.date_d_application égal à |2026-06-01|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; prestation inconnue, régime antérieur.
+  définition cas.prestation_visée_par_l531_1 égal à Absent
+  définition cas.enfant_né_avant_2004_relevant_de_la_prestation égal à Présent contenu faux
+  définition cas.date_de_naissance_de_l_enfant égal à Présent contenu |2003-06-01|
+  définition cas.date_d_examen égal à Présent contenu |2004-02-01|
+  définition cas.appréciation_lecture_de_l_anniversaire égal à Absent
+  assertion cas.dans_la_limite_d_âge = DansLaLimiteDÂgeHorsChamp
+
+#[test]
+déclaration champ d'application TestD531_1ExamenAvantLaNaissance:
+  cas champ d'application CssD531_1
+
+champ d'application TestD531_1ExamenAvantLaNaissance:
+  définition cas.date_d_application égal à |2026-06-01|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; examen avant la naissance.
+  définition cas.prestation_visée_par_l531_1 égal à Présent contenu vrai
+  définition cas.enfant_né_avant_2004_relevant_de_la_prestation égal à Absent
+  définition cas.date_de_naissance_de_l_enfant égal à Présent contenu |2024-03-15|
+  définition cas.date_d_examen égal à Présent contenu |2024-01-01|
+  définition cas.appréciation_lecture_de_l_anniversaire égal à Absent
+  assertion cas.dans_la_limite_d_âge = DansLaLimiteDÂgeHorsChamp
+
+#[test]
+déclaration champ d'application TestD531_1ExamenLeJourDeLaNaissance:
+  cas champ d'application CssD531_1
+
+champ d'application TestD531_1ExamenLeJourDeLaNaissance:
+  définition cas.date_d_application égal à |2026-06-01|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; examen le jour de la naissance.
+  définition cas.prestation_visée_par_l531_1 égal à Présent contenu vrai
+  définition cas.enfant_né_avant_2004_relevant_de_la_prestation égal à Absent
+  définition cas.date_de_naissance_de_l_enfant égal à Présent contenu |2024-03-15|
+  définition cas.date_d_examen égal à Présent contenu |2024-03-15|
+  définition cas.appréciation_lecture_de_l_anniversaire égal à Absent
+  assertion cas.dans_la_limite_d_âge = DansLaLimiteDÂgeDéterminé contenu vrai
+
+#[test]
+déclaration champ d'application TestD531_1ExamenInconnu:
+  cas champ d'application CssD531_1
+
+champ d'application TestD531_1ExamenInconnu:
+  définition cas.date_d_application égal à |2026-06-01|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; examen inconnu.
+  définition cas.prestation_visée_par_l531_1 égal à Présent contenu vrai
+  définition cas.enfant_né_avant_2004_relevant_de_la_prestation égal à Absent
+  définition cas.date_de_naissance_de_l_enfant égal à Présent contenu |2024-03-15|
+  définition cas.date_d_examen égal à Absent
+  définition cas.appréciation_lecture_de_l_anniversaire égal à Absent
+  assertion cas.dans_la_limite_d_âge = DansLaLimiteDÂgeDonnéeManquante
+
+#[test]
+déclaration champ d'application TestD531_1ExamenAvantLEntréeEnVigueur:
+  cas champ d'application CssD531_1
+
+champ d'application TestD531_1ExamenAvantLEntréeEnVigueur:
+  définition cas.date_d_application égal à |2026-06-01|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; examen avant l'entrée en vigueur.
+  définition cas.prestation_visée_par_l531_1 égal à Présent contenu vrai
+  définition cas.enfant_né_avant_2004_relevant_de_la_prestation égal à Présent contenu vrai
+  définition cas.date_de_naissance_de_l_enfant égal à Présent contenu |2003-12-20|
+  définition cas.date_d_examen égal à Présent contenu |2003-12-31|
+  définition cas.appréciation_lecture_de_l_anniversaire égal à Absent
+  assertion cas.dans_la_limite_d_âge = DansLaLimiteDÂgeHorsChamp
+
+#[test]
+déclaration champ d'application TestD531_1ExamenLeJourDeLEntréeEnVigueur:
+  cas champ d'application CssD531_1
+
+champ d'application TestD531_1ExamenLeJourDeLEntréeEnVigueur:
+  définition cas.date_d_application égal à |2026-06-01|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; examen le jour de l'entrée en vigueur.
+  définition cas.prestation_visée_par_l531_1 égal à Présent contenu vrai
+  définition cas.enfant_né_avant_2004_relevant_de_la_prestation égal à Présent contenu vrai
+  définition cas.date_de_naissance_de_l_enfant égal à Présent contenu |2003-12-20|
+  définition cas.date_d_examen égal à Présent contenu |2004-01-01|
+  définition cas.appréciation_lecture_de_l_anniversaire égal à Absent
+  assertion cas.dans_la_limite_d_âge = DansLaLimiteDÂgeDéterminé contenu vrai
+
+#[test]
+déclaration champ d'application TestD531_1PremierJourDeLaVersion:
+  cas champ d'application CssD531_1
+
+champ d'application TestD531_1PremierJourDeLaVersion:
+  # LEGIARTI000006737316, date de début de la version.
+  définition cas.date_d_application égal à |2004-01-01|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; premier jour de la version.
+  définition cas.prestation_visée_par_l531_1 égal à Présent contenu vrai
+  définition cas.enfant_né_avant_2004_relevant_de_la_prestation égal à Absent
+  définition cas.date_de_naissance_de_l_enfant égal à Présent contenu |2004-01-01|
+  définition cas.date_d_examen égal à Présent contenu |2004-01-01|
+  définition cas.appréciation_lecture_de_l_anniversaire égal à Absent
+  assertion cas.dans_la_limite_d_âge = DansLaLimiteDÂgeDéterminé contenu vrai
+```

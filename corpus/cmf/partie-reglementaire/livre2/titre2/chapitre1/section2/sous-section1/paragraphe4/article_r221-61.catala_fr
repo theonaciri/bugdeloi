@@ -1,0 +1,201 @@
+#### Article R221-61|LEGIARTI000029722924
+
+Pour être autorisés à ouvrir des comptes sur livret d'épargne populaire, les établissements habilités à recevoir des dépôts du public doivent conclure avec la Caisse des dépôts et consignations, agissant tant en son nom propre que pour le compte de l'Etat, une convention d'habilitation conforme aux conventions types approuvées par le ministre chargé de l'économie.
+
+Interface `HabilitationCompteSurLivretÉpargnePopulaireR221_61@v3`. Version applicable à compter du 2014-11-06, sans date de fin connue.
+
+L'appelant dit si l'établissement est habilité à recevoir des dépôts, si la convention est conclue et si elle est conforme. La réponse porte sur les seules conditions de l'article : ce n'est ni une autorisation, ni un refus.
+
+```catala
+déclaration énumération ConditionsR221_61:
+  -- ConditionsRempliesR221_61
+  -- ConditionsNonRempliesR221_61
+  -- ConditionsHorsChampR221_61
+  -- ConditionsDonnéeManquanteR221_61
+
+déclaration champ d'application HabilitationCompteSurLivretÉpargnePopulaireR221_61:
+  entrée date_d_application contenu date
+  entrée habilité_à_recevoir_des_dépôts_du_public contenu optionnel de booléen
+  entrée convention_conclue_avec_la_Caisse_des_dépôts contenu optionnel de booléen
+  entrée convention_conforme_aux_conventions_types contenu optionnel de booléen
+  résultat conditions_de_l_autorisation contenu ConditionsR221_61
+
+champ d'application HabilitationCompteSurLivretÉpargnePopulaireR221_61:
+  # Code monétaire et financier, article R221-61, LEGIARTI000029722924 : version applicable à compter du 2014-11-06.
+  assertion date_d_application >= |2014-11-06|
+
+  # Cohérence des entrées de l'article R221-61 : une convention conforme est une convention conclue.
+  assertion non (convention_conforme_aux_conventions_types = Présent contenu vrai
+    et convention_conclue_avec_la_Caisse_des_dépôts = Présent contenu faux)
+
+  # Fiche v3 de l'article R221-61 : une donnée inconnue peut encore changer la réponse.
+  étiquette conditions_incertaines
+  définition conditions_de_l_autorisation égal à ConditionsDonnéeManquanteR221_61
+
+  # Article R221-61 : les établissements « doivent conclure » une convention « conforme aux conventions types » ; la conformité suppose la conclusion.
+  exception conditions_incertaines
+  définition conditions_de_l_autorisation sous condition
+    habilité_à_recevoir_des_dépôts_du_public = Présent contenu vrai
+    et non (convention_conclue_avec_la_Caisse_des_dépôts = Présent contenu faux)
+    et convention_conforme_aux_conventions_types = Présent contenu vrai
+  conséquence égal à ConditionsRempliesR221_61
+
+  # Article R221-61 : pas de convention conclue, ou convention non conforme.
+  exception conditions_incertaines
+  définition conditions_de_l_autorisation sous condition
+    habilité_à_recevoir_des_dépôts_du_public = Présent contenu vrai
+    et (convention_conclue_avec_la_Caisse_des_dépôts = Présent contenu faux
+      ou convention_conforme_aux_conventions_types = Présent contenu faux)
+  conséquence égal à ConditionsNonRempliesR221_61
+
+  # Article R221-61 : seuls sont visés « les établissements habilités à recevoir des dépôts du public ».
+  exception conditions_incertaines
+  définition conditions_de_l_autorisation sous condition
+    habilité_à_recevoir_des_dépôts_du_public = Présent contenu faux
+  conséquence égal à ConditionsHorsChampR221_61
+
+#[test]
+déclaration champ d'application TestR221_61ConventionConclueEtConforme:
+  cas champ d'application HabilitationCompteSurLivretÉpargnePopulaireR221_61
+
+champ d'application TestR221_61ConventionConclueEtConforme:
+  définition cas.date_d_application égal à |2026-06-01|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; convention conclue et conforme.
+  définition cas.habilité_à_recevoir_des_dépôts_du_public égal à Présent contenu vrai
+  définition cas.convention_conclue_avec_la_Caisse_des_dépôts égal à Présent contenu vrai
+  définition cas.convention_conforme_aux_conventions_types égal à Présent contenu vrai
+  assertion cas.conditions_de_l_autorisation = ConditionsRempliesR221_61
+
+#[test]
+déclaration champ d'application TestR221_61ConventionConformeConclusionNonReçue:
+  cas champ d'application HabilitationCompteSurLivretÉpargnePopulaireR221_61
+
+champ d'application TestR221_61ConventionConformeConclusionNonReçue:
+  définition cas.date_d_application égal à |2026-06-01|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; convention conforme, conclusion non reçue.
+  définition cas.habilité_à_recevoir_des_dépôts_du_public égal à Présent contenu vrai
+  définition cas.convention_conclue_avec_la_Caisse_des_dépôts égal à Absent
+  définition cas.convention_conforme_aux_conventions_types égal à Présent contenu vrai
+  assertion cas.conditions_de_l_autorisation = ConditionsRempliesR221_61
+
+#[test]
+déclaration champ d'application TestR221_61AucuneConventionConformitéInconnue:
+  cas champ d'application HabilitationCompteSurLivretÉpargnePopulaireR221_61
+
+champ d'application TestR221_61AucuneConventionConformitéInconnue:
+  définition cas.date_d_application égal à |2026-06-01|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; aucune convention, conformité inconnue.
+  définition cas.habilité_à_recevoir_des_dépôts_du_public égal à Présent contenu vrai
+  définition cas.convention_conclue_avec_la_Caisse_des_dépôts égal à Présent contenu faux
+  définition cas.convention_conforme_aux_conventions_types égal à Absent
+  assertion cas.conditions_de_l_autorisation = ConditionsNonRempliesR221_61
+
+#[test]
+déclaration champ d'application TestR221_61ConventionNonConforme:
+  cas champ d'application HabilitationCompteSurLivretÉpargnePopulaireR221_61
+
+champ d'application TestR221_61ConventionNonConforme:
+  définition cas.date_d_application égal à |2026-06-01|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; convention non conforme.
+  définition cas.habilité_à_recevoir_des_dépôts_du_public égal à Présent contenu vrai
+  définition cas.convention_conclue_avec_la_Caisse_des_dépôts égal à Présent contenu vrai
+  définition cas.convention_conforme_aux_conventions_types égal à Présent contenu faux
+  assertion cas.conditions_de_l_autorisation = ConditionsNonRempliesR221_61
+
+#[test]
+déclaration champ d'application TestR221_61ConventionNonConformeConclusionInconnue:
+  cas champ d'application HabilitationCompteSurLivretÉpargnePopulaireR221_61
+
+champ d'application TestR221_61ConventionNonConformeConclusionInconnue:
+  définition cas.date_d_application égal à |2026-06-01|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; convention non conforme, conclusion inconnue.
+  définition cas.habilité_à_recevoir_des_dépôts_du_public égal à Présent contenu vrai
+  définition cas.convention_conclue_avec_la_Caisse_des_dépôts égal à Absent
+  définition cas.convention_conforme_aux_conventions_types égal à Présent contenu faux
+  assertion cas.conditions_de_l_autorisation = ConditionsNonRempliesR221_61
+
+#[test]
+déclaration champ d'application TestR221_61ConformitéInconnue:
+  cas champ d'application HabilitationCompteSurLivretÉpargnePopulaireR221_61
+
+champ d'application TestR221_61ConformitéInconnue:
+  définition cas.date_d_application égal à |2026-06-01|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; conformité inconnue.
+  définition cas.habilité_à_recevoir_des_dépôts_du_public égal à Présent contenu vrai
+  définition cas.convention_conclue_avec_la_Caisse_des_dépôts égal à Présent contenu vrai
+  définition cas.convention_conforme_aux_conventions_types égal à Absent
+  assertion cas.conditions_de_l_autorisation = ConditionsDonnéeManquanteR221_61
+
+#[test]
+déclaration champ d'application TestR221_61ConventionInconnue:
+  cas champ d'application HabilitationCompteSurLivretÉpargnePopulaireR221_61
+
+champ d'application TestR221_61ConventionInconnue:
+  définition cas.date_d_application égal à |2026-06-01|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; convention inconnue.
+  définition cas.habilité_à_recevoir_des_dépôts_du_public égal à Présent contenu vrai
+  définition cas.convention_conclue_avec_la_Caisse_des_dépôts égal à Absent
+  définition cas.convention_conforme_aux_conventions_types égal à Absent
+  assertion cas.conditions_de_l_autorisation = ConditionsDonnéeManquanteR221_61
+
+#[test]
+déclaration champ d'application TestR221_61NonHabilitéResteInconnu:
+  cas champ d'application HabilitationCompteSurLivretÉpargnePopulaireR221_61
+
+champ d'application TestR221_61NonHabilitéResteInconnu:
+  définition cas.date_d_application égal à |2026-06-01|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; non habilité, reste inconnu.
+  définition cas.habilité_à_recevoir_des_dépôts_du_public égal à Présent contenu faux
+  définition cas.convention_conclue_avec_la_Caisse_des_dépôts égal à Absent
+  définition cas.convention_conforme_aux_conventions_types égal à Absent
+  assertion cas.conditions_de_l_autorisation = ConditionsHorsChampR221_61
+
+#[test]
+déclaration champ d'application TestR221_61HabilitationInconnue:
+  cas champ d'application HabilitationCompteSurLivretÉpargnePopulaireR221_61
+
+champ d'application TestR221_61HabilitationInconnue:
+  définition cas.date_d_application égal à |2026-06-01|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; habilitation inconnue.
+  définition cas.habilité_à_recevoir_des_dépôts_du_public égal à Absent
+  définition cas.convention_conclue_avec_la_Caisse_des_dépôts égal à Présent contenu vrai
+  définition cas.convention_conforme_aux_conventions_types égal à Présent contenu vrai
+  assertion cas.conditions_de_l_autorisation = ConditionsDonnéeManquanteR221_61
+
+#[test]
+déclaration champ d'application TestR221_61HabilitationInconnueAucuneConvention:
+  cas champ d'application HabilitationCompteSurLivretÉpargnePopulaireR221_61
+
+champ d'application TestR221_61HabilitationInconnueAucuneConvention:
+  définition cas.date_d_application égal à |2026-06-01|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; habilitation inconnue, aucune convention.
+  définition cas.habilité_à_recevoir_des_dépôts_du_public égal à Absent
+  définition cas.convention_conclue_avec_la_Caisse_des_dépôts égal à Présent contenu faux
+  définition cas.convention_conforme_aux_conventions_types égal à Présent contenu faux
+  assertion cas.conditions_de_l_autorisation = ConditionsDonnéeManquanteR221_61
+
+#[test]
+déclaration champ d'application TestR221_61AucuneConventionAucuneConformité:
+  cas champ d'application HabilitationCompteSurLivretÉpargnePopulaireR221_61
+
+champ d'application TestR221_61AucuneConventionAucuneConformité:
+  définition cas.date_d_application égal à |2026-06-01|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; aucune convention, aucune conformité.
+  définition cas.habilité_à_recevoir_des_dépôts_du_public égal à Présent contenu vrai
+  définition cas.convention_conclue_avec_la_Caisse_des_dépôts égal à Présent contenu faux
+  définition cas.convention_conforme_aux_conventions_types égal à Présent contenu faux
+  assertion cas.conditions_de_l_autorisation = ConditionsNonRempliesR221_61
+
+#[test]
+déclaration champ d'application TestR221_61PremierJourDeLaVersion:
+  cas champ d'application HabilitationCompteSurLivretÉpargnePopulaireR221_61
+
+champ d'application TestR221_61PremierJourDeLaVersion:
+  # LEGIARTI000029722924, date de début de la version.
+  définition cas.date_d_application égal à |2014-11-06|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; premier jour de la version.
+  définition cas.habilité_à_recevoir_des_dépôts_du_public égal à Présent contenu vrai
+  définition cas.convention_conclue_avec_la_Caisse_des_dépôts égal à Présent contenu vrai
+  définition cas.convention_conforme_aux_conventions_types égal à Présent contenu vrai
+  assertion cas.conditions_de_l_autorisation = ConditionsRempliesR221_61
+```

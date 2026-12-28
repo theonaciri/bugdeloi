@@ -1,0 +1,410 @@
+#### Article R211-10|LEGIARTI000006905369
+
+Les ministres chargés de la famille et de la sécurité sociale notifient à la Caisse nationale des allocations familiales et à la Caisse centrale de mutualité sociale agricole, au plus tard le 30 juin de chaque année, le montant de leurs contributions respectives au fonds spécial.
+
+Interface `ContributionsAuFondsSpécialR211_10@v2`. Version applicable à compter du 2005-12-30, sans date de fin connue.
+
+L'appelant donne l'année visée et dit si les deux caisses ont reçu les montants. Une notification est complète quand chaque caisse a reçu les montants des deux ministres. L'année visée est au moins 2006, premier 30 juin réglé par cette version ; elle n'a pas de maximum. `Absent` signifie « donnée non reçue » : une réponse n'est rendue que si elle vaut pour toutes les valeurs encore possibles.
+
+```catala
+déclaration énumération NotificationR211_10:
+  -- NotificationDansLeDélaiR211_10
+  -- NotificationTardiveR211_10
+  -- NotificationAttendueR211_10
+  -- NotificationNonFaiteDélaiExpiréR211_10
+  -- NotificationDonnéeManquanteR211_10
+
+# Un jour respecte-t-il la limite du 30 juin de l'année visée ? Aucune date n'est construite depuis l'année reçue.
+déclaration avant_la_limite_R211_10 contenu booléen
+  dépend de jour_examiné contenu date,
+            année contenu entier
+  égal à
+    # Article R211-10 : « au plus tard le 30 juin de chaque année » ; juin est le sixième mois.
+    Date.accès_année de jour_examiné < année ou (Date.accès_année de jour_examiné = année et Date.accès_mois de jour_examiné <= 6)
+
+déclaration champ d'application ContributionsAuFondsSpécialR211_10:
+  entrée date_d_application contenu date
+  entrée année_visée contenu optionnel de entier
+  entrée montants_notifiés_aux_deux_caisses contenu optionnel de booléen
+  entrée date_de_la_dernière_notification contenu optionnel de date
+  résultat état_de_la_notification contenu NotificationR211_10
+  interne année_la_plus_proche contenu entier
+  interne jour_de_notification_au_plus_tard contenu date
+  interne notification_faite contenu booléen
+
+champ d'application ContributionsAuFondsSpécialR211_10:
+  # Code de l'action sociale et des familles, article R211-10, LEGIARTI000006905369 : version applicable à compter du 2005-12-30.
+  assertion date_d_application >= |2005-12-30|
+
+  # Cohérence des entrées de l'article R211-10 : le 30 juin 2006 est la première échéance de la version commencée le 2005-12-30.
+  assertion (selon année_visée sous forme
+    -- Absent : vrai
+    -- Présent contenu année : année >= 2006)
+  # Cohérence des entrées de l'article R211-10 : une notification datée est un fait accompli.
+  assertion (selon date_de_la_dernière_notification sous forme
+    -- Absent : vrai
+    -- Présent contenu notification : notification <= date_d_application)
+  assertion date_de_la_dernière_notification = Absent ou non (montants_notifiés_aux_deux_caisses = Présent contenu faux)
+
+  définition notification_faite égal à
+    montants_notifiés_aux_deux_caisses = Présent contenu vrai
+    ou (montants_notifiés_aux_deux_caisses = Absent et non (date_de_la_dernière_notification = Absent))
+
+  # Fiche v2 de l'article R211-10 : si l'année est inconnue, la limite la plus proche possible est le 30 juin 2006 ; la respecter suffit pour toute autre année.
+  définition année_la_plus_proche égal à
+    selon année_visée sous forme
+    # Article R211-10 : première année réglée par la version du 2005-12-30.
+    -- Absent : 2006
+    -- Présent contenu année : année
+
+  # Fiche v2 de l'article R211-10 : une notification faite à une date inconnue l'a été au plus tard le jour d'application.
+  définition jour_de_notification_au_plus_tard égal à
+    selon date_de_la_dernière_notification sous forme
+    -- Absent : date_d_application
+    -- Présent contenu notification : notification
+
+  # Fiche v2 de l'article R211-10 : une donnée inconnue peut encore changer la réponse.
+  étiquette réponse_incertaine
+  définition état_de_la_notification égal à NotificationDonnéeManquanteR211_10
+
+  # Article R211-10 : les ministres « notifient […] au plus tard le 30 juin de chaque année, le montant de leurs contributions respectives » (règle 2).
+  exception réponse_incertaine
+  définition état_de_la_notification sous condition
+    notification_faite et avant_la_limite_R211_10 de jour_de_notification_au_plus_tard, année_la_plus_proche
+  conséquence égal à NotificationDansLeDélaiR211_10
+
+  # Article R211-10 : notification datée après le 30 juin de l'année visée (règle 2).
+  exception réponse_incertaine
+  définition état_de_la_notification sous condition
+    notification_faite et non (date_de_la_dernière_notification = Absent) et non (année_visée = Absent)
+    et non (avant_la_limite_R211_10 de jour_de_notification_au_plus_tard, année_la_plus_proche)
+  conséquence égal à NotificationTardiveR211_10
+
+  # Article R211-10 : notification incomplète, le 30 juin n'est pas passé (règle 3).
+  exception réponse_incertaine
+  définition état_de_la_notification sous condition
+    montants_notifiés_aux_deux_caisses = Présent contenu faux
+    et avant_la_limite_R211_10 de date_d_application, année_la_plus_proche
+  conséquence égal à NotificationAttendueR211_10
+
+  # Article R211-10 : notification incomplète après le 30 juin (règle 3).
+  exception réponse_incertaine
+  définition état_de_la_notification sous condition
+    montants_notifiés_aux_deux_caisses = Présent contenu faux
+    et non (année_visée = Absent)
+    et non (avant_la_limite_R211_10 de date_d_application, année_la_plus_proche)
+  conséquence égal à NotificationNonFaiteDélaiExpiréR211_10
+
+#[test]
+déclaration champ d'application TestR211_10DernierJour:
+  cas champ d'application ContributionsAuFondsSpécialR211_10
+
+champ d'application TestR211_10DernierJour:
+  définition cas.date_d_application égal à |2026-07-15|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; dernier jour.
+  définition cas.année_visée égal à Présent contenu 2026
+  définition cas.montants_notifiés_aux_deux_caisses égal à Présent contenu vrai
+  définition cas.date_de_la_dernière_notification égal à Présent contenu |2026-06-30|
+  assertion cas.état_de_la_notification = NotificationDansLeDélaiR211_10
+
+#[test]
+déclaration champ d'application TestR211_10Lendemain:
+  cas champ d'application ContributionsAuFondsSpécialR211_10
+
+champ d'application TestR211_10Lendemain:
+  définition cas.date_d_application égal à |2026-07-15|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; lendemain.
+  définition cas.année_visée égal à Présent contenu 2026
+  définition cas.montants_notifiés_aux_deux_caisses égal à Présent contenu vrai
+  définition cas.date_de_la_dernière_notification égal à Présent contenu |2026-07-01|
+  assertion cas.état_de_la_notification = NotificationTardiveR211_10
+
+#[test]
+déclaration champ d'application TestR211_10DateInconnueLimiteNonAtteinte:
+  cas champ d'application ContributionsAuFondsSpécialR211_10
+
+champ d'application TestR211_10DateInconnueLimiteNonAtteinte:
+  définition cas.date_d_application égal à |2026-05-20|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; date inconnue, limite non atteinte.
+  définition cas.année_visée égal à Présent contenu 2026
+  définition cas.montants_notifiés_aux_deux_caisses égal à Présent contenu vrai
+  définition cas.date_de_la_dernière_notification égal à Absent
+  assertion cas.état_de_la_notification = NotificationDansLeDélaiR211_10
+
+#[test]
+déclaration champ d'application TestR211_10DateInconnueLeDernierJour:
+  cas champ d'application ContributionsAuFondsSpécialR211_10
+
+champ d'application TestR211_10DateInconnueLeDernierJour:
+  définition cas.date_d_application égal à |2026-06-30|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; date inconnue le dernier jour.
+  définition cas.année_visée égal à Présent contenu 2026
+  définition cas.montants_notifiés_aux_deux_caisses égal à Présent contenu vrai
+  définition cas.date_de_la_dernière_notification égal à Absent
+  assertion cas.état_de_la_notification = NotificationDansLeDélaiR211_10
+
+#[test]
+déclaration champ d'application TestR211_10DateInconnueLimitePassée:
+  cas champ d'application ContributionsAuFondsSpécialR211_10
+
+champ d'application TestR211_10DateInconnueLimitePassée:
+  définition cas.date_d_application égal à |2026-07-15|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; date inconnue, limite passée.
+  définition cas.année_visée égal à Présent contenu 2026
+  définition cas.montants_notifiés_aux_deux_caisses égal à Présent contenu vrai
+  définition cas.date_de_la_dernière_notification égal à Absent
+  assertion cas.état_de_la_notification = NotificationDonnéeManquanteR211_10
+
+#[test]
+déclaration champ d'application TestR211_10UneCaisseOubliéeAprèsLaLimite:
+  cas champ d'application ContributionsAuFondsSpécialR211_10
+
+champ d'application TestR211_10UneCaisseOubliéeAprèsLaLimite:
+  définition cas.date_d_application égal à |2026-07-01|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; une caisse oubliée après la limite.
+  définition cas.année_visée égal à Présent contenu 2026
+  définition cas.montants_notifiés_aux_deux_caisses égal à Présent contenu faux
+  définition cas.date_de_la_dernière_notification égal à Absent
+  assertion cas.état_de_la_notification = NotificationNonFaiteDélaiExpiréR211_10
+
+#[test]
+déclaration champ d'application TestR211_10RienDeFaitLeDernierJour:
+  cas champ d'application ContributionsAuFondsSpécialR211_10
+
+champ d'application TestR211_10RienDeFaitLeDernierJour:
+  définition cas.date_d_application égal à |2026-06-30|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; rien de fait le dernier jour.
+  définition cas.année_visée égal à Présent contenu 2026
+  définition cas.montants_notifiés_aux_deux_caisses égal à Présent contenu faux
+  définition cas.date_de_la_dernière_notification égal à Absent
+  assertion cas.état_de_la_notification = NotificationAttendueR211_10
+
+#[test]
+déclaration champ d'application TestR211_10DateConnueSansConfirmation:
+  cas champ d'application ContributionsAuFondsSpécialR211_10
+
+champ d'application TestR211_10DateConnueSansConfirmation:
+  définition cas.date_d_application égal à |2026-07-15|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; date connue sans confirmation.
+  définition cas.année_visée égal à Présent contenu 2026
+  définition cas.montants_notifiés_aux_deux_caisses égal à Absent
+  définition cas.date_de_la_dernière_notification égal à Présent contenu |2026-06-30|
+  assertion cas.état_de_la_notification = NotificationDansLeDélaiR211_10
+
+#[test]
+déclaration champ d'application TestR211_10DateTardiveSansConfirmation:
+  cas champ d'application ContributionsAuFondsSpécialR211_10
+
+champ d'application TestR211_10DateTardiveSansConfirmation:
+  définition cas.date_d_application égal à |2026-07-15|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; date tardive sans confirmation.
+  définition cas.année_visée égal à Présent contenu 2026
+  définition cas.montants_notifiés_aux_deux_caisses égal à Absent
+  définition cas.date_de_la_dernière_notification égal à Présent contenu |2026-07-01|
+  assertion cas.état_de_la_notification = NotificationTardiveR211_10
+
+#[test]
+déclaration champ d'application TestR211_10NotificationInconnue:
+  cas champ d'application ContributionsAuFondsSpécialR211_10
+
+champ d'application TestR211_10NotificationInconnue:
+  définition cas.date_d_application égal à |2026-07-15|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; notification inconnue.
+  définition cas.année_visée égal à Présent contenu 2026
+  définition cas.montants_notifiés_aux_deux_caisses égal à Absent
+  définition cas.date_de_la_dernière_notification égal à Absent
+  assertion cas.état_de_la_notification = NotificationDonnéeManquanteR211_10
+
+#[test]
+déclaration champ d'application TestR211_10NotifiéLAnnéePrécédente:
+  cas champ d'application ContributionsAuFondsSpécialR211_10
+
+champ d'application TestR211_10NotifiéLAnnéePrécédente:
+  définition cas.date_d_application égal à |2026-07-15|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; notifié l'année précédente.
+  définition cas.année_visée égal à Présent contenu 2026
+  définition cas.montants_notifiés_aux_deux_caisses égal à Présent contenu vrai
+  définition cas.date_de_la_dernière_notification égal à Présent contenu |2025-12-31|
+  assertion cas.état_de_la_notification = NotificationDansLeDélaiR211_10
+
+#[test]
+déclaration champ d'application TestR211_10NotifiéEnJanvierSuivant:
+  cas champ d'application ContributionsAuFondsSpécialR211_10
+
+champ d'application TestR211_10NotifiéEnJanvierSuivant:
+  définition cas.date_d_application égal à |2027-02-01|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; notifié en janvier suivant.
+  définition cas.année_visée égal à Présent contenu 2026
+  définition cas.montants_notifiés_aux_deux_caisses égal à Présent contenu vrai
+  définition cas.date_de_la_dernière_notification égal à Présent contenu |2027-01-02|
+  assertion cas.état_de_la_notification = NotificationTardiveR211_10
+
+#[test]
+déclaration champ d'application TestR211_10AnnéeÀVenirRienDeFait:
+  cas champ d'application ContributionsAuFondsSpécialR211_10
+
+champ d'application TestR211_10AnnéeÀVenirRienDeFait:
+  définition cas.date_d_application égal à |2026-07-15|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; année à venir, rien de fait.
+  définition cas.année_visée égal à Présent contenu 2030
+  définition cas.montants_notifiés_aux_deux_caisses égal à Présent contenu faux
+  définition cas.date_de_la_dernière_notification égal à Absent
+  assertion cas.état_de_la_notification = NotificationAttendueR211_10
+
+#[test]
+déclaration champ d'application TestR211_10AnnéeTrèsLointaineRienDeFait:
+  cas champ d'application ContributionsAuFondsSpécialR211_10
+
+champ d'application TestR211_10AnnéeTrèsLointaineRienDeFait:
+  définition cas.date_d_application égal à |2026-07-15|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; année très lointaine, rien de fait.
+  définition cas.année_visée égal à Présent contenu 100000000000000000000000000000000000
+  définition cas.montants_notifiés_aux_deux_caisses égal à Présent contenu faux
+  définition cas.date_de_la_dernière_notification égal à Absent
+  assertion cas.état_de_la_notification = NotificationAttendueR211_10
+
+#[test]
+déclaration champ d'application TestR211_10AnnéeTrèsLointaineNotifié:
+  cas champ d'application ContributionsAuFondsSpécialR211_10
+
+champ d'application TestR211_10AnnéeTrèsLointaineNotifié:
+  définition cas.date_d_application égal à |2026-07-15|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; année très lointaine, notifié.
+  définition cas.année_visée égal à Présent contenu 100000000000000000000000000000000000
+  définition cas.montants_notifiés_aux_deux_caisses égal à Présent contenu vrai
+  définition cas.date_de_la_dernière_notification égal à Présent contenu |2026-06-30|
+  assertion cas.état_de_la_notification = NotificationDansLeDélaiR211_10
+
+#[test]
+déclaration champ d'application TestR211_10PremièreAnnéeDélaiExpiré:
+  cas champ d'application ContributionsAuFondsSpécialR211_10
+
+champ d'application TestR211_10PremièreAnnéeDélaiExpiré:
+  définition cas.date_d_application égal à |2006-07-01|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; première année, délai expiré.
+  définition cas.année_visée égal à Présent contenu 2006
+  définition cas.montants_notifiés_aux_deux_caisses égal à Présent contenu faux
+  définition cas.date_de_la_dernière_notification égal à Absent
+  assertion cas.état_de_la_notification = NotificationNonFaiteDélaiExpiréR211_10
+
+#[test]
+déclaration champ d'application TestR211_10AnnéeInconnueNotifiéAvantJuillet2006:
+  cas champ d'application ContributionsAuFondsSpécialR211_10
+
+champ d'application TestR211_10AnnéeInconnueNotifiéAvantJuillet2006:
+  définition cas.date_d_application égal à |2026-07-15|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; année inconnue, notifié avant juillet 2006.
+  définition cas.année_visée égal à Absent
+  définition cas.montants_notifiés_aux_deux_caisses égal à Présent contenu vrai
+  définition cas.date_de_la_dernière_notification égal à Présent contenu |2006-06-30|
+  assertion cas.état_de_la_notification = NotificationDansLeDélaiR211_10
+
+#[test]
+déclaration champ d'application TestR211_10AnnéeInconnueNotifiéPlusTard:
+  cas champ d'application ContributionsAuFondsSpécialR211_10
+
+champ d'application TestR211_10AnnéeInconnueNotifiéPlusTard:
+  définition cas.date_d_application égal à |2026-07-15|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; année inconnue, notifié plus tard.
+  définition cas.année_visée égal à Absent
+  définition cas.montants_notifiés_aux_deux_caisses égal à Présent contenu vrai
+  définition cas.date_de_la_dernière_notification égal à Présent contenu |2026-06-30|
+  assertion cas.état_de_la_notification = NotificationDonnéeManquanteR211_10
+
+#[test]
+déclaration champ d'application TestR211_10AnnéeInconnueRienDeFait:
+  cas champ d'application ContributionsAuFondsSpécialR211_10
+
+champ d'application TestR211_10AnnéeInconnueRienDeFait:
+  définition cas.date_d_application égal à |2026-07-15|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; année inconnue, rien de fait.
+  définition cas.année_visée égal à Absent
+  définition cas.montants_notifiés_aux_deux_caisses égal à Présent contenu faux
+  définition cas.date_de_la_dernière_notification égal à Absent
+  assertion cas.état_de_la_notification = NotificationDonnéeManquanteR211_10
+
+#[test]
+déclaration champ d'application TestR211_10AnnéeInconnueRienDeFaitAvantLaPremièreLimite:
+  cas champ d'application ContributionsAuFondsSpécialR211_10
+
+champ d'application TestR211_10AnnéeInconnueRienDeFaitAvantLaPremièreLimite:
+  définition cas.date_d_application égal à |2006-06-30|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; année inconnue, rien de fait avant la première limite.
+  définition cas.année_visée égal à Absent
+  définition cas.montants_notifiés_aux_deux_caisses égal à Présent contenu faux
+  définition cas.date_de_la_dernière_notification égal à Absent
+  assertion cas.état_de_la_notification = NotificationAttendueR211_10
+
+#[test]
+déclaration champ d'application TestR211_10AnnéePasséeRienDeFait:
+  cas champ d'application ContributionsAuFondsSpécialR211_10
+
+champ d'application TestR211_10AnnéePasséeRienDeFait:
+  définition cas.date_d_application égal à |2026-07-15|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; année passée, rien de fait.
+  définition cas.année_visée égal à Présent contenu 2025
+  définition cas.montants_notifiés_aux_deux_caisses égal à Présent contenu faux
+  définition cas.date_de_la_dernière_notification égal à Absent
+  assertion cas.état_de_la_notification = NotificationNonFaiteDélaiExpiréR211_10
+
+#[test]
+déclaration champ d'application TestR211_10PremierJourDeLaVersion:
+  cas champ d'application ContributionsAuFondsSpécialR211_10
+
+champ d'application TestR211_10PremierJourDeLaVersion:
+  # LEGIARTI000006905369, date de début de la version.
+  définition cas.date_d_application égal à |2005-12-30|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; premier jour de la version.
+  définition cas.année_visée égal à Présent contenu 2006
+  définition cas.montants_notifiés_aux_deux_caisses égal à Présent contenu faux
+  définition cas.date_de_la_dernière_notification égal à Absent
+  assertion cas.état_de_la_notification = NotificationAttendueR211_10
+
+#[test]
+déclaration champ d'application TestR211_10AnnéeInconnueNotifiéJusteAprèsLaPremièreLimite:
+  cas champ d'application ContributionsAuFondsSpécialR211_10
+
+champ d'application TestR211_10AnnéeInconnueNotifiéJusteAprèsLaPremièreLimite:
+  définition cas.date_d_application égal à |2026-07-15|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; année inconnue, notifié juste après la première limite.
+  définition cas.année_visée égal à Absent
+  définition cas.montants_notifiés_aux_deux_caisses égal à Présent contenu vrai
+  définition cas.date_de_la_dernière_notification égal à Présent contenu |2006-07-01|
+  assertion cas.état_de_la_notification = NotificationDonnéeManquanteR211_10
+
+#[test]
+déclaration champ d'application TestR211_10AnnéeInconnueRienDeFaitAu30Juin2007:
+  cas champ d'application ContributionsAuFondsSpécialR211_10
+
+champ d'application TestR211_10AnnéeInconnueRienDeFaitAu30Juin2007:
+  définition cas.date_d_application égal à |2007-06-30|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; année inconnue, rien de fait au 30 juin 2007.
+  définition cas.année_visée égal à Absent
+  définition cas.montants_notifiés_aux_deux_caisses égal à Présent contenu faux
+  définition cas.date_de_la_dernière_notification égal à Absent
+  assertion cas.état_de_la_notification = NotificationDonnéeManquanteR211_10
+
+#[test]
+déclaration champ d'application TestR211_10NotifiéLeJourDApplication:
+  cas champ d'application ContributionsAuFondsSpécialR211_10
+
+champ d'application TestR211_10NotifiéLeJourDApplication:
+  définition cas.date_d_application égal à |2026-06-30|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; notifié le jour d'application.
+  définition cas.année_visée égal à Présent contenu 2026
+  définition cas.montants_notifiés_aux_deux_caisses égal à Présent contenu vrai
+  définition cas.date_de_la_dernière_notification égal à Présent contenu |2026-06-30|
+  assertion cas.état_de_la_notification = NotificationDansLeDélaiR211_10
+
+#[test]
+déclaration champ d'application TestR211_10NotificationEtAnnéeInconnues:
+  cas champ d'application ContributionsAuFondsSpécialR211_10
+
+champ d'application TestR211_10NotificationEtAnnéeInconnues:
+  définition cas.date_d_application égal à |2026-07-15|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; notification et année inconnues.
+  définition cas.année_visée égal à Absent
+  définition cas.montants_notifiés_aux_deux_caisses égal à Absent
+  définition cas.date_de_la_dernière_notification égal à Absent
+  assertion cas.état_de_la_notification = NotificationDonnéeManquanteR211_10
+```

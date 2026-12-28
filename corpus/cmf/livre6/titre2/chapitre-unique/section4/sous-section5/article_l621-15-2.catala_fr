@@ -1,0 +1,1188 @@
+#### Article L621-15-2|LEGIARTI000020574032
+
+Lorsqu'une institution mentionnée à l'article L. 370-1 du code des assurances et proposant les opérations mentionnées aux articles L. 3334-1 à L. 3334-9 et L. 3334-11 à L. 3334-16 du code du travail a enfreint l'une des dispositions mentionnées au deuxième alinéa de l'article L. 370-2 du code des assurances, l'Autorité des marchés financiers, de sa propre initiative ou sur saisine des autorités compétentes, notifie cette infraction sans délai à l'autorité compétente de l'Etat dans lequel est agréée l'institution, et lui demande, en coopération avec cette autorité de contrôle, de prendre les mesures nécessaires pour mettre un terme à l'infraction. Si, passé un délai de deux mois après cette notification, l'infraction persiste, l'Autorité des marchés financiers peut ouvrir une procédure de sanction à l'encontre de l'institution selon les modalités prévues à l'article L. 621-15. Les sanctions applicables sont celles mentionnées à l'article L. 621-15 (III, a). L'Autorité des marchés financiers peut décider de reporter sa décision d'ouvrir une procédure de sanction à l'issue d'un délai qu'elle impartit à l'institution pour prendre toute mesure de nature à mettre fin à l'infraction.
+
+Interface `CmfL621_15_2@v2`. Version applicable à compter du 2008-05-01, sans date de fin connue.
+
+L'appelant décrit une institution, une infraction et la notification faite à l'État d'agrément. Une date de notification suppose la notification faite ; un terme imposé suppose un report décidé. `date_d_ouverture_possible` est la date où le délai expire, pas le premier jour où l'ouverture est permise : ce jour dépend de la seconde lecture. L'ouverture est une faculté de l'Autorité. `Absent` signifie « donnée non connue » ou « lecture non choisie ».
+
+```catala
+déclaration énumération CmfL621_15_2L621152QualificationDeLInfraction:
+  -- InfractionConstatée
+  -- AucuneInfractionConstatée
+
+déclaration énumération CmfL621_15_2L621152ÉtatDeLaNotification:
+  -- NotificationFaite
+  -- NotificationNonFaite
+
+déclaration énumération CmfL621_15_2L621152DécisionDeReport:
+  -- AucunReport
+  -- ReportDécidé
+
+déclaration énumération CmfL621_15_2IssueNotificationObligatoire:
+  -- NotificationObligatoireDéterminé contenu booléen
+  -- NotificationObligatoireHorsChamp
+  -- NotificationObligatoireDonnéeManquante
+  -- NotificationObligatoireÀQualifier
+
+déclaration énumération CmfL621_15_2IssueDateDExpirationDuDélaiDeDeuxMois:
+  -- DateDExpirationDuDélaiDeDeuxMoisDéterminé contenu date
+  -- DateDExpirationDuDélaiDeDeuxMoisHorsChamp
+  -- DateDExpirationDuDélaiDeDeuxMoisDonnéeManquante
+  -- DateDExpirationDuDélaiDeDeuxMoisÀQualifier
+
+déclaration énumération CmfL621_15_2IssueDateDOuverturePossible:
+  -- DateDOuverturePossibleDéterminé contenu date
+  -- DateDOuverturePossibleHorsChamp
+  -- DateDOuverturePossibleDonnéeManquante
+  -- DateDOuverturePossibleÀQualifier
+
+déclaration énumération CmfL621_15_2IssueOuverturePossibleÀLÉvaluation:
+  -- OuverturePossibleÀLÉvaluationDéterminé contenu booléen
+  -- OuverturePossibleÀLÉvaluationHorsChamp
+  -- OuverturePossibleÀLÉvaluationDonnéeManquante
+  -- OuverturePossibleÀLÉvaluationÀQualifier
+
+déclaration énumération CmfL621_15_2Lecture1:
+  -- RepliSurLeDernierJourDuMois
+  -- DépassementSurLeMoisSuivant
+
+déclaration énumération CmfL621_15_2Lecture2:
+  -- LeJourDeLExpiration
+  -- LeLendemainDeLExpiration
+
+# Fin du délai de deux mois. Lecture : vrai pour le repli sur le dernier jour du mois, faux pour le report du quantième excédentaire.
+déclaration expiration_L621_15_2 contenu date
+  dépend de date_de_notification contenu date,
+            repli contenu booléen
+  égal à
+    # Article L621-15-2, deuxième alinéa : « passé un délai de deux mois après cette notification ».
+    soit dernier_jour égal à Date.ajout_arrondi_inférieur de date_de_notification, 2 mois dans
+    si repli alors dernier_jour
+    # Fiche v2 de l'article L621-15-2, règle 8 : le quantième excédentaire déborde ; le 30 décembre donne le 2 mars, ou le 1er mars d'une année bissextile.
+    sinon dernier_jour + (1 jour * (Date.accès_jour de date_de_notification - Date.accès_jour de dernier_jour))
+
+# La plus tardive de deux dates ; la seconde peut manquer.
+déclaration plus_tardive_L621_15_2 contenu date
+  dépend de expiration contenu date,
+            terme_imposé contenu optionnel de date
+  égal à
+    (selon terme_imposé sous forme
+    -- Absent : expiration
+    -- Présent contenu terme : (si terme > expiration alors terme sinon expiration))
+
+# L'ouverture est-elle permise le jour évalué, pour une date d'expiration et une lecture données ?
+déclaration ouvert_L621_15_2 contenu booléen
+  dépend de évaluation contenu date,
+            date_d_expiration contenu date,
+            dès_ce_jour contenu booléen
+  égal à évaluation > date_d_expiration ou (évaluation = date_d_expiration et dès_ce_jour)
+
+déclaration champ d'application CmfL621_15_2:
+  entrée date_d_application contenu date
+  entrée institution_et_opérations_visées contenu optionnel de booléen
+  entrée qualification_de_l_infraction contenu optionnel de CmfL621_15_2L621152QualificationDeLInfraction
+  entrée notification contenu optionnel de CmfL621_15_2L621152ÉtatDeLaNotification
+  entrée date_de_notification contenu optionnel de date
+  entrée date_d_évaluation contenu optionnel de date
+  entrée infraction_persiste_à_l_évaluation contenu optionnel de booléen
+  entrée décision_de_report contenu optionnel de CmfL621_15_2L621152DécisionDeReport
+  entrée date_de_fin_du_délai_imposé contenu optionnel de date
+  entrée appréciation_lecture_1 contenu optionnel de CmfL621_15_2Lecture1
+  entrée appréciation_lecture_2 contenu optionnel de CmfL621_15_2Lecture2
+  résultat notification_obligatoire contenu CmfL621_15_2IssueNotificationObligatoire
+  résultat date_d_expiration_du_délai_de_deux_mois contenu CmfL621_15_2IssueDateDExpirationDuDélaiDeDeuxMois
+  résultat date_d_ouverture_possible contenu CmfL621_15_2IssueDateDOuverturePossible
+  résultat ouverture_possible_à_l_évaluation contenu CmfL621_15_2IssueOuverturePossibleÀLÉvaluation
+  interne évaluation_au_plus_tard contenu date
+  interne dans_le_champ contenu booléen
+  interne hors_du_champ contenu booléen
+  interne notification_faite contenu booléen
+  interne report_décidé contenu booléen
+  interne date_possible_au_plus_tôt contenu optionnel de date
+  interne date_possible_au_plus_tard contenu optionnel de date
+  interne report_inconnu contenu booléen
+  interne permise_au_plus_tôt contenu booléen
+  interne permise_au_plus_tard contenu booléen
+  interne ouvertures_possibles contenu liste de booléen
+  interne terme_encore_à_venir contenu booléen
+
+champ d'application CmfL621_15_2:
+  # Code monétaire et financier, article L621-15-2, LEGIARTI000020574032 : version applicable à compter du 2008-05-01.
+  assertion date_d_application >= |2008-05-01|
+
+  # Cohérence des entrées de l'article L621-15-2 : la notification et l'évaluation ne sont pas postérieures au jour d'application.
+  assertion (selon date_de_notification sous forme
+    -- Absent : vrai
+    -- Présent contenu jour_notifié : jour_notifié <= date_d_application)
+  assertion (selon date_d_évaluation sous forme
+    -- Absent : vrai
+    -- Présent contenu évaluation : évaluation <= date_d_application)
+  # Date à venir admise : date_de_fin_du_délai_imposé — terme fixé par l'Autorité, qui peut courir encore.
+  # Cohérence des entrées de l'article L621-15-2 : une notification datée est faite ; un terme imposé suppose un report décidé.
+  assertion date_de_notification = Absent ou non (notification = Présent contenu NotificationNonFaite)
+  assertion date_de_fin_du_délai_imposé = Absent ou non (décision_de_report = Présent contenu AucunReport)
+
+  définition dans_le_champ égal à
+    institution_et_opérations_visées = Présent contenu vrai
+    et qualification_de_l_infraction = Présent contenu InfractionConstatée
+  # Fiche v2 de l'article L621-15-2, règles 1 et 2 : autre institution, ou aucune infraction.
+  définition hors_du_champ égal à
+    institution_et_opérations_visées = Présent contenu faux
+    ou qualification_de_l_infraction = Présent contenu AucuneInfractionConstatée
+
+  définition notification_faite égal à
+    notification = Présent contenu NotificationFaite
+    ou (notification = Absent et non (date_de_notification = Absent))
+  définition report_décidé égal à
+    décision_de_report = Présent contenu ReportDécidé
+    ou (décision_de_report = Absent et non (date_de_fin_du_délai_imposé = Absent))
+  # Fiche v2 de l'article L621-15-2, règle 22 : un report, ou son terme, est inconnu et reculerait la date.
+  définition report_inconnu égal à
+    (décision_de_report = Absent ou report_décidé) et date_de_fin_du_délai_imposé = Absent
+
+  # Article L621-15-2, deuxième et troisième alinéas : délai de deux mois, puis terme « qu'elle impartit à l'institution ».
+  # TODO juridique : le texte ne dit pas quel jour finit un délai dont le quantième n'existe pas ; la lecture est reçue.
+  définition date_possible_au_plus_tôt égal à
+    selon date_de_notification sous forme
+    -- Absent : Absent
+    -- Présent contenu jour_notifié :
+      Présent contenu (plus_tardive_L621_15_2 de
+        (expiration_L621_15_2 de jour_notifié, (non (appréciation_lecture_1 = Présent contenu DépassementSurLeMoisSuivant))),
+        date_de_fin_du_délai_imposé)
+  définition date_possible_au_plus_tard égal à
+    selon date_de_notification sous forme
+    -- Absent : Absent
+    -- Présent contenu jour_notifié :
+      Présent contenu (plus_tardive_L621_15_2 de
+        (expiration_L621_15_2 de jour_notifié, (appréciation_lecture_1 = Présent contenu RepliSurLeDernierJourDuMois)),
+        date_de_fin_du_délai_imposé)
+
+  étiquette notification_incertaine
+  définition notification_obligatoire égal à NotificationObligatoireDonnéeManquante
+
+  # Fiche v2 de l'article L621-15-2, règle 1 : l'article ne parle pas de cette institution.
+  exception notification_incertaine
+  définition notification_obligatoire sous condition
+    institution_et_opérations_visées = Présent contenu faux
+  conséquence égal à NotificationObligatoireHorsChamp
+
+  # Article L621-15-2, premier alinéa : l'Autorité « notifie cette infraction sans délai à l'autorité compétente » (règles 4 et 5).
+  exception notification_incertaine
+  définition notification_obligatoire sous condition
+    institution_et_opérations_visées = Présent contenu vrai et non (qualification_de_l_infraction = Absent)
+  conséquence égal à NotificationObligatoireDéterminé contenu (qualification_de_l_infraction = Présent contenu InfractionConstatée)
+
+  étiquette expiration_incertaine
+  définition date_d_expiration_du_délai_de_deux_mois égal à DateDExpirationDuDélaiDeDeuxMoisDonnéeManquante
+
+  # Fiche v2 de l'article L621-15-2, règles 1 à 3 : hors du champ, ou aucune notification.
+  exception expiration_incertaine
+  définition date_d_expiration_du_délai_de_deux_mois sous condition
+    hors_du_champ ou notification = Présent contenu NotificationNonFaite
+  conséquence égal à DateDExpirationDuDélaiDeDeuxMoisHorsChamp
+
+  # Article L621-15-2, deuxième alinéa : « deux mois après cette notification » (règles 6 à 9).
+  exception expiration_incertaine
+  définition date_d_expiration_du_délai_de_deux_mois sous condition
+    dans_le_champ et notification_faite et non (date_de_notification = Absent)
+  conséquence égal à
+    selon date_de_notification sous forme
+    -- Absent : DateDExpirationDuDélaiDeDeuxMoisDonnéeManquante
+    -- Présent contenu jour_notifié :
+      (soit tôt égal à
+        expiration_L621_15_2 de jour_notifié, (non (appréciation_lecture_1 = Présent contenu DépassementSurLeMoisSuivant))
+      dans
+      soit tard égal à
+        expiration_L621_15_2 de jour_notifié, (appréciation_lecture_1 = Présent contenu RepliSurLeDernierJourDuMois)
+      dans
+      si tôt = tard alors DateDExpirationDuDélaiDeDeuxMoisDéterminé contenu tôt
+      sinon DateDExpirationDuDélaiDeDeuxMoisÀQualifier)
+
+  étiquette date_incertaine
+  définition date_d_ouverture_possible égal à DateDOuverturePossibleDonnéeManquante
+
+  # Fiche v2 de l'article L621-15-2, règles 1 à 3 : hors du champ, ou aucune notification.
+  exception date_incertaine
+  définition date_d_ouverture_possible sous condition
+    hors_du_champ ou notification = Présent contenu NotificationNonFaite
+  conséquence égal à DateDOuverturePossibleHorsChamp
+
+  # Article L621-15-2, troisième alinéa : l'Autorité peut « reporter sa décision d'ouvrir une procédure de sanction à l'issue d'un délai qu'elle impartit » (règles 9 à 11).
+  exception date_incertaine
+  définition date_d_ouverture_possible sous condition
+    dans_le_champ et notification_faite et non report_inconnu et non (date_de_notification = Absent)
+  conséquence égal à
+    selon date_possible_au_plus_tôt sous forme
+    -- Absent : DateDOuverturePossibleDonnéeManquante
+    -- Présent contenu tôt :
+      (si date_possible_au_plus_tard = Présent contenu tôt alors DateDOuverturePossibleDéterminé contenu tôt
+       sinon DateDOuverturePossibleÀQualifier)
+
+  # Fiche v2 de l'article L621-15-2, contrat des entrées : une évaluation de date inconnue a lieu au plus tard le jour d'application ; elle ne peut alors établir qu'une réponse négative.
+  définition évaluation_au_plus_tard égal à
+    selon date_d_évaluation sous forme
+    -- Absent : date_d_application
+    -- Présent contenu évaluation : évaluation
+
+  # Article L621-15-2, deuxième alinéa : issues du jour évalué pour chaque lecture encore admise des deux questions ouvertes.
+  # TODO juridique : « passé un délai » ne dit pas si l'ouverture est permise le jour où le délai expire ; la lecture est reçue.
+  définition permise_au_plus_tôt égal à non (appréciation_lecture_2 = Présent contenu LeLendemainDeLExpiration)
+  définition permise_au_plus_tard égal à appréciation_lecture_2 = Présent contenu LeJourDeLExpiration
+  définition ouvertures_possibles égal à
+    selon date_possible_au_plus_tôt sous forme
+    -- Absent : []
+    -- Présent contenu tôt :
+      (selon date_possible_au_plus_tard sous forme
+      -- Absent : []
+      -- Présent contenu tard :
+        [ ouvert_L621_15_2 de évaluation_au_plus_tard, tôt, permise_au_plus_tôt;
+          ouvert_L621_15_2 de évaluation_au_plus_tard, tard, permise_au_plus_tard ])
+
+  # Article L621-15-2, troisième alinéa : le délai imparti court encore, quelle que soit la date de notification (règle 13).
+  définition terme_encore_à_venir égal à
+    selon date_de_fin_du_délai_imposé sous forme
+    -- Absent : faux
+    -- Présent contenu terme : non (ouvert_L621_15_2 de évaluation_au_plus_tard, terme, permise_au_plus_tôt)
+
+  étiquette ouverture_incertaine
+  définition ouverture_possible_à_l_évaluation égal à OuverturePossibleÀLÉvaluationDonnéeManquante
+
+  # Fiche v2 de l'article L621-15-2, règles 1 et 2 : hors du champ.
+  exception ouverture_incertaine
+  définition ouverture_possible_à_l_évaluation sous condition
+    hors_du_champ
+  conséquence égal à OuverturePossibleÀLÉvaluationHorsChamp
+
+  # Article L621-15-2, deuxième et troisième alinéas : pas de notification, infraction terminée, délai ou report encore en cours sous toutes les lectures (règles 12, 13, 15, 17, 19 et 22).
+  exception ouverture_incertaine
+  définition ouverture_possible_à_l_évaluation sous condition
+    dans_le_champ
+    et (notification = Présent contenu NotificationNonFaite
+        ou infraction_persiste_à_l_évaluation = Présent contenu faux
+        ou terme_encore_à_venir
+        # Article L621-15-2, deuxième alinéa : au moins une issue calculée.
+        ou (nombre de ouvertures_possibles > 0 et (pour tout permise parmi ouvertures_possibles on a non permise)))
+  conséquence égal à OuverturePossibleÀLÉvaluationDéterminé contenu faux
+
+  # Article L621-15-2, deuxième alinéa : « l'infraction persiste, l'Autorité des marchés financiers peut ouvrir une procédure de sanction » (règles 14 et 16).
+  exception ouverture_incertaine
+  définition ouverture_possible_à_l_évaluation sous condition
+    dans_le_champ et notification_faite et non report_inconnu
+    et infraction_persiste_à_l_évaluation = Présent contenu vrai et non (date_d_évaluation = Absent)
+    # Article L621-15-2, deuxième alinéa : au moins une issue calculée.
+    et nombre de ouvertures_possibles > 0 et (pour tout permise parmi ouvertures_possibles on a permise)
+  conséquence égal à OuverturePossibleÀLÉvaluationDéterminé contenu vrai
+
+  # Fiche v2 de l'article L621-15-2, règles 9 et 18 : tous les faits sont connus, seule une lecture change la réponse.
+  exception ouverture_incertaine
+  définition ouverture_possible_à_l_évaluation sous condition
+    dans_le_champ et notification_faite et non report_inconnu et non terme_encore_à_venir
+    et infraction_persiste_à_l_évaluation = Présent contenu vrai et non (date_d_évaluation = Absent)
+    et (existe permise parmi ouvertures_possibles tel que permise)
+    et (existe permise parmi ouvertures_possibles tel que non permise)
+  conséquence égal à OuverturePossibleÀLÉvaluationÀQualifier
+
+#[test]
+déclaration champ d'application TestL621_15_2DélaiExpiré:
+  cas champ d'application CmfL621_15_2
+
+champ d'application TestL621_15_2DélaiExpiré:
+  définition cas.date_d_application égal à |2026-06-01|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; délai expiré.
+  définition cas.institution_et_opérations_visées égal à Présent contenu vrai
+  définition cas.qualification_de_l_infraction égal à Présent contenu InfractionConstatée
+  définition cas.notification égal à Présent contenu NotificationFaite
+  définition cas.date_de_notification égal à Présent contenu |2026-01-15|
+  définition cas.date_d_évaluation égal à Présent contenu |2026-04-15|
+  définition cas.infraction_persiste_à_l_évaluation égal à Présent contenu vrai
+  définition cas.décision_de_report égal à Présent contenu AucunReport
+  définition cas.date_de_fin_du_délai_imposé égal à Absent
+  définition cas.appréciation_lecture_1 égal à Absent
+  définition cas.appréciation_lecture_2 égal à Absent
+  assertion cas.notification_obligatoire = NotificationObligatoireDéterminé contenu vrai
+  assertion cas.date_d_expiration_du_délai_de_deux_mois = DateDExpirationDuDélaiDeDeuxMoisDéterminé contenu |2026-03-15|
+  assertion cas.date_d_ouverture_possible = DateDOuverturePossibleDéterminé contenu |2026-03-15|
+  assertion cas.ouverture_possible_à_l_évaluation = OuverturePossibleÀLÉvaluationDéterminé contenu vrai
+
+#[test]
+déclaration champ d'application TestL621_15_2ReportEnCours:
+  cas champ d'application CmfL621_15_2
+
+champ d'application TestL621_15_2ReportEnCours:
+  définition cas.date_d_application égal à |2026-06-01|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; report en cours.
+  définition cas.institution_et_opérations_visées égal à Présent contenu vrai
+  définition cas.qualification_de_l_infraction égal à Présent contenu InfractionConstatée
+  définition cas.notification égal à Présent contenu NotificationFaite
+  définition cas.date_de_notification égal à Présent contenu |2026-01-15|
+  définition cas.date_d_évaluation égal à Présent contenu |2026-04-15|
+  définition cas.infraction_persiste_à_l_évaluation égal à Présent contenu vrai
+  définition cas.décision_de_report égal à Présent contenu ReportDécidé
+  définition cas.date_de_fin_du_délai_imposé égal à Présent contenu |2026-04-30|
+  définition cas.appréciation_lecture_1 égal à Absent
+  définition cas.appréciation_lecture_2 égal à Absent
+  assertion cas.notification_obligatoire = NotificationObligatoireDéterminé contenu vrai
+  assertion cas.date_d_expiration_du_délai_de_deux_mois = DateDExpirationDuDélaiDeDeuxMoisDéterminé contenu |2026-03-15|
+  assertion cas.date_d_ouverture_possible = DateDOuverturePossibleDéterminé contenu |2026-04-30|
+  assertion cas.ouverture_possible_à_l_évaluation = OuverturePossibleÀLÉvaluationDéterminé contenu faux
+
+#[test]
+déclaration champ d'application TestL621_15_2ReportTerminé:
+  cas champ d'application CmfL621_15_2
+
+champ d'application TestL621_15_2ReportTerminé:
+  définition cas.date_d_application égal à |2026-06-01|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; report terminé.
+  définition cas.institution_et_opérations_visées égal à Présent contenu vrai
+  définition cas.qualification_de_l_infraction égal à Présent contenu InfractionConstatée
+  définition cas.notification égal à Présent contenu NotificationFaite
+  définition cas.date_de_notification égal à Présent contenu |2026-01-15|
+  définition cas.date_d_évaluation égal à Présent contenu |2026-05-01|
+  définition cas.infraction_persiste_à_l_évaluation égal à Présent contenu vrai
+  définition cas.décision_de_report égal à Présent contenu ReportDécidé
+  définition cas.date_de_fin_du_délai_imposé égal à Présent contenu |2026-04-30|
+  définition cas.appréciation_lecture_1 égal à Absent
+  définition cas.appréciation_lecture_2 égal à Absent
+  assertion cas.notification_obligatoire = NotificationObligatoireDéterminé contenu vrai
+  assertion cas.date_d_expiration_du_délai_de_deux_mois = DateDExpirationDuDélaiDeDeuxMoisDéterminé contenu |2026-03-15|
+  assertion cas.date_d_ouverture_possible = DateDOuverturePossibleDéterminé contenu |2026-04-30|
+  assertion cas.ouverture_possible_à_l_évaluation = OuverturePossibleÀLÉvaluationDéterminé contenu vrai
+
+#[test]
+déclaration champ d'application TestL621_15_2JourDuTermeDuReportSansLecture:
+  cas champ d'application CmfL621_15_2
+
+champ d'application TestL621_15_2JourDuTermeDuReportSansLecture:
+  définition cas.date_d_application égal à |2026-06-01|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; jour du terme du report, sans lecture.
+  définition cas.institution_et_opérations_visées égal à Présent contenu vrai
+  définition cas.qualification_de_l_infraction égal à Présent contenu InfractionConstatée
+  définition cas.notification égal à Présent contenu NotificationFaite
+  définition cas.date_de_notification égal à Présent contenu |2026-01-15|
+  définition cas.date_d_évaluation égal à Présent contenu |2026-04-30|
+  définition cas.infraction_persiste_à_l_évaluation égal à Présent contenu vrai
+  définition cas.décision_de_report égal à Présent contenu ReportDécidé
+  définition cas.date_de_fin_du_délai_imposé égal à Présent contenu |2026-04-30|
+  définition cas.appréciation_lecture_1 égal à Absent
+  définition cas.appréciation_lecture_2 égal à Absent
+  assertion cas.notification_obligatoire = NotificationObligatoireDéterminé contenu vrai
+  assertion cas.date_d_expiration_du_délai_de_deux_mois = DateDExpirationDuDélaiDeDeuxMoisDéterminé contenu |2026-03-15|
+  assertion cas.date_d_ouverture_possible = DateDOuverturePossibleDéterminé contenu |2026-04-30|
+  assertion cas.ouverture_possible_à_l_évaluation = OuverturePossibleÀLÉvaluationÀQualifier
+
+#[test]
+déclaration champ d'application TestL621_15_2JourDuTermeDuReportLendemain:
+  cas champ d'application CmfL621_15_2
+
+champ d'application TestL621_15_2JourDuTermeDuReportLendemain:
+  définition cas.date_d_application égal à |2026-06-01|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; jour du terme du report, lendemain.
+  définition cas.institution_et_opérations_visées égal à Présent contenu vrai
+  définition cas.qualification_de_l_infraction égal à Présent contenu InfractionConstatée
+  définition cas.notification égal à Présent contenu NotificationFaite
+  définition cas.date_de_notification égal à Présent contenu |2026-01-15|
+  définition cas.date_d_évaluation égal à Présent contenu |2026-04-30|
+  définition cas.infraction_persiste_à_l_évaluation égal à Présent contenu vrai
+  définition cas.décision_de_report égal à Présent contenu ReportDécidé
+  définition cas.date_de_fin_du_délai_imposé égal à Présent contenu |2026-04-30|
+  définition cas.appréciation_lecture_1 égal à Absent
+  définition cas.appréciation_lecture_2 égal à Présent contenu LeLendemainDeLExpiration
+  assertion cas.notification_obligatoire = NotificationObligatoireDéterminé contenu vrai
+  assertion cas.date_d_expiration_du_délai_de_deux_mois = DateDExpirationDuDélaiDeDeuxMoisDéterminé contenu |2026-03-15|
+  assertion cas.date_d_ouverture_possible = DateDOuverturePossibleDéterminé contenu |2026-04-30|
+  assertion cas.ouverture_possible_à_l_évaluation = OuverturePossibleÀLÉvaluationDéterminé contenu faux
+
+#[test]
+déclaration champ d'application TestL621_15_2ReportPlusCourtQueLesDeuxMois:
+  cas champ d'application CmfL621_15_2
+
+champ d'application TestL621_15_2ReportPlusCourtQueLesDeuxMois:
+  définition cas.date_d_application égal à |2026-06-01|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; report plus court que les deux mois.
+  définition cas.institution_et_opérations_visées égal à Présent contenu vrai
+  définition cas.qualification_de_l_infraction égal à Présent contenu InfractionConstatée
+  définition cas.notification égal à Présent contenu NotificationFaite
+  définition cas.date_de_notification égal à Présent contenu |2026-01-15|
+  définition cas.date_d_évaluation égal à Présent contenu |2026-04-15|
+  définition cas.infraction_persiste_à_l_évaluation égal à Présent contenu vrai
+  définition cas.décision_de_report égal à Présent contenu ReportDécidé
+  définition cas.date_de_fin_du_délai_imposé égal à Présent contenu |2026-02-01|
+  définition cas.appréciation_lecture_1 égal à Absent
+  définition cas.appréciation_lecture_2 égal à Absent
+  assertion cas.notification_obligatoire = NotificationObligatoireDéterminé contenu vrai
+  assertion cas.date_d_expiration_du_délai_de_deux_mois = DateDExpirationDuDélaiDeDeuxMoisDéterminé contenu |2026-03-15|
+  assertion cas.date_d_ouverture_possible = DateDOuverturePossibleDéterminé contenu |2026-03-15|
+  assertion cas.ouverture_possible_à_l_évaluation = OuverturePossibleÀLÉvaluationDéterminé contenu vrai
+
+#[test]
+déclaration champ d'application TestL621_15_2DateDeNotificationInconnue:
+  cas champ d'application CmfL621_15_2
+
+champ d'application TestL621_15_2DateDeNotificationInconnue:
+  définition cas.date_d_application égal à |2026-06-01|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; date de notification inconnue.
+  définition cas.institution_et_opérations_visées égal à Présent contenu vrai
+  définition cas.qualification_de_l_infraction égal à Présent contenu InfractionConstatée
+  définition cas.notification égal à Présent contenu NotificationFaite
+  définition cas.date_de_notification égal à Absent
+  définition cas.date_d_évaluation égal à Présent contenu |2026-04-15|
+  définition cas.infraction_persiste_à_l_évaluation égal à Présent contenu vrai
+  définition cas.décision_de_report égal à Présent contenu AucunReport
+  définition cas.date_de_fin_du_délai_imposé égal à Absent
+  définition cas.appréciation_lecture_1 égal à Absent
+  définition cas.appréciation_lecture_2 égal à Absent
+  assertion cas.notification_obligatoire = NotificationObligatoireDéterminé contenu vrai
+  assertion cas.date_d_expiration_du_délai_de_deux_mois = DateDExpirationDuDélaiDeDeuxMoisDonnéeManquante
+  assertion cas.date_d_ouverture_possible = DateDOuverturePossibleDonnéeManquante
+  assertion cas.ouverture_possible_à_l_évaluation = OuverturePossibleÀLÉvaluationDonnéeManquante
+
+#[test]
+déclaration champ d'application TestL621_15_2DateDeNotificationInconnueReportEnCours:
+  cas champ d'application CmfL621_15_2
+
+champ d'application TestL621_15_2DateDeNotificationInconnueReportEnCours:
+  définition cas.date_d_application égal à |2026-06-01|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; date de notification inconnue, report en cours.
+  définition cas.institution_et_opérations_visées égal à Présent contenu vrai
+  définition cas.qualification_de_l_infraction égal à Présent contenu InfractionConstatée
+  définition cas.notification égal à Présent contenu NotificationFaite
+  définition cas.date_de_notification égal à Absent
+  définition cas.date_d_évaluation égal à Présent contenu |2026-04-15|
+  définition cas.infraction_persiste_à_l_évaluation égal à Présent contenu vrai
+  définition cas.décision_de_report égal à Présent contenu ReportDécidé
+  définition cas.date_de_fin_du_délai_imposé égal à Présent contenu |2026-04-30|
+  définition cas.appréciation_lecture_1 égal à Absent
+  définition cas.appréciation_lecture_2 égal à Absent
+  assertion cas.notification_obligatoire = NotificationObligatoireDéterminé contenu vrai
+  assertion cas.date_d_expiration_du_délai_de_deux_mois = DateDExpirationDuDélaiDeDeuxMoisDonnéeManquante
+  assertion cas.date_d_ouverture_possible = DateDOuverturePossibleDonnéeManquante
+  assertion cas.ouverture_possible_à_l_évaluation = OuverturePossibleÀLÉvaluationDéterminé contenu faux
+
+#[test]
+déclaration champ d'application TestL621_15_2VeilleDeLExpiration:
+  cas champ d'application CmfL621_15_2
+
+champ d'application TestL621_15_2VeilleDeLExpiration:
+  définition cas.date_d_application égal à |2026-06-01|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; veille de l'expiration.
+  définition cas.institution_et_opérations_visées égal à Présent contenu vrai
+  définition cas.qualification_de_l_infraction égal à Présent contenu InfractionConstatée
+  définition cas.notification égal à Présent contenu NotificationFaite
+  définition cas.date_de_notification égal à Présent contenu |2026-01-15|
+  définition cas.date_d_évaluation égal à Présent contenu |2026-03-14|
+  définition cas.infraction_persiste_à_l_évaluation égal à Présent contenu vrai
+  définition cas.décision_de_report égal à Présent contenu AucunReport
+  définition cas.date_de_fin_du_délai_imposé égal à Absent
+  définition cas.appréciation_lecture_1 égal à Absent
+  définition cas.appréciation_lecture_2 égal à Absent
+  assertion cas.notification_obligatoire = NotificationObligatoireDéterminé contenu vrai
+  assertion cas.date_d_expiration_du_délai_de_deux_mois = DateDExpirationDuDélaiDeDeuxMoisDéterminé contenu |2026-03-15|
+  assertion cas.date_d_ouverture_possible = DateDOuverturePossibleDéterminé contenu |2026-03-15|
+  assertion cas.ouverture_possible_à_l_évaluation = OuverturePossibleÀLÉvaluationDéterminé contenu faux
+
+#[test]
+déclaration champ d'application TestL621_15_2JourDeLExpirationSansLecture:
+  cas champ d'application CmfL621_15_2
+
+champ d'application TestL621_15_2JourDeLExpirationSansLecture:
+  définition cas.date_d_application égal à |2026-06-01|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; jour de l'expiration, sans lecture.
+  définition cas.institution_et_opérations_visées égal à Présent contenu vrai
+  définition cas.qualification_de_l_infraction égal à Présent contenu InfractionConstatée
+  définition cas.notification égal à Présent contenu NotificationFaite
+  définition cas.date_de_notification égal à Présent contenu |2026-01-15|
+  définition cas.date_d_évaluation égal à Présent contenu |2026-03-15|
+  définition cas.infraction_persiste_à_l_évaluation égal à Présent contenu vrai
+  définition cas.décision_de_report égal à Présent contenu AucunReport
+  définition cas.date_de_fin_du_délai_imposé égal à Absent
+  définition cas.appréciation_lecture_1 égal à Absent
+  définition cas.appréciation_lecture_2 égal à Absent
+  assertion cas.notification_obligatoire = NotificationObligatoireDéterminé contenu vrai
+  assertion cas.date_d_expiration_du_délai_de_deux_mois = DateDExpirationDuDélaiDeDeuxMoisDéterminé contenu |2026-03-15|
+  assertion cas.date_d_ouverture_possible = DateDOuverturePossibleDéterminé contenu |2026-03-15|
+  assertion cas.ouverture_possible_à_l_évaluation = OuverturePossibleÀLÉvaluationÀQualifier
+
+#[test]
+déclaration champ d'application TestL621_15_2JourDeLExpirationPermisCeJour:
+  cas champ d'application CmfL621_15_2
+
+champ d'application TestL621_15_2JourDeLExpirationPermisCeJour:
+  définition cas.date_d_application égal à |2026-06-01|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; jour de l'expiration, permis ce jour.
+  définition cas.institution_et_opérations_visées égal à Présent contenu vrai
+  définition cas.qualification_de_l_infraction égal à Présent contenu InfractionConstatée
+  définition cas.notification égal à Présent contenu NotificationFaite
+  définition cas.date_de_notification égal à Présent contenu |2026-01-15|
+  définition cas.date_d_évaluation égal à Présent contenu |2026-03-15|
+  définition cas.infraction_persiste_à_l_évaluation égal à Présent contenu vrai
+  définition cas.décision_de_report égal à Présent contenu AucunReport
+  définition cas.date_de_fin_du_délai_imposé égal à Absent
+  définition cas.appréciation_lecture_1 égal à Absent
+  définition cas.appréciation_lecture_2 égal à Présent contenu LeJourDeLExpiration
+  assertion cas.notification_obligatoire = NotificationObligatoireDéterminé contenu vrai
+  assertion cas.date_d_expiration_du_délai_de_deux_mois = DateDExpirationDuDélaiDeDeuxMoisDéterminé contenu |2026-03-15|
+  assertion cas.date_d_ouverture_possible = DateDOuverturePossibleDéterminé contenu |2026-03-15|
+  assertion cas.ouverture_possible_à_l_évaluation = OuverturePossibleÀLÉvaluationDéterminé contenu vrai
+
+#[test]
+déclaration champ d'application TestL621_15_2JourDeLExpirationPermisLeLendemain:
+  cas champ d'application CmfL621_15_2
+
+champ d'application TestL621_15_2JourDeLExpirationPermisLeLendemain:
+  définition cas.date_d_application égal à |2026-06-01|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; jour de l'expiration, permis le lendemain.
+  définition cas.institution_et_opérations_visées égal à Présent contenu vrai
+  définition cas.qualification_de_l_infraction égal à Présent contenu InfractionConstatée
+  définition cas.notification égal à Présent contenu NotificationFaite
+  définition cas.date_de_notification égal à Présent contenu |2026-01-15|
+  définition cas.date_d_évaluation égal à Présent contenu |2026-03-15|
+  définition cas.infraction_persiste_à_l_évaluation égal à Présent contenu vrai
+  définition cas.décision_de_report égal à Présent contenu AucunReport
+  définition cas.date_de_fin_du_délai_imposé égal à Absent
+  définition cas.appréciation_lecture_1 égal à Absent
+  définition cas.appréciation_lecture_2 égal à Présent contenu LeLendemainDeLExpiration
+  assertion cas.notification_obligatoire = NotificationObligatoireDéterminé contenu vrai
+  assertion cas.date_d_expiration_du_délai_de_deux_mois = DateDExpirationDuDélaiDeDeuxMoisDéterminé contenu |2026-03-15|
+  assertion cas.date_d_ouverture_possible = DateDOuverturePossibleDéterminé contenu |2026-03-15|
+  assertion cas.ouverture_possible_à_l_évaluation = OuverturePossibleÀLÉvaluationDéterminé contenu faux
+
+#[test]
+déclaration champ d'application TestL621_15_2LendemainDeLExpiration:
+  cas champ d'application CmfL621_15_2
+
+champ d'application TestL621_15_2LendemainDeLExpiration:
+  définition cas.date_d_application égal à |2026-06-01|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; lendemain de l'expiration.
+  définition cas.institution_et_opérations_visées égal à Présent contenu vrai
+  définition cas.qualification_de_l_infraction égal à Présent contenu InfractionConstatée
+  définition cas.notification égal à Présent contenu NotificationFaite
+  définition cas.date_de_notification égal à Présent contenu |2026-01-15|
+  définition cas.date_d_évaluation égal à Présent contenu |2026-03-16|
+  définition cas.infraction_persiste_à_l_évaluation égal à Présent contenu vrai
+  définition cas.décision_de_report égal à Présent contenu AucunReport
+  définition cas.date_de_fin_du_délai_imposé égal à Absent
+  définition cas.appréciation_lecture_1 égal à Absent
+  définition cas.appréciation_lecture_2 égal à Absent
+  assertion cas.notification_obligatoire = NotificationObligatoireDéterminé contenu vrai
+  assertion cas.date_d_expiration_du_délai_de_deux_mois = DateDExpirationDuDélaiDeDeuxMoisDéterminé contenu |2026-03-15|
+  assertion cas.date_d_ouverture_possible = DateDOuverturePossibleDéterminé contenu |2026-03-15|
+  assertion cas.ouverture_possible_à_l_évaluation = OuverturePossibleÀLÉvaluationDéterminé contenu vrai
+
+#[test]
+déclaration champ d'application TestL621_15_230Décembre1erMarsSansLectureDuQuantième:
+  cas champ d'application CmfL621_15_2
+
+champ d'application TestL621_15_230Décembre1erMarsSansLectureDuQuantième:
+  définition cas.date_d_application égal à |2026-06-01|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; 30 décembre, 1er mars, sans lecture du quantième.
+  définition cas.institution_et_opérations_visées égal à Présent contenu vrai
+  définition cas.qualification_de_l_infraction égal à Présent contenu InfractionConstatée
+  définition cas.notification égal à Présent contenu NotificationFaite
+  définition cas.date_de_notification égal à Présent contenu |2025-12-30|
+  définition cas.date_d_évaluation égal à Présent contenu |2026-03-01|
+  définition cas.infraction_persiste_à_l_évaluation égal à Présent contenu vrai
+  définition cas.décision_de_report égal à Présent contenu AucunReport
+  définition cas.date_de_fin_du_délai_imposé égal à Absent
+  définition cas.appréciation_lecture_1 égal à Absent
+  définition cas.appréciation_lecture_2 égal à Présent contenu LeJourDeLExpiration
+  assertion cas.notification_obligatoire = NotificationObligatoireDéterminé contenu vrai
+  assertion cas.date_d_expiration_du_délai_de_deux_mois = DateDExpirationDuDélaiDeDeuxMoisÀQualifier
+  assertion cas.date_d_ouverture_possible = DateDOuverturePossibleÀQualifier
+  assertion cas.ouverture_possible_à_l_évaluation = OuverturePossibleÀLÉvaluationÀQualifier
+
+#[test]
+déclaration champ d'application TestL621_15_230DécembreRepli:
+  cas champ d'application CmfL621_15_2
+
+champ d'application TestL621_15_230DécembreRepli:
+  définition cas.date_d_application égal à |2026-06-01|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; 30 décembre, repli.
+  définition cas.institution_et_opérations_visées égal à Présent contenu vrai
+  définition cas.qualification_de_l_infraction égal à Présent contenu InfractionConstatée
+  définition cas.notification égal à Présent contenu NotificationFaite
+  définition cas.date_de_notification égal à Présent contenu |2025-12-30|
+  définition cas.date_d_évaluation égal à Présent contenu |2026-03-01|
+  définition cas.infraction_persiste_à_l_évaluation égal à Présent contenu vrai
+  définition cas.décision_de_report égal à Présent contenu AucunReport
+  définition cas.date_de_fin_du_délai_imposé égal à Absent
+  définition cas.appréciation_lecture_1 égal à Présent contenu RepliSurLeDernierJourDuMois
+  définition cas.appréciation_lecture_2 égal à Absent
+  assertion cas.notification_obligatoire = NotificationObligatoireDéterminé contenu vrai
+  assertion cas.date_d_expiration_du_délai_de_deux_mois = DateDExpirationDuDélaiDeDeuxMoisDéterminé contenu |2026-02-28|
+  assertion cas.date_d_ouverture_possible = DateDOuverturePossibleDéterminé contenu |2026-02-28|
+  assertion cas.ouverture_possible_à_l_évaluation = OuverturePossibleÀLÉvaluationDéterminé contenu vrai
+
+#[test]
+déclaration champ d'application TestL621_15_230DécembreDépassement:
+  cas champ d'application CmfL621_15_2
+
+champ d'application TestL621_15_230DécembreDépassement:
+  définition cas.date_d_application égal à |2026-06-01|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; 30 décembre, dépassement.
+  définition cas.institution_et_opérations_visées égal à Présent contenu vrai
+  définition cas.qualification_de_l_infraction égal à Présent contenu InfractionConstatée
+  définition cas.notification égal à Présent contenu NotificationFaite
+  définition cas.date_de_notification égal à Présent contenu |2025-12-30|
+  définition cas.date_d_évaluation égal à Présent contenu |2026-03-01|
+  définition cas.infraction_persiste_à_l_évaluation égal à Présent contenu vrai
+  définition cas.décision_de_report égal à Présent contenu AucunReport
+  définition cas.date_de_fin_du_délai_imposé égal à Absent
+  définition cas.appréciation_lecture_1 égal à Présent contenu DépassementSurLeMoisSuivant
+  définition cas.appréciation_lecture_2 égal à Absent
+  assertion cas.notification_obligatoire = NotificationObligatoireDéterminé contenu vrai
+  assertion cas.date_d_expiration_du_délai_de_deux_mois = DateDExpirationDuDélaiDeDeuxMoisDéterminé contenu |2026-03-02|
+  assertion cas.date_d_ouverture_possible = DateDOuverturePossibleDéterminé contenu |2026-03-02|
+  assertion cas.ouverture_possible_à_l_évaluation = OuverturePossibleÀLÉvaluationDéterminé contenu faux
+
+#[test]
+déclaration champ d'application TestL621_15_230Décembre3MarsSansLecture:
+  cas champ d'application CmfL621_15_2
+
+champ d'application TestL621_15_230Décembre3MarsSansLecture:
+  définition cas.date_d_application égal à |2026-06-01|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; 30 décembre, 3 mars, sans lecture.
+  définition cas.institution_et_opérations_visées égal à Présent contenu vrai
+  définition cas.qualification_de_l_infraction égal à Présent contenu InfractionConstatée
+  définition cas.notification égal à Présent contenu NotificationFaite
+  définition cas.date_de_notification égal à Présent contenu |2025-12-30|
+  définition cas.date_d_évaluation égal à Présent contenu |2026-03-03|
+  définition cas.infraction_persiste_à_l_évaluation égal à Présent contenu vrai
+  définition cas.décision_de_report égal à Présent contenu AucunReport
+  définition cas.date_de_fin_du_délai_imposé égal à Absent
+  définition cas.appréciation_lecture_1 égal à Absent
+  définition cas.appréciation_lecture_2 égal à Absent
+  assertion cas.notification_obligatoire = NotificationObligatoireDéterminé contenu vrai
+  assertion cas.date_d_expiration_du_délai_de_deux_mois = DateDExpirationDuDélaiDeDeuxMoisÀQualifier
+  assertion cas.date_d_ouverture_possible = DateDOuverturePossibleÀQualifier
+  assertion cas.ouverture_possible_à_l_évaluation = OuverturePossibleÀLÉvaluationDéterminé contenu vrai
+
+#[test]
+déclaration champ d'application TestL621_15_230Décembre27FévrierSansLecture:
+  cas champ d'application CmfL621_15_2
+
+champ d'application TestL621_15_230Décembre27FévrierSansLecture:
+  définition cas.date_d_application égal à |2026-06-01|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; 30 décembre, 27 février, sans lecture.
+  définition cas.institution_et_opérations_visées égal à Présent contenu vrai
+  définition cas.qualification_de_l_infraction égal à Présent contenu InfractionConstatée
+  définition cas.notification égal à Présent contenu NotificationFaite
+  définition cas.date_de_notification égal à Présent contenu |2025-12-30|
+  définition cas.date_d_évaluation égal à Présent contenu |2026-02-27|
+  définition cas.infraction_persiste_à_l_évaluation égal à Présent contenu vrai
+  définition cas.décision_de_report égal à Présent contenu AucunReport
+  définition cas.date_de_fin_du_délai_imposé égal à Absent
+  définition cas.appréciation_lecture_1 égal à Absent
+  définition cas.appréciation_lecture_2 égal à Absent
+  assertion cas.notification_obligatoire = NotificationObligatoireDéterminé contenu vrai
+  assertion cas.date_d_expiration_du_délai_de_deux_mois = DateDExpirationDuDélaiDeDeuxMoisÀQualifier
+  assertion cas.date_d_ouverture_possible = DateDOuverturePossibleÀQualifier
+  assertion cas.ouverture_possible_à_l_évaluation = OuverturePossibleÀLÉvaluationDéterminé contenu faux
+
+#[test]
+déclaration champ d'application TestL621_15_230DécembreReportPlusTardif:
+  cas champ d'application CmfL621_15_2
+
+champ d'application TestL621_15_230DécembreReportPlusTardif:
+  définition cas.date_d_application égal à |2026-06-01|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; 30 décembre, report plus tardif.
+  définition cas.institution_et_opérations_visées égal à Présent contenu vrai
+  définition cas.qualification_de_l_infraction égal à Présent contenu InfractionConstatée
+  définition cas.notification égal à Présent contenu NotificationFaite
+  définition cas.date_de_notification égal à Présent contenu |2025-12-30|
+  définition cas.date_d_évaluation égal à Présent contenu |2026-05-01|
+  définition cas.infraction_persiste_à_l_évaluation égal à Présent contenu vrai
+  définition cas.décision_de_report égal à Présent contenu ReportDécidé
+  définition cas.date_de_fin_du_délai_imposé égal à Présent contenu |2026-04-30|
+  définition cas.appréciation_lecture_1 égal à Absent
+  définition cas.appréciation_lecture_2 égal à Absent
+  assertion cas.notification_obligatoire = NotificationObligatoireDéterminé contenu vrai
+  assertion cas.date_d_expiration_du_délai_de_deux_mois = DateDExpirationDuDélaiDeDeuxMoisÀQualifier
+  assertion cas.date_d_ouverture_possible = DateDOuverturePossibleDéterminé contenu |2026-04-30|
+  assertion cas.ouverture_possible_à_l_évaluation = OuverturePossibleÀLÉvaluationDéterminé contenu vrai
+
+#[test]
+déclaration champ d'application TestL621_15_2AucuneInfraction:
+  cas champ d'application CmfL621_15_2
+
+champ d'application TestL621_15_2AucuneInfraction:
+  définition cas.date_d_application égal à |2026-06-01|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; aucune infraction.
+  définition cas.institution_et_opérations_visées égal à Présent contenu vrai
+  définition cas.qualification_de_l_infraction égal à Présent contenu AucuneInfractionConstatée
+  définition cas.notification égal à Présent contenu NotificationFaite
+  définition cas.date_de_notification égal à Présent contenu |2026-01-15|
+  définition cas.date_d_évaluation égal à Présent contenu |2026-04-15|
+  définition cas.infraction_persiste_à_l_évaluation égal à Présent contenu vrai
+  définition cas.décision_de_report égal à Présent contenu AucunReport
+  définition cas.date_de_fin_du_délai_imposé égal à Absent
+  définition cas.appréciation_lecture_1 égal à Absent
+  définition cas.appréciation_lecture_2 égal à Absent
+  assertion cas.notification_obligatoire = NotificationObligatoireDéterminé contenu faux
+  assertion cas.date_d_expiration_du_délai_de_deux_mois = DateDExpirationDuDélaiDeDeuxMoisHorsChamp
+  assertion cas.date_d_ouverture_possible = DateDOuverturePossibleHorsChamp
+  assertion cas.ouverture_possible_à_l_évaluation = OuverturePossibleÀLÉvaluationHorsChamp
+
+#[test]
+déclaration champ d'application TestL621_15_2InstitutionNonVisée:
+  cas champ d'application CmfL621_15_2
+
+champ d'application TestL621_15_2InstitutionNonVisée:
+  définition cas.date_d_application égal à |2026-06-01|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; institution non visée.
+  définition cas.institution_et_opérations_visées égal à Présent contenu faux
+  définition cas.qualification_de_l_infraction égal à Présent contenu InfractionConstatée
+  définition cas.notification égal à Présent contenu NotificationFaite
+  définition cas.date_de_notification égal à Présent contenu |2026-01-15|
+  définition cas.date_d_évaluation égal à Présent contenu |2026-04-15|
+  définition cas.infraction_persiste_à_l_évaluation égal à Présent contenu vrai
+  définition cas.décision_de_report égal à Présent contenu AucunReport
+  définition cas.date_de_fin_du_délai_imposé égal à Absent
+  définition cas.appréciation_lecture_1 égal à Absent
+  définition cas.appréciation_lecture_2 égal à Absent
+  assertion cas.notification_obligatoire = NotificationObligatoireHorsChamp
+  assertion cas.date_d_expiration_du_délai_de_deux_mois = DateDExpirationDuDélaiDeDeuxMoisHorsChamp
+  assertion cas.date_d_ouverture_possible = DateDOuverturePossibleHorsChamp
+  assertion cas.ouverture_possible_à_l_évaluation = OuverturePossibleÀLÉvaluationHorsChamp
+
+#[test]
+déclaration champ d'application TestL621_15_2InstitutionNonViséeInfractionInconnue:
+  cas champ d'application CmfL621_15_2
+
+champ d'application TestL621_15_2InstitutionNonViséeInfractionInconnue:
+  définition cas.date_d_application égal à |2026-06-01|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; institution non visée, infraction inconnue.
+  définition cas.institution_et_opérations_visées égal à Présent contenu faux
+  définition cas.qualification_de_l_infraction égal à Absent
+  définition cas.notification égal à Présent contenu NotificationFaite
+  définition cas.date_de_notification égal à Présent contenu |2026-01-15|
+  définition cas.date_d_évaluation égal à Présent contenu |2026-04-15|
+  définition cas.infraction_persiste_à_l_évaluation égal à Présent contenu vrai
+  définition cas.décision_de_report égal à Présent contenu AucunReport
+  définition cas.date_de_fin_du_délai_imposé égal à Absent
+  définition cas.appréciation_lecture_1 égal à Absent
+  définition cas.appréciation_lecture_2 égal à Absent
+  assertion cas.notification_obligatoire = NotificationObligatoireHorsChamp
+  assertion cas.date_d_expiration_du_délai_de_deux_mois = DateDExpirationDuDélaiDeDeuxMoisHorsChamp
+  assertion cas.date_d_ouverture_possible = DateDOuverturePossibleHorsChamp
+  assertion cas.ouverture_possible_à_l_évaluation = OuverturePossibleÀLÉvaluationHorsChamp
+
+#[test]
+déclaration champ d'application TestL621_15_2InstitutionInconnue:
+  cas champ d'application CmfL621_15_2
+
+champ d'application TestL621_15_2InstitutionInconnue:
+  définition cas.date_d_application égal à |2026-06-01|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; institution inconnue.
+  définition cas.institution_et_opérations_visées égal à Absent
+  définition cas.qualification_de_l_infraction égal à Présent contenu InfractionConstatée
+  définition cas.notification égal à Présent contenu NotificationFaite
+  définition cas.date_de_notification égal à Présent contenu |2026-01-15|
+  définition cas.date_d_évaluation égal à Présent contenu |2026-04-15|
+  définition cas.infraction_persiste_à_l_évaluation égal à Présent contenu vrai
+  définition cas.décision_de_report égal à Présent contenu AucunReport
+  définition cas.date_de_fin_du_délai_imposé égal à Absent
+  définition cas.appréciation_lecture_1 égal à Absent
+  définition cas.appréciation_lecture_2 égal à Absent
+  assertion cas.notification_obligatoire = NotificationObligatoireDonnéeManquante
+  assertion cas.date_d_expiration_du_délai_de_deux_mois = DateDExpirationDuDélaiDeDeuxMoisDonnéeManquante
+  assertion cas.date_d_ouverture_possible = DateDOuverturePossibleDonnéeManquante
+  assertion cas.ouverture_possible_à_l_évaluation = OuverturePossibleÀLÉvaluationDonnéeManquante
+
+#[test]
+déclaration champ d'application TestL621_15_2InstitutionInconnueAucuneInfraction:
+  cas champ d'application CmfL621_15_2
+
+champ d'application TestL621_15_2InstitutionInconnueAucuneInfraction:
+  définition cas.date_d_application égal à |2026-06-01|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; institution inconnue, aucune infraction.
+  définition cas.institution_et_opérations_visées égal à Absent
+  définition cas.qualification_de_l_infraction égal à Présent contenu AucuneInfractionConstatée
+  définition cas.notification égal à Présent contenu NotificationFaite
+  définition cas.date_de_notification égal à Présent contenu |2026-01-15|
+  définition cas.date_d_évaluation égal à Présent contenu |2026-04-15|
+  définition cas.infraction_persiste_à_l_évaluation égal à Présent contenu vrai
+  définition cas.décision_de_report égal à Présent contenu AucunReport
+  définition cas.date_de_fin_du_délai_imposé égal à Absent
+  définition cas.appréciation_lecture_1 égal à Absent
+  définition cas.appréciation_lecture_2 égal à Absent
+  assertion cas.notification_obligatoire = NotificationObligatoireDonnéeManquante
+  assertion cas.date_d_expiration_du_délai_de_deux_mois = DateDExpirationDuDélaiDeDeuxMoisHorsChamp
+  assertion cas.date_d_ouverture_possible = DateDOuverturePossibleHorsChamp
+  assertion cas.ouverture_possible_à_l_évaluation = OuverturePossibleÀLÉvaluationHorsChamp
+
+#[test]
+déclaration champ d'application TestL621_15_2InfractionInconnue:
+  cas champ d'application CmfL621_15_2
+
+champ d'application TestL621_15_2InfractionInconnue:
+  définition cas.date_d_application égal à |2026-06-01|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; infraction inconnue.
+  définition cas.institution_et_opérations_visées égal à Présent contenu vrai
+  définition cas.qualification_de_l_infraction égal à Absent
+  définition cas.notification égal à Présent contenu NotificationFaite
+  définition cas.date_de_notification égal à Présent contenu |2026-01-15|
+  définition cas.date_d_évaluation égal à Présent contenu |2026-04-15|
+  définition cas.infraction_persiste_à_l_évaluation égal à Présent contenu vrai
+  définition cas.décision_de_report égal à Présent contenu AucunReport
+  définition cas.date_de_fin_du_délai_imposé égal à Absent
+  définition cas.appréciation_lecture_1 égal à Absent
+  définition cas.appréciation_lecture_2 égal à Absent
+  assertion cas.notification_obligatoire = NotificationObligatoireDonnéeManquante
+  assertion cas.date_d_expiration_du_délai_de_deux_mois = DateDExpirationDuDélaiDeDeuxMoisDonnéeManquante
+  assertion cas.date_d_ouverture_possible = DateDOuverturePossibleDonnéeManquante
+  assertion cas.ouverture_possible_à_l_évaluation = OuverturePossibleÀLÉvaluationDonnéeManquante
+
+#[test]
+déclaration champ d'application TestL621_15_2NotificationNonFaite:
+  cas champ d'application CmfL621_15_2
+
+champ d'application TestL621_15_2NotificationNonFaite:
+  définition cas.date_d_application égal à |2026-06-01|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; notification non faite.
+  définition cas.institution_et_opérations_visées égal à Présent contenu vrai
+  définition cas.qualification_de_l_infraction égal à Présent contenu InfractionConstatée
+  définition cas.notification égal à Présent contenu NotificationNonFaite
+  définition cas.date_de_notification égal à Absent
+  définition cas.date_d_évaluation égal à Présent contenu |2026-04-15|
+  définition cas.infraction_persiste_à_l_évaluation égal à Présent contenu vrai
+  définition cas.décision_de_report égal à Présent contenu AucunReport
+  définition cas.date_de_fin_du_délai_imposé égal à Absent
+  définition cas.appréciation_lecture_1 égal à Absent
+  définition cas.appréciation_lecture_2 égal à Absent
+  assertion cas.notification_obligatoire = NotificationObligatoireDéterminé contenu vrai
+  assertion cas.date_d_expiration_du_délai_de_deux_mois = DateDExpirationDuDélaiDeDeuxMoisHorsChamp
+  assertion cas.date_d_ouverture_possible = DateDOuverturePossibleHorsChamp
+  assertion cas.ouverture_possible_à_l_évaluation = OuverturePossibleÀLÉvaluationDéterminé contenu faux
+
+#[test]
+déclaration champ d'application TestL621_15_2NotificationNonRenseignéeMaisDatée:
+  cas champ d'application CmfL621_15_2
+
+champ d'application TestL621_15_2NotificationNonRenseignéeMaisDatée:
+  définition cas.date_d_application égal à |2026-06-01|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; notification non renseignée mais datée.
+  définition cas.institution_et_opérations_visées égal à Présent contenu vrai
+  définition cas.qualification_de_l_infraction égal à Présent contenu InfractionConstatée
+  définition cas.notification égal à Absent
+  définition cas.date_de_notification égal à Présent contenu |2026-01-15|
+  définition cas.date_d_évaluation égal à Présent contenu |2026-04-15|
+  définition cas.infraction_persiste_à_l_évaluation égal à Présent contenu vrai
+  définition cas.décision_de_report égal à Présent contenu AucunReport
+  définition cas.date_de_fin_du_délai_imposé égal à Absent
+  définition cas.appréciation_lecture_1 égal à Absent
+  définition cas.appréciation_lecture_2 égal à Absent
+  assertion cas.notification_obligatoire = NotificationObligatoireDéterminé contenu vrai
+  assertion cas.date_d_expiration_du_délai_de_deux_mois = DateDExpirationDuDélaiDeDeuxMoisDéterminé contenu |2026-03-15|
+  assertion cas.date_d_ouverture_possible = DateDOuverturePossibleDéterminé contenu |2026-03-15|
+  assertion cas.ouverture_possible_à_l_évaluation = OuverturePossibleÀLÉvaluationDéterminé contenu vrai
+
+#[test]
+déclaration champ d'application TestL621_15_2NotificationInconnue:
+  cas champ d'application CmfL621_15_2
+
+champ d'application TestL621_15_2NotificationInconnue:
+  définition cas.date_d_application égal à |2026-06-01|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; notification inconnue.
+  définition cas.institution_et_opérations_visées égal à Présent contenu vrai
+  définition cas.qualification_de_l_infraction égal à Présent contenu InfractionConstatée
+  définition cas.notification égal à Absent
+  définition cas.date_de_notification égal à Absent
+  définition cas.date_d_évaluation égal à Présent contenu |2026-04-15|
+  définition cas.infraction_persiste_à_l_évaluation égal à Présent contenu vrai
+  définition cas.décision_de_report égal à Présent contenu AucunReport
+  définition cas.date_de_fin_du_délai_imposé égal à Absent
+  définition cas.appréciation_lecture_1 égal à Absent
+  définition cas.appréciation_lecture_2 égal à Absent
+  assertion cas.notification_obligatoire = NotificationObligatoireDéterminé contenu vrai
+  assertion cas.date_d_expiration_du_délai_de_deux_mois = DateDExpirationDuDélaiDeDeuxMoisDonnéeManquante
+  assertion cas.date_d_ouverture_possible = DateDOuverturePossibleDonnéeManquante
+  assertion cas.ouverture_possible_à_l_évaluation = OuverturePossibleÀLÉvaluationDonnéeManquante
+
+#[test]
+déclaration champ d'application TestL621_15_2NotificationInconnueInfractionTerminée:
+  cas champ d'application CmfL621_15_2
+
+champ d'application TestL621_15_2NotificationInconnueInfractionTerminée:
+  définition cas.date_d_application égal à |2026-06-01|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; notification inconnue, infraction terminée.
+  définition cas.institution_et_opérations_visées égal à Présent contenu vrai
+  définition cas.qualification_de_l_infraction égal à Présent contenu InfractionConstatée
+  définition cas.notification égal à Absent
+  définition cas.date_de_notification égal à Absent
+  définition cas.date_d_évaluation égal à Présent contenu |2026-04-15|
+  définition cas.infraction_persiste_à_l_évaluation égal à Présent contenu faux
+  définition cas.décision_de_report égal à Présent contenu AucunReport
+  définition cas.date_de_fin_du_délai_imposé égal à Absent
+  définition cas.appréciation_lecture_1 égal à Absent
+  définition cas.appréciation_lecture_2 égal à Absent
+  assertion cas.notification_obligatoire = NotificationObligatoireDéterminé contenu vrai
+  assertion cas.date_d_expiration_du_délai_de_deux_mois = DateDExpirationDuDélaiDeDeuxMoisDonnéeManquante
+  assertion cas.date_d_ouverture_possible = DateDOuverturePossibleDonnéeManquante
+  assertion cas.ouverture_possible_à_l_évaluation = OuverturePossibleÀLÉvaluationDéterminé contenu faux
+
+#[test]
+déclaration champ d'application TestL621_15_2PersistanceInconnue:
+  cas champ d'application CmfL621_15_2
+
+champ d'application TestL621_15_2PersistanceInconnue:
+  définition cas.date_d_application égal à |2026-06-01|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; persistance inconnue.
+  définition cas.institution_et_opérations_visées égal à Présent contenu vrai
+  définition cas.qualification_de_l_infraction égal à Présent contenu InfractionConstatée
+  définition cas.notification égal à Présent contenu NotificationFaite
+  définition cas.date_de_notification égal à Présent contenu |2026-01-15|
+  définition cas.date_d_évaluation égal à Présent contenu |2026-04-15|
+  définition cas.infraction_persiste_à_l_évaluation égal à Absent
+  définition cas.décision_de_report égal à Présent contenu AucunReport
+  définition cas.date_de_fin_du_délai_imposé égal à Absent
+  définition cas.appréciation_lecture_1 égal à Absent
+  définition cas.appréciation_lecture_2 égal à Absent
+  assertion cas.notification_obligatoire = NotificationObligatoireDéterminé contenu vrai
+  assertion cas.date_d_expiration_du_délai_de_deux_mois = DateDExpirationDuDélaiDeDeuxMoisDéterminé contenu |2026-03-15|
+  assertion cas.date_d_ouverture_possible = DateDOuverturePossibleDéterminé contenu |2026-03-15|
+  assertion cas.ouverture_possible_à_l_évaluation = OuverturePossibleÀLÉvaluationDonnéeManquante
+
+#[test]
+déclaration champ d'application TestL621_15_2PersistanceInconnueAvantLExpiration:
+  cas champ d'application CmfL621_15_2
+
+champ d'application TestL621_15_2PersistanceInconnueAvantLExpiration:
+  définition cas.date_d_application égal à |2026-06-01|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; persistance inconnue avant l'expiration.
+  définition cas.institution_et_opérations_visées égal à Présent contenu vrai
+  définition cas.qualification_de_l_infraction égal à Présent contenu InfractionConstatée
+  définition cas.notification égal à Présent contenu NotificationFaite
+  définition cas.date_de_notification égal à Présent contenu |2026-01-15|
+  définition cas.date_d_évaluation égal à Présent contenu |2026-03-14|
+  définition cas.infraction_persiste_à_l_évaluation égal à Absent
+  définition cas.décision_de_report égal à Présent contenu AucunReport
+  définition cas.date_de_fin_du_délai_imposé égal à Absent
+  définition cas.appréciation_lecture_1 égal à Absent
+  définition cas.appréciation_lecture_2 égal à Absent
+  assertion cas.notification_obligatoire = NotificationObligatoireDéterminé contenu vrai
+  assertion cas.date_d_expiration_du_délai_de_deux_mois = DateDExpirationDuDélaiDeDeuxMoisDéterminé contenu |2026-03-15|
+  assertion cas.date_d_ouverture_possible = DateDOuverturePossibleDéterminé contenu |2026-03-15|
+  assertion cas.ouverture_possible_à_l_évaluation = OuverturePossibleÀLÉvaluationDéterminé contenu faux
+
+#[test]
+déclaration champ d'application TestL621_15_2PersistanceInconnueJourDeLExpiration:
+  cas champ d'application CmfL621_15_2
+
+champ d'application TestL621_15_2PersistanceInconnueJourDeLExpiration:
+  définition cas.date_d_application égal à |2026-06-01|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; persistance inconnue, jour de l'expiration.
+  définition cas.institution_et_opérations_visées égal à Présent contenu vrai
+  définition cas.qualification_de_l_infraction égal à Présent contenu InfractionConstatée
+  définition cas.notification égal à Présent contenu NotificationFaite
+  définition cas.date_de_notification égal à Présent contenu |2026-01-15|
+  définition cas.date_d_évaluation égal à Présent contenu |2026-03-15|
+  définition cas.infraction_persiste_à_l_évaluation égal à Absent
+  définition cas.décision_de_report égal à Présent contenu AucunReport
+  définition cas.date_de_fin_du_délai_imposé égal à Absent
+  définition cas.appréciation_lecture_1 égal à Absent
+  définition cas.appréciation_lecture_2 égal à Absent
+  assertion cas.notification_obligatoire = NotificationObligatoireDéterminé contenu vrai
+  assertion cas.date_d_expiration_du_délai_de_deux_mois = DateDExpirationDuDélaiDeDeuxMoisDéterminé contenu |2026-03-15|
+  assertion cas.date_d_ouverture_possible = DateDOuverturePossibleDéterminé contenu |2026-03-15|
+  assertion cas.ouverture_possible_à_l_évaluation = OuverturePossibleÀLÉvaluationDonnéeManquante
+
+#[test]
+déclaration champ d'application TestL621_15_2InfractionTerminée:
+  cas champ d'application CmfL621_15_2
+
+champ d'application TestL621_15_2InfractionTerminée:
+  définition cas.date_d_application égal à |2026-06-01|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; infraction terminée.
+  définition cas.institution_et_opérations_visées égal à Présent contenu vrai
+  définition cas.qualification_de_l_infraction égal à Présent contenu InfractionConstatée
+  définition cas.notification égal à Présent contenu NotificationFaite
+  définition cas.date_de_notification égal à Présent contenu |2026-01-15|
+  définition cas.date_d_évaluation égal à Présent contenu |2026-04-15|
+  définition cas.infraction_persiste_à_l_évaluation égal à Présent contenu faux
+  définition cas.décision_de_report égal à Présent contenu AucunReport
+  définition cas.date_de_fin_du_délai_imposé égal à Absent
+  définition cas.appréciation_lecture_1 égal à Absent
+  définition cas.appréciation_lecture_2 égal à Absent
+  assertion cas.notification_obligatoire = NotificationObligatoireDéterminé contenu vrai
+  assertion cas.date_d_expiration_du_délai_de_deux_mois = DateDExpirationDuDélaiDeDeuxMoisDéterminé contenu |2026-03-15|
+  assertion cas.date_d_ouverture_possible = DateDOuverturePossibleDéterminé contenu |2026-03-15|
+  assertion cas.ouverture_possible_à_l_évaluation = OuverturePossibleÀLÉvaluationDéterminé contenu faux
+
+#[test]
+déclaration champ d'application TestL621_15_2ReportNonRenseignéMaisDaté:
+  cas champ d'application CmfL621_15_2
+
+champ d'application TestL621_15_2ReportNonRenseignéMaisDaté:
+  définition cas.date_d_application égal à |2026-06-01|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; report non renseigné mais daté.
+  définition cas.institution_et_opérations_visées égal à Présent contenu vrai
+  définition cas.qualification_de_l_infraction égal à Présent contenu InfractionConstatée
+  définition cas.notification égal à Présent contenu NotificationFaite
+  définition cas.date_de_notification égal à Présent contenu |2026-01-15|
+  définition cas.date_d_évaluation égal à Présent contenu |2026-04-15|
+  définition cas.infraction_persiste_à_l_évaluation égal à Présent contenu vrai
+  définition cas.décision_de_report égal à Absent
+  définition cas.date_de_fin_du_délai_imposé égal à Présent contenu |2026-04-30|
+  définition cas.appréciation_lecture_1 égal à Absent
+  définition cas.appréciation_lecture_2 égal à Absent
+  assertion cas.notification_obligatoire = NotificationObligatoireDéterminé contenu vrai
+  assertion cas.date_d_expiration_du_délai_de_deux_mois = DateDExpirationDuDélaiDeDeuxMoisDéterminé contenu |2026-03-15|
+  assertion cas.date_d_ouverture_possible = DateDOuverturePossibleDéterminé contenu |2026-04-30|
+  assertion cas.ouverture_possible_à_l_évaluation = OuverturePossibleÀLÉvaluationDéterminé contenu faux
+
+#[test]
+déclaration champ d'application TestL621_15_2ReportInconnuDélaiExpiré:
+  cas champ d'application CmfL621_15_2
+
+champ d'application TestL621_15_2ReportInconnuDélaiExpiré:
+  définition cas.date_d_application égal à |2026-06-01|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; report inconnu, délai expiré.
+  définition cas.institution_et_opérations_visées égal à Présent contenu vrai
+  définition cas.qualification_de_l_infraction égal à Présent contenu InfractionConstatée
+  définition cas.notification égal à Présent contenu NotificationFaite
+  définition cas.date_de_notification égal à Présent contenu |2026-01-15|
+  définition cas.date_d_évaluation égal à Présent contenu |2026-04-15|
+  définition cas.infraction_persiste_à_l_évaluation égal à Présent contenu vrai
+  définition cas.décision_de_report égal à Absent
+  définition cas.date_de_fin_du_délai_imposé égal à Absent
+  définition cas.appréciation_lecture_1 égal à Absent
+  définition cas.appréciation_lecture_2 égal à Absent
+  assertion cas.notification_obligatoire = NotificationObligatoireDéterminé contenu vrai
+  assertion cas.date_d_expiration_du_délai_de_deux_mois = DateDExpirationDuDélaiDeDeuxMoisDéterminé contenu |2026-03-15|
+  assertion cas.date_d_ouverture_possible = DateDOuverturePossibleDonnéeManquante
+  assertion cas.ouverture_possible_à_l_évaluation = OuverturePossibleÀLÉvaluationDonnéeManquante
+
+#[test]
+déclaration champ d'application TestL621_15_2ReportInconnuDélaiEnCours:
+  cas champ d'application CmfL621_15_2
+
+champ d'application TestL621_15_2ReportInconnuDélaiEnCours:
+  définition cas.date_d_application égal à |2026-06-01|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; report inconnu, délai en cours.
+  définition cas.institution_et_opérations_visées égal à Présent contenu vrai
+  définition cas.qualification_de_l_infraction égal à Présent contenu InfractionConstatée
+  définition cas.notification égal à Présent contenu NotificationFaite
+  définition cas.date_de_notification égal à Présent contenu |2026-01-15|
+  définition cas.date_d_évaluation égal à Présent contenu |2026-03-14|
+  définition cas.infraction_persiste_à_l_évaluation égal à Présent contenu vrai
+  définition cas.décision_de_report égal à Absent
+  définition cas.date_de_fin_du_délai_imposé égal à Absent
+  définition cas.appréciation_lecture_1 égal à Absent
+  définition cas.appréciation_lecture_2 égal à Absent
+  assertion cas.notification_obligatoire = NotificationObligatoireDéterminé contenu vrai
+  assertion cas.date_d_expiration_du_délai_de_deux_mois = DateDExpirationDuDélaiDeDeuxMoisDéterminé contenu |2026-03-15|
+  assertion cas.date_d_ouverture_possible = DateDOuverturePossibleDonnéeManquante
+  assertion cas.ouverture_possible_à_l_évaluation = OuverturePossibleÀLÉvaluationDéterminé contenu faux
+
+#[test]
+déclaration champ d'application TestL621_15_2ReportDécidéTermeInconnu:
+  cas champ d'application CmfL621_15_2
+
+champ d'application TestL621_15_2ReportDécidéTermeInconnu:
+  définition cas.date_d_application égal à |2026-06-01|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; report décidé, terme inconnu.
+  définition cas.institution_et_opérations_visées égal à Présent contenu vrai
+  définition cas.qualification_de_l_infraction égal à Présent contenu InfractionConstatée
+  définition cas.notification égal à Présent contenu NotificationFaite
+  définition cas.date_de_notification égal à Présent contenu |2026-01-15|
+  définition cas.date_d_évaluation égal à Présent contenu |2026-04-15|
+  définition cas.infraction_persiste_à_l_évaluation égal à Présent contenu vrai
+  définition cas.décision_de_report égal à Présent contenu ReportDécidé
+  définition cas.date_de_fin_du_délai_imposé égal à Absent
+  définition cas.appréciation_lecture_1 égal à Absent
+  définition cas.appréciation_lecture_2 égal à Absent
+  assertion cas.notification_obligatoire = NotificationObligatoireDéterminé contenu vrai
+  assertion cas.date_d_expiration_du_délai_de_deux_mois = DateDExpirationDuDélaiDeDeuxMoisDéterminé contenu |2026-03-15|
+  assertion cas.date_d_ouverture_possible = DateDOuverturePossibleDonnéeManquante
+  assertion cas.ouverture_possible_à_l_évaluation = OuverturePossibleÀLÉvaluationDonnéeManquante
+
+#[test]
+déclaration champ d'application TestL621_15_2ÉvaluationInconnue:
+  cas champ d'application CmfL621_15_2
+
+champ d'application TestL621_15_2ÉvaluationInconnue:
+  définition cas.date_d_application égal à |2026-06-01|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; évaluation inconnue.
+  définition cas.institution_et_opérations_visées égal à Présent contenu vrai
+  définition cas.qualification_de_l_infraction égal à Présent contenu InfractionConstatée
+  définition cas.notification égal à Présent contenu NotificationFaite
+  définition cas.date_de_notification égal à Présent contenu |2026-01-15|
+  définition cas.date_d_évaluation égal à Absent
+  définition cas.infraction_persiste_à_l_évaluation égal à Présent contenu vrai
+  définition cas.décision_de_report égal à Présent contenu AucunReport
+  définition cas.date_de_fin_du_délai_imposé égal à Absent
+  définition cas.appréciation_lecture_1 égal à Absent
+  définition cas.appréciation_lecture_2 égal à Absent
+  assertion cas.notification_obligatoire = NotificationObligatoireDéterminé contenu vrai
+  assertion cas.date_d_expiration_du_délai_de_deux_mois = DateDExpirationDuDélaiDeDeuxMoisDéterminé contenu |2026-03-15|
+  assertion cas.date_d_ouverture_possible = DateDOuverturePossibleDéterminé contenu |2026-03-15|
+  assertion cas.ouverture_possible_à_l_évaluation = OuverturePossibleÀLÉvaluationDonnéeManquante
+
+#[test]
+déclaration champ d'application TestL621_15_2ÉvaluationInconnueDélaiEnCoursAuJourDApplication:
+  cas champ d'application CmfL621_15_2
+
+champ d'application TestL621_15_2ÉvaluationInconnueDélaiEnCoursAuJourDApplication:
+  définition cas.date_d_application égal à |2026-06-01|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; évaluation inconnue, délai en cours au jour d'application.
+  définition cas.institution_et_opérations_visées égal à Présent contenu vrai
+  définition cas.qualification_de_l_infraction égal à Présent contenu InfractionConstatée
+  définition cas.notification égal à Présent contenu NotificationFaite
+  définition cas.date_de_notification égal à Présent contenu |2026-05-15|
+  définition cas.date_d_évaluation égal à Absent
+  définition cas.infraction_persiste_à_l_évaluation égal à Présent contenu vrai
+  définition cas.décision_de_report égal à Présent contenu AucunReport
+  définition cas.date_de_fin_du_délai_imposé égal à Absent
+  définition cas.appréciation_lecture_1 égal à Absent
+  définition cas.appréciation_lecture_2 égal à Absent
+  assertion cas.notification_obligatoire = NotificationObligatoireDéterminé contenu vrai
+  assertion cas.date_d_expiration_du_délai_de_deux_mois = DateDExpirationDuDélaiDeDeuxMoisDéterminé contenu |2026-07-15|
+  assertion cas.date_d_ouverture_possible = DateDOuverturePossibleDéterminé contenu |2026-07-15|
+  assertion cas.ouverture_possible_à_l_évaluation = OuverturePossibleÀLÉvaluationDéterminé contenu faux
+
+#[test]
+déclaration champ d'application TestL621_15_2ÉvaluationInconnueReportÀVenir:
+  cas champ d'application CmfL621_15_2
+
+champ d'application TestL621_15_2ÉvaluationInconnueReportÀVenir:
+  définition cas.date_d_application égal à |2026-06-01|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; évaluation inconnue, report à venir.
+  définition cas.institution_et_opérations_visées égal à Présent contenu vrai
+  définition cas.qualification_de_l_infraction égal à Présent contenu InfractionConstatée
+  définition cas.notification égal à Présent contenu NotificationFaite
+  définition cas.date_de_notification égal à Présent contenu |2026-01-15|
+  définition cas.date_d_évaluation égal à Absent
+  définition cas.infraction_persiste_à_l_évaluation égal à Présent contenu vrai
+  définition cas.décision_de_report égal à Présent contenu ReportDécidé
+  définition cas.date_de_fin_du_délai_imposé égal à Présent contenu |2026-07-01|
+  définition cas.appréciation_lecture_1 égal à Absent
+  définition cas.appréciation_lecture_2 égal à Absent
+  assertion cas.notification_obligatoire = NotificationObligatoireDéterminé contenu vrai
+  assertion cas.date_d_expiration_du_délai_de_deux_mois = DateDExpirationDuDélaiDeDeuxMoisDéterminé contenu |2026-03-15|
+  assertion cas.date_d_ouverture_possible = DateDOuverturePossibleDéterminé contenu |2026-07-01|
+  assertion cas.ouverture_possible_à_l_évaluation = OuverturePossibleÀLÉvaluationDéterminé contenu faux
+
+#[test]
+déclaration champ d'application TestL621_15_2PremierJourDeLaVersion:
+  cas champ d'application CmfL621_15_2
+
+champ d'application TestL621_15_2PremierJourDeLaVersion:
+  # LEGIARTI000020574032, date de début de la version.
+  définition cas.date_d_application égal à |2008-05-01|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; premier jour de la version.
+  définition cas.institution_et_opérations_visées égal à Présent contenu vrai
+  définition cas.qualification_de_l_infraction égal à Présent contenu InfractionConstatée
+  définition cas.notification égal à Présent contenu NotificationFaite
+  définition cas.date_de_notification égal à Présent contenu |2008-05-01|
+  définition cas.date_d_évaluation égal à Présent contenu |2008-05-01|
+  définition cas.infraction_persiste_à_l_évaluation égal à Présent contenu vrai
+  définition cas.décision_de_report égal à Présent contenu AucunReport
+  définition cas.date_de_fin_du_délai_imposé égal à Absent
+  définition cas.appréciation_lecture_1 égal à Absent
+  définition cas.appréciation_lecture_2 égal à Absent
+  assertion cas.notification_obligatoire = NotificationObligatoireDéterminé contenu vrai
+  assertion cas.date_d_expiration_du_délai_de_deux_mois = DateDExpirationDuDélaiDeDeuxMoisDéterminé contenu |2008-07-01|
+  assertion cas.date_d_ouverture_possible = DateDOuverturePossibleDéterminé contenu |2008-07-01|
+  assertion cas.ouverture_possible_à_l_évaluation = OuverturePossibleÀLÉvaluationDéterminé contenu faux
+```

@@ -1,0 +1,730 @@
+#### Article R131-44|LEGIARTI000006679151
+
+Tout banquier doit interroger la Banque de France avant de procéder à la première délivrance de formules de chèques à un nouveau titulaire de compte. Les réponses doivent être conservées pendant deux ans.
+
+Interface `CmfR131_44@v3`. Version applicable à compter du 2006-09-07, sans date de fin connue.
+
+L'appelant décrit la délivrance, l'interrogation de la Banque de France et la réponse reçue. Une réponse établit l'interrogation à laquelle elle répond, au plus tard le jour où elle arrive. La première réponse du programme ne porte que sur l'ordre des faits.
+
+```catala
+déclaration énumération CmfR131_44FaitDaté:
+  -- FaitLe contenu date
+  -- FaitNonAccompli
+  -- FaitÀDateInconnue
+  -- FaitNonRenseigné
+
+déclaration énumération CmfR131_44IssueConditionInterrogationPrealableRemplie:
+  -- ConditionInterrogationPrealableRemplieDéterminé contenu booléen
+  -- ConditionInterrogationPrealableRemplieHorsChamp
+  -- ConditionInterrogationPrealableRemplieDonnéeManquante
+
+déclaration énumération CmfR131_44IssueDateLimiteDeConservation:
+  -- DateLimiteDeConservationDéterminé contenu date
+  -- DateLimiteDeConservationHorsChamp
+  -- DateLimiteDeConservationDonnéeManquante
+  -- DateLimiteDeConservationÀQualifier
+
+déclaration énumération CmfR131_44Lecture1:
+  -- DernierJourDuMois
+  -- PremierJourDuMoisSuivant
+
+# Date connue d'un fait ; Absent sinon.
+déclaration jour_connu_R131_44 contenu optionnel de date
+  dépend de fait contenu CmfR131_44FaitDaté
+  égal à
+    selon fait sous forme
+    -- FaitLe contenu jour_du_fait : Présent contenu jour_du_fait
+    -- n'importe quel : Absent
+
+# La première date, si les deux sont connues, n'est pas après la seconde.
+déclaration ordonnées_R131_44 contenu booléen
+  dépend de première contenu optionnel de date,
+            seconde contenu optionnel de date
+  égal à
+    selon première sous forme
+    -- Absent : vrai
+    -- Présent contenu jour_un :
+      (selon seconde sous forme
+      -- Absent : vrai
+      -- Présent contenu jour_deux : jour_un <= jour_deux)
+
+# La première date connue est-elle strictement avant la seconde date connue ?
+déclaration avant_R131_44 contenu booléen
+  dépend de première contenu optionnel de date,
+            seconde contenu optionnel de date
+  égal à
+    non (première = Absent) et non (seconde = Absent) et non (ordonnées_R131_44 de seconde, première)
+
+déclaration champ d'application CmfR131_44:
+  entrée date_d_application contenu date
+  entrée premiere_delivrance contenu optionnel de booléen
+  entrée nouveau_titulaire contenu optionnel de booléen
+  entrée delivrance contenu CmfR131_44FaitDaté
+  entrée interrogation contenu CmfR131_44FaitDaté
+  entrée interrogation_avant_delivrance_meme_jour contenu optionnel de booléen
+  entrée reponse contenu CmfR131_44FaitDaté
+  entrée appréciation_lecture_1 contenu optionnel de CmfR131_44Lecture1
+  résultat condition_interrogation_prealable_remplie contenu CmfR131_44IssueConditionInterrogationPrealableRemplie
+  résultat date_limite_de_conservation contenu CmfR131_44IssueDateLimiteDeConservation
+  interne jour_de_délivrance contenu optionnel de date
+  interne jour_d_interrogation contenu optionnel de date
+  interne jour_de_réponse contenu optionnel de date
+  interne réponse_reçue contenu booléen
+  interne interrogation_certaine contenu booléen
+  interne interrogation_au_plus_tard contenu date
+  interne interrogation_avant_possible contenu booléen
+  interne interrogation_après_possible contenu booléen
+
+champ d'application CmfR131_44:
+  # Code monétaire et financier, article R131-44, LEGIARTI000006679151 : version applicable à compter du 2006-09-07.
+  assertion date_d_application >= |2006-09-07|
+
+  définition jour_de_délivrance égal à jour_connu_R131_44 de delivrance
+  définition jour_d_interrogation égal à jour_connu_R131_44 de interrogation
+  définition réponse_reçue égal à non (reponse = FaitNonAccompli) et non (reponse = FaitNonRenseigné)
+  # Une interrogation faite à la date d'application n'a pu recevoir de réponse que ce jour-là.
+  définition jour_de_réponse égal à
+    si reponse = FaitÀDateInconnue et jour_d_interrogation = Présent contenu date_d_application
+    alors Présent contenu date_d_application
+    sinon jour_connu_R131_44 de reponse
+
+  # Cohérence des entrées de l'article R131-44 : aucun fait daté n'est à venir.
+  assertion ordonnées_R131_44 de jour_de_délivrance, Présent contenu date_d_application
+  assertion ordonnées_R131_44 de jour_d_interrogation, Présent contenu date_d_application
+  assertion ordonnées_R131_44 de jour_de_réponse, Présent contenu date_d_application
+  # Cohérence des entrées de l'article R131-44 : « Les réponses » répondent à une interrogation et ne la précèdent pas.
+  assertion non (réponse_reçue et interrogation = FaitNonAccompli)
+  assertion ordonnées_R131_44 de jour_d_interrogation, jour_de_réponse
+
+  # Une réponse reçue établit l'interrogation, au plus tard le jour de cette réponse.
+  définition interrogation_certaine égal à
+    réponse_reçue ou interrogation = FaitÀDateInconnue ou non (jour_d_interrogation = Absent)
+  définition interrogation_au_plus_tard égal à
+    selon jour_d_interrogation sous forme
+    -- Présent contenu jour_du_fait : jour_du_fait
+    -- Absent :
+      (selon jour_de_réponse sous forme
+      -- Présent contenu jour_du_fait : jour_du_fait
+      -- Absent : date_d_application)
+
+  # Article R131-44 : « avant de procéder à la première délivrance » ; l'interrogation a-t-elle pu la précéder ? Une date inconnue peut être aussi ancienne que l'on veut.
+  définition interrogation_avant_possible égal à
+    si jour_d_interrogation = Absent alors vrai
+    sinon si jour_de_délivrance = Absent alors
+      interrogation_au_plus_tard < date_d_application ou non (interrogation_avant_delivrance_meme_jour = Présent contenu faux)
+    sinon
+      (avant_R131_44 de jour_d_interrogation, jour_de_délivrance)
+      ou (jour_d_interrogation = jour_de_délivrance
+        et non (interrogation_avant_delivrance_meme_jour = Présent contenu faux))
+  # Article R131-44 : l'interrogation a-t-elle pu suivre la délivrance ?
+  définition interrogation_après_possible égal à
+    si jour_de_délivrance = Absent alors vrai
+    sinon
+      (avant_R131_44 de jour_de_délivrance, Présent contenu interrogation_au_plus_tard)
+      ou (jour_de_délivrance = Présent contenu interrogation_au_plus_tard
+        et non (interrogation_avant_delivrance_meme_jour = Présent contenu vrai))
+
+  # Fiche v3 de l'article R131-44 : une donnée inconnue peut encore changer la réponse.
+  étiquette ordre_incertain
+  définition condition_interrogation_prealable_remplie égal à ConditionInterrogationPrealableRemplieDonnéeManquante
+
+  # Article R131-44 : « doit interroger la Banque de France avant de procéder à la première délivrance ».
+  exception ordre_incertain
+  définition condition_interrogation_prealable_remplie sous condition
+    premiere_delivrance = Présent contenu vrai
+    et nouveau_titulaire = Présent contenu vrai
+    et (delivrance = FaitÀDateInconnue ou non (jour_de_délivrance = Absent))
+    et (interrogation = FaitNonAccompli
+      ou (interrogation_certaine et non (interrogation_avant_possible et interrogation_après_possible)))
+  conséquence égal à
+    ConditionInterrogationPrealableRemplieDéterminé contenu
+      (non (interrogation = FaitNonAccompli) et interrogation_avant_possible)
+
+  # Article R131-44 : seule est visée « la première délivrance de formules de chèques à un nouveau titulaire de compte ».
+  exception ordre_incertain
+  définition condition_interrogation_prealable_remplie sous condition
+    premiere_delivrance = Présent contenu faux
+    ou nouveau_titulaire = Présent contenu faux
+    ou delivrance = FaitNonAccompli
+  conséquence égal à ConditionInterrogationPrealableRemplieHorsChamp
+
+  # Article R131-44 : « Les réponses doivent être conservées pendant deux ans. »
+  # TODO juridique : le texte ne dit pas quand finissent deux ans comptés d'un 29 février ; la lecture est reçue.
+  définition date_limite_de_conservation égal à
+    si reponse = FaitNonAccompli ou interrogation = FaitNonAccompli alors DateLimiteDeConservationHorsChamp
+    sinon
+      (selon jour_de_réponse sous forme
+      -- Absent : DateLimiteDeConservationDonnéeManquante
+      -- Présent contenu jour_reçu :
+        # Article R131-44 : « pendant deux ans ».
+        (soit au_plus_tôt égal à Date.ajout_arrondi_inférieur de jour_reçu, 2 an dans
+        # Article R131-44 : « deux ans », 29 février reporté.
+        soit au_plus_tard égal à Date.ajout_arrondi_supérieur de jour_reçu, 2 an dans
+        si au_plus_tôt = au_plus_tard ou appréciation_lecture_1 = Présent contenu DernierJourDuMois
+        alors DateLimiteDeConservationDéterminé contenu au_plus_tôt
+        sinon si appréciation_lecture_1 = Présent contenu PremierJourDuMoisSuivant
+        alors DateLimiteDeConservationDéterminé contenu au_plus_tard
+        sinon DateLimiteDeConservationÀQualifier))
+
+#[test]
+déclaration champ d'application TestR131_44InterrogationDeuxJoursAvant:
+  cas champ d'application CmfR131_44
+
+champ d'application TestR131_44InterrogationDeuxJoursAvant:
+  définition cas.date_d_application égal à |2026-07-01|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; interrogation deux jours avant.
+  définition cas.premiere_delivrance égal à Présent contenu vrai
+  définition cas.nouveau_titulaire égal à Présent contenu vrai
+  définition cas.delivrance égal à FaitLe contenu |2026-06-10|
+  définition cas.interrogation égal à FaitLe contenu |2026-06-08|
+  définition cas.interrogation_avant_delivrance_meme_jour égal à Absent
+  définition cas.reponse égal à FaitLe contenu |2026-06-09|
+  définition cas.appréciation_lecture_1 égal à Absent
+  assertion cas.condition_interrogation_prealable_remplie = ConditionInterrogationPrealableRemplieDéterminé contenu vrai
+  assertion cas.date_limite_de_conservation = DateLimiteDeConservationDéterminé contenu |2028-06-09|
+
+#[test]
+déclaration champ d'application TestR131_44MêmeJourInterrogationLAprèsMidiDélivranceLeMatin:
+  cas champ d'application CmfR131_44
+
+champ d'application TestR131_44MêmeJourInterrogationLAprèsMidiDélivranceLeMatin:
+  définition cas.date_d_application égal à |2026-07-01|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; même jour, interrogation l'après-midi, délivrance le matin.
+  définition cas.premiere_delivrance égal à Présent contenu vrai
+  définition cas.nouveau_titulaire égal à Présent contenu vrai
+  définition cas.delivrance égal à FaitLe contenu |2026-06-10|
+  définition cas.interrogation égal à FaitLe contenu |2026-06-10|
+  définition cas.interrogation_avant_delivrance_meme_jour égal à Présent contenu faux
+  définition cas.reponse égal à FaitNonAccompli
+  définition cas.appréciation_lecture_1 égal à Absent
+  assertion cas.condition_interrogation_prealable_remplie = ConditionInterrogationPrealableRemplieDéterminé contenu faux
+  assertion cas.date_limite_de_conservation = DateLimiteDeConservationHorsChamp
+
+#[test]
+déclaration champ d'application TestR131_44MêmeJourInterrogationLeMatin:
+  cas champ d'application CmfR131_44
+
+champ d'application TestR131_44MêmeJourInterrogationLeMatin:
+  définition cas.date_d_application égal à |2026-07-01|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; même jour, interrogation le matin.
+  définition cas.premiere_delivrance égal à Présent contenu vrai
+  définition cas.nouveau_titulaire égal à Présent contenu vrai
+  définition cas.delivrance égal à FaitLe contenu |2026-06-10|
+  définition cas.interrogation égal à FaitLe contenu |2026-06-10|
+  définition cas.interrogation_avant_delivrance_meme_jour égal à Présent contenu vrai
+  définition cas.reponse égal à FaitLe contenu |2026-06-10|
+  définition cas.appréciation_lecture_1 égal à Absent
+  assertion cas.condition_interrogation_prealable_remplie = ConditionInterrogationPrealableRemplieDéterminé contenu vrai
+  assertion cas.date_limite_de_conservation = DateLimiteDeConservationDéterminé contenu |2028-06-10|
+
+#[test]
+déclaration champ d'application TestR131_44MêmeJourOrdreInconnu:
+  cas champ d'application CmfR131_44
+
+champ d'application TestR131_44MêmeJourOrdreInconnu:
+  définition cas.date_d_application égal à |2026-07-01|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; même jour, ordre inconnu.
+  définition cas.premiere_delivrance égal à Présent contenu vrai
+  définition cas.nouveau_titulaire égal à Présent contenu vrai
+  définition cas.delivrance égal à FaitLe contenu |2026-06-10|
+  définition cas.interrogation égal à FaitLe contenu |2026-06-10|
+  définition cas.interrogation_avant_delivrance_meme_jour égal à Absent
+  définition cas.reponse égal à FaitNonAccompli
+  définition cas.appréciation_lecture_1 égal à Absent
+  assertion cas.condition_interrogation_prealable_remplie = ConditionInterrogationPrealableRemplieDonnéeManquante
+  assertion cas.date_limite_de_conservation = DateLimiteDeConservationHorsChamp
+
+#[test]
+déclaration champ d'application TestR131_44DélivranceSansInterrogation:
+  cas champ d'application CmfR131_44
+
+champ d'application TestR131_44DélivranceSansInterrogation:
+  définition cas.date_d_application égal à |2026-07-01|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; délivrance sans interrogation.
+  définition cas.premiere_delivrance égal à Présent contenu vrai
+  définition cas.nouveau_titulaire égal à Présent contenu vrai
+  définition cas.delivrance égal à FaitLe contenu |2026-06-10|
+  définition cas.interrogation égal à FaitNonAccompli
+  définition cas.interrogation_avant_delivrance_meme_jour égal à Absent
+  définition cas.reponse égal à FaitNonAccompli
+  définition cas.appréciation_lecture_1 égal à Absent
+  assertion cas.condition_interrogation_prealable_remplie = ConditionInterrogationPrealableRemplieDéterminé contenu faux
+  assertion cas.date_limite_de_conservation = DateLimiteDeConservationHorsChamp
+
+#[test]
+déclaration champ d'application TestR131_44InterrogationLeLendemain:
+  cas champ d'application CmfR131_44
+
+champ d'application TestR131_44InterrogationLeLendemain:
+  définition cas.date_d_application égal à |2026-07-01|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; interrogation le lendemain.
+  définition cas.premiere_delivrance égal à Présent contenu vrai
+  définition cas.nouveau_titulaire égal à Présent contenu vrai
+  définition cas.delivrance égal à FaitLe contenu |2026-06-10|
+  définition cas.interrogation égal à FaitLe contenu |2026-06-11|
+  définition cas.interrogation_avant_delivrance_meme_jour égal à Absent
+  définition cas.reponse égal à FaitLe contenu |2026-06-12|
+  définition cas.appréciation_lecture_1 égal à Absent
+  assertion cas.condition_interrogation_prealable_remplie = ConditionInterrogationPrealableRemplieDéterminé contenu faux
+  assertion cas.date_limite_de_conservation = DateLimiteDeConservationDéterminé contenu |2028-06-12|
+
+#[test]
+déclaration champ d'application TestR131_44InterrogationNonDatéeRéponseReçueAvantLaDélivrance:
+  cas champ d'application CmfR131_44
+
+champ d'application TestR131_44InterrogationNonDatéeRéponseReçueAvantLaDélivrance:
+  définition cas.date_d_application égal à |2026-07-01|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; interrogation non datée, réponse reçue avant la délivrance.
+  définition cas.premiere_delivrance égal à Présent contenu vrai
+  définition cas.nouveau_titulaire égal à Présent contenu vrai
+  définition cas.delivrance égal à FaitLe contenu |2026-06-10|
+  définition cas.interrogation égal à FaitÀDateInconnue
+  définition cas.interrogation_avant_delivrance_meme_jour égal à Absent
+  définition cas.reponse égal à FaitLe contenu |2026-06-09|
+  définition cas.appréciation_lecture_1 égal à Absent
+  assertion cas.condition_interrogation_prealable_remplie = ConditionInterrogationPrealableRemplieDéterminé contenu vrai
+  assertion cas.date_limite_de_conservation = DateLimiteDeConservationDéterminé contenu |2028-06-09|
+
+#[test]
+déclaration champ d'application TestR131_44InterrogationNonRenseignéeRéponseReçueAvantLaDélivrance:
+  cas champ d'application CmfR131_44
+
+champ d'application TestR131_44InterrogationNonRenseignéeRéponseReçueAvantLaDélivrance:
+  définition cas.date_d_application égal à |2026-07-01|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; interrogation non renseignée, réponse reçue avant la délivrance.
+  définition cas.premiere_delivrance égal à Présent contenu vrai
+  définition cas.nouveau_titulaire égal à Présent contenu vrai
+  définition cas.delivrance égal à FaitLe contenu |2026-06-10|
+  définition cas.interrogation égal à FaitNonRenseigné
+  définition cas.interrogation_avant_delivrance_meme_jour égal à Absent
+  définition cas.reponse égal à FaitLe contenu |2026-06-09|
+  définition cas.appréciation_lecture_1 égal à Absent
+  assertion cas.condition_interrogation_prealable_remplie = ConditionInterrogationPrealableRemplieDéterminé contenu vrai
+  assertion cas.date_limite_de_conservation = DateLimiteDeConservationDéterminé contenu |2028-06-09|
+
+#[test]
+déclaration champ d'application TestR131_44InterrogationNonDatéeRéponseLeJourDeLaDélivrance:
+  cas champ d'application CmfR131_44
+
+champ d'application TestR131_44InterrogationNonDatéeRéponseLeJourDeLaDélivrance:
+  définition cas.date_d_application égal à |2026-07-01|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; interrogation non datée, réponse le jour de la délivrance.
+  définition cas.premiere_delivrance égal à Présent contenu vrai
+  définition cas.nouveau_titulaire égal à Présent contenu vrai
+  définition cas.delivrance égal à FaitLe contenu |2026-06-10|
+  définition cas.interrogation égal à FaitÀDateInconnue
+  définition cas.interrogation_avant_delivrance_meme_jour égal à Absent
+  définition cas.reponse égal à FaitLe contenu |2026-06-10|
+  définition cas.appréciation_lecture_1 égal à Absent
+  assertion cas.condition_interrogation_prealable_remplie = ConditionInterrogationPrealableRemplieDonnéeManquante
+  assertion cas.date_limite_de_conservation = DateLimiteDeConservationDéterminé contenu |2028-06-10|
+
+#[test]
+déclaration champ d'application TestR131_44InterrogationNonDatéeRéponseLeJourDeLaDélivranceFaiteAvantCeJourLà:
+  cas champ d'application CmfR131_44
+
+champ d'application TestR131_44InterrogationNonDatéeRéponseLeJourDeLaDélivranceFaiteAvantCeJourLà:
+  définition cas.date_d_application égal à |2026-07-01|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; interrogation non datée, réponse le jour de la délivrance, faite avant ce jour-là.
+  définition cas.premiere_delivrance égal à Présent contenu vrai
+  définition cas.nouveau_titulaire égal à Présent contenu vrai
+  définition cas.delivrance égal à FaitLe contenu |2026-06-10|
+  définition cas.interrogation égal à FaitÀDateInconnue
+  définition cas.interrogation_avant_delivrance_meme_jour égal à Présent contenu vrai
+  définition cas.reponse égal à FaitLe contenu |2026-06-10|
+  définition cas.appréciation_lecture_1 égal à Absent
+  assertion cas.condition_interrogation_prealable_remplie = ConditionInterrogationPrealableRemplieDéterminé contenu vrai
+  assertion cas.date_limite_de_conservation = DateLimiteDeConservationDéterminé contenu |2028-06-10|
+
+#[test]
+déclaration champ d'application TestR131_44InterrogationNonDatéeRéponsePostérieure:
+  cas champ d'application CmfR131_44
+
+champ d'application TestR131_44InterrogationNonDatéeRéponsePostérieure:
+  définition cas.date_d_application égal à |2026-07-01|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; interrogation non datée, réponse postérieure.
+  définition cas.premiere_delivrance égal à Présent contenu vrai
+  définition cas.nouveau_titulaire égal à Présent contenu vrai
+  définition cas.delivrance égal à FaitLe contenu |2026-06-10|
+  définition cas.interrogation égal à FaitÀDateInconnue
+  définition cas.interrogation_avant_delivrance_meme_jour égal à Absent
+  définition cas.reponse égal à FaitLe contenu |2026-06-20|
+  définition cas.appréciation_lecture_1 égal à Absent
+  assertion cas.condition_interrogation_prealable_remplie = ConditionInterrogationPrealableRemplieDonnéeManquante
+  assertion cas.date_limite_de_conservation = DateLimiteDeConservationDéterminé contenu |2028-06-20|
+
+#[test]
+déclaration champ d'application TestR131_44InterrogationNonDatéeAucuneRéponse:
+  cas champ d'application CmfR131_44
+
+champ d'application TestR131_44InterrogationNonDatéeAucuneRéponse:
+  définition cas.date_d_application égal à |2026-07-01|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; interrogation non datée, aucune réponse.
+  définition cas.premiere_delivrance égal à Présent contenu vrai
+  définition cas.nouveau_titulaire égal à Présent contenu vrai
+  définition cas.delivrance égal à FaitLe contenu |2026-06-10|
+  définition cas.interrogation égal à FaitÀDateInconnue
+  définition cas.interrogation_avant_delivrance_meme_jour égal à Absent
+  définition cas.reponse égal à FaitNonAccompli
+  définition cas.appréciation_lecture_1 égal à Absent
+  assertion cas.condition_interrogation_prealable_remplie = ConditionInterrogationPrealableRemplieDonnéeManquante
+  assertion cas.date_limite_de_conservation = DateLimiteDeConservationHorsChamp
+
+#[test]
+déclaration champ d'application TestR131_44InterrogationNonRenseignéeAucuneRéponse:
+  cas champ d'application CmfR131_44
+
+champ d'application TestR131_44InterrogationNonRenseignéeAucuneRéponse:
+  définition cas.date_d_application égal à |2026-07-01|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; interrogation non renseignée, aucune réponse.
+  définition cas.premiere_delivrance égal à Présent contenu vrai
+  définition cas.nouveau_titulaire égal à Présent contenu vrai
+  définition cas.delivrance égal à FaitLe contenu |2026-06-10|
+  définition cas.interrogation égal à FaitNonRenseigné
+  définition cas.interrogation_avant_delivrance_meme_jour égal à Absent
+  définition cas.reponse égal à FaitNonAccompli
+  définition cas.appréciation_lecture_1 égal à Absent
+  assertion cas.condition_interrogation_prealable_remplie = ConditionInterrogationPrealableRemplieDonnéeManquante
+  assertion cas.date_limite_de_conservation = DateLimiteDeConservationHorsChamp
+
+#[test]
+déclaration champ d'application TestR131_44AucuneInterrogationRéponseNonRenseignée:
+  cas champ d'application CmfR131_44
+
+champ d'application TestR131_44AucuneInterrogationRéponseNonRenseignée:
+  définition cas.date_d_application égal à |2026-07-01|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; aucune interrogation, réponse non renseignée.
+  définition cas.premiere_delivrance égal à Présent contenu vrai
+  définition cas.nouveau_titulaire égal à Présent contenu vrai
+  définition cas.delivrance égal à FaitLe contenu |2026-06-10|
+  définition cas.interrogation égal à FaitNonAccompli
+  définition cas.interrogation_avant_delivrance_meme_jour égal à Absent
+  définition cas.reponse égal à FaitNonRenseigné
+  définition cas.appréciation_lecture_1 égal à Absent
+  assertion cas.condition_interrogation_prealable_remplie = ConditionInterrogationPrealableRemplieDéterminé contenu faux
+  assertion cas.date_limite_de_conservation = DateLimiteDeConservationHorsChamp
+
+#[test]
+déclaration champ d'application TestR131_44RéponseNonDatée:
+  cas champ d'application CmfR131_44
+
+champ d'application TestR131_44RéponseNonDatée:
+  définition cas.date_d_application égal à |2026-07-01|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; réponse non datée.
+  définition cas.premiere_delivrance égal à Présent contenu vrai
+  définition cas.nouveau_titulaire égal à Présent contenu vrai
+  définition cas.delivrance égal à FaitLe contenu |2026-06-10|
+  définition cas.interrogation égal à FaitLe contenu |2026-06-08|
+  définition cas.interrogation_avant_delivrance_meme_jour égal à Absent
+  définition cas.reponse égal à FaitÀDateInconnue
+  définition cas.appréciation_lecture_1 égal à Absent
+  assertion cas.condition_interrogation_prealable_remplie = ConditionInterrogationPrealableRemplieDéterminé contenu vrai
+  assertion cas.date_limite_de_conservation = DateLimiteDeConservationDonnéeManquante
+
+#[test]
+déclaration champ d'application TestR131_44InterrogationDuJourRéponseNonDatée:
+  cas champ d'application CmfR131_44
+
+champ d'application TestR131_44InterrogationDuJourRéponseNonDatée:
+  définition cas.date_d_application égal à |2026-07-01|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; interrogation du jour, réponse non datée.
+  définition cas.premiere_delivrance égal à Présent contenu vrai
+  définition cas.nouveau_titulaire égal à Présent contenu vrai
+  définition cas.delivrance égal à FaitLe contenu |2026-06-10|
+  définition cas.interrogation égal à FaitLe contenu |2026-07-01|
+  définition cas.interrogation_avant_delivrance_meme_jour égal à Absent
+  définition cas.reponse égal à FaitÀDateInconnue
+  définition cas.appréciation_lecture_1 égal à Absent
+  assertion cas.condition_interrogation_prealable_remplie = ConditionInterrogationPrealableRemplieDéterminé contenu faux
+  assertion cas.date_limite_de_conservation = DateLimiteDeConservationDéterminé contenu |2028-07-01|
+
+#[test]
+déclaration champ d'application TestR131_44RéponseNonRenseignée:
+  cas champ d'application CmfR131_44
+
+champ d'application TestR131_44RéponseNonRenseignée:
+  définition cas.date_d_application égal à |2026-07-01|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; réponse non renseignée.
+  définition cas.premiere_delivrance égal à Présent contenu vrai
+  définition cas.nouveau_titulaire égal à Présent contenu vrai
+  définition cas.delivrance égal à FaitLe contenu |2026-06-10|
+  définition cas.interrogation égal à FaitLe contenu |2026-06-08|
+  définition cas.interrogation_avant_delivrance_meme_jour égal à Absent
+  définition cas.reponse égal à FaitNonRenseigné
+  définition cas.appréciation_lecture_1 égal à Absent
+  assertion cas.condition_interrogation_prealable_remplie = ConditionInterrogationPrealableRemplieDéterminé contenu vrai
+  assertion cas.date_limite_de_conservation = DateLimiteDeConservationDonnéeManquante
+
+#[test]
+déclaration champ d'application TestR131_44AutreDélivrance:
+  cas champ d'application CmfR131_44
+
+champ d'application TestR131_44AutreDélivrance:
+  définition cas.date_d_application égal à |2026-07-01|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; autre délivrance.
+  définition cas.premiere_delivrance égal à Présent contenu faux
+  définition cas.nouveau_titulaire égal à Présent contenu vrai
+  définition cas.delivrance égal à FaitLe contenu |2026-06-10|
+  définition cas.interrogation égal à FaitLe contenu |2026-06-08|
+  définition cas.interrogation_avant_delivrance_meme_jour égal à Absent
+  définition cas.reponse égal à FaitLe contenu |2026-06-09|
+  définition cas.appréciation_lecture_1 égal à Absent
+  assertion cas.condition_interrogation_prealable_remplie = ConditionInterrogationPrealableRemplieHorsChamp
+  assertion cas.date_limite_de_conservation = DateLimiteDeConservationDéterminé contenu |2028-06-09|
+
+#[test]
+déclaration champ d'application TestR131_44AncienTitulaireDélivranceInconnue:
+  cas champ d'application CmfR131_44
+
+champ d'application TestR131_44AncienTitulaireDélivranceInconnue:
+  définition cas.date_d_application égal à |2026-07-01|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; ancien titulaire, délivrance inconnue.
+  définition cas.premiere_delivrance égal à Présent contenu vrai
+  définition cas.nouveau_titulaire égal à Présent contenu faux
+  définition cas.delivrance égal à FaitNonRenseigné
+  définition cas.interrogation égal à FaitLe contenu |2026-06-08|
+  définition cas.interrogation_avant_delivrance_meme_jour égal à Absent
+  définition cas.reponse égal à FaitLe contenu |2026-06-09|
+  définition cas.appréciation_lecture_1 égal à Absent
+  assertion cas.condition_interrogation_prealable_remplie = ConditionInterrogationPrealableRemplieHorsChamp
+  assertion cas.date_limite_de_conservation = DateLimiteDeConservationDéterminé contenu |2028-06-09|
+
+#[test]
+déclaration champ d'application TestR131_44AucuneDélivrance:
+  cas champ d'application CmfR131_44
+
+champ d'application TestR131_44AucuneDélivrance:
+  définition cas.date_d_application égal à |2026-07-01|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; aucune délivrance.
+  définition cas.premiere_delivrance égal à Absent
+  définition cas.nouveau_titulaire égal à Présent contenu vrai
+  définition cas.delivrance égal à FaitNonAccompli
+  définition cas.interrogation égal à FaitLe contenu |2026-06-08|
+  définition cas.interrogation_avant_delivrance_meme_jour égal à Absent
+  définition cas.reponse égal à FaitLe contenu |2026-06-09|
+  définition cas.appréciation_lecture_1 égal à Absent
+  assertion cas.condition_interrogation_prealable_remplie = ConditionInterrogationPrealableRemplieHorsChamp
+  assertion cas.date_limite_de_conservation = DateLimiteDeConservationDéterminé contenu |2028-06-09|
+
+#[test]
+déclaration champ d'application TestR131_44PremièreDélivranceInconnue:
+  cas champ d'application CmfR131_44
+
+champ d'application TestR131_44PremièreDélivranceInconnue:
+  définition cas.date_d_application égal à |2026-07-01|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; première délivrance inconnue.
+  définition cas.premiere_delivrance égal à Absent
+  définition cas.nouveau_titulaire égal à Présent contenu vrai
+  définition cas.delivrance égal à FaitLe contenu |2026-06-10|
+  définition cas.interrogation égal à FaitLe contenu |2026-06-08|
+  définition cas.interrogation_avant_delivrance_meme_jour égal à Absent
+  définition cas.reponse égal à FaitLe contenu |2026-06-09|
+  définition cas.appréciation_lecture_1 égal à Absent
+  assertion cas.condition_interrogation_prealable_remplie = ConditionInterrogationPrealableRemplieDonnéeManquante
+  assertion cas.date_limite_de_conservation = DateLimiteDeConservationDéterminé contenu |2028-06-09|
+
+#[test]
+déclaration champ d'application TestR131_44TitulaireInconnu:
+  cas champ d'application CmfR131_44
+
+champ d'application TestR131_44TitulaireInconnu:
+  définition cas.date_d_application égal à |2026-07-01|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; titulaire inconnu.
+  définition cas.premiere_delivrance égal à Présent contenu vrai
+  définition cas.nouveau_titulaire égal à Absent
+  définition cas.delivrance égal à FaitLe contenu |2026-06-10|
+  définition cas.interrogation égal à FaitLe contenu |2026-06-08|
+  définition cas.interrogation_avant_delivrance_meme_jour égal à Absent
+  définition cas.reponse égal à FaitLe contenu |2026-06-09|
+  définition cas.appréciation_lecture_1 égal à Absent
+  assertion cas.condition_interrogation_prealable_remplie = ConditionInterrogationPrealableRemplieDonnéeManquante
+  assertion cas.date_limite_de_conservation = DateLimiteDeConservationDéterminé contenu |2028-06-09|
+
+#[test]
+déclaration champ d'application TestR131_44DélivranceNonDatée:
+  cas champ d'application CmfR131_44
+
+champ d'application TestR131_44DélivranceNonDatée:
+  définition cas.date_d_application égal à |2026-07-01|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; délivrance non datée.
+  définition cas.premiere_delivrance égal à Présent contenu vrai
+  définition cas.nouveau_titulaire égal à Présent contenu vrai
+  définition cas.delivrance égal à FaitÀDateInconnue
+  définition cas.interrogation égal à FaitLe contenu |2026-06-08|
+  définition cas.interrogation_avant_delivrance_meme_jour égal à Absent
+  définition cas.reponse égal à FaitLe contenu |2026-06-09|
+  définition cas.appréciation_lecture_1 égal à Absent
+  assertion cas.condition_interrogation_prealable_remplie = ConditionInterrogationPrealableRemplieDonnéeManquante
+  assertion cas.date_limite_de_conservation = DateLimiteDeConservationDéterminé contenu |2028-06-09|
+
+#[test]
+déclaration champ d'application TestR131_44DélivranceNonRenseignée:
+  cas champ d'application CmfR131_44
+
+champ d'application TestR131_44DélivranceNonRenseignée:
+  définition cas.date_d_application égal à |2026-07-01|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; délivrance non renseignée.
+  définition cas.premiere_delivrance égal à Présent contenu vrai
+  définition cas.nouveau_titulaire égal à Présent contenu vrai
+  définition cas.delivrance égal à FaitNonRenseigné
+  définition cas.interrogation égal à FaitLe contenu |2026-06-08|
+  définition cas.interrogation_avant_delivrance_meme_jour égal à Absent
+  définition cas.reponse égal à FaitLe contenu |2026-06-09|
+  définition cas.appréciation_lecture_1 égal à Absent
+  assertion cas.condition_interrogation_prealable_remplie = ConditionInterrogationPrealableRemplieDonnéeManquante
+  assertion cas.date_limite_de_conservation = DateLimiteDeConservationDéterminé contenu |2028-06-09|
+
+#[test]
+déclaration champ d'application TestR131_44DélivranceNonDatéeAucuneInterrogation:
+  cas champ d'application CmfR131_44
+
+champ d'application TestR131_44DélivranceNonDatéeAucuneInterrogation:
+  définition cas.date_d_application égal à |2026-07-01|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; délivrance non datée, aucune interrogation.
+  définition cas.premiere_delivrance égal à Présent contenu vrai
+  définition cas.nouveau_titulaire égal à Présent contenu vrai
+  définition cas.delivrance égal à FaitÀDateInconnue
+  définition cas.interrogation égal à FaitNonAccompli
+  définition cas.interrogation_avant_delivrance_meme_jour égal à Absent
+  définition cas.reponse égal à FaitNonAccompli
+  définition cas.appréciation_lecture_1 égal à Absent
+  assertion cas.condition_interrogation_prealable_remplie = ConditionInterrogationPrealableRemplieDéterminé contenu faux
+  assertion cas.date_limite_de_conservation = DateLimiteDeConservationHorsChamp
+
+#[test]
+déclaration champ d'application TestR131_44DélivranceNonDatéeInterrogationDuJourFaiteAprès:
+  cas champ d'application CmfR131_44
+
+champ d'application TestR131_44DélivranceNonDatéeInterrogationDuJourFaiteAprès:
+  définition cas.date_d_application égal à |2026-07-01|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; délivrance non datée, interrogation du jour, faite après.
+  définition cas.premiere_delivrance égal à Présent contenu vrai
+  définition cas.nouveau_titulaire égal à Présent contenu vrai
+  définition cas.delivrance égal à FaitÀDateInconnue
+  définition cas.interrogation égal à FaitLe contenu |2026-07-01|
+  définition cas.interrogation_avant_delivrance_meme_jour égal à Présent contenu faux
+  définition cas.reponse égal à FaitNonRenseigné
+  définition cas.appréciation_lecture_1 égal à Absent
+  assertion cas.condition_interrogation_prealable_remplie = ConditionInterrogationPrealableRemplieDéterminé contenu faux
+  assertion cas.date_limite_de_conservation = DateLimiteDeConservationDonnéeManquante
+
+#[test]
+déclaration champ d'application TestR131_44DélivranceNonDatéeInterrogationLaVeilleOrdreContraireSansEffetConnu:
+  cas champ d'application CmfR131_44
+
+champ d'application TestR131_44DélivranceNonDatéeInterrogationLaVeilleOrdreContraireSansEffetConnu:
+  définition cas.date_d_application égal à |2026-07-01|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; délivrance non datée, interrogation la veille, ordre contraire sans effet connu.
+  définition cas.premiere_delivrance égal à Présent contenu vrai
+  définition cas.nouveau_titulaire égal à Présent contenu vrai
+  définition cas.delivrance égal à FaitÀDateInconnue
+  définition cas.interrogation égal à FaitLe contenu |2026-06-30|
+  définition cas.interrogation_avant_delivrance_meme_jour égal à Présent contenu faux
+  définition cas.reponse égal à FaitNonRenseigné
+  définition cas.appréciation_lecture_1 égal à Absent
+  assertion cas.condition_interrogation_prealable_remplie = ConditionInterrogationPrealableRemplieDonnéeManquante
+  assertion cas.date_limite_de_conservation = DateLimiteDeConservationDonnéeManquante
+
+#[test]
+déclaration champ d'application TestR131_44DélivranceDuJourInterrogationNonDatéeFaiteAvantCeJourLà:
+  cas champ d'application CmfR131_44
+
+champ d'application TestR131_44DélivranceDuJourInterrogationNonDatéeFaiteAvantCeJourLà:
+  définition cas.date_d_application égal à |2026-07-01|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; délivrance du jour, interrogation non datée, faite avant ce jour-là.
+  définition cas.premiere_delivrance égal à Présent contenu vrai
+  définition cas.nouveau_titulaire égal à Présent contenu vrai
+  définition cas.delivrance égal à FaitLe contenu |2026-07-01|
+  définition cas.interrogation égal à FaitÀDateInconnue
+  définition cas.interrogation_avant_delivrance_meme_jour égal à Présent contenu vrai
+  définition cas.reponse égal à FaitNonRenseigné
+  définition cas.appréciation_lecture_1 égal à Absent
+  assertion cas.condition_interrogation_prealable_remplie = ConditionInterrogationPrealableRemplieDéterminé contenu vrai
+  assertion cas.date_limite_de_conservation = DateLimiteDeConservationDonnéeManquante
+
+#[test]
+déclaration champ d'application TestR131_44RéponseLe29FévrierLectureNonChoisie:
+  cas champ d'application CmfR131_44
+
+champ d'application TestR131_44RéponseLe29FévrierLectureNonChoisie:
+  définition cas.date_d_application égal à |2026-07-01|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; réponse le 29 février, lecture non choisie.
+  définition cas.premiere_delivrance égal à Présent contenu vrai
+  définition cas.nouveau_titulaire égal à Présent contenu vrai
+  définition cas.delivrance égal à FaitLe contenu |2026-06-10|
+  définition cas.interrogation égal à FaitLe contenu |2024-02-29|
+  définition cas.interrogation_avant_delivrance_meme_jour égal à Absent
+  définition cas.reponse égal à FaitLe contenu |2024-02-29|
+  définition cas.appréciation_lecture_1 égal à Absent
+  assertion cas.condition_interrogation_prealable_remplie = ConditionInterrogationPrealableRemplieDéterminé contenu vrai
+  assertion cas.date_limite_de_conservation = DateLimiteDeConservationÀQualifier
+
+#[test]
+déclaration champ d'application TestR131_44RéponseLe29FévrierDernierJourDuMois:
+  cas champ d'application CmfR131_44
+
+champ d'application TestR131_44RéponseLe29FévrierDernierJourDuMois:
+  définition cas.date_d_application égal à |2026-07-01|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; réponse le 29 février, dernier jour du mois.
+  définition cas.premiere_delivrance égal à Présent contenu vrai
+  définition cas.nouveau_titulaire égal à Présent contenu vrai
+  définition cas.delivrance égal à FaitLe contenu |2026-06-10|
+  définition cas.interrogation égal à FaitLe contenu |2024-02-29|
+  définition cas.interrogation_avant_delivrance_meme_jour égal à Absent
+  définition cas.reponse égal à FaitLe contenu |2024-02-29|
+  définition cas.appréciation_lecture_1 égal à Présent contenu DernierJourDuMois
+  assertion cas.condition_interrogation_prealable_remplie = ConditionInterrogationPrealableRemplieDéterminé contenu vrai
+  assertion cas.date_limite_de_conservation = DateLimiteDeConservationDéterminé contenu |2026-02-28|
+
+#[test]
+déclaration champ d'application TestR131_44RéponseLe29FévrierPremierJourDuMoisSuivant:
+  cas champ d'application CmfR131_44
+
+champ d'application TestR131_44RéponseLe29FévrierPremierJourDuMoisSuivant:
+  définition cas.date_d_application égal à |2026-07-01|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; réponse le 29 février, premier jour du mois suivant.
+  définition cas.premiere_delivrance égal à Présent contenu vrai
+  définition cas.nouveau_titulaire égal à Présent contenu vrai
+  définition cas.delivrance égal à FaitLe contenu |2026-06-10|
+  définition cas.interrogation égal à FaitLe contenu |2024-02-29|
+  définition cas.interrogation_avant_delivrance_meme_jour égal à Absent
+  définition cas.reponse égal à FaitLe contenu |2024-02-29|
+  définition cas.appréciation_lecture_1 égal à Présent contenu PremierJourDuMoisSuivant
+  assertion cas.condition_interrogation_prealable_remplie = ConditionInterrogationPrealableRemplieDéterminé contenu vrai
+  assertion cas.date_limite_de_conservation = DateLimiteDeConservationDéterminé contenu |2026-03-01|
+
+#[test]
+déclaration champ d'application TestR131_44RéponseLe28Février:
+  cas champ d'application CmfR131_44
+
+champ d'application TestR131_44RéponseLe28Février:
+  définition cas.date_d_application égal à |2026-07-01|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; réponse le 28 février.
+  définition cas.premiere_delivrance égal à Présent contenu vrai
+  définition cas.nouveau_titulaire égal à Présent contenu vrai
+  définition cas.delivrance égal à FaitLe contenu |2026-06-10|
+  définition cas.interrogation égal à FaitLe contenu |2024-02-28|
+  définition cas.interrogation_avant_delivrance_meme_jour égal à Absent
+  définition cas.reponse égal à FaitLe contenu |2024-02-28|
+  définition cas.appréciation_lecture_1 égal à Absent
+  assertion cas.condition_interrogation_prealable_remplie = ConditionInterrogationPrealableRemplieDéterminé contenu vrai
+  assertion cas.date_limite_de_conservation = DateLimiteDeConservationDéterminé contenu |2026-02-28|
+
+#[test]
+déclaration champ d'application TestR131_44PremierJourDeLaVersion:
+  cas champ d'application CmfR131_44
+
+champ d'application TestR131_44PremierJourDeLaVersion:
+  # LEGIARTI000006679151, date de début de la version.
+  définition cas.date_d_application égal à |2006-09-07|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; premier jour de la version.
+  définition cas.premiere_delivrance égal à Présent contenu vrai
+  définition cas.nouveau_titulaire égal à Présent contenu vrai
+  définition cas.delivrance égal à FaitLe contenu |2006-09-07|
+  définition cas.interrogation égal à FaitLe contenu |2006-09-06|
+  définition cas.interrogation_avant_delivrance_meme_jour égal à Absent
+  définition cas.reponse égal à FaitLe contenu |2006-09-07|
+  définition cas.appréciation_lecture_1 égal à Absent
+  assertion cas.condition_interrogation_prealable_remplie = ConditionInterrogationPrealableRemplieDéterminé contenu vrai
+  assertion cas.date_limite_de_conservation = DateLimiteDeConservationDéterminé contenu |2008-09-07|
+```

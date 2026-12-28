@@ -1,0 +1,227 @@
+#### Article D2135-30|LEGIARTI000030172751
+
+En application du 2° de l'article L. 2135-13, le fonds attribue les crédits versés par l'Etat selon les modalités suivantes : 1° 80 % de ses crédits, à parts égales, entre chacune des organisations syndicales de salariés représentatives au niveau national et interprofessionnel et des organisations professionnelles d'employeurs représentatives au niveau national et interprofessionnel ; 2° 20 % de ses crédits, à parts égales, entre chacune des organisations syndicales de salariés dont la vocation statutaire revêt un caractère national et interprofessionnel et qui ont recueilli entre 3 % et 8 % des suffrages exprimés lors des élections prévues au 3° de l'article L. 2122-9 et aux organisations professionnelles d'employeurs représentatives au niveau national et multiprofessionnel mentionnées à l'article L. 2152-2.
+
+Interface `RépartitionCréditsFondsParitaireD2135_30@v3`. Version applicable à compter du 2015-02-01, sans date de fin connue.
+
+L'appelant donne les crédits versés par l'État et le nombre d'organisations bénéficiaires de chaque groupe ; la représentativité et le seuil de 3 % à 8 % sont appréciés avant. Les montants sont exacts, en euros, sans arrondi au centime : ils décrivent la répartition théorique, pas des virements.
+
+```catala
+déclaration énumération RépartitionCréditsFondsParitaireD2135_30Part:
+  -- MontantCalculé contenu décimal
+  -- RépartitionImpossible
+
+# Part égale d'une masse exacte entre les organisations d'un groupe ; aucune division sans bénéficiaire.
+déclaration part_égale_D2135_30 contenu RépartitionCréditsFondsParitaireD2135_30Part
+  dépend de masse contenu décimal,
+            nombre_d_organisations contenu entier
+  égal à
+    # Article D2135-30, 1° et 2° : « à parts égales » ; 0 organisation ne permet aucune part.
+    si nombre_d_organisations > 0 alors MontantCalculé contenu (masse / (décimal de nombre_d_organisations))
+    sinon RépartitionImpossible
+
+déclaration champ d'application RépartitionCréditsFondsParitaireD2135_30:
+  entrée date_d_application contenu date
+  entrée crédits_versés_par_l_État contenu argent
+  entrée nombre_d_organisations_bénéficiaires_des_80_pourcent contenu entier
+  entrée nombre_d_organisations_bénéficiaires_des_20_pourcent contenu entier
+  résultat masse_des_80_pourcent contenu décimal
+  résultat masse_des_20_pourcent contenu décimal
+  résultat part_par_organisation_des_80_pourcent contenu RépartitionCréditsFondsParitaireD2135_30Part
+  résultat part_par_organisation_des_20_pourcent contenu RépartitionCréditsFondsParitaireD2135_30Part
+  résultat total_réparti contenu décimal
+  résultat reliquat_non_réparti contenu décimal
+  interne crédits_en_euros contenu décimal
+
+champ d'application RépartitionCréditsFondsParitaireD2135_30:
+  # Code du travail, article D2135-30, LEGIARTI000030172751 : version applicable à compter du 2015-02-01.
+  assertion date_d_application >= |2015-02-01|
+
+  # Cohérence des entrées de l'article D2135-30 : ni les crédits ni les nombres d'organisations ne sont négatifs.
+  assertion crédits_versés_par_l_État >= 0 €
+  assertion nombre_d_organisations_bénéficiaires_des_80_pourcent >= 0
+  assertion nombre_d_organisations_bénéficiaires_des_20_pourcent >= 0
+
+  # Article D2135-30 : le texte ne fixe aucun arrondi ; calcul en nombres exacts, rapporté à 1 €.
+  définition crédits_en_euros égal à crédits_versés_par_l_État / 1 €
+
+  # Article D2135-30, 1° : « 80 % de ses crédits ».
+  définition masse_des_80_pourcent égal à crédits_en_euros * 80 %
+  # Article D2135-30, 2° : « 20 % de ses crédits ».
+  définition masse_des_20_pourcent égal à crédits_en_euros * 20 %
+
+  # Article D2135-30, 1° : « à parts égales, entre chacune des organisations ».
+  définition part_par_organisation_des_80_pourcent égal à
+    part_égale_D2135_30 de masse_des_80_pourcent, nombre_d_organisations_bénéficiaires_des_80_pourcent
+  # Article D2135-30, 2° : « à parts égales, entre chacune des organisations ».
+  définition part_par_organisation_des_20_pourcent égal à
+    part_égale_D2135_30 de masse_des_20_pourcent, nombre_d_organisations_bénéficiaires_des_20_pourcent
+
+  # Fiche v3 de l'article D2135-30 : seules les masses dont le groupe a au moins un bénéficiaire sont réparties, 0 sinon.
+  définition total_réparti égal à
+    (si nombre_d_organisations_bénéficiaires_des_80_pourcent > 0 alors masse_des_80_pourcent sinon 0,0)
+    + (si nombre_d_organisations_bénéficiaires_des_20_pourcent > 0 alors masse_des_20_pourcent sinon 0,0)
+  # Fiche v3 de l'article D2135-30 : le reste n'est transféré à aucun autre groupe.
+  définition reliquat_non_réparti égal à crédits_en_euros - total_réparti
+
+#[test]
+déclaration champ d'application TestD2135_30DeuxEtDeuxOrganisations:
+  cas champ d'application RépartitionCréditsFondsParitaireD2135_30
+
+champ d'application TestD2135_30DeuxEtDeuxOrganisations:
+  # LEGIARTI000030172751, date de début de la version.
+  définition cas.date_d_application égal à |2015-02-01|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; deux et deux organisations.
+  définition cas.crédits_versés_par_l_État égal à 100 €
+  définition cas.nombre_d_organisations_bénéficiaires_des_80_pourcent égal à 2
+  définition cas.nombre_d_organisations_bénéficiaires_des_20_pourcent égal à 2
+  assertion cas.masse_des_80_pourcent = 80,0
+  assertion cas.masse_des_20_pourcent = 20,0
+  assertion cas.part_par_organisation_des_80_pourcent = MontantCalculé contenu 40,0
+  assertion cas.part_par_organisation_des_20_pourcent = MontantCalculé contenu 10,0
+  assertion cas.total_réparti = 100,0
+  assertion cas.reliquat_non_réparti = 0,0
+
+#[test]
+déclaration champ d'application TestD2135_30TroisPartsDUneMasseDeQuatreVingtsEuros:
+  cas champ d'application RépartitionCréditsFondsParitaireD2135_30
+
+champ d'application TestD2135_30TroisPartsDUneMasseDeQuatreVingtsEuros:
+  # LEGIARTI000030172751, date de début de la version.
+  définition cas.date_d_application égal à |2015-02-01|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; trois parts d'une masse de quatre-vingts euros.
+  définition cas.crédits_versés_par_l_État égal à 100 €
+  définition cas.nombre_d_organisations_bénéficiaires_des_80_pourcent égal à 3
+  définition cas.nombre_d_organisations_bénéficiaires_des_20_pourcent égal à 2
+  assertion cas.masse_des_80_pourcent = 80,0
+  assertion cas.masse_des_20_pourcent = 20,0
+  assertion cas.part_par_organisation_des_80_pourcent = MontantCalculé contenu (80,0 / 3,0)
+  assertion cas.part_par_organisation_des_20_pourcent = MontantCalculé contenu 10,0
+  assertion cas.total_réparti = 100,0
+  assertion cas.reliquat_non_réparti = 0,0
+
+#[test]
+déclaration champ d'application TestD2135_30PremierGroupeSeul:
+  cas champ d'application RépartitionCréditsFondsParitaireD2135_30
+
+champ d'application TestD2135_30PremierGroupeSeul:
+  # LEGIARTI000030172751, date de début de la version.
+  définition cas.date_d_application égal à |2015-02-01|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; premier groupe seul.
+  définition cas.crédits_versés_par_l_État égal à 100 €
+  définition cas.nombre_d_organisations_bénéficiaires_des_80_pourcent égal à 1
+  définition cas.nombre_d_organisations_bénéficiaires_des_20_pourcent égal à 0
+  assertion cas.masse_des_80_pourcent = 80,0
+  assertion cas.masse_des_20_pourcent = 20,0
+  assertion cas.part_par_organisation_des_80_pourcent = MontantCalculé contenu 80,0
+  assertion cas.part_par_organisation_des_20_pourcent = RépartitionImpossible
+  assertion cas.total_réparti = 80,0
+  assertion cas.reliquat_non_réparti = 20,0
+
+#[test]
+déclaration champ d'application TestD2135_30SecondGroupeSeul:
+  cas champ d'application RépartitionCréditsFondsParitaireD2135_30
+
+champ d'application TestD2135_30SecondGroupeSeul:
+  # LEGIARTI000030172751, date de début de la version.
+  définition cas.date_d_application égal à |2015-02-01|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; second groupe seul.
+  définition cas.crédits_versés_par_l_État égal à 100 €
+  définition cas.nombre_d_organisations_bénéficiaires_des_80_pourcent égal à 0
+  définition cas.nombre_d_organisations_bénéficiaires_des_20_pourcent égal à 1
+  assertion cas.masse_des_80_pourcent = 80,0
+  assertion cas.masse_des_20_pourcent = 20,0
+  assertion cas.part_par_organisation_des_80_pourcent = RépartitionImpossible
+  assertion cas.part_par_organisation_des_20_pourcent = MontantCalculé contenu 20,0
+  assertion cas.total_réparti = 20,0
+  assertion cas.reliquat_non_réparti = 80,0
+
+#[test]
+déclaration champ d'application TestD2135_30AucunBénéficiaire:
+  cas champ d'application RépartitionCréditsFondsParitaireD2135_30
+
+champ d'application TestD2135_30AucunBénéficiaire:
+  # LEGIARTI000030172751, date de début de la version.
+  définition cas.date_d_application égal à |2015-02-01|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; aucun bénéficiaire.
+  définition cas.crédits_versés_par_l_État égal à 100 €
+  définition cas.nombre_d_organisations_bénéficiaires_des_80_pourcent égal à 0
+  définition cas.nombre_d_organisations_bénéficiaires_des_20_pourcent égal à 0
+  assertion cas.masse_des_80_pourcent = 80,0
+  assertion cas.masse_des_20_pourcent = 20,0
+  assertion cas.part_par_organisation_des_80_pourcent = RépartitionImpossible
+  assertion cas.part_par_organisation_des_20_pourcent = RépartitionImpossible
+  assertion cas.total_réparti = 0,0
+  assertion cas.reliquat_non_réparti = 100,0
+
+#[test]
+déclaration champ d'application TestD2135_30UnCentime:
+  cas champ d'application RépartitionCréditsFondsParitaireD2135_30
+
+champ d'application TestD2135_30UnCentime:
+  # LEGIARTI000030172751, date de début de la version.
+  définition cas.date_d_application égal à |2015-02-01|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; un centime.
+  définition cas.crédits_versés_par_l_État égal à 0,01 €
+  définition cas.nombre_d_organisations_bénéficiaires_des_80_pourcent égal à 1
+  définition cas.nombre_d_organisations_bénéficiaires_des_20_pourcent égal à 1
+  assertion cas.masse_des_80_pourcent = 0,008
+  assertion cas.masse_des_20_pourcent = 0,002
+  assertion cas.part_par_organisation_des_80_pourcent = MontantCalculé contenu 0,008
+  assertion cas.part_par_organisation_des_20_pourcent = MontantCalculé contenu 0,002
+  assertion cas.total_réparti = 0,01
+  assertion cas.reliquat_non_réparti = 0,0
+
+#[test]
+déclaration champ d'application TestD2135_30UnMillionEtSeptCentimes:
+  cas champ d'application RépartitionCréditsFondsParitaireD2135_30
+
+champ d'application TestD2135_30UnMillionEtSeptCentimes:
+  # LEGIARTI000030172751, date de début de la version.
+  définition cas.date_d_application égal à |2015-02-01|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; un million et sept centimes.
+  définition cas.crédits_versés_par_l_État égal à 1 000 000,07 €
+  définition cas.nombre_d_organisations_bénéficiaires_des_80_pourcent égal à 8
+  définition cas.nombre_d_organisations_bénéficiaires_des_20_pourcent égal à 3
+  assertion cas.masse_des_80_pourcent = 800000,056
+  assertion cas.masse_des_20_pourcent = 200000,014
+  assertion cas.part_par_organisation_des_80_pourcent = MontantCalculé contenu 100000,007
+  assertion cas.part_par_organisation_des_20_pourcent = MontantCalculé contenu (100000007,0 / 1500,0)
+  assertion cas.total_réparti = 1000000,07
+  assertion cas.reliquat_non_réparti = 0,0
+
+#[test]
+déclaration champ d'application TestD2135_30AucunCrédit:
+  cas champ d'application RépartitionCréditsFondsParitaireD2135_30
+
+champ d'application TestD2135_30AucunCrédit:
+  # LEGIARTI000030172751, date de début de la version.
+  définition cas.date_d_application égal à |2015-02-01|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; aucun crédit.
+  définition cas.crédits_versés_par_l_État égal à 0 €
+  définition cas.nombre_d_organisations_bénéficiaires_des_80_pourcent égal à 2
+  définition cas.nombre_d_organisations_bénéficiaires_des_20_pourcent égal à 2
+  assertion cas.masse_des_80_pourcent = 0,0
+  assertion cas.masse_des_20_pourcent = 0,0
+  assertion cas.part_par_organisation_des_80_pourcent = MontantCalculé contenu 0,0
+  assertion cas.part_par_organisation_des_20_pourcent = MontantCalculé contenu 0,0
+  assertion cas.total_réparti = 0,0
+  assertion cas.reliquat_non_réparti = 0,0
+
+#[test]
+déclaration champ d'application TestD2135_30NombreTrèsGrand:
+  cas champ d'application RépartitionCréditsFondsParitaireD2135_30
+
+champ d'application TestD2135_30NombreTrèsGrand:
+  définition cas.date_d_application égal à |2026-06-01|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; nombre très grand.
+  définition cas.crédits_versés_par_l_État égal à 100 €
+  définition cas.nombre_d_organisations_bénéficiaires_des_80_pourcent égal à 100000000000000000000
+  définition cas.nombre_d_organisations_bénéficiaires_des_20_pourcent égal à 1
+  assertion cas.masse_des_80_pourcent = 80,0
+  assertion cas.masse_des_20_pourcent = 20,0
+  assertion cas.part_par_organisation_des_80_pourcent = MontantCalculé contenu 0,0000000000000000008
+  assertion cas.part_par_organisation_des_20_pourcent = MontantCalculé contenu 20,0
+  assertion cas.total_réparti = 100,0
+  assertion cas.reliquat_non_réparti = 0,0
+```

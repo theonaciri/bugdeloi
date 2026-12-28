@@ -1,0 +1,1029 @@
+#### Article L312-1-5|LEGIARTI000027759855
+
+Le client, personne physique n'agissant pas pour des besoins professionnels, est informé gratuitement, par le biais de son relevé de compte mensuel, du montant et de la dénomination des frais bancaires liés à des irrégularités et incidents que l'établissement entend débiter sur son compte de dépôt. Ce débit a lieu au minimum quatorze jours après la date d'arrêté du relevé de compte. Les conditions d'application du présent article sont fixées par décret en Conseil d'Etat. Le dispositif mis en place par le présent article entre en vigueur dix-huit mois après la publication du décret mentionné à la première phrase.
+
+Interface `CmfL312_1_5@v2`. Version applicable à compter du 2013-07-28, sans date de fin connue.
+
+Le dispositif s'applique aux débits opérés à compter du 1er janvier 2016 : dix-huit mois après la publication du décret n° 2014-739 au Journal officiel du 1er juillet 2014. L'article R. 312-1-2 (LEGIARTI000029171145), qui en vient, commence le même jour. L'appelant décrit un débit et le relevé qui l'annonce. Un support que ce décret admet, mais qui n'est pas le relevé mensuel de la loi, laisse la conformité à qualifier. `Absent` signifie « donnée non connue ».
+
+```catala
+déclaration énumération CmfL312_1_5Support:
+  -- RelevéDeCompteMensuel
+  -- SupportAdmisParLeDécret
+  -- AutreSupport
+
+déclaration énumération CmfL312_1_5IssueDispositifEnVigueur:
+  -- DispositifEnVigueurDéterminé contenu booléen
+  -- DispositifEnVigueurHorsChamp
+  -- DispositifEnVigueurDonnéeManquante
+  -- DispositifEnVigueurÀQualifier
+
+déclaration énumération CmfL312_1_5IssueInformationDuClientConforme:
+  -- InformationDuClientConformeDéterminé contenu booléen
+  -- InformationDuClientConformeHorsChamp
+  -- InformationDuClientConformeDonnéeManquante
+  -- InformationDuClientConformeÀQualifier
+
+déclaration énumération CmfL312_1_5IssueDébitAprèsLeDélaiMinimal:
+  -- DébitAprèsLeDélaiMinimalDéterminé contenu booléen
+  -- DébitAprèsLeDélaiMinimalHorsChamp
+  -- DébitAprèsLeDélaiMinimalDonnéeManquante
+  -- DébitAprèsLeDélaiMinimalÀQualifier
+
+# Vrai si une condition reçue est établie vraie ; une donnée inconnue ne l'établit pas.
+déclaration établie_L312_1_5 contenu booléen
+  dépend de condition_reçue contenu optionnel de booléen
+  égal à condition_reçue = Présent contenu vrai
+
+# Une communication faite ce jour-là précède-t-elle le débit ? L'ordre dans la journée ne compte que le même jour.
+déclaration précède_L312_1_5 contenu booléen
+  dépend de jour_communiqué contenu date,
+            jour_débité contenu date,
+            ordre_du_même_jour contenu booléen
+  égal à jour_communiqué < jour_débité ou (jour_communiqué = jour_débité et ordre_du_même_jour)
+
+# La plus précoce d'une date facultative et d'une date connue.
+déclaration au_plus_tard_L312_1_5 contenu date
+  dépend de facultative contenu optionnel de date,
+            connue contenu date
+  égal à
+    (selon facultative sous forme
+    -- Absent : connue
+    -- Présent contenu reçue : (si reçue < connue alors reçue sinon connue))
+
+déclaration champ d'application CmfL312_1_5:
+  entrée date_d_application contenu date
+  entrée client_personne_physique_non_professionnelle contenu optionnel de booléen
+  entrée frais_d_irrégularité_ou_incident_à_débiter contenu optionnel de booléen
+  entrée montant_des_frais_communiqué contenu optionnel de booléen
+  entrée dénomination_des_frais_communiquée contenu optionnel de booléen
+  entrée support_de_l_information contenu optionnel de CmfL312_1_5Support
+  entrée information_gratuite contenu optionnel de booléen
+  entrée date_d_arrêté_du_relevé contenu optionnel de date
+  entrée date_de_débit contenu optionnel de date
+  entrée date_de_communication_de_l_information contenu optionnel de date
+  entrée communication_avant_le_débit_le_même_jour contenu optionnel de booléen
+  résultat dispositif_en_vigueur contenu CmfL312_1_5IssueDispositifEnVigueur
+  résultat information_du_client_conforme contenu CmfL312_1_5IssueInformationDuClientConforme
+  résultat débit_après_le_délai_minimal contenu CmfL312_1_5IssueDébitAprèsLeDélaiMinimal
+  interne personnes_et_frais_visés contenu booléen
+  interne personnes_ou_frais_exclus contenu booléen
+  interne débit_dans_le_dispositif contenu booléen
+  interne débit_avant_le_dispositif contenu booléen
+  interne information_avant_le_débit contenu booléen
+  interne information_après_le_débit contenu booléen
+  interne autres_conditions_réunies contenu booléen
+
+champ d'application CmfL312_1_5:
+  # Code monétaire et financier, article L312-1-5, LEGIARTI000027759855 : version applicable à compter du 2013-07-28.
+  assertion date_d_application >= |2013-07-28|
+
+  # Cohérence des entrées de l'article L312-1-5 : l'arrêté du relevé et sa communication sont des faits accomplis, dans cet ordre.
+  assertion (selon date_d_arrêté_du_relevé sous forme
+    -- Absent : vrai
+    -- Présent contenu arrêté : arrêté <= date_d_application)
+  assertion (selon date_de_communication_de_l_information sous forme
+    -- Absent : vrai
+    -- Présent contenu communication : communication <= date_d_application)
+  assertion (selon date_d_arrêté_du_relevé sous forme
+    -- Absent : vrai
+    -- Présent contenu arrêté :
+      (selon date_de_communication_de_l_information sous forme
+      -- Absent : vrai
+      -- Présent contenu communication : communication >= arrêté))
+  # Date à venir admise : date_de_débit — le texte vise des frais que l'établissement « entend débiter ».
+
+  # Article L312-1-5, premier alinéa : « Le client, personne physique n'agissant pas pour des besoins professionnels », et les « frais bancaires liés à des irrégularités et incidents ».
+  définition personnes_et_frais_visés égal à
+    client_personne_physique_non_professionnelle = Présent contenu vrai
+    et frais_d_irrégularité_ou_incident_à_débiter = Présent contenu vrai
+  définition personnes_ou_frais_exclus égal à
+    client_personne_physique_non_professionnelle = Présent contenu faux
+    ou frais_d_irrégularité_ou_incident_à_débiter = Présent contenu faux
+
+  # Article L312-1-5, dernier alinéa : « entre en vigueur dix-huit mois après la publication du décret ».
+  # Source : décret n° 2014-739 du 30 juin 2014, publié le 2014-07-01 ; article R. 312-1-2, LEGIARTI000029171145, début le 2016-01-01.
+  définition débit_dans_le_dispositif égal à
+    (selon date_de_débit sous forme
+    -- Absent : faux
+    # Article L312-1-5, dernier alinéa : dix-huit mois après le 2014-07-01.
+    -- Présent contenu jour_débité : jour_débité >= |2016-01-01|)
+  définition débit_avant_le_dispositif égal à
+    (selon date_de_débit sous forme
+    -- Absent : faux
+    # Article L312-1-5, dernier alinéa : dix-huit mois après le 2014-07-01.
+    -- Présent contenu jour_débité : jour_débité < |2016-01-01|)
+
+  # Fiche v2 de l'article L312-1-5, règles 4 et 7 : la communication, au plus tard le jour d'application si sa date est inconnue, précède le débit.
+  définition information_avant_le_débit égal à
+    (selon date_de_débit sous forme
+    -- Absent : faux
+    -- Présent contenu jour_débité :
+      (soit communication_au_plus_tard égal à
+        (selon date_de_communication_de_l_information sous forme
+        -- Absent : date_d_application
+        -- Présent contenu communication : communication)
+      dans
+      précède_L312_1_5 de communication_au_plus_tard, jour_débité, (communication_avant_le_débit_le_même_jour = Présent contenu vrai)))
+  # Fiche v2 de l'article L312-1-5, règles 4 et 7 : la communication, au plus tôt le jour de l'arrêté du relevé, ne précède pas le débit.
+  définition information_après_le_débit égal à
+    (selon date_de_débit sous forme
+    -- Absent : faux
+    -- Présent contenu jour_débité :
+      (selon date_de_communication_de_l_information sous forme
+      -- Présent contenu communication :
+        non (précède_L312_1_5 de communication, jour_débité, (non (communication_avant_le_débit_le_même_jour = Présent contenu faux)))
+      -- Absent :
+        (selon date_d_arrêté_du_relevé sous forme
+        -- Absent : faux
+        -- Présent contenu arrêté :
+          non (précède_L312_1_5 de arrêté, jour_débité, (non (communication_avant_le_débit_le_même_jour = Présent contenu faux))))))
+
+  # Article L312-1-5, premier alinéa : « informé gratuitement […] du montant et de la dénomination des frais », avant un débit que l'établissement « entend » opérer.
+  définition autres_conditions_réunies égal à
+    établie_L312_1_5 de montant_des_frais_communiqué
+    et établie_L312_1_5 de dénomination_des_frais_communiquée
+    et établie_L312_1_5 de information_gratuite
+    et information_avant_le_débit et non information_après_le_débit
+
+  étiquette vigueur_incertaine
+  définition dispositif_en_vigueur égal à DispositifEnVigueurDonnéeManquante
+
+  # Article L312-1-5, dernier alinéa : dispositif en vigueur, ou pas encore, le jour du débit (règle 2).
+  exception vigueur_incertaine
+  définition dispositif_en_vigueur sous condition
+    débit_dans_le_dispositif ou débit_avant_le_dispositif
+  conséquence égal à DispositifEnVigueurDéterminé contenu débit_dans_le_dispositif
+
+  étiquette information_incertaine
+  définition information_du_client_conforme égal à InformationDuClientConformeDonnéeManquante
+
+  # Fiche v2 de l'article L312-1-5, règles 1 et 3 : client ou frais non visés, ou débit antérieur au dispositif.
+  exception information_incertaine
+  définition information_du_client_conforme sous condition
+    personnes_ou_frais_exclus ou débit_avant_le_dispositif
+  conséquence égal à InformationDuClientConformeHorsChamp
+
+  # Article L312-1-5, premier alinéa : « par le biais de son relevé de compte mensuel » (règle 4).
+  exception information_incertaine
+  définition information_du_client_conforme sous condition
+    personnes_et_frais_visés et débit_dans_le_dispositif et autres_conditions_réunies
+    et support_de_l_information = Présent contenu RelevéDeCompteMensuel
+  conséquence égal à InformationDuClientConformeDéterminé contenu vrai
+
+  # Article L312-1-5, premier alinéa : une condition établie fausse suffit (règles 4 et 7).
+  exception information_incertaine
+  définition information_du_client_conforme sous condition
+    personnes_et_frais_visés et débit_dans_le_dispositif
+    et (montant_des_frais_communiqué = Présent contenu faux
+        ou dénomination_des_frais_communiquée = Présent contenu faux
+        ou information_gratuite = Présent contenu faux
+        ou support_de_l_information = Présent contenu AutreSupport
+        ou information_après_le_débit)
+  conséquence égal à InformationDuClientConformeDéterminé contenu faux
+
+  # Fiche v2 de l'article L312-1-5, règle 5.
+  # TODO juridique : le décret admet un support que la loi ne nomme pas ; la fiche ne tranche pas sa conformité à cet article.
+  exception information_incertaine
+  définition information_du_client_conforme sous condition
+    personnes_et_frais_visés et débit_dans_le_dispositif et autres_conditions_réunies
+    et support_de_l_information = Présent contenu SupportAdmisParLeDécret
+  conséquence égal à InformationDuClientConformeÀQualifier
+
+  étiquette délai_incertain
+  définition débit_après_le_délai_minimal égal à DébitAprèsLeDélaiMinimalDonnéeManquante
+
+  # Fiche v2 de l'article L312-1-5, règles 1 et 3 : client ou frais non visés, ou débit antérieur au dispositif.
+  exception délai_incertain
+  définition débit_après_le_délai_minimal sous condition
+    personnes_ou_frais_exclus ou débit_avant_le_dispositif
+  conséquence égal à DébitAprèsLeDélaiMinimalHorsChamp
+
+  # Article L312-1-5, premier alinéa : « Ce débit a lieu au minimum quatorze jours après la date d'arrêté du relevé de compte » ; un arrêté de date inconnue ne suit ni la communication, ni le jour d'application (règles 6 et 7).
+  exception délai_incertain
+  définition débit_après_le_délai_minimal sous condition
+    personnes_et_frais_visés et débit_dans_le_dispositif
+    et (selon date_de_débit sous forme
+        -- Absent : faux
+        -- Présent contenu jour_débité :
+          (soit arrêté_au_plus_tard égal à
+            (selon date_d_arrêté_du_relevé sous forme
+            -- Absent : au_plus_tard_L312_1_5 de date_de_communication_de_l_information, date_d_application
+            -- Présent contenu arrêté : arrêté)
+          dans
+          # Article L312-1-5, premier alinéa : « au minimum quatorze jours ».
+          jour_débité >= arrêté_au_plus_tard + 14 jour))
+  conséquence égal à DébitAprèsLeDélaiMinimalDéterminé contenu vrai
+
+  # Article L312-1-5, premier alinéa : moins de quatorze jours après l'arrêté du relevé (règle 6).
+  exception délai_incertain
+  définition débit_après_le_délai_minimal sous condition
+    personnes_et_frais_visés et débit_dans_le_dispositif
+    et (selon date_de_débit sous forme
+        -- Absent : faux
+        -- Présent contenu jour_débité :
+          (selon date_d_arrêté_du_relevé sous forme
+          -- Absent : faux
+          # Article L312-1-5, premier alinéa : « au minimum quatorze jours ».
+          -- Présent contenu arrêté : jour_débité < arrêté + 14 jour))
+  conséquence égal à DébitAprèsLeDélaiMinimalDéterminé contenu faux
+
+#[test]
+déclaration champ d'application TestL312_1_5DébitQuatorzeJoursAprès:
+  cas champ d'application CmfL312_1_5
+
+champ d'application TestL312_1_5DébitQuatorzeJoursAprès:
+  définition cas.date_d_application égal à |2026-06-01|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; débit quatorze jours après.
+  définition cas.client_personne_physique_non_professionnelle égal à Présent contenu vrai
+  définition cas.frais_d_irrégularité_ou_incident_à_débiter égal à Présent contenu vrai
+  définition cas.montant_des_frais_communiqué égal à Présent contenu vrai
+  définition cas.dénomination_des_frais_communiquée égal à Présent contenu vrai
+  définition cas.support_de_l_information égal à Présent contenu RelevéDeCompteMensuel
+  définition cas.information_gratuite égal à Présent contenu vrai
+  définition cas.date_d_arrêté_du_relevé égal à Présent contenu |2026-03-01|
+  définition cas.date_de_débit égal à Présent contenu |2026-03-15|
+  définition cas.date_de_communication_de_l_information égal à Présent contenu |2026-03-02|
+  définition cas.communication_avant_le_débit_le_même_jour égal à Absent
+  assertion cas.dispositif_en_vigueur = DispositifEnVigueurDéterminé contenu vrai
+  assertion cas.information_du_client_conforme = InformationDuClientConformeDéterminé contenu vrai
+  assertion cas.débit_après_le_délai_minimal = DébitAprèsLeDélaiMinimalDéterminé contenu vrai
+
+#[test]
+déclaration champ d'application TestL312_1_5DébitTreizeJoursAprès:
+  cas champ d'application CmfL312_1_5
+
+champ d'application TestL312_1_5DébitTreizeJoursAprès:
+  définition cas.date_d_application égal à |2026-06-01|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; débit treize jours après.
+  définition cas.client_personne_physique_non_professionnelle égal à Présent contenu vrai
+  définition cas.frais_d_irrégularité_ou_incident_à_débiter égal à Présent contenu vrai
+  définition cas.montant_des_frais_communiqué égal à Présent contenu vrai
+  définition cas.dénomination_des_frais_communiquée égal à Présent contenu vrai
+  définition cas.support_de_l_information égal à Présent contenu RelevéDeCompteMensuel
+  définition cas.information_gratuite égal à Présent contenu vrai
+  définition cas.date_d_arrêté_du_relevé égal à Présent contenu |2026-03-01|
+  définition cas.date_de_débit égal à Présent contenu |2026-03-14|
+  définition cas.date_de_communication_de_l_information égal à Présent contenu |2026-03-02|
+  définition cas.communication_avant_le_débit_le_même_jour égal à Absent
+  assertion cas.dispositif_en_vigueur = DispositifEnVigueurDéterminé contenu vrai
+  assertion cas.information_du_client_conforme = InformationDuClientConformeDéterminé contenu vrai
+  assertion cas.débit_après_le_délai_minimal = DébitAprèsLeDélaiMinimalDéterminé contenu faux
+
+#[test]
+déclaration champ d'application TestL312_1_5PremierJourDuDispositif:
+  cas champ d'application CmfL312_1_5
+
+champ d'application TestL312_1_5PremierJourDuDispositif:
+  définition cas.date_d_application égal à |2026-06-01|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; premier jour du dispositif.
+  définition cas.client_personne_physique_non_professionnelle égal à Présent contenu vrai
+  définition cas.frais_d_irrégularité_ou_incident_à_débiter égal à Présent contenu vrai
+  définition cas.montant_des_frais_communiqué égal à Présent contenu vrai
+  définition cas.dénomination_des_frais_communiquée égal à Présent contenu vrai
+  définition cas.support_de_l_information égal à Présent contenu RelevéDeCompteMensuel
+  définition cas.information_gratuite égal à Présent contenu vrai
+  définition cas.date_d_arrêté_du_relevé égal à Présent contenu |2015-12-18|
+  définition cas.date_de_débit égal à Présent contenu |2016-01-01|
+  définition cas.date_de_communication_de_l_information égal à Présent contenu |2015-12-19|
+  définition cas.communication_avant_le_débit_le_même_jour égal à Absent
+  assertion cas.dispositif_en_vigueur = DispositifEnVigueurDéterminé contenu vrai
+  assertion cas.information_du_client_conforme = InformationDuClientConformeDéterminé contenu vrai
+  assertion cas.débit_après_le_délai_minimal = DébitAprèsLeDélaiMinimalDéterminé contenu vrai
+
+#[test]
+déclaration champ d'application TestL312_1_5VeilleDuDispositif:
+  cas champ d'application CmfL312_1_5
+
+champ d'application TestL312_1_5VeilleDuDispositif:
+  définition cas.date_d_application égal à |2026-06-01|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; veille du dispositif.
+  définition cas.client_personne_physique_non_professionnelle égal à Présent contenu vrai
+  définition cas.frais_d_irrégularité_ou_incident_à_débiter égal à Présent contenu vrai
+  définition cas.montant_des_frais_communiqué égal à Présent contenu vrai
+  définition cas.dénomination_des_frais_communiquée égal à Présent contenu vrai
+  définition cas.support_de_l_information égal à Présent contenu RelevéDeCompteMensuel
+  définition cas.information_gratuite égal à Présent contenu vrai
+  définition cas.date_d_arrêté_du_relevé égal à Présent contenu |2015-12-18|
+  définition cas.date_de_débit égal à Présent contenu |2015-12-31|
+  définition cas.date_de_communication_de_l_information égal à Présent contenu |2015-12-19|
+  définition cas.communication_avant_le_débit_le_même_jour égal à Absent
+  assertion cas.dispositif_en_vigueur = DispositifEnVigueurDéterminé contenu faux
+  assertion cas.information_du_client_conforme = InformationDuClientConformeHorsChamp
+  assertion cas.débit_après_le_délai_minimal = DébitAprèsLeDélaiMinimalHorsChamp
+
+#[test]
+déclaration champ d'application TestL312_1_5DébitDe2015ToutEstCommuniquéTard:
+  cas champ d'application CmfL312_1_5
+
+champ d'application TestL312_1_5DébitDe2015ToutEstCommuniquéTard:
+  définition cas.date_d_application égal à |2026-06-01|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; débit de 2015, tout est communiqué tard.
+  définition cas.client_personne_physique_non_professionnelle égal à Présent contenu vrai
+  définition cas.frais_d_irrégularité_ou_incident_à_débiter égal à Présent contenu vrai
+  définition cas.montant_des_frais_communiqué égal à Présent contenu vrai
+  définition cas.dénomination_des_frais_communiquée égal à Présent contenu vrai
+  définition cas.support_de_l_information égal à Présent contenu RelevéDeCompteMensuel
+  définition cas.information_gratuite égal à Présent contenu vrai
+  définition cas.date_d_arrêté_du_relevé égal à Présent contenu |2015-08-01|
+  définition cas.date_de_débit égal à Présent contenu |2015-08-15|
+  définition cas.date_de_communication_de_l_information égal à Présent contenu |2015-08-30|
+  définition cas.communication_avant_le_débit_le_même_jour égal à Absent
+  assertion cas.dispositif_en_vigueur = DispositifEnVigueurDéterminé contenu faux
+  assertion cas.information_du_client_conforme = InformationDuClientConformeHorsChamp
+  assertion cas.débit_après_le_délai_minimal = DébitAprèsLeDélaiMinimalHorsChamp
+
+#[test]
+déclaration champ d'application TestL312_1_5MontantNonCommuniqué:
+  cas champ d'application CmfL312_1_5
+
+champ d'application TestL312_1_5MontantNonCommuniqué:
+  définition cas.date_d_application égal à |2026-06-01|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; montant non communiqué.
+  définition cas.client_personne_physique_non_professionnelle égal à Présent contenu vrai
+  définition cas.frais_d_irrégularité_ou_incident_à_débiter égal à Présent contenu vrai
+  définition cas.montant_des_frais_communiqué égal à Présent contenu faux
+  définition cas.dénomination_des_frais_communiquée égal à Présent contenu vrai
+  définition cas.support_de_l_information égal à Présent contenu RelevéDeCompteMensuel
+  définition cas.information_gratuite égal à Présent contenu vrai
+  définition cas.date_d_arrêté_du_relevé égal à Présent contenu |2026-03-01|
+  définition cas.date_de_débit égal à Présent contenu |2026-03-15|
+  définition cas.date_de_communication_de_l_information égal à Présent contenu |2026-03-02|
+  définition cas.communication_avant_le_débit_le_même_jour égal à Absent
+  assertion cas.dispositif_en_vigueur = DispositifEnVigueurDéterminé contenu vrai
+  assertion cas.information_du_client_conforme = InformationDuClientConformeDéterminé contenu faux
+  assertion cas.débit_après_le_délai_minimal = DébitAprèsLeDélaiMinimalDéterminé contenu vrai
+
+#[test]
+déclaration champ d'application TestL312_1_5DénominationNonCommuniquée:
+  cas champ d'application CmfL312_1_5
+
+champ d'application TestL312_1_5DénominationNonCommuniquée:
+  définition cas.date_d_application égal à |2026-06-01|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; dénomination non communiquée.
+  définition cas.client_personne_physique_non_professionnelle égal à Présent contenu vrai
+  définition cas.frais_d_irrégularité_ou_incident_à_débiter égal à Présent contenu vrai
+  définition cas.montant_des_frais_communiqué égal à Présent contenu vrai
+  définition cas.dénomination_des_frais_communiquée égal à Présent contenu faux
+  définition cas.support_de_l_information égal à Présent contenu RelevéDeCompteMensuel
+  définition cas.information_gratuite égal à Présent contenu vrai
+  définition cas.date_d_arrêté_du_relevé égal à Présent contenu |2026-03-01|
+  définition cas.date_de_débit égal à Présent contenu |2026-03-15|
+  définition cas.date_de_communication_de_l_information égal à Présent contenu |2026-03-02|
+  définition cas.communication_avant_le_débit_le_même_jour égal à Absent
+  assertion cas.dispositif_en_vigueur = DispositifEnVigueurDéterminé contenu vrai
+  assertion cas.information_du_client_conforme = InformationDuClientConformeDéterminé contenu faux
+  assertion cas.débit_après_le_délai_minimal = DébitAprèsLeDélaiMinimalDéterminé contenu vrai
+
+#[test]
+déclaration champ d'application TestL312_1_5InformationPayante:
+  cas champ d'application CmfL312_1_5
+
+champ d'application TestL312_1_5InformationPayante:
+  définition cas.date_d_application égal à |2026-06-01|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; information payante.
+  définition cas.client_personne_physique_non_professionnelle égal à Présent contenu vrai
+  définition cas.frais_d_irrégularité_ou_incident_à_débiter égal à Présent contenu vrai
+  définition cas.montant_des_frais_communiqué égal à Présent contenu vrai
+  définition cas.dénomination_des_frais_communiquée égal à Présent contenu vrai
+  définition cas.support_de_l_information égal à Présent contenu RelevéDeCompteMensuel
+  définition cas.information_gratuite égal à Présent contenu faux
+  définition cas.date_d_arrêté_du_relevé égal à Présent contenu |2026-03-01|
+  définition cas.date_de_débit égal à Présent contenu |2026-03-15|
+  définition cas.date_de_communication_de_l_information égal à Présent contenu |2026-03-02|
+  définition cas.communication_avant_le_débit_le_même_jour égal à Absent
+  assertion cas.dispositif_en_vigueur = DispositifEnVigueurDéterminé contenu vrai
+  assertion cas.information_du_client_conforme = InformationDuClientConformeDéterminé contenu faux
+  assertion cas.débit_après_le_délai_minimal = DébitAprèsLeDélaiMinimalDéterminé contenu vrai
+
+#[test]
+déclaration champ d'application TestL312_1_5AutreSupport:
+  cas champ d'application CmfL312_1_5
+
+champ d'application TestL312_1_5AutreSupport:
+  définition cas.date_d_application égal à |2026-06-01|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; autre support.
+  définition cas.client_personne_physique_non_professionnelle égal à Présent contenu vrai
+  définition cas.frais_d_irrégularité_ou_incident_à_débiter égal à Présent contenu vrai
+  définition cas.montant_des_frais_communiqué égal à Présent contenu vrai
+  définition cas.dénomination_des_frais_communiquée égal à Présent contenu vrai
+  définition cas.support_de_l_information égal à Présent contenu AutreSupport
+  définition cas.information_gratuite égal à Présent contenu vrai
+  définition cas.date_d_arrêté_du_relevé égal à Présent contenu |2026-03-01|
+  définition cas.date_de_débit égal à Présent contenu |2026-03-15|
+  définition cas.date_de_communication_de_l_information égal à Présent contenu |2026-03-02|
+  définition cas.communication_avant_le_débit_le_même_jour égal à Absent
+  assertion cas.dispositif_en_vigueur = DispositifEnVigueurDéterminé contenu vrai
+  assertion cas.information_du_client_conforme = InformationDuClientConformeDéterminé contenu faux
+  assertion cas.débit_après_le_délai_minimal = DébitAprèsLeDélaiMinimalDéterminé contenu vrai
+
+#[test]
+déclaration champ d'application TestL312_1_5SupportAdmisParLeDécret:
+  cas champ d'application CmfL312_1_5
+
+champ d'application TestL312_1_5SupportAdmisParLeDécret:
+  définition cas.date_d_application égal à |2026-06-01|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; support admis par le décret.
+  définition cas.client_personne_physique_non_professionnelle égal à Présent contenu vrai
+  définition cas.frais_d_irrégularité_ou_incident_à_débiter égal à Présent contenu vrai
+  définition cas.montant_des_frais_communiqué égal à Présent contenu vrai
+  définition cas.dénomination_des_frais_communiquée égal à Présent contenu vrai
+  définition cas.support_de_l_information égal à Présent contenu SupportAdmisParLeDécret
+  définition cas.information_gratuite égal à Présent contenu vrai
+  définition cas.date_d_arrêté_du_relevé égal à Présent contenu |2026-03-01|
+  définition cas.date_de_débit égal à Présent contenu |2026-03-15|
+  définition cas.date_de_communication_de_l_information égal à Présent contenu |2026-03-02|
+  définition cas.communication_avant_le_débit_le_même_jour égal à Absent
+  assertion cas.dispositif_en_vigueur = DispositifEnVigueurDéterminé contenu vrai
+  assertion cas.information_du_client_conforme = InformationDuClientConformeÀQualifier
+  assertion cas.débit_après_le_délai_minimal = DébitAprèsLeDélaiMinimalDéterminé contenu vrai
+
+#[test]
+déclaration champ d'application TestL312_1_5SupportAdmisParLeDécretInformationPayante:
+  cas champ d'application CmfL312_1_5
+
+champ d'application TestL312_1_5SupportAdmisParLeDécretInformationPayante:
+  définition cas.date_d_application égal à |2026-06-01|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; support admis par le décret, information payante.
+  définition cas.client_personne_physique_non_professionnelle égal à Présent contenu vrai
+  définition cas.frais_d_irrégularité_ou_incident_à_débiter égal à Présent contenu vrai
+  définition cas.montant_des_frais_communiqué égal à Présent contenu vrai
+  définition cas.dénomination_des_frais_communiquée égal à Présent contenu vrai
+  définition cas.support_de_l_information égal à Présent contenu SupportAdmisParLeDécret
+  définition cas.information_gratuite égal à Présent contenu faux
+  définition cas.date_d_arrêté_du_relevé égal à Présent contenu |2026-03-01|
+  définition cas.date_de_débit égal à Présent contenu |2026-03-15|
+  définition cas.date_de_communication_de_l_information égal à Présent contenu |2026-03-02|
+  définition cas.communication_avant_le_débit_le_même_jour égal à Absent
+  assertion cas.dispositif_en_vigueur = DispositifEnVigueurDéterminé contenu vrai
+  assertion cas.information_du_client_conforme = InformationDuClientConformeDéterminé contenu faux
+  assertion cas.débit_après_le_délai_minimal = DébitAprèsLeDélaiMinimalDéterminé contenu vrai
+
+#[test]
+déclaration champ d'application TestL312_1_5SupportAdmisParLeDécretMontantInconnu:
+  cas champ d'application CmfL312_1_5
+
+champ d'application TestL312_1_5SupportAdmisParLeDécretMontantInconnu:
+  définition cas.date_d_application égal à |2026-06-01|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; support admis par le décret, montant inconnu.
+  définition cas.client_personne_physique_non_professionnelle égal à Présent contenu vrai
+  définition cas.frais_d_irrégularité_ou_incident_à_débiter égal à Présent contenu vrai
+  définition cas.montant_des_frais_communiqué égal à Absent
+  définition cas.dénomination_des_frais_communiquée égal à Présent contenu vrai
+  définition cas.support_de_l_information égal à Présent contenu SupportAdmisParLeDécret
+  définition cas.information_gratuite égal à Présent contenu vrai
+  définition cas.date_d_arrêté_du_relevé égal à Présent contenu |2026-03-01|
+  définition cas.date_de_débit égal à Présent contenu |2026-03-15|
+  définition cas.date_de_communication_de_l_information égal à Présent contenu |2026-03-02|
+  définition cas.communication_avant_le_débit_le_même_jour égal à Absent
+  assertion cas.dispositif_en_vigueur = DispositifEnVigueurDéterminé contenu vrai
+  assertion cas.information_du_client_conforme = InformationDuClientConformeDonnéeManquante
+  assertion cas.débit_après_le_délai_minimal = DébitAprèsLeDélaiMinimalDéterminé contenu vrai
+
+#[test]
+déclaration champ d'application TestL312_1_5RelevéCommuniquéAprèsLeDébit:
+  cas champ d'application CmfL312_1_5
+
+champ d'application TestL312_1_5RelevéCommuniquéAprèsLeDébit:
+  définition cas.date_d_application égal à |2026-06-01|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; relevé communiqué après le débit.
+  définition cas.client_personne_physique_non_professionnelle égal à Présent contenu vrai
+  définition cas.frais_d_irrégularité_ou_incident_à_débiter égal à Présent contenu vrai
+  définition cas.montant_des_frais_communiqué égal à Présent contenu vrai
+  définition cas.dénomination_des_frais_communiquée égal à Présent contenu vrai
+  définition cas.support_de_l_information égal à Présent contenu RelevéDeCompteMensuel
+  définition cas.information_gratuite égal à Présent contenu vrai
+  définition cas.date_d_arrêté_du_relevé égal à Présent contenu |2026-03-01|
+  définition cas.date_de_débit égal à Présent contenu |2026-03-15|
+  définition cas.date_de_communication_de_l_information égal à Présent contenu |2026-03-20|
+  définition cas.communication_avant_le_débit_le_même_jour égal à Absent
+  assertion cas.dispositif_en_vigueur = DispositifEnVigueurDéterminé contenu vrai
+  assertion cas.information_du_client_conforme = InformationDuClientConformeDéterminé contenu faux
+  assertion cas.débit_après_le_délai_minimal = DébitAprèsLeDélaiMinimalDéterminé contenu vrai
+
+#[test]
+déclaration champ d'application TestL312_1_5CommuniquéLeJourDuDébitAvant:
+  cas champ d'application CmfL312_1_5
+
+champ d'application TestL312_1_5CommuniquéLeJourDuDébitAvant:
+  définition cas.date_d_application égal à |2026-06-01|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; communiqué le jour du débit, avant.
+  définition cas.client_personne_physique_non_professionnelle égal à Présent contenu vrai
+  définition cas.frais_d_irrégularité_ou_incident_à_débiter égal à Présent contenu vrai
+  définition cas.montant_des_frais_communiqué égal à Présent contenu vrai
+  définition cas.dénomination_des_frais_communiquée égal à Présent contenu vrai
+  définition cas.support_de_l_information égal à Présent contenu RelevéDeCompteMensuel
+  définition cas.information_gratuite égal à Présent contenu vrai
+  définition cas.date_d_arrêté_du_relevé égal à Présent contenu |2026-03-01|
+  définition cas.date_de_débit égal à Présent contenu |2026-03-15|
+  définition cas.date_de_communication_de_l_information égal à Présent contenu |2026-03-15|
+  définition cas.communication_avant_le_débit_le_même_jour égal à Présent contenu vrai
+  assertion cas.dispositif_en_vigueur = DispositifEnVigueurDéterminé contenu vrai
+  assertion cas.information_du_client_conforme = InformationDuClientConformeDéterminé contenu vrai
+  assertion cas.débit_après_le_délai_minimal = DébitAprèsLeDélaiMinimalDéterminé contenu vrai
+
+#[test]
+déclaration champ d'application TestL312_1_5CommuniquéLeJourDuDébitAprès:
+  cas champ d'application CmfL312_1_5
+
+champ d'application TestL312_1_5CommuniquéLeJourDuDébitAprès:
+  définition cas.date_d_application égal à |2026-06-01|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; communiqué le jour du débit, après.
+  définition cas.client_personne_physique_non_professionnelle égal à Présent contenu vrai
+  définition cas.frais_d_irrégularité_ou_incident_à_débiter égal à Présent contenu vrai
+  définition cas.montant_des_frais_communiqué égal à Présent contenu vrai
+  définition cas.dénomination_des_frais_communiquée égal à Présent contenu vrai
+  définition cas.support_de_l_information égal à Présent contenu RelevéDeCompteMensuel
+  définition cas.information_gratuite égal à Présent contenu vrai
+  définition cas.date_d_arrêté_du_relevé égal à Présent contenu |2026-03-01|
+  définition cas.date_de_débit égal à Présent contenu |2026-03-15|
+  définition cas.date_de_communication_de_l_information égal à Présent contenu |2026-03-15|
+  définition cas.communication_avant_le_débit_le_même_jour égal à Présent contenu faux
+  assertion cas.dispositif_en_vigueur = DispositifEnVigueurDéterminé contenu vrai
+  assertion cas.information_du_client_conforme = InformationDuClientConformeDéterminé contenu faux
+  assertion cas.débit_après_le_délai_minimal = DébitAprèsLeDélaiMinimalDéterminé contenu vrai
+
+#[test]
+déclaration champ d'application TestL312_1_5CommuniquéLeJourDuDébitOrdreInconnu:
+  cas champ d'application CmfL312_1_5
+
+champ d'application TestL312_1_5CommuniquéLeJourDuDébitOrdreInconnu:
+  définition cas.date_d_application égal à |2026-06-01|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; communiqué le jour du débit, ordre inconnu.
+  définition cas.client_personne_physique_non_professionnelle égal à Présent contenu vrai
+  définition cas.frais_d_irrégularité_ou_incident_à_débiter égal à Présent contenu vrai
+  définition cas.montant_des_frais_communiqué égal à Présent contenu vrai
+  définition cas.dénomination_des_frais_communiquée égal à Présent contenu vrai
+  définition cas.support_de_l_information égal à Présent contenu RelevéDeCompteMensuel
+  définition cas.information_gratuite égal à Présent contenu vrai
+  définition cas.date_d_arrêté_du_relevé égal à Présent contenu |2026-03-01|
+  définition cas.date_de_débit égal à Présent contenu |2026-03-15|
+  définition cas.date_de_communication_de_l_information égal à Présent contenu |2026-03-15|
+  définition cas.communication_avant_le_débit_le_même_jour égal à Absent
+  assertion cas.dispositif_en_vigueur = DispositifEnVigueurDéterminé contenu vrai
+  assertion cas.information_du_client_conforme = InformationDuClientConformeDonnéeManquante
+  assertion cas.débit_après_le_délai_minimal = DébitAprèsLeDélaiMinimalDéterminé contenu vrai
+
+#[test]
+déclaration champ d'application TestL312_1_5CommuniquéLaVeilleOrdreSansObjet:
+  cas champ d'application CmfL312_1_5
+
+champ d'application TestL312_1_5CommuniquéLaVeilleOrdreSansObjet:
+  définition cas.date_d_application égal à |2026-06-01|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; communiqué la veille, ordre sans objet.
+  définition cas.client_personne_physique_non_professionnelle égal à Présent contenu vrai
+  définition cas.frais_d_irrégularité_ou_incident_à_débiter égal à Présent contenu vrai
+  définition cas.montant_des_frais_communiqué égal à Présent contenu vrai
+  définition cas.dénomination_des_frais_communiquée égal à Présent contenu vrai
+  définition cas.support_de_l_information égal à Présent contenu RelevéDeCompteMensuel
+  définition cas.information_gratuite égal à Présent contenu vrai
+  définition cas.date_d_arrêté_du_relevé égal à Présent contenu |2026-03-01|
+  définition cas.date_de_débit égal à Présent contenu |2026-03-15|
+  définition cas.date_de_communication_de_l_information égal à Présent contenu |2026-03-14|
+  définition cas.communication_avant_le_débit_le_même_jour égal à Présent contenu faux
+  assertion cas.dispositif_en_vigueur = DispositifEnVigueurDéterminé contenu vrai
+  assertion cas.information_du_client_conforme = InformationDuClientConformeDéterminé contenu vrai
+  assertion cas.débit_après_le_délai_minimal = DébitAprèsLeDélaiMinimalDéterminé contenu vrai
+
+#[test]
+déclaration champ d'application TestL312_1_5MontantInconnu:
+  cas champ d'application CmfL312_1_5
+
+champ d'application TestL312_1_5MontantInconnu:
+  définition cas.date_d_application égal à |2026-06-01|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; montant inconnu.
+  définition cas.client_personne_physique_non_professionnelle égal à Présent contenu vrai
+  définition cas.frais_d_irrégularité_ou_incident_à_débiter égal à Présent contenu vrai
+  définition cas.montant_des_frais_communiqué égal à Absent
+  définition cas.dénomination_des_frais_communiquée égal à Présent contenu vrai
+  définition cas.support_de_l_information égal à Présent contenu RelevéDeCompteMensuel
+  définition cas.information_gratuite égal à Présent contenu vrai
+  définition cas.date_d_arrêté_du_relevé égal à Présent contenu |2026-03-01|
+  définition cas.date_de_débit égal à Présent contenu |2026-03-15|
+  définition cas.date_de_communication_de_l_information égal à Présent contenu |2026-03-02|
+  définition cas.communication_avant_le_débit_le_même_jour égal à Absent
+  assertion cas.dispositif_en_vigueur = DispositifEnVigueurDéterminé contenu vrai
+  assertion cas.information_du_client_conforme = InformationDuClientConformeDonnéeManquante
+  assertion cas.débit_après_le_délai_minimal = DébitAprèsLeDélaiMinimalDéterminé contenu vrai
+
+#[test]
+déclaration champ d'application TestL312_1_5MontantInconnuInformationPayante:
+  cas champ d'application CmfL312_1_5
+
+champ d'application TestL312_1_5MontantInconnuInformationPayante:
+  définition cas.date_d_application égal à |2026-06-01|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; montant inconnu, information payante.
+  définition cas.client_personne_physique_non_professionnelle égal à Présent contenu vrai
+  définition cas.frais_d_irrégularité_ou_incident_à_débiter égal à Présent contenu vrai
+  définition cas.montant_des_frais_communiqué égal à Absent
+  définition cas.dénomination_des_frais_communiquée égal à Présent contenu vrai
+  définition cas.support_de_l_information égal à Présent contenu RelevéDeCompteMensuel
+  définition cas.information_gratuite égal à Présent contenu faux
+  définition cas.date_d_arrêté_du_relevé égal à Présent contenu |2026-03-01|
+  définition cas.date_de_débit égal à Présent contenu |2026-03-15|
+  définition cas.date_de_communication_de_l_information égal à Présent contenu |2026-03-02|
+  définition cas.communication_avant_le_débit_le_même_jour égal à Absent
+  assertion cas.dispositif_en_vigueur = DispositifEnVigueurDéterminé contenu vrai
+  assertion cas.information_du_client_conforme = InformationDuClientConformeDéterminé contenu faux
+  assertion cas.débit_après_le_délai_minimal = DébitAprèsLeDélaiMinimalDéterminé contenu vrai
+
+#[test]
+déclaration champ d'application TestL312_1_5SupportInconnu:
+  cas champ d'application CmfL312_1_5
+
+champ d'application TestL312_1_5SupportInconnu:
+  définition cas.date_d_application égal à |2026-06-01|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; support inconnu.
+  définition cas.client_personne_physique_non_professionnelle égal à Présent contenu vrai
+  définition cas.frais_d_irrégularité_ou_incident_à_débiter égal à Présent contenu vrai
+  définition cas.montant_des_frais_communiqué égal à Présent contenu vrai
+  définition cas.dénomination_des_frais_communiquée égal à Présent contenu vrai
+  définition cas.support_de_l_information égal à Absent
+  définition cas.information_gratuite égal à Présent contenu vrai
+  définition cas.date_d_arrêté_du_relevé égal à Présent contenu |2026-03-01|
+  définition cas.date_de_débit égal à Présent contenu |2026-03-15|
+  définition cas.date_de_communication_de_l_information égal à Présent contenu |2026-03-02|
+  définition cas.communication_avant_le_débit_le_même_jour égal à Absent
+  assertion cas.dispositif_en_vigueur = DispositifEnVigueurDéterminé contenu vrai
+  assertion cas.information_du_client_conforme = InformationDuClientConformeDonnéeManquante
+  assertion cas.débit_après_le_délai_minimal = DébitAprèsLeDélaiMinimalDéterminé contenu vrai
+
+#[test]
+déclaration champ d'application TestL312_1_5CommunicationÀDateInconnue:
+  cas champ d'application CmfL312_1_5
+
+champ d'application TestL312_1_5CommunicationÀDateInconnue:
+  définition cas.date_d_application égal à |2026-06-01|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; communication à date inconnue.
+  définition cas.client_personne_physique_non_professionnelle égal à Présent contenu vrai
+  définition cas.frais_d_irrégularité_ou_incident_à_débiter égal à Présent contenu vrai
+  définition cas.montant_des_frais_communiqué égal à Présent contenu vrai
+  définition cas.dénomination_des_frais_communiquée égal à Présent contenu vrai
+  définition cas.support_de_l_information égal à Présent contenu RelevéDeCompteMensuel
+  définition cas.information_gratuite égal à Présent contenu vrai
+  définition cas.date_d_arrêté_du_relevé égal à Présent contenu |2026-03-01|
+  définition cas.date_de_débit égal à Présent contenu |2026-03-15|
+  définition cas.date_de_communication_de_l_information égal à Absent
+  définition cas.communication_avant_le_débit_le_même_jour égal à Absent
+  assertion cas.dispositif_en_vigueur = DispositifEnVigueurDéterminé contenu vrai
+  assertion cas.information_du_client_conforme = InformationDuClientConformeDonnéeManquante
+  assertion cas.débit_après_le_délai_minimal = DébitAprèsLeDélaiMinimalDéterminé contenu vrai
+
+#[test]
+déclaration champ d'application TestL312_1_5CommunicationÀDateInconnueDébitÀVenir:
+  cas champ d'application CmfL312_1_5
+
+champ d'application TestL312_1_5CommunicationÀDateInconnueDébitÀVenir:
+  définition cas.date_d_application égal à |2026-06-01|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; communication à date inconnue, débit à venir.
+  définition cas.client_personne_physique_non_professionnelle égal à Présent contenu vrai
+  définition cas.frais_d_irrégularité_ou_incident_à_débiter égal à Présent contenu vrai
+  définition cas.montant_des_frais_communiqué égal à Présent contenu vrai
+  définition cas.dénomination_des_frais_communiquée égal à Présent contenu vrai
+  définition cas.support_de_l_information égal à Présent contenu RelevéDeCompteMensuel
+  définition cas.information_gratuite égal à Présent contenu vrai
+  définition cas.date_d_arrêté_du_relevé égal à Présent contenu |2026-03-01|
+  définition cas.date_de_débit égal à Présent contenu |2026-06-02|
+  définition cas.date_de_communication_de_l_information égal à Absent
+  définition cas.communication_avant_le_débit_le_même_jour égal à Absent
+  assertion cas.dispositif_en_vigueur = DispositifEnVigueurDéterminé contenu vrai
+  assertion cas.information_du_client_conforme = InformationDuClientConformeDéterminé contenu vrai
+  assertion cas.débit_après_le_délai_minimal = DébitAprèsLeDélaiMinimalDéterminé contenu vrai
+
+#[test]
+déclaration champ d'application TestL312_1_5CommunicationÀDateInconnueRelevéArrêtéAprèsLeDébit:
+  cas champ d'application CmfL312_1_5
+
+champ d'application TestL312_1_5CommunicationÀDateInconnueRelevéArrêtéAprèsLeDébit:
+  définition cas.date_d_application égal à |2026-06-01|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; communication à date inconnue, relevé arrêté après le débit.
+  définition cas.client_personne_physique_non_professionnelle égal à Présent contenu vrai
+  définition cas.frais_d_irrégularité_ou_incident_à_débiter égal à Présent contenu vrai
+  définition cas.montant_des_frais_communiqué égal à Présent contenu vrai
+  définition cas.dénomination_des_frais_communiquée égal à Présent contenu vrai
+  définition cas.support_de_l_information égal à Présent contenu RelevéDeCompteMensuel
+  définition cas.information_gratuite égal à Présent contenu vrai
+  définition cas.date_d_arrêté_du_relevé égal à Présent contenu |2026-03-16|
+  définition cas.date_de_débit égal à Présent contenu |2026-03-15|
+  définition cas.date_de_communication_de_l_information égal à Absent
+  définition cas.communication_avant_le_débit_le_même_jour égal à Absent
+  assertion cas.dispositif_en_vigueur = DispositifEnVigueurDéterminé contenu vrai
+  assertion cas.information_du_client_conforme = InformationDuClientConformeDéterminé contenu faux
+  assertion cas.débit_après_le_délai_minimal = DébitAprèsLeDélaiMinimalDéterminé contenu faux
+
+#[test]
+déclaration champ d'application TestL312_1_5CommunicationÀDateInconnueDébitAuJourDApplication:
+  cas champ d'application CmfL312_1_5
+
+champ d'application TestL312_1_5CommunicationÀDateInconnueDébitAuJourDApplication:
+  définition cas.date_d_application égal à |2026-06-01|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; communication à date inconnue, débit au jour d'application.
+  définition cas.client_personne_physique_non_professionnelle égal à Présent contenu vrai
+  définition cas.frais_d_irrégularité_ou_incident_à_débiter égal à Présent contenu vrai
+  définition cas.montant_des_frais_communiqué égal à Présent contenu vrai
+  définition cas.dénomination_des_frais_communiquée égal à Présent contenu vrai
+  définition cas.support_de_l_information égal à Présent contenu RelevéDeCompteMensuel
+  définition cas.information_gratuite égal à Présent contenu vrai
+  définition cas.date_d_arrêté_du_relevé égal à Présent contenu |2026-03-01|
+  définition cas.date_de_débit égal à Présent contenu |2026-06-01|
+  définition cas.date_de_communication_de_l_information égal à Absent
+  définition cas.communication_avant_le_débit_le_même_jour égal à Absent
+  assertion cas.dispositif_en_vigueur = DispositifEnVigueurDéterminé contenu vrai
+  assertion cas.information_du_client_conforme = InformationDuClientConformeDonnéeManquante
+  assertion cas.débit_après_le_délai_minimal = DébitAprèsLeDélaiMinimalDéterminé contenu vrai
+
+#[test]
+déclaration champ d'application TestL312_1_5CommunicationEtDébitAuJourDApplicationAvant:
+  cas champ d'application CmfL312_1_5
+
+champ d'application TestL312_1_5CommunicationEtDébitAuJourDApplicationAvant:
+  définition cas.date_d_application égal à |2026-06-01|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; communication et débit au jour d'application, avant.
+  définition cas.client_personne_physique_non_professionnelle égal à Présent contenu vrai
+  définition cas.frais_d_irrégularité_ou_incident_à_débiter égal à Présent contenu vrai
+  définition cas.montant_des_frais_communiqué égal à Présent contenu vrai
+  définition cas.dénomination_des_frais_communiquée égal à Présent contenu vrai
+  définition cas.support_de_l_information égal à Présent contenu RelevéDeCompteMensuel
+  définition cas.information_gratuite égal à Présent contenu vrai
+  définition cas.date_d_arrêté_du_relevé égal à Présent contenu |2026-03-01|
+  définition cas.date_de_débit égal à Présent contenu |2026-06-01|
+  définition cas.date_de_communication_de_l_information égal à Absent
+  définition cas.communication_avant_le_débit_le_même_jour égal à Présent contenu vrai
+  assertion cas.dispositif_en_vigueur = DispositifEnVigueurDéterminé contenu vrai
+  assertion cas.information_du_client_conforme = InformationDuClientConformeDéterminé contenu vrai
+  assertion cas.débit_après_le_délai_minimal = DébitAprèsLeDélaiMinimalDéterminé contenu vrai
+
+#[test]
+déclaration champ d'application TestL312_1_5RelevéArrêtéLeJourDuDébitCommuniquéEnsuite:
+  cas champ d'application CmfL312_1_5
+
+champ d'application TestL312_1_5RelevéArrêtéLeJourDuDébitCommuniquéEnsuite:
+  définition cas.date_d_application égal à |2026-06-01|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; relevé arrêté le jour du débit, communiqué ensuite.
+  définition cas.client_personne_physique_non_professionnelle égal à Présent contenu vrai
+  définition cas.frais_d_irrégularité_ou_incident_à_débiter égal à Présent contenu vrai
+  définition cas.montant_des_frais_communiqué égal à Présent contenu vrai
+  définition cas.dénomination_des_frais_communiquée égal à Présent contenu vrai
+  définition cas.support_de_l_information égal à Présent contenu RelevéDeCompteMensuel
+  définition cas.information_gratuite égal à Présent contenu vrai
+  définition cas.date_d_arrêté_du_relevé égal à Présent contenu |2026-03-15|
+  définition cas.date_de_débit égal à Présent contenu |2026-03-15|
+  définition cas.date_de_communication_de_l_information égal à Absent
+  définition cas.communication_avant_le_débit_le_même_jour égal à Présent contenu faux
+  assertion cas.dispositif_en_vigueur = DispositifEnVigueurDéterminé contenu vrai
+  assertion cas.information_du_client_conforme = InformationDuClientConformeDéterminé contenu faux
+  assertion cas.débit_après_le_délai_minimal = DébitAprèsLeDélaiMinimalDéterminé contenu faux
+
+#[test]
+déclaration champ d'application TestL312_1_5ArrêtéÀDateInconnueCommunicationAncienne:
+  cas champ d'application CmfL312_1_5
+
+champ d'application TestL312_1_5ArrêtéÀDateInconnueCommunicationAncienne:
+  définition cas.date_d_application égal à |2026-06-01|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; arrêté à date inconnue, communication ancienne.
+  définition cas.client_personne_physique_non_professionnelle égal à Présent contenu vrai
+  définition cas.frais_d_irrégularité_ou_incident_à_débiter égal à Présent contenu vrai
+  définition cas.montant_des_frais_communiqué égal à Présent contenu vrai
+  définition cas.dénomination_des_frais_communiquée égal à Présent contenu vrai
+  définition cas.support_de_l_information égal à Présent contenu RelevéDeCompteMensuel
+  définition cas.information_gratuite égal à Présent contenu vrai
+  définition cas.date_d_arrêté_du_relevé égal à Absent
+  définition cas.date_de_débit égal à Présent contenu |2026-03-15|
+  définition cas.date_de_communication_de_l_information égal à Présent contenu |2026-03-01|
+  définition cas.communication_avant_le_débit_le_même_jour égal à Absent
+  assertion cas.dispositif_en_vigueur = DispositifEnVigueurDéterminé contenu vrai
+  assertion cas.information_du_client_conforme = InformationDuClientConformeDéterminé contenu vrai
+  assertion cas.débit_après_le_délai_minimal = DébitAprèsLeDélaiMinimalDéterminé contenu vrai
+
+#[test]
+déclaration champ d'application TestL312_1_5ArrêtéÀDateInconnueCommunicationRécente:
+  cas champ d'application CmfL312_1_5
+
+champ d'application TestL312_1_5ArrêtéÀDateInconnueCommunicationRécente:
+  définition cas.date_d_application égal à |2026-06-01|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; arrêté à date inconnue, communication récente.
+  définition cas.client_personne_physique_non_professionnelle égal à Présent contenu vrai
+  définition cas.frais_d_irrégularité_ou_incident_à_débiter égal à Présent contenu vrai
+  définition cas.montant_des_frais_communiqué égal à Présent contenu vrai
+  définition cas.dénomination_des_frais_communiquée égal à Présent contenu vrai
+  définition cas.support_de_l_information égal à Présent contenu RelevéDeCompteMensuel
+  définition cas.information_gratuite égal à Présent contenu vrai
+  définition cas.date_d_arrêté_du_relevé égal à Absent
+  définition cas.date_de_débit égal à Présent contenu |2026-03-15|
+  définition cas.date_de_communication_de_l_information égal à Présent contenu |2026-03-02|
+  définition cas.communication_avant_le_débit_le_même_jour égal à Absent
+  assertion cas.dispositif_en_vigueur = DispositifEnVigueurDéterminé contenu vrai
+  assertion cas.information_du_client_conforme = InformationDuClientConformeDéterminé contenu vrai
+  assertion cas.débit_après_le_délai_minimal = DébitAprèsLeDélaiMinimalDonnéeManquante
+
+#[test]
+déclaration champ d'application TestL312_1_5ArrêtéEtCommunicationÀDatesInconnues:
+  cas champ d'application CmfL312_1_5
+
+champ d'application TestL312_1_5ArrêtéEtCommunicationÀDatesInconnues:
+  définition cas.date_d_application égal à |2026-06-01|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; arrêté et communication à dates inconnues.
+  définition cas.client_personne_physique_non_professionnelle égal à Présent contenu vrai
+  définition cas.frais_d_irrégularité_ou_incident_à_débiter égal à Présent contenu vrai
+  définition cas.montant_des_frais_communiqué égal à Présent contenu vrai
+  définition cas.dénomination_des_frais_communiquée égal à Présent contenu vrai
+  définition cas.support_de_l_information égal à Présent contenu RelevéDeCompteMensuel
+  définition cas.information_gratuite égal à Présent contenu vrai
+  définition cas.date_d_arrêté_du_relevé égal à Absent
+  définition cas.date_de_débit égal à Présent contenu |2026-03-15|
+  définition cas.date_de_communication_de_l_information égal à Absent
+  définition cas.communication_avant_le_débit_le_même_jour égal à Absent
+  assertion cas.dispositif_en_vigueur = DispositifEnVigueurDéterminé contenu vrai
+  assertion cas.information_du_client_conforme = InformationDuClientConformeDonnéeManquante
+  assertion cas.débit_après_le_délai_minimal = DébitAprèsLeDélaiMinimalDonnéeManquante
+
+#[test]
+déclaration champ d'application TestL312_1_5ArrêtéEtCommunicationInconnusDébitLointain:
+  cas champ d'application CmfL312_1_5
+
+champ d'application TestL312_1_5ArrêtéEtCommunicationInconnusDébitLointain:
+  définition cas.date_d_application égal à |2026-06-01|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; arrêté et communication inconnus, débit lointain.
+  définition cas.client_personne_physique_non_professionnelle égal à Présent contenu vrai
+  définition cas.frais_d_irrégularité_ou_incident_à_débiter égal à Présent contenu vrai
+  définition cas.montant_des_frais_communiqué égal à Présent contenu vrai
+  définition cas.dénomination_des_frais_communiquée égal à Présent contenu vrai
+  définition cas.support_de_l_information égal à Présent contenu RelevéDeCompteMensuel
+  définition cas.information_gratuite égal à Présent contenu vrai
+  définition cas.date_d_arrêté_du_relevé égal à Absent
+  définition cas.date_de_débit égal à Présent contenu |2026-06-15|
+  définition cas.date_de_communication_de_l_information égal à Absent
+  définition cas.communication_avant_le_débit_le_même_jour égal à Absent
+  assertion cas.dispositif_en_vigueur = DispositifEnVigueurDéterminé contenu vrai
+  assertion cas.information_du_client_conforme = InformationDuClientConformeDéterminé contenu vrai
+  assertion cas.débit_après_le_délai_minimal = DébitAprèsLeDélaiMinimalDéterminé contenu vrai
+
+#[test]
+déclaration champ d'application TestL312_1_5ClientProfessionnel:
+  cas champ d'application CmfL312_1_5
+
+champ d'application TestL312_1_5ClientProfessionnel:
+  définition cas.date_d_application égal à |2026-06-01|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; client professionnel.
+  définition cas.client_personne_physique_non_professionnelle égal à Présent contenu faux
+  définition cas.frais_d_irrégularité_ou_incident_à_débiter égal à Présent contenu vrai
+  définition cas.montant_des_frais_communiqué égal à Présent contenu vrai
+  définition cas.dénomination_des_frais_communiquée égal à Présent contenu vrai
+  définition cas.support_de_l_information égal à Présent contenu RelevéDeCompteMensuel
+  définition cas.information_gratuite égal à Présent contenu vrai
+  définition cas.date_d_arrêté_du_relevé égal à Présent contenu |2026-03-01|
+  définition cas.date_de_débit égal à Présent contenu |2026-03-15|
+  définition cas.date_de_communication_de_l_information égal à Présent contenu |2026-03-02|
+  définition cas.communication_avant_le_débit_le_même_jour égal à Absent
+  assertion cas.dispositif_en_vigueur = DispositifEnVigueurDéterminé contenu vrai
+  assertion cas.information_du_client_conforme = InformationDuClientConformeHorsChamp
+  assertion cas.débit_après_le_délai_minimal = DébitAprèsLeDélaiMinimalHorsChamp
+
+#[test]
+déclaration champ d'application TestL312_1_5AutresFrais:
+  cas champ d'application CmfL312_1_5
+
+champ d'application TestL312_1_5AutresFrais:
+  définition cas.date_d_application égal à |2026-06-01|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; autres frais.
+  définition cas.client_personne_physique_non_professionnelle égal à Présent contenu vrai
+  définition cas.frais_d_irrégularité_ou_incident_à_débiter égal à Présent contenu faux
+  définition cas.montant_des_frais_communiqué égal à Présent contenu vrai
+  définition cas.dénomination_des_frais_communiquée égal à Présent contenu vrai
+  définition cas.support_de_l_information égal à Présent contenu RelevéDeCompteMensuel
+  définition cas.information_gratuite égal à Présent contenu vrai
+  définition cas.date_d_arrêté_du_relevé égal à Présent contenu |2026-03-01|
+  définition cas.date_de_débit égal à Présent contenu |2026-03-15|
+  définition cas.date_de_communication_de_l_information égal à Présent contenu |2026-03-02|
+  définition cas.communication_avant_le_débit_le_même_jour égal à Absent
+  assertion cas.dispositif_en_vigueur = DispositifEnVigueurDéterminé contenu vrai
+  assertion cas.information_du_client_conforme = InformationDuClientConformeHorsChamp
+  assertion cas.débit_après_le_délai_minimal = DébitAprèsLeDélaiMinimalHorsChamp
+
+#[test]
+déclaration champ d'application TestL312_1_5ClientInconnu:
+  cas champ d'application CmfL312_1_5
+
+champ d'application TestL312_1_5ClientInconnu:
+  définition cas.date_d_application égal à |2026-06-01|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; client inconnu.
+  définition cas.client_personne_physique_non_professionnelle égal à Absent
+  définition cas.frais_d_irrégularité_ou_incident_à_débiter égal à Présent contenu vrai
+  définition cas.montant_des_frais_communiqué égal à Présent contenu vrai
+  définition cas.dénomination_des_frais_communiquée égal à Présent contenu vrai
+  définition cas.support_de_l_information égal à Présent contenu RelevéDeCompteMensuel
+  définition cas.information_gratuite égal à Présent contenu vrai
+  définition cas.date_d_arrêté_du_relevé égal à Présent contenu |2026-03-01|
+  définition cas.date_de_débit égal à Présent contenu |2026-03-15|
+  définition cas.date_de_communication_de_l_information égal à Présent contenu |2026-03-02|
+  définition cas.communication_avant_le_débit_le_même_jour égal à Absent
+  assertion cas.dispositif_en_vigueur = DispositifEnVigueurDéterminé contenu vrai
+  assertion cas.information_du_client_conforme = InformationDuClientConformeDonnéeManquante
+  assertion cas.débit_après_le_délai_minimal = DébitAprèsLeDélaiMinimalDonnéeManquante
+
+#[test]
+déclaration champ d'application TestL312_1_5ClientInconnuInformationPayante:
+  cas champ d'application CmfL312_1_5
+
+champ d'application TestL312_1_5ClientInconnuInformationPayante:
+  définition cas.date_d_application égal à |2026-06-01|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; client inconnu, information payante.
+  définition cas.client_personne_physique_non_professionnelle égal à Absent
+  définition cas.frais_d_irrégularité_ou_incident_à_débiter égal à Présent contenu vrai
+  définition cas.montant_des_frais_communiqué égal à Présent contenu vrai
+  définition cas.dénomination_des_frais_communiquée égal à Présent contenu vrai
+  définition cas.support_de_l_information égal à Présent contenu RelevéDeCompteMensuel
+  définition cas.information_gratuite égal à Présent contenu faux
+  définition cas.date_d_arrêté_du_relevé égal à Présent contenu |2026-03-01|
+  définition cas.date_de_débit égal à Présent contenu |2026-03-15|
+  définition cas.date_de_communication_de_l_information égal à Présent contenu |2026-03-02|
+  définition cas.communication_avant_le_débit_le_même_jour égal à Absent
+  assertion cas.dispositif_en_vigueur = DispositifEnVigueurDéterminé contenu vrai
+  assertion cas.information_du_client_conforme = InformationDuClientConformeDonnéeManquante
+  assertion cas.débit_après_le_délai_minimal = DébitAprèsLeDélaiMinimalDonnéeManquante
+
+#[test]
+déclaration champ d'application TestL312_1_5DébitÀDateInconnue:
+  cas champ d'application CmfL312_1_5
+
+champ d'application TestL312_1_5DébitÀDateInconnue:
+  définition cas.date_d_application égal à |2026-06-01|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; débit à date inconnue.
+  définition cas.client_personne_physique_non_professionnelle égal à Présent contenu vrai
+  définition cas.frais_d_irrégularité_ou_incident_à_débiter égal à Présent contenu vrai
+  définition cas.montant_des_frais_communiqué égal à Présent contenu vrai
+  définition cas.dénomination_des_frais_communiquée égal à Présent contenu vrai
+  définition cas.support_de_l_information égal à Présent contenu RelevéDeCompteMensuel
+  définition cas.information_gratuite égal à Présent contenu vrai
+  définition cas.date_d_arrêté_du_relevé égal à Présent contenu |2026-03-01|
+  définition cas.date_de_débit égal à Absent
+  définition cas.date_de_communication_de_l_information égal à Présent contenu |2026-03-02|
+  définition cas.communication_avant_le_débit_le_même_jour égal à Absent
+  assertion cas.dispositif_en_vigueur = DispositifEnVigueurDonnéeManquante
+  assertion cas.information_du_client_conforme = InformationDuClientConformeDonnéeManquante
+  assertion cas.débit_après_le_délai_minimal = DébitAprèsLeDélaiMinimalDonnéeManquante
+
+#[test]
+déclaration champ d'application TestL312_1_5DébitÀDateInconnueClientProfessionnel:
+  cas champ d'application CmfL312_1_5
+
+champ d'application TestL312_1_5DébitÀDateInconnueClientProfessionnel:
+  définition cas.date_d_application égal à |2026-06-01|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; débit à date inconnue, client professionnel.
+  définition cas.client_personne_physique_non_professionnelle égal à Présent contenu faux
+  définition cas.frais_d_irrégularité_ou_incident_à_débiter égal à Présent contenu vrai
+  définition cas.montant_des_frais_communiqué égal à Présent contenu vrai
+  définition cas.dénomination_des_frais_communiquée égal à Présent contenu vrai
+  définition cas.support_de_l_information égal à Présent contenu RelevéDeCompteMensuel
+  définition cas.information_gratuite égal à Présent contenu vrai
+  définition cas.date_d_arrêté_du_relevé égal à Présent contenu |2026-03-01|
+  définition cas.date_de_débit égal à Absent
+  définition cas.date_de_communication_de_l_information égal à Présent contenu |2026-03-02|
+  définition cas.communication_avant_le_débit_le_même_jour égal à Absent
+  assertion cas.dispositif_en_vigueur = DispositifEnVigueurDonnéeManquante
+  assertion cas.information_du_client_conforme = InformationDuClientConformeHorsChamp
+  assertion cas.débit_après_le_délai_minimal = DébitAprèsLeDélaiMinimalHorsChamp
+
+#[test]
+déclaration champ d'application TestL312_1_5PremierJourDeLaVersion:
+  cas champ d'application CmfL312_1_5
+
+champ d'application TestL312_1_5PremierJourDeLaVersion:
+  # LEGIARTI000027759855, date de début de la version.
+  définition cas.date_d_application égal à |2013-07-28|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; premier jour de la version.
+  définition cas.client_personne_physique_non_professionnelle égal à Présent contenu vrai
+  définition cas.frais_d_irrégularité_ou_incident_à_débiter égal à Présent contenu vrai
+  définition cas.montant_des_frais_communiqué égal à Présent contenu vrai
+  définition cas.dénomination_des_frais_communiquée égal à Présent contenu vrai
+  définition cas.support_de_l_information égal à Présent contenu RelevéDeCompteMensuel
+  définition cas.information_gratuite égal à Présent contenu vrai
+  définition cas.date_d_arrêté_du_relevé égal à Présent contenu |2013-07-01|
+  définition cas.date_de_débit égal à Présent contenu |2013-07-28|
+  définition cas.date_de_communication_de_l_information égal à Présent contenu |2013-07-02|
+  définition cas.communication_avant_le_débit_le_même_jour égal à Absent
+  assertion cas.dispositif_en_vigueur = DispositifEnVigueurDéterminé contenu faux
+  assertion cas.information_du_client_conforme = InformationDuClientConformeHorsChamp
+  assertion cas.débit_après_le_délai_minimal = DébitAprèsLeDélaiMinimalHorsChamp
+
+#[test]
+déclaration champ d'application TestL312_1_5RelevéArrêtéEtCommuniquéLeJourDApplication:
+  cas champ d'application CmfL312_1_5
+
+champ d'application TestL312_1_5RelevéArrêtéEtCommuniquéLeJourDApplication:
+  définition cas.date_d_application égal à |2026-06-01|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; relevé arrêté et communiqué le jour d'application.
+  définition cas.client_personne_physique_non_professionnelle égal à Présent contenu vrai
+  définition cas.frais_d_irrégularité_ou_incident_à_débiter égal à Présent contenu vrai
+  définition cas.montant_des_frais_communiqué égal à Présent contenu vrai
+  définition cas.dénomination_des_frais_communiquée égal à Présent contenu vrai
+  définition cas.support_de_l_information égal à Présent contenu RelevéDeCompteMensuel
+  définition cas.information_gratuite égal à Présent contenu vrai
+  définition cas.date_d_arrêté_du_relevé égal à Présent contenu |2026-06-01|
+  définition cas.date_de_débit égal à Présent contenu |2026-06-15|
+  définition cas.date_de_communication_de_l_information égal à Présent contenu |2026-06-01|
+  définition cas.communication_avant_le_débit_le_même_jour égal à Absent
+  assertion cas.dispositif_en_vigueur = DispositifEnVigueurDéterminé contenu vrai
+  assertion cas.information_du_client_conforme = InformationDuClientConformeDéterminé contenu vrai
+  assertion cas.débit_après_le_délai_minimal = DébitAprèsLeDélaiMinimalDéterminé contenu vrai
+```

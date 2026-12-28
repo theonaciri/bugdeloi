@@ -1,0 +1,720 @@
+#### Article L6222-13|LEGIARTI000006904009
+
+Lorsqu'un salarié est titulaire d'un contrat de travail à durée indéterminée, ce contrat peut, par accord entre le salarié et l'employeur, être suspendu pendant la durée d'un contrat d'apprentissage conclu avec le même employeur. La durée de la suspension du contrat de travail est égale à la durée de la formation nécessaire à l'obtention de la qualification professionnelle recherchée, prévue à l'article L. 6233-8.
+
+Interface `SuspensionCdiL6222_13@v2`. Version applicable à compter du 2008-05-01, sans date de fin connue.
+
+L'appelant décrit un salarié, un employeur et un contrat d'apprentissage. La durée de la formation se fournit en mois entiers, de 1 à 1 200 : la borne haute est technique, le texte n'en pose pas. La suspension est une faculté des parties, jamais un effet automatique. La première phrase suspend le contrat « pendant la durée d'un contrat d'apprentissage », la seconde pour « la durée de la formation nécessaire » : la lecture est reçue, et les dates rendues sont des derniers jours de suspension.
+
+```catala
+déclaration énumération SuspensionCdiL6222_13StatutDuSalarié:
+  -- TitulaireCdi
+  -- NonTitulaireCdi
+  -- StatutCdiInconnu
+
+déclaration énumération SuspensionCdiL6222_13Terme:
+  -- TermeConnu contenu date
+  -- TermeInconnu
+
+déclaration énumération SuspensionCdiL6222_13Lecture:
+  -- LectureDuréeFormation
+  -- LectureDuréeContrat
+
+déclaration énumération SuspensionCdiL6222_13Ouverture:
+  -- SuspensionOuverte
+  -- SuspensionNonOuverte
+  -- SuspensionInconnue
+  -- SuspensionHorsChamp
+
+déclaration énumération SuspensionCdiL6222_13Durée:
+  -- DuréeDéterminéeEnMois contenu entier
+  -- DuréeDéterminéeEnJours contenu entier
+  -- DuréeÀQualifier
+  -- DuréeInconnue
+  -- DuréeSansObjet
+
+déclaration énumération SuspensionCdiL6222_13Fin:
+  -- FinDéterminée contenu date
+  -- FinÀQualifier
+  -- FinInconnue
+  -- FinSansObjet
+
+# Dernier jour de suspension dans la lecture « formation ». Hors de 1 à 1 200 mois, l'assertion du champ refuse ; le repli évite seulement un calcul de date sans borne avant ce refus.
+déclaration fin_de_formation_L6222_13 contenu date
+  dépend de début contenu date,
+            nombre_de_mois contenu entier
+  égal à
+    # Fiche v2 de l'article L6222-13, contrat des entrées : de 1 à 1 200 mois.
+    soit mois_bornés égal à (si nombre_de_mois < 1 ou nombre_de_mois > 1200 alors 1 sinon nombre_de_mois) dans
+    # Article L6222-13, seconde phrase : durée « égale à la durée de la formation » ; le dernier jour précède d'un jour l'échéance.
+    (Date.ajout_arrondi_inférieur de début, (1 mois * mois_bornés)) - 1 jour
+
+déclaration champ d'application SuspensionCdiL6222_13:
+  entrée date_d_application contenu date
+  entrée statut_du_salarié contenu SuspensionCdiL6222_13StatutDuSalarié
+  entrée accord_entre_le_salarié_et_l_employeur contenu optionnel de booléen
+  entrée contrat_d_apprentissage_avec_le_même_employeur contenu optionnel de booléen
+  entrée début_du_contrat_d_apprentissage contenu optionnel de date
+  entrée terme_du_contrat_d_apprentissage contenu SuspensionCdiL6222_13Terme
+  entrée durée_de_la_formation_nécessaire_en_mois contenu optionnel de entier
+  entrée appréciation_lecture_de_la_durée contenu optionnel de SuspensionCdiL6222_13Lecture
+  résultat ouverture_de_la_suspension contenu SuspensionCdiL6222_13Ouverture
+  résultat durée_de_la_suspension contenu SuspensionCdiL6222_13Durée
+  résultat fin_de_la_suspension contenu SuspensionCdiL6222_13Fin
+  interne terme_connu contenu optionnel de date
+  interne fin_selon_la_formation contenu optionnel de date
+  interne jours_du_contrat contenu optionnel de entier
+  interne lectures_concordantes contenu booléen
+
+champ d'application SuspensionCdiL6222_13:
+  # Code du travail, article L6222-13, LEGIARTI000006904009 : version applicable à compter du 2008-05-01.
+  assertion date_d_application >= |2008-05-01|
+
+  # Cohérence des entrées de l'article L6222-13 : domaine de la durée de formation ; 1 200 mois est une borne technique.
+  assertion (selon durée_de_la_formation_nécessaire_en_mois sous forme
+    -- Absent : vrai
+    -- Présent contenu nombre_de_mois : nombre_de_mois >= 1 et nombre_de_mois <= 1200)
+  # Cohérence des entrées de l'article L6222-13 : le contrat ne finit pas avant de commencer.
+  assertion (selon début_du_contrat_d_apprentissage sous forme
+    -- Absent : vrai
+    -- Présent contenu début :
+      (selon terme_du_contrat_d_apprentissage sous forme
+      -- TermeConnu contenu terme : terme >= début
+      -- TermeInconnu : vrai))
+  # Date à venir admise : début_du_contrat_d_apprentissage — un contrat conclu peut commencer après le jour d'application.
+
+  définition terme_connu égal à
+    selon terme_du_contrat_d_apprentissage sous forme
+    -- TermeConnu contenu terme : Présent contenu terme
+    -- TermeInconnu : Absent
+
+  # Article L6222-13, seconde phrase : dernier jour, si la suspension dure autant que la formation.
+  # TODO juridique : le texte ne règle pas l'absence de quantième ; l'échéance est ramenée au dernier jour du mois.
+  définition fin_selon_la_formation égal à
+    selon début_du_contrat_d_apprentissage sous forme
+    -- Absent : Absent
+    -- Présent contenu début :
+      (selon durée_de_la_formation_nécessaire_en_mois sous forme
+      -- Absent : Absent
+      -- Présent contenu nombre_de_mois : Présent contenu (fin_de_formation_L6222_13 de début, nombre_de_mois))
+
+  # Article L6222-13, première phrase : « pendant la durée d'un contrat d'apprentissage », premier et dernier jours compris.
+  définition jours_du_contrat égal à
+    selon début_du_contrat_d_apprentissage sous forme
+    -- Absent : Absent
+    -- Présent contenu début :
+      (selon terme_connu sous forme
+      -- Absent : Absent
+      # Article L6222-13, première phrase : le jour du terme compte.
+      -- Présent contenu terme : Présent contenu ((entier de ((terme - début) / 1 jour)) + 1))
+
+  définition lectures_concordantes égal à
+    non (fin_selon_la_formation = Absent) et fin_selon_la_formation = terme_connu
+
+  # Fiche v2 de l'article L6222-13 : un des trois faits est inconnu, aucun n'est établi faux.
+  étiquette ouverture_incertaine
+  définition ouverture_de_la_suspension égal à SuspensionInconnue
+
+  # Article L6222-13, première phrase : « Lorsqu'un salarié est titulaire d'un contrat de travail à durée indéterminée ».
+  exception ouverture_incertaine
+  définition ouverture_de_la_suspension sous condition statut_du_salarié = NonTitulaireCdi
+  conséquence égal à SuspensionHorsChamp
+
+  # Article L6222-13, première phrase : « par accord entre le salarié et l'employeur » et contrat « conclu avec le même employeur ».
+  # Un statut inconnu ne permet pas de dire si l'article s'applique : la fiche rend alors l'ouverture fermée, car l'article n'en ouvre dans aucun cas.
+  exception ouverture_incertaine
+  définition ouverture_de_la_suspension sous condition
+    non (statut_du_salarié = NonTitulaireCdi)
+    et (accord_entre_le_salarié_et_l_employeur = Présent contenu faux
+        ou contrat_d_apprentissage_avec_le_même_employeur = Présent contenu faux)
+  conséquence égal à SuspensionNonOuverte
+
+  # Article L6222-13, première phrase : ce contrat « peut […] être suspendu ».
+  exception ouverture_incertaine
+  définition ouverture_de_la_suspension sous condition
+    statut_du_salarié = TitulaireCdi
+    et accord_entre_le_salarié_et_l_employeur = Présent contenu vrai
+    et contrat_d_apprentissage_avec_le_même_employeur = Présent contenu vrai
+  conséquence égal à SuspensionOuverte
+
+  # Fiche v2 de l'article L6222-13 : la durée dépend d'une donnée non reçue.
+  étiquette durée_incertaine
+  définition durée_de_la_suspension égal à DuréeInconnue
+
+  exception durée_incertaine
+  définition durée_de_la_suspension sous condition
+    ouverture_de_la_suspension = SuspensionHorsChamp ou ouverture_de_la_suspension = SuspensionNonOuverte
+  conséquence égal à DuréeSansObjet
+
+  # Article L6222-13, seconde phrase : « La durée de la suspension du contrat de travail est égale à la durée de la formation ».
+  exception durée_incertaine
+  définition durée_de_la_suspension sous condition
+    ouverture_de_la_suspension = SuspensionOuverte
+    et non (durée_de_la_formation_nécessaire_en_mois = Absent)
+    et (appréciation_lecture_de_la_durée = Présent contenu LectureDuréeFormation ou lectures_concordantes)
+  conséquence égal à
+    selon durée_de_la_formation_nécessaire_en_mois sous forme
+    -- Absent : DuréeInconnue
+    -- Présent contenu nombre_de_mois : DuréeDéterminéeEnMois contenu nombre_de_mois
+
+  # Article L6222-13, première phrase : suspension « pendant la durée d'un contrat d'apprentissage ».
+  exception durée_incertaine
+  définition durée_de_la_suspension sous condition
+    ouverture_de_la_suspension = SuspensionOuverte
+    et appréciation_lecture_de_la_durée = Présent contenu LectureDuréeContrat
+    et non lectures_concordantes et non (jours_du_contrat = Absent)
+  conséquence égal à
+    selon jours_du_contrat sous forme
+    -- Absent : DuréeInconnue
+    -- Présent contenu nombre_de_jours : DuréeDéterminéeEnJours contenu nombre_de_jours
+
+  # Fiche v2 de l'article L6222-13 : une durée au moins est connue, aucune lecture n'est choisie.
+  # TODO juridique : les deux phrases donnent deux durées quand le contrat et la formation ne finissent pas le même jour.
+  exception durée_incertaine
+  définition durée_de_la_suspension sous condition
+    ouverture_de_la_suspension = SuspensionOuverte
+    et appréciation_lecture_de_la_durée = Absent
+    et non lectures_concordantes
+    et (non (durée_de_la_formation_nécessaire_en_mois = Absent) ou non (jours_du_contrat = Absent))
+  conséquence égal à DuréeÀQualifier
+
+  # Fiche v2 de l'article L6222-13 : dernier jour inconnu.
+  étiquette fin_incertaine
+  définition fin_de_la_suspension égal à FinInconnue
+
+  exception fin_incertaine
+  définition fin_de_la_suspension sous condition durée_de_la_suspension = DuréeSansObjet
+  conséquence égal à FinSansObjet
+
+  # Article L6222-13, première phrase : le terme du contrat d'apprentissage est le dernier jour, même si le début est inconnu.
+  exception fin_incertaine
+  définition fin_de_la_suspension sous condition
+    ouverture_de_la_suspension = SuspensionOuverte
+    et appréciation_lecture_de_la_durée = Présent contenu LectureDuréeContrat
+    et non (terme_connu = Absent)
+  conséquence égal à
+    selon terme_connu sous forme
+    -- Absent : FinInconnue
+    -- Présent contenu terme : FinDéterminée contenu terme
+
+  # Article L6222-13, seconde phrase : dernier jour de la durée de formation.
+  exception fin_incertaine
+  définition fin_de_la_suspension sous condition
+    ouverture_de_la_suspension = SuspensionOuverte
+    et non (appréciation_lecture_de_la_durée = Présent contenu LectureDuréeContrat)
+    et (appréciation_lecture_de_la_durée = Présent contenu LectureDuréeFormation ou lectures_concordantes)
+    et non (fin_selon_la_formation = Absent)
+  conséquence égal à
+    selon fin_selon_la_formation sous forme
+    -- Absent : FinInconnue
+    -- Présent contenu dernier_jour : FinDéterminée contenu dernier_jour
+
+  exception fin_incertaine
+  définition fin_de_la_suspension sous condition durée_de_la_suspension = DuréeÀQualifier
+  conséquence égal à FinÀQualifier
+
+#[test]
+déclaration champ d'application TestL6222_13ContratDeDeuxAnsFormationDeDixHuitMoisSansLecture:
+  cas champ d'application SuspensionCdiL6222_13
+
+champ d'application TestL6222_13ContratDeDeuxAnsFormationDeDixHuitMoisSansLecture:
+  définition cas.date_d_application égal à |2026-09-15|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; contrat de deux ans, formation de dix-huit mois, sans lecture.
+  définition cas.statut_du_salarié égal à TitulaireCdi
+  définition cas.accord_entre_le_salarié_et_l_employeur égal à Présent contenu vrai
+  définition cas.contrat_d_apprentissage_avec_le_même_employeur égal à Présent contenu vrai
+  définition cas.début_du_contrat_d_apprentissage égal à Présent contenu |2026-09-01|
+  définition cas.terme_du_contrat_d_apprentissage égal à TermeConnu contenu |2028-08-31|
+  définition cas.durée_de_la_formation_nécessaire_en_mois égal à Présent contenu 18
+  définition cas.appréciation_lecture_de_la_durée égal à Absent
+  assertion cas.ouverture_de_la_suspension = SuspensionOuverte
+  assertion cas.durée_de_la_suspension = DuréeÀQualifier
+  assertion cas.fin_de_la_suspension = FinÀQualifier
+
+#[test]
+déclaration champ d'application TestL6222_13MêmeCasLectureFormation:
+  cas champ d'application SuspensionCdiL6222_13
+
+champ d'application TestL6222_13MêmeCasLectureFormation:
+  définition cas.date_d_application égal à |2026-09-15|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; même cas, lecture formation.
+  définition cas.statut_du_salarié égal à TitulaireCdi
+  définition cas.accord_entre_le_salarié_et_l_employeur égal à Présent contenu vrai
+  définition cas.contrat_d_apprentissage_avec_le_même_employeur égal à Présent contenu vrai
+  définition cas.début_du_contrat_d_apprentissage égal à Présent contenu |2026-09-01|
+  définition cas.terme_du_contrat_d_apprentissage égal à TermeConnu contenu |2028-08-31|
+  définition cas.durée_de_la_formation_nécessaire_en_mois égal à Présent contenu 18
+  définition cas.appréciation_lecture_de_la_durée égal à Présent contenu LectureDuréeFormation
+  assertion cas.ouverture_de_la_suspension = SuspensionOuverte
+  assertion cas.durée_de_la_suspension = DuréeDéterminéeEnMois contenu 18
+  assertion cas.fin_de_la_suspension = FinDéterminée contenu |2028-02-29|
+
+#[test]
+déclaration champ d'application TestL6222_13MêmeCasLectureContrat:
+  cas champ d'application SuspensionCdiL6222_13
+
+champ d'application TestL6222_13MêmeCasLectureContrat:
+  définition cas.date_d_application égal à |2026-09-15|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; même cas, lecture contrat.
+  définition cas.statut_du_salarié égal à TitulaireCdi
+  définition cas.accord_entre_le_salarié_et_l_employeur égal à Présent contenu vrai
+  définition cas.contrat_d_apprentissage_avec_le_même_employeur égal à Présent contenu vrai
+  définition cas.début_du_contrat_d_apprentissage égal à Présent contenu |2026-09-01|
+  définition cas.terme_du_contrat_d_apprentissage égal à TermeConnu contenu |2028-08-31|
+  définition cas.durée_de_la_formation_nécessaire_en_mois égal à Présent contenu 18
+  définition cas.appréciation_lecture_de_la_durée égal à Présent contenu LectureDuréeContrat
+  assertion cas.ouverture_de_la_suspension = SuspensionOuverte
+  assertion cas.durée_de_la_suspension = DuréeDéterminéeEnJours contenu 731
+  assertion cas.fin_de_la_suspension = FinDéterminée contenu |2028-08-31|
+
+#[test]
+déclaration champ d'application TestL6222_13ContratEtFormationDeDeuxAnsSansLecture:
+  cas champ d'application SuspensionCdiL6222_13
+
+champ d'application TestL6222_13ContratEtFormationDeDeuxAnsSansLecture:
+  définition cas.date_d_application égal à |2026-09-15|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; contrat et formation de deux ans, sans lecture.
+  définition cas.statut_du_salarié égal à TitulaireCdi
+  définition cas.accord_entre_le_salarié_et_l_employeur égal à Présent contenu vrai
+  définition cas.contrat_d_apprentissage_avec_le_même_employeur égal à Présent contenu vrai
+  définition cas.début_du_contrat_d_apprentissage égal à Présent contenu |2026-09-01|
+  définition cas.terme_du_contrat_d_apprentissage égal à TermeConnu contenu |2028-08-31|
+  définition cas.durée_de_la_formation_nécessaire_en_mois égal à Présent contenu 24
+  définition cas.appréciation_lecture_de_la_durée égal à Absent
+  assertion cas.ouverture_de_la_suspension = SuspensionOuverte
+  assertion cas.durée_de_la_suspension = DuréeDéterminéeEnMois contenu 24
+  assertion cas.fin_de_la_suspension = FinDéterminée contenu |2028-08-31|
+
+#[test]
+déclaration champ d'application TestL6222_13ContratEtFormationDeDeuxAnsLectureContrat:
+  cas champ d'application SuspensionCdiL6222_13
+
+champ d'application TestL6222_13ContratEtFormationDeDeuxAnsLectureContrat:
+  définition cas.date_d_application égal à |2026-09-15|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; contrat et formation de deux ans, lecture contrat.
+  définition cas.statut_du_salarié égal à TitulaireCdi
+  définition cas.accord_entre_le_salarié_et_l_employeur égal à Présent contenu vrai
+  définition cas.contrat_d_apprentissage_avec_le_même_employeur égal à Présent contenu vrai
+  définition cas.début_du_contrat_d_apprentissage égal à Présent contenu |2026-09-01|
+  définition cas.terme_du_contrat_d_apprentissage égal à TermeConnu contenu |2028-08-31|
+  définition cas.durée_de_la_formation_nécessaire_en_mois égal à Présent contenu 24
+  définition cas.appréciation_lecture_de_la_durée égal à Présent contenu LectureDuréeContrat
+  assertion cas.ouverture_de_la_suspension = SuspensionOuverte
+  assertion cas.durée_de_la_suspension = DuréeDéterminéeEnMois contenu 24
+  assertion cas.fin_de_la_suspension = FinDéterminée contenu |2028-08-31|
+
+#[test]
+déclaration champ d'application TestL6222_13RuptureAnticipéeLectureContrat:
+  cas champ d'application SuspensionCdiL6222_13
+
+champ d'application TestL6222_13RuptureAnticipéeLectureContrat:
+  définition cas.date_d_application égal à |2026-09-15|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; rupture anticipée, lecture contrat.
+  définition cas.statut_du_salarié égal à TitulaireCdi
+  définition cas.accord_entre_le_salarié_et_l_employeur égal à Présent contenu vrai
+  définition cas.contrat_d_apprentissage_avec_le_même_employeur égal à Présent contenu vrai
+  définition cas.début_du_contrat_d_apprentissage égal à Présent contenu |2026-09-01|
+  définition cas.terme_du_contrat_d_apprentissage égal à TermeConnu contenu |2027-03-01|
+  définition cas.durée_de_la_formation_nécessaire_en_mois égal à Présent contenu 24
+  définition cas.appréciation_lecture_de_la_durée égal à Présent contenu LectureDuréeContrat
+  assertion cas.ouverture_de_la_suspension = SuspensionOuverte
+  assertion cas.durée_de_la_suspension = DuréeDéterminéeEnJours contenu 182
+  assertion cas.fin_de_la_suspension = FinDéterminée contenu |2027-03-01|
+
+#[test]
+déclaration champ d'application TestL6222_13RuptureAnticipéeLectureFormation:
+  cas champ d'application SuspensionCdiL6222_13
+
+champ d'application TestL6222_13RuptureAnticipéeLectureFormation:
+  définition cas.date_d_application égal à |2026-09-15|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; rupture anticipée, lecture formation.
+  définition cas.statut_du_salarié égal à TitulaireCdi
+  définition cas.accord_entre_le_salarié_et_l_employeur égal à Présent contenu vrai
+  définition cas.contrat_d_apprentissage_avec_le_même_employeur égal à Présent contenu vrai
+  définition cas.début_du_contrat_d_apprentissage égal à Présent contenu |2026-09-01|
+  définition cas.terme_du_contrat_d_apprentissage égal à TermeConnu contenu |2027-03-01|
+  définition cas.durée_de_la_formation_nécessaire_en_mois égal à Présent contenu 24
+  définition cas.appréciation_lecture_de_la_durée égal à Présent contenu LectureDuréeFormation
+  assertion cas.ouverture_de_la_suspension = SuspensionOuverte
+  assertion cas.durée_de_la_suspension = DuréeDéterminéeEnMois contenu 24
+  assertion cas.fin_de_la_suspension = FinDéterminée contenu |2028-08-31|
+
+#[test]
+déclaration champ d'application TestL6222_13ContratDUnJourLectureContrat:
+  cas champ d'application SuspensionCdiL6222_13
+
+champ d'application TestL6222_13ContratDUnJourLectureContrat:
+  définition cas.date_d_application égal à |2026-09-15|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; contrat d'un jour, lecture contrat.
+  définition cas.statut_du_salarié égal à TitulaireCdi
+  définition cas.accord_entre_le_salarié_et_l_employeur égal à Présent contenu vrai
+  définition cas.contrat_d_apprentissage_avec_le_même_employeur égal à Présent contenu vrai
+  définition cas.début_du_contrat_d_apprentissage égal à Présent contenu |2026-09-01|
+  définition cas.terme_du_contrat_d_apprentissage égal à TermeConnu contenu |2026-09-01|
+  définition cas.durée_de_la_formation_nécessaire_en_mois égal à Présent contenu 18
+  définition cas.appréciation_lecture_de_la_durée égal à Présent contenu LectureDuréeContrat
+  assertion cas.ouverture_de_la_suspension = SuspensionOuverte
+  assertion cas.durée_de_la_suspension = DuréeDéterminéeEnJours contenu 1
+  assertion cas.fin_de_la_suspension = FinDéterminée contenu |2026-09-01|
+
+#[test]
+déclaration champ d'application TestL6222_13FormationInconnueLectureFormation:
+  cas champ d'application SuspensionCdiL6222_13
+
+champ d'application TestL6222_13FormationInconnueLectureFormation:
+  définition cas.date_d_application égal à |2026-09-15|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; formation inconnue, lecture formation.
+  définition cas.statut_du_salarié égal à TitulaireCdi
+  définition cas.accord_entre_le_salarié_et_l_employeur égal à Présent contenu vrai
+  définition cas.contrat_d_apprentissage_avec_le_même_employeur égal à Présent contenu vrai
+  définition cas.début_du_contrat_d_apprentissage égal à Présent contenu |2026-09-01|
+  définition cas.terme_du_contrat_d_apprentissage égal à TermeConnu contenu |2028-08-31|
+  définition cas.durée_de_la_formation_nécessaire_en_mois égal à Absent
+  définition cas.appréciation_lecture_de_la_durée égal à Présent contenu LectureDuréeFormation
+  assertion cas.ouverture_de_la_suspension = SuspensionOuverte
+  assertion cas.durée_de_la_suspension = DuréeInconnue
+  assertion cas.fin_de_la_suspension = FinInconnue
+
+#[test]
+déclaration champ d'application TestL6222_13FormationInconnueLectureContrat:
+  cas champ d'application SuspensionCdiL6222_13
+
+champ d'application TestL6222_13FormationInconnueLectureContrat:
+  définition cas.date_d_application égal à |2026-09-15|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; formation inconnue, lecture contrat.
+  définition cas.statut_du_salarié égal à TitulaireCdi
+  définition cas.accord_entre_le_salarié_et_l_employeur égal à Présent contenu vrai
+  définition cas.contrat_d_apprentissage_avec_le_même_employeur égal à Présent contenu vrai
+  définition cas.début_du_contrat_d_apprentissage égal à Présent contenu |2026-09-01|
+  définition cas.terme_du_contrat_d_apprentissage égal à TermeConnu contenu |2028-08-31|
+  définition cas.durée_de_la_formation_nécessaire_en_mois égal à Absent
+  définition cas.appréciation_lecture_de_la_durée égal à Présent contenu LectureDuréeContrat
+  assertion cas.ouverture_de_la_suspension = SuspensionOuverte
+  assertion cas.durée_de_la_suspension = DuréeDéterminéeEnJours contenu 731
+  assertion cas.fin_de_la_suspension = FinDéterminée contenu |2028-08-31|
+
+#[test]
+déclaration champ d'application TestL6222_13FormationInconnueSansLecture:
+  cas champ d'application SuspensionCdiL6222_13
+
+champ d'application TestL6222_13FormationInconnueSansLecture:
+  définition cas.date_d_application égal à |2026-09-15|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; formation inconnue, sans lecture.
+  définition cas.statut_du_salarié égal à TitulaireCdi
+  définition cas.accord_entre_le_salarié_et_l_employeur égal à Présent contenu vrai
+  définition cas.contrat_d_apprentissage_avec_le_même_employeur égal à Présent contenu vrai
+  définition cas.début_du_contrat_d_apprentissage égal à Présent contenu |2026-09-01|
+  définition cas.terme_du_contrat_d_apprentissage égal à TermeConnu contenu |2028-08-31|
+  définition cas.durée_de_la_formation_nécessaire_en_mois égal à Absent
+  définition cas.appréciation_lecture_de_la_durée égal à Absent
+  assertion cas.ouverture_de_la_suspension = SuspensionOuverte
+  assertion cas.durée_de_la_suspension = DuréeÀQualifier
+  assertion cas.fin_de_la_suspension = FinÀQualifier
+
+#[test]
+déclaration champ d'application TestL6222_13TermeInconnuLectureFormation:
+  cas champ d'application SuspensionCdiL6222_13
+
+champ d'application TestL6222_13TermeInconnuLectureFormation:
+  définition cas.date_d_application égal à |2026-09-15|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; terme inconnu, lecture formation.
+  définition cas.statut_du_salarié égal à TitulaireCdi
+  définition cas.accord_entre_le_salarié_et_l_employeur égal à Présent contenu vrai
+  définition cas.contrat_d_apprentissage_avec_le_même_employeur égal à Présent contenu vrai
+  définition cas.début_du_contrat_d_apprentissage égal à Présent contenu |2026-09-01|
+  définition cas.terme_du_contrat_d_apprentissage égal à TermeInconnu
+  définition cas.durée_de_la_formation_nécessaire_en_mois égal à Présent contenu 18
+  définition cas.appréciation_lecture_de_la_durée égal à Présent contenu LectureDuréeFormation
+  assertion cas.ouverture_de_la_suspension = SuspensionOuverte
+  assertion cas.durée_de_la_suspension = DuréeDéterminéeEnMois contenu 18
+  assertion cas.fin_de_la_suspension = FinDéterminée contenu |2028-02-29|
+
+#[test]
+déclaration champ d'application TestL6222_13TermeInconnuLectureContrat:
+  cas champ d'application SuspensionCdiL6222_13
+
+champ d'application TestL6222_13TermeInconnuLectureContrat:
+  définition cas.date_d_application égal à |2026-09-15|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; terme inconnu, lecture contrat.
+  définition cas.statut_du_salarié égal à TitulaireCdi
+  définition cas.accord_entre_le_salarié_et_l_employeur égal à Présent contenu vrai
+  définition cas.contrat_d_apprentissage_avec_le_même_employeur égal à Présent contenu vrai
+  définition cas.début_du_contrat_d_apprentissage égal à Présent contenu |2026-09-01|
+  définition cas.terme_du_contrat_d_apprentissage égal à TermeInconnu
+  définition cas.durée_de_la_formation_nécessaire_en_mois égal à Présent contenu 18
+  définition cas.appréciation_lecture_de_la_durée égal à Présent contenu LectureDuréeContrat
+  assertion cas.ouverture_de_la_suspension = SuspensionOuverte
+  assertion cas.durée_de_la_suspension = DuréeInconnue
+  assertion cas.fin_de_la_suspension = FinInconnue
+
+#[test]
+déclaration champ d'application TestL6222_13TermeInconnuSansLecture:
+  cas champ d'application SuspensionCdiL6222_13
+
+champ d'application TestL6222_13TermeInconnuSansLecture:
+  définition cas.date_d_application égal à |2026-09-15|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; terme inconnu, sans lecture.
+  définition cas.statut_du_salarié égal à TitulaireCdi
+  définition cas.accord_entre_le_salarié_et_l_employeur égal à Présent contenu vrai
+  définition cas.contrat_d_apprentissage_avec_le_même_employeur égal à Présent contenu vrai
+  définition cas.début_du_contrat_d_apprentissage égal à Présent contenu |2026-09-01|
+  définition cas.terme_du_contrat_d_apprentissage égal à TermeInconnu
+  définition cas.durée_de_la_formation_nécessaire_en_mois égal à Présent contenu 18
+  définition cas.appréciation_lecture_de_la_durée égal à Absent
+  assertion cas.ouverture_de_la_suspension = SuspensionOuverte
+  assertion cas.durée_de_la_suspension = DuréeÀQualifier
+  assertion cas.fin_de_la_suspension = FinÀQualifier
+
+#[test]
+déclaration champ d'application TestL6222_13DébutInconnuLectureContrat:
+  cas champ d'application SuspensionCdiL6222_13
+
+champ d'application TestL6222_13DébutInconnuLectureContrat:
+  définition cas.date_d_application égal à |2026-09-15|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; début inconnu, lecture contrat.
+  définition cas.statut_du_salarié égal à TitulaireCdi
+  définition cas.accord_entre_le_salarié_et_l_employeur égal à Présent contenu vrai
+  définition cas.contrat_d_apprentissage_avec_le_même_employeur égal à Présent contenu vrai
+  définition cas.début_du_contrat_d_apprentissage égal à Absent
+  définition cas.terme_du_contrat_d_apprentissage égal à TermeConnu contenu |2028-08-31|
+  définition cas.durée_de_la_formation_nécessaire_en_mois égal à Présent contenu 18
+  définition cas.appréciation_lecture_de_la_durée égal à Présent contenu LectureDuréeContrat
+  assertion cas.ouverture_de_la_suspension = SuspensionOuverte
+  assertion cas.durée_de_la_suspension = DuréeInconnue
+  assertion cas.fin_de_la_suspension = FinDéterminée contenu |2028-08-31|
+
+#[test]
+déclaration champ d'application TestL6222_13DébutInconnuLectureFormation:
+  cas champ d'application SuspensionCdiL6222_13
+
+champ d'application TestL6222_13DébutInconnuLectureFormation:
+  définition cas.date_d_application égal à |2026-09-15|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; début inconnu, lecture formation.
+  définition cas.statut_du_salarié égal à TitulaireCdi
+  définition cas.accord_entre_le_salarié_et_l_employeur égal à Présent contenu vrai
+  définition cas.contrat_d_apprentissage_avec_le_même_employeur égal à Présent contenu vrai
+  définition cas.début_du_contrat_d_apprentissage égal à Absent
+  définition cas.terme_du_contrat_d_apprentissage égal à TermeConnu contenu |2028-08-31|
+  définition cas.durée_de_la_formation_nécessaire_en_mois égal à Présent contenu 18
+  définition cas.appréciation_lecture_de_la_durée égal à Présent contenu LectureDuréeFormation
+  assertion cas.ouverture_de_la_suspension = SuspensionOuverte
+  assertion cas.durée_de_la_suspension = DuréeDéterminéeEnMois contenu 18
+  assertion cas.fin_de_la_suspension = FinInconnue
+
+#[test]
+déclaration champ d'application TestL6222_13RienNEstConnuDuContratNiDeLaFormation:
+  cas champ d'application SuspensionCdiL6222_13
+
+champ d'application TestL6222_13RienNEstConnuDuContratNiDeLaFormation:
+  définition cas.date_d_application égal à |2026-09-15|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; rien n'est connu du contrat ni de la formation.
+  définition cas.statut_du_salarié égal à TitulaireCdi
+  définition cas.accord_entre_le_salarié_et_l_employeur égal à Présent contenu vrai
+  définition cas.contrat_d_apprentissage_avec_le_même_employeur égal à Présent contenu vrai
+  définition cas.début_du_contrat_d_apprentissage égal à Absent
+  définition cas.terme_du_contrat_d_apprentissage égal à TermeInconnu
+  définition cas.durée_de_la_formation_nécessaire_en_mois égal à Absent
+  définition cas.appréciation_lecture_de_la_durée égal à Absent
+  assertion cas.ouverture_de_la_suspension = SuspensionOuverte
+  assertion cas.durée_de_la_suspension = DuréeInconnue
+  assertion cas.fin_de_la_suspension = FinInconnue
+
+#[test]
+déclaration champ d'application TestL6222_13SalariéSansContratÀDuréeIndéterminée:
+  cas champ d'application SuspensionCdiL6222_13
+
+champ d'application TestL6222_13SalariéSansContratÀDuréeIndéterminée:
+  définition cas.date_d_application égal à |2026-09-15|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; salarié sans contrat à durée indéterminée.
+  définition cas.statut_du_salarié égal à NonTitulaireCdi
+  définition cas.accord_entre_le_salarié_et_l_employeur égal à Absent
+  définition cas.contrat_d_apprentissage_avec_le_même_employeur égal à Présent contenu vrai
+  définition cas.début_du_contrat_d_apprentissage égal à Présent contenu |2026-09-01|
+  définition cas.terme_du_contrat_d_apprentissage égal à TermeConnu contenu |2028-08-31|
+  définition cas.durée_de_la_formation_nécessaire_en_mois égal à Présent contenu 18
+  définition cas.appréciation_lecture_de_la_durée égal à Absent
+  assertion cas.ouverture_de_la_suspension = SuspensionHorsChamp
+  assertion cas.durée_de_la_suspension = DuréeSansObjet
+  assertion cas.fin_de_la_suspension = FinSansObjet
+
+#[test]
+déclaration champ d'application TestL6222_13SansAccord:
+  cas champ d'application SuspensionCdiL6222_13
+
+champ d'application TestL6222_13SansAccord:
+  définition cas.date_d_application égal à |2026-09-15|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; sans accord.
+  définition cas.statut_du_salarié égal à TitulaireCdi
+  définition cas.accord_entre_le_salarié_et_l_employeur égal à Présent contenu faux
+  définition cas.contrat_d_apprentissage_avec_le_même_employeur égal à Présent contenu vrai
+  définition cas.début_du_contrat_d_apprentissage égal à Présent contenu |2026-09-01|
+  définition cas.terme_du_contrat_d_apprentissage égal à TermeConnu contenu |2028-08-31|
+  définition cas.durée_de_la_formation_nécessaire_en_mois égal à Présent contenu 18
+  définition cas.appréciation_lecture_de_la_durée égal à Absent
+  assertion cas.ouverture_de_la_suspension = SuspensionNonOuverte
+  assertion cas.durée_de_la_suspension = DuréeSansObjet
+  assertion cas.fin_de_la_suspension = FinSansObjet
+
+#[test]
+déclaration champ d'application TestL6222_13SansContratDApprentissageAvecLeMêmeEmployeur:
+  cas champ d'application SuspensionCdiL6222_13
+
+champ d'application TestL6222_13SansContratDApprentissageAvecLeMêmeEmployeur:
+  définition cas.date_d_application égal à |2026-09-15|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; sans contrat d'apprentissage avec le même employeur.
+  définition cas.statut_du_salarié égal à TitulaireCdi
+  définition cas.accord_entre_le_salarié_et_l_employeur égal à Présent contenu vrai
+  définition cas.contrat_d_apprentissage_avec_le_même_employeur égal à Présent contenu faux
+  définition cas.début_du_contrat_d_apprentissage égal à Présent contenu |2026-09-01|
+  définition cas.terme_du_contrat_d_apprentissage égal à TermeConnu contenu |2028-08-31|
+  définition cas.durée_de_la_formation_nécessaire_en_mois égal à Présent contenu 18
+  définition cas.appréciation_lecture_de_la_durée égal à Absent
+  assertion cas.ouverture_de_la_suspension = SuspensionNonOuverte
+  assertion cas.durée_de_la_suspension = DuréeSansObjet
+  assertion cas.fin_de_la_suspension = FinSansObjet
+
+#[test]
+déclaration champ d'application TestL6222_13SansAccordContratInconnu:
+  cas champ d'application SuspensionCdiL6222_13
+
+champ d'application TestL6222_13SansAccordContratInconnu:
+  définition cas.date_d_application égal à |2026-09-15|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; sans accord, contrat inconnu.
+  définition cas.statut_du_salarié égal à TitulaireCdi
+  définition cas.accord_entre_le_salarié_et_l_employeur égal à Présent contenu faux
+  définition cas.contrat_d_apprentissage_avec_le_même_employeur égal à Absent
+  définition cas.début_du_contrat_d_apprentissage égal à Présent contenu |2026-09-01|
+  définition cas.terme_du_contrat_d_apprentissage égal à TermeConnu contenu |2028-08-31|
+  définition cas.durée_de_la_formation_nécessaire_en_mois égal à Présent contenu 18
+  définition cas.appréciation_lecture_de_la_durée égal à Absent
+  assertion cas.ouverture_de_la_suspension = SuspensionNonOuverte
+  assertion cas.durée_de_la_suspension = DuréeSansObjet
+  assertion cas.fin_de_la_suspension = FinSansObjet
+
+#[test]
+déclaration champ d'application TestL6222_13AccordInconnu:
+  cas champ d'application SuspensionCdiL6222_13
+
+champ d'application TestL6222_13AccordInconnu:
+  définition cas.date_d_application égal à |2026-09-15|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; accord inconnu.
+  définition cas.statut_du_salarié égal à TitulaireCdi
+  définition cas.accord_entre_le_salarié_et_l_employeur égal à Absent
+  définition cas.contrat_d_apprentissage_avec_le_même_employeur égal à Présent contenu vrai
+  définition cas.début_du_contrat_d_apprentissage égal à Présent contenu |2026-09-01|
+  définition cas.terme_du_contrat_d_apprentissage égal à TermeConnu contenu |2028-08-31|
+  définition cas.durée_de_la_formation_nécessaire_en_mois égal à Présent contenu 18
+  définition cas.appréciation_lecture_de_la_durée égal à Absent
+  assertion cas.ouverture_de_la_suspension = SuspensionInconnue
+  assertion cas.durée_de_la_suspension = DuréeInconnue
+  assertion cas.fin_de_la_suspension = FinInconnue
+
+#[test]
+déclaration champ d'application TestL6222_13ContratInconnu:
+  cas champ d'application SuspensionCdiL6222_13
+
+champ d'application TestL6222_13ContratInconnu:
+  définition cas.date_d_application égal à |2026-09-15|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; contrat inconnu.
+  définition cas.statut_du_salarié égal à TitulaireCdi
+  définition cas.accord_entre_le_salarié_et_l_employeur égal à Présent contenu vrai
+  définition cas.contrat_d_apprentissage_avec_le_même_employeur égal à Absent
+  définition cas.début_du_contrat_d_apprentissage égal à Présent contenu |2026-09-01|
+  définition cas.terme_du_contrat_d_apprentissage égal à TermeConnu contenu |2028-08-31|
+  définition cas.durée_de_la_formation_nécessaire_en_mois égal à Présent contenu 18
+  définition cas.appréciation_lecture_de_la_durée égal à Absent
+  assertion cas.ouverture_de_la_suspension = SuspensionInconnue
+  assertion cas.durée_de_la_suspension = DuréeInconnue
+  assertion cas.fin_de_la_suspension = FinInconnue
+
+#[test]
+déclaration champ d'application TestL6222_13StatutInconnu:
+  cas champ d'application SuspensionCdiL6222_13
+
+champ d'application TestL6222_13StatutInconnu:
+  définition cas.date_d_application égal à |2026-09-15|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; statut inconnu.
+  définition cas.statut_du_salarié égal à StatutCdiInconnu
+  définition cas.accord_entre_le_salarié_et_l_employeur égal à Présent contenu vrai
+  définition cas.contrat_d_apprentissage_avec_le_même_employeur égal à Présent contenu vrai
+  définition cas.début_du_contrat_d_apprentissage égal à Présent contenu |2026-09-01|
+  définition cas.terme_du_contrat_d_apprentissage égal à TermeConnu contenu |2028-08-31|
+  définition cas.durée_de_la_formation_nécessaire_en_mois égal à Présent contenu 18
+  définition cas.appréciation_lecture_de_la_durée égal à Absent
+  assertion cas.ouverture_de_la_suspension = SuspensionInconnue
+  assertion cas.durée_de_la_suspension = DuréeInconnue
+  assertion cas.fin_de_la_suspension = FinInconnue
+
+#[test]
+déclaration champ d'application TestL6222_13StatutInconnuSansAccord:
+  cas champ d'application SuspensionCdiL6222_13
+
+champ d'application TestL6222_13StatutInconnuSansAccord:
+  définition cas.date_d_application égal à |2026-09-15|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; statut inconnu, sans accord.
+  définition cas.statut_du_salarié égal à StatutCdiInconnu
+  définition cas.accord_entre_le_salarié_et_l_employeur égal à Présent contenu faux
+  définition cas.contrat_d_apprentissage_avec_le_même_employeur égal à Présent contenu vrai
+  définition cas.début_du_contrat_d_apprentissage égal à Présent contenu |2026-09-01|
+  définition cas.terme_du_contrat_d_apprentissage égal à TermeConnu contenu |2028-08-31|
+  définition cas.durée_de_la_formation_nécessaire_en_mois égal à Présent contenu 18
+  définition cas.appréciation_lecture_de_la_durée égal à Absent
+  assertion cas.ouverture_de_la_suspension = SuspensionNonOuverte
+  assertion cas.durée_de_la_suspension = DuréeSansObjet
+  assertion cas.fin_de_la_suspension = FinSansObjet
+
+#[test]
+déclaration champ d'application TestL6222_13FormationDUnMoisDepuisLe31Janvier:
+  cas champ d'application SuspensionCdiL6222_13
+
+champ d'application TestL6222_13FormationDUnMoisDepuisLe31Janvier:
+  définition cas.date_d_application égal à |2026-09-15|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; formation d'un mois depuis le 31 janvier.
+  définition cas.statut_du_salarié égal à TitulaireCdi
+  définition cas.accord_entre_le_salarié_et_l_employeur égal à Présent contenu vrai
+  définition cas.contrat_d_apprentissage_avec_le_même_employeur égal à Présent contenu vrai
+  définition cas.début_du_contrat_d_apprentissage égal à Présent contenu |2027-01-31|
+  définition cas.terme_du_contrat_d_apprentissage égal à TermeConnu contenu |2028-08-31|
+  définition cas.durée_de_la_formation_nécessaire_en_mois égal à Présent contenu 1
+  définition cas.appréciation_lecture_de_la_durée égal à Présent contenu LectureDuréeFormation
+  assertion cas.ouverture_de_la_suspension = SuspensionOuverte
+  assertion cas.durée_de_la_suspension = DuréeDéterminéeEnMois contenu 1
+  assertion cas.fin_de_la_suspension = FinDéterminée contenu |2027-02-27|
+
+#[test]
+déclaration champ d'application TestL6222_13FormationÀLaBorneTechnique:
+  cas champ d'application SuspensionCdiL6222_13
+
+champ d'application TestL6222_13FormationÀLaBorneTechnique:
+  définition cas.date_d_application égal à |2026-09-15|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; formation à la borne technique.
+  définition cas.statut_du_salarié égal à TitulaireCdi
+  définition cas.accord_entre_le_salarié_et_l_employeur égal à Présent contenu vrai
+  définition cas.contrat_d_apprentissage_avec_le_même_employeur égal à Présent contenu vrai
+  définition cas.début_du_contrat_d_apprentissage égal à Présent contenu |2026-09-01|
+  définition cas.terme_du_contrat_d_apprentissage égal à TermeConnu contenu |2028-08-31|
+  définition cas.durée_de_la_formation_nécessaire_en_mois égal à Présent contenu 1200
+  définition cas.appréciation_lecture_de_la_durée égal à Présent contenu LectureDuréeFormation
+  assertion cas.ouverture_de_la_suspension = SuspensionOuverte
+  assertion cas.durée_de_la_suspension = DuréeDéterminéeEnMois contenu 1200
+  assertion cas.fin_de_la_suspension = FinDéterminée contenu |2126-08-31|
+
+#[test]
+déclaration champ d'application TestL6222_13PremierJourDeLaVersion:
+  cas champ d'application SuspensionCdiL6222_13
+
+champ d'application TestL6222_13PremierJourDeLaVersion:
+  # LEGIARTI000006904009, date de début de la version.
+  définition cas.date_d_application égal à |2008-05-01|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; premier jour de la version.
+  définition cas.statut_du_salarié égal à TitulaireCdi
+  définition cas.accord_entre_le_salarié_et_l_employeur égal à Présent contenu vrai
+  définition cas.contrat_d_apprentissage_avec_le_même_employeur égal à Présent contenu vrai
+  définition cas.début_du_contrat_d_apprentissage égal à Présent contenu |2008-05-01|
+  définition cas.terme_du_contrat_d_apprentissage égal à TermeConnu contenu |2009-04-30|
+  définition cas.durée_de_la_formation_nécessaire_en_mois égal à Présent contenu 12
+  définition cas.appréciation_lecture_de_la_durée égal à Absent
+  assertion cas.ouverture_de_la_suspension = SuspensionOuverte
+  assertion cas.durée_de_la_suspension = DuréeDéterminéeEnMois contenu 12
+  assertion cas.fin_de_la_suspension = FinDéterminée contenu |2009-04-30|
+```

@@ -1,0 +1,768 @@
+#### Article D432-9|LEGIARTI000006736985
+
+Le prêt peut faire l'objet, à concurrence de la moitié de son montant, sur l'initiative de la caisse primaire ou à la demande de l'intéressé, d'une attribution de bons d'achat. Ces bons, dispensés de timbre, sont nominatifs. Ils portent la signature de l'intéressé et sont insaisissables et incessibles. Ils ne peuvent être donnés en gage ou être l'objet d'une transmission quelconque, le tout à peine de nullité et sans préjudice des sanctions prévues aux articles 406 et 408 du code pénal. Le montant du prêt peut, d'autre part, si la caisse le juge utile, être versé en plusieurs fractions, toute nouvelle tranche ne devant être allouée que si l'emprunteur justifie avoir employé celles dont il a déjà bénéficié au but pour lequel il les a reçues.
+
+Interface `CssD432_9@v2`. Version applicable à compter du 1985-12-21, sans date de fin connue.
+
+L'appelant décrit un prêt d'honneur, les bons attribués et les tranches versées. Le plafond de la moitié se compare exactement, sans arrondi : deux fois le montant des bons ne dépasse pas le prêt. Un montant négatif est refusé. La justification de l'emploi des tranches n'est qu'une condition ; elle n'ouvre pas un droit à la tranche suivante. `Absent` signifie « donnée non connue ».
+
+```catala
+déclaration énumération CssD432_9VoieAttributionBons:
+  -- SurInitiativeDeLaCaisse
+  -- SurDemandeDeLIntéressé
+  -- SurInitiativeEtDemande
+  -- SansVoie
+
+déclaration énumération CssD432_9ContrôlePlafondBons:
+  -- AucuneAttribution
+  -- MontantNonReçu
+  -- DansLaLimite
+  -- AuDelàDeLaLimite
+
+déclaration énumération CssD432_9IssueMontantMaximalEnBons:
+  -- MontantMaximalEnBonsDéterminé contenu décimal
+  -- MontantMaximalEnBonsHorsChamp
+  -- MontantMaximalEnBonsDonnéeManquante
+  -- MontantMaximalEnBonsÀQualifier
+
+déclaration énumération CssD432_9IssueAttributionFondéeSurUneVoie:
+  -- AttributionFondéeSurUneVoieDéterminé contenu booléen
+  -- AttributionFondéeSurUneVoieHorsChamp
+  -- AttributionFondéeSurUneVoieDonnéeManquante
+  -- AttributionFondéeSurUneVoieÀQualifier
+
+déclaration énumération CssD432_9IssueContrôlePlafondBons:
+  -- ContrôlePlafondBonsDéterminé contenu CssD432_9ContrôlePlafondBons
+  -- ContrôlePlafondBonsHorsChamp
+  -- ContrôlePlafondBonsDonnéeManquante
+  -- ContrôlePlafondBonsÀQualifier
+
+déclaration énumération CssD432_9IssueConditionJustificationEmploiRemplie:
+  -- ConditionJustificationEmploiRemplieDéterminé contenu booléen
+  -- ConditionJustificationEmploiRemplieHorsChamp
+  -- ConditionJustificationEmploiRemplieDonnéeManquante
+  -- ConditionJustificationEmploiRemplieÀQualifier
+
+déclaration énumération CssD432_9IssueGageOuTransmissionNul:
+  -- GageOuTransmissionNulDéterminé contenu booléen
+  -- GageOuTransmissionNulHorsChamp
+  -- GageOuTransmissionNulDonnéeManquante
+  -- GageOuTransmissionNulÀQualifier
+
+# Vrai si le montant est reçu et supérieur à zéro.
+déclaration positif_D432_9 contenu booléen
+  dépend de montant contenu optionnel de argent
+  égal à
+    (selon montant sous forme
+    -- Absent : faux
+    # Fiche v2 de l'article D432-9, contrat des entrées : montant positif.
+    -- Présent contenu reçu : reçu > 0 €)
+
+déclaration champ d'application CssD432_9:
+  entrée date_d_application contenu date
+  entrée montant_du_prêt contenu optionnel de argent
+  entrée attribution_de_bons_décidée contenu optionnel de booléen
+  entrée voie_attribution_bons contenu optionnel de CssD432_9VoieAttributionBons
+  entrée montant_attribué_en_bons contenu optionnel de argent
+  entrée tranche_déjà_versée contenu optionnel de booléen
+  entrée emploi_des_tranches_justifié contenu optionnel de booléen
+  entrée bons_donnés_en_gage_ou_transmis contenu optionnel de booléen
+  résultat montant_maximal_en_bons contenu CssD432_9IssueMontantMaximalEnBons
+  résultat attribution_fondée_sur_une_voie contenu CssD432_9IssueAttributionFondéeSurUneVoie
+  résultat contrôle_plafond_bons contenu CssD432_9IssueContrôlePlafondBons
+  résultat condition_justification_emploi_remplie contenu CssD432_9IssueConditionJustificationEmploiRemplie
+  résultat gage_ou_transmission_nul contenu CssD432_9IssueGageOuTransmissionNul
+  interne attribution_établie contenu booléen
+  interne tranche_établie contenu booléen
+  interne comparaison_au_plafond contenu optionnel de booléen
+
+champ d'application CssD432_9:
+  # Code de la sécurité sociale, article D432-9, LEGIARTI000006736985 : version applicable à compter du 1985-12-21.
+  assertion date_d_application >= |1985-12-21|
+
+  # Cohérence des entrées de l'article D432-9 : un prêt n'est pas négatif (règle 1).
+  assertion (selon montant_du_prêt sous forme
+    -- Absent : vrai
+    -- Présent contenu prêt : prêt >= 0 €)
+  # Cohérence des entrées de l'article D432-9 : un montant attribué n'est pas négatif (règle 1).
+  assertion (selon montant_attribué_en_bons sous forme
+    -- Absent : vrai
+    -- Présent contenu bons : bons >= 0 €)
+
+  # Cohérence des entrées de l'article D432-9 : des bons donnés en gage ou transmis, ou un montant attribué, supposent une attribution.
+  assertion non (attribution_de_bons_décidée = Présent contenu faux
+    et (bons_donnés_en_gage_ou_transmis = Présent contenu vrai ou positif_D432_9 de montant_attribué_en_bons))
+  # Cohérence des entrées de l'article D432-9 : justifier l'emploi des tranches déjà versées suppose une tranche versée.
+  assertion non (tranche_déjà_versée = Présent contenu faux et emploi_des_tranches_justifié = Présent contenu vrai)
+
+  définition attribution_établie égal à
+    attribution_de_bons_décidée = Présent contenu vrai
+    ou (attribution_de_bons_décidée = Absent
+        et (bons_donnés_en_gage_ou_transmis = Présent contenu vrai ou positif_D432_9 de montant_attribué_en_bons))
+  définition tranche_établie égal à
+    tranche_déjà_versée = Présent contenu vrai
+    ou (tranche_déjà_versée = Absent et emploi_des_tranches_justifié = Présent contenu vrai)
+
+  # Article D432-9, premier alinéa : « à concurrence de la moitié de son montant » ; deux fois les bons ne dépassent pas le prêt, comparaison exacte.
+  définition comparaison_au_plafond égal à
+    selon montant_attribué_en_bons sous forme
+    -- Absent : Absent
+    -- Présent contenu bons :
+      (selon montant_du_prêt sous forme
+      # Fiche v2 de l'article D432-9, règle 16 : un prêt inconnu est au moins nul.
+      -- Absent : (si bons = 0 € alors Présent contenu vrai sinon Absent)
+      # Article D432-9, premier alinéa : « la moitié ».
+      -- Présent contenu prêt : Présent contenu (bons * 2,0 <= prêt))
+
+  étiquette maximum_incertain
+  définition montant_maximal_en_bons égal à MontantMaximalEnBonsDonnéeManquante
+
+  # Article D432-9, premier alinéa : « la moitié de son montant », sans arrondi (règle 2).
+  exception maximum_incertain
+  définition montant_maximal_en_bons sous condition
+    non (montant_du_prêt = Absent)
+  conséquence égal à
+    selon montant_du_prêt sous forme
+    -- Absent : MontantMaximalEnBonsDonnéeManquante
+    # Article D432-9, premier alinéa : la moitié du prêt, en euros.
+    -- Présent contenu prêt : MontantMaximalEnBonsDéterminé contenu ((prêt / 1 €) * 0,5)
+
+  étiquette voie_incertaine
+  définition attribution_fondée_sur_une_voie égal à AttributionFondéeSurUneVoieDonnéeManquante
+
+  # Fiche v2 de l'article D432-9, règle 3 : aucune attribution.
+  exception voie_incertaine
+  définition attribution_fondée_sur_une_voie sous condition
+    attribution_de_bons_décidée = Présent contenu faux
+  conséquence égal à AttributionFondéeSurUneVoieHorsChamp
+
+  # Article D432-9, premier alinéa : « sur l'initiative de la caisse primaire ou à la demande de l'intéressé » (règles 4 et 5).
+  exception voie_incertaine
+  définition attribution_fondée_sur_une_voie sous condition
+    attribution_établie et non (voie_attribution_bons = Absent)
+  conséquence égal à AttributionFondéeSurUneVoieDéterminé contenu (non (voie_attribution_bons = Présent contenu SansVoie))
+
+  étiquette contrôle_incertain
+  définition contrôle_plafond_bons égal à ContrôlePlafondBonsDonnéeManquante
+
+  # Fiche v2 de l'article D432-9, règle 3 : aucune attribution.
+  exception contrôle_incertain
+  définition contrôle_plafond_bons sous condition
+    attribution_de_bons_décidée = Présent contenu faux
+  conséquence égal à ContrôlePlafondBonsDéterminé contenu AucuneAttribution
+
+  # Fiche v2 de l'article D432-9, règle 6 : bons décidés, montant attribué inconnu.
+  exception contrôle_incertain
+  définition contrôle_plafond_bons sous condition
+    attribution_établie et montant_attribué_en_bons = Absent
+  conséquence égal à ContrôlePlafondBonsDéterminé contenu MontantNonReçu
+
+  # Article D432-9, premier alinéa : « à concurrence de la moitié de son montant » (règles 7 et 16).
+  exception contrôle_incertain
+  définition contrôle_plafond_bons sous condition
+    attribution_établie et comparaison_au_plafond = Présent contenu vrai
+  conséquence égal à ContrôlePlafondBonsDéterminé contenu DansLaLimite
+
+  # Article D432-9, premier alinéa : plus de la moitié du prêt (règle 8).
+  exception contrôle_incertain
+  définition contrôle_plafond_bons sous condition
+    attribution_établie et comparaison_au_plafond = Présent contenu faux
+  conséquence égal à ContrôlePlafondBonsDéterminé contenu AuDelàDeLaLimite
+
+  étiquette emploi_incertain
+  définition condition_justification_emploi_remplie égal à ConditionJustificationEmploiRemplieDonnéeManquante
+
+  # Fiche v2 de l'article D432-9, règle 11 : aucune tranche antérieure.
+  exception emploi_incertain
+  définition condition_justification_emploi_remplie sous condition
+    tranche_déjà_versée = Présent contenu faux
+  conséquence égal à ConditionJustificationEmploiRemplieHorsChamp
+
+  # Article D432-9, dernière phrase : « si l'emprunteur justifie avoir employé celles dont il a déjà bénéficié au but pour lequel il les a reçues » (règles 9 et 10).
+  exception emploi_incertain
+  définition condition_justification_emploi_remplie sous condition
+    tranche_établie et non (emploi_des_tranches_justifié = Absent)
+  conséquence égal à ConditionJustificationEmploiRemplieDéterminé contenu (emploi_des_tranches_justifié = Présent contenu vrai)
+
+  étiquette nullité_incertaine
+  définition gage_ou_transmission_nul égal à GageOuTransmissionNulDonnéeManquante
+
+  # Fiche v2 de l'article D432-9, règle 14 : aucun bon.
+  exception nullité_incertaine
+  définition gage_ou_transmission_nul sous condition
+    attribution_de_bons_décidée = Présent contenu faux
+  conséquence égal à GageOuTransmissionNulHorsChamp
+
+  # Article D432-9 : les bons « ne peuvent être donnés en gage ou être l'objet d'une transmission quelconque, le tout à peine de nullité » (règles 12 et 13).
+  exception nullité_incertaine
+  définition gage_ou_transmission_nul sous condition
+    attribution_établie et non (bons_donnés_en_gage_ou_transmis = Absent)
+  conséquence égal à GageOuTransmissionNulDéterminé contenu (bons_donnés_en_gage_ou_transmis = Présent contenu vrai)
+
+#[test]
+déclaration champ d'application TestD432_9BonsSousLaMoitiéDuPrêt:
+  cas champ d'application CssD432_9
+
+champ d'application TestD432_9BonsSousLaMoitiéDuPrêt:
+  # LEGIARTI000006736985, date de début de la version.
+  définition cas.date_d_application égal à |1985-12-21|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; bons sous la moitié du prêt.
+  définition cas.montant_du_prêt égal à Présent contenu 200 €
+  définition cas.attribution_de_bons_décidée égal à Présent contenu vrai
+  définition cas.voie_attribution_bons égal à Présent contenu SurDemandeDeLIntéressé
+  définition cas.montant_attribué_en_bons égal à Présent contenu 80 €
+  définition cas.tranche_déjà_versée égal à Présent contenu vrai
+  définition cas.emploi_des_tranches_justifié égal à Présent contenu vrai
+  définition cas.bons_donnés_en_gage_ou_transmis égal à Présent contenu faux
+  assertion cas.montant_maximal_en_bons = MontantMaximalEnBonsDéterminé contenu 100,0
+  assertion cas.attribution_fondée_sur_une_voie = AttributionFondéeSurUneVoieDéterminé contenu vrai
+  assertion cas.contrôle_plafond_bons = ContrôlePlafondBonsDéterminé contenu DansLaLimite
+  assertion cas.condition_justification_emploi_remplie = ConditionJustificationEmploiRemplieDéterminé contenu vrai
+  assertion cas.gage_ou_transmission_nul = GageOuTransmissionNulDéterminé contenu faux
+
+#[test]
+déclaration champ d'application TestD432_9BonsÉgauxÀLaMoitiéDuPrêt:
+  cas champ d'application CssD432_9
+
+champ d'application TestD432_9BonsÉgauxÀLaMoitiéDuPrêt:
+  # LEGIARTI000006736985, date de début de la version.
+  définition cas.date_d_application égal à |1985-12-21|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; bons égaux à la moitié du prêt.
+  définition cas.montant_du_prêt égal à Présent contenu 100 €
+  définition cas.attribution_de_bons_décidée égal à Présent contenu vrai
+  définition cas.voie_attribution_bons égal à Présent contenu SurDemandeDeLIntéressé
+  définition cas.montant_attribué_en_bons égal à Présent contenu 50 €
+  définition cas.tranche_déjà_versée égal à Présent contenu vrai
+  définition cas.emploi_des_tranches_justifié égal à Présent contenu vrai
+  définition cas.bons_donnés_en_gage_ou_transmis égal à Présent contenu faux
+  assertion cas.montant_maximal_en_bons = MontantMaximalEnBonsDéterminé contenu 50,0
+  assertion cas.attribution_fondée_sur_une_voie = AttributionFondéeSurUneVoieDéterminé contenu vrai
+  assertion cas.contrôle_plafond_bons = ContrôlePlafondBonsDéterminé contenu DansLaLimite
+  assertion cas.condition_justification_emploi_remplie = ConditionJustificationEmploiRemplieDéterminé contenu vrai
+  assertion cas.gage_ou_transmission_nul = GageOuTransmissionNulDéterminé contenu faux
+
+#[test]
+déclaration champ d'application TestD432_9UnCentimeAuDessusDeLaMoitié:
+  cas champ d'application CssD432_9
+
+champ d'application TestD432_9UnCentimeAuDessusDeLaMoitié:
+  # LEGIARTI000006736985, date de début de la version.
+  définition cas.date_d_application égal à |1985-12-21|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; un centime au-dessus de la moitié.
+  définition cas.montant_du_prêt égal à Présent contenu 100 €
+  définition cas.attribution_de_bons_décidée égal à Présent contenu vrai
+  définition cas.voie_attribution_bons égal à Présent contenu SurDemandeDeLIntéressé
+  définition cas.montant_attribué_en_bons égal à Présent contenu 50,01 €
+  définition cas.tranche_déjà_versée égal à Présent contenu vrai
+  définition cas.emploi_des_tranches_justifié égal à Présent contenu vrai
+  définition cas.bons_donnés_en_gage_ou_transmis égal à Présent contenu faux
+  assertion cas.montant_maximal_en_bons = MontantMaximalEnBonsDéterminé contenu 50,0
+  assertion cas.attribution_fondée_sur_une_voie = AttributionFondéeSurUneVoieDéterminé contenu vrai
+  assertion cas.contrôle_plafond_bons = ContrôlePlafondBonsDéterminé contenu AuDelàDeLaLimite
+  assertion cas.condition_justification_emploi_remplie = ConditionJustificationEmploiRemplieDéterminé contenu vrai
+  assertion cas.gage_ou_transmission_nul = GageOuTransmissionNulDéterminé contenu faux
+
+#[test]
+déclaration champ d'application TestD432_9CentimeImpairCinquanteEuros:
+  cas champ d'application CssD432_9
+
+champ d'application TestD432_9CentimeImpairCinquanteEuros:
+  # LEGIARTI000006736985, date de début de la version.
+  définition cas.date_d_application égal à |1985-12-21|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; centime impair, cinquante euros.
+  définition cas.montant_du_prêt égal à Présent contenu 100,01 €
+  définition cas.attribution_de_bons_décidée égal à Présent contenu vrai
+  définition cas.voie_attribution_bons égal à Présent contenu SurDemandeDeLIntéressé
+  définition cas.montant_attribué_en_bons égal à Présent contenu 50 €
+  définition cas.tranche_déjà_versée égal à Présent contenu vrai
+  définition cas.emploi_des_tranches_justifié égal à Présent contenu vrai
+  définition cas.bons_donnés_en_gage_ou_transmis égal à Présent contenu faux
+  assertion cas.montant_maximal_en_bons = MontantMaximalEnBonsDéterminé contenu 50,005
+  assertion cas.attribution_fondée_sur_une_voie = AttributionFondéeSurUneVoieDéterminé contenu vrai
+  assertion cas.contrôle_plafond_bons = ContrôlePlafondBonsDéterminé contenu DansLaLimite
+  assertion cas.condition_justification_emploi_remplie = ConditionJustificationEmploiRemplieDéterminé contenu vrai
+  assertion cas.gage_ou_transmission_nul = GageOuTransmissionNulDéterminé contenu faux
+
+#[test]
+déclaration champ d'application TestD432_9CentimeImpairUnCentimeDePlus:
+  cas champ d'application CssD432_9
+
+champ d'application TestD432_9CentimeImpairUnCentimeDePlus:
+  # LEGIARTI000006736985, date de début de la version.
+  définition cas.date_d_application égal à |1985-12-21|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; centime impair, un centime de plus.
+  définition cas.montant_du_prêt égal à Présent contenu 100,01 €
+  définition cas.attribution_de_bons_décidée égal à Présent contenu vrai
+  définition cas.voie_attribution_bons égal à Présent contenu SurDemandeDeLIntéressé
+  définition cas.montant_attribué_en_bons égal à Présent contenu 50,01 €
+  définition cas.tranche_déjà_versée égal à Présent contenu vrai
+  définition cas.emploi_des_tranches_justifié égal à Présent contenu vrai
+  définition cas.bons_donnés_en_gage_ou_transmis égal à Présent contenu faux
+  assertion cas.montant_maximal_en_bons = MontantMaximalEnBonsDéterminé contenu 50,005
+  assertion cas.attribution_fondée_sur_une_voie = AttributionFondéeSurUneVoieDéterminé contenu vrai
+  assertion cas.contrôle_plafond_bons = ContrôlePlafondBonsDéterminé contenu AuDelàDeLaLimite
+  assertion cas.condition_justification_emploi_remplie = ConditionJustificationEmploiRemplieDéterminé contenu vrai
+  assertion cas.gage_ou_transmission_nul = GageOuTransmissionNulDéterminé contenu faux
+
+#[test]
+déclaration champ d'application TestD432_9InitiativeDeLaCaisse:
+  cas champ d'application CssD432_9
+
+champ d'application TestD432_9InitiativeDeLaCaisse:
+  # LEGIARTI000006736985, date de début de la version.
+  définition cas.date_d_application égal à |1985-12-21|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; initiative de la caisse.
+  définition cas.montant_du_prêt égal à Présent contenu 200 €
+  définition cas.attribution_de_bons_décidée égal à Présent contenu vrai
+  définition cas.voie_attribution_bons égal à Présent contenu SurInitiativeDeLaCaisse
+  définition cas.montant_attribué_en_bons égal à Présent contenu 80 €
+  définition cas.tranche_déjà_versée égal à Présent contenu vrai
+  définition cas.emploi_des_tranches_justifié égal à Présent contenu vrai
+  définition cas.bons_donnés_en_gage_ou_transmis égal à Présent contenu faux
+  assertion cas.montant_maximal_en_bons = MontantMaximalEnBonsDéterminé contenu 100,0
+  assertion cas.attribution_fondée_sur_une_voie = AttributionFondéeSurUneVoieDéterminé contenu vrai
+  assertion cas.contrôle_plafond_bons = ContrôlePlafondBonsDéterminé contenu DansLaLimite
+  assertion cas.condition_justification_emploi_remplie = ConditionJustificationEmploiRemplieDéterminé contenu vrai
+  assertion cas.gage_ou_transmission_nul = GageOuTransmissionNulDéterminé contenu faux
+
+#[test]
+déclaration champ d'application TestD432_9InitiativeEtDemande:
+  cas champ d'application CssD432_9
+
+champ d'application TestD432_9InitiativeEtDemande:
+  # LEGIARTI000006736985, date de début de la version.
+  définition cas.date_d_application égal à |1985-12-21|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; initiative et demande.
+  définition cas.montant_du_prêt égal à Présent contenu 200 €
+  définition cas.attribution_de_bons_décidée égal à Présent contenu vrai
+  définition cas.voie_attribution_bons égal à Présent contenu SurInitiativeEtDemande
+  définition cas.montant_attribué_en_bons égal à Présent contenu 80 €
+  définition cas.tranche_déjà_versée égal à Présent contenu vrai
+  définition cas.emploi_des_tranches_justifié égal à Présent contenu vrai
+  définition cas.bons_donnés_en_gage_ou_transmis égal à Présent contenu faux
+  assertion cas.montant_maximal_en_bons = MontantMaximalEnBonsDéterminé contenu 100,0
+  assertion cas.attribution_fondée_sur_une_voie = AttributionFondéeSurUneVoieDéterminé contenu vrai
+  assertion cas.contrôle_plafond_bons = ContrôlePlafondBonsDéterminé contenu DansLaLimite
+  assertion cas.condition_justification_emploi_remplie = ConditionJustificationEmploiRemplieDéterminé contenu vrai
+  assertion cas.gage_ou_transmission_nul = GageOuTransmissionNulDéterminé contenu faux
+
+#[test]
+déclaration champ d'application TestD432_9AttributionSansVoie:
+  cas champ d'application CssD432_9
+
+champ d'application TestD432_9AttributionSansVoie:
+  # LEGIARTI000006736985, date de début de la version.
+  définition cas.date_d_application égal à |1985-12-21|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; attribution sans voie.
+  définition cas.montant_du_prêt égal à Présent contenu 200 €
+  définition cas.attribution_de_bons_décidée égal à Présent contenu vrai
+  définition cas.voie_attribution_bons égal à Présent contenu SansVoie
+  définition cas.montant_attribué_en_bons égal à Présent contenu 80 €
+  définition cas.tranche_déjà_versée égal à Présent contenu vrai
+  définition cas.emploi_des_tranches_justifié égal à Présent contenu vrai
+  définition cas.bons_donnés_en_gage_ou_transmis égal à Présent contenu faux
+  assertion cas.montant_maximal_en_bons = MontantMaximalEnBonsDéterminé contenu 100,0
+  assertion cas.attribution_fondée_sur_une_voie = AttributionFondéeSurUneVoieDéterminé contenu faux
+  assertion cas.contrôle_plafond_bons = ContrôlePlafondBonsDéterminé contenu DansLaLimite
+  assertion cas.condition_justification_emploi_remplie = ConditionJustificationEmploiRemplieDéterminé contenu vrai
+  assertion cas.gage_ou_transmission_nul = GageOuTransmissionNulDéterminé contenu faux
+
+#[test]
+déclaration champ d'application TestD432_9VoieInconnue:
+  cas champ d'application CssD432_9
+
+champ d'application TestD432_9VoieInconnue:
+  # LEGIARTI000006736985, date de début de la version.
+  définition cas.date_d_application égal à |1985-12-21|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; voie inconnue.
+  définition cas.montant_du_prêt égal à Présent contenu 200 €
+  définition cas.attribution_de_bons_décidée égal à Présent contenu vrai
+  définition cas.voie_attribution_bons égal à Absent
+  définition cas.montant_attribué_en_bons égal à Présent contenu 80 €
+  définition cas.tranche_déjà_versée égal à Présent contenu vrai
+  définition cas.emploi_des_tranches_justifié égal à Présent contenu vrai
+  définition cas.bons_donnés_en_gage_ou_transmis égal à Présent contenu faux
+  assertion cas.montant_maximal_en_bons = MontantMaximalEnBonsDéterminé contenu 100,0
+  assertion cas.attribution_fondée_sur_une_voie = AttributionFondéeSurUneVoieDonnéeManquante
+  assertion cas.contrôle_plafond_bons = ContrôlePlafondBonsDéterminé contenu DansLaLimite
+  assertion cas.condition_justification_emploi_remplie = ConditionJustificationEmploiRemplieDéterminé contenu vrai
+  assertion cas.gage_ou_transmission_nul = GageOuTransmissionNulDéterminé contenu faux
+
+#[test]
+déclaration champ d'application TestD432_9EmploiNonJustifié:
+  cas champ d'application CssD432_9
+
+champ d'application TestD432_9EmploiNonJustifié:
+  # LEGIARTI000006736985, date de début de la version.
+  définition cas.date_d_application égal à |1985-12-21|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; emploi non justifié.
+  définition cas.montant_du_prêt égal à Présent contenu 200 €
+  définition cas.attribution_de_bons_décidée égal à Présent contenu vrai
+  définition cas.voie_attribution_bons égal à Présent contenu SurDemandeDeLIntéressé
+  définition cas.montant_attribué_en_bons égal à Présent contenu 80 €
+  définition cas.tranche_déjà_versée égal à Présent contenu vrai
+  définition cas.emploi_des_tranches_justifié égal à Présent contenu faux
+  définition cas.bons_donnés_en_gage_ou_transmis égal à Présent contenu faux
+  assertion cas.montant_maximal_en_bons = MontantMaximalEnBonsDéterminé contenu 100,0
+  assertion cas.attribution_fondée_sur_une_voie = AttributionFondéeSurUneVoieDéterminé contenu vrai
+  assertion cas.contrôle_plafond_bons = ContrôlePlafondBonsDéterminé contenu DansLaLimite
+  assertion cas.condition_justification_emploi_remplie = ConditionJustificationEmploiRemplieDéterminé contenu faux
+  assertion cas.gage_ou_transmission_nul = GageOuTransmissionNulDéterminé contenu faux
+
+#[test]
+déclaration champ d'application TestD432_9EmploiInconnu:
+  cas champ d'application CssD432_9
+
+champ d'application TestD432_9EmploiInconnu:
+  # LEGIARTI000006736985, date de début de la version.
+  définition cas.date_d_application égal à |1985-12-21|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; emploi inconnu.
+  définition cas.montant_du_prêt égal à Présent contenu 200 €
+  définition cas.attribution_de_bons_décidée égal à Présent contenu vrai
+  définition cas.voie_attribution_bons égal à Présent contenu SurDemandeDeLIntéressé
+  définition cas.montant_attribué_en_bons égal à Présent contenu 80 €
+  définition cas.tranche_déjà_versée égal à Présent contenu vrai
+  définition cas.emploi_des_tranches_justifié égal à Absent
+  définition cas.bons_donnés_en_gage_ou_transmis égal à Présent contenu faux
+  assertion cas.montant_maximal_en_bons = MontantMaximalEnBonsDéterminé contenu 100,0
+  assertion cas.attribution_fondée_sur_une_voie = AttributionFondéeSurUneVoieDéterminé contenu vrai
+  assertion cas.contrôle_plafond_bons = ContrôlePlafondBonsDéterminé contenu DansLaLimite
+  assertion cas.condition_justification_emploi_remplie = ConditionJustificationEmploiRemplieDonnéeManquante
+  assertion cas.gage_ou_transmission_nul = GageOuTransmissionNulDéterminé contenu faux
+
+#[test]
+déclaration champ d'application TestD432_9AucuneTrancheVersée:
+  cas champ d'application CssD432_9
+
+champ d'application TestD432_9AucuneTrancheVersée:
+  # LEGIARTI000006736985, date de début de la version.
+  définition cas.date_d_application égal à |1985-12-21|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; aucune tranche versée.
+  définition cas.montant_du_prêt égal à Présent contenu 200 €
+  définition cas.attribution_de_bons_décidée égal à Présent contenu vrai
+  définition cas.voie_attribution_bons égal à Présent contenu SurDemandeDeLIntéressé
+  définition cas.montant_attribué_en_bons égal à Présent contenu 80 €
+  définition cas.tranche_déjà_versée égal à Présent contenu faux
+  définition cas.emploi_des_tranches_justifié égal à Absent
+  définition cas.bons_donnés_en_gage_ou_transmis égal à Présent contenu faux
+  assertion cas.montant_maximal_en_bons = MontantMaximalEnBonsDéterminé contenu 100,0
+  assertion cas.attribution_fondée_sur_une_voie = AttributionFondéeSurUneVoieDéterminé contenu vrai
+  assertion cas.contrôle_plafond_bons = ContrôlePlafondBonsDéterminé contenu DansLaLimite
+  assertion cas.condition_justification_emploi_remplie = ConditionJustificationEmploiRemplieHorsChamp
+  assertion cas.gage_ou_transmission_nul = GageOuTransmissionNulDéterminé contenu faux
+
+#[test]
+déclaration champ d'application TestD432_9EmploiJustifiéTrancheNonRenseignée:
+  cas champ d'application CssD432_9
+
+champ d'application TestD432_9EmploiJustifiéTrancheNonRenseignée:
+  # LEGIARTI000006736985, date de début de la version.
+  définition cas.date_d_application égal à |1985-12-21|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; emploi justifié, tranche non renseignée.
+  définition cas.montant_du_prêt égal à Présent contenu 200 €
+  définition cas.attribution_de_bons_décidée égal à Présent contenu vrai
+  définition cas.voie_attribution_bons égal à Présent contenu SurDemandeDeLIntéressé
+  définition cas.montant_attribué_en_bons égal à Présent contenu 80 €
+  définition cas.tranche_déjà_versée égal à Absent
+  définition cas.emploi_des_tranches_justifié égal à Présent contenu vrai
+  définition cas.bons_donnés_en_gage_ou_transmis égal à Présent contenu faux
+  assertion cas.montant_maximal_en_bons = MontantMaximalEnBonsDéterminé contenu 100,0
+  assertion cas.attribution_fondée_sur_une_voie = AttributionFondéeSurUneVoieDéterminé contenu vrai
+  assertion cas.contrôle_plafond_bons = ContrôlePlafondBonsDéterminé contenu DansLaLimite
+  assertion cas.condition_justification_emploi_remplie = ConditionJustificationEmploiRemplieDéterminé contenu vrai
+  assertion cas.gage_ou_transmission_nul = GageOuTransmissionNulDéterminé contenu faux
+
+#[test]
+déclaration champ d'application TestD432_9EmploiNonJustifiéTrancheNonRenseignée:
+  cas champ d'application CssD432_9
+
+champ d'application TestD432_9EmploiNonJustifiéTrancheNonRenseignée:
+  # LEGIARTI000006736985, date de début de la version.
+  définition cas.date_d_application égal à |1985-12-21|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; emploi non justifié, tranche non renseignée.
+  définition cas.montant_du_prêt égal à Présent contenu 200 €
+  définition cas.attribution_de_bons_décidée égal à Présent contenu vrai
+  définition cas.voie_attribution_bons égal à Présent contenu SurDemandeDeLIntéressé
+  définition cas.montant_attribué_en_bons égal à Présent contenu 80 €
+  définition cas.tranche_déjà_versée égal à Absent
+  définition cas.emploi_des_tranches_justifié égal à Présent contenu faux
+  définition cas.bons_donnés_en_gage_ou_transmis égal à Présent contenu faux
+  assertion cas.montant_maximal_en_bons = MontantMaximalEnBonsDéterminé contenu 100,0
+  assertion cas.attribution_fondée_sur_une_voie = AttributionFondéeSurUneVoieDéterminé contenu vrai
+  assertion cas.contrôle_plafond_bons = ContrôlePlafondBonsDéterminé contenu DansLaLimite
+  assertion cas.condition_justification_emploi_remplie = ConditionJustificationEmploiRemplieDonnéeManquante
+  assertion cas.gage_ou_transmission_nul = GageOuTransmissionNulDéterminé contenu faux
+
+#[test]
+déclaration champ d'application TestD432_9AucuneTrancheEmploiNonJustifié:
+  cas champ d'application CssD432_9
+
+champ d'application TestD432_9AucuneTrancheEmploiNonJustifié:
+  # LEGIARTI000006736985, date de début de la version.
+  définition cas.date_d_application égal à |1985-12-21|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; aucune tranche, emploi non justifié.
+  définition cas.montant_du_prêt égal à Présent contenu 200 €
+  définition cas.attribution_de_bons_décidée égal à Présent contenu vrai
+  définition cas.voie_attribution_bons égal à Présent contenu SurDemandeDeLIntéressé
+  définition cas.montant_attribué_en_bons égal à Présent contenu 80 €
+  définition cas.tranche_déjà_versée égal à Présent contenu faux
+  définition cas.emploi_des_tranches_justifié égal à Présent contenu faux
+  définition cas.bons_donnés_en_gage_ou_transmis égal à Présent contenu faux
+  assertion cas.montant_maximal_en_bons = MontantMaximalEnBonsDéterminé contenu 100,0
+  assertion cas.attribution_fondée_sur_une_voie = AttributionFondéeSurUneVoieDéterminé contenu vrai
+  assertion cas.contrôle_plafond_bons = ContrôlePlafondBonsDéterminé contenu DansLaLimite
+  assertion cas.condition_justification_emploi_remplie = ConditionJustificationEmploiRemplieHorsChamp
+  assertion cas.gage_ou_transmission_nul = GageOuTransmissionNulDéterminé contenu faux
+
+#[test]
+déclaration champ d'application TestD432_9MontantAttribuéInconnu:
+  cas champ d'application CssD432_9
+
+champ d'application TestD432_9MontantAttribuéInconnu:
+  # LEGIARTI000006736985, date de début de la version.
+  définition cas.date_d_application égal à |1985-12-21|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; montant attribué inconnu.
+  définition cas.montant_du_prêt égal à Présent contenu 200 €
+  définition cas.attribution_de_bons_décidée égal à Présent contenu vrai
+  définition cas.voie_attribution_bons égal à Présent contenu SurDemandeDeLIntéressé
+  définition cas.montant_attribué_en_bons égal à Absent
+  définition cas.tranche_déjà_versée égal à Présent contenu vrai
+  définition cas.emploi_des_tranches_justifié égal à Présent contenu vrai
+  définition cas.bons_donnés_en_gage_ou_transmis égal à Présent contenu faux
+  assertion cas.montant_maximal_en_bons = MontantMaximalEnBonsDéterminé contenu 100,0
+  assertion cas.attribution_fondée_sur_une_voie = AttributionFondéeSurUneVoieDéterminé contenu vrai
+  assertion cas.contrôle_plafond_bons = ContrôlePlafondBonsDéterminé contenu MontantNonReçu
+  assertion cas.condition_justification_emploi_remplie = ConditionJustificationEmploiRemplieDéterminé contenu vrai
+  assertion cas.gage_ou_transmission_nul = GageOuTransmissionNulDéterminé contenu faux
+
+#[test]
+déclaration champ d'application TestD432_9PrêtInconnu:
+  cas champ d'application CssD432_9
+
+champ d'application TestD432_9PrêtInconnu:
+  # LEGIARTI000006736985, date de début de la version.
+  définition cas.date_d_application égal à |1985-12-21|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; prêt inconnu.
+  définition cas.montant_du_prêt égal à Absent
+  définition cas.attribution_de_bons_décidée égal à Présent contenu vrai
+  définition cas.voie_attribution_bons égal à Présent contenu SurDemandeDeLIntéressé
+  définition cas.montant_attribué_en_bons égal à Présent contenu 80 €
+  définition cas.tranche_déjà_versée égal à Présent contenu vrai
+  définition cas.emploi_des_tranches_justifié égal à Présent contenu vrai
+  définition cas.bons_donnés_en_gage_ou_transmis égal à Présent contenu faux
+  assertion cas.montant_maximal_en_bons = MontantMaximalEnBonsDonnéeManquante
+  assertion cas.attribution_fondée_sur_une_voie = AttributionFondéeSurUneVoieDéterminé contenu vrai
+  assertion cas.contrôle_plafond_bons = ContrôlePlafondBonsDonnéeManquante
+  assertion cas.condition_justification_emploi_remplie = ConditionJustificationEmploiRemplieDéterminé contenu vrai
+  assertion cas.gage_ou_transmission_nul = GageOuTransmissionNulDéterminé contenu faux
+
+#[test]
+déclaration champ d'application TestD432_9PrêtInconnuAucunMontantEnBons:
+  cas champ d'application CssD432_9
+
+champ d'application TestD432_9PrêtInconnuAucunMontantEnBons:
+  # LEGIARTI000006736985, date de début de la version.
+  définition cas.date_d_application égal à |1985-12-21|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; prêt inconnu, aucun montant en bons.
+  définition cas.montant_du_prêt égal à Absent
+  définition cas.attribution_de_bons_décidée égal à Présent contenu vrai
+  définition cas.voie_attribution_bons égal à Présent contenu SurDemandeDeLIntéressé
+  définition cas.montant_attribué_en_bons égal à Présent contenu 0 €
+  définition cas.tranche_déjà_versée égal à Présent contenu vrai
+  définition cas.emploi_des_tranches_justifié égal à Présent contenu vrai
+  définition cas.bons_donnés_en_gage_ou_transmis égal à Présent contenu faux
+  assertion cas.montant_maximal_en_bons = MontantMaximalEnBonsDonnéeManquante
+  assertion cas.attribution_fondée_sur_une_voie = AttributionFondéeSurUneVoieDéterminé contenu vrai
+  assertion cas.contrôle_plafond_bons = ContrôlePlafondBonsDéterminé contenu DansLaLimite
+  assertion cas.condition_justification_emploi_remplie = ConditionJustificationEmploiRemplieDéterminé contenu vrai
+  assertion cas.gage_ou_transmission_nul = GageOuTransmissionNulDéterminé contenu faux
+
+#[test]
+déclaration champ d'application TestD432_9BonsDonnésEnGage:
+  cas champ d'application CssD432_9
+
+champ d'application TestD432_9BonsDonnésEnGage:
+  # LEGIARTI000006736985, date de début de la version.
+  définition cas.date_d_application égal à |1985-12-21|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; bons donnés en gage.
+  définition cas.montant_du_prêt égal à Présent contenu 200 €
+  définition cas.attribution_de_bons_décidée égal à Présent contenu vrai
+  définition cas.voie_attribution_bons égal à Présent contenu SurDemandeDeLIntéressé
+  définition cas.montant_attribué_en_bons égal à Présent contenu 80 €
+  définition cas.tranche_déjà_versée égal à Présent contenu vrai
+  définition cas.emploi_des_tranches_justifié égal à Présent contenu vrai
+  définition cas.bons_donnés_en_gage_ou_transmis égal à Présent contenu vrai
+  assertion cas.montant_maximal_en_bons = MontantMaximalEnBonsDéterminé contenu 100,0
+  assertion cas.attribution_fondée_sur_une_voie = AttributionFondéeSurUneVoieDéterminé contenu vrai
+  assertion cas.contrôle_plafond_bons = ContrôlePlafondBonsDéterminé contenu DansLaLimite
+  assertion cas.condition_justification_emploi_remplie = ConditionJustificationEmploiRemplieDéterminé contenu vrai
+  assertion cas.gage_ou_transmission_nul = GageOuTransmissionNulDéterminé contenu vrai
+
+#[test]
+déclaration champ d'application TestD432_9GageInconnu:
+  cas champ d'application CssD432_9
+
+champ d'application TestD432_9GageInconnu:
+  # LEGIARTI000006736985, date de début de la version.
+  définition cas.date_d_application égal à |1985-12-21|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; gage inconnu.
+  définition cas.montant_du_prêt égal à Présent contenu 200 €
+  définition cas.attribution_de_bons_décidée égal à Présent contenu vrai
+  définition cas.voie_attribution_bons égal à Présent contenu SurDemandeDeLIntéressé
+  définition cas.montant_attribué_en_bons égal à Présent contenu 80 €
+  définition cas.tranche_déjà_versée égal à Présent contenu vrai
+  définition cas.emploi_des_tranches_justifié égal à Présent contenu vrai
+  définition cas.bons_donnés_en_gage_ou_transmis égal à Absent
+  assertion cas.montant_maximal_en_bons = MontantMaximalEnBonsDéterminé contenu 100,0
+  assertion cas.attribution_fondée_sur_une_voie = AttributionFondéeSurUneVoieDéterminé contenu vrai
+  assertion cas.contrôle_plafond_bons = ContrôlePlafondBonsDéterminé contenu DansLaLimite
+  assertion cas.condition_justification_emploi_remplie = ConditionJustificationEmploiRemplieDéterminé contenu vrai
+  assertion cas.gage_ou_transmission_nul = GageOuTransmissionNulDonnéeManquante
+
+#[test]
+déclaration champ d'application TestD432_9GageAttributionNonRenseignéeMontantInconnu:
+  cas champ d'application CssD432_9
+
+champ d'application TestD432_9GageAttributionNonRenseignéeMontantInconnu:
+  # LEGIARTI000006736985, date de début de la version.
+  définition cas.date_d_application égal à |1985-12-21|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; gage, attribution non renseignée, montant inconnu.
+  définition cas.montant_du_prêt égal à Présent contenu 200 €
+  définition cas.attribution_de_bons_décidée égal à Absent
+  définition cas.voie_attribution_bons égal à Présent contenu SurDemandeDeLIntéressé
+  définition cas.montant_attribué_en_bons égal à Absent
+  définition cas.tranche_déjà_versée égal à Présent contenu vrai
+  définition cas.emploi_des_tranches_justifié égal à Présent contenu vrai
+  définition cas.bons_donnés_en_gage_ou_transmis égal à Présent contenu vrai
+  assertion cas.montant_maximal_en_bons = MontantMaximalEnBonsDéterminé contenu 100,0
+  assertion cas.attribution_fondée_sur_une_voie = AttributionFondéeSurUneVoieDéterminé contenu vrai
+  assertion cas.contrôle_plafond_bons = ContrôlePlafondBonsDéterminé contenu MontantNonReçu
+  assertion cas.condition_justification_emploi_remplie = ConditionJustificationEmploiRemplieDéterminé contenu vrai
+  assertion cas.gage_ou_transmission_nul = GageOuTransmissionNulDéterminé contenu vrai
+
+#[test]
+déclaration champ d'application TestD432_9MontantAttribuéAttributionNonRenseignée:
+  cas champ d'application CssD432_9
+
+champ d'application TestD432_9MontantAttribuéAttributionNonRenseignée:
+  # LEGIARTI000006736985, date de début de la version.
+  définition cas.date_d_application égal à |1985-12-21|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; montant attribué, attribution non renseignée.
+  définition cas.montant_du_prêt égal à Présent contenu 200 €
+  définition cas.attribution_de_bons_décidée égal à Absent
+  définition cas.voie_attribution_bons égal à Présent contenu SurDemandeDeLIntéressé
+  définition cas.montant_attribué_en_bons égal à Présent contenu 80 €
+  définition cas.tranche_déjà_versée égal à Présent contenu vrai
+  définition cas.emploi_des_tranches_justifié égal à Présent contenu vrai
+  définition cas.bons_donnés_en_gage_ou_transmis égal à Présent contenu faux
+  assertion cas.montant_maximal_en_bons = MontantMaximalEnBonsDéterminé contenu 100,0
+  assertion cas.attribution_fondée_sur_une_voie = AttributionFondéeSurUneVoieDéterminé contenu vrai
+  assertion cas.contrôle_plafond_bons = ContrôlePlafondBonsDéterminé contenu DansLaLimite
+  assertion cas.condition_justification_emploi_remplie = ConditionJustificationEmploiRemplieDéterminé contenu vrai
+  assertion cas.gage_ou_transmission_nul = GageOuTransmissionNulDéterminé contenu faux
+
+#[test]
+déclaration champ d'application TestD432_9AttributionInconnue:
+  cas champ d'application CssD432_9
+
+champ d'application TestD432_9AttributionInconnue:
+  # LEGIARTI000006736985, date de début de la version.
+  définition cas.date_d_application égal à |1985-12-21|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; attribution inconnue.
+  définition cas.montant_du_prêt égal à Présent contenu 200 €
+  définition cas.attribution_de_bons_décidée égal à Absent
+  définition cas.voie_attribution_bons égal à Présent contenu SurDemandeDeLIntéressé
+  définition cas.montant_attribué_en_bons égal à Absent
+  définition cas.tranche_déjà_versée égal à Présent contenu vrai
+  définition cas.emploi_des_tranches_justifié égal à Présent contenu vrai
+  définition cas.bons_donnés_en_gage_ou_transmis égal à Présent contenu faux
+  assertion cas.montant_maximal_en_bons = MontantMaximalEnBonsDéterminé contenu 100,0
+  assertion cas.attribution_fondée_sur_une_voie = AttributionFondéeSurUneVoieDonnéeManquante
+  assertion cas.contrôle_plafond_bons = ContrôlePlafondBonsDonnéeManquante
+  assertion cas.condition_justification_emploi_remplie = ConditionJustificationEmploiRemplieDéterminé contenu vrai
+  assertion cas.gage_ou_transmission_nul = GageOuTransmissionNulDonnéeManquante
+
+#[test]
+déclaration champ d'application TestD432_9AttributionInconnueMontantNul:
+  cas champ d'application CssD432_9
+
+champ d'application TestD432_9AttributionInconnueMontantNul:
+  # LEGIARTI000006736985, date de début de la version.
+  définition cas.date_d_application égal à |1985-12-21|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; attribution inconnue, montant nul.
+  définition cas.montant_du_prêt égal à Présent contenu 200 €
+  définition cas.attribution_de_bons_décidée égal à Absent
+  définition cas.voie_attribution_bons égal à Présent contenu SurDemandeDeLIntéressé
+  définition cas.montant_attribué_en_bons égal à Présent contenu 0 €
+  définition cas.tranche_déjà_versée égal à Présent contenu vrai
+  définition cas.emploi_des_tranches_justifié égal à Présent contenu vrai
+  définition cas.bons_donnés_en_gage_ou_transmis égal à Présent contenu faux
+  assertion cas.montant_maximal_en_bons = MontantMaximalEnBonsDéterminé contenu 100,0
+  assertion cas.attribution_fondée_sur_une_voie = AttributionFondéeSurUneVoieDonnéeManquante
+  assertion cas.contrôle_plafond_bons = ContrôlePlafondBonsDonnéeManquante
+  assertion cas.condition_justification_emploi_remplie = ConditionJustificationEmploiRemplieDéterminé contenu vrai
+  assertion cas.gage_ou_transmission_nul = GageOuTransmissionNulDonnéeManquante
+
+#[test]
+déclaration champ d'application TestD432_9AucuneAttribution:
+  cas champ d'application CssD432_9
+
+champ d'application TestD432_9AucuneAttribution:
+  # LEGIARTI000006736985, date de début de la version.
+  définition cas.date_d_application égal à |1985-12-21|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; aucune attribution.
+  définition cas.montant_du_prêt égal à Présent contenu 200 €
+  définition cas.attribution_de_bons_décidée égal à Présent contenu faux
+  définition cas.voie_attribution_bons égal à Présent contenu SansVoie
+  définition cas.montant_attribué_en_bons égal à Absent
+  définition cas.tranche_déjà_versée égal à Présent contenu vrai
+  définition cas.emploi_des_tranches_justifié égal à Présent contenu vrai
+  définition cas.bons_donnés_en_gage_ou_transmis égal à Présent contenu faux
+  assertion cas.montant_maximal_en_bons = MontantMaximalEnBonsDéterminé contenu 100,0
+  assertion cas.attribution_fondée_sur_une_voie = AttributionFondéeSurUneVoieHorsChamp
+  assertion cas.contrôle_plafond_bons = ContrôlePlafondBonsDéterminé contenu AucuneAttribution
+  assertion cas.condition_justification_emploi_remplie = ConditionJustificationEmploiRemplieDéterminé contenu vrai
+  assertion cas.gage_ou_transmission_nul = GageOuTransmissionNulHorsChamp
+
+#[test]
+déclaration champ d'application TestD432_9AucuneAttributionMontantNul:
+  cas champ d'application CssD432_9
+
+champ d'application TestD432_9AucuneAttributionMontantNul:
+  # LEGIARTI000006736985, date de début de la version.
+  définition cas.date_d_application égal à |1985-12-21|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; aucune attribution, montant nul.
+  définition cas.montant_du_prêt égal à Présent contenu 200 €
+  définition cas.attribution_de_bons_décidée égal à Présent contenu faux
+  définition cas.voie_attribution_bons égal à Absent
+  définition cas.montant_attribué_en_bons égal à Présent contenu 0 €
+  définition cas.tranche_déjà_versée égal à Présent contenu vrai
+  définition cas.emploi_des_tranches_justifié égal à Présent contenu vrai
+  définition cas.bons_donnés_en_gage_ou_transmis égal à Absent
+  assertion cas.montant_maximal_en_bons = MontantMaximalEnBonsDéterminé contenu 100,0
+  assertion cas.attribution_fondée_sur_une_voie = AttributionFondéeSurUneVoieHorsChamp
+  assertion cas.contrôle_plafond_bons = ContrôlePlafondBonsDéterminé contenu AucuneAttribution
+  assertion cas.condition_justification_emploi_remplie = ConditionJustificationEmploiRemplieDéterminé contenu vrai
+  assertion cas.gage_ou_transmission_nul = GageOuTransmissionNulHorsChamp
+
+#[test]
+déclaration champ d'application TestD432_9PrêtNulAucunBon:
+  cas champ d'application CssD432_9
+
+champ d'application TestD432_9PrêtNulAucunBon:
+  # LEGIARTI000006736985, date de début de la version.
+  définition cas.date_d_application égal à |1985-12-21|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; prêt nul, aucun bon.
+  définition cas.montant_du_prêt égal à Présent contenu 0 €
+  définition cas.attribution_de_bons_décidée égal à Présent contenu vrai
+  définition cas.voie_attribution_bons égal à Présent contenu SurDemandeDeLIntéressé
+  définition cas.montant_attribué_en_bons égal à Présent contenu 0 €
+  définition cas.tranche_déjà_versée égal à Présent contenu vrai
+  définition cas.emploi_des_tranches_justifié égal à Présent contenu vrai
+  définition cas.bons_donnés_en_gage_ou_transmis égal à Présent contenu faux
+  assertion cas.montant_maximal_en_bons = MontantMaximalEnBonsDéterminé contenu 0,0
+  assertion cas.attribution_fondée_sur_une_voie = AttributionFondéeSurUneVoieDéterminé contenu vrai
+  assertion cas.contrôle_plafond_bons = ContrôlePlafondBonsDéterminé contenu DansLaLimite
+  assertion cas.condition_justification_emploi_remplie = ConditionJustificationEmploiRemplieDéterminé contenu vrai
+  assertion cas.gage_ou_transmission_nul = GageOuTransmissionNulDéterminé contenu faux
+```

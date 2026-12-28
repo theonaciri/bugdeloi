@@ -1,0 +1,680 @@
+#### Article L2362-7|LEGIARTI000019121839
+
+Le groupe spécial de négociation prend ses décisions à la majorité absolue de ses membres, laquelle doit représenter également la majorité absolue des salariés des personnes participantes ainsi que des filiales ou établissements concernés. Chaque membre dispose d'une voix. Par dérogation au premier alinéa, la décision de ne pas engager les négociations ou de clore des négociations déjà engagées et d'appliquer la réglementation relative à l'information et à la consultation en vigueur dans les Etats membres où la société coopérative européenne emploie des salariés est prise à la majorité des deux tiers des membres du groupe spécial de négociation, issus d'au moins deux Etats membres et à la condition qu'ils représentent au moins les deux tiers des salariés des personnes participantes ainsi que des filiales et établissements concernés. Dans ce cas, le chapitre III du présent titre n'est pas applicable. Une telle décision ne peut être prise dans le cas d'une société coopérative européenne constituée par transformation lorsqu'il existe un système de participation dans la coopérative qui doit être transformée. Lorsque la participation concerne au moins 25 % du nombre total de salariés des personnes participantes en cas de constitution d'une société coopérative européenne par voie de fusion, ou au moins 50 % de ce nombre total en cas de constitution par tout autre moyen, à l'exception du cas prévu au premier alinéa de l'article L. 2362-12, la majorité requise est celle prévue au deuxième alinéa du présent article si le groupe spécial de négociation envisage de fixer un nombre ou une proportion des membres de l'organe de surveillance ou d'administration par lesquels les salariés exercent leurs droits à participation à un niveau inférieur à celui qui était le plus élevé au sein de l'une des entités participantes.
+
+Interface `MajoritésDuGroupeSpécialDeNégociation@v2`. Version applicable à compter du 2008-07-05, sans date de fin connue.
+
+L'appelant donne le vote, les salariés représentés par les voix favorables, l'objet de la décision et le mode de constitution. `ParTransformation` est le cas du premier alinéa de l'article L. 2362-12, que le cinquième alinéa excepte. La part de participation se fournit en pour cent. Quand elle est inconnue, la majorité requise reste à qualifier, mais le vote est tranché s'il donne la même issue sous les deux majorités.
+
+```catala
+déclaration énumération ObjetDeLaDécision:
+  -- NePasEngagerOuCloreLesNégociations
+  -- AutreDécision
+
+déclaration énumération ModeDeConstitution:
+  -- ParFusion
+  -- ParTransformation
+  -- ParAutreMoyen
+
+déclaration énumération MajoritéRequise:
+  -- MajoritéAbsolue
+  -- DeuxTiers
+  -- DécisionImpossible
+  -- MajoritéÀQualifier
+
+déclaration énumération DécisionAdoptée:
+  -- Adoptée
+  -- Rejetée
+  -- NonPermise
+  -- DécisionÀQualifier
+
+déclaration champ d'application MajoritésDuGroupeSpécialDeNégociation:
+  entrée date_d_application contenu date
+  entrée nombre_de_membres_du_groupe contenu entier
+  entrée voix_pour contenu entier
+  entrée nombre_de_salariés_des_entités_concernées contenu entier
+  entrée salariés_représentés_par_les_voix_pour contenu entier
+  entrée nombre_d_États_membres_représentés_par_les_voix_pour contenu entier
+  entrée objet_de_la_décision contenu ObjetDeLaDécision
+  entrée existe_un_système_de_participation_dans_la_coopérative_transformée contenu booléen
+  entrée part_de_salariés_couverts_par_la_participation contenu optionnel de décimal
+  entrée mode_de_constitution contenu ModeDeConstitution
+  entrée le_groupe_envisage_de_fixer_un_niveau_de_participation_inférieur contenu booléen
+  résultat majorité_requise contenu MajoritéRequise
+  résultat décision_adoptée contenu DécisionAdoptée
+  interne absolue_atteinte contenu booléen
+  interne deux_tiers_atteints contenu booléen
+  interne refus_de_négocier contenu booléen
+  interne seuil_de_participation contenu décimal
+
+champ d'application MajoritésDuGroupeSpécialDeNégociation:
+  # Code du travail, article L2362-7, LEGIARTI000019121839 : version applicable à compter du 2008-07-05.
+  assertion date_d_application >= |2008-07-05|
+
+  # Cohérence des entrées de l'article L2362-7 : au moins un membre et un salarié ; « Chaque membre dispose d'une voix. »
+  assertion nombre_de_membres_du_groupe >= 1 et nombre_de_salariés_des_entités_concernées >= 1
+  assertion voix_pour >= 0 et voix_pour <= nombre_de_membres_du_groupe
+  # Cohérence des entrées de l'article L2362-7 : salariés et États représentés par les seules voix pour.
+  assertion salariés_représentés_par_les_voix_pour >= 0
+  assertion salariés_représentés_par_les_voix_pour <= nombre_de_salariés_des_entités_concernées
+  # Cohérence des entrées de l'article L2362-7 : sans voix pour, ni salarié ni État représenté ; sinon un État au moins et un par voix au plus.
+  assertion voix_pour > 0 ou salariés_représentés_par_les_voix_pour = 0
+  assertion nombre_d_États_membres_représentés_par_les_voix_pour >= 0
+  assertion nombre_d_États_membres_représentés_par_les_voix_pour <= voix_pour
+  # Cohérence des entrées de l'article L2362-7 : une voix pour vient d'un État membre.
+  assertion voix_pour = 0 ou nombre_d_États_membres_représentés_par_les_voix_pour >= 1
+  # Cohérence des entrées de l'article L2362-7 : la part est un pourcentage.
+  assertion (selon part_de_salariés_couverts_par_la_participation sous forme
+    -- Absent : vrai
+    -- Présent contenu part : part >= 0,0 et part <= 100,0)
+  # Cohérence des entrées de l'article L2362-7 : « la coopérative qui doit être transformée » suppose une transformation.
+  assertion non existe_un_système_de_participation_dans_la_coopérative_transformée ou mode_de_constitution = ParTransformation
+
+  # Article L2362-7, premier alinéa : « majorité absolue de ses membres, laquelle doit représenter également la majorité absolue des salariés ».
+  définition absolue_atteinte égal à
+    voix_pour * 2 > nombre_de_membres_du_groupe
+    et salariés_représentés_par_les_voix_pour * 2 > nombre_de_salariés_des_entités_concernées
+
+  # Article L2362-7, deuxième alinéa : « à la majorité des deux tiers des membres […] issus d'au moins deux Etats membres », représentant « au moins les deux tiers des salariés ».
+  définition deux_tiers_atteints égal à
+    voix_pour * 3 >= nombre_de_membres_du_groupe * 2
+    et nombre_d_États_membres_représentés_par_les_voix_pour >= 2
+    # Article L2362-7, deuxième alinéa : « au moins les deux tiers des salariés ».
+    et salariés_représentés_par_les_voix_pour * 3 >= nombre_de_salariés_des_entités_concernées * 2
+
+  # Article L2362-7, deuxième alinéa : « ne pas engager les négociations ou de clore des négociations déjà engagées ».
+  définition refus_de_négocier égal à objet_de_la_décision = NePasEngagerOuCloreLesNégociations
+
+  # Article L2362-7, cinquième alinéa : « au moins 25 % » par fusion, « au moins 50 % » par tout autre moyen.
+  définition seuil_de_participation égal à si mode_de_constitution = ParFusion alors 25,0 sinon 50,0
+
+  # Article L2362-7, premier alinéa : « Le groupe spécial de négociation prend ses décisions à la majorité absolue de ses membres » (règle 4).
+  étiquette règle_générale
+  définition majorité_requise égal à MajoritéAbsolue
+
+  # Article L2362-7, deuxième alinéa : « Par dérogation au premier alinéa […] à la majorité des deux tiers » (règle 2).
+  étiquette refus_de_négociation exception règle_générale
+  définition majorité_requise sous condition refus_de_négocier conséquence égal à DeuxTiers
+
+  # Article L2362-7, quatrième alinéa : « Une telle décision ne peut être prise dans le cas d'une société coopérative européenne constituée par transformation lorsqu'il existe un système de participation » (règle 1).
+  exception refus_de_négociation
+  définition majorité_requise sous condition
+    refus_de_négocier et mode_de_constitution = ParTransformation
+    et existe_un_système_de_participation_dans_la_coopérative_transformée
+  conséquence égal à DécisionImpossible
+
+  # Article L2362-7, cinquième alinéa : « la majorité requise est celle prévue au deuxième alinéa », « à l'exception du cas prévu au premier alinéa de l'article L. 2362-12 » (règle 3).
+  exception règle_générale
+  définition majorité_requise sous condition
+    non refus_de_négocier et le_groupe_envisage_de_fixer_un_niveau_de_participation_inférieur
+    et non (mode_de_constitution = ParTransformation)
+    et (selon part_de_salariés_couverts_par_la_participation sous forme
+        -- Absent : faux
+        -- Présent contenu part : part >= seuil_de_participation)
+  conséquence égal à DeuxTiers
+
+  # Fiche v2 de l'article L2362-7, règle 3 : la part de participation décide et elle est inconnue.
+  exception règle_générale
+  définition majorité_requise sous condition
+    non refus_de_négocier et le_groupe_envisage_de_fixer_un_niveau_de_participation_inférieur
+    et non (mode_de_constitution = ParTransformation)
+    et part_de_salariés_couverts_par_la_participation = Absent
+  conséquence égal à MajoritéÀQualifier
+
+  # Article L2362-7, premier et deuxième alinéas : issue du vote selon la majorité requise ; les deux tiers contiennent la majorité absolue.
+  définition décision_adoptée égal à
+    selon majorité_requise sous forme
+    -- MajoritéAbsolue : (si absolue_atteinte alors Adoptée sinon Rejetée)
+    -- DeuxTiers : (si deux_tiers_atteints alors Adoptée sinon Rejetée)
+    -- DécisionImpossible : NonPermise
+    -- MajoritéÀQualifier :
+      (si deux_tiers_atteints alors Adoptée
+       sinon si non absolue_atteinte alors Rejetée
+       sinon DécisionÀQualifier)
+
+#[test]
+déclaration champ d'application TestL2362_7MajoritéAbsolueAtteinte:
+  cas champ d'application MajoritésDuGroupeSpécialDeNégociation
+
+champ d'application TestL2362_7MajoritéAbsolueAtteinte:
+  # LEGIARTI000019121839, date de début de la version.
+  définition cas.date_d_application égal à |2008-07-05|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; majorité absolue atteinte.
+  définition cas.nombre_de_membres_du_groupe égal à 12
+  définition cas.voix_pour égal à 7
+  définition cas.nombre_de_salariés_des_entités_concernées égal à 1200
+  définition cas.salariés_représentés_par_les_voix_pour égal à 700
+  définition cas.nombre_d_États_membres_représentés_par_les_voix_pour égal à 2
+  définition cas.objet_de_la_décision égal à AutreDécision
+  définition cas.existe_un_système_de_participation_dans_la_coopérative_transformée égal à faux
+  définition cas.part_de_salariés_couverts_par_la_participation égal à Présent contenu 60,0
+  définition cas.mode_de_constitution égal à ParAutreMoyen
+  définition cas.le_groupe_envisage_de_fixer_un_niveau_de_participation_inférieur égal à faux
+  assertion cas.majorité_requise = MajoritéAbsolue
+  assertion cas.décision_adoptée = Adoptée
+
+#[test]
+déclaration champ d'application TestL2362_7ExactementLaMoitiéDesMembres:
+  cas champ d'application MajoritésDuGroupeSpécialDeNégociation
+
+champ d'application TestL2362_7ExactementLaMoitiéDesMembres:
+  # LEGIARTI000019121839, date de début de la version.
+  définition cas.date_d_application égal à |2008-07-05|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; exactement la moitié des membres.
+  définition cas.nombre_de_membres_du_groupe égal à 12
+  définition cas.voix_pour égal à 6
+  définition cas.nombre_de_salariés_des_entités_concernées égal à 1200
+  définition cas.salariés_représentés_par_les_voix_pour égal à 700
+  définition cas.nombre_d_États_membres_représentés_par_les_voix_pour égal à 2
+  définition cas.objet_de_la_décision égal à AutreDécision
+  définition cas.existe_un_système_de_participation_dans_la_coopérative_transformée égal à faux
+  définition cas.part_de_salariés_couverts_par_la_participation égal à Présent contenu 60,0
+  définition cas.mode_de_constitution égal à ParAutreMoyen
+  définition cas.le_groupe_envisage_de_fixer_un_niveau_de_participation_inférieur égal à faux
+  assertion cas.majorité_requise = MajoritéAbsolue
+  assertion cas.décision_adoptée = Rejetée
+
+#[test]
+déclaration champ d'application TestL2362_7ExactementLaMoitiéDesSalariés:
+  cas champ d'application MajoritésDuGroupeSpécialDeNégociation
+
+champ d'application TestL2362_7ExactementLaMoitiéDesSalariés:
+  # LEGIARTI000019121839, date de début de la version.
+  définition cas.date_d_application égal à |2008-07-05|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; exactement la moitié des salariés.
+  définition cas.nombre_de_membres_du_groupe égal à 12
+  définition cas.voix_pour égal à 7
+  définition cas.nombre_de_salariés_des_entités_concernées égal à 1200
+  définition cas.salariés_représentés_par_les_voix_pour égal à 600
+  définition cas.nombre_d_États_membres_représentés_par_les_voix_pour égal à 2
+  définition cas.objet_de_la_décision égal à AutreDécision
+  définition cas.existe_un_système_de_participation_dans_la_coopérative_transformée égal à faux
+  définition cas.part_de_salariés_couverts_par_la_participation égal à Présent contenu 60,0
+  définition cas.mode_de_constitution égal à ParAutreMoyen
+  définition cas.le_groupe_envisage_de_fixer_un_niveau_de_participation_inférieur égal à faux
+  assertion cas.majorité_requise = MajoritéAbsolue
+  assertion cas.décision_adoptée = Rejetée
+
+#[test]
+déclaration champ d'application TestL2362_7UnSalariéAuDelàDeLaMoitié:
+  cas champ d'application MajoritésDuGroupeSpécialDeNégociation
+
+champ d'application TestL2362_7UnSalariéAuDelàDeLaMoitié:
+  # LEGIARTI000019121839, date de début de la version.
+  définition cas.date_d_application égal à |2008-07-05|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; un salarié au-delà de la moitié.
+  définition cas.nombre_de_membres_du_groupe égal à 12
+  définition cas.voix_pour égal à 7
+  définition cas.nombre_de_salariés_des_entités_concernées égal à 1200
+  définition cas.salariés_représentés_par_les_voix_pour égal à 601
+  définition cas.nombre_d_États_membres_représentés_par_les_voix_pour égal à 2
+  définition cas.objet_de_la_décision égal à AutreDécision
+  définition cas.existe_un_système_de_participation_dans_la_coopérative_transformée égal à faux
+  définition cas.part_de_salariés_couverts_par_la_participation égal à Présent contenu 60,0
+  définition cas.mode_de_constitution égal à ParAutreMoyen
+  définition cas.le_groupe_envisage_de_fixer_un_niveau_de_participation_inférieur égal à faux
+  assertion cas.majorité_requise = MajoritéAbsolue
+  assertion cas.décision_adoptée = Adoptée
+
+#[test]
+déclaration champ d'application TestL2362_7RefusDeNégocierDeuxTiersExacts:
+  cas champ d'application MajoritésDuGroupeSpécialDeNégociation
+
+champ d'application TestL2362_7RefusDeNégocierDeuxTiersExacts:
+  # LEGIARTI000019121839, date de début de la version.
+  définition cas.date_d_application égal à |2008-07-05|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; refus de négocier, deux tiers exacts.
+  définition cas.nombre_de_membres_du_groupe égal à 12
+  définition cas.voix_pour égal à 8
+  définition cas.nombre_de_salariés_des_entités_concernées égal à 1200
+  définition cas.salariés_représentés_par_les_voix_pour égal à 800
+  définition cas.nombre_d_États_membres_représentés_par_les_voix_pour égal à 2
+  définition cas.objet_de_la_décision égal à NePasEngagerOuCloreLesNégociations
+  définition cas.existe_un_système_de_participation_dans_la_coopérative_transformée égal à faux
+  définition cas.part_de_salariés_couverts_par_la_participation égal à Présent contenu 60,0
+  définition cas.mode_de_constitution égal à ParAutreMoyen
+  définition cas.le_groupe_envisage_de_fixer_un_niveau_de_participation_inférieur égal à faux
+  assertion cas.majorité_requise = DeuxTiers
+  assertion cas.décision_adoptée = Adoptée
+
+#[test]
+déclaration champ d'application TestL2362_7RefusDeNégocierUneVoixDeMoins:
+  cas champ d'application MajoritésDuGroupeSpécialDeNégociation
+
+champ d'application TestL2362_7RefusDeNégocierUneVoixDeMoins:
+  # LEGIARTI000019121839, date de début de la version.
+  définition cas.date_d_application égal à |2008-07-05|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; refus de négocier, une voix de moins.
+  définition cas.nombre_de_membres_du_groupe égal à 12
+  définition cas.voix_pour égal à 7
+  définition cas.nombre_de_salariés_des_entités_concernées égal à 1200
+  définition cas.salariés_représentés_par_les_voix_pour égal à 800
+  définition cas.nombre_d_États_membres_représentés_par_les_voix_pour égal à 2
+  définition cas.objet_de_la_décision égal à NePasEngagerOuCloreLesNégociations
+  définition cas.existe_un_système_de_participation_dans_la_coopérative_transformée égal à faux
+  définition cas.part_de_salariés_couverts_par_la_participation égal à Présent contenu 60,0
+  définition cas.mode_de_constitution égal à ParAutreMoyen
+  définition cas.le_groupe_envisage_de_fixer_un_niveau_de_participation_inférieur égal à faux
+  assertion cas.majorité_requise = DeuxTiers
+  assertion cas.décision_adoptée = Rejetée
+
+#[test]
+déclaration champ d'application TestL2362_7RefusDeNégocierUnSalariéDeMoins:
+  cas champ d'application MajoritésDuGroupeSpécialDeNégociation
+
+champ d'application TestL2362_7RefusDeNégocierUnSalariéDeMoins:
+  # LEGIARTI000019121839, date de début de la version.
+  définition cas.date_d_application égal à |2008-07-05|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; refus de négocier, un salarié de moins.
+  définition cas.nombre_de_membres_du_groupe égal à 12
+  définition cas.voix_pour égal à 8
+  définition cas.nombre_de_salariés_des_entités_concernées égal à 1200
+  définition cas.salariés_représentés_par_les_voix_pour égal à 799
+  définition cas.nombre_d_États_membres_représentés_par_les_voix_pour égal à 2
+  définition cas.objet_de_la_décision égal à NePasEngagerOuCloreLesNégociations
+  définition cas.existe_un_système_de_participation_dans_la_coopérative_transformée égal à faux
+  définition cas.part_de_salariés_couverts_par_la_participation égal à Présent contenu 60,0
+  définition cas.mode_de_constitution égal à ParAutreMoyen
+  définition cas.le_groupe_envisage_de_fixer_un_niveau_de_participation_inférieur égal à faux
+  assertion cas.majorité_requise = DeuxTiers
+  assertion cas.décision_adoptée = Rejetée
+
+#[test]
+déclaration champ d'application TestL2362_7RefusDeNégocierUnSeulÉtat:
+  cas champ d'application MajoritésDuGroupeSpécialDeNégociation
+
+champ d'application TestL2362_7RefusDeNégocierUnSeulÉtat:
+  # LEGIARTI000019121839, date de début de la version.
+  définition cas.date_d_application égal à |2008-07-05|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; refus de négocier, un seul État.
+  définition cas.nombre_de_membres_du_groupe égal à 12
+  définition cas.voix_pour égal à 8
+  définition cas.nombre_de_salariés_des_entités_concernées égal à 1200
+  définition cas.salariés_représentés_par_les_voix_pour égal à 800
+  définition cas.nombre_d_États_membres_représentés_par_les_voix_pour égal à 1
+  définition cas.objet_de_la_décision égal à NePasEngagerOuCloreLesNégociations
+  définition cas.existe_un_système_de_participation_dans_la_coopérative_transformée égal à faux
+  définition cas.part_de_salariés_couverts_par_la_participation égal à Présent contenu 60,0
+  définition cas.mode_de_constitution égal à ParAutreMoyen
+  définition cas.le_groupe_envisage_de_fixer_un_niveau_de_participation_inférieur égal à faux
+  assertion cas.majorité_requise = DeuxTiers
+  assertion cas.décision_adoptée = Rejetée
+
+#[test]
+déclaration champ d'application TestL2362_7RefusDeNégocierTroisÉtats:
+  cas champ d'application MajoritésDuGroupeSpécialDeNégociation
+
+champ d'application TestL2362_7RefusDeNégocierTroisÉtats:
+  # LEGIARTI000019121839, date de début de la version.
+  définition cas.date_d_application égal à |2008-07-05|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; refus de négocier, trois États.
+  définition cas.nombre_de_membres_du_groupe égal à 12
+  définition cas.voix_pour égal à 8
+  définition cas.nombre_de_salariés_des_entités_concernées égal à 1200
+  définition cas.salariés_représentés_par_les_voix_pour égal à 800
+  définition cas.nombre_d_États_membres_représentés_par_les_voix_pour égal à 3
+  définition cas.objet_de_la_décision égal à NePasEngagerOuCloreLesNégociations
+  définition cas.existe_un_système_de_participation_dans_la_coopérative_transformée égal à faux
+  définition cas.part_de_salariés_couverts_par_la_participation égal à Présent contenu 60,0
+  définition cas.mode_de_constitution égal à ParAutreMoyen
+  définition cas.le_groupe_envisage_de_fixer_un_niveau_de_participation_inférieur égal à faux
+  assertion cas.majorité_requise = DeuxTiers
+  assertion cas.décision_adoptée = Adoptée
+
+#[test]
+déclaration champ d'application TestL2362_7RefusDeNégocierTransformationAvecParticipation:
+  cas champ d'application MajoritésDuGroupeSpécialDeNégociation
+
+champ d'application TestL2362_7RefusDeNégocierTransformationAvecParticipation:
+  # LEGIARTI000019121839, date de début de la version.
+  définition cas.date_d_application égal à |2008-07-05|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; refus de négocier, transformation avec participation.
+  définition cas.nombre_de_membres_du_groupe égal à 12
+  définition cas.voix_pour égal à 8
+  définition cas.nombre_de_salariés_des_entités_concernées égal à 1200
+  définition cas.salariés_représentés_par_les_voix_pour égal à 800
+  définition cas.nombre_d_États_membres_représentés_par_les_voix_pour égal à 2
+  définition cas.objet_de_la_décision égal à NePasEngagerOuCloreLesNégociations
+  définition cas.existe_un_système_de_participation_dans_la_coopérative_transformée égal à vrai
+  définition cas.part_de_salariés_couverts_par_la_participation égal à Présent contenu 60,0
+  définition cas.mode_de_constitution égal à ParTransformation
+  définition cas.le_groupe_envisage_de_fixer_un_niveau_de_participation_inférieur égal à faux
+  assertion cas.majorité_requise = DécisionImpossible
+  assertion cas.décision_adoptée = NonPermise
+
+#[test]
+déclaration champ d'application TestL2362_7RefusDeNégocierTransformationSansParticipation:
+  cas champ d'application MajoritésDuGroupeSpécialDeNégociation
+
+champ d'application TestL2362_7RefusDeNégocierTransformationSansParticipation:
+  # LEGIARTI000019121839, date de début de la version.
+  définition cas.date_d_application égal à |2008-07-05|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; refus de négocier, transformation sans participation.
+  définition cas.nombre_de_membres_du_groupe égal à 12
+  définition cas.voix_pour égal à 8
+  définition cas.nombre_de_salariés_des_entités_concernées égal à 1200
+  définition cas.salariés_représentés_par_les_voix_pour égal à 800
+  définition cas.nombre_d_États_membres_représentés_par_les_voix_pour égal à 2
+  définition cas.objet_de_la_décision égal à NePasEngagerOuCloreLesNégociations
+  définition cas.existe_un_système_de_participation_dans_la_coopérative_transformée égal à faux
+  définition cas.part_de_salariés_couverts_par_la_participation égal à Présent contenu 60,0
+  définition cas.mode_de_constitution égal à ParTransformation
+  définition cas.le_groupe_envisage_de_fixer_un_niveau_de_participation_inférieur égal à faux
+  assertion cas.majorité_requise = DeuxTiers
+  assertion cas.décision_adoptée = Adoptée
+
+#[test]
+déclaration champ d'application TestL2362_7AutreDécisionTransformationAvecParticipation:
+  cas champ d'application MajoritésDuGroupeSpécialDeNégociation
+
+champ d'application TestL2362_7AutreDécisionTransformationAvecParticipation:
+  # LEGIARTI000019121839, date de début de la version.
+  définition cas.date_d_application égal à |2008-07-05|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; autre décision, transformation avec participation.
+  définition cas.nombre_de_membres_du_groupe égal à 12
+  définition cas.voix_pour égal à 7
+  définition cas.nombre_de_salariés_des_entités_concernées égal à 1200
+  définition cas.salariés_représentés_par_les_voix_pour égal à 700
+  définition cas.nombre_d_États_membres_représentés_par_les_voix_pour égal à 2
+  définition cas.objet_de_la_décision égal à AutreDécision
+  définition cas.existe_un_système_de_participation_dans_la_coopérative_transformée égal à vrai
+  définition cas.part_de_salariés_couverts_par_la_participation égal à Présent contenu 60,0
+  définition cas.mode_de_constitution égal à ParTransformation
+  définition cas.le_groupe_envisage_de_fixer_un_niveau_de_participation_inférieur égal à faux
+  assertion cas.majorité_requise = MajoritéAbsolue
+  assertion cas.décision_adoptée = Adoptée
+
+#[test]
+déclaration champ d'application TestL2362_7NiveauInférieurAutreMoyenSoixantePourCent:
+  cas champ d'application MajoritésDuGroupeSpécialDeNégociation
+
+champ d'application TestL2362_7NiveauInférieurAutreMoyenSoixantePourCent:
+  # LEGIARTI000019121839, date de début de la version.
+  définition cas.date_d_application égal à |2008-07-05|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; niveau inférieur, autre moyen, soixante pour cent.
+  définition cas.nombre_de_membres_du_groupe égal à 12
+  définition cas.voix_pour égal à 7
+  définition cas.nombre_de_salariés_des_entités_concernées égal à 1200
+  définition cas.salariés_représentés_par_les_voix_pour égal à 700
+  définition cas.nombre_d_États_membres_représentés_par_les_voix_pour égal à 2
+  définition cas.objet_de_la_décision égal à AutreDécision
+  définition cas.existe_un_système_de_participation_dans_la_coopérative_transformée égal à faux
+  définition cas.part_de_salariés_couverts_par_la_participation égal à Présent contenu 60,0
+  définition cas.mode_de_constitution égal à ParAutreMoyen
+  définition cas.le_groupe_envisage_de_fixer_un_niveau_de_participation_inférieur égal à vrai
+  assertion cas.majorité_requise = DeuxTiers
+  assertion cas.décision_adoptée = Rejetée
+
+#[test]
+déclaration champ d'application TestL2362_7NiveauInférieurTransformationSoixantePourCent:
+  cas champ d'application MajoritésDuGroupeSpécialDeNégociation
+
+champ d'application TestL2362_7NiveauInférieurTransformationSoixantePourCent:
+  # LEGIARTI000019121839, date de début de la version.
+  définition cas.date_d_application égal à |2008-07-05|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; niveau inférieur, transformation, soixante pour cent.
+  définition cas.nombre_de_membres_du_groupe égal à 12
+  définition cas.voix_pour égal à 7
+  définition cas.nombre_de_salariés_des_entités_concernées égal à 1200
+  définition cas.salariés_représentés_par_les_voix_pour égal à 700
+  définition cas.nombre_d_États_membres_représentés_par_les_voix_pour égal à 2
+  définition cas.objet_de_la_décision égal à AutreDécision
+  définition cas.existe_un_système_de_participation_dans_la_coopérative_transformée égal à faux
+  définition cas.part_de_salariés_couverts_par_la_participation égal à Présent contenu 60,0
+  définition cas.mode_de_constitution égal à ParTransformation
+  définition cas.le_groupe_envisage_de_fixer_un_niveau_de_participation_inférieur égal à vrai
+  assertion cas.majorité_requise = MajoritéAbsolue
+  assertion cas.décision_adoptée = Adoptée
+
+#[test]
+déclaration champ d'application TestL2362_7NiveauInférieurTransformationPartInconnue:
+  cas champ d'application MajoritésDuGroupeSpécialDeNégociation
+
+champ d'application TestL2362_7NiveauInférieurTransformationPartInconnue:
+  # LEGIARTI000019121839, date de début de la version.
+  définition cas.date_d_application égal à |2008-07-05|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; niveau inférieur, transformation, part inconnue.
+  définition cas.nombre_de_membres_du_groupe égal à 12
+  définition cas.voix_pour égal à 7
+  définition cas.nombre_de_salariés_des_entités_concernées égal à 1200
+  définition cas.salariés_représentés_par_les_voix_pour égal à 700
+  définition cas.nombre_d_États_membres_représentés_par_les_voix_pour égal à 2
+  définition cas.objet_de_la_décision égal à AutreDécision
+  définition cas.existe_un_système_de_participation_dans_la_coopérative_transformée égal à faux
+  définition cas.part_de_salariés_couverts_par_la_participation égal à Absent
+  définition cas.mode_de_constitution égal à ParTransformation
+  définition cas.le_groupe_envisage_de_fixer_un_niveau_de_participation_inférieur égal à vrai
+  assertion cas.majorité_requise = MajoritéAbsolue
+  assertion cas.décision_adoptée = Adoptée
+
+#[test]
+déclaration champ d'application TestL2362_7NiveauInférieurFusionVingtCinqPourCent:
+  cas champ d'application MajoritésDuGroupeSpécialDeNégociation
+
+champ d'application TestL2362_7NiveauInférieurFusionVingtCinqPourCent:
+  # LEGIARTI000019121839, date de début de la version.
+  définition cas.date_d_application égal à |2008-07-05|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; niveau inférieur, fusion, vingt-cinq pour cent.
+  définition cas.nombre_de_membres_du_groupe égal à 12
+  définition cas.voix_pour égal à 7
+  définition cas.nombre_de_salariés_des_entités_concernées égal à 1200
+  définition cas.salariés_représentés_par_les_voix_pour égal à 700
+  définition cas.nombre_d_États_membres_représentés_par_les_voix_pour égal à 2
+  définition cas.objet_de_la_décision égal à AutreDécision
+  définition cas.existe_un_système_de_participation_dans_la_coopérative_transformée égal à faux
+  définition cas.part_de_salariés_couverts_par_la_participation égal à Présent contenu 25,0
+  définition cas.mode_de_constitution égal à ParFusion
+  définition cas.le_groupe_envisage_de_fixer_un_niveau_de_participation_inférieur égal à vrai
+  assertion cas.majorité_requise = DeuxTiers
+  assertion cas.décision_adoptée = Rejetée
+
+#[test]
+déclaration champ d'application TestL2362_7NiveauInférieurFusionJusteSousVingtCinq:
+  cas champ d'application MajoritésDuGroupeSpécialDeNégociation
+
+champ d'application TestL2362_7NiveauInférieurFusionJusteSousVingtCinq:
+  # LEGIARTI000019121839, date de début de la version.
+  définition cas.date_d_application égal à |2008-07-05|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; niveau inférieur, fusion, juste sous vingt-cinq.
+  définition cas.nombre_de_membres_du_groupe égal à 12
+  définition cas.voix_pour égal à 7
+  définition cas.nombre_de_salariés_des_entités_concernées égal à 1200
+  définition cas.salariés_représentés_par_les_voix_pour égal à 700
+  définition cas.nombre_d_États_membres_représentés_par_les_voix_pour égal à 2
+  définition cas.objet_de_la_décision égal à AutreDécision
+  définition cas.existe_un_système_de_participation_dans_la_coopérative_transformée égal à faux
+  définition cas.part_de_salariés_couverts_par_la_participation égal à Présent contenu 24,99
+  définition cas.mode_de_constitution égal à ParFusion
+  définition cas.le_groupe_envisage_de_fixer_un_niveau_de_participation_inférieur égal à vrai
+  assertion cas.majorité_requise = MajoritéAbsolue
+  assertion cas.décision_adoptée = Adoptée
+
+#[test]
+déclaration champ d'application TestL2362_7NiveauInférieurAutreMoyenCinquantePourCent:
+  cas champ d'application MajoritésDuGroupeSpécialDeNégociation
+
+champ d'application TestL2362_7NiveauInférieurAutreMoyenCinquantePourCent:
+  # LEGIARTI000019121839, date de début de la version.
+  définition cas.date_d_application égal à |2008-07-05|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; niveau inférieur, autre moyen, cinquante pour cent.
+  définition cas.nombre_de_membres_du_groupe égal à 12
+  définition cas.voix_pour égal à 7
+  définition cas.nombre_de_salariés_des_entités_concernées égal à 1200
+  définition cas.salariés_représentés_par_les_voix_pour égal à 700
+  définition cas.nombre_d_États_membres_représentés_par_les_voix_pour égal à 2
+  définition cas.objet_de_la_décision égal à AutreDécision
+  définition cas.existe_un_système_de_participation_dans_la_coopérative_transformée égal à faux
+  définition cas.part_de_salariés_couverts_par_la_participation égal à Présent contenu 50,0
+  définition cas.mode_de_constitution égal à ParAutreMoyen
+  définition cas.le_groupe_envisage_de_fixer_un_niveau_de_participation_inférieur égal à vrai
+  assertion cas.majorité_requise = DeuxTiers
+  assertion cas.décision_adoptée = Rejetée
+
+#[test]
+déclaration champ d'application TestL2362_7NiveauInférieurAutreMoyenJusteSousCinquante:
+  cas champ d'application MajoritésDuGroupeSpécialDeNégociation
+
+champ d'application TestL2362_7NiveauInférieurAutreMoyenJusteSousCinquante:
+  # LEGIARTI000019121839, date de début de la version.
+  définition cas.date_d_application égal à |2008-07-05|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; niveau inférieur, autre moyen, juste sous cinquante.
+  définition cas.nombre_de_membres_du_groupe égal à 12
+  définition cas.voix_pour égal à 7
+  définition cas.nombre_de_salariés_des_entités_concernées égal à 1200
+  définition cas.salariés_représentés_par_les_voix_pour égal à 700
+  définition cas.nombre_d_États_membres_représentés_par_les_voix_pour égal à 2
+  définition cas.objet_de_la_décision égal à AutreDécision
+  définition cas.existe_un_système_de_participation_dans_la_coopérative_transformée égal à faux
+  définition cas.part_de_salariés_couverts_par_la_participation égal à Présent contenu 49,99
+  définition cas.mode_de_constitution égal à ParAutreMoyen
+  définition cas.le_groupe_envisage_de_fixer_un_niveau_de_participation_inférieur égal à vrai
+  assertion cas.majorité_requise = MajoritéAbsolue
+  assertion cas.décision_adoptée = Adoptée
+
+#[test]
+déclaration champ d'application TestL2362_7FusionÀTrentePourCentSansNiveauInférieur:
+  cas champ d'application MajoritésDuGroupeSpécialDeNégociation
+
+champ d'application TestL2362_7FusionÀTrentePourCentSansNiveauInférieur:
+  # LEGIARTI000019121839, date de début de la version.
+  définition cas.date_d_application égal à |2008-07-05|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; fusion à trente pour cent sans niveau inférieur.
+  définition cas.nombre_de_membres_du_groupe égal à 12
+  définition cas.voix_pour égal à 7
+  définition cas.nombre_de_salariés_des_entités_concernées égal à 1200
+  définition cas.salariés_représentés_par_les_voix_pour égal à 700
+  définition cas.nombre_d_États_membres_représentés_par_les_voix_pour égal à 2
+  définition cas.objet_de_la_décision égal à AutreDécision
+  définition cas.existe_un_système_de_participation_dans_la_coopérative_transformée égal à faux
+  définition cas.part_de_salariés_couverts_par_la_participation égal à Présent contenu 30,0
+  définition cas.mode_de_constitution égal à ParFusion
+  définition cas.le_groupe_envisage_de_fixer_un_niveau_de_participation_inférieur égal à faux
+  assertion cas.majorité_requise = MajoritéAbsolue
+  assertion cas.décision_adoptée = Adoptée
+
+#[test]
+déclaration champ d'application TestL2362_7PartInconnueDeuxTiersAtteints:
+  cas champ d'application MajoritésDuGroupeSpécialDeNégociation
+
+champ d'application TestL2362_7PartInconnueDeuxTiersAtteints:
+  # LEGIARTI000019121839, date de début de la version.
+  définition cas.date_d_application égal à |2008-07-05|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; part inconnue, deux tiers atteints.
+  définition cas.nombre_de_membres_du_groupe égal à 12
+  définition cas.voix_pour égal à 8
+  définition cas.nombre_de_salariés_des_entités_concernées égal à 1200
+  définition cas.salariés_représentés_par_les_voix_pour égal à 800
+  définition cas.nombre_d_États_membres_représentés_par_les_voix_pour égal à 2
+  définition cas.objet_de_la_décision égal à AutreDécision
+  définition cas.existe_un_système_de_participation_dans_la_coopérative_transformée égal à faux
+  définition cas.part_de_salariés_couverts_par_la_participation égal à Absent
+  définition cas.mode_de_constitution égal à ParAutreMoyen
+  définition cas.le_groupe_envisage_de_fixer_un_niveau_de_participation_inférieur égal à vrai
+  assertion cas.majorité_requise = MajoritéÀQualifier
+  assertion cas.décision_adoptée = Adoptée
+
+#[test]
+déclaration champ d'application TestL2362_7PartInconnueMajoritéAbsolueManquée:
+  cas champ d'application MajoritésDuGroupeSpécialDeNégociation
+
+champ d'application TestL2362_7PartInconnueMajoritéAbsolueManquée:
+  # LEGIARTI000019121839, date de début de la version.
+  définition cas.date_d_application égal à |2008-07-05|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; part inconnue, majorité absolue manquée.
+  définition cas.nombre_de_membres_du_groupe égal à 12
+  définition cas.voix_pour égal à 6
+  définition cas.nombre_de_salariés_des_entités_concernées égal à 1200
+  définition cas.salariés_représentés_par_les_voix_pour égal à 700
+  définition cas.nombre_d_États_membres_représentés_par_les_voix_pour égal à 2
+  définition cas.objet_de_la_décision égal à AutreDécision
+  définition cas.existe_un_système_de_participation_dans_la_coopérative_transformée égal à faux
+  définition cas.part_de_salariés_couverts_par_la_participation égal à Absent
+  définition cas.mode_de_constitution égal à ParAutreMoyen
+  définition cas.le_groupe_envisage_de_fixer_un_niveau_de_participation_inférieur égal à vrai
+  assertion cas.majorité_requise = MajoritéÀQualifier
+  assertion cas.décision_adoptée = Rejetée
+
+#[test]
+déclaration champ d'application TestL2362_7PartInconnueEntreLesDeuxMajorités:
+  cas champ d'application MajoritésDuGroupeSpécialDeNégociation
+
+champ d'application TestL2362_7PartInconnueEntreLesDeuxMajorités:
+  # LEGIARTI000019121839, date de début de la version.
+  définition cas.date_d_application égal à |2008-07-05|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; part inconnue, entre les deux majorités.
+  définition cas.nombre_de_membres_du_groupe égal à 12
+  définition cas.voix_pour égal à 7
+  définition cas.nombre_de_salariés_des_entités_concernées égal à 1200
+  définition cas.salariés_représentés_par_les_voix_pour égal à 700
+  définition cas.nombre_d_États_membres_représentés_par_les_voix_pour égal à 2
+  définition cas.objet_de_la_décision égal à AutreDécision
+  définition cas.existe_un_système_de_participation_dans_la_coopérative_transformée égal à faux
+  définition cas.part_de_salariés_couverts_par_la_participation égal à Absent
+  définition cas.mode_de_constitution égal à ParAutreMoyen
+  définition cas.le_groupe_envisage_de_fixer_un_niveau_de_participation_inférieur égal à vrai
+  assertion cas.majorité_requise = MajoritéÀQualifier
+  assertion cas.décision_adoptée = DécisionÀQualifier
+
+#[test]
+déclaration champ d'application TestL2362_7PartInconnueSansNiveauInférieur:
+  cas champ d'application MajoritésDuGroupeSpécialDeNégociation
+
+champ d'application TestL2362_7PartInconnueSansNiveauInférieur:
+  # LEGIARTI000019121839, date de début de la version.
+  définition cas.date_d_application égal à |2008-07-05|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; part inconnue sans niveau inférieur.
+  définition cas.nombre_de_membres_du_groupe égal à 12
+  définition cas.voix_pour égal à 7
+  définition cas.nombre_de_salariés_des_entités_concernées égal à 1200
+  définition cas.salariés_représentés_par_les_voix_pour égal à 700
+  définition cas.nombre_d_États_membres_représentés_par_les_voix_pour égal à 2
+  définition cas.objet_de_la_décision égal à AutreDécision
+  définition cas.existe_un_système_de_participation_dans_la_coopérative_transformée égal à faux
+  définition cas.part_de_salariés_couverts_par_la_participation égal à Absent
+  définition cas.mode_de_constitution égal à ParAutreMoyen
+  définition cas.le_groupe_envisage_de_fixer_un_niveau_de_participation_inférieur égal à faux
+  assertion cas.majorité_requise = MajoritéAbsolue
+  assertion cas.décision_adoptée = Adoptée
+
+#[test]
+déclaration champ d'application TestL2362_7AucuneVoixPour:
+  cas champ d'application MajoritésDuGroupeSpécialDeNégociation
+
+champ d'application TestL2362_7AucuneVoixPour:
+  # LEGIARTI000019121839, date de début de la version.
+  définition cas.date_d_application égal à |2008-07-05|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; aucune voix pour.
+  définition cas.nombre_de_membres_du_groupe égal à 12
+  définition cas.voix_pour égal à 0
+  définition cas.nombre_de_salariés_des_entités_concernées égal à 1200
+  définition cas.salariés_représentés_par_les_voix_pour égal à 0
+  définition cas.nombre_d_États_membres_représentés_par_les_voix_pour égal à 0
+  définition cas.objet_de_la_décision égal à AutreDécision
+  définition cas.existe_un_système_de_participation_dans_la_coopérative_transformée égal à faux
+  définition cas.part_de_salariés_couverts_par_la_participation égal à Présent contenu 60,0
+  définition cas.mode_de_constitution égal à ParAutreMoyen
+  définition cas.le_groupe_envisage_de_fixer_un_niveau_de_participation_inférieur égal à faux
+  assertion cas.majorité_requise = MajoritéAbsolue
+  assertion cas.décision_adoptée = Rejetée
+
+#[test]
+déclaration champ d'application TestL2362_7GroupeDUnSeulMembre:
+  cas champ d'application MajoritésDuGroupeSpécialDeNégociation
+
+champ d'application TestL2362_7GroupeDUnSeulMembre:
+  # LEGIARTI000019121839, date de début de la version.
+  définition cas.date_d_application égal à |2008-07-05|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; groupe d'un seul membre.
+  définition cas.nombre_de_membres_du_groupe égal à 1
+  définition cas.voix_pour égal à 1
+  définition cas.nombre_de_salariés_des_entités_concernées égal à 1
+  définition cas.salariés_représentés_par_les_voix_pour égal à 1
+  définition cas.nombre_d_États_membres_représentés_par_les_voix_pour égal à 1
+  définition cas.objet_de_la_décision égal à AutreDécision
+  définition cas.existe_un_système_de_participation_dans_la_coopérative_transformée égal à faux
+  définition cas.part_de_salariés_couverts_par_la_participation égal à Présent contenu 60,0
+  définition cas.mode_de_constitution égal à ParAutreMoyen
+  définition cas.le_groupe_envisage_de_fixer_un_niveau_de_participation_inférieur égal à faux
+  assertion cas.majorité_requise = MajoritéAbsolue
+  assertion cas.décision_adoptée = Adoptée
+```

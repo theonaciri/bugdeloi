@@ -1,0 +1,870 @@
+#### Article D461-35|LEGIARTI000006737038
+
+Le dossier, constitué conformément aux prescriptions de l'article D. 461-34, est transmis par l'organisme ou l'administration gestionnaire au comité régional compétent qui dispose de quatre mois à compter de sa saisine pour rendre son avis motivé et de deux mois supplémentaires lorsqu'un examen ou une enquête complémentaire est nécessaire. Toutefois, le dossier des agents statutaires des industries électriques et gazières est transmis par la caisse primaire d'assurance maladie dont ils relèvent au comité régional compétent.
+
+Interface `CssD461_35@v3`. Version applicable à compter du 1999-09-02, sans date de fin connue.
+
+L'appelant date la saisine du comité et, s'il y en a une, la décision d'examen complémentaire. Trois lectures restent ouvertes ; le programme compare toutes celles qui ne sont pas choisies et ne rend une date que si elle est la même partout. Une décision prise après les quatre mois ne donne jamais une échéance comptée depuis elle : le texte n'en fixe pas.
+
+```catala
+déclaration énumération CssD461_35FaitDaté:
+  -- FaitLe contenu date
+  -- FaitNonAccompli
+  -- FaitÀDateInconnue
+  -- FaitNonRenseigné
+
+déclaration énumération CssD461_35LectureDeuxMois:
+  -- SixMoisDepuisSaisine
+  -- DeuxMoisDepuisDecision
+
+déclaration énumération CssD461_35IssueDateLimiteAvis:
+  -- DateLimiteAvisDéterminé contenu date
+  -- DateLimiteAvisHorsChamp
+  -- DateLimiteAvisDonnéeManquante
+  -- DateLimiteAvisÀQualifier
+
+déclaration énumération CssD461_35Lecture2:
+  -- FinDeMois
+  -- MoisSuivant
+
+déclaration énumération CssD461_35LectureDécisionTardive:
+  -- DécisionTardiveProlonge
+  -- DécisionTardiveSansEffet
+
+# Jour connu d'un fait ; Absent sinon.
+déclaration jour_connu_D461_35 contenu optionnel de date
+  dépend de fait contenu CssD461_35FaitDaté
+  égal à
+    selon fait sous forme
+    -- FaitLe contenu jour_du_fait : Présent contenu jour_du_fait
+    -- n'importe quel : Absent
+
+# Départ plus un nombre de mois ; mois_suivant : lecture du quantième absent.
+déclaration échéance_D461_35 contenu date
+  dépend de départ contenu date,
+            délai contenu durée,
+            mois_suivant contenu booléen
+  égal à
+    si mois_suivant alors Date.ajout_arrondi_supérieur de départ, délai
+    sinon Date.ajout_arrondi_inférieur de départ, délai
+
+# Dernier jour du délai pour une situation et des lectures données ; donnée manquante si la décision, attendue, n'est pas prise.
+déclaration limite_D461_35 contenu CssD461_35IssueDateLimiteAvis
+  dépend de saisine contenu date,
+            examen contenu booléen,
+            décision contenu optionnel de date,
+            lectures contenu (booléen, booléen, booléen)
+  égal à
+    # Article D461-35 : la 2e lecture dit où finit un mois sans le quantième du départ.
+    soit mois_suivant égal à lectures.2 dans
+    # Article D461-35 : « quatre mois à compter de sa saisine ».
+    soit terme_ordinaire égal à échéance_D461_35 de saisine, 4 mois, mois_suivant dans
+    si non examen alors DateLimiteAvisDéterminé contenu terme_ordinaire
+    # Article D461-35 : quatre mois et « deux mois supplémentaires », soit six mois depuis la saisine.
+    sinon soit terme_de_six_mois égal à échéance_D461_35 de saisine, 6 mois, mois_suivant dans
+    si lectures.1 alors DateLimiteAvisDéterminé contenu terme_de_six_mois
+    sinon
+      (selon décision sous forme
+      -- Absent : DateLimiteAvisDonnéeManquante
+      -- Présent contenu jour_décidé :
+        # Article D461-35 : « deux mois supplémentaires » comptés de la décision.
+        (soit terme_prolongé égal à échéance_D461_35 de jour_décidé, 2 mois, mois_suivant dans
+        # TODO juridique : article D461-35, « deux mois supplémentaires » : le texte ne dit pas jusqu'à quand une décision tardive prolongerait le délai ; aucune date n'est rendue (règle 5).
+        si jour_décidé > terme_ordinaire alors
+          # Article D461-35 : troisième lecture, effet d'une décision tardive.
+          (si lectures.3 alors DateLimiteAvisÀQualifier sinon DateLimiteAvisDéterminé contenu terme_ordinaire)
+        # Fiche v3 de l'article D461-35, règle 4, exception : aucune date au-delà de la saisine plus six mois.
+        sinon si terme_prolongé > terme_de_six_mois alors DateLimiteAvisÀQualifier
+        sinon si terme_prolongé > terme_ordinaire alors DateLimiteAvisDéterminé contenu terme_prolongé
+        sinon DateLimiteAvisDéterminé contenu terme_ordinaire))
+
+# Issue commune d'une liste d'issues ; à défaut, l'issue donnée.
+déclaration issue_commune_D461_35 contenu CssD461_35IssueDateLimiteAvis
+  dépend de issues contenu liste de CssD461_35IssueDateLimiteAvis,
+            à_défaut contenu CssD461_35IssueDateLimiteAvis
+  égal à
+    si existe une_issue parmi issues tel que (existe autre parmi issues tel que non (une_issue = autre)) alors à_défaut
+    sinon
+      (combine tout issue parmi issues
+      dans commune initialement à_défaut
+      avec issue)
+
+# Issue commune à toutes les situations encore possibles sous des lectures données ; donnée manquante si elles divergent.
+déclaration limite_certaine_D461_35 contenu CssD461_35IssueDateLimiteAvis
+  dépend de saisine contenu date,
+            examens contenu liste de booléen,
+            décisions contenu liste de optionnel de date,
+            lectures contenu (booléen, booléen, booléen)
+  égal à
+    soit limites_avec égal à
+      transforme chaque décision parmi décisions en (limite_D461_35 de saisine, vrai, décision, lectures)
+    dans
+    soit limite_sans égal à limite_D461_35 de saisine, faux, Absent, lectures dans
+    soit limites égal à
+      (si existe examen parmi examens tel que examen alors limites_avec sinon [])
+      ++ (si existe examen parmi examens tel que non examen alors [limite_sans] sinon [])
+    dans
+    issue_commune_D461_35 de limites, DateLimiteAvisDonnéeManquante
+
+déclaration champ d'application CssD461_35:
+  entrée date_d_application contenu date
+  entrée saisine_du_comité contenu CssD461_35FaitDaté
+  entrée examen_complémentaire_nécessaire contenu optionnel de booléen
+  entrée décision_examen_complémentaire contenu CssD461_35FaitDaté
+  entrée appréciation_lecture_1 contenu optionnel de CssD461_35LectureDeuxMois
+  entrée appréciation_lecture_2 contenu optionnel de CssD461_35Lecture2
+  entrée appréciation_lecture_3 contenu optionnel de CssD461_35LectureDécisionTardive
+  résultat date_limite_avis contenu CssD461_35IssueDateLimiteAvis
+  interne jour_de_saisine contenu optionnel de date
+  interne jour_de_décision contenu optionnel de date
+  interne décision_prise contenu booléen
+  interne examens_possibles contenu liste de booléen
+  interne lectures_du_départ contenu liste de booléen
+  interne lectures_du_quantième contenu liste de booléen
+  interne lectures_de_la_décision_tardive contenu liste de booléen
+  interne lectures_possibles contenu liste de (booléen, booléen, booléen)
+  interne limites_par_lecture contenu liste de CssD461_35IssueDateLimiteAvis
+
+champ d'application CssD461_35:
+  # Code de la sécurité sociale, article D461-35, LEGIARTI000006737038 : version applicable à compter du 1999-09-02.
+  assertion date_d_application >= |1999-09-02|
+
+  définition jour_de_saisine égal à jour_connu_D461_35 de saisine_du_comité
+  définition jour_de_décision égal à jour_connu_D461_35 de décision_examen_complémentaire
+  définition décision_prise égal à
+    non (décision_examen_complémentaire = FaitNonAccompli)
+    et non (décision_examen_complémentaire = FaitNonRenseigné)
+
+  # Cohérence des entrées de l'article D461-35 : aucun fait daté n'est à venir ; la décision suppose la saisine et ne la précède pas.
+  assertion selon jour_de_saisine sous forme
+    -- Absent : vrai
+    -- Présent contenu jour_du_fait : jour_du_fait <= date_d_application
+  assertion selon jour_de_décision sous forme
+    -- Absent : vrai
+    -- Présent contenu jour_du_fait :
+      jour_du_fait <= date_d_application
+      et (selon jour_de_saisine sous forme
+        -- Absent : vrai
+        -- Présent contenu premier_jour : premier_jour <= jour_du_fait)
+  assertion non (décision_prise et saisine_du_comité = FaitNonAccompli)
+
+  définition examens_possibles égal à
+    selon examen_complémentaire_nécessaire sous forme
+    -- Absent : [vrai; faux]
+    -- Présent contenu nécessaire : [nécessaire]
+
+  # TODO juridique : trois lectures ouvertes, dans l'ordre : six mois depuis la saisine ; report au mois suivant ; effet d'une décision tardive. Sans choix, toutes sont comparées.
+  définition lectures_du_départ égal à
+    selon appréciation_lecture_1 sous forme
+    -- Absent : [vrai; faux]
+    -- Présent contenu choix : [choix = SixMoisDepuisSaisine]
+  définition lectures_du_quantième égal à
+    selon appréciation_lecture_2 sous forme
+    -- Absent : [vrai; faux]
+    -- Présent contenu choix : [choix = MoisSuivant]
+  définition lectures_de_la_décision_tardive égal à
+    selon appréciation_lecture_3 sous forme
+    -- Absent : [vrai; faux]
+    -- Présent contenu choix : [choix = DécisionTardiveProlonge]
+  définition lectures_possibles égal à
+    combine tout départ parmi lectures_du_départ
+    dans déjà_vues initialement []
+    avec
+      (déjà_vues
+      ++ (combine tout quantième parmi lectures_du_quantième
+        dans déjà_vues_ici initialement []
+        avec
+          (déjà_vues_ici
+          ++ (transforme chaque tardive parmi lectures_de_la_décision_tardive en (départ, quantième, tardive)))))
+
+  # Une décision non datée est prise entre la saisine et la date d'application ; la limite varie avec elle seulement si l'un de ces trois jours la change.
+  définition limites_par_lecture égal à
+    selon jour_de_saisine sous forme
+    -- Absent : []
+    -- Présent contenu saisine :
+      transforme chaque lecture parmi lectures_possibles en
+        # Article D461-35 : dernier jour utile, « quatre mois à compter de sa saisine ».
+        (soit terme_ordinaire égal à échéance_D461_35 de saisine, 4 mois, lecture.2 dans
+        soit jours_non_datés égal à [
+          Présent contenu saisine;
+          Présent contenu date_d_application;
+          Présent contenu (si terme_ordinaire < date_d_application alors terme_ordinaire sinon date_d_application) ]
+        dans
+        limite_certaine_D461_35 de
+          saisine,
+          examens_possibles,
+          (selon décision_examen_complémentaire sous forme
+            -- FaitLe contenu jour_décidé : [Présent contenu jour_décidé]
+            -- FaitNonAccompli : [Absent]
+            -- FaitÀDateInconnue : jours_non_datés
+            -- FaitNonRenseigné : [Absent] ++ jours_non_datés),
+          lecture)
+
+  # Article D461-35 : le comité « dispose de quatre mois à compter de sa saisine » ; sans saisine, aucun délai ne court.
+  définition date_limite_avis égal à
+    si saisine_du_comité = FaitNonAccompli alors DateLimiteAvisHorsChamp
+    sinon si jour_de_saisine = Absent alors DateLimiteAvisDonnéeManquante
+    sinon si existe limite parmi limites_par_lecture tel que limite = DateLimiteAvisDonnéeManquante alors DateLimiteAvisDonnéeManquante
+    sinon issue_commune_D461_35 de limites_par_lecture, DateLimiteAvisÀQualifier
+
+#[test]
+déclaration champ d'application TestD461_35AucunExamenNécessaire:
+  cas champ d'application CssD461_35
+
+champ d'application TestD461_35AucunExamenNécessaire:
+  définition cas.date_d_application égal à |2026-08-01|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; aucun examen nécessaire.
+  définition cas.saisine_du_comité égal à FaitLe contenu |2026-01-10|
+  définition cas.examen_complémentaire_nécessaire égal à Présent contenu faux
+  définition cas.décision_examen_complémentaire égal à FaitNonAccompli
+  définition cas.appréciation_lecture_1 égal à Absent
+  définition cas.appréciation_lecture_2 égal à Absent
+  définition cas.appréciation_lecture_3 égal à Absent
+  assertion cas.date_limite_avis = DateLimiteAvisDéterminé contenu |2026-05-10|
+
+#[test]
+déclaration champ d'application TestD461_35ExamenSixMoisDepuisLaSaisine:
+  cas champ d'application CssD461_35
+
+champ d'application TestD461_35ExamenSixMoisDepuisLaSaisine:
+  définition cas.date_d_application égal à |2026-08-01|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; examen, six mois depuis la saisine.
+  définition cas.saisine_du_comité égal à FaitLe contenu |2026-01-10|
+  définition cas.examen_complémentaire_nécessaire égal à Présent contenu vrai
+  définition cas.décision_examen_complémentaire égal à FaitLe contenu |2026-04-20|
+  définition cas.appréciation_lecture_1 égal à Présent contenu SixMoisDepuisSaisine
+  définition cas.appréciation_lecture_2 égal à Absent
+  définition cas.appréciation_lecture_3 égal à Absent
+  assertion cas.date_limite_avis = DateLimiteAvisDéterminé contenu |2026-07-10|
+
+#[test]
+déclaration champ d'application TestD461_35ExamenDeuxMoisDepuisLaDécision:
+  cas champ d'application CssD461_35
+
+champ d'application TestD461_35ExamenDeuxMoisDepuisLaDécision:
+  définition cas.date_d_application égal à |2026-08-01|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; examen, deux mois depuis la décision.
+  définition cas.saisine_du_comité égal à FaitLe contenu |2026-01-10|
+  définition cas.examen_complémentaire_nécessaire égal à Présent contenu vrai
+  définition cas.décision_examen_complémentaire égal à FaitLe contenu |2026-04-20|
+  définition cas.appréciation_lecture_1 égal à Présent contenu DeuxMoisDepuisDecision
+  définition cas.appréciation_lecture_2 égal à Absent
+  définition cas.appréciation_lecture_3 égal à Absent
+  assertion cas.date_limite_avis = DateLimiteAvisDéterminé contenu |2026-06-20|
+
+#[test]
+déclaration champ d'application TestD461_35ExamenAucuneLectureChoisie:
+  cas champ d'application CssD461_35
+
+champ d'application TestD461_35ExamenAucuneLectureChoisie:
+  définition cas.date_d_application égal à |2026-08-01|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; examen, aucune lecture choisie.
+  définition cas.saisine_du_comité égal à FaitLe contenu |2026-01-10|
+  définition cas.examen_complémentaire_nécessaire égal à Présent contenu vrai
+  définition cas.décision_examen_complémentaire égal à FaitLe contenu |2026-04-20|
+  définition cas.appréciation_lecture_1 égal à Absent
+  définition cas.appréciation_lecture_2 égal à Absent
+  définition cas.appréciation_lecture_3 égal à Absent
+  assertion cas.date_limite_avis = DateLimiteAvisÀQualifier
+
+#[test]
+déclaration champ d'application TestD461_35DécisionTardiveDeuxMoisDepuisElleEffetNonChoisi:
+  cas champ d'application CssD461_35
+
+champ d'application TestD461_35DécisionTardiveDeuxMoisDepuisElleEffetNonChoisi:
+  définition cas.date_d_application égal à |2026-08-01|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; décision tardive, deux mois depuis elle, effet non choisi.
+  définition cas.saisine_du_comité égal à FaitLe contenu |2026-01-10|
+  définition cas.examen_complémentaire_nécessaire égal à Présent contenu vrai
+  définition cas.décision_examen_complémentaire égal à FaitLe contenu |2026-05-20|
+  définition cas.appréciation_lecture_1 égal à Présent contenu DeuxMoisDepuisDecision
+  définition cas.appréciation_lecture_2 égal à Absent
+  définition cas.appréciation_lecture_3 égal à Absent
+  assertion cas.date_limite_avis = DateLimiteAvisÀQualifier
+
+#[test]
+déclaration champ d'application TestD461_35DécisionTardiveQuiProlonge:
+  cas champ d'application CssD461_35
+
+champ d'application TestD461_35DécisionTardiveQuiProlonge:
+  définition cas.date_d_application égal à |2026-08-01|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; décision tardive qui prolonge.
+  définition cas.saisine_du_comité égal à FaitLe contenu |2026-01-10|
+  définition cas.examen_complémentaire_nécessaire égal à Présent contenu vrai
+  définition cas.décision_examen_complémentaire égal à FaitLe contenu |2026-05-20|
+  définition cas.appréciation_lecture_1 égal à Présent contenu DeuxMoisDepuisDecision
+  définition cas.appréciation_lecture_2 égal à Absent
+  définition cas.appréciation_lecture_3 égal à Présent contenu DécisionTardiveProlonge
+  assertion cas.date_limite_avis = DateLimiteAvisÀQualifier
+
+#[test]
+déclaration champ d'application TestD461_35DécisionSeptMoisAprèsLesQuatreMoisProlongeant:
+  cas champ d'application CssD461_35
+
+champ d'application TestD461_35DécisionSeptMoisAprèsLesQuatreMoisProlongeant:
+  définition cas.date_d_application égal à |2026-12-15|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; décision sept mois après les quatre mois, prolongeant.
+  définition cas.saisine_du_comité égal à FaitLe contenu |2026-01-10|
+  définition cas.examen_complémentaire_nécessaire égal à Présent contenu vrai
+  définition cas.décision_examen_complémentaire égal à FaitLe contenu |2026-12-10|
+  définition cas.appréciation_lecture_1 égal à Présent contenu DeuxMoisDepuisDecision
+  définition cas.appréciation_lecture_2 égal à Absent
+  définition cas.appréciation_lecture_3 égal à Présent contenu DécisionTardiveProlonge
+  assertion cas.date_limite_avis = DateLimiteAvisÀQualifier
+
+#[test]
+déclaration champ d'application TestD461_35DécisionSeptMoisAprèsLesQuatreMoisSansEffet:
+  cas champ d'application CssD461_35
+
+champ d'application TestD461_35DécisionSeptMoisAprèsLesQuatreMoisSansEffet:
+  définition cas.date_d_application égal à |2026-12-15|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; décision sept mois après les quatre mois, sans effet.
+  définition cas.saisine_du_comité égal à FaitLe contenu |2026-01-10|
+  définition cas.examen_complémentaire_nécessaire égal à Présent contenu vrai
+  définition cas.décision_examen_complémentaire égal à FaitLe contenu |2026-12-10|
+  définition cas.appréciation_lecture_1 égal à Présent contenu DeuxMoisDepuisDecision
+  définition cas.appréciation_lecture_2 égal à Absent
+  définition cas.appréciation_lecture_3 égal à Présent contenu DécisionTardiveSansEffet
+  assertion cas.date_limite_avis = DateLimiteAvisDéterminé contenu |2026-05-10|
+
+#[test]
+déclaration champ d'application TestD461_35DécisionSeptMoisAprèsLesQuatreMoisSixMoisDepuisLaSaisine:
+  cas champ d'application CssD461_35
+
+champ d'application TestD461_35DécisionSeptMoisAprèsLesQuatreMoisSixMoisDepuisLaSaisine:
+  définition cas.date_d_application égal à |2026-12-15|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; décision sept mois après les quatre mois, six mois depuis la saisine.
+  définition cas.saisine_du_comité égal à FaitLe contenu |2026-01-10|
+  définition cas.examen_complémentaire_nécessaire égal à Présent contenu vrai
+  définition cas.décision_examen_complémentaire égal à FaitLe contenu |2026-12-10|
+  définition cas.appréciation_lecture_1 égal à Présent contenu SixMoisDepuisSaisine
+  définition cas.appréciation_lecture_2 égal à Absent
+  définition cas.appréciation_lecture_3 égal à Absent
+  assertion cas.date_limite_avis = DateLimiteAvisDéterminé contenu |2026-07-10|
+
+#[test]
+déclaration champ d'application TestD461_35DécisionSeptMoisAprèsLesQuatreMoisAucuneLecture:
+  cas champ d'application CssD461_35
+
+champ d'application TestD461_35DécisionSeptMoisAprèsLesQuatreMoisAucuneLecture:
+  définition cas.date_d_application égal à |2026-12-15|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; décision sept mois après les quatre mois, aucune lecture.
+  définition cas.saisine_du_comité égal à FaitLe contenu |2026-01-10|
+  définition cas.examen_complémentaire_nécessaire égal à Présent contenu vrai
+  définition cas.décision_examen_complémentaire égal à FaitLe contenu |2026-12-10|
+  définition cas.appréciation_lecture_1 égal à Absent
+  définition cas.appréciation_lecture_2 égal à Absent
+  définition cas.appréciation_lecture_3 égal à Absent
+  assertion cas.date_limite_avis = DateLimiteAvisÀQualifier
+
+#[test]
+déclaration champ d'application TestD461_35DécisionLeLendemainDesQuatreMoisProlongeant:
+  cas champ d'application CssD461_35
+
+champ d'application TestD461_35DécisionLeLendemainDesQuatreMoisProlongeant:
+  définition cas.date_d_application égal à |2026-08-01|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; décision le lendemain des quatre mois, prolongeant.
+  définition cas.saisine_du_comité égal à FaitLe contenu |2026-01-10|
+  définition cas.examen_complémentaire_nécessaire égal à Présent contenu vrai
+  définition cas.décision_examen_complémentaire égal à FaitLe contenu |2026-05-11|
+  définition cas.appréciation_lecture_1 égal à Présent contenu DeuxMoisDepuisDecision
+  définition cas.appréciation_lecture_2 égal à Absent
+  définition cas.appréciation_lecture_3 égal à Présent contenu DécisionTardiveProlonge
+  assertion cas.date_limite_avis = DateLimiteAvisÀQualifier
+
+#[test]
+déclaration champ d'application TestD461_35DécisionTardiveSansEffet:
+  cas champ d'application CssD461_35
+
+champ d'application TestD461_35DécisionTardiveSansEffet:
+  définition cas.date_d_application égal à |2026-08-01|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; décision tardive sans effet.
+  définition cas.saisine_du_comité égal à FaitLe contenu |2026-01-10|
+  définition cas.examen_complémentaire_nécessaire égal à Présent contenu vrai
+  définition cas.décision_examen_complémentaire égal à FaitLe contenu |2026-05-20|
+  définition cas.appréciation_lecture_1 égal à Présent contenu DeuxMoisDepuisDecision
+  définition cas.appréciation_lecture_2 égal à Absent
+  définition cas.appréciation_lecture_3 égal à Présent contenu DécisionTardiveSansEffet
+  assertion cas.date_limite_avis = DateLimiteAvisDéterminé contenu |2026-05-10|
+
+#[test]
+déclaration champ d'application TestD461_35DécisionTardiveSixMoisDepuisLaSaisine:
+  cas champ d'application CssD461_35
+
+champ d'application TestD461_35DécisionTardiveSixMoisDepuisLaSaisine:
+  définition cas.date_d_application égal à |2026-08-01|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; décision tardive, six mois depuis la saisine.
+  définition cas.saisine_du_comité égal à FaitLe contenu |2026-01-10|
+  définition cas.examen_complémentaire_nécessaire égal à Présent contenu vrai
+  définition cas.décision_examen_complémentaire égal à FaitLe contenu |2026-05-20|
+  définition cas.appréciation_lecture_1 égal à Présent contenu SixMoisDepuisSaisine
+  définition cas.appréciation_lecture_2 égal à Absent
+  définition cas.appréciation_lecture_3 égal à Absent
+  assertion cas.date_limite_avis = DateLimiteAvisDéterminé contenu |2026-07-10|
+
+#[test]
+déclaration champ d'application TestD461_35DécisionLeDernierJourDesQuatreMois:
+  cas champ d'application CssD461_35
+
+champ d'application TestD461_35DécisionLeDernierJourDesQuatreMois:
+  définition cas.date_d_application égal à |2026-08-01|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; décision le dernier jour des quatre mois.
+  définition cas.saisine_du_comité égal à FaitLe contenu |2026-01-10|
+  définition cas.examen_complémentaire_nécessaire égal à Présent contenu vrai
+  définition cas.décision_examen_complémentaire égal à FaitLe contenu |2026-05-10|
+  définition cas.appréciation_lecture_1 égal à Absent
+  définition cas.appréciation_lecture_2 égal à Absent
+  définition cas.appréciation_lecture_3 égal à Absent
+  assertion cas.date_limite_avis = DateLimiteAvisDéterminé contenu |2026-07-10|
+
+#[test]
+déclaration champ d'application TestD461_35DécisionLeLendemainDesQuatreMois:
+  cas champ d'application CssD461_35
+
+champ d'application TestD461_35DécisionLeLendemainDesQuatreMois:
+  définition cas.date_d_application égal à |2026-08-01|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; décision le lendemain des quatre mois.
+  définition cas.saisine_du_comité égal à FaitLe contenu |2026-01-10|
+  définition cas.examen_complémentaire_nécessaire égal à Présent contenu vrai
+  définition cas.décision_examen_complémentaire égal à FaitLe contenu |2026-05-11|
+  définition cas.appréciation_lecture_1 égal à Absent
+  définition cas.appréciation_lecture_2 égal à Absent
+  définition cas.appréciation_lecture_3 égal à Absent
+  assertion cas.date_limite_avis = DateLimiteAvisÀQualifier
+
+#[test]
+déclaration champ d'application TestD461_35DécisionPrécoceDeuxMoisDepuisElle:
+  cas champ d'application CssD461_35
+
+champ d'application TestD461_35DécisionPrécoceDeuxMoisDepuisElle:
+  définition cas.date_d_application égal à |2026-08-01|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; décision précoce, deux mois depuis elle.
+  définition cas.saisine_du_comité égal à FaitLe contenu |2026-01-10|
+  définition cas.examen_complémentaire_nécessaire égal à Présent contenu vrai
+  définition cas.décision_examen_complémentaire égal à FaitLe contenu |2026-02-01|
+  définition cas.appréciation_lecture_1 égal à Présent contenu DeuxMoisDepuisDecision
+  définition cas.appréciation_lecture_2 égal à Absent
+  définition cas.appréciation_lecture_3 égal à Absent
+  assertion cas.date_limite_avis = DateLimiteAvisDéterminé contenu |2026-05-10|
+
+#[test]
+déclaration champ d'application TestD461_35NécessitéInconnue:
+  cas champ d'application CssD461_35
+
+champ d'application TestD461_35NécessitéInconnue:
+  définition cas.date_d_application égal à |2026-08-01|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; nécessité inconnue.
+  définition cas.saisine_du_comité égal à FaitLe contenu |2026-01-10|
+  définition cas.examen_complémentaire_nécessaire égal à Absent
+  définition cas.décision_examen_complémentaire égal à FaitLe contenu |2026-04-20|
+  définition cas.appréciation_lecture_1 égal à Absent
+  définition cas.appréciation_lecture_2 égal à Absent
+  définition cas.appréciation_lecture_3 égal à Absent
+  assertion cas.date_limite_avis = DateLimiteAvisDonnéeManquante
+
+#[test]
+déclaration champ d'application TestD461_35NécessitéInconnueDécisionPrécoce:
+  cas champ d'application CssD461_35
+
+champ d'application TestD461_35NécessitéInconnueDécisionPrécoce:
+  définition cas.date_d_application égal à |2026-08-01|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; nécessité inconnue, décision précoce.
+  définition cas.saisine_du_comité égal à FaitLe contenu |2026-01-10|
+  définition cas.examen_complémentaire_nécessaire égal à Absent
+  définition cas.décision_examen_complémentaire égal à FaitLe contenu |2026-02-01|
+  définition cas.appréciation_lecture_1 égal à Présent contenu DeuxMoisDepuisDecision
+  définition cas.appréciation_lecture_2 égal à Absent
+  définition cas.appréciation_lecture_3 égal à Absent
+  assertion cas.date_limite_avis = DateLimiteAvisDéterminé contenu |2026-05-10|
+
+#[test]
+déclaration champ d'application TestD461_35AucuneDécisionEncoreDeuxMoisDepuisElle:
+  cas champ d'application CssD461_35
+
+champ d'application TestD461_35AucuneDécisionEncoreDeuxMoisDepuisElle:
+  définition cas.date_d_application égal à |2026-08-01|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; aucune décision encore, deux mois depuis elle.
+  définition cas.saisine_du_comité égal à FaitLe contenu |2026-01-10|
+  définition cas.examen_complémentaire_nécessaire égal à Présent contenu vrai
+  définition cas.décision_examen_complémentaire égal à FaitNonAccompli
+  définition cas.appréciation_lecture_1 égal à Présent contenu DeuxMoisDepuisDecision
+  définition cas.appréciation_lecture_2 égal à Absent
+  définition cas.appréciation_lecture_3 égal à Absent
+  assertion cas.date_limite_avis = DateLimiteAvisDonnéeManquante
+
+#[test]
+déclaration champ d'application TestD461_35AucuneDécisionEncoreSixMois:
+  cas champ d'application CssD461_35
+
+champ d'application TestD461_35AucuneDécisionEncoreSixMois:
+  définition cas.date_d_application égal à |2026-08-01|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; aucune décision encore, six mois.
+  définition cas.saisine_du_comité égal à FaitLe contenu |2026-01-10|
+  définition cas.examen_complémentaire_nécessaire égal à Présent contenu vrai
+  définition cas.décision_examen_complémentaire égal à FaitNonAccompli
+  définition cas.appréciation_lecture_1 égal à Présent contenu SixMoisDepuisSaisine
+  définition cas.appréciation_lecture_2 égal à Absent
+  définition cas.appréciation_lecture_3 égal à Absent
+  assertion cas.date_limite_avis = DateLimiteAvisDéterminé contenu |2026-07-10|
+
+#[test]
+déclaration champ d'application TestD461_35DécisionNonDatéeDeuxMoisDepuisElle:
+  cas champ d'application CssD461_35
+
+champ d'application TestD461_35DécisionNonDatéeDeuxMoisDepuisElle:
+  définition cas.date_d_application égal à |2026-08-01|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; décision non datée, deux mois depuis elle.
+  définition cas.saisine_du_comité égal à FaitLe contenu |2026-01-10|
+  définition cas.examen_complémentaire_nécessaire égal à Présent contenu vrai
+  définition cas.décision_examen_complémentaire égal à FaitÀDateInconnue
+  définition cas.appréciation_lecture_1 égal à Présent contenu DeuxMoisDepuisDecision
+  définition cas.appréciation_lecture_2 égal à Absent
+  définition cas.appréciation_lecture_3 égal à Absent
+  assertion cas.date_limite_avis = DateLimiteAvisDonnéeManquante
+
+#[test]
+déclaration champ d'application TestD461_35DécisionNonDatéeUneDécisionTardiveÉtantSansEffet:
+  cas champ d'application CssD461_35
+
+champ d'application TestD461_35DécisionNonDatéeUneDécisionTardiveÉtantSansEffet:
+  définition cas.date_d_application égal à |2026-08-01|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; décision non datée, une décision tardive étant sans effet.
+  définition cas.saisine_du_comité égal à FaitLe contenu |2026-01-10|
+  définition cas.examen_complémentaire_nécessaire égal à Présent contenu vrai
+  définition cas.décision_examen_complémentaire égal à FaitÀDateInconnue
+  définition cas.appréciation_lecture_1 égal à Présent contenu DeuxMoisDepuisDecision
+  définition cas.appréciation_lecture_2 égal à Absent
+  définition cas.appréciation_lecture_3 égal à Présent contenu DécisionTardiveSansEffet
+  assertion cas.date_limite_avis = DateLimiteAvisDonnéeManquante
+
+#[test]
+déclaration champ d'application TestD461_35DécisionNonDatéeUneDécisionTardiveProlongeant:
+  cas champ d'application CssD461_35
+
+champ d'application TestD461_35DécisionNonDatéeUneDécisionTardiveProlongeant:
+  définition cas.date_d_application égal à |2026-08-01|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; décision non datée, une décision tardive prolongeant.
+  définition cas.saisine_du_comité égal à FaitLe contenu |2026-01-10|
+  définition cas.examen_complémentaire_nécessaire égal à Présent contenu vrai
+  définition cas.décision_examen_complémentaire égal à FaitÀDateInconnue
+  définition cas.appréciation_lecture_1 égal à Présent contenu DeuxMoisDepuisDecision
+  définition cas.appréciation_lecture_2 égal à Absent
+  définition cas.appréciation_lecture_3 égal à Présent contenu DécisionTardiveProlonge
+  assertion cas.date_limite_avis = DateLimiteAvisDonnéeManquante
+
+#[test]
+déclaration champ d'application TestD461_35AucuneSaisineDécisionNonRenseignée:
+  cas champ d'application CssD461_35
+
+champ d'application TestD461_35AucuneSaisineDécisionNonRenseignée:
+  définition cas.date_d_application égal à |2026-08-01|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; aucune saisine, décision non renseignée.
+  définition cas.saisine_du_comité égal à FaitNonAccompli
+  définition cas.examen_complémentaire_nécessaire égal à Présent contenu vrai
+  définition cas.décision_examen_complémentaire égal à FaitNonRenseigné
+  définition cas.appréciation_lecture_1 égal à Absent
+  définition cas.appréciation_lecture_2 égal à Absent
+  définition cas.appréciation_lecture_3 égal à Absent
+  assertion cas.date_limite_avis = DateLimiteAvisHorsChamp
+
+#[test]
+déclaration champ d'application TestD461_35DécisionTardiveDeFinDeMois:
+  cas champ d'application CssD461_35
+
+champ d'application TestD461_35DécisionTardiveDeFinDeMois:
+  définition cas.date_d_application égal à |2026-08-01|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; décision tardive de fin de mois.
+  définition cas.saisine_du_comité égal à FaitLe contenu |2026-02-28|
+  définition cas.examen_complémentaire_nécessaire égal à Présent contenu vrai
+  définition cas.décision_examen_complémentaire égal à FaitLe contenu |2026-07-31|
+  définition cas.appréciation_lecture_1 égal à Présent contenu DeuxMoisDepuisDecision
+  définition cas.appréciation_lecture_2 égal à Présent contenu MoisSuivant
+  définition cas.appréciation_lecture_3 égal à Présent contenu DécisionTardiveProlonge
+  assertion cas.date_limite_avis = DateLimiteAvisÀQualifier
+
+#[test]
+déclaration champ d'application TestD461_35DécisionAuTermeReportéAuMoisSuivantAuDelàDesSixMois:
+  cas champ d'application CssD461_35
+
+champ d'application TestD461_35DécisionAuTermeReportéAuMoisSuivantAuDelàDesSixMois:
+  définition cas.date_d_application égal à |2026-08-01|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; décision au terme reporté au mois suivant, au-delà des six mois.
+  définition cas.saisine_du_comité égal à FaitLe contenu |2025-10-30|
+  définition cas.examen_complémentaire_nécessaire égal à Présent contenu vrai
+  définition cas.décision_examen_complémentaire égal à FaitLe contenu |2026-03-01|
+  définition cas.appréciation_lecture_1 égal à Présent contenu DeuxMoisDepuisDecision
+  définition cas.appréciation_lecture_2 égal à Présent contenu MoisSuivant
+  définition cas.appréciation_lecture_3 égal à Absent
+  assertion cas.date_limite_avis = DateLimiteAvisÀQualifier
+
+#[test]
+déclaration champ d'application TestD461_35DécisionLaVeilleDuTermeReporté:
+  cas champ d'application CssD461_35
+
+champ d'application TestD461_35DécisionLaVeilleDuTermeReporté:
+  définition cas.date_d_application égal à |2026-08-01|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; décision la veille du terme reporté.
+  définition cas.saisine_du_comité égal à FaitLe contenu |2025-10-30|
+  définition cas.examen_complémentaire_nécessaire égal à Présent contenu vrai
+  définition cas.décision_examen_complémentaire égal à FaitLe contenu |2026-02-28|
+  définition cas.appréciation_lecture_1 égal à Présent contenu DeuxMoisDepuisDecision
+  définition cas.appréciation_lecture_2 égal à Présent contenu MoisSuivant
+  définition cas.appréciation_lecture_3 égal à Absent
+  assertion cas.date_limite_avis = DateLimiteAvisDéterminé contenu |2026-04-28|
+
+#[test]
+déclaration champ d'application TestD461_35SaisineDuJour:
+  cas champ d'application CssD461_35
+
+champ d'application TestD461_35SaisineDuJour:
+  définition cas.date_d_application égal à |2026-08-01|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; saisine du jour.
+  définition cas.saisine_du_comité égal à FaitLe contenu |2026-08-01|
+  définition cas.examen_complémentaire_nécessaire égal à Présent contenu faux
+  définition cas.décision_examen_complémentaire égal à FaitNonAccompli
+  définition cas.appréciation_lecture_1 égal à Absent
+  définition cas.appréciation_lecture_2 égal à Absent
+  définition cas.appréciation_lecture_3 égal à Absent
+  assertion cas.date_limite_avis = DateLimiteAvisDéterminé contenu |2026-12-01|
+
+#[test]
+déclaration champ d'application TestD461_3531OctobreSixMoisOuDécision:
+  cas champ d'application CssD461_35
+
+champ d'application TestD461_3531OctobreSixMoisOuDécision:
+  définition cas.date_d_application égal à |2026-08-01|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; 31 octobre, six mois ou décision.
+  définition cas.saisine_du_comité égal à FaitLe contenu |2025-10-31|
+  définition cas.examen_complémentaire_nécessaire égal à Présent contenu vrai
+  définition cas.décision_examen_complémentaire égal à FaitLe contenu |2025-12-31|
+  définition cas.appréciation_lecture_1 égal à Absent
+  définition cas.appréciation_lecture_2 égal à Présent contenu FinDeMois
+  définition cas.appréciation_lecture_3 égal à Absent
+  assertion cas.date_limite_avis = DateLimiteAvisÀQualifier
+
+#[test]
+déclaration champ d'application TestD461_35AucuneSaisine:
+  cas champ d'application CssD461_35
+
+champ d'application TestD461_35AucuneSaisine:
+  définition cas.date_d_application égal à |2026-08-01|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; aucune saisine.
+  définition cas.saisine_du_comité égal à FaitNonAccompli
+  définition cas.examen_complémentaire_nécessaire égal à Présent contenu vrai
+  définition cas.décision_examen_complémentaire égal à FaitNonAccompli
+  définition cas.appréciation_lecture_1 égal à Absent
+  définition cas.appréciation_lecture_2 égal à Absent
+  définition cas.appréciation_lecture_3 égal à Absent
+  assertion cas.date_limite_avis = DateLimiteAvisHorsChamp
+
+#[test]
+déclaration champ d'application TestD461_35SaisineNonDatée:
+  cas champ d'application CssD461_35
+
+champ d'application TestD461_35SaisineNonDatée:
+  définition cas.date_d_application égal à |2026-08-01|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; saisine non datée.
+  définition cas.saisine_du_comité égal à FaitÀDateInconnue
+  définition cas.examen_complémentaire_nécessaire égal à Présent contenu vrai
+  définition cas.décision_examen_complémentaire égal à FaitLe contenu |2026-04-20|
+  définition cas.appréciation_lecture_1 égal à Absent
+  définition cas.appréciation_lecture_2 égal à Absent
+  définition cas.appréciation_lecture_3 égal à Absent
+  assertion cas.date_limite_avis = DateLimiteAvisDonnéeManquante
+
+#[test]
+déclaration champ d'application TestD461_35SaisineNonRenseignée:
+  cas champ d'application CssD461_35
+
+champ d'application TestD461_35SaisineNonRenseignée:
+  définition cas.date_d_application égal à |2026-08-01|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; saisine non renseignée.
+  définition cas.saisine_du_comité égal à FaitNonRenseigné
+  définition cas.examen_complémentaire_nécessaire égal à Présent contenu faux
+  définition cas.décision_examen_complémentaire égal à FaitNonAccompli
+  définition cas.appréciation_lecture_1 égal à Absent
+  définition cas.appréciation_lecture_2 égal à Absent
+  définition cas.appréciation_lecture_3 égal à Absent
+  assertion cas.date_limite_avis = DateLimiteAvisDonnéeManquante
+
+#[test]
+déclaration champ d'application TestD461_3531OctobreLectureNonChoisie:
+  cas champ d'application CssD461_35
+
+champ d'application TestD461_3531OctobreLectureNonChoisie:
+  définition cas.date_d_application égal à |2026-08-01|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; 31 octobre, lecture non choisie.
+  définition cas.saisine_du_comité égal à FaitLe contenu |2025-10-31|
+  définition cas.examen_complémentaire_nécessaire égal à Présent contenu faux
+  définition cas.décision_examen_complémentaire égal à FaitNonAccompli
+  définition cas.appréciation_lecture_1 égal à Absent
+  définition cas.appréciation_lecture_2 égal à Absent
+  définition cas.appréciation_lecture_3 égal à Absent
+  assertion cas.date_limite_avis = DateLimiteAvisÀQualifier
+
+#[test]
+déclaration champ d'application TestD461_3531OctobreFinDeMois:
+  cas champ d'application CssD461_35
+
+champ d'application TestD461_3531OctobreFinDeMois:
+  définition cas.date_d_application égal à |2026-08-01|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; 31 octobre, fin de mois.
+  définition cas.saisine_du_comité égal à FaitLe contenu |2025-10-31|
+  définition cas.examen_complémentaire_nécessaire égal à Présent contenu faux
+  définition cas.décision_examen_complémentaire égal à FaitNonAccompli
+  définition cas.appréciation_lecture_1 égal à Absent
+  définition cas.appréciation_lecture_2 égal à Présent contenu FinDeMois
+  définition cas.appréciation_lecture_3 égal à Absent
+  assertion cas.date_limite_avis = DateLimiteAvisDéterminé contenu |2026-02-28|
+
+#[test]
+déclaration champ d'application TestD461_3531OctobreMoisSuivant:
+  cas champ d'application CssD461_35
+
+champ d'application TestD461_3531OctobreMoisSuivant:
+  définition cas.date_d_application égal à |2026-08-01|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; 31 octobre, mois suivant.
+  définition cas.saisine_du_comité égal à FaitLe contenu |2025-10-31|
+  définition cas.examen_complémentaire_nécessaire égal à Présent contenu faux
+  définition cas.décision_examen_complémentaire égal à FaitNonAccompli
+  définition cas.appréciation_lecture_1 égal à Absent
+  définition cas.appréciation_lecture_2 égal à Présent contenu MoisSuivant
+  définition cas.appréciation_lecture_3 égal à Absent
+  assertion cas.date_limite_avis = DateLimiteAvisDéterminé contenu |2026-03-01|
+
+#[test]
+déclaration champ d'application TestD461_3531OctobreDécisionDu20Février:
+  cas champ d'application CssD461_35
+
+champ d'application TestD461_3531OctobreDécisionDu20Février:
+  définition cas.date_d_application égal à |2026-08-01|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; 31 octobre, décision du 20 février.
+  définition cas.saisine_du_comité égal à FaitLe contenu |2025-10-31|
+  définition cas.examen_complémentaire_nécessaire égal à Présent contenu vrai
+  définition cas.décision_examen_complémentaire égal à FaitLe contenu |2026-02-20|
+  définition cas.appréciation_lecture_1 égal à Présent contenu DeuxMoisDepuisDecision
+  définition cas.appréciation_lecture_2 égal à Absent
+  définition cas.appréciation_lecture_3 égal à Absent
+  assertion cas.date_limite_avis = DateLimiteAvisDéterminé contenu |2026-04-20|
+
+#[test]
+déclaration champ d'application TestD461_35DécisionNonDatéeTropRécentePourProlonger:
+  cas champ d'application CssD461_35
+
+champ d'application TestD461_35DécisionNonDatéeTropRécentePourProlonger:
+  définition cas.date_d_application égal à |2026-08-01|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; décision non datée, trop récente pour prolonger.
+  définition cas.saisine_du_comité égal à FaitLe contenu |2026-06-15|
+  définition cas.examen_complémentaire_nécessaire égal à Présent contenu vrai
+  définition cas.décision_examen_complémentaire égal à FaitÀDateInconnue
+  définition cas.appréciation_lecture_1 égal à Présent contenu DeuxMoisDepuisDecision
+  définition cas.appréciation_lecture_2 égal à Absent
+  définition cas.appréciation_lecture_3 égal à Absent
+  assertion cas.date_limite_avis = DateLimiteAvisDéterminé contenu |2026-10-15|
+
+#[test]
+déclaration champ d'application TestD461_35DécisionNonDatéeRécenteAucuneLecture:
+  cas champ d'application CssD461_35
+
+champ d'application TestD461_35DécisionNonDatéeRécenteAucuneLecture:
+  définition cas.date_d_application égal à |2026-08-01|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; décision non datée récente, aucune lecture.
+  définition cas.saisine_du_comité égal à FaitLe contenu |2026-06-15|
+  définition cas.examen_complémentaire_nécessaire égal à Présent contenu vrai
+  définition cas.décision_examen_complémentaire égal à FaitÀDateInconnue
+  définition cas.appréciation_lecture_1 égal à Absent
+  définition cas.appréciation_lecture_2 égal à Absent
+  définition cas.appréciation_lecture_3 égal à Absent
+  assertion cas.date_limite_avis = DateLimiteAvisÀQualifier
+
+#[test]
+déclaration champ d'application TestD461_35DécisionEtNécessitéInconnues:
+  cas champ d'application CssD461_35
+
+champ d'application TestD461_35DécisionEtNécessitéInconnues:
+  définition cas.date_d_application égal à |2026-08-01|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; décision et nécessité inconnues.
+  définition cas.saisine_du_comité égal à FaitLe contenu |2026-01-10|
+  définition cas.examen_complémentaire_nécessaire égal à Absent
+  définition cas.décision_examen_complémentaire égal à FaitNonRenseigné
+  définition cas.appréciation_lecture_1 égal à Absent
+  définition cas.appréciation_lecture_2 égal à Absent
+  définition cas.appréciation_lecture_3 égal à Absent
+  assertion cas.date_limite_avis = DateLimiteAvisDonnéeManquante
+
+#[test]
+déclaration champ d'application TestD461_3531AoûtSixMoisFinDeMois:
+  cas champ d'application CssD461_35
+
+champ d'application TestD461_3531AoûtSixMoisFinDeMois:
+  définition cas.date_d_application égal à |2026-08-01|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; 31 août, six mois, fin de mois.
+  définition cas.saisine_du_comité égal à FaitLe contenu |2025-08-31|
+  définition cas.examen_complémentaire_nécessaire égal à Présent contenu vrai
+  définition cas.décision_examen_complémentaire égal à FaitNonAccompli
+  définition cas.appréciation_lecture_1 égal à Présent contenu SixMoisDepuisSaisine
+  définition cas.appréciation_lecture_2 égal à Présent contenu FinDeMois
+  définition cas.appréciation_lecture_3 égal à Absent
+  assertion cas.date_limite_avis = DateLimiteAvisDéterminé contenu |2026-02-28|
+
+#[test]
+déclaration champ d'application TestD461_3531AoûtSixMoisMoisSuivant:
+  cas champ d'application CssD461_35
+
+champ d'application TestD461_3531AoûtSixMoisMoisSuivant:
+  définition cas.date_d_application égal à |2026-08-01|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; 31 août, six mois, mois suivant.
+  définition cas.saisine_du_comité égal à FaitLe contenu |2025-08-31|
+  définition cas.examen_complémentaire_nécessaire égal à Présent contenu vrai
+  définition cas.décision_examen_complémentaire égal à FaitNonAccompli
+  définition cas.appréciation_lecture_1 égal à Présent contenu SixMoisDepuisSaisine
+  définition cas.appréciation_lecture_2 égal à Présent contenu MoisSuivant
+  définition cas.appréciation_lecture_3 égal à Absent
+  assertion cas.date_limite_avis = DateLimiteAvisDéterminé contenu |2026-03-01|
+
+#[test]
+déclaration champ d'application TestD461_35DécisionLeJourDeLaSaisine:
+  cas champ d'application CssD461_35
+
+champ d'application TestD461_35DécisionLeJourDeLaSaisine:
+  définition cas.date_d_application égal à |2026-08-01|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; décision le jour de la saisine.
+  définition cas.saisine_du_comité égal à FaitLe contenu |2026-01-10|
+  définition cas.examen_complémentaire_nécessaire égal à Présent contenu vrai
+  définition cas.décision_examen_complémentaire égal à FaitLe contenu |2026-01-10|
+  définition cas.appréciation_lecture_1 égal à Présent contenu DeuxMoisDepuisDecision
+  définition cas.appréciation_lecture_2 égal à Absent
+  définition cas.appréciation_lecture_3 égal à Absent
+  assertion cas.date_limite_avis = DateLimiteAvisDéterminé contenu |2026-05-10|
+
+#[test]
+déclaration champ d'application TestD461_35DécisionDuJour:
+  cas champ d'application CssD461_35
+
+champ d'application TestD461_35DécisionDuJour:
+  définition cas.date_d_application égal à |2026-08-01|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; décision du jour.
+  définition cas.saisine_du_comité égal à FaitLe contenu |2026-07-01|
+  définition cas.examen_complémentaire_nécessaire égal à Présent contenu vrai
+  définition cas.décision_examen_complémentaire égal à FaitLe contenu |2026-08-01|
+  définition cas.appréciation_lecture_1 égal à Présent contenu DeuxMoisDepuisDecision
+  définition cas.appréciation_lecture_2 égal à Absent
+  définition cas.appréciation_lecture_3 égal à Absent
+  assertion cas.date_limite_avis = DateLimiteAvisDéterminé contenu |2026-11-01|
+
+#[test]
+déclaration champ d'application TestD461_35PremierJourDeLaVersion:
+  cas champ d'application CssD461_35
+
+champ d'application TestD461_35PremierJourDeLaVersion:
+  # LEGIARTI000006737038, date de début de la version.
+  définition cas.date_d_application égal à |1999-09-02|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; premier jour de la version.
+  définition cas.saisine_du_comité égal à FaitLe contenu |1999-09-02|
+  définition cas.examen_complémentaire_nécessaire égal à Présent contenu faux
+  définition cas.décision_examen_complémentaire égal à FaitNonAccompli
+  définition cas.appréciation_lecture_1 égal à Absent
+  définition cas.appréciation_lecture_2 égal à Absent
+  définition cas.appréciation_lecture_3 égal à Absent
+  assertion cas.date_limite_avis = DateLimiteAvisDéterminé contenu |2000-01-02|
+```

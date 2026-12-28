@@ -1,0 +1,551 @@
+#### Article R314-45|LEGIARTI000006906836
+
+Aucun virement de crédit ne peut être opéré avant que le budget exécutoire ait été transmis à l'autorité de tarification. Les virements de crédit doivent, par ailleurs, respecter les principes suivants : 1° Aucun virement ne peut être opéré par ponction sur des sommes destinées à couvrir des charges certaines de l'exercice, notamment la rémunération du personnel effectivement en activité dans l'établissement ou le service ; 2° Aucun virement ne peut être opéré pour financer des charges durables par des économies provisoires ; 3° Les économies réalisables sur des charges de personnel doivent être employées en priorité au provisionnement adéquat des charges afférentes aux départs à la retraite et au compte épargne-temps ; 4° Un virement ne doit pas entraîner d'augmentation des charges d'exploitation sur les exercices suivants. Les virements de crédits qui ne respectent pas les principes fixés au présent article sont assimilés à des décisions budgétaires modificatives, et soumis à la procédure d'approbation prévue au II de l'article R. 314-46.
+
+Interface `VirementDeCréditR314_45@v2`. Version applicable à compter du 2004-10-26, sans date de fin connue.
+
+L'appelant décrit un virement opéré, la transmission du budget exécutoire et le respect des quatre principes, qui sont des qualifications reçues. Les deux résultats sont indépendants : l'interdiction de la première phrase reste établie même si un principe est inconnu. L'article ne dit pas si cette interdiction compte parmi les « principes » dont la méconnaissance entraîne l'assimilation ; la lecture est reçue. Aucun des deux ne dit que le virement est régulier au regard d'autres textes.
+
+```catala
+déclaration énumération R314_45Transmission:
+  -- PasEncoreTransmis
+  -- TransmisLe contenu date
+  -- ÉtatDeLaTransmissionInconnu
+
+déclaration énumération R314_45État:
+  -- Remplie
+  -- NonRemplie
+  -- Inconnue
+
+déclaration énumération R314_45Interdiction:
+  -- VirementInterditAvantTransmission
+  -- VirementAprèsTransmission
+  -- OrdreDesActesNonÉtabli
+
+déclaration énumération R314_45Assimilation:
+  -- VirementAssimiléÀDécisionBudgétaireModificative
+  -- VirementNonAssimiléParCetArticle
+  -- AssimilationDonnéeManquante
+  -- AssimilationÀQualifier
+
+déclaration champ d'application VirementDeCréditR314_45:
+  entrée date_d_application contenu date
+  entrée date_du_virement contenu date
+  entrée transmission_du_budget_exécutoire contenu R314_45Transmission
+  entrée absence_de_ponction_sur_charges_certaines contenu R314_45État
+  entrée absence_de_financement_de_charges_durables_par_économies_provisoires contenu R314_45État
+  entrée appréciation_économies_de_personnel_employées_en_priorité_au_provisionnement contenu optionnel de booléen
+  entrée absence_d_augmentation_des_charges_d_exploitation_futures contenu R314_45État
+  entrée appréciation_transmission_préalable_parmi_les_principes contenu optionnel de booléen
+  résultat interdiction_avant_transmission contenu R314_45Interdiction
+  résultat assimilation_du_virement contenu R314_45Assimilation
+  interne principe_méconnu contenu booléen
+  interne principes_respectés contenu booléen
+
+champ d'application VirementDeCréditR314_45:
+  # Code de l'action sociale et des familles, article R314-45, LEGIARTI000006906836 : version applicable à compter du 2004-10-26.
+  assertion date_d_application >= |2004-10-26|
+
+  # Cohérence des entrées de l'article R314-45 : le virement est opéré, et une transmission datée est faite.
+  assertion date_du_virement <= date_d_application
+  assertion (selon transmission_du_budget_exécutoire sous forme
+    -- TransmisLe contenu transmission : transmission <= date_d_application
+    -- n'importe quel : vrai)
+
+  # Article R314-45, 1° à 4° : un principe établi méconnu.
+  définition principe_méconnu égal à
+    absence_de_ponction_sur_charges_certaines = NonRemplie
+    ou absence_de_financement_de_charges_durables_par_économies_provisoires = NonRemplie
+    ou appréciation_économies_de_personnel_employées_en_priorité_au_provisionnement = Présent contenu faux
+    ou absence_d_augmentation_des_charges_d_exploitation_futures = NonRemplie
+
+  # Article R314-45, 1° à 4° : « Les virements de crédit doivent, par ailleurs, respecter les principes suivants ».
+  définition principes_respectés égal à
+    absence_de_ponction_sur_charges_certaines = Remplie
+    et absence_de_financement_de_charges_durables_par_économies_provisoires = Remplie
+    et appréciation_économies_de_personnel_employées_en_priorité_au_provisionnement = Présent contenu vrai
+    et absence_d_augmentation_des_charges_d_exploitation_futures = Remplie
+
+  # Article R314-45, première phrase : « Aucun virement de crédit ne peut être opéré avant que le budget exécutoire ait été transmis à l'autorité de tarification. »
+  # Fiche v2 de l'article R314-45, règle 3 : le même jour, les dates ne disent pas l'ordre des actes.
+  définition interdiction_avant_transmission égal à
+    selon transmission_du_budget_exécutoire sous forme
+    -- PasEncoreTransmis : VirementInterditAvantTransmission
+    -- TransmisLe contenu transmission :
+      (si transmission > date_du_virement alors VirementInterditAvantTransmission
+       sinon si transmission < date_du_virement alors VirementAprèsTransmission
+       sinon OrdreDesActesNonÉtabli)
+    -- ÉtatDeLaTransmissionInconnu : OrdreDesActesNonÉtabli
+
+  # Fiche v2 de l'article R314-45, règle 8 : un principe ou l'ordre des actes n'est pas établi.
+  étiquette conséquence_incertaine
+  définition assimilation_du_virement égal à AssimilationDonnéeManquante
+
+  # Article R314-45, dernière phrase : « Les virements de crédits qui ne respectent pas les principes fixés au présent article sont assimilés à des décisions budgétaires modificatives » (règles 4 et 5).
+  exception conséquence_incertaine
+  définition assimilation_du_virement sous condition
+    principe_méconnu
+    ou (interdiction_avant_transmission = VirementInterditAvantTransmission
+        et appréciation_transmission_préalable_parmi_les_principes = Présent contenu vrai)
+  conséquence égal à VirementAssimiléÀDécisionBudgétaireModificative
+
+  # Article R314-45, dernière phrase : aucun principe méconnu, ou première phrase lue à part des principes (règle 6).
+  exception conséquence_incertaine
+  définition assimilation_du_virement sous condition
+    principes_respectés
+    et (interdiction_avant_transmission = VirementAprèsTransmission
+        ou appréciation_transmission_préalable_parmi_les_principes = Présent contenu faux)
+  conséquence égal à VirementNonAssimiléParCetArticle
+
+  # Fiche v2 de l'article R314-45, règle 7.
+  # TODO juridique : le texte ne dit pas si l'interdiction de la première phrase est un des « principes fixés au présent article ».
+  exception conséquence_incertaine
+  définition assimilation_du_virement sous condition
+    principes_respectés
+    et interdiction_avant_transmission = VirementInterditAvantTransmission
+    et appréciation_transmission_préalable_parmi_les_principes = Absent
+  conséquence égal à AssimilationÀQualifier
+
+#[test]
+déclaration champ d'application TestR314_45TransmissionLaVeillePrincipesRespectés:
+  cas champ d'application VirementDeCréditR314_45
+
+champ d'application TestR314_45TransmissionLaVeillePrincipesRespectés:
+  définition cas.date_d_application égal à |2026-06-01|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; transmission la veille, principes respectés.
+  définition cas.date_du_virement égal à |2026-03-10|
+  définition cas.transmission_du_budget_exécutoire égal à TransmisLe contenu |2026-03-09|
+  définition cas.absence_de_ponction_sur_charges_certaines égal à Remplie
+  définition cas.absence_de_financement_de_charges_durables_par_économies_provisoires égal à Remplie
+  définition cas.appréciation_économies_de_personnel_employées_en_priorité_au_provisionnement égal à Présent contenu vrai
+  définition cas.absence_d_augmentation_des_charges_d_exploitation_futures égal à Remplie
+  définition cas.appréciation_transmission_préalable_parmi_les_principes égal à Absent
+  assertion cas.interdiction_avant_transmission = VirementAprèsTransmission
+  assertion cas.assimilation_du_virement = VirementNonAssimiléParCetArticle
+
+#[test]
+déclaration champ d'application TestR314_45TransmissionLeLendemainSansLecture:
+  cas champ d'application VirementDeCréditR314_45
+
+champ d'application TestR314_45TransmissionLeLendemainSansLecture:
+  définition cas.date_d_application égal à |2026-06-01|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; transmission le lendemain, sans lecture.
+  définition cas.date_du_virement égal à |2026-03-10|
+  définition cas.transmission_du_budget_exécutoire égal à TransmisLe contenu |2026-03-11|
+  définition cas.absence_de_ponction_sur_charges_certaines égal à Remplie
+  définition cas.absence_de_financement_de_charges_durables_par_économies_provisoires égal à Remplie
+  définition cas.appréciation_économies_de_personnel_employées_en_priorité_au_provisionnement égal à Présent contenu vrai
+  définition cas.absence_d_augmentation_des_charges_d_exploitation_futures égal à Remplie
+  définition cas.appréciation_transmission_préalable_parmi_les_principes égal à Absent
+  assertion cas.interdiction_avant_transmission = VirementInterditAvantTransmission
+  assertion cas.assimilation_du_virement = AssimilationÀQualifier
+
+#[test]
+déclaration champ d'application TestR314_45TransmissionLeLendemainLecturePrincipe:
+  cas champ d'application VirementDeCréditR314_45
+
+champ d'application TestR314_45TransmissionLeLendemainLecturePrincipe:
+  définition cas.date_d_application égal à |2026-06-01|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; transmission le lendemain, lecture principe.
+  définition cas.date_du_virement égal à |2026-03-10|
+  définition cas.transmission_du_budget_exécutoire égal à TransmisLe contenu |2026-03-11|
+  définition cas.absence_de_ponction_sur_charges_certaines égal à Remplie
+  définition cas.absence_de_financement_de_charges_durables_par_économies_provisoires égal à Remplie
+  définition cas.appréciation_économies_de_personnel_employées_en_priorité_au_provisionnement égal à Présent contenu vrai
+  définition cas.absence_d_augmentation_des_charges_d_exploitation_futures égal à Remplie
+  définition cas.appréciation_transmission_préalable_parmi_les_principes égal à Présent contenu vrai
+  assertion cas.interdiction_avant_transmission = VirementInterditAvantTransmission
+  assertion cas.assimilation_du_virement = VirementAssimiléÀDécisionBudgétaireModificative
+
+#[test]
+déclaration champ d'application TestR314_45TransmissionLeLendemainLectureÀPart:
+  cas champ d'application VirementDeCréditR314_45
+
+champ d'application TestR314_45TransmissionLeLendemainLectureÀPart:
+  définition cas.date_d_application égal à |2026-06-01|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; transmission le lendemain, lecture à part.
+  définition cas.date_du_virement égal à |2026-03-10|
+  définition cas.transmission_du_budget_exécutoire égal à TransmisLe contenu |2026-03-11|
+  définition cas.absence_de_ponction_sur_charges_certaines égal à Remplie
+  définition cas.absence_de_financement_de_charges_durables_par_économies_provisoires égal à Remplie
+  définition cas.appréciation_économies_de_personnel_employées_en_priorité_au_provisionnement égal à Présent contenu vrai
+  définition cas.absence_d_augmentation_des_charges_d_exploitation_futures égal à Remplie
+  définition cas.appréciation_transmission_préalable_parmi_les_principes égal à Présent contenu faux
+  assertion cas.interdiction_avant_transmission = VirementInterditAvantTransmission
+  assertion cas.assimilation_du_virement = VirementNonAssimiléParCetArticle
+
+#[test]
+déclaration champ d'application TestR314_45TransmissionLeLendemainPonctionInconnueLectureÀPart:
+  cas champ d'application VirementDeCréditR314_45
+
+champ d'application TestR314_45TransmissionLeLendemainPonctionInconnueLectureÀPart:
+  définition cas.date_d_application égal à |2026-06-01|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; transmission le lendemain, ponction inconnue, lecture à part.
+  définition cas.date_du_virement égal à |2026-03-10|
+  définition cas.transmission_du_budget_exécutoire égal à TransmisLe contenu |2026-03-11|
+  définition cas.absence_de_ponction_sur_charges_certaines égal à Inconnue
+  définition cas.absence_de_financement_de_charges_durables_par_économies_provisoires égal à Remplie
+  définition cas.appréciation_économies_de_personnel_employées_en_priorité_au_provisionnement égal à Présent contenu vrai
+  définition cas.absence_d_augmentation_des_charges_d_exploitation_futures égal à Remplie
+  définition cas.appréciation_transmission_préalable_parmi_les_principes égal à Présent contenu faux
+  assertion cas.interdiction_avant_transmission = VirementInterditAvantTransmission
+  assertion cas.assimilation_du_virement = AssimilationDonnéeManquante
+
+#[test]
+déclaration champ d'application TestR314_45TransmissionLeLendemainPonctionInconnueLecturePrincipe:
+  cas champ d'application VirementDeCréditR314_45
+
+champ d'application TestR314_45TransmissionLeLendemainPonctionInconnueLecturePrincipe:
+  définition cas.date_d_application égal à |2026-06-01|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; transmission le lendemain, ponction inconnue, lecture principe.
+  définition cas.date_du_virement égal à |2026-03-10|
+  définition cas.transmission_du_budget_exécutoire égal à TransmisLe contenu |2026-03-11|
+  définition cas.absence_de_ponction_sur_charges_certaines égal à Inconnue
+  définition cas.absence_de_financement_de_charges_durables_par_économies_provisoires égal à Remplie
+  définition cas.appréciation_économies_de_personnel_employées_en_priorité_au_provisionnement égal à Présent contenu vrai
+  définition cas.absence_d_augmentation_des_charges_d_exploitation_futures égal à Remplie
+  définition cas.appréciation_transmission_préalable_parmi_les_principes égal à Présent contenu vrai
+  assertion cas.interdiction_avant_transmission = VirementInterditAvantTransmission
+  assertion cas.assimilation_du_virement = VirementAssimiléÀDécisionBudgétaireModificative
+
+#[test]
+déclaration champ d'application TestR314_45TransmissionLeLendemainPonctionInconnueSansLecture:
+  cas champ d'application VirementDeCréditR314_45
+
+champ d'application TestR314_45TransmissionLeLendemainPonctionInconnueSansLecture:
+  définition cas.date_d_application égal à |2026-06-01|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; transmission le lendemain, ponction inconnue, sans lecture.
+  définition cas.date_du_virement égal à |2026-03-10|
+  définition cas.transmission_du_budget_exécutoire égal à TransmisLe contenu |2026-03-11|
+  définition cas.absence_de_ponction_sur_charges_certaines égal à Inconnue
+  définition cas.absence_de_financement_de_charges_durables_par_économies_provisoires égal à Remplie
+  définition cas.appréciation_économies_de_personnel_employées_en_priorité_au_provisionnement égal à Présent contenu vrai
+  définition cas.absence_d_augmentation_des_charges_d_exploitation_futures égal à Remplie
+  définition cas.appréciation_transmission_préalable_parmi_les_principes égal à Absent
+  assertion cas.interdiction_avant_transmission = VirementInterditAvantTransmission
+  assertion cas.assimilation_du_virement = AssimilationDonnéeManquante
+
+#[test]
+déclaration champ d'application TestR314_45TransmissionLeLendemainPonctionÉtablie:
+  cas champ d'application VirementDeCréditR314_45
+
+champ d'application TestR314_45TransmissionLeLendemainPonctionÉtablie:
+  définition cas.date_d_application égal à |2026-06-01|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; transmission le lendemain, ponction établie.
+  définition cas.date_du_virement égal à |2026-03-10|
+  définition cas.transmission_du_budget_exécutoire égal à TransmisLe contenu |2026-03-11|
+  définition cas.absence_de_ponction_sur_charges_certaines égal à NonRemplie
+  définition cas.absence_de_financement_de_charges_durables_par_économies_provisoires égal à Remplie
+  définition cas.appréciation_économies_de_personnel_employées_en_priorité_au_provisionnement égal à Présent contenu vrai
+  définition cas.absence_d_augmentation_des_charges_d_exploitation_futures égal à Remplie
+  définition cas.appréciation_transmission_préalable_parmi_les_principes égal à Absent
+  assertion cas.interdiction_avant_transmission = VirementInterditAvantTransmission
+  assertion cas.assimilation_du_virement = VirementAssimiléÀDécisionBudgétaireModificative
+
+#[test]
+déclaration champ d'application TestR314_45PasEncoreTransmis:
+  cas champ d'application VirementDeCréditR314_45
+
+champ d'application TestR314_45PasEncoreTransmis:
+  définition cas.date_d_application égal à |2026-06-01|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; pas encore transmis.
+  définition cas.date_du_virement égal à |2026-03-10|
+  définition cas.transmission_du_budget_exécutoire égal à PasEncoreTransmis
+  définition cas.absence_de_ponction_sur_charges_certaines égal à Remplie
+  définition cas.absence_de_financement_de_charges_durables_par_économies_provisoires égal à Remplie
+  définition cas.appréciation_économies_de_personnel_employées_en_priorité_au_provisionnement égal à Présent contenu vrai
+  définition cas.absence_d_augmentation_des_charges_d_exploitation_futures égal à Remplie
+  définition cas.appréciation_transmission_préalable_parmi_les_principes égal à Absent
+  assertion cas.interdiction_avant_transmission = VirementInterditAvantTransmission
+  assertion cas.assimilation_du_virement = AssimilationÀQualifier
+
+#[test]
+déclaration champ d'application TestR314_45TransmissionLeJourMême:
+  cas champ d'application VirementDeCréditR314_45
+
+champ d'application TestR314_45TransmissionLeJourMême:
+  définition cas.date_d_application égal à |2026-06-01|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; transmission le jour même.
+  définition cas.date_du_virement égal à |2026-03-10|
+  définition cas.transmission_du_budget_exécutoire égal à TransmisLe contenu |2026-03-10|
+  définition cas.absence_de_ponction_sur_charges_certaines égal à Remplie
+  définition cas.absence_de_financement_de_charges_durables_par_économies_provisoires égal à Remplie
+  définition cas.appréciation_économies_de_personnel_employées_en_priorité_au_provisionnement égal à Présent contenu vrai
+  définition cas.absence_d_augmentation_des_charges_d_exploitation_futures égal à Remplie
+  définition cas.appréciation_transmission_préalable_parmi_les_principes égal à Absent
+  assertion cas.interdiction_avant_transmission = OrdreDesActesNonÉtabli
+  assertion cas.assimilation_du_virement = AssimilationDonnéeManquante
+
+#[test]
+déclaration champ d'application TestR314_45TransmissionLeJourMêmeLectureÀPart:
+  cas champ d'application VirementDeCréditR314_45
+
+champ d'application TestR314_45TransmissionLeJourMêmeLectureÀPart:
+  définition cas.date_d_application égal à |2026-06-01|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; transmission le jour même, lecture à part.
+  définition cas.date_du_virement égal à |2026-03-10|
+  définition cas.transmission_du_budget_exécutoire égal à TransmisLe contenu |2026-03-10|
+  définition cas.absence_de_ponction_sur_charges_certaines égal à Remplie
+  définition cas.absence_de_financement_de_charges_durables_par_économies_provisoires égal à Remplie
+  définition cas.appréciation_économies_de_personnel_employées_en_priorité_au_provisionnement égal à Présent contenu vrai
+  définition cas.absence_d_augmentation_des_charges_d_exploitation_futures égal à Remplie
+  définition cas.appréciation_transmission_préalable_parmi_les_principes égal à Présent contenu faux
+  assertion cas.interdiction_avant_transmission = OrdreDesActesNonÉtabli
+  assertion cas.assimilation_du_virement = VirementNonAssimiléParCetArticle
+
+#[test]
+déclaration champ d'application TestR314_45TransmissionLeJourMêmeLecturePrincipe:
+  cas champ d'application VirementDeCréditR314_45
+
+champ d'application TestR314_45TransmissionLeJourMêmeLecturePrincipe:
+  définition cas.date_d_application égal à |2026-06-01|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; transmission le jour même, lecture principe.
+  définition cas.date_du_virement égal à |2026-03-10|
+  définition cas.transmission_du_budget_exécutoire égal à TransmisLe contenu |2026-03-10|
+  définition cas.absence_de_ponction_sur_charges_certaines égal à Remplie
+  définition cas.absence_de_financement_de_charges_durables_par_économies_provisoires égal à Remplie
+  définition cas.appréciation_économies_de_personnel_employées_en_priorité_au_provisionnement égal à Présent contenu vrai
+  définition cas.absence_d_augmentation_des_charges_d_exploitation_futures égal à Remplie
+  définition cas.appréciation_transmission_préalable_parmi_les_principes égal à Présent contenu vrai
+  assertion cas.interdiction_avant_transmission = OrdreDesActesNonÉtabli
+  assertion cas.assimilation_du_virement = AssimilationDonnéeManquante
+
+#[test]
+déclaration champ d'application TestR314_45TransmissionLeJourMêmePonctionÉtablie:
+  cas champ d'application VirementDeCréditR314_45
+
+champ d'application TestR314_45TransmissionLeJourMêmePonctionÉtablie:
+  définition cas.date_d_application égal à |2026-06-01|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; transmission le jour même, ponction établie.
+  définition cas.date_du_virement égal à |2026-03-10|
+  définition cas.transmission_du_budget_exécutoire égal à TransmisLe contenu |2026-03-10|
+  définition cas.absence_de_ponction_sur_charges_certaines égal à NonRemplie
+  définition cas.absence_de_financement_de_charges_durables_par_économies_provisoires égal à Remplie
+  définition cas.appréciation_économies_de_personnel_employées_en_priorité_au_provisionnement égal à Présent contenu vrai
+  définition cas.absence_d_augmentation_des_charges_d_exploitation_futures égal à Remplie
+  définition cas.appréciation_transmission_préalable_parmi_les_principes égal à Absent
+  assertion cas.interdiction_avant_transmission = OrdreDesActesNonÉtabli
+  assertion cas.assimilation_du_virement = VirementAssimiléÀDécisionBudgétaireModificative
+
+#[test]
+déclaration champ d'application TestR314_45TransmissionInconnue:
+  cas champ d'application VirementDeCréditR314_45
+
+champ d'application TestR314_45TransmissionInconnue:
+  définition cas.date_d_application égal à |2026-06-01|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; transmission inconnue.
+  définition cas.date_du_virement égal à |2026-03-10|
+  définition cas.transmission_du_budget_exécutoire égal à ÉtatDeLaTransmissionInconnu
+  définition cas.absence_de_ponction_sur_charges_certaines égal à Remplie
+  définition cas.absence_de_financement_de_charges_durables_par_économies_provisoires égal à Remplie
+  définition cas.appréciation_économies_de_personnel_employées_en_priorité_au_provisionnement égal à Présent contenu vrai
+  définition cas.absence_d_augmentation_des_charges_d_exploitation_futures égal à Remplie
+  définition cas.appréciation_transmission_préalable_parmi_les_principes égal à Absent
+  assertion cas.interdiction_avant_transmission = OrdreDesActesNonÉtabli
+  assertion cas.assimilation_du_virement = AssimilationDonnéeManquante
+
+#[test]
+déclaration champ d'application TestR314_45TransmissionInconnueLectureÀPart:
+  cas champ d'application VirementDeCréditR314_45
+
+champ d'application TestR314_45TransmissionInconnueLectureÀPart:
+  définition cas.date_d_application égal à |2026-06-01|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; transmission inconnue, lecture à part.
+  définition cas.date_du_virement égal à |2026-03-10|
+  définition cas.transmission_du_budget_exécutoire égal à ÉtatDeLaTransmissionInconnu
+  définition cas.absence_de_ponction_sur_charges_certaines égal à Remplie
+  définition cas.absence_de_financement_de_charges_durables_par_économies_provisoires égal à Remplie
+  définition cas.appréciation_économies_de_personnel_employées_en_priorité_au_provisionnement égal à Présent contenu vrai
+  définition cas.absence_d_augmentation_des_charges_d_exploitation_futures égal à Remplie
+  définition cas.appréciation_transmission_préalable_parmi_les_principes égal à Présent contenu faux
+  assertion cas.interdiction_avant_transmission = OrdreDesActesNonÉtabli
+  assertion cas.assimilation_du_virement = VirementNonAssimiléParCetArticle
+
+#[test]
+déclaration champ d'application TestR314_45PonctionSurChargesCertaines:
+  cas champ d'application VirementDeCréditR314_45
+
+champ d'application TestR314_45PonctionSurChargesCertaines:
+  définition cas.date_d_application égal à |2026-06-01|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; ponction sur charges certaines.
+  définition cas.date_du_virement égal à |2026-03-10|
+  définition cas.transmission_du_budget_exécutoire égal à TransmisLe contenu |2026-03-09|
+  définition cas.absence_de_ponction_sur_charges_certaines égal à NonRemplie
+  définition cas.absence_de_financement_de_charges_durables_par_économies_provisoires égal à Remplie
+  définition cas.appréciation_économies_de_personnel_employées_en_priorité_au_provisionnement égal à Présent contenu vrai
+  définition cas.absence_d_augmentation_des_charges_d_exploitation_futures égal à Remplie
+  définition cas.appréciation_transmission_préalable_parmi_les_principes égal à Absent
+  assertion cas.interdiction_avant_transmission = VirementAprèsTransmission
+  assertion cas.assimilation_du_virement = VirementAssimiléÀDécisionBudgétaireModificative
+
+#[test]
+déclaration champ d'application TestR314_45ChargesDurablesSurÉconomiesProvisoires:
+  cas champ d'application VirementDeCréditR314_45
+
+champ d'application TestR314_45ChargesDurablesSurÉconomiesProvisoires:
+  définition cas.date_d_application égal à |2026-06-01|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; charges durables sur économies provisoires.
+  définition cas.date_du_virement égal à |2026-03-10|
+  définition cas.transmission_du_budget_exécutoire égal à TransmisLe contenu |2026-03-09|
+  définition cas.absence_de_ponction_sur_charges_certaines égal à Remplie
+  définition cas.absence_de_financement_de_charges_durables_par_économies_provisoires égal à NonRemplie
+  définition cas.appréciation_économies_de_personnel_employées_en_priorité_au_provisionnement égal à Présent contenu vrai
+  définition cas.absence_d_augmentation_des_charges_d_exploitation_futures égal à Remplie
+  définition cas.appréciation_transmission_préalable_parmi_les_principes égal à Absent
+  assertion cas.interdiction_avant_transmission = VirementAprèsTransmission
+  assertion cas.assimilation_du_virement = VirementAssimiléÀDécisionBudgétaireModificative
+
+#[test]
+déclaration champ d'application TestR314_45PrioritéAuProvisionnementMéconnue:
+  cas champ d'application VirementDeCréditR314_45
+
+champ d'application TestR314_45PrioritéAuProvisionnementMéconnue:
+  définition cas.date_d_application égal à |2026-06-01|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; priorité au provisionnement méconnue.
+  définition cas.date_du_virement égal à |2026-03-10|
+  définition cas.transmission_du_budget_exécutoire égal à TransmisLe contenu |2026-03-09|
+  définition cas.absence_de_ponction_sur_charges_certaines égal à Remplie
+  définition cas.absence_de_financement_de_charges_durables_par_économies_provisoires égal à Remplie
+  définition cas.appréciation_économies_de_personnel_employées_en_priorité_au_provisionnement égal à Présent contenu faux
+  définition cas.absence_d_augmentation_des_charges_d_exploitation_futures égal à Remplie
+  définition cas.appréciation_transmission_préalable_parmi_les_principes égal à Absent
+  assertion cas.interdiction_avant_transmission = VirementAprèsTransmission
+  assertion cas.assimilation_du_virement = VirementAssimiléÀDécisionBudgétaireModificative
+
+#[test]
+déclaration champ d'application TestR314_45ChargesFuturesAugmentées:
+  cas champ d'application VirementDeCréditR314_45
+
+champ d'application TestR314_45ChargesFuturesAugmentées:
+  définition cas.date_d_application égal à |2026-06-01|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; charges futures augmentées.
+  définition cas.date_du_virement égal à |2026-03-10|
+  définition cas.transmission_du_budget_exécutoire égal à TransmisLe contenu |2026-03-09|
+  définition cas.absence_de_ponction_sur_charges_certaines égal à Remplie
+  définition cas.absence_de_financement_de_charges_durables_par_économies_provisoires égal à Remplie
+  définition cas.appréciation_économies_de_personnel_employées_en_priorité_au_provisionnement égal à Présent contenu vrai
+  définition cas.absence_d_augmentation_des_charges_d_exploitation_futures égal à NonRemplie
+  définition cas.appréciation_transmission_préalable_parmi_les_principes égal à Absent
+  assertion cas.interdiction_avant_transmission = VirementAprèsTransmission
+  assertion cas.assimilation_du_virement = VirementAssimiléÀDécisionBudgétaireModificative
+
+#[test]
+déclaration champ d'application TestR314_45PonctionInconnue:
+  cas champ d'application VirementDeCréditR314_45
+
+champ d'application TestR314_45PonctionInconnue:
+  définition cas.date_d_application égal à |2026-06-01|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; ponction inconnue.
+  définition cas.date_du_virement égal à |2026-03-10|
+  définition cas.transmission_du_budget_exécutoire égal à TransmisLe contenu |2026-03-09|
+  définition cas.absence_de_ponction_sur_charges_certaines égal à Inconnue
+  définition cas.absence_de_financement_de_charges_durables_par_économies_provisoires égal à Remplie
+  définition cas.appréciation_économies_de_personnel_employées_en_priorité_au_provisionnement égal à Présent contenu vrai
+  définition cas.absence_d_augmentation_des_charges_d_exploitation_futures égal à Remplie
+  définition cas.appréciation_transmission_préalable_parmi_les_principes égal à Absent
+  assertion cas.interdiction_avant_transmission = VirementAprèsTransmission
+  assertion cas.assimilation_du_virement = AssimilationDonnéeManquante
+
+#[test]
+déclaration champ d'application TestR314_45ChargesDurablesInconnues:
+  cas champ d'application VirementDeCréditR314_45
+
+champ d'application TestR314_45ChargesDurablesInconnues:
+  définition cas.date_d_application égal à |2026-06-01|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; charges durables inconnues.
+  définition cas.date_du_virement égal à |2026-03-10|
+  définition cas.transmission_du_budget_exécutoire égal à TransmisLe contenu |2026-03-09|
+  définition cas.absence_de_ponction_sur_charges_certaines égal à Remplie
+  définition cas.absence_de_financement_de_charges_durables_par_économies_provisoires égal à Inconnue
+  définition cas.appréciation_économies_de_personnel_employées_en_priorité_au_provisionnement égal à Présent contenu vrai
+  définition cas.absence_d_augmentation_des_charges_d_exploitation_futures égal à Remplie
+  définition cas.appréciation_transmission_préalable_parmi_les_principes égal à Absent
+  assertion cas.interdiction_avant_transmission = VirementAprèsTransmission
+  assertion cas.assimilation_du_virement = AssimilationDonnéeManquante
+
+#[test]
+déclaration champ d'application TestR314_45PrioritéNonAppréciée:
+  cas champ d'application VirementDeCréditR314_45
+
+champ d'application TestR314_45PrioritéNonAppréciée:
+  définition cas.date_d_application égal à |2026-06-01|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; priorité non appréciée.
+  définition cas.date_du_virement égal à |2026-03-10|
+  définition cas.transmission_du_budget_exécutoire égal à TransmisLe contenu |2026-03-09|
+  définition cas.absence_de_ponction_sur_charges_certaines égal à Remplie
+  définition cas.absence_de_financement_de_charges_durables_par_économies_provisoires égal à Remplie
+  définition cas.appréciation_économies_de_personnel_employées_en_priorité_au_provisionnement égal à Absent
+  définition cas.absence_d_augmentation_des_charges_d_exploitation_futures égal à Remplie
+  définition cas.appréciation_transmission_préalable_parmi_les_principes égal à Absent
+  assertion cas.interdiction_avant_transmission = VirementAprèsTransmission
+  assertion cas.assimilation_du_virement = AssimilationDonnéeManquante
+
+#[test]
+déclaration champ d'application TestR314_45ChargesFuturesInconnues:
+  cas champ d'application VirementDeCréditR314_45
+
+champ d'application TestR314_45ChargesFuturesInconnues:
+  définition cas.date_d_application égal à |2026-06-01|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; charges futures inconnues.
+  définition cas.date_du_virement égal à |2026-03-10|
+  définition cas.transmission_du_budget_exécutoire égal à TransmisLe contenu |2026-03-09|
+  définition cas.absence_de_ponction_sur_charges_certaines égal à Remplie
+  définition cas.absence_de_financement_de_charges_durables_par_économies_provisoires égal à Remplie
+  définition cas.appréciation_économies_de_personnel_employées_en_priorité_au_provisionnement égal à Présent contenu vrai
+  définition cas.absence_d_augmentation_des_charges_d_exploitation_futures égal à Inconnue
+  définition cas.appréciation_transmission_préalable_parmi_les_principes égal à Absent
+  assertion cas.interdiction_avant_transmission = VirementAprèsTransmission
+  assertion cas.assimilation_du_virement = AssimilationDonnéeManquante
+
+#[test]
+déclaration champ d'application TestR314_45UnPrincipeMéconnuUnAutreInconnu:
+  cas champ d'application VirementDeCréditR314_45
+
+champ d'application TestR314_45UnPrincipeMéconnuUnAutreInconnu:
+  définition cas.date_d_application égal à |2026-06-01|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; un principe méconnu, un autre inconnu.
+  définition cas.date_du_virement égal à |2026-03-10|
+  définition cas.transmission_du_budget_exécutoire égal à TransmisLe contenu |2026-03-09|
+  définition cas.absence_de_ponction_sur_charges_certaines égal à Inconnue
+  définition cas.absence_de_financement_de_charges_durables_par_économies_provisoires égal à Remplie
+  définition cas.appréciation_économies_de_personnel_employées_en_priorité_au_provisionnement égal à Présent contenu vrai
+  définition cas.absence_d_augmentation_des_charges_d_exploitation_futures égal à NonRemplie
+  définition cas.appréciation_transmission_préalable_parmi_les_principes égal à Absent
+  assertion cas.interdiction_avant_transmission = VirementAprèsTransmission
+  assertion cas.assimilation_du_virement = VirementAssimiléÀDécisionBudgétaireModificative
+
+#[test]
+déclaration champ d'application TestR314_45PremierJourDeLaVersion:
+  cas champ d'application VirementDeCréditR314_45
+
+champ d'application TestR314_45PremierJourDeLaVersion:
+  # LEGIARTI000006906836, date de début de la version.
+  définition cas.date_d_application égal à |2004-10-26|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; premier jour de la version.
+  définition cas.date_du_virement égal à |2004-10-26|
+  définition cas.transmission_du_budget_exécutoire égal à TransmisLe contenu |2004-10-25|
+  définition cas.absence_de_ponction_sur_charges_certaines égal à Remplie
+  définition cas.absence_de_financement_de_charges_durables_par_économies_provisoires égal à Remplie
+  définition cas.appréciation_économies_de_personnel_employées_en_priorité_au_provisionnement égal à Présent contenu vrai
+  définition cas.absence_d_augmentation_des_charges_d_exploitation_futures égal à Remplie
+  définition cas.appréciation_transmission_préalable_parmi_les_principes égal à Absent
+  assertion cas.interdiction_avant_transmission = VirementAprèsTransmission
+  assertion cas.assimilation_du_virement = VirementNonAssimiléParCetArticle
+
+#[test]
+déclaration champ d'application TestR314_45TransmissionLeJourDApplication:
+  cas champ d'application VirementDeCréditR314_45
+
+champ d'application TestR314_45TransmissionLeJourDApplication:
+  définition cas.date_d_application égal à |2026-06-01|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; transmission le jour d'application.
+  définition cas.date_du_virement égal à |2026-05-31|
+  définition cas.transmission_du_budget_exécutoire égal à TransmisLe contenu |2026-06-01|
+  définition cas.absence_de_ponction_sur_charges_certaines égal à Remplie
+  définition cas.absence_de_financement_de_charges_durables_par_économies_provisoires égal à Remplie
+  définition cas.appréciation_économies_de_personnel_employées_en_priorité_au_provisionnement égal à Présent contenu vrai
+  définition cas.absence_d_augmentation_des_charges_d_exploitation_futures égal à Remplie
+  définition cas.appréciation_transmission_préalable_parmi_les_principes égal à Absent
+  assertion cas.interdiction_avant_transmission = VirementInterditAvantTransmission
+  assertion cas.assimilation_du_virement = AssimilationÀQualifier
+```

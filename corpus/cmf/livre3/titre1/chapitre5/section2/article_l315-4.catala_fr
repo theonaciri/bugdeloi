@@ -1,0 +1,256 @@
+#### Article L315-4|LEGIARTI000027005986
+
+Il est interdit à tout émetteur de monnaie électronique qui collecte des fonds de verser sur ces fonds des intérêts, toute rémunération ou tout autre avantage liés à la durée de détention de monnaie électronique.
+
+Interface `CmfL315_4@v3`. Version applicable à compter du 2013-01-30, sans date de fin connue.
+
+L'appelant qualifie l'auteur, la collecte et le lien avec la durée de détention. « Liés », au pluriel, porte sur les intérêts, la rémunération et l'avantage : une somme indépendante de la durée n'entre pas dans le montant reçu.
+
+```catala
+déclaration énumération CmfL315_4L3154EtatDuFait:
+  -- L3154FaitEtabli
+  -- L3154FaitNonEtabli
+  -- L3154FaitInconnu
+
+déclaration énumération CmfL315_4IssueVersementInterdit:
+  -- VersementInterditDéterminé contenu booléen
+  -- VersementInterditHorsChamp
+  -- VersementInterditDonnéeManquante
+
+déclaration champ d'application CmfL315_4:
+  entrée date_d_application contenu date
+  entrée emetteur_de_monnaie_electronique contenu CmfL315_4L3154EtatDuFait
+  entrée collecte_des_fonds contenu CmfL315_4L3154EtatDuFait
+  entrée interets_ou_remunerations_lies_a_la_duree contenu optionnel de argent
+  entrée appreciation_autre_avantage_lie_a_la_duree_de_detention contenu optionnel de booléen
+  résultat versement_interdit contenu CmfL315_4IssueVersementInterdit
+  interne versement_lié_à_la_durée contenu optionnel de booléen
+
+champ d'application CmfL315_4:
+  # Code monétaire et financier, article L315-4, LEGIARTI000027005986 : version applicable à compter du 2013-01-30.
+  assertion date_d_application >= |2013-01-30|
+
+  # Cohérence des entrées de l'article L315-4 : un montant versé n'est pas négatif.
+  assertion selon interets_ou_remunerations_lies_a_la_duree sous forme
+    -- Absent : vrai
+    -- Présent contenu somme_versée : somme_versée >= 0 €
+
+  # Article L315-4 : « des intérêts, toute rémunération » ; aucun seuil, donc toute somme supérieure à 0 €.
+  définition versement_lié_à_la_durée égal à
+    selon interets_ou_remunerations_lies_a_la_duree sous forme
+    -- Absent : Absent
+    # Article L315-4 : interdiction dès le premier centime, au-dessus de 0 €.
+    -- Présent contenu somme_versée : Présent contenu (somme_versée > 0 €)
+
+  # Fiche v3 de l'article L315-4 : une donnée inconnue peut encore changer la réponse.
+  étiquette interdiction_incertaine
+  définition versement_interdit égal à VersementInterditDonnéeManquante
+
+  # Article L315-4 : « des intérêts, toute rémunération ou tout autre avantage liés à la durée de détention » ; un seul suffit.
+  exception interdiction_incertaine
+  définition versement_interdit sous condition
+    emetteur_de_monnaie_electronique = L3154FaitEtabli
+    et collecte_des_fonds = L3154FaitEtabli
+    et (versement_lié_à_la_durée = Présent contenu vrai
+      ou appreciation_autre_avantage_lie_a_la_duree_de_detention = Présent contenu vrai)
+  conséquence égal à VersementInterditDéterminé contenu vrai
+
+  # Article L315-4 : ni somme ni avantage lié à la durée ; cet article n'interdit rien.
+  exception interdiction_incertaine
+  définition versement_interdit sous condition
+    emetteur_de_monnaie_electronique = L3154FaitEtabli
+    et collecte_des_fonds = L3154FaitEtabli
+    et versement_lié_à_la_durée = Présent contenu faux
+    et appreciation_autre_avantage_lie_a_la_duree_de_detention = Présent contenu faux
+  conséquence égal à VersementInterditDéterminé contenu faux
+
+  # Article L315-4 : l'interdiction vise « tout émetteur de monnaie électronique qui collecte des fonds ».
+  exception interdiction_incertaine
+  définition versement_interdit sous condition
+    emetteur_de_monnaie_electronique = L3154FaitNonEtabli
+    ou collecte_des_fonds = L3154FaitNonEtabli
+  conséquence égal à VersementInterditHorsChamp
+
+#[test]
+déclaration champ d'application TestL315_4PrimeFixeIndépendanteDeLaDuréeRienDAutre:
+  cas champ d'application CmfL315_4
+
+champ d'application TestL315_4PrimeFixeIndépendanteDeLaDuréeRienDAutre:
+  définition cas.date_d_application égal à |2026-06-01|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; prime fixe indépendante de la durée, rien d'autre.
+  définition cas.emetteur_de_monnaie_electronique égal à L3154FaitEtabli
+  définition cas.collecte_des_fonds égal à L3154FaitEtabli
+  définition cas.interets_ou_remunerations_lies_a_la_duree égal à Présent contenu 0 €
+  définition cas.appreciation_autre_avantage_lie_a_la_duree_de_detention égal à Présent contenu faux
+  assertion cas.versement_interdit = VersementInterditDéterminé contenu faux
+
+#[test]
+déclaration champ d'application TestL315_4DixEurosDIntérêtsLiésÀLaDurée:
+  cas champ d'application CmfL315_4
+
+champ d'application TestL315_4DixEurosDIntérêtsLiésÀLaDurée:
+  définition cas.date_d_application égal à |2026-06-01|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; dix euros d'intérêts liés à la durée.
+  définition cas.emetteur_de_monnaie_electronique égal à L3154FaitEtabli
+  définition cas.collecte_des_fonds égal à L3154FaitEtabli
+  définition cas.interets_ou_remunerations_lies_a_la_duree égal à Présent contenu 10 €
+  définition cas.appreciation_autre_avantage_lie_a_la_duree_de_detention égal à Présent contenu faux
+  assertion cas.versement_interdit = VersementInterditDéterminé contenu vrai
+
+#[test]
+déclaration champ d'application TestL315_4AvantageEnNatureLiéÀLaDurée:
+  cas champ d'application CmfL315_4
+
+champ d'application TestL315_4AvantageEnNatureLiéÀLaDurée:
+  définition cas.date_d_application égal à |2026-06-01|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; avantage en nature lié à la durée.
+  définition cas.emetteur_de_monnaie_electronique égal à L3154FaitEtabli
+  définition cas.collecte_des_fonds égal à L3154FaitEtabli
+  définition cas.interets_ou_remunerations_lies_a_la_duree égal à Présent contenu 0 €
+  définition cas.appreciation_autre_avantage_lie_a_la_duree_de_detention égal à Présent contenu vrai
+  assertion cas.versement_interdit = VersementInterditDéterminé contenu vrai
+
+#[test]
+déclaration champ d'application TestL315_4AvantageLiéÀLaDuréeMontantInconnu:
+  cas champ d'application CmfL315_4
+
+champ d'application TestL315_4AvantageLiéÀLaDuréeMontantInconnu:
+  définition cas.date_d_application égal à |2026-06-01|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; avantage lié à la durée, montant inconnu.
+  définition cas.emetteur_de_monnaie_electronique égal à L3154FaitEtabli
+  définition cas.collecte_des_fonds égal à L3154FaitEtabli
+  définition cas.interets_ou_remunerations_lies_a_la_duree égal à Absent
+  définition cas.appreciation_autre_avantage_lie_a_la_duree_de_detention égal à Présent contenu vrai
+  assertion cas.versement_interdit = VersementInterditDéterminé contenu vrai
+
+#[test]
+déclaration champ d'application TestL315_4UnCentimeLiéÀLaDuréeAvantageInconnu:
+  cas champ d'application CmfL315_4
+
+champ d'application TestL315_4UnCentimeLiéÀLaDuréeAvantageInconnu:
+  définition cas.date_d_application égal à |2026-06-01|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; un centime lié à la durée, avantage inconnu.
+  définition cas.emetteur_de_monnaie_electronique égal à L3154FaitEtabli
+  définition cas.collecte_des_fonds égal à L3154FaitEtabli
+  définition cas.interets_ou_remunerations_lies_a_la_duree égal à Présent contenu 0,01 €
+  définition cas.appreciation_autre_avantage_lie_a_la_duree_de_detention égal à Absent
+  assertion cas.versement_interdit = VersementInterditDéterminé contenu vrai
+
+#[test]
+déclaration champ d'application TestL315_4AvantageInconnu:
+  cas champ d'application CmfL315_4
+
+champ d'application TestL315_4AvantageInconnu:
+  définition cas.date_d_application égal à |2026-06-01|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; avantage inconnu.
+  définition cas.emetteur_de_monnaie_electronique égal à L3154FaitEtabli
+  définition cas.collecte_des_fonds égal à L3154FaitEtabli
+  définition cas.interets_ou_remunerations_lies_a_la_duree égal à Présent contenu 0 €
+  définition cas.appreciation_autre_avantage_lie_a_la_duree_de_detention égal à Absent
+  assertion cas.versement_interdit = VersementInterditDonnéeManquante
+
+#[test]
+déclaration champ d'application TestL315_4MontantInconnu:
+  cas champ d'application CmfL315_4
+
+champ d'application TestL315_4MontantInconnu:
+  définition cas.date_d_application égal à |2026-06-01|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; montant inconnu.
+  définition cas.emetteur_de_monnaie_electronique égal à L3154FaitEtabli
+  définition cas.collecte_des_fonds égal à L3154FaitEtabli
+  définition cas.interets_ou_remunerations_lies_a_la_duree égal à Absent
+  définition cas.appreciation_autre_avantage_lie_a_la_duree_de_detention égal à Présent contenu faux
+  assertion cas.versement_interdit = VersementInterditDonnéeManquante
+
+#[test]
+déclaration champ d'application TestL315_4QualitéDÉmetteurInconnue:
+  cas champ d'application CmfL315_4
+
+champ d'application TestL315_4QualitéDÉmetteurInconnue:
+  définition cas.date_d_application égal à |2026-06-01|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; qualité d'émetteur inconnue.
+  définition cas.emetteur_de_monnaie_electronique égal à L3154FaitInconnu
+  définition cas.collecte_des_fonds égal à L3154FaitEtabli
+  définition cas.interets_ou_remunerations_lies_a_la_duree égal à Présent contenu 0 €
+  définition cas.appreciation_autre_avantage_lie_a_la_duree_de_detention égal à Présent contenu faux
+  assertion cas.versement_interdit = VersementInterditDonnéeManquante
+
+#[test]
+déclaration champ d'application TestL315_4AutrePersonneQuUnÉmetteur:
+  cas champ d'application CmfL315_4
+
+champ d'application TestL315_4AutrePersonneQuUnÉmetteur:
+  définition cas.date_d_application égal à |2026-06-01|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; autre personne qu'un émetteur.
+  définition cas.emetteur_de_monnaie_electronique égal à L3154FaitNonEtabli
+  définition cas.collecte_des_fonds égal à L3154FaitEtabli
+  définition cas.interets_ou_remunerations_lies_a_la_duree égal à Présent contenu 10 €
+  définition cas.appreciation_autre_avantage_lie_a_la_duree_de_detention égal à Présent contenu faux
+  assertion cas.versement_interdit = VersementInterditHorsChamp
+
+#[test]
+déclaration champ d'application TestL315_4AucuneCollecte:
+  cas champ d'application CmfL315_4
+
+champ d'application TestL315_4AucuneCollecte:
+  définition cas.date_d_application égal à |2026-06-01|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; aucune collecte.
+  définition cas.emetteur_de_monnaie_electronique égal à L3154FaitEtabli
+  définition cas.collecte_des_fonds égal à L3154FaitNonEtabli
+  définition cas.interets_ou_remunerations_lies_a_la_duree égal à Présent contenu 10 €
+  définition cas.appreciation_autre_avantage_lie_a_la_duree_de_detention égal à Présent contenu faux
+  assertion cas.versement_interdit = VersementInterditHorsChamp
+
+#[test]
+déclaration champ d'application TestL315_4CollecteInconnueIntérêtsVersés:
+  cas champ d'application CmfL315_4
+
+champ d'application TestL315_4CollecteInconnueIntérêtsVersés:
+  définition cas.date_d_application égal à |2026-06-01|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; collecte inconnue, intérêts versés.
+  définition cas.emetteur_de_monnaie_electronique égal à L3154FaitEtabli
+  définition cas.collecte_des_fonds égal à L3154FaitInconnu
+  définition cas.interets_ou_remunerations_lies_a_la_duree égal à Présent contenu 10 €
+  définition cas.appreciation_autre_avantage_lie_a_la_duree_de_detention égal à Présent contenu faux
+  assertion cas.versement_interdit = VersementInterditDonnéeManquante
+
+#[test]
+déclaration champ d'application TestL315_4ÉmetteurInconnuAucuneCollecte:
+  cas champ d'application CmfL315_4
+
+champ d'application TestL315_4ÉmetteurInconnuAucuneCollecte:
+  définition cas.date_d_application égal à |2026-06-01|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; émetteur inconnu, aucune collecte.
+  définition cas.emetteur_de_monnaie_electronique égal à L3154FaitInconnu
+  définition cas.collecte_des_fonds égal à L3154FaitNonEtabli
+  définition cas.interets_ou_remunerations_lies_a_la_duree égal à Absent
+  définition cas.appreciation_autre_avantage_lie_a_la_duree_de_detention égal à Absent
+  assertion cas.versement_interdit = VersementInterditHorsChamp
+
+#[test]
+déclaration champ d'application TestL315_4CollecteInconnueAutrePersonne:
+  cas champ d'application CmfL315_4
+
+champ d'application TestL315_4CollecteInconnueAutrePersonne:
+  définition cas.date_d_application égal à |2026-06-01|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; collecte inconnue, autre personne.
+  définition cas.emetteur_de_monnaie_electronique égal à L3154FaitNonEtabli
+  définition cas.collecte_des_fonds égal à L3154FaitInconnu
+  définition cas.interets_ou_remunerations_lies_a_la_duree égal à Présent contenu 0 €
+  définition cas.appreciation_autre_avantage_lie_a_la_duree_de_detention égal à Présent contenu faux
+  assertion cas.versement_interdit = VersementInterditHorsChamp
+
+#[test]
+déclaration champ d'application TestL315_4PremierJourDeLaVersion:
+  cas champ d'application CmfL315_4
+
+champ d'application TestL315_4PremierJourDeLaVersion:
+  # LEGIARTI000027005986, date de début de la version.
+  définition cas.date_d_application égal à |2013-01-30|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; premier jour de la version.
+  définition cas.emetteur_de_monnaie_electronique égal à L3154FaitEtabli
+  définition cas.collecte_des_fonds égal à L3154FaitEtabli
+  définition cas.interets_ou_remunerations_lies_a_la_duree égal à Présent contenu 0 €
+  définition cas.appreciation_autre_avantage_lie_a_la_duree_de_detention égal à Présent contenu faux
+  assertion cas.versement_interdit = VersementInterditDéterminé contenu faux
+```

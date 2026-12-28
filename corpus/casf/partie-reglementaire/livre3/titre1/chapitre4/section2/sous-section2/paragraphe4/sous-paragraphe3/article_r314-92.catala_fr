@@ -1,0 +1,755 @@
+#### Article R314-92|LEGIARTI000006906912
+
+I.-La répartition, entre les établissements et services relevant du I de l'article L. 312-1, de la quote-part de frais de siège pris en charge par chacun de leurs budgets, s'effectue au prorata des charges brutes de leurs sections d'exploitation, calculées pour le dernier exercice clos. Pour les établissements ou services nouvellement créés, il est tenu compte des charges de l'exercice en cours ou, à défaut, de celles des propositions budgétaires. II.-Lorsqu'un même organisme gère simultanément des établissements ou des services qui relèvent du I de l'article L. 312-1 et des structures qui n'en relèvent pas, la demande annuelle de prise en charge mentionnée au I de l'article R. 314-91 doit établir la part des charges du siège imputable à chacune de ces deux catégories, prises dans leur ensemble. A défaut, la répartition est effectuée au prorata des charges brutes d'exploitation.
+
+Interface `RépartitionFraisSiègeR314_92@v3`. Version applicable à compter du 2004-10-26, sans date de fin connue.
+
+L'appelant donne les frais, la liste de tous les établissements avec leurs charges et, pour le II, dit si l'organisme gère les deux catégories de structures. Les parts sont exactes, en euros : aucune règle d'arrondi n'est choisie, le texte n'en fixe pas.
+
+```catala
+déclaration énumération RépartitionFraisSiègeR314_92ChargesExerciceEnCours:
+  -- ChargesExerciceEnCoursConnues contenu argent
+  -- PasDeChargesExerciceEnCours
+  -- ChargesExerciceEnCoursInconnues
+
+déclaration structure RépartitionFraisSiègeR314_92BaseNouvelÉtablissement:
+  donnée charges_exercice_en_cours contenu RépartitionFraisSiègeR314_92ChargesExerciceEnCours
+  donnée charges_des_propositions_budgétaires contenu optionnel de argent
+
+déclaration énumération RépartitionFraisSiègeR314_92BaseÉtablissement:
+  -- ÉtablissementExistant contenu optionnel de argent
+  -- ÉtablissementNouvellementCréé contenu RépartitionFraisSiègeR314_92BaseNouvelÉtablissement
+
+déclaration structure RépartitionFraisSiègeR314_92Établissement:
+  donnée identifiant contenu entier
+  donnée base_de_charges contenu RépartitionFraisSiègeR314_92BaseÉtablissement
+
+déclaration structure RépartitionFraisSiègeR314_92QuotePart:
+  donnée identifiant contenu entier
+  donnée charges_de_répartition contenu optionnel de argent
+  donnée montant_exact contenu optionnel de décimal
+
+déclaration énumération RépartitionFraisSiègeR314_92IssueÉtablissements:
+  -- RépartitionCalculée
+  -- ChargesNonReçues
+  -- RépartitionÀQualifier
+
+déclaration énumération RépartitionFraisSiègeR314_92IssuePart:
+  -- PartDéclarée
+  -- PartAuProrata
+  -- PartÀQualifier
+  -- PartHorsChamp
+  -- PartDonnéeManquante
+
+# Un montant reçu n'est pas négatif.
+déclaration montant_admis_R314_92 contenu booléen
+  dépend de montant_reçu contenu optionnel de argent
+  égal à
+    selon montant_reçu sous forme
+    -- Absent : vrai
+    # Cohérence des entrées de l'article R314-92 : 0 € au moins.
+    -- Présent contenu valeur : valeur >= 0 €
+
+# Charges de l'exercice en cours, si elles sont connues.
+déclaration charges_en_cours_R314_92 contenu optionnel de argent
+  dépend de charges contenu RépartitionFraisSiègeR314_92ChargesExerciceEnCours
+  égal à
+    selon charges sous forme
+    -- ChargesExerciceEnCoursConnues contenu valeur : Présent contenu valeur
+    -- n'importe quel : Absent
+
+déclaration base_admise_R314_92 contenu booléen
+  dépend de base contenu RépartitionFraisSiègeR314_92BaseÉtablissement
+  égal à
+    selon base sous forme
+    -- ÉtablissementExistant contenu charges : montant_admis_R314_92 de charges
+    -- ÉtablissementNouvellementCréé contenu nouveau :
+      (montant_admis_R314_92 de (charges_en_cours_R314_92 de nouveau.charges_exercice_en_cours))
+      et (montant_admis_R314_92 de nouveau.charges_des_propositions_budgétaires)
+
+# Article R314-92, I : « des charges de l'exercice en cours ou, à défaut, de celles des propositions budgétaires ».
+déclaration charges_retenues_R314_92 contenu optionnel de argent
+  dépend de base contenu RépartitionFraisSiègeR314_92BaseÉtablissement
+  égal à
+    selon base sous forme
+    -- ÉtablissementExistant contenu charges : charges
+    -- ÉtablissementNouvellementCréé contenu nouveau :
+      (si nouveau.charges_exercice_en_cours = PasDeChargesExerciceEnCours
+      alors nouveau.charges_des_propositions_budgétaires
+      sinon (charges_en_cours_R314_92 de nouveau.charges_exercice_en_cours))
+
+# Quote-part exacte, en euros ; une charge inconnue peut valoir tout montant positif ou nul.
+déclaration quote_part_R314_92 contenu optionnel de décimal
+  dépend de frais contenu argent,
+            charges contenu optionnel de argent,
+            total_connu contenu argent,
+            toutes_connues contenu booléen
+  égal à
+    # Article R314-92, I : sans charges positives, supérieures à 0 €, le « prorata des charges brutes » n'est pas défini.
+    si total_connu = 0 € alors Absent
+    # Article R314-92, I : aucun frais à répartir, chaque part vaut 0.
+    sinon si frais = 0 € alors Présent contenu 0,0
+    sinon
+      (selon charges sous forme
+      -- Absent : Absent
+      -- Présent contenu valeur :
+        # Article R314-92, I : des charges de 0 € donnent une part nulle, quel que soit le total.
+        (si valeur = 0 € alors Présent contenu 0,0
+        # Article R314-92, I : « au prorata des charges brutes » ; quotient exact, rapporté à 1 €.
+        sinon si toutes_connues alors Présent contenu ((frais / 1 €) * (valeur / total_connu))
+        sinon Absent))
+
+déclaration champ d'application RépartitionFraisSiègeR314_92:
+  entrée date_d_application contenu date
+  entrée frais_de_siège_à_répartir_entre_établissements contenu argent
+  entrée établissements contenu liste de RépartitionFraisSiègeR314_92Établissement
+  entrée organisme_gérant_les_deux_catégories contenu optionnel de booléen
+  entrée frais_de_siège_imputables_aux_deux_catégories contenu argent
+  entrée part_déclarée_dans_la_demande_annuelle_pour_L312_1 contenu optionnel de argent
+  entrée charges_brutes_d_exploitation_L312_1 contenu argent
+  entrée charges_brutes_d_exploitation_autres_structures contenu argent
+  résultat charges_totales_de_répartition_entre_établissements contenu optionnel de argent
+  résultat répartition_entre_établissements contenu liste de RépartitionFraisSiègeR314_92QuotePart
+  résultat issue_de_la_répartition_entre_établissements contenu RépartitionFraisSiègeR314_92IssueÉtablissements
+  résultat part_exacte_imputable_aux_structures_L312_1 contenu optionnel de décimal
+  résultat issue_de_la_part_L312_1 contenu RépartitionFraisSiègeR314_92IssuePart
+  interne charges_des_établissements contenu liste de optionnel de argent
+  interne toutes_les_charges_connues contenu booléen
+  interne total_des_charges_connues contenu argent
+  interne deux_catégories contenu optionnel de booléen
+
+champ d'application RépartitionFraisSiègeR314_92:
+  # Code de l'action sociale et des familles, article R314-92, LEGIARTI000006906912 : version applicable à compter du 2004-10-26.
+  assertion date_d_application >= |2004-10-26|
+
+  # Cohérence des entrées de l'article R314-92 : aucun montant n'est négatif.
+  assertion frais_de_siège_à_répartir_entre_établissements >= 0 €
+  assertion frais_de_siège_imputables_aux_deux_catégories >= 0 €
+  # Cohérence des entrées de l'article R314-92, II : ces deux charges valent 0 € au moins.
+  assertion charges_brutes_d_exploitation_L312_1 >= 0 €
+  assertion charges_brutes_d_exploitation_autres_structures >= 0 €
+  assertion pour tout établissement parmi établissements on a (base_admise_R314_92 de établissement.base_de_charges)
+  # Cohérence des entrées de l'article R314-92 : la répartition se fait « entre les établissements et services », chacun compté 1 fois.
+  assertion pour tout établissement parmi établissements on a
+    (nombre de (liste de autre parmi établissements tel que autre.identifiant = établissement.identifiant)) = 1
+  # Cohérence des entrées de l'article R314-92, II : la part déclarée est une part du total, entre 0 € et ce total.
+  assertion selon part_déclarée_dans_la_demande_annuelle_pour_L312_1 sous forme
+    -- Absent : vrai
+    -- Présent contenu part : part >= 0 € et part <= frais_de_siège_imputables_aux_deux_catégories
+  # Cohérence des entrées de l'article R314-92, II : une part déclarée, ou des charges supérieures à 0 € des deux côtés, supposent les deux catégories.
+  assertion non (organisme_gérant_les_deux_catégories = Présent contenu faux)
+    ou (part_déclarée_dans_la_demande_annuelle_pour_L312_1 = Absent
+      et (charges_brutes_d_exploitation_L312_1 = 0 € ou charges_brutes_d_exploitation_autres_structures = 0 €))
+
+  définition charges_des_établissements égal à
+    transforme chaque établissement parmi établissements en (charges_retenues_R314_92 de établissement.base_de_charges)
+  définition toutes_les_charges_connues égal à
+    pour tout charges parmi charges_des_établissements on a non (charges = Absent)
+  # Article R314-92, I : total des « charges brutes » ; une charge inconnue compte 0 € dans cette somme partielle.
+  définition total_des_charges_connues égal à
+    Argent.somme de (transforme chaque charges parmi charges_des_établissements en
+      (selon charges sous forme
+      # Article R314-92, I : charge inconnue, comptée 0 € dans la somme partielle.
+      -- Absent : 0 €
+      -- Présent contenu valeur : valeur))
+
+  définition charges_totales_de_répartition_entre_établissements égal à
+    si toutes_les_charges_connues alors Présent contenu total_des_charges_connues sinon Absent
+
+  # Article R314-92, I : la répartition « s'effectue au prorata des charges brutes ».
+  # TODO juridique : le texte ne règle pas le cas où toutes les charges sont nulles (total de 0 €) ; il reste à qualifier.
+  définition issue_de_la_répartition_entre_établissements égal à
+    si non toutes_les_charges_connues alors ChargesNonReçues
+    # Article R314-92, I : prorata non défini pour un total de 0 €.
+    sinon si total_des_charges_connues = 0 € alors RépartitionÀQualifier
+    sinon RépartitionCalculée
+
+  # Article R314-92, I : quote-part de chaque établissement, dans l'ordre reçu.
+  # TODO juridique : le texte ne fixe pas d'arrondi ; les parts sont exactes.
+  définition répartition_entre_établissements égal à
+    transforme chaque établissement parmi établissements en
+      RépartitionFraisSiègeR314_92QuotePart {
+        -- identifiant: établissement.identifiant
+        -- charges_de_répartition: (charges_retenues_R314_92 de établissement.base_de_charges)
+        -- montant_exact:
+          (quote_part_R314_92 de
+            frais_de_siège_à_répartir_entre_établissements,
+            (charges_retenues_R314_92 de établissement.base_de_charges),
+            total_des_charges_connues,
+            toutes_les_charges_connues)
+      }
+
+  # Article R314-92, II : « Lorsqu'un même organisme gère simultanément » les deux catégories ; une part déclarée, ou deux charges supérieures à 0 €, l'établissent.
+  définition deux_catégories égal à
+    si non (part_déclarée_dans_la_demande_annuelle_pour_L312_1 = Absent)
+      ou (charges_brutes_d_exploitation_L312_1 > 0 € et charges_brutes_d_exploitation_autres_structures > 0 €)
+    alors Présent contenu vrai
+    sinon organisme_gérant_les_deux_catégories
+
+  # Article R314-92, II : la demande « doit établir la part » ; « A défaut », prorata, sauf si les deux charges sont de 0 €.
+  # TODO juridique : le texte ne règle pas un prorata dont la base est nulle.
+  définition issue_de_la_part_L312_1 égal à
+    selon deux_catégories sous forme
+    -- Absent : PartDonnéeManquante
+    -- Présent contenu deux :
+      (si non deux alors PartHorsChamp
+      sinon si non (part_déclarée_dans_la_demande_annuelle_pour_L312_1 = Absent) alors PartDéclarée
+      # Article R314-92, II : base du prorata, supérieure à 0 €.
+      sinon si charges_brutes_d_exploitation_L312_1 + charges_brutes_d_exploitation_autres_structures > 0 € alors PartAuProrata
+      sinon PartÀQualifier)
+
+  définition part_exacte_imputable_aux_structures_L312_1 égal à
+    selon issue_de_la_part_L312_1 sous forme
+    -- PartDéclarée :
+      (selon part_déclarée_dans_la_demande_annuelle_pour_L312_1 sous forme
+      -- Absent : Absent
+      # Article R314-92, II : part établie par la demande, rapportée à 1 €.
+      -- Présent contenu part : Présent contenu (part / 1 €))
+    # Article R314-92, II : « au prorata des charges brutes d'exploitation » ; quotient exact, rapporté à 1 €.
+    -- PartAuProrata :
+      Présent contenu ((frais_de_siège_imputables_aux_deux_catégories / 1 €)
+        * (charges_brutes_d_exploitation_L312_1
+          / (charges_brutes_d_exploitation_L312_1 + charges_brutes_d_exploitation_autres_structures)))
+    -- n'importe quel : Absent
+
+#[test]
+déclaration champ d'application TestR314_92TroisPartsÉgalesDeCentEuros:
+  cas champ d'application RépartitionFraisSiègeR314_92
+
+champ d'application TestR314_92TroisPartsÉgalesDeCentEuros:
+  définition cas.date_d_application égal à |2026-06-01|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; trois parts égales de cent euros.
+  définition cas.frais_de_siège_à_répartir_entre_établissements égal à 100 €
+  définition cas.établissements égal à [RépartitionFraisSiègeR314_92Établissement { -- identifiant: 1 -- base_de_charges: ÉtablissementExistant contenu Présent contenu 1 € }; RépartitionFraisSiègeR314_92Établissement { -- identifiant: 2 -- base_de_charges: ÉtablissementExistant contenu Présent contenu 1 € }; RépartitionFraisSiègeR314_92Établissement { -- identifiant: 3 -- base_de_charges: ÉtablissementExistant contenu Présent contenu 1 € }]
+  définition cas.organisme_gérant_les_deux_catégories égal à Présent contenu vrai
+  définition cas.frais_de_siège_imputables_aux_deux_catégories égal à 300 €
+  définition cas.part_déclarée_dans_la_demande_annuelle_pour_L312_1 égal à Présent contenu 120 €
+  définition cas.charges_brutes_d_exploitation_L312_1 égal à 200 €
+  définition cas.charges_brutes_d_exploitation_autres_structures égal à 100 €
+  assertion cas.charges_totales_de_répartition_entre_établissements = Présent contenu 3 €
+  assertion cas.répartition_entre_établissements = [RépartitionFraisSiègeR314_92QuotePart { -- identifiant: 1 -- charges_de_répartition: Présent contenu 1 € -- montant_exact: Présent contenu (100,0 / 3,0) }; RépartitionFraisSiègeR314_92QuotePart { -- identifiant: 2 -- charges_de_répartition: Présent contenu 1 € -- montant_exact: Présent contenu (100,0 / 3,0) }; RépartitionFraisSiègeR314_92QuotePart { -- identifiant: 3 -- charges_de_répartition: Présent contenu 1 € -- montant_exact: Présent contenu (100,0 / 3,0) }]
+  assertion cas.issue_de_la_répartition_entre_établissements = RépartitionCalculée
+  assertion cas.part_exacte_imputable_aux_structures_L312_1 = Présent contenu 120,0
+  assertion cas.issue_de_la_part_L312_1 = PartDéclarée
+
+#[test]
+déclaration champ d'application TestR314_92DeuxTiersEtUnTiersPartAuProrata:
+  cas champ d'application RépartitionFraisSiègeR314_92
+
+champ d'application TestR314_92DeuxTiersEtUnTiersPartAuProrata:
+  définition cas.date_d_application égal à |2026-06-01|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; deux tiers et un tiers, part au prorata.
+  définition cas.frais_de_siège_à_répartir_entre_établissements égal à 100 €
+  définition cas.établissements égal à [RépartitionFraisSiègeR314_92Établissement { -- identifiant: 1 -- base_de_charges: ÉtablissementExistant contenu Présent contenu 200 € }; RépartitionFraisSiègeR314_92Établissement { -- identifiant: 2 -- base_de_charges: ÉtablissementExistant contenu Présent contenu 100 € }]
+  définition cas.organisme_gérant_les_deux_catégories égal à Présent contenu vrai
+  définition cas.frais_de_siège_imputables_aux_deux_catégories égal à 300 €
+  définition cas.part_déclarée_dans_la_demande_annuelle_pour_L312_1 égal à Absent
+  définition cas.charges_brutes_d_exploitation_L312_1 égal à 200 €
+  définition cas.charges_brutes_d_exploitation_autres_structures égal à 100 €
+  assertion cas.charges_totales_de_répartition_entre_établissements = Présent contenu 300 €
+  assertion cas.répartition_entre_établissements = [RépartitionFraisSiègeR314_92QuotePart { -- identifiant: 1 -- charges_de_répartition: Présent contenu 200 € -- montant_exact: Présent contenu (200,0 / 3,0) }; RépartitionFraisSiègeR314_92QuotePart { -- identifiant: 2 -- charges_de_répartition: Présent contenu 100 € -- montant_exact: Présent contenu (100,0 / 3,0) }]
+  assertion cas.issue_de_la_répartition_entre_établissements = RépartitionCalculée
+  assertion cas.part_exacte_imputable_aux_structures_L312_1 = Présent contenu 200,0
+  assertion cas.issue_de_la_part_L312_1 = PartAuProrata
+
+#[test]
+déclaration champ d'application TestR314_92PartDéclaréeÉgaleAuTotal:
+  cas champ d'application RépartitionFraisSiègeR314_92
+
+champ d'application TestR314_92PartDéclaréeÉgaleAuTotal:
+  définition cas.date_d_application égal à |2026-06-01|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; part déclarée égale au total.
+  définition cas.frais_de_siège_à_répartir_entre_établissements égal à 100 €
+  définition cas.établissements égal à [RépartitionFraisSiègeR314_92Établissement { -- identifiant: 1 -- base_de_charges: ÉtablissementExistant contenu Présent contenu 1 € }; RépartitionFraisSiègeR314_92Établissement { -- identifiant: 2 -- base_de_charges: ÉtablissementExistant contenu Présent contenu 1 € }; RépartitionFraisSiègeR314_92Établissement { -- identifiant: 3 -- base_de_charges: ÉtablissementExistant contenu Présent contenu 1 € }]
+  définition cas.organisme_gérant_les_deux_catégories égal à Présent contenu vrai
+  définition cas.frais_de_siège_imputables_aux_deux_catégories égal à 300 €
+  définition cas.part_déclarée_dans_la_demande_annuelle_pour_L312_1 égal à Présent contenu 300 €
+  définition cas.charges_brutes_d_exploitation_L312_1 égal à 200 €
+  définition cas.charges_brutes_d_exploitation_autres_structures égal à 100 €
+  assertion cas.charges_totales_de_répartition_entre_établissements = Présent contenu 3 €
+  assertion cas.répartition_entre_établissements = [RépartitionFraisSiègeR314_92QuotePart { -- identifiant: 1 -- charges_de_répartition: Présent contenu 1 € -- montant_exact: Présent contenu (100,0 / 3,0) }; RépartitionFraisSiègeR314_92QuotePart { -- identifiant: 2 -- charges_de_répartition: Présent contenu 1 € -- montant_exact: Présent contenu (100,0 / 3,0) }; RépartitionFraisSiègeR314_92QuotePart { -- identifiant: 3 -- charges_de_répartition: Présent contenu 1 € -- montant_exact: Présent contenu (100,0 / 3,0) }]
+  assertion cas.issue_de_la_répartition_entre_établissements = RépartitionCalculée
+  assertion cas.part_exacte_imputable_aux_structures_L312_1 = Présent contenu 300,0
+  assertion cas.issue_de_la_part_L312_1 = PartDéclarée
+
+#[test]
+déclaration champ d'application TestR314_92PartDéclaréeNulle:
+  cas champ d'application RépartitionFraisSiègeR314_92
+
+champ d'application TestR314_92PartDéclaréeNulle:
+  définition cas.date_d_application égal à |2026-06-01|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; part déclarée nulle.
+  définition cas.frais_de_siège_à_répartir_entre_établissements égal à 100 €
+  définition cas.établissements égal à [RépartitionFraisSiègeR314_92Établissement { -- identifiant: 1 -- base_de_charges: ÉtablissementExistant contenu Présent contenu 1 € }; RépartitionFraisSiègeR314_92Établissement { -- identifiant: 2 -- base_de_charges: ÉtablissementExistant contenu Présent contenu 1 € }; RépartitionFraisSiègeR314_92Établissement { -- identifiant: 3 -- base_de_charges: ÉtablissementExistant contenu Présent contenu 1 € }]
+  définition cas.organisme_gérant_les_deux_catégories égal à Présent contenu vrai
+  définition cas.frais_de_siège_imputables_aux_deux_catégories égal à 300 €
+  définition cas.part_déclarée_dans_la_demande_annuelle_pour_L312_1 égal à Présent contenu 0 €
+  définition cas.charges_brutes_d_exploitation_L312_1 égal à 200 €
+  définition cas.charges_brutes_d_exploitation_autres_structures égal à 100 €
+  assertion cas.charges_totales_de_répartition_entre_établissements = Présent contenu 3 €
+  assertion cas.répartition_entre_établissements = [RépartitionFraisSiègeR314_92QuotePart { -- identifiant: 1 -- charges_de_répartition: Présent contenu 1 € -- montant_exact: Présent contenu (100,0 / 3,0) }; RépartitionFraisSiègeR314_92QuotePart { -- identifiant: 2 -- charges_de_répartition: Présent contenu 1 € -- montant_exact: Présent contenu (100,0 / 3,0) }; RépartitionFraisSiègeR314_92QuotePart { -- identifiant: 3 -- charges_de_répartition: Présent contenu 1 € -- montant_exact: Présent contenu (100,0 / 3,0) }]
+  assertion cas.issue_de_la_répartition_entre_établissements = RépartitionCalculée
+  assertion cas.part_exacte_imputable_aux_structures_L312_1 = Présent contenu 0,0
+  assertion cas.issue_de_la_part_L312_1 = PartDéclarée
+
+#[test]
+déclaration champ d'application TestR314_92ÉtablissementNouveauExerciceEnCours:
+  cas champ d'application RépartitionFraisSiègeR314_92
+
+champ d'application TestR314_92ÉtablissementNouveauExerciceEnCours:
+  définition cas.date_d_application égal à |2026-06-01|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; établissement nouveau, exercice en cours.
+  définition cas.frais_de_siège_à_répartir_entre_établissements égal à 100 €
+  définition cas.établissements égal à [RépartitionFraisSiègeR314_92Établissement { -- identifiant: 1 -- base_de_charges: ÉtablissementExistant contenu Présent contenu 300 € }; RépartitionFraisSiègeR314_92Établissement { -- identifiant: 2 -- base_de_charges: ÉtablissementNouvellementCréé contenu RépartitionFraisSiègeR314_92BaseNouvelÉtablissement { -- charges_exercice_en_cours: ChargesExerciceEnCoursConnues contenu 100 € -- charges_des_propositions_budgétaires: Présent contenu 900 € } }]
+  définition cas.organisme_gérant_les_deux_catégories égal à Présent contenu vrai
+  définition cas.frais_de_siège_imputables_aux_deux_catégories égal à 300 €
+  définition cas.part_déclarée_dans_la_demande_annuelle_pour_L312_1 égal à Présent contenu 120 €
+  définition cas.charges_brutes_d_exploitation_L312_1 égal à 200 €
+  définition cas.charges_brutes_d_exploitation_autres_structures égal à 100 €
+  assertion cas.charges_totales_de_répartition_entre_établissements = Présent contenu 400 €
+  assertion cas.répartition_entre_établissements = [RépartitionFraisSiègeR314_92QuotePart { -- identifiant: 1 -- charges_de_répartition: Présent contenu 300 € -- montant_exact: Présent contenu 75,0 }; RépartitionFraisSiègeR314_92QuotePart { -- identifiant: 2 -- charges_de_répartition: Présent contenu 100 € -- montant_exact: Présent contenu 25,0 }]
+  assertion cas.issue_de_la_répartition_entre_établissements = RépartitionCalculée
+  assertion cas.part_exacte_imputable_aux_structures_L312_1 = Présent contenu 120,0
+  assertion cas.issue_de_la_part_L312_1 = PartDéclarée
+
+#[test]
+déclaration champ d'application TestR314_92ÉtablissementNouveauPropositionsBudgétairesÀDéfaut:
+  cas champ d'application RépartitionFraisSiègeR314_92
+
+champ d'application TestR314_92ÉtablissementNouveauPropositionsBudgétairesÀDéfaut:
+  définition cas.date_d_application égal à |2026-06-01|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; établissement nouveau, propositions budgétaires à défaut.
+  définition cas.frais_de_siège_à_répartir_entre_établissements égal à 100 €
+  définition cas.établissements égal à [RépartitionFraisSiègeR314_92Établissement { -- identifiant: 1 -- base_de_charges: ÉtablissementExistant contenu Présent contenu 300 € }; RépartitionFraisSiègeR314_92Établissement { -- identifiant: 2 -- base_de_charges: ÉtablissementNouvellementCréé contenu RépartitionFraisSiègeR314_92BaseNouvelÉtablissement { -- charges_exercice_en_cours: PasDeChargesExerciceEnCours -- charges_des_propositions_budgétaires: Présent contenu 100 € } }]
+  définition cas.organisme_gérant_les_deux_catégories égal à Présent contenu vrai
+  définition cas.frais_de_siège_imputables_aux_deux_catégories égal à 300 €
+  définition cas.part_déclarée_dans_la_demande_annuelle_pour_L312_1 égal à Présent contenu 120 €
+  définition cas.charges_brutes_d_exploitation_L312_1 égal à 200 €
+  définition cas.charges_brutes_d_exploitation_autres_structures égal à 100 €
+  assertion cas.charges_totales_de_répartition_entre_établissements = Présent contenu 400 €
+  assertion cas.répartition_entre_établissements = [RépartitionFraisSiègeR314_92QuotePart { -- identifiant: 1 -- charges_de_répartition: Présent contenu 300 € -- montant_exact: Présent contenu 75,0 }; RépartitionFraisSiègeR314_92QuotePart { -- identifiant: 2 -- charges_de_répartition: Présent contenu 100 € -- montant_exact: Présent contenu 25,0 }]
+  assertion cas.issue_de_la_répartition_entre_établissements = RépartitionCalculée
+  assertion cas.part_exacte_imputable_aux_structures_L312_1 = Présent contenu 120,0
+  assertion cas.issue_de_la_part_L312_1 = PartDéclarée
+
+#[test]
+déclaration champ d'application TestR314_92ChargesEnCoursInconnuesPropositionsConnues:
+  cas champ d'application RépartitionFraisSiègeR314_92
+
+champ d'application TestR314_92ChargesEnCoursInconnuesPropositionsConnues:
+  définition cas.date_d_application égal à |2026-06-01|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; charges en cours inconnues, propositions connues.
+  définition cas.frais_de_siège_à_répartir_entre_établissements égal à 100 €
+  définition cas.établissements égal à [RépartitionFraisSiègeR314_92Établissement { -- identifiant: 1 -- base_de_charges: ÉtablissementExistant contenu Présent contenu 300 € }; RépartitionFraisSiègeR314_92Établissement { -- identifiant: 2 -- base_de_charges: ÉtablissementNouvellementCréé contenu RépartitionFraisSiègeR314_92BaseNouvelÉtablissement { -- charges_exercice_en_cours: ChargesExerciceEnCoursInconnues -- charges_des_propositions_budgétaires: Présent contenu 100 € } }]
+  définition cas.organisme_gérant_les_deux_catégories égal à Présent contenu vrai
+  définition cas.frais_de_siège_imputables_aux_deux_catégories égal à 300 €
+  définition cas.part_déclarée_dans_la_demande_annuelle_pour_L312_1 égal à Présent contenu 120 €
+  définition cas.charges_brutes_d_exploitation_L312_1 égal à 200 €
+  définition cas.charges_brutes_d_exploitation_autres_structures égal à 100 €
+  assertion cas.charges_totales_de_répartition_entre_établissements = Absent
+  assertion cas.répartition_entre_établissements = [RépartitionFraisSiègeR314_92QuotePart { -- identifiant: 1 -- charges_de_répartition: Présent contenu 300 € -- montant_exact: Absent }; RépartitionFraisSiègeR314_92QuotePart { -- identifiant: 2 -- charges_de_répartition: Absent -- montant_exact: Absent }]
+  assertion cas.issue_de_la_répartition_entre_établissements = ChargesNonReçues
+  assertion cas.part_exacte_imputable_aux_structures_L312_1 = Présent contenu 120,0
+  assertion cas.issue_de_la_part_L312_1 = PartDéclarée
+
+#[test]
+déclaration champ d'application TestR314_92ChargesInconnuesUnÉtablissementSansCharge:
+  cas champ d'application RépartitionFraisSiègeR314_92
+
+champ d'application TestR314_92ChargesInconnuesUnÉtablissementSansCharge:
+  définition cas.date_d_application égal à |2026-06-01|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; charges inconnues, un établissement sans charge.
+  définition cas.frais_de_siège_à_répartir_entre_établissements égal à 100 €
+  définition cas.établissements égal à [RépartitionFraisSiègeR314_92Établissement { -- identifiant: 1 -- base_de_charges: ÉtablissementExistant contenu Présent contenu 300 € }; RépartitionFraisSiègeR314_92Établissement { -- identifiant: 2 -- base_de_charges: ÉtablissementExistant contenu Présent contenu 0 € }; RépartitionFraisSiègeR314_92Établissement { -- identifiant: 3 -- base_de_charges: ÉtablissementExistant contenu Absent }]
+  définition cas.organisme_gérant_les_deux_catégories égal à Présent contenu vrai
+  définition cas.frais_de_siège_imputables_aux_deux_catégories égal à 300 €
+  définition cas.part_déclarée_dans_la_demande_annuelle_pour_L312_1 égal à Présent contenu 120 €
+  définition cas.charges_brutes_d_exploitation_L312_1 égal à 200 €
+  définition cas.charges_brutes_d_exploitation_autres_structures égal à 100 €
+  assertion cas.charges_totales_de_répartition_entre_établissements = Absent
+  assertion cas.répartition_entre_établissements = [RépartitionFraisSiègeR314_92QuotePart { -- identifiant: 1 -- charges_de_répartition: Présent contenu 300 € -- montant_exact: Absent }; RépartitionFraisSiègeR314_92QuotePart { -- identifiant: 2 -- charges_de_répartition: Présent contenu 0 € -- montant_exact: Présent contenu 0,0 }; RépartitionFraisSiègeR314_92QuotePart { -- identifiant: 3 -- charges_de_répartition: Absent -- montant_exact: Absent }]
+  assertion cas.issue_de_la_répartition_entre_établissements = ChargesNonReçues
+  assertion cas.part_exacte_imputable_aux_structures_L312_1 = Présent contenu 120,0
+  assertion cas.issue_de_la_part_L312_1 = PartDéclarée
+
+#[test]
+déclaration champ d'application TestR314_92AucunFraisUneChargeInconnue:
+  cas champ d'application RépartitionFraisSiègeR314_92
+
+champ d'application TestR314_92AucunFraisUneChargeInconnue:
+  définition cas.date_d_application égal à |2026-06-01|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; aucun frais, une charge inconnue.
+  définition cas.frais_de_siège_à_répartir_entre_établissements égal à 0 €
+  définition cas.établissements égal à [RépartitionFraisSiègeR314_92Établissement { -- identifiant: 1 -- base_de_charges: ÉtablissementExistant contenu Présent contenu 300 € }; RépartitionFraisSiègeR314_92Établissement { -- identifiant: 2 -- base_de_charges: ÉtablissementExistant contenu Absent }]
+  définition cas.organisme_gérant_les_deux_catégories égal à Présent contenu vrai
+  définition cas.frais_de_siège_imputables_aux_deux_catégories égal à 300 €
+  définition cas.part_déclarée_dans_la_demande_annuelle_pour_L312_1 égal à Présent contenu 120 €
+  définition cas.charges_brutes_d_exploitation_L312_1 égal à 200 €
+  définition cas.charges_brutes_d_exploitation_autres_structures égal à 100 €
+  assertion cas.charges_totales_de_répartition_entre_établissements = Absent
+  assertion cas.répartition_entre_établissements = [RépartitionFraisSiègeR314_92QuotePart { -- identifiant: 1 -- charges_de_répartition: Présent contenu 300 € -- montant_exact: Présent contenu 0,0 }; RépartitionFraisSiègeR314_92QuotePart { -- identifiant: 2 -- charges_de_répartition: Absent -- montant_exact: Présent contenu 0,0 }]
+  assertion cas.issue_de_la_répartition_entre_établissements = ChargesNonReçues
+  assertion cas.part_exacte_imputable_aux_structures_L312_1 = Présent contenu 120,0
+  assertion cas.issue_de_la_part_L312_1 = PartDéclarée
+
+#[test]
+déclaration champ d'application TestR314_92ToutesLesChargesNulles:
+  cas champ d'application RépartitionFraisSiègeR314_92
+
+champ d'application TestR314_92ToutesLesChargesNulles:
+  définition cas.date_d_application égal à |2026-06-01|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; toutes les charges nulles.
+  définition cas.frais_de_siège_à_répartir_entre_établissements égal à 100 €
+  définition cas.établissements égal à [RépartitionFraisSiègeR314_92Établissement { -- identifiant: 1 -- base_de_charges: ÉtablissementExistant contenu Présent contenu 0 € }; RépartitionFraisSiègeR314_92Établissement { -- identifiant: 2 -- base_de_charges: ÉtablissementExistant contenu Présent contenu 0 € }]
+  définition cas.organisme_gérant_les_deux_catégories égal à Présent contenu vrai
+  définition cas.frais_de_siège_imputables_aux_deux_catégories égal à 300 €
+  définition cas.part_déclarée_dans_la_demande_annuelle_pour_L312_1 égal à Présent contenu 120 €
+  définition cas.charges_brutes_d_exploitation_L312_1 égal à 200 €
+  définition cas.charges_brutes_d_exploitation_autres_structures égal à 100 €
+  assertion cas.charges_totales_de_répartition_entre_établissements = Présent contenu 0 €
+  assertion cas.répartition_entre_établissements = [RépartitionFraisSiègeR314_92QuotePart { -- identifiant: 1 -- charges_de_répartition: Présent contenu 0 € -- montant_exact: Absent }; RépartitionFraisSiègeR314_92QuotePart { -- identifiant: 2 -- charges_de_répartition: Présent contenu 0 € -- montant_exact: Absent }]
+  assertion cas.issue_de_la_répartition_entre_établissements = RépartitionÀQualifier
+  assertion cas.part_exacte_imputable_aux_structures_L312_1 = Présent contenu 120,0
+  assertion cas.issue_de_la_part_L312_1 = PartDéclarée
+
+#[test]
+déclaration champ d'application TestR314_92AucunÉtablissement:
+  cas champ d'application RépartitionFraisSiègeR314_92
+
+champ d'application TestR314_92AucunÉtablissement:
+  définition cas.date_d_application égal à |2026-06-01|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; aucun établissement.
+  définition cas.frais_de_siège_à_répartir_entre_établissements égal à 100 €
+  définition cas.établissements égal à []
+  définition cas.organisme_gérant_les_deux_catégories égal à Présent contenu vrai
+  définition cas.frais_de_siège_imputables_aux_deux_catégories égal à 300 €
+  définition cas.part_déclarée_dans_la_demande_annuelle_pour_L312_1 égal à Présent contenu 120 €
+  définition cas.charges_brutes_d_exploitation_L312_1 égal à 200 €
+  définition cas.charges_brutes_d_exploitation_autres_structures égal à 100 €
+  assertion cas.charges_totales_de_répartition_entre_établissements = Présent contenu 0 €
+  assertion cas.répartition_entre_établissements = []
+  assertion cas.issue_de_la_répartition_entre_établissements = RépartitionÀQualifier
+  assertion cas.part_exacte_imputable_aux_structures_L312_1 = Présent contenu 120,0
+  assertion cas.issue_de_la_part_L312_1 = PartDéclarée
+
+#[test]
+déclaration champ d'application TestR314_92OrganismeDUneSeuleCatégorie:
+  cas champ d'application RépartitionFraisSiègeR314_92
+
+champ d'application TestR314_92OrganismeDUneSeuleCatégorie:
+  définition cas.date_d_application égal à |2026-06-01|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; organisme d'une seule catégorie.
+  définition cas.frais_de_siège_à_répartir_entre_établissements égal à 100 €
+  définition cas.établissements égal à [RépartitionFraisSiègeR314_92Établissement { -- identifiant: 1 -- base_de_charges: ÉtablissementExistant contenu Présent contenu 1 € }; RépartitionFraisSiègeR314_92Établissement { -- identifiant: 2 -- base_de_charges: ÉtablissementExistant contenu Présent contenu 1 € }; RépartitionFraisSiègeR314_92Établissement { -- identifiant: 3 -- base_de_charges: ÉtablissementExistant contenu Présent contenu 1 € }]
+  définition cas.organisme_gérant_les_deux_catégories égal à Présent contenu faux
+  définition cas.frais_de_siège_imputables_aux_deux_catégories égal à 300 €
+  définition cas.part_déclarée_dans_la_demande_annuelle_pour_L312_1 égal à Absent
+  définition cas.charges_brutes_d_exploitation_L312_1 égal à 200 €
+  définition cas.charges_brutes_d_exploitation_autres_structures égal à 0 €
+  assertion cas.charges_totales_de_répartition_entre_établissements = Présent contenu 3 €
+  assertion cas.répartition_entre_établissements = [RépartitionFraisSiègeR314_92QuotePart { -- identifiant: 1 -- charges_de_répartition: Présent contenu 1 € -- montant_exact: Présent contenu (100,0 / 3,0) }; RépartitionFraisSiègeR314_92QuotePart { -- identifiant: 2 -- charges_de_répartition: Présent contenu 1 € -- montant_exact: Présent contenu (100,0 / 3,0) }; RépartitionFraisSiègeR314_92QuotePart { -- identifiant: 3 -- charges_de_répartition: Présent contenu 1 € -- montant_exact: Présent contenu (100,0 / 3,0) }]
+  assertion cas.issue_de_la_répartition_entre_établissements = RépartitionCalculée
+  assertion cas.part_exacte_imputable_aux_structures_L312_1 = Absent
+  assertion cas.issue_de_la_part_L312_1 = PartHorsChamp
+
+#[test]
+déclaration champ d'application TestR314_92CatégoriesNonRenseignéesChargesDesDeuxCôtés:
+  cas champ d'application RépartitionFraisSiègeR314_92
+
+champ d'application TestR314_92CatégoriesNonRenseignéesChargesDesDeuxCôtés:
+  définition cas.date_d_application égal à |2026-06-01|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; catégories non renseignées, charges des deux côtés.
+  définition cas.frais_de_siège_à_répartir_entre_établissements égal à 100 €
+  définition cas.établissements égal à [RépartitionFraisSiègeR314_92Établissement { -- identifiant: 1 -- base_de_charges: ÉtablissementExistant contenu Présent contenu 1 € }; RépartitionFraisSiègeR314_92Établissement { -- identifiant: 2 -- base_de_charges: ÉtablissementExistant contenu Présent contenu 1 € }; RépartitionFraisSiègeR314_92Établissement { -- identifiant: 3 -- base_de_charges: ÉtablissementExistant contenu Présent contenu 1 € }]
+  définition cas.organisme_gérant_les_deux_catégories égal à Absent
+  définition cas.frais_de_siège_imputables_aux_deux_catégories égal à 300 €
+  définition cas.part_déclarée_dans_la_demande_annuelle_pour_L312_1 égal à Absent
+  définition cas.charges_brutes_d_exploitation_L312_1 égal à 200 €
+  définition cas.charges_brutes_d_exploitation_autres_structures égal à 100 €
+  assertion cas.charges_totales_de_répartition_entre_établissements = Présent contenu 3 €
+  assertion cas.répartition_entre_établissements = [RépartitionFraisSiègeR314_92QuotePart { -- identifiant: 1 -- charges_de_répartition: Présent contenu 1 € -- montant_exact: Présent contenu (100,0 / 3,0) }; RépartitionFraisSiègeR314_92QuotePart { -- identifiant: 2 -- charges_de_répartition: Présent contenu 1 € -- montant_exact: Présent contenu (100,0 / 3,0) }; RépartitionFraisSiègeR314_92QuotePart { -- identifiant: 3 -- charges_de_répartition: Présent contenu 1 € -- montant_exact: Présent contenu (100,0 / 3,0) }]
+  assertion cas.issue_de_la_répartition_entre_établissements = RépartitionCalculée
+  assertion cas.part_exacte_imputable_aux_structures_L312_1 = Présent contenu 200,0
+  assertion cas.issue_de_la_part_L312_1 = PartAuProrata
+
+#[test]
+déclaration champ d'application TestR314_92CatégoriesNonRenseignéesPartDéclarée:
+  cas champ d'application RépartitionFraisSiègeR314_92
+
+champ d'application TestR314_92CatégoriesNonRenseignéesPartDéclarée:
+  définition cas.date_d_application égal à |2026-06-01|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; catégories non renseignées, part déclarée.
+  définition cas.frais_de_siège_à_répartir_entre_établissements égal à 100 €
+  définition cas.établissements égal à [RépartitionFraisSiègeR314_92Établissement { -- identifiant: 1 -- base_de_charges: ÉtablissementExistant contenu Présent contenu 1 € }; RépartitionFraisSiègeR314_92Établissement { -- identifiant: 2 -- base_de_charges: ÉtablissementExistant contenu Présent contenu 1 € }; RépartitionFraisSiègeR314_92Établissement { -- identifiant: 3 -- base_de_charges: ÉtablissementExistant contenu Présent contenu 1 € }]
+  définition cas.organisme_gérant_les_deux_catégories égal à Absent
+  définition cas.frais_de_siège_imputables_aux_deux_catégories égal à 300 €
+  définition cas.part_déclarée_dans_la_demande_annuelle_pour_L312_1 égal à Présent contenu 120 €
+  définition cas.charges_brutes_d_exploitation_L312_1 égal à 200 €
+  définition cas.charges_brutes_d_exploitation_autres_structures égal à 0 €
+  assertion cas.charges_totales_de_répartition_entre_établissements = Présent contenu 3 €
+  assertion cas.répartition_entre_établissements = [RépartitionFraisSiègeR314_92QuotePart { -- identifiant: 1 -- charges_de_répartition: Présent contenu 1 € -- montant_exact: Présent contenu (100,0 / 3,0) }; RépartitionFraisSiègeR314_92QuotePart { -- identifiant: 2 -- charges_de_répartition: Présent contenu 1 € -- montant_exact: Présent contenu (100,0 / 3,0) }; RépartitionFraisSiègeR314_92QuotePart { -- identifiant: 3 -- charges_de_répartition: Présent contenu 1 € -- montant_exact: Présent contenu (100,0 / 3,0) }]
+  assertion cas.issue_de_la_répartition_entre_établissements = RépartitionCalculée
+  assertion cas.part_exacte_imputable_aux_structures_L312_1 = Présent contenu 120,0
+  assertion cas.issue_de_la_part_L312_1 = PartDéclarée
+
+#[test]
+déclaration champ d'application TestR314_92CatégoriesNonRenseignéesUneSeuleCharge:
+  cas champ d'application RépartitionFraisSiègeR314_92
+
+champ d'application TestR314_92CatégoriesNonRenseignéesUneSeuleCharge:
+  définition cas.date_d_application égal à |2026-06-01|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; catégories non renseignées, une seule charge.
+  définition cas.frais_de_siège_à_répartir_entre_établissements égal à 100 €
+  définition cas.établissements égal à [RépartitionFraisSiègeR314_92Établissement { -- identifiant: 1 -- base_de_charges: ÉtablissementExistant contenu Présent contenu 1 € }; RépartitionFraisSiègeR314_92Établissement { -- identifiant: 2 -- base_de_charges: ÉtablissementExistant contenu Présent contenu 1 € }; RépartitionFraisSiègeR314_92Établissement { -- identifiant: 3 -- base_de_charges: ÉtablissementExistant contenu Présent contenu 1 € }]
+  définition cas.organisme_gérant_les_deux_catégories égal à Absent
+  définition cas.frais_de_siège_imputables_aux_deux_catégories égal à 300 €
+  définition cas.part_déclarée_dans_la_demande_annuelle_pour_L312_1 égal à Absent
+  définition cas.charges_brutes_d_exploitation_L312_1 égal à 200 €
+  définition cas.charges_brutes_d_exploitation_autres_structures égal à 0 €
+  assertion cas.charges_totales_de_répartition_entre_établissements = Présent contenu 3 €
+  assertion cas.répartition_entre_établissements = [RépartitionFraisSiègeR314_92QuotePart { -- identifiant: 1 -- charges_de_répartition: Présent contenu 1 € -- montant_exact: Présent contenu (100,0 / 3,0) }; RépartitionFraisSiègeR314_92QuotePart { -- identifiant: 2 -- charges_de_répartition: Présent contenu 1 € -- montant_exact: Présent contenu (100,0 / 3,0) }; RépartitionFraisSiègeR314_92QuotePart { -- identifiant: 3 -- charges_de_répartition: Présent contenu 1 € -- montant_exact: Présent contenu (100,0 / 3,0) }]
+  assertion cas.issue_de_la_répartition_entre_établissements = RépartitionCalculée
+  assertion cas.part_exacte_imputable_aux_structures_L312_1 = Absent
+  assertion cas.issue_de_la_part_L312_1 = PartDonnéeManquante
+
+#[test]
+déclaration champ d'application TestR314_92PartNonDéclaréeChargesNulles:
+  cas champ d'application RépartitionFraisSiègeR314_92
+
+champ d'application TestR314_92PartNonDéclaréeChargesNulles:
+  définition cas.date_d_application égal à |2026-06-01|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; part non déclarée, charges nulles.
+  définition cas.frais_de_siège_à_répartir_entre_établissements égal à 100 €
+  définition cas.établissements égal à [RépartitionFraisSiègeR314_92Établissement { -- identifiant: 1 -- base_de_charges: ÉtablissementExistant contenu Présent contenu 1 € }; RépartitionFraisSiègeR314_92Établissement { -- identifiant: 2 -- base_de_charges: ÉtablissementExistant contenu Présent contenu 1 € }; RépartitionFraisSiègeR314_92Établissement { -- identifiant: 3 -- base_de_charges: ÉtablissementExistant contenu Présent contenu 1 € }]
+  définition cas.organisme_gérant_les_deux_catégories égal à Présent contenu vrai
+  définition cas.frais_de_siège_imputables_aux_deux_catégories égal à 300 €
+  définition cas.part_déclarée_dans_la_demande_annuelle_pour_L312_1 égal à Absent
+  définition cas.charges_brutes_d_exploitation_L312_1 égal à 0 €
+  définition cas.charges_brutes_d_exploitation_autres_structures égal à 0 €
+  assertion cas.charges_totales_de_répartition_entre_établissements = Présent contenu 3 €
+  assertion cas.répartition_entre_établissements = [RépartitionFraisSiègeR314_92QuotePart { -- identifiant: 1 -- charges_de_répartition: Présent contenu 1 € -- montant_exact: Présent contenu (100,0 / 3,0) }; RépartitionFraisSiègeR314_92QuotePart { -- identifiant: 2 -- charges_de_répartition: Présent contenu 1 € -- montant_exact: Présent contenu (100,0 / 3,0) }; RépartitionFraisSiègeR314_92QuotePart { -- identifiant: 3 -- charges_de_répartition: Présent contenu 1 € -- montant_exact: Présent contenu (100,0 / 3,0) }]
+  assertion cas.issue_de_la_répartition_entre_établissements = RépartitionCalculée
+  assertion cas.part_exacte_imputable_aux_structures_L312_1 = Absent
+  assertion cas.issue_de_la_part_L312_1 = PartÀQualifier
+
+#[test]
+déclaration champ d'application TestR314_92ProrataAucuneChargeDansLAutreCatégorie:
+  cas champ d'application RépartitionFraisSiègeR314_92
+
+champ d'application TestR314_92ProrataAucuneChargeDansLAutreCatégorie:
+  définition cas.date_d_application égal à |2026-06-01|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; prorata, aucune charge dans l'autre catégorie.
+  définition cas.frais_de_siège_à_répartir_entre_établissements égal à 100 €
+  définition cas.établissements égal à [RépartitionFraisSiègeR314_92Établissement { -- identifiant: 1 -- base_de_charges: ÉtablissementExistant contenu Présent contenu 1 € }; RépartitionFraisSiègeR314_92Établissement { -- identifiant: 2 -- base_de_charges: ÉtablissementExistant contenu Présent contenu 1 € }; RépartitionFraisSiègeR314_92Établissement { -- identifiant: 3 -- base_de_charges: ÉtablissementExistant contenu Présent contenu 1 € }]
+  définition cas.organisme_gérant_les_deux_catégories égal à Présent contenu vrai
+  définition cas.frais_de_siège_imputables_aux_deux_catégories égal à 300 €
+  définition cas.part_déclarée_dans_la_demande_annuelle_pour_L312_1 égal à Absent
+  définition cas.charges_brutes_d_exploitation_L312_1 égal à 200 €
+  définition cas.charges_brutes_d_exploitation_autres_structures égal à 0 €
+  assertion cas.charges_totales_de_répartition_entre_établissements = Présent contenu 3 €
+  assertion cas.répartition_entre_établissements = [RépartitionFraisSiègeR314_92QuotePart { -- identifiant: 1 -- charges_de_répartition: Présent contenu 1 € -- montant_exact: Présent contenu (100,0 / 3,0) }; RépartitionFraisSiègeR314_92QuotePart { -- identifiant: 2 -- charges_de_répartition: Présent contenu 1 € -- montant_exact: Présent contenu (100,0 / 3,0) }; RépartitionFraisSiègeR314_92QuotePart { -- identifiant: 3 -- charges_de_répartition: Présent contenu 1 € -- montant_exact: Présent contenu (100,0 / 3,0) }]
+  assertion cas.issue_de_la_répartition_entre_établissements = RépartitionCalculée
+  assertion cas.part_exacte_imputable_aux_structures_L312_1 = Présent contenu 300,0
+  assertion cas.issue_de_la_part_L312_1 = PartAuProrata
+
+#[test]
+déclaration champ d'application TestR314_92NouveauSansExerciceEnCoursNiPropositions:
+  cas champ d'application RépartitionFraisSiègeR314_92
+
+champ d'application TestR314_92NouveauSansExerciceEnCoursNiPropositions:
+  définition cas.date_d_application égal à |2026-06-01|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; nouveau sans exercice en cours ni propositions.
+  définition cas.frais_de_siège_à_répartir_entre_établissements égal à 100 €
+  définition cas.établissements égal à [RépartitionFraisSiègeR314_92Établissement { -- identifiant: 1 -- base_de_charges: ÉtablissementExistant contenu Présent contenu 300 € }; RépartitionFraisSiègeR314_92Établissement { -- identifiant: 2 -- base_de_charges: ÉtablissementNouvellementCréé contenu RépartitionFraisSiègeR314_92BaseNouvelÉtablissement { -- charges_exercice_en_cours: PasDeChargesExerciceEnCours -- charges_des_propositions_budgétaires: Absent } }]
+  définition cas.organisme_gérant_les_deux_catégories égal à Présent contenu vrai
+  définition cas.frais_de_siège_imputables_aux_deux_catégories égal à 300 €
+  définition cas.part_déclarée_dans_la_demande_annuelle_pour_L312_1 égal à Présent contenu 120 €
+  définition cas.charges_brutes_d_exploitation_L312_1 égal à 200 €
+  définition cas.charges_brutes_d_exploitation_autres_structures égal à 100 €
+  assertion cas.charges_totales_de_répartition_entre_établissements = Absent
+  assertion cas.répartition_entre_établissements = [RépartitionFraisSiègeR314_92QuotePart { -- identifiant: 1 -- charges_de_répartition: Présent contenu 300 € -- montant_exact: Absent }; RépartitionFraisSiègeR314_92QuotePart { -- identifiant: 2 -- charges_de_répartition: Absent -- montant_exact: Absent }]
+  assertion cas.issue_de_la_répartition_entre_établissements = ChargesNonReçues
+  assertion cas.part_exacte_imputable_aux_structures_L312_1 = Présent contenu 120,0
+  assertion cas.issue_de_la_part_L312_1 = PartDéclarée
+
+#[test]
+déclaration champ d'application TestR314_92ChargesNullesEtInconnue:
+  cas champ d'application RépartitionFraisSiègeR314_92
+
+champ d'application TestR314_92ChargesNullesEtInconnue:
+  définition cas.date_d_application égal à |2026-06-01|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; charges nulles et inconnue.
+  définition cas.frais_de_siège_à_répartir_entre_établissements égal à 100 €
+  définition cas.établissements égal à [RépartitionFraisSiègeR314_92Établissement { -- identifiant: 1 -- base_de_charges: ÉtablissementExistant contenu Présent contenu 0 € }; RépartitionFraisSiègeR314_92Établissement { -- identifiant: 2 -- base_de_charges: ÉtablissementExistant contenu Absent }]
+  définition cas.organisme_gérant_les_deux_catégories égal à Présent contenu vrai
+  définition cas.frais_de_siège_imputables_aux_deux_catégories égal à 300 €
+  définition cas.part_déclarée_dans_la_demande_annuelle_pour_L312_1 égal à Présent contenu 120 €
+  définition cas.charges_brutes_d_exploitation_L312_1 égal à 200 €
+  définition cas.charges_brutes_d_exploitation_autres_structures égal à 100 €
+  assertion cas.charges_totales_de_répartition_entre_établissements = Absent
+  assertion cas.répartition_entre_établissements = [RépartitionFraisSiègeR314_92QuotePart { -- identifiant: 1 -- charges_de_répartition: Présent contenu 0 € -- montant_exact: Absent }; RépartitionFraisSiègeR314_92QuotePart { -- identifiant: 2 -- charges_de_répartition: Absent -- montant_exact: Absent }]
+  assertion cas.issue_de_la_répartition_entre_établissements = ChargesNonReçues
+  assertion cas.part_exacte_imputable_aux_structures_L312_1 = Présent contenu 120,0
+  assertion cas.issue_de_la_part_L312_1 = PartDéclarée
+
+#[test]
+déclaration champ d'application TestR314_92AucunFraisChargesNulles:
+  cas champ d'application RépartitionFraisSiègeR314_92
+
+champ d'application TestR314_92AucunFraisChargesNulles:
+  définition cas.date_d_application égal à |2026-06-01|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; aucun frais, charges nulles.
+  définition cas.frais_de_siège_à_répartir_entre_établissements égal à 0 €
+  définition cas.établissements égal à [RépartitionFraisSiègeR314_92Établissement { -- identifiant: 1 -- base_de_charges: ÉtablissementExistant contenu Présent contenu 0 € }]
+  définition cas.organisme_gérant_les_deux_catégories égal à Présent contenu vrai
+  définition cas.frais_de_siège_imputables_aux_deux_catégories égal à 300 €
+  définition cas.part_déclarée_dans_la_demande_annuelle_pour_L312_1 égal à Présent contenu 120 €
+  définition cas.charges_brutes_d_exploitation_L312_1 égal à 200 €
+  définition cas.charges_brutes_d_exploitation_autres_structures égal à 100 €
+  assertion cas.charges_totales_de_répartition_entre_établissements = Présent contenu 0 €
+  assertion cas.répartition_entre_établissements = [RépartitionFraisSiègeR314_92QuotePart { -- identifiant: 1 -- charges_de_répartition: Présent contenu 0 € -- montant_exact: Absent }]
+  assertion cas.issue_de_la_répartition_entre_établissements = RépartitionÀQualifier
+  assertion cas.part_exacte_imputable_aux_structures_L312_1 = Présent contenu 120,0
+  assertion cas.issue_de_la_part_L312_1 = PartDéclarée
+
+#[test]
+déclaration champ d'application TestR314_92AucunFraisChargesConnues:
+  cas champ d'application RépartitionFraisSiègeR314_92
+
+champ d'application TestR314_92AucunFraisChargesConnues:
+  définition cas.date_d_application égal à |2026-06-01|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; aucun frais, charges connues.
+  définition cas.frais_de_siège_à_répartir_entre_établissements égal à 0 €
+  définition cas.établissements égal à [RépartitionFraisSiègeR314_92Établissement { -- identifiant: 1 -- base_de_charges: ÉtablissementExistant contenu Présent contenu 1 € }; RépartitionFraisSiègeR314_92Établissement { -- identifiant: 2 -- base_de_charges: ÉtablissementExistant contenu Présent contenu 1 € }; RépartitionFraisSiègeR314_92Établissement { -- identifiant: 3 -- base_de_charges: ÉtablissementExistant contenu Présent contenu 1 € }]
+  définition cas.organisme_gérant_les_deux_catégories égal à Présent contenu vrai
+  définition cas.frais_de_siège_imputables_aux_deux_catégories égal à 300 €
+  définition cas.part_déclarée_dans_la_demande_annuelle_pour_L312_1 égal à Présent contenu 120 €
+  définition cas.charges_brutes_d_exploitation_L312_1 égal à 200 €
+  définition cas.charges_brutes_d_exploitation_autres_structures égal à 100 €
+  assertion cas.charges_totales_de_répartition_entre_établissements = Présent contenu 3 €
+  assertion cas.répartition_entre_établissements = [RépartitionFraisSiègeR314_92QuotePart { -- identifiant: 1 -- charges_de_répartition: Présent contenu 1 € -- montant_exact: Présent contenu 0,0 }; RépartitionFraisSiègeR314_92QuotePart { -- identifiant: 2 -- charges_de_répartition: Présent contenu 1 € -- montant_exact: Présent contenu 0,0 }; RépartitionFraisSiègeR314_92QuotePart { -- identifiant: 3 -- charges_de_répartition: Présent contenu 1 € -- montant_exact: Présent contenu 0,0 }]
+  assertion cas.issue_de_la_répartition_entre_établissements = RépartitionCalculée
+  assertion cas.part_exacte_imputable_aux_structures_L312_1 = Présent contenu 120,0
+  assertion cas.issue_de_la_part_L312_1 = PartDéclarée
+
+#[test]
+déclaration champ d'application TestR314_92AucunFraisPourLesDeuxCatégories:
+  cas champ d'application RépartitionFraisSiègeR314_92
+
+champ d'application TestR314_92AucunFraisPourLesDeuxCatégories:
+  définition cas.date_d_application égal à |2026-06-01|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; aucun frais pour les deux catégories.
+  définition cas.frais_de_siège_à_répartir_entre_établissements égal à 100 €
+  définition cas.établissements égal à [RépartitionFraisSiègeR314_92Établissement { -- identifiant: 1 -- base_de_charges: ÉtablissementExistant contenu Présent contenu 1 € }; RépartitionFraisSiègeR314_92Établissement { -- identifiant: 2 -- base_de_charges: ÉtablissementExistant contenu Présent contenu 1 € }; RépartitionFraisSiègeR314_92Établissement { -- identifiant: 3 -- base_de_charges: ÉtablissementExistant contenu Présent contenu 1 € }]
+  définition cas.organisme_gérant_les_deux_catégories égal à Présent contenu vrai
+  définition cas.frais_de_siège_imputables_aux_deux_catégories égal à 0 €
+  définition cas.part_déclarée_dans_la_demande_annuelle_pour_L312_1 égal à Absent
+  définition cas.charges_brutes_d_exploitation_L312_1 égal à 200 €
+  définition cas.charges_brutes_d_exploitation_autres_structures égal à 100 €
+  assertion cas.charges_totales_de_répartition_entre_établissements = Présent contenu 3 €
+  assertion cas.répartition_entre_établissements = [RépartitionFraisSiègeR314_92QuotePart { -- identifiant: 1 -- charges_de_répartition: Présent contenu 1 € -- montant_exact: Présent contenu (100,0 / 3,0) }; RépartitionFraisSiègeR314_92QuotePart { -- identifiant: 2 -- charges_de_répartition: Présent contenu 1 € -- montant_exact: Présent contenu (100,0 / 3,0) }; RépartitionFraisSiègeR314_92QuotePart { -- identifiant: 3 -- charges_de_répartition: Présent contenu 1 € -- montant_exact: Présent contenu (100,0 / 3,0) }]
+  assertion cas.issue_de_la_répartition_entre_établissements = RépartitionCalculée
+  assertion cas.part_exacte_imputable_aux_structures_L312_1 = Présent contenu 0,0
+  assertion cas.issue_de_la_part_L312_1 = PartAuProrata
+
+#[test]
+déclaration champ d'application TestR314_92CatégoriesNonRenseignéesUnCentimeDeChaqueCôté:
+  cas champ d'application RépartitionFraisSiègeR314_92
+
+champ d'application TestR314_92CatégoriesNonRenseignéesUnCentimeDeChaqueCôté:
+  définition cas.date_d_application égal à |2026-06-01|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; catégories non renseignées, un centime de chaque côté.
+  définition cas.frais_de_siège_à_répartir_entre_établissements égal à 100 €
+  définition cas.établissements égal à [RépartitionFraisSiègeR314_92Établissement { -- identifiant: 1 -- base_de_charges: ÉtablissementExistant contenu Présent contenu 1 € }; RépartitionFraisSiègeR314_92Établissement { -- identifiant: 2 -- base_de_charges: ÉtablissementExistant contenu Présent contenu 1 € }; RépartitionFraisSiègeR314_92Établissement { -- identifiant: 3 -- base_de_charges: ÉtablissementExistant contenu Présent contenu 1 € }]
+  définition cas.organisme_gérant_les_deux_catégories égal à Absent
+  définition cas.frais_de_siège_imputables_aux_deux_catégories égal à 300 €
+  définition cas.part_déclarée_dans_la_demande_annuelle_pour_L312_1 égal à Absent
+  définition cas.charges_brutes_d_exploitation_L312_1 égal à 0,01 €
+  définition cas.charges_brutes_d_exploitation_autres_structures égal à 0,01 €
+  assertion cas.charges_totales_de_répartition_entre_établissements = Présent contenu 3 €
+  assertion cas.répartition_entre_établissements = [RépartitionFraisSiègeR314_92QuotePart { -- identifiant: 1 -- charges_de_répartition: Présent contenu 1 € -- montant_exact: Présent contenu (100,0 / 3,0) }; RépartitionFraisSiègeR314_92QuotePart { -- identifiant: 2 -- charges_de_répartition: Présent contenu 1 € -- montant_exact: Présent contenu (100,0 / 3,0) }; RépartitionFraisSiègeR314_92QuotePart { -- identifiant: 3 -- charges_de_répartition: Présent contenu 1 € -- montant_exact: Présent contenu (100,0 / 3,0) }]
+  assertion cas.issue_de_la_répartition_entre_établissements = RépartitionCalculée
+  assertion cas.part_exacte_imputable_aux_structures_L312_1 = Présent contenu 150,0
+  assertion cas.issue_de_la_part_L312_1 = PartAuProrata
+
+#[test]
+déclaration champ d'application TestR314_92CatégoriesNonRenseignéesAucuneChargeL3121:
+  cas champ d'application RépartitionFraisSiègeR314_92
+
+champ d'application TestR314_92CatégoriesNonRenseignéesAucuneChargeL3121:
+  définition cas.date_d_application égal à |2026-06-01|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; catégories non renseignées, aucune charge L. 312-1.
+  définition cas.frais_de_siège_à_répartir_entre_établissements égal à 100 €
+  définition cas.établissements égal à [RépartitionFraisSiègeR314_92Établissement { -- identifiant: 1 -- base_de_charges: ÉtablissementExistant contenu Présent contenu 1 € }; RépartitionFraisSiègeR314_92Établissement { -- identifiant: 2 -- base_de_charges: ÉtablissementExistant contenu Présent contenu 1 € }; RépartitionFraisSiègeR314_92Établissement { -- identifiant: 3 -- base_de_charges: ÉtablissementExistant contenu Présent contenu 1 € }]
+  définition cas.organisme_gérant_les_deux_catégories égal à Absent
+  définition cas.frais_de_siège_imputables_aux_deux_catégories égal à 300 €
+  définition cas.part_déclarée_dans_la_demande_annuelle_pour_L312_1 égal à Absent
+  définition cas.charges_brutes_d_exploitation_L312_1 égal à 0 €
+  définition cas.charges_brutes_d_exploitation_autres_structures égal à 100 €
+  assertion cas.charges_totales_de_répartition_entre_établissements = Présent contenu 3 €
+  assertion cas.répartition_entre_établissements = [RépartitionFraisSiègeR314_92QuotePart { -- identifiant: 1 -- charges_de_répartition: Présent contenu 1 € -- montant_exact: Présent contenu (100,0 / 3,0) }; RépartitionFraisSiègeR314_92QuotePart { -- identifiant: 2 -- charges_de_répartition: Présent contenu 1 € -- montant_exact: Présent contenu (100,0 / 3,0) }; RépartitionFraisSiègeR314_92QuotePart { -- identifiant: 3 -- charges_de_répartition: Présent contenu 1 € -- montant_exact: Présent contenu (100,0 / 3,0) }]
+  assertion cas.issue_de_la_répartition_entre_établissements = RépartitionCalculée
+  assertion cas.part_exacte_imputable_aux_structures_L312_1 = Absent
+  assertion cas.issue_de_la_part_L312_1 = PartDonnéeManquante
+
+#[test]
+déclaration champ d'application TestR314_92UneSeuleCatégorieStructuresHorsL3121:
+  cas champ d'application RépartitionFraisSiègeR314_92
+
+champ d'application TestR314_92UneSeuleCatégorieStructuresHorsL3121:
+  définition cas.date_d_application égal à |2026-06-01|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; une seule catégorie, structures hors L. 312-1.
+  définition cas.frais_de_siège_à_répartir_entre_établissements égal à 100 €
+  définition cas.établissements égal à [RépartitionFraisSiègeR314_92Établissement { -- identifiant: 1 -- base_de_charges: ÉtablissementExistant contenu Présent contenu 1 € }; RépartitionFraisSiègeR314_92Établissement { -- identifiant: 2 -- base_de_charges: ÉtablissementExistant contenu Présent contenu 1 € }; RépartitionFraisSiègeR314_92Établissement { -- identifiant: 3 -- base_de_charges: ÉtablissementExistant contenu Présent contenu 1 € }]
+  définition cas.organisme_gérant_les_deux_catégories égal à Présent contenu faux
+  définition cas.frais_de_siège_imputables_aux_deux_catégories égal à 300 €
+  définition cas.part_déclarée_dans_la_demande_annuelle_pour_L312_1 égal à Absent
+  définition cas.charges_brutes_d_exploitation_L312_1 égal à 0 €
+  définition cas.charges_brutes_d_exploitation_autres_structures égal à 100 €
+  assertion cas.charges_totales_de_répartition_entre_établissements = Présent contenu 3 €
+  assertion cas.répartition_entre_établissements = [RépartitionFraisSiègeR314_92QuotePart { -- identifiant: 1 -- charges_de_répartition: Présent contenu 1 € -- montant_exact: Présent contenu (100,0 / 3,0) }; RépartitionFraisSiègeR314_92QuotePart { -- identifiant: 2 -- charges_de_répartition: Présent contenu 1 € -- montant_exact: Présent contenu (100,0 / 3,0) }; RépartitionFraisSiègeR314_92QuotePart { -- identifiant: 3 -- charges_de_répartition: Présent contenu 1 € -- montant_exact: Présent contenu (100,0 / 3,0) }]
+  assertion cas.issue_de_la_répartition_entre_établissements = RépartitionCalculée
+  assertion cas.part_exacte_imputable_aux_structures_L312_1 = Absent
+  assertion cas.issue_de_la_part_L312_1 = PartHorsChamp
+
+#[test]
+déclaration champ d'application TestR314_92UnÉtablissementSeul:
+  cas champ d'application RépartitionFraisSiègeR314_92
+
+champ d'application TestR314_92UnÉtablissementSeul:
+  définition cas.date_d_application égal à |2026-06-01|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; un établissement seul.
+  définition cas.frais_de_siège_à_répartir_entre_établissements égal à 100 €
+  définition cas.établissements égal à [RépartitionFraisSiègeR314_92Établissement { -- identifiant: 5 -- base_de_charges: ÉtablissementExistant contenu Présent contenu 40 € }]
+  définition cas.organisme_gérant_les_deux_catégories égal à Présent contenu vrai
+  définition cas.frais_de_siège_imputables_aux_deux_catégories égal à 300 €
+  définition cas.part_déclarée_dans_la_demande_annuelle_pour_L312_1 égal à Présent contenu 120 €
+  définition cas.charges_brutes_d_exploitation_L312_1 égal à 200 €
+  définition cas.charges_brutes_d_exploitation_autres_structures égal à 100 €
+  assertion cas.charges_totales_de_répartition_entre_établissements = Présent contenu 40 €
+  assertion cas.répartition_entre_établissements = [RépartitionFraisSiègeR314_92QuotePart { -- identifiant: 5 -- charges_de_répartition: Présent contenu 40 € -- montant_exact: Présent contenu 100,0 }]
+  assertion cas.issue_de_la_répartition_entre_établissements = RépartitionCalculée
+  assertion cas.part_exacte_imputable_aux_structures_L312_1 = Présent contenu 120,0
+  assertion cas.issue_de_la_part_L312_1 = PartDéclarée
+
+#[test]
+déclaration champ d'application TestR314_92PremierJourDeLaVersion:
+  cas champ d'application RépartitionFraisSiègeR314_92
+
+champ d'application TestR314_92PremierJourDeLaVersion:
+  # LEGIARTI000006906912, date de début de la version.
+  définition cas.date_d_application égal à |2004-10-26|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; premier jour de la version.
+  définition cas.frais_de_siège_à_répartir_entre_établissements égal à 100 €
+  définition cas.établissements égal à [RépartitionFraisSiègeR314_92Établissement { -- identifiant: 1 -- base_de_charges: ÉtablissementExistant contenu Présent contenu 1 € }; RépartitionFraisSiègeR314_92Établissement { -- identifiant: 2 -- base_de_charges: ÉtablissementExistant contenu Présent contenu 1 € }; RépartitionFraisSiègeR314_92Établissement { -- identifiant: 3 -- base_de_charges: ÉtablissementExistant contenu Présent contenu 1 € }]
+  définition cas.organisme_gérant_les_deux_catégories égal à Présent contenu vrai
+  définition cas.frais_de_siège_imputables_aux_deux_catégories égal à 300 €
+  définition cas.part_déclarée_dans_la_demande_annuelle_pour_L312_1 égal à Présent contenu 120 €
+  définition cas.charges_brutes_d_exploitation_L312_1 égal à 200 €
+  définition cas.charges_brutes_d_exploitation_autres_structures égal à 100 €
+  assertion cas.charges_totales_de_répartition_entre_établissements = Présent contenu 3 €
+  assertion cas.répartition_entre_établissements = [RépartitionFraisSiègeR314_92QuotePart { -- identifiant: 1 -- charges_de_répartition: Présent contenu 1 € -- montant_exact: Présent contenu (100,0 / 3,0) }; RépartitionFraisSiègeR314_92QuotePart { -- identifiant: 2 -- charges_de_répartition: Présent contenu 1 € -- montant_exact: Présent contenu (100,0 / 3,0) }; RépartitionFraisSiègeR314_92QuotePart { -- identifiant: 3 -- charges_de_répartition: Présent contenu 1 € -- montant_exact: Présent contenu (100,0 / 3,0) }]
+  assertion cas.issue_de_la_répartition_entre_établissements = RépartitionCalculée
+  assertion cas.part_exacte_imputable_aux_structures_L312_1 = Présent contenu 120,0
+  assertion cas.issue_de_la_part_L312_1 = PartDéclarée
+```

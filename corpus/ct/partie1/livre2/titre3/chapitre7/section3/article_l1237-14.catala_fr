@@ -1,0 +1,1232 @@
+#### Article L1237-14|LEGIARTI000019071180
+
+A l'issue du délai de rétractation, la partie la plus diligente adresse une demande d'homologation à l'autorité administrative, avec un exemplaire de la convention de rupture. Un arrêté du ministre chargé du travail fixe le modèle de cette demande. L'autorité administrative dispose d'un délai d'instruction de quinze jours ouvrables, à compter de la réception de la demande, pour s'assurer du respect des conditions prévues à la présente section et de la liberté de consentement des parties. A défaut de notification dans ce délai, l'homologation est réputée acquise et l'autorité administrative est dessaisie. La validité de la convention est subordonnée à son homologation. L'homologation ne peut faire l'objet d'un litige distinct de celui relatif à la convention. Tout litige concernant la convention, l'homologation ou le refus d'homologation relève de la compétence du conseil des prud'hommes, à l'exclusion de tout autre recours contentieux ou administratif. Le recours juridictionnel doit être formé, à peine d'irrecevabilité, avant l'expiration d'un délai de douze mois à compter de la date d'homologation de la convention.
+
+Interface `RuptureConventionnelleHomologation@v3`. Version applicable à compter du 2008-06-27, sans date de fin connue.
+
+L'appelant date l'envoi, la réception et la notification, et fournit trois échéances qualifiées en amont : la fin du délai de rétractation, le quinzième jour ouvrable d'instruction et la fin du recours, reports compris. Le programme énumère les états encore possibles et ne rend une réponse que si elle leur est commune. La validité rendue ne porte que sur la condition d'homologation.
+
+```catala
+déclaration énumération EtatEnvoiDemandeL123714:
+  -- DemandeNonEnvoyeeL123714
+  -- DemandeEnvoyeeLeL123714 contenu date
+  -- DateEnvoiDemandeInconnueL123714
+
+déclaration énumération ChronologieEnvoiL123714:
+  -- EnvoiNonEffectueL123714
+  -- EnvoiPrematureL123714
+  -- EnvoiApresRetractationL123714
+  -- ChronologieEnvoiInconnueL123714
+
+déclaration énumération LectureQuantiemeL123714:
+  -- QuantiemeRameneAuDernierJourDuMoisL123714
+  -- QuantiemeReporteSurMoisSuivantL123714
+
+déclaration énumération EtatReceptionDemandeL123714:
+  -- AucuneReceptionDemandeL123714
+  -- ReceptionDemandeFaiteL123714
+  -- ReceptionDemandeExistenceInconnueL123714
+
+déclaration énumération EtatNotificationAutoriteL123714:
+  -- AucuneNotificationAutoriteL123714
+  -- NotificationHomologationAccordeeL123714
+  -- NotificationRefusHomologationL123714
+  -- NotificationAutoriteExistenceInconnueL123714
+
+déclaration énumération EtatDelaiInstructionL123714:
+  -- DelaiInstructionNonOuvertL123714
+  -- DelaiInstructionEnCoursL123714
+  -- DelaiInstructionExpireSansNotificationL123714
+  -- DelaiInstructionNotificationDansLeDelaiL123714
+  -- DelaiInstructionNotificationHorsDelaiL123714
+  -- DelaiInstructionEffetDeLaSaisineAQualifierL123714
+  -- DelaiInstructionDonneeInconnueL123714
+
+déclaration énumération EtatHomologationL123714:
+  -- HomologationDemandeNonRecueL123714
+  -- HomologationEnInstructionL123714
+  -- HomologationAccordeeL123714
+  -- HomologationRefuseeL123714
+  -- HomologationReputeeAcquiseL123714
+  -- HomologationAQualifierL123714
+  -- HomologationDonneeInconnueL123714
+
+déclaration énumération EtatValiditeConventionL123714:
+  -- ConventionHomologueeL123714
+  -- ConventionNonHomologueeL123714
+  -- ConventionValiditeEnAttenteL123714
+  -- ConventionValiditeAQualifierL123714
+  -- ConventionValiditeDonneeInconnueL123714
+
+déclaration énumération EtatDateHomologationL123714:
+  -- DateHomologationParNotificationL123714
+  -- DateHomologationTaciteL123714
+  -- DateHomologationAQualifierL123714
+  -- DateHomologationDonneeInconnueL123714
+  -- DateHomologationSansObjetL123714
+
+déclaration énumération EtatLimiteRecoursL123714:
+  -- LimiteRecoursCalculeeL123714
+  -- LimiteRecoursQuantiemeAQualifierL123714
+  -- LimiteRecoursSansHomologationL123714
+  -- LimiteRecoursHomologationAQualifierL123714
+  -- LimiteRecoursDonneeInconnueL123714
+
+# Le premier jour, si les deux sont connus, n'est pas après le second.
+déclaration ordonnés_L1237_14 contenu booléen
+  dépend de premier_jour contenu optionnel de date,
+            second_jour contenu optionnel de date
+  égal à
+    selon premier_jour sous forme
+    -- Absent : vrai
+    -- Présent contenu jour_un :
+      (selon second_jour sous forme
+      -- Absent : vrai
+      -- Présent contenu jour_deux : jour_un <= jour_deux)
+
+# Le premier jour, connu, est-il après le second, connu aussi ?
+déclaration après_L1237_14 contenu booléen
+  dépend de premier_jour contenu optionnel de date,
+            second_jour contenu optionnel de date
+  égal à non (ordonnés_L1237_14 de premier_jour, second_jour)
+
+# Terme nominal du recours. Lecture : vrai pour le dernier jour du mois, faux pour le report sur le mois suivant.
+déclaration terme_nominal_L1237_14 contenu date
+  dépend de homologation contenu date,
+            dernier_jour_du_mois contenu booléen
+  égal à
+    # Article L1237-14, dernière phrase : « avant l'expiration d'un délai de douze mois à compter de la date d'homologation de la convention ».
+    si dernier_jour_du_mois alors Date.ajout_arrondi_inférieur de homologation, 12 mois
+    # Article L1237-14, dernière phrase : même délai de douze mois, quantième reporté.
+    sinon Date.ajout_arrondi_supérieur de homologation, 12 mois
+
+déclaration champ d'application RuptureConventionnelleHomologation:
+  entrée date_d_application contenu date
+  entrée terme_inclusif_du_délai_de_rétractation contenu optionnel de date
+  entrée envoi_de_la_demande contenu EtatEnvoiDemandeL123714
+  entrée appréciation_lecture_du_quantieme_inexistant contenu optionnel de LectureQuantiemeL123714
+  entrée état_réception_de_la_demande contenu EtatReceptionDemandeL123714
+  entrée date_réception_de_la_demande contenu optionnel de date
+  entrée échéance_inclusive_instruction_avec_report contenu optionnel de date
+  entrée état_notification_de_l_autorité contenu EtatNotificationAutoriteL123714
+  entrée date_notification_de_l_autorité contenu optionnel de date
+  entrée échéance_recours_avec_report contenu optionnel de date
+  résultat chronologie_envoi_de_la_demande contenu ChronologieEnvoiL123714
+  résultat état_du_délai_d_instruction contenu EtatDelaiInstructionL123714
+  résultat état_de_l_homologation contenu EtatHomologationL123714
+  résultat état_de_la_validité_de_la_convention contenu EtatValiditeConventionL123714
+  résultat date_d_homologation contenu optionnel de date
+  résultat état_de_la_date_d_homologation contenu EtatDateHomologationL123714
+  résultat date_limite_du_recours_juridictionnel contenu optionnel de date
+  résultat état_de_la_limite_du_recours contenu EtatLimiteRecoursL123714
+  interne jour_de_l_envoi contenu optionnel de date
+  interne notification_établie contenu booléen
+  interne demande_reçue contenu optionnel de booléen
+  interne envoi_prématuré contenu optionnel de booléen
+  interne réception_au_plus_tôt contenu optionnel de date
+  interne échéance_au_plus_tôt contenu optionnel de date
+  interne jour_de_notification contenu optionnel de date
+  interne silence_dépassé_possible contenu booléen
+  interne silence_en_cours_possible contenu booléen
+  interne notification_à_temps_possible contenu booléen
+  interne notification_tardive_possible contenu booléen
+  interne instruction_possible contenu booléen
+  interne délais_possibles contenu liste de EtatDelaiInstructionL123714
+  interne homologations_possibles contenu liste de EtatHomologationL123714
+  interne validités_possibles contenu liste de EtatValiditeConventionL123714
+  interne quantième_à_qualifier contenu booléen
+  interne terme_nominal_au_plus_tôt contenu optionnel de date
+
+champ d'application RuptureConventionnelleHomologation:
+  # Code du travail, article L1237-14, LEGIARTI000019071180 : version applicable à compter du 2008-06-27.
+  assertion date_d_application >= |2008-06-27|
+
+  définition jour_de_l_envoi égal à
+    selon envoi_de_la_demande sous forme
+    -- DemandeEnvoyeeLeL123714 contenu jour_de_l_acte : Présent contenu jour_de_l_acte
+    -- n'importe quel : Absent
+  définition notification_établie égal à
+    état_notification_de_l_autorité = NotificationHomologationAccordeeL123714
+    ou état_notification_de_l_autorité = NotificationRefusHomologationL123714
+
+  # Cohérence des entrées de l'article L1237-14 : envoi, réception et notification ne sont pas à venir et se suivent dans cet ordre.
+  assertion ordonnés_L1237_14 de jour_de_l_envoi, Présent contenu date_d_application
+  assertion selon date_réception_de_la_demande sous forme
+    -- Absent : vrai
+    -- Présent contenu jour_connu : jour_connu <= date_d_application
+  assertion selon date_notification_de_l_autorité sous forme
+    -- Absent : vrai
+    -- Présent contenu jour_connu : jour_connu <= date_d_application
+  assertion ordonnés_L1237_14 de jour_de_l_envoi, date_réception_de_la_demande
+  assertion ordonnés_L1237_14 de date_réception_de_la_demande, date_notification_de_l_autorité
+  assertion ordonnés_L1237_14 de jour_de_l_envoi, date_notification_de_l_autorité
+  # Cohérence des entrées de l'article L1237-14 : pas de réception sans envoi, ni de notification sans réception, ni de date sans fait.
+  assertion non (envoi_de_la_demande = DemandeNonEnvoyeeL123714
+    et (état_réception_de_la_demande = ReceptionDemandeFaiteL123714 ou notification_établie))
+  assertion non (état_réception_de_la_demande = AucuneReceptionDemandeL123714 et notification_établie)
+  assertion date_réception_de_la_demande = Absent
+    ou état_réception_de_la_demande = ReceptionDemandeFaiteL123714
+  assertion date_notification_de_l_autorité = Absent ou notification_établie
+  # Article L1237-14 : « quinze jours ouvrables, à compter de la réception de la demande » ; six jours ouvrables au plus par semaine, donc 17 jours au moins.
+  assertion selon échéance_inclusive_instruction_avec_report sous forme
+    -- Absent : vrai
+    -- Présent contenu dernier_jour :
+      (selon date_réception_de_la_demande sous forme
+      -- Absent : faux
+      # Article L1237-14 : deux semaines et trois jours, soit 17 jours après la réception.
+      -- Présent contenu jour_reçu : dernier_jour >= jour_reçu + 17 jour)
+  # Date à venir admise : terme_inclusif_du_délai_de_rétractation — le délai peut courir encore.
+  # Date à venir admise : échéance_inclusive_instruction_avec_report — l'instruction peut être en cours.
+  # Date à venir admise : échéance_recours_avec_report — le recours peut être encore ouvert.
+
+  # Une notification établit la réception ; sans envoi, il n'y a pas de réception.
+  définition demande_reçue égal à
+    si état_réception_de_la_demande = ReceptionDemandeFaiteL123714 ou notification_établie alors Présent contenu vrai
+    sinon si état_réception_de_la_demande = AucuneReceptionDemandeL123714
+      ou envoi_de_la_demande = DemandeNonEnvoyeeL123714
+    alors Présent contenu faux
+    sinon Absent
+
+  # Article L1237-14, première phrase : « A l'issue du délai de rétractation » ; le jour du terme est encore dans ce délai. Un envoi non daté précède la réception, la notification et la date d'application.
+  définition envoi_prématuré égal à
+    si terme_inclusif_du_délai_de_rétractation = Absent alors Absent
+    sinon si non (jour_de_l_envoi = Absent) alors
+      Présent contenu (ordonnés_L1237_14 de jour_de_l_envoi, terme_inclusif_du_délai_de_rétractation)
+    sinon si demande_reçue = Présent contenu vrai
+      et ((non (date_réception_de_la_demande = Absent)
+          et (ordonnés_L1237_14 de date_réception_de_la_demande, terme_inclusif_du_délai_de_rétractation))
+        ou (non (date_notification_de_l_autorité = Absent)
+          et (ordonnés_L1237_14 de date_notification_de_l_autorité, terme_inclusif_du_délai_de_rétractation))
+        ou (ordonnés_L1237_14 de (Présent contenu date_d_application), terme_inclusif_du_délai_de_rétractation))
+    alors Présent contenu vrai
+    sinon Absent
+
+  # Article L1237-14, première phrase : la demande est adressée après le délai de rétractation, ou trop tôt.
+  définition chronologie_envoi_de_la_demande égal à
+    si envoi_de_la_demande = DemandeNonEnvoyeeL123714 alors EnvoiNonEffectueL123714
+    sinon
+      (selon envoi_prématuré sous forme
+      -- Absent : ChronologieEnvoiInconnueL123714
+      -- Présent contenu prématuré : (si prématuré alors EnvoiPrematureL123714 sinon EnvoiApresRetractationL123714))
+
+  # Pour un envoi régulier, la réception n'est antérieure ni à l'envoi, ni au lendemain du terme de rétractation.
+  définition réception_au_plus_tôt égal à
+    si non (date_réception_de_la_demande = Absent) alors date_réception_de_la_demande
+    sinon si non (jour_de_l_envoi = Absent) alors jour_de_l_envoi
+    sinon
+      (selon terme_inclusif_du_délai_de_rétractation sous forme
+      -- Absent : Absent
+      # Article L1237-14 : « A l'issue du délai de rétractation », donc 1 jour après son terme au plus tôt.
+      -- Présent contenu dernier_jour : Présent contenu (dernier_jour + 1 jour))
+  définition échéance_au_plus_tôt égal à
+    si non (échéance_inclusive_instruction_avec_report = Absent) alors échéance_inclusive_instruction_avec_report
+    sinon
+      (selon réception_au_plus_tôt sous forme
+      -- Absent : Absent
+      # Article L1237-14 : « quinze jours ouvrables », soit 17 jours au moins après la réception.
+      -- Présent contenu jour_reçu : Présent contenu (jour_reçu + 17 jour))
+  # Une notification non datée est de la date d'application si la réception ou l'envoi est de ce jour.
+  définition jour_de_notification égal à
+    si notification_établie et date_notification_de_l_autorité = Absent
+      et (date_réception_de_la_demande = Présent contenu date_d_application
+        ou jour_de_l_envoi = Présent contenu date_d_application)
+    alors Présent contenu date_d_application
+    sinon date_notification_de_l_autorité
+
+  # Article L1237-14 : « A défaut de notification dans ce délai » ; l'échéance est incluse. Une échéance inconnue peut être aussi lointaine que l'on veut.
+  définition silence_dépassé_possible égal à
+    échéance_au_plus_tôt = Absent ou (après_L1237_14 de (Présent contenu date_d_application), échéance_au_plus_tôt)
+  définition silence_en_cours_possible égal à
+    échéance_inclusive_instruction_avec_report = Absent
+    ou (ordonnés_L1237_14 de (Présent contenu date_d_application), échéance_inclusive_instruction_avec_report)
+  définition notification_à_temps_possible égal à
+    ordonnés_L1237_14 de jour_de_notification, échéance_inclusive_instruction_avec_report
+  définition notification_tardive_possible égal à
+    si jour_de_notification = Absent alors silence_dépassé_possible
+    sinon échéance_au_plus_tôt = Absent ou (après_L1237_14 de jour_de_notification, échéance_au_plus_tôt)
+
+  définition instruction_possible égal à
+    non (demande_reçue = Présent contenu faux) et non (envoi_prématuré = Présent contenu vrai)
+
+  # Fiche v3 de l'article L1237-14, règles 2 à 5 : états encore possibles du délai d'instruction.
+  définition délais_possibles égal à
+    (si demande_reçue = Présent contenu vrai alors [] sinon [DelaiInstructionNonOuvertL123714])
+    ++ (si demande_reçue = Présent contenu faux ou envoi_prématuré = Présent contenu faux alors []
+      sinon [DelaiInstructionEffetDeLaSaisineAQualifierL123714])
+    ++ (si instruction_possible et non notification_établie et silence_dépassé_possible
+      alors [DelaiInstructionExpireSansNotificationL123714] sinon [])
+    ++ (si instruction_possible et non notification_établie et silence_en_cours_possible
+      alors [DelaiInstructionEnCoursL123714] sinon [])
+    ++ (si instruction_possible et non (état_notification_de_l_autorité = AucuneNotificationAutoriteL123714) et notification_à_temps_possible
+      alors [DelaiInstructionNotificationDansLeDelaiL123714] sinon [])
+    ++ (si instruction_possible et non (état_notification_de_l_autorité = AucuneNotificationAutoriteL123714) et notification_tardive_possible
+      alors [DelaiInstructionNotificationHorsDelaiL123714] sinon [])
+
+  définition état_du_délai_d_instruction égal à
+    combine tout délai parmi délais_possibles
+    dans commun initialement DelaiInstructionDonneeInconnueL123714
+    avec
+      (si pour tout autre parmi délais_possibles on a autre = délai alors délai
+      sinon DelaiInstructionDonneeInconnueL123714)
+
+  # Article L1237-14 : « l'homologation est réputée acquise » à défaut de notification dans le délai, même si une notification vient plus tard : l'autorité « est dessaisie ».
+  définition homologations_possibles égal à
+    (transforme chaque délai parmi
+      (liste de d parmi délais_possibles tel que non (d = DelaiInstructionNotificationDansLeDelaiL123714)) en
+      (selon délai sous forme
+      -- DelaiInstructionNonOuvertL123714 : HomologationDemandeNonRecueL123714
+      -- DelaiInstructionEnCoursL123714 : HomologationEnInstructionL123714
+      -- DelaiInstructionEffetDeLaSaisineAQualifierL123714 : HomologationAQualifierL123714
+      -- n'importe quel : HomologationReputeeAcquiseL123714))
+    ++ (si non (existe délai parmi délais_possibles tel que délai = DelaiInstructionNotificationDansLeDelaiL123714) alors []
+      sinon si état_notification_de_l_autorité = NotificationHomologationAccordeeL123714 alors [HomologationAccordeeL123714]
+      sinon si état_notification_de_l_autorité = NotificationRefusHomologationL123714 alors [HomologationRefuseeL123714]
+      sinon [HomologationAccordeeL123714; HomologationRefuseeL123714])
+  définition état_de_l_homologation égal à
+    combine tout homologation parmi homologations_possibles
+    dans commune initialement HomologationDonneeInconnueL123714
+    avec
+      (si pour tout autre parmi homologations_possibles on a autre = homologation alors homologation
+      sinon HomologationDonneeInconnueL123714)
+
+  # Article L1237-14 : « La validité de la convention est subordonnée à son homologation. »
+  définition validités_possibles égal à
+    transforme chaque homologation parmi homologations_possibles en
+      (selon homologation sous forme
+      -- HomologationAccordeeL123714 : ConventionHomologueeL123714
+      -- HomologationReputeeAcquiseL123714 : ConventionHomologueeL123714
+      -- HomologationRefuseeL123714 : ConventionNonHomologueeL123714
+      -- HomologationAQualifierL123714 : ConventionValiditeAQualifierL123714
+      -- n'importe quel : ConventionValiditeEnAttenteL123714)
+  définition état_de_la_validité_de_la_convention égal à
+    combine tout validité parmi validités_possibles
+    dans commune initialement ConventionValiditeDonneeInconnueL123714
+    avec
+      (si pour tout autre parmi validités_possibles on a autre = validité alors validité
+      sinon ConventionValiditeDonneeInconnueL123714)
+
+  # Fiche v3 de l'article L1237-14, règle 7 : notification d'un accord dans le délai ; sinon lendemain de l'échéance incluse.
+  définition date_d_homologation égal à
+    selon état_de_l_homologation sous forme
+    -- HomologationAccordeeL123714 : jour_de_notification
+    -- HomologationReputeeAcquiseL123714 :
+      (selon échéance_inclusive_instruction_avec_report sous forme
+      -- Absent : Absent
+      # Article L1237-14 : « l'homologation est réputée acquise » une fois le délai écoulé, donc 1 jour après l'échéance incluse.
+      -- Présent contenu dernier_jour : Présent contenu (dernier_jour + 1 jour))
+    -- n'importe quel : Absent
+  # Article L1237-14 : sans homologation, « la date d'homologation de la convention » n'existe pas.
+  définition état_de_la_date_d_homologation égal à
+    si pour tout validité parmi validités_possibles on a
+      (validité = ConventionValiditeEnAttenteL123714 ou validité = ConventionNonHomologueeL123714)
+    alors DateHomologationSansObjetL123714
+    sinon si état_de_l_homologation = HomologationAQualifierL123714 alors DateHomologationAQualifierL123714
+    sinon si date_d_homologation = Absent alors DateHomologationDonneeInconnueL123714
+    sinon si état_de_l_homologation = HomologationAccordeeL123714 alors DateHomologationParNotificationL123714
+    sinon DateHomologationTaciteL123714
+
+  # TODO juridique : douze mois après un 29 février, le quantième n'existe pas ; le texte ne dit pas quel jour retenir, la lecture est reçue.
+  définition quantième_à_qualifier égal à
+    selon date_d_homologation sous forme
+    -- Absent : faux
+    -- Présent contenu homologation :
+      appréciation_lecture_du_quantieme_inexistant = Absent
+      et non ((terme_nominal_L1237_14 de homologation, vrai) = (terme_nominal_L1237_14 de homologation, faux))
+  définition terme_nominal_au_plus_tôt égal à
+    selon date_d_homologation sous forme
+    -- Absent : Absent
+    -- Présent contenu homologation :
+      Présent contenu (terme_nominal_L1237_14 de homologation,
+        (non (appréciation_lecture_du_quantieme_inexistant = Présent contenu QuantiemeReporteSurMoisSuivantL123714)))
+  # Cohérence des entrées de l'article L1237-14 : l'échéance du recours reçue ne précède pas le terme nominal.
+  assertion ordonnés_L1237_14 de terme_nominal_au_plus_tôt, échéance_recours_avec_report
+
+  # Fiche v3 de l'article L1237-14, règle 8 : échéance reçue et concordante ; sans elle, aucune échéance n'est annoncée.
+  définition date_limite_du_recours_juridictionnel égal à
+    si date_d_homologation = Absent ou quantième_à_qualifier alors Absent sinon échéance_recours_avec_report
+  définition état_de_la_limite_du_recours égal à
+    selon état_de_la_date_d_homologation sous forme
+    -- DateHomologationSansObjetL123714 : LimiteRecoursSansHomologationL123714
+    -- DateHomologationAQualifierL123714 : LimiteRecoursHomologationAQualifierL123714
+    -- DateHomologationDonneeInconnueL123714 : LimiteRecoursDonneeInconnueL123714
+    -- n'importe quel :
+      (si quantième_à_qualifier alors LimiteRecoursQuantiemeAQualifierL123714
+      sinon si échéance_recours_avec_report = Absent alors LimiteRecoursDonneeInconnueL123714
+      sinon LimiteRecoursCalculeeL123714)
+
+#[test]
+déclaration champ d'application TestL1237_14SilenceAuLendemainDeLÉchéance:
+  cas champ d'application RuptureConventionnelleHomologation
+
+champ d'application TestL1237_14SilenceAuLendemainDeLÉchéance:
+  définition cas.date_d_application égal à |2026-03-24|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; silence au lendemain de l'échéance.
+  définition cas.terme_inclusif_du_délai_de_rétractation égal à Présent contenu |2026-02-20|
+  définition cas.envoi_de_la_demande égal à DemandeEnvoyeeLeL123714 contenu |2026-03-03|
+  définition cas.appréciation_lecture_du_quantieme_inexistant égal à Absent
+  définition cas.état_réception_de_la_demande égal à ReceptionDemandeFaiteL123714
+  définition cas.date_réception_de_la_demande égal à Présent contenu |2026-03-04|
+  définition cas.échéance_inclusive_instruction_avec_report égal à Présent contenu |2026-03-23|
+  définition cas.état_notification_de_l_autorité égal à AucuneNotificationAutoriteL123714
+  définition cas.date_notification_de_l_autorité égal à Absent
+  définition cas.échéance_recours_avec_report égal à Absent
+  assertion cas.chronologie_envoi_de_la_demande = EnvoiApresRetractationL123714
+  assertion cas.état_du_délai_d_instruction = DelaiInstructionExpireSansNotificationL123714
+  assertion cas.état_de_l_homologation = HomologationReputeeAcquiseL123714
+  assertion cas.état_de_la_validité_de_la_convention = ConventionHomologueeL123714
+  assertion cas.date_d_homologation = Présent contenu |2026-03-24|
+  assertion cas.état_de_la_date_d_homologation = DateHomologationTaciteL123714
+  assertion cas.date_limite_du_recours_juridictionnel = Absent
+  assertion cas.état_de_la_limite_du_recours = LimiteRecoursDonneeInconnueL123714
+
+#[test]
+déclaration champ d'application TestL1237_14SilenceLeJourDeLÉchéance:
+  cas champ d'application RuptureConventionnelleHomologation
+
+champ d'application TestL1237_14SilenceLeJourDeLÉchéance:
+  définition cas.date_d_application égal à |2026-03-23|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; silence le jour de l'échéance.
+  définition cas.terme_inclusif_du_délai_de_rétractation égal à Présent contenu |2026-02-20|
+  définition cas.envoi_de_la_demande égal à DemandeEnvoyeeLeL123714 contenu |2026-03-03|
+  définition cas.appréciation_lecture_du_quantieme_inexistant égal à Absent
+  définition cas.état_réception_de_la_demande égal à ReceptionDemandeFaiteL123714
+  définition cas.date_réception_de_la_demande égal à Présent contenu |2026-03-04|
+  définition cas.échéance_inclusive_instruction_avec_report égal à Présent contenu |2026-03-23|
+  définition cas.état_notification_de_l_autorité égal à AucuneNotificationAutoriteL123714
+  définition cas.date_notification_de_l_autorité égal à Absent
+  définition cas.échéance_recours_avec_report égal à Absent
+  assertion cas.chronologie_envoi_de_la_demande = EnvoiApresRetractationL123714
+  assertion cas.état_du_délai_d_instruction = DelaiInstructionEnCoursL123714
+  assertion cas.état_de_l_homologation = HomologationEnInstructionL123714
+  assertion cas.état_de_la_validité_de_la_convention = ConventionValiditeEnAttenteL123714
+  assertion cas.date_d_homologation = Absent
+  assertion cas.état_de_la_date_d_homologation = DateHomologationSansObjetL123714
+  assertion cas.date_limite_du_recours_juridictionnel = Absent
+  assertion cas.état_de_la_limite_du_recours = LimiteRecoursSansHomologationL123714
+
+#[test]
+déclaration champ d'application TestL1237_14AccordLeJourDeLÉchéance:
+  cas champ d'application RuptureConventionnelleHomologation
+
+champ d'application TestL1237_14AccordLeJourDeLÉchéance:
+  définition cas.date_d_application égal à |2026-03-24|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; accord le jour de l'échéance.
+  définition cas.terme_inclusif_du_délai_de_rétractation égal à Présent contenu |2026-02-20|
+  définition cas.envoi_de_la_demande égal à DemandeEnvoyeeLeL123714 contenu |2026-03-03|
+  définition cas.appréciation_lecture_du_quantieme_inexistant égal à Absent
+  définition cas.état_réception_de_la_demande égal à ReceptionDemandeFaiteL123714
+  définition cas.date_réception_de_la_demande égal à Présent contenu |2026-03-04|
+  définition cas.échéance_inclusive_instruction_avec_report égal à Présent contenu |2026-03-23|
+  définition cas.état_notification_de_l_autorité égal à NotificationHomologationAccordeeL123714
+  définition cas.date_notification_de_l_autorité égal à Présent contenu |2026-03-23|
+  définition cas.échéance_recours_avec_report égal à Présent contenu |2027-03-23|
+  assertion cas.chronologie_envoi_de_la_demande = EnvoiApresRetractationL123714
+  assertion cas.état_du_délai_d_instruction = DelaiInstructionNotificationDansLeDelaiL123714
+  assertion cas.état_de_l_homologation = HomologationAccordeeL123714
+  assertion cas.état_de_la_validité_de_la_convention = ConventionHomologueeL123714
+  assertion cas.date_d_homologation = Présent contenu |2026-03-23|
+  assertion cas.état_de_la_date_d_homologation = DateHomologationParNotificationL123714
+  assertion cas.date_limite_du_recours_juridictionnel = Présent contenu |2027-03-23|
+  assertion cas.état_de_la_limite_du_recours = LimiteRecoursCalculeeL123714
+
+#[test]
+déclaration champ d'application TestL1237_14RefusLeJourDeLÉchéance:
+  cas champ d'application RuptureConventionnelleHomologation
+
+champ d'application TestL1237_14RefusLeJourDeLÉchéance:
+  définition cas.date_d_application égal à |2026-03-24|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; refus le jour de l'échéance.
+  définition cas.terme_inclusif_du_délai_de_rétractation égal à Présent contenu |2026-02-20|
+  définition cas.envoi_de_la_demande égal à DemandeEnvoyeeLeL123714 contenu |2026-03-03|
+  définition cas.appréciation_lecture_du_quantieme_inexistant égal à Absent
+  définition cas.état_réception_de_la_demande égal à ReceptionDemandeFaiteL123714
+  définition cas.date_réception_de_la_demande égal à Présent contenu |2026-03-04|
+  définition cas.échéance_inclusive_instruction_avec_report égal à Présent contenu |2026-03-23|
+  définition cas.état_notification_de_l_autorité égal à NotificationRefusHomologationL123714
+  définition cas.date_notification_de_l_autorité égal à Présent contenu |2026-03-23|
+  définition cas.échéance_recours_avec_report égal à Absent
+  assertion cas.chronologie_envoi_de_la_demande = EnvoiApresRetractationL123714
+  assertion cas.état_du_délai_d_instruction = DelaiInstructionNotificationDansLeDelaiL123714
+  assertion cas.état_de_l_homologation = HomologationRefuseeL123714
+  assertion cas.état_de_la_validité_de_la_convention = ConventionNonHomologueeL123714
+  assertion cas.date_d_homologation = Absent
+  assertion cas.état_de_la_date_d_homologation = DateHomologationSansObjetL123714
+  assertion cas.date_limite_du_recours_juridictionnel = Absent
+  assertion cas.état_de_la_limite_du_recours = LimiteRecoursSansHomologationL123714
+
+#[test]
+déclaration champ d'application TestL1237_14RefusAuLendemainDeLÉchéance:
+  cas champ d'application RuptureConventionnelleHomologation
+
+champ d'application TestL1237_14RefusAuLendemainDeLÉchéance:
+  définition cas.date_d_application égal à |2026-03-24|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; refus au lendemain de l'échéance.
+  définition cas.terme_inclusif_du_délai_de_rétractation égal à Présent contenu |2026-02-20|
+  définition cas.envoi_de_la_demande égal à DemandeEnvoyeeLeL123714 contenu |2026-03-03|
+  définition cas.appréciation_lecture_du_quantieme_inexistant égal à Absent
+  définition cas.état_réception_de_la_demande égal à ReceptionDemandeFaiteL123714
+  définition cas.date_réception_de_la_demande égal à Présent contenu |2026-03-04|
+  définition cas.échéance_inclusive_instruction_avec_report égal à Présent contenu |2026-03-23|
+  définition cas.état_notification_de_l_autorité égal à NotificationRefusHomologationL123714
+  définition cas.date_notification_de_l_autorité égal à Présent contenu |2026-03-24|
+  définition cas.échéance_recours_avec_report égal à Absent
+  assertion cas.chronologie_envoi_de_la_demande = EnvoiApresRetractationL123714
+  assertion cas.état_du_délai_d_instruction = DelaiInstructionNotificationHorsDelaiL123714
+  assertion cas.état_de_l_homologation = HomologationReputeeAcquiseL123714
+  assertion cas.état_de_la_validité_de_la_convention = ConventionHomologueeL123714
+  assertion cas.date_d_homologation = Présent contenu |2026-03-24|
+  assertion cas.état_de_la_date_d_homologation = DateHomologationTaciteL123714
+  assertion cas.date_limite_du_recours_juridictionnel = Absent
+  assertion cas.état_de_la_limite_du_recours = LimiteRecoursDonneeInconnueL123714
+
+#[test]
+déclaration champ d'application TestL1237_14EnvoiLeJourDuTermeDeRétractation:
+  cas champ d'application RuptureConventionnelleHomologation
+
+champ d'application TestL1237_14EnvoiLeJourDuTermeDeRétractation:
+  définition cas.date_d_application égal à |2026-03-24|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; envoi le jour du terme de rétractation.
+  définition cas.terme_inclusif_du_délai_de_rétractation égal à Présent contenu |2026-03-23|
+  définition cas.envoi_de_la_demande égal à DemandeEnvoyeeLeL123714 contenu |2026-03-23|
+  définition cas.appréciation_lecture_du_quantieme_inexistant égal à Absent
+  définition cas.état_réception_de_la_demande égal à ReceptionDemandeFaiteL123714
+  définition cas.date_réception_de_la_demande égal à Présent contenu |2026-03-24|
+  définition cas.échéance_inclusive_instruction_avec_report égal à Absent
+  définition cas.état_notification_de_l_autorité égal à AucuneNotificationAutoriteL123714
+  définition cas.date_notification_de_l_autorité égal à Absent
+  définition cas.échéance_recours_avec_report égal à Absent
+  assertion cas.chronologie_envoi_de_la_demande = EnvoiPrematureL123714
+  assertion cas.état_du_délai_d_instruction = DelaiInstructionEffetDeLaSaisineAQualifierL123714
+  assertion cas.état_de_l_homologation = HomologationAQualifierL123714
+  assertion cas.état_de_la_validité_de_la_convention = ConventionValiditeAQualifierL123714
+  assertion cas.date_d_homologation = Absent
+  assertion cas.état_de_la_date_d_homologation = DateHomologationAQualifierL123714
+  assertion cas.date_limite_du_recours_juridictionnel = Absent
+  assertion cas.état_de_la_limite_du_recours = LimiteRecoursHomologationAQualifierL123714
+
+#[test]
+déclaration champ d'application TestL1237_14EnvoiAuLendemainDuTermeDeRétractation:
+  cas champ d'application RuptureConventionnelleHomologation
+
+champ d'application TestL1237_14EnvoiAuLendemainDuTermeDeRétractation:
+  définition cas.date_d_application égal à |2026-03-24|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; envoi au lendemain du terme de rétractation.
+  définition cas.terme_inclusif_du_délai_de_rétractation égal à Présent contenu |2026-03-23|
+  définition cas.envoi_de_la_demande égal à DemandeEnvoyeeLeL123714 contenu |2026-03-24|
+  définition cas.appréciation_lecture_du_quantieme_inexistant égal à Absent
+  définition cas.état_réception_de_la_demande égal à ReceptionDemandeFaiteL123714
+  définition cas.date_réception_de_la_demande égal à Présent contenu |2026-03-24|
+  définition cas.échéance_inclusive_instruction_avec_report égal à Absent
+  définition cas.état_notification_de_l_autorité égal à AucuneNotificationAutoriteL123714
+  définition cas.date_notification_de_l_autorité égal à Absent
+  définition cas.échéance_recours_avec_report égal à Absent
+  assertion cas.chronologie_envoi_de_la_demande = EnvoiApresRetractationL123714
+  assertion cas.état_du_délai_d_instruction = DelaiInstructionEnCoursL123714
+  assertion cas.état_de_l_homologation = HomologationEnInstructionL123714
+  assertion cas.état_de_la_validité_de_la_convention = ConventionValiditeEnAttenteL123714
+  assertion cas.date_d_homologation = Absent
+  assertion cas.état_de_la_date_d_homologation = DateHomologationSansObjetL123714
+  assertion cas.date_limite_du_recours_juridictionnel = Absent
+  assertion cas.état_de_la_limite_du_recours = LimiteRecoursSansHomologationL123714
+
+#[test]
+déclaration champ d'application TestL1237_14RéceptionAvantLaFinDeLaRétractationEnvoiNonDaté:
+  cas champ d'application RuptureConventionnelleHomologation
+
+champ d'application TestL1237_14RéceptionAvantLaFinDeLaRétractationEnvoiNonDaté:
+  définition cas.date_d_application égal à |2026-03-24|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; réception avant la fin de la rétractation, envoi non daté.
+  définition cas.terme_inclusif_du_délai_de_rétractation égal à Présent contenu |2026-03-10|
+  définition cas.envoi_de_la_demande égal à DateEnvoiDemandeInconnueL123714
+  définition cas.appréciation_lecture_du_quantieme_inexistant égal à Absent
+  définition cas.état_réception_de_la_demande égal à ReceptionDemandeFaiteL123714
+  définition cas.date_réception_de_la_demande égal à Présent contenu |2026-03-04|
+  définition cas.échéance_inclusive_instruction_avec_report égal à Présent contenu |2026-03-23|
+  définition cas.état_notification_de_l_autorité égal à AucuneNotificationAutoriteL123714
+  définition cas.date_notification_de_l_autorité égal à Absent
+  définition cas.échéance_recours_avec_report égal à Absent
+  assertion cas.chronologie_envoi_de_la_demande = EnvoiPrematureL123714
+  assertion cas.état_du_délai_d_instruction = DelaiInstructionEffetDeLaSaisineAQualifierL123714
+  assertion cas.état_de_l_homologation = HomologationAQualifierL123714
+  assertion cas.état_de_la_validité_de_la_convention = ConventionValiditeAQualifierL123714
+  assertion cas.date_d_homologation = Absent
+  assertion cas.état_de_la_date_d_homologation = DateHomologationAQualifierL123714
+  assertion cas.date_limite_du_recours_juridictionnel = Absent
+  assertion cas.état_de_la_limite_du_recours = LimiteRecoursHomologationAQualifierL123714
+
+#[test]
+déclaration champ d'application TestL1237_14EnvoiNonDatéRéceptionPostérieureAuTerme:
+  cas champ d'application RuptureConventionnelleHomologation
+
+champ d'application TestL1237_14EnvoiNonDatéRéceptionPostérieureAuTerme:
+  définition cas.date_d_application égal à |2026-03-24|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; envoi non daté, réception postérieure au terme.
+  définition cas.terme_inclusif_du_délai_de_rétractation égal à Présent contenu |2026-02-20|
+  définition cas.envoi_de_la_demande égal à DateEnvoiDemandeInconnueL123714
+  définition cas.appréciation_lecture_du_quantieme_inexistant égal à Absent
+  définition cas.état_réception_de_la_demande égal à ReceptionDemandeFaiteL123714
+  définition cas.date_réception_de_la_demande égal à Présent contenu |2026-03-04|
+  définition cas.échéance_inclusive_instruction_avec_report égal à Présent contenu |2026-03-23|
+  définition cas.état_notification_de_l_autorité égal à AucuneNotificationAutoriteL123714
+  définition cas.date_notification_de_l_autorité égal à Absent
+  définition cas.échéance_recours_avec_report égal à Absent
+  assertion cas.chronologie_envoi_de_la_demande = ChronologieEnvoiInconnueL123714
+  assertion cas.état_du_délai_d_instruction = DelaiInstructionDonneeInconnueL123714
+  assertion cas.état_de_l_homologation = HomologationDonneeInconnueL123714
+  assertion cas.état_de_la_validité_de_la_convention = ConventionValiditeDonneeInconnueL123714
+  assertion cas.date_d_homologation = Absent
+  assertion cas.état_de_la_date_d_homologation = DateHomologationDonneeInconnueL123714
+  assertion cas.date_limite_du_recours_juridictionnel = Absent
+  assertion cas.état_de_la_limite_du_recours = LimiteRecoursDonneeInconnueL123714
+
+#[test]
+déclaration champ d'application TestL1237_14TermeDeRétractationInconnu:
+  cas champ d'application RuptureConventionnelleHomologation
+
+champ d'application TestL1237_14TermeDeRétractationInconnu:
+  définition cas.date_d_application égal à |2026-03-24|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; terme de rétractation inconnu.
+  définition cas.terme_inclusif_du_délai_de_rétractation égal à Absent
+  définition cas.envoi_de_la_demande égal à DemandeEnvoyeeLeL123714 contenu |2026-03-03|
+  définition cas.appréciation_lecture_du_quantieme_inexistant égal à Absent
+  définition cas.état_réception_de_la_demande égal à ReceptionDemandeFaiteL123714
+  définition cas.date_réception_de_la_demande égal à Présent contenu |2026-03-04|
+  définition cas.échéance_inclusive_instruction_avec_report égal à Présent contenu |2026-03-23|
+  définition cas.état_notification_de_l_autorité égal à AucuneNotificationAutoriteL123714
+  définition cas.date_notification_de_l_autorité égal à Absent
+  définition cas.échéance_recours_avec_report égal à Absent
+  assertion cas.chronologie_envoi_de_la_demande = ChronologieEnvoiInconnueL123714
+  assertion cas.état_du_délai_d_instruction = DelaiInstructionDonneeInconnueL123714
+  assertion cas.état_de_l_homologation = HomologationDonneeInconnueL123714
+  assertion cas.état_de_la_validité_de_la_convention = ConventionValiditeDonneeInconnueL123714
+  assertion cas.date_d_homologation = Absent
+  assertion cas.état_de_la_date_d_homologation = DateHomologationDonneeInconnueL123714
+  assertion cas.date_limite_du_recours_juridictionnel = Absent
+  assertion cas.état_de_la_limite_du_recours = LimiteRecoursDonneeInconnueL123714
+
+#[test]
+déclaration champ d'application TestL1237_14ÉchéanceInconnueSeizeJoursAprèsLaRéception:
+  cas champ d'application RuptureConventionnelleHomologation
+
+champ d'application TestL1237_14ÉchéanceInconnueSeizeJoursAprèsLaRéception:
+  définition cas.date_d_application égal à |2026-03-20|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; échéance inconnue, seize jours après la réception.
+  définition cas.terme_inclusif_du_délai_de_rétractation égal à Présent contenu |2026-02-20|
+  définition cas.envoi_de_la_demande égal à DemandeEnvoyeeLeL123714 contenu |2026-03-03|
+  définition cas.appréciation_lecture_du_quantieme_inexistant égal à Absent
+  définition cas.état_réception_de_la_demande égal à ReceptionDemandeFaiteL123714
+  définition cas.date_réception_de_la_demande égal à Présent contenu |2026-03-04|
+  définition cas.échéance_inclusive_instruction_avec_report égal à Absent
+  définition cas.état_notification_de_l_autorité égal à AucuneNotificationAutoriteL123714
+  définition cas.date_notification_de_l_autorité égal à Absent
+  définition cas.échéance_recours_avec_report égal à Absent
+  assertion cas.chronologie_envoi_de_la_demande = EnvoiApresRetractationL123714
+  assertion cas.état_du_délai_d_instruction = DelaiInstructionEnCoursL123714
+  assertion cas.état_de_l_homologation = HomologationEnInstructionL123714
+  assertion cas.état_de_la_validité_de_la_convention = ConventionValiditeEnAttenteL123714
+  assertion cas.date_d_homologation = Absent
+  assertion cas.état_de_la_date_d_homologation = DateHomologationSansObjetL123714
+  assertion cas.date_limite_du_recours_juridictionnel = Absent
+  assertion cas.état_de_la_limite_du_recours = LimiteRecoursSansHomologationL123714
+
+#[test]
+déclaration champ d'application TestL1237_14ÉchéanceInconnueDixSeptJoursAprèsLaRéception:
+  cas champ d'application RuptureConventionnelleHomologation
+
+champ d'application TestL1237_14ÉchéanceInconnueDixSeptJoursAprèsLaRéception:
+  définition cas.date_d_application égal à |2026-03-21|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; échéance inconnue, dix-sept jours après la réception.
+  définition cas.terme_inclusif_du_délai_de_rétractation égal à Présent contenu |2026-02-20|
+  définition cas.envoi_de_la_demande égal à DemandeEnvoyeeLeL123714 contenu |2026-03-03|
+  définition cas.appréciation_lecture_du_quantieme_inexistant égal à Absent
+  définition cas.état_réception_de_la_demande égal à ReceptionDemandeFaiteL123714
+  définition cas.date_réception_de_la_demande égal à Présent contenu |2026-03-04|
+  définition cas.échéance_inclusive_instruction_avec_report égal à Absent
+  définition cas.état_notification_de_l_autorité égal à AucuneNotificationAutoriteL123714
+  définition cas.date_notification_de_l_autorité égal à Absent
+  définition cas.échéance_recours_avec_report égal à Absent
+  assertion cas.chronologie_envoi_de_la_demande = EnvoiApresRetractationL123714
+  assertion cas.état_du_délai_d_instruction = DelaiInstructionEnCoursL123714
+  assertion cas.état_de_l_homologation = HomologationEnInstructionL123714
+  assertion cas.état_de_la_validité_de_la_convention = ConventionValiditeEnAttenteL123714
+  assertion cas.date_d_homologation = Absent
+  assertion cas.état_de_la_date_d_homologation = DateHomologationSansObjetL123714
+  assertion cas.date_limite_du_recours_juridictionnel = Absent
+  assertion cas.état_de_la_limite_du_recours = LimiteRecoursSansHomologationL123714
+
+#[test]
+déclaration champ d'application TestL1237_14ÉchéanceInconnueDixHuitJoursAprèsLaRéception:
+  cas champ d'application RuptureConventionnelleHomologation
+
+champ d'application TestL1237_14ÉchéanceInconnueDixHuitJoursAprèsLaRéception:
+  définition cas.date_d_application égal à |2026-03-22|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; échéance inconnue, dix-huit jours après la réception.
+  définition cas.terme_inclusif_du_délai_de_rétractation égal à Présent contenu |2026-02-20|
+  définition cas.envoi_de_la_demande égal à DemandeEnvoyeeLeL123714 contenu |2026-03-03|
+  définition cas.appréciation_lecture_du_quantieme_inexistant égal à Absent
+  définition cas.état_réception_de_la_demande égal à ReceptionDemandeFaiteL123714
+  définition cas.date_réception_de_la_demande égal à Présent contenu |2026-03-04|
+  définition cas.échéance_inclusive_instruction_avec_report égal à Absent
+  définition cas.état_notification_de_l_autorité égal à AucuneNotificationAutoriteL123714
+  définition cas.date_notification_de_l_autorité égal à Absent
+  définition cas.échéance_recours_avec_report égal à Absent
+  assertion cas.chronologie_envoi_de_la_demande = EnvoiApresRetractationL123714
+  assertion cas.état_du_délai_d_instruction = DelaiInstructionDonneeInconnueL123714
+  assertion cas.état_de_l_homologation = HomologationDonneeInconnueL123714
+  assertion cas.état_de_la_validité_de_la_convention = ConventionValiditeDonneeInconnueL123714
+  assertion cas.date_d_homologation = Absent
+  assertion cas.état_de_la_date_d_homologation = DateHomologationDonneeInconnueL123714
+  assertion cas.date_limite_du_recours_juridictionnel = Absent
+  assertion cas.état_de_la_limite_du_recours = LimiteRecoursDonneeInconnueL123714
+
+#[test]
+déclaration champ d'application TestL1237_14ÉchéanceInconnueRefusNotifiéTôt:
+  cas champ d'application RuptureConventionnelleHomologation
+
+champ d'application TestL1237_14ÉchéanceInconnueRefusNotifiéTôt:
+  définition cas.date_d_application égal à |2026-03-24|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; échéance inconnue, refus notifié tôt.
+  définition cas.terme_inclusif_du_délai_de_rétractation égal à Présent contenu |2026-02-20|
+  définition cas.envoi_de_la_demande égal à DemandeEnvoyeeLeL123714 contenu |2026-03-03|
+  définition cas.appréciation_lecture_du_quantieme_inexistant égal à Absent
+  définition cas.état_réception_de_la_demande égal à ReceptionDemandeFaiteL123714
+  définition cas.date_réception_de_la_demande égal à Présent contenu |2026-03-04|
+  définition cas.échéance_inclusive_instruction_avec_report égal à Absent
+  définition cas.état_notification_de_l_autorité égal à NotificationRefusHomologationL123714
+  définition cas.date_notification_de_l_autorité égal à Présent contenu |2026-03-20|
+  définition cas.échéance_recours_avec_report égal à Absent
+  assertion cas.chronologie_envoi_de_la_demande = EnvoiApresRetractationL123714
+  assertion cas.état_du_délai_d_instruction = DelaiInstructionNotificationDansLeDelaiL123714
+  assertion cas.état_de_l_homologation = HomologationRefuseeL123714
+  assertion cas.état_de_la_validité_de_la_convention = ConventionNonHomologueeL123714
+  assertion cas.date_d_homologation = Absent
+  assertion cas.état_de_la_date_d_homologation = DateHomologationSansObjetL123714
+  assertion cas.date_limite_du_recours_juridictionnel = Absent
+  assertion cas.état_de_la_limite_du_recours = LimiteRecoursSansHomologationL123714
+
+#[test]
+déclaration champ d'application TestL1237_14ÉchéanceInconnueRefusAuDixHuitièmeJour:
+  cas champ d'application RuptureConventionnelleHomologation
+
+champ d'application TestL1237_14ÉchéanceInconnueRefusAuDixHuitièmeJour:
+  définition cas.date_d_application égal à |2026-03-24|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; échéance inconnue, refus au dix-huitième jour.
+  définition cas.terme_inclusif_du_délai_de_rétractation égal à Présent contenu |2026-02-20|
+  définition cas.envoi_de_la_demande égal à DemandeEnvoyeeLeL123714 contenu |2026-03-03|
+  définition cas.appréciation_lecture_du_quantieme_inexistant égal à Absent
+  définition cas.état_réception_de_la_demande égal à ReceptionDemandeFaiteL123714
+  définition cas.date_réception_de_la_demande égal à Présent contenu |2026-03-04|
+  définition cas.échéance_inclusive_instruction_avec_report égal à Absent
+  définition cas.état_notification_de_l_autorité égal à NotificationRefusHomologationL123714
+  définition cas.date_notification_de_l_autorité égal à Présent contenu |2026-03-22|
+  définition cas.échéance_recours_avec_report égal à Absent
+  assertion cas.chronologie_envoi_de_la_demande = EnvoiApresRetractationL123714
+  assertion cas.état_du_délai_d_instruction = DelaiInstructionDonneeInconnueL123714
+  assertion cas.état_de_l_homologation = HomologationDonneeInconnueL123714
+  assertion cas.état_de_la_validité_de_la_convention = ConventionValiditeDonneeInconnueL123714
+  assertion cas.date_d_homologation = Absent
+  assertion cas.état_de_la_date_d_homologation = DateHomologationDonneeInconnueL123714
+  assertion cas.date_limite_du_recours_juridictionnel = Absent
+  assertion cas.état_de_la_limite_du_recours = LimiteRecoursDonneeInconnueL123714
+
+#[test]
+déclaration champ d'application TestL1237_14ÉchéanceInconnueAccordAuDixHuitièmeJour:
+  cas champ d'application RuptureConventionnelleHomologation
+
+champ d'application TestL1237_14ÉchéanceInconnueAccordAuDixHuitièmeJour:
+  définition cas.date_d_application égal à |2026-03-24|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; échéance inconnue, accord au dix-huitième jour.
+  définition cas.terme_inclusif_du_délai_de_rétractation égal à Présent contenu |2026-02-20|
+  définition cas.envoi_de_la_demande égal à DemandeEnvoyeeLeL123714 contenu |2026-03-03|
+  définition cas.appréciation_lecture_du_quantieme_inexistant égal à Absent
+  définition cas.état_réception_de_la_demande égal à ReceptionDemandeFaiteL123714
+  définition cas.date_réception_de_la_demande égal à Présent contenu |2026-03-04|
+  définition cas.échéance_inclusive_instruction_avec_report égal à Absent
+  définition cas.état_notification_de_l_autorité égal à NotificationHomologationAccordeeL123714
+  définition cas.date_notification_de_l_autorité égal à Présent contenu |2026-03-22|
+  définition cas.échéance_recours_avec_report égal à Absent
+  assertion cas.chronologie_envoi_de_la_demande = EnvoiApresRetractationL123714
+  assertion cas.état_du_délai_d_instruction = DelaiInstructionDonneeInconnueL123714
+  assertion cas.état_de_l_homologation = HomologationDonneeInconnueL123714
+  assertion cas.état_de_la_validité_de_la_convention = ConventionHomologueeL123714
+  assertion cas.date_d_homologation = Absent
+  assertion cas.état_de_la_date_d_homologation = DateHomologationDonneeInconnueL123714
+  assertion cas.date_limite_du_recours_juridictionnel = Absent
+  assertion cas.état_de_la_limite_du_recours = LimiteRecoursDonneeInconnueL123714
+
+#[test]
+déclaration champ d'application TestL1237_14AccordNonDatéÉchéancePassée:
+  cas champ d'application RuptureConventionnelleHomologation
+
+champ d'application TestL1237_14AccordNonDatéÉchéancePassée:
+  définition cas.date_d_application égal à |2026-03-24|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; accord non daté, échéance passée.
+  définition cas.terme_inclusif_du_délai_de_rétractation égal à Présent contenu |2026-02-20|
+  définition cas.envoi_de_la_demande égal à DemandeEnvoyeeLeL123714 contenu |2026-03-03|
+  définition cas.appréciation_lecture_du_quantieme_inexistant égal à Absent
+  définition cas.état_réception_de_la_demande égal à ReceptionDemandeFaiteL123714
+  définition cas.date_réception_de_la_demande égal à Présent contenu |2026-03-04|
+  définition cas.échéance_inclusive_instruction_avec_report égal à Présent contenu |2026-03-23|
+  définition cas.état_notification_de_l_autorité égal à NotificationHomologationAccordeeL123714
+  définition cas.date_notification_de_l_autorité égal à Absent
+  définition cas.échéance_recours_avec_report égal à Absent
+  assertion cas.chronologie_envoi_de_la_demande = EnvoiApresRetractationL123714
+  assertion cas.état_du_délai_d_instruction = DelaiInstructionDonneeInconnueL123714
+  assertion cas.état_de_l_homologation = HomologationDonneeInconnueL123714
+  assertion cas.état_de_la_validité_de_la_convention = ConventionHomologueeL123714
+  assertion cas.date_d_homologation = Absent
+  assertion cas.état_de_la_date_d_homologation = DateHomologationDonneeInconnueL123714
+  assertion cas.date_limite_du_recours_juridictionnel = Absent
+  assertion cas.état_de_la_limite_du_recours = LimiteRecoursDonneeInconnueL123714
+
+#[test]
+déclaration champ d'application TestL1237_14AccordNonDatéÉchéanceNonPassée:
+  cas champ d'application RuptureConventionnelleHomologation
+
+champ d'application TestL1237_14AccordNonDatéÉchéanceNonPassée:
+  définition cas.date_d_application égal à |2026-03-23|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; accord non daté, échéance non passée.
+  définition cas.terme_inclusif_du_délai_de_rétractation égal à Présent contenu |2026-02-20|
+  définition cas.envoi_de_la_demande égal à DemandeEnvoyeeLeL123714 contenu |2026-03-03|
+  définition cas.appréciation_lecture_du_quantieme_inexistant égal à Absent
+  définition cas.état_réception_de_la_demande égal à ReceptionDemandeFaiteL123714
+  définition cas.date_réception_de_la_demande égal à Présent contenu |2026-03-04|
+  définition cas.échéance_inclusive_instruction_avec_report égal à Présent contenu |2026-03-23|
+  définition cas.état_notification_de_l_autorité égal à NotificationHomologationAccordeeL123714
+  définition cas.date_notification_de_l_autorité égal à Absent
+  définition cas.échéance_recours_avec_report égal à Absent
+  assertion cas.chronologie_envoi_de_la_demande = EnvoiApresRetractationL123714
+  assertion cas.état_du_délai_d_instruction = DelaiInstructionNotificationDansLeDelaiL123714
+  assertion cas.état_de_l_homologation = HomologationAccordeeL123714
+  assertion cas.état_de_la_validité_de_la_convention = ConventionHomologueeL123714
+  assertion cas.date_d_homologation = Absent
+  assertion cas.état_de_la_date_d_homologation = DateHomologationDonneeInconnueL123714
+  assertion cas.date_limite_du_recours_juridictionnel = Absent
+  assertion cas.état_de_la_limite_du_recours = LimiteRecoursDonneeInconnueL123714
+
+#[test]
+déclaration champ d'application TestL1237_14ExistenceDeLaNotificationInconnue:
+  cas champ d'application RuptureConventionnelleHomologation
+
+champ d'application TestL1237_14ExistenceDeLaNotificationInconnue:
+  définition cas.date_d_application égal à |2026-03-24|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; existence de la notification inconnue.
+  définition cas.terme_inclusif_du_délai_de_rétractation égal à Présent contenu |2026-02-20|
+  définition cas.envoi_de_la_demande égal à DemandeEnvoyeeLeL123714 contenu |2026-03-03|
+  définition cas.appréciation_lecture_du_quantieme_inexistant égal à Absent
+  définition cas.état_réception_de_la_demande égal à ReceptionDemandeFaiteL123714
+  définition cas.date_réception_de_la_demande égal à Présent contenu |2026-03-04|
+  définition cas.échéance_inclusive_instruction_avec_report égal à Présent contenu |2026-03-23|
+  définition cas.état_notification_de_l_autorité égal à NotificationAutoriteExistenceInconnueL123714
+  définition cas.date_notification_de_l_autorité égal à Absent
+  définition cas.échéance_recours_avec_report égal à Absent
+  assertion cas.chronologie_envoi_de_la_demande = EnvoiApresRetractationL123714
+  assertion cas.état_du_délai_d_instruction = DelaiInstructionDonneeInconnueL123714
+  assertion cas.état_de_l_homologation = HomologationDonneeInconnueL123714
+  assertion cas.état_de_la_validité_de_la_convention = ConventionValiditeDonneeInconnueL123714
+  assertion cas.date_d_homologation = Absent
+  assertion cas.état_de_la_date_d_homologation = DateHomologationDonneeInconnueL123714
+  assertion cas.date_limite_du_recours_juridictionnel = Absent
+  assertion cas.état_de_la_limite_du_recours = LimiteRecoursDonneeInconnueL123714
+
+#[test]
+déclaration champ d'application TestL1237_14DemandeNonReçue:
+  cas champ d'application RuptureConventionnelleHomologation
+
+champ d'application TestL1237_14DemandeNonReçue:
+  définition cas.date_d_application égal à |2026-03-24|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; demande non reçue.
+  définition cas.terme_inclusif_du_délai_de_rétractation égal à Présent contenu |2026-02-20|
+  définition cas.envoi_de_la_demande égal à DemandeEnvoyeeLeL123714 contenu |2026-03-03|
+  définition cas.appréciation_lecture_du_quantieme_inexistant égal à Absent
+  définition cas.état_réception_de_la_demande égal à AucuneReceptionDemandeL123714
+  définition cas.date_réception_de_la_demande égal à Absent
+  définition cas.échéance_inclusive_instruction_avec_report égal à Absent
+  définition cas.état_notification_de_l_autorité égal à AucuneNotificationAutoriteL123714
+  définition cas.date_notification_de_l_autorité égal à Absent
+  définition cas.échéance_recours_avec_report égal à Absent
+  assertion cas.chronologie_envoi_de_la_demande = EnvoiApresRetractationL123714
+  assertion cas.état_du_délai_d_instruction = DelaiInstructionNonOuvertL123714
+  assertion cas.état_de_l_homologation = HomologationDemandeNonRecueL123714
+  assertion cas.état_de_la_validité_de_la_convention = ConventionValiditeEnAttenteL123714
+  assertion cas.date_d_homologation = Absent
+  assertion cas.état_de_la_date_d_homologation = DateHomologationSansObjetL123714
+  assertion cas.date_limite_du_recours_juridictionnel = Absent
+  assertion cas.état_de_la_limite_du_recours = LimiteRecoursSansHomologationL123714
+
+#[test]
+déclaration champ d'application TestL1237_14DemandeNonEnvoyéeRéceptionInconnue:
+  cas champ d'application RuptureConventionnelleHomologation
+
+champ d'application TestL1237_14DemandeNonEnvoyéeRéceptionInconnue:
+  définition cas.date_d_application égal à |2026-03-24|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; demande non envoyée, réception inconnue.
+  définition cas.terme_inclusif_du_délai_de_rétractation égal à Présent contenu |2026-02-20|
+  définition cas.envoi_de_la_demande égal à DemandeNonEnvoyeeL123714
+  définition cas.appréciation_lecture_du_quantieme_inexistant égal à Absent
+  définition cas.état_réception_de_la_demande égal à ReceptionDemandeExistenceInconnueL123714
+  définition cas.date_réception_de_la_demande égal à Absent
+  définition cas.échéance_inclusive_instruction_avec_report égal à Absent
+  définition cas.état_notification_de_l_autorité égal à AucuneNotificationAutoriteL123714
+  définition cas.date_notification_de_l_autorité égal à Absent
+  définition cas.échéance_recours_avec_report égal à Absent
+  assertion cas.chronologie_envoi_de_la_demande = EnvoiNonEffectueL123714
+  assertion cas.état_du_délai_d_instruction = DelaiInstructionNonOuvertL123714
+  assertion cas.état_de_l_homologation = HomologationDemandeNonRecueL123714
+  assertion cas.état_de_la_validité_de_la_convention = ConventionValiditeEnAttenteL123714
+  assertion cas.date_d_homologation = Absent
+  assertion cas.état_de_la_date_d_homologation = DateHomologationSansObjetL123714
+  assertion cas.date_limite_du_recours_juridictionnel = Absent
+  assertion cas.état_de_la_limite_du_recours = LimiteRecoursSansHomologationL123714
+
+#[test]
+déclaration champ d'application TestL1237_14RéceptionInconnueEnvoiRécent:
+  cas champ d'application RuptureConventionnelleHomologation
+
+champ d'application TestL1237_14RéceptionInconnueEnvoiRécent:
+  définition cas.date_d_application égal à |2026-03-20|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; réception inconnue, envoi récent.
+  définition cas.terme_inclusif_du_délai_de_rétractation égal à Présent contenu |2026-02-20|
+  définition cas.envoi_de_la_demande égal à DemandeEnvoyeeLeL123714 contenu |2026-03-03|
+  définition cas.appréciation_lecture_du_quantieme_inexistant égal à Absent
+  définition cas.état_réception_de_la_demande égal à ReceptionDemandeExistenceInconnueL123714
+  définition cas.date_réception_de_la_demande égal à Absent
+  définition cas.échéance_inclusive_instruction_avec_report égal à Absent
+  définition cas.état_notification_de_l_autorité égal à AucuneNotificationAutoriteL123714
+  définition cas.date_notification_de_l_autorité égal à Absent
+  définition cas.échéance_recours_avec_report égal à Absent
+  assertion cas.chronologie_envoi_de_la_demande = EnvoiApresRetractationL123714
+  assertion cas.état_du_délai_d_instruction = DelaiInstructionDonneeInconnueL123714
+  assertion cas.état_de_l_homologation = HomologationDonneeInconnueL123714
+  assertion cas.état_de_la_validité_de_la_convention = ConventionValiditeEnAttenteL123714
+  assertion cas.date_d_homologation = Absent
+  assertion cas.état_de_la_date_d_homologation = DateHomologationSansObjetL123714
+  assertion cas.date_limite_du_recours_juridictionnel = Absent
+  assertion cas.état_de_la_limite_du_recours = LimiteRecoursSansHomologationL123714
+
+#[test]
+déclaration champ d'application TestL1237_14RéceptionInconnueEnvoiAncien:
+  cas champ d'application RuptureConventionnelleHomologation
+
+champ d'application TestL1237_14RéceptionInconnueEnvoiAncien:
+  définition cas.date_d_application égal à |2026-03-24|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; réception inconnue, envoi ancien.
+  définition cas.terme_inclusif_du_délai_de_rétractation égal à Présent contenu |2026-02-20|
+  définition cas.envoi_de_la_demande égal à DemandeEnvoyeeLeL123714 contenu |2026-03-03|
+  définition cas.appréciation_lecture_du_quantieme_inexistant égal à Absent
+  définition cas.état_réception_de_la_demande égal à ReceptionDemandeExistenceInconnueL123714
+  définition cas.date_réception_de_la_demande égal à Absent
+  définition cas.échéance_inclusive_instruction_avec_report égal à Absent
+  définition cas.état_notification_de_l_autorité égal à AucuneNotificationAutoriteL123714
+  définition cas.date_notification_de_l_autorité égal à Absent
+  définition cas.échéance_recours_avec_report égal à Absent
+  assertion cas.chronologie_envoi_de_la_demande = EnvoiApresRetractationL123714
+  assertion cas.état_du_délai_d_instruction = DelaiInstructionDonneeInconnueL123714
+  assertion cas.état_de_l_homologation = HomologationDonneeInconnueL123714
+  assertion cas.état_de_la_validité_de_la_convention = ConventionValiditeDonneeInconnueL123714
+  assertion cas.date_d_homologation = Absent
+  assertion cas.état_de_la_date_d_homologation = DateHomologationDonneeInconnueL123714
+  assertion cas.date_limite_du_recours_juridictionnel = Absent
+  assertion cas.état_de_la_limite_du_recours = LimiteRecoursDonneeInconnueL123714
+
+#[test]
+déclaration champ d'application TestL1237_14RéceptionInconnueAccordNotifiéTôt:
+  cas champ d'application RuptureConventionnelleHomologation
+
+champ d'application TestL1237_14RéceptionInconnueAccordNotifiéTôt:
+  définition cas.date_d_application égal à |2026-03-24|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; réception inconnue, accord notifié tôt.
+  définition cas.terme_inclusif_du_délai_de_rétractation égal à Présent contenu |2026-02-20|
+  définition cas.envoi_de_la_demande égal à DemandeEnvoyeeLeL123714 contenu |2026-03-03|
+  définition cas.appréciation_lecture_du_quantieme_inexistant égal à Absent
+  définition cas.état_réception_de_la_demande égal à ReceptionDemandeExistenceInconnueL123714
+  définition cas.date_réception_de_la_demande égal à Absent
+  définition cas.échéance_inclusive_instruction_avec_report égal à Absent
+  définition cas.état_notification_de_l_autorité égal à NotificationHomologationAccordeeL123714
+  définition cas.date_notification_de_l_autorité égal à Présent contenu |2026-03-19|
+  définition cas.échéance_recours_avec_report égal à Absent
+  assertion cas.chronologie_envoi_de_la_demande = EnvoiApresRetractationL123714
+  assertion cas.état_du_délai_d_instruction = DelaiInstructionNotificationDansLeDelaiL123714
+  assertion cas.état_de_l_homologation = HomologationAccordeeL123714
+  assertion cas.état_de_la_validité_de_la_convention = ConventionHomologueeL123714
+  assertion cas.date_d_homologation = Présent contenu |2026-03-19|
+  assertion cas.état_de_la_date_d_homologation = DateHomologationParNotificationL123714
+  assertion cas.date_limite_du_recours_juridictionnel = Absent
+  assertion cas.état_de_la_limite_du_recours = LimiteRecoursDonneeInconnueL123714
+
+#[test]
+déclaration champ d'application TestL1237_14HomologationTaciteRecoursReçu:
+  cas champ d'application RuptureConventionnelleHomologation
+
+champ d'application TestL1237_14HomologationTaciteRecoursReçu:
+  définition cas.date_d_application égal à |2026-03-24|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; homologation tacite, recours reçu.
+  définition cas.terme_inclusif_du_délai_de_rétractation égal à Présent contenu |2026-02-20|
+  définition cas.envoi_de_la_demande égal à DemandeEnvoyeeLeL123714 contenu |2026-03-03|
+  définition cas.appréciation_lecture_du_quantieme_inexistant égal à Absent
+  définition cas.état_réception_de_la_demande égal à ReceptionDemandeFaiteL123714
+  définition cas.date_réception_de_la_demande égal à Présent contenu |2026-03-04|
+  définition cas.échéance_inclusive_instruction_avec_report égal à Présent contenu |2026-03-23|
+  définition cas.état_notification_de_l_autorité égal à AucuneNotificationAutoriteL123714
+  définition cas.date_notification_de_l_autorité égal à Absent
+  définition cas.échéance_recours_avec_report égal à Présent contenu |2027-03-24|
+  assertion cas.chronologie_envoi_de_la_demande = EnvoiApresRetractationL123714
+  assertion cas.état_du_délai_d_instruction = DelaiInstructionExpireSansNotificationL123714
+  assertion cas.état_de_l_homologation = HomologationReputeeAcquiseL123714
+  assertion cas.état_de_la_validité_de_la_convention = ConventionHomologueeL123714
+  assertion cas.date_d_homologation = Présent contenu |2026-03-24|
+  assertion cas.état_de_la_date_d_homologation = DateHomologationTaciteL123714
+  assertion cas.date_limite_du_recours_juridictionnel = Présent contenu |2027-03-24|
+  assertion cas.état_de_la_limite_du_recours = LimiteRecoursCalculeeL123714
+
+#[test]
+déclaration champ d'application TestL1237_14HomologationUn29FévrierLectureNonChoisie:
+  cas champ d'application RuptureConventionnelleHomologation
+
+champ d'application TestL1237_14HomologationUn29FévrierLectureNonChoisie:
+  définition cas.date_d_application égal à |2025-03-10|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; homologation un 29 février, lecture non choisie.
+  définition cas.terme_inclusif_du_délai_de_rétractation égal à Présent contenu |2024-01-20|
+  définition cas.envoi_de_la_demande égal à DemandeEnvoyeeLeL123714 contenu |2024-02-01|
+  définition cas.appréciation_lecture_du_quantieme_inexistant égal à Absent
+  définition cas.état_réception_de_la_demande égal à ReceptionDemandeFaiteL123714
+  définition cas.date_réception_de_la_demande égal à Présent contenu |2024-02-02|
+  définition cas.échéance_inclusive_instruction_avec_report égal à Présent contenu |2024-02-29|
+  définition cas.état_notification_de_l_autorité égal à NotificationHomologationAccordeeL123714
+  définition cas.date_notification_de_l_autorité égal à Présent contenu |2024-02-29|
+  définition cas.échéance_recours_avec_report égal à Absent
+  assertion cas.chronologie_envoi_de_la_demande = EnvoiApresRetractationL123714
+  assertion cas.état_du_délai_d_instruction = DelaiInstructionNotificationDansLeDelaiL123714
+  assertion cas.état_de_l_homologation = HomologationAccordeeL123714
+  assertion cas.état_de_la_validité_de_la_convention = ConventionHomologueeL123714
+  assertion cas.date_d_homologation = Présent contenu |2024-02-29|
+  assertion cas.état_de_la_date_d_homologation = DateHomologationParNotificationL123714
+  assertion cas.date_limite_du_recours_juridictionnel = Absent
+  assertion cas.état_de_la_limite_du_recours = LimiteRecoursQuantiemeAQualifierL123714
+
+#[test]
+déclaration champ d'application TestL1237_14HomologationUn29FévrierDernierJourDuMois:
+  cas champ d'application RuptureConventionnelleHomologation
+
+champ d'application TestL1237_14HomologationUn29FévrierDernierJourDuMois:
+  définition cas.date_d_application égal à |2025-03-10|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; homologation un 29 février, dernier jour du mois.
+  définition cas.terme_inclusif_du_délai_de_rétractation égal à Présent contenu |2024-01-20|
+  définition cas.envoi_de_la_demande égal à DemandeEnvoyeeLeL123714 contenu |2024-02-01|
+  définition cas.appréciation_lecture_du_quantieme_inexistant égal à Présent contenu QuantiemeRameneAuDernierJourDuMoisL123714
+  définition cas.état_réception_de_la_demande égal à ReceptionDemandeFaiteL123714
+  définition cas.date_réception_de_la_demande égal à Présent contenu |2024-02-02|
+  définition cas.échéance_inclusive_instruction_avec_report égal à Présent contenu |2024-02-29|
+  définition cas.état_notification_de_l_autorité égal à NotificationHomologationAccordeeL123714
+  définition cas.date_notification_de_l_autorité égal à Présent contenu |2024-02-29|
+  définition cas.échéance_recours_avec_report égal à Présent contenu |2025-02-28|
+  assertion cas.chronologie_envoi_de_la_demande = EnvoiApresRetractationL123714
+  assertion cas.état_du_délai_d_instruction = DelaiInstructionNotificationDansLeDelaiL123714
+  assertion cas.état_de_l_homologation = HomologationAccordeeL123714
+  assertion cas.état_de_la_validité_de_la_convention = ConventionHomologueeL123714
+  assertion cas.date_d_homologation = Présent contenu |2024-02-29|
+  assertion cas.état_de_la_date_d_homologation = DateHomologationParNotificationL123714
+  assertion cas.date_limite_du_recours_juridictionnel = Présent contenu |2025-02-28|
+  assertion cas.état_de_la_limite_du_recours = LimiteRecoursCalculeeL123714
+
+#[test]
+déclaration champ d'application TestL1237_14HomologationUn29FévrierMoisSuivant:
+  cas champ d'application RuptureConventionnelleHomologation
+
+champ d'application TestL1237_14HomologationUn29FévrierMoisSuivant:
+  définition cas.date_d_application égal à |2025-03-10|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; homologation un 29 février, mois suivant.
+  définition cas.terme_inclusif_du_délai_de_rétractation égal à Présent contenu |2024-01-20|
+  définition cas.envoi_de_la_demande égal à DemandeEnvoyeeLeL123714 contenu |2024-02-01|
+  définition cas.appréciation_lecture_du_quantieme_inexistant égal à Présent contenu QuantiemeReporteSurMoisSuivantL123714
+  définition cas.état_réception_de_la_demande égal à ReceptionDemandeFaiteL123714
+  définition cas.date_réception_de_la_demande égal à Présent contenu |2024-02-02|
+  définition cas.échéance_inclusive_instruction_avec_report égal à Présent contenu |2024-02-29|
+  définition cas.état_notification_de_l_autorité égal à NotificationHomologationAccordeeL123714
+  définition cas.date_notification_de_l_autorité égal à Présent contenu |2024-02-29|
+  définition cas.échéance_recours_avec_report égal à Présent contenu |2025-03-01|
+  assertion cas.chronologie_envoi_de_la_demande = EnvoiApresRetractationL123714
+  assertion cas.état_du_délai_d_instruction = DelaiInstructionNotificationDansLeDelaiL123714
+  assertion cas.état_de_l_homologation = HomologationAccordeeL123714
+  assertion cas.état_de_la_validité_de_la_convention = ConventionHomologueeL123714
+  assertion cas.date_d_homologation = Présent contenu |2024-02-29|
+  assertion cas.état_de_la_date_d_homologation = DateHomologationParNotificationL123714
+  assertion cas.date_limite_du_recours_juridictionnel = Présent contenu |2025-03-01|
+  assertion cas.état_de_la_limite_du_recours = LimiteRecoursCalculeeL123714
+
+#[test]
+déclaration champ d'application TestL1237_14RéceptionDuJourAccordNonDaté:
+  cas champ d'application RuptureConventionnelleHomologation
+
+champ d'application TestL1237_14RéceptionDuJourAccordNonDaté:
+  définition cas.date_d_application égal à |2026-03-24|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; réception du jour, accord non daté.
+  définition cas.terme_inclusif_du_délai_de_rétractation égal à Présent contenu |2026-03-20|
+  définition cas.envoi_de_la_demande égal à DemandeEnvoyeeLeL123714 contenu |2026-03-24|
+  définition cas.appréciation_lecture_du_quantieme_inexistant égal à Absent
+  définition cas.état_réception_de_la_demande égal à ReceptionDemandeFaiteL123714
+  définition cas.date_réception_de_la_demande égal à Présent contenu |2026-03-24|
+  définition cas.échéance_inclusive_instruction_avec_report égal à Absent
+  définition cas.état_notification_de_l_autorité égal à NotificationHomologationAccordeeL123714
+  définition cas.date_notification_de_l_autorité égal à Absent
+  définition cas.échéance_recours_avec_report égal à Absent
+  assertion cas.chronologie_envoi_de_la_demande = EnvoiApresRetractationL123714
+  assertion cas.état_du_délai_d_instruction = DelaiInstructionNotificationDansLeDelaiL123714
+  assertion cas.état_de_l_homologation = HomologationAccordeeL123714
+  assertion cas.état_de_la_validité_de_la_convention = ConventionHomologueeL123714
+  assertion cas.date_d_homologation = Présent contenu |2026-03-24|
+  assertion cas.état_de_la_date_d_homologation = DateHomologationParNotificationL123714
+  assertion cas.date_limite_du_recours_juridictionnel = Absent
+  assertion cas.état_de_la_limite_du_recours = LimiteRecoursDonneeInconnueL123714
+
+#[test]
+déclaration champ d'application TestL1237_14NotificationAvantLaFinDeLaRétractationEnvoiNonDaté:
+  cas champ d'application RuptureConventionnelleHomologation
+
+champ d'application TestL1237_14NotificationAvantLaFinDeLaRétractationEnvoiNonDaté:
+  définition cas.date_d_application égal à |2026-03-24|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; notification avant la fin de la rétractation, envoi non daté.
+  définition cas.terme_inclusif_du_délai_de_rétractation égal à Présent contenu |2026-03-10|
+  définition cas.envoi_de_la_demande égal à DateEnvoiDemandeInconnueL123714
+  définition cas.appréciation_lecture_du_quantieme_inexistant égal à Absent
+  définition cas.état_réception_de_la_demande égal à ReceptionDemandeFaiteL123714
+  définition cas.date_réception_de_la_demande égal à Absent
+  définition cas.échéance_inclusive_instruction_avec_report égal à Absent
+  définition cas.état_notification_de_l_autorité égal à NotificationRefusHomologationL123714
+  définition cas.date_notification_de_l_autorité égal à Présent contenu |2026-03-10|
+  définition cas.échéance_recours_avec_report égal à Absent
+  assertion cas.chronologie_envoi_de_la_demande = EnvoiPrematureL123714
+  assertion cas.état_du_délai_d_instruction = DelaiInstructionEffetDeLaSaisineAQualifierL123714
+  assertion cas.état_de_l_homologation = HomologationAQualifierL123714
+  assertion cas.état_de_la_validité_de_la_convention = ConventionValiditeAQualifierL123714
+  assertion cas.date_d_homologation = Absent
+  assertion cas.état_de_la_date_d_homologation = DateHomologationAQualifierL123714
+  assertion cas.date_limite_du_recours_juridictionnel = Absent
+  assertion cas.état_de_la_limite_du_recours = LimiteRecoursHomologationAQualifierL123714
+
+#[test]
+déclaration champ d'application TestL1237_14TermeDeRétractationÀVenirDemandeReçue:
+  cas champ d'application RuptureConventionnelleHomologation
+
+champ d'application TestL1237_14TermeDeRétractationÀVenirDemandeReçue:
+  définition cas.date_d_application égal à |2026-03-24|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; terme de rétractation à venir, demande reçue.
+  définition cas.terme_inclusif_du_délai_de_rétractation égal à Présent contenu |2026-03-25|
+  définition cas.envoi_de_la_demande égal à DateEnvoiDemandeInconnueL123714
+  définition cas.appréciation_lecture_du_quantieme_inexistant égal à Absent
+  définition cas.état_réception_de_la_demande égal à ReceptionDemandeFaiteL123714
+  définition cas.date_réception_de_la_demande égal à Absent
+  définition cas.échéance_inclusive_instruction_avec_report égal à Absent
+  définition cas.état_notification_de_l_autorité égal à AucuneNotificationAutoriteL123714
+  définition cas.date_notification_de_l_autorité égal à Absent
+  définition cas.échéance_recours_avec_report égal à Absent
+  assertion cas.chronologie_envoi_de_la_demande = EnvoiPrematureL123714
+  assertion cas.état_du_délai_d_instruction = DelaiInstructionEffetDeLaSaisineAQualifierL123714
+  assertion cas.état_de_l_homologation = HomologationAQualifierL123714
+  assertion cas.état_de_la_validité_de_la_convention = ConventionValiditeAQualifierL123714
+  assertion cas.date_d_homologation = Absent
+  assertion cas.état_de_la_date_d_homologation = DateHomologationAQualifierL123714
+  assertion cas.date_limite_du_recours_juridictionnel = Absent
+  assertion cas.état_de_la_limite_du_recours = LimiteRecoursHomologationAQualifierL123714
+
+#[test]
+déclaration champ d'application TestL1237_14HomologationUn29FévrierRecoursReçuSansLecture:
+  cas champ d'application RuptureConventionnelleHomologation
+
+champ d'application TestL1237_14HomologationUn29FévrierRecoursReçuSansLecture:
+  définition cas.date_d_application égal à |2025-03-10|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; homologation un 29 février, recours reçu sans lecture.
+  définition cas.terme_inclusif_du_délai_de_rétractation égal à Présent contenu |2024-01-20|
+  définition cas.envoi_de_la_demande égal à DemandeEnvoyeeLeL123714 contenu |2024-02-01|
+  définition cas.appréciation_lecture_du_quantieme_inexistant égal à Absent
+  définition cas.état_réception_de_la_demande égal à ReceptionDemandeFaiteL123714
+  définition cas.date_réception_de_la_demande égal à Présent contenu |2024-02-02|
+  définition cas.échéance_inclusive_instruction_avec_report égal à Présent contenu |2024-02-29|
+  définition cas.état_notification_de_l_autorité égal à NotificationHomologationAccordeeL123714
+  définition cas.date_notification_de_l_autorité égal à Présent contenu |2024-02-29|
+  définition cas.échéance_recours_avec_report égal à Présent contenu |2025-03-01|
+  assertion cas.chronologie_envoi_de_la_demande = EnvoiApresRetractationL123714
+  assertion cas.état_du_délai_d_instruction = DelaiInstructionNotificationDansLeDelaiL123714
+  assertion cas.état_de_l_homologation = HomologationAccordeeL123714
+  assertion cas.état_de_la_validité_de_la_convention = ConventionHomologueeL123714
+  assertion cas.date_d_homologation = Présent contenu |2024-02-29|
+  assertion cas.état_de_la_date_d_homologation = DateHomologationParNotificationL123714
+  assertion cas.date_limite_du_recours_juridictionnel = Absent
+  assertion cas.état_de_la_limite_du_recours = LimiteRecoursQuantiemeAQualifierL123714
+
+#[test]
+déclaration champ d'application TestL1237_14RefusÉchéanceDeRecoursSansObjet:
+  cas champ d'application RuptureConventionnelleHomologation
+
+champ d'application TestL1237_14RefusÉchéanceDeRecoursSansObjet:
+  définition cas.date_d_application égal à |2026-03-24|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; refus, échéance de recours sans objet.
+  définition cas.terme_inclusif_du_délai_de_rétractation égal à Présent contenu |2026-02-20|
+  définition cas.envoi_de_la_demande égal à DemandeEnvoyeeLeL123714 contenu |2026-03-03|
+  définition cas.appréciation_lecture_du_quantieme_inexistant égal à Absent
+  définition cas.état_réception_de_la_demande égal à ReceptionDemandeFaiteL123714
+  définition cas.date_réception_de_la_demande égal à Présent contenu |2026-03-04|
+  définition cas.échéance_inclusive_instruction_avec_report égal à Présent contenu |2026-03-23|
+  définition cas.état_notification_de_l_autorité égal à NotificationRefusHomologationL123714
+  définition cas.date_notification_de_l_autorité égal à Présent contenu |2026-03-23|
+  définition cas.échéance_recours_avec_report égal à Présent contenu |2027-03-23|
+  assertion cas.chronologie_envoi_de_la_demande = EnvoiApresRetractationL123714
+  assertion cas.état_du_délai_d_instruction = DelaiInstructionNotificationDansLeDelaiL123714
+  assertion cas.état_de_l_homologation = HomologationRefuseeL123714
+  assertion cas.état_de_la_validité_de_la_convention = ConventionNonHomologueeL123714
+  assertion cas.date_d_homologation = Absent
+  assertion cas.état_de_la_date_d_homologation = DateHomologationSansObjetL123714
+  assertion cas.date_limite_du_recours_juridictionnel = Absent
+  assertion cas.état_de_la_limite_du_recours = LimiteRecoursSansHomologationL123714
+
+#[test]
+déclaration champ d'application TestL1237_14EnvoiDuJourRéceptionEtAccordNonDatés:
+  cas champ d'application RuptureConventionnelleHomologation
+
+champ d'application TestL1237_14EnvoiDuJourRéceptionEtAccordNonDatés:
+  définition cas.date_d_application égal à |2026-03-24|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; envoi du jour, réception et accord non datés.
+  définition cas.terme_inclusif_du_délai_de_rétractation égal à Présent contenu |2026-03-20|
+  définition cas.envoi_de_la_demande égal à DemandeEnvoyeeLeL123714 contenu |2026-03-24|
+  définition cas.appréciation_lecture_du_quantieme_inexistant égal à Absent
+  définition cas.état_réception_de_la_demande égal à ReceptionDemandeFaiteL123714
+  définition cas.date_réception_de_la_demande égal à Absent
+  définition cas.échéance_inclusive_instruction_avec_report égal à Absent
+  définition cas.état_notification_de_l_autorité égal à NotificationHomologationAccordeeL123714
+  définition cas.date_notification_de_l_autorité égal à Absent
+  définition cas.échéance_recours_avec_report égal à Absent
+  assertion cas.chronologie_envoi_de_la_demande = EnvoiApresRetractationL123714
+  assertion cas.état_du_délai_d_instruction = DelaiInstructionNotificationDansLeDelaiL123714
+  assertion cas.état_de_l_homologation = HomologationAccordeeL123714
+  assertion cas.état_de_la_validité_de_la_convention = ConventionHomologueeL123714
+  assertion cas.date_d_homologation = Présent contenu |2026-03-24|
+  assertion cas.état_de_la_date_d_homologation = DateHomologationParNotificationL123714
+  assertion cas.date_limite_du_recours_juridictionnel = Absent
+  assertion cas.état_de_la_limite_du_recours = LimiteRecoursDonneeInconnueL123714
+
+#[test]
+déclaration champ d'application TestL1237_14PremierJourDeLaVersion:
+  cas champ d'application RuptureConventionnelleHomologation
+
+champ d'application TestL1237_14PremierJourDeLaVersion:
+  # LEGIARTI000019071180, date de début de la version.
+  définition cas.date_d_application égal à |2008-06-27|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; premier jour de la version.
+  définition cas.terme_inclusif_du_délai_de_rétractation égal à Présent contenu |2008-05-20|
+  définition cas.envoi_de_la_demande égal à DemandeEnvoyeeLeL123714 contenu |2008-06-02|
+  définition cas.appréciation_lecture_du_quantieme_inexistant égal à Absent
+  définition cas.état_réception_de_la_demande égal à ReceptionDemandeFaiteL123714
+  définition cas.date_réception_de_la_demande égal à Présent contenu |2008-06-03|
+  définition cas.échéance_inclusive_instruction_avec_report égal à Présent contenu |2008-06-20|
+  définition cas.état_notification_de_l_autorité égal à AucuneNotificationAutoriteL123714
+  définition cas.date_notification_de_l_autorité égal à Absent
+  définition cas.échéance_recours_avec_report égal à Absent
+  assertion cas.chronologie_envoi_de_la_demande = EnvoiApresRetractationL123714
+  assertion cas.état_du_délai_d_instruction = DelaiInstructionExpireSansNotificationL123714
+  assertion cas.état_de_l_homologation = HomologationReputeeAcquiseL123714
+  assertion cas.état_de_la_validité_de_la_convention = ConventionHomologueeL123714
+  assertion cas.date_d_homologation = Présent contenu |2008-06-21|
+  assertion cas.état_de_la_date_d_homologation = DateHomologationTaciteL123714
+  assertion cas.date_limite_du_recours_juridictionnel = Absent
+  assertion cas.état_de_la_limite_du_recours = LimiteRecoursDonneeInconnueL123714
+```

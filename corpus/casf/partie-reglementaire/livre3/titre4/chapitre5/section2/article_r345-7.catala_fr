@@ -1,0 +1,682 @@
+#### Article R345-7|LEGIARTI000022071752
+
+Les personnes accueillies dans les centres d'hébergement et de réinsertion sociale acquittent une participation financière à leur frais d'hébergement et d'entretien. Le montant de cette participation est fixé par le préfet de région sur la base d'un barème établi par arrêté du ministre chargé de l'action sociale et du ministre chargé du budget. La décision est notifiée à l'intéressé par le directeur de l'établissement. Le barème tient compte notamment : -des ressources de la personne ou de la famille accueillie ; -des dépenses restant à sa charge pendant la période d'accueil. L'arrêté prévu ci-dessus fixe le minimum de ressources laissé à la disposition de la personne ou de la famille accueillie après acquittement de sa participation. La personne accueillie acquitte directement sa contribution à l'établissement qui lui en délivre récépissé.
+
+Interface `CasfR345_7@v2`. Version applicable à compter du 2010-04-01, sans date de fin connue.
+
+L'appelant donne le montant fixé par le préfet et le minimum fixé par l'arrêté, que l'article ne calcule pas, et dit si les trois montants portent sur la même période. Le récépissé suppose le paiement direct. `Absent` signifie « donnée non connue » : une réponse n'est rendue que si elle vaut pour toutes les valeurs encore possibles.
+
+```catala
+déclaration énumération CasfR345_7R3457IssueDuMinimum:
+  -- MinimumRespecté
+  -- MinimumNonRespecté
+
+déclaration énumération CasfR345_7IssueParticipationDue:
+  -- ParticipationDueDéterminé contenu booléen
+  -- ParticipationDueHorsChamp
+  -- ParticipationDueDonnéeManquante
+  -- ParticipationDueÀQualifier
+
+déclaration énumération CasfR345_7IssueRessourcesDisponiblesAprèsParticipation:
+  -- RessourcesDisponiblesAprèsParticipationDéterminé contenu argent
+  -- RessourcesDisponiblesAprèsParticipationHorsChamp
+  -- RessourcesDisponiblesAprèsParticipationDonnéeManquante
+  -- RessourcesDisponiblesAprèsParticipationÀQualifier
+
+déclaration énumération CasfR345_7IssueIssueDuMinimum:
+  -- IssueDuMinimumDéterminé contenu CasfR345_7R3457IssueDuMinimum
+  -- IssueDuMinimumHorsChamp
+  -- IssueDuMinimumDonnéeManquante
+  -- IssueDuMinimumÀQualifier
+
+déclaration énumération CasfR345_7IssueModalitésRespectées:
+  -- ModalitésRespectéesDéterminé contenu booléen
+  -- ModalitésRespectéesHorsChamp
+  -- ModalitésRespectéesDonnéeManquante
+  -- ModalitésRespectéesÀQualifier
+
+déclaration champ d'application CasfR345_7:
+  entrée date_d_application contenu date
+  entrée personne_accueillie_en_chrs contenu optionnel de booléen
+  entrée ressources_de_la_personne_ou_de_la_famille contenu optionnel de argent
+  entrée montant_de_la_participation_fixé_par_le_préfet contenu optionnel de argent
+  entrée minimum_de_ressources_fixé_par_l_arrêté contenu optionnel de argent
+  entrée montants_sur_la_même_période contenu optionnel de booléen
+  entrée paiement_direct contenu optionnel de booléen
+  entrée récépissé_délivré contenu optionnel de booléen
+  résultat participation_due contenu CasfR345_7IssueParticipationDue
+  résultat ressources_disponibles_après_participation contenu CasfR345_7IssueRessourcesDisponiblesAprèsParticipation
+  résultat issue_du_minimum contenu CasfR345_7IssueIssueDuMinimum
+  résultat modalités_respectées contenu CasfR345_7IssueModalitésRespectées
+  interne montants_comparables contenu booléen
+  interne reste contenu optionnel de argent
+
+champ d'application CasfR345_7:
+  # Code de l'action sociale et des familles, article R345-7, LEGIARTI000022071752 : version applicable à compter du 2010-04-01.
+  assertion date_d_application >= |2010-04-01|
+
+  # Cohérence des entrées de l'article R345-7 : les trois montants sont positifs ou nuls.
+  assertion (selon ressources_de_la_personne_ou_de_la_famille sous forme
+    -- Absent : vrai
+    -- Présent contenu ressources : ressources >= 0 €)
+  assertion (selon montant_de_la_participation_fixé_par_le_préfet sous forme
+    -- Absent : vrai
+    # Cohérence des entrées de l'article R345-7 : participation positive ou nulle.
+    -- Présent contenu participation : participation >= 0 €)
+  # Cohérence des entrées de l'article R345-7 : minimum positif ou nul.
+  assertion (selon minimum_de_ressources_fixé_par_l_arrêté sous forme
+    -- Absent : vrai
+    -- Présent contenu plancher : plancher >= 0 €)
+  # Cohérence des entrées de l'article R345-7 : l'établissement délivre récépissé du paiement direct, qui a donc eu lieu.
+  assertion non (récépissé_délivré = Présent contenu vrai et paiement_direct = Présent contenu faux)
+
+  # Fiche v2 de l'article R345-7, règles 3 et 6 : l'article ne fixe aucune conversion entre périodes.
+  définition montants_comparables égal à
+    personne_accueillie_en_chrs = Présent contenu vrai et montants_sur_la_même_période = Présent contenu vrai
+
+  # Article R345-7, cinquième alinéa : ressources laissées « après acquittement de sa participation ».
+  définition reste égal à
+    selon ressources_de_la_personne_ou_de_la_famille sous forme
+    -- Absent : Absent
+    -- Présent contenu ressources :
+      (selon montant_de_la_participation_fixé_par_le_préfet sous forme
+      -- Absent : Absent
+      -- Présent contenu participation : Présent contenu (ressources - participation))
+
+  # Fiche v2 de l'article R345-7 : on ignore si la personne est accueillie dans un centre.
+  étiquette participation_incertaine
+  définition participation_due égal à ParticipationDueDonnéeManquante
+
+  # Article R345-7, premier alinéa : les personnes accueillies « acquittent une participation financière ».
+  exception participation_incertaine
+  définition participation_due sous condition personne_accueillie_en_chrs = Présent contenu vrai
+  conséquence égal à ParticipationDueDéterminé contenu vrai
+
+  # Fiche v2 de l'article R345-7, règle 2 : l'article ne parle que des personnes accueillies.
+  exception participation_incertaine
+  définition participation_due sous condition personne_accueillie_en_chrs = Présent contenu faux
+  conséquence égal à ParticipationDueHorsChamp
+
+  # Fiche v2 de l'article R345-7, règle 6 : montants inconnus ou de périodes différentes.
+  étiquette reste_incertain
+  définition ressources_disponibles_après_participation égal à RessourcesDisponiblesAprèsParticipationDonnéeManquante
+
+  exception reste_incertain
+  définition ressources_disponibles_après_participation sous condition personne_accueillie_en_chrs = Présent contenu faux
+  conséquence égal à RessourcesDisponiblesAprèsParticipationHorsChamp
+
+  # Article R345-7, cinquième alinéa (règle 3) : ressources moins participation.
+  exception reste_incertain
+  définition ressources_disponibles_après_participation sous condition montants_comparables et non (reste = Absent)
+  conséquence égal à
+    selon reste sous forme
+    -- Absent : RessourcesDisponiblesAprèsParticipationDonnéeManquante
+    -- Présent contenu montant_restant : RessourcesDisponiblesAprèsParticipationDéterminé contenu montant_restant
+
+  # Fiche v2 de l'article R345-7, règle 6 : montants inconnus ou de périodes différentes.
+  étiquette minimum_incertain
+  définition issue_du_minimum égal à IssueDuMinimumDonnéeManquante
+
+  exception minimum_incertain
+  définition issue_du_minimum sous condition personne_accueillie_en_chrs = Présent contenu faux
+  conséquence égal à IssueDuMinimumHorsChamp
+
+  # Article R345-7, cinquième alinéa (règles 4 et 11) : « le minimum de ressources laissé à la disposition de la personne ou de la famille » reste disponible.
+  exception minimum_incertain
+  définition issue_du_minimum sous condition
+    montants_comparables
+    et (selon montant_de_la_participation_fixé_par_le_préfet sous forme
+        -- Absent : faux
+        -- Présent contenu participation :
+          (selon minimum_de_ressources_fixé_par_l_arrêté sous forme
+          -- Absent : faux
+          -- Présent contenu plancher :
+            (selon ressources_de_la_personne_ou_de_la_famille sous forme
+            # Fiche v2 de l'article R345-7, contrat des entrées : des ressources inconnues sont au moins nulles.
+            -- Absent : 0 € - participation >= plancher
+            -- Présent contenu ressources : ressources - participation >= plancher)))
+  conséquence égal à IssueDuMinimumDéterminé contenu MinimumRespecté
+
+  # Article R345-7, cinquième alinéa (règles 5, 9 et 10) : le reste possible le plus élevé est sous le minimum possible le plus bas.
+  exception minimum_incertain
+  définition issue_du_minimum sous condition
+    montants_comparables
+    et (selon ressources_de_la_personne_ou_de_la_famille sous forme
+        -- Absent : faux
+        -- Présent contenu ressources :
+          (soit reste_au_plus égal à
+            (selon montant_de_la_participation_fixé_par_le_préfet sous forme
+            -- Absent : ressources
+            -- Présent contenu participation : ressources - participation)
+          dans
+          soit minimum_au_moins égal à
+            (selon minimum_de_ressources_fixé_par_l_arrêté sous forme
+            # Fiche v2 de l'article R345-7, contrat des entrées : le minimum est positif ou nul.
+            -- Absent : 0 €
+            -- Présent contenu plancher : plancher)
+          dans
+          reste_au_plus < minimum_au_moins))
+  conséquence égal à IssueDuMinimumDéterminé contenu MinimumNonRespecté
+
+  # Fiche v2 de l'article R345-7 : paiement ou récépissé inconnu.
+  étiquette modalités_incertaines
+  définition modalités_respectées égal à ModalitésRespectéesDonnéeManquante
+
+  exception modalités_incertaines
+  définition modalités_respectées sous condition personne_accueillie_en_chrs = Présent contenu faux
+  conséquence égal à ModalitésRespectéesHorsChamp
+
+  # Article R345-7, dernier alinéa : « La personne accueillie acquitte directement sa contribution à l'établissement qui lui en délivre récépissé. »
+  exception modalités_incertaines
+  définition modalités_respectées sous condition
+    personne_accueillie_en_chrs = Présent contenu vrai et récépissé_délivré = Présent contenu vrai
+    et non (paiement_direct = Présent contenu faux)
+  conséquence égal à ModalitésRespectéesDéterminé contenu vrai
+
+  # Article R345-7, dernier alinéa : paiement direct ou récépissé manquant.
+  exception modalités_incertaines
+  définition modalités_respectées sous condition
+    personne_accueillie_en_chrs = Présent contenu vrai
+    et (récépissé_délivré = Présent contenu faux ou paiement_direct = Présent contenu faux)
+  conséquence égal à ModalitésRespectéesDéterminé contenu faux
+
+#[test]
+déclaration champ d'application TestR345_7MinimumRespecté:
+  cas champ d'application CasfR345_7
+
+champ d'application TestR345_7MinimumRespecté:
+  # LEGIARTI000022071752, date de début de la version.
+  définition cas.date_d_application égal à |2010-04-01|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; minimum respecté.
+  définition cas.personne_accueillie_en_chrs égal à Présent contenu vrai
+  définition cas.ressources_de_la_personne_ou_de_la_famille égal à Présent contenu 1 000 €
+  définition cas.montant_de_la_participation_fixé_par_le_préfet égal à Présent contenu 200 €
+  définition cas.minimum_de_ressources_fixé_par_l_arrêté égal à Présent contenu 700 €
+  définition cas.montants_sur_la_même_période égal à Présent contenu vrai
+  définition cas.paiement_direct égal à Présent contenu vrai
+  définition cas.récépissé_délivré égal à Présent contenu vrai
+  assertion cas.participation_due = ParticipationDueDéterminé contenu vrai
+  assertion cas.ressources_disponibles_après_participation = RessourcesDisponiblesAprèsParticipationDéterminé contenu 800 €
+  assertion cas.issue_du_minimum = IssueDuMinimumDéterminé contenu MinimumRespecté
+  assertion cas.modalités_respectées = ModalitésRespectéesDéterminé contenu vrai
+
+#[test]
+déclaration champ d'application TestR345_7MinimumNonRespecté:
+  cas champ d'application CasfR345_7
+
+champ d'application TestR345_7MinimumNonRespecté:
+  # LEGIARTI000022071752, date de début de la version.
+  définition cas.date_d_application égal à |2010-04-01|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; minimum non respecté.
+  définition cas.personne_accueillie_en_chrs égal à Présent contenu vrai
+  définition cas.ressources_de_la_personne_ou_de_la_famille égal à Présent contenu 1 000 €
+  définition cas.montant_de_la_participation_fixé_par_le_préfet égal à Présent contenu 400 €
+  définition cas.minimum_de_ressources_fixé_par_l_arrêté égal à Présent contenu 700 €
+  définition cas.montants_sur_la_même_période égal à Présent contenu vrai
+  définition cas.paiement_direct égal à Présent contenu vrai
+  définition cas.récépissé_délivré égal à Présent contenu vrai
+  assertion cas.participation_due = ParticipationDueDéterminé contenu vrai
+  assertion cas.ressources_disponibles_après_participation = RessourcesDisponiblesAprèsParticipationDéterminé contenu 600 €
+  assertion cas.issue_du_minimum = IssueDuMinimumDéterminé contenu MinimumNonRespecté
+  assertion cas.modalités_respectées = ModalitésRespectéesDéterminé contenu vrai
+
+#[test]
+déclaration champ d'application TestR345_7ÉgalitéAuMinimum:
+  cas champ d'application CasfR345_7
+
+champ d'application TestR345_7ÉgalitéAuMinimum:
+  # LEGIARTI000022071752, date de début de la version.
+  définition cas.date_d_application égal à |2010-04-01|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; égalité au minimum.
+  définition cas.personne_accueillie_en_chrs égal à Présent contenu vrai
+  définition cas.ressources_de_la_personne_ou_de_la_famille égal à Présent contenu 1 000 €
+  définition cas.montant_de_la_participation_fixé_par_le_préfet égal à Présent contenu 300 €
+  définition cas.minimum_de_ressources_fixé_par_l_arrêté égal à Présent contenu 700 €
+  définition cas.montants_sur_la_même_période égal à Présent contenu vrai
+  définition cas.paiement_direct égal à Présent contenu vrai
+  définition cas.récépissé_délivré égal à Présent contenu vrai
+  assertion cas.participation_due = ParticipationDueDéterminé contenu vrai
+  assertion cas.ressources_disponibles_après_participation = RessourcesDisponiblesAprèsParticipationDéterminé contenu 700 €
+  assertion cas.issue_du_minimum = IssueDuMinimumDéterminé contenu MinimumRespecté
+  assertion cas.modalités_respectées = ModalitésRespectéesDéterminé contenu vrai
+
+#[test]
+déclaration champ d'application TestR345_7UnCentimeSousLeMinimum:
+  cas champ d'application CasfR345_7
+
+champ d'application TestR345_7UnCentimeSousLeMinimum:
+  # LEGIARTI000022071752, date de début de la version.
+  définition cas.date_d_application égal à |2010-04-01|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; un centime sous le minimum.
+  définition cas.personne_accueillie_en_chrs égal à Présent contenu vrai
+  définition cas.ressources_de_la_personne_ou_de_la_famille égal à Présent contenu 1 000 €
+  définition cas.montant_de_la_participation_fixé_par_le_préfet égal à Présent contenu 300,01 €
+  définition cas.minimum_de_ressources_fixé_par_l_arrêté égal à Présent contenu 700 €
+  définition cas.montants_sur_la_même_période égal à Présent contenu vrai
+  définition cas.paiement_direct égal à Présent contenu vrai
+  définition cas.récépissé_délivré égal à Présent contenu vrai
+  assertion cas.participation_due = ParticipationDueDéterminé contenu vrai
+  assertion cas.ressources_disponibles_après_participation = RessourcesDisponiblesAprèsParticipationDéterminé contenu 699,99 €
+  assertion cas.issue_du_minimum = IssueDuMinimumDéterminé contenu MinimumNonRespecté
+  assertion cas.modalités_respectées = ModalitésRespectéesDéterminé contenu vrai
+
+#[test]
+déclaration champ d'application TestR345_7MinimumInconnu:
+  cas champ d'application CasfR345_7
+
+champ d'application TestR345_7MinimumInconnu:
+  # LEGIARTI000022071752, date de début de la version.
+  définition cas.date_d_application égal à |2010-04-01|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; minimum inconnu.
+  définition cas.personne_accueillie_en_chrs égal à Présent contenu vrai
+  définition cas.ressources_de_la_personne_ou_de_la_famille égal à Présent contenu 1 000 €
+  définition cas.montant_de_la_participation_fixé_par_le_préfet égal à Présent contenu 200 €
+  définition cas.minimum_de_ressources_fixé_par_l_arrêté égal à Absent
+  définition cas.montants_sur_la_même_période égal à Présent contenu vrai
+  définition cas.paiement_direct égal à Présent contenu vrai
+  définition cas.récépissé_délivré égal à Présent contenu vrai
+  assertion cas.participation_due = ParticipationDueDéterminé contenu vrai
+  assertion cas.ressources_disponibles_après_participation = RessourcesDisponiblesAprèsParticipationDéterminé contenu 800 €
+  assertion cas.issue_du_minimum = IssueDuMinimumDonnéeManquante
+  assertion cas.modalités_respectées = ModalitésRespectéesDéterminé contenu vrai
+
+#[test]
+déclaration champ d'application TestR345_7PersonneNonAccueillie:
+  cas champ d'application CasfR345_7
+
+champ d'application TestR345_7PersonneNonAccueillie:
+  # LEGIARTI000022071752, date de début de la version.
+  définition cas.date_d_application égal à |2010-04-01|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; personne non accueillie.
+  définition cas.personne_accueillie_en_chrs égal à Présent contenu faux
+  définition cas.ressources_de_la_personne_ou_de_la_famille égal à Présent contenu 1 000 €
+  définition cas.montant_de_la_participation_fixé_par_le_préfet égal à Présent contenu 200 €
+  définition cas.minimum_de_ressources_fixé_par_l_arrêté égal à Présent contenu 700 €
+  définition cas.montants_sur_la_même_période égal à Présent contenu vrai
+  définition cas.paiement_direct égal à Présent contenu vrai
+  définition cas.récépissé_délivré égal à Présent contenu vrai
+  assertion cas.participation_due = ParticipationDueHorsChamp
+  assertion cas.ressources_disponibles_après_participation = RessourcesDisponiblesAprèsParticipationHorsChamp
+  assertion cas.issue_du_minimum = IssueDuMinimumHorsChamp
+  assertion cas.modalités_respectées = ModalitésRespectéesHorsChamp
+
+#[test]
+déclaration champ d'application TestR345_7PériodesDifférentes:
+  cas champ d'application CasfR345_7
+
+champ d'application TestR345_7PériodesDifférentes:
+  # LEGIARTI000022071752, date de début de la version.
+  définition cas.date_d_application égal à |2010-04-01|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; périodes différentes.
+  définition cas.personne_accueillie_en_chrs égal à Présent contenu vrai
+  définition cas.ressources_de_la_personne_ou_de_la_famille égal à Présent contenu 1 000 €
+  définition cas.montant_de_la_participation_fixé_par_le_préfet égal à Présent contenu 200 €
+  définition cas.minimum_de_ressources_fixé_par_l_arrêté égal à Présent contenu 700 €
+  définition cas.montants_sur_la_même_période égal à Présent contenu faux
+  définition cas.paiement_direct égal à Présent contenu vrai
+  définition cas.récépissé_délivré égal à Présent contenu vrai
+  assertion cas.participation_due = ParticipationDueDéterminé contenu vrai
+  assertion cas.ressources_disponibles_après_participation = RessourcesDisponiblesAprèsParticipationDonnéeManquante
+  assertion cas.issue_du_minimum = IssueDuMinimumDonnéeManquante
+  assertion cas.modalités_respectées = ModalitésRespectéesDéterminé contenu vrai
+
+#[test]
+déclaration champ d'application TestR345_7PériodeInconnue:
+  cas champ d'application CasfR345_7
+
+champ d'application TestR345_7PériodeInconnue:
+  # LEGIARTI000022071752, date de début de la version.
+  définition cas.date_d_application égal à |2010-04-01|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; période inconnue.
+  définition cas.personne_accueillie_en_chrs égal à Présent contenu vrai
+  définition cas.ressources_de_la_personne_ou_de_la_famille égal à Présent contenu 1 000 €
+  définition cas.montant_de_la_participation_fixé_par_le_préfet égal à Présent contenu 200 €
+  définition cas.minimum_de_ressources_fixé_par_l_arrêté égal à Présent contenu 700 €
+  définition cas.montants_sur_la_même_période égal à Absent
+  définition cas.paiement_direct égal à Présent contenu vrai
+  définition cas.récépissé_délivré égal à Présent contenu vrai
+  assertion cas.participation_due = ParticipationDueDéterminé contenu vrai
+  assertion cas.ressources_disponibles_après_participation = RessourcesDisponiblesAprèsParticipationDonnéeManquante
+  assertion cas.issue_du_minimum = IssueDuMinimumDonnéeManquante
+  assertion cas.modalités_respectées = ModalitésRespectéesDéterminé contenu vrai
+
+#[test]
+déclaration champ d'application TestR345_7SansRécépissé:
+  cas champ d'application CasfR345_7
+
+champ d'application TestR345_7SansRécépissé:
+  # LEGIARTI000022071752, date de début de la version.
+  définition cas.date_d_application égal à |2010-04-01|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; sans récépissé.
+  définition cas.personne_accueillie_en_chrs égal à Présent contenu vrai
+  définition cas.ressources_de_la_personne_ou_de_la_famille égal à Présent contenu 1 000 €
+  définition cas.montant_de_la_participation_fixé_par_le_préfet égal à Présent contenu 200 €
+  définition cas.minimum_de_ressources_fixé_par_l_arrêté égal à Présent contenu 700 €
+  définition cas.montants_sur_la_même_période égal à Présent contenu vrai
+  définition cas.paiement_direct égal à Présent contenu vrai
+  définition cas.récépissé_délivré égal à Présent contenu faux
+  assertion cas.participation_due = ParticipationDueDéterminé contenu vrai
+  assertion cas.ressources_disponibles_après_participation = RessourcesDisponiblesAprèsParticipationDéterminé contenu 800 €
+  assertion cas.issue_du_minimum = IssueDuMinimumDéterminé contenu MinimumRespecté
+  assertion cas.modalités_respectées = ModalitésRespectéesDéterminé contenu faux
+
+#[test]
+déclaration champ d'application TestR345_7SansRécépisséPaiementInconnu:
+  cas champ d'application CasfR345_7
+
+champ d'application TestR345_7SansRécépisséPaiementInconnu:
+  # LEGIARTI000022071752, date de début de la version.
+  définition cas.date_d_application égal à |2010-04-01|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; sans récépissé, paiement inconnu.
+  définition cas.personne_accueillie_en_chrs égal à Présent contenu vrai
+  définition cas.ressources_de_la_personne_ou_de_la_famille égal à Présent contenu 1 000 €
+  définition cas.montant_de_la_participation_fixé_par_le_préfet égal à Présent contenu 200 €
+  définition cas.minimum_de_ressources_fixé_par_l_arrêté égal à Présent contenu 700 €
+  définition cas.montants_sur_la_même_période égal à Présent contenu vrai
+  définition cas.paiement_direct égal à Absent
+  définition cas.récépissé_délivré égal à Présent contenu faux
+  assertion cas.participation_due = ParticipationDueDéterminé contenu vrai
+  assertion cas.ressources_disponibles_après_participation = RessourcesDisponiblesAprèsParticipationDéterminé contenu 800 €
+  assertion cas.issue_du_minimum = IssueDuMinimumDéterminé contenu MinimumRespecté
+  assertion cas.modalités_respectées = ModalitésRespectéesDéterminé contenu faux
+
+#[test]
+déclaration champ d'application TestR345_7RécépisséPaiementInconnu:
+  cas champ d'application CasfR345_7
+
+champ d'application TestR345_7RécépisséPaiementInconnu:
+  # LEGIARTI000022071752, date de début de la version.
+  définition cas.date_d_application égal à |2010-04-01|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; récépissé, paiement inconnu.
+  définition cas.personne_accueillie_en_chrs égal à Présent contenu vrai
+  définition cas.ressources_de_la_personne_ou_de_la_famille égal à Présent contenu 1 000 €
+  définition cas.montant_de_la_participation_fixé_par_le_préfet égal à Présent contenu 200 €
+  définition cas.minimum_de_ressources_fixé_par_l_arrêté égal à Présent contenu 700 €
+  définition cas.montants_sur_la_même_période égal à Présent contenu vrai
+  définition cas.paiement_direct égal à Absent
+  définition cas.récépissé_délivré égal à Présent contenu vrai
+  assertion cas.participation_due = ParticipationDueDéterminé contenu vrai
+  assertion cas.ressources_disponibles_après_participation = RessourcesDisponiblesAprèsParticipationDéterminé contenu 800 €
+  assertion cas.issue_du_minimum = IssueDuMinimumDéterminé contenu MinimumRespecté
+  assertion cas.modalités_respectées = ModalitésRespectéesDéterminé contenu vrai
+
+#[test]
+déclaration champ d'application TestR345_7PaiementNonDirectRécépisséInconnu:
+  cas champ d'application CasfR345_7
+
+champ d'application TestR345_7PaiementNonDirectRécépisséInconnu:
+  # LEGIARTI000022071752, date de début de la version.
+  définition cas.date_d_application égal à |2010-04-01|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; paiement non direct, récépissé inconnu.
+  définition cas.personne_accueillie_en_chrs égal à Présent contenu vrai
+  définition cas.ressources_de_la_personne_ou_de_la_famille égal à Présent contenu 1 000 €
+  définition cas.montant_de_la_participation_fixé_par_le_préfet égal à Présent contenu 200 €
+  définition cas.minimum_de_ressources_fixé_par_l_arrêté égal à Présent contenu 700 €
+  définition cas.montants_sur_la_même_période égal à Présent contenu vrai
+  définition cas.paiement_direct égal à Présent contenu faux
+  définition cas.récépissé_délivré égal à Absent
+  assertion cas.participation_due = ParticipationDueDéterminé contenu vrai
+  assertion cas.ressources_disponibles_après_participation = RessourcesDisponiblesAprèsParticipationDéterminé contenu 800 €
+  assertion cas.issue_du_minimum = IssueDuMinimumDéterminé contenu MinimumRespecté
+  assertion cas.modalités_respectées = ModalitésRespectéesDéterminé contenu faux
+
+#[test]
+déclaration champ d'application TestR345_7RécépisséInconnu:
+  cas champ d'application CasfR345_7
+
+champ d'application TestR345_7RécépisséInconnu:
+  # LEGIARTI000022071752, date de début de la version.
+  définition cas.date_d_application égal à |2010-04-01|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; récépissé inconnu.
+  définition cas.personne_accueillie_en_chrs égal à Présent contenu vrai
+  définition cas.ressources_de_la_personne_ou_de_la_famille égal à Présent contenu 1 000 €
+  définition cas.montant_de_la_participation_fixé_par_le_préfet égal à Présent contenu 200 €
+  définition cas.minimum_de_ressources_fixé_par_l_arrêté égal à Présent contenu 700 €
+  définition cas.montants_sur_la_même_période égal à Présent contenu vrai
+  définition cas.paiement_direct égal à Présent contenu vrai
+  définition cas.récépissé_délivré égal à Absent
+  assertion cas.participation_due = ParticipationDueDéterminé contenu vrai
+  assertion cas.ressources_disponibles_après_participation = RessourcesDisponiblesAprèsParticipationDéterminé contenu 800 €
+  assertion cas.issue_du_minimum = IssueDuMinimumDéterminé contenu MinimumRespecté
+  assertion cas.modalités_respectées = ModalitésRespectéesDonnéeManquante
+
+#[test]
+déclaration champ d'application TestR345_7ParticipationInconnueRessourcesSousLeMinimum:
+  cas champ d'application CasfR345_7
+
+champ d'application TestR345_7ParticipationInconnueRessourcesSousLeMinimum:
+  # LEGIARTI000022071752, date de début de la version.
+  définition cas.date_d_application égal à |2010-04-01|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; participation inconnue, ressources sous le minimum.
+  définition cas.personne_accueillie_en_chrs égal à Présent contenu vrai
+  définition cas.ressources_de_la_personne_ou_de_la_famille égal à Présent contenu 600 €
+  définition cas.montant_de_la_participation_fixé_par_le_préfet égal à Absent
+  définition cas.minimum_de_ressources_fixé_par_l_arrêté égal à Présent contenu 700 €
+  définition cas.montants_sur_la_même_période égal à Présent contenu vrai
+  définition cas.paiement_direct égal à Présent contenu vrai
+  définition cas.récépissé_délivré égal à Présent contenu vrai
+  assertion cas.participation_due = ParticipationDueDéterminé contenu vrai
+  assertion cas.ressources_disponibles_après_participation = RessourcesDisponiblesAprèsParticipationDonnéeManquante
+  assertion cas.issue_du_minimum = IssueDuMinimumDéterminé contenu MinimumNonRespecté
+  assertion cas.modalités_respectées = ModalitésRespectéesDéterminé contenu vrai
+
+#[test]
+déclaration champ d'application TestR345_7ParticipationInconnueRessourcesÉgalesAuMinimum:
+  cas champ d'application CasfR345_7
+
+champ d'application TestR345_7ParticipationInconnueRessourcesÉgalesAuMinimum:
+  # LEGIARTI000022071752, date de début de la version.
+  définition cas.date_d_application égal à |2010-04-01|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; participation inconnue, ressources égales au minimum.
+  définition cas.personne_accueillie_en_chrs égal à Présent contenu vrai
+  définition cas.ressources_de_la_personne_ou_de_la_famille égal à Présent contenu 700 €
+  définition cas.montant_de_la_participation_fixé_par_le_préfet égal à Absent
+  définition cas.minimum_de_ressources_fixé_par_l_arrêté égal à Présent contenu 700 €
+  définition cas.montants_sur_la_même_période égal à Présent contenu vrai
+  définition cas.paiement_direct égal à Présent contenu vrai
+  définition cas.récépissé_délivré égal à Présent contenu vrai
+  assertion cas.participation_due = ParticipationDueDéterminé contenu vrai
+  assertion cas.ressources_disponibles_après_participation = RessourcesDisponiblesAprèsParticipationDonnéeManquante
+  assertion cas.issue_du_minimum = IssueDuMinimumDonnéeManquante
+  assertion cas.modalités_respectées = ModalitésRespectéesDéterminé contenu vrai
+
+#[test]
+déclaration champ d'application TestR345_7RessourcesInconnues:
+  cas champ d'application CasfR345_7
+
+champ d'application TestR345_7RessourcesInconnues:
+  # LEGIARTI000022071752, date de début de la version.
+  définition cas.date_d_application égal à |2010-04-01|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; ressources inconnues.
+  définition cas.personne_accueillie_en_chrs égal à Présent contenu vrai
+  définition cas.ressources_de_la_personne_ou_de_la_famille égal à Absent
+  définition cas.montant_de_la_participation_fixé_par_le_préfet égal à Présent contenu 200 €
+  définition cas.minimum_de_ressources_fixé_par_l_arrêté égal à Présent contenu 700 €
+  définition cas.montants_sur_la_même_période égal à Présent contenu vrai
+  définition cas.paiement_direct égal à Présent contenu vrai
+  définition cas.récépissé_délivré égal à Présent contenu vrai
+  assertion cas.participation_due = ParticipationDueDéterminé contenu vrai
+  assertion cas.ressources_disponibles_après_participation = RessourcesDisponiblesAprèsParticipationDonnéeManquante
+  assertion cas.issue_du_minimum = IssueDuMinimumDonnéeManquante
+  assertion cas.modalités_respectées = ModalitésRespectéesDéterminé contenu vrai
+
+#[test]
+déclaration champ d'application TestR345_7ParticipationSupérieureAuxRessourcesMinimumInconnu:
+  cas champ d'application CasfR345_7
+
+champ d'application TestR345_7ParticipationSupérieureAuxRessourcesMinimumInconnu:
+  # LEGIARTI000022071752, date de début de la version.
+  définition cas.date_d_application égal à |2010-04-01|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; participation supérieure aux ressources, minimum inconnu.
+  définition cas.personne_accueillie_en_chrs égal à Présent contenu vrai
+  définition cas.ressources_de_la_personne_ou_de_la_famille égal à Présent contenu 1 000 €
+  définition cas.montant_de_la_participation_fixé_par_le_préfet égal à Présent contenu 1 000,01 €
+  définition cas.minimum_de_ressources_fixé_par_l_arrêté égal à Absent
+  définition cas.montants_sur_la_même_période égal à Présent contenu vrai
+  définition cas.paiement_direct égal à Présent contenu vrai
+  définition cas.récépissé_délivré égal à Présent contenu vrai
+  assertion cas.participation_due = ParticipationDueDéterminé contenu vrai
+  assertion cas.ressources_disponibles_après_participation = RessourcesDisponiblesAprèsParticipationDéterminé contenu -0,01 €
+  assertion cas.issue_du_minimum = IssueDuMinimumDéterminé contenu MinimumNonRespecté
+  assertion cas.modalités_respectées = ModalitésRespectéesDéterminé contenu vrai
+
+#[test]
+déclaration champ d'application TestR345_7ParticipationÉgaleAuxRessourcesMinimumInconnu:
+  cas champ d'application CasfR345_7
+
+champ d'application TestR345_7ParticipationÉgaleAuxRessourcesMinimumInconnu:
+  # LEGIARTI000022071752, date de début de la version.
+  définition cas.date_d_application égal à |2010-04-01|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; participation égale aux ressources, minimum inconnu.
+  définition cas.personne_accueillie_en_chrs égal à Présent contenu vrai
+  définition cas.ressources_de_la_personne_ou_de_la_famille égal à Présent contenu 1 000 €
+  définition cas.montant_de_la_participation_fixé_par_le_préfet égal à Présent contenu 1 000 €
+  définition cas.minimum_de_ressources_fixé_par_l_arrêté égal à Absent
+  définition cas.montants_sur_la_même_période égal à Présent contenu vrai
+  définition cas.paiement_direct égal à Présent contenu vrai
+  définition cas.récépissé_délivré égal à Présent contenu vrai
+  assertion cas.participation_due = ParticipationDueDéterminé contenu vrai
+  assertion cas.ressources_disponibles_après_participation = RessourcesDisponiblesAprèsParticipationDéterminé contenu 0 €
+  assertion cas.issue_du_minimum = IssueDuMinimumDonnéeManquante
+  assertion cas.modalités_respectées = ModalitésRespectéesDéterminé contenu vrai
+
+#[test]
+déclaration champ d'application TestR345_7AccueilInconnu:
+  cas champ d'application CasfR345_7
+
+champ d'application TestR345_7AccueilInconnu:
+  # LEGIARTI000022071752, date de début de la version.
+  définition cas.date_d_application égal à |2010-04-01|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; accueil inconnu.
+  définition cas.personne_accueillie_en_chrs égal à Absent
+  définition cas.ressources_de_la_personne_ou_de_la_famille égal à Présent contenu 1 000 €
+  définition cas.montant_de_la_participation_fixé_par_le_préfet égal à Présent contenu 200 €
+  définition cas.minimum_de_ressources_fixé_par_l_arrêté égal à Présent contenu 700 €
+  définition cas.montants_sur_la_même_période égal à Présent contenu vrai
+  définition cas.paiement_direct égal à Présent contenu vrai
+  définition cas.récépissé_délivré égal à Présent contenu vrai
+  assertion cas.participation_due = ParticipationDueDonnéeManquante
+  assertion cas.ressources_disponibles_après_participation = RessourcesDisponiblesAprèsParticipationDonnéeManquante
+  assertion cas.issue_du_minimum = IssueDuMinimumDonnéeManquante
+  assertion cas.modalités_respectées = ModalitésRespectéesDonnéeManquante
+
+#[test]
+déclaration champ d'application TestR345_7AccueilInconnuSansRécépissé:
+  cas champ d'application CasfR345_7
+
+champ d'application TestR345_7AccueilInconnuSansRécépissé:
+  # LEGIARTI000022071752, date de début de la version.
+  définition cas.date_d_application égal à |2010-04-01|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; accueil inconnu, sans récépissé.
+  définition cas.personne_accueillie_en_chrs égal à Absent
+  définition cas.ressources_de_la_personne_ou_de_la_famille égal à Présent contenu 1 000 €
+  définition cas.montant_de_la_participation_fixé_par_le_préfet égal à Présent contenu 200 €
+  définition cas.minimum_de_ressources_fixé_par_l_arrêté égal à Présent contenu 700 €
+  définition cas.montants_sur_la_même_période égal à Présent contenu vrai
+  définition cas.paiement_direct égal à Présent contenu vrai
+  définition cas.récépissé_délivré égal à Présent contenu faux
+  assertion cas.participation_due = ParticipationDueDonnéeManquante
+  assertion cas.ressources_disponibles_après_participation = RessourcesDisponiblesAprèsParticipationDonnéeManquante
+  assertion cas.issue_du_minimum = IssueDuMinimumDonnéeManquante
+  assertion cas.modalités_respectées = ModalitésRespectéesDonnéeManquante
+
+#[test]
+déclaration champ d'application TestR345_7RessourcesInconnuesParticipationEtMinimumNuls:
+  cas champ d'application CasfR345_7
+
+champ d'application TestR345_7RessourcesInconnuesParticipationEtMinimumNuls:
+  # LEGIARTI000022071752, date de début de la version.
+  définition cas.date_d_application égal à |2010-04-01|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; ressources inconnues, participation et minimum nuls.
+  définition cas.personne_accueillie_en_chrs égal à Présent contenu vrai
+  définition cas.ressources_de_la_personne_ou_de_la_famille égal à Absent
+  définition cas.montant_de_la_participation_fixé_par_le_préfet égal à Présent contenu 0 €
+  définition cas.minimum_de_ressources_fixé_par_l_arrêté égal à Présent contenu 0 €
+  définition cas.montants_sur_la_même_période égal à Présent contenu vrai
+  définition cas.paiement_direct égal à Présent contenu vrai
+  définition cas.récépissé_délivré égal à Présent contenu vrai
+  assertion cas.participation_due = ParticipationDueDéterminé contenu vrai
+  assertion cas.ressources_disponibles_après_participation = RessourcesDisponiblesAprèsParticipationDonnéeManquante
+  assertion cas.issue_du_minimum = IssueDuMinimumDéterminé contenu MinimumRespecté
+  assertion cas.modalités_respectées = ModalitésRespectéesDéterminé contenu vrai
+
+#[test]
+déclaration champ d'application TestR345_7RessourcesInconnuesMinimumDUnCentime:
+  cas champ d'application CasfR345_7
+
+champ d'application TestR345_7RessourcesInconnuesMinimumDUnCentime:
+  # LEGIARTI000022071752, date de début de la version.
+  définition cas.date_d_application égal à |2010-04-01|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; ressources inconnues, minimum d'un centime.
+  définition cas.personne_accueillie_en_chrs égal à Présent contenu vrai
+  définition cas.ressources_de_la_personne_ou_de_la_famille égal à Absent
+  définition cas.montant_de_la_participation_fixé_par_le_préfet égal à Présent contenu 0 €
+  définition cas.minimum_de_ressources_fixé_par_l_arrêté égal à Présent contenu 0,01 €
+  définition cas.montants_sur_la_même_période égal à Présent contenu vrai
+  définition cas.paiement_direct égal à Présent contenu vrai
+  définition cas.récépissé_délivré égal à Présent contenu vrai
+  assertion cas.participation_due = ParticipationDueDéterminé contenu vrai
+  assertion cas.ressources_disponibles_après_participation = RessourcesDisponiblesAprèsParticipationDonnéeManquante
+  assertion cas.issue_du_minimum = IssueDuMinimumDonnéeManquante
+  assertion cas.modalités_respectées = ModalitésRespectéesDéterminé contenu vrai
+
+#[test]
+déclaration champ d'application TestR345_7ParticipationNulle:
+  cas champ d'application CasfR345_7
+
+champ d'application TestR345_7ParticipationNulle:
+  # LEGIARTI000022071752, date de début de la version.
+  définition cas.date_d_application égal à |2010-04-01|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; participation nulle.
+  définition cas.personne_accueillie_en_chrs égal à Présent contenu vrai
+  définition cas.ressources_de_la_personne_ou_de_la_famille égal à Présent contenu 1 000 €
+  définition cas.montant_de_la_participation_fixé_par_le_préfet égal à Présent contenu 0 €
+  définition cas.minimum_de_ressources_fixé_par_l_arrêté égal à Présent contenu 700 €
+  définition cas.montants_sur_la_même_période égal à Présent contenu vrai
+  définition cas.paiement_direct égal à Présent contenu vrai
+  définition cas.récépissé_délivré égal à Présent contenu vrai
+  assertion cas.participation_due = ParticipationDueDéterminé contenu vrai
+  assertion cas.ressources_disponibles_après_participation = RessourcesDisponiblesAprèsParticipationDéterminé contenu 1 000 €
+  assertion cas.issue_du_minimum = IssueDuMinimumDéterminé contenu MinimumRespecté
+  assertion cas.modalités_respectées = ModalitésRespectéesDéterminé contenu vrai
+
+#[test]
+déclaration champ d'application TestR345_7RessourcesNulles:
+  cas champ d'application CasfR345_7
+
+champ d'application TestR345_7RessourcesNulles:
+  # LEGIARTI000022071752, date de début de la version.
+  définition cas.date_d_application égal à |2010-04-01|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; ressources nulles.
+  définition cas.personne_accueillie_en_chrs égal à Présent contenu vrai
+  définition cas.ressources_de_la_personne_ou_de_la_famille égal à Présent contenu 0 €
+  définition cas.montant_de_la_participation_fixé_par_le_préfet égal à Présent contenu 0 €
+  définition cas.minimum_de_ressources_fixé_par_l_arrêté égal à Présent contenu 700 €
+  définition cas.montants_sur_la_même_période égal à Présent contenu vrai
+  définition cas.paiement_direct égal à Présent contenu vrai
+  définition cas.récépissé_délivré égal à Présent contenu vrai
+  assertion cas.participation_due = ParticipationDueDéterminé contenu vrai
+  assertion cas.ressources_disponibles_après_participation = RessourcesDisponiblesAprèsParticipationDéterminé contenu 0 €
+  assertion cas.issue_du_minimum = IssueDuMinimumDéterminé contenu MinimumNonRespecté
+  assertion cas.modalités_respectées = ModalitésRespectéesDéterminé contenu vrai
+
+#[test]
+déclaration champ d'application TestR345_7MontantsInférieursÀUnEuro:
+  cas champ d'application CasfR345_7
+
+champ d'application TestR345_7MontantsInférieursÀUnEuro:
+  # LEGIARTI000022071752, date de début de la version.
+  définition cas.date_d_application égal à |2010-04-01|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; montants inférieurs à un euro.
+  définition cas.personne_accueillie_en_chrs égal à Présent contenu vrai
+  définition cas.ressources_de_la_personne_ou_de_la_famille égal à Présent contenu 0,50 €
+  définition cas.montant_de_la_participation_fixé_par_le_préfet égal à Présent contenu 0,20 €
+  définition cas.minimum_de_ressources_fixé_par_l_arrêté égal à Présent contenu 0,30 €
+  définition cas.montants_sur_la_même_période égal à Présent contenu vrai
+  définition cas.paiement_direct égal à Présent contenu vrai
+  définition cas.récépissé_délivré égal à Présent contenu vrai
+  assertion cas.participation_due = ParticipationDueDéterminé contenu vrai
+  assertion cas.ressources_disponibles_après_participation = RessourcesDisponiblesAprèsParticipationDéterminé contenu 0,30 €
+  assertion cas.issue_du_minimum = IssueDuMinimumDéterminé contenu MinimumRespecté
+  assertion cas.modalités_respectées = ModalitésRespectéesDéterminé contenu vrai
+```

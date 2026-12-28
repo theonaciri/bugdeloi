@@ -1,0 +1,236 @@
+#### Article L572-21|LEGIARTI000027006899
+
+Le fait, pour les dirigeants d'un établissement de monnaie électronique, de ne pas établir les comptes sous forme consolidée, en application de l'article L. 526-37, est puni de 15 000 € d'amende.
+
+Interface `CmfL572_21@v2`. Version applicable à compter du 2013-01-30, sans date de fin connue.
+
+L'appelant dit si l'établissement est tenu de consolider ses comptes. Cette obligation est une qualification reçue : l'article L. 526-37, auquel l'article renvoie, dit quelles règles suivre « lorsque » les comptes sont consolidés, pas quand ils doivent l'être. Le résultat décrit les faits que le texte punit et l'amende maximale qu'il fixe ; il ne dit rien de l'intention ni d'une culpabilité. `Absent` signifie « donnée non connue ».
+
+```catala
+déclaration énumération CmfL572_21IssueÉlémentsMatérielsRéunis:
+  -- ÉlémentsMatérielsRéunisDéterminé contenu booléen
+  -- ÉlémentsMatérielsRéunisHorsChamp
+  -- ÉlémentsMatérielsRéunisDonnéeManquante
+  -- ÉlémentsMatérielsRéunisÀQualifier
+
+déclaration énumération CmfL572_21IssueAmendeMaximaleSousRéserveDeQualificationPénale:
+  -- AmendeMaximaleSousRéserveDeQualificationPénaleDéterminé contenu argent
+  -- AmendeMaximaleSousRéserveDeQualificationPénaleHorsChamp
+  -- AmendeMaximaleSousRéserveDeQualificationPénaleDonnéeManquante
+  -- AmendeMaximaleSousRéserveDeQualificationPénaleÀQualifier
+
+déclaration champ d'application CmfL572_21:
+  entrée date_d_application contenu date
+  entrée qualité_de_dirigeant_d_établissement_de_monnaie_électronique contenu optionnel de booléen
+  entrée appréciation_consolidation_obligatoire contenu optionnel de booléen
+  entrée comptes_consolidés_établis contenu optionnel de booléen
+  résultat éléments_matériels_réunis contenu CmfL572_21IssueÉlémentsMatérielsRéunis
+  résultat amende_maximale_sous_réserve_de_qualification_pénale contenu CmfL572_21IssueAmendeMaximaleSousRéserveDeQualificationPénale
+
+champ d'application CmfL572_21:
+  # Code monétaire et financier, article L572-21, LEGIARTI000027006899 : version applicable à compter du 2013-01-30.
+  assertion date_d_application >= |2013-01-30|
+
+  étiquette éléments_incertains
+  définition éléments_matériels_réunis égal à ÉlémentsMatérielsRéunisDonnéeManquante
+
+  # Fiche v2 de l'article L572-21, règle 1 : l'article ne vise que les dirigeants d'un établissement de monnaie électronique.
+  exception éléments_incertains
+  définition éléments_matériels_réunis sous condition
+    qualité_de_dirigeant_d_établissement_de_monnaie_électronique = Présent contenu faux
+  conséquence égal à ÉlémentsMatérielsRéunisHorsChamp
+
+  # Article L572-21 : « Le fait, pour les dirigeants d'un établissement de monnaie électronique, de ne pas établir les comptes sous forme consolidée » (règle 3).
+  # TODO juridique : le renvoi à l'article L. 526-37 ne fonde pas à lui seul l'obligation ; elle est reçue.
+  exception éléments_incertains
+  définition éléments_matériels_réunis sous condition
+    qualité_de_dirigeant_d_établissement_de_monnaie_électronique = Présent contenu vrai
+    et appréciation_consolidation_obligatoire = Présent contenu vrai
+    et comptes_consolidés_établis = Présent contenu faux
+  conséquence égal à ÉlémentsMatérielsRéunisDéterminé contenu vrai
+
+  # Fiche v2 de l'article L572-21, règles 2, 4 et 5 : aucune obligation de consolider, ou comptes consolidés établis.
+  exception éléments_incertains
+  définition éléments_matériels_réunis sous condition
+    qualité_de_dirigeant_d_établissement_de_monnaie_électronique = Présent contenu vrai
+    et (appréciation_consolidation_obligatoire = Présent contenu faux
+        ou comptes_consolidés_établis = Présent contenu vrai)
+  conséquence égal à ÉlémentsMatérielsRéunisDéterminé contenu faux
+
+  étiquette amende_incertaine
+  définition amende_maximale_sous_réserve_de_qualification_pénale égal à AmendeMaximaleSousRéserveDeQualificationPénaleDonnéeManquante
+
+  # Fiche v2 de l'article L572-21, règle 1 : l'article ne vise que les dirigeants d'un établissement de monnaie électronique.
+  exception amende_incertaine
+  définition amende_maximale_sous_réserve_de_qualification_pénale sous condition
+    qualité_de_dirigeant_d_établissement_de_monnaie_électronique = Présent contenu faux
+  conséquence égal à AmendeMaximaleSousRéserveDeQualificationPénaleHorsChamp
+
+  # Article L572-21 : « est puni de 15 000 € d'amende » (règle 3).
+  exception amende_incertaine
+  définition amende_maximale_sous_réserve_de_qualification_pénale sous condition
+    éléments_matériels_réunis = ÉlémentsMatérielsRéunisDéterminé contenu vrai
+  # Article L572-21 : amende de 15 000 €.
+  conséquence égal à AmendeMaximaleSousRéserveDeQualificationPénaleDéterminé contenu 15 000 €
+
+  # Article L572-21 : aucune amende si les faits décrits ne sont pas réunis (règles 2, 4 et 5).
+  exception amende_incertaine
+  définition amende_maximale_sous_réserve_de_qualification_pénale sous condition
+    éléments_matériels_réunis = ÉlémentsMatérielsRéunisDéterminé contenu faux
+  # Article L572-21 : aucune amende.
+  conséquence égal à AmendeMaximaleSousRéserveDeQualificationPénaleDéterminé contenu 0 €
+
+#[test]
+déclaration champ d'application TestL572_21ComptesExigésEtNonÉtablis:
+  cas champ d'application CmfL572_21
+
+champ d'application TestL572_21ComptesExigésEtNonÉtablis:
+  # LEGIARTI000027006899, date de début de la version.
+  définition cas.date_d_application égal à |2013-01-30|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; comptes exigés et non établis.
+  définition cas.qualité_de_dirigeant_d_établissement_de_monnaie_électronique égal à Présent contenu vrai
+  définition cas.appréciation_consolidation_obligatoire égal à Présent contenu vrai
+  définition cas.comptes_consolidés_établis égal à Présent contenu faux
+  assertion cas.éléments_matériels_réunis = ÉlémentsMatérielsRéunisDéterminé contenu vrai
+  assertion cas.amende_maximale_sous_réserve_de_qualification_pénale = AmendeMaximaleSousRéserveDeQualificationPénaleDéterminé contenu 15 000 €
+
+#[test]
+déclaration champ d'application TestL572_21ComptesExigésEtÉtablis:
+  cas champ d'application CmfL572_21
+
+champ d'application TestL572_21ComptesExigésEtÉtablis:
+  # LEGIARTI000027006899, date de début de la version.
+  définition cas.date_d_application égal à |2013-01-30|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; comptes exigés et établis.
+  définition cas.qualité_de_dirigeant_d_établissement_de_monnaie_électronique égal à Présent contenu vrai
+  définition cas.appréciation_consolidation_obligatoire égal à Présent contenu vrai
+  définition cas.comptes_consolidés_établis égal à Présent contenu vrai
+  assertion cas.éléments_matériels_réunis = ÉlémentsMatérielsRéunisDéterminé contenu faux
+  assertion cas.amende_maximale_sous_réserve_de_qualification_pénale = AmendeMaximaleSousRéserveDeQualificationPénaleDéterminé contenu 0 €
+
+#[test]
+déclaration champ d'application TestL572_21ConsolidationNonObligatoire:
+  cas champ d'application CmfL572_21
+
+champ d'application TestL572_21ConsolidationNonObligatoire:
+  # LEGIARTI000027006899, date de début de la version.
+  définition cas.date_d_application égal à |2013-01-30|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; consolidation non obligatoire.
+  définition cas.qualité_de_dirigeant_d_établissement_de_monnaie_électronique égal à Présent contenu vrai
+  définition cas.appréciation_consolidation_obligatoire égal à Présent contenu faux
+  définition cas.comptes_consolidés_établis égal à Présent contenu faux
+  assertion cas.éléments_matériels_réunis = ÉlémentsMatérielsRéunisDéterminé contenu faux
+  assertion cas.amende_maximale_sous_réserve_de_qualification_pénale = AmendeMaximaleSousRéserveDeQualificationPénaleDéterminé contenu 0 €
+
+#[test]
+déclaration champ d'application TestL572_21NonDirigeant:
+  cas champ d'application CmfL572_21
+
+champ d'application TestL572_21NonDirigeant:
+  # LEGIARTI000027006899, date de début de la version.
+  définition cas.date_d_application égal à |2013-01-30|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; non-dirigeant.
+  définition cas.qualité_de_dirigeant_d_établissement_de_monnaie_électronique égal à Présent contenu faux
+  définition cas.appréciation_consolidation_obligatoire égal à Présent contenu vrai
+  définition cas.comptes_consolidés_établis égal à Présent contenu faux
+  assertion cas.éléments_matériels_réunis = ÉlémentsMatérielsRéunisHorsChamp
+  assertion cas.amende_maximale_sous_réserve_de_qualification_pénale = AmendeMaximaleSousRéserveDeQualificationPénaleHorsChamp
+
+#[test]
+déclaration champ d'application TestL572_21NonDirigeantResteInconnu:
+  cas champ d'application CmfL572_21
+
+champ d'application TestL572_21NonDirigeantResteInconnu:
+  # LEGIARTI000027006899, date de début de la version.
+  définition cas.date_d_application égal à |2013-01-30|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; non-dirigeant, reste inconnu.
+  définition cas.qualité_de_dirigeant_d_établissement_de_monnaie_électronique égal à Présent contenu faux
+  définition cas.appréciation_consolidation_obligatoire égal à Absent
+  définition cas.comptes_consolidés_établis égal à Absent
+  assertion cas.éléments_matériels_réunis = ÉlémentsMatérielsRéunisHorsChamp
+  assertion cas.amende_maximale_sous_réserve_de_qualification_pénale = AmendeMaximaleSousRéserveDeQualificationPénaleHorsChamp
+
+#[test]
+déclaration champ d'application TestL572_21ObligationInconnueComptesNonÉtablis:
+  cas champ d'application CmfL572_21
+
+champ d'application TestL572_21ObligationInconnueComptesNonÉtablis:
+  # LEGIARTI000027006899, date de début de la version.
+  définition cas.date_d_application égal à |2013-01-30|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; obligation inconnue, comptes non établis.
+  définition cas.qualité_de_dirigeant_d_établissement_de_monnaie_électronique égal à Présent contenu vrai
+  définition cas.appréciation_consolidation_obligatoire égal à Absent
+  définition cas.comptes_consolidés_établis égal à Présent contenu faux
+  assertion cas.éléments_matériels_réunis = ÉlémentsMatérielsRéunisDonnéeManquante
+  assertion cas.amende_maximale_sous_réserve_de_qualification_pénale = AmendeMaximaleSousRéserveDeQualificationPénaleDonnéeManquante
+
+#[test]
+déclaration champ d'application TestL572_21ObligationInconnueComptesÉtablis:
+  cas champ d'application CmfL572_21
+
+champ d'application TestL572_21ObligationInconnueComptesÉtablis:
+  # LEGIARTI000027006899, date de début de la version.
+  définition cas.date_d_application égal à |2013-01-30|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; obligation inconnue, comptes établis.
+  définition cas.qualité_de_dirigeant_d_établissement_de_monnaie_électronique égal à Présent contenu vrai
+  définition cas.appréciation_consolidation_obligatoire égal à Absent
+  définition cas.comptes_consolidés_établis égal à Présent contenu vrai
+  assertion cas.éléments_matériels_réunis = ÉlémentsMatérielsRéunisDéterminé contenu faux
+  assertion cas.amende_maximale_sous_réserve_de_qualification_pénale = AmendeMaximaleSousRéserveDeQualificationPénaleDéterminé contenu 0 €
+
+#[test]
+déclaration champ d'application TestL572_21NonObligatoireÉtablissementInconnu:
+  cas champ d'application CmfL572_21
+
+champ d'application TestL572_21NonObligatoireÉtablissementInconnu:
+  # LEGIARTI000027006899, date de début de la version.
+  définition cas.date_d_application égal à |2013-01-30|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; non obligatoire, établissement inconnu.
+  définition cas.qualité_de_dirigeant_d_établissement_de_monnaie_électronique égal à Présent contenu vrai
+  définition cas.appréciation_consolidation_obligatoire égal à Présent contenu faux
+  définition cas.comptes_consolidés_établis égal à Absent
+  assertion cas.éléments_matériels_réunis = ÉlémentsMatérielsRéunisDéterminé contenu faux
+  assertion cas.amende_maximale_sous_réserve_de_qualification_pénale = AmendeMaximaleSousRéserveDeQualificationPénaleDéterminé contenu 0 €
+
+#[test]
+déclaration champ d'application TestL572_21ComptesInconnus:
+  cas champ d'application CmfL572_21
+
+champ d'application TestL572_21ComptesInconnus:
+  # LEGIARTI000027006899, date de début de la version.
+  définition cas.date_d_application égal à |2013-01-30|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; comptes inconnus.
+  définition cas.qualité_de_dirigeant_d_établissement_de_monnaie_électronique égal à Présent contenu vrai
+  définition cas.appréciation_consolidation_obligatoire égal à Présent contenu vrai
+  définition cas.comptes_consolidés_établis égal à Absent
+  assertion cas.éléments_matériels_réunis = ÉlémentsMatérielsRéunisDonnéeManquante
+  assertion cas.amende_maximale_sous_réserve_de_qualification_pénale = AmendeMaximaleSousRéserveDeQualificationPénaleDonnéeManquante
+
+#[test]
+déclaration champ d'application TestL572_21QualitéInconnue:
+  cas champ d'application CmfL572_21
+
+champ d'application TestL572_21QualitéInconnue:
+  # LEGIARTI000027006899, date de début de la version.
+  définition cas.date_d_application égal à |2013-01-30|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; qualité inconnue.
+  définition cas.qualité_de_dirigeant_d_établissement_de_monnaie_électronique égal à Absent
+  définition cas.appréciation_consolidation_obligatoire égal à Présent contenu vrai
+  définition cas.comptes_consolidés_établis égal à Présent contenu faux
+  assertion cas.éléments_matériels_réunis = ÉlémentsMatérielsRéunisDonnéeManquante
+  assertion cas.amende_maximale_sous_réserve_de_qualification_pénale = AmendeMaximaleSousRéserveDeQualificationPénaleDonnéeManquante
+
+#[test]
+déclaration champ d'application TestL572_21QualitéInconnueComptesÉtablis:
+  cas champ d'application CmfL572_21
+
+champ d'application TestL572_21QualitéInconnueComptesÉtablis:
+  # LEGIARTI000027006899, date de début de la version.
+  définition cas.date_d_application égal à |2013-01-30|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; qualité inconnue, comptes établis.
+  définition cas.qualité_de_dirigeant_d_établissement_de_monnaie_électronique égal à Absent
+  définition cas.appréciation_consolidation_obligatoire égal à Présent contenu vrai
+  définition cas.comptes_consolidés_établis égal à Présent contenu vrai
+  assertion cas.éléments_matériels_réunis = ÉlémentsMatérielsRéunisDonnéeManquante
+  assertion cas.amende_maximale_sous_réserve_de_qualification_pénale = AmendeMaximaleSousRéserveDeQualificationPénaleDonnéeManquante
+```

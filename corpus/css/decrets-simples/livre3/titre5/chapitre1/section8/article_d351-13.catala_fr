@@ -1,0 +1,510 @@
+#### Article D351-13|LEGIARTI000030100632
+
+La caisse mentionnée à l'article D. 351-4 indique à l'assuré s'il est admis ou non à effectuer un versement. A défaut d'indication dans le délai de deux mois suivant la réception de la demande, lorsqu'elle est recevable, la demande est réputée rejetée. En cas d'admission, la caisse indique à l'assuré le nombre de trimestres dont il justifie au cours de chacune des années civiles où se situent les périodes dont il demande la prise en compte, le nombre de trimestres susceptibles de faire l'objet d'un versement au titre de ces périodes, compte tenu des limites fixées en application des articles D. 351-3, D. 351-5 et D. 351-6, le montant du versement correspondant à chaque trimestre en fonction de l'option prévue à l'article D. 351-7 et, le cas échéant, de l'abattement mentionné à l'article D. 351-14-1, le montant total du versement correspondant à l'ensemble de ces trimestres ainsi que le montant et, le cas échéant, la date de paiement de chaque échéance correspondant à l'échelonnement prévu à l'article D. 351-11 ou au IV de l'article D. 351-14-1. La décision d'admission informe l'assuré de la majoration de ces versements en application des dispositions de l'article D. 351-12. L'assuré est informé de cette majoration au plus tard le 1er décembre de l'année précédant celle à laquelle elle doit être appliquée. Cette information est accompagnée de l'indication du montant de chaque échéance majorée pour l'année considérée.
+
+Interface `DécisionDeRachatD351_13@v2`. Version applicable à compter du 2015-01-11, sans date de fin connue.
+
+L'appelant décrit une demande de versement, la première indication donnée par la caisse et le jour d'examen. L'année de la majoration va de 2 à 9999 : ces bornes sont techniques, le texte n'en pose pas. `RejetTacite` dit que le délai a expiré sans indication ; il ne tranche pas l'effet d'une décision donnée ensuite. `DécisionÀQualifier` signifie qu'une donnée est inconnue ou que la chronologie reçue est incohérente.
+
+```catala
+déclaration énumération RecevabilitéDeLaDemandeD351_13:
+  -- DemandeRecevable
+  -- DemandeIrrecevable
+  -- RecevabilitéInconnue
+
+déclaration énumération PremièreIndicationD351_13:
+  -- PremièreIndicationDatée contenu date
+  -- IndicationÉtablieSansDate
+  -- AucuneIndicationAuJourDExamen
+  -- ExistenceDeLIndicationInconnue
+
+déclaration énumération ÉtatDeLaDécisionD351_13:
+  -- IndicationDansLeDélai
+  -- RejetTacite
+  -- DélaiEnCours
+  -- RejetTaciteNonApplicable
+  -- DécisionÀQualifier
+
+déclaration champ d'application DécisionDeRachatD351_13:
+  entrée date_d_application contenu date
+  entrée date_de_réception_de_la_demande contenu date
+  entrée recevabilité_de_la_demande contenu RecevabilitéDeLaDemandeD351_13
+  entrée première_indication_de_la_caisse contenu PremièreIndicationD351_13
+  entrée date_d_examen contenu date
+  entrée année_d_application_de_la_majoration contenu entier
+  résultat date_limite_d_indication contenu optionnel de date
+  résultat état_de_la_décision contenu ÉtatDeLaDécisionD351_13
+  résultat date_limite_d_information_sur_la_majoration contenu date
+  interne année_pour_le_calcul contenu entier
+  interne échéance contenu date
+  interne chronologie_cohérente contenu booléen
+  interne recevable contenu booléen
+  interne indication_dans_le_délai contenu booléen
+  interne rejet_acquis contenu booléen
+
+champ d'application DécisionDeRachatD351_13:
+  # Code de la sécurité sociale, article D351-13, LEGIARTI000030100632 : version applicable à compter du 2015-01-11.
+  assertion date_d_application >= |2015-01-11|
+
+  # Cohérence des entrées de l'article D351-13 : réception et examen ne sont pas postérieurs au jour d'application.
+  assertion date_de_réception_de_la_demande <= date_d_application
+  assertion date_d_examen <= date_d_application
+  # Fiche v2 de l'article D351-13, contrat des entrées : bornes techniques, de 2 à 9999, pour que la date limite soit représentable ; le texte n'en pose pas.
+  assertion année_d_application_de_la_majoration >= 2 et année_d_application_de_la_majoration <= 9999
+
+  # Article D351-13, premier alinéa : « dans le délai de deux mois suivant la réception de la demande ».
+  # TODO juridique : le texte ne règle pas l'absence de quantième ; l'échéance est ramenée au dernier jour du mois.
+  définition échéance égal à Date.ajout_arrondi_inférieur de date_de_réception_de_la_demande, 2 mois
+
+  # Fiche v2 de l'article D351-13 : l'examen suit la réception, et l'indication datée se place entre les deux.
+  définition chronologie_cohérente égal à
+    date_d_examen >= date_de_réception_de_la_demande
+    et (selon première_indication_de_la_caisse sous forme
+        -- PremièreIndicationDatée contenu indication :
+          indication >= date_de_réception_de_la_demande et indication <= date_d_examen
+        -- n'importe quel : vrai)
+  définition recevable égal à recevabilité_de_la_demande = DemandeRecevable et chronologie_cohérente
+
+  # Article D351-13, premier alinéa : date limite, « lorsqu'elle est recevable ».
+  définition date_limite_d_indication sous condition recevabilité_de_la_demande = DemandeRecevable
+  conséquence égal à Présent contenu échéance
+  # Fiche v2 de l'article D351-13 : sans objet pour une demande irrecevable, inconnue si la recevabilité n'est pas établie.
+  définition date_limite_d_indication sous condition non (recevabilité_de_la_demande = DemandeRecevable)
+  conséquence égal à Absent
+
+  # Article D351-13, premier alinéa : indication donnée au plus tard le jour de l'échéance (règles 3 et 6).
+  définition indication_dans_le_délai égal à
+    selon première_indication_de_la_caisse sous forme
+    -- PremièreIndicationDatée contenu indication : indication <= échéance
+    -- IndicationÉtablieSansDate : date_d_examen <= échéance
+    -- AucuneIndicationAuJourDExamen : faux
+    -- ExistenceDeLIndicationInconnue : faux
+
+  # Article D351-13, premier alinéa : « A défaut d'indication dans le délai de deux mois […] la demande est réputée rejetée » (règles 4 et 5).
+  définition rejet_acquis égal à
+    selon première_indication_de_la_caisse sous forme
+    -- PremièreIndicationDatée contenu indication : indication > échéance
+    -- IndicationÉtablieSansDate : faux
+    -- AucuneIndicationAuJourDExamen : date_d_examen > échéance
+    -- ExistenceDeLIndicationInconnue : faux
+
+  # Fiche v2 de l'article D351-13, règles 2, 6 et 7 : recevabilité, date ou existence de l'indication inconnue, ou chronologie incohérente.
+  étiquette décision_incertaine
+  définition état_de_la_décision égal à DécisionÀQualifier
+
+  # Article D351-13, premier alinéa : le rejet ne joue que pour une demande recevable (règle 1).
+  exception décision_incertaine
+  définition état_de_la_décision sous condition
+    chronologie_cohérente et recevabilité_de_la_demande = DemandeIrrecevable
+  conséquence égal à RejetTaciteNonApplicable
+
+  # Article D351-13, premier alinéa : « La caisse […] indique à l'assuré s'il est admis ou non à effectuer un versement. »
+  exception décision_incertaine
+  définition état_de_la_décision sous condition recevable et indication_dans_le_délai
+  conséquence égal à IndicationDansLeDélai
+
+  # Article D351-13, premier alinéa : « la demande est réputée rejetée ».
+  exception décision_incertaine
+  définition état_de_la_décision sous condition recevable et rejet_acquis
+  conséquence égal à RejetTacite
+
+  # Article D351-13, premier alinéa : aucune indication, le délai de deux mois court encore (règle 5).
+  exception décision_incertaine
+  définition état_de_la_décision sous condition
+    recevable et première_indication_de_la_caisse = AucuneIndicationAuJourDExamen et date_d_examen <= échéance
+  conséquence égal à DélaiEnCours
+
+  # Article D351-13, dernier alinéa : « au plus tard le 1er décembre de l'année précédant celle à laquelle elle doit être appliquée ».
+  définition date_limite_d_information_sur_la_majoration égal à
+    Date.depuis_année_mois_jour de (année_pour_le_calcul - 1), 12, 1
+
+  # Fiche v2 de l'article D351-13, contrat des entrées : hors de 2 à 9999 l'assertion refuse ; ce repli évite seulement de construire une date impossible avant le refus.
+  définition année_pour_le_calcul égal à
+    si année_d_application_de_la_majoration < 2 ou année_d_application_de_la_majoration > 9999 alors 2
+    sinon année_d_application_de_la_majoration
+
+#[test]
+déclaration champ d'application TestD351_13AucuneIndicationLeJourDeLÉchéance:
+  cas champ d'application DécisionDeRachatD351_13
+
+champ d'application TestD351_13AucuneIndicationLeJourDeLÉchéance:
+  définition cas.date_d_application égal à |2026-06-01|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; aucune indication le jour de l'échéance.
+  définition cas.date_de_réception_de_la_demande égal à |2026-01-31|
+  définition cas.recevabilité_de_la_demande égal à DemandeRecevable
+  définition cas.première_indication_de_la_caisse égal à AucuneIndicationAuJourDExamen
+  définition cas.date_d_examen égal à |2026-03-31|
+  définition cas.année_d_application_de_la_majoration égal à 2027
+  assertion cas.date_limite_d_indication = Présent contenu |2026-03-31|
+  assertion cas.état_de_la_décision = DélaiEnCours
+  assertion cas.date_limite_d_information_sur_la_majoration = |2026-12-01|
+
+#[test]
+déclaration champ d'application TestD351_13PremièreIndicationLeJourDeLÉchéance:
+  cas champ d'application DécisionDeRachatD351_13
+
+champ d'application TestD351_13PremièreIndicationLeJourDeLÉchéance:
+  définition cas.date_d_application égal à |2026-06-01|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; première indication le jour de l'échéance.
+  définition cas.date_de_réception_de_la_demande égal à |2026-01-31|
+  définition cas.recevabilité_de_la_demande égal à DemandeRecevable
+  définition cas.première_indication_de_la_caisse égal à PremièreIndicationDatée contenu |2026-03-31|
+  définition cas.date_d_examen égal à |2026-03-31|
+  définition cas.année_d_application_de_la_majoration égal à 2027
+  assertion cas.date_limite_d_indication = Présent contenu |2026-03-31|
+  assertion cas.état_de_la_décision = IndicationDansLeDélai
+  assertion cas.date_limite_d_information_sur_la_majoration = |2026-12-01|
+
+#[test]
+déclaration champ d'application TestD351_13AucuneIndicationLeLendemain:
+  cas champ d'application DécisionDeRachatD351_13
+
+champ d'application TestD351_13AucuneIndicationLeLendemain:
+  définition cas.date_d_application égal à |2026-06-01|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; aucune indication le lendemain.
+  définition cas.date_de_réception_de_la_demande égal à |2026-01-31|
+  définition cas.recevabilité_de_la_demande égal à DemandeRecevable
+  définition cas.première_indication_de_la_caisse égal à AucuneIndicationAuJourDExamen
+  définition cas.date_d_examen égal à |2026-04-01|
+  définition cas.année_d_application_de_la_majoration égal à 2027
+  assertion cas.date_limite_d_indication = Présent contenu |2026-03-31|
+  assertion cas.état_de_la_décision = RejetTacite
+  assertion cas.date_limite_d_information_sur_la_majoration = |2026-12-01|
+
+#[test]
+déclaration champ d'application TestD351_13PremièreIndicationLeLendemain:
+  cas champ d'application DécisionDeRachatD351_13
+
+champ d'application TestD351_13PremièreIndicationLeLendemain:
+  définition cas.date_d_application égal à |2026-06-01|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; première indication le lendemain.
+  définition cas.date_de_réception_de_la_demande égal à |2026-01-31|
+  définition cas.recevabilité_de_la_demande égal à DemandeRecevable
+  définition cas.première_indication_de_la_caisse égal à PremièreIndicationDatée contenu |2026-04-01|
+  définition cas.date_d_examen égal à |2026-04-01|
+  définition cas.année_d_application_de_la_majoration égal à 2027
+  assertion cas.date_limite_d_indication = Présent contenu |2026-03-31|
+  assertion cas.état_de_la_décision = RejetTacite
+  assertion cas.date_limite_d_information_sur_la_majoration = |2026-12-01|
+
+#[test]
+déclaration champ d'application TestD351_13IndicationNonDatéeAprèsLÉchéance:
+  cas champ d'application DécisionDeRachatD351_13
+
+champ d'application TestD351_13IndicationNonDatéeAprèsLÉchéance:
+  définition cas.date_d_application égal à |2026-06-01|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; indication non datée après l'échéance.
+  définition cas.date_de_réception_de_la_demande égal à |2026-01-31|
+  définition cas.recevabilité_de_la_demande égal à DemandeRecevable
+  définition cas.première_indication_de_la_caisse égal à IndicationÉtablieSansDate
+  définition cas.date_d_examen égal à |2026-04-01|
+  définition cas.année_d_application_de_la_majoration égal à 2027
+  assertion cas.date_limite_d_indication = Présent contenu |2026-03-31|
+  assertion cas.état_de_la_décision = DécisionÀQualifier
+  assertion cas.date_limite_d_information_sur_la_majoration = |2026-12-01|
+
+#[test]
+déclaration champ d'application TestD351_13IndicationNonDatéeAvantLÉchéance:
+  cas champ d'application DécisionDeRachatD351_13
+
+champ d'application TestD351_13IndicationNonDatéeAvantLÉchéance:
+  définition cas.date_d_application égal à |2026-06-01|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; indication non datée avant l'échéance.
+  définition cas.date_de_réception_de_la_demande égal à |2026-01-31|
+  définition cas.recevabilité_de_la_demande égal à DemandeRecevable
+  définition cas.première_indication_de_la_caisse égal à IndicationÉtablieSansDate
+  définition cas.date_d_examen égal à |2026-03-31|
+  définition cas.année_d_application_de_la_majoration égal à 2027
+  assertion cas.date_limite_d_indication = Présent contenu |2026-03-31|
+  assertion cas.état_de_la_décision = IndicationDansLeDélai
+  assertion cas.date_limite_d_information_sur_la_majoration = |2026-12-01|
+
+#[test]
+déclaration champ d'application TestD351_13ExistenceInconnueAprèsLÉchéance:
+  cas champ d'application DécisionDeRachatD351_13
+
+champ d'application TestD351_13ExistenceInconnueAprèsLÉchéance:
+  définition cas.date_d_application égal à |2026-06-01|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; existence inconnue après l'échéance.
+  définition cas.date_de_réception_de_la_demande égal à |2026-01-31|
+  définition cas.recevabilité_de_la_demande égal à DemandeRecevable
+  définition cas.première_indication_de_la_caisse égal à ExistenceDeLIndicationInconnue
+  définition cas.date_d_examen égal à |2026-04-01|
+  définition cas.année_d_application_de_la_majoration égal à 2027
+  assertion cas.date_limite_d_indication = Présent contenu |2026-03-31|
+  assertion cas.état_de_la_décision = DécisionÀQualifier
+  assertion cas.date_limite_d_information_sur_la_majoration = |2026-12-01|
+
+#[test]
+déclaration champ d'application TestD351_13ExistenceInconnueAvantLÉchéance:
+  cas champ d'application DécisionDeRachatD351_13
+
+champ d'application TestD351_13ExistenceInconnueAvantLÉchéance:
+  définition cas.date_d_application égal à |2026-06-01|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; existence inconnue avant l'échéance.
+  définition cas.date_de_réception_de_la_demande égal à |2026-01-31|
+  définition cas.recevabilité_de_la_demande égal à DemandeRecevable
+  définition cas.première_indication_de_la_caisse égal à ExistenceDeLIndicationInconnue
+  définition cas.date_d_examen égal à |2026-03-31|
+  définition cas.année_d_application_de_la_majoration égal à 2027
+  assertion cas.date_limite_d_indication = Présent contenu |2026-03-31|
+  assertion cas.état_de_la_décision = DécisionÀQualifier
+  assertion cas.date_limite_d_information_sur_la_majoration = |2026-12-01|
+
+#[test]
+déclaration champ d'application TestD351_13DemandeIrrecevable:
+  cas champ d'application DécisionDeRachatD351_13
+
+champ d'application TestD351_13DemandeIrrecevable:
+  définition cas.date_d_application égal à |2026-06-01|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; demande irrecevable.
+  définition cas.date_de_réception_de_la_demande égal à |2026-01-31|
+  définition cas.recevabilité_de_la_demande égal à DemandeIrrecevable
+  définition cas.première_indication_de_la_caisse égal à AucuneIndicationAuJourDExamen
+  définition cas.date_d_examen égal à |2026-04-01|
+  définition cas.année_d_application_de_la_majoration égal à 2027
+  assertion cas.date_limite_d_indication = Absent
+  assertion cas.état_de_la_décision = RejetTaciteNonApplicable
+  assertion cas.date_limite_d_information_sur_la_majoration = |2026-12-01|
+
+#[test]
+déclaration champ d'application TestD351_13RecevabilitéInconnue:
+  cas champ d'application DécisionDeRachatD351_13
+
+champ d'application TestD351_13RecevabilitéInconnue:
+  définition cas.date_d_application égal à |2026-06-01|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; recevabilité inconnue.
+  définition cas.date_de_réception_de_la_demande égal à |2026-01-31|
+  définition cas.recevabilité_de_la_demande égal à RecevabilitéInconnue
+  définition cas.première_indication_de_la_caisse égal à AucuneIndicationAuJourDExamen
+  définition cas.date_d_examen égal à |2026-04-01|
+  définition cas.année_d_application_de_la_majoration égal à 2027
+  assertion cas.date_limite_d_indication = Absent
+  assertion cas.état_de_la_décision = DécisionÀQualifier
+  assertion cas.date_limite_d_information_sur_la_majoration = |2026-12-01|
+
+#[test]
+déclaration champ d'application TestD351_13IndicationAntérieureÀLaRéception:
+  cas champ d'application DécisionDeRachatD351_13
+
+champ d'application TestD351_13IndicationAntérieureÀLaRéception:
+  définition cas.date_d_application égal à |2026-06-01|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; indication antérieure à la réception.
+  définition cas.date_de_réception_de_la_demande égal à |2026-01-31|
+  définition cas.recevabilité_de_la_demande égal à DemandeRecevable
+  définition cas.première_indication_de_la_caisse égal à PremièreIndicationDatée contenu |2026-01-30|
+  définition cas.date_d_examen égal à |2026-04-01|
+  définition cas.année_d_application_de_la_majoration égal à 2027
+  assertion cas.date_limite_d_indication = Présent contenu |2026-03-31|
+  assertion cas.état_de_la_décision = DécisionÀQualifier
+  assertion cas.date_limite_d_information_sur_la_majoration = |2026-12-01|
+
+#[test]
+déclaration champ d'application TestD351_13IndicationLeJourDeLaRéception:
+  cas champ d'application DécisionDeRachatD351_13
+
+champ d'application TestD351_13IndicationLeJourDeLaRéception:
+  définition cas.date_d_application égal à |2026-06-01|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; indication le jour de la réception.
+  définition cas.date_de_réception_de_la_demande égal à |2026-01-31|
+  définition cas.recevabilité_de_la_demande égal à DemandeRecevable
+  définition cas.première_indication_de_la_caisse égal à PremièreIndicationDatée contenu |2026-01-31|
+  définition cas.date_d_examen égal à |2026-04-01|
+  définition cas.année_d_application_de_la_majoration égal à 2027
+  assertion cas.date_limite_d_indication = Présent contenu |2026-03-31|
+  assertion cas.état_de_la_décision = IndicationDansLeDélai
+  assertion cas.date_limite_d_information_sur_la_majoration = |2026-12-01|
+
+#[test]
+déclaration champ d'application TestD351_13IndicationPostérieureÀLExamen:
+  cas champ d'application DécisionDeRachatD351_13
+
+champ d'application TestD351_13IndicationPostérieureÀLExamen:
+  définition cas.date_d_application égal à |2026-06-01|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; indication postérieure à l'examen.
+  définition cas.date_de_réception_de_la_demande égal à |2026-01-31|
+  définition cas.recevabilité_de_la_demande égal à DemandeRecevable
+  définition cas.première_indication_de_la_caisse égal à PremièreIndicationDatée contenu |2026-04-01|
+  définition cas.date_d_examen égal à |2026-03-31|
+  définition cas.année_d_application_de_la_majoration égal à 2027
+  assertion cas.date_limite_d_indication = Présent contenu |2026-03-31|
+  assertion cas.état_de_la_décision = DécisionÀQualifier
+  assertion cas.date_limite_d_information_sur_la_majoration = |2026-12-01|
+
+#[test]
+déclaration champ d'application TestD351_13ExamenAvantLaRéception:
+  cas champ d'application DécisionDeRachatD351_13
+
+champ d'application TestD351_13ExamenAvantLaRéception:
+  définition cas.date_d_application égal à |2026-06-01|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; examen avant la réception.
+  définition cas.date_de_réception_de_la_demande égal à |2026-01-31|
+  définition cas.recevabilité_de_la_demande égal à DemandeRecevable
+  définition cas.première_indication_de_la_caisse égal à AucuneIndicationAuJourDExamen
+  définition cas.date_d_examen égal à |2026-01-30|
+  définition cas.année_d_application_de_la_majoration égal à 2027
+  assertion cas.date_limite_d_indication = Présent contenu |2026-03-31|
+  assertion cas.état_de_la_décision = DécisionÀQualifier
+  assertion cas.date_limite_d_information_sur_la_majoration = |2026-12-01|
+
+#[test]
+déclaration champ d'application TestD351_13IrrecevableExamenAvantLaRéception:
+  cas champ d'application DécisionDeRachatD351_13
+
+champ d'application TestD351_13IrrecevableExamenAvantLaRéception:
+  définition cas.date_d_application égal à |2026-06-01|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; irrecevable, examen avant la réception.
+  définition cas.date_de_réception_de_la_demande égal à |2026-01-31|
+  définition cas.recevabilité_de_la_demande égal à DemandeIrrecevable
+  définition cas.première_indication_de_la_caisse égal à AucuneIndicationAuJourDExamen
+  définition cas.date_d_examen égal à |2026-01-30|
+  définition cas.année_d_application_de_la_majoration égal à 2027
+  assertion cas.date_limite_d_indication = Absent
+  assertion cas.état_de_la_décision = DécisionÀQualifier
+  assertion cas.date_limite_d_information_sur_la_majoration = |2026-12-01|
+
+#[test]
+déclaration champ d'application TestD351_13ExamenLeJourDeLaRéception:
+  cas champ d'application DécisionDeRachatD351_13
+
+champ d'application TestD351_13ExamenLeJourDeLaRéception:
+  définition cas.date_d_application égal à |2026-06-01|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; examen le jour de la réception.
+  définition cas.date_de_réception_de_la_demande égal à |2026-01-31|
+  définition cas.recevabilité_de_la_demande égal à DemandeRecevable
+  définition cas.première_indication_de_la_caisse égal à AucuneIndicationAuJourDExamen
+  définition cas.date_d_examen égal à |2026-01-31|
+  définition cas.année_d_application_de_la_majoration égal à 2027
+  assertion cas.date_limite_d_indication = Présent contenu |2026-03-31|
+  assertion cas.état_de_la_décision = DélaiEnCours
+  assertion cas.date_limite_d_information_sur_la_majoration = |2026-12-01|
+
+#[test]
+déclaration champ d'application TestD351_13RéceptionLe31Décembre:
+  cas champ d'application DécisionDeRachatD351_13
+
+champ d'application TestD351_13RéceptionLe31Décembre:
+  définition cas.date_d_application égal à |2026-06-01|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; réception le 31 décembre.
+  définition cas.date_de_réception_de_la_demande égal à |2025-12-31|
+  définition cas.recevabilité_de_la_demande égal à DemandeRecevable
+  définition cas.première_indication_de_la_caisse égal à AucuneIndicationAuJourDExamen
+  définition cas.date_d_examen égal à |2026-02-28|
+  définition cas.année_d_application_de_la_majoration égal à 2027
+  assertion cas.date_limite_d_indication = Présent contenu |2026-02-28|
+  assertion cas.état_de_la_décision = DélaiEnCours
+  assertion cas.date_limite_d_information_sur_la_majoration = |2026-12-01|
+
+#[test]
+déclaration champ d'application TestD351_13RéceptionLe15JanvierLendemainDeLÉchéance:
+  cas champ d'application DécisionDeRachatD351_13
+
+champ d'application TestD351_13RéceptionLe15JanvierLendemainDeLÉchéance:
+  définition cas.date_d_application égal à |2026-06-01|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; réception le 15 janvier, lendemain de l'échéance.
+  définition cas.date_de_réception_de_la_demande égal à |2026-01-15|
+  définition cas.recevabilité_de_la_demande égal à DemandeRecevable
+  définition cas.première_indication_de_la_caisse égal à AucuneIndicationAuJourDExamen
+  définition cas.date_d_examen égal à |2026-03-16|
+  définition cas.année_d_application_de_la_majoration égal à 2027
+  assertion cas.date_limite_d_indication = Présent contenu |2026-03-15|
+  assertion cas.état_de_la_décision = RejetTacite
+  assertion cas.date_limite_d_information_sur_la_majoration = |2026-12-01|
+
+#[test]
+déclaration champ d'application TestD351_13MajorationPour2016:
+  cas champ d'application DécisionDeRachatD351_13
+
+champ d'application TestD351_13MajorationPour2016:
+  définition cas.date_d_application égal à |2026-06-01|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; majoration pour 2016.
+  définition cas.date_de_réception_de_la_demande égal à |2026-01-31|
+  définition cas.recevabilité_de_la_demande égal à DemandeRecevable
+  définition cas.première_indication_de_la_caisse égal à AucuneIndicationAuJourDExamen
+  définition cas.date_d_examen égal à |2026-03-31|
+  définition cas.année_d_application_de_la_majoration égal à 2016
+  assertion cas.date_limite_d_indication = Présent contenu |2026-03-31|
+  assertion cas.état_de_la_décision = DélaiEnCours
+  assertion cas.date_limite_d_information_sur_la_majoration = |2015-12-01|
+
+#[test]
+déclaration champ d'application TestD351_13MajorationPour2015DemandeDe2015:
+  cas champ d'application DécisionDeRachatD351_13
+
+champ d'application TestD351_13MajorationPour2015DemandeDe2015:
+  définition cas.date_d_application égal à |2015-06-01|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; majoration pour 2015, demande de 2015.
+  définition cas.date_de_réception_de_la_demande égal à |2015-03-10|
+  définition cas.recevabilité_de_la_demande égal à DemandeRecevable
+  définition cas.première_indication_de_la_caisse égal à AucuneIndicationAuJourDExamen
+  définition cas.date_d_examen égal à |2015-05-10|
+  définition cas.année_d_application_de_la_majoration égal à 2015
+  assertion cas.date_limite_d_indication = Présent contenu |2015-05-10|
+  assertion cas.état_de_la_décision = DélaiEnCours
+  assertion cas.date_limite_d_information_sur_la_majoration = |2014-12-01|
+
+#[test]
+déclaration champ d'application TestD351_13MajorationPour2015DemandeDe2015SansRéponse:
+  cas champ d'application DécisionDeRachatD351_13
+
+champ d'application TestD351_13MajorationPour2015DemandeDe2015SansRéponse:
+  définition cas.date_d_application égal à |2015-06-01|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; majoration pour 2015, demande de 2015 sans réponse.
+  définition cas.date_de_réception_de_la_demande égal à |2015-03-10|
+  définition cas.recevabilité_de_la_demande égal à DemandeRecevable
+  définition cas.première_indication_de_la_caisse égal à AucuneIndicationAuJourDExamen
+  définition cas.date_d_examen égal à |2015-05-11|
+  définition cas.année_d_application_de_la_majoration égal à 2015
+  assertion cas.date_limite_d_indication = Présent contenu |2015-05-10|
+  assertion cas.état_de_la_décision = RejetTacite
+  assertion cas.date_limite_d_information_sur_la_majoration = |2014-12-01|
+
+#[test]
+déclaration champ d'application TestD351_13PremièreAnnéeReprésentable:
+  cas champ d'application DécisionDeRachatD351_13
+
+champ d'application TestD351_13PremièreAnnéeReprésentable:
+  définition cas.date_d_application égal à |2026-06-01|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; première année représentable.
+  définition cas.date_de_réception_de_la_demande égal à |2026-01-31|
+  définition cas.recevabilité_de_la_demande égal à DemandeRecevable
+  définition cas.première_indication_de_la_caisse égal à AucuneIndicationAuJourDExamen
+  définition cas.date_d_examen égal à |2026-03-31|
+  définition cas.année_d_application_de_la_majoration égal à 2
+  assertion cas.date_limite_d_indication = Présent contenu |2026-03-31|
+  assertion cas.état_de_la_décision = DélaiEnCours
+  assertion cas.date_limite_d_information_sur_la_majoration = |0001-12-01|
+
+#[test]
+déclaration champ d'application TestD351_13MajorationPour9999:
+  cas champ d'application DécisionDeRachatD351_13
+
+champ d'application TestD351_13MajorationPour9999:
+  définition cas.date_d_application égal à |2026-06-01|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; majoration pour 9999.
+  définition cas.date_de_réception_de_la_demande égal à |2026-01-31|
+  définition cas.recevabilité_de_la_demande égal à DemandeRecevable
+  définition cas.première_indication_de_la_caisse égal à AucuneIndicationAuJourDExamen
+  définition cas.date_d_examen égal à |2026-03-31|
+  définition cas.année_d_application_de_la_majoration égal à 9999
+  assertion cas.date_limite_d_indication = Présent contenu |2026-03-31|
+  assertion cas.état_de_la_décision = DélaiEnCours
+  assertion cas.date_limite_d_information_sur_la_majoration = |9998-12-01|
+
+#[test]
+déclaration champ d'application TestD351_13PremierJourDeLaVersion:
+  cas champ d'application DécisionDeRachatD351_13
+
+champ d'application TestD351_13PremierJourDeLaVersion:
+  # LEGIARTI000030100632, date de début de la version.
+  définition cas.date_d_application égal à |2015-01-11|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; premier jour de la version.
+  définition cas.date_de_réception_de_la_demande égal à |2015-01-11|
+  définition cas.recevabilité_de_la_demande égal à DemandeRecevable
+  définition cas.première_indication_de_la_caisse égal à AucuneIndicationAuJourDExamen
+  définition cas.date_d_examen égal à |2015-01-11|
+  définition cas.année_d_application_de_la_majoration égal à 2016
+  assertion cas.date_limite_d_indication = Présent contenu |2015-03-11|
+  assertion cas.état_de_la_décision = DélaiEnCours
+  assertion cas.date_limite_d_information_sur_la_majoration = |2015-12-01|
+```

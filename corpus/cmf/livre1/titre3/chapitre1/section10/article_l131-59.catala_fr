@@ -1,0 +1,1188 @@
+#### Article L131-59|LEGIARTI000006645230
+
+Les actions en recours du porteur contre les endosseurs, le tireur et les autres obligés se prescrivent par six mois à partir de l'expiration du délai de présentation. Les actions en recours des divers obligés au paiement d'un chèque les uns contre les autres se prescrivent par six mois à partir du jour où l'obligé a remboursé le chèque ou du jour où il a été lui-même actionné. L'action du porteur du chèque contre le tiré se prescrit par un an à partir de l'expiration du délai de présentation. Toutefois, en cas de déchéance ou de prescription, il subsiste une action contre le tireur qui n'a pas fait provision ou les autres obligés qui se seraient enrichis injustement.
+
+Interface `CmfL131_59@v2`. Version applicable à compter du 2005-12-31, sans date de fin connue.
+
+L'appelant désigne un recours et décrit les faits qui en font courir le délai. Les délais se comptent en mois et en années calendaires. L'action subsidiaire de la dernière phrase suppose un défaut de provision constaté à temps : cette condition vient de la jurisprudence (Cass. com., 3 mai 2016, n° 14-23.950), pas du texte, et elle est reçue comme une qualification. Pour un titulaire autre que le porteur, le résultat reste à qualifier. `Absent` signifie « donnée non connue » ou « lecture non choisie ».
+
+```catala
+déclaration énumération CmfL131_59FaitDaté:
+  -- FaitLe contenu date
+  -- FaitNonAccompli
+  -- FaitÀDateInconnue
+  -- FaitNonRenseigné
+
+déclaration énumération CmfL131_59RecoursChèque:
+  -- PorteurContreEndosseursTireurOuAutresObligés
+  -- ObligéContreObligé
+  -- PorteurContreTiré
+  -- AutreAction
+
+déclaration énumération CmfL131_59ÉchéanceRecours:
+  -- DateÉchéance contenu date
+  -- SansPointDeDépart
+
+déclaration énumération CmfL131_59LecturePointDeDépart:
+  -- DepuisRemboursement
+  -- DepuisActionSubie
+
+déclaration énumération CmfL131_59LectureQuantièmeAbsent:
+  -- DernierJourDuMois
+  -- PremierJourDuMoisSuivant
+
+déclaration énumération CmfL131_59IssueÉchéancePrescription:
+  -- ÉchéancePrescriptionDéterminé contenu CmfL131_59ÉchéanceRecours
+  -- ÉchéancePrescriptionHorsChamp
+  -- ÉchéancePrescriptionDonnéeManquante
+  -- ÉchéancePrescriptionÀQualifier
+
+déclaration énumération CmfL131_59IssueActionSubsidiaireContreLeTireur:
+  -- ActionSubsidiaireContreLeTireurDéterminé contenu booléen
+  -- ActionSubsidiaireContreLeTireurHorsChamp
+  -- ActionSubsidiaireContreLeTireurDonnéeManquante
+  -- ActionSubsidiaireContreLeTireurÀQualifier
+
+déclaration énumération CmfL131_59IssueActionSubsidiaireContreLesObligés:
+  -- ActionSubsidiaireContreLesObligésDéterminé contenu booléen
+  -- ActionSubsidiaireContreLesObligésHorsChamp
+  -- ActionSubsidiaireContreLesObligésDonnéeManquante
+  -- ActionSubsidiaireContreLesObligésÀQualifier
+
+# Cohérence des entrées de l'article L131-59 : un fait daté n'est pas postérieur au jour d'application.
+déclaration fait_accompli_L131_59 contenu booléen
+  dépend de fait contenu CmfL131_59FaitDaté,
+            date_d_application contenu date
+  égal à
+    (selon fait sous forme
+    -- FaitLe contenu jour_du_fait : jour_du_fait <= date_d_application
+    -- n'importe quel : vrai)
+
+# Jour d'un fait accompli à une date connue.
+déclaration jour_connu_L131_59 contenu optionnel de date
+  dépend de fait contenu CmfL131_59FaitDaté
+  égal à
+    (selon fait sous forme
+    -- FaitLe contenu jour_du_fait : Présent contenu jour_du_fait
+    -- n'importe quel : Absent)
+
+# Fin d'un délai en mois calendaires. Lecture : vrai pour le dernier jour du mois, faux pour le premier du mois suivant, si le quantième manque.
+déclaration échéance_L131_59 contenu date
+  dépend de départ contenu date,
+            délai contenu durée,
+            dernier_jour contenu booléen
+  égal à
+    si dernier_jour alors Date.ajout_arrondi_inférieur de départ, délai
+    sinon Date.ajout_arrondi_supérieur de départ, délai
+
+# Les deux échéances d'un point de départ, une par lecture du quantième encore admise.
+déclaration échéances_L131_59 contenu liste de date
+  dépend de départ contenu optionnel de date,
+            délai contenu durée,
+            lecture contenu optionnel de CmfL131_59LectureQuantièmeAbsent
+  égal à
+    (selon départ sous forme
+    -- Absent : []
+    -- Présent contenu jour_de_départ :
+      [ échéance_L131_59 de jour_de_départ, délai, (non (lecture = Présent contenu PremierJourDuMoisSuivant));
+        échéance_L131_59 de jour_de_départ, délai, (lecture = Présent contenu DernierJourDuMois) ])
+
+déclaration champ d'application CmfL131_59:
+  entrée date_d_application contenu date
+  entrée recours_exercé contenu optionnel de CmfL131_59RecoursChèque
+  entrée expiration_délai_présentation contenu optionnel de date
+  entrée remboursement_du_chèque contenu CmfL131_59FaitDaté
+  entrée action_subie_par_l_obligé contenu CmfL131_59FaitDaté
+  entrée déchéance_ou_prescription contenu optionnel de booléen
+  entrée provision_faite_par_le_tireur contenu optionnel de booléen
+  entrée appréciation_enrichissement_injuste contenu optionnel de booléen
+  entrée action_subsidiaire_exercée_par_le_porteur contenu optionnel de booléen
+  entrée appréciation_défaut_de_provision_constaté_à_temps contenu optionnel de booléen
+  entrée appréciation_lecture_1 contenu optionnel de CmfL131_59LecturePointDeDépart
+  entrée appréciation_lecture_2 contenu optionnel de CmfL131_59LectureQuantièmeAbsent
+  résultat échéance_prescription contenu CmfL131_59IssueÉchéancePrescription
+  résultat action_subsidiaire_contre_le_tireur contenu CmfL131_59IssueActionSubsidiaireContreLeTireur
+  résultat action_subsidiaire_contre_les_obligés contenu CmfL131_59IssueActionSubsidiaireContreLesObligés
+  interne jour_du_remboursement contenu optionnel de date
+  interne jour_de_l_action contenu optionnel de date
+  interne entre_obligés contenu booléen
+  interne remboursement_possible contenu booléen
+  interne action_possible contenu booléen
+  interne départ_au_remboursement contenu booléen
+  interne départ_à_l_action contenu booléen
+  interne départ_connu contenu booléen
+  interne échéances_possibles contenu liste de date
+  interne recours_du_porteur contenu booléen
+  interne porteur_établi contenu booléen
+  interne provision_absente contenu booléen
+
+champ d'application CmfL131_59:
+  # Code monétaire et financier, article L131-59, LEGIARTI000006645230 : version applicable à compter du 2005-12-31.
+  assertion date_d_application >= |2005-12-31|
+
+  # Cohérence des entrées de l'article L131-59 : le remboursement et l'action subie sont des faits accomplis.
+  assertion fait_accompli_L131_59 de remboursement_du_chèque, date_d_application
+  assertion fait_accompli_L131_59 de action_subie_par_l_obligé, date_d_application
+  # Date à venir admise : expiration_délai_présentation — le délai de présentation peut courir encore.
+  # Cohérence des entrées de l'article L131-59 : un défaut de provision constaté suppose l'absence de provision.
+  assertion non (appréciation_défaut_de_provision_constaté_à_temps = Présent contenu vrai
+    et provision_faite_par_le_tireur = Présent contenu vrai)
+  # Cohérence des entrées de l'article L131-59 : un recours du porteur est exercé par le porteur.
+  assertion non (recours_du_porteur et action_subsidiaire_exercée_par_le_porteur = Présent contenu faux)
+
+  définition recours_du_porteur égal à
+    recours_exercé = Présent contenu PorteurContreEndosseursTireurOuAutresObligés
+    ou recours_exercé = Présent contenu PorteurContreTiré
+  définition jour_du_remboursement égal à jour_connu_L131_59 de remboursement_du_chèque
+  définition jour_de_l_action égal à jour_connu_L131_59 de action_subie_par_l_obligé
+  définition entre_obligés égal à recours_exercé = Présent contenu ObligéContreObligé
+
+  # Article L131-59, deuxième alinéa : « du jour où l'obligé a remboursé le chèque ou du jour où il a été lui-même actionné ».
+  # TODO juridique : le texte ne dit pas lequel des deux jours compte quand les deux faits ont eu lieu ; la lecture est reçue.
+  définition remboursement_possible égal à non (remboursement_du_chèque = FaitNonAccompli)
+  définition action_possible égal à non (action_subie_par_l_obligé = FaitNonAccompli)
+  # Fiche v2 de l'article L131-59, règles 7, 8, 13, 16 et 17 : un départ est retenu si c'est le seul fait possible, ou si aucune lecture ne l'écarte.
+  définition départ_au_remboursement égal à
+    remboursement_possible et (non action_possible ou non (appréciation_lecture_1 = Présent contenu DepuisActionSubie))
+  définition départ_à_l_action égal à
+    action_possible et (non remboursement_possible ou non (appréciation_lecture_1 = Présent contenu DepuisRemboursement))
+  # Fiche v2 de l'article L131-59, règles 9 à 12 : chaque départ retenu a une date, et le fait que la lecture choisie retient est établi.
+  définition départ_connu égal à
+    (non départ_au_remboursement ou non (jour_du_remboursement = Absent))
+    et (non départ_à_l_action ou non (jour_de_l_action = Absent))
+
+  # Article L131-59, premier à troisième alinéas : échéances de chaque départ et de chaque lecture encore admis.
+  # TODO juridique : le texte ne règle pas l'absence de quantième ; la lecture est reçue.
+  définition échéances_possibles égal à
+    selon recours_exercé sous forme
+    -- Absent : []
+    -- Présent contenu recours :
+      (selon recours sous forme
+      # Article L131-59, premier alinéa : « se prescrivent par six mois à partir de l'expiration du délai de présentation ».
+      -- PorteurContreEndosseursTireurOuAutresObligés :
+        échéances_L131_59 de expiration_délai_présentation, 6 mois, appréciation_lecture_2
+      # Article L131-59, troisième alinéa : « se prescrit par un an à partir de l'expiration du délai de présentation ».
+      -- PorteurContreTiré : échéances_L131_59 de expiration_délai_présentation, 1 an, appréciation_lecture_2
+      # Article L131-59, deuxième alinéa : recours entre obligés, « par six mois ».
+      -- ObligéContreObligé :
+        (si non départ_connu alors []
+         sinon
+          # Article L131-59, deuxième alinéa : six mois depuis le remboursement.
+          (si départ_au_remboursement alors (échéances_L131_59 de jour_du_remboursement, 6 mois, appréciation_lecture_2) sinon [])
+          # Article L131-59, deuxième alinéa : mêmes six mois depuis l'action subie.
+          ++ (si départ_à_l_action alors (échéances_L131_59 de jour_de_l_action, 6 mois, appréciation_lecture_2) sinon []))
+      -- AutreAction : [])
+
+  étiquette échéance_incertaine
+  définition échéance_prescription égal à ÉchéancePrescriptionDonnéeManquante
+
+  # Fiche v2 de l'article L131-59, règle 2 : aucun alinéa ne règle ce recours.
+  exception échéance_incertaine
+  définition échéance_prescription sous condition
+    recours_exercé = Présent contenu AutreAction
+  conséquence égal à ÉchéancePrescriptionHorsChamp
+
+  # Fiche v2 de l'article L131-59, règle 18 : ni remboursement ni action subie, la prescription n'a pas commencé.
+  exception échéance_incertaine
+  définition échéance_prescription sous condition
+    entre_obligés et non remboursement_possible et non action_possible
+  conséquence égal à ÉchéancePrescriptionDéterminé contenu SansPointDeDépart
+
+  # Article L131-59, premier à troisième alinéas : une ou plusieurs échéances possibles, selon les lectures (règles 5 à 8 et 13 à 17).
+  exception échéance_incertaine
+  définition échéance_prescription sous condition
+    nombre de échéances_possibles > 0
+  conséquence égal à
+    selon (Liste.premier_élément de échéances_possibles) sous forme
+    -- Absent : ÉchéancePrescriptionDonnéeManquante
+    -- Présent contenu première :
+      (si pour tout échéance parmi échéances_possibles on a échéance = première
+       alors ÉchéancePrescriptionDéterminé contenu (DateÉchéance contenu première)
+       sinon ÉchéancePrescriptionÀQualifier)
+
+  définition porteur_établi égal à
+    action_subsidiaire_exercée_par_le_porteur = Présent contenu vrai
+    ou (action_subsidiaire_exercée_par_le_porteur = Absent et recours_du_porteur)
+  définition provision_absente égal à
+    provision_faite_par_le_tireur = Présent contenu faux
+    ou (provision_faite_par_le_tireur = Absent et appréciation_défaut_de_provision_constaté_à_temps = Présent contenu vrai)
+
+  étiquette tireur_incertain
+  définition action_subsidiaire_contre_le_tireur égal à ActionSubsidiaireContreLeTireurDonnéeManquante
+
+  # Article L131-59, dernière phrase : « en cas de déchéance ou de prescription », contre « le tireur qui n'a pas fait provision » ; une condition fausse suffit (règle 19).
+  # Source : Cass. com., 3 mai 2016, n° 14-23.950, pour le constat du défaut de provision, reçu comme qualification.
+  exception tireur_incertain
+  définition action_subsidiaire_contre_le_tireur sous condition
+    déchéance_ou_prescription = Présent contenu faux
+    ou (provision_faite_par_le_tireur = Présent contenu vrai et non (appréciation_défaut_de_provision_constaté_à_temps = Présent contenu vrai))
+    ou appréciation_défaut_de_provision_constaté_à_temps = Présent contenu faux
+  conséquence égal à ActionSubsidiaireContreLeTireurDéterminé contenu faux
+
+  # Article L131-59, dernière phrase : « il subsiste une action contre le tireur qui n'a pas fait provision » (règle 20).
+  exception tireur_incertain
+  définition action_subsidiaire_contre_le_tireur sous condition
+    déchéance_ou_prescription = Présent contenu vrai et provision_absente
+    et appréciation_défaut_de_provision_constaté_à_temps = Présent contenu vrai et porteur_établi
+  conséquence égal à ActionSubsidiaireContreLeTireurDéterminé contenu vrai
+
+  # Fiche v2 de l'article L131-59, règle 20.
+  # TODO juridique : le texte ne dit pas à qui l'action subsiste ; l'arrêt cité ne parle que du porteur.
+  exception tireur_incertain
+  définition action_subsidiaire_contre_le_tireur sous condition
+    déchéance_ou_prescription = Présent contenu vrai et provision_absente
+    et appréciation_défaut_de_provision_constaté_à_temps = Présent contenu vrai
+    et action_subsidiaire_exercée_par_le_porteur = Présent contenu faux
+  conséquence égal à ActionSubsidiaireContreLeTireurÀQualifier
+
+  étiquette obligés_incertains
+  définition action_subsidiaire_contre_les_obligés égal à ActionSubsidiaireContreLesObligésDonnéeManquante
+
+  # Article L131-59, dernière phrase : ni déchéance ni prescription, ou pas d'enrichissement injuste (règle 22).
+  exception obligés_incertains
+  définition action_subsidiaire_contre_les_obligés sous condition
+    déchéance_ou_prescription = Présent contenu faux
+    ou appréciation_enrichissement_injuste = Présent contenu faux
+  conséquence égal à ActionSubsidiaireContreLesObligésDéterminé contenu faux
+
+  # Article L131-59, dernière phrase : « ou les autres obligés qui se seraient enrichis injustement » (règle 23).
+  exception obligés_incertains
+  définition action_subsidiaire_contre_les_obligés sous condition
+    déchéance_ou_prescription = Présent contenu vrai
+    et appréciation_enrichissement_injuste = Présent contenu vrai et porteur_établi
+  conséquence égal à ActionSubsidiaireContreLesObligésDéterminé contenu vrai
+
+  # Fiche v2 de l'article L131-59, règle 23.
+  # TODO juridique : le texte ne dit pas à qui l'action subsiste.
+  exception obligés_incertains
+  définition action_subsidiaire_contre_les_obligés sous condition
+    déchéance_ou_prescription = Présent contenu vrai
+    et appréciation_enrichissement_injuste = Présent contenu vrai
+    et action_subsidiaire_exercée_par_le_porteur = Présent contenu faux
+  conséquence égal à ActionSubsidiaireContreLesObligésÀQualifier
+
+#[test]
+déclaration champ d'application TestL131_59PorteurContreEndosseur:
+  cas champ d'application CmfL131_59
+
+champ d'application TestL131_59PorteurContreEndosseur:
+  définition cas.date_d_application égal à |2026-12-01|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; porteur contre endosseur.
+  définition cas.recours_exercé égal à Présent contenu PorteurContreEndosseursTireurOuAutresObligés
+  définition cas.expiration_délai_présentation égal à Présent contenu |2026-03-15|
+  définition cas.remboursement_du_chèque égal à FaitNonAccompli
+  définition cas.action_subie_par_l_obligé égal à FaitNonAccompli
+  définition cas.déchéance_ou_prescription égal à Présent contenu vrai
+  définition cas.provision_faite_par_le_tireur égal à Présent contenu faux
+  définition cas.appréciation_enrichissement_injuste égal à Présent contenu faux
+  définition cas.action_subsidiaire_exercée_par_le_porteur égal à Présent contenu vrai
+  définition cas.appréciation_défaut_de_provision_constaté_à_temps égal à Présent contenu vrai
+  définition cas.appréciation_lecture_1 égal à Absent
+  définition cas.appréciation_lecture_2 égal à Absent
+  assertion cas.échéance_prescription = ÉchéancePrescriptionDéterminé contenu DateÉchéance contenu |2026-09-15|
+  assertion cas.action_subsidiaire_contre_le_tireur = ActionSubsidiaireContreLeTireurDéterminé contenu vrai
+  assertion cas.action_subsidiaire_contre_les_obligés = ActionSubsidiaireContreLesObligésDéterminé contenu faux
+
+#[test]
+déclaration champ d'application TestL131_59PorteurQuantièmePrésentSixMoisAprès:
+  cas champ d'application CmfL131_59
+
+champ d'application TestL131_59PorteurQuantièmePrésentSixMoisAprès:
+  définition cas.date_d_application égal à |2026-12-01|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; porteur, quantième présent six mois après.
+  définition cas.recours_exercé égal à Présent contenu PorteurContreEndosseursTireurOuAutresObligés
+  définition cas.expiration_délai_présentation égal à Présent contenu |2026-01-31|
+  définition cas.remboursement_du_chèque égal à FaitNonAccompli
+  définition cas.action_subie_par_l_obligé égal à FaitNonAccompli
+  définition cas.déchéance_ou_prescription égal à Présent contenu vrai
+  définition cas.provision_faite_par_le_tireur égal à Présent contenu faux
+  définition cas.appréciation_enrichissement_injuste égal à Présent contenu faux
+  définition cas.action_subsidiaire_exercée_par_le_porteur égal à Présent contenu vrai
+  définition cas.appréciation_défaut_de_provision_constaté_à_temps égal à Présent contenu vrai
+  définition cas.appréciation_lecture_1 égal à Absent
+  définition cas.appréciation_lecture_2 égal à Absent
+  assertion cas.échéance_prescription = ÉchéancePrescriptionDéterminé contenu DateÉchéance contenu |2026-07-31|
+  assertion cas.action_subsidiaire_contre_le_tireur = ActionSubsidiaireContreLeTireurDéterminé contenu vrai
+  assertion cas.action_subsidiaire_contre_les_obligés = ActionSubsidiaireContreLesObligésDéterminé contenu faux
+
+#[test]
+déclaration champ d'application TestL131_59PorteurContreTiré:
+  cas champ d'application CmfL131_59
+
+champ d'application TestL131_59PorteurContreTiré:
+  définition cas.date_d_application égal à |2026-12-01|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; porteur contre tiré.
+  définition cas.recours_exercé égal à Présent contenu PorteurContreTiré
+  définition cas.expiration_délai_présentation égal à Présent contenu |2025-10-01|
+  définition cas.remboursement_du_chèque égal à FaitNonAccompli
+  définition cas.action_subie_par_l_obligé égal à FaitNonAccompli
+  définition cas.déchéance_ou_prescription égal à Présent contenu vrai
+  définition cas.provision_faite_par_le_tireur égal à Présent contenu faux
+  définition cas.appréciation_enrichissement_injuste égal à Présent contenu faux
+  définition cas.action_subsidiaire_exercée_par_le_porteur égal à Présent contenu vrai
+  définition cas.appréciation_défaut_de_provision_constaté_à_temps égal à Présent contenu vrai
+  définition cas.appréciation_lecture_1 égal à Absent
+  définition cas.appréciation_lecture_2 égal à Absent
+  assertion cas.échéance_prescription = ÉchéancePrescriptionDéterminé contenu DateÉchéance contenu |2026-10-01|
+  assertion cas.action_subsidiaire_contre_le_tireur = ActionSubsidiaireContreLeTireurDéterminé contenu vrai
+  assertion cas.action_subsidiaire_contre_les_obligés = ActionSubsidiaireContreLesObligésDéterminé contenu faux
+
+#[test]
+déclaration champ d'application TestL131_59PorteurContreTiré29FévrierSansLecture:
+  cas champ d'application CmfL131_59
+
+champ d'application TestL131_59PorteurContreTiré29FévrierSansLecture:
+  définition cas.date_d_application égal à |2026-12-01|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; porteur contre tiré, 29 février, sans lecture.
+  définition cas.recours_exercé égal à Présent contenu PorteurContreTiré
+  définition cas.expiration_délai_présentation égal à Présent contenu |2024-02-29|
+  définition cas.remboursement_du_chèque égal à FaitNonAccompli
+  définition cas.action_subie_par_l_obligé égal à FaitNonAccompli
+  définition cas.déchéance_ou_prescription égal à Présent contenu vrai
+  définition cas.provision_faite_par_le_tireur égal à Présent contenu faux
+  définition cas.appréciation_enrichissement_injuste égal à Présent contenu faux
+  définition cas.action_subsidiaire_exercée_par_le_porteur égal à Présent contenu vrai
+  définition cas.appréciation_défaut_de_provision_constaté_à_temps égal à Présent contenu vrai
+  définition cas.appréciation_lecture_1 égal à Absent
+  définition cas.appréciation_lecture_2 égal à Absent
+  assertion cas.échéance_prescription = ÉchéancePrescriptionÀQualifier
+  assertion cas.action_subsidiaire_contre_le_tireur = ActionSubsidiaireContreLeTireurDéterminé contenu vrai
+  assertion cas.action_subsidiaire_contre_les_obligés = ActionSubsidiaireContreLesObligésDéterminé contenu faux
+
+#[test]
+déclaration champ d'application TestL131_59PorteurContreTiré29FévrierDernierJour:
+  cas champ d'application CmfL131_59
+
+champ d'application TestL131_59PorteurContreTiré29FévrierDernierJour:
+  définition cas.date_d_application égal à |2026-12-01|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; porteur contre tiré, 29 février, dernier jour.
+  définition cas.recours_exercé égal à Présent contenu PorteurContreTiré
+  définition cas.expiration_délai_présentation égal à Présent contenu |2024-02-29|
+  définition cas.remboursement_du_chèque égal à FaitNonAccompli
+  définition cas.action_subie_par_l_obligé égal à FaitNonAccompli
+  définition cas.déchéance_ou_prescription égal à Présent contenu vrai
+  définition cas.provision_faite_par_le_tireur égal à Présent contenu faux
+  définition cas.appréciation_enrichissement_injuste égal à Présent contenu faux
+  définition cas.action_subsidiaire_exercée_par_le_porteur égal à Présent contenu vrai
+  définition cas.appréciation_défaut_de_provision_constaté_à_temps égal à Présent contenu vrai
+  définition cas.appréciation_lecture_1 égal à Absent
+  définition cas.appréciation_lecture_2 égal à Présent contenu DernierJourDuMois
+  assertion cas.échéance_prescription = ÉchéancePrescriptionDéterminé contenu DateÉchéance contenu |2025-02-28|
+  assertion cas.action_subsidiaire_contre_le_tireur = ActionSubsidiaireContreLeTireurDéterminé contenu vrai
+  assertion cas.action_subsidiaire_contre_les_obligés = ActionSubsidiaireContreLesObligésDéterminé contenu faux
+
+#[test]
+déclaration champ d'application TestL131_59PorteurContreTiré29FévrierJourSuivant:
+  cas champ d'application CmfL131_59
+
+champ d'application TestL131_59PorteurContreTiré29FévrierJourSuivant:
+  définition cas.date_d_application égal à |2026-12-01|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; porteur contre tiré, 29 février, jour suivant.
+  définition cas.recours_exercé égal à Présent contenu PorteurContreTiré
+  définition cas.expiration_délai_présentation égal à Présent contenu |2024-02-29|
+  définition cas.remboursement_du_chèque égal à FaitNonAccompli
+  définition cas.action_subie_par_l_obligé égal à FaitNonAccompli
+  définition cas.déchéance_ou_prescription égal à Présent contenu vrai
+  définition cas.provision_faite_par_le_tireur égal à Présent contenu faux
+  définition cas.appréciation_enrichissement_injuste égal à Présent contenu faux
+  définition cas.action_subsidiaire_exercée_par_le_porteur égal à Présent contenu vrai
+  définition cas.appréciation_défaut_de_provision_constaté_à_temps égal à Présent contenu vrai
+  définition cas.appréciation_lecture_1 égal à Absent
+  définition cas.appréciation_lecture_2 égal à Présent contenu PremierJourDuMoisSuivant
+  assertion cas.échéance_prescription = ÉchéancePrescriptionDéterminé contenu DateÉchéance contenu |2025-03-01|
+  assertion cas.action_subsidiaire_contre_le_tireur = ActionSubsidiaireContreLeTireurDéterminé contenu vrai
+  assertion cas.action_subsidiaire_contre_les_obligés = ActionSubsidiaireContreLesObligésDéterminé contenu faux
+
+#[test]
+déclaration champ d'application TestL131_59Porteur31AoûtSansLecture:
+  cas champ d'application CmfL131_59
+
+champ d'application TestL131_59Porteur31AoûtSansLecture:
+  définition cas.date_d_application égal à |2026-12-01|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; porteur, 31 août, sans lecture.
+  définition cas.recours_exercé égal à Présent contenu PorteurContreEndosseursTireurOuAutresObligés
+  définition cas.expiration_délai_présentation égal à Présent contenu |2026-08-31|
+  définition cas.remboursement_du_chèque égal à FaitNonAccompli
+  définition cas.action_subie_par_l_obligé égal à FaitNonAccompli
+  définition cas.déchéance_ou_prescription égal à Présent contenu vrai
+  définition cas.provision_faite_par_le_tireur égal à Présent contenu faux
+  définition cas.appréciation_enrichissement_injuste égal à Présent contenu faux
+  définition cas.action_subsidiaire_exercée_par_le_porteur égal à Présent contenu vrai
+  définition cas.appréciation_défaut_de_provision_constaté_à_temps égal à Présent contenu vrai
+  définition cas.appréciation_lecture_1 égal à Absent
+  définition cas.appréciation_lecture_2 égal à Absent
+  assertion cas.échéance_prescription = ÉchéancePrescriptionÀQualifier
+  assertion cas.action_subsidiaire_contre_le_tireur = ActionSubsidiaireContreLeTireurDéterminé contenu vrai
+  assertion cas.action_subsidiaire_contre_les_obligés = ActionSubsidiaireContreLesObligésDéterminé contenu faux
+
+#[test]
+déclaration champ d'application TestL131_59DélaiDePrésentationInconnu:
+  cas champ d'application CmfL131_59
+
+champ d'application TestL131_59DélaiDePrésentationInconnu:
+  définition cas.date_d_application égal à |2026-12-01|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; délai de présentation inconnu.
+  définition cas.recours_exercé égal à Présent contenu PorteurContreEndosseursTireurOuAutresObligés
+  définition cas.expiration_délai_présentation égal à Absent
+  définition cas.remboursement_du_chèque égal à FaitNonAccompli
+  définition cas.action_subie_par_l_obligé égal à FaitNonAccompli
+  définition cas.déchéance_ou_prescription égal à Présent contenu vrai
+  définition cas.provision_faite_par_le_tireur égal à Présent contenu faux
+  définition cas.appréciation_enrichissement_injuste égal à Présent contenu faux
+  définition cas.action_subsidiaire_exercée_par_le_porteur égal à Présent contenu vrai
+  définition cas.appréciation_défaut_de_provision_constaté_à_temps égal à Présent contenu vrai
+  définition cas.appréciation_lecture_1 égal à Absent
+  définition cas.appréciation_lecture_2 égal à Absent
+  assertion cas.échéance_prescription = ÉchéancePrescriptionDonnéeManquante
+  assertion cas.action_subsidiaire_contre_le_tireur = ActionSubsidiaireContreLeTireurDéterminé contenu vrai
+  assertion cas.action_subsidiaire_contre_les_obligés = ActionSubsidiaireContreLesObligésDéterminé contenu faux
+
+#[test]
+déclaration champ d'application TestL131_59ObligéRemboursementSeul:
+  cas champ d'application CmfL131_59
+
+champ d'application TestL131_59ObligéRemboursementSeul:
+  définition cas.date_d_application égal à |2026-12-01|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; obligé, remboursement seul.
+  définition cas.recours_exercé égal à Présent contenu ObligéContreObligé
+  définition cas.expiration_délai_présentation égal à Absent
+  définition cas.remboursement_du_chèque égal à FaitLe contenu |2026-04-10|
+  définition cas.action_subie_par_l_obligé égal à FaitNonAccompli
+  définition cas.déchéance_ou_prescription égal à Présent contenu vrai
+  définition cas.provision_faite_par_le_tireur égal à Présent contenu faux
+  définition cas.appréciation_enrichissement_injuste égal à Présent contenu faux
+  définition cas.action_subsidiaire_exercée_par_le_porteur égal à Présent contenu vrai
+  définition cas.appréciation_défaut_de_provision_constaté_à_temps égal à Présent contenu vrai
+  définition cas.appréciation_lecture_1 égal à Absent
+  définition cas.appréciation_lecture_2 égal à Absent
+  assertion cas.échéance_prescription = ÉchéancePrescriptionDéterminé contenu DateÉchéance contenu |2026-10-10|
+  assertion cas.action_subsidiaire_contre_le_tireur = ActionSubsidiaireContreLeTireurDéterminé contenu vrai
+  assertion cas.action_subsidiaire_contre_les_obligés = ActionSubsidiaireContreLesObligésDéterminé contenu faux
+
+#[test]
+déclaration champ d'application TestL131_59ObligéActionSeule:
+  cas champ d'application CmfL131_59
+
+champ d'application TestL131_59ObligéActionSeule:
+  définition cas.date_d_application égal à |2026-12-01|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; obligé, action seule.
+  définition cas.recours_exercé égal à Présent contenu ObligéContreObligé
+  définition cas.expiration_délai_présentation égal à Absent
+  définition cas.remboursement_du_chèque égal à FaitNonAccompli
+  définition cas.action_subie_par_l_obligé égal à FaitLe contenu |2026-04-10|
+  définition cas.déchéance_ou_prescription égal à Présent contenu vrai
+  définition cas.provision_faite_par_le_tireur égal à Présent contenu faux
+  définition cas.appréciation_enrichissement_injuste égal à Présent contenu faux
+  définition cas.action_subsidiaire_exercée_par_le_porteur égal à Présent contenu vrai
+  définition cas.appréciation_défaut_de_provision_constaté_à_temps égal à Présent contenu vrai
+  définition cas.appréciation_lecture_1 égal à Absent
+  définition cas.appréciation_lecture_2 égal à Absent
+  assertion cas.échéance_prescription = ÉchéancePrescriptionDéterminé contenu DateÉchéance contenu |2026-10-10|
+  assertion cas.action_subsidiaire_contre_le_tireur = ActionSubsidiaireContreLeTireurDéterminé contenu vrai
+  assertion cas.action_subsidiaire_contre_les_obligés = ActionSubsidiaireContreLesObligésDéterminé contenu faux
+
+#[test]
+déclaration champ d'application TestL131_59ObligéRemboursementSeulLectureDepuisLAction:
+  cas champ d'application CmfL131_59
+
+champ d'application TestL131_59ObligéRemboursementSeulLectureDepuisLAction:
+  définition cas.date_d_application égal à |2026-12-01|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; obligé, remboursement seul, lecture depuis l'action.
+  définition cas.recours_exercé égal à Présent contenu ObligéContreObligé
+  définition cas.expiration_délai_présentation égal à Absent
+  définition cas.remboursement_du_chèque égal à FaitLe contenu |2026-04-10|
+  définition cas.action_subie_par_l_obligé égal à FaitNonAccompli
+  définition cas.déchéance_ou_prescription égal à Présent contenu vrai
+  définition cas.provision_faite_par_le_tireur égal à Présent contenu faux
+  définition cas.appréciation_enrichissement_injuste égal à Présent contenu faux
+  définition cas.action_subsidiaire_exercée_par_le_porteur égal à Présent contenu vrai
+  définition cas.appréciation_défaut_de_provision_constaté_à_temps égal à Présent contenu vrai
+  définition cas.appréciation_lecture_1 égal à Présent contenu DepuisActionSubie
+  définition cas.appréciation_lecture_2 égal à Absent
+  assertion cas.échéance_prescription = ÉchéancePrescriptionDéterminé contenu DateÉchéance contenu |2026-10-10|
+  assertion cas.action_subsidiaire_contre_le_tireur = ActionSubsidiaireContreLeTireurDéterminé contenu vrai
+  assertion cas.action_subsidiaire_contre_les_obligés = ActionSubsidiaireContreLesObligésDéterminé contenu faux
+
+#[test]
+déclaration champ d'application TestL131_59ObligéRemboursementLe31AoûtJourSuivant:
+  cas champ d'application CmfL131_59
+
+champ d'application TestL131_59ObligéRemboursementLe31AoûtJourSuivant:
+  définition cas.date_d_application égal à |2026-12-01|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; obligé, remboursement le 31 août, jour suivant.
+  définition cas.recours_exercé égal à Présent contenu ObligéContreObligé
+  définition cas.expiration_délai_présentation égal à Absent
+  définition cas.remboursement_du_chèque égal à FaitLe contenu |2026-08-31|
+  définition cas.action_subie_par_l_obligé égal à FaitNonAccompli
+  définition cas.déchéance_ou_prescription égal à Présent contenu vrai
+  définition cas.provision_faite_par_le_tireur égal à Présent contenu faux
+  définition cas.appréciation_enrichissement_injuste égal à Présent contenu faux
+  définition cas.action_subsidiaire_exercée_par_le_porteur égal à Présent contenu vrai
+  définition cas.appréciation_défaut_de_provision_constaté_à_temps égal à Présent contenu vrai
+  définition cas.appréciation_lecture_1 égal à Absent
+  définition cas.appréciation_lecture_2 égal à Présent contenu PremierJourDuMoisSuivant
+  assertion cas.échéance_prescription = ÉchéancePrescriptionDéterminé contenu DateÉchéance contenu |2027-03-01|
+  assertion cas.action_subsidiaire_contre_le_tireur = ActionSubsidiaireContreLeTireurDéterminé contenu vrai
+  assertion cas.action_subsidiaire_contre_les_obligés = ActionSubsidiaireContreLesObligésDéterminé contenu faux
+
+#[test]
+déclaration champ d'application TestL131_59ObligéActionPuisRemboursementSansLecture:
+  cas champ d'application CmfL131_59
+
+champ d'application TestL131_59ObligéActionPuisRemboursementSansLecture:
+  définition cas.date_d_application égal à |2026-12-01|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; obligé, action puis remboursement, sans lecture.
+  définition cas.recours_exercé égal à Présent contenu ObligéContreObligé
+  définition cas.expiration_délai_présentation égal à Absent
+  définition cas.remboursement_du_chèque égal à FaitLe contenu |2026-06-10|
+  définition cas.action_subie_par_l_obligé égal à FaitLe contenu |2026-01-10|
+  définition cas.déchéance_ou_prescription égal à Présent contenu vrai
+  définition cas.provision_faite_par_le_tireur égal à Présent contenu faux
+  définition cas.appréciation_enrichissement_injuste égal à Présent contenu faux
+  définition cas.action_subsidiaire_exercée_par_le_porteur égal à Présent contenu vrai
+  définition cas.appréciation_défaut_de_provision_constaté_à_temps égal à Présent contenu vrai
+  définition cas.appréciation_lecture_1 égal à Absent
+  définition cas.appréciation_lecture_2 égal à Absent
+  assertion cas.échéance_prescription = ÉchéancePrescriptionÀQualifier
+  assertion cas.action_subsidiaire_contre_le_tireur = ActionSubsidiaireContreLeTireurDéterminé contenu vrai
+  assertion cas.action_subsidiaire_contre_les_obligés = ActionSubsidiaireContreLesObligésDéterminé contenu faux
+
+#[test]
+déclaration champ d'application TestL131_59ObligéActionPuisRemboursementDepuisLAction:
+  cas champ d'application CmfL131_59
+
+champ d'application TestL131_59ObligéActionPuisRemboursementDepuisLAction:
+  définition cas.date_d_application égal à |2026-12-01|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; obligé, action puis remboursement, depuis l'action.
+  définition cas.recours_exercé égal à Présent contenu ObligéContreObligé
+  définition cas.expiration_délai_présentation égal à Absent
+  définition cas.remboursement_du_chèque égal à FaitLe contenu |2026-06-10|
+  définition cas.action_subie_par_l_obligé égal à FaitLe contenu |2026-01-10|
+  définition cas.déchéance_ou_prescription égal à Présent contenu vrai
+  définition cas.provision_faite_par_le_tireur égal à Présent contenu faux
+  définition cas.appréciation_enrichissement_injuste égal à Présent contenu faux
+  définition cas.action_subsidiaire_exercée_par_le_porteur égal à Présent contenu vrai
+  définition cas.appréciation_défaut_de_provision_constaté_à_temps égal à Présent contenu vrai
+  définition cas.appréciation_lecture_1 égal à Présent contenu DepuisActionSubie
+  définition cas.appréciation_lecture_2 égal à Absent
+  assertion cas.échéance_prescription = ÉchéancePrescriptionDéterminé contenu DateÉchéance contenu |2026-07-10|
+  assertion cas.action_subsidiaire_contre_le_tireur = ActionSubsidiaireContreLeTireurDéterminé contenu vrai
+  assertion cas.action_subsidiaire_contre_les_obligés = ActionSubsidiaireContreLesObligésDéterminé contenu faux
+
+#[test]
+déclaration champ d'application TestL131_59ObligéActionPuisRemboursementDepuisLeRemboursement:
+  cas champ d'application CmfL131_59
+
+champ d'application TestL131_59ObligéActionPuisRemboursementDepuisLeRemboursement:
+  définition cas.date_d_application égal à |2026-12-01|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; obligé, action puis remboursement, depuis le remboursement.
+  définition cas.recours_exercé égal à Présent contenu ObligéContreObligé
+  définition cas.expiration_délai_présentation égal à Absent
+  définition cas.remboursement_du_chèque égal à FaitLe contenu |2026-06-10|
+  définition cas.action_subie_par_l_obligé égal à FaitLe contenu |2026-01-10|
+  définition cas.déchéance_ou_prescription égal à Présent contenu vrai
+  définition cas.provision_faite_par_le_tireur égal à Présent contenu faux
+  définition cas.appréciation_enrichissement_injuste égal à Présent contenu faux
+  définition cas.action_subsidiaire_exercée_par_le_porteur égal à Présent contenu vrai
+  définition cas.appréciation_défaut_de_provision_constaté_à_temps égal à Présent contenu vrai
+  définition cas.appréciation_lecture_1 égal à Présent contenu DepuisRemboursement
+  définition cas.appréciation_lecture_2 égal à Absent
+  assertion cas.échéance_prescription = ÉchéancePrescriptionDéterminé contenu DateÉchéance contenu |2026-12-10|
+  assertion cas.action_subsidiaire_contre_le_tireur = ActionSubsidiaireContreLeTireurDéterminé contenu vrai
+  assertion cas.action_subsidiaire_contre_les_obligés = ActionSubsidiaireContreLesObligésDéterminé contenu faux
+
+#[test]
+déclaration champ d'application TestL131_59Obligé30Et31AoûtDernierJour:
+  cas champ d'application CmfL131_59
+
+champ d'application TestL131_59Obligé30Et31AoûtDernierJour:
+  définition cas.date_d_application égal à |2026-12-01|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; obligé, 30 et 31 août, dernier jour.
+  définition cas.recours_exercé égal à Présent contenu ObligéContreObligé
+  définition cas.expiration_délai_présentation égal à Absent
+  définition cas.remboursement_du_chèque égal à FaitLe contenu |2026-08-30|
+  définition cas.action_subie_par_l_obligé égal à FaitLe contenu |2026-08-31|
+  définition cas.déchéance_ou_prescription égal à Présent contenu vrai
+  définition cas.provision_faite_par_le_tireur égal à Présent contenu faux
+  définition cas.appréciation_enrichissement_injuste égal à Présent contenu faux
+  définition cas.action_subsidiaire_exercée_par_le_porteur égal à Présent contenu vrai
+  définition cas.appréciation_défaut_de_provision_constaté_à_temps égal à Présent contenu vrai
+  définition cas.appréciation_lecture_1 égal à Absent
+  définition cas.appréciation_lecture_2 égal à Présent contenu DernierJourDuMois
+  assertion cas.échéance_prescription = ÉchéancePrescriptionDéterminé contenu DateÉchéance contenu |2027-02-28|
+  assertion cas.action_subsidiaire_contre_le_tireur = ActionSubsidiaireContreLeTireurDéterminé contenu vrai
+  assertion cas.action_subsidiaire_contre_les_obligés = ActionSubsidiaireContreLesObligésDéterminé contenu faux
+
+#[test]
+déclaration champ d'application TestL131_59Obligé30Et31AoûtSansLecture:
+  cas champ d'application CmfL131_59
+
+champ d'application TestL131_59Obligé30Et31AoûtSansLecture:
+  définition cas.date_d_application égal à |2026-12-01|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; obligé, 30 et 31 août, sans lecture.
+  définition cas.recours_exercé égal à Présent contenu ObligéContreObligé
+  définition cas.expiration_délai_présentation égal à Absent
+  définition cas.remboursement_du_chèque égal à FaitLe contenu |2026-08-30|
+  définition cas.action_subie_par_l_obligé égal à FaitLe contenu |2026-08-31|
+  définition cas.déchéance_ou_prescription égal à Présent contenu vrai
+  définition cas.provision_faite_par_le_tireur égal à Présent contenu faux
+  définition cas.appréciation_enrichissement_injuste égal à Présent contenu faux
+  définition cas.action_subsidiaire_exercée_par_le_porteur égal à Présent contenu vrai
+  définition cas.appréciation_défaut_de_provision_constaté_à_temps égal à Présent contenu vrai
+  définition cas.appréciation_lecture_1 égal à Absent
+  définition cas.appréciation_lecture_2 égal à Absent
+  assertion cas.échéance_prescription = ÉchéancePrescriptionÀQualifier
+  assertion cas.action_subsidiaire_contre_le_tireur = ActionSubsidiaireContreLeTireurDéterminé contenu vrai
+  assertion cas.action_subsidiaire_contre_les_obligés = ActionSubsidiaireContreLesObligésDéterminé contenu faux
+
+#[test]
+déclaration champ d'application TestL131_59ObligéLesDeuxLeMêmeJour:
+  cas champ d'application CmfL131_59
+
+champ d'application TestL131_59ObligéLesDeuxLeMêmeJour:
+  définition cas.date_d_application égal à |2026-12-01|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; obligé, les deux le même jour.
+  définition cas.recours_exercé égal à Présent contenu ObligéContreObligé
+  définition cas.expiration_délai_présentation égal à Absent
+  définition cas.remboursement_du_chèque égal à FaitLe contenu |2026-03-01|
+  définition cas.action_subie_par_l_obligé égal à FaitLe contenu |2026-03-01|
+  définition cas.déchéance_ou_prescription égal à Présent contenu vrai
+  définition cas.provision_faite_par_le_tireur égal à Présent contenu faux
+  définition cas.appréciation_enrichissement_injuste égal à Présent contenu faux
+  définition cas.action_subsidiaire_exercée_par_le_porteur égal à Présent contenu vrai
+  définition cas.appréciation_défaut_de_provision_constaté_à_temps égal à Présent contenu vrai
+  définition cas.appréciation_lecture_1 égal à Absent
+  définition cas.appréciation_lecture_2 égal à Absent
+  assertion cas.échéance_prescription = ÉchéancePrescriptionDéterminé contenu DateÉchéance contenu |2026-09-01|
+  assertion cas.action_subsidiaire_contre_le_tireur = ActionSubsidiaireContreLeTireurDéterminé contenu vrai
+  assertion cas.action_subsidiaire_contre_les_obligés = ActionSubsidiaireContreLesObligésDéterminé contenu faux
+
+#[test]
+déclaration champ d'application TestL131_59ObligéRemboursementNonDatéDepuisLAction:
+  cas champ d'application CmfL131_59
+
+champ d'application TestL131_59ObligéRemboursementNonDatéDepuisLAction:
+  définition cas.date_d_application égal à |2026-12-01|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; obligé, remboursement non daté, depuis l'action.
+  définition cas.recours_exercé égal à Présent contenu ObligéContreObligé
+  définition cas.expiration_délai_présentation égal à Absent
+  définition cas.remboursement_du_chèque égal à FaitÀDateInconnue
+  définition cas.action_subie_par_l_obligé égal à FaitLe contenu |2026-01-10|
+  définition cas.déchéance_ou_prescription égal à Présent contenu vrai
+  définition cas.provision_faite_par_le_tireur égal à Présent contenu faux
+  définition cas.appréciation_enrichissement_injuste égal à Présent contenu faux
+  définition cas.action_subsidiaire_exercée_par_le_porteur égal à Présent contenu vrai
+  définition cas.appréciation_défaut_de_provision_constaté_à_temps égal à Présent contenu vrai
+  définition cas.appréciation_lecture_1 égal à Présent contenu DepuisActionSubie
+  définition cas.appréciation_lecture_2 égal à Absent
+  assertion cas.échéance_prescription = ÉchéancePrescriptionDéterminé contenu DateÉchéance contenu |2026-07-10|
+  assertion cas.action_subsidiaire_contre_le_tireur = ActionSubsidiaireContreLeTireurDéterminé contenu vrai
+  assertion cas.action_subsidiaire_contre_les_obligés = ActionSubsidiaireContreLesObligésDéterminé contenu faux
+
+#[test]
+déclaration champ d'application TestL131_59ObligéActionNonDatéeDepuisLeRemboursement:
+  cas champ d'application CmfL131_59
+
+champ d'application TestL131_59ObligéActionNonDatéeDepuisLeRemboursement:
+  définition cas.date_d_application égal à |2026-12-01|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; obligé, action non datée, depuis le remboursement.
+  définition cas.recours_exercé égal à Présent contenu ObligéContreObligé
+  définition cas.expiration_délai_présentation égal à Absent
+  définition cas.remboursement_du_chèque égal à FaitLe contenu |2026-04-10|
+  définition cas.action_subie_par_l_obligé égal à FaitÀDateInconnue
+  définition cas.déchéance_ou_prescription égal à Présent contenu vrai
+  définition cas.provision_faite_par_le_tireur égal à Présent contenu faux
+  définition cas.appréciation_enrichissement_injuste égal à Présent contenu faux
+  définition cas.action_subsidiaire_exercée_par_le_porteur égal à Présent contenu vrai
+  définition cas.appréciation_défaut_de_provision_constaté_à_temps égal à Présent contenu vrai
+  définition cas.appréciation_lecture_1 égal à Présent contenu DepuisRemboursement
+  définition cas.appréciation_lecture_2 égal à Absent
+  assertion cas.échéance_prescription = ÉchéancePrescriptionDéterminé contenu DateÉchéance contenu |2026-10-10|
+  assertion cas.action_subsidiaire_contre_le_tireur = ActionSubsidiaireContreLeTireurDéterminé contenu vrai
+  assertion cas.action_subsidiaire_contre_les_obligés = ActionSubsidiaireContreLesObligésDéterminé contenu faux
+
+#[test]
+déclaration champ d'application TestL131_59ObligéActionNonDatéeDepuisLAction:
+  cas champ d'application CmfL131_59
+
+champ d'application TestL131_59ObligéActionNonDatéeDepuisLAction:
+  définition cas.date_d_application égal à |2026-12-01|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; obligé, action non datée, depuis l'action.
+  définition cas.recours_exercé égal à Présent contenu ObligéContreObligé
+  définition cas.expiration_délai_présentation égal à Absent
+  définition cas.remboursement_du_chèque égal à FaitLe contenu |2026-04-10|
+  définition cas.action_subie_par_l_obligé égal à FaitÀDateInconnue
+  définition cas.déchéance_ou_prescription égal à Présent contenu vrai
+  définition cas.provision_faite_par_le_tireur égal à Présent contenu faux
+  définition cas.appréciation_enrichissement_injuste égal à Présent contenu faux
+  définition cas.action_subsidiaire_exercée_par_le_porteur égal à Présent contenu vrai
+  définition cas.appréciation_défaut_de_provision_constaté_à_temps égal à Présent contenu vrai
+  définition cas.appréciation_lecture_1 égal à Présent contenu DepuisActionSubie
+  définition cas.appréciation_lecture_2 égal à Absent
+  assertion cas.échéance_prescription = ÉchéancePrescriptionDonnéeManquante
+  assertion cas.action_subsidiaire_contre_le_tireur = ActionSubsidiaireContreLeTireurDéterminé contenu vrai
+  assertion cas.action_subsidiaire_contre_les_obligés = ActionSubsidiaireContreLesObligésDéterminé contenu faux
+
+#[test]
+déclaration champ d'application TestL131_59ObligéActionNonRenseignéeDepuisLAction:
+  cas champ d'application CmfL131_59
+
+champ d'application TestL131_59ObligéActionNonRenseignéeDepuisLAction:
+  définition cas.date_d_application égal à |2026-12-01|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; obligé, action non renseignée, depuis l'action.
+  définition cas.recours_exercé égal à Présent contenu ObligéContreObligé
+  définition cas.expiration_délai_présentation égal à Absent
+  définition cas.remboursement_du_chèque égal à FaitLe contenu |2026-04-10|
+  définition cas.action_subie_par_l_obligé égal à FaitNonRenseigné
+  définition cas.déchéance_ou_prescription égal à Présent contenu vrai
+  définition cas.provision_faite_par_le_tireur égal à Présent contenu faux
+  définition cas.appréciation_enrichissement_injuste égal à Présent contenu faux
+  définition cas.action_subsidiaire_exercée_par_le_porteur égal à Présent contenu vrai
+  définition cas.appréciation_défaut_de_provision_constaté_à_temps égal à Présent contenu vrai
+  définition cas.appréciation_lecture_1 égal à Présent contenu DepuisActionSubie
+  définition cas.appréciation_lecture_2 égal à Absent
+  assertion cas.échéance_prescription = ÉchéancePrescriptionDonnéeManquante
+  assertion cas.action_subsidiaire_contre_le_tireur = ActionSubsidiaireContreLeTireurDéterminé contenu vrai
+  assertion cas.action_subsidiaire_contre_les_obligés = ActionSubsidiaireContreLesObligésDéterminé contenu faux
+
+#[test]
+déclaration champ d'application TestL131_59ObligéActionNonRenseignéeSansLecture:
+  cas champ d'application CmfL131_59
+
+champ d'application TestL131_59ObligéActionNonRenseignéeSansLecture:
+  définition cas.date_d_application égal à |2026-12-01|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; obligé, action non renseignée, sans lecture.
+  définition cas.recours_exercé égal à Présent contenu ObligéContreObligé
+  définition cas.expiration_délai_présentation égal à Absent
+  définition cas.remboursement_du_chèque égal à FaitLe contenu |2026-04-10|
+  définition cas.action_subie_par_l_obligé égal à FaitNonRenseigné
+  définition cas.déchéance_ou_prescription égal à Présent contenu vrai
+  définition cas.provision_faite_par_le_tireur égal à Présent contenu faux
+  définition cas.appréciation_enrichissement_injuste égal à Présent contenu faux
+  définition cas.action_subsidiaire_exercée_par_le_porteur égal à Présent contenu vrai
+  définition cas.appréciation_défaut_de_provision_constaté_à_temps égal à Présent contenu vrai
+  définition cas.appréciation_lecture_1 égal à Absent
+  définition cas.appréciation_lecture_2 égal à Absent
+  assertion cas.échéance_prescription = ÉchéancePrescriptionDonnéeManquante
+  assertion cas.action_subsidiaire_contre_le_tireur = ActionSubsidiaireContreLeTireurDéterminé contenu vrai
+  assertion cas.action_subsidiaire_contre_les_obligés = ActionSubsidiaireContreLesObligésDéterminé contenu faux
+
+#[test]
+déclaration champ d'application TestL131_59ObligéActionNonRenseignéeSeule:
+  cas champ d'application CmfL131_59
+
+champ d'application TestL131_59ObligéActionNonRenseignéeSeule:
+  définition cas.date_d_application égal à |2026-12-01|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; obligé, action non renseignée seule.
+  définition cas.recours_exercé égal à Présent contenu ObligéContreObligé
+  définition cas.expiration_délai_présentation égal à Absent
+  définition cas.remboursement_du_chèque égal à FaitNonAccompli
+  définition cas.action_subie_par_l_obligé égal à FaitNonRenseigné
+  définition cas.déchéance_ou_prescription égal à Présent contenu vrai
+  définition cas.provision_faite_par_le_tireur égal à Présent contenu faux
+  définition cas.appréciation_enrichissement_injuste égal à Présent contenu faux
+  définition cas.action_subsidiaire_exercée_par_le_porteur égal à Présent contenu vrai
+  définition cas.appréciation_défaut_de_provision_constaté_à_temps égal à Présent contenu vrai
+  définition cas.appréciation_lecture_1 égal à Absent
+  définition cas.appréciation_lecture_2 égal à Absent
+  assertion cas.échéance_prescription = ÉchéancePrescriptionDonnéeManquante
+  assertion cas.action_subsidiaire_contre_le_tireur = ActionSubsidiaireContreLeTireurDéterminé contenu vrai
+  assertion cas.action_subsidiaire_contre_les_obligés = ActionSubsidiaireContreLesObligésDéterminé contenu faux
+
+#[test]
+déclaration champ d'application TestL131_59ObligéNiRemboursementNiAction:
+  cas champ d'application CmfL131_59
+
+champ d'application TestL131_59ObligéNiRemboursementNiAction:
+  définition cas.date_d_application égal à |2026-12-01|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; obligé, ni remboursement ni action.
+  définition cas.recours_exercé égal à Présent contenu ObligéContreObligé
+  définition cas.expiration_délai_présentation égal à Absent
+  définition cas.remboursement_du_chèque égal à FaitNonAccompli
+  définition cas.action_subie_par_l_obligé égal à FaitNonAccompli
+  définition cas.déchéance_ou_prescription égal à Présent contenu vrai
+  définition cas.provision_faite_par_le_tireur égal à Présent contenu faux
+  définition cas.appréciation_enrichissement_injuste égal à Présent contenu faux
+  définition cas.action_subsidiaire_exercée_par_le_porteur égal à Présent contenu vrai
+  définition cas.appréciation_défaut_de_provision_constaté_à_temps égal à Présent contenu vrai
+  définition cas.appréciation_lecture_1 égal à Absent
+  définition cas.appréciation_lecture_2 égal à Absent
+  assertion cas.échéance_prescription = ÉchéancePrescriptionDéterminé contenu SansPointDeDépart
+  assertion cas.action_subsidiaire_contre_le_tireur = ActionSubsidiaireContreLeTireurDéterminé contenu vrai
+  assertion cas.action_subsidiaire_contre_les_obligés = ActionSubsidiaireContreLesObligésDéterminé contenu faux
+
+#[test]
+déclaration champ d'application TestL131_59RecoursInconnu:
+  cas champ d'application CmfL131_59
+
+champ d'application TestL131_59RecoursInconnu:
+  définition cas.date_d_application égal à |2026-12-01|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; recours inconnu.
+  définition cas.recours_exercé égal à Absent
+  définition cas.expiration_délai_présentation égal à Présent contenu |2026-03-15|
+  définition cas.remboursement_du_chèque égal à FaitNonAccompli
+  définition cas.action_subie_par_l_obligé égal à FaitNonAccompli
+  définition cas.déchéance_ou_prescription égal à Présent contenu vrai
+  définition cas.provision_faite_par_le_tireur égal à Présent contenu faux
+  définition cas.appréciation_enrichissement_injuste égal à Présent contenu faux
+  définition cas.action_subsidiaire_exercée_par_le_porteur égal à Présent contenu vrai
+  définition cas.appréciation_défaut_de_provision_constaté_à_temps égal à Présent contenu vrai
+  définition cas.appréciation_lecture_1 égal à Absent
+  définition cas.appréciation_lecture_2 égal à Absent
+  assertion cas.échéance_prescription = ÉchéancePrescriptionDonnéeManquante
+  assertion cas.action_subsidiaire_contre_le_tireur = ActionSubsidiaireContreLeTireurDéterminé contenu vrai
+  assertion cas.action_subsidiaire_contre_les_obligés = ActionSubsidiaireContreLesObligésDéterminé contenu faux
+
+#[test]
+déclaration champ d'application TestL131_59RecoursInconnuTitulaireInconnu:
+  cas champ d'application CmfL131_59
+
+champ d'application TestL131_59RecoursInconnuTitulaireInconnu:
+  définition cas.date_d_application égal à |2026-12-01|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; recours inconnu, titulaire inconnu.
+  définition cas.recours_exercé égal à Absent
+  définition cas.expiration_délai_présentation égal à Présent contenu |2026-03-15|
+  définition cas.remboursement_du_chèque égal à FaitNonAccompli
+  définition cas.action_subie_par_l_obligé égal à FaitNonAccompli
+  définition cas.déchéance_ou_prescription égal à Présent contenu vrai
+  définition cas.provision_faite_par_le_tireur égal à Présent contenu faux
+  définition cas.appréciation_enrichissement_injuste égal à Présent contenu faux
+  définition cas.action_subsidiaire_exercée_par_le_porteur égal à Absent
+  définition cas.appréciation_défaut_de_provision_constaté_à_temps égal à Présent contenu vrai
+  définition cas.appréciation_lecture_1 égal à Absent
+  définition cas.appréciation_lecture_2 égal à Absent
+  assertion cas.échéance_prescription = ÉchéancePrescriptionDonnéeManquante
+  assertion cas.action_subsidiaire_contre_le_tireur = ActionSubsidiaireContreLeTireurDonnéeManquante
+  assertion cas.action_subsidiaire_contre_les_obligés = ActionSubsidiaireContreLesObligésDéterminé contenu faux
+
+#[test]
+déclaration champ d'application TestL131_59ActionDuTiréContreLeTireur:
+  cas champ d'application CmfL131_59
+
+champ d'application TestL131_59ActionDuTiréContreLeTireur:
+  définition cas.date_d_application égal à |2026-12-01|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; action du tiré contre le tireur.
+  définition cas.recours_exercé égal à Présent contenu AutreAction
+  définition cas.expiration_délai_présentation égal à Présent contenu |2026-03-15|
+  définition cas.remboursement_du_chèque égal à FaitNonAccompli
+  définition cas.action_subie_par_l_obligé égal à FaitNonAccompli
+  définition cas.déchéance_ou_prescription égal à Présent contenu vrai
+  définition cas.provision_faite_par_le_tireur égal à Présent contenu faux
+  définition cas.appréciation_enrichissement_injuste égal à Présent contenu faux
+  définition cas.action_subsidiaire_exercée_par_le_porteur égal à Présent contenu faux
+  définition cas.appréciation_défaut_de_provision_constaté_à_temps égal à Présent contenu vrai
+  définition cas.appréciation_lecture_1 égal à Absent
+  définition cas.appréciation_lecture_2 égal à Absent
+  assertion cas.échéance_prescription = ÉchéancePrescriptionHorsChamp
+  assertion cas.action_subsidiaire_contre_le_tireur = ActionSubsidiaireContreLeTireurÀQualifier
+  assertion cas.action_subsidiaire_contre_les_obligés = ActionSubsidiaireContreLesObligésDéterminé contenu faux
+
+#[test]
+déclaration champ d'application TestL131_59ObligéEnrichissementInjuste:
+  cas champ d'application CmfL131_59
+
+champ d'application TestL131_59ObligéEnrichissementInjuste:
+  définition cas.date_d_application égal à |2026-12-01|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; obligé, enrichissement injuste.
+  définition cas.recours_exercé égal à Présent contenu ObligéContreObligé
+  définition cas.expiration_délai_présentation égal à Absent
+  définition cas.remboursement_du_chèque égal à FaitNonAccompli
+  définition cas.action_subie_par_l_obligé égal à FaitNonAccompli
+  définition cas.déchéance_ou_prescription égal à Présent contenu vrai
+  définition cas.provision_faite_par_le_tireur égal à Présent contenu faux
+  définition cas.appréciation_enrichissement_injuste égal à Présent contenu vrai
+  définition cas.action_subsidiaire_exercée_par_le_porteur égal à Présent contenu faux
+  définition cas.appréciation_défaut_de_provision_constaté_à_temps égal à Présent contenu vrai
+  définition cas.appréciation_lecture_1 égal à Absent
+  définition cas.appréciation_lecture_2 égal à Absent
+  assertion cas.échéance_prescription = ÉchéancePrescriptionDéterminé contenu SansPointDeDépart
+  assertion cas.action_subsidiaire_contre_le_tireur = ActionSubsidiaireContreLeTireurÀQualifier
+  assertion cas.action_subsidiaire_contre_les_obligés = ActionSubsidiaireContreLesObligésÀQualifier
+
+#[test]
+déclaration champ d'application TestL131_59ConstatDuDéfautAprèsLeDélaiAnnal:
+  cas champ d'application CmfL131_59
+
+champ d'application TestL131_59ConstatDuDéfautAprèsLeDélaiAnnal:
+  définition cas.date_d_application égal à |2026-12-01|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; constat du défaut après le délai annal.
+  définition cas.recours_exercé égal à Présent contenu PorteurContreEndosseursTireurOuAutresObligés
+  définition cas.expiration_délai_présentation égal à Présent contenu |2026-03-15|
+  définition cas.remboursement_du_chèque égal à FaitNonAccompli
+  définition cas.action_subie_par_l_obligé égal à FaitNonAccompli
+  définition cas.déchéance_ou_prescription égal à Présent contenu vrai
+  définition cas.provision_faite_par_le_tireur égal à Présent contenu faux
+  définition cas.appréciation_enrichissement_injuste égal à Présent contenu faux
+  définition cas.action_subsidiaire_exercée_par_le_porteur égal à Présent contenu vrai
+  définition cas.appréciation_défaut_de_provision_constaté_à_temps égal à Présent contenu faux
+  définition cas.appréciation_lecture_1 égal à Absent
+  définition cas.appréciation_lecture_2 égal à Absent
+  assertion cas.échéance_prescription = ÉchéancePrescriptionDéterminé contenu DateÉchéance contenu |2026-09-15|
+  assertion cas.action_subsidiaire_contre_le_tireur = ActionSubsidiaireContreLeTireurDéterminé contenu faux
+  assertion cas.action_subsidiaire_contre_les_obligés = ActionSubsidiaireContreLesObligésDéterminé contenu faux
+
+#[test]
+déclaration champ d'application TestL131_59DateDuConstatInconnue:
+  cas champ d'application CmfL131_59
+
+champ d'application TestL131_59DateDuConstatInconnue:
+  définition cas.date_d_application égal à |2026-12-01|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; date du constat inconnue.
+  définition cas.recours_exercé égal à Présent contenu PorteurContreEndosseursTireurOuAutresObligés
+  définition cas.expiration_délai_présentation égal à Présent contenu |2026-03-15|
+  définition cas.remboursement_du_chèque égal à FaitNonAccompli
+  définition cas.action_subie_par_l_obligé égal à FaitNonAccompli
+  définition cas.déchéance_ou_prescription égal à Présent contenu vrai
+  définition cas.provision_faite_par_le_tireur égal à Présent contenu faux
+  définition cas.appréciation_enrichissement_injuste égal à Présent contenu faux
+  définition cas.action_subsidiaire_exercée_par_le_porteur égal à Présent contenu vrai
+  définition cas.appréciation_défaut_de_provision_constaté_à_temps égal à Absent
+  définition cas.appréciation_lecture_1 égal à Absent
+  définition cas.appréciation_lecture_2 égal à Absent
+  assertion cas.échéance_prescription = ÉchéancePrescriptionDéterminé contenu DateÉchéance contenu |2026-09-15|
+  assertion cas.action_subsidiaire_contre_le_tireur = ActionSubsidiaireContreLeTireurDonnéeManquante
+  assertion cas.action_subsidiaire_contre_les_obligés = ActionSubsidiaireContreLesObligésDéterminé contenu faux
+
+#[test]
+déclaration champ d'application TestL131_59ConstatInconnuProvisionFaite:
+  cas champ d'application CmfL131_59
+
+champ d'application TestL131_59ConstatInconnuProvisionFaite:
+  définition cas.date_d_application égal à |2026-12-01|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; constat inconnu, provision faite.
+  définition cas.recours_exercé égal à Présent contenu PorteurContreEndosseursTireurOuAutresObligés
+  définition cas.expiration_délai_présentation égal à Présent contenu |2026-03-15|
+  définition cas.remboursement_du_chèque égal à FaitNonAccompli
+  définition cas.action_subie_par_l_obligé égal à FaitNonAccompli
+  définition cas.déchéance_ou_prescription égal à Présent contenu vrai
+  définition cas.provision_faite_par_le_tireur égal à Présent contenu vrai
+  définition cas.appréciation_enrichissement_injuste égal à Présent contenu faux
+  définition cas.action_subsidiaire_exercée_par_le_porteur égal à Présent contenu vrai
+  définition cas.appréciation_défaut_de_provision_constaté_à_temps égal à Absent
+  définition cas.appréciation_lecture_1 égal à Absent
+  définition cas.appréciation_lecture_2 égal à Absent
+  assertion cas.échéance_prescription = ÉchéancePrescriptionDéterminé contenu DateÉchéance contenu |2026-09-15|
+  assertion cas.action_subsidiaire_contre_le_tireur = ActionSubsidiaireContreLeTireurDéterminé contenu faux
+  assertion cas.action_subsidiaire_contre_les_obligés = ActionSubsidiaireContreLesObligésDéterminé contenu faux
+
+#[test]
+déclaration champ d'application TestL131_59ConstatÀTempsProvisionNonRenseignée:
+  cas champ d'application CmfL131_59
+
+champ d'application TestL131_59ConstatÀTempsProvisionNonRenseignée:
+  définition cas.date_d_application égal à |2026-12-01|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; constat à temps, provision non renseignée.
+  définition cas.recours_exercé égal à Présent contenu PorteurContreEndosseursTireurOuAutresObligés
+  définition cas.expiration_délai_présentation égal à Présent contenu |2026-03-15|
+  définition cas.remboursement_du_chèque égal à FaitNonAccompli
+  définition cas.action_subie_par_l_obligé égal à FaitNonAccompli
+  définition cas.déchéance_ou_prescription égal à Présent contenu vrai
+  définition cas.provision_faite_par_le_tireur égal à Absent
+  définition cas.appréciation_enrichissement_injuste égal à Présent contenu faux
+  définition cas.action_subsidiaire_exercée_par_le_porteur égal à Présent contenu vrai
+  définition cas.appréciation_défaut_de_provision_constaté_à_temps égal à Présent contenu vrai
+  définition cas.appréciation_lecture_1 égal à Absent
+  définition cas.appréciation_lecture_2 égal à Absent
+  assertion cas.échéance_prescription = ÉchéancePrescriptionDéterminé contenu DateÉchéance contenu |2026-09-15|
+  assertion cas.action_subsidiaire_contre_le_tireur = ActionSubsidiaireContreLeTireurDéterminé contenu vrai
+  assertion cas.action_subsidiaire_contre_les_obligés = ActionSubsidiaireContreLesObligésDéterminé contenu faux
+
+#[test]
+déclaration champ d'application TestL131_59ProvisionEtConstatInconnus:
+  cas champ d'application CmfL131_59
+
+champ d'application TestL131_59ProvisionEtConstatInconnus:
+  définition cas.date_d_application égal à |2026-12-01|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; provision et constat inconnus.
+  définition cas.recours_exercé égal à Présent contenu PorteurContreEndosseursTireurOuAutresObligés
+  définition cas.expiration_délai_présentation égal à Présent contenu |2026-03-15|
+  définition cas.remboursement_du_chèque égal à FaitNonAccompli
+  définition cas.action_subie_par_l_obligé égal à FaitNonAccompli
+  définition cas.déchéance_ou_prescription égal à Présent contenu vrai
+  définition cas.provision_faite_par_le_tireur égal à Absent
+  définition cas.appréciation_enrichissement_injuste égal à Présent contenu faux
+  définition cas.action_subsidiaire_exercée_par_le_porteur égal à Présent contenu vrai
+  définition cas.appréciation_défaut_de_provision_constaté_à_temps égal à Absent
+  définition cas.appréciation_lecture_1 égal à Absent
+  définition cas.appréciation_lecture_2 égal à Absent
+  assertion cas.échéance_prescription = ÉchéancePrescriptionDéterminé contenu DateÉchéance contenu |2026-09-15|
+  assertion cas.action_subsidiaire_contre_le_tireur = ActionSubsidiaireContreLeTireurDonnéeManquante
+  assertion cas.action_subsidiaire_contre_les_obligés = ActionSubsidiaireContreLesObligésDéterminé contenu faux
+
+#[test]
+déclaration champ d'application TestL131_59TitulaireNonRenseignéRecoursDuPorteur:
+  cas champ d'application CmfL131_59
+
+champ d'application TestL131_59TitulaireNonRenseignéRecoursDuPorteur:
+  définition cas.date_d_application égal à |2026-12-01|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; titulaire non renseigné, recours du porteur.
+  définition cas.recours_exercé égal à Présent contenu PorteurContreEndosseursTireurOuAutresObligés
+  définition cas.expiration_délai_présentation égal à Présent contenu |2026-03-15|
+  définition cas.remboursement_du_chèque égal à FaitNonAccompli
+  définition cas.action_subie_par_l_obligé égal à FaitNonAccompli
+  définition cas.déchéance_ou_prescription égal à Présent contenu vrai
+  définition cas.provision_faite_par_le_tireur égal à Présent contenu faux
+  définition cas.appréciation_enrichissement_injuste égal à Présent contenu faux
+  définition cas.action_subsidiaire_exercée_par_le_porteur égal à Absent
+  définition cas.appréciation_défaut_de_provision_constaté_à_temps égal à Présent contenu vrai
+  définition cas.appréciation_lecture_1 égal à Absent
+  définition cas.appréciation_lecture_2 égal à Absent
+  assertion cas.échéance_prescription = ÉchéancePrescriptionDéterminé contenu DateÉchéance contenu |2026-09-15|
+  assertion cas.action_subsidiaire_contre_le_tireur = ActionSubsidiaireContreLeTireurDéterminé contenu vrai
+  assertion cas.action_subsidiaire_contre_les_obligés = ActionSubsidiaireContreLesObligésDéterminé contenu faux
+
+#[test]
+déclaration champ d'application TestL131_59AucuneDéchéanceNiPrescription:
+  cas champ d'application CmfL131_59
+
+champ d'application TestL131_59AucuneDéchéanceNiPrescription:
+  définition cas.date_d_application égal à |2026-12-01|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; aucune déchéance ni prescription.
+  définition cas.recours_exercé égal à Présent contenu PorteurContreEndosseursTireurOuAutresObligés
+  définition cas.expiration_délai_présentation égal à Présent contenu |2026-03-15|
+  définition cas.remboursement_du_chèque égal à FaitNonAccompli
+  définition cas.action_subie_par_l_obligé égal à FaitNonAccompli
+  définition cas.déchéance_ou_prescription égal à Présent contenu faux
+  définition cas.provision_faite_par_le_tireur égal à Présent contenu faux
+  définition cas.appréciation_enrichissement_injuste égal à Présent contenu vrai
+  définition cas.action_subsidiaire_exercée_par_le_porteur égal à Présent contenu vrai
+  définition cas.appréciation_défaut_de_provision_constaté_à_temps égal à Présent contenu vrai
+  définition cas.appréciation_lecture_1 égal à Absent
+  définition cas.appréciation_lecture_2 égal à Absent
+  assertion cas.échéance_prescription = ÉchéancePrescriptionDéterminé contenu DateÉchéance contenu |2026-09-15|
+  assertion cas.action_subsidiaire_contre_le_tireur = ActionSubsidiaireContreLeTireurDéterminé contenu faux
+  assertion cas.action_subsidiaire_contre_les_obligés = ActionSubsidiaireContreLesObligésDéterminé contenu faux
+
+#[test]
+déclaration champ d'application TestL131_59DéchéanceInconnue:
+  cas champ d'application CmfL131_59
+
+champ d'application TestL131_59DéchéanceInconnue:
+  définition cas.date_d_application égal à |2026-12-01|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; déchéance inconnue.
+  définition cas.recours_exercé égal à Présent contenu PorteurContreEndosseursTireurOuAutresObligés
+  définition cas.expiration_délai_présentation égal à Présent contenu |2026-03-15|
+  définition cas.remboursement_du_chèque égal à FaitNonAccompli
+  définition cas.action_subie_par_l_obligé égal à FaitNonAccompli
+  définition cas.déchéance_ou_prescription égal à Absent
+  définition cas.provision_faite_par_le_tireur égal à Présent contenu faux
+  définition cas.appréciation_enrichissement_injuste égal à Présent contenu vrai
+  définition cas.action_subsidiaire_exercée_par_le_porteur égal à Présent contenu vrai
+  définition cas.appréciation_défaut_de_provision_constaté_à_temps égal à Présent contenu vrai
+  définition cas.appréciation_lecture_1 égal à Absent
+  définition cas.appréciation_lecture_2 égal à Absent
+  assertion cas.échéance_prescription = ÉchéancePrescriptionDéterminé contenu DateÉchéance contenu |2026-09-15|
+  assertion cas.action_subsidiaire_contre_le_tireur = ActionSubsidiaireContreLeTireurDonnéeManquante
+  assertion cas.action_subsidiaire_contre_les_obligés = ActionSubsidiaireContreLesObligésDonnéeManquante
+
+#[test]
+déclaration champ d'application TestL131_59DéchéanceInconnueProvisionFaiteAucunEnrichissement:
+  cas champ d'application CmfL131_59
+
+champ d'application TestL131_59DéchéanceInconnueProvisionFaiteAucunEnrichissement:
+  définition cas.date_d_application égal à |2026-12-01|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; déchéance inconnue, provision faite, aucun enrichissement.
+  définition cas.recours_exercé égal à Présent contenu PorteurContreEndosseursTireurOuAutresObligés
+  définition cas.expiration_délai_présentation égal à Présent contenu |2026-03-15|
+  définition cas.remboursement_du_chèque égal à FaitNonAccompli
+  définition cas.action_subie_par_l_obligé égal à FaitNonAccompli
+  définition cas.déchéance_ou_prescription égal à Absent
+  définition cas.provision_faite_par_le_tireur égal à Présent contenu vrai
+  définition cas.appréciation_enrichissement_injuste égal à Présent contenu faux
+  définition cas.action_subsidiaire_exercée_par_le_porteur égal à Présent contenu vrai
+  définition cas.appréciation_défaut_de_provision_constaté_à_temps égal à Absent
+  définition cas.appréciation_lecture_1 égal à Absent
+  définition cas.appréciation_lecture_2 égal à Absent
+  assertion cas.échéance_prescription = ÉchéancePrescriptionDéterminé contenu DateÉchéance contenu |2026-09-15|
+  assertion cas.action_subsidiaire_contre_le_tireur = ActionSubsidiaireContreLeTireurDéterminé contenu faux
+  assertion cas.action_subsidiaire_contre_les_obligés = ActionSubsidiaireContreLesObligésDéterminé contenu faux
+
+#[test]
+déclaration champ d'application TestL131_59EnrichissementInjuste:
+  cas champ d'application CmfL131_59
+
+champ d'application TestL131_59EnrichissementInjuste:
+  définition cas.date_d_application égal à |2026-12-01|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; enrichissement injuste.
+  définition cas.recours_exercé égal à Présent contenu PorteurContreEndosseursTireurOuAutresObligés
+  définition cas.expiration_délai_présentation égal à Présent contenu |2026-03-15|
+  définition cas.remboursement_du_chèque égal à FaitNonAccompli
+  définition cas.action_subie_par_l_obligé égal à FaitNonAccompli
+  définition cas.déchéance_ou_prescription égal à Présent contenu vrai
+  définition cas.provision_faite_par_le_tireur égal à Présent contenu faux
+  définition cas.appréciation_enrichissement_injuste égal à Présent contenu vrai
+  définition cas.action_subsidiaire_exercée_par_le_porteur égal à Présent contenu vrai
+  définition cas.appréciation_défaut_de_provision_constaté_à_temps égal à Présent contenu vrai
+  définition cas.appréciation_lecture_1 égal à Absent
+  définition cas.appréciation_lecture_2 égal à Absent
+  assertion cas.échéance_prescription = ÉchéancePrescriptionDéterminé contenu DateÉchéance contenu |2026-09-15|
+  assertion cas.action_subsidiaire_contre_le_tireur = ActionSubsidiaireContreLeTireurDéterminé contenu vrai
+  assertion cas.action_subsidiaire_contre_les_obligés = ActionSubsidiaireContreLesObligésDéterminé contenu vrai
+
+#[test]
+déclaration champ d'application TestL131_59EnrichissementInconnu:
+  cas champ d'application CmfL131_59
+
+champ d'application TestL131_59EnrichissementInconnu:
+  définition cas.date_d_application égal à |2026-12-01|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; enrichissement inconnu.
+  définition cas.recours_exercé égal à Présent contenu PorteurContreEndosseursTireurOuAutresObligés
+  définition cas.expiration_délai_présentation égal à Présent contenu |2026-03-15|
+  définition cas.remboursement_du_chèque égal à FaitNonAccompli
+  définition cas.action_subie_par_l_obligé égal à FaitNonAccompli
+  définition cas.déchéance_ou_prescription égal à Présent contenu vrai
+  définition cas.provision_faite_par_le_tireur égal à Présent contenu faux
+  définition cas.appréciation_enrichissement_injuste égal à Absent
+  définition cas.action_subsidiaire_exercée_par_le_porteur égal à Présent contenu vrai
+  définition cas.appréciation_défaut_de_provision_constaté_à_temps égal à Présent contenu vrai
+  définition cas.appréciation_lecture_1 égal à Absent
+  définition cas.appréciation_lecture_2 égal à Absent
+  assertion cas.échéance_prescription = ÉchéancePrescriptionDéterminé contenu DateÉchéance contenu |2026-09-15|
+  assertion cas.action_subsidiaire_contre_le_tireur = ActionSubsidiaireContreLeTireurDéterminé contenu vrai
+  assertion cas.action_subsidiaire_contre_les_obligés = ActionSubsidiaireContreLesObligésDonnéeManquante
+
+#[test]
+déclaration champ d'application TestL131_59TitulaireInconnuEnrichissementInjuste:
+  cas champ d'application CmfL131_59
+
+champ d'application TestL131_59TitulaireInconnuEnrichissementInjuste:
+  définition cas.date_d_application égal à |2026-12-01|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; titulaire inconnu, enrichissement injuste.
+  définition cas.recours_exercé égal à Présent contenu AutreAction
+  définition cas.expiration_délai_présentation égal à Présent contenu |2026-03-15|
+  définition cas.remboursement_du_chèque égal à FaitNonAccompli
+  définition cas.action_subie_par_l_obligé égal à FaitNonAccompli
+  définition cas.déchéance_ou_prescription égal à Présent contenu vrai
+  définition cas.provision_faite_par_le_tireur égal à Présent contenu faux
+  définition cas.appréciation_enrichissement_injuste égal à Présent contenu vrai
+  définition cas.action_subsidiaire_exercée_par_le_porteur égal à Absent
+  définition cas.appréciation_défaut_de_provision_constaté_à_temps égal à Présent contenu vrai
+  définition cas.appréciation_lecture_1 égal à Absent
+  définition cas.appréciation_lecture_2 égal à Absent
+  assertion cas.échéance_prescription = ÉchéancePrescriptionHorsChamp
+  assertion cas.action_subsidiaire_contre_le_tireur = ActionSubsidiaireContreLeTireurDonnéeManquante
+  assertion cas.action_subsidiaire_contre_les_obligés = ActionSubsidiaireContreLesObligésDonnéeManquante
+
+#[test]
+déclaration champ d'application TestL131_59PremierJourDeLaVersion:
+  cas champ d'application CmfL131_59
+
+champ d'application TestL131_59PremierJourDeLaVersion:
+  # LEGIARTI000006645230, date de début de la version.
+  définition cas.date_d_application égal à |2005-12-31|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; premier jour de la version.
+  définition cas.recours_exercé égal à Présent contenu PorteurContreEndosseursTireurOuAutresObligés
+  définition cas.expiration_délai_présentation égal à Présent contenu |2005-12-30|
+  définition cas.remboursement_du_chèque égal à FaitNonAccompli
+  définition cas.action_subie_par_l_obligé égal à FaitNonAccompli
+  définition cas.déchéance_ou_prescription égal à Présent contenu vrai
+  définition cas.provision_faite_par_le_tireur égal à Présent contenu faux
+  définition cas.appréciation_enrichissement_injuste égal à Présent contenu faux
+  définition cas.action_subsidiaire_exercée_par_le_porteur égal à Présent contenu vrai
+  définition cas.appréciation_défaut_de_provision_constaté_à_temps égal à Présent contenu vrai
+  définition cas.appréciation_lecture_1 égal à Absent
+  définition cas.appréciation_lecture_2 égal à Absent
+  assertion cas.échéance_prescription = ÉchéancePrescriptionDéterminé contenu DateÉchéance contenu |2006-06-30|
+  assertion cas.action_subsidiaire_contre_le_tireur = ActionSubsidiaireContreLeTireurDéterminé contenu vrai
+  assertion cas.action_subsidiaire_contre_les_obligés = ActionSubsidiaireContreLesObligésDéterminé contenu faux
+```

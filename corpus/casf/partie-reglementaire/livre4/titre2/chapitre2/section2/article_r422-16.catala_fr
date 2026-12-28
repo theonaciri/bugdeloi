@@ -1,0 +1,262 @@
+#### Article R422-16|LEGIARTI000006907627
+
+Lorsque l'agent est recruté par contrat à durée déterminée, aucun congé ne peut être attribué au-delà de la période d'engagement restant à courir, sauf à verser les indemnités de congé payé restant dues au moment de la rupture du contrat.
+
+Interface `CongésAgentSousCdd@v2`. Version applicable à compter du 2007-01-01, sans date de fin connue.
+
+L'article vise les assistants maternels et familiaux employés par une personne morale de droit public (champ du chapitre), recrutés par contrat à durée déterminée. Les deux durées se fournissent en jours calendaires, comptés de la même façon. Le congé rendu est le plafond de cet article seulement. Le solde d'indemnités est reçu : l'article ne dit pas comment le calculer. Hors de ce champ, les trois sorties valent `Absent`.
+
+```catala
+déclaration champ d'application CongésAgentSousCdd:
+  entrée date_d_application contenu date
+  entrée employé_par_une_personne_morale_de_droit_public contenu booléen
+  entrée contrat_à_durée_déterminée contenu booléen
+  entrée congé_demandé_en_jours contenu entier
+  entrée période_d_engagement_restant_à_courir_en_jours contenu entier
+  entrée solde_indemnités_de_congé_payé_restant_dû_à_la_rupture contenu argent
+  résultat congé_attribuable_en_jours contenu optionnel de entier
+  résultat indemnités_de_congé_payé_dues_à_la_rupture contenu optionnel de booléen
+  résultat indemnités_de_congé_payé_à_verser_à_la_rupture contenu optionnel de argent
+  interne dans_le_champ contenu booléen
+
+champ d'application CongésAgentSousCdd:
+  # Code de l'action sociale et des familles, article R422-16, LEGIARTI000006907627 : version applicable à compter du 2007-01-01.
+  assertion date_d_application >= |2007-01-01|
+
+  # Cohérence des entrées de l'article R422-16 : durées et solde positifs ou nuls.
+  assertion congé_demandé_en_jours >= 0
+  assertion période_d_engagement_restant_à_courir_en_jours >= 0
+  assertion solde_indemnités_de_congé_payé_restant_dû_à_la_rupture >= 0 €
+
+  # Article R422-16 : « Lorsque l'agent est recruté par contrat à durée déterminée », dans le chapitre des agents employés par des personnes morales de droit public.
+  définition dans_le_champ égal à
+    employé_par_une_personne_morale_de_droit_public et contrat_à_durée_déterminée
+
+  # Article R422-16 : « aucun congé ne peut être attribué au-delà de la période d'engagement restant à courir » ; le congé demandé tient dans cette période.
+  étiquette congé_demandé
+  définition congé_attribuable_en_jours sous condition dans_le_champ
+  conséquence égal à Présent contenu congé_demandé_en_jours
+
+  # Article R422-16 : la période d'engagement restant à courir plafonne le congé.
+  exception congé_demandé
+  définition congé_attribuable_en_jours sous condition
+    dans_le_champ et congé_demandé_en_jours > période_d_engagement_restant_à_courir_en_jours
+  conséquence égal à Présent contenu période_d_engagement_restant_à_courir_en_jours
+
+  # Fiche v2 de l'article R422-16 : hors du champ, l'article ne règle pas le congé.
+  définition congé_attribuable_en_jours sous condition non dans_le_champ conséquence égal à Absent
+
+  # Article R422-16 : « sauf à verser les indemnités de congé payé restant dues au moment de la rupture du contrat ».
+  définition indemnités_de_congé_payé_dues_à_la_rupture sous condition dans_le_champ
+  conséquence égal à Présent contenu (solde_indemnités_de_congé_payé_restant_dû_à_la_rupture > 0 €)
+  définition indemnités_de_congé_payé_dues_à_la_rupture sous condition non dans_le_champ conséquence égal à Absent
+
+  # Article R422-16 : le montant à verser est celui « restant dues au moment de la rupture du contrat », reçu en entrée.
+  définition indemnités_de_congé_payé_à_verser_à_la_rupture sous condition dans_le_champ
+  conséquence égal à Présent contenu solde_indemnités_de_congé_payé_restant_dû_à_la_rupture
+  définition indemnités_de_congé_payé_à_verser_à_la_rupture sous condition non dans_le_champ conséquence égal à Absent
+
+#[test]
+déclaration champ d'application TestR422_16DemandeInférieureÀLaPériodeRestante:
+  cas champ d'application CongésAgentSousCdd
+
+champ d'application TestR422_16DemandeInférieureÀLaPériodeRestante:
+  # LEGIARTI000006907627, date de début de la version.
+  définition cas.date_d_application égal à |2007-01-01|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; demande inférieure à la période restante.
+  définition cas.employé_par_une_personne_morale_de_droit_public égal à vrai
+  définition cas.contrat_à_durée_déterminée égal à vrai
+  définition cas.congé_demandé_en_jours égal à 2
+  définition cas.période_d_engagement_restant_à_courir_en_jours égal à 10
+  définition cas.solde_indemnités_de_congé_payé_restant_dû_à_la_rupture égal à 450 €
+  assertion cas.congé_attribuable_en_jours = Présent contenu 2
+  assertion cas.indemnités_de_congé_payé_dues_à_la_rupture = Présent contenu vrai
+  assertion cas.indemnités_de_congé_payé_à_verser_à_la_rupture = Présent contenu 450 €
+
+#[test]
+déclaration champ d'application TestR422_16DemandeÉgaleÀLaPériodeRestante:
+  cas champ d'application CongésAgentSousCdd
+
+champ d'application TestR422_16DemandeÉgaleÀLaPériodeRestante:
+  # LEGIARTI000006907627, date de début de la version.
+  définition cas.date_d_application égal à |2007-01-01|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; demande égale à la période restante.
+  définition cas.employé_par_une_personne_morale_de_droit_public égal à vrai
+  définition cas.contrat_à_durée_déterminée égal à vrai
+  définition cas.congé_demandé_en_jours égal à 10
+  définition cas.période_d_engagement_restant_à_courir_en_jours égal à 10
+  définition cas.solde_indemnités_de_congé_payé_restant_dû_à_la_rupture égal à 450 €
+  assertion cas.congé_attribuable_en_jours = Présent contenu 10
+  assertion cas.indemnités_de_congé_payé_dues_à_la_rupture = Présent contenu vrai
+  assertion cas.indemnités_de_congé_payé_à_verser_à_la_rupture = Présent contenu 450 €
+
+#[test]
+déclaration champ d'application TestR422_16DemandeDUnJourDeTrop:
+  cas champ d'application CongésAgentSousCdd
+
+champ d'application TestR422_16DemandeDUnJourDeTrop:
+  # LEGIARTI000006907627, date de début de la version.
+  définition cas.date_d_application égal à |2007-01-01|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; demande d'un jour de trop.
+  définition cas.employé_par_une_personne_morale_de_droit_public égal à vrai
+  définition cas.contrat_à_durée_déterminée égal à vrai
+  définition cas.congé_demandé_en_jours égal à 11
+  définition cas.période_d_engagement_restant_à_courir_en_jours égal à 10
+  définition cas.solde_indemnités_de_congé_payé_restant_dû_à_la_rupture égal à 450 €
+  assertion cas.congé_attribuable_en_jours = Présent contenu 10
+  assertion cas.indemnités_de_congé_payé_dues_à_la_rupture = Présent contenu vrai
+  assertion cas.indemnités_de_congé_payé_à_verser_à_la_rupture = Présent contenu 450 €
+
+#[test]
+déclaration champ d'application TestR422_16QuinzeJoursDemandésUnMoisDe31JoursRestant:
+  cas champ d'application CongésAgentSousCdd
+
+champ d'application TestR422_16QuinzeJoursDemandésUnMoisDe31JoursRestant:
+  # LEGIARTI000006907627, date de début de la version.
+  définition cas.date_d_application égal à |2007-01-01|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; quinze jours demandés, un mois de 31 jours restant.
+  définition cas.employé_par_une_personne_morale_de_droit_public égal à vrai
+  définition cas.contrat_à_durée_déterminée égal à vrai
+  définition cas.congé_demandé_en_jours égal à 15
+  définition cas.période_d_engagement_restant_à_courir_en_jours égal à 31
+  définition cas.solde_indemnités_de_congé_payé_restant_dû_à_la_rupture égal à 450 €
+  assertion cas.congé_attribuable_en_jours = Présent contenu 15
+  assertion cas.indemnités_de_congé_payé_dues_à_la_rupture = Présent contenu vrai
+  assertion cas.indemnités_de_congé_payé_à_verser_à_la_rupture = Présent contenu 450 €
+
+#[test]
+déclaration champ d'application TestR422_16EngagementTerminé:
+  cas champ d'application CongésAgentSousCdd
+
+champ d'application TestR422_16EngagementTerminé:
+  # LEGIARTI000006907627, date de début de la version.
+  définition cas.date_d_application égal à |2007-01-01|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; engagement terminé.
+  définition cas.employé_par_une_personne_morale_de_droit_public égal à vrai
+  définition cas.contrat_à_durée_déterminée égal à vrai
+  définition cas.congé_demandé_en_jours égal à 2
+  définition cas.période_d_engagement_restant_à_courir_en_jours égal à 0
+  définition cas.solde_indemnités_de_congé_payé_restant_dû_à_la_rupture égal à 450 €
+  assertion cas.congé_attribuable_en_jours = Présent contenu 0
+  assertion cas.indemnités_de_congé_payé_dues_à_la_rupture = Présent contenu vrai
+  assertion cas.indemnités_de_congé_payé_à_verser_à_la_rupture = Présent contenu 450 €
+
+#[test]
+déclaration champ d'application TestR422_16AucunCongéDemandé:
+  cas champ d'application CongésAgentSousCdd
+
+champ d'application TestR422_16AucunCongéDemandé:
+  # LEGIARTI000006907627, date de début de la version.
+  définition cas.date_d_application égal à |2007-01-01|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; aucun congé demandé.
+  définition cas.employé_par_une_personne_morale_de_droit_public égal à vrai
+  définition cas.contrat_à_durée_déterminée égal à vrai
+  définition cas.congé_demandé_en_jours égal à 0
+  définition cas.période_d_engagement_restant_à_courir_en_jours égal à 10
+  définition cas.solde_indemnités_de_congé_payé_restant_dû_à_la_rupture égal à 450 €
+  assertion cas.congé_attribuable_en_jours = Présent contenu 0
+  assertion cas.indemnités_de_congé_payé_dues_à_la_rupture = Présent contenu vrai
+  assertion cas.indemnités_de_congé_payé_à_verser_à_la_rupture = Présent contenu 450 €
+
+#[test]
+déclaration champ d'application TestR422_16AucuneIndemnitéRestantDue:
+  cas champ d'application CongésAgentSousCdd
+
+champ d'application TestR422_16AucuneIndemnitéRestantDue:
+  # LEGIARTI000006907627, date de début de la version.
+  définition cas.date_d_application égal à |2007-01-01|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; aucune indemnité restant due.
+  définition cas.employé_par_une_personne_morale_de_droit_public égal à vrai
+  définition cas.contrat_à_durée_déterminée égal à vrai
+  définition cas.congé_demandé_en_jours égal à 2
+  définition cas.période_d_engagement_restant_à_courir_en_jours égal à 10
+  définition cas.solde_indemnités_de_congé_payé_restant_dû_à_la_rupture égal à 0 €
+  assertion cas.congé_attribuable_en_jours = Présent contenu 2
+  assertion cas.indemnités_de_congé_payé_dues_à_la_rupture = Présent contenu faux
+  assertion cas.indemnités_de_congé_payé_à_verser_à_la_rupture = Présent contenu 0 €
+
+#[test]
+déclaration champ d'application TestR422_16UnCentimeRestantDû:
+  cas champ d'application CongésAgentSousCdd
+
+champ d'application TestR422_16UnCentimeRestantDû:
+  # LEGIARTI000006907627, date de début de la version.
+  définition cas.date_d_application égal à |2007-01-01|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; un centime restant dû.
+  définition cas.employé_par_une_personne_morale_de_droit_public égal à vrai
+  définition cas.contrat_à_durée_déterminée égal à vrai
+  définition cas.congé_demandé_en_jours égal à 2
+  définition cas.période_d_engagement_restant_à_courir_en_jours égal à 10
+  définition cas.solde_indemnités_de_congé_payé_restant_dû_à_la_rupture égal à 0,01 €
+  assertion cas.congé_attribuable_en_jours = Présent contenu 2
+  assertion cas.indemnités_de_congé_payé_dues_à_la_rupture = Présent contenu vrai
+  assertion cas.indemnités_de_congé_payé_à_verser_à_la_rupture = Présent contenu 0,01 €
+
+#[test]
+déclaration champ d'application TestR422_16ContratÀDuréeIndéterminée:
+  cas champ d'application CongésAgentSousCdd
+
+champ d'application TestR422_16ContratÀDuréeIndéterminée:
+  # LEGIARTI000006907627, date de début de la version.
+  définition cas.date_d_application égal à |2007-01-01|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; contrat à durée indéterminée.
+  définition cas.employé_par_une_personne_morale_de_droit_public égal à vrai
+  définition cas.contrat_à_durée_déterminée égal à faux
+  définition cas.congé_demandé_en_jours égal à 2
+  définition cas.période_d_engagement_restant_à_courir_en_jours égal à 10
+  définition cas.solde_indemnités_de_congé_payé_restant_dû_à_la_rupture égal à 450 €
+  assertion cas.congé_attribuable_en_jours = Absent
+  assertion cas.indemnités_de_congé_payé_dues_à_la_rupture = Absent
+  assertion cas.indemnités_de_congé_payé_à_verser_à_la_rupture = Absent
+
+#[test]
+déclaration champ d'application TestR422_16EmployeurDeDroitPrivé:
+  cas champ d'application CongésAgentSousCdd
+
+champ d'application TestR422_16EmployeurDeDroitPrivé:
+  # LEGIARTI000006907627, date de début de la version.
+  définition cas.date_d_application égal à |2007-01-01|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; employeur de droit privé.
+  définition cas.employé_par_une_personne_morale_de_droit_public égal à faux
+  définition cas.contrat_à_durée_déterminée égal à vrai
+  définition cas.congé_demandé_en_jours égal à 2
+  définition cas.période_d_engagement_restant_à_courir_en_jours égal à 10
+  définition cas.solde_indemnités_de_congé_payé_restant_dû_à_la_rupture égal à 450 €
+  assertion cas.congé_attribuable_en_jours = Absent
+  assertion cas.indemnités_de_congé_payé_dues_à_la_rupture = Absent
+  assertion cas.indemnités_de_congé_payé_à_verser_à_la_rupture = Absent
+
+#[test]
+déclaration champ d'application TestR422_16NiPublicNiContratÀDuréeDéterminée:
+  cas champ d'application CongésAgentSousCdd
+
+champ d'application TestR422_16NiPublicNiContratÀDuréeDéterminée:
+  # LEGIARTI000006907627, date de début de la version.
+  définition cas.date_d_application égal à |2007-01-01|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; ni public, ni contrat à durée déterminée.
+  définition cas.employé_par_une_personne_morale_de_droit_public égal à faux
+  définition cas.contrat_à_durée_déterminée égal à faux
+  définition cas.congé_demandé_en_jours égal à 2
+  définition cas.période_d_engagement_restant_à_courir_en_jours égal à 10
+  définition cas.solde_indemnités_de_congé_payé_restant_dû_à_la_rupture égal à 450 €
+  assertion cas.congé_attribuable_en_jours = Absent
+  assertion cas.indemnités_de_congé_payé_dues_à_la_rupture = Absent
+  assertion cas.indemnités_de_congé_payé_à_verser_à_la_rupture = Absent
+
+#[test]
+déclaration champ d'application TestR422_16NombresDeJoursTrèsGrands:
+  cas champ d'application CongésAgentSousCdd
+
+champ d'application TestR422_16NombresDeJoursTrèsGrands:
+  # LEGIARTI000006907627, date de début de la version.
+  définition cas.date_d_application égal à |2007-01-01|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; nombres de jours très grands.
+  définition cas.employé_par_une_personne_morale_de_droit_public égal à vrai
+  définition cas.contrat_à_durée_déterminée égal à vrai
+  définition cas.congé_demandé_en_jours égal à 100000000000000000000000000000000000
+  définition cas.période_d_engagement_restant_à_courir_en_jours égal à 10000000000000000000000000000000000
+  définition cas.solde_indemnités_de_congé_payé_restant_dû_à_la_rupture égal à 450 €
+  assertion cas.congé_attribuable_en_jours = Présent contenu 10000000000000000000000000000000000
+  assertion cas.indemnités_de_congé_payé_dues_à_la_rupture = Présent contenu vrai
+  assertion cas.indemnités_de_congé_payé_à_verser_à_la_rupture = Présent contenu 450 €
+```

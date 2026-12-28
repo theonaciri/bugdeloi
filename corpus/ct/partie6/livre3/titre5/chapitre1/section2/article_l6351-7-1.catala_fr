@@ -1,0 +1,549 @@
+#### Article L6351-7-1|LEGIARTI000021343604
+
+La liste des organismes déclarés dans les conditions fixées au présent chapitre et à jour de leur obligation de transmettre le bilan pédagogique et financier mentionné à l'article L. 6352-11 est rendue publique et comporte les renseignements relatifs à la raison sociale de l'organisme, à ses effectifs, à la description des actions de formation dispensées et au nombre de salariés et de personnes formées.
+
+Interface `TravL6351_7_1@v3`. Version applicable à compter du 2009-11-26, sans date de fin connue.
+
+L'appelant dit si la liste est rendue publique, puis décrit un organisme : sa déclaration, son bilan, son inscription et les cinq renseignements. Le respect de l'obligation de publier est jugé pour la liste entière, quel que soit l'organisme.
+
+```catala
+déclaration énumération TravL6351_7_1L635171ÉtatDeLaDéclaration:
+  -- OrganismeDéclaré
+  -- OrganismeNonDéclaré
+
+déclaration énumération TravL6351_7_1L635171ÉtatDeLObligationBilan:
+  -- ObligationBilanÀJour
+  -- ObligationBilanNonÀJour
+
+déclaration énumération TravL6351_7_1L635171ÉtatDeLaMention:
+  -- MentionPrésente
+  -- MentionManquante
+
+déclaration énumération TravL6351_7_1L635171ÉtatDeLInscription:
+  -- Inscrit
+  -- NonInscrit
+
+déclaration énumération TravL6351_7_1IssuePublicationDeLaListe:
+  -- PublicationDeLaListeFaite
+  -- PublicationDeLaListeNonFaite
+  -- PublicationDeLaListeDonnéeManquante
+
+déclaration énumération TravL6351_7_1IssueInscriptionRequise:
+  -- InscriptionRequiseDéterminé contenu booléen
+  -- InscriptionRequiseDonnéeManquante
+
+déclaration énumération TravL6351_7_1IssueMentionsComplètes:
+  -- MentionsComplètesDéterminé contenu booléen
+  -- MentionsComplètesHorsChamp
+  -- MentionsComplètesDonnéeManquante
+
+déclaration champ d'application TravL6351_7_1:
+  entrée date_d_application contenu date
+  entrée liste_rendue_publique contenu optionnel de booléen
+  entrée état_de_la_déclaration contenu optionnel de TravL6351_7_1L635171ÉtatDeLaDéclaration
+  entrée état_de_l_obligation_bilan contenu optionnel de TravL6351_7_1L635171ÉtatDeLObligationBilan
+  entrée présence_sur_la_liste contenu optionnel de TravL6351_7_1L635171ÉtatDeLInscription
+  entrée mention_raison_sociale contenu optionnel de TravL6351_7_1L635171ÉtatDeLaMention
+  entrée mention_effectifs contenu optionnel de TravL6351_7_1L635171ÉtatDeLaMention
+  entrée mention_description_des_actions contenu optionnel de TravL6351_7_1L635171ÉtatDeLaMention
+  entrée mention_nombre_de_salariés contenu optionnel de TravL6351_7_1L635171ÉtatDeLaMention
+  entrée mention_nombre_de_personnes_formées contenu optionnel de TravL6351_7_1L635171ÉtatDeLaMention
+  résultat publication_de_la_liste contenu TravL6351_7_1IssuePublicationDeLaListe
+  résultat inscription_requise contenu TravL6351_7_1IssueInscriptionRequise
+  résultat mentions_complètes contenu TravL6351_7_1IssueMentionsComplètes
+  interne mentions_reçues contenu liste de optionnel de TravL6351_7_1L635171ÉtatDeLaMention
+  interne une_mention_présente contenu booléen
+  interne une_mention_manquante contenu booléen
+
+champ d'application TravL6351_7_1:
+  # Code du travail, article L6351-7-1, LEGIARTI000021343604 : version applicable à compter du 2009-11-26.
+  assertion date_d_application >= |2009-11-26|
+
+  # Article L6351-7-1 : raison sociale, effectifs, « description des actions de formation dispensées », « nombre de salariés et de personnes formées ».
+  définition mentions_reçues égal à [
+    mention_raison_sociale;
+    mention_effectifs;
+    mention_description_des_actions;
+    mention_nombre_de_salariés;
+    mention_nombre_de_personnes_formées ]
+  définition une_mention_présente égal à
+    existe mention parmi mentions_reçues tel que mention = Présent contenu MentionPrésente
+  définition une_mention_manquante égal à
+    existe mention parmi mentions_reçues tel que mention = Présent contenu MentionManquante
+
+  # Cohérence des entrées de l'article L6351-7-1 : un renseignement présent sur la liste suppose l'inscription de l'organisme.
+  assertion non (une_mention_présente et présence_sur_la_liste = Présent contenu NonInscrit)
+
+  # Article L6351-7-1 : « La liste des organismes […] est rendue publique », sans condition tenant à un organisme.
+  définition publication_de_la_liste égal à
+    selon liste_rendue_publique sous forme
+    -- Absent : PublicationDeLaListeDonnéeManquante
+    -- Présent contenu publique : (si publique alors PublicationDeLaListeFaite sinon PublicationDeLaListeNonFaite)
+
+  # Fiche v3 de l'article L6351-7-1 : une donnée inconnue peut encore changer la réponse.
+  étiquette inscription_incertaine
+  définition inscription_requise égal à InscriptionRequiseDonnéeManquante
+
+  # Article L6351-7-1 : « organismes déclarés dans les conditions fixées au présent chapitre et à jour de leur obligation ».
+  exception inscription_incertaine
+  définition inscription_requise sous condition
+    état_de_la_déclaration = Présent contenu OrganismeDéclaré
+    et état_de_l_obligation_bilan = Présent contenu ObligationBilanÀJour
+  conséquence égal à InscriptionRequiseDéterminé contenu vrai
+
+  # Article L6351-7-1 : les deux conditions sont cumulatives ; une seule manquante suffit à écarter l'inscription.
+  exception inscription_incertaine
+  définition inscription_requise sous condition
+    état_de_la_déclaration = Présent contenu OrganismeNonDéclaré
+    ou état_de_l_obligation_bilan = Présent contenu ObligationBilanNonÀJour
+  conséquence égal à InscriptionRequiseDéterminé contenu faux
+
+  # Fiche v3 de l'article L6351-7-1 : une donnée inconnue peut encore changer la réponse.
+  étiquette mentions_incertaines
+  définition mentions_complètes égal à MentionsComplètesDonnéeManquante
+
+  # Article L6351-7-1 : la liste « comporte les renseignements » ; les cinq sont présents, ce qui établit aussi l'inscription.
+  exception mentions_incertaines
+  définition mentions_complètes sous condition
+    inscription_requise = InscriptionRequiseDéterminé contenu vrai
+    et non (présence_sur_la_liste = Présent contenu NonInscrit)
+    et (pour tout mention parmi mentions_reçues on a mention = Présent contenu MentionPrésente)
+  conséquence égal à MentionsComplètesDéterminé contenu vrai
+
+  # Article L6351-7-1 : organisme inscrit, ou que ses mentions présentes montrent inscrit, dont un renseignement manque.
+  exception mentions_incertaines
+  définition mentions_complètes sous condition
+    inscription_requise = InscriptionRequiseDéterminé contenu vrai
+    et une_mention_manquante
+    et non (présence_sur_la_liste = Présent contenu NonInscrit)
+    et (présence_sur_la_liste = Présent contenu Inscrit ou une_mention_présente)
+  conséquence égal à MentionsComplètesDéterminé contenu faux
+
+  # Article L6351-7-1 : le contenu n'est réglé que pour un organisme déclaré, à jour et inscrit.
+  exception mentions_incertaines
+  définition mentions_complètes sous condition
+    inscription_requise = InscriptionRequiseDéterminé contenu faux
+    ou présence_sur_la_liste = Présent contenu NonInscrit
+  conséquence égal à MentionsComplètesHorsChamp
+
+#[test]
+déclaration champ d'application TestL6351_7_1ListePubliqueEtComplète:
+  cas champ d'application TravL6351_7_1
+
+champ d'application TestL6351_7_1ListePubliqueEtComplète:
+  définition cas.date_d_application égal à |2026-06-01|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; liste publique et complète.
+  définition cas.liste_rendue_publique égal à Présent contenu vrai
+  définition cas.état_de_la_déclaration égal à Présent contenu OrganismeDéclaré
+  définition cas.état_de_l_obligation_bilan égal à Présent contenu ObligationBilanÀJour
+  définition cas.présence_sur_la_liste égal à Présent contenu Inscrit
+  définition cas.mention_raison_sociale égal à Présent contenu MentionPrésente
+  définition cas.mention_effectifs égal à Présent contenu MentionPrésente
+  définition cas.mention_description_des_actions égal à Présent contenu MentionPrésente
+  définition cas.mention_nombre_de_salariés égal à Présent contenu MentionPrésente
+  définition cas.mention_nombre_de_personnes_formées égal à Présent contenu MentionPrésente
+  assertion cas.publication_de_la_liste = PublicationDeLaListeFaite
+  assertion cas.inscription_requise = InscriptionRequiseDéterminé contenu vrai
+  assertion cas.mentions_complètes = MentionsComplètesDéterminé contenu vrai
+
+#[test]
+déclaration champ d'application TestL6351_7_1ListeComplèteTenueEnInterne:
+  cas champ d'application TravL6351_7_1
+
+champ d'application TestL6351_7_1ListeComplèteTenueEnInterne:
+  définition cas.date_d_application égal à |2026-06-01|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; liste complète tenue en interne.
+  définition cas.liste_rendue_publique égal à Présent contenu faux
+  définition cas.état_de_la_déclaration égal à Présent contenu OrganismeDéclaré
+  définition cas.état_de_l_obligation_bilan égal à Présent contenu ObligationBilanÀJour
+  définition cas.présence_sur_la_liste égal à Présent contenu Inscrit
+  définition cas.mention_raison_sociale égal à Présent contenu MentionPrésente
+  définition cas.mention_effectifs égal à Présent contenu MentionPrésente
+  définition cas.mention_description_des_actions égal à Présent contenu MentionPrésente
+  définition cas.mention_nombre_de_salariés égal à Présent contenu MentionPrésente
+  définition cas.mention_nombre_de_personnes_formées égal à Présent contenu MentionPrésente
+  assertion cas.publication_de_la_liste = PublicationDeLaListeNonFaite
+  assertion cas.inscription_requise = InscriptionRequiseDéterminé contenu vrai
+  assertion cas.mentions_complètes = MentionsComplètesDéterminé contenu vrai
+
+#[test]
+déclaration champ d'application TestL6351_7_1ListeTenueEnInterneAucunOrganismeVisé:
+  cas champ d'application TravL6351_7_1
+
+champ d'application TestL6351_7_1ListeTenueEnInterneAucunOrganismeVisé:
+  définition cas.date_d_application égal à |2026-06-01|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; liste tenue en interne, aucun organisme visé.
+  définition cas.liste_rendue_publique égal à Présent contenu faux
+  définition cas.état_de_la_déclaration égal à Présent contenu OrganismeNonDéclaré
+  définition cas.état_de_l_obligation_bilan égal à Absent
+  définition cas.présence_sur_la_liste égal à Présent contenu NonInscrit
+  définition cas.mention_raison_sociale égal à Absent
+  définition cas.mention_effectifs égal à Absent
+  définition cas.mention_description_des_actions égal à Absent
+  définition cas.mention_nombre_de_salariés égal à Absent
+  définition cas.mention_nombre_de_personnes_formées égal à Absent
+  assertion cas.publication_de_la_liste = PublicationDeLaListeNonFaite
+  assertion cas.inscription_requise = InscriptionRequiseDéterminé contenu faux
+  assertion cas.mentions_complètes = MentionsComplètesHorsChamp
+
+#[test]
+déclaration champ d'application TestL6351_7_1RaisonSocialeManquante:
+  cas champ d'application TravL6351_7_1
+
+champ d'application TestL6351_7_1RaisonSocialeManquante:
+  définition cas.date_d_application égal à |2026-06-01|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; raison sociale manquante.
+  définition cas.liste_rendue_publique égal à Présent contenu vrai
+  définition cas.état_de_la_déclaration égal à Présent contenu OrganismeDéclaré
+  définition cas.état_de_l_obligation_bilan égal à Présent contenu ObligationBilanÀJour
+  définition cas.présence_sur_la_liste égal à Présent contenu Inscrit
+  définition cas.mention_raison_sociale égal à Présent contenu MentionManquante
+  définition cas.mention_effectifs égal à Présent contenu MentionPrésente
+  définition cas.mention_description_des_actions égal à Présent contenu MentionPrésente
+  définition cas.mention_nombre_de_salariés égal à Présent contenu MentionPrésente
+  définition cas.mention_nombre_de_personnes_formées égal à Présent contenu MentionPrésente
+  assertion cas.publication_de_la_liste = PublicationDeLaListeFaite
+  assertion cas.inscription_requise = InscriptionRequiseDéterminé contenu vrai
+  assertion cas.mentions_complètes = MentionsComplètesDéterminé contenu faux
+
+#[test]
+déclaration champ d'application TestL6351_7_1InscriptionNonReçueCinqMentionsPrésentes:
+  cas champ d'application TravL6351_7_1
+
+champ d'application TestL6351_7_1InscriptionNonReçueCinqMentionsPrésentes:
+  définition cas.date_d_application égal à |2026-06-01|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; inscription non reçue, cinq mentions présentes.
+  définition cas.liste_rendue_publique égal à Présent contenu vrai
+  définition cas.état_de_la_déclaration égal à Présent contenu OrganismeDéclaré
+  définition cas.état_de_l_obligation_bilan égal à Présent contenu ObligationBilanÀJour
+  définition cas.présence_sur_la_liste égal à Absent
+  définition cas.mention_raison_sociale égal à Présent contenu MentionPrésente
+  définition cas.mention_effectifs égal à Présent contenu MentionPrésente
+  définition cas.mention_description_des_actions égal à Présent contenu MentionPrésente
+  définition cas.mention_nombre_de_salariés égal à Présent contenu MentionPrésente
+  définition cas.mention_nombre_de_personnes_formées égal à Présent contenu MentionPrésente
+  assertion cas.publication_de_la_liste = PublicationDeLaListeFaite
+  assertion cas.inscription_requise = InscriptionRequiseDéterminé contenu vrai
+  assertion cas.mentions_complètes = MentionsComplètesDéterminé contenu vrai
+
+#[test]
+déclaration champ d'application TestL6351_7_1InscriptionNonReçueUneMentionPrésenteEtUneManquante:
+  cas champ d'application TravL6351_7_1
+
+champ d'application TestL6351_7_1InscriptionNonReçueUneMentionPrésenteEtUneManquante:
+  définition cas.date_d_application égal à |2026-06-01|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; inscription non reçue, une mention présente et une manquante.
+  définition cas.liste_rendue_publique égal à Présent contenu vrai
+  définition cas.état_de_la_déclaration égal à Présent contenu OrganismeDéclaré
+  définition cas.état_de_l_obligation_bilan égal à Présent contenu ObligationBilanÀJour
+  définition cas.présence_sur_la_liste égal à Absent
+  définition cas.mention_raison_sociale égal à Absent
+  définition cas.mention_effectifs égal à Présent contenu MentionPrésente
+  définition cas.mention_description_des_actions égal à Présent contenu MentionManquante
+  définition cas.mention_nombre_de_salariés égal à Absent
+  définition cas.mention_nombre_de_personnes_formées égal à Absent
+  assertion cas.publication_de_la_liste = PublicationDeLaListeFaite
+  assertion cas.inscription_requise = InscriptionRequiseDéterminé contenu vrai
+  assertion cas.mentions_complètes = MentionsComplètesDéterminé contenu faux
+
+#[test]
+déclaration champ d'application TestL6351_7_1InscriptionNonReçueMentionsManquantes:
+  cas champ d'application TravL6351_7_1
+
+champ d'application TestL6351_7_1InscriptionNonReçueMentionsManquantes:
+  définition cas.date_d_application égal à |2026-06-01|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; inscription non reçue, mentions manquantes.
+  définition cas.liste_rendue_publique égal à Présent contenu vrai
+  définition cas.état_de_la_déclaration égal à Présent contenu OrganismeDéclaré
+  définition cas.état_de_l_obligation_bilan égal à Présent contenu ObligationBilanÀJour
+  définition cas.présence_sur_la_liste égal à Absent
+  définition cas.mention_raison_sociale égal à Présent contenu MentionManquante
+  définition cas.mention_effectifs égal à Présent contenu MentionManquante
+  définition cas.mention_description_des_actions égal à Présent contenu MentionManquante
+  définition cas.mention_nombre_de_salariés égal à Présent contenu MentionManquante
+  définition cas.mention_nombre_de_personnes_formées égal à Présent contenu MentionManquante
+  assertion cas.publication_de_la_liste = PublicationDeLaListeFaite
+  assertion cas.inscription_requise = InscriptionRequiseDéterminé contenu vrai
+  assertion cas.mentions_complètes = MentionsComplètesDonnéeManquante
+
+#[test]
+déclaration champ d'application TestL6351_7_1OrganismeNonDéclaréMaisInscritMentionManquante:
+  cas champ d'application TravL6351_7_1
+
+champ d'application TestL6351_7_1OrganismeNonDéclaréMaisInscritMentionManquante:
+  définition cas.date_d_application égal à |2026-06-01|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; organisme non déclaré mais inscrit, mention manquante.
+  définition cas.liste_rendue_publique égal à Présent contenu vrai
+  définition cas.état_de_la_déclaration égal à Présent contenu OrganismeNonDéclaré
+  définition cas.état_de_l_obligation_bilan égal à Présent contenu ObligationBilanÀJour
+  définition cas.présence_sur_la_liste égal à Présent contenu Inscrit
+  définition cas.mention_raison_sociale égal à Présent contenu MentionManquante
+  définition cas.mention_effectifs égal à Présent contenu MentionPrésente
+  définition cas.mention_description_des_actions égal à Présent contenu MentionPrésente
+  définition cas.mention_nombre_de_salariés égal à Présent contenu MentionPrésente
+  définition cas.mention_nombre_de_personnes_formées égal à Présent contenu MentionPrésente
+  assertion cas.publication_de_la_liste = PublicationDeLaListeFaite
+  assertion cas.inscription_requise = InscriptionRequiseDéterminé contenu faux
+  assertion cas.mentions_complètes = MentionsComplètesHorsChamp
+
+#[test]
+déclaration champ d'application TestL6351_7_1PublicitéInconnue:
+  cas champ d'application TravL6351_7_1
+
+champ d'application TestL6351_7_1PublicitéInconnue:
+  définition cas.date_d_application égal à |2026-06-01|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; publicité inconnue.
+  définition cas.liste_rendue_publique égal à Absent
+  définition cas.état_de_la_déclaration égal à Présent contenu OrganismeDéclaré
+  définition cas.état_de_l_obligation_bilan égal à Présent contenu ObligationBilanÀJour
+  définition cas.présence_sur_la_liste égal à Présent contenu Inscrit
+  définition cas.mention_raison_sociale égal à Présent contenu MentionPrésente
+  définition cas.mention_effectifs égal à Présent contenu MentionPrésente
+  définition cas.mention_description_des_actions égal à Présent contenu MentionPrésente
+  définition cas.mention_nombre_de_salariés égal à Présent contenu MentionPrésente
+  définition cas.mention_nombre_de_personnes_formées égal à Présent contenu MentionPrésente
+  assertion cas.publication_de_la_liste = PublicationDeLaListeDonnéeManquante
+  assertion cas.inscription_requise = InscriptionRequiseDéterminé contenu vrai
+  assertion cas.mentions_complètes = MentionsComplètesDéterminé contenu vrai
+
+#[test]
+déclaration champ d'application TestL6351_7_1BilanNonÀJourDéclarationInconnue:
+  cas champ d'application TravL6351_7_1
+
+champ d'application TestL6351_7_1BilanNonÀJourDéclarationInconnue:
+  définition cas.date_d_application égal à |2026-06-01|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; bilan non à jour, déclaration inconnue.
+  définition cas.liste_rendue_publique égal à Présent contenu vrai
+  définition cas.état_de_la_déclaration égal à Absent
+  définition cas.état_de_l_obligation_bilan égal à Présent contenu ObligationBilanNonÀJour
+  définition cas.présence_sur_la_liste égal à Présent contenu Inscrit
+  définition cas.mention_raison_sociale égal à Présent contenu MentionPrésente
+  définition cas.mention_effectifs égal à Présent contenu MentionPrésente
+  définition cas.mention_description_des_actions égal à Présent contenu MentionPrésente
+  définition cas.mention_nombre_de_salariés égal à Présent contenu MentionPrésente
+  définition cas.mention_nombre_de_personnes_formées égal à Présent contenu MentionPrésente
+  assertion cas.publication_de_la_liste = PublicationDeLaListeFaite
+  assertion cas.inscription_requise = InscriptionRequiseDéterminé contenu faux
+  assertion cas.mentions_complètes = MentionsComplètesHorsChamp
+
+#[test]
+déclaration champ d'application TestL6351_7_1DéclarationInconnue:
+  cas champ d'application TravL6351_7_1
+
+champ d'application TestL6351_7_1DéclarationInconnue:
+  définition cas.date_d_application égal à |2026-06-01|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; déclaration inconnue.
+  définition cas.liste_rendue_publique égal à Présent contenu vrai
+  définition cas.état_de_la_déclaration égal à Absent
+  définition cas.état_de_l_obligation_bilan égal à Présent contenu ObligationBilanÀJour
+  définition cas.présence_sur_la_liste égal à Présent contenu Inscrit
+  définition cas.mention_raison_sociale égal à Présent contenu MentionPrésente
+  définition cas.mention_effectifs égal à Présent contenu MentionPrésente
+  définition cas.mention_description_des_actions égal à Présent contenu MentionPrésente
+  définition cas.mention_nombre_de_salariés égal à Présent contenu MentionPrésente
+  définition cas.mention_nombre_de_personnes_formées égal à Présent contenu MentionPrésente
+  assertion cas.publication_de_la_liste = PublicationDeLaListeFaite
+  assertion cas.inscription_requise = InscriptionRequiseDonnéeManquante
+  assertion cas.mentions_complètes = MentionsComplètesDonnéeManquante
+
+#[test]
+déclaration champ d'application TestL6351_7_1BilanInconnu:
+  cas champ d'application TravL6351_7_1
+
+champ d'application TestL6351_7_1BilanInconnu:
+  définition cas.date_d_application égal à |2026-06-01|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; bilan inconnu.
+  définition cas.liste_rendue_publique égal à Présent contenu vrai
+  définition cas.état_de_la_déclaration égal à Présent contenu OrganismeDéclaré
+  définition cas.état_de_l_obligation_bilan égal à Absent
+  définition cas.présence_sur_la_liste égal à Présent contenu Inscrit
+  définition cas.mention_raison_sociale égal à Présent contenu MentionPrésente
+  définition cas.mention_effectifs égal à Présent contenu MentionPrésente
+  définition cas.mention_description_des_actions égal à Présent contenu MentionPrésente
+  définition cas.mention_nombre_de_salariés égal à Présent contenu MentionPrésente
+  définition cas.mention_nombre_de_personnes_formées égal à Présent contenu MentionPrésente
+  assertion cas.publication_de_la_liste = PublicationDeLaListeFaite
+  assertion cas.inscription_requise = InscriptionRequiseDonnéeManquante
+  assertion cas.mentions_complètes = MentionsComplètesDonnéeManquante
+
+#[test]
+déclaration champ d'application TestL6351_7_1ViséMaisNonInscrit:
+  cas champ d'application TravL6351_7_1
+
+champ d'application TestL6351_7_1ViséMaisNonInscrit:
+  définition cas.date_d_application égal à |2026-06-01|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; visé mais non inscrit.
+  définition cas.liste_rendue_publique égal à Présent contenu vrai
+  définition cas.état_de_la_déclaration égal à Présent contenu OrganismeDéclaré
+  définition cas.état_de_l_obligation_bilan égal à Présent contenu ObligationBilanÀJour
+  définition cas.présence_sur_la_liste égal à Présent contenu NonInscrit
+  définition cas.mention_raison_sociale égal à Présent contenu MentionManquante
+  définition cas.mention_effectifs égal à Présent contenu MentionManquante
+  définition cas.mention_description_des_actions égal à Présent contenu MentionManquante
+  définition cas.mention_nombre_de_salariés égal à Présent contenu MentionManquante
+  définition cas.mention_nombre_de_personnes_formées égal à Présent contenu MentionManquante
+  assertion cas.publication_de_la_liste = PublicationDeLaListeFaite
+  assertion cas.inscription_requise = InscriptionRequiseDéterminé contenu vrai
+  assertion cas.mentions_complètes = MentionsComplètesHorsChamp
+
+#[test]
+déclaration champ d'application TestL6351_7_1NonInscritDéclarationInconnue:
+  cas champ d'application TravL6351_7_1
+
+champ d'application TestL6351_7_1NonInscritDéclarationInconnue:
+  définition cas.date_d_application égal à |2026-06-01|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; non inscrit, déclaration inconnue.
+  définition cas.liste_rendue_publique égal à Présent contenu vrai
+  définition cas.état_de_la_déclaration égal à Absent
+  définition cas.état_de_l_obligation_bilan égal à Présent contenu ObligationBilanÀJour
+  définition cas.présence_sur_la_liste égal à Présent contenu NonInscrit
+  définition cas.mention_raison_sociale égal à Absent
+  définition cas.mention_effectifs égal à Absent
+  définition cas.mention_description_des_actions égal à Absent
+  définition cas.mention_nombre_de_salariés égal à Absent
+  définition cas.mention_nombre_de_personnes_formées égal à Absent
+  assertion cas.publication_de_la_liste = PublicationDeLaListeFaite
+  assertion cas.inscription_requise = InscriptionRequiseDonnéeManquante
+  assertion cas.mentions_complètes = MentionsComplètesHorsChamp
+
+#[test]
+déclaration champ d'application TestL6351_7_1EffectifsManquants:
+  cas champ d'application TravL6351_7_1
+
+champ d'application TestL6351_7_1EffectifsManquants:
+  définition cas.date_d_application égal à |2026-06-01|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; effectifs manquants.
+  définition cas.liste_rendue_publique égal à Présent contenu vrai
+  définition cas.état_de_la_déclaration égal à Présent contenu OrganismeDéclaré
+  définition cas.état_de_l_obligation_bilan égal à Présent contenu ObligationBilanÀJour
+  définition cas.présence_sur_la_liste égal à Présent contenu Inscrit
+  définition cas.mention_raison_sociale égal à Présent contenu MentionPrésente
+  définition cas.mention_effectifs égal à Présent contenu MentionManquante
+  définition cas.mention_description_des_actions égal à Présent contenu MentionPrésente
+  définition cas.mention_nombre_de_salariés égal à Présent contenu MentionPrésente
+  définition cas.mention_nombre_de_personnes_formées égal à Présent contenu MentionPrésente
+  assertion cas.publication_de_la_liste = PublicationDeLaListeFaite
+  assertion cas.inscription_requise = InscriptionRequiseDéterminé contenu vrai
+  assertion cas.mentions_complètes = MentionsComplètesDéterminé contenu faux
+
+#[test]
+déclaration champ d'application TestL6351_7_1DescriptionManquante:
+  cas champ d'application TravL6351_7_1
+
+champ d'application TestL6351_7_1DescriptionManquante:
+  définition cas.date_d_application égal à |2026-06-01|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; description manquante.
+  définition cas.liste_rendue_publique égal à Présent contenu vrai
+  définition cas.état_de_la_déclaration égal à Présent contenu OrganismeDéclaré
+  définition cas.état_de_l_obligation_bilan égal à Présent contenu ObligationBilanÀJour
+  définition cas.présence_sur_la_liste égal à Présent contenu Inscrit
+  définition cas.mention_raison_sociale égal à Présent contenu MentionPrésente
+  définition cas.mention_effectifs égal à Présent contenu MentionPrésente
+  définition cas.mention_description_des_actions égal à Présent contenu MentionManquante
+  définition cas.mention_nombre_de_salariés égal à Présent contenu MentionPrésente
+  définition cas.mention_nombre_de_personnes_formées égal à Présent contenu MentionPrésente
+  assertion cas.publication_de_la_liste = PublicationDeLaListeFaite
+  assertion cas.inscription_requise = InscriptionRequiseDéterminé contenu vrai
+  assertion cas.mentions_complètes = MentionsComplètesDéterminé contenu faux
+
+#[test]
+déclaration champ d'application TestL6351_7_1NombreDeSalariésManquant:
+  cas champ d'application TravL6351_7_1
+
+champ d'application TestL6351_7_1NombreDeSalariésManquant:
+  définition cas.date_d_application égal à |2026-06-01|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; nombre de salariés manquant.
+  définition cas.liste_rendue_publique égal à Présent contenu vrai
+  définition cas.état_de_la_déclaration égal à Présent contenu OrganismeDéclaré
+  définition cas.état_de_l_obligation_bilan égal à Présent contenu ObligationBilanÀJour
+  définition cas.présence_sur_la_liste égal à Présent contenu Inscrit
+  définition cas.mention_raison_sociale égal à Présent contenu MentionPrésente
+  définition cas.mention_effectifs égal à Présent contenu MentionPrésente
+  définition cas.mention_description_des_actions égal à Présent contenu MentionPrésente
+  définition cas.mention_nombre_de_salariés égal à Présent contenu MentionManquante
+  définition cas.mention_nombre_de_personnes_formées égal à Présent contenu MentionPrésente
+  assertion cas.publication_de_la_liste = PublicationDeLaListeFaite
+  assertion cas.inscription_requise = InscriptionRequiseDéterminé contenu vrai
+  assertion cas.mentions_complètes = MentionsComplètesDéterminé contenu faux
+
+#[test]
+déclaration champ d'application TestL6351_7_1NombreDePersonnesForméesManquant:
+  cas champ d'application TravL6351_7_1
+
+champ d'application TestL6351_7_1NombreDePersonnesForméesManquant:
+  définition cas.date_d_application égal à |2026-06-01|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; nombre de personnes formées manquant.
+  définition cas.liste_rendue_publique égal à Présent contenu vrai
+  définition cas.état_de_la_déclaration égal à Présent contenu OrganismeDéclaré
+  définition cas.état_de_l_obligation_bilan égal à Présent contenu ObligationBilanÀJour
+  définition cas.présence_sur_la_liste égal à Présent contenu Inscrit
+  définition cas.mention_raison_sociale égal à Présent contenu MentionPrésente
+  définition cas.mention_effectifs égal à Présent contenu MentionPrésente
+  définition cas.mention_description_des_actions égal à Présent contenu MentionPrésente
+  définition cas.mention_nombre_de_salariés égal à Présent contenu MentionPrésente
+  définition cas.mention_nombre_de_personnes_formées égal à Présent contenu MentionManquante
+  assertion cas.publication_de_la_liste = PublicationDeLaListeFaite
+  assertion cas.inscription_requise = InscriptionRequiseDéterminé contenu vrai
+  assertion cas.mentions_complètes = MentionsComplètesDéterminé contenu faux
+
+#[test]
+déclaration champ d'application TestL6351_7_1UneMentionInconnue:
+  cas champ d'application TravL6351_7_1
+
+champ d'application TestL6351_7_1UneMentionInconnue:
+  définition cas.date_d_application égal à |2026-06-01|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; une mention inconnue.
+  définition cas.liste_rendue_publique égal à Présent contenu vrai
+  définition cas.état_de_la_déclaration égal à Présent contenu OrganismeDéclaré
+  définition cas.état_de_l_obligation_bilan égal à Présent contenu ObligationBilanÀJour
+  définition cas.présence_sur_la_liste égal à Présent contenu Inscrit
+  définition cas.mention_raison_sociale égal à Présent contenu MentionPrésente
+  définition cas.mention_effectifs égal à Présent contenu MentionPrésente
+  définition cas.mention_description_des_actions égal à Présent contenu MentionPrésente
+  définition cas.mention_nombre_de_salariés égal à Absent
+  définition cas.mention_nombre_de_personnes_formées égal à Présent contenu MentionPrésente
+  assertion cas.publication_de_la_liste = PublicationDeLaListeFaite
+  assertion cas.inscription_requise = InscriptionRequiseDéterminé contenu vrai
+  assertion cas.mentions_complètes = MentionsComplètesDonnéeManquante
+
+#[test]
+déclaration champ d'application TestL6351_7_1UneMentionManquanteUneAutreInconnue:
+  cas champ d'application TravL6351_7_1
+
+champ d'application TestL6351_7_1UneMentionManquanteUneAutreInconnue:
+  définition cas.date_d_application égal à |2026-06-01|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; une mention manquante, une autre inconnue.
+  définition cas.liste_rendue_publique égal à Présent contenu vrai
+  définition cas.état_de_la_déclaration égal à Présent contenu OrganismeDéclaré
+  définition cas.état_de_l_obligation_bilan égal à Présent contenu ObligationBilanÀJour
+  définition cas.présence_sur_la_liste égal à Présent contenu Inscrit
+  définition cas.mention_raison_sociale égal à Présent contenu MentionPrésente
+  définition cas.mention_effectifs égal à Présent contenu MentionPrésente
+  définition cas.mention_description_des_actions égal à Présent contenu MentionPrésente
+  définition cas.mention_nombre_de_salariés égal à Absent
+  définition cas.mention_nombre_de_personnes_formées égal à Présent contenu MentionManquante
+  assertion cas.publication_de_la_liste = PublicationDeLaListeFaite
+  assertion cas.inscription_requise = InscriptionRequiseDéterminé contenu vrai
+  assertion cas.mentions_complètes = MentionsComplètesDéterminé contenu faux
+
+#[test]
+déclaration champ d'application TestL6351_7_1PremierJourDeLaVersion:
+  cas champ d'application TravL6351_7_1
+
+champ d'application TestL6351_7_1PremierJourDeLaVersion:
+  # LEGIARTI000021343604, date de début de la version.
+  définition cas.date_d_application égal à |2009-11-26|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; premier jour de la version.
+  définition cas.liste_rendue_publique égal à Présent contenu vrai
+  définition cas.état_de_la_déclaration égal à Présent contenu OrganismeDéclaré
+  définition cas.état_de_l_obligation_bilan égal à Présent contenu ObligationBilanÀJour
+  définition cas.présence_sur_la_liste égal à Présent contenu Inscrit
+  définition cas.mention_raison_sociale égal à Présent contenu MentionPrésente
+  définition cas.mention_effectifs égal à Présent contenu MentionPrésente
+  définition cas.mention_description_des_actions égal à Présent contenu MentionPrésente
+  définition cas.mention_nombre_de_salariés égal à Présent contenu MentionPrésente
+  définition cas.mention_nombre_de_personnes_formées égal à Présent contenu MentionPrésente
+  assertion cas.publication_de_la_liste = PublicationDeLaListeFaite
+  assertion cas.inscription_requise = InscriptionRequiseDéterminé contenu vrai
+  assertion cas.mentions_complètes = MentionsComplètesDéterminé contenu vrai
+```

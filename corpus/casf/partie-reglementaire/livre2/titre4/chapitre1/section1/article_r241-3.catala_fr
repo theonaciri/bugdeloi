@@ -1,0 +1,861 @@
+#### Article R241-3|LEGIARTI000006905690
+
+Les personnes handicapées qui, à la date du 8 novembre 1993, bénéficiaient de la carte d'invalidité, de l'allocation d'éducation spéciale ou de l'allocation compensatrice mentionnées respectivement aux articles L. 241-3, L. 242-14 et L. 245-1, à la suite de la reconnaissance d'un taux d'incapacité apprécié suivant le barème d'invalidité prévu à l'article L. 9 du code des pensions militaires d'invalidité et des victimes de la guerre, se voient appliquer les dispositions suivantes : 1° Le taux d'incapacité ainsi déterminé antérieurement au 8 novembre 1993 ne peut être réduit du seul fait de l'application du guide-barème mentionné à l'article R. 241-2, jusqu'à la fin de la période pour laquelle ledit taux a été reconnu ; 2° À l'issue de cette période et lors des renouvellements ultérieurs : a) Si une amélioration de l'état de la personne handicapée est constatée, le taux d'incapacité est apprécié suivant le guide-barème mentionné à l'article R. 241-2 ; b) Si l'état de la personne handicapée n'a pas évolué ou s'il s'est dégradé, le taux d'incapacité reconnu antérieurement est reconduit si ce taux s'avère plus favorable pour le bénéficiaire que celui prévu par le guide-barème mentionné à l'article R. 241-2.
+
+Interface `TauxIncapaciteR241_3@v2`. Version applicable à compter du 2004-10-26, sans date de fin connue.
+
+L'appelant décrit une personne qui, le 8 novembre 1993, bénéficiait d'un des avantages cités par l'article ; cette condition d'emploi n'est pas une entrée. Les taux se fournissent en pour cent, de 0 à 100. Les trois résultats sont jugés séparément : un taux peut être certain alors que le motif ne l'est pas. Deux lectures sont reçues : le jour de fin de la période, et le « taux d'incapacité reconnu antérieurement » lors des renouvellements ultérieurs. « Plus favorable » est lu comme « plus élevé ».
+
+```catala
+déclaration énumération TauxIncapaciteR241_3Appréciation:
+  -- AucuneAppréciationR241_3
+  -- TauxAppréciéR241_3 contenu décimal
+  -- AppréciationInconnueR241_3
+
+déclaration énumération TauxIncapaciteR241_3Evolution:
+  -- AmeliorationConstateeR241_3
+  -- EtatInchangeR241_3
+  -- EtatDegradeR241_3
+  -- EtatInconnuR241_3
+
+déclaration énumération TauxIncapaciteR241_3LectureFinPeriode:
+  -- FinDePeriodeIncluseR241_3
+  -- FinDePeriodeExclueR241_3
+
+déclaration énumération TauxIncapaciteR241_3LectureTauxReconnu:
+  -- DernierTauxReconnuR241_3
+  -- TauxDAvant1993R241_3
+
+déclaration énumération TauxIncapaciteR241_3Sort:
+  -- TauxAnterieurConserveR241_3
+  -- PlancherProtegeSansNouveauTauxR241_3
+  -- TauxGuideBaremeR241_3
+  -- TauxAnterieurReconduitR241_3
+  -- SortÀQualifierR241_3
+  -- SortDonnéeManquanteR241_3
+
+déclaration énumération TauxIncapaciteR241_3Plancher:
+  -- PlancherDéterminéR241_3 contenu décimal
+  -- AucunPlancherR241_3
+  -- PlancherÀQualifierR241_3
+  -- PlancherDonnéeManquanteR241_3
+
+déclaration énumération TauxIncapaciteR241_3Taux:
+  -- TauxDéterminéR241_3 contenu décimal
+  -- TauxNonFixéR241_3
+  -- TauxÀQualifierR241_3
+  -- TauxDonnéeManquanteR241_3
+
+# Les trois résultats pour une situation donnée.
+déclaration structure TauxIncapaciteR241_3Réponse:
+  donnée motif contenu TauxIncapaciteR241_3Sort
+  donnée plancher contenu TauxIncapaciteR241_3Plancher
+  donnée taux contenu TauxIncapaciteR241_3Taux
+
+# Réunit deux réponses possibles, résultat par résultat : identiques, elles sont gardées ; sinon un fait donne « donnée manquante », une lecture « à qualifier ».
+déclaration réunion_R241_3 contenu TauxIncapaciteR241_3Réponse
+  dépend de première contenu TauxIncapaciteR241_3Réponse,
+            seconde contenu TauxIncapaciteR241_3Réponse,
+            séparées_par_un_fait contenu booléen
+  égal à
+    TauxIncapaciteR241_3Réponse {
+      -- motif:
+        (si première.motif = seconde.motif alors première.motif
+         sinon si séparées_par_un_fait ou première.motif = SortDonnéeManquanteR241_3 ou seconde.motif = SortDonnéeManquanteR241_3
+         alors SortDonnéeManquanteR241_3 sinon SortÀQualifierR241_3)
+      -- plancher:
+        (si première.plancher = seconde.plancher alors première.plancher
+         sinon si séparées_par_un_fait ou première.plancher = PlancherDonnéeManquanteR241_3 ou seconde.plancher = PlancherDonnéeManquanteR241_3
+         alors PlancherDonnéeManquanteR241_3 sinon PlancherÀQualifierR241_3)
+      -- taux:
+        (si première.taux = seconde.taux alors première.taux
+         sinon si séparées_par_un_fait ou première.taux = TauxDonnéeManquanteR241_3 ou seconde.taux = TauxDonnéeManquanteR241_3
+         alors TauxDonnéeManquanteR241_3 sinon TauxÀQualifierR241_3)
+    }
+
+# Vrai si un taux est un pourcentage.
+déclaration pourcentage_R241_3 contenu booléen
+  dépend de taux_reçu contenu décimal
+  # Fiche v2 de l'article R241-3, contrat des entrées : de 0 à 100.
+  égal à taux_reçu >= 0,0 et taux_reçu <= 100,0
+
+# Article R241-3, 2° b : état inchangé ou dégradé, taux reconnu entre deux bornes, taux du guide-barème entre deux bornes.
+déclaration sans_amélioration_R241_3 contenu TauxIncapaciteR241_3Réponse
+  dépend de reconnu_au_moins contenu décimal,
+            reconnu_au_plus contenu décimal,
+            guide_au_moins contenu décimal,
+            guide_au_plus contenu décimal
+  égal à
+    soit taux_au_moins égal à (si reconnu_au_moins > guide_au_moins alors reconnu_au_moins sinon guide_au_moins) dans
+    soit taux_au_plus égal à (si reconnu_au_plus > guide_au_plus alors reconnu_au_plus sinon guide_au_plus) dans
+    TauxIncapaciteR241_3Réponse {
+      -- motif:
+        (si reconnu_au_moins > guide_au_plus alors TauxAnterieurReconduitR241_3
+         sinon si reconnu_au_plus <= guide_au_moins alors TauxGuideBaremeR241_3
+         sinon SortDonnéeManquanteR241_3)
+      -- plancher:
+        (si reconnu_au_moins = reconnu_au_plus alors PlancherDéterminéR241_3 contenu reconnu_au_moins
+         sinon PlancherDonnéeManquanteR241_3)
+      -- taux:
+        (si taux_au_moins = taux_au_plus alors TauxDéterminéR241_3 contenu taux_au_moins
+         sinon TauxDonnéeManquanteR241_3)
+    }
+
+déclaration champ d'application TauxIncapaciteR241_3:
+  entrée date_d_application contenu date
+  entrée taux_d_incapacite_anterieur_au_8_novembre_1993 contenu décimal
+  entrée date_de_fin_de_periode_du_taux_anterieur contenu optionnel de date
+  entrée dernier_taux_reconnu contenu optionnel de décimal
+  entrée appréciation_suivant_guide_bareme_r241_2 contenu TauxIncapaciteR241_3Appréciation
+  entrée appréciation_evolution_de_l_etat contenu TauxIncapaciteR241_3Evolution
+  entrée appréciation_lecture_de_la_fin_de_periode contenu optionnel de TauxIncapaciteR241_3LectureFinPeriode
+  entrée appréciation_lecture_du_taux_reconnu_antérieurement contenu optionnel de TauxIncapaciteR241_3LectureTauxReconnu
+  résultat sort_du_taux contenu TauxIncapaciteR241_3Sort
+  résultat plancher_du_taux_protege contenu TauxIncapaciteR241_3Plancher
+  résultat taux_applicable contenu TauxIncapaciteR241_3Taux
+  interne guide_au_moins contenu décimal
+  interne guide_au_plus contenu décimal
+  interne pendant_la_période contenu TauxIncapaciteR241_3Réponse
+  interne après_amélioration contenu TauxIncapaciteR241_3Réponse
+  interne selon_le_dernier_taux contenu TauxIncapaciteR241_3Réponse
+  interne selon_le_taux_d_avant_1993 contenu TauxIncapaciteR241_3Réponse
+  interne au_renouvellement contenu TauxIncapaciteR241_3Réponse
+  interne réponse contenu TauxIncapaciteR241_3Réponse
+
+champ d'application TauxIncapaciteR241_3:
+  # Code de l'action sociale et des familles, article R241-3, LEGIARTI000006905690 : version applicable à compter du 2004-10-26.
+  assertion date_d_application >= |2004-10-26|
+
+  # Cohérence des entrées de l'article R241-3 : les taux reçus sont des pourcentages.
+  assertion taux_d_incapacite_anterieur_au_8_novembre_1993 >= 0,0 et taux_d_incapacite_anterieur_au_8_novembre_1993 <= 100,0
+  assertion (selon dernier_taux_reconnu sous forme
+    -- Absent : vrai
+    # Cohérence des entrées de l'article R241-3 : de 0 à 100.
+    -- Présent contenu dernier : dernier >= 0,0 et dernier <= 100,0)
+  assertion (selon appréciation_suivant_guide_bareme_r241_2 sous forme
+    -- TauxAppréciéR241_3 contenu apprécié : pourcentage_R241_3 de apprécié
+    -- n'importe quel : vrai)
+  # Date à venir admise : date_de_fin_de_periode_du_taux_anterieur — la période de reconnaissance peut courir encore.
+
+  # Fiche v2 de l'article R241-3, règle 3 : un taux inconnu va de 0 à 100.
+  définition guide_au_moins égal à
+    selon appréciation_suivant_guide_bareme_r241_2 sous forme
+    -- TauxAppréciéR241_3 contenu apprécié : apprécié
+    # Article R241-3, 1° : taux inconnu, borne basse.
+    -- n'importe quel : 0,0
+  # Fiche v2 de l'article R241-3, règle 3 : un taux inconnu va de 0 à 100.
+  définition guide_au_plus égal à
+    selon appréciation_suivant_guide_bareme_r241_2 sous forme
+    -- TauxAppréciéR241_3 contenu apprécié : apprécié
+    # Article R241-3, 1° : taux inconnu, borne haute.
+    -- n'importe quel : 100,0
+
+  # Article R241-3, 1° : le taux « ne peut être réduit du seul fait de l'application du guide-barème […] jusqu'à la fin de la période » (règle 1).
+  définition pendant_la_période égal à
+    soit antérieur égal à taux_d_incapacite_anterieur_au_8_novembre_1993 dans
+    soit conservé égal à
+      TauxIncapaciteR241_3Réponse {
+        -- motif: TauxAnterieurConserveR241_3
+        -- plancher: PlancherDéterminéR241_3 contenu antérieur
+        -- taux: TauxDéterminéR241_3 contenu antérieur
+      }
+    dans
+    soit plancher_seul égal à
+      TauxIncapaciteR241_3Réponse {
+        -- motif: PlancherProtegeSansNouveauTauxR241_3
+        -- plancher: PlancherDéterminéR241_3 contenu antérieur
+        -- taux: TauxNonFixéR241_3
+      }
+    dans
+    si appréciation_suivant_guide_bareme_r241_2 = AucuneAppréciationR241_3 ou guide_au_plus <= antérieur alors conservé
+    sinon si guide_au_moins > antérieur alors plancher_seul
+    sinon réunion_R241_3 de conservé, plancher_seul, vrai
+
+  # Article R241-3, 2° a : « Si une amélioration de l'état de la personne handicapée est constatée, le taux d'incapacité est apprécié suivant le guide-barème ».
+  définition après_amélioration égal à
+    TauxIncapaciteR241_3Réponse {
+      -- motif: TauxGuideBaremeR241_3
+      -- plancher: AucunPlancherR241_3
+      -- taux:
+        (selon appréciation_suivant_guide_bareme_r241_2 sous forme
+        -- TauxAppréciéR241_3 contenu apprécié : TauxDéterminéR241_3 contenu apprécié
+        -- n'importe quel : TauxDonnéeManquanteR241_3)
+    }
+
+  # Article R241-3, 2° b : « le taux d'incapacité reconnu antérieurement est reconduit si ce taux s'avère plus favorable ».
+  # TODO juridique : lors des « renouvellements ultérieurs », ce taux peut être le dernier reconnu ou celui d'avant 1993 ; la lecture est reçue.
+  définition selon_le_dernier_taux égal à
+    selon appréciation_evolution_de_l_etat sous forme
+    -- AmeliorationConstateeR241_3 : après_amélioration
+    -- EtatInconnuR241_3 : réunion_R241_3 de après_amélioration, ((selon dernier_taux_reconnu sous forme
+      # Fiche v2 de l'article R241-3, règle 3 : un taux inconnu va de 0 à 100.
+      -- Absent : sans_amélioration_R241_3 de 0,0, 100,0, guide_au_moins, guide_au_plus
+      -- Présent contenu dernier : sans_amélioration_R241_3 de dernier, dernier, guide_au_moins, guide_au_plus)), vrai
+    -- n'importe quel :
+      (selon dernier_taux_reconnu sous forme
+      # Fiche v2 de l'article R241-3, règle 3 : un taux inconnu va de 0 à 100.
+      -- Absent : sans_amélioration_R241_3 de 0,0, 100,0, guide_au_moins, guide_au_plus
+      -- Présent contenu dernier : sans_amélioration_R241_3 de dernier, dernier, guide_au_moins, guide_au_plus)
+  définition selon_le_taux_d_avant_1993 égal à
+    selon appréciation_evolution_de_l_etat sous forme
+    -- AmeliorationConstateeR241_3 : après_amélioration
+    -- EtatInconnuR241_3 : réunion_R241_3 de après_amélioration, ((sans_amélioration_R241_3 de taux_d_incapacite_anterieur_au_8_novembre_1993,
+        taux_d_incapacite_anterieur_au_8_novembre_1993, guide_au_moins, guide_au_plus)), vrai
+    -- n'importe quel :
+      (sans_amélioration_R241_3 de taux_d_incapacite_anterieur_au_8_novembre_1993,
+        taux_d_incapacite_anterieur_au_8_novembre_1993, guide_au_moins, guide_au_plus)
+  définition au_renouvellement égal à
+    selon appréciation_lecture_du_taux_reconnu_antérieurement sous forme
+    -- Absent : réunion_R241_3 de selon_le_dernier_taux, selon_le_taux_d_avant_1993, faux
+    -- Présent contenu lecture :
+      (si lecture = DernierTauxReconnuR241_3 alors selon_le_dernier_taux sinon selon_le_taux_d_avant_1993)
+
+  # Article R241-3, 2° : « À l'issue de cette période et lors des renouvellements ultérieurs ».
+  # TODO juridique : le texte ne rattache le jour de fin ni au 1° ni au 2° ; la lecture est reçue.
+  définition réponse égal à
+    selon date_de_fin_de_periode_du_taux_anterieur sous forme
+    -- Absent : réunion_R241_3 de pendant_la_période, au_renouvellement, vrai
+    -- Présent contenu dernier_jour :
+      (si date_d_application < dernier_jour alors pendant_la_période
+       sinon si date_d_application > dernier_jour alors au_renouvellement
+       sinon
+        (selon appréciation_lecture_de_la_fin_de_periode sous forme
+        -- Absent : réunion_R241_3 de pendant_la_période, au_renouvellement, faux
+        -- Présent contenu lecture :
+          (si lecture = FinDePeriodeIncluseR241_3 alors pendant_la_période sinon au_renouvellement)))
+
+  définition sort_du_taux égal à réponse.motif
+  définition plancher_du_taux_protege égal à réponse.plancher
+  définition taux_applicable égal à réponse.taux
+
+#[test]
+déclaration champ d'application TestR241_3PériodeEnCoursGuidePlusBas:
+  cas champ d'application TauxIncapaciteR241_3
+
+champ d'application TestR241_3PériodeEnCoursGuidePlusBas:
+  définition cas.date_d_application égal à |2010-01-01|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; période en cours, guide plus bas.
+  définition cas.taux_d_incapacite_anterieur_au_8_novembre_1993 égal à 60,0
+  définition cas.date_de_fin_de_periode_du_taux_anterieur égal à Présent contenu |2010-01-02|
+  définition cas.dernier_taux_reconnu égal à Présent contenu 60,0
+  définition cas.appréciation_suivant_guide_bareme_r241_2 égal à TauxAppréciéR241_3 contenu 40,0
+  définition cas.appréciation_evolution_de_l_etat égal à EtatInchangeR241_3
+  définition cas.appréciation_lecture_de_la_fin_de_periode égal à Absent
+  définition cas.appréciation_lecture_du_taux_reconnu_antérieurement égal à Absent
+  assertion cas.sort_du_taux = TauxAnterieurConserveR241_3
+  assertion cas.plancher_du_taux_protege = PlancherDéterminéR241_3 contenu 60,0
+  assertion cas.taux_applicable = TauxDéterminéR241_3 contenu 60,0
+
+#[test]
+déclaration champ d'application TestR241_3PériodeEnCoursAméliorationGuidePlusBas:
+  cas champ d'application TauxIncapaciteR241_3
+
+champ d'application TestR241_3PériodeEnCoursAméliorationGuidePlusBas:
+  définition cas.date_d_application égal à |2010-01-01|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; période en cours, amélioration, guide plus bas.
+  définition cas.taux_d_incapacite_anterieur_au_8_novembre_1993 égal à 60,0
+  définition cas.date_de_fin_de_periode_du_taux_anterieur égal à Présent contenu |2010-01-02|
+  définition cas.dernier_taux_reconnu égal à Présent contenu 60,0
+  définition cas.appréciation_suivant_guide_bareme_r241_2 égal à TauxAppréciéR241_3 contenu 40,0
+  définition cas.appréciation_evolution_de_l_etat égal à AmeliorationConstateeR241_3
+  définition cas.appréciation_lecture_de_la_fin_de_periode égal à Absent
+  définition cas.appréciation_lecture_du_taux_reconnu_antérieurement égal à Absent
+  assertion cas.sort_du_taux = TauxAnterieurConserveR241_3
+  assertion cas.plancher_du_taux_protege = PlancherDéterminéR241_3 contenu 60,0
+  assertion cas.taux_applicable = TauxDéterminéR241_3 contenu 60,0
+
+#[test]
+déclaration champ d'application TestR241_3PériodeEnCoursGuidePlusHaut:
+  cas champ d'application TauxIncapaciteR241_3
+
+champ d'application TestR241_3PériodeEnCoursGuidePlusHaut:
+  définition cas.date_d_application égal à |2010-01-01|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; période en cours, guide plus haut.
+  définition cas.taux_d_incapacite_anterieur_au_8_novembre_1993 égal à 60,0
+  définition cas.date_de_fin_de_periode_du_taux_anterieur égal à Présent contenu |2010-01-02|
+  définition cas.dernier_taux_reconnu égal à Présent contenu 60,0
+  définition cas.appréciation_suivant_guide_bareme_r241_2 égal à TauxAppréciéR241_3 contenu 80,0
+  définition cas.appréciation_evolution_de_l_etat égal à EtatInchangeR241_3
+  définition cas.appréciation_lecture_de_la_fin_de_periode égal à Absent
+  définition cas.appréciation_lecture_du_taux_reconnu_antérieurement égal à Absent
+  assertion cas.sort_du_taux = PlancherProtegeSansNouveauTauxR241_3
+  assertion cas.plancher_du_taux_protege = PlancherDéterminéR241_3 contenu 60,0
+  assertion cas.taux_applicable = TauxNonFixéR241_3
+
+#[test]
+déclaration champ d'application TestR241_3PériodeEnCoursGuideÉgal:
+  cas champ d'application TauxIncapaciteR241_3
+
+champ d'application TestR241_3PériodeEnCoursGuideÉgal:
+  définition cas.date_d_application égal à |2010-01-01|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; période en cours, guide égal.
+  définition cas.taux_d_incapacite_anterieur_au_8_novembre_1993 égal à 60,0
+  définition cas.date_de_fin_de_periode_du_taux_anterieur égal à Présent contenu |2010-01-02|
+  définition cas.dernier_taux_reconnu égal à Présent contenu 60,0
+  définition cas.appréciation_suivant_guide_bareme_r241_2 égal à TauxAppréciéR241_3 contenu 60,0
+  définition cas.appréciation_evolution_de_l_etat égal à EtatInchangeR241_3
+  définition cas.appréciation_lecture_de_la_fin_de_periode égal à Absent
+  définition cas.appréciation_lecture_du_taux_reconnu_antérieurement égal à Absent
+  assertion cas.sort_du_taux = TauxAnterieurConserveR241_3
+  assertion cas.plancher_du_taux_protege = PlancherDéterminéR241_3 contenu 60,0
+  assertion cas.taux_applicable = TauxDéterminéR241_3 contenu 60,0
+
+#[test]
+déclaration champ d'application TestR241_3PériodeEnCoursAucuneAppréciation:
+  cas champ d'application TauxIncapaciteR241_3
+
+champ d'application TestR241_3PériodeEnCoursAucuneAppréciation:
+  définition cas.date_d_application égal à |2010-01-01|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; période en cours, aucune appréciation.
+  définition cas.taux_d_incapacite_anterieur_au_8_novembre_1993 égal à 60,0
+  définition cas.date_de_fin_de_periode_du_taux_anterieur égal à Présent contenu |2010-01-02|
+  définition cas.dernier_taux_reconnu égal à Présent contenu 60,0
+  définition cas.appréciation_suivant_guide_bareme_r241_2 égal à AucuneAppréciationR241_3
+  définition cas.appréciation_evolution_de_l_etat égal à EtatInchangeR241_3
+  définition cas.appréciation_lecture_de_la_fin_de_periode égal à Absent
+  définition cas.appréciation_lecture_du_taux_reconnu_antérieurement égal à Absent
+  assertion cas.sort_du_taux = TauxAnterieurConserveR241_3
+  assertion cas.plancher_du_taux_protege = PlancherDéterminéR241_3 contenu 60,0
+  assertion cas.taux_applicable = TauxDéterminéR241_3 contenu 60,0
+
+#[test]
+déclaration champ d'application TestR241_3PériodeEnCoursAppréciationInconnue:
+  cas champ d'application TauxIncapaciteR241_3
+
+champ d'application TestR241_3PériodeEnCoursAppréciationInconnue:
+  définition cas.date_d_application égal à |2010-01-01|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; période en cours, appréciation inconnue.
+  définition cas.taux_d_incapacite_anterieur_au_8_novembre_1993 égal à 60,0
+  définition cas.date_de_fin_de_periode_du_taux_anterieur égal à Présent contenu |2010-01-02|
+  définition cas.dernier_taux_reconnu égal à Présent contenu 60,0
+  définition cas.appréciation_suivant_guide_bareme_r241_2 égal à AppréciationInconnueR241_3
+  définition cas.appréciation_evolution_de_l_etat égal à EtatInchangeR241_3
+  définition cas.appréciation_lecture_de_la_fin_de_periode égal à Absent
+  définition cas.appréciation_lecture_du_taux_reconnu_antérieurement égal à Absent
+  assertion cas.sort_du_taux = SortDonnéeManquanteR241_3
+  assertion cas.plancher_du_taux_protege = PlancherDéterminéR241_3 contenu 60,0
+  assertion cas.taux_applicable = TauxDonnéeManquanteR241_3
+
+#[test]
+déclaration champ d'application TestR241_3PériodeEnCoursDernierTauxInconnu:
+  cas champ d'application TauxIncapaciteR241_3
+
+champ d'application TestR241_3PériodeEnCoursDernierTauxInconnu:
+  définition cas.date_d_application égal à |2010-01-01|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; période en cours, dernier taux inconnu.
+  définition cas.taux_d_incapacite_anterieur_au_8_novembre_1993 égal à 60,0
+  définition cas.date_de_fin_de_periode_du_taux_anterieur égal à Présent contenu |2010-01-02|
+  définition cas.dernier_taux_reconnu égal à Absent
+  définition cas.appréciation_suivant_guide_bareme_r241_2 égal à TauxAppréciéR241_3 contenu 40,0
+  définition cas.appréciation_evolution_de_l_etat égal à EtatInconnuR241_3
+  définition cas.appréciation_lecture_de_la_fin_de_periode égal à Absent
+  définition cas.appréciation_lecture_du_taux_reconnu_antérieurement égal à Absent
+  assertion cas.sort_du_taux = TauxAnterieurConserveR241_3
+  assertion cas.plancher_du_taux_protege = PlancherDéterminéR241_3 contenu 60,0
+  assertion cas.taux_applicable = TauxDéterminéR241_3 contenu 60,0
+
+#[test]
+déclaration champ d'application TestR241_3PremierRenouvellementÉtatDégradé:
+  cas champ d'application TauxIncapaciteR241_3
+
+champ d'application TestR241_3PremierRenouvellementÉtatDégradé:
+  définition cas.date_d_application égal à |2010-01-01|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; premier renouvellement, état dégradé.
+  définition cas.taux_d_incapacite_anterieur_au_8_novembre_1993 égal à 60,0
+  définition cas.date_de_fin_de_periode_du_taux_anterieur égal à Présent contenu |2009-12-31|
+  définition cas.dernier_taux_reconnu égal à Présent contenu 60,0
+  définition cas.appréciation_suivant_guide_bareme_r241_2 égal à TauxAppréciéR241_3 contenu 40,0
+  définition cas.appréciation_evolution_de_l_etat égal à EtatDegradeR241_3
+  définition cas.appréciation_lecture_de_la_fin_de_periode égal à Absent
+  définition cas.appréciation_lecture_du_taux_reconnu_antérieurement égal à Absent
+  assertion cas.sort_du_taux = TauxAnterieurReconduitR241_3
+  assertion cas.plancher_du_taux_protege = PlancherDéterminéR241_3 contenu 60,0
+  assertion cas.taux_applicable = TauxDéterminéR241_3 contenu 60,0
+
+#[test]
+déclaration champ d'application TestR241_3PremierRenouvellementGuidePlusHaut:
+  cas champ d'application TauxIncapaciteR241_3
+
+champ d'application TestR241_3PremierRenouvellementGuidePlusHaut:
+  définition cas.date_d_application égal à |2010-01-01|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; premier renouvellement, guide plus haut.
+  définition cas.taux_d_incapacite_anterieur_au_8_novembre_1993 égal à 60,0
+  définition cas.date_de_fin_de_periode_du_taux_anterieur égal à Présent contenu |2009-12-31|
+  définition cas.dernier_taux_reconnu égal à Présent contenu 60,0
+  définition cas.appréciation_suivant_guide_bareme_r241_2 égal à TauxAppréciéR241_3 contenu 70,0
+  définition cas.appréciation_evolution_de_l_etat égal à EtatInchangeR241_3
+  définition cas.appréciation_lecture_de_la_fin_de_periode égal à Absent
+  définition cas.appréciation_lecture_du_taux_reconnu_antérieurement égal à Absent
+  assertion cas.sort_du_taux = TauxGuideBaremeR241_3
+  assertion cas.plancher_du_taux_protege = PlancherDéterminéR241_3 contenu 60,0
+  assertion cas.taux_applicable = TauxDéterminéR241_3 contenu 70,0
+
+#[test]
+déclaration champ d'application TestR241_3PremierRenouvellementGuideÉgal:
+  cas champ d'application TauxIncapaciteR241_3
+
+champ d'application TestR241_3PremierRenouvellementGuideÉgal:
+  définition cas.date_d_application égal à |2010-01-01|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; premier renouvellement, guide égal.
+  définition cas.taux_d_incapacite_anterieur_au_8_novembre_1993 égal à 60,0
+  définition cas.date_de_fin_de_periode_du_taux_anterieur égal à Présent contenu |2009-12-31|
+  définition cas.dernier_taux_reconnu égal à Présent contenu 60,0
+  définition cas.appréciation_suivant_guide_bareme_r241_2 égal à TauxAppréciéR241_3 contenu 60,0
+  définition cas.appréciation_evolution_de_l_etat égal à EtatInchangeR241_3
+  définition cas.appréciation_lecture_de_la_fin_de_periode égal à Absent
+  définition cas.appréciation_lecture_du_taux_reconnu_antérieurement égal à Absent
+  assertion cas.sort_du_taux = TauxGuideBaremeR241_3
+  assertion cas.plancher_du_taux_protege = PlancherDéterminéR241_3 contenu 60,0
+  assertion cas.taux_applicable = TauxDéterminéR241_3 contenu 60,0
+
+#[test]
+déclaration champ d'application TestR241_3PremierRenouvellementGuideJusteEnDessous:
+  cas champ d'application TauxIncapaciteR241_3
+
+champ d'application TestR241_3PremierRenouvellementGuideJusteEnDessous:
+  définition cas.date_d_application égal à |2010-01-01|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; premier renouvellement, guide juste en dessous.
+  définition cas.taux_d_incapacite_anterieur_au_8_novembre_1993 égal à 60,0
+  définition cas.date_de_fin_de_periode_du_taux_anterieur égal à Présent contenu |2009-12-31|
+  définition cas.dernier_taux_reconnu égal à Présent contenu 60,0
+  définition cas.appréciation_suivant_guide_bareme_r241_2 égal à TauxAppréciéR241_3 contenu 59,9
+  définition cas.appréciation_evolution_de_l_etat égal à EtatInchangeR241_3
+  définition cas.appréciation_lecture_de_la_fin_de_periode égal à Absent
+  définition cas.appréciation_lecture_du_taux_reconnu_antérieurement égal à Absent
+  assertion cas.sort_du_taux = TauxAnterieurReconduitR241_3
+  assertion cas.plancher_du_taux_protege = PlancherDéterminéR241_3 contenu 60,0
+  assertion cas.taux_applicable = TauxDéterminéR241_3 contenu 60,0
+
+#[test]
+déclaration champ d'application TestR241_3PremierRenouvellementAmélioration:
+  cas champ d'application TauxIncapaciteR241_3
+
+champ d'application TestR241_3PremierRenouvellementAmélioration:
+  définition cas.date_d_application égal à |2010-01-01|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; premier renouvellement, amélioration.
+  définition cas.taux_d_incapacite_anterieur_au_8_novembre_1993 égal à 60,0
+  définition cas.date_de_fin_de_periode_du_taux_anterieur égal à Présent contenu |2009-12-31|
+  définition cas.dernier_taux_reconnu égal à Présent contenu 60,0
+  définition cas.appréciation_suivant_guide_bareme_r241_2 égal à TauxAppréciéR241_3 contenu 40,0
+  définition cas.appréciation_evolution_de_l_etat égal à AmeliorationConstateeR241_3
+  définition cas.appréciation_lecture_de_la_fin_de_periode égal à Absent
+  définition cas.appréciation_lecture_du_taux_reconnu_antérieurement égal à Absent
+  assertion cas.sort_du_taux = TauxGuideBaremeR241_3
+  assertion cas.plancher_du_taux_protege = AucunPlancherR241_3
+  assertion cas.taux_applicable = TauxDéterminéR241_3 contenu 40,0
+
+#[test]
+déclaration champ d'application TestR241_3RenouvellementUltérieurSansLecture:
+  cas champ d'application TauxIncapaciteR241_3
+
+champ d'application TestR241_3RenouvellementUltérieurSansLecture:
+  définition cas.date_d_application égal à |2010-01-01|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; renouvellement ultérieur, sans lecture.
+  définition cas.taux_d_incapacite_anterieur_au_8_novembre_1993 égal à 80,0
+  définition cas.date_de_fin_de_periode_du_taux_anterieur égal à Présent contenu |2009-12-31|
+  définition cas.dernier_taux_reconnu égal à Présent contenu 40,0
+  définition cas.appréciation_suivant_guide_bareme_r241_2 égal à TauxAppréciéR241_3 contenu 50,0
+  définition cas.appréciation_evolution_de_l_etat égal à EtatDegradeR241_3
+  définition cas.appréciation_lecture_de_la_fin_de_periode égal à Absent
+  définition cas.appréciation_lecture_du_taux_reconnu_antérieurement égal à Absent
+  assertion cas.sort_du_taux = SortÀQualifierR241_3
+  assertion cas.plancher_du_taux_protege = PlancherÀQualifierR241_3
+  assertion cas.taux_applicable = TauxÀQualifierR241_3
+
+#[test]
+déclaration champ d'application TestR241_3RenouvellementUltérieurDernierTaux:
+  cas champ d'application TauxIncapaciteR241_3
+
+champ d'application TestR241_3RenouvellementUltérieurDernierTaux:
+  définition cas.date_d_application égal à |2010-01-01|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; renouvellement ultérieur, dernier taux.
+  définition cas.taux_d_incapacite_anterieur_au_8_novembre_1993 égal à 80,0
+  définition cas.date_de_fin_de_periode_du_taux_anterieur égal à Présent contenu |2009-12-31|
+  définition cas.dernier_taux_reconnu égal à Présent contenu 40,0
+  définition cas.appréciation_suivant_guide_bareme_r241_2 égal à TauxAppréciéR241_3 contenu 50,0
+  définition cas.appréciation_evolution_de_l_etat égal à EtatDegradeR241_3
+  définition cas.appréciation_lecture_de_la_fin_de_periode égal à Absent
+  définition cas.appréciation_lecture_du_taux_reconnu_antérieurement égal à Présent contenu DernierTauxReconnuR241_3
+  assertion cas.sort_du_taux = TauxGuideBaremeR241_3
+  assertion cas.plancher_du_taux_protege = PlancherDéterminéR241_3 contenu 40,0
+  assertion cas.taux_applicable = TauxDéterminéR241_3 contenu 50,0
+
+#[test]
+déclaration champ d'application TestR241_3RenouvellementUltérieurTauxDAvant1993:
+  cas champ d'application TauxIncapaciteR241_3
+
+champ d'application TestR241_3RenouvellementUltérieurTauxDAvant1993:
+  définition cas.date_d_application égal à |2010-01-01|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; renouvellement ultérieur, taux d'avant 1993.
+  définition cas.taux_d_incapacite_anterieur_au_8_novembre_1993 égal à 80,0
+  définition cas.date_de_fin_de_periode_du_taux_anterieur égal à Présent contenu |2009-12-31|
+  définition cas.dernier_taux_reconnu égal à Présent contenu 40,0
+  définition cas.appréciation_suivant_guide_bareme_r241_2 égal à TauxAppréciéR241_3 contenu 50,0
+  définition cas.appréciation_evolution_de_l_etat égal à EtatDegradeR241_3
+  définition cas.appréciation_lecture_de_la_fin_de_periode égal à Absent
+  définition cas.appréciation_lecture_du_taux_reconnu_antérieurement égal à Présent contenu TauxDAvant1993R241_3
+  assertion cas.sort_du_taux = TauxAnterieurReconduitR241_3
+  assertion cas.plancher_du_taux_protege = PlancherDéterminéR241_3 contenu 80,0
+  assertion cas.taux_applicable = TauxDéterminéR241_3 contenu 80,0
+
+#[test]
+déclaration champ d'application TestR241_3RenouvellementUltérieurAméliorationSansLecture:
+  cas champ d'application TauxIncapaciteR241_3
+
+champ d'application TestR241_3RenouvellementUltérieurAméliorationSansLecture:
+  définition cas.date_d_application égal à |2010-01-01|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; renouvellement ultérieur, amélioration, sans lecture.
+  définition cas.taux_d_incapacite_anterieur_au_8_novembre_1993 égal à 80,0
+  définition cas.date_de_fin_de_periode_du_taux_anterieur égal à Présent contenu |2009-12-31|
+  définition cas.dernier_taux_reconnu égal à Présent contenu 40,0
+  définition cas.appréciation_suivant_guide_bareme_r241_2 égal à TauxAppréciéR241_3 contenu 50,0
+  définition cas.appréciation_evolution_de_l_etat égal à AmeliorationConstateeR241_3
+  définition cas.appréciation_lecture_de_la_fin_de_periode égal à Absent
+  définition cas.appréciation_lecture_du_taux_reconnu_antérieurement égal à Absent
+  assertion cas.sort_du_taux = TauxGuideBaremeR241_3
+  assertion cas.plancher_du_taux_protege = AucunPlancherR241_3
+  assertion cas.taux_applicable = TauxDéterminéR241_3 contenu 50,0
+
+#[test]
+déclaration champ d'application TestR241_3RenouvellementUltérieurGuideAuDessusDesDeuxTaux:
+  cas champ d'application TauxIncapaciteR241_3
+
+champ d'application TestR241_3RenouvellementUltérieurGuideAuDessusDesDeuxTaux:
+  définition cas.date_d_application égal à |2010-01-01|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; renouvellement ultérieur, guide au-dessus des deux taux.
+  définition cas.taux_d_incapacite_anterieur_au_8_novembre_1993 égal à 80,0
+  définition cas.date_de_fin_de_periode_du_taux_anterieur égal à Présent contenu |2009-12-31|
+  définition cas.dernier_taux_reconnu égal à Présent contenu 40,0
+  définition cas.appréciation_suivant_guide_bareme_r241_2 égal à TauxAppréciéR241_3 contenu 85,0
+  définition cas.appréciation_evolution_de_l_etat égal à EtatDegradeR241_3
+  définition cas.appréciation_lecture_de_la_fin_de_periode égal à Absent
+  définition cas.appréciation_lecture_du_taux_reconnu_antérieurement égal à Absent
+  assertion cas.sort_du_taux = TauxGuideBaremeR241_3
+  assertion cas.plancher_du_taux_protege = PlancherÀQualifierR241_3
+  assertion cas.taux_applicable = TauxDéterminéR241_3 contenu 85,0
+
+#[test]
+déclaration champ d'application TestR241_3RenouvellementUltérieurDernierTauxInconnu:
+  cas champ d'application TauxIncapaciteR241_3
+
+champ d'application TestR241_3RenouvellementUltérieurDernierTauxInconnu:
+  définition cas.date_d_application égal à |2010-01-01|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; renouvellement ultérieur, dernier taux inconnu.
+  définition cas.taux_d_incapacite_anterieur_au_8_novembre_1993 égal à 80,0
+  définition cas.date_de_fin_de_periode_du_taux_anterieur égal à Présent contenu |2009-12-31|
+  définition cas.dernier_taux_reconnu égal à Absent
+  définition cas.appréciation_suivant_guide_bareme_r241_2 égal à TauxAppréciéR241_3 contenu 50,0
+  définition cas.appréciation_evolution_de_l_etat égal à EtatDegradeR241_3
+  définition cas.appréciation_lecture_de_la_fin_de_periode égal à Absent
+  définition cas.appréciation_lecture_du_taux_reconnu_antérieurement égal à Absent
+  assertion cas.sort_du_taux = SortDonnéeManquanteR241_3
+  assertion cas.plancher_du_taux_protege = PlancherDonnéeManquanteR241_3
+  assertion cas.taux_applicable = TauxDonnéeManquanteR241_3
+
+#[test]
+déclaration champ d'application TestR241_3DernierTauxInconnuLectureDAvant1993:
+  cas champ d'application TauxIncapaciteR241_3
+
+champ d'application TestR241_3DernierTauxInconnuLectureDAvant1993:
+  définition cas.date_d_application égal à |2010-01-01|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; dernier taux inconnu, lecture d'avant 1993.
+  définition cas.taux_d_incapacite_anterieur_au_8_novembre_1993 égal à 80,0
+  définition cas.date_de_fin_de_periode_du_taux_anterieur égal à Présent contenu |2009-12-31|
+  définition cas.dernier_taux_reconnu égal à Absent
+  définition cas.appréciation_suivant_guide_bareme_r241_2 égal à TauxAppréciéR241_3 contenu 50,0
+  définition cas.appréciation_evolution_de_l_etat égal à EtatDegradeR241_3
+  définition cas.appréciation_lecture_de_la_fin_de_periode égal à Absent
+  définition cas.appréciation_lecture_du_taux_reconnu_antérieurement égal à Présent contenu TauxDAvant1993R241_3
+  assertion cas.sort_du_taux = TauxAnterieurReconduitR241_3
+  assertion cas.plancher_du_taux_protege = PlancherDéterminéR241_3 contenu 80,0
+  assertion cas.taux_applicable = TauxDéterminéR241_3 contenu 80,0
+
+#[test]
+déclaration champ d'application TestR241_3JourDeFinSansLectureÉtatInchangé:
+  cas champ d'application TauxIncapaciteR241_3
+
+champ d'application TestR241_3JourDeFinSansLectureÉtatInchangé:
+  définition cas.date_d_application égal à |2010-01-01|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; jour de fin sans lecture, état inchangé.
+  définition cas.taux_d_incapacite_anterieur_au_8_novembre_1993 égal à 60,0
+  définition cas.date_de_fin_de_periode_du_taux_anterieur égal à Présent contenu |2010-01-01|
+  définition cas.dernier_taux_reconnu égal à Présent contenu 60,0
+  définition cas.appréciation_suivant_guide_bareme_r241_2 égal à TauxAppréciéR241_3 contenu 40,0
+  définition cas.appréciation_evolution_de_l_etat égal à EtatInchangeR241_3
+  définition cas.appréciation_lecture_de_la_fin_de_periode égal à Absent
+  définition cas.appréciation_lecture_du_taux_reconnu_antérieurement égal à Absent
+  assertion cas.sort_du_taux = SortÀQualifierR241_3
+  assertion cas.plancher_du_taux_protege = PlancherDéterminéR241_3 contenu 60,0
+  assertion cas.taux_applicable = TauxDéterminéR241_3 contenu 60,0
+
+#[test]
+déclaration champ d'application TestR241_3JourDeFinSansLectureAmélioration:
+  cas champ d'application TauxIncapaciteR241_3
+
+champ d'application TestR241_3JourDeFinSansLectureAmélioration:
+  définition cas.date_d_application égal à |2010-01-01|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; jour de fin sans lecture, amélioration.
+  définition cas.taux_d_incapacite_anterieur_au_8_novembre_1993 égal à 60,0
+  définition cas.date_de_fin_de_periode_du_taux_anterieur égal à Présent contenu |2010-01-01|
+  définition cas.dernier_taux_reconnu égal à Présent contenu 60,0
+  définition cas.appréciation_suivant_guide_bareme_r241_2 égal à TauxAppréciéR241_3 contenu 40,0
+  définition cas.appréciation_evolution_de_l_etat égal à AmeliorationConstateeR241_3
+  définition cas.appréciation_lecture_de_la_fin_de_periode égal à Absent
+  définition cas.appréciation_lecture_du_taux_reconnu_antérieurement égal à Absent
+  assertion cas.sort_du_taux = SortÀQualifierR241_3
+  assertion cas.plancher_du_taux_protege = PlancherÀQualifierR241_3
+  assertion cas.taux_applicable = TauxÀQualifierR241_3
+
+#[test]
+déclaration champ d'application TestR241_3JourDeFinInclusAmélioration:
+  cas champ d'application TauxIncapaciteR241_3
+
+champ d'application TestR241_3JourDeFinInclusAmélioration:
+  définition cas.date_d_application égal à |2010-01-01|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; jour de fin inclus, amélioration.
+  définition cas.taux_d_incapacite_anterieur_au_8_novembre_1993 égal à 60,0
+  définition cas.date_de_fin_de_periode_du_taux_anterieur égal à Présent contenu |2010-01-01|
+  définition cas.dernier_taux_reconnu égal à Présent contenu 60,0
+  définition cas.appréciation_suivant_guide_bareme_r241_2 égal à TauxAppréciéR241_3 contenu 40,0
+  définition cas.appréciation_evolution_de_l_etat égal à AmeliorationConstateeR241_3
+  définition cas.appréciation_lecture_de_la_fin_de_periode égal à Présent contenu FinDePeriodeIncluseR241_3
+  définition cas.appréciation_lecture_du_taux_reconnu_antérieurement égal à Absent
+  assertion cas.sort_du_taux = TauxAnterieurConserveR241_3
+  assertion cas.plancher_du_taux_protege = PlancherDéterminéR241_3 contenu 60,0
+  assertion cas.taux_applicable = TauxDéterminéR241_3 contenu 60,0
+
+#[test]
+déclaration champ d'application TestR241_3JourDeFinExcluAmélioration:
+  cas champ d'application TauxIncapaciteR241_3
+
+champ d'application TestR241_3JourDeFinExcluAmélioration:
+  définition cas.date_d_application égal à |2010-01-01|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; jour de fin exclu, amélioration.
+  définition cas.taux_d_incapacite_anterieur_au_8_novembre_1993 égal à 60,0
+  définition cas.date_de_fin_de_periode_du_taux_anterieur égal à Présent contenu |2010-01-01|
+  définition cas.dernier_taux_reconnu égal à Présent contenu 60,0
+  définition cas.appréciation_suivant_guide_bareme_r241_2 égal à TauxAppréciéR241_3 contenu 40,0
+  définition cas.appréciation_evolution_de_l_etat égal à AmeliorationConstateeR241_3
+  définition cas.appréciation_lecture_de_la_fin_de_periode égal à Présent contenu FinDePeriodeExclueR241_3
+  définition cas.appréciation_lecture_du_taux_reconnu_antérieurement égal à Absent
+  assertion cas.sort_du_taux = TauxGuideBaremeR241_3
+  assertion cas.plancher_du_taux_protege = AucunPlancherR241_3
+  assertion cas.taux_applicable = TauxDéterminéR241_3 contenu 40,0
+
+#[test]
+déclaration champ d'application TestR241_3DateDeFinInconnueÉtatInchangé:
+  cas champ d'application TauxIncapaciteR241_3
+
+champ d'application TestR241_3DateDeFinInconnueÉtatInchangé:
+  définition cas.date_d_application égal à |2010-01-01|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; date de fin inconnue, état inchangé.
+  définition cas.taux_d_incapacite_anterieur_au_8_novembre_1993 égal à 60,0
+  définition cas.date_de_fin_de_periode_du_taux_anterieur égal à Absent
+  définition cas.dernier_taux_reconnu égal à Présent contenu 60,0
+  définition cas.appréciation_suivant_guide_bareme_r241_2 égal à TauxAppréciéR241_3 contenu 40,0
+  définition cas.appréciation_evolution_de_l_etat égal à EtatInchangeR241_3
+  définition cas.appréciation_lecture_de_la_fin_de_periode égal à Absent
+  définition cas.appréciation_lecture_du_taux_reconnu_antérieurement égal à Absent
+  assertion cas.sort_du_taux = SortDonnéeManquanteR241_3
+  assertion cas.plancher_du_taux_protege = PlancherDéterminéR241_3 contenu 60,0
+  assertion cas.taux_applicable = TauxDéterminéR241_3 contenu 60,0
+
+#[test]
+déclaration champ d'application TestR241_3DateDeFinInconnueAmélioration:
+  cas champ d'application TauxIncapaciteR241_3
+
+champ d'application TestR241_3DateDeFinInconnueAmélioration:
+  définition cas.date_d_application égal à |2010-01-01|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; date de fin inconnue, amélioration.
+  définition cas.taux_d_incapacite_anterieur_au_8_novembre_1993 égal à 60,0
+  définition cas.date_de_fin_de_periode_du_taux_anterieur égal à Absent
+  définition cas.dernier_taux_reconnu égal à Présent contenu 60,0
+  définition cas.appréciation_suivant_guide_bareme_r241_2 égal à TauxAppréciéR241_3 contenu 40,0
+  définition cas.appréciation_evolution_de_l_etat égal à AmeliorationConstateeR241_3
+  définition cas.appréciation_lecture_de_la_fin_de_periode égal à Absent
+  définition cas.appréciation_lecture_du_taux_reconnu_antérieurement égal à Absent
+  assertion cas.sort_du_taux = SortDonnéeManquanteR241_3
+  assertion cas.plancher_du_taux_protege = PlancherDonnéeManquanteR241_3
+  assertion cas.taux_applicable = TauxDonnéeManquanteR241_3
+
+#[test]
+déclaration champ d'application TestR241_3ÉvolutionInconnueGuidePlusHaut:
+  cas champ d'application TauxIncapaciteR241_3
+
+champ d'application TestR241_3ÉvolutionInconnueGuidePlusHaut:
+  définition cas.date_d_application égal à |2010-01-01|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; évolution inconnue, guide plus haut.
+  définition cas.taux_d_incapacite_anterieur_au_8_novembre_1993 égal à 60,0
+  définition cas.date_de_fin_de_periode_du_taux_anterieur égal à Présent contenu |2009-12-31|
+  définition cas.dernier_taux_reconnu égal à Présent contenu 60,0
+  définition cas.appréciation_suivant_guide_bareme_r241_2 égal à TauxAppréciéR241_3 contenu 70,0
+  définition cas.appréciation_evolution_de_l_etat égal à EtatInconnuR241_3
+  définition cas.appréciation_lecture_de_la_fin_de_periode égal à Absent
+  définition cas.appréciation_lecture_du_taux_reconnu_antérieurement égal à Absent
+  assertion cas.sort_du_taux = TauxGuideBaremeR241_3
+  assertion cas.plancher_du_taux_protege = PlancherDonnéeManquanteR241_3
+  assertion cas.taux_applicable = TauxDéterminéR241_3 contenu 70,0
+
+#[test]
+déclaration champ d'application TestR241_3ÉvolutionInconnueGuidePlusBas:
+  cas champ d'application TauxIncapaciteR241_3
+
+champ d'application TestR241_3ÉvolutionInconnueGuidePlusBas:
+  définition cas.date_d_application égal à |2010-01-01|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; évolution inconnue, guide plus bas.
+  définition cas.taux_d_incapacite_anterieur_au_8_novembre_1993 égal à 60,0
+  définition cas.date_de_fin_de_periode_du_taux_anterieur égal à Présent contenu |2009-12-31|
+  définition cas.dernier_taux_reconnu égal à Présent contenu 60,0
+  définition cas.appréciation_suivant_guide_bareme_r241_2 égal à TauxAppréciéR241_3 contenu 40,0
+  définition cas.appréciation_evolution_de_l_etat égal à EtatInconnuR241_3
+  définition cas.appréciation_lecture_de_la_fin_de_periode égal à Absent
+  définition cas.appréciation_lecture_du_taux_reconnu_antérieurement égal à Absent
+  assertion cas.sort_du_taux = SortDonnéeManquanteR241_3
+  assertion cas.plancher_du_taux_protege = PlancherDonnéeManquanteR241_3
+  assertion cas.taux_applicable = TauxDonnéeManquanteR241_3
+
+#[test]
+déclaration champ d'application TestR241_3RenouvellementAppréciationInconnue:
+  cas champ d'application TauxIncapaciteR241_3
+
+champ d'application TestR241_3RenouvellementAppréciationInconnue:
+  définition cas.date_d_application égal à |2010-01-01|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; renouvellement, appréciation inconnue.
+  définition cas.taux_d_incapacite_anterieur_au_8_novembre_1993 égal à 60,0
+  définition cas.date_de_fin_de_periode_du_taux_anterieur égal à Présent contenu |2009-12-31|
+  définition cas.dernier_taux_reconnu égal à Présent contenu 60,0
+  définition cas.appréciation_suivant_guide_bareme_r241_2 égal à AppréciationInconnueR241_3
+  définition cas.appréciation_evolution_de_l_etat égal à EtatInchangeR241_3
+  définition cas.appréciation_lecture_de_la_fin_de_periode égal à Absent
+  définition cas.appréciation_lecture_du_taux_reconnu_antérieurement égal à Absent
+  assertion cas.sort_du_taux = SortDonnéeManquanteR241_3
+  assertion cas.plancher_du_taux_protege = PlancherDéterminéR241_3 contenu 60,0
+  assertion cas.taux_applicable = TauxDonnéeManquanteR241_3
+
+#[test]
+déclaration champ d'application TestR241_3RenouvellementAucuneAppréciationAmélioration:
+  cas champ d'application TauxIncapaciteR241_3
+
+champ d'application TestR241_3RenouvellementAucuneAppréciationAmélioration:
+  définition cas.date_d_application égal à |2010-01-01|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; renouvellement, aucune appréciation, amélioration.
+  définition cas.taux_d_incapacite_anterieur_au_8_novembre_1993 égal à 60,0
+  définition cas.date_de_fin_de_periode_du_taux_anterieur égal à Présent contenu |2009-12-31|
+  définition cas.dernier_taux_reconnu égal à Présent contenu 60,0
+  définition cas.appréciation_suivant_guide_bareme_r241_2 égal à AucuneAppréciationR241_3
+  définition cas.appréciation_evolution_de_l_etat égal à AmeliorationConstateeR241_3
+  définition cas.appréciation_lecture_de_la_fin_de_periode égal à Absent
+  définition cas.appréciation_lecture_du_taux_reconnu_antérieurement égal à Absent
+  assertion cas.sort_du_taux = TauxGuideBaremeR241_3
+  assertion cas.plancher_du_taux_protege = AucunPlancherR241_3
+  assertion cas.taux_applicable = TauxDonnéeManquanteR241_3
+
+#[test]
+déclaration champ d'application TestR241_3RenouvellementTauxReconnuDeCentAppréciationInconnue:
+  cas champ d'application TauxIncapaciteR241_3
+
+champ d'application TestR241_3RenouvellementTauxReconnuDeCentAppréciationInconnue:
+  définition cas.date_d_application égal à |2010-01-01|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; renouvellement, taux reconnu de cent, appréciation inconnue.
+  définition cas.taux_d_incapacite_anterieur_au_8_novembre_1993 égal à 100,0
+  définition cas.date_de_fin_de_periode_du_taux_anterieur égal à Présent contenu |2009-12-31|
+  définition cas.dernier_taux_reconnu égal à Présent contenu 100,0
+  définition cas.appréciation_suivant_guide_bareme_r241_2 égal à AppréciationInconnueR241_3
+  définition cas.appréciation_evolution_de_l_etat égal à EtatInchangeR241_3
+  définition cas.appréciation_lecture_de_la_fin_de_periode égal à Absent
+  définition cas.appréciation_lecture_du_taux_reconnu_antérieurement égal à Absent
+  assertion cas.sort_du_taux = SortDonnéeManquanteR241_3
+  assertion cas.plancher_du_taux_protege = PlancherDéterminéR241_3 contenu 100,0
+  assertion cas.taux_applicable = TauxDéterminéR241_3 contenu 100,0
+
+#[test]
+déclaration champ d'application TestR241_3PremierJourDeLaVersion:
+  cas champ d'application TauxIncapaciteR241_3
+
+champ d'application TestR241_3PremierJourDeLaVersion:
+  # LEGIARTI000006905690, date de début de la version.
+  définition cas.date_d_application égal à |2004-10-26|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; premier jour de la version.
+  définition cas.taux_d_incapacite_anterieur_au_8_novembre_1993 égal à 60,0
+  définition cas.date_de_fin_de_periode_du_taux_anterieur égal à Présent contenu |2004-10-26|
+  définition cas.dernier_taux_reconnu égal à Présent contenu 60,0
+  définition cas.appréciation_suivant_guide_bareme_r241_2 égal à TauxAppréciéR241_3 contenu 40,0
+  définition cas.appréciation_evolution_de_l_etat égal à EtatInchangeR241_3
+  définition cas.appréciation_lecture_de_la_fin_de_periode égal à Présent contenu FinDePeriodeIncluseR241_3
+  définition cas.appréciation_lecture_du_taux_reconnu_antérieurement égal à Absent
+  assertion cas.sort_du_taux = TauxAnterieurConserveR241_3
+  assertion cas.plancher_du_taux_protege = PlancherDéterminéR241_3 contenu 60,0
+  assertion cas.taux_applicable = TauxDéterminéR241_3 contenu 60,0
+
+#[test]
+déclaration champ d'application TestR241_3ÉvolutionInconnueGuidePlusBasLectureDuDernierTaux:
+  cas champ d'application TauxIncapaciteR241_3
+
+champ d'application TestR241_3ÉvolutionInconnueGuidePlusBasLectureDuDernierTaux:
+  définition cas.date_d_application égal à |2010-01-01|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; évolution inconnue, guide plus bas, lecture du dernier taux.
+  définition cas.taux_d_incapacite_anterieur_au_8_novembre_1993 égal à 60,0
+  définition cas.date_de_fin_de_periode_du_taux_anterieur égal à Présent contenu |2009-12-31|
+  définition cas.dernier_taux_reconnu égal à Présent contenu 60,0
+  définition cas.appréciation_suivant_guide_bareme_r241_2 égal à TauxAppréciéR241_3 contenu 40,0
+  définition cas.appréciation_evolution_de_l_etat égal à EtatInconnuR241_3
+  définition cas.appréciation_lecture_de_la_fin_de_periode égal à Absent
+  définition cas.appréciation_lecture_du_taux_reconnu_antérieurement égal à Présent contenu DernierTauxReconnuR241_3
+  assertion cas.sort_du_taux = SortDonnéeManquanteR241_3
+  assertion cas.plancher_du_taux_protege = PlancherDonnéeManquanteR241_3
+  assertion cas.taux_applicable = TauxDonnéeManquanteR241_3
+
+#[test]
+déclaration champ d'application TestR241_3ÉvolutionInconnueGuidePlusBasLectureDAvant1993:
+  cas champ d'application TauxIncapaciteR241_3
+
+champ d'application TestR241_3ÉvolutionInconnueGuidePlusBasLectureDAvant1993:
+  définition cas.date_d_application égal à |2010-01-01|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; évolution inconnue, guide plus bas, lecture d'avant 1993.
+  définition cas.taux_d_incapacite_anterieur_au_8_novembre_1993 égal à 60,0
+  définition cas.date_de_fin_de_periode_du_taux_anterieur égal à Présent contenu |2009-12-31|
+  définition cas.dernier_taux_reconnu égal à Présent contenu 60,0
+  définition cas.appréciation_suivant_guide_bareme_r241_2 égal à TauxAppréciéR241_3 contenu 40,0
+  définition cas.appréciation_evolution_de_l_etat égal à EtatInconnuR241_3
+  définition cas.appréciation_lecture_de_la_fin_de_periode égal à Absent
+  définition cas.appréciation_lecture_du_taux_reconnu_antérieurement égal à Présent contenu TauxDAvant1993R241_3
+  assertion cas.sort_du_taux = SortDonnéeManquanteR241_3
+  assertion cas.plancher_du_taux_protege = PlancherDonnéeManquanteR241_3
+  assertion cas.taux_applicable = TauxDonnéeManquanteR241_3
+
+#[test]
+déclaration champ d'application TestR241_3TauxDAvant1993Nul:
+  cas champ d'application TauxIncapaciteR241_3
+
+champ d'application TestR241_3TauxDAvant1993Nul:
+  définition cas.date_d_application égal à |2010-01-01|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; taux d'avant 1993 nul.
+  définition cas.taux_d_incapacite_anterieur_au_8_novembre_1993 égal à 0,0
+  définition cas.date_de_fin_de_periode_du_taux_anterieur égal à Présent contenu |2010-01-02|
+  définition cas.dernier_taux_reconnu égal à Présent contenu 60,0
+  définition cas.appréciation_suivant_guide_bareme_r241_2 égal à TauxAppréciéR241_3 contenu 0,0
+  définition cas.appréciation_evolution_de_l_etat égal à EtatInchangeR241_3
+  définition cas.appréciation_lecture_de_la_fin_de_periode égal à Absent
+  définition cas.appréciation_lecture_du_taux_reconnu_antérieurement égal à Absent
+  assertion cas.sort_du_taux = TauxAnterieurConserveR241_3
+  assertion cas.plancher_du_taux_protege = PlancherDéterminéR241_3 contenu 0,0
+  assertion cas.taux_applicable = TauxDéterminéR241_3 contenu 0,0
+
+#[test]
+déclaration champ d'application TestR241_3DernierTauxNul:
+  cas champ d'application TauxIncapaciteR241_3
+
+champ d'application TestR241_3DernierTauxNul:
+  définition cas.date_d_application égal à |2010-01-01|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; dernier taux nul.
+  définition cas.taux_d_incapacite_anterieur_au_8_novembre_1993 égal à 60,0
+  définition cas.date_de_fin_de_periode_du_taux_anterieur égal à Présent contenu |2009-12-31|
+  définition cas.dernier_taux_reconnu égal à Présent contenu 0,0
+  définition cas.appréciation_suivant_guide_bareme_r241_2 égal à TauxAppréciéR241_3 contenu 40,0
+  définition cas.appréciation_evolution_de_l_etat égal à EtatInchangeR241_3
+  définition cas.appréciation_lecture_de_la_fin_de_periode égal à Absent
+  définition cas.appréciation_lecture_du_taux_reconnu_antérieurement égal à Présent contenu DernierTauxReconnuR241_3
+  assertion cas.sort_du_taux = TauxGuideBaremeR241_3
+  assertion cas.plancher_du_taux_protege = PlancherDéterminéR241_3 contenu 0,0
+  assertion cas.taux_applicable = TauxDéterminéR241_3 contenu 40,0
+```

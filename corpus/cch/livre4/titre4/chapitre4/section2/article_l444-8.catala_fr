@@ -1,0 +1,211 @@
+#### Article L444-8|LEGIARTI000020466193
+
+Le bail établi entre l'organisme d'habitations à loyer modéré et le propriétaire est conclu pour une durée d'au moins six ans.
+
+Interface `DuréeMinimaleBailOrganismeHLML444_8@v3`. Version applicable à compter du 2009-03-28, sans date de fin connue.
+
+L'appelant qualifie le bail et le logement, et donne la durée convenue en mois révolus. Le champ de la section 2 (article L. 444-7) est reçu, pas vérifié.
+
+```catala
+déclaration énumération BailL444_8:
+  -- BailDuréeConformeL444_8
+  -- BailDuréeInsuffisanteL444_8
+  -- BailHorsChampL444_8
+  -- BailDonnéeManquanteL444_8
+
+déclaration champ d'application DuréeMinimaleBailOrganismeHLML444_8:
+  entrée date_d_application contenu date
+  entrée bail_entre_un_organisme_HLM_et_le_propriétaire contenu optionnel de booléen
+  entrée logement_relevant_de_la_section_2 contenu optionnel de booléen
+  entrée durée_convenue_en_mois contenu optionnel de entier
+  résultat durée_du_bail contenu BailL444_8
+
+champ d'application DuréeMinimaleBailOrganismeHLML444_8:
+  # Code de la construction et de l'habitation, article L444-8, LEGIARTI000020466193 : version applicable à compter du 2009-03-28.
+  assertion date_d_application >= |2009-03-28|
+
+  # Cohérence des entrées de l'article L444-8 : une durée n'est pas négative.
+  assertion selon durée_convenue_en_mois sous forme
+    -- Absent : vrai
+    -- Présent contenu nombre_de_mois : nombre_de_mois >= 0
+
+  # Fiche v3 de l'article L444-8 : une donnée inconnue peut encore changer la réponse.
+  étiquette durée_incertaine
+  définition durée_du_bail égal à BailDonnéeManquanteL444_8
+
+  # Article L444-8 : « Le bail établi entre l'organisme d'habitations à loyer modéré et le propriétaire est conclu pour une durée d'au moins six ans. »
+  exception durée_incertaine
+  définition durée_du_bail sous condition
+    bail_entre_un_organisme_HLM_et_le_propriétaire = Présent contenu vrai
+    et logement_relevant_de_la_section_2 = Présent contenu vrai
+    et non (durée_convenue_en_mois = Absent)
+  conséquence égal à
+    selon durée_convenue_en_mois sous forme
+    -- Absent : BailDonnéeManquanteL444_8
+    # Article L444-8 : « une durée d'au moins six ans », soit 72 mois ; six ans exactement suffisent.
+    -- Présent contenu nombre_de_mois : (si nombre_de_mois >= 72 alors BailDuréeConformeL444_8 sinon BailDuréeInsuffisanteL444_8)
+
+  # Article L444-8 : autre bail, ou logement étranger à la section 2 ; l'article ne fixe rien.
+  exception durée_incertaine
+  définition durée_du_bail sous condition
+    bail_entre_un_organisme_HLM_et_le_propriétaire = Présent contenu faux
+    ou logement_relevant_de_la_section_2 = Présent contenu faux
+  conséquence égal à BailHorsChampL444_8
+
+#[test]
+déclaration champ d'application TestL444_8SixAnsExactement:
+  cas champ d'application DuréeMinimaleBailOrganismeHLML444_8
+
+champ d'application TestL444_8SixAnsExactement:
+  définition cas.date_d_application égal à |2026-06-01|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; six ans exactement.
+  définition cas.bail_entre_un_organisme_HLM_et_le_propriétaire égal à Présent contenu vrai
+  définition cas.logement_relevant_de_la_section_2 égal à Présent contenu vrai
+  définition cas.durée_convenue_en_mois égal à Présent contenu 72
+  assertion cas.durée_du_bail = BailDuréeConformeL444_8
+
+#[test]
+déclaration champ d'application TestL444_8SixAnsMoinsUnMois:
+  cas champ d'application DuréeMinimaleBailOrganismeHLML444_8
+
+champ d'application TestL444_8SixAnsMoinsUnMois:
+  définition cas.date_d_application égal à |2026-06-01|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; six ans moins un mois.
+  définition cas.bail_entre_un_organisme_HLM_et_le_propriétaire égal à Présent contenu vrai
+  définition cas.logement_relevant_de_la_section_2 égal à Présent contenu vrai
+  définition cas.durée_convenue_en_mois égal à Présent contenu 71
+  assertion cas.durée_du_bail = BailDuréeInsuffisanteL444_8
+
+#[test]
+déclaration champ d'application TestL444_8SixAnsEtUnMois:
+  cas champ d'application DuréeMinimaleBailOrganismeHLML444_8
+
+champ d'application TestL444_8SixAnsEtUnMois:
+  définition cas.date_d_application égal à |2026-06-01|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; six ans et un mois.
+  définition cas.bail_entre_un_organisme_HLM_et_le_propriétaire égal à Présent contenu vrai
+  définition cas.logement_relevant_de_la_section_2 égal à Présent contenu vrai
+  définition cas.durée_convenue_en_mois égal à Présent contenu 73
+  assertion cas.durée_du_bail = BailDuréeConformeL444_8
+
+#[test]
+déclaration champ d'application TestL444_8LogementMeubléNonConventionnéLouéDouzeMoisÀDesSaisonniers:
+  cas champ d'application DuréeMinimaleBailOrganismeHLML444_8
+
+champ d'application TestL444_8LogementMeubléNonConventionnéLouéDouzeMoisÀDesSaisonniers:
+  définition cas.date_d_application égal à |2026-06-01|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; logement meublé non conventionné loué douze mois à des saisonniers.
+  définition cas.bail_entre_un_organisme_HLM_et_le_propriétaire égal à Présent contenu vrai
+  définition cas.logement_relevant_de_la_section_2 égal à Présent contenu faux
+  définition cas.durée_convenue_en_mois égal à Présent contenu 12
+  assertion cas.durée_du_bail = BailHorsChampL444_8
+
+#[test]
+déclaration champ d'application TestL444_8ChampDeLaSection2Inconnu:
+  cas champ d'application DuréeMinimaleBailOrganismeHLML444_8
+
+champ d'application TestL444_8ChampDeLaSection2Inconnu:
+  définition cas.date_d_application égal à |2026-06-01|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; champ de la section 2 inconnu.
+  définition cas.bail_entre_un_organisme_HLM_et_le_propriétaire égal à Présent contenu vrai
+  définition cas.logement_relevant_de_la_section_2 égal à Absent
+  définition cas.durée_convenue_en_mois égal à Présent contenu 72
+  assertion cas.durée_du_bail = BailDonnéeManquanteL444_8
+
+#[test]
+déclaration champ d'application TestL444_8AutreBailDuréeInconnue:
+  cas champ d'application DuréeMinimaleBailOrganismeHLML444_8
+
+champ d'application TestL444_8AutreBailDuréeInconnue:
+  définition cas.date_d_application égal à |2026-06-01|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; autre bail, durée inconnue.
+  définition cas.bail_entre_un_organisme_HLM_et_le_propriétaire égal à Présent contenu faux
+  définition cas.logement_relevant_de_la_section_2 égal à Présent contenu vrai
+  définition cas.durée_convenue_en_mois égal à Absent
+  assertion cas.durée_du_bail = BailHorsChampL444_8
+
+#[test]
+déclaration champ d'application TestL444_8DuréeInconnue:
+  cas champ d'application DuréeMinimaleBailOrganismeHLML444_8
+
+champ d'application TestL444_8DuréeInconnue:
+  définition cas.date_d_application égal à |2026-06-01|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; durée inconnue.
+  définition cas.bail_entre_un_organisme_HLM_et_le_propriétaire égal à Présent contenu vrai
+  définition cas.logement_relevant_de_la_section_2 égal à Présent contenu vrai
+  définition cas.durée_convenue_en_mois égal à Absent
+  assertion cas.durée_du_bail = BailDonnéeManquanteL444_8
+
+#[test]
+déclaration champ d'application TestL444_8QualitéDesPartiesInconnue:
+  cas champ d'application DuréeMinimaleBailOrganismeHLML444_8
+
+champ d'application TestL444_8QualitéDesPartiesInconnue:
+  définition cas.date_d_application égal à |2026-06-01|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; qualité des parties inconnue.
+  définition cas.bail_entre_un_organisme_HLM_et_le_propriétaire égal à Absent
+  définition cas.logement_relevant_de_la_section_2 égal à Présent contenu vrai
+  définition cas.durée_convenue_en_mois égal à Présent contenu 72
+  assertion cas.durée_du_bail = BailDonnéeManquanteL444_8
+
+#[test]
+déclaration champ d'application TestL444_8HorsSection2QualitéDesPartiesInconnue:
+  cas champ d'application DuréeMinimaleBailOrganismeHLML444_8
+
+champ d'application TestL444_8HorsSection2QualitéDesPartiesInconnue:
+  définition cas.date_d_application égal à |2026-06-01|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; hors section 2, qualité des parties inconnue.
+  définition cas.bail_entre_un_organisme_HLM_et_le_propriétaire égal à Absent
+  définition cas.logement_relevant_de_la_section_2 égal à Présent contenu faux
+  définition cas.durée_convenue_en_mois égal à Présent contenu 72
+  assertion cas.durée_du_bail = BailHorsChampL444_8
+
+#[test]
+déclaration champ d'application TestL444_8AutreBailSectionInconnue:
+  cas champ d'application DuréeMinimaleBailOrganismeHLML444_8
+
+champ d'application TestL444_8AutreBailSectionInconnue:
+  définition cas.date_d_application égal à |2026-06-01|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; autre bail, section inconnue.
+  définition cas.bail_entre_un_organisme_HLM_et_le_propriétaire égal à Présent contenu faux
+  définition cas.logement_relevant_de_la_section_2 égal à Absent
+  définition cas.durée_convenue_en_mois égal à Présent contenu 72
+  assertion cas.durée_du_bail = BailHorsChampL444_8
+
+#[test]
+déclaration champ d'application TestL444_8AucuneDurée:
+  cas champ d'application DuréeMinimaleBailOrganismeHLML444_8
+
+champ d'application TestL444_8AucuneDurée:
+  définition cas.date_d_application égal à |2026-06-01|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; aucune durée.
+  définition cas.bail_entre_un_organisme_HLM_et_le_propriétaire égal à Présent contenu vrai
+  définition cas.logement_relevant_de_la_section_2 égal à Présent contenu vrai
+  définition cas.durée_convenue_en_mois égal à Présent contenu 0
+  assertion cas.durée_du_bail = BailDuréeInsuffisanteL444_8
+
+#[test]
+déclaration champ d'application TestL444_8DuréeDeTrèsGrandeValeur:
+  cas champ d'application DuréeMinimaleBailOrganismeHLML444_8
+
+champ d'application TestL444_8DuréeDeTrèsGrandeValeur:
+  définition cas.date_d_application égal à |2026-06-01|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; durée de très grande valeur.
+  définition cas.bail_entre_un_organisme_HLM_et_le_propriétaire égal à Présent contenu vrai
+  définition cas.logement_relevant_de_la_section_2 égal à Présent contenu vrai
+  définition cas.durée_convenue_en_mois égal à Présent contenu 100000000000000000
+  assertion cas.durée_du_bail = BailDuréeConformeL444_8
+
+#[test]
+déclaration champ d'application TestL444_8PremierJourDeLaVersion:
+  cas champ d'application DuréeMinimaleBailOrganismeHLML444_8
+
+champ d'application TestL444_8PremierJourDeLaVersion:
+  # LEGIARTI000020466193, date de début de la version.
+  définition cas.date_d_application égal à |2009-03-28|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; premier jour de la version.
+  définition cas.bail_entre_un_organisme_HLM_et_le_propriétaire égal à Présent contenu vrai
+  définition cas.logement_relevant_de_la_section_2 égal à Présent contenu vrai
+  définition cas.durée_convenue_en_mois égal à Présent contenu 72
+  assertion cas.durée_du_bail = BailDuréeConformeL444_8
+```

@@ -1,0 +1,364 @@
+#### Article D712-13|LEGIARTI000006738821
+
+Les fonctionnaires peuvent, sur leur demande, être reconnus en état d'invalidité temporaire s'ils sont atteints d'une invalidité réduisant au moins des deux tiers leur capacité de travail, sans pouvoir reprendre immédiatement leurs fonctions ni être mis ou admis à la retraite.
+
+Interface `CssD712_13@v3`. Version applicable à compter du 1985-12-21, sans date de fin connue.
+
+L'appelant donne la catégorie de la personne (les articles D. 712-8 et D. 712-44 étendent l'article aux magistrats de l'ordre judiciaire et à certains stagiaires), sa demande, le taux et ses possibilités de reprise ou de retraite. La réponse est une condition, pas la reconnaissance elle-même.
+
+```catala
+déclaration énumération CssD712_13CatégorieDeLaPersonne:
+  -- FonctionnaireD712_13
+  -- MagistratDeLOrdreJudiciaireD712_13
+  -- StagiaireViséParD712_44
+  -- AutrePersonneD712_13
+
+déclaration énumération CssD712_13IssueConditionReconnaissanceInvaliditéTemporaireRemplie:
+  -- ConditionReconnaissanceInvaliditéTemporaireRemplieDéterminé contenu booléen
+  -- ConditionReconnaissanceInvaliditéTemporaireRemplieHorsChamp
+  -- ConditionReconnaissanceInvaliditéTemporaireRemplieDonnéeManquante
+
+déclaration champ d'application CssD712_13:
+  entrée date_d_application contenu date
+  entrée catégorie_de_la_personne contenu optionnel de CssD712_13CatégorieDeLaPersonne
+  entrée demande_de_la_personne contenu optionnel de booléen
+  entrée taux_réduction_capacité_de_travail contenu optionnel de décimal
+  entrée peut_reprendre_immédiatement_ses_fonctions contenu optionnel de booléen
+  entrée peut_être_mis_ou_admis_à_la_retraite contenu optionnel de booléen
+  résultat condition_reconnaissance_invalidité_temporaire_remplie contenu CssD712_13IssueConditionReconnaissanceInvaliditéTemporaireRemplie
+  interne personne_visée contenu optionnel de booléen
+  interne réduction_suffisante contenu optionnel de booléen
+
+champ d'application CssD712_13:
+  # Code de la sécurité sociale, article D712-13, LEGIARTI000006738821 : version applicable à compter du 1985-12-21.
+  assertion date_d_application >= |1985-12-21|
+
+  # Cohérence des entrées de l'article D712-13 : une fraction de la capacité de travail est comprise entre 0 et 1.
+  assertion selon taux_réduction_capacité_de_travail sous forme
+    -- Absent : vrai
+    -- Présent contenu fraction : fraction >= 0,0 et fraction <= 1,0
+
+  # Articles D712-8, D712-13 et D712-44 : fonctionnaires, magistrats de l'ordre judiciaire et stagiaires désignés.
+  définition personne_visée égal à
+    selon catégorie_de_la_personne sous forme
+    -- Absent : Absent
+    -- Présent contenu catégorie : Présent contenu (non (catégorie = AutrePersonneD712_13))
+
+  définition réduction_suffisante égal à
+    selon taux_réduction_capacité_de_travail sous forme
+    -- Absent : Absent
+    # Article D712-13 : « réduisant au moins des deux tiers leur capacité de travail » ; comparaison exacte, égalité comprise.
+    -- Présent contenu fraction : Présent contenu (fraction * 3,0 >= 2,0)
+
+  # Fiche v3 de l'article D712-13 : une donnée inconnue peut encore changer la réponse.
+  étiquette condition_incertaine
+  définition condition_reconnaissance_invalidité_temporaire_remplie égal à
+    ConditionReconnaissanceInvaliditéTemporaireRemplieDonnéeManquante
+
+  # Article D712-13 : « sur leur demande », « sans pouvoir reprendre immédiatement leurs fonctions ni être mis ou admis à la retraite ».
+  exception condition_incertaine
+  définition condition_reconnaissance_invalidité_temporaire_remplie sous condition
+    personne_visée = Présent contenu vrai
+    et demande_de_la_personne = Présent contenu vrai
+    et réduction_suffisante = Présent contenu vrai
+    et peut_reprendre_immédiatement_ses_fonctions = Présent contenu faux
+    et peut_être_mis_ou_admis_à_la_retraite = Présent contenu faux
+  conséquence égal à ConditionReconnaissanceInvaliditéTemporaireRemplieDéterminé contenu vrai
+
+  # Article D712-13 : une seule condition manquante suffit, même si les autres données sont inconnues.
+  exception condition_incertaine
+  définition condition_reconnaissance_invalidité_temporaire_remplie sous condition
+    personne_visée = Présent contenu vrai
+    et (demande_de_la_personne = Présent contenu faux
+      ou réduction_suffisante = Présent contenu faux
+      ou peut_reprendre_immédiatement_ses_fonctions = Présent contenu vrai
+      ou peut_être_mis_ou_admis_à_la_retraite = Présent contenu vrai)
+  conséquence égal à ConditionReconnaissanceInvaliditéTemporaireRemplieDéterminé contenu faux
+
+  # Article D712-13 : aucune autre personne n'est visée.
+  exception condition_incertaine
+  définition condition_reconnaissance_invalidité_temporaire_remplie sous condition
+    personne_visée = Présent contenu faux
+  conséquence égal à ConditionReconnaissanceInvaliditéTemporaireRemplieHorsChamp
+
+#[test]
+déclaration champ d'application TestD712_13FonctionnaireRéductionDeQuatreCinquièmes:
+  cas champ d'application CssD712_13
+
+champ d'application TestD712_13FonctionnaireRéductionDeQuatreCinquièmes:
+  définition cas.date_d_application égal à |2026-06-01|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; fonctionnaire, réduction de quatre cinquièmes.
+  définition cas.catégorie_de_la_personne égal à Présent contenu FonctionnaireD712_13
+  définition cas.demande_de_la_personne égal à Présent contenu vrai
+  définition cas.taux_réduction_capacité_de_travail égal à Présent contenu 0,8
+  définition cas.peut_reprendre_immédiatement_ses_fonctions égal à Présent contenu faux
+  définition cas.peut_être_mis_ou_admis_à_la_retraite égal à Présent contenu faux
+  assertion cas.condition_reconnaissance_invalidité_temporaire_remplie = ConditionReconnaissanceInvaliditéTemporaireRemplieDéterminé contenu vrai
+
+#[test]
+déclaration champ d'application TestD712_13MagistratDeLOrdreJudiciaire:
+  cas champ d'application CssD712_13
+
+champ d'application TestD712_13MagistratDeLOrdreJudiciaire:
+  définition cas.date_d_application égal à |2026-06-01|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; magistrat de l'ordre judiciaire.
+  définition cas.catégorie_de_la_personne égal à Présent contenu MagistratDeLOrdreJudiciaireD712_13
+  définition cas.demande_de_la_personne égal à Présent contenu vrai
+  définition cas.taux_réduction_capacité_de_travail égal à Présent contenu 0,8
+  définition cas.peut_reprendre_immédiatement_ses_fonctions égal à Présent contenu faux
+  définition cas.peut_être_mis_ou_admis_à_la_retraite égal à Présent contenu faux
+  assertion cas.condition_reconnaissance_invalidité_temporaire_remplie = ConditionReconnaissanceInvaliditéTemporaireRemplieDéterminé contenu vrai
+
+#[test]
+déclaration champ d'application TestD712_13StagiaireDésignéParD71244:
+  cas champ d'application CssD712_13
+
+champ d'application TestD712_13StagiaireDésignéParD71244:
+  définition cas.date_d_application égal à |2026-06-01|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; stagiaire désigné par D. 712-44.
+  définition cas.catégorie_de_la_personne égal à Présent contenu StagiaireViséParD712_44
+  définition cas.demande_de_la_personne égal à Présent contenu vrai
+  définition cas.taux_réduction_capacité_de_travail égal à Présent contenu 0,8
+  définition cas.peut_reprendre_immédiatement_ses_fonctions égal à Présent contenu faux
+  définition cas.peut_être_mis_ou_admis_à_la_retraite égal à Présent contenu faux
+  assertion cas.condition_reconnaissance_invalidité_temporaire_remplie = ConditionReconnaissanceInvaliditéTemporaireRemplieDéterminé contenu vrai
+
+#[test]
+déclaration champ d'application TestD712_13StagiaireEnCongéSansTraitementAutrePersonne:
+  cas champ d'application CssD712_13
+
+champ d'application TestD712_13StagiaireEnCongéSansTraitementAutrePersonne:
+  définition cas.date_d_application égal à |2026-06-01|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; stagiaire en congé sans traitement, autre personne.
+  définition cas.catégorie_de_la_personne égal à Présent contenu AutrePersonneD712_13
+  définition cas.demande_de_la_personne égal à Présent contenu vrai
+  définition cas.taux_réduction_capacité_de_travail égal à Présent contenu 0,8
+  définition cas.peut_reprendre_immédiatement_ses_fonctions égal à Présent contenu faux
+  définition cas.peut_être_mis_ou_admis_à_la_retraite égal à Présent contenu faux
+  assertion cas.condition_reconnaissance_invalidité_temporaire_remplie = ConditionReconnaissanceInvaliditéTemporaireRemplieHorsChamp
+
+#[test]
+déclaration champ d'application TestD712_13RetraitePossibleSansDécisionPrise:
+  cas champ d'application CssD712_13
+
+champ d'application TestD712_13RetraitePossibleSansDécisionPrise:
+  définition cas.date_d_application égal à |2026-06-01|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; retraite possible sans décision prise.
+  définition cas.catégorie_de_la_personne égal à Présent contenu FonctionnaireD712_13
+  définition cas.demande_de_la_personne égal à Présent contenu vrai
+  définition cas.taux_réduction_capacité_de_travail égal à Présent contenu 0,8
+  définition cas.peut_reprendre_immédiatement_ses_fonctions égal à Présent contenu faux
+  définition cas.peut_être_mis_ou_admis_à_la_retraite égal à Présent contenu vrai
+  assertion cas.condition_reconnaissance_invalidité_temporaire_remplie = ConditionReconnaissanceInvaliditéTemporaireRemplieDéterminé contenu faux
+
+#[test]
+déclaration champ d'application TestD712_13ExactementDeuxTiers:
+  cas champ d'application CssD712_13
+
+champ d'application TestD712_13ExactementDeuxTiers:
+  définition cas.date_d_application égal à |2026-06-01|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; exactement deux tiers.
+  définition cas.catégorie_de_la_personne égal à Présent contenu FonctionnaireD712_13
+  définition cas.demande_de_la_personne égal à Présent contenu vrai
+  définition cas.taux_réduction_capacité_de_travail égal à Présent contenu (2,0 / 3,0)
+  définition cas.peut_reprendre_immédiatement_ses_fonctions égal à Présent contenu faux
+  définition cas.peut_être_mis_ou_admis_à_la_retraite égal à Présent contenu faux
+  assertion cas.condition_reconnaissance_invalidité_temporaire_remplie = ConditionReconnaissanceInvaliditéTemporaireRemplieDéterminé contenu vrai
+
+#[test]
+déclaration champ d'application TestD712_13JusteSousDeuxTiers:
+  cas champ d'application CssD712_13
+
+champ d'application TestD712_13JusteSousDeuxTiers:
+  définition cas.date_d_application égal à |2026-06-01|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; juste sous deux tiers.
+  définition cas.catégorie_de_la_personne égal à Présent contenu FonctionnaireD712_13
+  définition cas.demande_de_la_personne égal à Présent contenu vrai
+  définition cas.taux_réduction_capacité_de_travail égal à Présent contenu 0,66
+  définition cas.peut_reprendre_immédiatement_ses_fonctions égal à Présent contenu faux
+  définition cas.peut_être_mis_ou_admis_à_la_retraite égal à Présent contenu faux
+  assertion cas.condition_reconnaissance_invalidité_temporaire_remplie = ConditionReconnaissanceInvaliditéTemporaireRemplieDéterminé contenu faux
+
+#[test]
+déclaration champ d'application TestD712_13JusteAuDessusDeDeuxTiers:
+  cas champ d'application CssD712_13
+
+champ d'application TestD712_13JusteAuDessusDeDeuxTiers:
+  définition cas.date_d_application égal à |2026-06-01|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; juste au-dessus de deux tiers.
+  définition cas.catégorie_de_la_personne égal à Présent contenu FonctionnaireD712_13
+  définition cas.demande_de_la_personne égal à Présent contenu vrai
+  définition cas.taux_réduction_capacité_de_travail égal à Présent contenu 0,67
+  définition cas.peut_reprendre_immédiatement_ses_fonctions égal à Présent contenu faux
+  définition cas.peut_être_mis_ou_admis_à_la_retraite égal à Présent contenu faux
+  assertion cas.condition_reconnaissance_invalidité_temporaire_remplie = ConditionReconnaissanceInvaliditéTemporaireRemplieDéterminé contenu vrai
+
+#[test]
+déclaration champ d'application TestD712_13AucuneDemande:
+  cas champ d'application CssD712_13
+
+champ d'application TestD712_13AucuneDemande:
+  définition cas.date_d_application égal à |2026-06-01|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; aucune demande.
+  définition cas.catégorie_de_la_personne égal à Présent contenu FonctionnaireD712_13
+  définition cas.demande_de_la_personne égal à Présent contenu faux
+  définition cas.taux_réduction_capacité_de_travail égal à Présent contenu 0,8
+  définition cas.peut_reprendre_immédiatement_ses_fonctions égal à Présent contenu faux
+  définition cas.peut_être_mis_ou_admis_à_la_retraite égal à Présent contenu faux
+  assertion cas.condition_reconnaissance_invalidité_temporaire_remplie = ConditionReconnaissanceInvaliditéTemporaireRemplieDéterminé contenu faux
+
+#[test]
+déclaration champ d'application TestD712_13RetraiteInconnue:
+  cas champ d'application CssD712_13
+
+champ d'application TestD712_13RetraiteInconnue:
+  définition cas.date_d_application égal à |2026-06-01|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; retraite inconnue.
+  définition cas.catégorie_de_la_personne égal à Présent contenu FonctionnaireD712_13
+  définition cas.demande_de_la_personne égal à Présent contenu vrai
+  définition cas.taux_réduction_capacité_de_travail égal à Présent contenu 0,8
+  définition cas.peut_reprendre_immédiatement_ses_fonctions égal à Présent contenu faux
+  définition cas.peut_être_mis_ou_admis_à_la_retraite égal à Absent
+  assertion cas.condition_reconnaissance_invalidité_temporaire_remplie = ConditionReconnaissanceInvaliditéTemporaireRemplieDonnéeManquante
+
+#[test]
+déclaration champ d'application TestD712_13CatégorieInconnue:
+  cas champ d'application CssD712_13
+
+champ d'application TestD712_13CatégorieInconnue:
+  définition cas.date_d_application égal à |2026-06-01|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; catégorie inconnue.
+  définition cas.catégorie_de_la_personne égal à Absent
+  définition cas.demande_de_la_personne égal à Présent contenu vrai
+  définition cas.taux_réduction_capacité_de_travail égal à Présent contenu 0,8
+  définition cas.peut_reprendre_immédiatement_ses_fonctions égal à Présent contenu faux
+  définition cas.peut_être_mis_ou_admis_à_la_retraite égal à Présent contenu faux
+  assertion cas.condition_reconnaissance_invalidité_temporaire_remplie = ConditionReconnaissanceInvaliditéTemporaireRemplieDonnéeManquante
+
+#[test]
+déclaration champ d'application TestD712_13ReprisePossibleResteInconnu:
+  cas champ d'application CssD712_13
+
+champ d'application TestD712_13ReprisePossibleResteInconnu:
+  définition cas.date_d_application égal à |2026-06-01|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; reprise possible, reste inconnu.
+  définition cas.catégorie_de_la_personne égal à Présent contenu FonctionnaireD712_13
+  définition cas.demande_de_la_personne égal à Absent
+  définition cas.taux_réduction_capacité_de_travail égal à Absent
+  définition cas.peut_reprendre_immédiatement_ses_fonctions égal à Présent contenu vrai
+  définition cas.peut_être_mis_ou_admis_à_la_retraite égal à Absent
+  assertion cas.condition_reconnaissance_invalidité_temporaire_remplie = ConditionReconnaissanceInvaliditéTemporaireRemplieDéterminé contenu faux
+
+#[test]
+déclaration champ d'application TestD712_13TauxInconnu:
+  cas champ d'application CssD712_13
+
+champ d'application TestD712_13TauxInconnu:
+  définition cas.date_d_application égal à |2026-06-01|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; taux inconnu.
+  définition cas.catégorie_de_la_personne égal à Présent contenu FonctionnaireD712_13
+  définition cas.demande_de_la_personne égal à Présent contenu vrai
+  définition cas.taux_réduction_capacité_de_travail égal à Absent
+  définition cas.peut_reprendre_immédiatement_ses_fonctions égal à Présent contenu faux
+  définition cas.peut_être_mis_ou_admis_à_la_retraite égal à Présent contenu faux
+  assertion cas.condition_reconnaissance_invalidité_temporaire_remplie = ConditionReconnaissanceInvaliditéTemporaireRemplieDonnéeManquante
+
+#[test]
+déclaration champ d'application TestD712_13DemandeInconnue:
+  cas champ d'application CssD712_13
+
+champ d'application TestD712_13DemandeInconnue:
+  définition cas.date_d_application égal à |2026-06-01|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; demande inconnue.
+  définition cas.catégorie_de_la_personne égal à Présent contenu FonctionnaireD712_13
+  définition cas.demande_de_la_personne égal à Absent
+  définition cas.taux_réduction_capacité_de_travail égal à Présent contenu 0,8
+  définition cas.peut_reprendre_immédiatement_ses_fonctions égal à Présent contenu faux
+  définition cas.peut_être_mis_ou_admis_à_la_retraite égal à Présent contenu faux
+  assertion cas.condition_reconnaissance_invalidité_temporaire_remplie = ConditionReconnaissanceInvaliditéTemporaireRemplieDonnéeManquante
+
+#[test]
+déclaration champ d'application TestD712_13RepriseInconnue:
+  cas champ d'application CssD712_13
+
+champ d'application TestD712_13RepriseInconnue:
+  définition cas.date_d_application égal à |2026-06-01|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; reprise inconnue.
+  définition cas.catégorie_de_la_personne égal à Présent contenu FonctionnaireD712_13
+  définition cas.demande_de_la_personne égal à Présent contenu vrai
+  définition cas.taux_réduction_capacité_de_travail égal à Présent contenu 0,8
+  définition cas.peut_reprendre_immédiatement_ses_fonctions égal à Absent
+  définition cas.peut_être_mis_ou_admis_à_la_retraite égal à Présent contenu faux
+  assertion cas.condition_reconnaissance_invalidité_temporaire_remplie = ConditionReconnaissanceInvaliditéTemporaireRemplieDonnéeManquante
+
+#[test]
+déclaration champ d'application TestD712_13CatégorieInconnueAucuneDemande:
+  cas champ d'application CssD712_13
+
+champ d'application TestD712_13CatégorieInconnueAucuneDemande:
+  définition cas.date_d_application égal à |2026-06-01|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; catégorie inconnue, aucune demande.
+  définition cas.catégorie_de_la_personne égal à Absent
+  définition cas.demande_de_la_personne égal à Présent contenu faux
+  définition cas.taux_réduction_capacité_de_travail égal à Présent contenu 0,8
+  définition cas.peut_reprendre_immédiatement_ses_fonctions égal à Présent contenu faux
+  définition cas.peut_être_mis_ou_admis_à_la_retraite égal à Présent contenu faux
+  assertion cas.condition_reconnaissance_invalidité_temporaire_remplie = ConditionReconnaissanceInvaliditéTemporaireRemplieDonnéeManquante
+
+#[test]
+déclaration champ d'application TestD712_13AutrePersonneResteInconnu:
+  cas champ d'application CssD712_13
+
+champ d'application TestD712_13AutrePersonneResteInconnu:
+  définition cas.date_d_application égal à |2026-06-01|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; autre personne, reste inconnu.
+  définition cas.catégorie_de_la_personne égal à Présent contenu AutrePersonneD712_13
+  définition cas.demande_de_la_personne égal à Absent
+  définition cas.taux_réduction_capacité_de_travail égal à Absent
+  définition cas.peut_reprendre_immédiatement_ses_fonctions égal à Absent
+  définition cas.peut_être_mis_ou_admis_à_la_retraite égal à Absent
+  assertion cas.condition_reconnaissance_invalidité_temporaire_remplie = ConditionReconnaissanceInvaliditéTemporaireRemplieHorsChamp
+
+#[test]
+déclaration champ d'application TestD712_13CapacitéEntièrementPerdue:
+  cas champ d'application CssD712_13
+
+champ d'application TestD712_13CapacitéEntièrementPerdue:
+  définition cas.date_d_application égal à |2026-06-01|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; capacité entièrement perdue.
+  définition cas.catégorie_de_la_personne égal à Présent contenu FonctionnaireD712_13
+  définition cas.demande_de_la_personne égal à Présent contenu vrai
+  définition cas.taux_réduction_capacité_de_travail égal à Présent contenu 1,0
+  définition cas.peut_reprendre_immédiatement_ses_fonctions égal à Présent contenu faux
+  définition cas.peut_être_mis_ou_admis_à_la_retraite égal à Présent contenu faux
+  assertion cas.condition_reconnaissance_invalidité_temporaire_remplie = ConditionReconnaissanceInvaliditéTemporaireRemplieDéterminé contenu vrai
+
+#[test]
+déclaration champ d'application TestD712_13CapacitéIntacte:
+  cas champ d'application CssD712_13
+
+champ d'application TestD712_13CapacitéIntacte:
+  définition cas.date_d_application égal à |2026-06-01|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; capacité intacte.
+  définition cas.catégorie_de_la_personne égal à Présent contenu FonctionnaireD712_13
+  définition cas.demande_de_la_personne égal à Présent contenu vrai
+  définition cas.taux_réduction_capacité_de_travail égal à Présent contenu 0,0
+  définition cas.peut_reprendre_immédiatement_ses_fonctions égal à Présent contenu faux
+  définition cas.peut_être_mis_ou_admis_à_la_retraite égal à Présent contenu faux
+  assertion cas.condition_reconnaissance_invalidité_temporaire_remplie = ConditionReconnaissanceInvaliditéTemporaireRemplieDéterminé contenu faux
+
+#[test]
+déclaration champ d'application TestD712_13PremierJourDeLaVersion:
+  cas champ d'application CssD712_13
+
+champ d'application TestD712_13PremierJourDeLaVersion:
+  # LEGIARTI000006738821, date de début de la version.
+  définition cas.date_d_application égal à |1985-12-21|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; premier jour de la version.
+  définition cas.catégorie_de_la_personne égal à Présent contenu FonctionnaireD712_13
+  définition cas.demande_de_la_personne égal à Présent contenu vrai
+  définition cas.taux_réduction_capacité_de_travail égal à Présent contenu 0,8
+  définition cas.peut_reprendre_immédiatement_ses_fonctions égal à Présent contenu faux
+  définition cas.peut_être_mis_ou_admis_à_la_retraite égal à Présent contenu faux
+  assertion cas.condition_reconnaissance_invalidité_temporaire_remplie = ConditionReconnaissanceInvaliditéTemporaireRemplieDéterminé contenu vrai
+```

@@ -1,0 +1,302 @@
+#### Article D413-2|LEGIARTI000006736860
+
+L'employeur doit justifier de la caution solidaire d'un établissement bancaire compris sur une liste arrêtée conjointement par le ministre chargé de la sécurité sociale et le ministre chargé du budget en garantie du paiement des indemnités et de toutes sommes dues à l'occasion de la réparation des accidents du travail et des maladies professionnelles. Un arrêté concerté du ministre chargé de la sécurité sociale et du ministre chargé du budget détermine les détails d'application du présent article.
+
+Interface `CssD413_2@v3`. Version applicable à compter du 1985-12-21, sans date de fin connue.
+
+L'appelant dit si l'employeur est titulaire de l'autorisation ancienne que vise l'article D. 413-1, puis qualifie la caution. La réponse porte sur la seule condition de caution ; les détails fixés par arrêté n'y sont pas contrôlés.
+
+```catala
+déclaration énumération CssD413_2IssueConditionDeCautionRemplie:
+  -- ConditionDeCautionRemplieDéterminé contenu booléen
+  -- ConditionDeCautionRemplieHorsChamp
+  -- ConditionDeCautionRemplieDonnéeManquante
+
+déclaration champ d'application CssD413_2:
+  entrée date_d_application contenu date
+  entrée employeur_relevant_de_l_autorisation_de_l_article_d413_1 contenu optionnel de booléen
+  entrée caution_solidaire_obtenue contenu optionnel de booléen
+  entrée etablissement_bancaire_sur_la_liste contenu optionnel de booléen
+  entrée garantie_couvre_indemnites_et_toutes_sommes contenu optionnel de booléen
+  entrée justification_apportee contenu optionnel de booléen
+  résultat condition_de_caution_remplie contenu CssD413_2IssueConditionDeCautionRemplie
+
+champ d'application CssD413_2:
+  # Code de la sécurité sociale, article D413-2, LEGIARTI000006736860 : version applicable à compter du 1985-12-21.
+  assertion date_d_application >= |1985-12-21|
+
+  # Cohérence des entrées de l'article D413-2 : la banque, l'étendue et la justification sont celles de la caution obtenue.
+  assertion non (caution_solidaire_obtenue = Présent contenu faux
+    et (etablissement_bancaire_sur_la_liste = Présent contenu vrai
+      ou garantie_couvre_indemnites_et_toutes_sommes = Présent contenu vrai
+      ou justification_apportee = Présent contenu vrai))
+
+  # Fiche v3 de l'article D413-2 : une donnée inconnue peut encore changer la réponse.
+  étiquette caution_incertaine
+  définition condition_de_caution_remplie égal à ConditionDeCautionRemplieDonnéeManquante
+
+  # Article D413-2 : caution « d'un établissement bancaire compris sur une liste », « en garantie du paiement des indemnités et de toutes sommes dues », dont l'employeur doit « justifier » ; ces trois faits supposent la caution.
+  exception caution_incertaine
+  définition condition_de_caution_remplie sous condition
+    employeur_relevant_de_l_autorisation_de_l_article_d413_1 = Présent contenu vrai
+    et non (caution_solidaire_obtenue = Présent contenu faux)
+    et etablissement_bancaire_sur_la_liste = Présent contenu vrai
+    et garantie_couvre_indemnites_et_toutes_sommes = Présent contenu vrai
+    et justification_apportee = Présent contenu vrai
+  conséquence égal à ConditionDeCautionRemplieDéterminé contenu vrai
+
+  # Article D413-2 : un seul fait manquant suffit, même si les autres sont inconnus.
+  exception caution_incertaine
+  définition condition_de_caution_remplie sous condition
+    employeur_relevant_de_l_autorisation_de_l_article_d413_1 = Présent contenu vrai
+    et (caution_solidaire_obtenue = Présent contenu faux
+      ou etablissement_bancaire_sur_la_liste = Présent contenu faux
+      ou garantie_couvre_indemnites_et_toutes_sommes = Présent contenu faux
+      ou justification_apportee = Présent contenu faux)
+  conséquence égal à ConditionDeCautionRemplieDéterminé contenu faux
+
+  # Article D413-1, cité par la fiche v3 : le paragraphe ne vise que le titulaire de l'autorisation ancienne.
+  exception caution_incertaine
+  définition condition_de_caution_remplie sous condition
+    employeur_relevant_de_l_autorisation_de_l_article_d413_1 = Présent contenu faux
+  conséquence égal à ConditionDeCautionRemplieHorsChamp
+
+#[test]
+déclaration champ d'application TestD413_2CautionConformeEtJustifiée:
+  cas champ d'application CssD413_2
+
+champ d'application TestD413_2CautionConformeEtJustifiée:
+  définition cas.date_d_application égal à |2026-06-01|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; caution conforme et justifiée.
+  définition cas.employeur_relevant_de_l_autorisation_de_l_article_d413_1 égal à Présent contenu vrai
+  définition cas.caution_solidaire_obtenue égal à Présent contenu vrai
+  définition cas.etablissement_bancaire_sur_la_liste égal à Présent contenu vrai
+  définition cas.garantie_couvre_indemnites_et_toutes_sommes égal à Présent contenu vrai
+  définition cas.justification_apportee égal à Présent contenu vrai
+  assertion cas.condition_de_caution_remplie = ConditionDeCautionRemplieDéterminé contenu vrai
+
+#[test]
+déclaration champ d'application TestD413_2EmployeurOrdinaireSansCaution:
+  cas champ d'application CssD413_2
+
+champ d'application TestD413_2EmployeurOrdinaireSansCaution:
+  définition cas.date_d_application égal à |2026-06-01|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; employeur ordinaire sans caution.
+  définition cas.employeur_relevant_de_l_autorisation_de_l_article_d413_1 égal à Présent contenu faux
+  définition cas.caution_solidaire_obtenue égal à Présent contenu faux
+  définition cas.etablissement_bancaire_sur_la_liste égal à Absent
+  définition cas.garantie_couvre_indemnites_et_toutes_sommes égal à Absent
+  définition cas.justification_apportee égal à Présent contenu faux
+  assertion cas.condition_de_caution_remplie = ConditionDeCautionRemplieHorsChamp
+
+#[test]
+déclaration champ d'application TestD413_2TitulaireDeLAutorisationSansCaution:
+  cas champ d'application CssD413_2
+
+champ d'application TestD413_2TitulaireDeLAutorisationSansCaution:
+  définition cas.date_d_application égal à |2026-06-01|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; titulaire de l'autorisation sans caution.
+  définition cas.employeur_relevant_de_l_autorisation_de_l_article_d413_1 égal à Présent contenu vrai
+  définition cas.caution_solidaire_obtenue égal à Présent contenu faux
+  définition cas.etablissement_bancaire_sur_la_liste égal à Absent
+  définition cas.garantie_couvre_indemnites_et_toutes_sommes égal à Absent
+  définition cas.justification_apportee égal à Présent contenu faux
+  assertion cas.condition_de_caution_remplie = ConditionDeCautionRemplieDéterminé contenu faux
+
+#[test]
+déclaration champ d'application TestD413_2CautionLimitéeÀUnAutreObjet:
+  cas champ d'application CssD413_2
+
+champ d'application TestD413_2CautionLimitéeÀUnAutreObjet:
+  définition cas.date_d_application égal à |2026-06-01|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; caution limitée à un autre objet.
+  définition cas.employeur_relevant_de_l_autorisation_de_l_article_d413_1 égal à Présent contenu vrai
+  définition cas.caution_solidaire_obtenue égal à Présent contenu vrai
+  définition cas.etablissement_bancaire_sur_la_liste égal à Présent contenu vrai
+  définition cas.garantie_couvre_indemnites_et_toutes_sommes égal à Présent contenu faux
+  définition cas.justification_apportee égal à Présent contenu vrai
+  assertion cas.condition_de_caution_remplie = ConditionDeCautionRemplieDéterminé contenu faux
+
+#[test]
+déclaration champ d'application TestD413_2BanqueAbsenteDeLaListe:
+  cas champ d'application CssD413_2
+
+champ d'application TestD413_2BanqueAbsenteDeLaListe:
+  définition cas.date_d_application égal à |2026-06-01|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; banque absente de la liste.
+  définition cas.employeur_relevant_de_l_autorisation_de_l_article_d413_1 égal à Présent contenu vrai
+  définition cas.caution_solidaire_obtenue égal à Présent contenu vrai
+  définition cas.etablissement_bancaire_sur_la_liste égal à Présent contenu faux
+  définition cas.garantie_couvre_indemnites_et_toutes_sommes égal à Présent contenu vrai
+  définition cas.justification_apportee égal à Présent contenu vrai
+  assertion cas.condition_de_caution_remplie = ConditionDeCautionRemplieDéterminé contenu faux
+
+#[test]
+déclaration champ d'application TestD413_2CautionNonJustifiée:
+  cas champ d'application CssD413_2
+
+champ d'application TestD413_2CautionNonJustifiée:
+  définition cas.date_d_application égal à |2026-06-01|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; caution non justifiée.
+  définition cas.employeur_relevant_de_l_autorisation_de_l_article_d413_1 égal à Présent contenu vrai
+  définition cas.caution_solidaire_obtenue égal à Présent contenu vrai
+  définition cas.etablissement_bancaire_sur_la_liste égal à Présent contenu vrai
+  définition cas.garantie_couvre_indemnites_et_toutes_sommes égal à Présent contenu vrai
+  définition cas.justification_apportee égal à Présent contenu faux
+  assertion cas.condition_de_caution_remplie = ConditionDeCautionRemplieDéterminé contenu faux
+
+#[test]
+déclaration champ d'application TestD413_2JustificationInconnue:
+  cas champ d'application CssD413_2
+
+champ d'application TestD413_2JustificationInconnue:
+  définition cas.date_d_application égal à |2026-06-01|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; justification inconnue.
+  définition cas.employeur_relevant_de_l_autorisation_de_l_article_d413_1 égal à Présent contenu vrai
+  définition cas.caution_solidaire_obtenue égal à Présent contenu vrai
+  définition cas.etablissement_bancaire_sur_la_liste égal à Présent contenu vrai
+  définition cas.garantie_couvre_indemnites_et_toutes_sommes égal à Présent contenu vrai
+  définition cas.justification_apportee égal à Absent
+  assertion cas.condition_de_caution_remplie = ConditionDeCautionRemplieDonnéeManquante
+
+#[test]
+déclaration champ d'application TestD413_2AutorisationInconnue:
+  cas champ d'application CssD413_2
+
+champ d'application TestD413_2AutorisationInconnue:
+  définition cas.date_d_application égal à |2026-06-01|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; autorisation inconnue.
+  définition cas.employeur_relevant_de_l_autorisation_de_l_article_d413_1 égal à Absent
+  définition cas.caution_solidaire_obtenue égal à Présent contenu vrai
+  définition cas.etablissement_bancaire_sur_la_liste égal à Présent contenu vrai
+  définition cas.garantie_couvre_indemnites_et_toutes_sommes égal à Présent contenu vrai
+  définition cas.justification_apportee égal à Présent contenu vrai
+  assertion cas.condition_de_caution_remplie = ConditionDeCautionRemplieDonnéeManquante
+
+#[test]
+déclaration champ d'application TestD413_2CautionNonReçueTroisAutresFaitsÉtablis:
+  cas champ d'application CssD413_2
+
+champ d'application TestD413_2CautionNonReçueTroisAutresFaitsÉtablis:
+  définition cas.date_d_application égal à |2026-06-01|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; caution non reçue, trois autres faits établis.
+  définition cas.employeur_relevant_de_l_autorisation_de_l_article_d413_1 égal à Présent contenu vrai
+  définition cas.caution_solidaire_obtenue égal à Absent
+  définition cas.etablissement_bancaire_sur_la_liste égal à Présent contenu vrai
+  définition cas.garantie_couvre_indemnites_et_toutes_sommes égal à Présent contenu vrai
+  définition cas.justification_apportee égal à Présent contenu vrai
+  assertion cas.condition_de_caution_remplie = ConditionDeCautionRemplieDéterminé contenu vrai
+
+#[test]
+déclaration champ d'application TestD413_2GarantieInsuffisanteResteInconnu:
+  cas champ d'application CssD413_2
+
+champ d'application TestD413_2GarantieInsuffisanteResteInconnu:
+  définition cas.date_d_application égal à |2026-06-01|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; garantie insuffisante, reste inconnu.
+  définition cas.employeur_relevant_de_l_autorisation_de_l_article_d413_1 égal à Présent contenu vrai
+  définition cas.caution_solidaire_obtenue égal à Absent
+  définition cas.etablissement_bancaire_sur_la_liste égal à Absent
+  définition cas.garantie_couvre_indemnites_et_toutes_sommes égal à Présent contenu faux
+  définition cas.justification_apportee égal à Absent
+  assertion cas.condition_de_caution_remplie = ConditionDeCautionRemplieDéterminé contenu faux
+
+#[test]
+déclaration champ d'application TestD413_2BanqueInconnue:
+  cas champ d'application CssD413_2
+
+champ d'application TestD413_2BanqueInconnue:
+  définition cas.date_d_application égal à |2026-06-01|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; banque inconnue.
+  définition cas.employeur_relevant_de_l_autorisation_de_l_article_d413_1 égal à Présent contenu vrai
+  définition cas.caution_solidaire_obtenue égal à Présent contenu vrai
+  définition cas.etablissement_bancaire_sur_la_liste égal à Absent
+  définition cas.garantie_couvre_indemnites_et_toutes_sommes égal à Présent contenu vrai
+  définition cas.justification_apportee égal à Présent contenu vrai
+  assertion cas.condition_de_caution_remplie = ConditionDeCautionRemplieDonnéeManquante
+
+#[test]
+déclaration champ d'application TestD413_2ÉtendueInconnue:
+  cas champ d'application CssD413_2
+
+champ d'application TestD413_2ÉtendueInconnue:
+  définition cas.date_d_application égal à |2026-06-01|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; étendue inconnue.
+  définition cas.employeur_relevant_de_l_autorisation_de_l_article_d413_1 égal à Présent contenu vrai
+  définition cas.caution_solidaire_obtenue égal à Présent contenu vrai
+  définition cas.etablissement_bancaire_sur_la_liste égal à Présent contenu vrai
+  définition cas.garantie_couvre_indemnites_et_toutes_sommes égal à Absent
+  définition cas.justification_apportee égal à Présent contenu vrai
+  assertion cas.condition_de_caution_remplie = ConditionDeCautionRemplieDonnéeManquante
+
+#[test]
+déclaration champ d'application TestD413_2AutorisationInconnueAucuneCaution:
+  cas champ d'application CssD413_2
+
+champ d'application TestD413_2AutorisationInconnueAucuneCaution:
+  définition cas.date_d_application égal à |2026-06-01|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; autorisation inconnue, aucune caution.
+  définition cas.employeur_relevant_de_l_autorisation_de_l_article_d413_1 égal à Absent
+  définition cas.caution_solidaire_obtenue égal à Présent contenu faux
+  définition cas.etablissement_bancaire_sur_la_liste égal à Présent contenu faux
+  définition cas.garantie_couvre_indemnites_et_toutes_sommes égal à Présent contenu faux
+  définition cas.justification_apportee égal à Présent contenu faux
+  assertion cas.condition_de_caution_remplie = ConditionDeCautionRemplieDonnéeManquante
+
+#[test]
+déclaration champ d'application TestD413_2EmployeurOrdinaireResteInconnu:
+  cas champ d'application CssD413_2
+
+champ d'application TestD413_2EmployeurOrdinaireResteInconnu:
+  définition cas.date_d_application égal à |2026-06-01|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; employeur ordinaire, reste inconnu.
+  définition cas.employeur_relevant_de_l_autorisation_de_l_article_d413_1 égal à Présent contenu faux
+  définition cas.caution_solidaire_obtenue égal à Absent
+  définition cas.etablissement_bancaire_sur_la_liste égal à Absent
+  définition cas.garantie_couvre_indemnites_et_toutes_sommes égal à Absent
+  définition cas.justification_apportee égal à Absent
+  assertion cas.condition_de_caution_remplie = ConditionDeCautionRemplieHorsChamp
+
+#[test]
+déclaration champ d'application TestD413_2CautionSeuleConnue:
+  cas champ d'application CssD413_2
+
+champ d'application TestD413_2CautionSeuleConnue:
+  définition cas.date_d_application égal à |2026-06-01|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; caution seule connue.
+  définition cas.employeur_relevant_de_l_autorisation_de_l_article_d413_1 égal à Présent contenu vrai
+  définition cas.caution_solidaire_obtenue égal à Présent contenu vrai
+  définition cas.etablissement_bancaire_sur_la_liste égal à Absent
+  définition cas.garantie_couvre_indemnites_et_toutes_sommes égal à Absent
+  définition cas.justification_apportee égal à Absent
+  assertion cas.condition_de_caution_remplie = ConditionDeCautionRemplieDonnéeManquante
+
+#[test]
+déclaration champ d'application TestD413_2RienSurLaCaution:
+  cas champ d'application CssD413_2
+
+champ d'application TestD413_2RienSurLaCaution:
+  définition cas.date_d_application égal à |2026-06-01|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; rien sur la caution.
+  définition cas.employeur_relevant_de_l_autorisation_de_l_article_d413_1 égal à Présent contenu vrai
+  définition cas.caution_solidaire_obtenue égal à Absent
+  définition cas.etablissement_bancaire_sur_la_liste égal à Absent
+  définition cas.garantie_couvre_indemnites_et_toutes_sommes égal à Absent
+  définition cas.justification_apportee égal à Absent
+  assertion cas.condition_de_caution_remplie = ConditionDeCautionRemplieDonnéeManquante
+
+#[test]
+déclaration champ d'application TestD413_2PremierJourDeLaVersion:
+  cas champ d'application CssD413_2
+
+champ d'application TestD413_2PremierJourDeLaVersion:
+  # LEGIARTI000006736860, date de début de la version.
+  définition cas.date_d_application égal à |1985-12-21|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; premier jour de la version.
+  définition cas.employeur_relevant_de_l_autorisation_de_l_article_d413_1 égal à Présent contenu vrai
+  définition cas.caution_solidaire_obtenue égal à Présent contenu vrai
+  définition cas.etablissement_bancaire_sur_la_liste égal à Présent contenu vrai
+  définition cas.garantie_couvre_indemnites_et_toutes_sommes égal à Présent contenu vrai
+  définition cas.justification_apportee égal à Présent contenu vrai
+  assertion cas.condition_de_caution_remplie = ConditionDeCautionRemplieDéterminé contenu vrai
+```

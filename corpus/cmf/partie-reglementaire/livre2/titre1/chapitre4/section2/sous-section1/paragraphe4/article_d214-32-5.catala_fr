@@ -1,0 +1,575 @@
+#### Article D214-32-5|LEGIARTI000027773685
+
+Le rapport annuel du FIA est publié au plus tard dans les six mois suivant la fin de l'exercice. Toutefois, lorsque le FIA publie un rapport financier annuel conformément au I de l'article L. 451-1-2, ce rapport est publié au plus tard quatre mois après la fin de l'exercice.
+
+Interface `PublicationRapportAnnuelFIAD214_32_5@v2`. Version applicable à compter du 2013-07-31, sans date de fin connue.
+
+L'appelant suit deux documents : le rapport annuel du FIA, à publier dans les six mois, et le rapport financier annuel de l'article L. 451-1-2, à publier dans les quatre mois quand le FIA en publie un. Un document unique se décrit deux fois, avec la même date. `Absent` signifie « donnée non reçue » : une réponse n'est rendue que si elle vaut pour toutes les valeurs encore possibles.
+
+```catala
+déclaration énumération DateLimiteD214_32_5:
+  -- DateLimiteDéterminéeD214_32_5 contenu date
+  -- DateLimiteHorsChampD214_32_5
+  -- DateLimiteDonnéeManquanteD214_32_5
+
+déclaration énumération PublicationD214_32_5:
+  -- PublicationDansLeDélaiD214_32_5
+  -- PublicationTardiveD214_32_5
+  -- NonPubliéDansLeDélaiD214_32_5
+  -- NonPubliéDélaiExpiréD214_32_5
+  -- PublicationHorsChampD214_32_5
+  -- PublicationDonnéeManquanteD214_32_5
+
+# Un rapport est établi publié par la donnée reçue ou par sa date de publication.
+déclaration publié_D214_32_5 contenu booléen
+  dépend de reçu contenu optionnel de booléen,
+            date_de_publication contenu optionnel de date
+  égal à reçu = Présent contenu vrai ou (reçu = Absent et non (date_de_publication = Absent))
+
+# Cohérence des entrées de l'article D214-32-5 : une publication datée suit l'exercice, précède le jour d'application et suppose le rapport publié.
+déclaration publication_cohérente_D214_32_5 contenu booléen
+  dépend de reçu contenu optionnel de booléen,
+            date_de_publication contenu optionnel de date,
+            fin_de_l_exercice contenu optionnel de date,
+            date_d_application contenu date
+  égal à
+    (selon date_de_publication sous forme
+    -- Absent : vrai
+    -- Présent contenu publication :
+      publication <= date_d_application
+      et non (reçu = Présent contenu faux)
+      et (selon fin_de_l_exercice sous forme
+          -- Absent : vrai
+          -- Présent contenu fin_reçue : publication >= fin_reçue))
+
+# État d'un rapport face à sa date limite. Une publication non datée a eu lieu au plus tard le jour d'application.
+déclaration état_D214_32_5 contenu PublicationD214_32_5
+  dépend de reçu contenu optionnel de booléen,
+            date_de_publication contenu optionnel de date,
+            limite contenu date,
+            date_d_application contenu date
+  égal à
+    si reçu = Présent contenu faux alors
+      (si date_d_application > limite alors NonPubliéDélaiExpiréD214_32_5 sinon NonPubliéDansLeDélaiD214_32_5)
+    sinon si non (publié_D214_32_5 de reçu, date_de_publication) alors PublicationDonnéeManquanteD214_32_5
+    sinon
+      (selon date_de_publication sous forme
+      -- Absent :
+        (si date_d_application <= limite alors PublicationDansLeDélaiD214_32_5 sinon PublicationDonnéeManquanteD214_32_5)
+      -- Présent contenu publication :
+        (si publication <= limite alors PublicationDansLeDélaiD214_32_5 sinon PublicationTardiveD214_32_5))
+
+déclaration champ d'application PublicationRapportAnnuelFIAD214_32_5:
+  entrée date_d_application contenu date
+  entrée date_de_fin_de_l_exercice contenu optionnel de date
+  entrée rapport_annuel_publié contenu optionnel de booléen
+  entrée date_de_publication_du_rapport_annuel contenu optionnel de date
+  entrée publie_un_rapport_financier_annuel contenu optionnel de booléen
+  entrée rapport_financier_annuel_publié contenu optionnel de booléen
+  entrée date_de_publication_du_rapport_financier_annuel contenu optionnel de date
+  résultat date_limite_du_rapport_annuel contenu DateLimiteD214_32_5
+  résultat état_du_rapport_annuel contenu PublicationD214_32_5
+  résultat date_limite_du_rapport_financier_annuel contenu DateLimiteD214_32_5
+  résultat état_du_rapport_financier_annuel contenu PublicationD214_32_5
+  interne rapport_financier_établi contenu booléen
+
+champ d'application PublicationRapportAnnuelFIAD214_32_5:
+  # Code monétaire et financier, article D214-32-5, LEGIARTI000027773685 : version applicable à compter du 2013-07-31.
+  assertion date_d_application >= |2013-07-31|
+
+  # Cohérence des entrées de l'article D214-32-5 : l'exercice est clos au jour d'application.
+  assertion (selon date_de_fin_de_l_exercice sous forme
+    -- Absent : vrai
+    -- Présent contenu fin_reçue : fin_reçue <= date_d_application)
+  # Cohérence des entrées de l'article D214-32-5 : publications datées.
+  assertion (selon date_de_publication_du_rapport_annuel sous forme
+    -- Absent : vrai
+    -- Présent contenu publication : publication <= date_d_application)
+  assertion (selon date_de_publication_du_rapport_financier_annuel sous forme
+    -- Absent : vrai
+    -- Présent contenu publication : publication <= date_d_application)
+  assertion publication_cohérente_D214_32_5 de rapport_annuel_publié, date_de_publication_du_rapport_annuel, date_de_fin_de_l_exercice, date_d_application
+  assertion publication_cohérente_D214_32_5 de rapport_financier_annuel_publié, date_de_publication_du_rapport_financier_annuel, date_de_fin_de_l_exercice, date_d_application
+  # Cohérence des entrées de l'article D214-32-5 : un rapport financier annuel publié suppose que le FIA en publie un.
+  assertion non (publie_un_rapport_financier_annuel = Présent contenu faux
+    et (publié_D214_32_5 de rapport_financier_annuel_publié, date_de_publication_du_rapport_financier_annuel))
+
+  définition rapport_financier_établi égal à
+    publie_un_rapport_financier_annuel = Présent contenu vrai
+    ou (publie_un_rapport_financier_annuel = Absent
+        et (publié_D214_32_5 de rapport_financier_annuel_publié, date_de_publication_du_rapport_financier_annuel))
+
+  # Article D214-32-5, première phrase : « au plus tard dans les six mois suivant la fin de l'exercice ».
+  # TODO juridique : le texte ne règle pas l'absence de quantième ; la limite est ramenée au dernier jour du mois.
+  définition date_limite_du_rapport_annuel égal à
+    selon date_de_fin_de_l_exercice sous forme
+    -- Absent : DateLimiteDonnéeManquanteD214_32_5
+    # Article D214-32-5, première phrase : six mois.
+    -- Présent contenu fin_reçue : DateLimiteDéterminéeD214_32_5 contenu (Date.ajout_arrondi_inférieur de fin_reçue, 6 mois)
+
+  définition état_du_rapport_annuel égal à
+    selon date_limite_du_rapport_annuel sous forme
+    -- DateLimiteDéterminéeD214_32_5 contenu limite :
+      état_D214_32_5 de rapport_annuel_publié, date_de_publication_du_rapport_annuel, limite, date_d_application
+    -- n'importe quel : PublicationDonnéeManquanteD214_32_5
+
+  # Fiche v2 de l'article D214-32-5, règle 2 : on ignore si le FIA publie un rapport financier annuel, ou la fin de l'exercice.
+  étiquette limite_incertaine
+  définition date_limite_du_rapport_financier_annuel égal à DateLimiteDonnéeManquanteD214_32_5
+
+  # Article D214-32-5, seconde phrase : « lorsque le FIA publie un rapport financier annuel » ; sinon la phrase est sans objet.
+  exception limite_incertaine
+  définition date_limite_du_rapport_financier_annuel sous condition publie_un_rapport_financier_annuel = Présent contenu faux
+  conséquence égal à DateLimiteHorsChampD214_32_5
+
+  # Article D214-32-5, seconde phrase : « ce rapport est publié au plus tard quatre mois après la fin de l'exercice ».
+  # TODO juridique : « ce rapport » est lu comme le rapport financier annuel, dernier rapport nommé ; quantième absent ramené au dernier jour du mois.
+  exception limite_incertaine
+  définition date_limite_du_rapport_financier_annuel sous condition
+    rapport_financier_établi et non (date_de_fin_de_l_exercice = Absent)
+  conséquence égal à
+    selon date_de_fin_de_l_exercice sous forme
+    -- Absent : DateLimiteDonnéeManquanteD214_32_5
+    # Article D214-32-5, seconde phrase : quatre mois.
+    -- Présent contenu fin_reçue : DateLimiteDéterminéeD214_32_5 contenu (Date.ajout_arrondi_inférieur de fin_reçue, 4 mois)
+
+  définition état_du_rapport_financier_annuel égal à
+    selon date_limite_du_rapport_financier_annuel sous forme
+    -- DateLimiteDéterminéeD214_32_5 contenu limite :
+      état_D214_32_5 de rapport_financier_annuel_publié, date_de_publication_du_rapport_financier_annuel, limite, date_d_application
+    -- DateLimiteHorsChampD214_32_5 : PublicationHorsChampD214_32_5
+    -- DateLimiteDonnéeManquanteD214_32_5 : PublicationDonnéeManquanteD214_32_5
+
+#[test]
+déclaration champ d'application TestD214_32_5DeuxRapportsDistincts:
+  cas champ d'application PublicationRapportAnnuelFIAD214_32_5
+
+champ d'application TestD214_32_5DeuxRapportsDistincts:
+  définition cas.date_d_application égal à |2026-06-01|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; deux rapports distincts.
+  définition cas.date_de_fin_de_l_exercice égal à Présent contenu |2025-12-31|
+  définition cas.rapport_annuel_publié égal à Présent contenu vrai
+  définition cas.date_de_publication_du_rapport_annuel égal à Présent contenu |2026-05-01|
+  définition cas.publie_un_rapport_financier_annuel égal à Présent contenu vrai
+  définition cas.rapport_financier_annuel_publié égal à Présent contenu vrai
+  définition cas.date_de_publication_du_rapport_financier_annuel égal à Présent contenu |2026-04-30|
+  assertion cas.date_limite_du_rapport_annuel = DateLimiteDéterminéeD214_32_5 contenu |2026-06-30|
+  assertion cas.état_du_rapport_annuel = PublicationDansLeDélaiD214_32_5
+  assertion cas.date_limite_du_rapport_financier_annuel = DateLimiteDéterminéeD214_32_5 contenu |2026-04-30|
+  assertion cas.état_du_rapport_financier_annuel = PublicationDansLeDélaiD214_32_5
+
+#[test]
+déclaration champ d'application TestD214_32_5DocumentUniqueAuDelàDeQuatreMois:
+  cas champ d'application PublicationRapportAnnuelFIAD214_32_5
+
+champ d'application TestD214_32_5DocumentUniqueAuDelàDeQuatreMois:
+  définition cas.date_d_application égal à |2026-06-01|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; document unique au-delà de quatre mois.
+  définition cas.date_de_fin_de_l_exercice égal à Présent contenu |2025-12-31|
+  définition cas.rapport_annuel_publié égal à Présent contenu vrai
+  définition cas.date_de_publication_du_rapport_annuel égal à Présent contenu |2026-05-01|
+  définition cas.publie_un_rapport_financier_annuel égal à Présent contenu vrai
+  définition cas.rapport_financier_annuel_publié égal à Présent contenu vrai
+  définition cas.date_de_publication_du_rapport_financier_annuel égal à Présent contenu |2026-05-01|
+  assertion cas.date_limite_du_rapport_annuel = DateLimiteDéterminéeD214_32_5 contenu |2026-06-30|
+  assertion cas.état_du_rapport_annuel = PublicationDansLeDélaiD214_32_5
+  assertion cas.date_limite_du_rapport_financier_annuel = DateLimiteDéterminéeD214_32_5 contenu |2026-04-30|
+  assertion cas.état_du_rapport_financier_annuel = PublicationTardiveD214_32_5
+
+#[test]
+déclaration champ d'application TestD214_32_5SansRapportFinancierAnnuel:
+  cas champ d'application PublicationRapportAnnuelFIAD214_32_5
+
+champ d'application TestD214_32_5SansRapportFinancierAnnuel:
+  définition cas.date_d_application égal à |2026-06-01|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; sans rapport financier annuel.
+  définition cas.date_de_fin_de_l_exercice égal à Présent contenu |2025-12-31|
+  définition cas.rapport_annuel_publié égal à Présent contenu vrai
+  définition cas.date_de_publication_du_rapport_annuel égal à Présent contenu |2026-05-01|
+  définition cas.publie_un_rapport_financier_annuel égal à Présent contenu faux
+  définition cas.rapport_financier_annuel_publié égal à Absent
+  définition cas.date_de_publication_du_rapport_financier_annuel égal à Absent
+  assertion cas.date_limite_du_rapport_annuel = DateLimiteDéterminéeD214_32_5 contenu |2026-06-30|
+  assertion cas.état_du_rapport_annuel = PublicationDansLeDélaiD214_32_5
+  assertion cas.date_limite_du_rapport_financier_annuel = DateLimiteHorsChampD214_32_5
+  assertion cas.état_du_rapport_financier_annuel = PublicationHorsChampD214_32_5
+
+#[test]
+déclaration champ d'application TestD214_32_5NonPubliéAprèsLÉchéance:
+  cas champ d'application PublicationRapportAnnuelFIAD214_32_5
+
+champ d'application TestD214_32_5NonPubliéAprèsLÉchéance:
+  définition cas.date_d_application égal à |2026-07-01|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; non publié après l'échéance.
+  définition cas.date_de_fin_de_l_exercice égal à Présent contenu |2025-12-31|
+  définition cas.rapport_annuel_publié égal à Présent contenu faux
+  définition cas.date_de_publication_du_rapport_annuel égal à Absent
+  définition cas.publie_un_rapport_financier_annuel égal à Présent contenu faux
+  définition cas.rapport_financier_annuel_publié égal à Absent
+  définition cas.date_de_publication_du_rapport_financier_annuel égal à Absent
+  assertion cas.date_limite_du_rapport_annuel = DateLimiteDéterminéeD214_32_5 contenu |2026-06-30|
+  assertion cas.état_du_rapport_annuel = NonPubliéDélaiExpiréD214_32_5
+  assertion cas.date_limite_du_rapport_financier_annuel = DateLimiteHorsChampD214_32_5
+  assertion cas.état_du_rapport_financier_annuel = PublicationHorsChampD214_32_5
+
+#[test]
+déclaration champ d'application TestD214_32_5NonPubliéLeDernierJour:
+  cas champ d'application PublicationRapportAnnuelFIAD214_32_5
+
+champ d'application TestD214_32_5NonPubliéLeDernierJour:
+  définition cas.date_d_application égal à |2026-06-30|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; non publié le dernier jour.
+  définition cas.date_de_fin_de_l_exercice égal à Présent contenu |2025-12-31|
+  définition cas.rapport_annuel_publié égal à Présent contenu faux
+  définition cas.date_de_publication_du_rapport_annuel égal à Absent
+  définition cas.publie_un_rapport_financier_annuel égal à Présent contenu faux
+  définition cas.rapport_financier_annuel_publié égal à Absent
+  définition cas.date_de_publication_du_rapport_financier_annuel égal à Absent
+  assertion cas.date_limite_du_rapport_annuel = DateLimiteDéterminéeD214_32_5 contenu |2026-06-30|
+  assertion cas.état_du_rapport_annuel = NonPubliéDansLeDélaiD214_32_5
+  assertion cas.date_limite_du_rapport_financier_annuel = DateLimiteHorsChampD214_32_5
+  assertion cas.état_du_rapport_financier_annuel = PublicationHorsChampD214_32_5
+
+#[test]
+déclaration champ d'application TestD214_32_5PubliéLeDernierJourDesSixMois:
+  cas champ d'application PublicationRapportAnnuelFIAD214_32_5
+
+champ d'application TestD214_32_5PubliéLeDernierJourDesSixMois:
+  définition cas.date_d_application égal à |2026-09-01|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; publié le dernier jour des six mois.
+  définition cas.date_de_fin_de_l_exercice égal à Présent contenu |2025-12-31|
+  définition cas.rapport_annuel_publié égal à Présent contenu vrai
+  définition cas.date_de_publication_du_rapport_annuel égal à Présent contenu |2026-06-30|
+  définition cas.publie_un_rapport_financier_annuel égal à Présent contenu faux
+  définition cas.rapport_financier_annuel_publié égal à Absent
+  définition cas.date_de_publication_du_rapport_financier_annuel égal à Absent
+  assertion cas.date_limite_du_rapport_annuel = DateLimiteDéterminéeD214_32_5 contenu |2026-06-30|
+  assertion cas.état_du_rapport_annuel = PublicationDansLeDélaiD214_32_5
+  assertion cas.date_limite_du_rapport_financier_annuel = DateLimiteHorsChampD214_32_5
+  assertion cas.état_du_rapport_financier_annuel = PublicationHorsChampD214_32_5
+
+#[test]
+déclaration champ d'application TestD214_32_5PubliéAprèsSixMois:
+  cas champ d'application PublicationRapportAnnuelFIAD214_32_5
+
+champ d'application TestD214_32_5PubliéAprèsSixMois:
+  définition cas.date_d_application égal à |2026-09-01|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; publié après six mois.
+  définition cas.date_de_fin_de_l_exercice égal à Présent contenu |2025-12-31|
+  définition cas.rapport_annuel_publié égal à Présent contenu vrai
+  définition cas.date_de_publication_du_rapport_annuel égal à Présent contenu |2026-07-01|
+  définition cas.publie_un_rapport_financier_annuel égal à Présent contenu faux
+  définition cas.rapport_financier_annuel_publié égal à Absent
+  définition cas.date_de_publication_du_rapport_financier_annuel égal à Absent
+  assertion cas.date_limite_du_rapport_annuel = DateLimiteDéterminéeD214_32_5 contenu |2026-06-30|
+  assertion cas.état_du_rapport_annuel = PublicationTardiveD214_32_5
+  assertion cas.date_limite_du_rapport_financier_annuel = DateLimiteHorsChampD214_32_5
+  assertion cas.état_du_rapport_financier_annuel = PublicationHorsChampD214_32_5
+
+#[test]
+déclaration champ d'application TestD214_32_5RégimeInconnu:
+  cas champ d'application PublicationRapportAnnuelFIAD214_32_5
+
+champ d'application TestD214_32_5RégimeInconnu:
+  définition cas.date_d_application égal à |2026-06-01|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; régime inconnu.
+  définition cas.date_de_fin_de_l_exercice égal à Présent contenu |2025-12-31|
+  définition cas.rapport_annuel_publié égal à Présent contenu vrai
+  définition cas.date_de_publication_du_rapport_annuel égal à Présent contenu |2026-05-01|
+  définition cas.publie_un_rapport_financier_annuel égal à Absent
+  définition cas.rapport_financier_annuel_publié égal à Absent
+  définition cas.date_de_publication_du_rapport_financier_annuel égal à Absent
+  assertion cas.date_limite_du_rapport_annuel = DateLimiteDéterminéeD214_32_5 contenu |2026-06-30|
+  assertion cas.état_du_rapport_annuel = PublicationDansLeDélaiD214_32_5
+  assertion cas.date_limite_du_rapport_financier_annuel = DateLimiteDonnéeManquanteD214_32_5
+  assertion cas.état_du_rapport_financier_annuel = PublicationDonnéeManquanteD214_32_5
+
+#[test]
+déclaration champ d'application TestD214_32_5RapportFinancierPubliéRégimeNonRenseigné:
+  cas champ d'application PublicationRapportAnnuelFIAD214_32_5
+
+champ d'application TestD214_32_5RapportFinancierPubliéRégimeNonRenseigné:
+  définition cas.date_d_application égal à |2026-06-01|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; rapport financier publié, régime non renseigné.
+  définition cas.date_de_fin_de_l_exercice égal à Présent contenu |2025-12-31|
+  définition cas.rapport_annuel_publié égal à Présent contenu vrai
+  définition cas.date_de_publication_du_rapport_annuel égal à Présent contenu |2026-05-01|
+  définition cas.publie_un_rapport_financier_annuel égal à Absent
+  définition cas.rapport_financier_annuel_publié égal à Présent contenu vrai
+  définition cas.date_de_publication_du_rapport_financier_annuel égal à Présent contenu |2026-04-30|
+  assertion cas.date_limite_du_rapport_annuel = DateLimiteDéterminéeD214_32_5 contenu |2026-06-30|
+  assertion cas.état_du_rapport_annuel = PublicationDansLeDélaiD214_32_5
+  assertion cas.date_limite_du_rapport_financier_annuel = DateLimiteDéterminéeD214_32_5 contenu |2026-04-30|
+  assertion cas.état_du_rapport_financier_annuel = PublicationDansLeDélaiD214_32_5
+
+#[test]
+déclaration champ d'application TestD214_32_5RapportFinancierNonPubliéRégimeInconnu:
+  cas champ d'application PublicationRapportAnnuelFIAD214_32_5
+
+champ d'application TestD214_32_5RapportFinancierNonPubliéRégimeInconnu:
+  définition cas.date_d_application égal à |2026-06-01|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; rapport financier non publié, régime inconnu.
+  définition cas.date_de_fin_de_l_exercice égal à Présent contenu |2025-12-31|
+  définition cas.rapport_annuel_publié égal à Présent contenu vrai
+  définition cas.date_de_publication_du_rapport_annuel égal à Présent contenu |2026-05-01|
+  définition cas.publie_un_rapport_financier_annuel égal à Absent
+  définition cas.rapport_financier_annuel_publié égal à Présent contenu faux
+  définition cas.date_de_publication_du_rapport_financier_annuel égal à Absent
+  assertion cas.date_limite_du_rapport_annuel = DateLimiteDéterminéeD214_32_5 contenu |2026-06-30|
+  assertion cas.état_du_rapport_annuel = PublicationDansLeDélaiD214_32_5
+  assertion cas.date_limite_du_rapport_financier_annuel = DateLimiteDonnéeManquanteD214_32_5
+  assertion cas.état_du_rapport_financier_annuel = PublicationDonnéeManquanteD214_32_5
+
+#[test]
+déclaration champ d'application TestD214_32_5RapportFinancierNonPubliéDélaiExpiré:
+  cas champ d'application PublicationRapportAnnuelFIAD214_32_5
+
+champ d'application TestD214_32_5RapportFinancierNonPubliéDélaiExpiré:
+  définition cas.date_d_application égal à |2026-06-01|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; rapport financier non publié, délai expiré.
+  définition cas.date_de_fin_de_l_exercice égal à Présent contenu |2025-12-31|
+  définition cas.rapport_annuel_publié égal à Présent contenu vrai
+  définition cas.date_de_publication_du_rapport_annuel égal à Présent contenu |2026-05-01|
+  définition cas.publie_un_rapport_financier_annuel égal à Présent contenu vrai
+  définition cas.rapport_financier_annuel_publié égal à Présent contenu faux
+  définition cas.date_de_publication_du_rapport_financier_annuel égal à Absent
+  assertion cas.date_limite_du_rapport_annuel = DateLimiteDéterminéeD214_32_5 contenu |2026-06-30|
+  assertion cas.état_du_rapport_annuel = PublicationDansLeDélaiD214_32_5
+  assertion cas.date_limite_du_rapport_financier_annuel = DateLimiteDéterminéeD214_32_5 contenu |2026-04-30|
+  assertion cas.état_du_rapport_financier_annuel = NonPubliéDélaiExpiréD214_32_5
+
+#[test]
+déclaration champ d'application TestD214_32_5RapportFinancierNonPubliéLeDernierJour:
+  cas champ d'application PublicationRapportAnnuelFIAD214_32_5
+
+champ d'application TestD214_32_5RapportFinancierNonPubliéLeDernierJour:
+  définition cas.date_d_application égal à |2026-04-30|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; rapport financier non publié le dernier jour.
+  définition cas.date_de_fin_de_l_exercice égal à Présent contenu |2025-12-31|
+  définition cas.rapport_annuel_publié égal à Présent contenu faux
+  définition cas.date_de_publication_du_rapport_annuel égal à Absent
+  définition cas.publie_un_rapport_financier_annuel égal à Présent contenu vrai
+  définition cas.rapport_financier_annuel_publié égal à Présent contenu faux
+  définition cas.date_de_publication_du_rapport_financier_annuel égal à Absent
+  assertion cas.date_limite_du_rapport_annuel = DateLimiteDéterminéeD214_32_5 contenu |2026-06-30|
+  assertion cas.état_du_rapport_annuel = NonPubliéDansLeDélaiD214_32_5
+  assertion cas.date_limite_du_rapport_financier_annuel = DateLimiteDéterminéeD214_32_5 contenu |2026-04-30|
+  assertion cas.état_du_rapport_financier_annuel = NonPubliéDansLeDélaiD214_32_5
+
+#[test]
+déclaration champ d'application TestD214_32_5RapportFinancierNonPubliéSansRégime:
+  cas champ d'application PublicationRapportAnnuelFIAD214_32_5
+
+champ d'application TestD214_32_5RapportFinancierNonPubliéSansRégime:
+  définition cas.date_d_application égal à |2026-06-01|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; rapport financier non publié, sans régime.
+  définition cas.date_de_fin_de_l_exercice égal à Présent contenu |2025-12-31|
+  définition cas.rapport_annuel_publié égal à Présent contenu vrai
+  définition cas.date_de_publication_du_rapport_annuel égal à Présent contenu |2026-05-01|
+  définition cas.publie_un_rapport_financier_annuel égal à Présent contenu faux
+  définition cas.rapport_financier_annuel_publié égal à Présent contenu faux
+  définition cas.date_de_publication_du_rapport_financier_annuel égal à Absent
+  assertion cas.date_limite_du_rapport_annuel = DateLimiteDéterminéeD214_32_5 contenu |2026-06-30|
+  assertion cas.état_du_rapport_annuel = PublicationDansLeDélaiD214_32_5
+  assertion cas.date_limite_du_rapport_financier_annuel = DateLimiteHorsChampD214_32_5
+  assertion cas.état_du_rapport_financier_annuel = PublicationHorsChampD214_32_5
+
+#[test]
+déclaration champ d'application TestD214_32_5PublicationsNonDatéesDansLesDélais:
+  cas champ d'application PublicationRapportAnnuelFIAD214_32_5
+
+champ d'application TestD214_32_5PublicationsNonDatéesDansLesDélais:
+  définition cas.date_d_application égal à |2026-04-30|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; publications non datées, dans les délais.
+  définition cas.date_de_fin_de_l_exercice égal à Présent contenu |2025-12-31|
+  définition cas.rapport_annuel_publié égal à Présent contenu vrai
+  définition cas.date_de_publication_du_rapport_annuel égal à Absent
+  définition cas.publie_un_rapport_financier_annuel égal à Présent contenu vrai
+  définition cas.rapport_financier_annuel_publié égal à Présent contenu vrai
+  définition cas.date_de_publication_du_rapport_financier_annuel égal à Absent
+  assertion cas.date_limite_du_rapport_annuel = DateLimiteDéterminéeD214_32_5 contenu |2026-06-30|
+  assertion cas.état_du_rapport_annuel = PublicationDansLeDélaiD214_32_5
+  assertion cas.date_limite_du_rapport_financier_annuel = DateLimiteDéterminéeD214_32_5 contenu |2026-04-30|
+  assertion cas.état_du_rapport_financier_annuel = PublicationDansLeDélaiD214_32_5
+
+#[test]
+déclaration champ d'application TestD214_32_5PublicationsNonDatéesUnDélaiPassé:
+  cas champ d'application PublicationRapportAnnuelFIAD214_32_5
+
+champ d'application TestD214_32_5PublicationsNonDatéesUnDélaiPassé:
+  définition cas.date_d_application égal à |2026-06-01|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; publications non datées, un délai passé.
+  définition cas.date_de_fin_de_l_exercice égal à Présent contenu |2025-12-31|
+  définition cas.rapport_annuel_publié égal à Présent contenu vrai
+  définition cas.date_de_publication_du_rapport_annuel égal à Absent
+  définition cas.publie_un_rapport_financier_annuel égal à Présent contenu vrai
+  définition cas.rapport_financier_annuel_publié égal à Présent contenu vrai
+  définition cas.date_de_publication_du_rapport_financier_annuel égal à Absent
+  assertion cas.date_limite_du_rapport_annuel = DateLimiteDéterminéeD214_32_5 contenu |2026-06-30|
+  assertion cas.état_du_rapport_annuel = PublicationDansLeDélaiD214_32_5
+  assertion cas.date_limite_du_rapport_financier_annuel = DateLimiteDéterminéeD214_32_5 contenu |2026-04-30|
+  assertion cas.état_du_rapport_financier_annuel = PublicationDonnéeManquanteD214_32_5
+
+#[test]
+déclaration champ d'application TestD214_32_5PublicationsNonDatéesDélaisPassés:
+  cas champ d'application PublicationRapportAnnuelFIAD214_32_5
+
+champ d'application TestD214_32_5PublicationsNonDatéesDélaisPassés:
+  définition cas.date_d_application égal à |2026-07-01|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; publications non datées, délais passés.
+  définition cas.date_de_fin_de_l_exercice égal à Présent contenu |2025-12-31|
+  définition cas.rapport_annuel_publié égal à Présent contenu vrai
+  définition cas.date_de_publication_du_rapport_annuel égal à Absent
+  définition cas.publie_un_rapport_financier_annuel égal à Présent contenu vrai
+  définition cas.rapport_financier_annuel_publié égal à Présent contenu vrai
+  définition cas.date_de_publication_du_rapport_financier_annuel égal à Absent
+  assertion cas.date_limite_du_rapport_annuel = DateLimiteDéterminéeD214_32_5 contenu |2026-06-30|
+  assertion cas.état_du_rapport_annuel = PublicationDonnéeManquanteD214_32_5
+  assertion cas.date_limite_du_rapport_financier_annuel = DateLimiteDéterminéeD214_32_5 contenu |2026-04-30|
+  assertion cas.état_du_rapport_financier_annuel = PublicationDonnéeManquanteD214_32_5
+
+#[test]
+déclaration champ d'application TestD214_32_5DatesConnuesSansConfirmation:
+  cas champ d'application PublicationRapportAnnuelFIAD214_32_5
+
+champ d'application TestD214_32_5DatesConnuesSansConfirmation:
+  définition cas.date_d_application égal à |2026-06-01|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; dates connues sans confirmation.
+  définition cas.date_de_fin_de_l_exercice égal à Présent contenu |2025-12-31|
+  définition cas.rapport_annuel_publié égal à Absent
+  définition cas.date_de_publication_du_rapport_annuel égal à Présent contenu |2026-05-01|
+  définition cas.publie_un_rapport_financier_annuel égal à Présent contenu vrai
+  définition cas.rapport_financier_annuel_publié égal à Absent
+  définition cas.date_de_publication_du_rapport_financier_annuel égal à Présent contenu |2026-04-30|
+  assertion cas.date_limite_du_rapport_annuel = DateLimiteDéterminéeD214_32_5 contenu |2026-06-30|
+  assertion cas.état_du_rapport_annuel = PublicationDansLeDélaiD214_32_5
+  assertion cas.date_limite_du_rapport_financier_annuel = DateLimiteDéterminéeD214_32_5 contenu |2026-04-30|
+  assertion cas.état_du_rapport_financier_annuel = PublicationDansLeDélaiD214_32_5
+
+#[test]
+déclaration champ d'application TestD214_32_5RienNEstConnuDesPublications:
+  cas champ d'application PublicationRapportAnnuelFIAD214_32_5
+
+champ d'application TestD214_32_5RienNEstConnuDesPublications:
+  définition cas.date_d_application égal à |2026-06-01|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; rien n'est connu des publications.
+  définition cas.date_de_fin_de_l_exercice égal à Présent contenu |2025-12-31|
+  définition cas.rapport_annuel_publié égal à Absent
+  définition cas.date_de_publication_du_rapport_annuel égal à Absent
+  définition cas.publie_un_rapport_financier_annuel égal à Présent contenu vrai
+  définition cas.rapport_financier_annuel_publié égal à Absent
+  définition cas.date_de_publication_du_rapport_financier_annuel égal à Absent
+  assertion cas.date_limite_du_rapport_annuel = DateLimiteDéterminéeD214_32_5 contenu |2026-06-30|
+  assertion cas.état_du_rapport_annuel = PublicationDonnéeManquanteD214_32_5
+  assertion cas.date_limite_du_rapport_financier_annuel = DateLimiteDéterminéeD214_32_5 contenu |2026-04-30|
+  assertion cas.état_du_rapport_financier_annuel = PublicationDonnéeManquanteD214_32_5
+
+#[test]
+déclaration champ d'application TestD214_32_5FinDExerciceInconnue:
+  cas champ d'application PublicationRapportAnnuelFIAD214_32_5
+
+champ d'application TestD214_32_5FinDExerciceInconnue:
+  définition cas.date_d_application égal à |2026-06-01|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; fin d'exercice inconnue.
+  définition cas.date_de_fin_de_l_exercice égal à Absent
+  définition cas.rapport_annuel_publié égal à Présent contenu vrai
+  définition cas.date_de_publication_du_rapport_annuel égal à Présent contenu |2026-05-01|
+  définition cas.publie_un_rapport_financier_annuel égal à Présent contenu vrai
+  définition cas.rapport_financier_annuel_publié égal à Présent contenu vrai
+  définition cas.date_de_publication_du_rapport_financier_annuel égal à Présent contenu |2026-04-30|
+  assertion cas.date_limite_du_rapport_annuel = DateLimiteDonnéeManquanteD214_32_5
+  assertion cas.état_du_rapport_annuel = PublicationDonnéeManquanteD214_32_5
+  assertion cas.date_limite_du_rapport_financier_annuel = DateLimiteDonnéeManquanteD214_32_5
+  assertion cas.état_du_rapport_financier_annuel = PublicationDonnéeManquanteD214_32_5
+
+#[test]
+déclaration champ d'application TestD214_32_5FinDExerciceInconnueSansRapportFinancier:
+  cas champ d'application PublicationRapportAnnuelFIAD214_32_5
+
+champ d'application TestD214_32_5FinDExerciceInconnueSansRapportFinancier:
+  définition cas.date_d_application égal à |2026-06-01|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; fin d'exercice inconnue, sans rapport financier.
+  définition cas.date_de_fin_de_l_exercice égal à Absent
+  définition cas.rapport_annuel_publié égal à Présent contenu vrai
+  définition cas.date_de_publication_du_rapport_annuel égal à Présent contenu |2026-05-01|
+  définition cas.publie_un_rapport_financier_annuel égal à Présent contenu faux
+  définition cas.rapport_financier_annuel_publié égal à Absent
+  définition cas.date_de_publication_du_rapport_financier_annuel égal à Absent
+  assertion cas.date_limite_du_rapport_annuel = DateLimiteDonnéeManquanteD214_32_5
+  assertion cas.état_du_rapport_annuel = PublicationDonnéeManquanteD214_32_5
+  assertion cas.date_limite_du_rapport_financier_annuel = DateLimiteHorsChampD214_32_5
+  assertion cas.état_du_rapport_financier_annuel = PublicationHorsChampD214_32_5
+
+#[test]
+déclaration champ d'application TestD214_32_5ExerciceClosLe31Août:
+  cas champ d'application PublicationRapportAnnuelFIAD214_32_5
+
+champ d'application TestD214_32_5ExerciceClosLe31Août:
+  définition cas.date_d_application égal à |2026-06-01|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; exercice clos le 31 août.
+  définition cas.date_de_fin_de_l_exercice égal à Présent contenu |2025-08-31|
+  définition cas.rapport_annuel_publié égal à Présent contenu vrai
+  définition cas.date_de_publication_du_rapport_annuel égal à Présent contenu |2026-02-28|
+  définition cas.publie_un_rapport_financier_annuel égal à Présent contenu vrai
+  définition cas.rapport_financier_annuel_publié égal à Présent contenu vrai
+  définition cas.date_de_publication_du_rapport_financier_annuel égal à Présent contenu |2025-12-31|
+  assertion cas.date_limite_du_rapport_annuel = DateLimiteDéterminéeD214_32_5 contenu |2026-02-28|
+  assertion cas.état_du_rapport_annuel = PublicationDansLeDélaiD214_32_5
+  assertion cas.date_limite_du_rapport_financier_annuel = DateLimiteDéterminéeD214_32_5 contenu |2025-12-31|
+  assertion cas.état_du_rapport_financier_annuel = PublicationDansLeDélaiD214_32_5
+
+#[test]
+déclaration champ d'application TestD214_32_5ExerciceClosLe31Octobre:
+  cas champ d'application PublicationRapportAnnuelFIAD214_32_5
+
+champ d'application TestD214_32_5ExerciceClosLe31Octobre:
+  définition cas.date_d_application égal à |2026-06-01|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; exercice clos le 31 octobre.
+  définition cas.date_de_fin_de_l_exercice égal à Présent contenu |2025-10-31|
+  définition cas.rapport_annuel_publié égal à Présent contenu vrai
+  définition cas.date_de_publication_du_rapport_annuel égal à Présent contenu |2026-04-30|
+  définition cas.publie_un_rapport_financier_annuel égal à Présent contenu vrai
+  définition cas.rapport_financier_annuel_publié égal à Présent contenu vrai
+  définition cas.date_de_publication_du_rapport_financier_annuel égal à Présent contenu |2026-03-01|
+  assertion cas.date_limite_du_rapport_annuel = DateLimiteDéterminéeD214_32_5 contenu |2026-04-30|
+  assertion cas.état_du_rapport_annuel = PublicationDansLeDélaiD214_32_5
+  assertion cas.date_limite_du_rapport_financier_annuel = DateLimiteDéterminéeD214_32_5 contenu |2026-02-28|
+  assertion cas.état_du_rapport_financier_annuel = PublicationTardiveD214_32_5
+
+#[test]
+déclaration champ d'application TestD214_32_5PremierJourDeLaVersion:
+  cas champ d'application PublicationRapportAnnuelFIAD214_32_5
+
+champ d'application TestD214_32_5PremierJourDeLaVersion:
+  # LEGIARTI000027773685, date de début de la version.
+  définition cas.date_d_application égal à |2013-07-31|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; premier jour de la version.
+  définition cas.date_de_fin_de_l_exercice égal à Présent contenu |2013-03-31|
+  définition cas.rapport_annuel_publié égal à Présent contenu faux
+  définition cas.date_de_publication_du_rapport_annuel égal à Absent
+  définition cas.publie_un_rapport_financier_annuel égal à Présent contenu faux
+  définition cas.rapport_financier_annuel_publié égal à Absent
+  définition cas.date_de_publication_du_rapport_financier_annuel égal à Absent
+  assertion cas.date_limite_du_rapport_annuel = DateLimiteDéterminéeD214_32_5 contenu |2013-09-30|
+  assertion cas.état_du_rapport_annuel = NonPubliéDansLeDélaiD214_32_5
+  assertion cas.date_limite_du_rapport_financier_annuel = DateLimiteHorsChampD214_32_5
+  assertion cas.état_du_rapport_financier_annuel = PublicationHorsChampD214_32_5
+
+#[test]
+déclaration champ d'application TestD214_32_5ExerciceClosLeJourDApplication:
+  cas champ d'application PublicationRapportAnnuelFIAD214_32_5
+
+champ d'application TestD214_32_5ExerciceClosLeJourDApplication:
+  définition cas.date_d_application égal à |2026-06-01|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; exercice clos le jour d'application.
+  définition cas.date_de_fin_de_l_exercice égal à Présent contenu |2026-06-01|
+  définition cas.rapport_annuel_publié égal à Présent contenu faux
+  définition cas.date_de_publication_du_rapport_annuel égal à Absent
+  définition cas.publie_un_rapport_financier_annuel égal à Présent contenu faux
+  définition cas.rapport_financier_annuel_publié égal à Absent
+  définition cas.date_de_publication_du_rapport_financier_annuel égal à Absent
+  assertion cas.date_limite_du_rapport_annuel = DateLimiteDéterminéeD214_32_5 contenu |2026-12-01|
+  assertion cas.état_du_rapport_annuel = NonPubliéDansLeDélaiD214_32_5
+  assertion cas.date_limite_du_rapport_financier_annuel = DateLimiteHorsChampD214_32_5
+  assertion cas.état_du_rapport_financier_annuel = PublicationHorsChampD214_32_5
+```

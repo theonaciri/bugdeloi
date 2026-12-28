@@ -1,0 +1,1530 @@
+#### Article 1529|LEGIARTI000030061637
+
+I. - Les communes peuvent, sur délibération du conseil municipal, instituer une taxe forfaitaire sur la cession à titre onéreux de terrains nus qui ont été rendus constructibles du fait de leur classement par un plan local d'urbanisme ou par un document d'urbanisme en tenant lieu dans une zone urbaine ou dans une zone à urbaniser ouverte à l'urbanisation ou par une carte communale dans une zone constructible. Lorsqu'un établissement public de coopération intercommunale est compétent pour l'élaboration des documents locaux d'urbanisme mentionnés au premier alinéa, il peut instituer et percevoir cette taxe forfaitaire, en lieu et place et avec l'accord de l'ensemble des communes qu'il regroupe.L'établissement public de coopération intercommunale peut décider de reverser aux communes membres une partie du montant de la taxe. II. - La taxe s'applique aux cessions réalisées par les personnes physiques et les sociétés et groupements, soumis à l'impôt sur le revenu afférent à la plus-value dans les conditions prévues à l'article 150 U, et par les contribuables qui ne sont pas fiscalement domiciliés en France assujettis à l'impôt sur le revenu, soumis au prélèvement, dans les conditions prévues à l'article 244 bis A. Elle ne s'applique pas : a. aux cessions mentionnées aux 3° à 8° du II de l'article 150 U ; b. aux cessions portant sur des terrains qui sont classés en terrains constructibles depuis plus de dix-huit ans ; c. lorsque le prix de cession du terrain, défini à l'article 150 VA, est inférieur au prix d'acquisition, effectivement acquitté par le cédant et tel qu'il a été stipulé dans l'acte de cession, majoré d'un montant égal à 200 % de ce prix. III. - La taxe est assise sur un montant égal au prix de cession du terrain défini à l'article 150 VA diminué du prix d'acquisition stipulé dans les actes, actualisé en fonction du dernier indice des prix à la consommation hors tabac publié par l'Institut national de la statistique et des études économiques. En l'absence d'éléments de référence, la taxe est assise sur les deux tiers du prix de cession défini au même article. La taxe est égale à 10 % de ce montant. Elle est exigible lors de la première cession à titre onéreux du terrain intervenue après son classement en terrain constructible. Elle est due par le cédant. IV. - Une déclaration, conforme à un modèle établi par l'administration, retrace les éléments servant à la liquidation de la taxe. Elle est déposée dans les conditions prévues aux 1° et 4° du I et au II de l'article 150 VG. Lorsque la cession est exonérée en application du a ou du b du II, aucune déclaration ne doit être déposée.L'acte de cession soumis à la formalité fusionnée ou présenté à l'enregistrement précise, sous peine de refus de dépôt ou de la formalité d'enregistrement, la nature et le fondement de cette exonération ou de cette absence de taxation. Les dispositions des deuxième et troisième alinéas du III de l'article 150 VG sont applicables. V. - La taxe est versée lors du dépôt de la déclaration prévue au IV. Les dispositions des I et II de l'article 150 VF, du second alinéa du I et des II et III de l'article 150 VH et du IV de l'article 244 bis A sont applicables. VI. - La délibération prévue au I s'applique aux cessions réalisées à compter du premier jour du troisième mois qui suit la date à laquelle cette délibération est intervenue. Elle est notifiée aux services fiscaux au plus tard le premier jour du deuxième mois qui suit la date à laquelle elle est intervenue. A défaut, la taxe n'est pas due.
+
+Interface `TaxeTerrainsDevenusConstructibles1529@v3`. Version applicable à compter du 2015-01-01, sans date de fin connue.
+
+L'appelant qualifie le terrain et le cédant, donne le rang de la cession, les exonérations, les prix et les indices. Les montants sont exacts, en euros ; l'arrondi de l'impôt relève d'autres articles. Un prix d'acquisition inconnu n'est pas une absence d'éléments de référence, une acquisition gratuite non plus. Deux points suivent l'interprétation administrative publiée, et non la seule lettre de l'article (BOI-RFPI-TDC-10-20-20160902) : la valeur retenue pour les droits de mutation tient lieu de prix d'une acquisition gratuite (§ 50) ; l'actualisation va du dernier indice publié au jour de l'acquisition au dernier publié au jour de la cession (§ 60). Une lecture reste ouverte, celle d'une assiette négative ; sans choix, le programme compare les deux.
+
+```catala
+déclaration énumération RangCession1529:
+  -- PremièreCessionOnéreuseAprèsClassement
+  -- CessionOnéreuseUltérieure
+  -- RangDeCessionInconnu
+
+déclaration énumération PrixDAcquisition1529:
+  -- PrixDAcquisitionStipulé contenu argent
+  -- AcquisitionGratuiteValeurRetenue contenu argent
+  -- AcquisitionGratuiteValeurNonReçue
+  -- AucunÉlémentDeRéférence
+  -- PrixDAcquisitionNonReçu
+
+déclaration énumération TaxeForfaitaire1529:
+  -- TaxeDue contenu décimal
+  -- TaxeNonDue
+  -- TaxeHorsChamp
+  -- TaxeDonnéeManquante
+  -- TaxeÀQualifier
+
+# Disjonction de motifs dont certains sont inconnus : Présent vrai dès qu'un seul est établi.
+déclaration un_motif_1529 contenu optionnel de booléen
+  dépend de motifs contenu liste de optionnel de booléen
+  égal à
+    si existe motif parmi motifs tel que motif = Présent contenu vrai alors Présent contenu vrai
+    sinon si existe motif parmi motifs tel que motif = Absent alors Absent
+    sinon Présent contenu faux
+
+# Prix d'acquisition à retenir ; BOI-RFPI-TDC-10-20-20160902, § 50 (interprétation administrative) : pour une acquisition gratuite, « la valeur retenue pour la détermination des droits de mutation à titre gratuit ».
+déclaration prix_à_retenir_1529 contenu PrixDAcquisition1529
+  dépend de reçu contenu PrixDAcquisition1529
+  égal à
+    selon reçu sous forme
+    -- AcquisitionGratuiteValeurRetenue contenu valeur : PrixDAcquisitionStipulé contenu valeur
+    -- AcquisitionGratuiteValeurNonReçue : PrixDAcquisitionNonReçu
+    -- n'importe quel : reçu
+
+# Prix d'acquisition actualisé, exact ; Absent sans prix ou sans l'un des deux indices.
+déclaration prix_actualisé_1529 contenu optionnel de décimal
+  dépend de prix_retenu contenu PrixDAcquisition1529,
+            indice_de_départ contenu optionnel de décimal,
+            indice_de_cession contenu optionnel de décimal
+  égal à
+    selon prix_retenu sous forme
+    -- PrixDAcquisitionStipulé contenu prix :
+      # CGI, article 1529, III : un prix de 0 € reste nul, quel que soit l'indice.
+      (si prix = 0 € alors Présent contenu 0,0
+      sinon
+        (selon indice_de_départ sous forme
+        -- Absent : Absent
+        -- Présent contenu départ :
+          (selon indice_de_cession sous forme
+          -- Absent : Absent
+          # CGI, article 1529, III : montant exact, rapporté à 1 € ; aucun quotient sans indice supérieur à 0.
+          -- Présent contenu arrivée :
+            (si départ > 0,0 alors Présent contenu ((prix / 1 €) * arrivée / départ) sinon Absent))))
+    -- n'importe quel : Absent
+
+# Valeur commune d'une liste ; Absent si deux valeurs diffèrent ou si l'une manque.
+déclaration montant_commun_1529 contenu optionnel de décimal
+  dépend de montants contenu liste de optionnel de décimal
+  égal à
+    si existe un_montant parmi montants tel que (existe autre parmi montants tel que non (un_montant = autre)) alors Absent
+    sinon
+      (combine tout montant_lu parmi montants
+      dans commun initialement Absent
+      avec montant_lu)
+
+# Taxe et assiette sous une lecture donnée (assiette négative ramenée à 0 ou non).
+déclaration taxe_selon_lecture_1529 contenu (TaxeForfaitaire1529, optionnel de décimal)
+  dépend de champ_visé contenu optionnel de booléen,
+            motif_établi contenu optionnel de booléen,
+            cession contenu argent,
+            prix_retenu contenu PrixDAcquisition1529,
+            prix_actualisé contenu optionnel de décimal,
+            mise_à_zéro contenu booléen
+  égal à
+    # CGI, article 1529, II, c : prix de cession « inférieur au prix d'acquisition […] majoré d'un montant égal à 200 % de ce prix », soit trois fois ce prix ; l'égalité n'exclut pas.
+    soit exclusion_par_le_prix égal à
+      (selon prix_retenu sous forme
+      # CGI, article 1529, II, c : prix majoré de 200 %, donc multiplié par 3.
+      -- PrixDAcquisitionStipulé contenu prix : Présent contenu (cession < prix * 3,0)
+      -- AucunÉlémentDeRéférence : Présent contenu faux
+      -- n'importe quel : Absent)
+    dans
+    # CGI, article 1529, III : « prix de cession du terrain […] diminué du prix d'acquisition » actualisé ; « En l'absence d'éléments de référence, la taxe est assise sur les deux tiers du prix de cession ».
+    soit assiette_calculée égal à
+      (selon prix_retenu sous forme
+      # CGI, article 1529, III : « les deux tiers du prix de cession », exacts, rapportés à 1 €.
+      -- AucunÉlémentDeRéférence : Présent contenu ((cession / 1 €) * 2,0 / 3,0)
+      -- n'importe quel :
+        (selon prix_actualisé sous forme
+        -- Absent : Absent
+        # CGI, article 1529, III : différence exacte, rapportée à 1 €.
+        -- Présent contenu prix_du_jour : Présent contenu ((cession / 1 €) - prix_du_jour)))
+    dans
+    soit taxe_écartée égal à un_motif_1529 de [motif_établi; exclusion_par_le_prix] dans
+    si champ_visé = Présent contenu faux alors (TaxeHorsChamp, Absent)
+    sinon si champ_visé = Absent alors (TaxeDonnéeManquante, Absent)
+    sinon si taxe_écartée = Présent contenu vrai alors (TaxeNonDue, Absent)
+    sinon si taxe_écartée = Absent alors (TaxeDonnéeManquante, Absent)
+    sinon
+      (selon assiette_calculée sous forme
+      -- Absent : (TaxeDonnéeManquante, Absent)
+      -- Présent contenu montant_calculé :
+        # TODO juridique : CGI, article 1529, III : le texte ne dit pas si une assiette inférieure à 0 est ramenée à 0 ; la lecture est reçue.
+        (soit montant_retenu égal à si mise_à_zéro et montant_calculé < 0,0 alors 0,0 sinon montant_calculé dans
+        # CGI, article 1529, III : « La taxe est égale à 10 % de ce montant. »
+        (TaxeDue contenu (montant_retenu * 10 %), Présent contenu montant_retenu)))
+
+déclaration champ d'application TaxeTerrainsDevenusConstructibles1529:
+  entrée date_d_application contenu date
+  entrée date_de_cession contenu date
+  entrée date_de_la_délibération contenu date
+  entrée terrain_visé_au_I contenu optionnel de booléen
+  entrée cédant_visé_au_II contenu optionnel de booléen
+  entrée rang_de_la_cession_après_classement contenu RangCession1529
+  entrée délibération_notifiée_aux_services_fiscaux_à_temps contenu optionnel de booléen
+  entrée cession_exonérée_au_titre_de_150_U_II_3_à_8 contenu optionnel de booléen
+  entrée terrain_constructible_depuis_plus_de_dix_huit_ans contenu optionnel de booléen
+  entrée prix_de_cession contenu argent
+  entrée prix_d_acquisition contenu PrixDAcquisition1529
+  entrée dernier_indice_publié_au_jour_de_l_acquisition contenu optionnel de décimal
+  entrée dernier_indice_publié_au_jour_de_la_cession contenu optionnel de décimal
+  entrée indices_de_même_base contenu optionnel de booléen
+  entrée appréciation_assiette_négative_mise_à_zéro contenu optionnel de booléen
+  résultat date_d_effet_de_la_délibération contenu date
+  résultat date_limite_de_notification contenu date
+  résultat prix_d_acquisition_actualisé contenu optionnel de décimal
+  résultat assiette contenu optionnel de décimal
+  résultat taxe_due contenu TaxeForfaitaire1529
+  interne dans_le_champ contenu optionnel de booléen
+  interne autre_motif_d_exclusion contenu optionnel de booléen
+  interne indice_de_cession_utile contenu optionnel de décimal
+  interne prix_retenu contenu PrixDAcquisition1529
+  interne mises_à_zéro_possibles contenu liste de booléen
+  interne résultats_par_lecture contenu liste de (TaxeForfaitaire1529, optionnel de décimal)
+
+champ d'application TaxeTerrainsDevenusConstructibles1529:
+  # CGI, article 1529, LEGIARTI000030061637 : version applicable à compter du 2015-01-01.
+  assertion date_d_application >= |2015-01-01|
+
+  # Cohérence des entrées de l'article 1529 : la cession et la délibération ne sont pas à venir.
+  assertion date_de_cession <= date_d_application
+  assertion date_de_la_délibération <= date_d_application
+  # Cohérence des entrées de l'article 1529 : un prix vaut 0 € au moins ; un indice est supérieur à 0.
+  assertion prix_de_cession >= 0 €
+  assertion selon prix_d_acquisition sous forme
+    -- PrixDAcquisitionStipulé contenu prix : prix >= 0 €
+    # CGI, article 1529 : même contrat pour une valeur, 0 € au moins.
+    -- AcquisitionGratuiteValeurRetenue contenu valeur : valeur >= 0 €
+    -- n'importe quel : vrai
+  # Cohérence des entrées de l'article 1529 : indices supérieurs à 0.
+  assertion selon dernier_indice_publié_au_jour_de_l_acquisition sous forme
+    -- Absent : vrai
+    -- Présent contenu indice : indice > 0,0
+  # Cohérence des entrées de l'article 1529 : indices supérieurs à 0.
+  assertion selon dernier_indice_publié_au_jour_de_la_cession sous forme
+    -- Absent : vrai
+    -- Présent contenu indice : indice > 0,0
+
+  # CGI, article 1529, VI : « à compter du premier jour du troisième mois qui suit la date à laquelle cette délibération est intervenue ».
+  définition date_d_effet_de_la_délibération égal à
+    (Date.premier_jour_du_mois de date_de_la_délibération) + 3 mois
+  # CGI, article 1529, VI : « au plus tard le premier jour du deuxième mois qui suit la date à laquelle elle est intervenue ».
+  définition date_limite_de_notification égal à
+    (Date.premier_jour_du_mois de date_de_la_délibération) + 2 mois
+
+  # CGI, article 1529, I et II : terrain nu rendu constructible, et cédant soumis à l'impôt ou au prélèvement que cite le II.
+  définition dans_le_champ égal à
+    si terrain_visé_au_I = Présent contenu faux ou cédant_visé_au_II = Présent contenu faux alors Présent contenu faux
+    sinon si terrain_visé_au_I = Absent ou cédant_visé_au_II = Absent alors Absent
+    sinon Présent contenu vrai
+
+  # CGI, article 1529, II, a et b ; III : « lors de la première cession à titre onéreux » ; VI : « A défaut, la taxe n'est pas due. »
+  définition autre_motif_d_exclusion égal à
+    un_motif_1529 de [
+      (si rang_de_la_cession_après_classement = RangDeCessionInconnu alors Absent
+        sinon Présent contenu (rang_de_la_cession_après_classement = CessionOnéreuseUltérieure));
+      cession_exonérée_au_titre_de_150_U_II_3_à_8;
+      terrain_constructible_depuis_plus_de_dix_huit_ans;
+      Présent contenu (date_de_cession < date_d_effet_de_la_délibération);
+      (selon délibération_notifiée_aux_services_fiscaux_à_temps sous forme
+        -- Absent : Absent
+        -- Présent contenu à_temps : Présent contenu (non à_temps)) ]
+
+  # CGI, article 1529, III : « actualisé en fonction du dernier indice […] publié » ; un rapport d'indices n'a de sens que dans la même base ; à défaut, l'indice de cession compte comme non reçu.
+  définition indice_de_cession_utile égal à
+    si indices_de_même_base = Présent contenu vrai alors dernier_indice_publié_au_jour_de_la_cession sinon Absent
+
+  définition prix_retenu égal à prix_à_retenir_1529 de prix_d_acquisition
+
+  # CGI, article 1529, III : « actualisé en fonction du dernier indice des prix à la consommation hors tabac » ; BOI-RFPI-TDC-10-20-20160902, § 60 (interprétation administrative) : dernier indice publié au jour de la cession, rapporté au dernier publié au jour de l'acquisition.
+  définition prix_d_acquisition_actualisé égal à
+    prix_actualisé_1529 de prix_retenu, dernier_indice_publié_au_jour_de_l_acquisition, indice_de_cession_utile
+
+  définition mises_à_zéro_possibles égal à
+    selon appréciation_assiette_négative_mise_à_zéro sous forme
+    -- Absent : [vrai; faux]
+    -- Présent contenu mise_à_zéro : [mise_à_zéro]
+  définition résultats_par_lecture égal à
+    transforme chaque mise_à_zéro parmi mises_à_zéro_possibles en
+      (taxe_selon_lecture_1529 de
+        dans_le_champ,
+        autre_motif_d_exclusion,
+        prix_de_cession,
+        prix_retenu,
+        prix_d_acquisition_actualisé,
+        mise_à_zéro)
+
+  # Fiche v3 de l'article 1529 : la taxe est rendue si toutes les lectures non choisies la donnent ; à défaut, donnée manquante si l'une d'elles dépend d'un fait inconnu.
+  définition taxe_due égal à
+    si existe lu parmi résultats_par_lecture tel que lu.1 = TaxeDonnéeManquante alors TaxeDonnéeManquante
+    sinon si existe lu parmi résultats_par_lecture tel que (existe autre parmi résultats_par_lecture tel que non (lu.1 = autre.1)) alors TaxeÀQualifier
+    sinon
+      (combine tout lu parmi résultats_par_lecture
+      dans commune initialement TaxeÀQualifier
+      # CGI, article 1529, III : premier élément du résultat, la taxe.
+      avec lu.1)
+  définition assiette égal à
+    selon taxe_due sous forme
+    # CGI, article 1529, III : deuxième élément du résultat, l'assiette.
+    -- TaxeDue : montant_commun_1529 de (transforme chaque lu parmi résultats_par_lecture en lu.2)
+    -- n'importe quel : Absent
+
+#[test]
+déclaration champ d'application Test1529PremièreCessionIndiceStable:
+  cas champ d'application TaxeTerrainsDevenusConstructibles1529
+
+champ d'application Test1529PremièreCessionIndiceStable:
+  définition cas.date_d_application égal à |2026-06-01|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; première cession, indice stable.
+  définition cas.date_de_cession égal à |2026-04-01|
+  définition cas.date_de_la_délibération égal à |2026-01-15|
+  définition cas.terrain_visé_au_I égal à Présent contenu vrai
+  définition cas.cédant_visé_au_II égal à Présent contenu vrai
+  définition cas.rang_de_la_cession_après_classement égal à PremièreCessionOnéreuseAprèsClassement
+  définition cas.délibération_notifiée_aux_services_fiscaux_à_temps égal à Présent contenu vrai
+  définition cas.cession_exonérée_au_titre_de_150_U_II_3_à_8 égal à Présent contenu faux
+  définition cas.terrain_constructible_depuis_plus_de_dix_huit_ans égal à Présent contenu faux
+  définition cas.prix_de_cession égal à 40 000 €
+  définition cas.prix_d_acquisition égal à PrixDAcquisitionStipulé contenu 10 000 €
+  définition cas.dernier_indice_publié_au_jour_de_l_acquisition égal à Présent contenu 100,0
+  définition cas.dernier_indice_publié_au_jour_de_la_cession égal à Présent contenu 100,0
+  définition cas.indices_de_même_base égal à Présent contenu vrai
+  définition cas.appréciation_assiette_négative_mise_à_zéro égal à Absent
+  assertion cas.date_d_effet_de_la_délibération = |2026-04-01|
+  assertion cas.date_limite_de_notification = |2026-03-01|
+  assertion cas.prix_d_acquisition_actualisé = Présent contenu 10000,0
+  assertion cas.assiette = Présent contenu 30000,0
+  assertion cas.taxe_due = TaxeDue contenu 3000,0
+
+#[test]
+déclaration champ d'application Test1529CessionUltérieure:
+  cas champ d'application TaxeTerrainsDevenusConstructibles1529
+
+champ d'application Test1529CessionUltérieure:
+  définition cas.date_d_application égal à |2026-06-01|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; cession ultérieure.
+  définition cas.date_de_cession égal à |2026-04-01|
+  définition cas.date_de_la_délibération égal à |2026-01-15|
+  définition cas.terrain_visé_au_I égal à Présent contenu vrai
+  définition cas.cédant_visé_au_II égal à Présent contenu vrai
+  définition cas.rang_de_la_cession_après_classement égal à CessionOnéreuseUltérieure
+  définition cas.délibération_notifiée_aux_services_fiscaux_à_temps égal à Présent contenu vrai
+  définition cas.cession_exonérée_au_titre_de_150_U_II_3_à_8 égal à Présent contenu faux
+  définition cas.terrain_constructible_depuis_plus_de_dix_huit_ans égal à Présent contenu faux
+  définition cas.prix_de_cession égal à 40 000 €
+  définition cas.prix_d_acquisition égal à PrixDAcquisitionStipulé contenu 10 000 €
+  définition cas.dernier_indice_publié_au_jour_de_l_acquisition égal à Présent contenu 100,0
+  définition cas.dernier_indice_publié_au_jour_de_la_cession égal à Présent contenu 100,0
+  définition cas.indices_de_même_base égal à Présent contenu vrai
+  définition cas.appréciation_assiette_négative_mise_à_zéro égal à Absent
+  assertion cas.date_d_effet_de_la_délibération = |2026-04-01|
+  assertion cas.date_limite_de_notification = |2026-03-01|
+  assertion cas.prix_d_acquisition_actualisé = Présent contenu 10000,0
+  assertion cas.assiette = Absent
+  assertion cas.taxe_due = TaxeNonDue
+
+#[test]
+déclaration champ d'application Test1529RangInconnu:
+  cas champ d'application TaxeTerrainsDevenusConstructibles1529
+
+champ d'application Test1529RangInconnu:
+  définition cas.date_d_application égal à |2026-06-01|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; rang inconnu.
+  définition cas.date_de_cession égal à |2026-04-01|
+  définition cas.date_de_la_délibération égal à |2026-01-15|
+  définition cas.terrain_visé_au_I égal à Présent contenu vrai
+  définition cas.cédant_visé_au_II égal à Présent contenu vrai
+  définition cas.rang_de_la_cession_après_classement égal à RangDeCessionInconnu
+  définition cas.délibération_notifiée_aux_services_fiscaux_à_temps égal à Présent contenu vrai
+  définition cas.cession_exonérée_au_titre_de_150_U_II_3_à_8 égal à Présent contenu faux
+  définition cas.terrain_constructible_depuis_plus_de_dix_huit_ans égal à Présent contenu faux
+  définition cas.prix_de_cession égal à 40 000 €
+  définition cas.prix_d_acquisition égal à PrixDAcquisitionStipulé contenu 10 000 €
+  définition cas.dernier_indice_publié_au_jour_de_l_acquisition égal à Présent contenu 100,0
+  définition cas.dernier_indice_publié_au_jour_de_la_cession égal à Présent contenu 100,0
+  définition cas.indices_de_même_base égal à Présent contenu vrai
+  définition cas.appréciation_assiette_négative_mise_à_zéro égal à Absent
+  assertion cas.date_d_effet_de_la_délibération = |2026-04-01|
+  assertion cas.date_limite_de_notification = |2026-03-01|
+  assertion cas.prix_d_acquisition_actualisé = Présent contenu 10000,0
+  assertion cas.assiette = Absent
+  assertion cas.taxe_due = TaxeDonnéeManquante
+
+#[test]
+déclaration champ d'application Test1529RangInconnuExonérationDuA:
+  cas champ d'application TaxeTerrainsDevenusConstructibles1529
+
+champ d'application Test1529RangInconnuExonérationDuA:
+  définition cas.date_d_application égal à |2026-06-01|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; rang inconnu, exonération du a.
+  définition cas.date_de_cession égal à |2026-04-01|
+  définition cas.date_de_la_délibération égal à |2026-01-15|
+  définition cas.terrain_visé_au_I égal à Présent contenu vrai
+  définition cas.cédant_visé_au_II égal à Présent contenu vrai
+  définition cas.rang_de_la_cession_après_classement égal à RangDeCessionInconnu
+  définition cas.délibération_notifiée_aux_services_fiscaux_à_temps égal à Présent contenu vrai
+  définition cas.cession_exonérée_au_titre_de_150_U_II_3_à_8 égal à Présent contenu vrai
+  définition cas.terrain_constructible_depuis_plus_de_dix_huit_ans égal à Présent contenu faux
+  définition cas.prix_de_cession égal à 40 000 €
+  définition cas.prix_d_acquisition égal à PrixDAcquisitionStipulé contenu 10 000 €
+  définition cas.dernier_indice_publié_au_jour_de_l_acquisition égal à Présent contenu 100,0
+  définition cas.dernier_indice_publié_au_jour_de_la_cession égal à Présent contenu 100,0
+  définition cas.indices_de_même_base égal à Présent contenu vrai
+  définition cas.appréciation_assiette_négative_mise_à_zéro égal à Absent
+  assertion cas.date_d_effet_de_la_délibération = |2026-04-01|
+  assertion cas.date_limite_de_notification = |2026-03-01|
+  assertion cas.prix_d_acquisition_actualisé = Présent contenu 10000,0
+  assertion cas.assiette = Absent
+  assertion cas.taxe_due = TaxeNonDue
+
+#[test]
+déclaration champ d'application Test1529TerrainNonVisé:
+  cas champ d'application TaxeTerrainsDevenusConstructibles1529
+
+champ d'application Test1529TerrainNonVisé:
+  définition cas.date_d_application égal à |2026-06-01|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; terrain non visé.
+  définition cas.date_de_cession égal à |2026-04-01|
+  définition cas.date_de_la_délibération égal à |2026-01-15|
+  définition cas.terrain_visé_au_I égal à Présent contenu faux
+  définition cas.cédant_visé_au_II égal à Présent contenu vrai
+  définition cas.rang_de_la_cession_après_classement égal à PremièreCessionOnéreuseAprèsClassement
+  définition cas.délibération_notifiée_aux_services_fiscaux_à_temps égal à Présent contenu vrai
+  définition cas.cession_exonérée_au_titre_de_150_U_II_3_à_8 égal à Présent contenu faux
+  définition cas.terrain_constructible_depuis_plus_de_dix_huit_ans égal à Présent contenu faux
+  définition cas.prix_de_cession égal à 40 000 €
+  définition cas.prix_d_acquisition égal à PrixDAcquisitionStipulé contenu 10 000 €
+  définition cas.dernier_indice_publié_au_jour_de_l_acquisition égal à Présent contenu 100,0
+  définition cas.dernier_indice_publié_au_jour_de_la_cession égal à Présent contenu 100,0
+  définition cas.indices_de_même_base égal à Présent contenu vrai
+  définition cas.appréciation_assiette_négative_mise_à_zéro égal à Absent
+  assertion cas.date_d_effet_de_la_délibération = |2026-04-01|
+  assertion cas.date_limite_de_notification = |2026-03-01|
+  assertion cas.prix_d_acquisition_actualisé = Présent contenu 10000,0
+  assertion cas.assiette = Absent
+  assertion cas.taxe_due = TaxeHorsChamp
+
+#[test]
+déclaration champ d'application Test1529CédantNonVisé:
+  cas champ d'application TaxeTerrainsDevenusConstructibles1529
+
+champ d'application Test1529CédantNonVisé:
+  définition cas.date_d_application égal à |2026-06-01|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; cédant non visé.
+  définition cas.date_de_cession égal à |2026-04-01|
+  définition cas.date_de_la_délibération égal à |2026-01-15|
+  définition cas.terrain_visé_au_I égal à Présent contenu vrai
+  définition cas.cédant_visé_au_II égal à Présent contenu faux
+  définition cas.rang_de_la_cession_après_classement égal à RangDeCessionInconnu
+  définition cas.délibération_notifiée_aux_services_fiscaux_à_temps égal à Présent contenu vrai
+  définition cas.cession_exonérée_au_titre_de_150_U_II_3_à_8 égal à Présent contenu faux
+  définition cas.terrain_constructible_depuis_plus_de_dix_huit_ans égal à Présent contenu faux
+  définition cas.prix_de_cession égal à 40 000 €
+  définition cas.prix_d_acquisition égal à PrixDAcquisitionStipulé contenu 10 000 €
+  définition cas.dernier_indice_publié_au_jour_de_l_acquisition égal à Présent contenu 100,0
+  définition cas.dernier_indice_publié_au_jour_de_la_cession égal à Présent contenu 100,0
+  définition cas.indices_de_même_base égal à Présent contenu vrai
+  définition cas.appréciation_assiette_négative_mise_à_zéro égal à Absent
+  assertion cas.date_d_effet_de_la_délibération = |2026-04-01|
+  assertion cas.date_limite_de_notification = |2026-03-01|
+  assertion cas.prix_d_acquisition_actualisé = Présent contenu 10000,0
+  assertion cas.assiette = Absent
+  assertion cas.taxe_due = TaxeHorsChamp
+
+#[test]
+déclaration champ d'application Test1529CédantNonQualifié:
+  cas champ d'application TaxeTerrainsDevenusConstructibles1529
+
+champ d'application Test1529CédantNonQualifié:
+  définition cas.date_d_application égal à |2026-06-01|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; cédant non qualifié.
+  définition cas.date_de_cession égal à |2026-04-01|
+  définition cas.date_de_la_délibération égal à |2026-01-15|
+  définition cas.terrain_visé_au_I égal à Présent contenu vrai
+  définition cas.cédant_visé_au_II égal à Absent
+  définition cas.rang_de_la_cession_après_classement égal à PremièreCessionOnéreuseAprèsClassement
+  définition cas.délibération_notifiée_aux_services_fiscaux_à_temps égal à Présent contenu vrai
+  définition cas.cession_exonérée_au_titre_de_150_U_II_3_à_8 égal à Présent contenu faux
+  définition cas.terrain_constructible_depuis_plus_de_dix_huit_ans égal à Présent contenu faux
+  définition cas.prix_de_cession égal à 40 000 €
+  définition cas.prix_d_acquisition égal à PrixDAcquisitionStipulé contenu 10 000 €
+  définition cas.dernier_indice_publié_au_jour_de_l_acquisition égal à Présent contenu 100,0
+  définition cas.dernier_indice_publié_au_jour_de_la_cession égal à Présent contenu 100,0
+  définition cas.indices_de_même_base égal à Présent contenu vrai
+  définition cas.appréciation_assiette_négative_mise_à_zéro égal à Absent
+  assertion cas.date_d_effet_de_la_délibération = |2026-04-01|
+  assertion cas.date_limite_de_notification = |2026-03-01|
+  assertion cas.prix_d_acquisition_actualisé = Présent contenu 10000,0
+  assertion cas.assiette = Absent
+  assertion cas.taxe_due = TaxeDonnéeManquante
+
+#[test]
+déclaration champ d'application Test1529AucunÉlémentDeRéférence:
+  cas champ d'application TaxeTerrainsDevenusConstructibles1529
+
+champ d'application Test1529AucunÉlémentDeRéférence:
+  définition cas.date_d_application égal à |2026-06-01|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; aucun élément de référence.
+  définition cas.date_de_cession égal à |2026-04-01|
+  définition cas.date_de_la_délibération égal à |2026-01-15|
+  définition cas.terrain_visé_au_I égal à Présent contenu vrai
+  définition cas.cédant_visé_au_II égal à Présent contenu vrai
+  définition cas.rang_de_la_cession_après_classement égal à PremièreCessionOnéreuseAprèsClassement
+  définition cas.délibération_notifiée_aux_services_fiscaux_à_temps égal à Présent contenu vrai
+  définition cas.cession_exonérée_au_titre_de_150_U_II_3_à_8 égal à Présent contenu faux
+  définition cas.terrain_constructible_depuis_plus_de_dix_huit_ans égal à Présent contenu faux
+  définition cas.prix_de_cession égal à 40 000 €
+  définition cas.prix_d_acquisition égal à AucunÉlémentDeRéférence
+  définition cas.dernier_indice_publié_au_jour_de_l_acquisition égal à Absent
+  définition cas.dernier_indice_publié_au_jour_de_la_cession égal à Absent
+  définition cas.indices_de_même_base égal à Présent contenu vrai
+  définition cas.appréciation_assiette_négative_mise_à_zéro égal à Absent
+  assertion cas.date_d_effet_de_la_délibération = |2026-04-01|
+  assertion cas.date_limite_de_notification = |2026-03-01|
+  assertion cas.prix_d_acquisition_actualisé = Absent
+  assertion cas.assiette = Présent contenu (80000,0 / 3,0)
+  assertion cas.taxe_due = TaxeDue contenu (8000,0 / 3,0)
+
+#[test]
+déclaration champ d'application Test1529PrixDAcquisitionNonReçu:
+  cas champ d'application TaxeTerrainsDevenusConstructibles1529
+
+champ d'application Test1529PrixDAcquisitionNonReçu:
+  définition cas.date_d_application égal à |2026-06-01|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; prix d'acquisition non reçu.
+  définition cas.date_de_cession égal à |2026-04-01|
+  définition cas.date_de_la_délibération égal à |2026-01-15|
+  définition cas.terrain_visé_au_I égal à Présent contenu vrai
+  définition cas.cédant_visé_au_II égal à Présent contenu vrai
+  définition cas.rang_de_la_cession_après_classement égal à PremièreCessionOnéreuseAprèsClassement
+  définition cas.délibération_notifiée_aux_services_fiscaux_à_temps égal à Présent contenu vrai
+  définition cas.cession_exonérée_au_titre_de_150_U_II_3_à_8 égal à Présent contenu faux
+  définition cas.terrain_constructible_depuis_plus_de_dix_huit_ans égal à Présent contenu faux
+  définition cas.prix_de_cession égal à 40 000 €
+  définition cas.prix_d_acquisition égal à PrixDAcquisitionNonReçu
+  définition cas.dernier_indice_publié_au_jour_de_l_acquisition égal à Présent contenu 100,0
+  définition cas.dernier_indice_publié_au_jour_de_la_cession égal à Présent contenu 100,0
+  définition cas.indices_de_même_base égal à Présent contenu vrai
+  définition cas.appréciation_assiette_négative_mise_à_zéro égal à Absent
+  assertion cas.date_d_effet_de_la_délibération = |2026-04-01|
+  assertion cas.date_limite_de_notification = |2026-03-01|
+  assertion cas.prix_d_acquisition_actualisé = Absent
+  assertion cas.assiette = Absent
+  assertion cas.taxe_due = TaxeDonnéeManquante
+
+#[test]
+déclaration champ d'application Test1529PrixNonReçuTerrainAncien:
+  cas champ d'application TaxeTerrainsDevenusConstructibles1529
+
+champ d'application Test1529PrixNonReçuTerrainAncien:
+  définition cas.date_d_application égal à |2026-06-01|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; prix non reçu, terrain ancien.
+  définition cas.date_de_cession égal à |2026-04-01|
+  définition cas.date_de_la_délibération égal à |2026-01-15|
+  définition cas.terrain_visé_au_I égal à Présent contenu vrai
+  définition cas.cédant_visé_au_II égal à Présent contenu vrai
+  définition cas.rang_de_la_cession_après_classement égal à PremièreCessionOnéreuseAprèsClassement
+  définition cas.délibération_notifiée_aux_services_fiscaux_à_temps égal à Présent contenu vrai
+  définition cas.cession_exonérée_au_titre_de_150_U_II_3_à_8 égal à Présent contenu faux
+  définition cas.terrain_constructible_depuis_plus_de_dix_huit_ans égal à Présent contenu vrai
+  définition cas.prix_de_cession égal à 40 000 €
+  définition cas.prix_d_acquisition égal à PrixDAcquisitionNonReçu
+  définition cas.dernier_indice_publié_au_jour_de_l_acquisition égal à Présent contenu 100,0
+  définition cas.dernier_indice_publié_au_jour_de_la_cession égal à Présent contenu 100,0
+  définition cas.indices_de_même_base égal à Présent contenu vrai
+  définition cas.appréciation_assiette_négative_mise_à_zéro égal à Absent
+  assertion cas.date_d_effet_de_la_délibération = |2026-04-01|
+  assertion cas.date_limite_de_notification = |2026-03-01|
+  assertion cas.prix_d_acquisition_actualisé = Absent
+  assertion cas.assiette = Absent
+  assertion cas.taxe_due = TaxeNonDue
+
+#[test]
+déclaration champ d'application Test1529TerrainHéritéVenduAuDoubleDeSaValeur:
+  cas champ d'application TaxeTerrainsDevenusConstructibles1529
+
+champ d'application Test1529TerrainHéritéVenduAuDoubleDeSaValeur:
+  définition cas.date_d_application égal à |2026-06-01|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; terrain hérité vendu au double de sa valeur.
+  définition cas.date_de_cession égal à |2026-04-01|
+  définition cas.date_de_la_délibération égal à |2026-01-15|
+  définition cas.terrain_visé_au_I égal à Présent contenu vrai
+  définition cas.cédant_visé_au_II égal à Présent contenu vrai
+  définition cas.rang_de_la_cession_après_classement égal à PremièreCessionOnéreuseAprèsClassement
+  définition cas.délibération_notifiée_aux_services_fiscaux_à_temps égal à Présent contenu vrai
+  définition cas.cession_exonérée_au_titre_de_150_U_II_3_à_8 égal à Présent contenu faux
+  définition cas.terrain_constructible_depuis_plus_de_dix_huit_ans égal à Présent contenu faux
+  définition cas.prix_de_cession égal à 40 000 €
+  définition cas.prix_d_acquisition égal à AcquisitionGratuiteValeurRetenue contenu 20 000 €
+  définition cas.dernier_indice_publié_au_jour_de_l_acquisition égal à Présent contenu 100,0
+  définition cas.dernier_indice_publié_au_jour_de_la_cession égal à Présent contenu 100,0
+  définition cas.indices_de_même_base égal à Présent contenu vrai
+  définition cas.appréciation_assiette_négative_mise_à_zéro égal à Absent
+  assertion cas.date_d_effet_de_la_délibération = |2026-04-01|
+  assertion cas.date_limite_de_notification = |2026-03-01|
+  assertion cas.prix_d_acquisition_actualisé = Présent contenu 20000,0
+  assertion cas.assiette = Absent
+  assertion cas.taxe_due = TaxeNonDue
+
+#[test]
+déclaration champ d'application Test1529TerrainHéritéCédéAuTripleDeSaValeur:
+  cas champ d'application TaxeTerrainsDevenusConstructibles1529
+
+champ d'application Test1529TerrainHéritéCédéAuTripleDeSaValeur:
+  définition cas.date_d_application égal à |2026-06-01|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; terrain hérité cédé au triple de sa valeur.
+  définition cas.date_de_cession égal à |2026-04-01|
+  définition cas.date_de_la_délibération égal à |2026-01-15|
+  définition cas.terrain_visé_au_I égal à Présent contenu vrai
+  définition cas.cédant_visé_au_II égal à Présent contenu vrai
+  définition cas.rang_de_la_cession_après_classement égal à PremièreCessionOnéreuseAprèsClassement
+  définition cas.délibération_notifiée_aux_services_fiscaux_à_temps égal à Présent contenu vrai
+  définition cas.cession_exonérée_au_titre_de_150_U_II_3_à_8 égal à Présent contenu faux
+  définition cas.terrain_constructible_depuis_plus_de_dix_huit_ans égal à Présent contenu faux
+  définition cas.prix_de_cession égal à 60 000 €
+  définition cas.prix_d_acquisition égal à AcquisitionGratuiteValeurRetenue contenu 20 000 €
+  définition cas.dernier_indice_publié_au_jour_de_l_acquisition égal à Présent contenu 100,0
+  définition cas.dernier_indice_publié_au_jour_de_la_cession égal à Présent contenu 100,0
+  définition cas.indices_de_même_base égal à Présent contenu vrai
+  définition cas.appréciation_assiette_négative_mise_à_zéro égal à Absent
+  assertion cas.date_d_effet_de_la_délibération = |2026-04-01|
+  assertion cas.date_limite_de_notification = |2026-03-01|
+  assertion cas.prix_d_acquisition_actualisé = Présent contenu 20000,0
+  assertion cas.assiette = Présent contenu 40000,0
+  assertion cas.taxe_due = TaxeDue contenu 4000,0
+
+#[test]
+déclaration champ d'application Test1529TerrainHéritéCédéAuTripleDeSaValeurIndiceEnHausse:
+  cas champ d'application TaxeTerrainsDevenusConstructibles1529
+
+champ d'application Test1529TerrainHéritéCédéAuTripleDeSaValeurIndiceEnHausse:
+  définition cas.date_d_application égal à |2026-06-01|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; terrain hérité cédé au triple de sa valeur, indice en hausse.
+  définition cas.date_de_cession égal à |2026-04-01|
+  définition cas.date_de_la_délibération égal à |2026-01-15|
+  définition cas.terrain_visé_au_I égal à Présent contenu vrai
+  définition cas.cédant_visé_au_II égal à Présent contenu vrai
+  définition cas.rang_de_la_cession_après_classement égal à PremièreCessionOnéreuseAprèsClassement
+  définition cas.délibération_notifiée_aux_services_fiscaux_à_temps égal à Présent contenu vrai
+  définition cas.cession_exonérée_au_titre_de_150_U_II_3_à_8 égal à Présent contenu faux
+  définition cas.terrain_constructible_depuis_plus_de_dix_huit_ans égal à Présent contenu faux
+  définition cas.prix_de_cession égal à 60 000 €
+  définition cas.prix_d_acquisition égal à AcquisitionGratuiteValeurRetenue contenu 20 000 €
+  définition cas.dernier_indice_publié_au_jour_de_l_acquisition égal à Présent contenu 100,0
+  définition cas.dernier_indice_publié_au_jour_de_la_cession égal à Présent contenu 120,0
+  définition cas.indices_de_même_base égal à Présent contenu vrai
+  définition cas.appréciation_assiette_négative_mise_à_zéro égal à Absent
+  assertion cas.date_d_effet_de_la_délibération = |2026-04-01|
+  assertion cas.date_limite_de_notification = |2026-03-01|
+  assertion cas.prix_d_acquisition_actualisé = Présent contenu 24000,0
+  assertion cas.assiette = Présent contenu 36000,0
+  assertion cas.taxe_due = TaxeDue contenu 3600,0
+
+#[test]
+déclaration champ d'application Test1529TerrainHéritéValeurNonReçue:
+  cas champ d'application TaxeTerrainsDevenusConstructibles1529
+
+champ d'application Test1529TerrainHéritéValeurNonReçue:
+  définition cas.date_d_application égal à |2026-06-01|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; terrain hérité, valeur non reçue.
+  définition cas.date_de_cession égal à |2026-04-01|
+  définition cas.date_de_la_délibération égal à |2026-01-15|
+  définition cas.terrain_visé_au_I égal à Présent contenu vrai
+  définition cas.cédant_visé_au_II égal à Présent contenu vrai
+  définition cas.rang_de_la_cession_après_classement égal à PremièreCessionOnéreuseAprèsClassement
+  définition cas.délibération_notifiée_aux_services_fiscaux_à_temps égal à Présent contenu vrai
+  définition cas.cession_exonérée_au_titre_de_150_U_II_3_à_8 égal à Présent contenu faux
+  définition cas.terrain_constructible_depuis_plus_de_dix_huit_ans égal à Présent contenu faux
+  définition cas.prix_de_cession égal à 40 000 €
+  définition cas.prix_d_acquisition égal à AcquisitionGratuiteValeurNonReçue
+  définition cas.dernier_indice_publié_au_jour_de_l_acquisition égal à Présent contenu 100,0
+  définition cas.dernier_indice_publié_au_jour_de_la_cession égal à Présent contenu 100,0
+  définition cas.indices_de_même_base égal à Présent contenu vrai
+  définition cas.appréciation_assiette_négative_mise_à_zéro égal à Absent
+  assertion cas.date_d_effet_de_la_délibération = |2026-04-01|
+  assertion cas.date_limite_de_notification = |2026-03-01|
+  assertion cas.prix_d_acquisition_actualisé = Absent
+  assertion cas.assiette = Absent
+  assertion cas.taxe_due = TaxeDonnéeManquante
+
+#[test]
+déclaration champ d'application Test1529IndicePasséDeCentÀCentVingt:
+  cas champ d'application TaxeTerrainsDevenusConstructibles1529
+
+champ d'application Test1529IndicePasséDeCentÀCentVingt:
+  définition cas.date_d_application égal à |2026-06-01|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; indice passé de cent à cent vingt.
+  définition cas.date_de_cession égal à |2026-04-01|
+  définition cas.date_de_la_délibération égal à |2026-01-15|
+  définition cas.terrain_visé_au_I égal à Présent contenu vrai
+  définition cas.cédant_visé_au_II égal à Présent contenu vrai
+  définition cas.rang_de_la_cession_après_classement égal à PremièreCessionOnéreuseAprèsClassement
+  définition cas.délibération_notifiée_aux_services_fiscaux_à_temps égal à Présent contenu vrai
+  définition cas.cession_exonérée_au_titre_de_150_U_II_3_à_8 égal à Présent contenu faux
+  définition cas.terrain_constructible_depuis_plus_de_dix_huit_ans égal à Présent contenu faux
+  définition cas.prix_de_cession égal à 40 000 €
+  définition cas.prix_d_acquisition égal à PrixDAcquisitionStipulé contenu 10 000 €
+  définition cas.dernier_indice_publié_au_jour_de_l_acquisition égal à Présent contenu 100,0
+  définition cas.dernier_indice_publié_au_jour_de_la_cession égal à Présent contenu 120,0
+  définition cas.indices_de_même_base égal à Présent contenu vrai
+  définition cas.appréciation_assiette_négative_mise_à_zéro égal à Absent
+  assertion cas.date_d_effet_de_la_délibération = |2026-04-01|
+  assertion cas.date_limite_de_notification = |2026-03-01|
+  assertion cas.prix_d_acquisition_actualisé = Présent contenu 12000,0
+  assertion cas.assiette = Présent contenu 28000,0
+  assertion cas.taxe_due = TaxeDue contenu 2800,0
+
+#[test]
+déclaration champ d'application Test1529IndicesDeBasesDifférentes:
+  cas champ d'application TaxeTerrainsDevenusConstructibles1529
+
+champ d'application Test1529IndicesDeBasesDifférentes:
+  définition cas.date_d_application égal à |2026-06-01|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; indices de bases différentes.
+  définition cas.date_de_cession égal à |2026-04-01|
+  définition cas.date_de_la_délibération égal à |2026-01-15|
+  définition cas.terrain_visé_au_I égal à Présent contenu vrai
+  définition cas.cédant_visé_au_II égal à Présent contenu vrai
+  définition cas.rang_de_la_cession_après_classement égal à PremièreCessionOnéreuseAprèsClassement
+  définition cas.délibération_notifiée_aux_services_fiscaux_à_temps égal à Présent contenu vrai
+  définition cas.cession_exonérée_au_titre_de_150_U_II_3_à_8 égal à Présent contenu faux
+  définition cas.terrain_constructible_depuis_plus_de_dix_huit_ans égal à Présent contenu faux
+  définition cas.prix_de_cession égal à 40 000 €
+  définition cas.prix_d_acquisition égal à PrixDAcquisitionStipulé contenu 10 000 €
+  définition cas.dernier_indice_publié_au_jour_de_l_acquisition égal à Présent contenu 100,0
+  définition cas.dernier_indice_publié_au_jour_de_la_cession égal à Présent contenu 100,0
+  définition cas.indices_de_même_base égal à Présent contenu faux
+  définition cas.appréciation_assiette_négative_mise_à_zéro égal à Absent
+  assertion cas.date_d_effet_de_la_délibération = |2026-04-01|
+  assertion cas.date_limite_de_notification = |2026-03-01|
+  assertion cas.prix_d_acquisition_actualisé = Absent
+  assertion cas.assiette = Absent
+  assertion cas.taxe_due = TaxeDonnéeManquante
+
+#[test]
+déclaration champ d'application Test1529AssietteNégativeLectureNonChoisie:
+  cas champ d'application TaxeTerrainsDevenusConstructibles1529
+
+champ d'application Test1529AssietteNégativeLectureNonChoisie:
+  définition cas.date_d_application égal à |2026-06-01|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; assiette négative, lecture non choisie.
+  définition cas.date_de_cession égal à |2026-04-01|
+  définition cas.date_de_la_délibération égal à |2026-01-15|
+  définition cas.terrain_visé_au_I égal à Présent contenu vrai
+  définition cas.cédant_visé_au_II égal à Présent contenu vrai
+  définition cas.rang_de_la_cession_après_classement égal à PremièreCessionOnéreuseAprèsClassement
+  définition cas.délibération_notifiée_aux_services_fiscaux_à_temps égal à Présent contenu vrai
+  définition cas.cession_exonérée_au_titre_de_150_U_II_3_à_8 égal à Présent contenu faux
+  définition cas.terrain_constructible_depuis_plus_de_dix_huit_ans égal à Présent contenu faux
+  définition cas.prix_de_cession égal à 300 €
+  définition cas.prix_d_acquisition égal à PrixDAcquisitionStipulé contenu 100 €
+  définition cas.dernier_indice_publié_au_jour_de_l_acquisition égal à Présent contenu 20,0
+  définition cas.dernier_indice_publié_au_jour_de_la_cession égal à Présent contenu 80,0
+  définition cas.indices_de_même_base égal à Présent contenu vrai
+  définition cas.appréciation_assiette_négative_mise_à_zéro égal à Absent
+  assertion cas.date_d_effet_de_la_délibération = |2026-04-01|
+  assertion cas.date_limite_de_notification = |2026-03-01|
+  assertion cas.prix_d_acquisition_actualisé = Présent contenu 400,0
+  assertion cas.assiette = Absent
+  assertion cas.taxe_due = TaxeÀQualifier
+
+#[test]
+déclaration champ d'application Test1529AssietteNégativeRamenéeÀZéro:
+  cas champ d'application TaxeTerrainsDevenusConstructibles1529
+
+champ d'application Test1529AssietteNégativeRamenéeÀZéro:
+  définition cas.date_d_application égal à |2026-06-01|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; assiette négative ramenée à zéro.
+  définition cas.date_de_cession égal à |2026-04-01|
+  définition cas.date_de_la_délibération égal à |2026-01-15|
+  définition cas.terrain_visé_au_I égal à Présent contenu vrai
+  définition cas.cédant_visé_au_II égal à Présent contenu vrai
+  définition cas.rang_de_la_cession_après_classement égal à PremièreCessionOnéreuseAprèsClassement
+  définition cas.délibération_notifiée_aux_services_fiscaux_à_temps égal à Présent contenu vrai
+  définition cas.cession_exonérée_au_titre_de_150_U_II_3_à_8 égal à Présent contenu faux
+  définition cas.terrain_constructible_depuis_plus_de_dix_huit_ans égal à Présent contenu faux
+  définition cas.prix_de_cession égal à 300 €
+  définition cas.prix_d_acquisition égal à PrixDAcquisitionStipulé contenu 100 €
+  définition cas.dernier_indice_publié_au_jour_de_l_acquisition égal à Présent contenu 20,0
+  définition cas.dernier_indice_publié_au_jour_de_la_cession égal à Présent contenu 80,0
+  définition cas.indices_de_même_base égal à Présent contenu vrai
+  définition cas.appréciation_assiette_négative_mise_à_zéro égal à Présent contenu vrai
+  assertion cas.date_d_effet_de_la_délibération = |2026-04-01|
+  assertion cas.date_limite_de_notification = |2026-03-01|
+  assertion cas.prix_d_acquisition_actualisé = Présent contenu 400,0
+  assertion cas.assiette = Présent contenu 0,0
+  assertion cas.taxe_due = TaxeDue contenu 0,0
+
+#[test]
+déclaration champ d'application Test1529AssietteNégativeConservée:
+  cas champ d'application TaxeTerrainsDevenusConstructibles1529
+
+champ d'application Test1529AssietteNégativeConservée:
+  définition cas.date_d_application égal à |2026-06-01|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; assiette négative conservée.
+  définition cas.date_de_cession égal à |2026-04-01|
+  définition cas.date_de_la_délibération égal à |2026-01-15|
+  définition cas.terrain_visé_au_I égal à Présent contenu vrai
+  définition cas.cédant_visé_au_II égal à Présent contenu vrai
+  définition cas.rang_de_la_cession_après_classement égal à PremièreCessionOnéreuseAprèsClassement
+  définition cas.délibération_notifiée_aux_services_fiscaux_à_temps égal à Présent contenu vrai
+  définition cas.cession_exonérée_au_titre_de_150_U_II_3_à_8 égal à Présent contenu faux
+  définition cas.terrain_constructible_depuis_plus_de_dix_huit_ans égal à Présent contenu faux
+  définition cas.prix_de_cession égal à 300 €
+  définition cas.prix_d_acquisition égal à PrixDAcquisitionStipulé contenu 100 €
+  définition cas.dernier_indice_publié_au_jour_de_l_acquisition égal à Présent contenu 20,0
+  définition cas.dernier_indice_publié_au_jour_de_la_cession égal à Présent contenu 80,0
+  définition cas.indices_de_même_base égal à Présent contenu vrai
+  définition cas.appréciation_assiette_négative_mise_à_zéro égal à Présent contenu faux
+  assertion cas.date_d_effet_de_la_délibération = |2026-04-01|
+  assertion cas.date_limite_de_notification = |2026-03-01|
+  assertion cas.prix_d_acquisition_actualisé = Présent contenu 400,0
+  assertion cas.assiette = Présent contenu -100,0
+  assertion cas.taxe_due = TaxeDue contenu -10,0
+
+#[test]
+déclaration champ d'application Test1529ExactementLeTriple:
+  cas champ d'application TaxeTerrainsDevenusConstructibles1529
+
+champ d'application Test1529ExactementLeTriple:
+  définition cas.date_d_application égal à |2026-06-01|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; exactement le triple.
+  définition cas.date_de_cession égal à |2026-04-01|
+  définition cas.date_de_la_délibération égal à |2026-01-15|
+  définition cas.terrain_visé_au_I égal à Présent contenu vrai
+  définition cas.cédant_visé_au_II égal à Présent contenu vrai
+  définition cas.rang_de_la_cession_après_classement égal à PremièreCessionOnéreuseAprèsClassement
+  définition cas.délibération_notifiée_aux_services_fiscaux_à_temps égal à Présent contenu vrai
+  définition cas.cession_exonérée_au_titre_de_150_U_II_3_à_8 égal à Présent contenu faux
+  définition cas.terrain_constructible_depuis_plus_de_dix_huit_ans égal à Présent contenu faux
+  définition cas.prix_de_cession égal à 30 000 €
+  définition cas.prix_d_acquisition égal à PrixDAcquisitionStipulé contenu 10 000 €
+  définition cas.dernier_indice_publié_au_jour_de_l_acquisition égal à Présent contenu 100,0
+  définition cas.dernier_indice_publié_au_jour_de_la_cession égal à Présent contenu 100,0
+  définition cas.indices_de_même_base égal à Présent contenu vrai
+  définition cas.appréciation_assiette_négative_mise_à_zéro égal à Absent
+  assertion cas.date_d_effet_de_la_délibération = |2026-04-01|
+  assertion cas.date_limite_de_notification = |2026-03-01|
+  assertion cas.prix_d_acquisition_actualisé = Présent contenu 10000,0
+  assertion cas.assiette = Présent contenu 20000,0
+  assertion cas.taxe_due = TaxeDue contenu 2000,0
+
+#[test]
+déclaration champ d'application Test1529JusteSousLeTriple:
+  cas champ d'application TaxeTerrainsDevenusConstructibles1529
+
+champ d'application Test1529JusteSousLeTriple:
+  définition cas.date_d_application égal à |2026-06-01|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; juste sous le triple.
+  définition cas.date_de_cession égal à |2026-04-01|
+  définition cas.date_de_la_délibération égal à |2026-01-15|
+  définition cas.terrain_visé_au_I égal à Présent contenu vrai
+  définition cas.cédant_visé_au_II égal à Présent contenu vrai
+  définition cas.rang_de_la_cession_après_classement égal à PremièreCessionOnéreuseAprèsClassement
+  définition cas.délibération_notifiée_aux_services_fiscaux_à_temps égal à Présent contenu vrai
+  définition cas.cession_exonérée_au_titre_de_150_U_II_3_à_8 égal à Présent contenu faux
+  définition cas.terrain_constructible_depuis_plus_de_dix_huit_ans égal à Présent contenu faux
+  définition cas.prix_de_cession égal à 29 999,99 €
+  définition cas.prix_d_acquisition égal à PrixDAcquisitionStipulé contenu 10 000 €
+  définition cas.dernier_indice_publié_au_jour_de_l_acquisition égal à Présent contenu 100,0
+  définition cas.dernier_indice_publié_au_jour_de_la_cession égal à Présent contenu 100,0
+  définition cas.indices_de_même_base égal à Présent contenu vrai
+  définition cas.appréciation_assiette_négative_mise_à_zéro égal à Absent
+  assertion cas.date_d_effet_de_la_délibération = |2026-04-01|
+  assertion cas.date_limite_de_notification = |2026-03-01|
+  assertion cas.prix_d_acquisition_actualisé = Présent contenu 10000,0
+  assertion cas.assiette = Absent
+  assertion cas.taxe_due = TaxeNonDue
+
+#[test]
+déclaration champ d'application Test1529CessionLaVeilleDeLaDateDEffet:
+  cas champ d'application TaxeTerrainsDevenusConstructibles1529
+
+champ d'application Test1529CessionLaVeilleDeLaDateDEffet:
+  définition cas.date_d_application égal à |2026-06-01|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; cession la veille de la date d'effet.
+  définition cas.date_de_cession égal à |2026-03-31|
+  définition cas.date_de_la_délibération égal à |2026-01-15|
+  définition cas.terrain_visé_au_I égal à Présent contenu vrai
+  définition cas.cédant_visé_au_II égal à Présent contenu vrai
+  définition cas.rang_de_la_cession_après_classement égal à PremièreCessionOnéreuseAprèsClassement
+  définition cas.délibération_notifiée_aux_services_fiscaux_à_temps égal à Présent contenu vrai
+  définition cas.cession_exonérée_au_titre_de_150_U_II_3_à_8 égal à Présent contenu faux
+  définition cas.terrain_constructible_depuis_plus_de_dix_huit_ans égal à Présent contenu faux
+  définition cas.prix_de_cession égal à 40 000 €
+  définition cas.prix_d_acquisition égal à PrixDAcquisitionStipulé contenu 10 000 €
+  définition cas.dernier_indice_publié_au_jour_de_l_acquisition égal à Présent contenu 100,0
+  définition cas.dernier_indice_publié_au_jour_de_la_cession égal à Présent contenu 100,0
+  définition cas.indices_de_même_base égal à Présent contenu vrai
+  définition cas.appréciation_assiette_négative_mise_à_zéro égal à Absent
+  assertion cas.date_d_effet_de_la_délibération = |2026-04-01|
+  assertion cas.date_limite_de_notification = |2026-03-01|
+  assertion cas.prix_d_acquisition_actualisé = Présent contenu 10000,0
+  assertion cas.assiette = Absent
+  assertion cas.taxe_due = TaxeNonDue
+
+#[test]
+déclaration champ d'application Test1529DélibérationUnDernierJourDeJanvier:
+  cas champ d'application TaxeTerrainsDevenusConstructibles1529
+
+champ d'application Test1529DélibérationUnDernierJourDeJanvier:
+  définition cas.date_d_application égal à |2026-06-01|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; délibération un dernier jour de janvier.
+  définition cas.date_de_cession égal à |2026-04-01|
+  définition cas.date_de_la_délibération égal à |2026-01-31|
+  définition cas.terrain_visé_au_I égal à Présent contenu vrai
+  définition cas.cédant_visé_au_II égal à Présent contenu vrai
+  définition cas.rang_de_la_cession_après_classement égal à PremièreCessionOnéreuseAprèsClassement
+  définition cas.délibération_notifiée_aux_services_fiscaux_à_temps égal à Présent contenu vrai
+  définition cas.cession_exonérée_au_titre_de_150_U_II_3_à_8 égal à Présent contenu faux
+  définition cas.terrain_constructible_depuis_plus_de_dix_huit_ans égal à Présent contenu faux
+  définition cas.prix_de_cession égal à 40 000 €
+  définition cas.prix_d_acquisition égal à PrixDAcquisitionStipulé contenu 10 000 €
+  définition cas.dernier_indice_publié_au_jour_de_l_acquisition égal à Présent contenu 100,0
+  définition cas.dernier_indice_publié_au_jour_de_la_cession égal à Présent contenu 100,0
+  définition cas.indices_de_même_base égal à Présent contenu vrai
+  définition cas.appréciation_assiette_négative_mise_à_zéro égal à Absent
+  assertion cas.date_d_effet_de_la_délibération = |2026-04-01|
+  assertion cas.date_limite_de_notification = |2026-03-01|
+  assertion cas.prix_d_acquisition_actualisé = Présent contenu 10000,0
+  assertion cas.assiette = Présent contenu 30000,0
+  assertion cas.taxe_due = TaxeDue contenu 3000,0
+
+#[test]
+déclaration champ d'application Test1529DélibérationLe1erFévrier:
+  cas champ d'application TaxeTerrainsDevenusConstructibles1529
+
+champ d'application Test1529DélibérationLe1erFévrier:
+  définition cas.date_d_application égal à |2026-06-01|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; délibération le 1er février.
+  définition cas.date_de_cession égal à |2026-04-30|
+  définition cas.date_de_la_délibération égal à |2026-02-01|
+  définition cas.terrain_visé_au_I égal à Présent contenu vrai
+  définition cas.cédant_visé_au_II égal à Présent contenu vrai
+  définition cas.rang_de_la_cession_après_classement égal à PremièreCessionOnéreuseAprèsClassement
+  définition cas.délibération_notifiée_aux_services_fiscaux_à_temps égal à Présent contenu vrai
+  définition cas.cession_exonérée_au_titre_de_150_U_II_3_à_8 égal à Présent contenu faux
+  définition cas.terrain_constructible_depuis_plus_de_dix_huit_ans égal à Présent contenu faux
+  définition cas.prix_de_cession égal à 40 000 €
+  définition cas.prix_d_acquisition égal à PrixDAcquisitionStipulé contenu 10 000 €
+  définition cas.dernier_indice_publié_au_jour_de_l_acquisition égal à Présent contenu 100,0
+  définition cas.dernier_indice_publié_au_jour_de_la_cession égal à Présent contenu 100,0
+  définition cas.indices_de_même_base égal à Présent contenu vrai
+  définition cas.appréciation_assiette_négative_mise_à_zéro égal à Absent
+  assertion cas.date_d_effet_de_la_délibération = |2026-05-01|
+  assertion cas.date_limite_de_notification = |2026-04-01|
+  assertion cas.prix_d_acquisition_actualisé = Présent contenu 10000,0
+  assertion cas.assiette = Absent
+  assertion cas.taxe_due = TaxeNonDue
+
+#[test]
+déclaration champ d'application Test1529NotificationTardive:
+  cas champ d'application TaxeTerrainsDevenusConstructibles1529
+
+champ d'application Test1529NotificationTardive:
+  définition cas.date_d_application égal à |2026-06-01|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; notification tardive.
+  définition cas.date_de_cession égal à |2026-04-01|
+  définition cas.date_de_la_délibération égal à |2026-01-15|
+  définition cas.terrain_visé_au_I égal à Présent contenu vrai
+  définition cas.cédant_visé_au_II égal à Présent contenu vrai
+  définition cas.rang_de_la_cession_après_classement égal à PremièreCessionOnéreuseAprèsClassement
+  définition cas.délibération_notifiée_aux_services_fiscaux_à_temps égal à Présent contenu faux
+  définition cas.cession_exonérée_au_titre_de_150_U_II_3_à_8 égal à Présent contenu faux
+  définition cas.terrain_constructible_depuis_plus_de_dix_huit_ans égal à Présent contenu faux
+  définition cas.prix_de_cession égal à 40 000 €
+  définition cas.prix_d_acquisition égal à PrixDAcquisitionStipulé contenu 10 000 €
+  définition cas.dernier_indice_publié_au_jour_de_l_acquisition égal à Présent contenu 100,0
+  définition cas.dernier_indice_publié_au_jour_de_la_cession égal à Présent contenu 100,0
+  définition cas.indices_de_même_base égal à Présent contenu vrai
+  définition cas.appréciation_assiette_négative_mise_à_zéro égal à Absent
+  assertion cas.date_d_effet_de_la_délibération = |2026-04-01|
+  assertion cas.date_limite_de_notification = |2026-03-01|
+  assertion cas.prix_d_acquisition_actualisé = Présent contenu 10000,0
+  assertion cas.assiette = Absent
+  assertion cas.taxe_due = TaxeNonDue
+
+#[test]
+déclaration champ d'application Test1529IndicePasséDeCentÀCentDix:
+  cas champ d'application TaxeTerrainsDevenusConstructibles1529
+
+champ d'application Test1529IndicePasséDeCentÀCentDix:
+  définition cas.date_d_application égal à |2026-06-01|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; indice passé de cent à cent dix.
+  définition cas.date_de_cession égal à |2026-04-01|
+  définition cas.date_de_la_délibération égal à |2026-01-15|
+  définition cas.terrain_visé_au_I égal à Présent contenu vrai
+  définition cas.cédant_visé_au_II égal à Présent contenu vrai
+  définition cas.rang_de_la_cession_après_classement égal à PremièreCessionOnéreuseAprèsClassement
+  définition cas.délibération_notifiée_aux_services_fiscaux_à_temps égal à Présent contenu vrai
+  définition cas.cession_exonérée_au_titre_de_150_U_II_3_à_8 égal à Présent contenu faux
+  définition cas.terrain_constructible_depuis_plus_de_dix_huit_ans égal à Présent contenu faux
+  définition cas.prix_de_cession égal à 40 000 €
+  définition cas.prix_d_acquisition égal à PrixDAcquisitionStipulé contenu 10 000 €
+  définition cas.dernier_indice_publié_au_jour_de_l_acquisition égal à Présent contenu 100,0
+  définition cas.dernier_indice_publié_au_jour_de_la_cession égal à Présent contenu 110,0
+  définition cas.indices_de_même_base égal à Présent contenu vrai
+  définition cas.appréciation_assiette_négative_mise_à_zéro égal à Absent
+  assertion cas.date_d_effet_de_la_délibération = |2026-04-01|
+  assertion cas.date_limite_de_notification = |2026-03-01|
+  assertion cas.prix_d_acquisition_actualisé = Présent contenu 11000,0
+  assertion cas.assiette = Présent contenu 29000,0
+  assertion cas.taxe_due = TaxeDue contenu 2900,0
+
+#[test]
+déclaration champ d'application Test1529IndiceNonReçu:
+  cas champ d'application TaxeTerrainsDevenusConstructibles1529
+
+champ d'application Test1529IndiceNonReçu:
+  définition cas.date_d_application égal à |2026-06-01|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; indice non reçu.
+  définition cas.date_de_cession égal à |2026-04-01|
+  définition cas.date_de_la_délibération égal à |2026-01-15|
+  définition cas.terrain_visé_au_I égal à Présent contenu vrai
+  définition cas.cédant_visé_au_II égal à Présent contenu vrai
+  définition cas.rang_de_la_cession_après_classement égal à PremièreCessionOnéreuseAprèsClassement
+  définition cas.délibération_notifiée_aux_services_fiscaux_à_temps égal à Présent contenu vrai
+  définition cas.cession_exonérée_au_titre_de_150_U_II_3_à_8 égal à Présent contenu faux
+  définition cas.terrain_constructible_depuis_plus_de_dix_huit_ans égal à Présent contenu faux
+  définition cas.prix_de_cession égal à 40 000 €
+  définition cas.prix_d_acquisition égal à PrixDAcquisitionStipulé contenu 10 000 €
+  définition cas.dernier_indice_publié_au_jour_de_l_acquisition égal à Présent contenu 100,0
+  définition cas.dernier_indice_publié_au_jour_de_la_cession égal à Absent
+  définition cas.indices_de_même_base égal à Présent contenu vrai
+  définition cas.appréciation_assiette_négative_mise_à_zéro égal à Absent
+  assertion cas.date_d_effet_de_la_délibération = |2026-04-01|
+  assertion cas.date_limite_de_notification = |2026-03-01|
+  assertion cas.prix_d_acquisition_actualisé = Absent
+  assertion cas.assiette = Absent
+  assertion cas.taxe_due = TaxeDonnéeManquante
+
+#[test]
+déclaration champ d'application Test1529BaseDesIndicesNonÉtablie:
+  cas champ d'application TaxeTerrainsDevenusConstructibles1529
+
+champ d'application Test1529BaseDesIndicesNonÉtablie:
+  définition cas.date_d_application égal à |2026-06-01|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; base des indices non établie.
+  définition cas.date_de_cession égal à |2026-04-01|
+  définition cas.date_de_la_délibération égal à |2026-01-15|
+  définition cas.terrain_visé_au_I égal à Présent contenu vrai
+  définition cas.cédant_visé_au_II égal à Présent contenu vrai
+  définition cas.rang_de_la_cession_après_classement égal à PremièreCessionOnéreuseAprèsClassement
+  définition cas.délibération_notifiée_aux_services_fiscaux_à_temps égal à Présent contenu vrai
+  définition cas.cession_exonérée_au_titre_de_150_U_II_3_à_8 égal à Présent contenu faux
+  définition cas.terrain_constructible_depuis_plus_de_dix_huit_ans égal à Présent contenu faux
+  définition cas.prix_de_cession égal à 40 000 €
+  définition cas.prix_d_acquisition égal à PrixDAcquisitionStipulé contenu 10 000 €
+  définition cas.dernier_indice_publié_au_jour_de_l_acquisition égal à Présent contenu 100,0
+  définition cas.dernier_indice_publié_au_jour_de_la_cession égal à Présent contenu 100,0
+  définition cas.indices_de_même_base égal à Absent
+  définition cas.appréciation_assiette_négative_mise_à_zéro égal à Absent
+  assertion cas.date_d_effet_de_la_délibération = |2026-04-01|
+  assertion cas.date_limite_de_notification = |2026-03-01|
+  assertion cas.prix_d_acquisition_actualisé = Absent
+  assertion cas.assiette = Absent
+  assertion cas.taxe_due = TaxeDonnéeManquante
+
+#[test]
+déclaration champ d'application Test1529BaseDesIndicesNonÉtabliePrixNul:
+  cas champ d'application TaxeTerrainsDevenusConstructibles1529
+
+champ d'application Test1529BaseDesIndicesNonÉtabliePrixNul:
+  définition cas.date_d_application égal à |2026-06-01|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; base des indices non établie, prix nul.
+  définition cas.date_de_cession égal à |2026-04-01|
+  définition cas.date_de_la_délibération égal à |2026-01-15|
+  définition cas.terrain_visé_au_I égal à Présent contenu vrai
+  définition cas.cédant_visé_au_II égal à Présent contenu vrai
+  définition cas.rang_de_la_cession_après_classement égal à PremièreCessionOnéreuseAprèsClassement
+  définition cas.délibération_notifiée_aux_services_fiscaux_à_temps égal à Présent contenu vrai
+  définition cas.cession_exonérée_au_titre_de_150_U_II_3_à_8 égal à Présent contenu faux
+  définition cas.terrain_constructible_depuis_plus_de_dix_huit_ans égal à Présent contenu faux
+  définition cas.prix_de_cession égal à 40 000 €
+  définition cas.prix_d_acquisition égal à PrixDAcquisitionStipulé contenu 0 €
+  définition cas.dernier_indice_publié_au_jour_de_l_acquisition égal à Présent contenu 100,0
+  définition cas.dernier_indice_publié_au_jour_de_la_cession égal à Présent contenu 100,0
+  définition cas.indices_de_même_base égal à Absent
+  définition cas.appréciation_assiette_négative_mise_à_zéro égal à Absent
+  assertion cas.date_d_effet_de_la_délibération = |2026-04-01|
+  assertion cas.date_limite_de_notification = |2026-03-01|
+  assertion cas.prix_d_acquisition_actualisé = Présent contenu 0,0
+  assertion cas.assiette = Présent contenu 40000,0
+  assertion cas.taxe_due = TaxeDue contenu 4000,0
+
+#[test]
+déclaration champ d'application Test1529BasesDifférentesAucunÉlémentDeRéférence:
+  cas champ d'application TaxeTerrainsDevenusConstructibles1529
+
+champ d'application Test1529BasesDifférentesAucunÉlémentDeRéférence:
+  définition cas.date_d_application égal à |2026-06-01|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; bases différentes, aucun élément de référence.
+  définition cas.date_de_cession égal à |2026-04-01|
+  définition cas.date_de_la_délibération égal à |2026-01-15|
+  définition cas.terrain_visé_au_I égal à Présent contenu vrai
+  définition cas.cédant_visé_au_II égal à Présent contenu vrai
+  définition cas.rang_de_la_cession_après_classement égal à PremièreCessionOnéreuseAprèsClassement
+  définition cas.délibération_notifiée_aux_services_fiscaux_à_temps égal à Présent contenu vrai
+  définition cas.cession_exonérée_au_titre_de_150_U_II_3_à_8 égal à Présent contenu faux
+  définition cas.terrain_constructible_depuis_plus_de_dix_huit_ans égal à Présent contenu faux
+  définition cas.prix_de_cession égal à 40 000 €
+  définition cas.prix_d_acquisition égal à AucunÉlémentDeRéférence
+  définition cas.dernier_indice_publié_au_jour_de_l_acquisition égal à Présent contenu 100,0
+  définition cas.dernier_indice_publié_au_jour_de_la_cession égal à Présent contenu 100,0
+  définition cas.indices_de_même_base égal à Présent contenu faux
+  définition cas.appréciation_assiette_négative_mise_à_zéro égal à Absent
+  assertion cas.date_d_effet_de_la_délibération = |2026-04-01|
+  assertion cas.date_limite_de_notification = |2026-03-01|
+  assertion cas.prix_d_acquisition_actualisé = Absent
+  assertion cas.assiette = Présent contenu (80000,0 / 3,0)
+  assertion cas.taxe_due = TaxeDue contenu (8000,0 / 3,0)
+
+#[test]
+déclaration champ d'application Test1529TerrainHéritéSousLeTripleIndicesNonReçus:
+  cas champ d'application TaxeTerrainsDevenusConstructibles1529
+
+champ d'application Test1529TerrainHéritéSousLeTripleIndicesNonReçus:
+  définition cas.date_d_application égal à |2026-06-01|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; terrain hérité sous le triple, indices non reçus.
+  définition cas.date_de_cession égal à |2026-04-01|
+  définition cas.date_de_la_délibération égal à |2026-01-15|
+  définition cas.terrain_visé_au_I égal à Présent contenu vrai
+  définition cas.cédant_visé_au_II égal à Présent contenu vrai
+  définition cas.rang_de_la_cession_après_classement égal à PremièreCessionOnéreuseAprèsClassement
+  définition cas.délibération_notifiée_aux_services_fiscaux_à_temps égal à Présent contenu vrai
+  définition cas.cession_exonérée_au_titre_de_150_U_II_3_à_8 égal à Présent contenu faux
+  définition cas.terrain_constructible_depuis_plus_de_dix_huit_ans égal à Présent contenu faux
+  définition cas.prix_de_cession égal à 59 999,99 €
+  définition cas.prix_d_acquisition égal à AcquisitionGratuiteValeurRetenue contenu 20 000 €
+  définition cas.dernier_indice_publié_au_jour_de_l_acquisition égal à Absent
+  définition cas.dernier_indice_publié_au_jour_de_la_cession égal à Absent
+  définition cas.indices_de_même_base égal à Présent contenu vrai
+  définition cas.appréciation_assiette_négative_mise_à_zéro égal à Absent
+  assertion cas.date_d_effet_de_la_délibération = |2026-04-01|
+  assertion cas.date_limite_de_notification = |2026-03-01|
+  assertion cas.prix_d_acquisition_actualisé = Absent
+  assertion cas.assiette = Absent
+  assertion cas.taxe_due = TaxeNonDue
+
+#[test]
+déclaration champ d'application Test1529TerrainHéritéUnCentimeSousLeTriple:
+  cas champ d'application TaxeTerrainsDevenusConstructibles1529
+
+champ d'application Test1529TerrainHéritéUnCentimeSousLeTriple:
+  définition cas.date_d_application égal à |2026-06-01|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; terrain hérité un centime sous le triple.
+  définition cas.date_de_cession égal à |2026-04-01|
+  définition cas.date_de_la_délibération égal à |2026-01-15|
+  définition cas.terrain_visé_au_I égal à Présent contenu vrai
+  définition cas.cédant_visé_au_II égal à Présent contenu vrai
+  définition cas.rang_de_la_cession_après_classement égal à PremièreCessionOnéreuseAprèsClassement
+  définition cas.délibération_notifiée_aux_services_fiscaux_à_temps égal à Présent contenu vrai
+  définition cas.cession_exonérée_au_titre_de_150_U_II_3_à_8 égal à Présent contenu faux
+  définition cas.terrain_constructible_depuis_plus_de_dix_huit_ans égal à Présent contenu faux
+  définition cas.prix_de_cession égal à 59 999,99 €
+  définition cas.prix_d_acquisition égal à AcquisitionGratuiteValeurRetenue contenu 20 000 €
+  définition cas.dernier_indice_publié_au_jour_de_l_acquisition égal à Présent contenu 100,0
+  définition cas.dernier_indice_publié_au_jour_de_la_cession égal à Présent contenu 100,0
+  définition cas.indices_de_même_base égal à Présent contenu vrai
+  définition cas.appréciation_assiette_négative_mise_à_zéro égal à Absent
+  assertion cas.date_d_effet_de_la_délibération = |2026-04-01|
+  assertion cas.date_limite_de_notification = |2026-03-01|
+  assertion cas.prix_d_acquisition_actualisé = Présent contenu 20000,0
+  assertion cas.assiette = Absent
+  assertion cas.taxe_due = TaxeNonDue
+
+#[test]
+déclaration champ d'application Test1529TerrainHéritéDeValeurNulle:
+  cas champ d'application TaxeTerrainsDevenusConstructibles1529
+
+champ d'application Test1529TerrainHéritéDeValeurNulle:
+  définition cas.date_d_application égal à |2026-06-01|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; terrain hérité de valeur nulle.
+  définition cas.date_de_cession égal à |2026-04-01|
+  définition cas.date_de_la_délibération égal à |2026-01-15|
+  définition cas.terrain_visé_au_I égal à Présent contenu vrai
+  définition cas.cédant_visé_au_II égal à Présent contenu vrai
+  définition cas.rang_de_la_cession_après_classement égal à PremièreCessionOnéreuseAprèsClassement
+  définition cas.délibération_notifiée_aux_services_fiscaux_à_temps égal à Présent contenu vrai
+  définition cas.cession_exonérée_au_titre_de_150_U_II_3_à_8 égal à Présent contenu faux
+  définition cas.terrain_constructible_depuis_plus_de_dix_huit_ans égal à Présent contenu faux
+  définition cas.prix_de_cession égal à 40 000 €
+  définition cas.prix_d_acquisition égal à AcquisitionGratuiteValeurRetenue contenu 0 €
+  définition cas.dernier_indice_publié_au_jour_de_l_acquisition égal à Présent contenu 100,0
+  définition cas.dernier_indice_publié_au_jour_de_la_cession égal à Présent contenu 100,0
+  définition cas.indices_de_même_base égal à Présent contenu vrai
+  définition cas.appréciation_assiette_négative_mise_à_zéro égal à Absent
+  assertion cas.date_d_effet_de_la_délibération = |2026-04-01|
+  assertion cas.date_limite_de_notification = |2026-03-01|
+  assertion cas.prix_d_acquisition_actualisé = Présent contenu 0,0
+  assertion cas.assiette = Présent contenu 40000,0
+  assertion cas.taxe_due = TaxeDue contenu 4000,0
+
+#[test]
+déclaration champ d'application Test1529TerrainHéritéAncien:
+  cas champ d'application TaxeTerrainsDevenusConstructibles1529
+
+champ d'application Test1529TerrainHéritéAncien:
+  définition cas.date_d_application égal à |2026-06-01|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; terrain hérité ancien.
+  définition cas.date_de_cession égal à |2026-04-01|
+  définition cas.date_de_la_délibération égal à |2026-01-15|
+  définition cas.terrain_visé_au_I égal à Présent contenu vrai
+  définition cas.cédant_visé_au_II égal à Présent contenu vrai
+  définition cas.rang_de_la_cession_après_classement égal à PremièreCessionOnéreuseAprèsClassement
+  définition cas.délibération_notifiée_aux_services_fiscaux_à_temps égal à Présent contenu vrai
+  définition cas.cession_exonérée_au_titre_de_150_U_II_3_à_8 égal à Présent contenu faux
+  définition cas.terrain_constructible_depuis_plus_de_dix_huit_ans égal à Présent contenu vrai
+  définition cas.prix_de_cession égal à 40 000 €
+  définition cas.prix_d_acquisition égal à AcquisitionGratuiteValeurRetenue contenu 20 000 €
+  définition cas.dernier_indice_publié_au_jour_de_l_acquisition égal à Présent contenu 100,0
+  définition cas.dernier_indice_publié_au_jour_de_la_cession égal à Présent contenu 100,0
+  définition cas.indices_de_même_base égal à Présent contenu vrai
+  définition cas.appréciation_assiette_négative_mise_à_zéro égal à Absent
+  assertion cas.date_d_effet_de_la_délibération = |2026-04-01|
+  assertion cas.date_limite_de_notification = |2026-03-01|
+  assertion cas.prix_d_acquisition_actualisé = Présent contenu 20000,0
+  assertion cas.assiette = Absent
+  assertion cas.taxe_due = TaxeNonDue
+
+#[test]
+déclaration champ d'application Test1529IndiceInitialNonReçu:
+  cas champ d'application TaxeTerrainsDevenusConstructibles1529
+
+champ d'application Test1529IndiceInitialNonReçu:
+  définition cas.date_d_application égal à |2026-06-01|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; indice initial non reçu.
+  définition cas.date_de_cession égal à |2026-04-01|
+  définition cas.date_de_la_délibération égal à |2026-01-15|
+  définition cas.terrain_visé_au_I égal à Présent contenu vrai
+  définition cas.cédant_visé_au_II égal à Présent contenu vrai
+  définition cas.rang_de_la_cession_après_classement égal à PremièreCessionOnéreuseAprèsClassement
+  définition cas.délibération_notifiée_aux_services_fiscaux_à_temps égal à Présent contenu vrai
+  définition cas.cession_exonérée_au_titre_de_150_U_II_3_à_8 égal à Présent contenu faux
+  définition cas.terrain_constructible_depuis_plus_de_dix_huit_ans égal à Présent contenu faux
+  définition cas.prix_de_cession égal à 40 000 €
+  définition cas.prix_d_acquisition égal à PrixDAcquisitionStipulé contenu 10 000 €
+  définition cas.dernier_indice_publié_au_jour_de_l_acquisition égal à Absent
+  définition cas.dernier_indice_publié_au_jour_de_la_cession égal à Présent contenu 100,0
+  définition cas.indices_de_même_base égal à Présent contenu vrai
+  définition cas.appréciation_assiette_négative_mise_à_zéro égal à Absent
+  assertion cas.date_d_effet_de_la_délibération = |2026-04-01|
+  assertion cas.date_limite_de_notification = |2026-03-01|
+  assertion cas.prix_d_acquisition_actualisé = Absent
+  assertion cas.assiette = Absent
+  assertion cas.taxe_due = TaxeDonnéeManquante
+
+#[test]
+déclaration champ d'application Test1529PrixDAcquisitionNulIndicesInconnus:
+  cas champ d'application TaxeTerrainsDevenusConstructibles1529
+
+champ d'application Test1529PrixDAcquisitionNulIndicesInconnus:
+  définition cas.date_d_application égal à |2026-06-01|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; prix d'acquisition nul, indices inconnus.
+  définition cas.date_de_cession égal à |2026-04-01|
+  définition cas.date_de_la_délibération égal à |2026-01-15|
+  définition cas.terrain_visé_au_I égal à Présent contenu vrai
+  définition cas.cédant_visé_au_II égal à Présent contenu vrai
+  définition cas.rang_de_la_cession_après_classement égal à PremièreCessionOnéreuseAprèsClassement
+  définition cas.délibération_notifiée_aux_services_fiscaux_à_temps égal à Présent contenu vrai
+  définition cas.cession_exonérée_au_titre_de_150_U_II_3_à_8 égal à Présent contenu faux
+  définition cas.terrain_constructible_depuis_plus_de_dix_huit_ans égal à Présent contenu faux
+  définition cas.prix_de_cession égal à 40 000 €
+  définition cas.prix_d_acquisition égal à PrixDAcquisitionStipulé contenu 0 €
+  définition cas.dernier_indice_publié_au_jour_de_l_acquisition égal à Absent
+  définition cas.dernier_indice_publié_au_jour_de_la_cession égal à Absent
+  définition cas.indices_de_même_base égal à Présent contenu vrai
+  définition cas.appréciation_assiette_négative_mise_à_zéro égal à Absent
+  assertion cas.date_d_effet_de_la_délibération = |2026-04-01|
+  assertion cas.date_limite_de_notification = |2026-03-01|
+  assertion cas.prix_d_acquisition_actualisé = Présent contenu 0,0
+  assertion cas.assiette = Présent contenu 40000,0
+  assertion cas.taxe_due = TaxeDue contenu 4000,0
+
+#[test]
+déclaration champ d'application Test1529TerrainAncien:
+  cas champ d'application TaxeTerrainsDevenusConstructibles1529
+
+champ d'application Test1529TerrainAncien:
+  définition cas.date_d_application égal à |2026-06-01|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; terrain ancien.
+  définition cas.date_de_cession égal à |2026-04-01|
+  définition cas.date_de_la_délibération égal à |2026-01-15|
+  définition cas.terrain_visé_au_I égal à Présent contenu vrai
+  définition cas.cédant_visé_au_II égal à Présent contenu vrai
+  définition cas.rang_de_la_cession_après_classement égal à PremièreCessionOnéreuseAprèsClassement
+  définition cas.délibération_notifiée_aux_services_fiscaux_à_temps égal à Présent contenu vrai
+  définition cas.cession_exonérée_au_titre_de_150_U_II_3_à_8 égal à Présent contenu faux
+  définition cas.terrain_constructible_depuis_plus_de_dix_huit_ans égal à Présent contenu vrai
+  définition cas.prix_de_cession égal à 40 000 €
+  définition cas.prix_d_acquisition égal à PrixDAcquisitionStipulé contenu 10 000 €
+  définition cas.dernier_indice_publié_au_jour_de_l_acquisition égal à Présent contenu 100,0
+  définition cas.dernier_indice_publié_au_jour_de_la_cession égal à Présent contenu 100,0
+  définition cas.indices_de_même_base égal à Présent contenu vrai
+  définition cas.appréciation_assiette_négative_mise_à_zéro égal à Absent
+  assertion cas.date_d_effet_de_la_délibération = |2026-04-01|
+  assertion cas.date_limite_de_notification = |2026-03-01|
+  assertion cas.prix_d_acquisition_actualisé = Présent contenu 10000,0
+  assertion cas.assiette = Absent
+  assertion cas.taxe_due = TaxeNonDue
+
+#[test]
+déclaration champ d'application Test1529ExonérationDuAInconnue:
+  cas champ d'application TaxeTerrainsDevenusConstructibles1529
+
+champ d'application Test1529ExonérationDuAInconnue:
+  définition cas.date_d_application égal à |2026-06-01|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; exonération du a inconnue.
+  définition cas.date_de_cession égal à |2026-04-01|
+  définition cas.date_de_la_délibération égal à |2026-01-15|
+  définition cas.terrain_visé_au_I égal à Présent contenu vrai
+  définition cas.cédant_visé_au_II égal à Présent contenu vrai
+  définition cas.rang_de_la_cession_après_classement égal à PremièreCessionOnéreuseAprèsClassement
+  définition cas.délibération_notifiée_aux_services_fiscaux_à_temps égal à Présent contenu vrai
+  définition cas.cession_exonérée_au_titre_de_150_U_II_3_à_8 égal à Absent
+  définition cas.terrain_constructible_depuis_plus_de_dix_huit_ans égal à Présent contenu faux
+  définition cas.prix_de_cession égal à 40 000 €
+  définition cas.prix_d_acquisition égal à PrixDAcquisitionStipulé contenu 10 000 €
+  définition cas.dernier_indice_publié_au_jour_de_l_acquisition égal à Présent contenu 100,0
+  définition cas.dernier_indice_publié_au_jour_de_la_cession égal à Présent contenu 100,0
+  définition cas.indices_de_même_base égal à Présent contenu vrai
+  définition cas.appréciation_assiette_négative_mise_à_zéro égal à Absent
+  assertion cas.date_d_effet_de_la_délibération = |2026-04-01|
+  assertion cas.date_limite_de_notification = |2026-03-01|
+  assertion cas.prix_d_acquisition_actualisé = Présent contenu 10000,0
+  assertion cas.assiette = Absent
+  assertion cas.taxe_due = TaxeDonnéeManquante
+
+#[test]
+déclaration champ d'application Test1529AnciennetéInconnue:
+  cas champ d'application TaxeTerrainsDevenusConstructibles1529
+
+champ d'application Test1529AnciennetéInconnue:
+  définition cas.date_d_application égal à |2026-06-01|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; ancienneté inconnue.
+  définition cas.date_de_cession égal à |2026-04-01|
+  définition cas.date_de_la_délibération égal à |2026-01-15|
+  définition cas.terrain_visé_au_I égal à Présent contenu vrai
+  définition cas.cédant_visé_au_II égal à Présent contenu vrai
+  définition cas.rang_de_la_cession_après_classement égal à PremièreCessionOnéreuseAprèsClassement
+  définition cas.délibération_notifiée_aux_services_fiscaux_à_temps égal à Présent contenu vrai
+  définition cas.cession_exonérée_au_titre_de_150_U_II_3_à_8 égal à Présent contenu faux
+  définition cas.terrain_constructible_depuis_plus_de_dix_huit_ans égal à Absent
+  définition cas.prix_de_cession égal à 40 000 €
+  définition cas.prix_d_acquisition égal à PrixDAcquisitionStipulé contenu 10 000 €
+  définition cas.dernier_indice_publié_au_jour_de_l_acquisition égal à Présent contenu 100,0
+  définition cas.dernier_indice_publié_au_jour_de_la_cession égal à Présent contenu 100,0
+  définition cas.indices_de_même_base égal à Présent contenu vrai
+  définition cas.appréciation_assiette_négative_mise_à_zéro égal à Absent
+  assertion cas.date_d_effet_de_la_délibération = |2026-04-01|
+  assertion cas.date_limite_de_notification = |2026-03-01|
+  assertion cas.prix_d_acquisition_actualisé = Présent contenu 10000,0
+  assertion cas.assiette = Absent
+  assertion cas.taxe_due = TaxeDonnéeManquante
+
+#[test]
+déclaration champ d'application Test1529NotificationInconnue:
+  cas champ d'application TaxeTerrainsDevenusConstructibles1529
+
+champ d'application Test1529NotificationInconnue:
+  définition cas.date_d_application égal à |2026-06-01|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; notification inconnue.
+  définition cas.date_de_cession égal à |2026-04-01|
+  définition cas.date_de_la_délibération égal à |2026-01-15|
+  définition cas.terrain_visé_au_I égal à Présent contenu vrai
+  définition cas.cédant_visé_au_II égal à Présent contenu vrai
+  définition cas.rang_de_la_cession_après_classement égal à PremièreCessionOnéreuseAprèsClassement
+  définition cas.délibération_notifiée_aux_services_fiscaux_à_temps égal à Absent
+  définition cas.cession_exonérée_au_titre_de_150_U_II_3_à_8 égal à Présent contenu faux
+  définition cas.terrain_constructible_depuis_plus_de_dix_huit_ans égal à Présent contenu faux
+  définition cas.prix_de_cession égal à 40 000 €
+  définition cas.prix_d_acquisition égal à PrixDAcquisitionStipulé contenu 10 000 €
+  définition cas.dernier_indice_publié_au_jour_de_l_acquisition égal à Présent contenu 100,0
+  définition cas.dernier_indice_publié_au_jour_de_la_cession égal à Présent contenu 100,0
+  définition cas.indices_de_même_base égal à Présent contenu vrai
+  définition cas.appréciation_assiette_négative_mise_à_zéro égal à Absent
+  assertion cas.date_d_effet_de_la_délibération = |2026-04-01|
+  assertion cas.date_limite_de_notification = |2026-03-01|
+  assertion cas.prix_d_acquisition_actualisé = Présent contenu 10000,0
+  assertion cas.assiette = Absent
+  assertion cas.taxe_due = TaxeDonnéeManquante
+
+#[test]
+déclaration champ d'application Test1529TerrainNonQualifiéExonération:
+  cas champ d'application TaxeTerrainsDevenusConstructibles1529
+
+champ d'application Test1529TerrainNonQualifiéExonération:
+  définition cas.date_d_application égal à |2026-06-01|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; terrain non qualifié, exonération.
+  définition cas.date_de_cession égal à |2026-04-01|
+  définition cas.date_de_la_délibération égal à |2026-01-15|
+  définition cas.terrain_visé_au_I égal à Absent
+  définition cas.cédant_visé_au_II égal à Présent contenu vrai
+  définition cas.rang_de_la_cession_après_classement égal à PremièreCessionOnéreuseAprèsClassement
+  définition cas.délibération_notifiée_aux_services_fiscaux_à_temps égal à Présent contenu vrai
+  définition cas.cession_exonérée_au_titre_de_150_U_II_3_à_8 égal à Présent contenu vrai
+  définition cas.terrain_constructible_depuis_plus_de_dix_huit_ans égal à Présent contenu faux
+  définition cas.prix_de_cession égal à 40 000 €
+  définition cas.prix_d_acquisition égal à PrixDAcquisitionStipulé contenu 10 000 €
+  définition cas.dernier_indice_publié_au_jour_de_l_acquisition égal à Présent contenu 100,0
+  définition cas.dernier_indice_publié_au_jour_de_la_cession égal à Présent contenu 100,0
+  définition cas.indices_de_même_base égal à Présent contenu vrai
+  définition cas.appréciation_assiette_négative_mise_à_zéro égal à Absent
+  assertion cas.date_d_effet_de_la_délibération = |2026-04-01|
+  assertion cas.date_limite_de_notification = |2026-03-01|
+  assertion cas.prix_d_acquisition_actualisé = Présent contenu 10000,0
+  assertion cas.assiette = Absent
+  assertion cas.taxe_due = TaxeDonnéeManquante
+
+#[test]
+déclaration champ d'application Test1529TerrainNonQualifiéCédantNonVisé:
+  cas champ d'application TaxeTerrainsDevenusConstructibles1529
+
+champ d'application Test1529TerrainNonQualifiéCédantNonVisé:
+  définition cas.date_d_application égal à |2026-06-01|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; terrain non qualifié, cédant non visé.
+  définition cas.date_de_cession égal à |2026-04-01|
+  définition cas.date_de_la_délibération égal à |2026-01-15|
+  définition cas.terrain_visé_au_I égal à Absent
+  définition cas.cédant_visé_au_II égal à Présent contenu faux
+  définition cas.rang_de_la_cession_après_classement égal à PremièreCessionOnéreuseAprèsClassement
+  définition cas.délibération_notifiée_aux_services_fiscaux_à_temps égal à Présent contenu vrai
+  définition cas.cession_exonérée_au_titre_de_150_U_II_3_à_8 égal à Présent contenu faux
+  définition cas.terrain_constructible_depuis_plus_de_dix_huit_ans égal à Présent contenu faux
+  définition cas.prix_de_cession égal à 40 000 €
+  définition cas.prix_d_acquisition égal à PrixDAcquisitionStipulé contenu 10 000 €
+  définition cas.dernier_indice_publié_au_jour_de_l_acquisition égal à Présent contenu 100,0
+  définition cas.dernier_indice_publié_au_jour_de_la_cession égal à Présent contenu 100,0
+  définition cas.indices_de_même_base égal à Présent contenu vrai
+  définition cas.appréciation_assiette_négative_mise_à_zéro égal à Absent
+  assertion cas.date_d_effet_de_la_délibération = |2026-04-01|
+  assertion cas.date_limite_de_notification = |2026-03-01|
+  assertion cas.prix_d_acquisition_actualisé = Présent contenu 10000,0
+  assertion cas.assiette = Absent
+  assertion cas.taxe_due = TaxeHorsChamp
+
+#[test]
+déclaration champ d'application Test1529DélibérationEnNovembre:
+  cas champ d'application TaxeTerrainsDevenusConstructibles1529
+
+champ d'application Test1529DélibérationEnNovembre:
+  définition cas.date_d_application égal à |2026-06-01|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; délibération en novembre.
+  définition cas.date_de_cession égal à |2026-04-01|
+  définition cas.date_de_la_délibération égal à |2025-11-20|
+  définition cas.terrain_visé_au_I égal à Présent contenu vrai
+  définition cas.cédant_visé_au_II égal à Présent contenu vrai
+  définition cas.rang_de_la_cession_après_classement égal à PremièreCessionOnéreuseAprèsClassement
+  définition cas.délibération_notifiée_aux_services_fiscaux_à_temps égal à Présent contenu vrai
+  définition cas.cession_exonérée_au_titre_de_150_U_II_3_à_8 égal à Présent contenu faux
+  définition cas.terrain_constructible_depuis_plus_de_dix_huit_ans égal à Présent contenu faux
+  définition cas.prix_de_cession égal à 40 000 €
+  définition cas.prix_d_acquisition égal à PrixDAcquisitionStipulé contenu 10 000 €
+  définition cas.dernier_indice_publié_au_jour_de_l_acquisition égal à Présent contenu 100,0
+  définition cas.dernier_indice_publié_au_jour_de_la_cession égal à Présent contenu 100,0
+  définition cas.indices_de_même_base égal à Présent contenu vrai
+  définition cas.appréciation_assiette_négative_mise_à_zéro égal à Absent
+  assertion cas.date_d_effet_de_la_délibération = |2026-02-01|
+  assertion cas.date_limite_de_notification = |2026-01-01|
+  assertion cas.prix_d_acquisition_actualisé = Présent contenu 10000,0
+  assertion cas.assiette = Présent contenu 30000,0
+  assertion cas.taxe_due = TaxeDue contenu 3000,0
+
+#[test]
+déclaration champ d'application Test1529PrixAvecCentimesSansArrondi:
+  cas champ d'application TaxeTerrainsDevenusConstructibles1529
+
+champ d'application Test1529PrixAvecCentimesSansArrondi:
+  définition cas.date_d_application égal à |2026-06-01|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; prix avec centimes, sans arrondi.
+  définition cas.date_de_cession égal à |2026-04-01|
+  définition cas.date_de_la_délibération égal à |2026-01-15|
+  définition cas.terrain_visé_au_I égal à Présent contenu vrai
+  définition cas.cédant_visé_au_II égal à Présent contenu vrai
+  définition cas.rang_de_la_cession_après_classement égal à PremièreCessionOnéreuseAprèsClassement
+  définition cas.délibération_notifiée_aux_services_fiscaux_à_temps égal à Présent contenu vrai
+  définition cas.cession_exonérée_au_titre_de_150_U_II_3_à_8 égal à Présent contenu faux
+  définition cas.terrain_constructible_depuis_plus_de_dix_huit_ans égal à Présent contenu faux
+  définition cas.prix_de_cession égal à 40 000,01 €
+  définition cas.prix_d_acquisition égal à AucunÉlémentDeRéférence
+  définition cas.dernier_indice_publié_au_jour_de_l_acquisition égal à Présent contenu 100,0
+  définition cas.dernier_indice_publié_au_jour_de_la_cession égal à Présent contenu 100,0
+  définition cas.indices_de_même_base égal à Présent contenu vrai
+  définition cas.appréciation_assiette_négative_mise_à_zéro égal à Absent
+  assertion cas.date_d_effet_de_la_délibération = |2026-04-01|
+  assertion cas.date_limite_de_notification = |2026-03-01|
+  assertion cas.prix_d_acquisition_actualisé = Absent
+  assertion cas.assiette = Présent contenu (4000001,0 / 150,0)
+  assertion cas.taxe_due = TaxeDue contenu (4000001,0 / 1500,0)
+
+#[test]
+déclaration champ d'application Test1529AssietteNulle:
+  cas champ d'application TaxeTerrainsDevenusConstructibles1529
+
+champ d'application Test1529AssietteNulle:
+  définition cas.date_d_application égal à |2026-06-01|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; assiette nulle.
+  définition cas.date_de_cession égal à |2026-04-01|
+  définition cas.date_de_la_délibération égal à |2026-01-15|
+  définition cas.terrain_visé_au_I égal à Présent contenu vrai
+  définition cas.cédant_visé_au_II égal à Présent contenu vrai
+  définition cas.rang_de_la_cession_après_classement égal à PremièreCessionOnéreuseAprèsClassement
+  définition cas.délibération_notifiée_aux_services_fiscaux_à_temps égal à Présent contenu vrai
+  définition cas.cession_exonérée_au_titre_de_150_U_II_3_à_8 égal à Présent contenu faux
+  définition cas.terrain_constructible_depuis_plus_de_dix_huit_ans égal à Présent contenu faux
+  définition cas.prix_de_cession égal à 300 €
+  définition cas.prix_d_acquisition égal à PrixDAcquisitionStipulé contenu 100 €
+  définition cas.dernier_indice_publié_au_jour_de_l_acquisition égal à Présent contenu 1,0
+  définition cas.dernier_indice_publié_au_jour_de_la_cession égal à Présent contenu 3,0
+  définition cas.indices_de_même_base égal à Présent contenu vrai
+  définition cas.appréciation_assiette_négative_mise_à_zéro égal à Absent
+  assertion cas.date_d_effet_de_la_délibération = |2026-04-01|
+  assertion cas.date_limite_de_notification = |2026-03-01|
+  assertion cas.prix_d_acquisition_actualisé = Présent contenu 300,0
+  assertion cas.assiette = Présent contenu 0,0
+  assertion cas.taxe_due = TaxeDue contenu 0,0
+
+#[test]
+déclaration champ d'application Test1529DélibérationDuJour:
+  cas champ d'application TaxeTerrainsDevenusConstructibles1529
+
+champ d'application Test1529DélibérationDuJour:
+  définition cas.date_d_application égal à |2026-06-01|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; délibération du jour.
+  définition cas.date_de_cession égal à |2026-04-01|
+  définition cas.date_de_la_délibération égal à |2026-06-01|
+  définition cas.terrain_visé_au_I égal à Présent contenu vrai
+  définition cas.cédant_visé_au_II égal à Présent contenu vrai
+  définition cas.rang_de_la_cession_après_classement égal à PremièreCessionOnéreuseAprèsClassement
+  définition cas.délibération_notifiée_aux_services_fiscaux_à_temps égal à Présent contenu vrai
+  définition cas.cession_exonérée_au_titre_de_150_U_II_3_à_8 égal à Présent contenu faux
+  définition cas.terrain_constructible_depuis_plus_de_dix_huit_ans égal à Présent contenu faux
+  définition cas.prix_de_cession égal à 40 000 €
+  définition cas.prix_d_acquisition égal à PrixDAcquisitionStipulé contenu 10 000 €
+  définition cas.dernier_indice_publié_au_jour_de_l_acquisition égal à Présent contenu 100,0
+  définition cas.dernier_indice_publié_au_jour_de_la_cession égal à Présent contenu 100,0
+  définition cas.indices_de_même_base égal à Présent contenu vrai
+  définition cas.appréciation_assiette_négative_mise_à_zéro égal à Absent
+  assertion cas.date_d_effet_de_la_délibération = |2026-09-01|
+  assertion cas.date_limite_de_notification = |2026-08-01|
+  assertion cas.prix_d_acquisition_actualisé = Présent contenu 10000,0
+  assertion cas.assiette = Absent
+  assertion cas.taxe_due = TaxeNonDue
+
+#[test]
+déclaration champ d'application Test1529PrixDeCessionNulAucunÉlémentDeRéférence:
+  cas champ d'application TaxeTerrainsDevenusConstructibles1529
+
+champ d'application Test1529PrixDeCessionNulAucunÉlémentDeRéférence:
+  définition cas.date_d_application égal à |2026-06-01|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; prix de cession nul, aucun élément de référence.
+  définition cas.date_de_cession égal à |2026-04-01|
+  définition cas.date_de_la_délibération égal à |2026-01-15|
+  définition cas.terrain_visé_au_I égal à Présent contenu vrai
+  définition cas.cédant_visé_au_II égal à Présent contenu vrai
+  définition cas.rang_de_la_cession_après_classement égal à PremièreCessionOnéreuseAprèsClassement
+  définition cas.délibération_notifiée_aux_services_fiscaux_à_temps égal à Présent contenu vrai
+  définition cas.cession_exonérée_au_titre_de_150_U_II_3_à_8 égal à Présent contenu faux
+  définition cas.terrain_constructible_depuis_plus_de_dix_huit_ans égal à Présent contenu faux
+  définition cas.prix_de_cession égal à 0 €
+  définition cas.prix_d_acquisition égal à AucunÉlémentDeRéférence
+  définition cas.dernier_indice_publié_au_jour_de_l_acquisition égal à Présent contenu 100,0
+  définition cas.dernier_indice_publié_au_jour_de_la_cession égal à Présent contenu 100,0
+  définition cas.indices_de_même_base égal à Présent contenu vrai
+  définition cas.appréciation_assiette_négative_mise_à_zéro égal à Absent
+  assertion cas.date_d_effet_de_la_délibération = |2026-04-01|
+  assertion cas.date_limite_de_notification = |2026-03-01|
+  assertion cas.prix_d_acquisition_actualisé = Absent
+  assertion cas.assiette = Présent contenu 0,0
+  assertion cas.taxe_due = TaxeDue contenu 0,0
+
+#[test]
+déclaration champ d'application Test1529PremierJourDeLaVersion:
+  cas champ d'application TaxeTerrainsDevenusConstructibles1529
+
+champ d'application Test1529PremierJourDeLaVersion:
+  # LEGIARTI000030061637, date de début de la version.
+  définition cas.date_d_application égal à |2015-01-01|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; premier jour de la version.
+  définition cas.date_de_cession égal à |2015-01-01|
+  définition cas.date_de_la_délibération égal à |2014-10-01|
+  définition cas.terrain_visé_au_I égal à Présent contenu vrai
+  définition cas.cédant_visé_au_II égal à Présent contenu vrai
+  définition cas.rang_de_la_cession_après_classement égal à PremièreCessionOnéreuseAprèsClassement
+  définition cas.délibération_notifiée_aux_services_fiscaux_à_temps égal à Présent contenu vrai
+  définition cas.cession_exonérée_au_titre_de_150_U_II_3_à_8 égal à Présent contenu faux
+  définition cas.terrain_constructible_depuis_plus_de_dix_huit_ans égal à Présent contenu faux
+  définition cas.prix_de_cession égal à 40 000 €
+  définition cas.prix_d_acquisition égal à PrixDAcquisitionStipulé contenu 10 000 €
+  définition cas.dernier_indice_publié_au_jour_de_l_acquisition égal à Présent contenu 100,0
+  définition cas.dernier_indice_publié_au_jour_de_la_cession égal à Présent contenu 100,0
+  définition cas.indices_de_même_base égal à Présent contenu vrai
+  définition cas.appréciation_assiette_négative_mise_à_zéro égal à Absent
+  assertion cas.date_d_effet_de_la_délibération = |2015-01-01|
+  assertion cas.date_limite_de_notification = |2014-12-01|
+  assertion cas.prix_d_acquisition_actualisé = Présent contenu 10000,0
+  assertion cas.assiette = Présent contenu 30000,0
+  assertion cas.taxe_due = TaxeDue contenu 3000,0
+```

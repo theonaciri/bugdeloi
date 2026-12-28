@@ -1,0 +1,971 @@
+#### Article R613-12|LEGIARTI000029727105
+
+Lorsqu'elle a prononcé les mesures prévues à l'article L. 613-24 sans procédure contradictoire, l'Autorité de contrôle prudentiel et de résolution en avertit immédiatement l'établissement de crédit, de la société de financement, l'établissement de monnaie électronique, l'établissement de paiement ou l'entreprise concerné et dispose dès lors d'un délai de trois mois pour faire connaître sa décision de lever ou confirmer ces mêmes mesures en suivant la procédure prévue aux articles R. 613-10 et R. 613-11. Les délais prévus par ces articles sont dans ce cas portés à huit jours. La mesure provisoire cesse de produire ses effets, si elle n'a pas été confirmée dans le délai de trois mois.
+
+Interface `R613_12ConfirmationMesuresProvisoires@v2`. Version applicable à compter du 2014-11-06, sans date de fin connue.
+
+L'appelant décrit une mesure provisoire déjà prononcée, l'avertissement donné à l'établissement et la décision qui a suivi. Deux lectures sont reçues : le moment où la mesure est « confirmée », et le jour où finissent trois mois sans quantième correspondant. Une donnée inconnue peut prendre toute valeur compatible avec la chronologie ; l'effet n'est rendu que s'il reste le même. Une chronologie incohérente laisse l'effet à qualifier. Les effets d'une levée décidée mais non communiquée ne sont pas tranchés avant l'échéance.
+
+```catala
+déclaration énumération DécisionInterneR613_12:
+  -- AucuneDécisionR613_12
+  -- DécisionDeLevéeR613_12
+  -- DécisionDeConfirmationR613_12
+  -- DécisionInterneInconnueR613_12
+
+déclaration énumération CommunicationR613_12:
+  -- NonCommuniquéeR613_12
+  -- CommuniquéeLeR613_12 contenu date
+  -- CommunicationDatéeInconnueR613_12
+  -- CommunicationNonÉtablieR613_12
+
+déclaration énumération LectureConfirmationR613_12:
+  -- ConfirmationParLaDécisionR613_12
+  -- ConfirmationParLaCommunicationR613_12
+
+déclaration énumération LectureDuQuantièmeR613_12:
+  -- DernierJourDuMoisR613_12
+  -- PremierJourDuMoisSuivantR613_12
+
+déclaration énumération DateLimiteR613_12:
+  -- DateLimiteDéterminéeR613_12 contenu date
+  -- DateLimiteÀQualifierR613_12
+  -- DateLimiteInconnueR613_12
+
+déclaration énumération ÉtatMesureR613_12:
+  -- MesureProduitEffetR613_12
+  -- MesureCesséeR613_12
+  -- EffetÀQualifierR613_12
+
+# Article R613-12 : fin du « délai de trois mois » ; lecture : vrai pour le dernier jour du mois, faux pour le premier du mois suivant, si le quantième manque.
+déclaration échéance_R613_12 contenu date
+  dépend de avertissement contenu date,
+            dernier_jour contenu booléen
+  égal à
+    # Article R613-12 : « un délai de trois mois ».
+    si dernier_jour alors Date.ajout_arrondi_inférieur de avertissement, 3 mois
+    # Article R613-12 : « un délai de trois mois ».
+    sinon Date.ajout_arrondi_supérieur de avertissement, 3 mois
+
+# Vrai si une date facultative, quand elle est reçue, ne suit pas un jour donné.
+déclaration au_plus_tard_le_R613_12 contenu booléen
+  dépend de facultative contenu optionnel de date,
+            dernier contenu date
+  égal à
+    (selon facultative sous forme
+    -- Absent : vrai
+    -- Présent contenu reçue : reçue <= dernier)
+
+# Vrai si une date facultative, quand elle est reçue, se place entre deux jours compris.
+déclaration entre_R613_12 contenu booléen
+  dépend de facultative contenu optionnel de date,
+            premier contenu date,
+            dernier contenu date
+  égal à
+    (selon facultative sous forme
+    -- Absent : vrai
+    -- Présent contenu reçue : reçue >= premier et reçue <= dernier)
+
+# Article R613-12, première phrase : respect du délai pour une échéance donnée. communiquée_au_plus_tôt et au_plus_tard encadrent la communication, si elle a eu lieu.
+déclaration respect_R613_12 contenu optionnel de booléen
+  dépend de communication_établie contenu booléen,
+            communication_exclue contenu booléen,
+            communiquée_au_plus_tôt contenu date,
+            communiquée_au_plus_tard contenu date,
+            évaluation contenu date,
+            échéance contenu date
+  égal à
+    si communication_exclue alors (si évaluation > échéance alors Présent contenu faux sinon Absent)
+    sinon si communiquée_au_plus_tôt > échéance alors Présent contenu faux
+    sinon si communication_établie et communiquée_au_plus_tard <= échéance alors Présent contenu vrai
+    sinon Absent
+
+déclaration champ d'application R613_12ConfirmationMesuresProvisoires:
+  entrée date_d_application contenu date
+  entrée date_d_évaluation contenu date
+  entrée date_de_l_avertissement_initial contenu optionnel de date
+  entrée décision_interne contenu DécisionInterneR613_12
+  entrée date_de_la_décision_interne contenu optionnel de date
+  entrée communication_de_la_décision contenu CommunicationR613_12
+  entrée appréciation_moment_de_la_confirmation contenu optionnel de LectureConfirmationR613_12
+  entrée appréciation_lecture_du_quantième contenu optionnel de LectureDuQuantièmeR613_12
+  résultat date_limite_pour_faire_connaître_la_décision contenu DateLimiteR613_12
+  résultat respect_du_délai_de_communication contenu optionnel de booléen
+  résultat effet_de_la_mesure contenu ÉtatMesureR613_12
+  interne avertissement_au_plus_tard contenu date
+  interne avertissement_daté contenu booléen
+  interne communication_datée contenu optionnel de date
+  interne communication_établie contenu booléen
+  interne communication_exclue contenu booléen
+  interne chronologie_cohérente contenu booléen
+  interne échéances_possibles contenu liste de date
+  interne lectures_de_la_confirmation contenu liste de LectureConfirmationR613_12
+  interne communiquée_au_plus_tôt contenu date
+  interne communiquée_au_plus_tard contenu date
+  interne décidée_au_plus_tôt contenu date
+  interne décidée_au_plus_tard contenu date
+  interne respects_possibles contenu liste de optionnel de booléen
+  interne effets_possibles contenu liste de ÉtatMesureR613_12
+
+champ d'application R613_12ConfirmationMesuresProvisoires:
+  # Code monétaire et financier, article R613-12, LEGIARTI000029727105 : version applicable à compter du 2014-11-06.
+  assertion date_d_application >= |2014-11-06|
+
+  # Cohérence des entrées de l'article R613-12 : l'évaluation et les faits datés ne sont pas postérieurs au jour d'application.
+  assertion date_d_évaluation <= date_d_application
+  assertion (selon date_de_l_avertissement_initial sous forme
+    -- Absent : vrai
+    -- Présent contenu avertissement : avertissement <= date_d_application)
+  assertion (selon date_de_la_décision_interne sous forme
+    -- Absent : vrai
+    -- Présent contenu jour_décidé : jour_décidé <= date_d_application)
+  # Cohérence des entrées de l'article R613-12 : une décision datée ou communiquée existe.
+  assertion non (décision_interne = AucuneDécisionR613_12
+    et (communication_établie ou non (date_de_la_décision_interne = Absent)))
+
+  définition communication_datée égal à
+    selon communication_de_la_décision sous forme
+    -- CommuniquéeLeR613_12 contenu jour_communiqué : Présent contenu jour_communiqué
+    -- n'importe quel : Absent
+  définition communication_établie égal à
+    communication_de_la_décision = CommunicationDatéeInconnueR613_12 ou non (communication_datée = Absent)
+  # Fiche v2 de l'article R613-12, contrat des entrées : sans décision, rien n'a pu être communiqué.
+  définition communication_exclue égal à
+    communication_de_la_décision = NonCommuniquéeR613_12 ou décision_interne = AucuneDécisionR613_12
+
+  # Fiche v2 de l'article R613-12 : avertissement, puis décision, puis communication, tous au plus tard le jour d'évaluation.
+  définition chronologie_cohérente égal à
+    au_plus_tard_le_R613_12 de date_de_la_décision_interne, communiquée_au_plus_tard
+    et au_plus_tard_le_R613_12 de communication_datée, date_d_évaluation
+    et (selon date_de_l_avertissement_initial sous forme
+        -- Absent : vrai
+        -- Présent contenu avertissement :
+          avertissement <= date_d_évaluation
+          et entre_R613_12 de date_de_la_décision_interne, avertissement, date_d_évaluation
+          et entre_R613_12 de communication_datée, avertissement, date_d_évaluation)
+
+  # Article R613-12, première phrase : l'Autorité « dispose dès lors d'un délai de trois mois ».
+  # TODO juridique : le texte ne dit pas quel jour finit un délai dont le quantième n'existe pas ; la lecture est reçue.
+  définition échéances_possibles égal à
+    [ échéance_R613_12 de avertissement_au_plus_tard, (non (appréciation_lecture_du_quantième = Présent contenu PremierJourDuMoisSuivantR613_12));
+      échéance_R613_12 de avertissement_au_plus_tard, (appréciation_lecture_du_quantième = Présent contenu DernierJourDuMoisR613_12) ]
+
+  # Fiche v2 de l'article R613-12, règle 6 : un avertissement non daté précède la décision, la communication et l'évaluation ; l'échéance ne peut être que plus proche.
+  définition avertissement_au_plus_tard égal à
+    selon date_de_l_avertissement_initial sous forme
+    -- Présent contenu avertissement : avertissement
+    -- Absent :
+      (selon date_de_la_décision_interne sous forme
+      -- Absent : communiquée_au_plus_tard
+      -- Présent contenu jour_décidé : Date.min de jour_décidé, communiquée_au_plus_tard)
+  définition avertissement_daté égal à non (date_de_l_avertissement_initial = Absent)
+
+  étiquette échéance_inconnue
+  définition date_limite_pour_faire_connaître_la_décision égal à DateLimiteInconnueR613_12
+
+  exception échéance_inconnue
+  définition date_limite_pour_faire_connaître_la_décision sous condition avertissement_daté
+  conséquence égal à
+    selon date_de_l_avertissement_initial sous forme
+    -- Absent : DateLimiteInconnueR613_12
+    -- Présent contenu avertissement :
+      (soit avec_repli égal à échéance_R613_12 de avertissement, vrai dans
+      si pour tout échéance parmi échéances_possibles on a échéance = avec_repli alors DateLimiteDéterminéeR613_12 contenu avec_repli
+      sinon si appréciation_lecture_du_quantième = Absent alors DateLimiteÀQualifierR613_12
+      sinon DateLimiteDéterminéeR613_12 contenu (échéance_R613_12 de avertissement, faux))
+
+  # Fiche v2 de l'article R613-12, règle 6 : la décision et la communication inconnues se placent dans la chronologie.
+  définition décidée_au_plus_tôt égal à
+    selon date_de_la_décision_interne sous forme
+    -- Présent contenu jour_décidé : jour_décidé
+    -- Absent : avertissement_au_plus_tard
+  définition décidée_au_plus_tard égal à
+    selon date_de_la_décision_interne sous forme
+    -- Présent contenu jour_décidé : jour_décidé
+    -- Absent : communiquée_au_plus_tard
+  définition communiquée_au_plus_tôt égal à
+    selon communication_datée sous forme
+    -- Présent contenu jour_communiqué : jour_communiqué
+    -- Absent : décidée_au_plus_tôt
+  définition communiquée_au_plus_tard égal à
+    selon communication_datée sous forme
+    -- Présent contenu jour_communiqué : jour_communiqué
+    -- Absent : date_d_évaluation
+
+  # Article R613-12, première phrase : « pour faire connaître sa décision de lever ou confirmer » (règle 2).
+  définition respects_possibles égal à
+    transforme chaque échéance parmi échéances_possibles en
+      (respect_R613_12 de communication_établie, communication_exclue, communiquée_au_plus_tôt,
+        communiquée_au_plus_tard, date_d_évaluation, échéance)
+
+  étiquette respect_non_établi
+  définition respect_du_délai_de_communication égal à Absent
+
+  exception respect_non_établi
+  définition respect_du_délai_de_communication sous condition
+    chronologie_cohérente et avertissement_daté
+    et (pour tout respect parmi respects_possibles on a respect = Présent contenu vrai)
+  conséquence égal à Présent contenu vrai
+
+  exception respect_non_établi
+  définition respect_du_délai_de_communication sous condition
+    chronologie_cohérente
+    et (pour tout respect parmi respects_possibles on a respect = Présent contenu faux)
+  conséquence égal à Présent contenu faux
+
+  # Article R613-12, dernière phrase : « si elle n'a pas été confirmée dans le délai de trois mois ».
+  # TODO juridique : la confirmation compte-t-elle à la décision ou quand l'Autorité la fait connaître ? La lecture est reçue.
+  définition lectures_de_la_confirmation égal à
+    selon appréciation_moment_de_la_confirmation sous forme
+    -- Absent : [ConfirmationParLaDécisionR613_12; ConfirmationParLaCommunicationR613_12]
+    -- Présent contenu lecture : [lecture]
+
+  # Article R613-12, dernière phrase : « La mesure provisoire cesse de produire ses effets » (règles 3 à 6), pour chaque échéance et chaque lecture admises.
+  définition effets_possibles égal à
+    combine tout échéance parmi échéances_possibles
+    dans effets initialement []
+    avec
+      (effets ++
+        (transforme chaque lecture parmi lectures_de_la_confirmation en
+          (soit délai_en_cours égal à date_d_évaluation <= échéance dans
+          soit confirmation_tardive égal à
+            (selon lecture sous forme
+            -- ConfirmationParLaDécisionR613_12 : décidée_au_plus_tôt > échéance
+            -- ConfirmationParLaCommunicationR613_12 : communication_exclue ou communiquée_au_plus_tôt > échéance)
+          dans
+          soit confirmation_à_temps égal à
+            (selon lecture sous forme
+            -- ConfirmationParLaDécisionR613_12 : décidée_au_plus_tard <= échéance
+            -- ConfirmationParLaCommunicationR613_12 : communication_établie et communiquée_au_plus_tard <= échéance)
+          dans
+          (selon décision_interne sous forme
+          -- AucuneDécisionR613_12 : (si délai_en_cours alors MesureProduitEffetR613_12 sinon MesureCesséeR613_12)
+          -- DécisionDeLevéeR613_12 : (si délai_en_cours alors EffetÀQualifierR613_12 sinon MesureCesséeR613_12)
+          -- DécisionDeConfirmationR613_12 :
+            (si délai_en_cours ou confirmation_à_temps alors MesureProduitEffetR613_12
+             sinon si confirmation_tardive alors MesureCesséeR613_12
+             sinon EffetÀQualifierR613_12)
+          -- DécisionInterneInconnueR613_12 :
+            (si non délai_en_cours et confirmation_tardive alors MesureCesséeR613_12 sinon EffetÀQualifierR613_12)))))
+
+  # Fiche v2 de l'article R613-12, règle 6 : une donnée, une lecture ou la chronologie laisse l'effet ouvert.
+  étiquette effet_incertain
+  définition effet_de_la_mesure égal à EffetÀQualifierR613_12
+
+  exception effet_incertain
+  définition effet_de_la_mesure sous condition
+    chronologie_cohérente et avertissement_daté
+    et (pour tout effet parmi effets_possibles on a effet = MesureProduitEffetR613_12)
+  conséquence égal à MesureProduitEffetR613_12
+
+  # Article R613-12, dernière phrase : mesure non confirmée dans le délai ; ou levée que l'Autorité a fait connaître, quelle que soit la date d'avertissement (règle 5).
+  exception effet_incertain
+  définition effet_de_la_mesure sous condition
+    chronologie_cohérente
+    et ((décision_interne = DécisionDeLevéeR613_12 et communication_établie)
+        ou (pour tout effet parmi effets_possibles on a effet = MesureCesséeR613_12))
+  conséquence égal à MesureCesséeR613_12
+
+#[test]
+déclaration champ d'application TestR613_12ConfirmationDatesEtCommunicationInconnues:
+  cas champ d'application R613_12ConfirmationMesuresProvisoires
+
+champ d'application TestR613_12ConfirmationDatesEtCommunicationInconnues:
+  définition cas.date_d_application égal à |2026-06-01|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; confirmation, dates et communication inconnues.
+  définition cas.date_d_évaluation égal à |2026-04-12|
+  définition cas.date_de_l_avertissement_initial égal à Présent contenu |2026-01-10|
+  définition cas.décision_interne égal à DécisionDeConfirmationR613_12
+  définition cas.date_de_la_décision_interne égal à Absent
+  définition cas.communication_de_la_décision égal à CommunicationNonÉtablieR613_12
+  définition cas.appréciation_moment_de_la_confirmation égal à Absent
+  définition cas.appréciation_lecture_du_quantième égal à Absent
+  assertion cas.date_limite_pour_faire_connaître_la_décision = DateLimiteDéterminéeR613_12 contenu |2026-04-10|
+  assertion cas.respect_du_délai_de_communication = Absent
+  assertion cas.effet_de_la_mesure = EffetÀQualifierR613_12
+
+#[test]
+déclaration champ d'application TestR613_12DécidéeÀTempsCommuniquéeTardSansLecture:
+  cas champ d'application R613_12ConfirmationMesuresProvisoires
+
+champ d'application TestR613_12DécidéeÀTempsCommuniquéeTardSansLecture:
+  définition cas.date_d_application égal à |2026-06-01|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; décidée à temps, communiquée tard, sans lecture.
+  définition cas.date_d_évaluation égal à |2026-04-12|
+  définition cas.date_de_l_avertissement_initial égal à Présent contenu |2026-01-10|
+  définition cas.décision_interne égal à DécisionDeConfirmationR613_12
+  définition cas.date_de_la_décision_interne égal à Présent contenu |2026-04-09|
+  définition cas.communication_de_la_décision égal à CommuniquéeLeR613_12 contenu |2026-04-11|
+  définition cas.appréciation_moment_de_la_confirmation égal à Absent
+  définition cas.appréciation_lecture_du_quantième égal à Absent
+  assertion cas.date_limite_pour_faire_connaître_la_décision = DateLimiteDéterminéeR613_12 contenu |2026-04-10|
+  assertion cas.respect_du_délai_de_communication = Présent contenu faux
+  assertion cas.effet_de_la_mesure = EffetÀQualifierR613_12
+
+#[test]
+déclaration champ d'application TestR613_12DécidéeÀTempsCommuniquéeTardLectureCommunication:
+  cas champ d'application R613_12ConfirmationMesuresProvisoires
+
+champ d'application TestR613_12DécidéeÀTempsCommuniquéeTardLectureCommunication:
+  définition cas.date_d_application égal à |2026-06-01|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; décidée à temps, communiquée tard, lecture communication.
+  définition cas.date_d_évaluation égal à |2026-04-12|
+  définition cas.date_de_l_avertissement_initial égal à Présent contenu |2026-01-10|
+  définition cas.décision_interne égal à DécisionDeConfirmationR613_12
+  définition cas.date_de_la_décision_interne égal à Présent contenu |2026-04-09|
+  définition cas.communication_de_la_décision égal à CommuniquéeLeR613_12 contenu |2026-04-11|
+  définition cas.appréciation_moment_de_la_confirmation égal à Présent contenu ConfirmationParLaCommunicationR613_12
+  définition cas.appréciation_lecture_du_quantième égal à Absent
+  assertion cas.date_limite_pour_faire_connaître_la_décision = DateLimiteDéterminéeR613_12 contenu |2026-04-10|
+  assertion cas.respect_du_délai_de_communication = Présent contenu faux
+  assertion cas.effet_de_la_mesure = MesureCesséeR613_12
+
+#[test]
+déclaration champ d'application TestR613_12DécidéeÀTempsCommuniquéeTardLectureDécision:
+  cas champ d'application R613_12ConfirmationMesuresProvisoires
+
+champ d'application TestR613_12DécidéeÀTempsCommuniquéeTardLectureDécision:
+  définition cas.date_d_application égal à |2026-06-01|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; décidée à temps, communiquée tard, lecture décision.
+  définition cas.date_d_évaluation égal à |2026-04-12|
+  définition cas.date_de_l_avertissement_initial égal à Présent contenu |2026-01-10|
+  définition cas.décision_interne égal à DécisionDeConfirmationR613_12
+  définition cas.date_de_la_décision_interne égal à Présent contenu |2026-04-09|
+  définition cas.communication_de_la_décision égal à CommuniquéeLeR613_12 contenu |2026-04-11|
+  définition cas.appréciation_moment_de_la_confirmation égal à Présent contenu ConfirmationParLaDécisionR613_12
+  définition cas.appréciation_lecture_du_quantième égal à Absent
+  assertion cas.date_limite_pour_faire_connaître_la_décision = DateLimiteDéterminéeR613_12 contenu |2026-04-10|
+  assertion cas.respect_du_délai_de_communication = Présent contenu faux
+  assertion cas.effet_de_la_mesure = MesureProduitEffetR613_12
+
+#[test]
+déclaration champ d'application TestR613_12DécidéeEtCommuniquéeTard:
+  cas champ d'application R613_12ConfirmationMesuresProvisoires
+
+champ d'application TestR613_12DécidéeEtCommuniquéeTard:
+  définition cas.date_d_application égal à |2026-06-01|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; décidée et communiquée tard.
+  définition cas.date_d_évaluation égal à |2026-04-12|
+  définition cas.date_de_l_avertissement_initial égal à Présent contenu |2026-01-10|
+  définition cas.décision_interne égal à DécisionDeConfirmationR613_12
+  définition cas.date_de_la_décision_interne égal à Présent contenu |2026-04-11|
+  définition cas.communication_de_la_décision égal à CommuniquéeLeR613_12 contenu |2026-04-11|
+  définition cas.appréciation_moment_de_la_confirmation égal à Absent
+  définition cas.appréciation_lecture_du_quantième égal à Absent
+  assertion cas.date_limite_pour_faire_connaître_la_décision = DateLimiteDéterminéeR613_12 contenu |2026-04-10|
+  assertion cas.respect_du_délai_de_communication = Présent contenu faux
+  assertion cas.effet_de_la_mesure = MesureCesséeR613_12
+
+#[test]
+déclaration champ d'application TestR613_12DécidéeEtCommuniquéeÀTemps:
+  cas champ d'application R613_12ConfirmationMesuresProvisoires
+
+champ d'application TestR613_12DécidéeEtCommuniquéeÀTemps:
+  définition cas.date_d_application égal à |2026-06-01|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; décidée et communiquée à temps.
+  définition cas.date_d_évaluation égal à |2026-04-12|
+  définition cas.date_de_l_avertissement_initial égal à Présent contenu |2026-01-10|
+  définition cas.décision_interne égal à DécisionDeConfirmationR613_12
+  définition cas.date_de_la_décision_interne égal à Présent contenu |2026-04-09|
+  définition cas.communication_de_la_décision égal à CommuniquéeLeR613_12 contenu |2026-04-10|
+  définition cas.appréciation_moment_de_la_confirmation égal à Absent
+  définition cas.appréciation_lecture_du_quantième égal à Absent
+  assertion cas.date_limite_pour_faire_connaître_la_décision = DateLimiteDéterminéeR613_12 contenu |2026-04-10|
+  assertion cas.respect_du_délai_de_communication = Présent contenu vrai
+  assertion cas.effet_de_la_mesure = MesureProduitEffetR613_12
+
+#[test]
+déclaration champ d'application TestR613_12CommuniquéeÀTempsDécisionNonDatée:
+  cas champ d'application R613_12ConfirmationMesuresProvisoires
+
+champ d'application TestR613_12CommuniquéeÀTempsDécisionNonDatée:
+  définition cas.date_d_application égal à |2026-06-01|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; communiquée à temps, décision non datée.
+  définition cas.date_d_évaluation égal à |2026-04-12|
+  définition cas.date_de_l_avertissement_initial égal à Présent contenu |2026-01-10|
+  définition cas.décision_interne égal à DécisionDeConfirmationR613_12
+  définition cas.date_de_la_décision_interne égal à Absent
+  définition cas.communication_de_la_décision égal à CommuniquéeLeR613_12 contenu |2026-04-10|
+  définition cas.appréciation_moment_de_la_confirmation égal à Absent
+  définition cas.appréciation_lecture_du_quantième égal à Absent
+  assertion cas.date_limite_pour_faire_connaître_la_décision = DateLimiteDéterminéeR613_12 contenu |2026-04-10|
+  assertion cas.respect_du_délai_de_communication = Présent contenu vrai
+  assertion cas.effet_de_la_mesure = MesureProduitEffetR613_12
+
+#[test]
+déclaration champ d'application TestR613_12AucuneDécisionAprèsLeTerme:
+  cas champ d'application R613_12ConfirmationMesuresProvisoires
+
+champ d'application TestR613_12AucuneDécisionAprèsLeTerme:
+  définition cas.date_d_application égal à |2026-06-01|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; aucune décision après le terme.
+  définition cas.date_d_évaluation égal à |2026-04-12|
+  définition cas.date_de_l_avertissement_initial égal à Présent contenu |2026-01-10|
+  définition cas.décision_interne égal à AucuneDécisionR613_12
+  définition cas.date_de_la_décision_interne égal à Absent
+  définition cas.communication_de_la_décision égal à NonCommuniquéeR613_12
+  définition cas.appréciation_moment_de_la_confirmation égal à Absent
+  définition cas.appréciation_lecture_du_quantième égal à Absent
+  assertion cas.date_limite_pour_faire_connaître_la_décision = DateLimiteDéterminéeR613_12 contenu |2026-04-10|
+  assertion cas.respect_du_délai_de_communication = Présent contenu faux
+  assertion cas.effet_de_la_mesure = MesureCesséeR613_12
+
+#[test]
+déclaration champ d'application TestR613_12AucuneDécisionLeJourDuTerme:
+  cas champ d'application R613_12ConfirmationMesuresProvisoires
+
+champ d'application TestR613_12AucuneDécisionLeJourDuTerme:
+  définition cas.date_d_application égal à |2026-06-01|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; aucune décision le jour du terme.
+  définition cas.date_d_évaluation égal à |2026-04-10|
+  définition cas.date_de_l_avertissement_initial égal à Présent contenu |2026-01-10|
+  définition cas.décision_interne égal à AucuneDécisionR613_12
+  définition cas.date_de_la_décision_interne égal à Absent
+  définition cas.communication_de_la_décision égal à NonCommuniquéeR613_12
+  définition cas.appréciation_moment_de_la_confirmation égal à Absent
+  définition cas.appréciation_lecture_du_quantième égal à Absent
+  assertion cas.date_limite_pour_faire_connaître_la_décision = DateLimiteDéterminéeR613_12 contenu |2026-04-10|
+  assertion cas.respect_du_délai_de_communication = Absent
+  assertion cas.effet_de_la_mesure = MesureProduitEffetR613_12
+
+#[test]
+déclaration champ d'application TestR613_12CommunicationAntérieureÀLaDécision:
+  cas champ d'application R613_12ConfirmationMesuresProvisoires
+
+champ d'application TestR613_12CommunicationAntérieureÀLaDécision:
+  définition cas.date_d_application égal à |2026-06-01|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; communication antérieure à la décision.
+  définition cas.date_d_évaluation égal à |2026-04-12|
+  définition cas.date_de_l_avertissement_initial égal à Présent contenu |2026-01-10|
+  définition cas.décision_interne égal à DécisionDeConfirmationR613_12
+  définition cas.date_de_la_décision_interne égal à Présent contenu |2026-04-09|
+  définition cas.communication_de_la_décision égal à CommuniquéeLeR613_12 contenu |2026-04-08|
+  définition cas.appréciation_moment_de_la_confirmation égal à Absent
+  définition cas.appréciation_lecture_du_quantième égal à Absent
+  assertion cas.date_limite_pour_faire_connaître_la_décision = DateLimiteDéterminéeR613_12 contenu |2026-04-10|
+  assertion cas.respect_du_délai_de_communication = Absent
+  assertion cas.effet_de_la_mesure = EffetÀQualifierR613_12
+
+#[test]
+déclaration champ d'application TestR613_12ConfirmationCommuniquéeSansDateAuTerme:
+  cas champ d'application R613_12ConfirmationMesuresProvisoires
+
+champ d'application TestR613_12ConfirmationCommuniquéeSansDateAuTerme:
+  définition cas.date_d_application égal à |2026-06-01|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; confirmation communiquée sans date, au terme.
+  définition cas.date_d_évaluation égal à |2026-04-10|
+  définition cas.date_de_l_avertissement_initial égal à Présent contenu |2026-01-10|
+  définition cas.décision_interne égal à DécisionDeConfirmationR613_12
+  définition cas.date_de_la_décision_interne égal à Absent
+  définition cas.communication_de_la_décision égal à CommunicationDatéeInconnueR613_12
+  définition cas.appréciation_moment_de_la_confirmation égal à Absent
+  définition cas.appréciation_lecture_du_quantième égal à Absent
+  assertion cas.date_limite_pour_faire_connaître_la_décision = DateLimiteDéterminéeR613_12 contenu |2026-04-10|
+  assertion cas.respect_du_délai_de_communication = Présent contenu vrai
+  assertion cas.effet_de_la_mesure = MesureProduitEffetR613_12
+
+#[test]
+déclaration champ d'application TestR613_12ConfirmationCommuniquéeSansDateAprèsLeTerme:
+  cas champ d'application R613_12ConfirmationMesuresProvisoires
+
+champ d'application TestR613_12ConfirmationCommuniquéeSansDateAprèsLeTerme:
+  définition cas.date_d_application égal à |2026-06-01|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; confirmation communiquée sans date, après le terme.
+  définition cas.date_d_évaluation égal à |2026-04-11|
+  définition cas.date_de_l_avertissement_initial égal à Présent contenu |2026-01-10|
+  définition cas.décision_interne égal à DécisionDeConfirmationR613_12
+  définition cas.date_de_la_décision_interne égal à Absent
+  définition cas.communication_de_la_décision égal à CommunicationDatéeInconnueR613_12
+  définition cas.appréciation_moment_de_la_confirmation égal à Absent
+  définition cas.appréciation_lecture_du_quantième égal à Absent
+  assertion cas.date_limite_pour_faire_connaître_la_décision = DateLimiteDéterminéeR613_12 contenu |2026-04-10|
+  assertion cas.respect_du_délai_de_communication = Absent
+  assertion cas.effet_de_la_mesure = EffetÀQualifierR613_12
+
+#[test]
+déclaration champ d'application TestR613_12ConfirmationDécidéeTardCommuniquéeSansDate:
+  cas champ d'application R613_12ConfirmationMesuresProvisoires
+
+champ d'application TestR613_12ConfirmationDécidéeTardCommuniquéeSansDate:
+  définition cas.date_d_application égal à |2026-06-01|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; confirmation décidée tard, communiquée sans date.
+  définition cas.date_d_évaluation égal à |2026-04-12|
+  définition cas.date_de_l_avertissement_initial égal à Présent contenu |2026-01-10|
+  définition cas.décision_interne égal à DécisionDeConfirmationR613_12
+  définition cas.date_de_la_décision_interne égal à Présent contenu |2026-04-11|
+  définition cas.communication_de_la_décision égal à CommunicationDatéeInconnueR613_12
+  définition cas.appréciation_moment_de_la_confirmation égal à Absent
+  définition cas.appréciation_lecture_du_quantième égal à Absent
+  assertion cas.date_limite_pour_faire_connaître_la_décision = DateLimiteDéterminéeR613_12 contenu |2026-04-10|
+  assertion cas.respect_du_délai_de_communication = Présent contenu faux
+  assertion cas.effet_de_la_mesure = MesureCesséeR613_12
+
+#[test]
+déclaration champ d'application TestR613_12ConfirmationDécidéeÀTempsNonCommuniquéeSansLecture:
+  cas champ d'application R613_12ConfirmationMesuresProvisoires
+
+champ d'application TestR613_12ConfirmationDécidéeÀTempsNonCommuniquéeSansLecture:
+  définition cas.date_d_application égal à |2026-06-01|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; confirmation décidée à temps, non communiquée, sans lecture.
+  définition cas.date_d_évaluation égal à |2026-04-12|
+  définition cas.date_de_l_avertissement_initial égal à Présent contenu |2026-01-10|
+  définition cas.décision_interne égal à DécisionDeConfirmationR613_12
+  définition cas.date_de_la_décision_interne égal à Présent contenu |2026-04-09|
+  définition cas.communication_de_la_décision égal à NonCommuniquéeR613_12
+  définition cas.appréciation_moment_de_la_confirmation égal à Absent
+  définition cas.appréciation_lecture_du_quantième égal à Absent
+  assertion cas.date_limite_pour_faire_connaître_la_décision = DateLimiteDéterminéeR613_12 contenu |2026-04-10|
+  assertion cas.respect_du_délai_de_communication = Présent contenu faux
+  assertion cas.effet_de_la_mesure = EffetÀQualifierR613_12
+
+#[test]
+déclaration champ d'application TestR613_12ConfirmationDécidéeÀTempsNonCommuniquéeLectureCommunication:
+  cas champ d'application R613_12ConfirmationMesuresProvisoires
+
+champ d'application TestR613_12ConfirmationDécidéeÀTempsNonCommuniquéeLectureCommunication:
+  définition cas.date_d_application égal à |2026-06-01|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; confirmation décidée à temps, non communiquée, lecture communication.
+  définition cas.date_d_évaluation égal à |2026-04-12|
+  définition cas.date_de_l_avertissement_initial égal à Présent contenu |2026-01-10|
+  définition cas.décision_interne égal à DécisionDeConfirmationR613_12
+  définition cas.date_de_la_décision_interne égal à Présent contenu |2026-04-09|
+  définition cas.communication_de_la_décision égal à NonCommuniquéeR613_12
+  définition cas.appréciation_moment_de_la_confirmation égal à Présent contenu ConfirmationParLaCommunicationR613_12
+  définition cas.appréciation_lecture_du_quantième égal à Absent
+  assertion cas.date_limite_pour_faire_connaître_la_décision = DateLimiteDéterminéeR613_12 contenu |2026-04-10|
+  assertion cas.respect_du_délai_de_communication = Présent contenu faux
+  assertion cas.effet_de_la_mesure = MesureCesséeR613_12
+
+#[test]
+déclaration champ d'application TestR613_12ConfirmationNonDatéeNonCommuniquéeAvantLeTerme:
+  cas champ d'application R613_12ConfirmationMesuresProvisoires
+
+champ d'application TestR613_12ConfirmationNonDatéeNonCommuniquéeAvantLeTerme:
+  définition cas.date_d_application égal à |2026-06-01|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; confirmation non datée, non communiquée, avant le terme.
+  définition cas.date_d_évaluation égal à |2026-04-10|
+  définition cas.date_de_l_avertissement_initial égal à Présent contenu |2026-01-10|
+  définition cas.décision_interne égal à DécisionDeConfirmationR613_12
+  définition cas.date_de_la_décision_interne égal à Absent
+  définition cas.communication_de_la_décision égal à NonCommuniquéeR613_12
+  définition cas.appréciation_moment_de_la_confirmation égal à Absent
+  définition cas.appréciation_lecture_du_quantième égal à Absent
+  assertion cas.date_limite_pour_faire_connaître_la_décision = DateLimiteDéterminéeR613_12 contenu |2026-04-10|
+  assertion cas.respect_du_délai_de_communication = Absent
+  assertion cas.effet_de_la_mesure = MesureProduitEffetR613_12
+
+#[test]
+déclaration champ d'application TestR613_12LevéeCommuniquée:
+  cas champ d'application R613_12ConfirmationMesuresProvisoires
+
+champ d'application TestR613_12LevéeCommuniquée:
+  définition cas.date_d_application égal à |2026-06-01|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; levée communiquée.
+  définition cas.date_d_évaluation égal à |2026-04-10|
+  définition cas.date_de_l_avertissement_initial égal à Présent contenu |2026-01-10|
+  définition cas.décision_interne égal à DécisionDeLevéeR613_12
+  définition cas.date_de_la_décision_interne égal à Présent contenu |2026-04-09|
+  définition cas.communication_de_la_décision égal à CommuniquéeLeR613_12 contenu |2026-04-10|
+  définition cas.appréciation_moment_de_la_confirmation égal à Absent
+  définition cas.appréciation_lecture_du_quantième égal à Absent
+  assertion cas.date_limite_pour_faire_connaître_la_décision = DateLimiteDéterminéeR613_12 contenu |2026-04-10|
+  assertion cas.respect_du_délai_de_communication = Présent contenu vrai
+  assertion cas.effet_de_la_mesure = MesureCesséeR613_12
+
+#[test]
+déclaration champ d'application TestR613_12LevéeNonCommuniquéeAuTerme:
+  cas champ d'application R613_12ConfirmationMesuresProvisoires
+
+champ d'application TestR613_12LevéeNonCommuniquéeAuTerme:
+  définition cas.date_d_application égal à |2026-06-01|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; levée non communiquée au terme.
+  définition cas.date_d_évaluation égal à |2026-04-10|
+  définition cas.date_de_l_avertissement_initial égal à Présent contenu |2026-01-10|
+  définition cas.décision_interne égal à DécisionDeLevéeR613_12
+  définition cas.date_de_la_décision_interne égal à Présent contenu |2026-04-09|
+  définition cas.communication_de_la_décision égal à NonCommuniquéeR613_12
+  définition cas.appréciation_moment_de_la_confirmation égal à Absent
+  définition cas.appréciation_lecture_du_quantième égal à Absent
+  assertion cas.date_limite_pour_faire_connaître_la_décision = DateLimiteDéterminéeR613_12 contenu |2026-04-10|
+  assertion cas.respect_du_délai_de_communication = Absent
+  assertion cas.effet_de_la_mesure = EffetÀQualifierR613_12
+
+#[test]
+déclaration champ d'application TestR613_12LevéeNonCommuniquéeAprèsLeTerme:
+  cas champ d'application R613_12ConfirmationMesuresProvisoires
+
+champ d'application TestR613_12LevéeNonCommuniquéeAprèsLeTerme:
+  définition cas.date_d_application égal à |2026-06-01|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; levée non communiquée après le terme.
+  définition cas.date_d_évaluation égal à |2026-04-11|
+  définition cas.date_de_l_avertissement_initial égal à Présent contenu |2026-01-10|
+  définition cas.décision_interne égal à DécisionDeLevéeR613_12
+  définition cas.date_de_la_décision_interne égal à Présent contenu |2026-04-09|
+  définition cas.communication_de_la_décision égal à NonCommuniquéeR613_12
+  définition cas.appréciation_moment_de_la_confirmation égal à Absent
+  définition cas.appréciation_lecture_du_quantième égal à Absent
+  assertion cas.date_limite_pour_faire_connaître_la_décision = DateLimiteDéterminéeR613_12 contenu |2026-04-10|
+  assertion cas.respect_du_délai_de_communication = Présent contenu faux
+  assertion cas.effet_de_la_mesure = MesureCesséeR613_12
+
+#[test]
+déclaration champ d'application TestR613_12LevéeDeCommunicationNonÉtablieAprèsLeTerme:
+  cas champ d'application R613_12ConfirmationMesuresProvisoires
+
+champ d'application TestR613_12LevéeDeCommunicationNonÉtablieAprèsLeTerme:
+  définition cas.date_d_application égal à |2026-06-01|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; levée de communication non établie après le terme.
+  définition cas.date_d_évaluation égal à |2026-04-12|
+  définition cas.date_de_l_avertissement_initial égal à Présent contenu |2026-01-10|
+  définition cas.décision_interne égal à DécisionDeLevéeR613_12
+  définition cas.date_de_la_décision_interne égal à Présent contenu |2026-04-09|
+  définition cas.communication_de_la_décision égal à CommunicationNonÉtablieR613_12
+  définition cas.appréciation_moment_de_la_confirmation égal à Absent
+  définition cas.appréciation_lecture_du_quantième égal à Absent
+  assertion cas.date_limite_pour_faire_connaître_la_décision = DateLimiteDéterminéeR613_12 contenu |2026-04-10|
+  assertion cas.respect_du_délai_de_communication = Absent
+  assertion cas.effet_de_la_mesure = MesureCesséeR613_12
+
+#[test]
+déclaration champ d'application TestR613_12LevéeCommuniquéeAvertissementNonDaté:
+  cas champ d'application R613_12ConfirmationMesuresProvisoires
+
+champ d'application TestR613_12LevéeCommuniquéeAvertissementNonDaté:
+  définition cas.date_d_application égal à |2026-06-01|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; levée communiquée, avertissement non daté.
+  définition cas.date_d_évaluation égal à |2026-04-12|
+  définition cas.date_de_l_avertissement_initial égal à Absent
+  définition cas.décision_interne égal à DécisionDeLevéeR613_12
+  définition cas.date_de_la_décision_interne égal à Présent contenu |2026-04-09|
+  définition cas.communication_de_la_décision égal à CommuniquéeLeR613_12 contenu |2026-04-10|
+  définition cas.appréciation_moment_de_la_confirmation égal à Absent
+  définition cas.appréciation_lecture_du_quantième égal à Absent
+  assertion cas.date_limite_pour_faire_connaître_la_décision = DateLimiteInconnueR613_12
+  assertion cas.respect_du_délai_de_communication = Absent
+  assertion cas.effet_de_la_mesure = MesureCesséeR613_12
+
+#[test]
+déclaration champ d'application TestR613_12DécisionInconnueNonCommuniquéeAprèsLeTerme:
+  cas champ d'application R613_12ConfirmationMesuresProvisoires
+
+champ d'application TestR613_12DécisionInconnueNonCommuniquéeAprèsLeTerme:
+  définition cas.date_d_application égal à |2026-06-01|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; décision inconnue, non communiquée, après le terme.
+  définition cas.date_d_évaluation égal à |2026-04-12|
+  définition cas.date_de_l_avertissement_initial égal à Présent contenu |2026-01-10|
+  définition cas.décision_interne égal à DécisionInterneInconnueR613_12
+  définition cas.date_de_la_décision_interne égal à Absent
+  définition cas.communication_de_la_décision égal à NonCommuniquéeR613_12
+  définition cas.appréciation_moment_de_la_confirmation égal à Absent
+  définition cas.appréciation_lecture_du_quantième égal à Absent
+  assertion cas.date_limite_pour_faire_connaître_la_décision = DateLimiteDéterminéeR613_12 contenu |2026-04-10|
+  assertion cas.respect_du_délai_de_communication = Présent contenu faux
+  assertion cas.effet_de_la_mesure = EffetÀQualifierR613_12
+
+#[test]
+déclaration champ d'application TestR613_12DécisionInconnueNonCommuniquéeLectureCommunication:
+  cas champ d'application R613_12ConfirmationMesuresProvisoires
+
+champ d'application TestR613_12DécisionInconnueNonCommuniquéeLectureCommunication:
+  définition cas.date_d_application égal à |2026-06-01|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; décision inconnue, non communiquée, lecture communication.
+  définition cas.date_d_évaluation égal à |2026-04-12|
+  définition cas.date_de_l_avertissement_initial égal à Présent contenu |2026-01-10|
+  définition cas.décision_interne égal à DécisionInterneInconnueR613_12
+  définition cas.date_de_la_décision_interne égal à Absent
+  définition cas.communication_de_la_décision égal à NonCommuniquéeR613_12
+  définition cas.appréciation_moment_de_la_confirmation égal à Présent contenu ConfirmationParLaCommunicationR613_12
+  définition cas.appréciation_lecture_du_quantième égal à Absent
+  assertion cas.date_limite_pour_faire_connaître_la_décision = DateLimiteDéterminéeR613_12 contenu |2026-04-10|
+  assertion cas.respect_du_délai_de_communication = Présent contenu faux
+  assertion cas.effet_de_la_mesure = MesureCesséeR613_12
+
+#[test]
+déclaration champ d'application TestR613_12DécisionInconnueAvantLeTerme:
+  cas champ d'application R613_12ConfirmationMesuresProvisoires
+
+champ d'application TestR613_12DécisionInconnueAvantLeTerme:
+  définition cas.date_d_application égal à |2026-06-01|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; décision inconnue avant le terme.
+  définition cas.date_d_évaluation égal à |2026-04-10|
+  définition cas.date_de_l_avertissement_initial égal à Présent contenu |2026-01-10|
+  définition cas.décision_interne égal à DécisionInterneInconnueR613_12
+  définition cas.date_de_la_décision_interne égal à Absent
+  définition cas.communication_de_la_décision égal à NonCommuniquéeR613_12
+  définition cas.appréciation_moment_de_la_confirmation égal à Absent
+  définition cas.appréciation_lecture_du_quantième égal à Absent
+  assertion cas.date_limite_pour_faire_connaître_la_décision = DateLimiteDéterminéeR613_12 contenu |2026-04-10|
+  assertion cas.respect_du_délai_de_communication = Absent
+  assertion cas.effet_de_la_mesure = EffetÀQualifierR613_12
+
+#[test]
+déclaration champ d'application TestR613_12DécisionInconnuePriseAprèsLeTerme:
+  cas champ d'application R613_12ConfirmationMesuresProvisoires
+
+champ d'application TestR613_12DécisionInconnuePriseAprèsLeTerme:
+  définition cas.date_d_application égal à |2026-06-01|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; décision inconnue, prise après le terme.
+  définition cas.date_d_évaluation égal à |2026-04-12|
+  définition cas.date_de_l_avertissement_initial égal à Présent contenu |2026-01-10|
+  définition cas.décision_interne égal à DécisionInterneInconnueR613_12
+  définition cas.date_de_la_décision_interne égal à Présent contenu |2026-04-11|
+  définition cas.communication_de_la_décision égal à CommunicationNonÉtablieR613_12
+  définition cas.appréciation_moment_de_la_confirmation égal à Absent
+  définition cas.appréciation_lecture_du_quantième égal à Absent
+  assertion cas.date_limite_pour_faire_connaître_la_décision = DateLimiteDéterminéeR613_12 contenu |2026-04-10|
+  assertion cas.respect_du_délai_de_communication = Présent contenu faux
+  assertion cas.effet_de_la_mesure = MesureCesséeR613_12
+
+#[test]
+déclaration champ d'application TestR613_12AvertissementNonDatéConfirmation:
+  cas champ d'application R613_12ConfirmationMesuresProvisoires
+
+champ d'application TestR613_12AvertissementNonDatéConfirmation:
+  définition cas.date_d_application égal à |2026-06-01|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; avertissement non daté, confirmation.
+  définition cas.date_d_évaluation égal à |2026-04-12|
+  définition cas.date_de_l_avertissement_initial égal à Absent
+  définition cas.décision_interne égal à DécisionDeConfirmationR613_12
+  définition cas.date_de_la_décision_interne égal à Présent contenu |2026-04-09|
+  définition cas.communication_de_la_décision égal à CommuniquéeLeR613_12 contenu |2026-04-10|
+  définition cas.appréciation_moment_de_la_confirmation égal à Absent
+  définition cas.appréciation_lecture_du_quantième égal à Absent
+  assertion cas.date_limite_pour_faire_connaître_la_décision = DateLimiteInconnueR613_12
+  assertion cas.respect_du_délai_de_communication = Absent
+  assertion cas.effet_de_la_mesure = EffetÀQualifierR613_12
+
+#[test]
+déclaration champ d'application TestR613_12AvertissementNonDatéDécisionAncienneNonCommuniquée:
+  cas champ d'application R613_12ConfirmationMesuresProvisoires
+
+champ d'application TestR613_12AvertissementNonDatéDécisionAncienneNonCommuniquée:
+  définition cas.date_d_application égal à |2026-06-01|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; avertissement non daté, décision ancienne, non communiquée.
+  définition cas.date_d_évaluation égal à |2026-04-12|
+  définition cas.date_de_l_avertissement_initial égal à Absent
+  définition cas.décision_interne égal à DécisionDeConfirmationR613_12
+  définition cas.date_de_la_décision_interne égal à Présent contenu |2026-01-10|
+  définition cas.communication_de_la_décision égal à NonCommuniquéeR613_12
+  définition cas.appréciation_moment_de_la_confirmation égal à Absent
+  définition cas.appréciation_lecture_du_quantième égal à Absent
+  assertion cas.date_limite_pour_faire_connaître_la_décision = DateLimiteInconnueR613_12
+  assertion cas.respect_du_délai_de_communication = Présent contenu faux
+  assertion cas.effet_de_la_mesure = EffetÀQualifierR613_12
+
+#[test]
+déclaration champ d'application TestR613_12AvertissementNonDatéLevéeAncienneNonÉtablie:
+  cas champ d'application R613_12ConfirmationMesuresProvisoires
+
+champ d'application TestR613_12AvertissementNonDatéLevéeAncienneNonÉtablie:
+  définition cas.date_d_application égal à |2026-06-01|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; avertissement non daté, levée ancienne, non établie.
+  définition cas.date_d_évaluation égal à |2026-04-12|
+  définition cas.date_de_l_avertissement_initial égal à Absent
+  définition cas.décision_interne égal à DécisionDeLevéeR613_12
+  définition cas.date_de_la_décision_interne égal à Présent contenu |2026-01-10|
+  définition cas.communication_de_la_décision égal à CommunicationNonÉtablieR613_12
+  définition cas.appréciation_moment_de_la_confirmation égal à Absent
+  définition cas.appréciation_lecture_du_quantième égal à Absent
+  assertion cas.date_limite_pour_faire_connaître_la_décision = DateLimiteInconnueR613_12
+  assertion cas.respect_du_délai_de_communication = Absent
+  assertion cas.effet_de_la_mesure = MesureCesséeR613_12
+
+#[test]
+déclaration champ d'application TestR613_12AvertissementNonDatéCommuniquéePlusDeTroisMoisAprèsLaDécision:
+  cas champ d'application R613_12ConfirmationMesuresProvisoires
+
+champ d'application TestR613_12AvertissementNonDatéCommuniquéePlusDeTroisMoisAprèsLaDécision:
+  définition cas.date_d_application égal à |2026-06-01|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; avertissement non daté, communiquée plus de trois mois après la décision.
+  définition cas.date_d_évaluation égal à |2026-04-12|
+  définition cas.date_de_l_avertissement_initial égal à Absent
+  définition cas.décision_interne égal à DécisionDeConfirmationR613_12
+  définition cas.date_de_la_décision_interne égal à Présent contenu |2026-01-09|
+  définition cas.communication_de_la_décision égal à CommuniquéeLeR613_12 contenu |2026-04-10|
+  définition cas.appréciation_moment_de_la_confirmation égal à Présent contenu ConfirmationParLaCommunicationR613_12
+  définition cas.appréciation_lecture_du_quantième égal à Absent
+  assertion cas.date_limite_pour_faire_connaître_la_décision = DateLimiteInconnueR613_12
+  assertion cas.respect_du_délai_de_communication = Présent contenu faux
+  assertion cas.effet_de_la_mesure = MesureCesséeR613_12
+
+#[test]
+déclaration champ d'application TestR613_12AvertissementPostérieurÀLÉvaluation:
+  cas champ d'application R613_12ConfirmationMesuresProvisoires
+
+champ d'application TestR613_12AvertissementPostérieurÀLÉvaluation:
+  définition cas.date_d_application égal à |2026-06-01|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; avertissement postérieur à l'évaluation.
+  définition cas.date_d_évaluation égal à |2026-04-12|
+  définition cas.date_de_l_avertissement_initial égal à Présent contenu |2026-04-13|
+  définition cas.décision_interne égal à DécisionDeConfirmationR613_12
+  définition cas.date_de_la_décision_interne égal à Absent
+  définition cas.communication_de_la_décision égal à NonCommuniquéeR613_12
+  définition cas.appréciation_moment_de_la_confirmation égal à Absent
+  définition cas.appréciation_lecture_du_quantième égal à Absent
+  assertion cas.date_limite_pour_faire_connaître_la_décision = DateLimiteDéterminéeR613_12 contenu |2026-07-13|
+  assertion cas.respect_du_délai_de_communication = Absent
+  assertion cas.effet_de_la_mesure = EffetÀQualifierR613_12
+
+#[test]
+déclaration champ d'application TestR613_12DécisionAntérieureÀLAvertissement:
+  cas champ d'application R613_12ConfirmationMesuresProvisoires
+
+champ d'application TestR613_12DécisionAntérieureÀLAvertissement:
+  définition cas.date_d_application égal à |2026-06-01|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; décision antérieure à l'avertissement.
+  définition cas.date_d_évaluation égal à |2026-04-12|
+  définition cas.date_de_l_avertissement_initial égal à Présent contenu |2026-01-10|
+  définition cas.décision_interne égal à DécisionDeConfirmationR613_12
+  définition cas.date_de_la_décision_interne égal à Présent contenu |2026-01-09|
+  définition cas.communication_de_la_décision égal à CommuniquéeLeR613_12 contenu |2026-04-10|
+  définition cas.appréciation_moment_de_la_confirmation égal à Absent
+  définition cas.appréciation_lecture_du_quantième égal à Absent
+  assertion cas.date_limite_pour_faire_connaître_la_décision = DateLimiteDéterminéeR613_12 contenu |2026-04-10|
+  assertion cas.respect_du_délai_de_communication = Absent
+  assertion cas.effet_de_la_mesure = EffetÀQualifierR613_12
+
+#[test]
+déclaration champ d'application TestR613_12CommunicationPostérieureÀLÉvaluation:
+  cas champ d'application R613_12ConfirmationMesuresProvisoires
+
+champ d'application TestR613_12CommunicationPostérieureÀLÉvaluation:
+  définition cas.date_d_application égal à |2026-06-01|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; communication postérieure à l'évaluation.
+  définition cas.date_d_évaluation égal à |2026-04-10|
+  définition cas.date_de_l_avertissement_initial égal à Présent contenu |2026-01-10|
+  définition cas.décision_interne égal à DécisionDeConfirmationR613_12
+  définition cas.date_de_la_décision_interne égal à Présent contenu |2026-04-09|
+  définition cas.communication_de_la_décision égal à CommuniquéeLeR613_12 contenu |2026-04-11|
+  définition cas.appréciation_moment_de_la_confirmation égal à Absent
+  définition cas.appréciation_lecture_du_quantième égal à Absent
+  assertion cas.date_limite_pour_faire_connaître_la_décision = DateLimiteDéterminéeR613_12 contenu |2026-04-10|
+  assertion cas.respect_du_délai_de_communication = Absent
+  assertion cas.effet_de_la_mesure = EffetÀQualifierR613_12
+
+#[test]
+déclaration champ d'application TestR613_12DécisionPostérieureÀLÉvaluation:
+  cas champ d'application R613_12ConfirmationMesuresProvisoires
+
+champ d'application TestR613_12DécisionPostérieureÀLÉvaluation:
+  définition cas.date_d_application égal à |2026-06-01|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; décision postérieure à l'évaluation.
+  définition cas.date_d_évaluation égal à |2026-04-10|
+  définition cas.date_de_l_avertissement_initial égal à Présent contenu |2026-01-10|
+  définition cas.décision_interne égal à DécisionDeConfirmationR613_12
+  définition cas.date_de_la_décision_interne égal à Présent contenu |2026-04-11|
+  définition cas.communication_de_la_décision égal à CommunicationNonÉtablieR613_12
+  définition cas.appréciation_moment_de_la_confirmation égal à Absent
+  définition cas.appréciation_lecture_du_quantième égal à Absent
+  assertion cas.date_limite_pour_faire_connaître_la_décision = DateLimiteDéterminéeR613_12 contenu |2026-04-10|
+  assertion cas.respect_du_délai_de_communication = Absent
+  assertion cas.effet_de_la_mesure = EffetÀQualifierR613_12
+
+#[test]
+déclaration champ d'application TestR613_12TrenteNovembreSansLectureDuQuantième:
+  cas champ d'application R613_12ConfirmationMesuresProvisoires
+
+champ d'application TestR613_12TrenteNovembreSansLectureDuQuantième:
+  définition cas.date_d_application égal à |2026-06-01|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; trente novembre, sans lecture du quantième.
+  définition cas.date_d_évaluation égal à |2026-03-01|
+  définition cas.date_de_l_avertissement_initial égal à Présent contenu |2025-11-30|
+  définition cas.décision_interne égal à AucuneDécisionR613_12
+  définition cas.date_de_la_décision_interne égal à Absent
+  définition cas.communication_de_la_décision égal à NonCommuniquéeR613_12
+  définition cas.appréciation_moment_de_la_confirmation égal à Absent
+  définition cas.appréciation_lecture_du_quantième égal à Absent
+  assertion cas.date_limite_pour_faire_connaître_la_décision = DateLimiteÀQualifierR613_12
+  assertion cas.respect_du_délai_de_communication = Absent
+  assertion cas.effet_de_la_mesure = EffetÀQualifierR613_12
+
+#[test]
+déclaration champ d'application TestR613_12TrenteNovembreDernierJourDuMois:
+  cas champ d'application R613_12ConfirmationMesuresProvisoires
+
+champ d'application TestR613_12TrenteNovembreDernierJourDuMois:
+  définition cas.date_d_application égal à |2026-06-01|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; trente novembre, dernier jour du mois.
+  définition cas.date_d_évaluation égal à |2026-03-01|
+  définition cas.date_de_l_avertissement_initial égal à Présent contenu |2025-11-30|
+  définition cas.décision_interne égal à AucuneDécisionR613_12
+  définition cas.date_de_la_décision_interne égal à Absent
+  définition cas.communication_de_la_décision égal à NonCommuniquéeR613_12
+  définition cas.appréciation_moment_de_la_confirmation égal à Absent
+  définition cas.appréciation_lecture_du_quantième égal à Présent contenu DernierJourDuMoisR613_12
+  assertion cas.date_limite_pour_faire_connaître_la_décision = DateLimiteDéterminéeR613_12 contenu |2026-02-28|
+  assertion cas.respect_du_délai_de_communication = Présent contenu faux
+  assertion cas.effet_de_la_mesure = MesureCesséeR613_12
+
+#[test]
+déclaration champ d'application TestR613_12TrenteNovembrePremierJourDuMoisSuivant:
+  cas champ d'application R613_12ConfirmationMesuresProvisoires
+
+champ d'application TestR613_12TrenteNovembrePremierJourDuMoisSuivant:
+  définition cas.date_d_application égal à |2026-06-01|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; trente novembre, premier jour du mois suivant.
+  définition cas.date_d_évaluation égal à |2026-03-01|
+  définition cas.date_de_l_avertissement_initial égal à Présent contenu |2025-11-30|
+  définition cas.décision_interne égal à AucuneDécisionR613_12
+  définition cas.date_de_la_décision_interne égal à Absent
+  définition cas.communication_de_la_décision égal à NonCommuniquéeR613_12
+  définition cas.appréciation_moment_de_la_confirmation égal à Absent
+  définition cas.appréciation_lecture_du_quantième égal à Présent contenu PremierJourDuMoisSuivantR613_12
+  assertion cas.date_limite_pour_faire_connaître_la_décision = DateLimiteDéterminéeR613_12 contenu |2026-03-01|
+  assertion cas.respect_du_délai_de_communication = Absent
+  assertion cas.effet_de_la_mesure = MesureProduitEffetR613_12
+
+#[test]
+déclaration champ d'application TestR613_12TrenteNovembreLendemainDesDeuxÉchéances:
+  cas champ d'application R613_12ConfirmationMesuresProvisoires
+
+champ d'application TestR613_12TrenteNovembreLendemainDesDeuxÉchéances:
+  définition cas.date_d_application égal à |2026-06-01|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; trente novembre, lendemain des deux échéances.
+  définition cas.date_d_évaluation égal à |2026-03-02|
+  définition cas.date_de_l_avertissement_initial égal à Présent contenu |2025-11-30|
+  définition cas.décision_interne égal à AucuneDécisionR613_12
+  définition cas.date_de_la_décision_interne égal à Absent
+  définition cas.communication_de_la_décision égal à NonCommuniquéeR613_12
+  définition cas.appréciation_moment_de_la_confirmation égal à Absent
+  définition cas.appréciation_lecture_du_quantième égal à Absent
+  assertion cas.date_limite_pour_faire_connaître_la_décision = DateLimiteÀQualifierR613_12
+  assertion cas.respect_du_délai_de_communication = Présent contenu faux
+  assertion cas.effet_de_la_mesure = MesureCesséeR613_12
+
+#[test]
+déclaration champ d'application TestR613_12PremierJourDeLaVersion:
+  cas champ d'application R613_12ConfirmationMesuresProvisoires
+
+champ d'application TestR613_12PremierJourDeLaVersion:
+  # LEGIARTI000029727105, date de début de la version.
+  définition cas.date_d_application égal à |2014-11-06|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; premier jour de la version.
+  définition cas.date_d_évaluation égal à |2014-11-06|
+  définition cas.date_de_l_avertissement_initial égal à Présent contenu |2014-11-06|
+  définition cas.décision_interne égal à AucuneDécisionR613_12
+  définition cas.date_de_la_décision_interne égal à Absent
+  définition cas.communication_de_la_décision égal à NonCommuniquéeR613_12
+  définition cas.appréciation_moment_de_la_confirmation égal à Absent
+  définition cas.appréciation_lecture_du_quantième égal à Absent
+  assertion cas.date_limite_pour_faire_connaître_la_décision = DateLimiteDéterminéeR613_12 contenu |2015-02-06|
+  assertion cas.respect_du_délai_de_communication = Absent
+  assertion cas.effet_de_la_mesure = MesureProduitEffetR613_12
+
+#[test]
+déclaration champ d'application TestR613_12ConfirmationDécidéeEtCommuniquéeLeJourDApplication:
+  cas champ d'application R613_12ConfirmationMesuresProvisoires
+
+champ d'application TestR613_12ConfirmationDécidéeEtCommuniquéeLeJourDApplication:
+  définition cas.date_d_application égal à |2026-04-10|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; confirmation décidée et communiquée le jour d'application.
+  définition cas.date_d_évaluation égal à |2026-04-10|
+  définition cas.date_de_l_avertissement_initial égal à Présent contenu |2026-01-10|
+  définition cas.décision_interne égal à DécisionDeConfirmationR613_12
+  définition cas.date_de_la_décision_interne égal à Présent contenu |2026-04-10|
+  définition cas.communication_de_la_décision égal à CommuniquéeLeR613_12 contenu |2026-04-10|
+  définition cas.appréciation_moment_de_la_confirmation égal à Absent
+  définition cas.appréciation_lecture_du_quantième égal à Absent
+  assertion cas.date_limite_pour_faire_connaître_la_décision = DateLimiteDéterminéeR613_12 contenu |2026-04-10|
+  assertion cas.respect_du_délai_de_communication = Présent contenu vrai
+  assertion cas.effet_de_la_mesure = MesureProduitEffetR613_12
+```
