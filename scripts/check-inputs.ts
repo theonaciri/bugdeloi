@@ -2,9 +2,10 @@
  * Deux erreurs que la relecture trouve encore et encore, signalées dans les nouvelles traductions :
  * une quantité négative acceptée, et un fait daté après la date d'évaluation tenu pour accompli.
  *
- * C'est une heuristique sur le texte du programme, pas une preuve. Elle exige que la question ait été posée sur la
- * bonne entrée, champ d'application par champ d'application, et non que la réponse soit juste. Ne sont pas couverts :
- * les listes, les types déclarés dans un autre fichier, et les bornes obtenues par un calcul.
+ * C'est un diagnostic partiel sur le texte du programme, pas une preuve ni une admission. Il ne juge que les entrées
+ * simples ou optionnelles, champ d'application par champ d'application. Il ne voit ni les structures, ni les
+ * énumérations, ni les listes, ni les bornes obtenues par un calcul, et ne dit pas que la borne est juste.
+ * Le contrôle complet relève des types (proposition #1715).
  */
 
 const QUANTITE = /^(?:optionnel de )?(?:argent|durée|entier|décimal)$/
@@ -25,7 +26,6 @@ interface Champ {
 /** Découpe le programme par champ d'application, sans les champs d'essai. */
 function champs(code: string) {
   const parNom = new Map<string, Champ>()
-  const types = new Map<string, string[]>()
   const essais = new Set<string>()
   const libres: string[] = []
   let essai = false
@@ -39,16 +39,13 @@ function champs(code: string) {
     const declare = /^\s*déclaration\s+(champ d'application|structure|énumération)\s+([^\s:]+)/.exec(ligne)
     const corps = /^\s*champ d'application\s+([^\s:]+)/.exec(ligne)
     if (declare?.[2]) {
-      const [, genre, nom] = declare
+      const [, genre, nom = ''] = declare
       if (genre === "champ d'application") {
         if (essai) essais.add(nom)
         const champ = parNom.get(nom) ?? { declaration: [], corps: [] }
         parNom.set(nom, champ)
         lignes = champ.declaration
-      } else {
-        lignes = []
-        types.set(nom, lignes)
-      }
+      } else lignes = []
       essai = false
     } else if (corps?.[1]) {
       const champ = parNom.get(corps[1]) ?? { declaration: [], corps: [] }
@@ -58,18 +55,20 @@ function champs(code: string) {
     lignes.push(ligne)
   }
   for (const nom of essais) parNom.delete(nom)
-  return { parNom, types }
+  return { parNom }
 }
 
 const sansCommentaires = (lignes: readonly string[]) => lignes.filter((l) => !/^[ \t]*#/.test(l)).join('\n')
 
-/** Les noms sous lesquels un bloc désigne l'entrée : elle-même, ses champs, et les contenus qu'un `selon` lie. */
-function alias(bloc: string, nom: string, champsDuType: readonly string[]): string[] {
-  if (!new RegExp(`(?<!${NOM})${echappe(nom)}(?!${NOM})`, 'u').test(bloc)) return []
-  const lies = [...bloc.matchAll(/--[ \t]*[^\s:]+[ \t]+contenu[ \t]+([\p{L}_][\p{L}\p{N}_]*)[ \t]*:/gu)]
-  return champsDuType.length
-    ? [...champsDuType.map((c) => `${nom}.${c}`), ...lies.map((m) => m[1] ?? '')]
-    : [nom, ...lies.map((m) => m[1] ?? '')]
+/** Les noms qu'un `selon` de cette entrée donne à son contenu, avant tout autre `selon`. */
+function alias(bloc: string, nom: string): string[] {
+  const selons = bloc.matchAll(
+    new RegExp(`selon\\s+${echappe(nom)}\\s+sous forme((?:(?!(?<!${NOM})selon(?!${NOM}))[\\s\\S])*)`, 'gu'),
+  )
+  const lies = [...selons].flatMap((s) => [
+    ...(s[1] ?? '').matchAll(/--[ \t]*[^\s:]+[ \t]+contenu[ \t]+([\p{L}_][\p{L}\p{N}_]*)[ \t]*:/gu),
+  ])
+  return [nom, ...lies.map((m) => m[1] ?? '')]
 }
 
 const exact = (nom: string) => `(?<![\\p{L}\\p{N}_.])${echappe(nom)}(?![\\p{L}\\p{N}_.])`
@@ -80,7 +79,10 @@ const SUPERIEUR = '>=?[€^@.]?'
 /** Vrai si une assertion met une borne basse non négative écrite sur ce nom. */
 const bornee = (bloc: string, nom: string) =>
   new RegExp(`${exact(nom)}\\s*${SUPERIEUR}\\s*(?![=\\s-])`, 'u').test(bloc) ||
-  new RegExp(`(?<!-)${INFERIEUR}\\s*${exact(nom)}`, 'u').test(bloc)
+  new RegExp(
+    `(?<!-[ \\t]*[\\d  ,.]*[ \\t]*(?:€|jour|mois|an)?[ \\t]*)${INFERIEUR}\\s*${exact(nom)}`,
+    'u',
+  ).test(bloc)
 
 const compareeALaDateDeReponse = (bloc: string, nom: string) => {
   const op = `(?:${INFERIEUR}|${SUPERIEUR})`
@@ -109,7 +111,7 @@ function anterieure(assertions: readonly string[], nom: string): boolean {
 
 /** Messages de refus pour les entrées d'une traduction. `code` : ses blocs Catala, essais compris. */
 export function inputProblems(blocks: readonly string[]): string[] {
-  const { parNom, types } = champs(blocks.join('\n'))
+  const { parNom } = champs(blocks.join('\n'))
   const problemes: string[] = []
   const avecEntrees = [...parNom.values()].filter((c) => /^[ \t]+entrée[ \t]/m.test(c.declaration.join('\n')))
   for (const [nomDuChamp, champ] of parNom) {
@@ -130,31 +132,18 @@ export function inputProblems(blocks: readonly string[]): string[] {
       /^[ \t]+entrée[ \t]+(\S+)[ \t]+contenu[ \t]+(.+?)[ \t]*$/gm,
     )) {
       if (!nom || !type) continue
-      const compose = types.get(type.replace(/^optionnel de /, ''))
-      const contenus = compose
-        ? [
-            ...sansCommentaires(compose).matchAll(
-              /^[ \t]*(?:--|donnée[ \t]+(\S+))[^\n]*?[ \t]contenu[ \t]+(.+?)[ \t]*$/gm,
-            ),
-          ]
-        : []
-      const champsDuType = (motif: RegExp) =>
-        contenus.filter((m) => m[1] && motif.test(m[2] ?? '')).map((m) => m[1] ?? '')
-      const porte = (motif: RegExp) => motif.test(type) || contenus.some((m) => motif.test(m[2] ?? ''))
-      if (porte(QUANTITE)) {
-        const ok = assertions.some((b) => alias(b, nom, champsDuType(QUANTITE)).some((n) => bornee(b, n)))
+      if (QUANTITE.test(type)) {
+        const ok = assertions.some((b) => alias(b, nom).some((n) => bornee(b, n)))
         if (!ok && !admis('Valeur négative admise', nom))
           problemes.push(
             `${nomDuChamp} : « ${nom} » accepte une valeur négative : ajouter une assertion (>= 0), ou un commentaire « # Valeur négative admise : ${nom} — raison ».`,
           )
       }
-      if (porte(DATE) && !EVALUATION.test(nom)) {
+      if (DATE.test(type) && !EVALUATION.test(nom)) {
         const ok = regles.some((b) =>
-          alias(b, nom, champsDuType(DATE)).some(
-            (n) => compareeALaDateDeReponse(b, n) || anterieure(assertions, n),
-          ),
+          alias(b, nom).some((n) => compareeALaDateDeReponse(b, n) || anterieure(assertions, n)),
         )
-        if (!ok && !anterieure(assertions, nom) && !admis('Date à venir admise', nom))
+        if (!ok && !admis('Date à venir admise', nom))
           problemes.push(
             `${nomDuChamp} : « ${nom} » peut être postérieure à la date d'évaluation sans que rien ne le voie : la comparer à date_d_application, ou écrire « # Date à venir admise : ${nom} — raison ».`,
           )

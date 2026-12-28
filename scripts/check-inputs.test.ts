@@ -78,31 +78,22 @@ test('la borne doit porter sur l’entrée, dans un sens ou dans l’autre', () 
   expect(un('  assertion salaire = salaire et 1 > 0')).toHaveLength(1)
   expect(un('  assertion salaire <= 1 000 €')).toHaveLength(1)
   expect(un('  assertion salaire >= -5 €')).toHaveLength(1)
+  expect(un('  assertion -5 € <= salaire')).toHaveLength(1)
+  expect(un('  assertion - 1 000 € < salaire')).toHaveLength(1)
 })
 
-test('une date portée par une énumération ou une structure compte aussi', () => {
-  const types = [
-    'déclaration énumération Opposition:',
-    '  -- Aucune',
-    '  -- FormeeLe contenu date',
-    'déclaration structure Contrat:',
-    '  donnée début contenu date',
-    '  donnée salaire contenu argent',
-  ].join('\n')
-  const entrees = [
-    'date_d_application contenu date',
-    'opposition contenu Opposition',
-    'contrat contenu Contrat',
+test('seul le selon de l’entrée donne un nom à son contenu', () => {
+  const entrees = ['salaire contenu optionnel de argent', 'prime contenu optionnel de argent']
+  const croisee = [
+    '  assertion (selon salaire sous forme',
+    '    -- Absent : vrai',
+    '    -- Présent contenu s : (selon prime sous forme',
+    '      -- Absent : vrai',
+    '      -- Présent contenu p : p >= 0 €))',
   ]
-  expect(inputProblems([types, scope('A', entrees, [])])).toHaveLength(3)
-  const gardes = [
-    '  assertion (selon opposition sous forme',
-    '    -- Aucune : vrai',
-    '    -- FormeeLe contenu d : d <= date_d_application)',
-    '  assertion contrat.début <= date_d_application',
-    '  assertion contrat.salaire >= 0 €',
-  ]
-  expect(inputProblems([types, scope('A', entrees, gardes)])).toEqual([])
+  const problemes = inputProblems([scope('A', entrees, croisee)])
+  expect(problemes).toHaveLength(1)
+  expect(problemes[0]).toContain('« salaire »')
 })
 
 test('une chaîne de dates jusqu’à la date d’application suffit', () => {
