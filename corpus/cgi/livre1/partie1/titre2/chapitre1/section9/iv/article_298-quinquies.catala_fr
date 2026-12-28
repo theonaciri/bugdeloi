@@ -4,6 +4,8 @@ I. - Le remboursement forfaitaire institué par l'article 298 quater bénéficie
 
 Interface `RemboursementForfaitaireAnimaux@v1`. Version applicable du 1995-10-27 au 2222-02-22 exclu.
 
+La note LEGI abroge l’article à compter du 1er septembre 2026, sauf les deux derniers alinéas du II, maintenus jusqu’à leur reprise réglementaire. Toutes les sorties dépendent du I : le programme refuse une date à partir du 1er septembre 2026.
+
 L’appelant apprécie si l’exploitant et les animaux sont visés, qualifie le débouché de la vente et l’applicabilité du décret, puis fournit les achats et les ventes d’animaux avec leur référence (`ventes` doit contenir toutes les ventes du revendeur pouvant correspondre à un achat fourni, quelle que soit leur année, faute de quoi un achat déjà imputé à une vente antérieure serait déduit de nouveau ; le programme ne peut pas détecter une vente omise), l’année au titre de laquelle le remboursement est demandé et les attestations délivrées aux fournisseurs. La première sortie dit si la vente ouvre le remboursement par la voie du a ou du b. La seconde donne les assiettes brutes par bénéficiaire ; le taux, les contrôles et les formalités réglementaires ne sont pas traduits, non plus que les notes de renvoi aux annexes.
 
 ```catala
@@ -67,6 +69,15 @@ champ d'application RemboursementForfaitaireAnimaux:
   assertion date_d_application >= |1995-10-27|
   # LEGIARTI000006304523, fin de validité de la version (ce jour est exclu).
   assertion date_d_application < |2222-02-22|
+  # LEGIARTI000006304523, note LEGI : l'article est abrogé « à compter du 1er septembre 2026 », sauf les deux derniers alinéas du II.
+  # Le I, dont dépendent toutes les sorties, n'existe plus à cette date.
+  assertion date_d_application < |2026-09-01|
+  # CGI, article 298 quinquies, II : prix de vente et prix d'achat ; un montant négatif est une donnée
+  # impossible. La différence entre prix de vente et prix d'achat, elle, n'est pas bornée : le texte ne le fait pas.
+  assertion pour tout achat parmi achats on a achat.prix >= 0 €
+  assertion pour tout vente parmi ventes on a vente.prix >= 0 €
+  # CGI, article 298 quinquies, II, cas du I-b : montant des attestations délivrées aux fournisseurs.
+  assertion pour tout attestation parmi attestations on a attestation.montant >= 0 €
   # Cohérence des entrées : identifiants d'achat uniques, pour relier chaque attestation à son achat. La
   # référence de l'animal ou du lot peut revenir sur plusieurs achats.
   assertion pour tout a parmi achats on a
@@ -386,8 +397,8 @@ champ d'application TestRemboursementForfaitaireAnimaux:
   définition année_sans_revente.attestations égal à attestations_d_essai
   assertion nombre de année_sans_revente.assiettes_brutes = 0
   # LEGIARTI000006304523, date de début de la version : le cas s'applique dès le premier jour.
-  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; voie a observée le dernier jour de la version.
-  définition dernier_jour.date_d_application égal à |2222-02-21|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; voie a observée le dernier jour du I, abrogé au 1er septembre 2026.
+  définition dernier_jour.date_d_application égal à |2026-08-31|
   définition dernier_jour.appréciation_exploitant_et_animal_visés égal à vrai
   définition dernier_jour.appréciation_catégorie_d_acheteur_et_vente égal à VenteÀLExportation
   définition dernier_jour.appréciation_décret_applicable égal à vrai
@@ -514,4 +525,5 @@ champ d'application TestRemboursementForfaitaireAnimaux:
     a.montant = 1 000 € et (selon a.bénéficiaire sous forme
       -- Fournisseur contenu f : faux
       -- Revendeur : vrai)
+
 ```
