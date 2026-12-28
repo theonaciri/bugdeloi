@@ -60,7 +60,8 @@ installer() {
         echo "Binaire $1 différent du verrou ($2) : ${actual%% *}" >&2
         return 1
     fi
-    mv -f -- "$copie" "$output/$1" || return 1
+    # -T : un dossier déjà présent à cette place est un échec, jamais un lieu où ranger le binaire.
+    mv -fT -- "$copie" "$output/$1" || return 1
     printf '%s  %s\n' "$2" "$output/$1"
 }
 status=0

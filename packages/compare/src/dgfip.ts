@@ -71,6 +71,13 @@ export function dgfipInputs(scenario: Scenario, mapping: DgfipMapping) {
 // Ce que `%.17g` écrit pour un nombre fini. Ni hexadécimal, ni espace, ni signe « + ».
 const NOMBRE_C = /^-?\d+(?:\.\d+)?(?:e[+-]\d{2,3})?$/
 
+/** Un nombre écrit par le pont. Trop petit ou trop grand pour un double, il n'en vient pas : le lire donnerait un faux zéro ou l'infini. */
+function nombreDuPont(v: string): boolean {
+  if (!NOMBRE_C.test(v)) return false
+  const n = Number(v)
+  return Number.isFinite(n) && (n !== 0 || !/[1-9]/.test(v.split('e')[0] ?? ''))
+}
+
 /** Sorties du pont C. En protocole v2, `NA` dit qu'une variable n'est pas définie ; le v1, historique, écrit alors 0. */
 export function lireSortiesM(
   stdout: string,
@@ -84,10 +91,7 @@ export function lireSortiesM(
   return lines.map((line) => {
     const fields = line.split('\t')
     const absente = (v: string) => protocole === 2 && v === 'NA'
-    if (
-      fields.length !== outputs.length ||
-      fields.some((v) => !absente(v) && !(NOMBRE_C.test(v) && Number.isFinite(Number(v))))
-    ) {
+    if (fields.length !== outputs.length || fields.some((v) => !absente(v) && !nombreDuPont(v))) {
       throw new Error('Sorties DGFiP invalides.')
     }
     return Object.fromEntries(
