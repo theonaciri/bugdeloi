@@ -9,6 +9,9 @@
  *
  * Verdicts : « défaut » et « abstention » viennent de la lecture (`lecture.json`) ; les autres articles sont « conforme »,
  * c'est-à-dire sans défaut relevé, si leur texte et leur date de début sont ceux de LEGI.
+ *
+ * Les essais rejoués viennent de `rejeu.json`, écrit par `rejouer.sh`. Sans relevé du même fichier, le programme s'arrête : compter
+ * les essais d'une source ne dit pas qu'ils ont été exécutés.
  */
 import { Database } from 'bun:sqlite'
 import { readFileSync, writeFileSync } from 'node:fs'
@@ -20,6 +23,7 @@ import { constantesAbsentes } from '../audit-traductions/constantes.ts'
 import { csv } from '../audit-traductions/csv.ts'
 import { lire } from '../audit-traductions/lecture.ts'
 import { arbreAu } from '../audit-traductions/tirer.ts'
+import { essaisAttestes, lireRejeu } from './relever.ts'
 import { lireTirage } from './tirer.ts'
 
 export interface Lecture {
@@ -50,6 +54,7 @@ if (import.meta.main) {
   const tirage = lireTirage()
   const sources = await arbreAu(tirage.lu, 'corpus/**/*.catala_fr')
   const lecture = lectures()
+  const rejeu = lireRejeu()
   const lignes = tirage.tires.map((u) => {
     const source = sources.get(u.fichier) ?? ''
     if (sha256Hex(source) !== u.sha256) throw new Error(`${u.fichier} : empreinte différente du tirage`)
@@ -60,14 +65,14 @@ if (import.meta.main) {
     const texte = normalizeLegalText(t.textes.find((x) => x.legiarti === u.legiarti)?.texte ?? '')
     const identique = texte === texteLegi || (!t.interfaces.length && texte.startsWith(texteLegi))
     const { debut, fin } = bornesDe(t, u.legiarti)
-    const essais = source.match(/^#\[test\]/gm)?.length ?? 0
+    const essais = essaisAttestes(rejeu, tirage.lu, u.fichier, source)
     const absentes = constantesAbsentes(t.regles, texteLegi).map((c) => `${c.valeur} (ligne ${c.ligne})`)
     const lu = lecture[u.legiarti]
     if (lu && lu.rang !== u.rang) throw new Error(`${u.legiarti} : rang différent dans lecture.json`)
-    if (!lu && (!identique || essais === 0)) throw new Error(`${u.legiarti} : preuve incomplète`)
+    if (!lu && !identique) throw new Error(`${u.legiarti} : preuve incomplète`)
     const regles = t.regles.filter((l) => l.code.trim())
     const reserve = debut === legi.debut ? '' : ' ; début établi à la lecture, sur une autre variable'
-    const preuve = `texte et dates comparés à LEGI ; règle lue, lignes ${regles[0]?.n}-${regles.at(-1)?.n} ; ${essais} essai(s) rejoué(s) sans échec${reserve}`
+    const preuve = `texte et dates comparés à LEGI ; ${essais} essai(s) exécuté(s) et réussi(s), selon rejeu.json ; aucun défaut relevé à la lecture des lignes ${regles[0]?.n}-${regles.at(-1)?.n}, déclaration du lecteur${reserve}`
     return [
       String(u.rang),
       u.legiarti,

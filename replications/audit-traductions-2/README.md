@@ -11,14 +11,14 @@ de correction ; aucun n'est une qualification.
 | Articles tirés, sur 3 313                                   |    200 |
 | Texte identique à LEGI                                      |    200 |
 | Date de début assertée, identique à LEGI                    |    199 |
-| Essais rejoués, tous réussis                                |    975 |
-| **Conforme** : aucun défaut relevé à la lecture             |    168 |
-| **Défaut** : le code contredit le texte, contre-cas exécuté |     18 |
-| **Abstention** : lecture ou choix à trancher                |     14 |
+| Essais exécutés et réussis, relevés dans `rejeu.json`       |    975 |
+| **Conforme** : aucun défaut relevé à la lecture             |    166 |
+| **Défaut** : le code contredit le texte, contre-cas exécuté |     19 |
+| **Abstention** : lecture ou choix à trancher                |     15 |
 
 - La date qui manque est celle de CSS R161-9, assertée sur `date_de_calcul`, comme le premier audit l'avait déjà relevé.
-- Onze des dix-huit défauts viennent du code de la route, qui compte 62 des 200 articles.
-- Les 975 essais réussissent, y compris dans les dix-huit fichiers en défaut : ils confirment la lecture du code, pas celle du texte.
+- Onze des dix-neuf défauts viennent du code de la route, qui compte 62 des 200 articles.
+- Les 975 essais réussissent, y compris dans les dix-neuf fichiers en défaut : ils confirment la lecture du code, pas celle du texte.
   CT L1251-28 et CCH L222-4 affirmaient même la réponse contraire au texte.
 - `audit.csv` donne une ligne par article, avec sa preuve ou le motif de l'abstention.
 
@@ -43,26 +43,35 @@ de correction ; aucun n'est une qualification.
 
 Il manque une entrée ou un état de sortie. Corriger le code seul changerait une réponse fausse en une autre.
 
-| Article      | Contre-cas exécuté                                                                        | Réponse du code                                                                                                         | Réponse du texte                                                   |
-| ------------ | ----------------------------------------------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------ |
-| CR R226-2    | Médecin non agréé, qui n'est pas le médecin traitant                                      | `medecin_habilite_controle = vrai`                                                                                      | faux, et aucune entrée ne permet de le dire                        |
-| CT L4111-3   | Établissement du 4° du I de L. 312-1 : visé sans condition d'accueil de jeunes handicapés | `atelier_soumis_aux_dispositions_de_la_présente_partie = faux`                                                          | vrai                                                               |
-| CR R326-6    | Documents en langue étrangère fournis sans traduction                                     | `documents_réguliers = vrai`                                                                                            | faux, et aucune entrée ne permet de le dire                        |
-| CR R327-1    | Rapport de L. 327-1 non envoyé : l'envoi ne vise que les rapports de L. 327-2 et L. 327-3 | `rapport_régulier = faux`                                                                                               | vrai, et aucune entrée ne permet de le dire                        |
-| CR R313-5    | Remorque de cycle de 0,80 m qui ne masque pas les feux : le VI n'exige alors aucun feu    | `seuil_requis_feux_position_arrière = 2`, `infraction_position_arrière = vrai`, `contravention_troisième_classe = vrai` | aucune infraction                                                  |
-| CR R411-7    | Hors agglomération, route nationale et route départementale : arrêté conjoint (1°, e)     | `arrêté_du_préfet = vrai`, `arrêté_du_président_du_conseil_départemental = vrai`                                        | arrêté conjoint du préfet et du président du conseil départemental |
-| CR R433-2-1  | Réseaux départementaux définis, aucun arrêté ministériel pris                             | `reseau_national_defini = vrai`                                                                                         | faux, et aucune entrée ne permet de le dire                        |
-| CR R321-27   | Mesures adéquates, mais risque exigeant une réaction rapide (« ou lorsque »)              | `mesures_restrictives_possibles = faux`                                                                                 | vrai, et aucune entrée ne permet de le dire                        |
-| CSS L111-2-2 | Activité en France soumise, par un règlement européen, à la législation d'un autre État   | `affilié_à_un_régime_obligatoire = vrai`                                                                                | pas d'affiliation affirmée, et aucune entrée ne permet de le dire  |
+| Article      | Contre-cas exécuté                                                                         | Réponse du code                                                                                                         | Réponse du texte                                                   |
+| ------------ | ------------------------------------------------------------------------------------------ | ----------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------ |
+| CR R226-2    | Médecin non agréé, qui n'est pas le médecin traitant                                       | `medecin_habilite_controle = vrai`                                                                                      | faux, et aucune entrée ne permet de le dire                        |
+| CT L4111-3   | Établissement du 4° du I de L. 312-1 : visé sans condition d'accueil de jeunes handicapés  | `atelier_soumis_aux_dispositions_de_la_présente_partie = faux`                                                          | vrai                                                               |
+| CR R326-6    | Documents en langue étrangère fournis sans traduction                                      | `documents_réguliers = vrai`                                                                                            | faux, et aucune entrée ne permet de le dire                        |
+| CR R327-1    | Rapport de L. 327-1 non envoyé : l'envoi ne vise que les rapports de L. 327-2 et L. 327-3  | `rapport_régulier = faux`                                                                                               | vrai, et aucune entrée ne permet de le dire                        |
+| CR R313-5    | Remorque de cycle de 0,80 m qui ne masque pas les feux : le VI n'exige alors aucun feu     | `seuil_requis_feux_position_arrière = 2`, `infraction_position_arrière = vrai`, `contravention_troisième_classe = vrai` | aucune infraction                                                  |
+| CR R411-7    | Hors agglomération, route nationale et route départementale : arrêté conjoint (1°, e)      | `arrêté_du_préfet = vrai`, `arrêté_du_président_du_conseil_départemental = vrai`                                        | arrêté conjoint du préfet et du président du conseil départemental |
+| CR R433-2-1  | Réseaux départementaux définis, aucun arrêté ministériel pris                              | `reseau_national_defini = vrai`                                                                                         | faux, et aucune entrée ne permet de le dire                        |
+| CR R321-27   | Mesures adéquates, mais risque exigeant une réaction rapide (« ou lorsque »)               | `mesures_restrictives_possibles = faux`                                                                                 | vrai, et aucune entrée ne permet de le dire                        |
+| CCH R822-3   | Réexamen de l'APL le 1er avril 2026, bénéficiaire du RSA réexaminé le 1er mai (R. 823-6-1) | `périodicité_appréciation_mois = 3`                                                                                     | échéance avancée à un mois, et aucune entrée ne permet de le dire  |
+| CSS L111-2-2 | Activité en France soumise, par un règlement européen, à la législation d'un autre État    | `affilié_à_un_régime_obligatoire = vrai`                                                                                | pas d'affiliation affirmée, et aucune entrée ne permet de le dire  |
 
 ## Abstentions
 
 Le détail est dans `audit.csv`.
 
-- **Choix de lecture ou d'interface à trancher (8)** : CT D5132-41, CR R325-6, CR R244-3, CSS D712-46, CSS D712-23-1, CR R235-7,
-  CR L225-3, CT L5134-56. Pour D712-23-1, deux lectures donnent deux montants et la fiche n'en signale qu'une.
+- **Choix de lecture ou d'interface à trancher (9)** : CT D5132-41, CR R325-6, CR R244-3, CSS D712-46, CSS D712-23-1, CR R235-7,
+  CR L225-3, CT L5134-56, CCH R461-16. Pour D712-23-1, deux lectures donnent deux montants et la fiche n'en signale qu'une.
 - **Lecture retenue par un simple `TODO juridique` (6)** : CSS D325-17, CGI 1826, CR R413-8, CR R317-5, CGI 220 E, CSS D712-56.
   `docs/agents/corpus.md` (§7 bis, 1) demande d'exposer l'autre lecture.
+
+## Reprise après relecture
+
+- **CCH R822-3** était classé « conforme » à tort : la relecture a relevé que « tous les trois mois » est réservé par R. 823-6-1.
+- Les 37 autres articles classés « conforme » dont le texte porte une réserve ou une exception (« sous réserve », « sauf »,
+  « toutefois », « par dérogation »…) ont été relus. CCH R461-16 passe en abstention ; les 36 autres verdicts ne changent pas.
+- `audit.csv` comptait les essais écrits, pas les essais exécutés. Il lit maintenant `rejeu.json`, que `rejouer.sh` écrit à partir du
+  résultat de clerk. Une empreinte différente, un essai manquant ou un échec arrête le programme.
 
 ## Hors tirage, à traiter avant le 1er janvier 2027
 
@@ -76,14 +85,15 @@ CGI 286 bis, 290 bis, 290 quinquies, 297 E, 297 F et 1693 sont bornés à la dat
 - **Tirage** : graine « audit-2026-12-28 », les 200 plus petites empreintes. Il est figé dans un premier commit, avant toute lecture.
 - **Texte** : base SQLite construite depuis les archives de la DILA, du stock du 08/11/2026 à l'incrément du 26/12/2026.
 - **Défaut retenu** : le texte ou sa note LEGI suffit à montrer que la réponse est fausse, et un cas exécuté l'obtient. Le style, les
-  entrées inutilisées, les noms de sortie et les zéros hors champ (K3 du premier audit) ne sont pas relevés.
+  entrées inutilisées, les noms de sortie et les zéros hors champ (K3 du premier audit) ne sont pas relevés. Les données impossibles
+  que le code accepte (montant ou durée négatifs, fait daté après l'évaluation) n'ont pas été cherchées.
 
 ## Rejouer
 
     bun replications/audit-traductions-2/tirer.ts                          # refait le tirage, le compare au tirage figé
-    bun replications/audit-traductions-2/comparer.ts --base <legi.db>      # récrit audit.csv
-    replications/audit-traductions-2/rejouer.sh <dossier vide>             # 975 essais
-    replications/audit-traductions-2/rejouer.sh <dossier vide> contre-cas  # 57 essais des fichiers en défaut et 18 contre-cas
+    replications/audit-traductions-2/rejouer.sh <dossier vide>             # 975 essais, relevés dans rejeu.json
+    replications/audit-traductions-2/rejouer.sh <dossier vide> contre-cas  # 73 essais des fichiers en défaut et 19 contre-cas
+    bun replications/audit-traductions-2/comparer.ts --base <legi.db>      # récrit audit.csv, d'après rejeu.json
     bun test replications/audit-traductions-2
 
 Un contre-cas affirme la réponse actuelle du code. Il réussit au commit lu et échoue après correction : les neuf corrigés ont été
@@ -91,7 +101,8 @@ rejoués ainsi.
 
 ## Limites
 
-- Un seul agent, de famille `anthropic`, a lu les 200 règles. « Conforme » veut dire « aucun défaut relevé », rien de plus.
+- Un seul agent, de famille `anthropic`, a lu les 200 règles. « Conforme » veut dire « aucun défaut relevé », rien de plus. La lecture
+  est une déclaration : aucun relevé ne l'atteste. La relecture a trouvé un défaut manqué ; il peut en rester.
 - Les fiches n'ont été ouvertes que pour les cas douteux, et les articles cités par renvoi ne l'ont presque jamais été.
 - La base LEGI n'est pas publiée. Le premier audit donne le moyen de la reconstituer depuis les archives.
-- Dix-huit défauts sur 200 est un relevé, pas un taux d'erreur du corpus.
+- Dix-neuf défauts sur 200 est un relevé, pas un taux d'erreur du corpus.

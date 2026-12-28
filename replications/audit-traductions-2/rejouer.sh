@@ -4,6 +4,7 @@
 #
 # Les fichiers viennent du commit lu par l'audit (`lu` dans tirage.json). Un contre-cas affirme la réponse actuelle du
 # code, contraire au texte : sa réussite montre le défaut, et il échoue dès que le défaut est corrigé.
+# Le résultat de clerk, essai par essai, est contrôlé puis écrit dans rejeu.json par relever.ts, que comparer.ts exige.
 set -euo pipefail
 travail=$(realpath "$1")
 partie=${2:-tirage}
@@ -37,4 +38,5 @@ done
 docker run --rm --pull=never --network=none --read-only --pids-limit=256 \
   --tmpfs /tmp:rw,nodev,nosuid,size=128m,mode=1777 --tmpfs /build:rw,nodev,nosuid,exec,size=2g,mode=1777 \
   -e CLERK_BUILD_DIR=/build -e CLERK_TARGET_DIR=/build/targets -v "$travail/copie:/work:ro" -w /work "$image" \
-  clerk test --color=never "${cibles[@]}"
+  clerk test --color=never --json "${cibles[@]}" > "$travail/clerk.json" || echo 'clerk signale un échec' >&2
+bun "$ici/relever.ts" "$travail" "$partie"
