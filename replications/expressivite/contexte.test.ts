@@ -1,6 +1,8 @@
 import { describe, expect, test } from 'bun:test'
 import contexte from '../../packages/noyau/norme/contexte.json'
-import { lireTrace, situerTitres, type Trace } from './contexte.ts'
+import type { Contexte } from '../../packages/noyau/norme/question.ts'
+import { controlerContexte, lireTrace, situerTitres, type Trace } from './contexte.ts'
+import lot from './lot.json'
 
 const trace = (titres: string[]): Trace => ({
   id: 'LEGIARTI000000000000',
@@ -26,13 +28,28 @@ describe('situerTitres', () => {
 })
 
 describe('contexte.json', () => {
-  test('porte pour chaque article de la trace ce que la dérivation donne', () => {
-    const articles = contexte.articles as Record<string, Record<string, unknown[]>>
-    const lignes = lireTrace()
-    expect(lignes.length).toBeGreaterThan(0)
-    for (const ligne of lignes) {
-      const { code, version } = situerTitres(ligne)
-      expect(articles[code]?.[ligne.num]).toContainEqual(version)
+  const publie = contexte as unknown as Contexte
+
+  test('correspond à la trace dans les deux sens', () => {
+    expect(controlerContexte(publie, lireTrace())).toEqual([])
+  })
+
+  test('refuse une entrée faussée dont la ligne de trace a été retirée', () => {
+    const faux = structuredClone(publie)
+    const version = faux.articles.CASF?.['D344-5-4']?.[0]
+    if (!version) throw new Error('D344-5-4 absent')
+    version.chemin = [...version.chemin.slice(0, 3), 'section 1', ...version.chemin.slice(3)]
+    version.complet = true
+    const trace = lireTrace().filter((l) => l.num !== 'D344-5-4')
+    expect(controlerContexte(faux, trace)).toEqual(['entrée sans trace : CASF D344-5-4 2009-03-27'])
+  })
+
+  test('situe les 58 articles du lot à leur date', () => {
+    const trace = new Map(lireTrace().map((l) => [l.id, l]))
+    expect(lot.articles).toHaveLength(58)
+    for (const a of lot.articles) {
+      const ligne = trace.get(a.legiarti)
+      expect([ligne?.num, ligne?.date_debut]).toEqual([a.num, a.date_debut])
     }
   })
 })

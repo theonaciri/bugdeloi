@@ -91,6 +91,43 @@ export function situerTitres(trace: Trace): { code: string; version: VersionSitu
   }
 }
 
+/** Entrées écrites avant la trace (commit c1645980) : les seules admises sans ligne de trace. */
+export const HORS_TRACE = [
+  'CSS R243-60 2023-04-14',
+  'CSS L243-5 2026-07-01',
+  'CSS L243-6-1 2024-01-01',
+  'CSS L243-7 2023-12-28',
+  'CSS L244-1 2015-01-01',
+  'CSS L311-3 2025-02-28',
+]
+
+/** Les écarts entre le contexte publié et la trace, dans les deux sens. Vide : ils se correspondent. */
+export function controlerContexte(contexte: Contexte, trace: Trace[]): string[] {
+  const ecarts: string[] = []
+  const derivees = new Map<string, string>()
+  for (const ligne of trace) {
+    const { code, version } = situerTitres(ligne)
+    const cle = `${code} ${ligne.num} ${version.date_debut}`
+    if (derivees.has(cle)) ecarts.push(`deux lignes de trace : ${cle}`)
+    derivees.set(cle, JSON.stringify(version))
+  }
+  const publiees = new Set<string>()
+  for (const [code, articles] of Object.entries(contexte.articles))
+    for (const [num, versions] of Object.entries(articles))
+      for (const version of versions) {
+        const cle = `${code} ${num} ${version.date_debut}`
+        if (publiees.has(cle)) ecarts.push(`deux entrées : ${cle}`)
+        publiees.add(cle)
+        const attendue = derivees.get(cle)
+        if (attendue === undefined) {
+          if (!HORS_TRACE.includes(cle)) ecarts.push(`entrée sans trace : ${cle}`)
+        } else if (JSON.stringify(version) !== attendue) ecarts.push(`entrée différente : ${cle}`)
+      }
+  for (const cle of [...derivees.keys(), ...HORS_TRACE])
+    if (!publiees.has(cle)) ecarts.push(`entrée absente : ${cle}`)
+  return ecarts
+}
+
 export const lireTrace = (): Trace[] =>
   JSON.parse(readFileSync(join(import.meta.dir, 'contexte-trace.json'), 'utf8'))
 
