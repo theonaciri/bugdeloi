@@ -1,0 +1,190 @@
+#### Article R4214-12|LEGIARTI000018532495
+
+A proximité des portails destinés essentiellement à la circulation des véhicules, des portes pour les piétons sont aménagées, signalées de manière bien visible et dégagées en permanence.
+
+Interface `PortesPiétonsR4214_12@v1`. Version applicable à compter du 2008-05-01, sans date de fin connue.
+
+L'entrée sur le portail dit s'il est destiné essentiellement à la circulation des véhicules. `portes_aménagées` vise des portes pour piétons situées à proximité de ce portail. Les trois qualités sont cumulatives ; une seule absente suffit au manquement, même si une autre est inconnue.
+
+```catala
+déclaration énumération R4214_12Mention:
+  -- MentionPrésente
+  -- MentionAbsente
+  -- MentionInconnue
+
+déclaration structure R4214_12PortesPiétons:
+  donnée portes_aménagées contenu R4214_12Mention
+  donnée signalisation_bien_visible contenu R4214_12Mention
+  donnée dégagement_permanent contenu R4214_12Mention
+
+déclaration énumération R4214_12Issue:
+  -- PortesConformes
+  -- PortesNonConformes
+  -- IssueÀQualifier
+  -- SansObjet
+
+déclaration champ d'application PortesPiétonsR4214_12:
+  entrée date_d_application contenu date
+  entrée portail_à_circulation_de_véhicules contenu R4214_12Mention
+  entrée portes_piétons contenu R4214_12PortesPiétons
+  résultat issue contenu R4214_12Issue
+
+champ d'application PortesPiétonsR4214_12:
+  # LEGIARTI000018532495, version applicable du 2008-05-01 : la version ne vaut qu'à compter de cette date.
+  assertion date_d_application >= |2008-05-01|
+
+  # Code du travail, article R4214-12, alinéa 1 : « des portails destinés essentiellement à la circulation des véhicules » : ce n'en est pas un.
+  définition issue sous condition portail_à_circulation_de_véhicules sous forme MentionAbsente
+  conséquence égal à SansObjet
+
+  # Code du travail, article R4214-12, alinéa 1 : « des portails destinés essentiellement à la circulation des véhicules » : destination inconnue.
+  définition issue sous condition portail_à_circulation_de_véhicules sous forme MentionInconnue
+  conséquence égal à IssueÀQualifier
+
+  # Code du travail, article R4214-12, alinéa 1 : « des portes pour les piétons sont aménagées, signalées de manière bien visible et dégagées en permanence ».
+  définition issue sous condition
+    (portail_à_circulation_de_véhicules sous forme MentionPrésente)
+    et (portes_piétons.portes_aménagées sous forme MentionPrésente)
+    et (portes_piétons.signalisation_bien_visible sous forme MentionPrésente)
+    et (portes_piétons.dégagement_permanent sous forme MentionPrésente)
+  conséquence égal à PortesConformes
+
+  # Code du travail, article R4214-12, alinéa 1 : « aménagées, signalées de manière bien visible et dégagées en permanence » : une des trois qualités manque.
+  définition issue sous condition
+    (portail_à_circulation_de_véhicules sous forme MentionPrésente)
+    et ((portes_piétons.portes_aménagées sous forme MentionAbsente)
+      ou (portes_piétons.signalisation_bien_visible sous forme MentionAbsente)
+      ou (portes_piétons.dégagement_permanent sous forme MentionAbsente))
+  conséquence égal à PortesNonConformes
+
+  # Code du travail, article R4214-12, alinéa 1 : « aménagées, signalées de manière bien visible et dégagées en permanence » : aucune ne manque, une est inconnue.
+  définition issue sous condition
+    (portail_à_circulation_de_véhicules sous forme MentionPrésente)
+    et non (portes_piétons.portes_aménagées sous forme MentionAbsente)
+    et non (portes_piétons.signalisation_bien_visible sous forme MentionAbsente)
+    et non (portes_piétons.dégagement_permanent sous forme MentionAbsente)
+    et (non (portes_piétons.portes_aménagées sous forme MentionPrésente)
+      ou non (portes_piétons.signalisation_bien_visible sous forme MentionPrésente)
+      ou non (portes_piétons.dégagement_permanent sous forme MentionPrésente))
+  conséquence égal à IssueÀQualifier
+
+#[test]
+déclaration champ d'application TestR4214_12Base:
+  cas champ d'application PortesPiétonsR4214_12
+
+champ d'application TestR4214_12Base:
+  # LEGIARTI000018532495, date de début de la version : le cas s'applique dès le premier jour.
+  définition cas.date_d_application égal à |2008-05-01|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; portail de véhicules, trois qualités réunies.
+  définition cas.portail_à_circulation_de_véhicules égal à MentionPrésente
+  définition cas.portes_piétons égal à R4214_12PortesPiétons { -- portes_aménagées: MentionPrésente -- signalisation_bien_visible: MentionPrésente -- dégagement_permanent: MentionPrésente }
+  assertion cas.issue = PortesConformes
+
+#[test]
+déclaration champ d'application TestR4214_12AutrePortail:
+  cas champ d'application PortesPiétonsR4214_12
+
+champ d'application TestR4214_12AutrePortail:
+  # LEGIARTI000018532495, date de début de la version : le cas s'applique dès le premier jour.
+  définition cas.date_d_application égal à |2008-05-01|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; portail non destiné aux véhicules.
+  définition cas.portail_à_circulation_de_véhicules égal à MentionAbsente
+  définition cas.portes_piétons égal à R4214_12PortesPiétons { -- portes_aménagées: MentionAbsente -- signalisation_bien_visible: MentionAbsente -- dégagement_permanent: MentionAbsente }
+  assertion cas.issue = SansObjet
+
+#[test]
+déclaration champ d'application TestR4214_12PortailInconnu:
+  cas champ d'application PortesPiétonsR4214_12
+
+champ d'application TestR4214_12PortailInconnu:
+  # LEGIARTI000018532495, date de début de la version : le cas s'applique dès le premier jour.
+  définition cas.date_d_application égal à |2008-05-01|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; destination du portail inconnue.
+  définition cas.portail_à_circulation_de_véhicules égal à MentionInconnue
+  définition cas.portes_piétons égal à R4214_12PortesPiétons { -- portes_aménagées: MentionPrésente -- signalisation_bien_visible: MentionPrésente -- dégagement_permanent: MentionPrésente }
+  assertion cas.issue = IssueÀQualifier
+
+#[test]
+déclaration champ d'application TestR4214_12SansPorte:
+  cas champ d'application PortesPiétonsR4214_12
+
+champ d'application TestR4214_12SansPorte:
+  # LEGIARTI000018532495, date de début de la version : le cas s'applique dès le premier jour.
+  définition cas.date_d_application égal à |2008-05-01|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; aucune porte pour piétons.
+  définition cas.portail_à_circulation_de_véhicules égal à MentionPrésente
+  définition cas.portes_piétons égal à R4214_12PortesPiétons { -- portes_aménagées: MentionAbsente -- signalisation_bien_visible: MentionAbsente -- dégagement_permanent: MentionAbsente }
+  assertion cas.issue = PortesNonConformes
+
+#[test]
+déclaration champ d'application TestR4214_12NonSignalées:
+  cas champ d'application PortesPiétonsR4214_12
+
+champ d'application TestR4214_12NonSignalées:
+  # LEGIARTI000018532495, date de début de la version : le cas s'applique dès le premier jour.
+  définition cas.date_d_application égal à |2008-05-01|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; portes non signalées.
+  définition cas.portail_à_circulation_de_véhicules égal à MentionPrésente
+  définition cas.portes_piétons égal à R4214_12PortesPiétons { -- portes_aménagées: MentionPrésente -- signalisation_bien_visible: MentionAbsente -- dégagement_permanent: MentionPrésente }
+  assertion cas.issue = PortesNonConformes
+
+#[test]
+déclaration champ d'application TestR4214_12NonDégagées:
+  cas champ d'application PortesPiétonsR4214_12
+
+champ d'application TestR4214_12NonDégagées:
+  # LEGIARTI000018532495, date de début de la version : le cas s'applique dès le premier jour.
+  définition cas.date_d_application égal à |2008-05-01|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; portes encombrées.
+  définition cas.portail_à_circulation_de_véhicules égal à MentionPrésente
+  définition cas.portes_piétons égal à R4214_12PortesPiétons { -- portes_aménagées: MentionPrésente -- signalisation_bien_visible: MentionPrésente -- dégagement_permanent: MentionAbsente }
+  assertion cas.issue = PortesNonConformes
+
+#[test]
+déclaration champ d'application TestR4214_12AménagementInconnu:
+  cas champ d'application PortesPiétonsR4214_12
+
+champ d'application TestR4214_12AménagementInconnu:
+  # LEGIARTI000018532495, date de début de la version : le cas s'applique dès le premier jour.
+  définition cas.date_d_application égal à |2008-05-01|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; aménagement inconnu.
+  définition cas.portail_à_circulation_de_véhicules égal à MentionPrésente
+  définition cas.portes_piétons égal à R4214_12PortesPiétons { -- portes_aménagées: MentionInconnue -- signalisation_bien_visible: MentionPrésente -- dégagement_permanent: MentionPrésente }
+  assertion cas.issue = IssueÀQualifier
+
+#[test]
+déclaration champ d'application TestR4214_12SignalisationInconnue:
+  cas champ d'application PortesPiétonsR4214_12
+
+champ d'application TestR4214_12SignalisationInconnue:
+  # LEGIARTI000018532495, date de début de la version : le cas s'applique dès le premier jour.
+  définition cas.date_d_application égal à |2008-05-01|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; signalisation inconnue.
+  définition cas.portail_à_circulation_de_véhicules égal à MentionPrésente
+  définition cas.portes_piétons égal à R4214_12PortesPiétons { -- portes_aménagées: MentionPrésente -- signalisation_bien_visible: MentionInconnue -- dégagement_permanent: MentionPrésente }
+  assertion cas.issue = IssueÀQualifier
+
+#[test]
+déclaration champ d'application TestR4214_12DégagementInconnu:
+  cas champ d'application PortesPiétonsR4214_12
+
+champ d'application TestR4214_12DégagementInconnu:
+  # LEGIARTI000018532495, date de début de la version : le cas s'applique dès le premier jour.
+  définition cas.date_d_application égal à |2008-05-01|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; dégagement inconnu.
+  définition cas.portail_à_circulation_de_véhicules égal à MentionPrésente
+  définition cas.portes_piétons égal à R4214_12PortesPiétons { -- portes_aménagées: MentionPrésente -- signalisation_bien_visible: MentionPrésente -- dégagement_permanent: MentionInconnue }
+  assertion cas.issue = IssueÀQualifier
+
+#[test]
+déclaration champ d'application TestR4214_12EncombréesSignalisationInconnue:
+  cas champ d'application PortesPiétonsR4214_12
+
+champ d'application TestR4214_12EncombréesSignalisationInconnue:
+  # LEGIARTI000018532495, date de début de la version : le cas s'applique dès le premier jour.
+  définition cas.date_d_application égal à |2008-05-01|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; portes encombrées, signalisation inconnue.
+  définition cas.portail_à_circulation_de_véhicules égal à MentionPrésente
+  définition cas.portes_piétons égal à R4214_12PortesPiétons { -- portes_aménagées: MentionPrésente -- signalisation_bien_visible: MentionInconnue -- dégagement_permanent: MentionAbsente }
+  assertion cas.issue = PortesNonConformes
+```

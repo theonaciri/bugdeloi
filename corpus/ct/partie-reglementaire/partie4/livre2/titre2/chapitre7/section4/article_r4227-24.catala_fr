@@ -1,0 +1,250 @@
+#### Article R4227-24|LEGIARTI000018532093
+
+Les locaux mentionnés à l'article R. 4227-22 ainsi que ceux dans lesquels sont entreposées ou manipulées des substances ou préparations classées facilement inflammables ou des matières dans un état physique tel qu'elles sont susceptibles de prendre feu instantanément au contact d'une flamme ou d'une étincelle et de propager rapidement l'incendie, sont utilisés de telle sorte que : 1° Aucun poste habituel de travail ne se trouve à plus de 10 mètres d'une issue donnant sur l'extérieur ou sur un local donnant lui-même sur l'extérieur ; 2° Les portes de ces locaux s'ouvrent vers l'extérieur ; 3° Si les fenêtres de ces locaux sont munies de grilles ou grillages, ceux-ci s'ouvrent très facilement de l'intérieur.
+
+Interface `LocauxInflammablesR4227_24@v1`. Version applicable à compter du 2008-05-01, sans date de fin connue.
+
+L'appelant n'interroge ce champ que pour un local visé par l'article. La distance, en mètres, est celle du poste habituel le plus éloigné d'une issue. Des fenêtres sans grille satisfont le 3° ; des grilles qui s'ouvrent très facilement le satisfont aussi. Un manquement établi l'emporte sur une donnée inconnue. `LocalConforme` ne porte que sur les trois points de cet article.
+
+```catala
+déclaration énumération LocauxInflammablesR4227_24Conformité:
+  -- LocalConforme
+  -- LocalNonConforme
+  -- ConformitéÀQualifier
+
+déclaration champ d'application LocauxInflammablesR4227_24:
+  entrée date_d_application contenu date
+  entrée distance_du_poste_habituel_à_l_issue_en_mètres contenu optionnel de décimal
+  entrée portes_s_ouvrent_vers_l_extérieur contenu optionnel de booléen
+  entrée fenêtres_munies_de_grilles_ou_grillages contenu optionnel de booléen
+  entrée grilles_s_ouvrent_très_facilement_de_l_intérieur contenu optionnel de booléen
+  résultat conformité_des_locaux contenu LocauxInflammablesR4227_24Conformité
+
+champ d'application LocauxInflammablesR4227_24:
+  # LEGIARTI000018532093, version applicable du 2008-05-01 : la version ne vaut qu'à compter de cette date.
+  assertion date_d_application >= |2008-05-01|
+
+  # Cohérence des entrées, Code du travail, article R4227-24, alinéa 1 : une distance n'est pas négative.
+  assertion (selon distance_du_poste_habituel_à_l_issue_en_mètres sous forme -- Absent : vrai -- Présent contenu valeur : valeur >= 0,0)
+
+  # Code du travail, article R4227-24, alinéa 1 : « Aucun poste habituel de travail ne se trouve à plus de 10 mètres d'une issue » et 2°, 3°.
+  définition conformité_des_locaux sous condition
+    (selon distance_du_poste_habituel_à_l_issue_en_mètres sous forme -- Absent : faux -- Présent contenu valeur : valeur <= 10,0)
+    et (portes_s_ouvrent_vers_l_extérieur = Présent contenu vrai)
+    et (fenêtres_munies_de_grilles_ou_grillages = Présent contenu faux ou grilles_s_ouvrent_très_facilement_de_l_intérieur = Présent contenu vrai)
+  conséquence égal à LocalConforme
+
+  # Code du travail, article R4227-24, alinéa 1 : « à plus de 10 mètres d'une issue » ; « Les portes de ces locaux s'ouvrent vers l'extérieur » ; 3°.
+  définition conformité_des_locaux sous condition
+    (selon distance_du_poste_habituel_à_l_issue_en_mètres sous forme -- Absent : faux -- Présent contenu valeur : valeur > 10,0)
+    ou (portes_s_ouvrent_vers_l_extérieur = Présent contenu faux)
+    ou (fenêtres_munies_de_grilles_ou_grillages = Présent contenu vrai et grilles_s_ouvrent_très_facilement_de_l_intérieur = Présent contenu faux)
+  conséquence égal à LocalNonConforme
+
+  # Code du travail, article R4227-24, alinéa 1 : « à plus de 10 mètres d'une issue » : aucun manquement établi, un fait inconnu.
+  définition conformité_des_locaux sous condition
+    non (selon distance_du_poste_habituel_à_l_issue_en_mètres sous forme -- Absent : faux -- Présent contenu valeur : valeur > 10,0)
+    et non (portes_s_ouvrent_vers_l_extérieur = Présent contenu faux)
+    et non (fenêtres_munies_de_grilles_ou_grillages = Présent contenu vrai et grilles_s_ouvrent_très_facilement_de_l_intérieur = Présent contenu faux)
+    # Code du travail, article R4227-24, alinéa 1 : « à plus de 10 mètres d'une issue »
+    et (non (selon distance_du_poste_habituel_à_l_issue_en_mètres sous forme -- Absent : faux -- Présent contenu valeur : valeur <= 10,0)
+      ou non (portes_s_ouvrent_vers_l_extérieur = Présent contenu vrai)
+      ou non (fenêtres_munies_de_grilles_ou_grillages = Présent contenu faux ou grilles_s_ouvrent_très_facilement_de_l_intérieur = Présent contenu vrai))
+  conséquence égal à ConformitéÀQualifier
+
+#[test]
+déclaration champ d'application TestR4227_24Base:
+  cas champ d'application LocauxInflammablesR4227_24
+
+champ d'application TestR4227_24Base:
+  # LEGIARTI000018532093, date de début de la version : le cas s'applique dès le premier jour.
+  définition cas.date_d_application égal à |2008-05-01|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; poste à 8 mètres, portes vers l’extérieur, grilles s’ouvrant très facilement.
+  définition cas.distance_du_poste_habituel_à_l_issue_en_mètres égal à Présent contenu 8,0
+  définition cas.portes_s_ouvrent_vers_l_extérieur égal à Présent contenu vrai
+  définition cas.fenêtres_munies_de_grilles_ou_grillages égal à Présent contenu vrai
+  définition cas.grilles_s_ouvrent_très_facilement_de_l_intérieur égal à Présent contenu vrai
+  assertion cas.conformité_des_locaux = LocalConforme
+
+#[test]
+déclaration champ d'application TestR4227_24DixMètres:
+  cas champ d'application LocauxInflammablesR4227_24
+
+champ d'application TestR4227_24DixMètres:
+  # LEGIARTI000018532093, date de début de la version : le cas s'applique dès le premier jour.
+  définition cas.date_d_application égal à |2008-05-01|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; poste à 10 mètres exactement.
+  définition cas.distance_du_poste_habituel_à_l_issue_en_mètres égal à Présent contenu 10,0
+  définition cas.portes_s_ouvrent_vers_l_extérieur égal à Présent contenu vrai
+  définition cas.fenêtres_munies_de_grilles_ou_grillages égal à Présent contenu vrai
+  définition cas.grilles_s_ouvrent_très_facilement_de_l_intérieur égal à Présent contenu vrai
+  assertion cas.conformité_des_locaux = LocalConforme
+
+#[test]
+déclaration champ d'application TestR4227_24PlusDeDixMètres:
+  cas champ d'application LocauxInflammablesR4227_24
+
+champ d'application TestR4227_24PlusDeDixMètres:
+  # LEGIARTI000018532093, date de début de la version : le cas s'applique dès le premier jour.
+  définition cas.date_d_application égal à |2008-05-01|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; poste à 10,1 mètres.
+  définition cas.distance_du_poste_habituel_à_l_issue_en_mètres égal à Présent contenu 10,1
+  définition cas.portes_s_ouvrent_vers_l_extérieur égal à Présent contenu vrai
+  définition cas.fenêtres_munies_de_grilles_ou_grillages égal à Présent contenu vrai
+  définition cas.grilles_s_ouvrent_très_facilement_de_l_intérieur égal à Présent contenu vrai
+  assertion cas.conformité_des_locaux = LocalNonConforme
+
+#[test]
+déclaration champ d'application TestR4227_24JusteSousDix:
+  cas champ d'application LocauxInflammablesR4227_24
+
+champ d'application TestR4227_24JusteSousDix:
+  # LEGIARTI000018532093, date de début de la version : le cas s'applique dès le premier jour.
+  définition cas.date_d_application égal à |2008-05-01|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; poste à 9,9 mètres.
+  définition cas.distance_du_poste_habituel_à_l_issue_en_mètres égal à Présent contenu 9,9
+  définition cas.portes_s_ouvrent_vers_l_extérieur égal à Présent contenu vrai
+  définition cas.fenêtres_munies_de_grilles_ou_grillages égal à Présent contenu vrai
+  définition cas.grilles_s_ouvrent_très_facilement_de_l_intérieur égal à Présent contenu vrai
+  assertion cas.conformité_des_locaux = LocalConforme
+
+#[test]
+déclaration champ d'application TestR4227_24SansGrille:
+  cas champ d'application LocauxInflammablesR4227_24
+
+champ d'application TestR4227_24SansGrille:
+  # LEGIARTI000018532093, date de début de la version : le cas s'applique dès le premier jour.
+  définition cas.date_d_application égal à |2008-05-01|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; fenêtres sans grille, ouverture des grilles sans objet.
+  définition cas.distance_du_poste_habituel_à_l_issue_en_mètres égal à Présent contenu 8,0
+  définition cas.portes_s_ouvrent_vers_l_extérieur égal à Présent contenu vrai
+  définition cas.fenêtres_munies_de_grilles_ou_grillages égal à Présent contenu faux
+  définition cas.grilles_s_ouvrent_très_facilement_de_l_intérieur égal à Absent
+  assertion cas.conformité_des_locaux = LocalConforme
+
+#[test]
+déclaration champ d'application TestR4227_24GrillesInconnuesFaciles:
+  cas champ d'application LocauxInflammablesR4227_24
+
+champ d'application TestR4227_24GrillesInconnuesFaciles:
+  # LEGIARTI000018532093, date de début de la version : le cas s'applique dès le premier jour.
+  définition cas.date_d_application égal à |2008-05-01|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; présence de grilles inconnue, ouverture très facile établie.
+  définition cas.distance_du_poste_habituel_à_l_issue_en_mètres égal à Présent contenu 8,0
+  définition cas.portes_s_ouvrent_vers_l_extérieur égal à Présent contenu vrai
+  définition cas.fenêtres_munies_de_grilles_ou_grillages égal à Absent
+  définition cas.grilles_s_ouvrent_très_facilement_de_l_intérieur égal à Présent contenu vrai
+  assertion cas.conformité_des_locaux = LocalConforme
+
+#[test]
+déclaration champ d'application TestR4227_24PrésenceDeGrillesInconnue:
+  cas champ d'application LocauxInflammablesR4227_24
+
+champ d'application TestR4227_24PrésenceDeGrillesInconnue:
+  # LEGIARTI000018532093, date de début de la version : le cas s'applique dès le premier jour.
+  définition cas.date_d_application égal à |2008-05-01|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; présence de grilles inconnue, ouverture difficile.
+  définition cas.distance_du_poste_habituel_à_l_issue_en_mètres égal à Présent contenu 8,0
+  définition cas.portes_s_ouvrent_vers_l_extérieur égal à Présent contenu vrai
+  définition cas.fenêtres_munies_de_grilles_ou_grillages égal à Absent
+  définition cas.grilles_s_ouvrent_très_facilement_de_l_intérieur égal à Présent contenu faux
+  assertion cas.conformité_des_locaux = ConformitéÀQualifier
+
+#[test]
+déclaration champ d'application TestR4227_24DistanceÉcarté:
+  cas champ d'application LocauxInflammablesR4227_24
+
+champ d'application TestR4227_24DistanceÉcarté:
+  # LEGIARTI000018532093, date de début de la version : le cas s'applique dès le premier jour.
+  définition cas.date_d_application égal à |2008-05-01|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; poste à 10 mètres au plus : condition écartée, les autres réunies.
+  définition cas.distance_du_poste_habituel_à_l_issue_en_mètres égal à Présent contenu 25,0
+  définition cas.portes_s_ouvrent_vers_l_extérieur égal à Présent contenu vrai
+  définition cas.fenêtres_munies_de_grilles_ou_grillages égal à Présent contenu vrai
+  définition cas.grilles_s_ouvrent_très_facilement_de_l_intérieur égal à Présent contenu vrai
+  assertion cas.conformité_des_locaux = LocalNonConforme
+
+#[test]
+déclaration champ d'application TestR4227_24PortesÉcarté:
+  cas champ d'application LocauxInflammablesR4227_24
+
+champ d'application TestR4227_24PortesÉcarté:
+  # LEGIARTI000018532093, date de début de la version : le cas s'applique dès le premier jour.
+  définition cas.date_d_application égal à |2008-05-01|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; portes ouvrant vers l’extérieur : condition écartée, les autres réunies.
+  définition cas.distance_du_poste_habituel_à_l_issue_en_mètres égal à Présent contenu 8,0
+  définition cas.portes_s_ouvrent_vers_l_extérieur égal à Présent contenu faux
+  définition cas.fenêtres_munies_de_grilles_ou_grillages égal à Présent contenu vrai
+  définition cas.grilles_s_ouvrent_très_facilement_de_l_intérieur égal à Présent contenu vrai
+  assertion cas.conformité_des_locaux = LocalNonConforme
+
+#[test]
+déclaration champ d'application TestR4227_24GrillesÉcarté:
+  cas champ d'application LocauxInflammablesR4227_24
+
+champ d'application TestR4227_24GrillesÉcarté:
+  # LEGIARTI000018532093, date de début de la version : le cas s'applique dès le premier jour.
+  définition cas.date_d_application égal à |2008-05-01|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; grilles s’ouvrant très facilement : condition écartée, les autres réunies.
+  définition cas.distance_du_poste_habituel_à_l_issue_en_mètres égal à Présent contenu 8,0
+  définition cas.portes_s_ouvrent_vers_l_extérieur égal à Présent contenu vrai
+  définition cas.fenêtres_munies_de_grilles_ou_grillages égal à Présent contenu vrai
+  définition cas.grilles_s_ouvrent_très_facilement_de_l_intérieur égal à Présent contenu faux
+  assertion cas.conformité_des_locaux = LocalNonConforme
+
+#[test]
+déclaration champ d'application TestR4227_24DistanceInconnu:
+  cas champ d'application LocauxInflammablesR4227_24
+
+champ d'application TestR4227_24DistanceInconnu:
+  # LEGIARTI000018532093, date de début de la version : le cas s'applique dès le premier jour.
+  définition cas.date_d_application égal à |2008-05-01|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; poste à 10 mètres au plus : état inconnu, les autres conditions réunies.
+  définition cas.distance_du_poste_habituel_à_l_issue_en_mètres égal à Absent
+  définition cas.portes_s_ouvrent_vers_l_extérieur égal à Présent contenu vrai
+  définition cas.fenêtres_munies_de_grilles_ou_grillages égal à Présent contenu vrai
+  définition cas.grilles_s_ouvrent_très_facilement_de_l_intérieur égal à Présent contenu vrai
+  assertion cas.conformité_des_locaux = ConformitéÀQualifier
+
+#[test]
+déclaration champ d'application TestR4227_24PortesInconnu:
+  cas champ d'application LocauxInflammablesR4227_24
+
+champ d'application TestR4227_24PortesInconnu:
+  # LEGIARTI000018532093, date de début de la version : le cas s'applique dès le premier jour.
+  définition cas.date_d_application égal à |2008-05-01|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; portes ouvrant vers l’extérieur : état inconnu, les autres conditions réunies.
+  définition cas.distance_du_poste_habituel_à_l_issue_en_mètres égal à Présent contenu 8,0
+  définition cas.portes_s_ouvrent_vers_l_extérieur égal à Absent
+  définition cas.fenêtres_munies_de_grilles_ou_grillages égal à Présent contenu vrai
+  définition cas.grilles_s_ouvrent_très_facilement_de_l_intérieur égal à Présent contenu vrai
+  assertion cas.conformité_des_locaux = ConformitéÀQualifier
+
+#[test]
+déclaration champ d'application TestR4227_24GrillesInconnu:
+  cas champ d'application LocauxInflammablesR4227_24
+
+champ d'application TestR4227_24GrillesInconnu:
+  # LEGIARTI000018532093, date de début de la version : le cas s'applique dès le premier jour.
+  définition cas.date_d_application égal à |2008-05-01|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; grilles s’ouvrant très facilement : état inconnu, les autres conditions réunies.
+  définition cas.distance_du_poste_habituel_à_l_issue_en_mètres égal à Présent contenu 8,0
+  définition cas.portes_s_ouvrent_vers_l_extérieur égal à Présent contenu vrai
+  définition cas.fenêtres_munies_de_grilles_ou_grillages égal à Présent contenu vrai
+  définition cas.grilles_s_ouvrent_très_facilement_de_l_intérieur égal à Absent
+  assertion cas.conformité_des_locaux = ConformitéÀQualifier
+
+#[test]
+déclaration champ d'application TestR4227_24ÉcartéMalgréInconnu:
+  cas champ d'application LocauxInflammablesR4227_24
+
+champ d'application TestR4227_24ÉcartéMalgréInconnu:
+  # LEGIARTI000018532093, date de début de la version : le cas s'applique dès le premier jour.
+  définition cas.date_d_application égal à |2008-05-01|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; une condition écartée suffit, une autre est inconnue.
+  définition cas.distance_du_poste_habituel_à_l_issue_en_mètres égal à Présent contenu 25,0
+  définition cas.portes_s_ouvrent_vers_l_extérieur égal à Absent
+  définition cas.fenêtres_munies_de_grilles_ou_grillages égal à Présent contenu vrai
+  définition cas.grilles_s_ouvrent_très_facilement_de_l_intérieur égal à Présent contenu vrai
+  assertion cas.conformité_des_locaux = LocalNonConforme
+```

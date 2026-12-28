@@ -1,0 +1,191 @@
+#### Article D5522-4|LEGIARTI000018524602
+
+Pour les rémunérations supérieures au montant fixé à l'article D. 5522-3, le montant de l'aide est déterminé en multipliant le montant de 225 euros par le rapport entre, d'une part, la rémunération et, d'autre part, le salaire minimum de croissance, dans la limite de 292, 50 euros.
+
+Interface `AideContratJeuneEntrepriseD5522_4@v1`. Version applicable à compter du 2008-05-01, sans date de fin connue.
+
+La rémunération, le salaire minimum de croissance et le montant de l'article D. 5522-3 portent sur la même période. Quand la rémunération ne dépasse pas ce dernier montant, cet article ne détermine pas l'aide. Un salaire minimum inconnu ou nul laisse l'aide non établie.
+
+```catala
+déclaration énumération AideContratJeuneEntrepriseD5522_4Résultat:
+  -- AideDéterminée contenu argent
+  -- AideNonDéterminéeParD5522_4
+  -- AideNonÉtablie
+
+déclaration champ d'application AideContratJeuneEntrepriseD5522_4:
+  entrée date_d_application contenu date
+  entrée rémunération contenu optionnel de argent
+  entrée salaire_minimum_de_croissance contenu optionnel de argent
+  entrée montant_fixé_à_l_article_D_5522_3 contenu optionnel de argent
+  résultat aide_au_titre_de_D5522_4 contenu AideContratJeuneEntrepriseD5522_4Résultat
+
+champ d'application AideContratJeuneEntrepriseD5522_4:
+  # LEGIARTI000018524602, version applicable du 2008-05-01 : la version ne vaut qu'à compter de cette date.
+  assertion date_d_application >= |2008-05-01|
+
+  # Cohérence des entrées, Code du travail, article D5522-4, alinéa 1 : un montant n'est pas négatif.
+  assertion (selon rémunération sous forme -- Absent : vrai -- Présent contenu valeur : valeur >= 0 €)
+  assertion (selon salaire_minimum_de_croissance sous forme -- Absent : vrai -- Présent contenu valeur : valeur >= 0 €)
+  assertion (selon montant_fixé_à_l_article_D_5522_3 sous forme -- Absent : vrai -- Présent contenu valeur : valeur >= 0 €)
+
+  # TODO juridique : le texte ne fixe pas d'arrondi ; Catala arrondit au centime le produit de 225 € et du rapport.
+  # Code du travail, article D5522-4, alinéa 1 : « en multipliant le montant de 225 euros par le rapport entre, d'une part, la rémunération et, d'autre part, le salaire minimum de croissance ».
+  définition aide_au_titre_de_D5522_4 égal à
+    selon rémunération sous forme
+    -- Absent : AideNonÉtablie
+    -- Présent contenu rémunération_reçue :
+      (selon montant_fixé_à_l_article_D_5522_3 sous forme
+       -- Absent : AideNonÉtablie
+       -- Présent contenu montant_du_seuil :
+         (si rémunération_reçue <= montant_du_seuil alors AideNonDéterminéeParD5522_4
+          sinon selon salaire_minimum_de_croissance sous forme
+          -- Absent : AideNonÉtablie
+          -- Présent contenu smic :
+            # Code du travail, article D5522-4, alinéa 1 : « le rapport entre, d'une part, la rémunération et, d'autre part, le salaire minimum de croissance ».
+            (si smic = 0 € alors AideNonÉtablie
+             # Code du travail, article D5522-4, alinéa 1 : « 225 euros » et « dans la limite de 292, 50 euros ».
+             sinon AideDéterminée contenu (Argent.min de (225 € * (rémunération_reçue / smic)), 292,50 €))))
+
+#[test]
+déclaration champ d'application TestD5522_4Base:
+  cas champ d'application AideContratJeuneEntrepriseD5522_4
+
+champ d'application TestD5522_4Base:
+  # LEGIARTI000018524602, date de début de la version : le cas s'applique dès le premier jour.
+  définition cas.date_d_application égal à |2008-05-01|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; 225 € × 1 200 / 1 000 = 270 €.
+  définition cas.rémunération égal à Présent contenu 1200,00 €
+  définition cas.salaire_minimum_de_croissance égal à Présent contenu 1000,00 €
+  définition cas.montant_fixé_à_l_article_D_5522_3 égal à Présent contenu 1000,00 €
+  assertion cas.aide_au_titre_de_D5522_4 = AideDéterminée contenu 270,00 €
+
+#[test]
+déclaration champ d'application TestD5522_4AuPlafond:
+  cas champ d'application AideContratJeuneEntrepriseD5522_4
+
+champ d'application TestD5522_4AuPlafond:
+  # LEGIARTI000018524602, date de début de la version : le cas s'applique dès le premier jour.
+  définition cas.date_d_application égal à |2008-05-01|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; rapport de 1,3 : 225 € × 1,3 = 292,50 €.
+  définition cas.rémunération égal à Présent contenu 1300,00 €
+  définition cas.salaire_minimum_de_croissance égal à Présent contenu 1000,00 €
+  définition cas.montant_fixé_à_l_article_D_5522_3 égal à Présent contenu 1000,00 €
+  assertion cas.aide_au_titre_de_D5522_4 = AideDéterminée contenu 292,50 €
+
+#[test]
+déclaration champ d'application TestD5522_4JusteSousLePlafond:
+  cas champ d'application AideContratJeuneEntrepriseD5522_4
+
+champ d'application TestD5522_4JusteSousLePlafond:
+  # LEGIARTI000018524602, date de début de la version : le cas s'applique dès le premier jour.
+  définition cas.date_d_application égal à |2008-05-01|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; 225 € × 1,299 = 292,275 €, arrondi à 292,28 €.
+  définition cas.rémunération égal à Présent contenu 1299,00 €
+  définition cas.salaire_minimum_de_croissance égal à Présent contenu 1000,00 €
+  définition cas.montant_fixé_à_l_article_D_5522_3 égal à Présent contenu 1000,00 €
+  assertion cas.aide_au_titre_de_D5522_4 = AideDéterminée contenu 292,28 €
+
+#[test]
+déclaration champ d'application TestD5522_4AuDelàDuPlafond:
+  cas champ d'application AideContratJeuneEntrepriseD5522_4
+
+champ d'application TestD5522_4AuDelàDuPlafond:
+  # LEGIARTI000018524602, date de début de la version : le cas s'applique dès le premier jour.
+  définition cas.date_d_application égal à |2008-05-01|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; 225 € × 2 ramené à 292,50 €.
+  définition cas.rémunération égal à Présent contenu 2000,00 €
+  définition cas.salaire_minimum_de_croissance égal à Présent contenu 1000,00 €
+  définition cas.montant_fixé_à_l_article_D_5522_3 égal à Présent contenu 1000,00 €
+  assertion cas.aide_au_titre_de_D5522_4 = AideDéterminée contenu 292,50 €
+
+#[test]
+déclaration champ d'application TestD5522_4ÀLaValeurDuSeuil:
+  cas champ d'application AideContratJeuneEntrepriseD5522_4
+
+champ d'application TestD5522_4ÀLaValeurDuSeuil:
+  # LEGIARTI000018524602, date de début de la version : le cas s'applique dès le premier jour.
+  définition cas.date_d_application égal à |2008-05-01|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; rémunération égale au montant de l’article D. 5522-3.
+  définition cas.rémunération égal à Présent contenu 1000,00 €
+  définition cas.salaire_minimum_de_croissance égal à Présent contenu 1000,00 €
+  définition cas.montant_fixé_à_l_article_D_5522_3 égal à Présent contenu 1000,00 €
+  assertion cas.aide_au_titre_de_D5522_4 = AideNonDéterminéeParD5522_4
+
+#[test]
+déclaration champ d'application TestD5522_4UnEuroAuDessusDuSeuil:
+  cas champ d'application AideContratJeuneEntrepriseD5522_4
+
+champ d'application TestD5522_4UnEuroAuDessusDuSeuil:
+  # LEGIARTI000018524602, date de début de la version : le cas s'applique dès le premier jour.
+  définition cas.date_d_application égal à |2008-05-01|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; 225 € × 1,001 = 225,225 €, arrondi à 225,23 €.
+  définition cas.rémunération égal à Présent contenu 1001,00 €
+  définition cas.salaire_minimum_de_croissance égal à Présent contenu 1000,00 €
+  définition cas.montant_fixé_à_l_article_D_5522_3 égal à Présent contenu 1000,00 €
+  assertion cas.aide_au_titre_de_D5522_4 = AideDéterminée contenu 225,23 €
+
+#[test]
+déclaration champ d'application TestD5522_4SousLeSeuilSmicInconnu:
+  cas champ d'application AideContratJeuneEntrepriseD5522_4
+
+champ d'application TestD5522_4SousLeSeuilSmicInconnu:
+  # LEGIARTI000018524602, date de début de la version : le cas s'applique dès le premier jour.
+  définition cas.date_d_application égal à |2008-05-01|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; rémunération sous le seuil, salaire minimum inconnu.
+  définition cas.rémunération égal à Présent contenu 900,00 €
+  définition cas.salaire_minimum_de_croissance égal à Absent
+  définition cas.montant_fixé_à_l_article_D_5522_3 égal à Présent contenu 1000,00 €
+  assertion cas.aide_au_titre_de_D5522_4 = AideNonDéterminéeParD5522_4
+
+#[test]
+déclaration champ d'application TestD5522_4SmicInconnu:
+  cas champ d'application AideContratJeuneEntrepriseD5522_4
+
+champ d'application TestD5522_4SmicInconnu:
+  # LEGIARTI000018524602, date de début de la version : le cas s'applique dès le premier jour.
+  définition cas.date_d_application égal à |2008-05-01|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; salaire minimum inconnu.
+  définition cas.rémunération égal à Présent contenu 1200,00 €
+  définition cas.salaire_minimum_de_croissance égal à Absent
+  définition cas.montant_fixé_à_l_article_D_5522_3 égal à Présent contenu 1000,00 €
+  assertion cas.aide_au_titre_de_D5522_4 = AideNonÉtablie
+
+#[test]
+déclaration champ d'application TestD5522_4SmicNul:
+  cas champ d'application AideContratJeuneEntrepriseD5522_4
+
+champ d'application TestD5522_4SmicNul:
+  # LEGIARTI000018524602, date de début de la version : le cas s'applique dès le premier jour.
+  définition cas.date_d_application égal à |2008-05-01|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; salaire minimum nul.
+  définition cas.rémunération égal à Présent contenu 1200,00 €
+  définition cas.salaire_minimum_de_croissance égal à Présent contenu 0,00 €
+  définition cas.montant_fixé_à_l_article_D_5522_3 égal à Présent contenu 1000,00 €
+  assertion cas.aide_au_titre_de_D5522_4 = AideNonÉtablie
+
+#[test]
+déclaration champ d'application TestD5522_4RémunérationInconnue:
+  cas champ d'application AideContratJeuneEntrepriseD5522_4
+
+champ d'application TestD5522_4RémunérationInconnue:
+  # LEGIARTI000018524602, date de début de la version : le cas s'applique dès le premier jour.
+  définition cas.date_d_application égal à |2008-05-01|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; rémunération inconnue.
+  définition cas.rémunération égal à Absent
+  définition cas.salaire_minimum_de_croissance égal à Présent contenu 1000,00 €
+  définition cas.montant_fixé_à_l_article_D_5522_3 égal à Présent contenu 1000,00 €
+  assertion cas.aide_au_titre_de_D5522_4 = AideNonÉtablie
+
+#[test]
+déclaration champ d'application TestD5522_4SeuilInconnu:
+  cas champ d'application AideContratJeuneEntrepriseD5522_4
+
+champ d'application TestD5522_4SeuilInconnu:
+  # LEGIARTI000018524602, date de début de la version : le cas s'applique dès le premier jour.
+  définition cas.date_d_application égal à |2008-05-01|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; montant de l’article D. 5522-3 inconnu.
+  définition cas.rémunération égal à Présent contenu 1200,00 €
+  définition cas.salaire_minimum_de_croissance égal à Présent contenu 1000,00 €
+  définition cas.montant_fixé_à_l_article_D_5522_3 égal à Absent
+  assertion cas.aide_au_titre_de_D5522_4 = AideNonÉtablie
+```

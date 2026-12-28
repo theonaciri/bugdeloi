@@ -1,0 +1,105 @@
+#### Article L313-29-2|LEGIARTI000027653115
+
+Lorsque la personne publique contractante accepte, dans les conditions prévues à l'article L. 313-29-1 ou à l'article L. 513-14, une ou plusieurs cessions de créances qui portent chacune sur tout ou partie de la rémunération due au titre des coûts d'investissement et des coûts de financement mentionnés aux mêmes articles L. 313-29-1 ou L. 513-14, l'engagement global de la personne publique au titre de cette ou ces acceptations ne peut dépasser 80 % de la rémunération due au titre des coûts d'investissement et des coûts de financement définis ci-avant.
+
+Interface `PlafondEngagementL313_29_2@v1`. Version applicable à compter du 2014-01-01, sans date de fin connue.
+
+Le montant cumulé réunit toutes les cessions acceptées par la personne publique. L'égalité à 80 % est permise. La limite se compare sur les valeurs exactes, avant tout arrondi du plafond au centime.
+
+```catala
+déclaration énumération PlafondEngagementL313_29_2Conformité:
+  -- EngagementDansLaLimite
+  -- EngagementHorsDeLaLimite
+
+déclaration champ d'application PlafondEngagementL313_29_2:
+  entrée date_d_application contenu date
+  entrée rémunération_due_au_titre_des_coûts_d_investissement_et_de_financement contenu argent
+  entrée montant_cumulé_des_créances_acceptées contenu argent
+  résultat plafond_de_l_engagement_global contenu argent
+  résultat conformité_de_l_engagement contenu PlafondEngagementL313_29_2Conformité
+
+champ d'application PlafondEngagementL313_29_2:
+  # LEGIARTI000027653115, version applicable du 2014-01-01 : la version ne vaut qu'à compter de cette date.
+  assertion date_d_application >= |2014-01-01|
+
+  # Cohérence des entrées, Code monétaire et financier, article L313-29-2, alinéa 1 : un nombre ou un montant n'est pas négatif.
+  assertion rémunération_due_au_titre_des_coûts_d_investissement_et_de_financement >= 0 €
+  assertion montant_cumulé_des_créances_acceptées >= 0 €
+
+  # TODO juridique : le texte ne fixe pas d'arrondi ; Catala arrondit le plafond au centime, sans effet sur la limite comparée.
+  # Code monétaire et financier, article L313-29-2, alinéa 1 : « ne peut dépasser 80 % de la rémunération due au titre des coûts d'investissement et des coûts de financement ».
+  définition plafond_de_l_engagement_global égal à rémunération_due_au_titre_des_coûts_d_investissement_et_de_financement * 80%
+
+  # Code monétaire et financier, article L313-29-2, alinéa 1 : « l'engagement global de la personne publique […] ne peut dépasser 80 % ».
+  définition conformité_de_l_engagement sous condition montant_cumulé_des_créances_acceptées * 100,0 <= rémunération_due_au_titre_des_coûts_d_investissement_et_de_financement * 80,0
+  conséquence égal à EngagementDansLaLimite
+
+  # Code monétaire et financier, article L313-29-2, alinéa 1 : « ne peut dépasser 80 % de la rémunération due » : limite dépassée.
+  définition conformité_de_l_engagement sous condition montant_cumulé_des_créances_acceptées * 100,0 > rémunération_due_au_titre_des_coûts_d_investissement_et_de_financement * 80,0
+  conséquence égal à EngagementHorsDeLaLimite
+
+#[test]
+déclaration champ d'application TestL313_29_2Base:
+  cas champ d'application PlafondEngagementL313_29_2
+
+champ d'application TestL313_29_2Base:
+  # LEGIARTI000027653115, date de début de la version : le cas s'applique dès le premier jour.
+  définition cas.date_d_application égal à |2014-01-01|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; 500 000 € acceptés sur 1 000 000 € dus.
+  définition cas.rémunération_due_au_titre_des_coûts_d_investissement_et_de_financement égal à 1000000,00 €
+  définition cas.montant_cumulé_des_créances_acceptées égal à 500000,00 €
+  assertion cas.plafond_de_l_engagement_global = 800000,00 €
+  assertion cas.conformité_de_l_engagement = EngagementDansLaLimite
+
+#[test]
+déclaration champ d'application TestL313_29_2QuatreVingtsPourCent:
+  cas champ d'application PlafondEngagementL313_29_2
+
+champ d'application TestL313_29_2QuatreVingtsPourCent:
+  # LEGIARTI000027653115, date de début de la version : le cas s'applique dès le premier jour.
+  définition cas.date_d_application égal à |2014-01-01|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; 800 000 €, 80 % exactement.
+  définition cas.rémunération_due_au_titre_des_coûts_d_investissement_et_de_financement égal à 1000000,00 €
+  définition cas.montant_cumulé_des_créances_acceptées égal à 800000,00 €
+  assertion cas.plafond_de_l_engagement_global = 800000,00 €
+  assertion cas.conformité_de_l_engagement = EngagementDansLaLimite
+
+#[test]
+déclaration champ d'application TestL313_29_2UnCentimeAuDessus:
+  cas champ d'application PlafondEngagementL313_29_2
+
+champ d'application TestL313_29_2UnCentimeAuDessus:
+  # LEGIARTI000027653115, date de début de la version : le cas s'applique dès le premier jour.
+  définition cas.date_d_application égal à |2014-01-01|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; 800 000,01 €.
+  définition cas.rémunération_due_au_titre_des_coûts_d_investissement_et_de_financement égal à 1000000,00 €
+  définition cas.montant_cumulé_des_créances_acceptées égal à 800000,01 €
+  assertion cas.plafond_de_l_engagement_global = 800000,00 €
+  assertion cas.conformité_de_l_engagement = EngagementHorsDeLaLimite
+
+#[test]
+déclaration champ d'application TestL313_29_2UnCentimeEnDessous:
+  cas champ d'application PlafondEngagementL313_29_2
+
+champ d'application TestL313_29_2UnCentimeEnDessous:
+  # LEGIARTI000027653115, date de début de la version : le cas s'applique dès le premier jour.
+  définition cas.date_d_application égal à |2014-01-01|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; 799 999,99 €.
+  définition cas.rémunération_due_au_titre_des_coûts_d_investissement_et_de_financement égal à 1000000,00 €
+  définition cas.montant_cumulé_des_créances_acceptées égal à 799999,99 €
+  assertion cas.plafond_de_l_engagement_global = 800000,00 €
+  assertion cas.conformité_de_l_engagement = EngagementDansLaLimite
+
+#[test]
+déclaration champ d'application TestL313_29_2PlafondHorsCentime:
+  cas champ d'application PlafondEngagementL313_29_2
+
+champ d'application TestL313_29_2PlafondHorsCentime:
+  # LEGIARTI000027653115, date de début de la version : le cas s'applique dès le premier jour.
+  définition cas.date_d_application égal à |2014-01-01|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; 80 % de 0,03 € font 0,024 €, affichés 0,02 €.
+  définition cas.rémunération_due_au_titre_des_coûts_d_investissement_et_de_financement égal à 0,03 €
+  définition cas.montant_cumulé_des_créances_acceptées égal à 0,03 €
+  assertion cas.plafond_de_l_engagement_global = 0,02 €
+  assertion cas.conformité_de_l_engagement = EngagementHorsDeLaLimite
+```

@@ -1,0 +1,138 @@
+#### Article R2122-86|LEGIARTI000024280554
+
+Le processus d'enregistrement du vote fait l'objet des deux traitements suivants : 1° D'une part, la mise à jour de la liste d'émargement. Lorsque, au moment de ce traitement, il est constaté que l'électeur ayant envoyé un vote par correspondance a déjà voté électroniquement à distance, son vote par correspondance est immédiatement détruit. Cette opération est mentionnée au procès-verbal ; 2° D'autre part, le vote fait l'objet d'un contrôle de recevabilité telle que définie à l'article R. 2122-88 puis le vote est comptabilisé.
+
+Interface `EnregistrementVoteParCorrespondanceR2122_86@v1`. Version applicable à compter du 2011-07-01, sans date de fin connue.
+
+La destruction l'emporte : un vote détruit n'est ni contrôlé ni comptabilisé. Quand le vote électronique est inconnu, un vote irrecevable reste à qualifier, puisqu'il serait détruit ou non comptabilisé. La mention au procès-verbal n'est pas contrôlée.
+
+```catala
+déclaration énumération VoteParCorrespondanceR2122_86Fait:
+  -- FaitÉtabli
+  -- FaitNonÉtabli
+  -- FaitIndéterminé
+
+déclaration énumération VoteParCorrespondanceR2122_86Contrôle:
+  -- VoteRecevable
+  -- VoteNonRecevable
+  -- RecevabilitéÀQualifier
+
+déclaration énumération VoteParCorrespondanceR2122_86Issue:
+  -- VoteDétruit
+  -- VoteComptabilisé
+  -- VoteNonComptabilisé
+  -- VoteÀQualifier
+
+déclaration champ d'application EnregistrementVoteParCorrespondanceR2122_86:
+  entrée date_d_application contenu date
+  entrée vote_électronique_à_distance_déjà_exercé contenu VoteParCorrespondanceR2122_86Fait
+  entrée recevabilité_selon_R2122_88 contenu VoteParCorrespondanceR2122_86Contrôle
+  résultat sort_du_vote_par_correspondance contenu VoteParCorrespondanceR2122_86Issue
+
+champ d'application EnregistrementVoteParCorrespondanceR2122_86:
+  # LEGIARTI000024280554, version applicable du 2011-07-01 : la version ne vaut qu'à compter de cette date.
+  assertion date_d_application >= |2011-07-01|
+
+  # Code du travail, article R2122-86, alinéa 1 : « a déjà voté électroniquement à distance, son vote par correspondance est immédiatement détruit ».
+  définition sort_du_vote_par_correspondance sous condition vote_électronique_à_distance_déjà_exercé sous forme FaitÉtabli
+  conséquence égal à VoteDétruit
+
+  # Code du travail, article R2122-86, alinéa 1 : « le vote fait l'objet d'un contrôle de recevabilité telle que définie à l'article R. 2122-88 puis le vote est comptabilisé ».
+  définition sort_du_vote_par_correspondance sous condition vote_électronique_à_distance_déjà_exercé sous forme FaitNonÉtabli
+    et recevabilité_selon_R2122_88 sous forme VoteRecevable
+  conséquence égal à VoteComptabilisé
+
+  # Code du travail, article R2122-86, alinéa 1 : « le vote fait l'objet d'un contrôle de recevabilité telle que définie à l'article R. 2122-88 puis le vote est comptabilisé » : vote irrecevable.
+  définition sort_du_vote_par_correspondance sous condition vote_électronique_à_distance_déjà_exercé sous forme FaitNonÉtabli
+    et recevabilité_selon_R2122_88 sous forme VoteNonRecevable
+  conséquence égal à VoteNonComptabilisé
+
+  # Code du travail, article R2122-86, alinéa 1 : « il est constaté que l'électeur ayant envoyé un vote par correspondance a déjà voté » ou recevabilité : point non tranché.
+  définition sort_du_vote_par_correspondance sous condition vote_électronique_à_distance_déjà_exercé sous forme FaitIndéterminé
+    ou (vote_électronique_à_distance_déjà_exercé sous forme FaitNonÉtabli et recevabilité_selon_R2122_88 sous forme RecevabilitéÀQualifier)
+  conséquence égal à VoteÀQualifier
+
+#[test]
+déclaration champ d'application TestR2122_86Base:
+  cas champ d'application EnregistrementVoteParCorrespondanceR2122_86
+
+champ d'application TestR2122_86Base:
+  # LEGIARTI000024280554, date de début de la version : le cas s'applique dès le premier jour.
+  définition cas.date_d_application égal à |2011-07-01|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; pas de vote électronique, vote recevable.
+  définition cas.vote_électronique_à_distance_déjà_exercé égal à FaitNonÉtabli
+  définition cas.recevabilité_selon_R2122_88 égal à VoteRecevable
+  assertion cas.sort_du_vote_par_correspondance = VoteComptabilisé
+
+#[test]
+déclaration champ d'application TestR2122_86DoubleVote:
+  cas champ d'application EnregistrementVoteParCorrespondanceR2122_86
+
+champ d'application TestR2122_86DoubleVote:
+  # LEGIARTI000024280554, date de début de la version : le cas s'applique dès le premier jour.
+  définition cas.date_d_application égal à |2011-07-01|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; électeur ayant déjà voté électroniquement.
+  définition cas.vote_électronique_à_distance_déjà_exercé égal à FaitÉtabli
+  définition cas.recevabilité_selon_R2122_88 égal à VoteRecevable
+  assertion cas.sort_du_vote_par_correspondance = VoteDétruit
+
+#[test]
+déclaration champ d'application TestR2122_86DoubleVoteRecevabilitéInconnue:
+  cas champ d'application EnregistrementVoteParCorrespondanceR2122_86
+
+champ d'application TestR2122_86DoubleVoteRecevabilitéInconnue:
+  # LEGIARTI000024280554, date de début de la version : le cas s'applique dès le premier jour.
+  définition cas.date_d_application égal à |2011-07-01|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; double vote, recevabilité non tranchée.
+  définition cas.vote_électronique_à_distance_déjà_exercé égal à FaitÉtabli
+  définition cas.recevabilité_selon_R2122_88 égal à RecevabilitéÀQualifier
+  assertion cas.sort_du_vote_par_correspondance = VoteDétruit
+
+#[test]
+déclaration champ d'application TestR2122_86Irrecevable:
+  cas champ d'application EnregistrementVoteParCorrespondanceR2122_86
+
+champ d'application TestR2122_86Irrecevable:
+  # LEGIARTI000024280554, date de début de la version : le cas s'applique dès le premier jour.
+  définition cas.date_d_application égal à |2011-07-01|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; vote irrecevable.
+  définition cas.vote_électronique_à_distance_déjà_exercé égal à FaitNonÉtabli
+  définition cas.recevabilité_selon_R2122_88 égal à VoteNonRecevable
+  assertion cas.sort_du_vote_par_correspondance = VoteNonComptabilisé
+
+#[test]
+déclaration champ d'application TestR2122_86RecevabilitéInconnue:
+  cas champ d'application EnregistrementVoteParCorrespondanceR2122_86
+
+champ d'application TestR2122_86RecevabilitéInconnue:
+  # LEGIARTI000024280554, date de début de la version : le cas s'applique dès le premier jour.
+  définition cas.date_d_application égal à |2011-07-01|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; recevabilité non tranchée.
+  définition cas.vote_électronique_à_distance_déjà_exercé égal à FaitNonÉtabli
+  définition cas.recevabilité_selon_R2122_88 égal à RecevabilitéÀQualifier
+  assertion cas.sort_du_vote_par_correspondance = VoteÀQualifier
+
+#[test]
+déclaration champ d'application TestR2122_86VoteÉlectroniqueInconnu:
+  cas champ d'application EnregistrementVoteParCorrespondanceR2122_86
+
+champ d'application TestR2122_86VoteÉlectroniqueInconnu:
+  # LEGIARTI000024280554, date de début de la version : le cas s'applique dès le premier jour.
+  définition cas.date_d_application égal à |2011-07-01|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; vote électronique inconnu.
+  définition cas.vote_électronique_à_distance_déjà_exercé égal à FaitIndéterminé
+  définition cas.recevabilité_selon_R2122_88 égal à VoteRecevable
+  assertion cas.sort_du_vote_par_correspondance = VoteÀQualifier
+
+#[test]
+déclaration champ d'application TestR2122_86IrrecevableVoteÉlectroniqueInconnu:
+  cas champ d'application EnregistrementVoteParCorrespondanceR2122_86
+
+champ d'application TestR2122_86IrrecevableVoteÉlectroniqueInconnu:
+  # LEGIARTI000024280554, date de début de la version : le cas s'applique dès le premier jour.
+  définition cas.date_d_application égal à |2011-07-01|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; vote irrecevable, vote électronique inconnu.
+  définition cas.vote_électronique_à_distance_déjà_exercé égal à FaitIndéterminé
+  définition cas.recevabilité_selon_R2122_88 égal à VoteNonRecevable
+  assertion cas.sort_du_vote_par_correspondance = VoteÀQualifier
+```

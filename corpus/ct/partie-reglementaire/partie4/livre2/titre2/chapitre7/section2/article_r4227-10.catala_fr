@@ -1,0 +1,276 @@
+#### Article R4227-10|LEGIARTI000018532125
+
+Les escaliers sont munis de rampe ou de main-courante. Ceux d'une largeur au moins égale à 1,5 mètre en sont munis de chaque côté.
+
+Interface `RampesEscaliersR4227_10@v1`. Version applicable à compter du 2008-05-01, sans date de fin connue.
+
+Chaque côté peut porter une rampe, une main-courante ou les deux. Sous 1,5 mètre, un seul côté équipé suffit, même si l'autre est inconnu. Quand la largeur est inconnue, la réponse n'est ferme que si elle vaut pour les deux exigences : deux côtés équipés, ou aucun.
+
+```catala
+déclaration énumération R4227_10ÉquipementCôté:
+  -- R4227_10CôtéRampeSeule
+  -- R4227_10CôtéMainCouranteSeule
+  -- R4227_10CôtéRampeEtMainCourante
+  -- R4227_10CôtéAucunÉquipement
+  -- R4227_10CôtéÉquipementInconnu
+
+déclaration énumération R4227_10CôtésExigés:
+  -- R4227_10UnCôtéAuMoinsExigé
+  -- R4227_10DeuxCôtésExigés
+  -- R4227_10CôtésExigésÀQualifier
+
+déclaration énumération R4227_10Issue:
+  -- R4227_10Conforme
+  -- R4227_10NonConforme
+  -- R4227_10IssueÀQualifier
+
+déclaration champ d'application RampesEscaliersR4227_10:
+  entrée date_d_application contenu date
+  entrée largeur_escalier_en_mètres contenu optionnel de décimal
+  entrée équipement_côté_gauche contenu R4227_10ÉquipementCôté
+  entrée équipement_côté_droite contenu R4227_10ÉquipementCôté
+  résultat largeur_au_moins_1_5_mètre contenu optionnel de booléen
+  résultat côtés_équipés_exigés contenu R4227_10CôtésExigés
+  résultat issue contenu R4227_10Issue
+  interne gauche_équipé contenu booléen
+  interne droite_équipée contenu booléen
+  interne conformité_établie contenu booléen
+  interne manquement_établi contenu booléen
+
+champ d'application RampesEscaliersR4227_10:
+  # LEGIARTI000018532125, version applicable du 2008-05-01 : la version ne vaut qu'à compter de cette date.
+  assertion date_d_application >= |2008-05-01|
+
+  # Cohérence des entrées, Code du travail, article R4227-10, alinéa 1 : une largeur n'est pas négative.
+  assertion (selon largeur_escalier_en_mètres sous forme -- Absent : vrai -- Présent contenu valeur : valeur >= 0,0)
+
+  # Code du travail, article R4227-10, alinéa 1 : « Ceux d'une largeur au moins égale à 1,5 mètre ».
+  définition largeur_au_moins_1_5_mètre égal à
+    selon largeur_escalier_en_mètres sous forme
+    -- Absent : Absent
+    # Code du travail, article R4227-10, alinéa 1 : « une largeur au moins égale à 1,5 mètre ».
+    -- Présent contenu largeur : Présent contenu (largeur >= 1,5)
+
+  # Code du travail, article R4227-10, alinéa 1 : « en sont munis de chaque côté ».
+  définition côtés_équipés_exigés sous condition largeur_au_moins_1_5_mètre = Présent contenu vrai
+  conséquence égal à R4227_10DeuxCôtésExigés
+
+  # Code du travail, article R4227-10, alinéa 1 : « Les escaliers sont munis de rampe ou de main-courante ».
+  définition côtés_équipés_exigés sous condition largeur_au_moins_1_5_mètre = Présent contenu faux
+  conséquence égal à R4227_10UnCôtéAuMoinsExigé
+
+  # Code du travail, article R4227-10, alinéa 1 : « d'une largeur au moins égale à 1,5 mètre » : largeur inconnue.
+  définition côtés_équipés_exigés sous condition largeur_au_moins_1_5_mètre = Absent
+  conséquence égal à R4227_10CôtésExigésÀQualifier
+
+  # Code du travail, article R4227-10, alinéa 1 : « munis de rampe ou de main-courante » : côté gauche.
+  définition gauche_équipé égal à
+    non (équipement_côté_gauche sous forme R4227_10CôtéAucunÉquipement) et non (équipement_côté_gauche sous forme R4227_10CôtéÉquipementInconnu)
+
+  # Code du travail, article R4227-10, alinéa 1 : « munis de rampe ou de main-courante » : côté droit.
+  définition droite_équipée égal à
+    non (équipement_côté_droite sous forme R4227_10CôtéAucunÉquipement) et non (équipement_côté_droite sous forme R4227_10CôtéÉquipementInconnu)
+
+  # Code du travail, article R4227-10, alinéa 1 : « munis de rampe ou de main-courante » ; « de chaque côté » à partir de 1,5 mètre.
+  définition conformité_établie égal à
+    (gauche_équipé et droite_équipée)
+    ou (largeur_au_moins_1_5_mètre = Présent contenu faux et (gauche_équipé ou droite_équipée))
+
+  # Code du travail, article R4227-10, alinéa 1 : « en sont munis de chaque côté » : un côté nu à partir de 1,5 mètre, ou les deux côtés nus.
+  définition manquement_établi égal à
+    (équipement_côté_gauche sous forme R4227_10CôtéAucunÉquipement et équipement_côté_droite sous forme R4227_10CôtéAucunÉquipement)
+    ou (largeur_au_moins_1_5_mètre = Présent contenu vrai et (équipement_côté_gauche sous forme R4227_10CôtéAucunÉquipement ou équipement_côté_droite sous forme R4227_10CôtéAucunÉquipement))
+
+  # Code du travail, article R4227-10, alinéa 1 : « Les escaliers sont munis de rampe ou de main-courante » : exigence remplie.
+  définition issue sous condition conformité_établie
+  conséquence égal à R4227_10Conforme
+
+  # Code du travail, article R4227-10, alinéa 1 : « Les escaliers sont munis de rampe ou de main-courante » : exigence non remplie.
+  définition issue sous condition manquement_établi
+  conséquence égal à R4227_10NonConforme
+
+  # Code du travail, article R4227-10, alinéa 1 : « Les escaliers sont munis de rampe ou de main-courante » : ni l'un ni l'autre n'est établi.
+  définition issue sous condition non conformité_établie
+    et non manquement_établi
+  conséquence égal à R4227_10IssueÀQualifier
+
+#[test]
+déclaration champ d'application TestR4227_10Base:
+  cas champ d'application RampesEscaliersR4227_10
+
+champ d'application TestR4227_10Base:
+  # LEGIARTI000018532125, date de début de la version : le cas s'applique dès le premier jour.
+  définition cas.date_d_application égal à |2008-05-01|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; 2 mètres, rampe à gauche et main-courante à droite.
+  définition cas.largeur_escalier_en_mètres égal à Présent contenu 2,0
+  définition cas.équipement_côté_gauche égal à R4227_10CôtéRampeSeule
+  définition cas.équipement_côté_droite égal à R4227_10CôtéMainCouranteSeule
+  assertion cas.largeur_au_moins_1_5_mètre = Présent contenu vrai
+  assertion cas.côtés_équipés_exigés = R4227_10DeuxCôtésExigés
+  assertion cas.issue = R4227_10Conforme
+
+#[test]
+déclaration champ d'application TestR4227_10UnMètreCinquante:
+  cas champ d'application RampesEscaliersR4227_10
+
+champ d'application TestR4227_10UnMètreCinquante:
+  # LEGIARTI000018532125, date de début de la version : le cas s'applique dès le premier jour.
+  définition cas.date_d_application égal à |2008-05-01|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; 1,5 mètre exactement, un seul côté équipé.
+  définition cas.largeur_escalier_en_mètres égal à Présent contenu 1,5
+  définition cas.équipement_côté_gauche égal à R4227_10CôtéRampeSeule
+  définition cas.équipement_côté_droite égal à R4227_10CôtéAucunÉquipement
+  assertion cas.largeur_au_moins_1_5_mètre = Présent contenu vrai
+  assertion cas.côtés_équipés_exigés = R4227_10DeuxCôtésExigés
+  assertion cas.issue = R4227_10NonConforme
+
+#[test]
+déclaration champ d'application TestR4227_10JusteSousLeSeuil:
+  cas champ d'application RampesEscaliersR4227_10
+
+champ d'application TestR4227_10JusteSousLeSeuil:
+  # LEGIARTI000018532125, date de début de la version : le cas s'applique dès le premier jour.
+  définition cas.date_d_application égal à |2008-05-01|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; 1,49 mètre, un seul côté équipé.
+  définition cas.largeur_escalier_en_mètres égal à Présent contenu 1,49
+  définition cas.équipement_côté_gauche égal à R4227_10CôtéRampeSeule
+  définition cas.équipement_côté_droite égal à R4227_10CôtéAucunÉquipement
+  assertion cas.largeur_au_moins_1_5_mètre = Présent contenu faux
+  assertion cas.côtés_équipés_exigés = R4227_10UnCôtéAuMoinsExigé
+  assertion cas.issue = R4227_10Conforme
+
+#[test]
+déclaration champ d'application TestR4227_10JusteAuDessus:
+  cas champ d'application RampesEscaliersR4227_10
+
+champ d'application TestR4227_10JusteAuDessus:
+  # LEGIARTI000018532125, date de début de la version : le cas s'applique dès le premier jour.
+  définition cas.date_d_application égal à |2008-05-01|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; 1,51 mètre, deux côtés équipés.
+  définition cas.largeur_escalier_en_mètres égal à Présent contenu 1,51
+  définition cas.équipement_côté_gauche égal à R4227_10CôtéRampeEtMainCourante
+  définition cas.équipement_côté_droite égal à R4227_10CôtéMainCouranteSeule
+  assertion cas.largeur_au_moins_1_5_mètre = Présent contenu vrai
+  assertion cas.côtés_équipés_exigés = R4227_10DeuxCôtésExigés
+  assertion cas.issue = R4227_10Conforme
+
+#[test]
+déclaration champ d'application TestR4227_10ÉtroitAutreCôtéInconnu:
+  cas champ d'application RampesEscaliersR4227_10
+
+champ d'application TestR4227_10ÉtroitAutreCôtéInconnu:
+  # LEGIARTI000018532125, date de début de la version : le cas s'applique dès le premier jour.
+  définition cas.date_d_application égal à |2008-05-01|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; 1 mètre, un côté équipé, l’autre inconnu.
+  définition cas.largeur_escalier_en_mètres égal à Présent contenu 1,0
+  définition cas.équipement_côté_gauche égal à R4227_10CôtéRampeSeule
+  définition cas.équipement_côté_droite égal à R4227_10CôtéÉquipementInconnu
+  assertion cas.largeur_au_moins_1_5_mètre = Présent contenu faux
+  assertion cas.côtés_équipés_exigés = R4227_10UnCôtéAuMoinsExigé
+  assertion cas.issue = R4227_10Conforme
+
+#[test]
+déclaration champ d'application TestR4227_10ÉtroitNuEtInconnu:
+  cas champ d'application RampesEscaliersR4227_10
+
+champ d'application TestR4227_10ÉtroitNuEtInconnu:
+  # LEGIARTI000018532125, date de début de la version : le cas s'applique dès le premier jour.
+  définition cas.date_d_application égal à |2008-05-01|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; 1 mètre, un côté nu, l’autre inconnu.
+  définition cas.largeur_escalier_en_mètres égal à Présent contenu 1,0
+  définition cas.équipement_côté_gauche égal à R4227_10CôtéAucunÉquipement
+  définition cas.équipement_côté_droite égal à R4227_10CôtéÉquipementInconnu
+  assertion cas.largeur_au_moins_1_5_mètre = Présent contenu faux
+  assertion cas.côtés_équipés_exigés = R4227_10UnCôtéAuMoinsExigé
+  assertion cas.issue = R4227_10IssueÀQualifier
+
+#[test]
+déclaration champ d'application TestR4227_10ÉtroitNu:
+  cas champ d'application RampesEscaliersR4227_10
+
+champ d'application TestR4227_10ÉtroitNu:
+  # LEGIARTI000018532125, date de début de la version : le cas s'applique dès le premier jour.
+  définition cas.date_d_application égal à |2008-05-01|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; 1 mètre, deux côtés nus.
+  définition cas.largeur_escalier_en_mètres égal à Présent contenu 1,0
+  définition cas.équipement_côté_gauche égal à R4227_10CôtéAucunÉquipement
+  définition cas.équipement_côté_droite égal à R4227_10CôtéAucunÉquipement
+  assertion cas.largeur_au_moins_1_5_mètre = Présent contenu faux
+  assertion cas.côtés_équipés_exigés = R4227_10UnCôtéAuMoinsExigé
+  assertion cas.issue = R4227_10NonConforme
+
+#[test]
+déclaration champ d'application TestR4227_10LargeAutreCôtéInconnu:
+  cas champ d'application RampesEscaliersR4227_10
+
+champ d'application TestR4227_10LargeAutreCôtéInconnu:
+  # LEGIARTI000018532125, date de début de la version : le cas s'applique dès le premier jour.
+  définition cas.date_d_application égal à |2008-05-01|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; 2 mètres, un côté équipé, l’autre inconnu.
+  définition cas.largeur_escalier_en_mètres égal à Présent contenu 2,0
+  définition cas.équipement_côté_gauche égal à R4227_10CôtéRampeSeule
+  définition cas.équipement_côté_droite égal à R4227_10CôtéÉquipementInconnu
+  assertion cas.largeur_au_moins_1_5_mètre = Présent contenu vrai
+  assertion cas.côtés_équipés_exigés = R4227_10DeuxCôtésExigés
+  assertion cas.issue = R4227_10IssueÀQualifier
+
+#[test]
+déclaration champ d'application TestR4227_10LargeNuEtInconnu:
+  cas champ d'application RampesEscaliersR4227_10
+
+champ d'application TestR4227_10LargeNuEtInconnu:
+  # LEGIARTI000018532125, date de début de la version : le cas s'applique dès le premier jour.
+  définition cas.date_d_application égal à |2008-05-01|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; 2 mètres, un côté nu, l’autre inconnu.
+  définition cas.largeur_escalier_en_mètres égal à Présent contenu 2,0
+  définition cas.équipement_côté_gauche égal à R4227_10CôtéAucunÉquipement
+  définition cas.équipement_côté_droite égal à R4227_10CôtéÉquipementInconnu
+  assertion cas.largeur_au_moins_1_5_mètre = Présent contenu vrai
+  assertion cas.côtés_équipés_exigés = R4227_10DeuxCôtésExigés
+  assertion cas.issue = R4227_10NonConforme
+
+#[test]
+déclaration champ d'application TestR4227_10LargeurInconnueÉquipée:
+  cas champ d'application RampesEscaliersR4227_10
+
+champ d'application TestR4227_10LargeurInconnueÉquipée:
+  # LEGIARTI000018532125, date de début de la version : le cas s'applique dès le premier jour.
+  définition cas.date_d_application égal à |2008-05-01|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; largeur inconnue, deux côtés équipés.
+  définition cas.largeur_escalier_en_mètres égal à Absent
+  définition cas.équipement_côté_gauche égal à R4227_10CôtéRampeSeule
+  définition cas.équipement_côté_droite égal à R4227_10CôtéMainCouranteSeule
+  assertion cas.largeur_au_moins_1_5_mètre = Absent
+  assertion cas.côtés_équipés_exigés = R4227_10CôtésExigésÀQualifier
+  assertion cas.issue = R4227_10Conforme
+
+#[test]
+déclaration champ d'application TestR4227_10LargeurInconnueUnCôté:
+  cas champ d'application RampesEscaliersR4227_10
+
+champ d'application TestR4227_10LargeurInconnueUnCôté:
+  # LEGIARTI000018532125, date de début de la version : le cas s'applique dès le premier jour.
+  définition cas.date_d_application égal à |2008-05-01|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; largeur inconnue, un seul côté équipé.
+  définition cas.largeur_escalier_en_mètres égal à Absent
+  définition cas.équipement_côté_gauche égal à R4227_10CôtéRampeSeule
+  définition cas.équipement_côté_droite égal à R4227_10CôtéAucunÉquipement
+  assertion cas.largeur_au_moins_1_5_mètre = Absent
+  assertion cas.côtés_équipés_exigés = R4227_10CôtésExigésÀQualifier
+  assertion cas.issue = R4227_10IssueÀQualifier
+
+#[test]
+déclaration champ d'application TestR4227_10LargeurInconnueNu:
+  cas champ d'application RampesEscaliersR4227_10
+
+champ d'application TestR4227_10LargeurInconnueNu:
+  # LEGIARTI000018532125, date de début de la version : le cas s'applique dès le premier jour.
+  définition cas.date_d_application égal à |2008-05-01|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; largeur inconnue, deux côtés nus.
+  définition cas.largeur_escalier_en_mètres égal à Absent
+  définition cas.équipement_côté_gauche égal à R4227_10CôtéAucunÉquipement
+  définition cas.équipement_côté_droite égal à R4227_10CôtéAucunÉquipement
+  assertion cas.largeur_au_moins_1_5_mètre = Absent
+  assertion cas.côtés_équipés_exigés = R4227_10CôtésExigésÀQualifier
+  assertion cas.issue = R4227_10NonConforme
+```

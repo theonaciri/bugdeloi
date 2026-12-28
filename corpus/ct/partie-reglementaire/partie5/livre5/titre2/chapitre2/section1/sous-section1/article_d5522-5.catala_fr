@@ -1,0 +1,140 @@
+#### Article D5522-5|LEGIARTI000018524600
+
+Lorsque la durée du travail prévue par le contrat de travail est inférieure à la durée collective de travail applicable dans l'entreprise, le montant de l'aide est réduit par l'application d'un coefficient égal au rapport entre la durée du travail prévue par ce contrat et la durée collective de travail applicable dans l'entreprise.
+
+Interface `RéductionDeLAideD5522_5@v1`. Version applicable à compter du 2008-05-01, sans date de fin connue.
+
+Les deux durées s'expriment dans la même unité, par exemple en heures par semaine. À durée égale ou supérieure, l'aide n'est pas réduite et le coefficient rendu est 1. Une durée collective nulle rend le rapport impossible.
+
+```catala
+déclaration énumération ÉtatDuMontantD5522_5:
+  -- AideIntégrale contenu argent
+  -- AideRéduite contenu argent
+  -- AideIndéterminée
+
+déclaration champ d'application RéductionDeLAideD5522_5:
+  entrée date_d_application contenu date
+  entrée montant_de_l_aide contenu argent
+  entrée durée_du_travail_prévue_par_le_contrat contenu décimal
+  entrée durée_collective_de_travail_applicable contenu décimal
+  résultat coefficient_appliqué contenu optionnel de décimal
+  résultat montant_de_l_aide_appliqué contenu ÉtatDuMontantD5522_5
+
+champ d'application RéductionDeLAideD5522_5:
+  # LEGIARTI000018524600, version applicable du 2008-05-01 : la version ne vaut qu'à compter de cette date.
+  assertion date_d_application >= |2008-05-01|
+
+  # Cohérence des entrées, Code du travail, article D5522-5, alinéa 1 : un nombre ou un montant n'est pas négatif.
+  assertion montant_de_l_aide >= 0 €
+  assertion durée_du_travail_prévue_par_le_contrat >= 0,0
+  assertion durée_collective_de_travail_applicable >= 0,0
+
+  # Code du travail, article D5522-5, alinéa 1 : « inférieure à la durée collective de travail applicable » : aucune durée collective, aucun rapport.
+  définition coefficient_appliqué sous condition durée_collective_de_travail_applicable = 0,0
+  conséquence égal à Absent
+
+  # Code du travail, article D5522-5, alinéa 1 : « Lorsque la durée du travail prévue par le contrat de travail est inférieure à la durée collective » : ce n'est pas le cas.
+  définition coefficient_appliqué sous condition durée_collective_de_travail_applicable > 0,0 et durée_du_travail_prévue_par_le_contrat >= durée_collective_de_travail_applicable
+  conséquence égal à Présent contenu 1,0
+
+  # Code du travail, article D5522-5, alinéa 1 : « un coefficient égal au rapport entre la durée du travail prévue par ce contrat et la durée collective de travail applicable ».
+  définition coefficient_appliqué sous condition durée_collective_de_travail_applicable > 0,0 et durée_du_travail_prévue_par_le_contrat < durée_collective_de_travail_applicable
+  conséquence égal à Présent contenu (durée_du_travail_prévue_par_le_contrat / durée_collective_de_travail_applicable)
+
+  # Code du travail, article D5522-5, alinéa 1 : « au rapport entre la durée du travail prévue par ce contrat et la durée collective » : rapport impossible.
+  définition montant_de_l_aide_appliqué sous condition durée_collective_de_travail_applicable = 0,0
+  conséquence égal à AideIndéterminée
+
+  # Code du travail, article D5522-5, alinéa 1 : « Lorsque la durée du travail prévue par le contrat de travail est inférieure » : aide entière sinon.
+  définition montant_de_l_aide_appliqué sous condition durée_collective_de_travail_applicable > 0,0 et durée_du_travail_prévue_par_le_contrat >= durée_collective_de_travail_applicable
+  conséquence égal à AideIntégrale contenu montant_de_l_aide
+
+  # TODO juridique : le texte ne fixe pas d'arrondi ; Catala arrondit au centime le produit de l'aide et du coefficient.
+  # Code du travail, article D5522-5, alinéa 1 : « le montant de l'aide est réduit par l'application d'un coefficient ».
+  définition montant_de_l_aide_appliqué sous condition durée_collective_de_travail_applicable > 0,0 et durée_du_travail_prévue_par_le_contrat < durée_collective_de_travail_applicable
+  conséquence égal à AideRéduite contenu (montant_de_l_aide * (durée_du_travail_prévue_par_le_contrat / durée_collective_de_travail_applicable))
+
+#[test]
+déclaration champ d'application TestD5522_5Base:
+  cas champ d'application RéductionDeLAideD5522_5
+
+champ d'application TestD5522_5Base:
+  # LEGIARTI000018524600, date de début de la version : le cas s'applique dès le premier jour.
+  définition cas.date_d_application égal à |2008-05-01|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; 225 € × 28 / 35 = 180 €.
+  définition cas.montant_de_l_aide égal à 225,00 €
+  définition cas.durée_du_travail_prévue_par_le_contrat égal à 28,0
+  définition cas.durée_collective_de_travail_applicable égal à 35,0
+  assertion cas.coefficient_appliqué = Présent contenu 0,8
+  assertion cas.montant_de_l_aide_appliqué = AideRéduite contenu 180,00 €
+
+#[test]
+déclaration champ d'application TestD5522_5DuréeÉgale:
+  cas champ d'application RéductionDeLAideD5522_5
+
+champ d'application TestD5522_5DuréeÉgale:
+  # LEGIARTI000018524600, date de début de la version : le cas s'applique dès le premier jour.
+  définition cas.date_d_application égal à |2008-05-01|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; 35 heures de part et d’autre.
+  définition cas.montant_de_l_aide égal à 225,00 €
+  définition cas.durée_du_travail_prévue_par_le_contrat égal à 35,0
+  définition cas.durée_collective_de_travail_applicable égal à 35,0
+  assertion cas.coefficient_appliqué = Présent contenu 1,0
+  assertion cas.montant_de_l_aide_appliqué = AideIntégrale contenu 225,00 €
+
+#[test]
+déclaration champ d'application TestD5522_5JusteEnDessous:
+  cas champ d'application RéductionDeLAideD5522_5
+
+champ d'application TestD5522_5JusteEnDessous:
+  # LEGIARTI000018524600, date de début de la version : le cas s'applique dès le premier jour.
+  définition cas.date_d_application égal à |2008-05-01|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; 34,65 heures sur 35, soit 0,99.
+  définition cas.montant_de_l_aide égal à 225,00 €
+  définition cas.durée_du_travail_prévue_par_le_contrat égal à 34,65
+  définition cas.durée_collective_de_travail_applicable égal à 35,0
+  assertion cas.coefficient_appliqué = Présent contenu 0,99
+  assertion cas.montant_de_l_aide_appliqué = AideRéduite contenu 222,75 €
+
+#[test]
+déclaration champ d'application TestD5522_5DuréeSupérieure:
+  cas champ d'application RéductionDeLAideD5522_5
+
+champ d'application TestD5522_5DuréeSupérieure:
+  # LEGIARTI000018524600, date de début de la version : le cas s'applique dès le premier jour.
+  définition cas.date_d_application égal à |2008-05-01|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; 39 heures sur 35.
+  définition cas.montant_de_l_aide égal à 225,00 €
+  définition cas.durée_du_travail_prévue_par_le_contrat égal à 39,0
+  définition cas.durée_collective_de_travail_applicable égal à 35,0
+  assertion cas.coefficient_appliqué = Présent contenu 1,0
+  assertion cas.montant_de_l_aide_appliqué = AideIntégrale contenu 225,00 €
+
+#[test]
+déclaration champ d'application TestD5522_5SansDuréeCollective:
+  cas champ d'application RéductionDeLAideD5522_5
+
+champ d'application TestD5522_5SansDuréeCollective:
+  # LEGIARTI000018524600, date de début de la version : le cas s'applique dès le premier jour.
+  définition cas.date_d_application égal à |2008-05-01|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; durée collective nulle.
+  définition cas.montant_de_l_aide égal à 225,00 €
+  définition cas.durée_du_travail_prévue_par_le_contrat égal à 28,0
+  définition cas.durée_collective_de_travail_applicable égal à 0,0
+  assertion cas.coefficient_appliqué = Absent
+  assertion cas.montant_de_l_aide_appliqué = AideIndéterminée
+
+#[test]
+déclaration champ d'application TestD5522_5SansHeure:
+  cas champ d'application RéductionDeLAideD5522_5
+
+champ d'application TestD5522_5SansHeure:
+  # LEGIARTI000018524600, date de début de la version : le cas s'applique dès le premier jour.
+  définition cas.date_d_application égal à |2008-05-01|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; aucune heure prévue au contrat.
+  définition cas.montant_de_l_aide égal à 225,00 €
+  définition cas.durée_du_travail_prévue_par_le_contrat égal à 0,0
+  définition cas.durée_collective_de_travail_applicable égal à 35,0
+  assertion cas.coefficient_appliqué = Présent contenu 0,0
+  assertion cas.montant_de_l_aide_appliqué = AideRéduite contenu 0,00 €
+```

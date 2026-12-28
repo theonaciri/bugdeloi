@@ -1,0 +1,249 @@
+#### Article R4534-5|LEGIARTI000018529324
+
+Lorsque, pour l'exécution des travaux à l'intérieur d'une construction, sont installées des plates-formes coupant les ouvertures en bordure du vide dans leur hauteur, à une distance verticale de plus de 90 cm de la partie supérieure des ouvertures, un garde-corps et une plinthe sont établis au droit de ces ouvertures.
+
+Interface `OuverturesConstructionR4534_5@v1`. Version applicable à compter du 2008-05-01, sans date de fin connue.
+
+La distance, en centimètres, sépare la plate-forme de la partie supérieure de l'ouverture. Le garde-corps et la plinthe sont exigés ensemble : l'absence établie d'un seul donne `ProtectionExigéeEtAbsente`. `ProtectionNonExigée` ne vaut qu'au titre de cet article.
+
+```catala
+déclaration énumération OuverturesConstructionR4534_5Issue:
+  -- ProtectionExigéeEtÉtablie
+  -- ProtectionExigéeEtAbsente
+  -- ProtectionNonExigée
+  -- ProtectionÀQualifier
+
+déclaration champ d'application OuverturesConstructionR4534_5:
+  entrée date_d_application contenu date
+  entrée plates_formes_installées_coupant_les_ouvertures contenu optionnel de booléen
+  entrée distance_verticale_à_la_partie_supérieure_en_centimètres contenu optionnel de décimal
+  entrée garde_corps_établi contenu optionnel de booléen
+  entrée plinthe_établie contenu optionnel de booléen
+  résultat issue_des_ouvertures contenu OuverturesConstructionR4534_5Issue
+
+champ d'application OuverturesConstructionR4534_5:
+  # LEGIARTI000018529324, version applicable du 2008-05-01 : la version ne vaut qu'à compter de cette date.
+  assertion date_d_application >= |2008-05-01|
+
+  # Cohérence des entrées, Code du travail, article R4534-5, alinéa 1 : une distance n'est pas négative.
+  assertion (selon distance_verticale_à_la_partie_supérieure_en_centimètres sous forme -- Absent : vrai -- Présent contenu valeur : valeur >= 0,0)
+
+  # Code du travail, article R4534-5, alinéa 1 : « à une distance verticale de plus de 90 cm de la partie supérieure des ouvertures » : une condition manque.
+  définition issue_des_ouvertures sous condition (selon distance_verticale_à_la_partie_supérieure_en_centimètres sous forme -- Absent : faux -- Présent contenu valeur : valeur <= 90,0)
+    ou plates_formes_installées_coupant_les_ouvertures = Présent contenu faux
+  conséquence égal à ProtectionNonExigée
+
+  # Code du travail, article R4534-5, alinéa 1 : « à une distance verticale de plus de 90 cm » : exigence non écartée, installation ou distance inconnue.
+  définition issue_des_ouvertures sous condition non (selon distance_verticale_à_la_partie_supérieure_en_centimètres sous forme -- Absent : faux -- Présent contenu valeur : valeur <= 90,0)
+    et non (plates_formes_installées_coupant_les_ouvertures = Présent contenu faux)
+    et (plates_formes_installées_coupant_les_ouvertures = Absent ou distance_verticale_à_la_partie_supérieure_en_centimètres = Absent)
+  conséquence égal à ProtectionÀQualifier
+
+  # Code du travail, article R4534-5, alinéa 1 : « de plus de 90 cm […] un garde-corps et une plinthe sont établis au droit de ces ouvertures ».
+  définition issue_des_ouvertures sous condition
+    ((selon distance_verticale_à_la_partie_supérieure_en_centimètres sous forme -- Absent : faux -- Présent contenu valeur : valeur > 90,0)
+    et plates_formes_installées_coupant_les_ouvertures = Présent contenu vrai)
+    et (garde_corps_établi = Présent contenu vrai)
+    et (plinthe_établie = Présent contenu vrai)
+  conséquence égal à ProtectionExigéeEtÉtablie
+
+  # Code du travail, article R4534-5, alinéa 1 : « de plus de 90 cm […] un garde-corps et une plinthe » : un des deux manque.
+  définition issue_des_ouvertures sous condition
+    ((selon distance_verticale_à_la_partie_supérieure_en_centimètres sous forme -- Absent : faux -- Présent contenu valeur : valeur > 90,0)
+    et plates_formes_installées_coupant_les_ouvertures = Présent contenu vrai)
+    et ((garde_corps_établi = Présent contenu faux)
+      ou (plinthe_établie = Présent contenu faux))
+  conséquence égal à ProtectionExigéeEtAbsente
+
+  # Code du travail, article R4534-5, alinéa 1 : « de plus de 90 cm […] un garde-corps et une plinthe » : aucun manque établi, un inconnu.
+  définition issue_des_ouvertures sous condition
+    ((selon distance_verticale_à_la_partie_supérieure_en_centimètres sous forme -- Absent : faux -- Présent contenu valeur : valeur > 90,0)
+    et plates_formes_installées_coupant_les_ouvertures = Présent contenu vrai)
+    et non (garde_corps_établi = Présent contenu faux)
+    et non (plinthe_établie = Présent contenu faux)
+    et (non (garde_corps_établi = Présent contenu vrai)
+      ou non (plinthe_établie = Présent contenu vrai))
+  conséquence égal à ProtectionÀQualifier
+
+#[test]
+déclaration champ d'application TestR4534_5Base:
+  cas champ d'application OuverturesConstructionR4534_5
+
+champ d'application TestR4534_5Base:
+  # LEGIARTI000018529324, date de début de la version : le cas s'applique dès le premier jour.
+  définition cas.date_d_application égal à |2008-05-01|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; plate-forme à 120 cm, garde-corps et plinthe établis.
+  définition cas.plates_formes_installées_coupant_les_ouvertures égal à Présent contenu vrai
+  définition cas.distance_verticale_à_la_partie_supérieure_en_centimètres égal à Présent contenu 120,0
+  définition cas.garde_corps_établi égal à Présent contenu vrai
+  définition cas.plinthe_établie égal à Présent contenu vrai
+  assertion cas.issue_des_ouvertures = ProtectionExigéeEtÉtablie
+
+#[test]
+déclaration champ d'application TestR4534_5QuatreVingtDix:
+  cas champ d'application OuverturesConstructionR4534_5
+
+champ d'application TestR4534_5QuatreVingtDix:
+  # LEGIARTI000018529324, date de début de la version : le cas s'applique dès le premier jour.
+  définition cas.date_d_application égal à |2008-05-01|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; distance de 90 cm exactement.
+  définition cas.plates_formes_installées_coupant_les_ouvertures égal à Présent contenu vrai
+  définition cas.distance_verticale_à_la_partie_supérieure_en_centimètres égal à Présent contenu 90,0
+  définition cas.garde_corps_établi égal à Présent contenu faux
+  définition cas.plinthe_établie égal à Présent contenu vrai
+  assertion cas.issue_des_ouvertures = ProtectionNonExigée
+
+#[test]
+déclaration champ d'application TestR4534_5QuatreVingtDixUn:
+  cas champ d'application OuverturesConstructionR4534_5
+
+champ d'application TestR4534_5QuatreVingtDixUn:
+  # LEGIARTI000018529324, date de début de la version : le cas s'applique dès le premier jour.
+  définition cas.date_d_application égal à |2008-05-01|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; distance de 90,1 cm.
+  définition cas.plates_formes_installées_coupant_les_ouvertures égal à Présent contenu vrai
+  définition cas.distance_verticale_à_la_partie_supérieure_en_centimètres égal à Présent contenu 90,1
+  définition cas.garde_corps_établi égal à Présent contenu vrai
+  définition cas.plinthe_établie égal à Présent contenu vrai
+  assertion cas.issue_des_ouvertures = ProtectionExigéeEtÉtablie
+
+#[test]
+déclaration champ d'application TestR4534_5QuatreVingtNeufNeuf:
+  cas champ d'application OuverturesConstructionR4534_5
+
+champ d'application TestR4534_5QuatreVingtNeufNeuf:
+  # LEGIARTI000018529324, date de début de la version : le cas s'applique dès le premier jour.
+  définition cas.date_d_application égal à |2008-05-01|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; distance de 89,9 cm.
+  définition cas.plates_formes_installées_coupant_les_ouvertures égal à Présent contenu vrai
+  définition cas.distance_verticale_à_la_partie_supérieure_en_centimètres égal à Présent contenu 89,9
+  définition cas.garde_corps_établi égal à Présent contenu vrai
+  définition cas.plinthe_établie égal à Présent contenu vrai
+  assertion cas.issue_des_ouvertures = ProtectionNonExigée
+
+#[test]
+déclaration champ d'application TestR4534_5SansPlateForme:
+  cas champ d'application OuverturesConstructionR4534_5
+
+champ d'application TestR4534_5SansPlateForme:
+  # LEGIARTI000018529324, date de début de la version : le cas s'applique dès le premier jour.
+  définition cas.date_d_application égal à |2008-05-01|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; aucune plate-forme installée.
+  définition cas.plates_formes_installées_coupant_les_ouvertures égal à Présent contenu faux
+  définition cas.distance_verticale_à_la_partie_supérieure_en_centimètres égal à Présent contenu 120,0
+  définition cas.garde_corps_établi égal à Présent contenu vrai
+  définition cas.plinthe_établie égal à Présent contenu vrai
+  assertion cas.issue_des_ouvertures = ProtectionNonExigée
+
+#[test]
+déclaration champ d'application TestR4534_5PlateFormeInconnue:
+  cas champ d'application OuverturesConstructionR4534_5
+
+champ d'application TestR4534_5PlateFormeInconnue:
+  # LEGIARTI000018529324, date de début de la version : le cas s'applique dès le premier jour.
+  définition cas.date_d_application égal à |2008-05-01|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; installation inconnue.
+  définition cas.plates_formes_installées_coupant_les_ouvertures égal à Absent
+  définition cas.distance_verticale_à_la_partie_supérieure_en_centimètres égal à Présent contenu 120,0
+  définition cas.garde_corps_établi égal à Présent contenu vrai
+  définition cas.plinthe_établie égal à Présent contenu vrai
+  assertion cas.issue_des_ouvertures = ProtectionÀQualifier
+
+#[test]
+déclaration champ d'application TestR4534_5DistanceInconnue:
+  cas champ d'application OuverturesConstructionR4534_5
+
+champ d'application TestR4534_5DistanceInconnue:
+  # LEGIARTI000018529324, date de début de la version : le cas s'applique dès le premier jour.
+  définition cas.date_d_application égal à |2008-05-01|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; distance inconnue.
+  définition cas.plates_formes_installées_coupant_les_ouvertures égal à Présent contenu vrai
+  définition cas.distance_verticale_à_la_partie_supérieure_en_centimètres égal à Absent
+  définition cas.garde_corps_établi égal à Présent contenu vrai
+  définition cas.plinthe_établie égal à Présent contenu vrai
+  assertion cas.issue_des_ouvertures = ProtectionÀQualifier
+
+#[test]
+déclaration champ d'application TestR4534_5DistanceInconnueSansPlateForme:
+  cas champ d'application OuverturesConstructionR4534_5
+
+champ d'application TestR4534_5DistanceInconnueSansPlateForme:
+  # LEGIARTI000018529324, date de début de la version : le cas s'applique dès le premier jour.
+  définition cas.date_d_application égal à |2008-05-01|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; aucune plate-forme, distance inconnue.
+  définition cas.plates_formes_installées_coupant_les_ouvertures égal à Présent contenu faux
+  définition cas.distance_verticale_à_la_partie_supérieure_en_centimètres égal à Absent
+  définition cas.garde_corps_établi égal à Présent contenu vrai
+  définition cas.plinthe_établie égal à Présent contenu vrai
+  assertion cas.issue_des_ouvertures = ProtectionNonExigée
+
+#[test]
+déclaration champ d'application TestR4534_5GardeCorpsÉcarté:
+  cas champ d'application OuverturesConstructionR4534_5
+
+champ d'application TestR4534_5GardeCorpsÉcarté:
+  # LEGIARTI000018529324, date de début de la version : le cas s'applique dès le premier jour.
+  définition cas.date_d_application égal à |2008-05-01|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; garde-corps établi : condition écartée, les autres réunies.
+  définition cas.plates_formes_installées_coupant_les_ouvertures égal à Présent contenu vrai
+  définition cas.distance_verticale_à_la_partie_supérieure_en_centimètres égal à Présent contenu 120,0
+  définition cas.garde_corps_établi égal à Présent contenu faux
+  définition cas.plinthe_établie égal à Présent contenu vrai
+  assertion cas.issue_des_ouvertures = ProtectionExigéeEtAbsente
+
+#[test]
+déclaration champ d'application TestR4534_5PlintheÉcarté:
+  cas champ d'application OuverturesConstructionR4534_5
+
+champ d'application TestR4534_5PlintheÉcarté:
+  # LEGIARTI000018529324, date de début de la version : le cas s'applique dès le premier jour.
+  définition cas.date_d_application égal à |2008-05-01|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; plinthe établie : condition écartée, les autres réunies.
+  définition cas.plates_formes_installées_coupant_les_ouvertures égal à Présent contenu vrai
+  définition cas.distance_verticale_à_la_partie_supérieure_en_centimètres égal à Présent contenu 120,0
+  définition cas.garde_corps_établi égal à Présent contenu vrai
+  définition cas.plinthe_établie égal à Présent contenu faux
+  assertion cas.issue_des_ouvertures = ProtectionExigéeEtAbsente
+
+#[test]
+déclaration champ d'application TestR4534_5GardeCorpsInconnu:
+  cas champ d'application OuverturesConstructionR4534_5
+
+champ d'application TestR4534_5GardeCorpsInconnu:
+  # LEGIARTI000018529324, date de début de la version : le cas s'applique dès le premier jour.
+  définition cas.date_d_application égal à |2008-05-01|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; garde-corps établi : état inconnu, les autres conditions réunies.
+  définition cas.plates_formes_installées_coupant_les_ouvertures égal à Présent contenu vrai
+  définition cas.distance_verticale_à_la_partie_supérieure_en_centimètres égal à Présent contenu 120,0
+  définition cas.garde_corps_établi égal à Absent
+  définition cas.plinthe_établie égal à Présent contenu vrai
+  assertion cas.issue_des_ouvertures = ProtectionÀQualifier
+
+#[test]
+déclaration champ d'application TestR4534_5PlintheInconnu:
+  cas champ d'application OuverturesConstructionR4534_5
+
+champ d'application TestR4534_5PlintheInconnu:
+  # LEGIARTI000018529324, date de début de la version : le cas s'applique dès le premier jour.
+  définition cas.date_d_application égal à |2008-05-01|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; plinthe établie : état inconnu, les autres conditions réunies.
+  définition cas.plates_formes_installées_coupant_les_ouvertures égal à Présent contenu vrai
+  définition cas.distance_verticale_à_la_partie_supérieure_en_centimètres égal à Présent contenu 120,0
+  définition cas.garde_corps_établi égal à Présent contenu vrai
+  définition cas.plinthe_établie égal à Absent
+  assertion cas.issue_des_ouvertures = ProtectionÀQualifier
+
+#[test]
+déclaration champ d'application TestR4534_5ÉcartéMalgréInconnu:
+  cas champ d'application OuverturesConstructionR4534_5
+
+champ d'application TestR4534_5ÉcartéMalgréInconnu:
+  # LEGIARTI000018529324, date de début de la version : le cas s'applique dès le premier jour.
+  définition cas.date_d_application égal à |2008-05-01|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; une condition écartée suffit, une autre est inconnue.
+  définition cas.plates_formes_installées_coupant_les_ouvertures égal à Présent contenu vrai
+  définition cas.distance_verticale_à_la_partie_supérieure_en_centimètres égal à Présent contenu 120,0
+  définition cas.garde_corps_établi égal à Présent contenu faux
+  définition cas.plinthe_établie égal à Absent
+  assertion cas.issue_des_ouvertures = ProtectionExigéeEtAbsente
+```

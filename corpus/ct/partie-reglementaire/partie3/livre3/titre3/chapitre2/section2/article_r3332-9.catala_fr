@@ -1,0 +1,192 @@
+#### Article R3332-9|LEGIARTI000018533138
+
+Un plan d'épargne d'entreprise peut recueillir, à l'initiative des participants, les versements des sommes issues de l'intéressement, de la participation, des versements volontaires et des contributions des entreprises prévues à l'article L. 3332-11. Le règlement du plan d'épargne d'entreprise peut prévoir, pour chaque versement volontaire des participants, un montant minimum par support de placement. Celui-ci ne peut toutefois pas excéder une somme fixée par arrêté conjoint des ministres chargés de l'économie et du travail.
+
+Interface `PlafondMontantMinimumVersementR3332_9@v1`. Version applicable à compter du 2008-05-01, sans date de fin connue.
+
+Le montant minimum est celui que le règlement prévoit pour ce versement et ce support de placement. Le plafond de l'arrêté est reçu. Sans versement volontaire ou sans montant minimum prévu, il n'y a rien à plafonner, même si l'autre donnée est inconnue.
+
+```catala
+déclaration énumération NatureVersementR3332_9:
+  -- VersementVolontaireDesParticipantsR3332_9
+  -- VersementAutreQueVolontaireDesParticipantsR3332_9
+  -- NatureVersementInconnueR3332_9
+
+déclaration énumération ÉtatMontantMinimumR3332_9:
+  -- MontantMinimumPrévuR3332_9 contenu argent
+  -- AucunMontantMinimumPrévuR3332_9
+  -- MontantMinimumInconnuR3332_9
+
+déclaration énumération PlafondMontantMinimumR3332_9:
+  -- MontantMinimumDansLePlafondR3332_9
+  -- MontantMinimumExcèdeLePlafondR3332_9
+  -- HorsChampPlafondR3332_9
+  -- DonnéeInconnuePlafondR3332_9
+
+déclaration champ d'application PlafondMontantMinimumVersementR3332_9:
+  entrée date_d_application contenu date
+  entrée nature_du_versement contenu NatureVersementR3332_9
+  entrée montant_minimum_prévu_par_le_règlement contenu ÉtatMontantMinimumR3332_9
+  entrée plafond_fixé_par_arrêté contenu optionnel de argent
+  résultat respect_du_plafond_du_montant_minimum contenu PlafondMontantMinimumR3332_9
+
+champ d'application PlafondMontantMinimumVersementR3332_9:
+  # LEGIARTI000018533138, version applicable du 2008-05-01 : la version ne vaut qu'à compter de cette date.
+  assertion date_d_application >= |2008-05-01|
+
+  # Cohérence des entrées, Code du travail, article R3332-9, alinéa 1 : un montant n'est pas négatif.
+  assertion (selon plafond_fixé_par_arrêté sous forme -- Absent : vrai -- Présent contenu valeur : valeur >= 0 €)
+  assertion (selon montant_minimum_prévu_par_le_règlement sous forme
+    -- MontantMinimumPrévuR3332_9 contenu montant_prévu : montant_prévu >= 0 €
+    -- n'importe quel : vrai)
+
+  # Code du travail, article R3332-9, alinéa 1 : « pour chaque versement volontaire des participants, un montant minimum » : autre versement ou aucun minimum.
+  définition respect_du_plafond_du_montant_minimum sous condition nature_du_versement sous forme VersementAutreQueVolontaireDesParticipantsR3332_9
+    ou montant_minimum_prévu_par_le_règlement sous forme AucunMontantMinimumPrévuR3332_9
+  conséquence égal à HorsChampPlafondR3332_9
+
+  # Code du travail, article R3332-9, alinéa 1 : « une somme fixée par arrêté conjoint » : champ non écarté, une donnée inconnue.
+  définition respect_du_plafond_du_montant_minimum sous condition non (nature_du_versement sous forme VersementAutreQueVolontaireDesParticipantsR3332_9)
+    et non (montant_minimum_prévu_par_le_règlement sous forme AucunMontantMinimumPrévuR3332_9)
+    et (nature_du_versement sous forme NatureVersementInconnueR3332_9
+      ou montant_minimum_prévu_par_le_règlement sous forme MontantMinimumInconnuR3332_9
+      ou plafond_fixé_par_arrêté = Absent)
+  conséquence égal à DonnéeInconnuePlafondR3332_9
+
+  # Code du travail, article R3332-9, alinéa 1 : « Celui-ci ne peut toutefois pas excéder une somme fixée par arrêté conjoint ».
+  définition respect_du_plafond_du_montant_minimum sous condition nature_du_versement sous forme VersementVolontaireDesParticipantsR3332_9
+    et (selon montant_minimum_prévu_par_le_règlement sous forme
+        -- MontantMinimumPrévuR3332_9 contenu montant_prévu :
+          (selon plafond_fixé_par_arrêté sous forme
+           -- Absent : faux
+           -- Présent contenu plafond : montant_prévu <= plafond)
+        -- n'importe quel : faux)
+  conséquence égal à MontantMinimumDansLePlafondR3332_9
+
+  # Code du travail, article R3332-9, alinéa 1 : « ne peut toutefois pas excéder une somme fixée par arrêté conjoint » : somme dépassée.
+  définition respect_du_plafond_du_montant_minimum sous condition nature_du_versement sous forme VersementVolontaireDesParticipantsR3332_9
+    et (selon montant_minimum_prévu_par_le_règlement sous forme
+        -- MontantMinimumPrévuR3332_9 contenu montant_prévu :
+          (selon plafond_fixé_par_arrêté sous forme
+           -- Absent : faux
+           -- Présent contenu plafond : montant_prévu > plafond)
+        -- n'importe quel : faux)
+  conséquence égal à MontantMinimumExcèdeLePlafondR3332_9
+
+#[test]
+déclaration champ d'application TestR3332_9Base:
+  cas champ d'application PlafondMontantMinimumVersementR3332_9
+
+champ d'application TestR3332_9Base:
+  # LEGIARTI000018533138, date de début de la version : le cas s'applique dès le premier jour.
+  définition cas.date_d_application égal à |2008-05-01|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; minimum de 100 €, plafond de 160 €.
+  définition cas.nature_du_versement égal à VersementVolontaireDesParticipantsR3332_9
+  définition cas.montant_minimum_prévu_par_le_règlement égal à MontantMinimumPrévuR3332_9 contenu 100,00 €
+  définition cas.plafond_fixé_par_arrêté égal à Présent contenu 160,00 €
+  assertion cas.respect_du_plafond_du_montant_minimum = MontantMinimumDansLePlafondR3332_9
+
+#[test]
+déclaration champ d'application TestR3332_9AuPlafond:
+  cas champ d'application PlafondMontantMinimumVersementR3332_9
+
+champ d'application TestR3332_9AuPlafond:
+  # LEGIARTI000018533138, date de début de la version : le cas s'applique dès le premier jour.
+  définition cas.date_d_application égal à |2008-05-01|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; minimum égal au plafond.
+  définition cas.nature_du_versement égal à VersementVolontaireDesParticipantsR3332_9
+  définition cas.montant_minimum_prévu_par_le_règlement égal à MontantMinimumPrévuR3332_9 contenu 160,00 €
+  définition cas.plafond_fixé_par_arrêté égal à Présent contenu 160,00 €
+  assertion cas.respect_du_plafond_du_montant_minimum = MontantMinimumDansLePlafondR3332_9
+
+#[test]
+déclaration champ d'application TestR3332_9UnCentimeAuDessus:
+  cas champ d'application PlafondMontantMinimumVersementR3332_9
+
+champ d'application TestR3332_9UnCentimeAuDessus:
+  # LEGIARTI000018533138, date de début de la version : le cas s'applique dès le premier jour.
+  définition cas.date_d_application égal à |2008-05-01|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; minimum supérieur d’un centime.
+  définition cas.nature_du_versement égal à VersementVolontaireDesParticipantsR3332_9
+  définition cas.montant_minimum_prévu_par_le_règlement égal à MontantMinimumPrévuR3332_9 contenu 160,01 €
+  définition cas.plafond_fixé_par_arrêté égal à Présent contenu 160,00 €
+  assertion cas.respect_du_plafond_du_montant_minimum = MontantMinimumExcèdeLePlafondR3332_9
+
+#[test]
+déclaration champ d'application TestR3332_9UnCentimeEnDessous:
+  cas champ d'application PlafondMontantMinimumVersementR3332_9
+
+champ d'application TestR3332_9UnCentimeEnDessous:
+  # LEGIARTI000018533138, date de début de la version : le cas s'applique dès le premier jour.
+  définition cas.date_d_application égal à |2008-05-01|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; minimum inférieur d’un centime.
+  définition cas.nature_du_versement égal à VersementVolontaireDesParticipantsR3332_9
+  définition cas.montant_minimum_prévu_par_le_règlement égal à MontantMinimumPrévuR3332_9 contenu 159,99 €
+  définition cas.plafond_fixé_par_arrêté égal à Présent contenu 160,00 €
+  assertion cas.respect_du_plafond_du_montant_minimum = MontantMinimumDansLePlafondR3332_9
+
+#[test]
+déclaration champ d'application TestR3332_9AutreVersement:
+  cas champ d'application PlafondMontantMinimumVersementR3332_9
+
+champ d'application TestR3332_9AutreVersement:
+  # LEGIARTI000018533138, date de début de la version : le cas s'applique dès le premier jour.
+  définition cas.date_d_application égal à |2008-05-01|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; versement qui n’est pas volontaire.
+  définition cas.nature_du_versement égal à VersementAutreQueVolontaireDesParticipantsR3332_9
+  définition cas.montant_minimum_prévu_par_le_règlement égal à MontantMinimumPrévuR3332_9 contenu 100,00 €
+  définition cas.plafond_fixé_par_arrêté égal à Absent
+  assertion cas.respect_du_plafond_du_montant_minimum = HorsChampPlafondR3332_9
+
+#[test]
+déclaration champ d'application TestR3332_9AucunMinimum:
+  cas champ d'application PlafondMontantMinimumVersementR3332_9
+
+champ d'application TestR3332_9AucunMinimum:
+  # LEGIARTI000018533138, date de début de la version : le cas s'applique dès le premier jour.
+  définition cas.date_d_application égal à |2008-05-01|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; aucun minimum prévu, nature inconnue.
+  définition cas.nature_du_versement égal à NatureVersementInconnueR3332_9
+  définition cas.montant_minimum_prévu_par_le_règlement égal à AucunMontantMinimumPrévuR3332_9
+  définition cas.plafond_fixé_par_arrêté égal à Présent contenu 160,00 €
+  assertion cas.respect_du_plafond_du_montant_minimum = HorsChampPlafondR3332_9
+
+#[test]
+déclaration champ d'application TestR3332_9NatureInconnue:
+  cas champ d'application PlafondMontantMinimumVersementR3332_9
+
+champ d'application TestR3332_9NatureInconnue:
+  # LEGIARTI000018533138, date de début de la version : le cas s'applique dès le premier jour.
+  définition cas.date_d_application égal à |2008-05-01|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; nature du versement inconnue.
+  définition cas.nature_du_versement égal à NatureVersementInconnueR3332_9
+  définition cas.montant_minimum_prévu_par_le_règlement égal à MontantMinimumPrévuR3332_9 contenu 100,00 €
+  définition cas.plafond_fixé_par_arrêté égal à Présent contenu 160,00 €
+  assertion cas.respect_du_plafond_du_montant_minimum = DonnéeInconnuePlafondR3332_9
+
+#[test]
+déclaration champ d'application TestR3332_9MinimumInconnu:
+  cas champ d'application PlafondMontantMinimumVersementR3332_9
+
+champ d'application TestR3332_9MinimumInconnu:
+  # LEGIARTI000018533138, date de début de la version : le cas s'applique dès le premier jour.
+  définition cas.date_d_application égal à |2008-05-01|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; règlement non reçu.
+  définition cas.nature_du_versement égal à VersementVolontaireDesParticipantsR3332_9
+  définition cas.montant_minimum_prévu_par_le_règlement égal à MontantMinimumInconnuR3332_9
+  définition cas.plafond_fixé_par_arrêté égal à Présent contenu 160,00 €
+  assertion cas.respect_du_plafond_du_montant_minimum = DonnéeInconnuePlafondR3332_9
+
+#[test]
+déclaration champ d'application TestR3332_9PlafondInconnu:
+  cas champ d'application PlafondMontantMinimumVersementR3332_9
+
+champ d'application TestR3332_9PlafondInconnu:
+  # LEGIARTI000018533138, date de début de la version : le cas s'applique dès le premier jour.
+  définition cas.date_d_application égal à |2008-05-01|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; plafond de l’arrêté inconnu.
+  définition cas.nature_du_versement égal à VersementVolontaireDesParticipantsR3332_9
+  définition cas.montant_minimum_prévu_par_le_règlement égal à MontantMinimumPrévuR3332_9 contenu 100,00 €
+  définition cas.plafond_fixé_par_arrêté égal à Absent
+  assertion cas.respect_du_plafond_du_montant_minimum = DonnéeInconnuePlafondR3332_9
+```

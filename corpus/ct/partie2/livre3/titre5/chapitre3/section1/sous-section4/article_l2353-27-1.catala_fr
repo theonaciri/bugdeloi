@@ -1,0 +1,147 @@
+#### Article L2353-27-1|LEGIARTI000031060470
+
+Le recours à la visioconférence pour réunir le comité de la société européenne peut être autorisé par accord entre le président et les représentants du personnel siégeant au comité. En l'absence d'accord, ce recours est limité à trois réunions par année civile. Un décret détermine les conditions dans lesquelles le comité de la société européenne peut, dans ce cadre, procéder à un vote à bulletin secret.
+
+Interface `VisioconferenceComiteSocieteEuropeenne@v1`. Version applicable à compter du 2015-08-19, sans date de fin connue.
+
+Le nombre reçu compte les réunions déjà tenues en visioconférence dans l'année civile, sans celle qui est envisagée. `AccordVisioRefuse` désigne l'absence d'accord. En dessous de trois réunions, le recours est permis que l'accord soit connu ou non. Le texte ne dit pas si une réunion tenue pour partie à distance compte : l'appelant en décide.
+
+```catala
+déclaration énumération EtatAccordVisio:
+  -- AccordVisioDonne
+  -- AccordVisioRefuse
+  -- AccordVisioInconnu
+
+déclaration énumération AutorisationVisio:
+  -- VisioAutorisee
+  -- VisioRefusee
+  -- VisioAQualifier
+
+déclaration champ d'application VisioconferenceComiteSocieteEuropeenne:
+  entrée date_d_application contenu date
+  entrée accord_sur_la_visioconference contenu EtatAccordVisio
+  entrée reunions_visio_deja_tenues_dans_l_annee contenu entier
+  résultat visioconference_permise contenu AutorisationVisio
+  résultat reunions_restantes_sans_accord contenu entier
+
+champ d'application VisioconferenceComiteSocieteEuropeenne:
+  # LEGIARTI000031060470, version applicable du 2015-08-19 : la version ne vaut qu'à compter de cette date.
+  assertion date_d_application >= |2015-08-19|
+
+  # Cohérence des entrées, Code du travail, article L2353-27-1, alinéa 1 : un nombre ou un montant n'est pas négatif.
+  assertion reunions_visio_deja_tenues_dans_l_annee >= 0
+
+  # Code du travail, article L2353-27-1, alinéa 1 : « peut être autorisé par accord […] ce recours est limité à trois réunions par année civile ».
+  définition visioconference_permise sous condition accord_sur_la_visioconference sous forme AccordVisioDonne
+    ou reunions_visio_deja_tenues_dans_l_annee < 3
+  conséquence égal à VisioAutorisee
+
+  # Code du travail, article L2353-27-1, alinéa 1 : « En l'absence d'accord, ce recours est limité à trois réunions par année civile ».
+  définition visioconference_permise sous condition accord_sur_la_visioconference sous forme AccordVisioRefuse
+    et reunions_visio_deja_tenues_dans_l_annee >= 3
+  conséquence égal à VisioRefusee
+
+  # Code du travail, article L2353-27-1, alinéa 1 : « ce recours est limité à trois réunions par année civile » : limite atteinte, accord inconnu.
+  définition visioconference_permise sous condition accord_sur_la_visioconference sous forme AccordVisioInconnu
+    et reunions_visio_deja_tenues_dans_l_annee >= 3
+  conséquence égal à VisioAQualifier
+
+  # Code du travail, article L2353-27-1, alinéa 1 : « limité à trois réunions par année civile ».
+  définition reunions_restantes_sans_accord sous condition reunions_visio_deja_tenues_dans_l_annee < 3
+  conséquence égal à 3 - reunions_visio_deja_tenues_dans_l_annee
+
+  # Code du travail, article L2353-27-1, alinéa 1 : « limité à trois réunions par année civile » : limite atteinte.
+  définition reunions_restantes_sans_accord sous condition reunions_visio_deja_tenues_dans_l_annee >= 3
+  conséquence égal à 0
+
+#[test]
+déclaration champ d'application TestL2353_27_1Base:
+  cas champ d'application VisioconferenceComiteSocieteEuropeenne
+
+champ d'application TestL2353_27_1Base:
+  # LEGIARTI000031060470, date de début de la version : le cas s'applique dès le premier jour.
+  définition cas.date_d_application égal à |2015-08-19|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; une réunion tenue, sans accord.
+  définition cas.accord_sur_la_visioconference égal à AccordVisioRefuse
+  définition cas.reunions_visio_deja_tenues_dans_l_annee égal à 1
+  assertion cas.visioconference_permise = VisioAutorisee
+  assertion cas.reunions_restantes_sans_accord = 2
+
+#[test]
+déclaration champ d'application TestL2353_27_1DeuxTenues:
+  cas champ d'application VisioconferenceComiteSocieteEuropeenne
+
+champ d'application TestL2353_27_1DeuxTenues:
+  # LEGIARTI000031060470, date de début de la version : le cas s'applique dès le premier jour.
+  définition cas.date_d_application égal à |2015-08-19|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; deux réunions tenues sans accord.
+  définition cas.accord_sur_la_visioconference égal à AccordVisioRefuse
+  définition cas.reunions_visio_deja_tenues_dans_l_annee égal à 2
+  assertion cas.visioconference_permise = VisioAutorisee
+  assertion cas.reunions_restantes_sans_accord = 1
+
+#[test]
+déclaration champ d'application TestL2353_27_1TroisTenues:
+  cas champ d'application VisioconferenceComiteSocieteEuropeenne
+
+champ d'application TestL2353_27_1TroisTenues:
+  # LEGIARTI000031060470, date de début de la version : le cas s'applique dès le premier jour.
+  définition cas.date_d_application égal à |2015-08-19|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; trois réunions tenues sans accord.
+  définition cas.accord_sur_la_visioconference égal à AccordVisioRefuse
+  définition cas.reunions_visio_deja_tenues_dans_l_annee égal à 3
+  assertion cas.visioconference_permise = VisioRefusee
+  assertion cas.reunions_restantes_sans_accord = 0
+
+#[test]
+déclaration champ d'application TestL2353_27_1QuatreTenues:
+  cas champ d'application VisioconferenceComiteSocieteEuropeenne
+
+champ d'application TestL2353_27_1QuatreTenues:
+  # LEGIARTI000031060470, date de début de la version : le cas s'applique dès le premier jour.
+  définition cas.date_d_application égal à |2015-08-19|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; quatre réunions tenues sans accord.
+  définition cas.accord_sur_la_visioconference égal à AccordVisioRefuse
+  définition cas.reunions_visio_deja_tenues_dans_l_annee égal à 4
+  assertion cas.visioconference_permise = VisioRefusee
+  assertion cas.reunions_restantes_sans_accord = 0
+
+#[test]
+déclaration champ d'application TestL2353_27_1AccordTroisTenues:
+  cas champ d'application VisioconferenceComiteSocieteEuropeenne
+
+champ d'application TestL2353_27_1AccordTroisTenues:
+  # LEGIARTI000031060470, date de début de la version : le cas s'applique dès le premier jour.
+  définition cas.date_d_application égal à |2015-08-19|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; trois réunions tenues avec accord.
+  définition cas.accord_sur_la_visioconference égal à AccordVisioDonne
+  définition cas.reunions_visio_deja_tenues_dans_l_annee égal à 3
+  assertion cas.visioconference_permise = VisioAutorisee
+  assertion cas.reunions_restantes_sans_accord = 0
+
+#[test]
+déclaration champ d'application TestL2353_27_1AccordInconnuDeuxTenues:
+  cas champ d'application VisioconferenceComiteSocieteEuropeenne
+
+champ d'application TestL2353_27_1AccordInconnuDeuxTenues:
+  # LEGIARTI000031060470, date de début de la version : le cas s'applique dès le premier jour.
+  définition cas.date_d_application égal à |2015-08-19|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; accord inconnu, deux réunions tenues.
+  définition cas.accord_sur_la_visioconference égal à AccordVisioInconnu
+  définition cas.reunions_visio_deja_tenues_dans_l_annee égal à 2
+  assertion cas.visioconference_permise = VisioAutorisee
+  assertion cas.reunions_restantes_sans_accord = 1
+
+#[test]
+déclaration champ d'application TestL2353_27_1AccordInconnuTroisTenues:
+  cas champ d'application VisioconferenceComiteSocieteEuropeenne
+
+champ d'application TestL2353_27_1AccordInconnuTroisTenues:
+  # LEGIARTI000031060470, date de début de la version : le cas s'applique dès le premier jour.
+  définition cas.date_d_application égal à |2015-08-19|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; accord inconnu, trois réunions tenues.
+  définition cas.accord_sur_la_visioconference égal à AccordVisioInconnu
+  définition cas.reunions_visio_deja_tenues_dans_l_annee égal à 3
+  assertion cas.visioconference_permise = VisioAQualifier
+  assertion cas.reunions_restantes_sans_accord = 0
+```

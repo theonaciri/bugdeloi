@@ -1,0 +1,153 @@
+#### Article D514-8|LEGIARTI000020001254
+
+Le montant des prêts, lorsqu'ils sont garantis par des biens en platine, en or ou en argent, ne peut excéder les quatre cinquièmes de cette valeur, estimée selon leur poids. Pour les autres biens, ce montant ne peut excéder les deux tiers de la valeur de leur estimation.
+
+Interface `MontantDesPrêtsD514_8@v1`. Version applicable à compter du 2008-12-27, sans date de fin connue.
+
+La valeur est celle de l'estimation, selon le poids pour le platine, l'or et l'argent. Les limites se comparent en multiples entiers : deux tiers d'une valeur ne tombent pas toujours sur un centime. L'égalité est permise. Un gage qui mêle les deux natures de biens n'est pas représenté.
+
+```catala
+déclaration énumération NatureDesBiensD514_8:
+  -- BiensEnPlatineEnOrOuEnArgentD514_8
+  -- AutresBiensD514_8
+
+déclaration champ d'application MontantDesPrêtsD514_8:
+  entrée date_d_application contenu date
+  entrée nature_des_biens contenu NatureDesBiensD514_8
+  entrée valeur_estimée_des_biens contenu argent
+  entrée montant_du_prêt_sollicité contenu argent
+  résultat prêt_dans_la_limite contenu booléen
+
+champ d'application MontantDesPrêtsD514_8:
+  # LEGIARTI000020001254, version applicable du 2008-12-27 : la version ne vaut qu'à compter de cette date.
+  assertion date_d_application >= |2008-12-27|
+
+  # Cohérence des entrées, Code monétaire et financier, article D514-8, alinéa 1 : un nombre ou un montant n'est pas négatif.
+  assertion valeur_estimée_des_biens >= 0 €
+  assertion montant_du_prêt_sollicité >= 0 €
+
+  # Code monétaire et financier, article D514-8, alinéa 1 : « garantis par des biens en platine, en or ou en argent, ne peut excéder les quatre cinquièmes de cette valeur ».
+  définition prêt_dans_la_limite sous condition nature_des_biens sous forme BiensEnPlatineEnOrOuEnArgentD514_8
+  conséquence égal à montant_du_prêt_sollicité * 5,0 <= valeur_estimée_des_biens * 4,0
+
+  # Code monétaire et financier, article D514-8, alinéa 1 : « Pour les autres biens, ce montant ne peut excéder les deux tiers de la valeur de leur estimation ».
+  définition prêt_dans_la_limite sous condition nature_des_biens sous forme AutresBiensD514_8
+  conséquence égal à montant_du_prêt_sollicité * 3,0 <= valeur_estimée_des_biens * 2,0
+
+#[test]
+déclaration champ d'application TestD514_8Base:
+  cas champ d'application MontantDesPrêtsD514_8
+
+champ d'application TestD514_8Base:
+  # LEGIARTI000020001254, date de début de la version : le cas s'applique dès le premier jour.
+  définition cas.date_d_application égal à |2008-12-27|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; 700 € pour 1 000 € d’or.
+  définition cas.nature_des_biens égal à BiensEnPlatineEnOrOuEnArgentD514_8
+  définition cas.valeur_estimée_des_biens égal à 1000,00 €
+  définition cas.montant_du_prêt_sollicité égal à 700,00 €
+  assertion cas.prêt_dans_la_limite = vrai
+
+#[test]
+déclaration champ d'application TestD514_8QuatreCinquièmes:
+  cas champ d'application MontantDesPrêtsD514_8
+
+champ d'application TestD514_8QuatreCinquièmes:
+  # LEGIARTI000020001254, date de début de la version : le cas s'applique dès le premier jour.
+  définition cas.date_d_application égal à |2008-12-27|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; 800 € pour 1 000 € d’or.
+  définition cas.nature_des_biens égal à BiensEnPlatineEnOrOuEnArgentD514_8
+  définition cas.valeur_estimée_des_biens égal à 1000,00 €
+  définition cas.montant_du_prêt_sollicité égal à 800,00 €
+  assertion cas.prêt_dans_la_limite = vrai
+
+#[test]
+déclaration champ d'application TestD514_8AuDelàDesQuatreCinquièmes:
+  cas champ d'application MontantDesPrêtsD514_8
+
+champ d'application TestD514_8AuDelàDesQuatreCinquièmes:
+  # LEGIARTI000020001254, date de début de la version : le cas s'applique dès le premier jour.
+  définition cas.date_d_application égal à |2008-12-27|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; 800,01 € pour 1 000 € d’or.
+  définition cas.nature_des_biens égal à BiensEnPlatineEnOrOuEnArgentD514_8
+  définition cas.valeur_estimée_des_biens égal à 1000,00 €
+  définition cas.montant_du_prêt_sollicité égal à 800,01 €
+  assertion cas.prêt_dans_la_limite = faux
+
+#[test]
+déclaration champ d'application TestD514_8SousLesQuatreCinquièmes:
+  cas champ d'application MontantDesPrêtsD514_8
+
+champ d'application TestD514_8SousLesQuatreCinquièmes:
+  # LEGIARTI000020001254, date de début de la version : le cas s'applique dès le premier jour.
+  définition cas.date_d_application égal à |2008-12-27|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; 799,99 € pour 1 000 € d’or.
+  définition cas.nature_des_biens égal à BiensEnPlatineEnOrOuEnArgentD514_8
+  définition cas.valeur_estimée_des_biens égal à 1000,00 €
+  définition cas.montant_du_prêt_sollicité égal à 799,99 €
+  assertion cas.prêt_dans_la_limite = vrai
+
+#[test]
+déclaration champ d'application TestD514_8DeuxTiers:
+  cas champ d'application MontantDesPrêtsD514_8
+
+champ d'application TestD514_8DeuxTiers:
+  # LEGIARTI000020001254, date de début de la version : le cas s'applique dès le premier jour.
+  définition cas.date_d_application égal à |2008-12-27|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; 600 € pour 900 € d’autres biens.
+  définition cas.nature_des_biens égal à AutresBiensD514_8
+  définition cas.valeur_estimée_des_biens égal à 900,00 €
+  définition cas.montant_du_prêt_sollicité égal à 600,00 €
+  assertion cas.prêt_dans_la_limite = vrai
+
+#[test]
+déclaration champ d'application TestD514_8AuDelàDesDeuxTiers:
+  cas champ d'application MontantDesPrêtsD514_8
+
+champ d'application TestD514_8AuDelàDesDeuxTiers:
+  # LEGIARTI000020001254, date de début de la version : le cas s'applique dès le premier jour.
+  définition cas.date_d_application égal à |2008-12-27|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; 600,01 € pour 900 € d’autres biens.
+  définition cas.nature_des_biens égal à AutresBiensD514_8
+  définition cas.valeur_estimée_des_biens égal à 900,00 €
+  définition cas.montant_du_prêt_sollicité égal à 600,01 €
+  assertion cas.prêt_dans_la_limite = faux
+
+#[test]
+déclaration champ d'application TestD514_8AutresBiensMêmePrêt:
+  cas champ d'application MontantDesPrêtsD514_8
+
+champ d'application TestD514_8AutresBiensMêmePrêt:
+  # LEGIARTI000020001254, date de début de la version : le cas s'applique dès le premier jour.
+  définition cas.date_d_application égal à |2008-12-27|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; 700 € pour 1 000 € d’autres biens, au-delà de deux tiers.
+  définition cas.nature_des_biens égal à AutresBiensD514_8
+  définition cas.valeur_estimée_des_biens égal à 1000,00 €
+  définition cas.montant_du_prêt_sollicité égal à 700,00 €
+  assertion cas.prêt_dans_la_limite = faux
+
+#[test]
+déclaration champ d'application TestD514_8DeuxTiersHorsCentime:
+  cas champ d'application MontantDesPrêtsD514_8
+
+champ d'application TestD514_8DeuxTiersHorsCentime:
+  # LEGIARTI000020001254, date de début de la version : le cas s'applique dès le premier jour.
+  définition cas.date_d_application égal à |2008-12-27|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; 666,66 € pour 1 000 € d’autres biens.
+  définition cas.nature_des_biens égal à AutresBiensD514_8
+  définition cas.valeur_estimée_des_biens égal à 1000,00 €
+  définition cas.montant_du_prêt_sollicité égal à 666,66 €
+  assertion cas.prêt_dans_la_limite = vrai
+
+#[test]
+déclaration champ d'application TestD514_8DeuxTiersHorsCentimeDépassé:
+  cas champ d'application MontantDesPrêtsD514_8
+
+champ d'application TestD514_8DeuxTiersHorsCentimeDépassé:
+  # LEGIARTI000020001254, date de début de la version : le cas s'applique dès le premier jour.
+  définition cas.date_d_application égal à |2008-12-27|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; 666,67 € pour 1 000 € d’autres biens.
+  définition cas.nature_des_biens égal à AutresBiensD514_8
+  définition cas.valeur_estimée_des_biens égal à 1000,00 €
+  définition cas.montant_du_prêt_sollicité égal à 666,67 €
+  assertion cas.prêt_dans_la_limite = faux
+```
