@@ -2,402 +2,1609 @@
 
 Les ressources et les charges prises en compte pour le calcul de l'aide personnelle au logement sont appréciées, tous les trois mois, sous réserve des dispositions prévues à l'article R. 823-6-1, selon les périodes de référence suivantes : 1° Pour les ressources mentionnées à l'article R. 822-4 prises en compte par la déclaration sociale nominative définie à l' article L. 133-5-3 du code de la sécurité sociale et les revenus d'activité perçus hors de France ou versés par une organisation internationale, sur une période de référence courant du treizième au deuxième mois précédant la date d'ouverture ou de réexamen du droit à l'aide personnelle au logement ; 2° Pour les pensions alimentaires versées ou perçues, les frais de tutelle, les frais professionnels exposés, lorsque ceux-ci excèdent la déduction forfaitaire mentionnée au 3° de l'article 83 du code général des impôts , et pour l'assujettissement à l'impôt sur la fortune immobilière mentionné à l'article 964 du même code, sur une période de référence correspondant à l'année civile qui précède la date d'ouverture ou de réexamen du droit à l'aide personnelle au logement. A défaut de déclaration par le bénéficiaire des ressources mentionnées au 2°, sont pris en compte à titre provisoire lors du réexamen de ses droits : a) Pour les pensions alimentaires versées et les frais de tutelle exposés, un montant nul ; b) Pour les pensions alimentaires reçues, les dernières ressources connues deux ans avant la date d'ouverture ou de réexamen du droit ; c) Pour la déduction des frais professionnels, la déduction forfaitaire mentionnée au 3° de l'article 83 du code général des impôts . Ces montants provisoires donnent lieu, le cas échéant, à régularisation, au vu des données de l'année civile antérieure à la période de référence transmises par l'administration fiscale ; 3° Pour les autres revenus imposables, sous réserve pour les travailleurs indépendants des dispositions de l'article R. 822-5, sur une période de référence correspondant à l'avant-dernière année précédant la date d'ouverture ou de réexamen du droit à l'aide personnelle au logement.
 
-Interface `PériodesRéférenceApl@v1`. Version applicable à compter du 2021-01-01, sans date de fin connue.
+Interface `PériodesRéférenceApl@v2`. Version applicable à compter du 2021-01-01, sans date de fin connue.
 
-L'appelant fournit la date d'ouverture ou de réexamen, la nature de l'acte (réexamen ou ouverture), l'existence d'une déclaration des ressources du 2°, et les montants de repli éventuels (pensions reçues N - 2 et déduction forfaitaire CGI 83 3°).
+L'appelant décrit une ouverture ou un réexamen du droit, les autres aides du foyer et une ressource ou une charge. L'échéance est avancée au prochain réexamen d'une autre aide (article R. 823-6-1), et le revenu d'un travailleur indépendant suit l'article R. 822-5. `Absent` signifie « donnée non reçue » ; une réponse n'est rendue que si elle vaut pour toutes les valeurs possibles des données inconnues. Quand la date d'ouverture ou de réexamen n'est pas reçue, les autres dates la bornent : elle n'est ni postérieure à la date d'application, ni antérieure au début de l'activité indépendante, et précède chaque prochain réexamen reçu.
 
 ```catala
-déclaration champ d'application PériodesRéférenceApl:
-  entrée date_d_application contenu date
-  entrée date_ouverture_ou_réexamen contenu date
-  entrée est_réexamen contenu booléen
-  entrée déclaration_2_fournie contenu booléen
-  entrée pensions_alimentaires_reçues_n_moins_2 contenu optionnel de argent
-  entrée déduction_forfaitaire_cgi_83_3 contenu optionnel de argent
-  résultat périodicité_appréciation_mois contenu entier
-  résultat période_dsn_et_revenus_étrangers contenu Période.Période
-  résultat période_année_précédente contenu Période.Période
-  résultat période_avant_dernière_année contenu Période.Période
-  résultat montant_provisoire_pensions_versées_et_tutelle contenu optionnel de argent
-  résultat montant_provisoire_pensions_reçues contenu optionnel de argent
-  résultat montant_provisoire_frais_professionnels contenu optionnel de argent
-  résultat régularisation_ultérieure contenu booléen
-  interne année_réexamen contenu entier
-  interne mois_réexamen contenu entier
-  interne année_début_dsn contenu entier
-  interne mois_début_dsn contenu entier
-  interne année_fin_dsn contenu entier
-  interne mois_fin_dsn contenu entier
-  interne provisoire_applicable contenu booléen
+# Cohérence des entrées de l'article R822-3 : une date de prochain réexamen n'est reçue que si la prestation est perçue.
+déclaration perception_déduite_R822_3 contenu optionnel de booléen
+  dépend de perçue contenu optionnel de booléen,
+            prochain_réexamen contenu optionnel de date
+  égal à
+    si prochain_réexamen = Absent alors perçue sinon Présent contenu vrai
 
-champ d'application PériodesRéférenceApl:
-  # CCH, article R. 822-3, LEGIARTI000041419142 : version applicable à compter du 2021-01-01.
-  assertion date_d_application >= |2021-01-01|
-
-  # CCH, article R. 822-3, premier alinéa : appréciation tous les trois mois.
-  définition périodicité_appréciation_mois égal à 3
-
-  définition année_réexamen égal à Date.accès_année de date_ouverture_ou_réexamen
-  définition mois_réexamen égal à Date.accès_mois de date_ouverture_ou_réexamen
-
-  # CCH, article R. 822-3, 1° : treizième mois précédant (janvier = mois 1 -> décembre N - 2).
-  définition année_début_dsn
-    sous condition mois_réexamen = 1
-    conséquence égal à année_réexamen - 2
-
-  # CCH, article R. 822-3, 1° : mois de décembre (12) lorsque le réexamen a lieu en janvier (1).
-  définition mois_début_dsn
-    sous condition mois_réexamen = 1
-    conséquence égal à 12
-
-  définition année_début_dsn
-    # CCH, article R. 822-3, 1° : à partir de février (mois >= 2), le treizième mois précédant est en N - 1.
-    sous condition mois_réexamen >= 2
-    conséquence égal à année_réexamen - 1
-
-  définition mois_début_dsn
-    # CCH, article R. 822-3, 1° : à partir de février (mois >= 2), mois (m - 1) de l'année précédente.
-    sous condition mois_réexamen >= 2
-    conséquence égal à mois_réexamen - 1
-
-  # CCH, article R. 822-3, 1° : deuxième mois précédant.
-  définition année_fin_dsn
-    # CCH, article R. 822-3, 1° : en janvier ou février (mois <= 2), le deuxième mois précédant est en N - 1.
-    sous condition mois_réexamen <= 2
-    conséquence égal à année_réexamen - 1
-
-  # CCH, article R. 822-3, 1° : deuxième mois précédant janvier (1) est novembre (11).
-  définition mois_fin_dsn
-    sous condition mois_réexamen = 1
-    conséquence égal à 11
-
-  définition mois_fin_dsn
-    # CCH, article R. 822-3, 1° : deuxième mois précédant février est décembre (12).
-    sous condition mois_réexamen = 2
-    conséquence égal à 12
-
-  définition année_fin_dsn
-    # CCH, article R. 822-3, 1° : à partir de mars (mois >= 3), le deuxième mois précédant est dans la même année.
-    sous condition mois_réexamen >= 3
-    conséquence égal à année_réexamen
-
-  définition mois_fin_dsn
-    # CCH, article R. 822-3, 1° : à partir de mars (mois >= 3), mois (m - 2).
-    sous condition mois_réexamen >= 3
-    conséquence égal à mois_réexamen - 2
-
-  # CCH, article R. 822-3, 1° : période courant du treizième au deuxième mois précédant la date d'ouverture ou de réexamen.
-  définition période_dsn_et_revenus_étrangers égal à
+# Période du 1° : « du treizième au deuxième mois précédant la date d'ouverture ou de réexamen du droit ».
+déclaration période_du_1_R822_3 contenu Période.Période
+  dépend de droit contenu date
+  égal à
     Période.Période {
-      # CCH, article R. 822-3, 1° : premier jour du treizième mois précédant.
-      -- début: Date.depuis_année_mois_jour de année_début_dsn, mois_début_dsn, 1
-      # CCH, article R. 822-3, 1° : dernier jour du deuxième mois précédant.
-      -- fin: Date.dernier_jour_du_mois de (Date.depuis_année_mois_jour de année_fin_dsn, mois_fin_dsn, 1)
+      # Article R822-3, 1° : premier jour du treizième mois précédant.
+      -- début: (Date.premier_jour_du_mois de droit) - 13 mois
+      # Article R822-3, 1° : dernier jour du deuxième mois précédant.
+      -- fin: Date.dernier_jour_du_mois de ((Date.premier_jour_du_mois de droit) - 2 mois)
     }
 
-  # CCH, article R. 822-3, 2° : année civile qui précède la date d'ouverture ou de réexamen.
-  définition période_année_précédente égal à
-    Période.depuis_année de (année_réexamen - 1)
+# Période d'un revenu d'indépendant (articles R822-3, 3°, et R822-5).
+déclaration période_d_un_indépendant_R822_3 contenu Période.Période
+  dépend de droit contenu date,
+            début_de_l_activité contenu date
+  égal à
+    # Article R822-5, alinéa 2 : activité débutée « postérieurement ou au cours de l'avant-dernière année ».
+    si (Date.accès_année de début_de_l_activité) >= (Date.accès_année de droit) - 2
+    alors période_du_1_R822_3 de droit
+    # Article R822-5, alinéa 1 : revenus « de l'avant-dernière année précédant la date d'ouverture ou de réexamen du droit ».
+    sinon Période.depuis_année de ((Date.accès_année de droit) - 2)
 
-  # CCH, article R. 822-3, 3° : avant-dernière année précédant la date d'ouverture ou de réexamen.
-  définition période_avant_dernière_année égal à
-    Période.depuis_année de (année_réexamen - 2)
+déclaration énumération LectureRangR822_3:
+  -- AutrePrestationEnDernierR822_3
+  -- PlusProcheRéexamenR822_3
 
-  # CCH, article R. 822-3, 2°, alinéa 2 : prise en compte provisoire lors du réexamen à défaut de déclaration.
-  définition provisoire_applicable égal à est_réexamen et non déclaration_2_fournie
-  définition régularisation_ultérieure égal à provisoire_applicable
+déclaration énumération RessourceR822_3:
+  -- RessourceDu1R822_3
+  -- PensionVerséeR822_3
+  -- PensionReçueR822_3
+  -- FraisDeTutelleR822_3
+  -- FraisProfessionnelsR822_3
+  -- ImpôtSurLaFortuneImmobilièreR822_3
+  -- RevenuDIndépendantR822_3
+  -- AutreRevenuImposableR822_3
 
-  # CCH, article R. 822-3, 2°, a : pensions alimentaires versées et frais de tutelle exposés, montant nul à titre provisoire.
-  définition montant_provisoire_pensions_versées_et_tutelle
-    sous condition provisoire_applicable
-    conséquence égal à Présent contenu 0 €
+déclaration énumération ÉchéanceR822_3:
+  -- ÉchéanceTrimestrielleR822_3 contenu date
+  -- ÉchéanceAvancéeR822_3 contenu date
+  -- ÉchéanceHorsChampR822_3
+  -- ÉchéanceDonnéeManquanteR822_3
+  -- ÉchéanceÀQualifierR822_3
 
-  définition montant_provisoire_pensions_versées_et_tutelle
-    sous condition non provisoire_applicable
-    conséquence égal à Absent
+déclaration énumération PériodeR822_3:
+  -- PériodeFixéeR822_3 contenu Période.Période
+  -- PériodeSansObjetR822_3
+  -- PériodeHorsChampR822_3
+  -- PériodeDonnéeManquanteR822_3
 
-  # CCH, article R. 822-3, 2°, b : pensions alimentaires reçues, dernières ressources connues deux ans avant.
-  définition montant_provisoire_pensions_reçues
-    sous condition provisoire_applicable
-    conséquence égal à pensions_alimentaires_reçues_n_moins_2
+déclaration énumération ProvisoireR822_3:
+  -- ProvisoireNulR822_3
+  -- ProvisoireDernièresPensionsConnuesR822_3 contenu argent
+  -- ProvisoireDéductionForfaitaireR822_3 contenu argent
+  -- ProvisoireNonPrévuR822_3
+  -- ProvisoireHorsChampR822_3
+  -- ProvisoireDonnéeManquanteR822_3
 
-  définition montant_provisoire_pensions_reçues
-    sous condition non provisoire_applicable
-    conséquence égal à Absent
+déclaration énumération RégularisationR822_3:
+  -- RégularisationÀPrévoirR822_3
+  -- RégularisationSansObjetR822_3
+  -- RégularisationHorsChampR822_3
+  -- RégularisationDonnéeManquanteR822_3
 
-  # CCH, article R. 822-3, 2°, c : déduction forfaitaire mentionnée au 3° de l'article 83 du CGI.
-  définition montant_provisoire_frais_professionnels
-    sous condition provisoire_applicable
-    conséquence égal à déduction_forfaitaire_cgi_83_3
+déclaration champ d'application PériodesRéférenceApl:
+  entrée date_d_application contenu date
+  entrée aide_personnalisée_d_un_accédant_à_la_propriété contenu optionnel de booléen
+  entrée date_d_ouverture_ou_de_réexamen contenu optionnel de date
+  entrée réexamen_du_droit contenu optionnel de booléen
+  entrée revenu_de_solidarité_active_perçu contenu optionnel de booléen
+  entrée prochain_réexamen_du_revenu_de_solidarité_active contenu optionnel de date
+  entrée prime_d_activité_perçue contenu optionnel de booléen
+  entrée prochain_réexamen_de_la_prime_d_activité contenu optionnel de date
+  entrée allocation_aux_adultes_handicapés_perçue contenu optionnel de booléen
+  entrée prochain_réexamen_de_l_allocation_aux_adultes_handicapés contenu optionnel de date
+  entrée autre_prestation_trimestrielle_du_foyer contenu optionnel de booléen
+  entrée prochain_réexamen_de_l_autre_prestation contenu optionnel de date
+  entrée appréciation_lecture_du_rang_de_l_autre_prestation contenu optionnel de LectureRangR822_3
+  entrée ressource_ou_charge_examinée contenu optionnel de RessourceR822_3
+  entrée frais_professionnels_supérieurs_à_la_déduction_forfaitaire contenu optionnel de booléen
+  entrée date_de_début_de_l_activité_indépendante contenu optionnel de date
+  entrée ressources_du_2_déclarées contenu optionnel de booléen
+  entrée dernières_pensions_reçues_connues contenu optionnel de argent
+  entrée déduction_forfaitaire_du_3_de_l_article_83 contenu optionnel de argent
+  résultat prochaine_échéance contenu ÉchéanceR822_3
+  résultat période_de_référence contenu PériodeR822_3
+  résultat montant_provisoire contenu ProvisoireR822_3
+  résultat régularisation contenu RégularisationR822_3
+  # Date du droit : au plus tôt et au plus tard. Les deux bornes sont égales quand la date est reçue.
+  interne droit_au_plus_tôt contenu optionnel de date
+  interne droit_au_plus_tard contenu date
+  interne ressource_déduite contenu optionnel de RessourceR822_3
+  interne dans_le_champ contenu optionnel de booléen
+  interne revenu_de_solidarité_active contenu optionnel de booléen
+  interne prime_d_activité contenu optionnel de booléen
+  interne allocation_aux_adultes_handicapés contenu optionnel de booléen
+  interne autre_prestation contenu optionnel de booléen
+  # Première aide perçue dans l'ordre de l'article R823-6-1 : vrai si une des trois l'est à coup sûr et la première,
+  # faux si aucune ne l'est, Absent si une donnée manque ; et date de son prochain réexamen.
+  interne aide_classée contenu optionnel de booléen
+  interne prochain_réexamen_de_l_aide_classée contenu optionnel de date
+  # Échéance d'un réexamen si l'aide retenue est réexaminée à la date donnée.
+  interne échéance_alignée_sur contenu ÉchéanceR822_3
+    dépend de prochain_réexamen contenu date
+  interne échéance_trimestrielle_certaine contenu ÉchéanceR822_3
+  interne échéance_d_un_réexamen contenu ÉchéanceR822_3
+    dépend de lecture contenu LectureRangR822_3
+  interne échéance_selon contenu ÉchéanceR822_3
+    dépend de lecture contenu LectureRangR822_3
+  interne ressource_du_2_avec_montant_provisoire contenu optionnel de booléen
+  interne provisoire_exclu contenu booléen
+  interne provisoire_dû contenu booléen
 
-  définition montant_provisoire_frais_professionnels
-    sous condition non provisoire_applicable
-    conséquence égal à Absent
+champ d'application PériodesRéférenceApl:
+  # CCH, article R822-3, LEGIARTI000041419142 : version applicable à compter du 2021-01-01.
+  assertion date_d_application >= |2021-01-01|
+
+  # Cohérence des entrées (fiche v2 de l'article R822-3) : montants non négatifs.
+  assertion selon dernières_pensions_reçues_connues sous forme
+    -- Présent contenu montant : montant >= 0 €
+    -- Absent : vrai
+  # Cohérence des entrées (fiche v2 de l'article R822-3) : montants non négatifs.
+  assertion selon déduction_forfaitaire_du_3_de_l_article_83 sous forme
+    -- Présent contenu montant : montant >= 0 €
+    -- Absent : vrai
+
+  # Cohérence des entrées (fiche v2 de l'article R822-3) : une date de réexamen n'est reçue que si la prestation est perçue.
+  assertion non (revenu_de_solidarité_active_perçu = Présent contenu faux)
+    ou prochain_réexamen_du_revenu_de_solidarité_active = Absent
+  assertion non (prime_d_activité_perçue = Présent contenu faux) ou prochain_réexamen_de_la_prime_d_activité = Absent
+  assertion non (allocation_aux_adultes_handicapés_perçue = Présent contenu faux)
+    ou prochain_réexamen_de_l_allocation_aux_adultes_handicapés = Absent
+  assertion non (autre_prestation_trimestrielle_du_foyer = Présent contenu faux)
+    ou prochain_réexamen_de_l_autre_prestation = Absent
+
+  # Cohérence des entrées (fiche v2 de l'article R822-3) : un début d'activité n'est reçu que pour un revenu d'indépendant.
+  assertion date_de_début_de_l_activité_indépendante = Absent
+    ou ressource_ou_charge_examinée = Absent
+    ou ressource_ou_charge_examinée = Présent contenu RevenuDIndépendantR822_3
+
+  # Cohérence des entrées (fiche v2 de l'article R822-3) : le droit n'est pas postérieur à la date d'application, et les
+  # dates reçues laissent au moins une date possible pour lui.
+  assertion selon date_d_ouverture_ou_de_réexamen sous forme
+    -- Présent contenu droit : droit <= date_d_application
+    -- Absent : vrai
+  assertion selon droit_au_plus_tôt sous forme
+    -- Présent contenu plus_tôt : plus_tôt <= droit_au_plus_tard
+    -- Absent : vrai
+
+  # Cohérence des entrées (fiche v2 de l'article R822-3) : le début de l'activité indépendante n'est pas postérieur au droit.
+  assertion selon date_de_début_de_l_activité_indépendante sous forme
+    -- Présent contenu début : début <= droit_au_plus_tard
+    -- Absent : vrai
+
+  définition droit_au_plus_tôt égal à
+    selon date_d_ouverture_ou_de_réexamen sous forme
+    -- Présent contenu droit : Présent contenu droit
+    -- Absent : date_de_début_de_l_activité_indépendante
+  # Le droit précède chaque prochain réexamen reçu : au plus tard, la veille du plus proche.
+  définition droit_au_plus_tard égal à
+    combine tout prochain parmi [
+      prochain_réexamen_du_revenu_de_solidarité_active;
+      prochain_réexamen_de_la_prime_d_activité;
+      prochain_réexamen_de_l_allocation_aux_adultes_handicapés;
+      prochain_réexamen_de_l_autre_prestation
+    ]
+    dans plus_tard initialement
+      (selon date_d_ouverture_ou_de_réexamen sous forme
+      -- Présent contenu droit : droit
+      -- Absent : date_d_application)
+    avec (selon prochain sous forme
+      # Cohérence des entrées (fiche v2 de l'article R822-3) : réexamen postérieur au droit, d'un jour au moins.
+      -- Présent contenu jour_du_réexamen : Date.min de plus_tard, (jour_du_réexamen - 1 jour)
+      -- Absent : plus_tard)
+
+  définition ressource_déduite égal à
+    si date_de_début_de_l_activité_indépendante = Absent alors ressource_ou_charge_examinée
+    sinon Présent contenu RevenuDIndépendantR822_3
+  définition revenu_de_solidarité_active égal à
+    perception_déduite_R822_3 de revenu_de_solidarité_active_perçu, prochain_réexamen_du_revenu_de_solidarité_active
+  définition prime_d_activité égal à
+    perception_déduite_R822_3 de prime_d_activité_perçue, prochain_réexamen_de_la_prime_d_activité
+  définition allocation_aux_adultes_handicapés égal à
+    perception_déduite_R822_3 de
+      allocation_aux_adultes_handicapés_perçue, prochain_réexamen_de_l_allocation_aux_adultes_handicapés
+  définition autre_prestation égal à
+    perception_déduite_R822_3 de autre_prestation_trimestrielle_du_foyer, prochain_réexamen_de_l_autre_prestation
+
+  # Note LEGI de l'article R822-3 : droits « à compter du mois de janvier 2021 », « à compter du mois de mai 2021 » pour les accédants à la propriété.
+  étiquette champ_incertain
+  définition dans_le_champ égal à Absent
+  exception champ_incertain
+  définition dans_le_champ sous condition
+    # Note LEGI de l'article R822-3 : 1er janvier 2021, ou 1er mai 2021 pour un accédant à la propriété.
+    (droit_au_plus_tard < |2021-01-01|
+      ou (aide_personnalisée_d_un_accédant_à_la_propriété = Présent contenu vrai et droit_au_plus_tard < |2021-05-01|))
+    # Des dates contradictoires sont refusées par l'assertion ci-dessus, sans réponse.
+    et (selon droit_au_plus_tôt sous forme
+      -- Présent contenu plus_tôt : plus_tôt <= droit_au_plus_tard
+      -- Absent : vrai)
+  conséquence égal à Présent contenu faux
+  exception champ_incertain
+  définition dans_le_champ sous condition
+    selon droit_au_plus_tôt sous forme
+    -- Absent : faux
+    -- Présent contenu plus_tôt :
+      # Note LEGI de l'article R822-3 : 1er mai 2021 dans tous les cas, 1er janvier 2021 hors accession à la propriété.
+      (plus_tôt >= |2021-05-01|
+      ou (aide_personnalisée_d_un_accédant_à_la_propriété = Présent contenu faux et plus_tôt >= |2021-01-01|))
+  conséquence égal à Présent contenu vrai
+
+  # Article R822-3, premier alinéa : « tous les trois mois ».
+  # TODO juridique : quand le quantième n'existe pas dans le mois d'arrivée, le dernier jour de ce mois est retenu ; le texte ne le dit pas.
+  définition échéance_trimestrielle_certaine égal à
+    selon droit_au_plus_tôt sous forme
+    -- Absent : ÉchéanceDonnéeManquanteR822_3
+    -- Présent contenu plus_tôt :
+      # Article R822-3, premier alinéa : « tous les trois mois », certaine si toutes les dates possibles du droit la donnent.
+      (si (Date.ajout_arrondi_inférieur de plus_tôt, 3 mois) = (Date.ajout_arrondi_inférieur de droit_au_plus_tard, 3 mois)
+      alors ÉchéanceTrimestrielleR822_3 contenu (Date.ajout_arrondi_inférieur de plus_tôt, 3 mois)
+      sinon ÉchéanceDonnéeManquanteR822_3)
+
+  # Article R823-6-1, alinéa 1 : « l'échéance trimestrielle […] est avancée pour coïncider avec le prochain réexamen trimestriel de celle de ces aides dont il bénéficie ».
+  définition échéance_alignée_sur de prochain_réexamen égal à
+    selon droit_au_plus_tôt sous forme
+    -- Absent : ÉchéanceDonnéeManquanteR822_3
+    -- Présent contenu plus_tôt :
+      # Article R823-6-1, alinéa 1 : une échéance s'avance, elle ne se retarde pas ; trois mois (article R822-3, premier alinéa).
+      (si prochain_réexamen < (Date.ajout_arrondi_inférieur de plus_tôt, 3 mois)
+      alors ÉchéanceAvancéeR822_3 contenu prochain_réexamen
+      sinon si prochain_réexamen >= (Date.ajout_arrondi_inférieur de droit_au_plus_tard, 3 mois)
+      alors échéance_trimestrielle_certaine
+      sinon ÉchéanceDonnéeManquanteR822_3)
+
+  # Article R823-6-1, alinéa 3 : « par ordre de priorité sur le revenu de solidarité active, la prime d'activité et l'allocation aux adultes handicapés ».
+  étiquette aide_incertaine
+  définition aide_classée égal à Absent
+  exception aide_incertaine
+  définition aide_classée sous condition
+    revenu_de_solidarité_active = Présent contenu vrai
+    ou (revenu_de_solidarité_active = Présent contenu faux
+      et (prime_d_activité = Présent contenu vrai
+        ou (prime_d_activité = Présent contenu faux et allocation_aux_adultes_handicapés = Présent contenu vrai)))
+  conséquence égal à Présent contenu vrai
+  exception aide_incertaine
+  définition aide_classée sous condition
+    revenu_de_solidarité_active = Présent contenu faux
+    et prime_d_activité = Présent contenu faux
+    et allocation_aux_adultes_handicapés = Présent contenu faux
+  conséquence égal à Présent contenu faux
+
+  # Article R823-6-1, alinéa 3 : date de la première aide perçue ; Absent si aucune ne l'est ou si une donnée manque.
+  étiquette sans_date
+  définition prochain_réexamen_de_l_aide_classée égal à Absent
+  exception sans_date
+  définition prochain_réexamen_de_l_aide_classée sous condition
+    revenu_de_solidarité_active = Présent contenu vrai
+  conséquence égal à prochain_réexamen_du_revenu_de_solidarité_active
+  exception sans_date
+  définition prochain_réexamen_de_l_aide_classée sous condition
+    revenu_de_solidarité_active = Présent contenu faux et prime_d_activité = Présent contenu vrai
+  conséquence égal à prochain_réexamen_de_la_prime_d_activité
+  exception sans_date
+  définition prochain_réexamen_de_l_aide_classée sous condition
+    revenu_de_solidarité_active = Présent contenu faux et prime_d_activité = Présent contenu faux
+    et allocation_aux_adultes_handicapés = Présent contenu vrai
+  conséquence égal à prochain_réexamen_de_l_allocation_aux_adultes_handicapés
+
+  # Fiche v2, règles : tant qu'aucune règle ci-dessous n'est certaine, une donnée inconnue peut changer la réponse.
+  étiquette alignement_incertain
+  définition échéance_d_un_réexamen de lecture égal à ÉchéanceDonnéeManquanteR822_3
+  # Article R822-3, premier alinéa : aucune autre aide, l'échéance reste trimestrielle.
+  exception alignement_incertain
+  définition échéance_d_un_réexamen de lecture sous condition
+    aide_classée = Présent contenu faux et autre_prestation = Présent contenu faux
+  conséquence égal à échéance_trimestrielle_certaine
+  # Article R823-6-1, alinéa 2 : « une prestation attribuée sous une condition de ressources calculée trimestriellement », à défaut des trois aides classées.
+  exception alignement_incertain
+  définition échéance_d_un_réexamen de lecture sous condition
+    aide_classée = Présent contenu faux et autre_prestation = Présent contenu vrai
+  conséquence égal à
+    selon prochain_réexamen_de_l_autre_prestation sous forme
+    -- Présent contenu prochain : échéance_alignée_sur de prochain
+    -- Absent : ÉchéanceDonnéeManquanteR822_3
+  # Article R823-6-1, alinéa 3 : une aide classée, sans autre prestation ou prioritaire sur elle.
+  exception alignement_incertain
+  définition échéance_d_un_réexamen de lecture sous condition
+    aide_classée = Présent contenu vrai
+    et (lecture = AutrePrestationEnDernierR822_3 ou autre_prestation = Présent contenu faux)
+  conséquence égal à
+    selon prochain_réexamen_de_l_aide_classée sous forme
+    -- Présent contenu prochain : échéance_alignée_sur de prochain
+    -- Absent : ÉchéanceDonnéeManquanteR822_3
+  # Article R823-6-1, alinéa 2, lecture du plus proche réexamen : le plus proche des deux. Une seule date reçue suffit
+  # si elle est le lendemain du droit : aucun réexamen ne peut la précéder.
+  exception alignement_incertain
+  définition échéance_d_un_réexamen de lecture sous condition
+    lecture = PlusProcheRéexamenR822_3
+    et non (aide_classée = Présent contenu faux)
+    et non (autre_prestation = Présent contenu faux)
+  conséquence égal à
+    selon prochain_réexamen_de_l_aide_classée sous forme
+    -- Présent contenu prochain :
+      (selon prochain_réexamen_de_l_autre_prestation sous forme
+      -- Présent contenu autre_prochain : échéance_alignée_sur de (Date.min de prochain, autre_prochain)
+      # Fiche v2 de l'article R822-3 : le premier jour possible d'un réexamen est le lendemain du droit.
+      -- Absent : (si droit_au_plus_tôt = Présent contenu (prochain - 1 jour) alors échéance_alignée_sur de prochain
+        sinon ÉchéanceDonnéeManquanteR822_3))
+    -- Absent :
+      (selon prochain_réexamen_de_l_autre_prestation sous forme
+      # Fiche v2 de l'article R822-3 : le premier jour possible d'un réexamen est le lendemain du droit.
+      -- Présent contenu autre_prochain :
+        (si droit_au_plus_tôt = Présent contenu (autre_prochain - 1 jour) alors échéance_alignée_sur de autre_prochain
+        sinon ÉchéanceDonnéeManquanteR822_3)
+      -- Absent : ÉchéanceDonnéeManquanteR822_3)
+
+  # Article R823-6-1, alinéa 1 : l'avancement se constate « au moment du réexamen trimestriel », pas à l'ouverture du droit.
+  étiquette échéance_incertaine
+  définition échéance_selon de lecture égal à ÉchéanceDonnéeManquanteR822_3
+  exception échéance_incertaine
+  définition échéance_selon de lecture sous condition dans_le_champ = Présent contenu faux
+  conséquence égal à ÉchéanceHorsChampR822_3
+  exception échéance_incertaine
+  définition échéance_selon de lecture sous condition
+    dans_le_champ = Présent contenu vrai et réexamen_du_droit = Présent contenu faux
+  conséquence égal à échéance_trimestrielle_certaine
+  exception échéance_incertaine
+  définition échéance_selon de lecture sous condition
+    dans_le_champ = Présent contenu vrai
+    et (réexamen_du_droit = Présent contenu vrai
+      # Ouverture ou réexamen inconnu : la réponse est certaine si le réexamen garde l'échéance trimestrielle.
+      ou (réexamen_du_droit = Absent
+        et (échéance_d_un_réexamen de lecture) = échéance_trimestrielle_certaine))
+  conséquence égal à échéance_d_un_réexamen de lecture
+
+  # TODO juridique : quel réexamen retenir quand une des trois aides classées et une autre prestation coexistent ? (candidat AMBIGUITE de la fiche)
+  définition prochaine_échéance égal à
+    selon appréciation_lecture_du_rang_de_l_autre_prestation sous forme
+    -- Présent contenu lecture : échéance_selon de lecture
+    -- Absent :
+      (si (échéance_selon de AutrePrestationEnDernierR822_3) = (échéance_selon de PlusProcheRéexamenR822_3)
+      alors échéance_selon de AutrePrestationEnDernierR822_3
+      sinon si (échéance_selon de AutrePrestationEnDernierR822_3) = ÉchéanceDonnéeManquanteR822_3
+        ou (échéance_selon de PlusProcheRéexamenR822_3) = ÉchéanceDonnéeManquanteR822_3
+      alors ÉchéanceDonnéeManquanteR822_3
+      sinon ÉchéanceÀQualifierR822_3)
+
+  étiquette période_incertaine
+  définition période_de_référence égal à PériodeDonnéeManquanteR822_3
+  exception période_incertaine
+  définition période_de_référence sous condition dans_le_champ = Présent contenu faux
+  conséquence égal à PériodeHorsChampR822_3
+  # Article R822-3, 2° : frais professionnels, « lorsque ceux-ci excèdent la déduction forfaitaire ».
+  exception période_incertaine
+  définition période_de_référence sous condition
+    dans_le_champ = Présent contenu vrai
+    et ressource_déduite = Présent contenu FraisProfessionnelsR822_3
+    et frais_professionnels_supérieurs_à_la_déduction_forfaitaire = Présent contenu faux
+  conséquence égal à PériodeSansObjetR822_3
+  exception période_incertaine
+  définition période_de_référence sous condition
+    dans_le_champ = Présent contenu vrai
+    et non (ressource_déduite = Présent contenu FraisProfessionnelsR822_3
+      et non (frais_professionnels_supérieurs_à_la_déduction_forfaitaire = Présent contenu vrai))
+  conséquence égal à
+    selon ressource_déduite sous forme
+    -- Absent : PériodeDonnéeManquanteR822_3
+    -- Présent contenu ressource :
+      (selon droit_au_plus_tôt sous forme
+      -- Absent : PériodeDonnéeManquanteR822_3
+      -- Présent contenu droit :
+        (selon ressource sous forme
+        # Article R822-3, 1° : « du treizième au deuxième mois précédant la date d'ouverture ou de réexamen du droit ».
+        -- RessourceDu1R822_3 : PériodeFixéeR822_3 contenu (période_du_1_R822_3 de droit)
+        # Article R822-3, 3°, et article R822-5 : la période est certaine si toutes les dates possibles du droit la donnent.
+        -- RevenuDIndépendantR822_3 :
+          (selon date_de_début_de_l_activité_indépendante sous forme
+          -- Absent : PériodeDonnéeManquanteR822_3
+          -- Présent contenu début :
+            (si (période_d_un_indépendant_R822_3 de droit, début)
+              = (période_d_un_indépendant_R822_3 de droit_au_plus_tard, début)
+            alors PériodeFixéeR822_3 contenu (période_d_un_indépendant_R822_3 de droit, début)
+            sinon PériodeDonnéeManquanteR822_3))
+        # Article R822-3, 3° : « l'avant-dernière année précédant la date d'ouverture ou de réexamen du droit ».
+        -- AutreRevenuImposableR822_3 :
+          PériodeFixéeR822_3 contenu (Période.depuis_année de ((Date.accès_année de droit) - 2))
+        # Article R822-3, 2° : « l'année civile qui précède la date d'ouverture ou de réexamen du droit ».
+        -- n'importe quel : PériodeFixéeR822_3 contenu (Période.depuis_année de ((Date.accès_année de droit) - 1))))
+
+  # Article R822-3, 2°, a à c : éléments pour lesquels le texte prévoit un montant provisoire.
+  définition ressource_du_2_avec_montant_provisoire égal à
+    selon ressource_déduite sous forme
+    -- Absent : Absent
+    -- Présent contenu ressource :
+      Présent contenu (ressource = PensionVerséeR822_3 ou ressource = FraisDeTutelleR822_3
+        ou ressource = PensionReçueR822_3 ou ressource = FraisProfessionnelsR822_3)
+  # Article R822-3, 2° : « A défaut de déclaration par le bénéficiaire des ressources mentionnées au 2°, […] lors du réexamen de ses droits ».
+  définition provisoire_exclu égal à
+    réexamen_du_droit = Présent contenu faux
+    ou ressources_du_2_déclarées = Présent contenu vrai
+    ou ressource_du_2_avec_montant_provisoire = Présent contenu faux
+  définition provisoire_dû égal à
+    réexamen_du_droit = Présent contenu vrai
+    et ressources_du_2_déclarées = Présent contenu faux
+    et ressource_du_2_avec_montant_provisoire = Présent contenu vrai
+
+  étiquette provisoire_incertain
+  définition montant_provisoire égal à ProvisoireDonnéeManquanteR822_3
+  exception provisoire_incertain
+  définition montant_provisoire sous condition dans_le_champ = Présent contenu faux
+  conséquence égal à ProvisoireHorsChampR822_3
+  exception provisoire_incertain
+  définition montant_provisoire sous condition dans_le_champ = Présent contenu vrai et provisoire_exclu
+  conséquence égal à ProvisoireNonPrévuR822_3
+  # Article R822-3, 2°, a : « Pour les pensions alimentaires versées et les frais de tutelle exposés, un montant nul ».
+  exception provisoire_incertain
+  définition montant_provisoire sous condition
+    dans_le_champ = Présent contenu vrai et provisoire_dû
+    et (ressource_déduite = Présent contenu PensionVerséeR822_3
+      ou ressource_déduite = Présent contenu FraisDeTutelleR822_3)
+  conséquence égal à ProvisoireNulR822_3
+  # Article R822-3, 2°, b : « les dernières ressources connues deux ans avant la date d'ouverture ou de réexamen du droit ».
+  exception provisoire_incertain
+  définition montant_provisoire sous condition
+    dans_le_champ = Présent contenu vrai et provisoire_dû
+    et ressource_déduite = Présent contenu PensionReçueR822_3
+  conséquence égal à
+    selon dernières_pensions_reçues_connues sous forme
+    -- Présent contenu montant : ProvisoireDernièresPensionsConnuesR822_3 contenu montant
+    -- Absent : ProvisoireDonnéeManquanteR822_3
+  # Article R822-3, 2°, c : « la déduction forfaitaire mentionnée au 3° de l'article 83 du code général des impôts ».
+  exception provisoire_incertain
+  définition montant_provisoire sous condition
+    dans_le_champ = Présent contenu vrai et provisoire_dû
+    et ressource_déduite = Présent contenu FraisProfessionnelsR822_3
+  conséquence égal à
+    selon déduction_forfaitaire_du_3_de_l_article_83 sous forme
+    -- Présent contenu montant : ProvisoireDéductionForfaitaireR822_3 contenu montant
+    -- Absent : ProvisoireDonnéeManquanteR822_3
+
+  # Article R822-3, 2° : « Ces montants provisoires donnent lieu, le cas échéant, à régularisation ».
+  étiquette régularisation_incertaine
+  définition régularisation égal à RégularisationDonnéeManquanteR822_3
+  exception régularisation_incertaine
+  définition régularisation sous condition dans_le_champ = Présent contenu faux
+  conséquence égal à RégularisationHorsChampR822_3
+  exception régularisation_incertaine
+  définition régularisation sous condition dans_le_champ = Présent contenu vrai et provisoire_exclu
+  conséquence égal à RégularisationSansObjetR822_3
+  exception régularisation_incertaine
+  définition régularisation sous condition dans_le_champ = Présent contenu vrai et provisoire_dû
+  conséquence égal à RégularisationÀPrévoirR822_3
 
 #[test]
-déclaration champ d'application TestPeriodesAplJanvier:
+déclaration champ d'application TestR822_3RéexamenRevenuDeSolidaritéActiveRéexaminéPlusTôtDéfautSignalé:
   cas champ d'application PériodesRéférenceApl
 
-champ d'application TestPeriodesAplJanvier:
+champ d'application TestR822_3RéexamenRevenuDeSolidaritéActiveRéexaminéPlusTôtDéfautSignalé:
+  définition cas.date_d_application égal à |2026-06-01|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; exemple de la fiche v2, réexamen, revenu de solidarité active réexaminé plus tôt (défaut signalé).
+  définition cas.aide_personnalisée_d_un_accédant_à_la_propriété égal à Présent contenu faux
+  définition cas.date_d_ouverture_ou_de_réexamen égal à Présent contenu |2026-05-01|
+  définition cas.réexamen_du_droit égal à Présent contenu vrai
+  définition cas.revenu_de_solidarité_active_perçu égal à Présent contenu vrai
+  définition cas.prochain_réexamen_du_revenu_de_solidarité_active égal à Présent contenu |2026-07-01|
+  définition cas.prime_d_activité_perçue égal à Absent
+  définition cas.prochain_réexamen_de_la_prime_d_activité égal à Absent
+  définition cas.allocation_aux_adultes_handicapés_perçue égal à Absent
+  définition cas.prochain_réexamen_de_l_allocation_aux_adultes_handicapés égal à Absent
+  définition cas.autre_prestation_trimestrielle_du_foyer égal à Présent contenu faux
+  définition cas.prochain_réexamen_de_l_autre_prestation égal à Absent
+  définition cas.appréciation_lecture_du_rang_de_l_autre_prestation égal à Absent
+  définition cas.ressource_ou_charge_examinée égal à Présent contenu RessourceDu1R822_3
+  définition cas.frais_professionnels_supérieurs_à_la_déduction_forfaitaire égal à Absent
+  définition cas.date_de_début_de_l_activité_indépendante égal à Absent
+  définition cas.ressources_du_2_déclarées égal à Présent contenu vrai
+  définition cas.dernières_pensions_reçues_connues égal à Absent
+  définition cas.déduction_forfaitaire_du_3_de_l_article_83 égal à Absent
+  assertion cas.prochaine_échéance = ÉchéanceAvancéeR822_3 contenu |2026-07-01|
+  assertion cas.période_de_référence = PériodeFixéeR822_3 contenu (Période.Période { -- début: |2025-04-01| -- fin: |2026-03-31| })
+  assertion cas.montant_provisoire = ProvisoireNonPrévuR822_3
+  assertion cas.régularisation = RégularisationSansObjetR822_3
+
+#[test]
+déclaration champ d'application TestR822_3RéexamenAucuneAutreAide:
+  cas champ d'application PériodesRéférenceApl
+
+champ d'application TestR822_3RéexamenAucuneAutreAide:
+  définition cas.date_d_application égal à |2026-06-01|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; exemple de la fiche v2, réexamen, aucune autre aide.
+  définition cas.aide_personnalisée_d_un_accédant_à_la_propriété égal à Présent contenu faux
+  définition cas.date_d_ouverture_ou_de_réexamen égal à Présent contenu |2026-05-01|
+  définition cas.réexamen_du_droit égal à Présent contenu vrai
+  définition cas.revenu_de_solidarité_active_perçu égal à Présent contenu faux
+  définition cas.prochain_réexamen_du_revenu_de_solidarité_active égal à Absent
+  définition cas.prime_d_activité_perçue égal à Présent contenu faux
+  définition cas.prochain_réexamen_de_la_prime_d_activité égal à Absent
+  définition cas.allocation_aux_adultes_handicapés_perçue égal à Présent contenu faux
+  définition cas.prochain_réexamen_de_l_allocation_aux_adultes_handicapés égal à Absent
+  définition cas.autre_prestation_trimestrielle_du_foyer égal à Présent contenu faux
+  définition cas.prochain_réexamen_de_l_autre_prestation égal à Absent
+  définition cas.appréciation_lecture_du_rang_de_l_autre_prestation égal à Absent
+  définition cas.ressource_ou_charge_examinée égal à Présent contenu AutreRevenuImposableR822_3
+  définition cas.frais_professionnels_supérieurs_à_la_déduction_forfaitaire égal à Absent
+  définition cas.date_de_début_de_l_activité_indépendante égal à Absent
+  définition cas.ressources_du_2_déclarées égal à Présent contenu vrai
+  définition cas.dernières_pensions_reçues_connues égal à Absent
+  définition cas.déduction_forfaitaire_du_3_de_l_article_83 égal à Absent
+  assertion cas.prochaine_échéance = ÉchéanceTrimestrielleR822_3 contenu |2026-08-01|
+  assertion cas.période_de_référence = PériodeFixéeR822_3 contenu (Période.Période { -- début: |2024-01-01| -- fin: |2024-12-31| })
+  assertion cas.montant_provisoire = ProvisoireNonPrévuR822_3
+  assertion cas.régularisation = RégularisationSansObjetR822_3
+
+#[test]
+déclaration champ d'application TestR822_3PrimeDActivitéEtAllocationAuxAdultesHandicapésPrioritéÀLaPremière:
+  cas champ d'application PériodesRéférenceApl
+
+champ d'application TestR822_3PrimeDActivitéEtAllocationAuxAdultesHandicapésPrioritéÀLaPremière:
+  définition cas.date_d_application égal à |2026-06-01|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; exemple de la fiche v2, prime d'activité et allocation aux adultes handicapés, priorité à la première.
+  définition cas.aide_personnalisée_d_un_accédant_à_la_propriété égal à Présent contenu faux
+  définition cas.date_d_ouverture_ou_de_réexamen égal à Présent contenu |2026-05-01|
+  définition cas.réexamen_du_droit égal à Présent contenu vrai
+  définition cas.revenu_de_solidarité_active_perçu égal à Présent contenu faux
+  définition cas.prochain_réexamen_du_revenu_de_solidarité_active égal à Absent
+  définition cas.prime_d_activité_perçue égal à Présent contenu vrai
+  définition cas.prochain_réexamen_de_la_prime_d_activité égal à Présent contenu |2026-07-01|
+  définition cas.allocation_aux_adultes_handicapés_perçue égal à Présent contenu vrai
+  définition cas.prochain_réexamen_de_l_allocation_aux_adultes_handicapés égal à Présent contenu |2026-06-01|
+  définition cas.autre_prestation_trimestrielle_du_foyer égal à Présent contenu faux
+  définition cas.prochain_réexamen_de_l_autre_prestation égal à Absent
+  définition cas.appréciation_lecture_du_rang_de_l_autre_prestation égal à Absent
+  définition cas.ressource_ou_charge_examinée égal à Présent contenu PensionVerséeR822_3
+  définition cas.frais_professionnels_supérieurs_à_la_déduction_forfaitaire égal à Absent
+  définition cas.date_de_début_de_l_activité_indépendante égal à Absent
+  définition cas.ressources_du_2_déclarées égal à Présent contenu faux
+  définition cas.dernières_pensions_reçues_connues égal à Absent
+  définition cas.déduction_forfaitaire_du_3_de_l_article_83 égal à Absent
+  assertion cas.prochaine_échéance = ÉchéanceAvancéeR822_3 contenu |2026-07-01|
+  assertion cas.période_de_référence = PériodeFixéeR822_3 contenu (Période.Période { -- début: |2025-01-01| -- fin: |2025-12-31| })
+  assertion cas.montant_provisoire = ProvisoireNulR822_3
+  assertion cas.régularisation = RégularisationÀPrévoirR822_3
+
+#[test]
+déclaration champ d'application TestR822_3RéexamenDeLAutreAideLeJourDeLÉchéanceTrimestrielle:
+  cas champ d'application PériodesRéférenceApl
+
+champ d'application TestR822_3RéexamenDeLAutreAideLeJourDeLÉchéanceTrimestrielle:
+  définition cas.date_d_application égal à |2026-06-01|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; exemple de la fiche v2, réexamen de l'autre aide le jour de l'échéance trimestrielle.
+  définition cas.aide_personnalisée_d_un_accédant_à_la_propriété égal à Présent contenu faux
+  définition cas.date_d_ouverture_ou_de_réexamen égal à Présent contenu |2026-05-01|
+  définition cas.réexamen_du_droit égal à Présent contenu vrai
+  définition cas.revenu_de_solidarité_active_perçu égal à Présent contenu vrai
+  définition cas.prochain_réexamen_du_revenu_de_solidarité_active égal à Présent contenu |2026-08-01|
+  définition cas.prime_d_activité_perçue égal à Absent
+  définition cas.prochain_réexamen_de_la_prime_d_activité égal à Absent
+  définition cas.allocation_aux_adultes_handicapés_perçue égal à Absent
+  définition cas.prochain_réexamen_de_l_allocation_aux_adultes_handicapés égal à Absent
+  définition cas.autre_prestation_trimestrielle_du_foyer égal à Présent contenu faux
+  définition cas.prochain_réexamen_de_l_autre_prestation égal à Absent
+  définition cas.appréciation_lecture_du_rang_de_l_autre_prestation égal à Absent
+  définition cas.ressource_ou_charge_examinée égal à Présent contenu PensionReçueR822_3
+  définition cas.frais_professionnels_supérieurs_à_la_déduction_forfaitaire égal à Absent
+  définition cas.date_de_début_de_l_activité_indépendante égal à Absent
+  définition cas.ressources_du_2_déclarées égal à Présent contenu faux
+  définition cas.dernières_pensions_reçues_connues égal à Présent contenu 1 200 €
+  définition cas.déduction_forfaitaire_du_3_de_l_article_83 égal à Absent
+  assertion cas.prochaine_échéance = ÉchéanceTrimestrielleR822_3 contenu |2026-08-01|
+  assertion cas.période_de_référence = PériodeFixéeR822_3 contenu (Période.Période { -- début: |2025-01-01| -- fin: |2025-12-31| })
+  assertion cas.montant_provisoire = ProvisoireDernièresPensionsConnuesR822_3 contenu 1 200 €
+  assertion cas.régularisation = RégularisationÀPrévoirR822_3
+
+#[test]
+déclaration champ d'application TestR822_3OuvertureDuDroitRevenuDeSolidaritéActivePerçu:
+  cas champ d'application PériodesRéférenceApl
+
+champ d'application TestR822_3OuvertureDuDroitRevenuDeSolidaritéActivePerçu:
+  définition cas.date_d_application égal à |2026-06-01|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; exemple de la fiche v2, ouverture du droit, revenu de solidarité active perçu.
+  définition cas.aide_personnalisée_d_un_accédant_à_la_propriété égal à Présent contenu faux
+  définition cas.date_d_ouverture_ou_de_réexamen égal à Présent contenu |2026-05-01|
+  définition cas.réexamen_du_droit égal à Présent contenu faux
+  définition cas.revenu_de_solidarité_active_perçu égal à Présent contenu vrai
+  définition cas.prochain_réexamen_du_revenu_de_solidarité_active égal à Présent contenu |2026-06-01|
+  définition cas.prime_d_activité_perçue égal à Absent
+  définition cas.prochain_réexamen_de_la_prime_d_activité égal à Absent
+  définition cas.allocation_aux_adultes_handicapés_perçue égal à Absent
+  définition cas.prochain_réexamen_de_l_allocation_aux_adultes_handicapés égal à Absent
+  définition cas.autre_prestation_trimestrielle_du_foyer égal à Absent
+  définition cas.prochain_réexamen_de_l_autre_prestation égal à Absent
+  définition cas.appréciation_lecture_du_rang_de_l_autre_prestation égal à Absent
+  définition cas.ressource_ou_charge_examinée égal à Présent contenu FraisProfessionnelsR822_3
+  définition cas.frais_professionnels_supérieurs_à_la_déduction_forfaitaire égal à Présent contenu faux
+  définition cas.date_de_début_de_l_activité_indépendante égal à Absent
+  définition cas.ressources_du_2_déclarées égal à Présent contenu faux
+  définition cas.dernières_pensions_reçues_connues égal à Absent
+  définition cas.déduction_forfaitaire_du_3_de_l_article_83 égal à Absent
+  assertion cas.prochaine_échéance = ÉchéanceTrimestrielleR822_3 contenu |2026-08-01|
+  assertion cas.période_de_référence = PériodeSansObjetR822_3
+  assertion cas.montant_provisoire = ProvisoireNonPrévuR822_3
+  assertion cas.régularisation = RégularisationSansObjetR822_3
+
+#[test]
+déclaration champ d'application TestR822_3FraisProfessionnelsNonDéclarésAuRéexamen:
+  cas champ d'application PériodesRéférenceApl
+
+champ d'application TestR822_3FraisProfessionnelsNonDéclarésAuRéexamen:
+  définition cas.date_d_application égal à |2026-06-01|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; exemple de la fiche v2, frais professionnels non déclarés au réexamen.
+  définition cas.aide_personnalisée_d_un_accédant_à_la_propriété égal à Présent contenu faux
+  définition cas.date_d_ouverture_ou_de_réexamen égal à Présent contenu |2026-05-01|
+  définition cas.réexamen_du_droit égal à Présent contenu vrai
+  définition cas.revenu_de_solidarité_active_perçu égal à Présent contenu faux
+  définition cas.prochain_réexamen_du_revenu_de_solidarité_active égal à Absent
+  définition cas.prime_d_activité_perçue égal à Présent contenu faux
+  définition cas.prochain_réexamen_de_la_prime_d_activité égal à Absent
+  définition cas.allocation_aux_adultes_handicapés_perçue égal à Présent contenu faux
+  définition cas.prochain_réexamen_de_l_allocation_aux_adultes_handicapés égal à Absent
+  définition cas.autre_prestation_trimestrielle_du_foyer égal à Présent contenu vrai
+  définition cas.prochain_réexamen_de_l_autre_prestation égal à Présent contenu |2026-06-01|
+  définition cas.appréciation_lecture_du_rang_de_l_autre_prestation égal à Absent
+  définition cas.ressource_ou_charge_examinée égal à Présent contenu FraisProfessionnelsR822_3
+  définition cas.frais_professionnels_supérieurs_à_la_déduction_forfaitaire égal à Absent
+  définition cas.date_de_début_de_l_activité_indépendante égal à Absent
+  définition cas.ressources_du_2_déclarées égal à Présent contenu faux
+  définition cas.dernières_pensions_reçues_connues égal à Absent
+  définition cas.déduction_forfaitaire_du_3_de_l_article_83 égal à Présent contenu 509 €
+  assertion cas.prochaine_échéance = ÉchéanceAvancéeR822_3 contenu |2026-06-01|
+  assertion cas.période_de_référence = PériodeDonnéeManquanteR822_3
+  assertion cas.montant_provisoire = ProvisoireDéductionForfaitaireR822_3 contenu 509 €
+  assertion cas.régularisation = RégularisationÀPrévoirR822_3
+
+#[test]
+déclaration champ d'application TestR822_3AideClasséeEtAutrePrestationDatesDifférentes:
+  cas champ d'application PériodesRéférenceApl
+
+champ d'application TestR822_3AideClasséeEtAutrePrestationDatesDifférentes:
+  définition cas.date_d_application égal à |2026-06-01|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; exemple de la fiche v2, aide classée et autre prestation, dates différentes.
+  définition cas.aide_personnalisée_d_un_accédant_à_la_propriété égal à Présent contenu faux
+  définition cas.date_d_ouverture_ou_de_réexamen égal à Présent contenu |2026-05-01|
+  définition cas.réexamen_du_droit égal à Présent contenu vrai
+  définition cas.revenu_de_solidarité_active_perçu égal à Présent contenu vrai
+  définition cas.prochain_réexamen_du_revenu_de_solidarité_active égal à Présent contenu |2026-07-01|
+  définition cas.prime_d_activité_perçue égal à Absent
+  définition cas.prochain_réexamen_de_la_prime_d_activité égal à Absent
+  définition cas.allocation_aux_adultes_handicapés_perçue égal à Absent
+  définition cas.prochain_réexamen_de_l_allocation_aux_adultes_handicapés égal à Absent
+  définition cas.autre_prestation_trimestrielle_du_foyer égal à Présent contenu vrai
+  définition cas.prochain_réexamen_de_l_autre_prestation égal à Présent contenu |2026-06-01|
+  définition cas.appréciation_lecture_du_rang_de_l_autre_prestation égal à Absent
+  définition cas.ressource_ou_charge_examinée égal à Présent contenu ImpôtSurLaFortuneImmobilièreR822_3
+  définition cas.frais_professionnels_supérieurs_à_la_déduction_forfaitaire égal à Absent
+  définition cas.date_de_début_de_l_activité_indépendante égal à Absent
+  définition cas.ressources_du_2_déclarées égal à Présent contenu faux
+  définition cas.dernières_pensions_reçues_connues égal à Absent
+  définition cas.déduction_forfaitaire_du_3_de_l_article_83 égal à Absent
+  assertion cas.prochaine_échéance = ÉchéanceÀQualifierR822_3
+  assertion cas.période_de_référence = PériodeFixéeR822_3 contenu (Période.Période { -- début: |2025-01-01| -- fin: |2025-12-31| })
+  assertion cas.montant_provisoire = ProvisoireNonPrévuR822_3
+  assertion cas.régularisation = RégularisationSansObjetR822_3
+
+#[test]
+déclaration champ d'application TestR822_3PerceptionDuRevenuDeSolidaritéActiveInconnue:
+  cas champ d'application PériodesRéférenceApl
+
+champ d'application TestR822_3PerceptionDuRevenuDeSolidaritéActiveInconnue:
+  définition cas.date_d_application égal à |2026-06-01|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; exemple de la fiche v2, perception du revenu de solidarité active inconnue.
+  définition cas.aide_personnalisée_d_un_accédant_à_la_propriété égal à Présent contenu faux
+  définition cas.date_d_ouverture_ou_de_réexamen égal à Présent contenu |2026-05-01|
+  définition cas.réexamen_du_droit égal à Présent contenu vrai
+  définition cas.revenu_de_solidarité_active_perçu égal à Absent
+  définition cas.prochain_réexamen_du_revenu_de_solidarité_active égal à Absent
+  définition cas.prime_d_activité_perçue égal à Présent contenu faux
+  définition cas.prochain_réexamen_de_la_prime_d_activité égal à Absent
+  définition cas.allocation_aux_adultes_handicapés_perçue égal à Présent contenu faux
+  définition cas.prochain_réexamen_de_l_allocation_aux_adultes_handicapés égal à Absent
+  définition cas.autre_prestation_trimestrielle_du_foyer égal à Présent contenu faux
+  définition cas.prochain_réexamen_de_l_autre_prestation égal à Absent
+  définition cas.appréciation_lecture_du_rang_de_l_autre_prestation égal à Absent
+  définition cas.ressource_ou_charge_examinée égal à Présent contenu RevenuDIndépendantR822_3
+  définition cas.frais_professionnels_supérieurs_à_la_déduction_forfaitaire égal à Absent
+  définition cas.date_de_début_de_l_activité_indépendante égal à Présent contenu |2023-12-31|
+  définition cas.ressources_du_2_déclarées égal à Présent contenu vrai
+  définition cas.dernières_pensions_reçues_connues égal à Absent
+  définition cas.déduction_forfaitaire_du_3_de_l_article_83 égal à Absent
+  assertion cas.prochaine_échéance = ÉchéanceDonnéeManquanteR822_3
+  assertion cas.période_de_référence = PériodeFixéeR822_3 contenu (Période.Période { -- début: |2024-01-01| -- fin: |2024-12-31| })
+  assertion cas.montant_provisoire = ProvisoireNonPrévuR822_3
+  assertion cas.régularisation = RégularisationSansObjetR822_3
+
+#[test]
+déclaration champ d'application TestR822_3ActivitéIndépendanteDébutéeLePremierJourDeLAvantDernièreAnnée:
+  cas champ d'application PériodesRéférenceApl
+
+champ d'application TestR822_3ActivitéIndépendanteDébutéeLePremierJourDeLAvantDernièreAnnée:
+  définition cas.date_d_application égal à |2026-06-01|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; exemple de la fiche v2, activité indépendante débutée le premier jour de l'avant-dernière année.
+  définition cas.aide_personnalisée_d_un_accédant_à_la_propriété égal à Présent contenu faux
+  définition cas.date_d_ouverture_ou_de_réexamen égal à Présent contenu |2026-05-01|
+  définition cas.réexamen_du_droit égal à Présent contenu vrai
+  définition cas.revenu_de_solidarité_active_perçu égal à Présent contenu faux
+  définition cas.prochain_réexamen_du_revenu_de_solidarité_active égal à Absent
+  définition cas.prime_d_activité_perçue égal à Présent contenu faux
+  définition cas.prochain_réexamen_de_la_prime_d_activité égal à Absent
+  définition cas.allocation_aux_adultes_handicapés_perçue égal à Présent contenu faux
+  définition cas.prochain_réexamen_de_l_allocation_aux_adultes_handicapés égal à Absent
+  définition cas.autre_prestation_trimestrielle_du_foyer égal à Présent contenu faux
+  définition cas.prochain_réexamen_de_l_autre_prestation égal à Absent
+  définition cas.appréciation_lecture_du_rang_de_l_autre_prestation égal à Absent
+  définition cas.ressource_ou_charge_examinée égal à Présent contenu RevenuDIndépendantR822_3
+  définition cas.frais_professionnels_supérieurs_à_la_déduction_forfaitaire égal à Absent
+  définition cas.date_de_début_de_l_activité_indépendante égal à Présent contenu |2024-01-01|
+  définition cas.ressources_du_2_déclarées égal à Présent contenu vrai
+  définition cas.dernières_pensions_reçues_connues égal à Absent
+  définition cas.déduction_forfaitaire_du_3_de_l_article_83 égal à Absent
+  assertion cas.prochaine_échéance = ÉchéanceTrimestrielleR822_3 contenu |2026-08-01|
+  assertion cas.période_de_référence = PériodeFixéeR822_3 contenu (Période.Période { -- début: |2025-04-01| -- fin: |2026-03-31| })
+  assertion cas.montant_provisoire = ProvisoireNonPrévuR822_3
+  assertion cas.régularisation = RégularisationSansObjetR822_3
+
+#[test]
+déclaration champ d'application TestR822_3AccédantÀLaPropriétéDroitDAvril2021:
+  cas champ d'application PériodesRéférenceApl
+
+champ d'application TestR822_3AccédantÀLaPropriétéDroitDAvril2021:
+  définition cas.date_d_application égal à |2021-06-01|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; exemple de la fiche v2, accédant à la propriété, droit d'avril 2021.
+  définition cas.aide_personnalisée_d_un_accédant_à_la_propriété égal à Présent contenu vrai
+  définition cas.date_d_ouverture_ou_de_réexamen égal à Présent contenu |2021-04-01|
+  définition cas.réexamen_du_droit égal à Présent contenu vrai
+  définition cas.revenu_de_solidarité_active_perçu égal à Absent
+  définition cas.prochain_réexamen_du_revenu_de_solidarité_active égal à Absent
+  définition cas.prime_d_activité_perçue égal à Absent
+  définition cas.prochain_réexamen_de_la_prime_d_activité égal à Absent
+  définition cas.allocation_aux_adultes_handicapés_perçue égal à Absent
+  définition cas.prochain_réexamen_de_l_allocation_aux_adultes_handicapés égal à Absent
+  définition cas.autre_prestation_trimestrielle_du_foyer égal à Absent
+  définition cas.prochain_réexamen_de_l_autre_prestation égal à Absent
+  définition cas.appréciation_lecture_du_rang_de_l_autre_prestation égal à Absent
+  définition cas.ressource_ou_charge_examinée égal à Absent
+  définition cas.frais_professionnels_supérieurs_à_la_déduction_forfaitaire égal à Absent
+  définition cas.date_de_début_de_l_activité_indépendante égal à Absent
+  définition cas.ressources_du_2_déclarées égal à Absent
+  définition cas.dernières_pensions_reçues_connues égal à Absent
+  définition cas.déduction_forfaitaire_du_3_de_l_article_83 égal à Absent
+  assertion cas.prochaine_échéance = ÉchéanceHorsChampR822_3
+  assertion cas.période_de_référence = PériodeHorsChampR822_3
+  assertion cas.montant_provisoire = ProvisoireHorsChampR822_3
+  assertion cas.régularisation = RégularisationHorsChampR822_3
+
+#[test]
+déclaration champ d'application TestR822_3DroitDeMai2021TypeDAideInconnu:
+  cas champ d'application PériodesRéférenceApl
+
+champ d'application TestR822_3DroitDeMai2021TypeDAideInconnu:
+  définition cas.date_d_application égal à |2021-06-01|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; exemple de la fiche v2, droit de mai 2021, type d'aide inconnu.
+  définition cas.aide_personnalisée_d_un_accédant_à_la_propriété égal à Absent
+  définition cas.date_d_ouverture_ou_de_réexamen égal à Présent contenu |2021-05-01|
+  définition cas.réexamen_du_droit égal à Présent contenu faux
+  définition cas.revenu_de_solidarité_active_perçu égal à Absent
+  définition cas.prochain_réexamen_du_revenu_de_solidarité_active égal à Absent
+  définition cas.prime_d_activité_perçue égal à Absent
+  définition cas.prochain_réexamen_de_la_prime_d_activité égal à Absent
+  définition cas.allocation_aux_adultes_handicapés_perçue égal à Absent
+  définition cas.prochain_réexamen_de_l_allocation_aux_adultes_handicapés égal à Absent
+  définition cas.autre_prestation_trimestrielle_du_foyer égal à Absent
+  définition cas.prochain_réexamen_de_l_autre_prestation égal à Absent
+  définition cas.appréciation_lecture_du_rang_de_l_autre_prestation égal à Absent
+  définition cas.ressource_ou_charge_examinée égal à Présent contenu AutreRevenuImposableR822_3
+  définition cas.frais_professionnels_supérieurs_à_la_déduction_forfaitaire égal à Absent
+  définition cas.date_de_début_de_l_activité_indépendante égal à Absent
+  définition cas.ressources_du_2_déclarées égal à Absent
+  définition cas.dernières_pensions_reçues_connues égal à Absent
+  définition cas.déduction_forfaitaire_du_3_de_l_article_83 égal à Absent
+  assertion cas.prochaine_échéance = ÉchéanceTrimestrielleR822_3 contenu |2021-08-01|
+  assertion cas.période_de_référence = PériodeFixéeR822_3 contenu (Période.Période { -- début: |2019-01-01| -- fin: |2019-12-31| })
+  assertion cas.montant_provisoire = ProvisoireNonPrévuR822_3
+  assertion cas.régularisation = RégularisationSansObjetR822_3
+
+#[test]
+déclaration champ d'application TestR822_3OuvertureLeJourOùLaVersionCommence:
+  cas champ d'application PériodesRéférenceApl
+
+champ d'application TestR822_3OuvertureLeJourOùLaVersionCommence:
   # LEGIARTI000041419142, date de début de la version.
   définition cas.date_d_application égal à |2021-01-01|
-  # Cas d'essai synthétique : ouverture le 1er janvier 2021 -> 13e mois = déc. 2019, 2e mois = nov. 2020.
-  définition cas.date_ouverture_ou_réexamen égal à |2021-01-01|
-  définition cas.est_réexamen égal à faux
-  définition cas.déclaration_2_fournie égal à vrai
-  définition cas.pensions_alimentaires_reçues_n_moins_2 égal à Absent
-  définition cas.déduction_forfaitaire_cgi_83_3 égal à Absent
-  assertion cas.périodicité_appréciation_mois = 3
-  assertion cas.période_dsn_et_revenus_étrangers.début = |2019-12-01|
-  assertion cas.période_dsn_et_revenus_étrangers.fin = |2020-11-30|
-  assertion cas.période_année_précédente = Période.depuis_année de 2020
-  assertion cas.période_avant_dernière_année = Période.depuis_année de 2019
-  assertion cas.régularisation_ultérieure = faux
-  assertion cas.montant_provisoire_pensions_versées_et_tutelle = Absent
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; ouverture le jour où la version commence.
+  définition cas.aide_personnalisée_d_un_accédant_à_la_propriété égal à Présent contenu faux
+  définition cas.date_d_ouverture_ou_de_réexamen égal à Présent contenu |2021-01-01|
+  définition cas.réexamen_du_droit égal à Présent contenu faux
+  définition cas.revenu_de_solidarité_active_perçu égal à Présent contenu faux
+  définition cas.prochain_réexamen_du_revenu_de_solidarité_active égal à Absent
+  définition cas.prime_d_activité_perçue égal à Présent contenu faux
+  définition cas.prochain_réexamen_de_la_prime_d_activité égal à Absent
+  définition cas.allocation_aux_adultes_handicapés_perçue égal à Présent contenu faux
+  définition cas.prochain_réexamen_de_l_allocation_aux_adultes_handicapés égal à Absent
+  définition cas.autre_prestation_trimestrielle_du_foyer égal à Présent contenu faux
+  définition cas.prochain_réexamen_de_l_autre_prestation égal à Absent
+  définition cas.appréciation_lecture_du_rang_de_l_autre_prestation égal à Absent
+  définition cas.ressource_ou_charge_examinée égal à Présent contenu RessourceDu1R822_3
+  définition cas.frais_professionnels_supérieurs_à_la_déduction_forfaitaire égal à Absent
+  définition cas.date_de_début_de_l_activité_indépendante égal à Absent
+  définition cas.ressources_du_2_déclarées égal à Présent contenu faux
+  définition cas.dernières_pensions_reçues_connues égal à Absent
+  définition cas.déduction_forfaitaire_du_3_de_l_article_83 égal à Absent
+  assertion cas.prochaine_échéance = ÉchéanceTrimestrielleR822_3 contenu |2021-04-01|
+  assertion cas.période_de_référence = PériodeFixéeR822_3 contenu (Période.Période { -- début: |2019-12-01| -- fin: |2020-11-30| })
+  assertion cas.montant_provisoire = ProvisoireNonPrévuR822_3
+  assertion cas.régularisation = RégularisationSansObjetR822_3
 
 #[test]
-déclaration champ d'application TestPeriodesAplFevrier:
+déclaration champ d'application TestR822_3VeilleDeLApplicationHorsChamp:
   cas champ d'application PériodesRéférenceApl
 
-champ d'application TestPeriodesAplFevrier:
+champ d'application TestR822_3VeilleDeLApplicationHorsChamp:
+  # LEGIARTI000041419142, date de début de la version.
   définition cas.date_d_application égal à |2021-01-01|
-  # Cas d'essai synthétique : ouverture le 1er février 2026 -> 13e mois = janv. 2025, 2e mois = déc. 2025.
-  définition cas.date_ouverture_ou_réexamen égal à |2026-02-01|
-  définition cas.est_réexamen égal à faux
-  définition cas.déclaration_2_fournie égal à vrai
-  définition cas.pensions_alimentaires_reçues_n_moins_2 égal à Absent
-  définition cas.déduction_forfaitaire_cgi_83_3 égal à Absent
-  assertion cas.période_dsn_et_revenus_étrangers.début = |2025-01-01|
-  assertion cas.période_dsn_et_revenus_étrangers.fin = |2025-12-31|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; veille de l'application : hors champ.
+  définition cas.aide_personnalisée_d_un_accédant_à_la_propriété égal à Présent contenu faux
+  définition cas.date_d_ouverture_ou_de_réexamen égal à Présent contenu |2020-12-31|
+  définition cas.réexamen_du_droit égal à Présent contenu vrai
+  définition cas.revenu_de_solidarité_active_perçu égal à Présent contenu faux
+  définition cas.prochain_réexamen_du_revenu_de_solidarité_active égal à Absent
+  définition cas.prime_d_activité_perçue égal à Présent contenu faux
+  définition cas.prochain_réexamen_de_la_prime_d_activité égal à Absent
+  définition cas.allocation_aux_adultes_handicapés_perçue égal à Présent contenu faux
+  définition cas.prochain_réexamen_de_l_allocation_aux_adultes_handicapés égal à Absent
+  définition cas.autre_prestation_trimestrielle_du_foyer égal à Présent contenu faux
+  définition cas.prochain_réexamen_de_l_autre_prestation égal à Absent
+  définition cas.appréciation_lecture_du_rang_de_l_autre_prestation égal à Absent
+  définition cas.ressource_ou_charge_examinée égal à Présent contenu RessourceDu1R822_3
+  définition cas.frais_professionnels_supérieurs_à_la_déduction_forfaitaire égal à Absent
+  définition cas.date_de_début_de_l_activité_indépendante égal à Absent
+  définition cas.ressources_du_2_déclarées égal à Présent contenu faux
+  définition cas.dernières_pensions_reçues_connues égal à Absent
+  définition cas.déduction_forfaitaire_du_3_de_l_article_83 égal à Absent
+  assertion cas.prochaine_échéance = ÉchéanceHorsChampR822_3
+  assertion cas.période_de_référence = PériodeHorsChampR822_3
+  assertion cas.montant_provisoire = ProvisoireHorsChampR822_3
+  assertion cas.régularisation = RégularisationHorsChampR822_3
 
 #[test]
-déclaration champ d'application TestPeriodesAplAnneeBissextile:
+déclaration champ d'application TestR822_3AccédantÀLaPropriété30Avril2021:
   cas champ d'application PériodesRéférenceApl
 
-champ d'application TestPeriodesAplAnneeBissextile:
-  définition cas.date_d_application égal à |2021-01-01|
-  # Cas d'essai synthétique : réexamen le 10 avril 2024 (bissextile) -> 2e mois = février 2024 (fin 29/02).
-  définition cas.date_ouverture_ou_réexamen égal à |2024-04-10|
-  définition cas.est_réexamen égal à vrai
-  définition cas.déclaration_2_fournie égal à vrai
-  définition cas.pensions_alimentaires_reçues_n_moins_2 égal à Absent
-  définition cas.déduction_forfaitaire_cgi_83_3 égal à Absent
-  assertion cas.période_dsn_et_revenus_étrangers.début = |2023-03-01|
-  assertion cas.période_dsn_et_revenus_étrangers.fin = |2024-02-29|
-  assertion cas.régularisation_ultérieure = faux
+champ d'application TestR822_3AccédantÀLaPropriété30Avril2021:
+  définition cas.date_d_application égal à |2021-06-01|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; accédant à la propriété, 30 avril 2021.
+  définition cas.aide_personnalisée_d_un_accédant_à_la_propriété égal à Présent contenu vrai
+  définition cas.date_d_ouverture_ou_de_réexamen égal à Présent contenu |2021-04-30|
+  définition cas.réexamen_du_droit égal à Présent contenu vrai
+  définition cas.revenu_de_solidarité_active_perçu égal à Présent contenu faux
+  définition cas.prochain_réexamen_du_revenu_de_solidarité_active égal à Absent
+  définition cas.prime_d_activité_perçue égal à Présent contenu faux
+  définition cas.prochain_réexamen_de_la_prime_d_activité égal à Absent
+  définition cas.allocation_aux_adultes_handicapés_perçue égal à Présent contenu faux
+  définition cas.prochain_réexamen_de_l_allocation_aux_adultes_handicapés égal à Absent
+  définition cas.autre_prestation_trimestrielle_du_foyer égal à Présent contenu faux
+  définition cas.prochain_réexamen_de_l_autre_prestation égal à Absent
+  définition cas.appréciation_lecture_du_rang_de_l_autre_prestation égal à Absent
+  définition cas.ressource_ou_charge_examinée égal à Présent contenu RessourceDu1R822_3
+  définition cas.frais_professionnels_supérieurs_à_la_déduction_forfaitaire égal à Absent
+  définition cas.date_de_début_de_l_activité_indépendante égal à Absent
+  définition cas.ressources_du_2_déclarées égal à Présent contenu faux
+  définition cas.dernières_pensions_reçues_connues égal à Absent
+  définition cas.déduction_forfaitaire_du_3_de_l_article_83 égal à Absent
+  assertion cas.prochaine_échéance = ÉchéanceHorsChampR822_3
+  assertion cas.période_de_référence = PériodeHorsChampR822_3
+  assertion cas.montant_provisoire = ProvisoireHorsChampR822_3
+  assertion cas.régularisation = RégularisationHorsChampR822_3
 
 #[test]
-déclaration champ d'application TestPeriodesAplReexamenSansDeclaration:
+déclaration champ d'application TestR822_3AccédantÀLaPropriété1erMai2021:
   cas champ d'application PériodesRéférenceApl
 
-champ d'application TestPeriodesAplReexamenSansDeclaration:
-  définition cas.date_d_application égal à |2021-01-01|
-  # Cas d'essai synthétique : réexamen sans déclaration des ressources du 2° -> montants provisoires et régularisation.
-  définition cas.date_ouverture_ou_réexamen égal à |2025-04-10|
-  définition cas.est_réexamen égal à vrai
-  définition cas.déclaration_2_fournie égal à faux
-  définition cas.pensions_alimentaires_reçues_n_moins_2 égal à Présent contenu 2 400 €
-  définition cas.déduction_forfaitaire_cgi_83_3 égal à Présent contenu 1 800 €
-  assertion cas.période_dsn_et_revenus_étrangers.début = |2024-03-01|
-  assertion cas.période_dsn_et_revenus_étrangers.fin = |2025-02-28|
-  assertion cas.régularisation_ultérieure = vrai
-  assertion cas.montant_provisoire_pensions_versées_et_tutelle = Présent contenu 0 €
-  assertion cas.montant_provisoire_pensions_reçues = Présent contenu 2 400 €
-  assertion cas.montant_provisoire_frais_professionnels = Présent contenu 1 800 €
+champ d'application TestR822_3AccédantÀLaPropriété1erMai2021:
+  définition cas.date_d_application égal à |2021-06-01|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; accédant à la propriété, 1er mai 2021.
+  définition cas.aide_personnalisée_d_un_accédant_à_la_propriété égal à Présent contenu vrai
+  définition cas.date_d_ouverture_ou_de_réexamen égal à Présent contenu |2021-05-01|
+  définition cas.réexamen_du_droit égal à Présent contenu vrai
+  définition cas.revenu_de_solidarité_active_perçu égal à Présent contenu faux
+  définition cas.prochain_réexamen_du_revenu_de_solidarité_active égal à Absent
+  définition cas.prime_d_activité_perçue égal à Présent contenu faux
+  définition cas.prochain_réexamen_de_la_prime_d_activité égal à Absent
+  définition cas.allocation_aux_adultes_handicapés_perçue égal à Présent contenu faux
+  définition cas.prochain_réexamen_de_l_allocation_aux_adultes_handicapés égal à Absent
+  définition cas.autre_prestation_trimestrielle_du_foyer égal à Présent contenu faux
+  définition cas.prochain_réexamen_de_l_autre_prestation égal à Absent
+  définition cas.appréciation_lecture_du_rang_de_l_autre_prestation égal à Absent
+  définition cas.ressource_ou_charge_examinée égal à Présent contenu RessourceDu1R822_3
+  définition cas.frais_professionnels_supérieurs_à_la_déduction_forfaitaire égal à Absent
+  définition cas.date_de_début_de_l_activité_indépendante égal à Absent
+  définition cas.ressources_du_2_déclarées égal à Présent contenu faux
+  définition cas.dernières_pensions_reçues_connues égal à Absent
+  définition cas.déduction_forfaitaire_du_3_de_l_article_83 égal à Absent
+  assertion cas.prochaine_échéance = ÉchéanceTrimestrielleR822_3 contenu |2021-08-01|
+  assertion cas.période_de_référence = PériodeFixéeR822_3 contenu (Période.Période { -- début: |2020-04-01| -- fin: |2021-03-31| })
+  assertion cas.montant_provisoire = ProvisoireNonPrévuR822_3
+  assertion cas.régularisation = RégularisationSansObjetR822_3
 
 #[test]
-déclaration champ d'application TestPeriodesAplOuvertureSansDeclaration:
+déclaration champ d'application TestR822_3TypeDAideInconnu30Avril2021:
   cas champ d'application PériodesRéférenceApl
 
-champ d'application TestPeriodesAplOuvertureSansDeclaration:
-  définition cas.date_d_application égal à |2021-01-01|
-  # Cas d'essai synthétique : ouverture initiale (non réexamen) sans déclaration du 2° -> pas de provisoire.
-  définition cas.date_ouverture_ou_réexamen égal à |2026-03-15|
-  définition cas.est_réexamen égal à faux
-  définition cas.déclaration_2_fournie égal à faux
-  définition cas.pensions_alimentaires_reçues_n_moins_2 égal à Présent contenu 2 400 €
-  définition cas.déduction_forfaitaire_cgi_83_3 égal à Présent contenu 1 800 €
-  assertion cas.période_dsn_et_revenus_étrangers.début = |2025-02-01|
-  assertion cas.période_dsn_et_revenus_étrangers.fin = |2026-01-31|
-  assertion cas.régularisation_ultérieure = faux
-  assertion cas.montant_provisoire_pensions_versées_et_tutelle = Absent
-  assertion cas.montant_provisoire_pensions_reçues = Absent
-  assertion cas.montant_provisoire_frais_professionnels = Absent
+champ d'application TestR822_3TypeDAideInconnu30Avril2021:
+  définition cas.date_d_application égal à |2021-06-01|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; type d'aide inconnu, 30 avril 2021.
+  définition cas.aide_personnalisée_d_un_accédant_à_la_propriété égal à Absent
+  définition cas.date_d_ouverture_ou_de_réexamen égal à Présent contenu |2021-04-30|
+  définition cas.réexamen_du_droit égal à Présent contenu vrai
+  définition cas.revenu_de_solidarité_active_perçu égal à Présent contenu faux
+  définition cas.prochain_réexamen_du_revenu_de_solidarité_active égal à Absent
+  définition cas.prime_d_activité_perçue égal à Présent contenu faux
+  définition cas.prochain_réexamen_de_la_prime_d_activité égal à Absent
+  définition cas.allocation_aux_adultes_handicapés_perçue égal à Présent contenu faux
+  définition cas.prochain_réexamen_de_l_allocation_aux_adultes_handicapés égal à Absent
+  définition cas.autre_prestation_trimestrielle_du_foyer égal à Présent contenu faux
+  définition cas.prochain_réexamen_de_l_autre_prestation égal à Absent
+  définition cas.appréciation_lecture_du_rang_de_l_autre_prestation égal à Absent
+  définition cas.ressource_ou_charge_examinée égal à Présent contenu RessourceDu1R822_3
+  définition cas.frais_professionnels_supérieurs_à_la_déduction_forfaitaire égal à Absent
+  définition cas.date_de_début_de_l_activité_indépendante égal à Absent
+  définition cas.ressources_du_2_déclarées égal à Présent contenu faux
+  définition cas.dernières_pensions_reçues_connues égal à Absent
+  définition cas.déduction_forfaitaire_du_3_de_l_article_83 égal à Absent
+  assertion cas.prochaine_échéance = ÉchéanceDonnéeManquanteR822_3
+  assertion cas.période_de_référence = PériodeDonnéeManquanteR822_3
+  assertion cas.montant_provisoire = ProvisoireDonnéeManquanteR822_3
+  assertion cas.régularisation = RégularisationDonnéeManquanteR822_3
 
 #[test]
-déclaration champ d'application TestPeriodesAplReexamenAvecDeclaration:
+déclaration champ d'application TestR822_3RéexamenDeLAutreAideLaVeilleDeLÉchéanceTrimestrielle:
   cas champ d'application PériodesRéférenceApl
 
-champ d'application TestPeriodesAplReexamenAvecDeclaration:
-  définition cas.date_d_application égal à |2021-01-01|
-  # Cas d'essai synthétique : réexamen avec déclaration fournie et replis présents -> aucun montant provisoire.
-  définition cas.date_ouverture_ou_réexamen égal à |2025-04-10|
-  définition cas.est_réexamen égal à vrai
-  définition cas.déclaration_2_fournie égal à vrai
-  définition cas.pensions_alimentaires_reçues_n_moins_2 égal à Présent contenu 2 400 €
-  définition cas.déduction_forfaitaire_cgi_83_3 égal à Présent contenu 1 800 €
-  assertion cas.régularisation_ultérieure = faux
-  assertion cas.montant_provisoire_pensions_versées_et_tutelle = Absent
-  assertion cas.montant_provisoire_pensions_reçues = Absent
-  assertion cas.montant_provisoire_frais_professionnels = Absent
+champ d'application TestR822_3RéexamenDeLAutreAideLaVeilleDeLÉchéanceTrimestrielle:
+  définition cas.date_d_application égal à |2026-06-01|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; réexamen de l'autre aide la veille de l'échéance trimestrielle.
+  définition cas.aide_personnalisée_d_un_accédant_à_la_propriété égal à Présent contenu faux
+  définition cas.date_d_ouverture_ou_de_réexamen égal à Présent contenu |2026-05-01|
+  définition cas.réexamen_du_droit égal à Présent contenu vrai
+  définition cas.revenu_de_solidarité_active_perçu égal à Présent contenu vrai
+  définition cas.prochain_réexamen_du_revenu_de_solidarité_active égal à Présent contenu |2026-07-31|
+  définition cas.prime_d_activité_perçue égal à Présent contenu faux
+  définition cas.prochain_réexamen_de_la_prime_d_activité égal à Absent
+  définition cas.allocation_aux_adultes_handicapés_perçue égal à Présent contenu faux
+  définition cas.prochain_réexamen_de_l_allocation_aux_adultes_handicapés égal à Absent
+  définition cas.autre_prestation_trimestrielle_du_foyer égal à Présent contenu faux
+  définition cas.prochain_réexamen_de_l_autre_prestation égal à Absent
+  définition cas.appréciation_lecture_du_rang_de_l_autre_prestation égal à Absent
+  définition cas.ressource_ou_charge_examinée égal à Présent contenu RessourceDu1R822_3
+  définition cas.frais_professionnels_supérieurs_à_la_déduction_forfaitaire égal à Absent
+  définition cas.date_de_début_de_l_activité_indépendante égal à Absent
+  définition cas.ressources_du_2_déclarées égal à Présent contenu faux
+  définition cas.dernières_pensions_reçues_connues égal à Absent
+  définition cas.déduction_forfaitaire_du_3_de_l_article_83 égal à Absent
+  assertion cas.prochaine_échéance = ÉchéanceAvancéeR822_3 contenu |2026-07-31|
+  assertion cas.période_de_référence = PériodeFixéeR822_3 contenu (Période.Période { -- début: |2025-04-01| -- fin: |2026-03-31| })
+  assertion cas.montant_provisoire = ProvisoireNonPrévuR822_3
+  assertion cas.régularisation = RégularisationSansObjetR822_3
 
 #[test]
-déclaration champ d'application TestPeriodesAplReexamenSansDeclarationPensionsAbsent:
+déclaration champ d'application TestR822_3RéexamenDeLAutreAideAprèsLÉchéanceTrimestrielle:
   cas champ d'application PériodesRéférenceApl
 
-champ d'application TestPeriodesAplReexamenSansDeclarationPensionsAbsent:
-  définition cas.date_d_application égal à |2021-01-01|
-  # Cas d'essai synthétique : réexamen sans déclaration, pensions reçues N-2 absentes, frais pro présents.
-  définition cas.date_ouverture_ou_réexamen égal à |2025-04-10|
-  définition cas.est_réexamen égal à vrai
-  définition cas.déclaration_2_fournie égal à faux
-  définition cas.pensions_alimentaires_reçues_n_moins_2 égal à Absent
-  définition cas.déduction_forfaitaire_cgi_83_3 égal à Présent contenu 1 800 €
-  assertion cas.régularisation_ultérieure = vrai
-  assertion cas.montant_provisoire_pensions_versées_et_tutelle = Présent contenu 0 €
-  assertion cas.montant_provisoire_pensions_reçues = Absent
-  assertion cas.montant_provisoire_frais_professionnels = Présent contenu 1 800 €
+champ d'application TestR822_3RéexamenDeLAutreAideAprèsLÉchéanceTrimestrielle:
+  définition cas.date_d_application égal à |2026-06-01|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; réexamen de l'autre aide après l'échéance trimestrielle.
+  définition cas.aide_personnalisée_d_un_accédant_à_la_propriété égal à Présent contenu faux
+  définition cas.date_d_ouverture_ou_de_réexamen égal à Présent contenu |2026-05-01|
+  définition cas.réexamen_du_droit égal à Présent contenu vrai
+  définition cas.revenu_de_solidarité_active_perçu égal à Présent contenu vrai
+  définition cas.prochain_réexamen_du_revenu_de_solidarité_active égal à Présent contenu |2026-08-02|
+  définition cas.prime_d_activité_perçue égal à Présent contenu faux
+  définition cas.prochain_réexamen_de_la_prime_d_activité égal à Absent
+  définition cas.allocation_aux_adultes_handicapés_perçue égal à Présent contenu faux
+  définition cas.prochain_réexamen_de_l_allocation_aux_adultes_handicapés égal à Absent
+  définition cas.autre_prestation_trimestrielle_du_foyer égal à Présent contenu faux
+  définition cas.prochain_réexamen_de_l_autre_prestation égal à Absent
+  définition cas.appréciation_lecture_du_rang_de_l_autre_prestation égal à Absent
+  définition cas.ressource_ou_charge_examinée égal à Présent contenu RessourceDu1R822_3
+  définition cas.frais_professionnels_supérieurs_à_la_déduction_forfaitaire égal à Absent
+  définition cas.date_de_début_de_l_activité_indépendante égal à Absent
+  définition cas.ressources_du_2_déclarées égal à Présent contenu faux
+  définition cas.dernières_pensions_reçues_connues égal à Absent
+  définition cas.déduction_forfaitaire_du_3_de_l_article_83 égal à Absent
+  assertion cas.prochaine_échéance = ÉchéanceTrimestrielleR822_3 contenu |2026-08-01|
+  assertion cas.période_de_référence = PériodeFixéeR822_3 contenu (Période.Période { -- début: |2025-04-01| -- fin: |2026-03-31| })
+  assertion cas.montant_provisoire = ProvisoireNonPrévuR822_3
+  assertion cas.régularisation = RégularisationSansObjetR822_3
 
 #[test]
-déclaration champ d'application TestPeriodesAplReexamenSansDeclarationFraisAbsent:
+déclaration champ d'application TestR822_3RevenuDeSolidaritéActivePrioritaireSurUnePrimeDActivitéRéexaminéePlusTôt:
   cas champ d'application PériodesRéférenceApl
 
-champ d'application TestPeriodesAplReexamenSansDeclarationFraisAbsent:
-  définition cas.date_d_application égal à |2021-01-01|
-  # Cas d'essai synthétique : réexamen sans déclaration, pensions reçues N-2 présentes, frais pro absents.
-  définition cas.date_ouverture_ou_réexamen égal à |2025-04-10|
-  définition cas.est_réexamen égal à vrai
-  définition cas.déclaration_2_fournie égal à faux
-  définition cas.pensions_alimentaires_reçues_n_moins_2 égal à Présent contenu 2 400 €
-  définition cas.déduction_forfaitaire_cgi_83_3 égal à Absent
-  assertion cas.régularisation_ultérieure = vrai
-  assertion cas.montant_provisoire_pensions_versées_et_tutelle = Présent contenu 0 €
-  assertion cas.montant_provisoire_pensions_reçues = Présent contenu 2 400 €
-  assertion cas.montant_provisoire_frais_professionnels = Absent
+champ d'application TestR822_3RevenuDeSolidaritéActivePrioritaireSurUnePrimeDActivitéRéexaminéePlusTôt:
+  définition cas.date_d_application égal à |2026-06-01|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; revenu de solidarité active prioritaire sur une prime d'activité réexaminée plus tôt.
+  définition cas.aide_personnalisée_d_un_accédant_à_la_propriété égal à Présent contenu faux
+  définition cas.date_d_ouverture_ou_de_réexamen égal à Présent contenu |2026-05-01|
+  définition cas.réexamen_du_droit égal à Présent contenu vrai
+  définition cas.revenu_de_solidarité_active_perçu égal à Présent contenu vrai
+  définition cas.prochain_réexamen_du_revenu_de_solidarité_active égal à Présent contenu |2026-07-15|
+  définition cas.prime_d_activité_perçue égal à Présent contenu vrai
+  définition cas.prochain_réexamen_de_la_prime_d_activité égal à Présent contenu |2026-06-15|
+  définition cas.allocation_aux_adultes_handicapés_perçue égal à Présent contenu faux
+  définition cas.prochain_réexamen_de_l_allocation_aux_adultes_handicapés égal à Absent
+  définition cas.autre_prestation_trimestrielle_du_foyer égal à Présent contenu faux
+  définition cas.prochain_réexamen_de_l_autre_prestation égal à Absent
+  définition cas.appréciation_lecture_du_rang_de_l_autre_prestation égal à Absent
+  définition cas.ressource_ou_charge_examinée égal à Présent contenu RessourceDu1R822_3
+  définition cas.frais_professionnels_supérieurs_à_la_déduction_forfaitaire égal à Absent
+  définition cas.date_de_début_de_l_activité_indépendante égal à Absent
+  définition cas.ressources_du_2_déclarées égal à Présent contenu faux
+  définition cas.dernières_pensions_reçues_connues égal à Absent
+  définition cas.déduction_forfaitaire_du_3_de_l_article_83 égal à Absent
+  assertion cas.prochaine_échéance = ÉchéanceAvancéeR822_3 contenu |2026-07-15|
+  assertion cas.période_de_référence = PériodeFixéeR822_3 contenu (Période.Période { -- début: |2025-04-01| -- fin: |2026-03-31| })
+  assertion cas.montant_provisoire = ProvisoireNonPrévuR822_3
+  assertion cas.régularisation = RégularisationSansObjetR822_3
 
 #[test]
-déclaration champ d'application TestPeriodesAplBorne31Decembre:
+déclaration champ d'application TestR822_3AllocationAuxAdultesHandicapésSeule:
   cas champ d'application PériodesRéférenceApl
 
-champ d'application TestPeriodesAplBorne31Decembre:
-  définition cas.date_d_application égal à |2021-01-01|
-  # Borne changement d'année : 31 décembre 2025.
-  définition cas.date_ouverture_ou_réexamen égal à |2025-12-31|
-  définition cas.est_réexamen égal à faux
-  définition cas.déclaration_2_fournie égal à vrai
-  définition cas.pensions_alimentaires_reçues_n_moins_2 égal à Absent
-  définition cas.déduction_forfaitaire_cgi_83_3 égal à Absent
-  assertion cas.période_dsn_et_revenus_étrangers.début = |2024-11-01|
-  assertion cas.période_dsn_et_revenus_étrangers.fin = |2025-10-31|
-  assertion cas.période_année_précédente = Période.depuis_année de 2024
-  assertion cas.période_avant_dernière_année = Période.depuis_année de 2023
+champ d'application TestR822_3AllocationAuxAdultesHandicapésSeule:
+  définition cas.date_d_application égal à |2026-06-01|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; allocation aux adultes handicapés seule.
+  définition cas.aide_personnalisée_d_un_accédant_à_la_propriété égal à Présent contenu faux
+  définition cas.date_d_ouverture_ou_de_réexamen égal à Présent contenu |2026-05-01|
+  définition cas.réexamen_du_droit égal à Présent contenu vrai
+  définition cas.revenu_de_solidarité_active_perçu égal à Présent contenu faux
+  définition cas.prochain_réexamen_du_revenu_de_solidarité_active égal à Absent
+  définition cas.prime_d_activité_perçue égal à Présent contenu faux
+  définition cas.prochain_réexamen_de_la_prime_d_activité égal à Absent
+  définition cas.allocation_aux_adultes_handicapés_perçue égal à Présent contenu vrai
+  définition cas.prochain_réexamen_de_l_allocation_aux_adultes_handicapés égal à Présent contenu |2026-07-01|
+  définition cas.autre_prestation_trimestrielle_du_foyer égal à Présent contenu faux
+  définition cas.prochain_réexamen_de_l_autre_prestation égal à Absent
+  définition cas.appréciation_lecture_du_rang_de_l_autre_prestation égal à Absent
+  définition cas.ressource_ou_charge_examinée égal à Présent contenu FraisDeTutelleR822_3
+  définition cas.frais_professionnels_supérieurs_à_la_déduction_forfaitaire égal à Absent
+  définition cas.date_de_début_de_l_activité_indépendante égal à Absent
+  définition cas.ressources_du_2_déclarées égal à Présent contenu faux
+  définition cas.dernières_pensions_reçues_connues égal à Absent
+  définition cas.déduction_forfaitaire_du_3_de_l_article_83 égal à Absent
+  assertion cas.prochaine_échéance = ÉchéanceAvancéeR822_3 contenu |2026-07-01|
+  assertion cas.période_de_référence = PériodeFixéeR822_3 contenu (Période.Période { -- début: |2025-01-01| -- fin: |2025-12-31| })
+  assertion cas.montant_provisoire = ProvisoireNulR822_3
+  assertion cas.régularisation = RégularisationÀPrévoirR822_3
 
 #[test]
-déclaration champ d'application TestPeriodesAplBorne1erJanvier:
+déclaration champ d'application TestR822_3AideClasséeEtAutrePrestationLAutreEnDernier:
   cas champ d'application PériodesRéférenceApl
 
-champ d'application TestPeriodesAplBorne1erJanvier:
-  définition cas.date_d_application égal à |2021-01-01|
-  # Borne changement d'année : 1er janvier 2026 (mois = 1 -> début déc. N-2, fin nov. N-1).
-  définition cas.date_ouverture_ou_réexamen égal à |2026-01-01|
-  définition cas.est_réexamen égal à faux
-  définition cas.déclaration_2_fournie égal à vrai
-  définition cas.pensions_alimentaires_reçues_n_moins_2 égal à Absent
-  définition cas.déduction_forfaitaire_cgi_83_3 égal à Absent
-  assertion cas.période_dsn_et_revenus_étrangers.début = |2024-12-01|
-  assertion cas.période_dsn_et_revenus_étrangers.fin = |2025-11-30|
-  assertion cas.période_année_précédente = Période.depuis_année de 2025
-  assertion cas.période_avant_dernière_année = Période.depuis_année de 2024
+champ d'application TestR822_3AideClasséeEtAutrePrestationLAutreEnDernier:
+  définition cas.date_d_application égal à |2026-06-01|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; aide classée et autre prestation, l'autre en dernier.
+  définition cas.aide_personnalisée_d_un_accédant_à_la_propriété égal à Présent contenu faux
+  définition cas.date_d_ouverture_ou_de_réexamen égal à Présent contenu |2026-05-01|
+  définition cas.réexamen_du_droit égal à Présent contenu vrai
+  définition cas.revenu_de_solidarité_active_perçu égal à Présent contenu vrai
+  définition cas.prochain_réexamen_du_revenu_de_solidarité_active égal à Présent contenu |2026-07-01|
+  définition cas.prime_d_activité_perçue égal à Présent contenu faux
+  définition cas.prochain_réexamen_de_la_prime_d_activité égal à Absent
+  définition cas.allocation_aux_adultes_handicapés_perçue égal à Présent contenu faux
+  définition cas.prochain_réexamen_de_l_allocation_aux_adultes_handicapés égal à Absent
+  définition cas.autre_prestation_trimestrielle_du_foyer égal à Présent contenu vrai
+  définition cas.prochain_réexamen_de_l_autre_prestation égal à Présent contenu |2026-06-01|
+  définition cas.appréciation_lecture_du_rang_de_l_autre_prestation égal à Présent contenu AutrePrestationEnDernierR822_3
+  définition cas.ressource_ou_charge_examinée égal à Présent contenu RessourceDu1R822_3
+  définition cas.frais_professionnels_supérieurs_à_la_déduction_forfaitaire égal à Absent
+  définition cas.date_de_début_de_l_activité_indépendante égal à Absent
+  définition cas.ressources_du_2_déclarées égal à Présent contenu faux
+  définition cas.dernières_pensions_reçues_connues égal à Absent
+  définition cas.déduction_forfaitaire_du_3_de_l_article_83 égal à Absent
+  assertion cas.prochaine_échéance = ÉchéanceAvancéeR822_3 contenu |2026-07-01|
+  assertion cas.période_de_référence = PériodeFixéeR822_3 contenu (Période.Période { -- début: |2025-04-01| -- fin: |2026-03-31| })
+  assertion cas.montant_provisoire = ProvisoireNonPrévuR822_3
+  assertion cas.régularisation = RégularisationSansObjetR822_3
 
 #[test]
-déclaration champ d'application TestPeriodesAplBorne2Janvier:
+déclaration champ d'application TestR822_3AideClasséeEtAutrePrestationLePlusProcheRéexamen:
   cas champ d'application PériodesRéférenceApl
 
-champ d'application TestPeriodesAplBorne2Janvier:
-  définition cas.date_d_application égal à |2021-01-01|
-  # Borne changement d'année : 2 janvier 2026.
-  définition cas.date_ouverture_ou_réexamen égal à |2026-01-02|
-  définition cas.est_réexamen égal à faux
-  définition cas.déclaration_2_fournie égal à vrai
-  définition cas.pensions_alimentaires_reçues_n_moins_2 égal à Absent
-  définition cas.déduction_forfaitaire_cgi_83_3 égal à Absent
-  assertion cas.période_dsn_et_revenus_étrangers.début = |2024-12-01|
-  assertion cas.période_dsn_et_revenus_étrangers.fin = |2025-11-30|
-  assertion cas.période_année_précédente = Période.depuis_année de 2025
-  assertion cas.période_avant_dernière_année = Période.depuis_année de 2024
+champ d'application TestR822_3AideClasséeEtAutrePrestationLePlusProcheRéexamen:
+  définition cas.date_d_application égal à |2026-06-01|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; aide classée et autre prestation, le plus proche réexamen.
+  définition cas.aide_personnalisée_d_un_accédant_à_la_propriété égal à Présent contenu faux
+  définition cas.date_d_ouverture_ou_de_réexamen égal à Présent contenu |2026-05-01|
+  définition cas.réexamen_du_droit égal à Présent contenu vrai
+  définition cas.revenu_de_solidarité_active_perçu égal à Présent contenu vrai
+  définition cas.prochain_réexamen_du_revenu_de_solidarité_active égal à Présent contenu |2026-07-01|
+  définition cas.prime_d_activité_perçue égal à Présent contenu faux
+  définition cas.prochain_réexamen_de_la_prime_d_activité égal à Absent
+  définition cas.allocation_aux_adultes_handicapés_perçue égal à Présent contenu faux
+  définition cas.prochain_réexamen_de_l_allocation_aux_adultes_handicapés égal à Absent
+  définition cas.autre_prestation_trimestrielle_du_foyer égal à Présent contenu vrai
+  définition cas.prochain_réexamen_de_l_autre_prestation égal à Présent contenu |2026-06-01|
+  définition cas.appréciation_lecture_du_rang_de_l_autre_prestation égal à Présent contenu PlusProcheRéexamenR822_3
+  définition cas.ressource_ou_charge_examinée égal à Présent contenu RessourceDu1R822_3
+  définition cas.frais_professionnels_supérieurs_à_la_déduction_forfaitaire égal à Absent
+  définition cas.date_de_début_de_l_activité_indépendante égal à Absent
+  définition cas.ressources_du_2_déclarées égal à Présent contenu faux
+  définition cas.dernières_pensions_reçues_connues égal à Absent
+  définition cas.déduction_forfaitaire_du_3_de_l_article_83 égal à Absent
+  assertion cas.prochaine_échéance = ÉchéanceAvancéeR822_3 contenu |2026-06-01|
+  assertion cas.période_de_référence = PériodeFixéeR822_3 contenu (Période.Période { -- début: |2025-04-01| -- fin: |2026-03-31| })
+  assertion cas.montant_provisoire = ProvisoireNonPrévuR822_3
+  assertion cas.régularisation = RégularisationSansObjetR822_3
 
 #[test]
-déclaration champ d'application TestPeriodesAplBorne31Janvier:
+déclaration champ d'application TestR822_3AideClasséeRéexaminéeAvantLAutrePrestationLaLectureNeChangeRien:
   cas champ d'application PériodesRéférenceApl
 
-champ d'application TestPeriodesAplBorne31Janvier:
-  définition cas.date_d_application égal à |2021-01-01|
-  # Borne janvier/février : 31 janvier 2026.
-  définition cas.date_ouverture_ou_réexamen égal à |2026-01-31|
-  définition cas.est_réexamen égal à faux
-  définition cas.déclaration_2_fournie égal à vrai
-  définition cas.pensions_alimentaires_reçues_n_moins_2 égal à Absent
-  définition cas.déduction_forfaitaire_cgi_83_3 égal à Absent
-  assertion cas.période_dsn_et_revenus_étrangers.début = |2024-12-01|
-  assertion cas.période_dsn_et_revenus_étrangers.fin = |2025-11-30|
+champ d'application TestR822_3AideClasséeRéexaminéeAvantLAutrePrestationLaLectureNeChangeRien:
+  définition cas.date_d_application égal à |2026-06-01|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; aide classée réexaminée avant l'autre prestation : la lecture ne change rien.
+  définition cas.aide_personnalisée_d_un_accédant_à_la_propriété égal à Présent contenu faux
+  définition cas.date_d_ouverture_ou_de_réexamen égal à Présent contenu |2026-05-01|
+  définition cas.réexamen_du_droit égal à Présent contenu vrai
+  définition cas.revenu_de_solidarité_active_perçu égal à Présent contenu vrai
+  définition cas.prochain_réexamen_du_revenu_de_solidarité_active égal à Présent contenu |2026-06-01|
+  définition cas.prime_d_activité_perçue égal à Présent contenu faux
+  définition cas.prochain_réexamen_de_la_prime_d_activité égal à Absent
+  définition cas.allocation_aux_adultes_handicapés_perçue égal à Présent contenu faux
+  définition cas.prochain_réexamen_de_l_allocation_aux_adultes_handicapés égal à Absent
+  définition cas.autre_prestation_trimestrielle_du_foyer égal à Présent contenu vrai
+  définition cas.prochain_réexamen_de_l_autre_prestation égal à Présent contenu |2026-07-01|
+  définition cas.appréciation_lecture_du_rang_de_l_autre_prestation égal à Absent
+  définition cas.ressource_ou_charge_examinée égal à Présent contenu RessourceDu1R822_3
+  définition cas.frais_professionnels_supérieurs_à_la_déduction_forfaitaire égal à Absent
+  définition cas.date_de_début_de_l_activité_indépendante égal à Absent
+  définition cas.ressources_du_2_déclarées égal à Présent contenu faux
+  définition cas.dernières_pensions_reçues_connues égal à Absent
+  définition cas.déduction_forfaitaire_du_3_de_l_article_83 égal à Absent
+  assertion cas.prochaine_échéance = ÉchéanceAvancéeR822_3 contenu |2026-06-01|
+  assertion cas.période_de_référence = PériodeFixéeR822_3 contenu (Période.Période { -- début: |2025-04-01| -- fin: |2026-03-31| })
+  assertion cas.montant_provisoire = ProvisoireNonPrévuR822_3
+  assertion cas.régularisation = RégularisationSansObjetR822_3
 
 #[test]
-déclaration champ d'application TestPeriodesAplBorne2Fevrier:
+déclaration champ d'application TestR822_3RevenuDeSolidaritéActivePerçuDateDeSonRéexamenInconnue:
   cas champ d'application PériodesRéférenceApl
 
-champ d'application TestPeriodesAplBorne2Fevrier:
-  définition cas.date_d_application égal à |2021-01-01|
-  # Borne janvier/février : 2 février 2026 (1er février déjà couvert par TestPeriodesAplFevrier).
-  définition cas.date_ouverture_ou_réexamen égal à |2026-02-02|
-  définition cas.est_réexamen égal à faux
-  définition cas.déclaration_2_fournie égal à vrai
-  définition cas.pensions_alimentaires_reçues_n_moins_2 égal à Absent
-  définition cas.déduction_forfaitaire_cgi_83_3 égal à Absent
-  assertion cas.période_dsn_et_revenus_étrangers.début = |2025-01-01|
-  assertion cas.période_dsn_et_revenus_étrangers.fin = |2025-12-31|
+champ d'application TestR822_3RevenuDeSolidaritéActivePerçuDateDeSonRéexamenInconnue:
+  définition cas.date_d_application égal à |2026-06-01|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; revenu de solidarité active perçu, date de son réexamen inconnue.
+  définition cas.aide_personnalisée_d_un_accédant_à_la_propriété égal à Présent contenu faux
+  définition cas.date_d_ouverture_ou_de_réexamen égal à Présent contenu |2026-05-01|
+  définition cas.réexamen_du_droit égal à Présent contenu vrai
+  définition cas.revenu_de_solidarité_active_perçu égal à Présent contenu vrai
+  définition cas.prochain_réexamen_du_revenu_de_solidarité_active égal à Absent
+  définition cas.prime_d_activité_perçue égal à Présent contenu faux
+  définition cas.prochain_réexamen_de_la_prime_d_activité égal à Absent
+  définition cas.allocation_aux_adultes_handicapés_perçue égal à Présent contenu faux
+  définition cas.prochain_réexamen_de_l_allocation_aux_adultes_handicapés égal à Absent
+  définition cas.autre_prestation_trimestrielle_du_foyer égal à Présent contenu faux
+  définition cas.prochain_réexamen_de_l_autre_prestation égal à Absent
+  définition cas.appréciation_lecture_du_rang_de_l_autre_prestation égal à Absent
+  définition cas.ressource_ou_charge_examinée égal à Présent contenu RessourceDu1R822_3
+  définition cas.frais_professionnels_supérieurs_à_la_déduction_forfaitaire égal à Absent
+  définition cas.date_de_début_de_l_activité_indépendante égal à Absent
+  définition cas.ressources_du_2_déclarées égal à Présent contenu faux
+  définition cas.dernières_pensions_reçues_connues égal à Absent
+  définition cas.déduction_forfaitaire_du_3_de_l_article_83 égal à Absent
+  assertion cas.prochaine_échéance = ÉchéanceDonnéeManquanteR822_3
+  assertion cas.période_de_référence = PériodeFixéeR822_3 contenu (Période.Période { -- début: |2025-04-01| -- fin: |2026-03-31| })
+  assertion cas.montant_provisoire = ProvisoireNonPrévuR822_3
+  assertion cas.régularisation = RégularisationSansObjetR822_3
 
 #[test]
-déclaration champ d'application TestPeriodesAplBorneFinFevrier:
+déclaration champ d'application TestR822_3OuvertureOuRéexamenInconnuAucuneAutreAide:
   cas champ d'application PériodesRéférenceApl
 
-champ d'application TestPeriodesAplBorneFinFevrier:
-  définition cas.date_d_application égal à |2021-01-01|
-  # Borne février/mars : dernier jour de février 2025 (28 février).
-  définition cas.date_ouverture_ou_réexamen égal à |2025-02-28|
-  définition cas.est_réexamen égal à faux
-  définition cas.déclaration_2_fournie égal à vrai
-  définition cas.pensions_alimentaires_reçues_n_moins_2 égal à Absent
-  définition cas.déduction_forfaitaire_cgi_83_3 égal à Absent
-  assertion cas.période_dsn_et_revenus_étrangers.début = |2024-01-01|
-  assertion cas.période_dsn_et_revenus_étrangers.fin = |2024-12-31|
+champ d'application TestR822_3OuvertureOuRéexamenInconnuAucuneAutreAide:
+  définition cas.date_d_application égal à |2026-06-01|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; ouverture ou réexamen inconnu, aucune autre aide.
+  définition cas.aide_personnalisée_d_un_accédant_à_la_propriété égal à Présent contenu faux
+  définition cas.date_d_ouverture_ou_de_réexamen égal à Présent contenu |2026-05-01|
+  définition cas.réexamen_du_droit égal à Absent
+  définition cas.revenu_de_solidarité_active_perçu égal à Présent contenu faux
+  définition cas.prochain_réexamen_du_revenu_de_solidarité_active égal à Absent
+  définition cas.prime_d_activité_perçue égal à Présent contenu faux
+  définition cas.prochain_réexamen_de_la_prime_d_activité égal à Absent
+  définition cas.allocation_aux_adultes_handicapés_perçue égal à Présent contenu faux
+  définition cas.prochain_réexamen_de_l_allocation_aux_adultes_handicapés égal à Absent
+  définition cas.autre_prestation_trimestrielle_du_foyer égal à Présent contenu faux
+  définition cas.prochain_réexamen_de_l_autre_prestation égal à Absent
+  définition cas.appréciation_lecture_du_rang_de_l_autre_prestation égal à Absent
+  définition cas.ressource_ou_charge_examinée égal à Présent contenu PensionReçueR822_3
+  définition cas.frais_professionnels_supérieurs_à_la_déduction_forfaitaire égal à Absent
+  définition cas.date_de_début_de_l_activité_indépendante égal à Absent
+  définition cas.ressources_du_2_déclarées égal à Présent contenu faux
+  définition cas.dernières_pensions_reçues_connues égal à Absent
+  définition cas.déduction_forfaitaire_du_3_de_l_article_83 égal à Absent
+  assertion cas.prochaine_échéance = ÉchéanceTrimestrielleR822_3 contenu |2026-08-01|
+  assertion cas.période_de_référence = PériodeFixéeR822_3 contenu (Période.Période { -- début: |2025-01-01| -- fin: |2025-12-31| })
+  assertion cas.montant_provisoire = ProvisoireDonnéeManquanteR822_3
+  assertion cas.régularisation = RégularisationDonnéeManquanteR822_3
 
 #[test]
-déclaration champ d'application TestPeriodesAplBorne1erMars:
+déclaration champ d'application TestR822_3RéexamenDu30NovembreÉchéanceAuDernierJourDeFévrier:
   cas champ d'application PériodesRéférenceApl
 
-champ d'application TestPeriodesAplBorne1erMars:
-  définition cas.date_d_application égal à |2021-01-01|
-  # Borne février/mars : 1er mars 2025 (mois >= 3 -> fin janvier même année).
-  définition cas.date_ouverture_ou_réexamen égal à |2025-03-01|
-  définition cas.est_réexamen égal à faux
-  définition cas.déclaration_2_fournie égal à vrai
-  définition cas.pensions_alimentaires_reçues_n_moins_2 égal à Absent
-  définition cas.déduction_forfaitaire_cgi_83_3 égal à Absent
-  assertion cas.période_dsn_et_revenus_étrangers.début = |2024-02-01|
-  assertion cas.période_dsn_et_revenus_étrangers.fin = |2025-01-31|
+champ d'application TestR822_3RéexamenDu30NovembreÉchéanceAuDernierJourDeFévrier:
+  définition cas.date_d_application égal à |2026-01-15|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; réexamen du 30 novembre : échéance au dernier jour de février.
+  définition cas.aide_personnalisée_d_un_accédant_à_la_propriété égal à Présent contenu faux
+  définition cas.date_d_ouverture_ou_de_réexamen égal à Présent contenu |2025-11-30|
+  définition cas.réexamen_du_droit égal à Présent contenu vrai
+  définition cas.revenu_de_solidarité_active_perçu égal à Présent contenu faux
+  définition cas.prochain_réexamen_du_revenu_de_solidarité_active égal à Absent
+  définition cas.prime_d_activité_perçue égal à Présent contenu faux
+  définition cas.prochain_réexamen_de_la_prime_d_activité égal à Absent
+  définition cas.allocation_aux_adultes_handicapés_perçue égal à Présent contenu faux
+  définition cas.prochain_réexamen_de_l_allocation_aux_adultes_handicapés égal à Absent
+  définition cas.autre_prestation_trimestrielle_du_foyer égal à Présent contenu faux
+  définition cas.prochain_réexamen_de_l_autre_prestation égal à Absent
+  définition cas.appréciation_lecture_du_rang_de_l_autre_prestation égal à Absent
+  définition cas.ressource_ou_charge_examinée égal à Présent contenu RessourceDu1R822_3
+  définition cas.frais_professionnels_supérieurs_à_la_déduction_forfaitaire égal à Absent
+  définition cas.date_de_début_de_l_activité_indépendante égal à Absent
+  définition cas.ressources_du_2_déclarées égal à Présent contenu faux
+  définition cas.dernières_pensions_reçues_connues égal à Absent
+  définition cas.déduction_forfaitaire_du_3_de_l_article_83 égal à Absent
+  assertion cas.prochaine_échéance = ÉchéanceTrimestrielleR822_3 contenu |2026-02-28|
+  assertion cas.période_de_référence = PériodeFixéeR822_3 contenu (Période.Période { -- début: |2024-10-01| -- fin: |2025-09-30| })
+  assertion cas.montant_provisoire = ProvisoireNonPrévuR822_3
+  assertion cas.régularisation = RégularisationSansObjetR822_3
 
 #[test]
-déclaration champ d'application TestPeriodesAplBorne2Mars:
+déclaration champ d'application TestR822_3RessourceDu1RéexamenEnJanvier:
   cas champ d'application PériodesRéférenceApl
 
-champ d'application TestPeriodesAplBorne2Mars:
-  définition cas.date_d_application égal à |2021-01-01|
-  # Borne février/mars : 2 mars 2025.
-  définition cas.date_ouverture_ou_réexamen égal à |2025-03-02|
-  définition cas.est_réexamen égal à faux
-  définition cas.déclaration_2_fournie égal à vrai
-  définition cas.pensions_alimentaires_reçues_n_moins_2 égal à Absent
-  définition cas.déduction_forfaitaire_cgi_83_3 égal à Absent
-  assertion cas.période_dsn_et_revenus_étrangers.début = |2024-02-01|
-  assertion cas.période_dsn_et_revenus_étrangers.fin = |2025-01-31|
+champ d'application TestR822_3RessourceDu1RéexamenEnJanvier:
+  définition cas.date_d_application égal à |2026-02-01|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; ressource du 1°, réexamen en janvier.
+  définition cas.aide_personnalisée_d_un_accédant_à_la_propriété égal à Présent contenu faux
+  définition cas.date_d_ouverture_ou_de_réexamen égal à Présent contenu |2026-01-15|
+  définition cas.réexamen_du_droit égal à Présent contenu vrai
+  définition cas.revenu_de_solidarité_active_perçu égal à Présent contenu faux
+  définition cas.prochain_réexamen_du_revenu_de_solidarité_active égal à Absent
+  définition cas.prime_d_activité_perçue égal à Présent contenu faux
+  définition cas.prochain_réexamen_de_la_prime_d_activité égal à Absent
+  définition cas.allocation_aux_adultes_handicapés_perçue égal à Présent contenu faux
+  définition cas.prochain_réexamen_de_l_allocation_aux_adultes_handicapés égal à Absent
+  définition cas.autre_prestation_trimestrielle_du_foyer égal à Présent contenu faux
+  définition cas.prochain_réexamen_de_l_autre_prestation égal à Absent
+  définition cas.appréciation_lecture_du_rang_de_l_autre_prestation égal à Absent
+  définition cas.ressource_ou_charge_examinée égal à Présent contenu RessourceDu1R822_3
+  définition cas.frais_professionnels_supérieurs_à_la_déduction_forfaitaire égal à Absent
+  définition cas.date_de_début_de_l_activité_indépendante égal à Absent
+  définition cas.ressources_du_2_déclarées égal à Présent contenu faux
+  définition cas.dernières_pensions_reçues_connues égal à Absent
+  définition cas.déduction_forfaitaire_du_3_de_l_article_83 égal à Absent
+  assertion cas.prochaine_échéance = ÉchéanceTrimestrielleR822_3 contenu |2026-04-15|
+  assertion cas.période_de_référence = PériodeFixéeR822_3 contenu (Période.Période { -- début: |2024-12-01| -- fin: |2025-11-30| })
+  assertion cas.montant_provisoire = ProvisoireNonPrévuR822_3
+  assertion cas.régularisation = RégularisationSansObjetR822_3
+
+#[test]
+déclaration champ d'application TestR822_3RessourceDu1RéexamenEnFévrier:
+  cas champ d'application PériodesRéférenceApl
+
+champ d'application TestR822_3RessourceDu1RéexamenEnFévrier:
+  définition cas.date_d_application égal à |2026-03-01|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; ressource du 1°, réexamen en février.
+  définition cas.aide_personnalisée_d_un_accédant_à_la_propriété égal à Présent contenu faux
+  définition cas.date_d_ouverture_ou_de_réexamen égal à Présent contenu |2026-02-28|
+  définition cas.réexamen_du_droit égal à Présent contenu vrai
+  définition cas.revenu_de_solidarité_active_perçu égal à Présent contenu faux
+  définition cas.prochain_réexamen_du_revenu_de_solidarité_active égal à Absent
+  définition cas.prime_d_activité_perçue égal à Présent contenu faux
+  définition cas.prochain_réexamen_de_la_prime_d_activité égal à Absent
+  définition cas.allocation_aux_adultes_handicapés_perçue égal à Présent contenu faux
+  définition cas.prochain_réexamen_de_l_allocation_aux_adultes_handicapés égal à Absent
+  définition cas.autre_prestation_trimestrielle_du_foyer égal à Présent contenu faux
+  définition cas.prochain_réexamen_de_l_autre_prestation égal à Absent
+  définition cas.appréciation_lecture_du_rang_de_l_autre_prestation égal à Absent
+  définition cas.ressource_ou_charge_examinée égal à Présent contenu RessourceDu1R822_3
+  définition cas.frais_professionnels_supérieurs_à_la_déduction_forfaitaire égal à Absent
+  définition cas.date_de_début_de_l_activité_indépendante égal à Absent
+  définition cas.ressources_du_2_déclarées égal à Présent contenu faux
+  définition cas.dernières_pensions_reçues_connues égal à Absent
+  définition cas.déduction_forfaitaire_du_3_de_l_article_83 égal à Absent
+  assertion cas.prochaine_échéance = ÉchéanceTrimestrielleR822_3 contenu |2026-05-28|
+  assertion cas.période_de_référence = PériodeFixéeR822_3 contenu (Période.Période { -- début: |2025-01-01| -- fin: |2025-12-31| })
+  assertion cas.montant_provisoire = ProvisoireNonPrévuR822_3
+  assertion cas.régularisation = RégularisationSansObjetR822_3
+
+#[test]
+déclaration champ d'application TestR822_3ActivitéIndépendanteDébutéeAprèsLAvantDernièreAnnée:
+  cas champ d'application PériodesRéférenceApl
+
+champ d'application TestR822_3ActivitéIndépendanteDébutéeAprèsLAvantDernièreAnnée:
+  définition cas.date_d_application égal à |2026-06-01|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; activité indépendante débutée après l'avant-dernière année.
+  définition cas.aide_personnalisée_d_un_accédant_à_la_propriété égal à Présent contenu faux
+  définition cas.date_d_ouverture_ou_de_réexamen égal à Présent contenu |2026-05-01|
+  définition cas.réexamen_du_droit égal à Présent contenu vrai
+  définition cas.revenu_de_solidarité_active_perçu égal à Présent contenu faux
+  définition cas.prochain_réexamen_du_revenu_de_solidarité_active égal à Absent
+  définition cas.prime_d_activité_perçue égal à Présent contenu faux
+  définition cas.prochain_réexamen_de_la_prime_d_activité égal à Absent
+  définition cas.allocation_aux_adultes_handicapés_perçue égal à Présent contenu faux
+  définition cas.prochain_réexamen_de_l_allocation_aux_adultes_handicapés égal à Absent
+  définition cas.autre_prestation_trimestrielle_du_foyer égal à Présent contenu faux
+  définition cas.prochain_réexamen_de_l_autre_prestation égal à Absent
+  définition cas.appréciation_lecture_du_rang_de_l_autre_prestation égal à Absent
+  définition cas.ressource_ou_charge_examinée égal à Présent contenu RevenuDIndépendantR822_3
+  définition cas.frais_professionnels_supérieurs_à_la_déduction_forfaitaire égal à Absent
+  définition cas.date_de_début_de_l_activité_indépendante égal à Présent contenu |2025-03-01|
+  définition cas.ressources_du_2_déclarées égal à Présent contenu faux
+  définition cas.dernières_pensions_reçues_connues égal à Absent
+  définition cas.déduction_forfaitaire_du_3_de_l_article_83 égal à Absent
+  assertion cas.prochaine_échéance = ÉchéanceTrimestrielleR822_3 contenu |2026-08-01|
+  assertion cas.période_de_référence = PériodeFixéeR822_3 contenu (Période.Période { -- début: |2025-04-01| -- fin: |2026-03-31| })
+  assertion cas.montant_provisoire = ProvisoireNonPrévuR822_3
+  assertion cas.régularisation = RégularisationSansObjetR822_3
+
+#[test]
+déclaration champ d'application TestR822_3ActivitéIndépendanteDébutInconnu:
+  cas champ d'application PériodesRéférenceApl
+
+champ d'application TestR822_3ActivitéIndépendanteDébutInconnu:
+  définition cas.date_d_application égal à |2026-06-01|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; activité indépendante, début inconnu.
+  définition cas.aide_personnalisée_d_un_accédant_à_la_propriété égal à Présent contenu faux
+  définition cas.date_d_ouverture_ou_de_réexamen égal à Présent contenu |2026-05-01|
+  définition cas.réexamen_du_droit égal à Présent contenu vrai
+  définition cas.revenu_de_solidarité_active_perçu égal à Présent contenu faux
+  définition cas.prochain_réexamen_du_revenu_de_solidarité_active égal à Absent
+  définition cas.prime_d_activité_perçue égal à Présent contenu faux
+  définition cas.prochain_réexamen_de_la_prime_d_activité égal à Absent
+  définition cas.allocation_aux_adultes_handicapés_perçue égal à Présent contenu faux
+  définition cas.prochain_réexamen_de_l_allocation_aux_adultes_handicapés égal à Absent
+  définition cas.autre_prestation_trimestrielle_du_foyer égal à Présent contenu faux
+  définition cas.prochain_réexamen_de_l_autre_prestation égal à Absent
+  définition cas.appréciation_lecture_du_rang_de_l_autre_prestation égal à Absent
+  définition cas.ressource_ou_charge_examinée égal à Présent contenu RevenuDIndépendantR822_3
+  définition cas.frais_professionnels_supérieurs_à_la_déduction_forfaitaire égal à Absent
+  définition cas.date_de_début_de_l_activité_indépendante égal à Absent
+  définition cas.ressources_du_2_déclarées égal à Présent contenu faux
+  définition cas.dernières_pensions_reçues_connues égal à Absent
+  définition cas.déduction_forfaitaire_du_3_de_l_article_83 égal à Absent
+  assertion cas.prochaine_échéance = ÉchéanceTrimestrielleR822_3 contenu |2026-08-01|
+  assertion cas.période_de_référence = PériodeDonnéeManquanteR822_3
+  assertion cas.montant_provisoire = ProvisoireNonPrévuR822_3
+  assertion cas.régularisation = RégularisationSansObjetR822_3
+
+#[test]
+déclaration champ d'application TestR822_3FraisProfessionnelsSupérieursÀLaDéductionMontantDeLaDéductionInconnu:
+  cas champ d'application PériodesRéférenceApl
+
+champ d'application TestR822_3FraisProfessionnelsSupérieursÀLaDéductionMontantDeLaDéductionInconnu:
+  définition cas.date_d_application égal à |2026-06-01|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; frais professionnels supérieurs à la déduction, montant de la déduction inconnu.
+  définition cas.aide_personnalisée_d_un_accédant_à_la_propriété égal à Présent contenu faux
+  définition cas.date_d_ouverture_ou_de_réexamen égal à Présent contenu |2026-05-01|
+  définition cas.réexamen_du_droit égal à Présent contenu vrai
+  définition cas.revenu_de_solidarité_active_perçu égal à Présent contenu faux
+  définition cas.prochain_réexamen_du_revenu_de_solidarité_active égal à Absent
+  définition cas.prime_d_activité_perçue égal à Présent contenu faux
+  définition cas.prochain_réexamen_de_la_prime_d_activité égal à Absent
+  définition cas.allocation_aux_adultes_handicapés_perçue égal à Présent contenu faux
+  définition cas.prochain_réexamen_de_l_allocation_aux_adultes_handicapés égal à Absent
+  définition cas.autre_prestation_trimestrielle_du_foyer égal à Présent contenu faux
+  définition cas.prochain_réexamen_de_l_autre_prestation égal à Absent
+  définition cas.appréciation_lecture_du_rang_de_l_autre_prestation égal à Absent
+  définition cas.ressource_ou_charge_examinée égal à Présent contenu FraisProfessionnelsR822_3
+  définition cas.frais_professionnels_supérieurs_à_la_déduction_forfaitaire égal à Présent contenu vrai
+  définition cas.date_de_début_de_l_activité_indépendante égal à Absent
+  définition cas.ressources_du_2_déclarées égal à Présent contenu faux
+  définition cas.dernières_pensions_reçues_connues égal à Absent
+  définition cas.déduction_forfaitaire_du_3_de_l_article_83 égal à Absent
+  assertion cas.prochaine_échéance = ÉchéanceTrimestrielleR822_3 contenu |2026-08-01|
+  assertion cas.période_de_référence = PériodeFixéeR822_3 contenu (Période.Période { -- début: |2025-01-01| -- fin: |2025-12-31| })
+  assertion cas.montant_provisoire = ProvisoireDonnéeManquanteR822_3
+  assertion cas.régularisation = RégularisationÀPrévoirR822_3
+
+#[test]
+déclaration champ d'application TestR822_3ImpôtSurLaFortuneImmobilièreNonDéclaréAucunMontantProvisoirePrévu:
+  cas champ d'application PériodesRéférenceApl
+
+champ d'application TestR822_3ImpôtSurLaFortuneImmobilièreNonDéclaréAucunMontantProvisoirePrévu:
+  définition cas.date_d_application égal à |2026-06-01|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; impôt sur la fortune immobilière non déclaré : aucun montant provisoire prévu.
+  définition cas.aide_personnalisée_d_un_accédant_à_la_propriété égal à Présent contenu faux
+  définition cas.date_d_ouverture_ou_de_réexamen égal à Présent contenu |2026-05-01|
+  définition cas.réexamen_du_droit égal à Présent contenu vrai
+  définition cas.revenu_de_solidarité_active_perçu égal à Présent contenu faux
+  définition cas.prochain_réexamen_du_revenu_de_solidarité_active égal à Absent
+  définition cas.prime_d_activité_perçue égal à Présent contenu faux
+  définition cas.prochain_réexamen_de_la_prime_d_activité égal à Absent
+  définition cas.allocation_aux_adultes_handicapés_perçue égal à Présent contenu faux
+  définition cas.prochain_réexamen_de_l_allocation_aux_adultes_handicapés égal à Absent
+  définition cas.autre_prestation_trimestrielle_du_foyer égal à Présent contenu faux
+  définition cas.prochain_réexamen_de_l_autre_prestation égal à Absent
+  définition cas.appréciation_lecture_du_rang_de_l_autre_prestation égal à Absent
+  définition cas.ressource_ou_charge_examinée égal à Présent contenu ImpôtSurLaFortuneImmobilièreR822_3
+  définition cas.frais_professionnels_supérieurs_à_la_déduction_forfaitaire égal à Absent
+  définition cas.date_de_début_de_l_activité_indépendante égal à Absent
+  définition cas.ressources_du_2_déclarées égal à Présent contenu faux
+  définition cas.dernières_pensions_reçues_connues égal à Absent
+  définition cas.déduction_forfaitaire_du_3_de_l_article_83 égal à Absent
+  assertion cas.prochaine_échéance = ÉchéanceTrimestrielleR822_3 contenu |2026-08-01|
+  assertion cas.période_de_référence = PériodeFixéeR822_3 contenu (Période.Période { -- début: |2025-01-01| -- fin: |2025-12-31| })
+  assertion cas.montant_provisoire = ProvisoireNonPrévuR822_3
+  assertion cas.régularisation = RégularisationSansObjetR822_3
+
+#[test]
+déclaration champ d'application TestR822_3PensionsReçuesDernierMontantConnuNul:
+  cas champ d'application PériodesRéférenceApl
+
+champ d'application TestR822_3PensionsReçuesDernierMontantConnuNul:
+  définition cas.date_d_application égal à |2026-06-01|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; pensions reçues, dernier montant connu nul.
+  définition cas.aide_personnalisée_d_un_accédant_à_la_propriété égal à Présent contenu faux
+  définition cas.date_d_ouverture_ou_de_réexamen égal à Présent contenu |2026-05-01|
+  définition cas.réexamen_du_droit égal à Présent contenu vrai
+  définition cas.revenu_de_solidarité_active_perçu égal à Présent contenu faux
+  définition cas.prochain_réexamen_du_revenu_de_solidarité_active égal à Absent
+  définition cas.prime_d_activité_perçue égal à Présent contenu faux
+  définition cas.prochain_réexamen_de_la_prime_d_activité égal à Absent
+  définition cas.allocation_aux_adultes_handicapés_perçue égal à Présent contenu faux
+  définition cas.prochain_réexamen_de_l_allocation_aux_adultes_handicapés égal à Absent
+  définition cas.autre_prestation_trimestrielle_du_foyer égal à Présent contenu faux
+  définition cas.prochain_réexamen_de_l_autre_prestation égal à Absent
+  définition cas.appréciation_lecture_du_rang_de_l_autre_prestation égal à Absent
+  définition cas.ressource_ou_charge_examinée égal à Présent contenu PensionReçueR822_3
+  définition cas.frais_professionnels_supérieurs_à_la_déduction_forfaitaire égal à Absent
+  définition cas.date_de_début_de_l_activité_indépendante égal à Absent
+  définition cas.ressources_du_2_déclarées égal à Présent contenu faux
+  définition cas.dernières_pensions_reçues_connues égal à Présent contenu 0 €
+  définition cas.déduction_forfaitaire_du_3_de_l_article_83 égal à Absent
+  assertion cas.prochaine_échéance = ÉchéanceTrimestrielleR822_3 contenu |2026-08-01|
+  assertion cas.période_de_référence = PériodeFixéeR822_3 contenu (Période.Période { -- début: |2025-01-01| -- fin: |2025-12-31| })
+  assertion cas.montant_provisoire = ProvisoireDernièresPensionsConnuesR822_3 contenu 0 €
+  assertion cas.régularisation = RégularisationÀPrévoirR822_3
+
+#[test]
+déclaration champ d'application TestR822_3DateDuDroitInconnueBornéeParLeDébutDActivitéEtLeMoisEnCours:
+  cas champ d'application PériodesRéférenceApl
+
+champ d'application TestR822_3DateDuDroitInconnueBornéeParLeDébutDActivitéEtLeMoisEnCours:
+  définition cas.date_d_application égal à |2026-05-20|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; date du droit inconnue, bornée par le début d'activité et le mois en cours.
+  définition cas.aide_personnalisée_d_un_accédant_à_la_propriété égal à Présent contenu faux
+  définition cas.date_d_ouverture_ou_de_réexamen égal à Absent
+  définition cas.réexamen_du_droit égal à Présent contenu faux
+  définition cas.revenu_de_solidarité_active_perçu égal à Présent contenu faux
+  définition cas.prochain_réexamen_du_revenu_de_solidarité_active égal à Absent
+  définition cas.prime_d_activité_perçue égal à Présent contenu faux
+  définition cas.prochain_réexamen_de_la_prime_d_activité égal à Absent
+  définition cas.allocation_aux_adultes_handicapés_perçue égal à Présent contenu faux
+  définition cas.prochain_réexamen_de_l_allocation_aux_adultes_handicapés égal à Absent
+  définition cas.autre_prestation_trimestrielle_du_foyer égal à Présent contenu faux
+  définition cas.prochain_réexamen_de_l_autre_prestation égal à Absent
+  définition cas.appréciation_lecture_du_rang_de_l_autre_prestation égal à Absent
+  définition cas.ressource_ou_charge_examinée égal à Absent
+  définition cas.frais_professionnels_supérieurs_à_la_déduction_forfaitaire égal à Absent
+  définition cas.date_de_début_de_l_activité_indépendante égal à Présent contenu |2026-05-04|
+  définition cas.ressources_du_2_déclarées égal à Présent contenu faux
+  définition cas.dernières_pensions_reçues_connues égal à Absent
+  définition cas.déduction_forfaitaire_du_3_de_l_article_83 égal à Absent
+  assertion cas.prochaine_échéance = ÉchéanceDonnéeManquanteR822_3
+  assertion cas.période_de_référence = PériodeFixéeR822_3 contenu (Période.Période { -- début: |2025-04-01| -- fin: |2026-03-31| })
+  assertion cas.montant_provisoire = ProvisoireNonPrévuR822_3
+  assertion cas.régularisation = RégularisationSansObjetR822_3
+
+#[test]
+déclaration champ d'application TestR822_3AideClasséeDatéeAutrePrestationSansDateUnFaitManqueEncoreSousUneLecture:
+  cas champ d'application PériodesRéférenceApl
+
+champ d'application TestR822_3AideClasséeDatéeAutrePrestationSansDateUnFaitManqueEncoreSousUneLecture:
+  définition cas.date_d_application égal à |2026-06-01|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; aide classée datée, autre prestation sans date : un fait manque encore sous une lecture.
+  définition cas.aide_personnalisée_d_un_accédant_à_la_propriété égal à Présent contenu faux
+  définition cas.date_d_ouverture_ou_de_réexamen égal à Présent contenu |2026-05-01|
+  définition cas.réexamen_du_droit égal à Présent contenu vrai
+  définition cas.revenu_de_solidarité_active_perçu égal à Présent contenu vrai
+  définition cas.prochain_réexamen_du_revenu_de_solidarité_active égal à Présent contenu |2026-07-01|
+  définition cas.prime_d_activité_perçue égal à Présent contenu faux
+  définition cas.prochain_réexamen_de_la_prime_d_activité égal à Absent
+  définition cas.allocation_aux_adultes_handicapés_perçue égal à Présent contenu faux
+  définition cas.prochain_réexamen_de_l_allocation_aux_adultes_handicapés égal à Absent
+  définition cas.autre_prestation_trimestrielle_du_foyer égal à Présent contenu vrai
+  définition cas.prochain_réexamen_de_l_autre_prestation égal à Absent
+  définition cas.appréciation_lecture_du_rang_de_l_autre_prestation égal à Absent
+  définition cas.ressource_ou_charge_examinée égal à Présent contenu RessourceDu1R822_3
+  définition cas.frais_professionnels_supérieurs_à_la_déduction_forfaitaire égal à Absent
+  définition cas.date_de_début_de_l_activité_indépendante égal à Absent
+  définition cas.ressources_du_2_déclarées égal à Présent contenu faux
+  définition cas.dernières_pensions_reçues_connues égal à Absent
+  définition cas.déduction_forfaitaire_du_3_de_l_article_83 égal à Absent
+  assertion cas.prochaine_échéance = ÉchéanceDonnéeManquanteR822_3
+  assertion cas.période_de_référence = PériodeFixéeR822_3 contenu (Période.Période { -- début: |2025-04-01| -- fin: |2026-03-31| })
+  assertion cas.montant_provisoire = ProvisoireNonPrévuR822_3
+  assertion cas.régularisation = RégularisationSansObjetR822_3
+
+#[test]
+déclaration champ d'application TestR822_3ActivitéIndépendanteDébutéeLeJourMêmeDeLOuverture:
+  cas champ d'application PériodesRéférenceApl
+
+champ d'application TestR822_3ActivitéIndépendanteDébutéeLeJourMêmeDeLOuverture:
+  définition cas.date_d_application égal à |2026-06-01|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; activité indépendante débutée le jour même de l'ouverture.
+  définition cas.aide_personnalisée_d_un_accédant_à_la_propriété égal à Présent contenu faux
+  définition cas.date_d_ouverture_ou_de_réexamen égal à Présent contenu |2026-05-01|
+  définition cas.réexamen_du_droit égal à Présent contenu faux
+  définition cas.revenu_de_solidarité_active_perçu égal à Présent contenu faux
+  définition cas.prochain_réexamen_du_revenu_de_solidarité_active égal à Absent
+  définition cas.prime_d_activité_perçue égal à Présent contenu faux
+  définition cas.prochain_réexamen_de_la_prime_d_activité égal à Absent
+  définition cas.allocation_aux_adultes_handicapés_perçue égal à Présent contenu faux
+  définition cas.prochain_réexamen_de_l_allocation_aux_adultes_handicapés égal à Absent
+  définition cas.autre_prestation_trimestrielle_du_foyer égal à Présent contenu faux
+  définition cas.prochain_réexamen_de_l_autre_prestation égal à Absent
+  définition cas.appréciation_lecture_du_rang_de_l_autre_prestation égal à Absent
+  définition cas.ressource_ou_charge_examinée égal à Présent contenu RevenuDIndépendantR822_3
+  définition cas.frais_professionnels_supérieurs_à_la_déduction_forfaitaire égal à Absent
+  définition cas.date_de_début_de_l_activité_indépendante égal à Présent contenu |2026-05-01|
+  définition cas.ressources_du_2_déclarées égal à Présent contenu faux
+  définition cas.dernières_pensions_reçues_connues égal à Absent
+  définition cas.déduction_forfaitaire_du_3_de_l_article_83 égal à Absent
+  assertion cas.prochaine_échéance = ÉchéanceTrimestrielleR822_3 contenu |2026-08-01|
+  assertion cas.période_de_référence = PériodeFixéeR822_3 contenu (Période.Période { -- début: |2025-04-01| -- fin: |2026-03-31| })
+  assertion cas.montant_provisoire = ProvisoireNonPrévuR822_3
+  assertion cas.régularisation = RégularisationSansObjetR822_3
+
+#[test]
+déclaration champ d'application TestR822_3DateDuDroitInconnueSansAutreDate:
+  cas champ d'application PériodesRéférenceApl
+
+champ d'application TestR822_3DateDuDroitInconnueSansAutreDate:
+  définition cas.date_d_application égal à |2026-06-01|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; date du droit inconnue, sans autre date.
+  définition cas.aide_personnalisée_d_un_accédant_à_la_propriété égal à Présent contenu faux
+  définition cas.date_d_ouverture_ou_de_réexamen égal à Absent
+  définition cas.réexamen_du_droit égal à Présent contenu faux
+  définition cas.revenu_de_solidarité_active_perçu égal à Présent contenu faux
+  définition cas.prochain_réexamen_du_revenu_de_solidarité_active égal à Absent
+  définition cas.prime_d_activité_perçue égal à Présent contenu faux
+  définition cas.prochain_réexamen_de_la_prime_d_activité égal à Absent
+  définition cas.allocation_aux_adultes_handicapés_perçue égal à Présent contenu faux
+  définition cas.prochain_réexamen_de_l_allocation_aux_adultes_handicapés égal à Absent
+  définition cas.autre_prestation_trimestrielle_du_foyer égal à Présent contenu faux
+  définition cas.prochain_réexamen_de_l_autre_prestation égal à Absent
+  définition cas.appréciation_lecture_du_rang_de_l_autre_prestation égal à Absent
+  définition cas.ressource_ou_charge_examinée égal à Présent contenu RessourceDu1R822_3
+  définition cas.frais_professionnels_supérieurs_à_la_déduction_forfaitaire égal à Absent
+  définition cas.date_de_début_de_l_activité_indépendante égal à Absent
+  définition cas.ressources_du_2_déclarées égal à Présent contenu faux
+  définition cas.dernières_pensions_reçues_connues égal à Absent
+  définition cas.déduction_forfaitaire_du_3_de_l_article_83 égal à Absent
+  assertion cas.prochaine_échéance = ÉchéanceDonnéeManquanteR822_3
+  assertion cas.période_de_référence = PériodeDonnéeManquanteR822_3
+  assertion cas.montant_provisoire = ProvisoireDonnéeManquanteR822_3
+  assertion cas.régularisation = RégularisationDonnéeManquanteR822_3
+
+#[test]
+déclaration champ d'application TestR822_3AucuneDonnéeReçue:
+  cas champ d'application PériodesRéférenceApl
+
+champ d'application TestR822_3AucuneDonnéeReçue:
+  définition cas.date_d_application égal à |2026-06-01|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; aucune donnée reçue.
+  définition cas.aide_personnalisée_d_un_accédant_à_la_propriété égal à Absent
+  définition cas.date_d_ouverture_ou_de_réexamen égal à Absent
+  définition cas.réexamen_du_droit égal à Absent
+  définition cas.revenu_de_solidarité_active_perçu égal à Absent
+  définition cas.prochain_réexamen_du_revenu_de_solidarité_active égal à Absent
+  définition cas.prime_d_activité_perçue égal à Absent
+  définition cas.prochain_réexamen_de_la_prime_d_activité égal à Absent
+  définition cas.allocation_aux_adultes_handicapés_perçue égal à Absent
+  définition cas.prochain_réexamen_de_l_allocation_aux_adultes_handicapés égal à Absent
+  définition cas.autre_prestation_trimestrielle_du_foyer égal à Absent
+  définition cas.prochain_réexamen_de_l_autre_prestation égal à Absent
+  définition cas.appréciation_lecture_du_rang_de_l_autre_prestation égal à Absent
+  définition cas.ressource_ou_charge_examinée égal à Absent
+  définition cas.frais_professionnels_supérieurs_à_la_déduction_forfaitaire égal à Absent
+  définition cas.date_de_début_de_l_activité_indépendante égal à Absent
+  définition cas.ressources_du_2_déclarées égal à Absent
+  définition cas.dernières_pensions_reçues_connues égal à Absent
+  définition cas.déduction_forfaitaire_du_3_de_l_article_83 égal à Absent
+  assertion cas.prochaine_échéance = ÉchéanceDonnéeManquanteR822_3
+  assertion cas.période_de_référence = PériodeDonnéeManquanteR822_3
+  assertion cas.montant_provisoire = ProvisoireDonnéeManquanteR822_3
+  assertion cas.régularisation = RégularisationDonnéeManquanteR822_3
 ```
