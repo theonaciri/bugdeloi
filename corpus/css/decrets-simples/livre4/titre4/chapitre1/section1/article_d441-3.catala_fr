@@ -1,0 +1,777 @@
+#### Article D441-3|LEGIARTI000006737001
+
+L'employeur inscrit sur le registre, dans les quarante-huit heures non compris les dimanches et jours fériés, les accidents du travail de son personnel n'entraînant ni arrêt de travail, ni soins médicaux donnant lieu à une prise en charge par les organismes de sécurité sociale. Il est indiqué sur le registre le nom de la victime, la date, le lieu et les circonstances de l'accident, la nature et le siège des lésions assortis du visa du donneur de soins ainsi que les autres éléments devant figurer sur la déclaration d'accident du travail. La victime signe le registre en face des indications portées par l'employeur. Le médecin du travail peut consulter le registre.
+
+Interface `RegistreAccidentsTravail@v2`. Version applicable à compter du 1985-12-21, sans date de fin connue.
+
+Les durées sont des heures décimales exactes : quarante-huit heures et une minute s'écrivent 48 + 1/60. L'appelant établit le calendrier des dimanches et jours fériés et les horodatages ; une durée qu'il ne peut pas établir reste absente. Le résultat ne porte que sur l'inscription et son délai : il ne dit rien des mentions du registre, de la signature de la victime ni de l'obligation de déclarer l'accident quand cet article ne s'applique pas.
+
+```catala
+déclaration énumération D441_3Inscription:
+  -- D441_3InscriptionEffectuée
+  -- D441_3InscriptionNonEffectuée
+  -- D441_3InscriptionInconnue
+
+déclaration énumération D441_3Champ:
+  -- D441_3DansChamp
+  -- D441_3HorsChamp
+  -- D441_3ChampInconnu
+
+déclaration énumération D441_3Délai:
+  -- D441_3DansLeDélai
+  -- D441_3HorsDélai
+  -- D441_3DélaiEnCours
+  -- D441_3DélaiExpiréSansInscription
+  -- D441_3NonApplicable
+  -- D441_3DonnéeManquante
+  -- D441_3ÀQualifier
+
+déclaration champ d'application RegistreAccidentsTravail:
+  entrée date_d_application contenu date
+  entrée appréciation_registre_légalement_utilisable contenu optionnel de booléen
+  entrée appréciation_accident_du_travail_du_personnel contenu optionnel de booléen
+  entrée arrêt_de_travail contenu optionnel de booléen
+  entrée soins_médicaux_donnant_lieu_à_prise_en_charge contenu optionnel de booléen
+  entrée inscription contenu D441_3Inscription
+  entrée heures_totales_de_l_accident_à_l_inscription contenu optionnel de décimal
+  entrée heures_non_exclues_de_l_accident_à_l_inscription contenu optionnel de décimal
+  entrée heures_totales_de_l_accident_à_l_observation contenu optionnel de décimal
+  entrée heures_non_exclues_de_l_accident_à_l_observation contenu optionnel de décimal
+  résultat champ_de_l_obligation_d_inscription contenu D441_3Champ
+  résultat état_du_délai contenu D441_3Délai
+  interne incohérence contenu booléen
+
+# Fiche v2, règle 2 : vrai si les deux durées sont connues et si la première dépasse la seconde.
+déclaration dépasse_D441_3 contenu booléen
+  dépend de première contenu optionnel de décimal, seconde contenu optionnel de décimal
+  égal à
+    selon première sous forme
+    -- Absent : faux
+    -- Présent contenu a : (selon seconde sous forme -- Absent : faux -- Présent contenu b : a > b)
+
+# Fiche v2, règles 3 et 4 : état du délai quand les deux durées de l'intervalle sont établies.
+déclaration selon_les_heures_D441_3 contenu D441_3Délai
+  dépend de heures_brutes contenu optionnel de décimal,
+    heures_nettes contenu optionnel de décimal,
+    dans_les_48_heures contenu D441_3Délai,
+    au_delà contenu D441_3Délai
+  égal à
+    si heures_brutes = Absent alors D441_3DonnéeManquante
+    sinon
+      (selon heures_nettes sous forme
+      -- Absent : D441_3DonnéeManquante
+      # Code de la sécurité sociale, article D441-3 : « dans les quarante-huit heures non compris les dimanches et jours fériés » ; 48 heures exactement sont dans le délai.
+      -- Présent contenu heures : si heures <= 48,0 alors dans_les_48_heures sinon au_delà)
+
+champ d'application RegistreAccidentsTravail:
+  # LEGIARTI000006737001, version applicable du 1985-12-21 : la version ne vaut qu'à compter de cette date.
+  assertion date_d_application >= |1985-12-21|
+
+  # Code de la sécurité sociale, article D441-3 : « les accidents du travail de son personnel n'entraînant ni arrêt de travail, ni soins médicaux donnant lieu à une prise en charge » ; l'usage légal du registre est reçu.
+  définition champ_de_l_obligation_d_inscription égal à
+    si appréciation_registre_légalement_utilisable = Présent contenu faux
+      ou appréciation_accident_du_travail_du_personnel = Présent contenu faux
+      ou arrêt_de_travail = Présent contenu vrai
+      ou soins_médicaux_donnant_lieu_à_prise_en_charge = Présent contenu vrai
+    alors D441_3HorsChamp
+    sinon si appréciation_registre_légalement_utilisable = Présent contenu vrai
+      et appréciation_accident_du_travail_du_personnel = Présent contenu vrai
+      et arrêt_de_travail = Présent contenu faux
+      et soins_médicaux_donnant_lieu_à_prise_en_charge = Présent contenu faux
+    alors D441_3DansChamp
+    sinon D441_3ChampInconnu
+
+  # Valeur négative admise : heures_totales_de_l_accident_à_l_inscription — la fiche (règle 2) la reçoit et répond « à qualifier »
+  # Valeur négative admise : heures_non_exclues_de_l_accident_à_l_inscription — la fiche (règle 2) la reçoit et répond « à qualifier »
+  # Valeur négative admise : heures_totales_de_l_accident_à_l_observation — la fiche (règle 2) la reçoit et répond « à qualifier »
+  # Valeur négative admise : heures_non_exclues_de_l_accident_à_l_observation — la fiche (règle 2) la reçoit et répond « à qualifier »
+  # Fiche v2, règle 2 : durées contradictoires entre elles ou avec l'état de l'inscription.
+  définition incohérence égal à
+    (existe heures_reçues parmi [heures_totales_de_l_accident_à_l_inscription; heures_non_exclues_de_l_accident_à_l_inscription; heures_totales_de_l_accident_à_l_observation; heures_non_exclues_de_l_accident_à_l_observation] tel que
+      # CSS, article D441-3 (fiche v2, règle 2) : une durée inférieure à 0 est incohérente.
+      (dépasse_D441_3 de (Présent contenu 0,0), heures_reçues))
+    ou (dépasse_D441_3 de heures_non_exclues_de_l_accident_à_l_inscription, heures_totales_de_l_accident_à_l_inscription)
+    ou (dépasse_D441_3 de heures_non_exclues_de_l_accident_à_l_observation, heures_totales_de_l_accident_à_l_observation)
+    ou (dépasse_D441_3 de heures_totales_de_l_accident_à_l_inscription, heures_totales_de_l_accident_à_l_observation)
+    ou (dépasse_D441_3 de heures_non_exclues_de_l_accident_à_l_inscription, heures_non_exclues_de_l_accident_à_l_observation)
+    ou (selon heures_totales_de_l_accident_à_l_inscription sous forme
+      -- Absent : faux
+      -- Présent contenu brutes_inscription :
+        (selon heures_non_exclues_de_l_accident_à_l_inscription sous forme
+        -- Absent : faux
+        -- Présent contenu nettes_inscription :
+          (selon heures_totales_de_l_accident_à_l_observation sous forme
+          -- Absent : faux
+          -- Présent contenu brutes_observation :
+            (selon heures_non_exclues_de_l_accident_à_l_observation sous forme
+            -- Absent : faux
+            -- Présent contenu nettes_observation : nettes_observation - nettes_inscription > brutes_observation - brutes_inscription))))
+    ou (non (inscription = D441_3InscriptionEffectuée)
+      et (non (heures_totales_de_l_accident_à_l_inscription = Absent)
+        ou non (heures_non_exclues_de_l_accident_à_l_inscription = Absent)))
+
+  # Fiche v2, règle 2 : le délai ne se pose que dans le champ.
+  définition état_du_délai sous condition champ_de_l_obligation_d_inscription = D441_3HorsChamp
+  conséquence égal à D441_3NonApplicable
+
+  # Fiche v2, règle 2 : le champ n'est pas établi.
+  définition état_du_délai sous condition champ_de_l_obligation_d_inscription = D441_3ChampInconnu
+  conséquence égal à D441_3DonnéeManquante
+
+  # Fiche v2, règle 2 : des durées incohérentes ne donnent aucun verdict.
+  définition état_du_délai sous condition champ_de_l_obligation_d_inscription = D441_3DansChamp et incohérence
+  conséquence égal à D441_3ÀQualifier
+
+  # Code de la sécurité sociale, article D441-3 : « L'employeur inscrit sur le registre, dans les quarante-huit heures non compris les dimanches et jours fériés ».
+  définition état_du_délai sous condition champ_de_l_obligation_d_inscription = D441_3DansChamp et non incohérence
+  conséquence égal à
+    selon inscription sous forme
+    -- D441_3InscriptionEffectuée :
+      selon_les_heures_D441_3 de heures_totales_de_l_accident_à_l_inscription,
+        heures_non_exclues_de_l_accident_à_l_inscription, D441_3DansLeDélai, D441_3HorsDélai
+    -- D441_3InscriptionNonEffectuée :
+      selon_les_heures_D441_3 de heures_totales_de_l_accident_à_l_observation,
+        heures_non_exclues_de_l_accident_à_l_observation, D441_3DélaiEnCours, D441_3DélaiExpiréSansInscription
+    # Fiche v2, règle 5 : une inscription inconnue n'est jamais une inscription absente.
+    -- D441_3InscriptionInconnue : D441_3DonnéeManquante
+
+#[test]
+déclaration champ d'application TestD441_3QuaranteHuitHeures:
+  cas champ d'application RegistreAccidentsTravail
+
+champ d'application TestD441_3QuaranteHuitHeures:
+  # LEGIARTI000006737001, date de début de la version : le cas s'applique dès le premier jour.
+  définition cas.date_d_application égal à |1985-12-21|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; inscription 48 heures après l'accident, sans dimanche ni jour férié.
+  définition cas.appréciation_registre_légalement_utilisable égal à Présent contenu vrai
+  définition cas.appréciation_accident_du_travail_du_personnel égal à Présent contenu vrai
+  définition cas.arrêt_de_travail égal à Présent contenu faux
+  définition cas.soins_médicaux_donnant_lieu_à_prise_en_charge égal à Présent contenu faux
+  définition cas.inscription égal à D441_3InscriptionEffectuée
+  définition cas.heures_totales_de_l_accident_à_l_inscription égal à Présent contenu 48,0
+  définition cas.heures_non_exclues_de_l_accident_à_l_inscription égal à Présent contenu 48,0
+  définition cas.heures_totales_de_l_accident_à_l_observation égal à Absent
+  définition cas.heures_non_exclues_de_l_accident_à_l_observation égal à Absent
+  assertion cas.champ_de_l_obligation_d_inscription = D441_3DansChamp
+  assertion cas.état_du_délai = D441_3DansLeDélai
+
+#[test]
+déclaration champ d'application TestD441_3QuaranteSeptHeuresCinquanteNeuf:
+  cas champ d'application RegistreAccidentsTravail
+
+champ d'application TestD441_3QuaranteSeptHeuresCinquanteNeuf:
+  # Cas d'essai synthétique : date d'appréciation postérieure au début de la version.
+  définition cas.date_d_application égal à |2026-06-01|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; inscription 47 heures et 59 minutes après l'accident.
+  définition cas.appréciation_registre_légalement_utilisable égal à Présent contenu vrai
+  définition cas.appréciation_accident_du_travail_du_personnel égal à Présent contenu vrai
+  définition cas.arrêt_de_travail égal à Présent contenu faux
+  définition cas.soins_médicaux_donnant_lieu_à_prise_en_charge égal à Présent contenu faux
+  définition cas.inscription égal à D441_3InscriptionEffectuée
+  définition cas.heures_totales_de_l_accident_à_l_inscription égal à Présent contenu (2879,0 / 60,0)
+  définition cas.heures_non_exclues_de_l_accident_à_l_inscription égal à Présent contenu (2879,0 / 60,0)
+  définition cas.heures_totales_de_l_accident_à_l_observation égal à Absent
+  définition cas.heures_non_exclues_de_l_accident_à_l_observation égal à Absent
+  assertion cas.champ_de_l_obligation_d_inscription = D441_3DansChamp
+  assertion cas.état_du_délai = D441_3DansLeDélai
+
+#[test]
+déclaration champ d'application TestD441_3QuaranteHuitHeuresUneMinute:
+  cas champ d'application RegistreAccidentsTravail
+
+champ d'application TestD441_3QuaranteHuitHeuresUneMinute:
+  # Cas d'essai synthétique : date d'appréciation postérieure au début de la version.
+  définition cas.date_d_application égal à |2026-06-01|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; inscription 48 heures et une minute après l'accident.
+  définition cas.appréciation_registre_légalement_utilisable égal à Présent contenu vrai
+  définition cas.appréciation_accident_du_travail_du_personnel égal à Présent contenu vrai
+  définition cas.arrêt_de_travail égal à Présent contenu faux
+  définition cas.soins_médicaux_donnant_lieu_à_prise_en_charge égal à Présent contenu faux
+  définition cas.inscription égal à D441_3InscriptionEffectuée
+  définition cas.heures_totales_de_l_accident_à_l_inscription égal à Présent contenu (2881,0 / 60,0)
+  définition cas.heures_non_exclues_de_l_accident_à_l_inscription égal à Présent contenu (2881,0 / 60,0)
+  définition cas.heures_totales_de_l_accident_à_l_observation égal à Absent
+  définition cas.heures_non_exclues_de_l_accident_à_l_observation égal à Absent
+  assertion cas.champ_de_l_obligation_d_inscription = D441_3DansChamp
+  assertion cas.état_du_délai = D441_3HorsDélai
+
+#[test]
+déclaration champ d'application TestD441_3QuaranteNeufHeures:
+  cas champ d'application RegistreAccidentsTravail
+
+champ d'application TestD441_3QuaranteNeufHeures:
+  # Cas d'essai synthétique : date d'appréciation postérieure au début de la version.
+  définition cas.date_d_application égal à |2026-06-01|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; lundi 2 mars 2026 à 14 h, inscription le mercredi 4 mars à 15 h : 49 heures.
+  définition cas.appréciation_registre_légalement_utilisable égal à Présent contenu vrai
+  définition cas.appréciation_accident_du_travail_du_personnel égal à Présent contenu vrai
+  définition cas.arrêt_de_travail égal à Présent contenu faux
+  définition cas.soins_médicaux_donnant_lieu_à_prise_en_charge égal à Présent contenu faux
+  définition cas.inscription égal à D441_3InscriptionEffectuée
+  définition cas.heures_totales_de_l_accident_à_l_inscription égal à Présent contenu 49,0
+  définition cas.heures_non_exclues_de_l_accident_à_l_inscription égal à Présent contenu 49,0
+  définition cas.heures_totales_de_l_accident_à_l_observation égal à Absent
+  définition cas.heures_non_exclues_de_l_accident_à_l_observation égal à Absent
+  assertion cas.champ_de_l_obligation_d_inscription = D441_3DansChamp
+  assertion cas.état_du_délai = D441_3HorsDélai
+
+#[test]
+déclaration champ d'application TestD441_3DimancheExclu:
+  cas champ d'application RegistreAccidentsTravail
+
+champ d'application TestD441_3DimancheExclu:
+  # Cas d'essai synthétique : date d'appréciation postérieure au début de la version.
+  définition cas.date_d_application égal à |2026-06-01|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; vendredi 6 mars 2026 à 14 h, inscription le lundi 9 mars à 14 h : 72 heures, dont 24 de dimanche.
+  définition cas.appréciation_registre_légalement_utilisable égal à Présent contenu vrai
+  définition cas.appréciation_accident_du_travail_du_personnel égal à Présent contenu vrai
+  définition cas.arrêt_de_travail égal à Présent contenu faux
+  définition cas.soins_médicaux_donnant_lieu_à_prise_en_charge égal à Présent contenu faux
+  définition cas.inscription égal à D441_3InscriptionEffectuée
+  définition cas.heures_totales_de_l_accident_à_l_inscription égal à Présent contenu 72,0
+  définition cas.heures_non_exclues_de_l_accident_à_l_inscription égal à Présent contenu 48,0
+  définition cas.heures_totales_de_l_accident_à_l_observation égal à Absent
+  définition cas.heures_non_exclues_de_l_accident_à_l_observation égal à Absent
+  assertion cas.champ_de_l_obligation_d_inscription = D441_3DansChamp
+  assertion cas.état_du_délai = D441_3DansLeDélai
+
+#[test]
+déclaration champ d'application TestD441_3DélaiExpiré:
+  cas champ d'application RegistreAccidentsTravail
+
+champ d'application TestD441_3DélaiExpiré:
+  # Cas d'essai synthétique : date d'appréciation postérieure au début de la version.
+  définition cas.date_d_application égal à |2026-06-01|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; aucune inscription 49 heures après l'accident.
+  définition cas.appréciation_registre_légalement_utilisable égal à Présent contenu vrai
+  définition cas.appréciation_accident_du_travail_du_personnel égal à Présent contenu vrai
+  définition cas.arrêt_de_travail égal à Présent contenu faux
+  définition cas.soins_médicaux_donnant_lieu_à_prise_en_charge égal à Présent contenu faux
+  définition cas.inscription égal à D441_3InscriptionNonEffectuée
+  définition cas.heures_totales_de_l_accident_à_l_inscription égal à Absent
+  définition cas.heures_non_exclues_de_l_accident_à_l_inscription égal à Absent
+  définition cas.heures_totales_de_l_accident_à_l_observation égal à Présent contenu 49,0
+  définition cas.heures_non_exclues_de_l_accident_à_l_observation égal à Présent contenu 49,0
+  assertion cas.champ_de_l_obligation_d_inscription = D441_3DansChamp
+  assertion cas.état_du_délai = D441_3DélaiExpiréSansInscription
+
+#[test]
+déclaration champ d'application TestD441_3DélaiEnCours:
+  cas champ d'application RegistreAccidentsTravail
+
+champ d'application TestD441_3DélaiEnCours:
+  # Cas d'essai synthétique : date d'appréciation postérieure au début de la version.
+  définition cas.date_d_application égal à |2026-06-01|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; aucune inscription 48 heures après l'accident : le délai court encore.
+  définition cas.appréciation_registre_légalement_utilisable égal à Présent contenu vrai
+  définition cas.appréciation_accident_du_travail_du_personnel égal à Présent contenu vrai
+  définition cas.arrêt_de_travail égal à Présent contenu faux
+  définition cas.soins_médicaux_donnant_lieu_à_prise_en_charge égal à Présent contenu faux
+  définition cas.inscription égal à D441_3InscriptionNonEffectuée
+  définition cas.heures_totales_de_l_accident_à_l_inscription égal à Absent
+  définition cas.heures_non_exclues_de_l_accident_à_l_inscription égal à Absent
+  définition cas.heures_totales_de_l_accident_à_l_observation égal à Présent contenu 48,0
+  définition cas.heures_non_exclues_de_l_accident_à_l_observation égal à Présent contenu 48,0
+  assertion cas.champ_de_l_obligation_d_inscription = D441_3DansChamp
+  assertion cas.état_du_délai = D441_3DélaiEnCours
+
+#[test]
+déclaration champ d'application TestD441_3DuréeNetteInconnue:
+  cas champ d'application RegistreAccidentsTravail
+
+champ d'application TestD441_3DuréeNetteInconnue:
+  # Cas d'essai synthétique : date d'appréciation postérieure au début de la version.
+  définition cas.date_d_application égal à |2026-06-01|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; inscription 60 heures après l'accident, calendrier inconnu.
+  définition cas.appréciation_registre_légalement_utilisable égal à Présent contenu vrai
+  définition cas.appréciation_accident_du_travail_du_personnel égal à Présent contenu vrai
+  définition cas.arrêt_de_travail égal à Présent contenu faux
+  définition cas.soins_médicaux_donnant_lieu_à_prise_en_charge égal à Présent contenu faux
+  définition cas.inscription égal à D441_3InscriptionEffectuée
+  définition cas.heures_totales_de_l_accident_à_l_inscription égal à Présent contenu 60,0
+  définition cas.heures_non_exclues_de_l_accident_à_l_inscription égal à Absent
+  définition cas.heures_totales_de_l_accident_à_l_observation égal à Absent
+  définition cas.heures_non_exclues_de_l_accident_à_l_observation égal à Absent
+  assertion cas.champ_de_l_obligation_d_inscription = D441_3DansChamp
+  assertion cas.état_du_délai = D441_3DonnéeManquante
+
+#[test]
+déclaration champ d'application TestD441_3DuréeBruteInconnue:
+  cas champ d'application RegistreAccidentsTravail
+
+champ d'application TestD441_3DuréeBruteInconnue:
+  # Cas d'essai synthétique : date d'appréciation postérieure au début de la version.
+  définition cas.date_d_application égal à |2026-06-01|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; durée nette de 10 heures, durée brute inconnue.
+  définition cas.appréciation_registre_légalement_utilisable égal à Présent contenu vrai
+  définition cas.appréciation_accident_du_travail_du_personnel égal à Présent contenu vrai
+  définition cas.arrêt_de_travail égal à Présent contenu faux
+  définition cas.soins_médicaux_donnant_lieu_à_prise_en_charge égal à Présent contenu faux
+  définition cas.inscription égal à D441_3InscriptionEffectuée
+  définition cas.heures_totales_de_l_accident_à_l_inscription égal à Absent
+  définition cas.heures_non_exclues_de_l_accident_à_l_inscription égal à Présent contenu 10,0
+  définition cas.heures_totales_de_l_accident_à_l_observation égal à Absent
+  définition cas.heures_non_exclues_de_l_accident_à_l_observation égal à Absent
+  assertion cas.champ_de_l_obligation_d_inscription = D441_3DansChamp
+  assertion cas.état_du_délai = D441_3DonnéeManquante
+
+#[test]
+déclaration champ d'application TestD441_3ObservationNetteInconnue:
+  cas champ d'application RegistreAccidentsTravail
+
+champ d'application TestD441_3ObservationNetteInconnue:
+  # Cas d'essai synthétique : date d'appréciation postérieure au début de la version.
+  définition cas.date_d_application égal à |2026-06-01|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; aucune inscription, durée nette inconnue à l'observation.
+  définition cas.appréciation_registre_légalement_utilisable égal à Présent contenu vrai
+  définition cas.appréciation_accident_du_travail_du_personnel égal à Présent contenu vrai
+  définition cas.arrêt_de_travail égal à Présent contenu faux
+  définition cas.soins_médicaux_donnant_lieu_à_prise_en_charge égal à Présent contenu faux
+  définition cas.inscription égal à D441_3InscriptionNonEffectuée
+  définition cas.heures_totales_de_l_accident_à_l_inscription égal à Absent
+  définition cas.heures_non_exclues_de_l_accident_à_l_inscription égal à Absent
+  définition cas.heures_totales_de_l_accident_à_l_observation égal à Présent contenu 60,0
+  définition cas.heures_non_exclues_de_l_accident_à_l_observation égal à Absent
+  assertion cas.champ_de_l_obligation_d_inscription = D441_3DansChamp
+  assertion cas.état_du_délai = D441_3DonnéeManquante
+
+#[test]
+déclaration champ d'application TestD441_3NetteSupérieureÀBrute:
+  cas champ d'application RegistreAccidentsTravail
+
+champ d'application TestD441_3NetteSupérieureÀBrute:
+  # Cas d'essai synthétique : date d'appréciation postérieure au début de la version.
+  définition cas.date_d_application égal à |2026-06-01|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; 49 heures nettes pour 24 heures brutes.
+  définition cas.appréciation_registre_légalement_utilisable égal à Présent contenu vrai
+  définition cas.appréciation_accident_du_travail_du_personnel égal à Présent contenu vrai
+  définition cas.arrêt_de_travail égal à Présent contenu faux
+  définition cas.soins_médicaux_donnant_lieu_à_prise_en_charge égal à Présent contenu faux
+  définition cas.inscription égal à D441_3InscriptionEffectuée
+  définition cas.heures_totales_de_l_accident_à_l_inscription égal à Présent contenu 24,0
+  définition cas.heures_non_exclues_de_l_accident_à_l_inscription égal à Présent contenu 49,0
+  définition cas.heures_totales_de_l_accident_à_l_observation égal à Absent
+  définition cas.heures_non_exclues_de_l_accident_à_l_observation égal à Absent
+  assertion cas.champ_de_l_obligation_d_inscription = D441_3DansChamp
+  assertion cas.état_du_délai = D441_3ÀQualifier
+
+#[test]
+déclaration champ d'application TestD441_3ObservationNetteSupérieure:
+  cas champ d'application RegistreAccidentsTravail
+
+champ d'application TestD441_3ObservationNetteSupérieure:
+  # Cas d'essai synthétique : date d'appréciation postérieure au début de la version.
+  définition cas.date_d_application égal à |2026-06-01|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; aucune inscription, 49 heures nettes pour 24 heures brutes à l'observation.
+  définition cas.appréciation_registre_légalement_utilisable égal à Présent contenu vrai
+  définition cas.appréciation_accident_du_travail_du_personnel égal à Présent contenu vrai
+  définition cas.arrêt_de_travail égal à Présent contenu faux
+  définition cas.soins_médicaux_donnant_lieu_à_prise_en_charge égal à Présent contenu faux
+  définition cas.inscription égal à D441_3InscriptionNonEffectuée
+  définition cas.heures_totales_de_l_accident_à_l_inscription égal à Absent
+  définition cas.heures_non_exclues_de_l_accident_à_l_inscription égal à Absent
+  définition cas.heures_totales_de_l_accident_à_l_observation égal à Présent contenu 24,0
+  définition cas.heures_non_exclues_de_l_accident_à_l_observation égal à Présent contenu 49,0
+  assertion cas.champ_de_l_obligation_d_inscription = D441_3DansChamp
+  assertion cas.état_du_délai = D441_3ÀQualifier
+
+#[test]
+déclaration champ d'application TestD441_3DuréeNégative:
+  cas champ d'application RegistreAccidentsTravail
+
+champ d'application TestD441_3DuréeNégative:
+  # Cas d'essai synthétique : date d'appréciation postérieure au début de la version.
+  définition cas.date_d_application égal à |2026-06-01|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; inscription dix heures avant l'accident.
+  définition cas.appréciation_registre_légalement_utilisable égal à Présent contenu vrai
+  définition cas.appréciation_accident_du_travail_du_personnel égal à Présent contenu vrai
+  définition cas.arrêt_de_travail égal à Présent contenu faux
+  définition cas.soins_médicaux_donnant_lieu_à_prise_en_charge égal à Présent contenu faux
+  définition cas.inscription égal à D441_3InscriptionEffectuée
+  définition cas.heures_totales_de_l_accident_à_l_inscription égal à Présent contenu (-10,0)
+  définition cas.heures_non_exclues_de_l_accident_à_l_inscription égal à Présent contenu (-10,0)
+  définition cas.heures_totales_de_l_accident_à_l_observation égal à Absent
+  définition cas.heures_non_exclues_de_l_accident_à_l_observation égal à Absent
+  assertion cas.champ_de_l_obligation_d_inscription = D441_3DansChamp
+  assertion cas.état_du_délai = D441_3ÀQualifier
+
+#[test]
+déclaration champ d'application TestD441_3InscriptionInconnueDuréeBruteReçue:
+  cas champ d'application RegistreAccidentsTravail
+
+champ d'application TestD441_3InscriptionInconnueDuréeBruteReçue:
+  # Cas d'essai synthétique : date d'appréciation postérieure au début de la version.
+  définition cas.date_d_application égal à |2026-06-01|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; inscription inconnue, durée brute d'inscription reçue.
+  définition cas.appréciation_registre_légalement_utilisable égal à Présent contenu vrai
+  définition cas.appréciation_accident_du_travail_du_personnel égal à Présent contenu vrai
+  définition cas.arrêt_de_travail égal à Présent contenu faux
+  définition cas.soins_médicaux_donnant_lieu_à_prise_en_charge égal à Présent contenu faux
+  définition cas.inscription égal à D441_3InscriptionInconnue
+  définition cas.heures_totales_de_l_accident_à_l_inscription égal à Présent contenu 24,0
+  définition cas.heures_non_exclues_de_l_accident_à_l_inscription égal à Absent
+  définition cas.heures_totales_de_l_accident_à_l_observation égal à Absent
+  définition cas.heures_non_exclues_de_l_accident_à_l_observation égal à Absent
+  assertion cas.champ_de_l_obligation_d_inscription = D441_3DansChamp
+  assertion cas.état_du_délai = D441_3ÀQualifier
+
+#[test]
+déclaration champ d'application TestD441_3InscriptionInconnueDuréeNetteReçue:
+  cas champ d'application RegistreAccidentsTravail
+
+champ d'application TestD441_3InscriptionInconnueDuréeNetteReçue:
+  # Cas d'essai synthétique : date d'appréciation postérieure au début de la version.
+  définition cas.date_d_application égal à |2026-06-01|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; inscription inconnue, durée nette d'inscription reçue.
+  définition cas.appréciation_registre_légalement_utilisable égal à Présent contenu vrai
+  définition cas.appréciation_accident_du_travail_du_personnel égal à Présent contenu vrai
+  définition cas.arrêt_de_travail égal à Présent contenu faux
+  définition cas.soins_médicaux_donnant_lieu_à_prise_en_charge égal à Présent contenu faux
+  définition cas.inscription égal à D441_3InscriptionInconnue
+  définition cas.heures_totales_de_l_accident_à_l_inscription égal à Absent
+  définition cas.heures_non_exclues_de_l_accident_à_l_inscription égal à Présent contenu 24,0
+  définition cas.heures_totales_de_l_accident_à_l_observation égal à Absent
+  définition cas.heures_non_exclues_de_l_accident_à_l_observation égal à Absent
+  assertion cas.champ_de_l_obligation_d_inscription = D441_3DansChamp
+  assertion cas.état_du_délai = D441_3ÀQualifier
+
+#[test]
+déclaration champ d'application TestD441_3SansInscriptionDuréeReçue:
+  cas champ d'application RegistreAccidentsTravail
+
+champ d'application TestD441_3SansInscriptionDuréeReçue:
+  # Cas d'essai synthétique : date d'appréciation postérieure au début de la version.
+  définition cas.date_d_application égal à |2026-06-01|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; aucune inscription, durée d'inscription pourtant reçue.
+  définition cas.appréciation_registre_légalement_utilisable égal à Présent contenu vrai
+  définition cas.appréciation_accident_du_travail_du_personnel égal à Présent contenu vrai
+  définition cas.arrêt_de_travail égal à Présent contenu faux
+  définition cas.soins_médicaux_donnant_lieu_à_prise_en_charge égal à Présent contenu faux
+  définition cas.inscription égal à D441_3InscriptionNonEffectuée
+  définition cas.heures_totales_de_l_accident_à_l_inscription égal à Présent contenu 24,0
+  définition cas.heures_non_exclues_de_l_accident_à_l_inscription égal à Absent
+  définition cas.heures_totales_de_l_accident_à_l_observation égal à Présent contenu 49,0
+  définition cas.heures_non_exclues_de_l_accident_à_l_observation égal à Présent contenu 49,0
+  assertion cas.champ_de_l_obligation_d_inscription = D441_3DansChamp
+  assertion cas.état_du_délai = D441_3ÀQualifier
+
+#[test]
+déclaration champ d'application TestD441_3InscriptionInconnue:
+  cas champ d'application RegistreAccidentsTravail
+
+champ d'application TestD441_3InscriptionInconnue:
+  # Cas d'essai synthétique : date d'appréciation postérieure au début de la version.
+  définition cas.date_d_application égal à |2026-06-01|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; inscription inconnue, 49 heures à l'observation : aucune absence n'est affirmée.
+  définition cas.appréciation_registre_légalement_utilisable égal à Présent contenu vrai
+  définition cas.appréciation_accident_du_travail_du_personnel égal à Présent contenu vrai
+  définition cas.arrêt_de_travail égal à Présent contenu faux
+  définition cas.soins_médicaux_donnant_lieu_à_prise_en_charge égal à Présent contenu faux
+  définition cas.inscription égal à D441_3InscriptionInconnue
+  définition cas.heures_totales_de_l_accident_à_l_inscription égal à Absent
+  définition cas.heures_non_exclues_de_l_accident_à_l_inscription égal à Absent
+  définition cas.heures_totales_de_l_accident_à_l_observation égal à Présent contenu 49,0
+  définition cas.heures_non_exclues_de_l_accident_à_l_observation égal à Présent contenu 49,0
+  assertion cas.champ_de_l_obligation_d_inscription = D441_3DansChamp
+  assertion cas.état_du_délai = D441_3DonnéeManquante
+
+#[test]
+déclaration champ d'application TestD441_3InscriptionAprèsObservation:
+  cas champ d'application RegistreAccidentsTravail
+
+champ d'application TestD441_3InscriptionAprèsObservation:
+  # Cas d'essai synthétique : date d'appréciation postérieure au début de la version.
+  définition cas.date_d_application égal à |2026-06-01|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; inscription à 40 heures, observation à 30 heures.
+  définition cas.appréciation_registre_légalement_utilisable égal à Présent contenu vrai
+  définition cas.appréciation_accident_du_travail_du_personnel égal à Présent contenu vrai
+  définition cas.arrêt_de_travail égal à Présent contenu faux
+  définition cas.soins_médicaux_donnant_lieu_à_prise_en_charge égal à Présent contenu faux
+  définition cas.inscription égal à D441_3InscriptionEffectuée
+  définition cas.heures_totales_de_l_accident_à_l_inscription égal à Présent contenu 40,0
+  définition cas.heures_non_exclues_de_l_accident_à_l_inscription égal à Présent contenu 20,0
+  définition cas.heures_totales_de_l_accident_à_l_observation égal à Présent contenu 30,0
+  définition cas.heures_non_exclues_de_l_accident_à_l_observation égal à Présent contenu 25,0
+  assertion cas.champ_de_l_obligation_d_inscription = D441_3DansChamp
+  assertion cas.état_du_délai = D441_3ÀQualifier
+
+#[test]
+déclaration champ d'application TestD441_3NettesDécroissantes:
+  cas champ d'application RegistreAccidentsTravail
+
+champ d'application TestD441_3NettesDécroissantes:
+  # Cas d'essai synthétique : date d'appréciation postérieure au début de la version.
+  définition cas.date_d_application égal à |2026-06-01|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; 30 heures nettes à l'inscription, 25 à l'observation.
+  définition cas.appréciation_registre_légalement_utilisable égal à Présent contenu vrai
+  définition cas.appréciation_accident_du_travail_du_personnel égal à Présent contenu vrai
+  définition cas.arrêt_de_travail égal à Présent contenu faux
+  définition cas.soins_médicaux_donnant_lieu_à_prise_en_charge égal à Présent contenu faux
+  définition cas.inscription égal à D441_3InscriptionEffectuée
+  définition cas.heures_totales_de_l_accident_à_l_inscription égal à Présent contenu 40,0
+  définition cas.heures_non_exclues_de_l_accident_à_l_inscription égal à Présent contenu 30,0
+  définition cas.heures_totales_de_l_accident_à_l_observation égal à Présent contenu 60,0
+  définition cas.heures_non_exclues_de_l_accident_à_l_observation égal à Présent contenu 25,0
+  assertion cas.champ_de_l_obligation_d_inscription = D441_3DansChamp
+  assertion cas.état_du_délai = D441_3ÀQualifier
+
+#[test]
+déclaration champ d'application TestD441_3AccroissementNetImpossible:
+  cas champ d'application RegistreAccidentsTravail
+
+champ d'application TestD441_3AccroissementNetImpossible:
+  # Cas d'essai synthétique : date d'appréciation postérieure au début de la version.
+  définition cas.date_d_application égal à |2026-06-01|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; inscription et observation au même instant brut, durées nettes différentes.
+  définition cas.appréciation_registre_légalement_utilisable égal à Présent contenu vrai
+  définition cas.appréciation_accident_du_travail_du_personnel égal à Présent contenu vrai
+  définition cas.arrêt_de_travail égal à Présent contenu faux
+  définition cas.soins_médicaux_donnant_lieu_à_prise_en_charge égal à Présent contenu faux
+  définition cas.inscription égal à D441_3InscriptionEffectuée
+  définition cas.heures_totales_de_l_accident_à_l_inscription égal à Présent contenu 168,0
+  définition cas.heures_non_exclues_de_l_accident_à_l_inscription égal à Présent contenu 0,25
+  définition cas.heures_totales_de_l_accident_à_l_observation égal à Présent contenu 168,0
+  définition cas.heures_non_exclues_de_l_accident_à_l_observation égal à Présent contenu 144,0
+  assertion cas.champ_de_l_obligation_d_inscription = D441_3DansChamp
+  assertion cas.état_du_délai = D441_3ÀQualifier
+
+#[test]
+déclaration champ d'application TestD441_3ObservationPlusTardive:
+  cas champ d'application RegistreAccidentsTravail
+
+champ d'application TestD441_3ObservationPlusTardive:
+  # Cas d'essai synthétique : date d'appréciation postérieure au début de la version.
+  définition cas.date_d_application égal à |2026-06-01|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; inscription à 24 heures, observation à 72 heures, durées cohérentes.
+  définition cas.appréciation_registre_légalement_utilisable égal à Présent contenu vrai
+  définition cas.appréciation_accident_du_travail_du_personnel égal à Présent contenu vrai
+  définition cas.arrêt_de_travail égal à Présent contenu faux
+  définition cas.soins_médicaux_donnant_lieu_à_prise_en_charge égal à Présent contenu faux
+  définition cas.inscription égal à D441_3InscriptionEffectuée
+  définition cas.heures_totales_de_l_accident_à_l_inscription égal à Présent contenu 24,0
+  définition cas.heures_non_exclues_de_l_accident_à_l_inscription égal à Présent contenu 24,0
+  définition cas.heures_totales_de_l_accident_à_l_observation égal à Présent contenu 72,0
+  définition cas.heures_non_exclues_de_l_accident_à_l_observation égal à Présent contenu 48,0
+  assertion cas.champ_de_l_obligation_d_inscription = D441_3DansChamp
+  assertion cas.état_du_délai = D441_3DansLeDélai
+
+#[test]
+déclaration champ d'application TestD441_3AccroissementNetÉgalAuBrut:
+  cas champ d'application RegistreAccidentsTravail
+
+champ d'application TestD441_3AccroissementNetÉgalAuBrut:
+  # Cas d'essai synthétique : date d'appréciation postérieure au début de la version.
+  définition cas.date_d_application égal à |2026-06-01|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; inscription à 24 heures, observation à 48 heures, aucun jour exclu.
+  définition cas.appréciation_registre_légalement_utilisable égal à Présent contenu vrai
+  définition cas.appréciation_accident_du_travail_du_personnel égal à Présent contenu vrai
+  définition cas.arrêt_de_travail égal à Présent contenu faux
+  définition cas.soins_médicaux_donnant_lieu_à_prise_en_charge égal à Présent contenu faux
+  définition cas.inscription égal à D441_3InscriptionEffectuée
+  définition cas.heures_totales_de_l_accident_à_l_inscription égal à Présent contenu 24,0
+  définition cas.heures_non_exclues_de_l_accident_à_l_inscription égal à Présent contenu 24,0
+  définition cas.heures_totales_de_l_accident_à_l_observation égal à Présent contenu 48,0
+  définition cas.heures_non_exclues_de_l_accident_à_l_observation égal à Présent contenu 48,0
+  assertion cas.champ_de_l_obligation_d_inscription = D441_3DansChamp
+  assertion cas.état_du_délai = D441_3DansLeDélai
+
+#[test]
+déclaration champ d'application TestD441_3ObservationNetteInconnueAprèsInscription:
+  cas champ d'application RegistreAccidentsTravail
+
+champ d'application TestD441_3ObservationNetteInconnueAprèsInscription:
+  # Cas d'essai synthétique : date d'appréciation postérieure au début de la version.
+  définition cas.date_d_application égal à |2026-06-01|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; inscription à 24 heures, durée nette d'observation inconnue.
+  définition cas.appréciation_registre_légalement_utilisable égal à Présent contenu vrai
+  définition cas.appréciation_accident_du_travail_du_personnel égal à Présent contenu vrai
+  définition cas.arrêt_de_travail égal à Présent contenu faux
+  définition cas.soins_médicaux_donnant_lieu_à_prise_en_charge égal à Présent contenu faux
+  définition cas.inscription égal à D441_3InscriptionEffectuée
+  définition cas.heures_totales_de_l_accident_à_l_inscription égal à Présent contenu 24,0
+  définition cas.heures_non_exclues_de_l_accident_à_l_inscription égal à Présent contenu 24,0
+  définition cas.heures_totales_de_l_accident_à_l_observation égal à Présent contenu 72,0
+  définition cas.heures_non_exclues_de_l_accident_à_l_observation égal à Absent
+  assertion cas.champ_de_l_obligation_d_inscription = D441_3DansChamp
+  assertion cas.état_du_délai = D441_3DansLeDélai
+
+#[test]
+déclaration champ d'application TestD441_3RegistreNonUtilisable:
+  cas champ d'application RegistreAccidentsTravail
+
+champ d'application TestD441_3RegistreNonUtilisable:
+  # Cas d'essai synthétique : date d'appréciation postérieure au début de la version.
+  définition cas.date_d_application égal à |2026-06-01|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; l'employeur ne remplit pas les conditions d'usage du registre.
+  définition cas.appréciation_registre_légalement_utilisable égal à Présent contenu faux
+  définition cas.appréciation_accident_du_travail_du_personnel égal à Présent contenu vrai
+  définition cas.arrêt_de_travail égal à Présent contenu faux
+  définition cas.soins_médicaux_donnant_lieu_à_prise_en_charge égal à Présent contenu faux
+  définition cas.inscription égal à D441_3InscriptionEffectuée
+  définition cas.heures_totales_de_l_accident_à_l_inscription égal à Présent contenu 48,0
+  définition cas.heures_non_exclues_de_l_accident_à_l_inscription égal à Présent contenu 48,0
+  définition cas.heures_totales_de_l_accident_à_l_observation égal à Absent
+  définition cas.heures_non_exclues_de_l_accident_à_l_observation égal à Absent
+  assertion cas.champ_de_l_obligation_d_inscription = D441_3HorsChamp
+  assertion cas.état_du_délai = D441_3NonApplicable
+
+#[test]
+déclaration champ d'application TestD441_3AutreAccident:
+  cas champ d'application RegistreAccidentsTravail
+
+champ d'application TestD441_3AutreAccident:
+  # Cas d'essai synthétique : date d'appréciation postérieure au début de la version.
+  définition cas.date_d_application égal à |2026-06-01|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; l'accident n'est pas un accident du travail du personnel.
+  définition cas.appréciation_registre_légalement_utilisable égal à Présent contenu vrai
+  définition cas.appréciation_accident_du_travail_du_personnel égal à Présent contenu faux
+  définition cas.arrêt_de_travail égal à Présent contenu faux
+  définition cas.soins_médicaux_donnant_lieu_à_prise_en_charge égal à Présent contenu faux
+  définition cas.inscription égal à D441_3InscriptionNonEffectuée
+  définition cas.heures_totales_de_l_accident_à_l_inscription égal à Absent
+  définition cas.heures_non_exclues_de_l_accident_à_l_inscription égal à Absent
+  définition cas.heures_totales_de_l_accident_à_l_observation égal à Présent contenu 49,0
+  définition cas.heures_non_exclues_de_l_accident_à_l_observation égal à Présent contenu 49,0
+  assertion cas.champ_de_l_obligation_d_inscription = D441_3HorsChamp
+  assertion cas.état_du_délai = D441_3NonApplicable
+
+#[test]
+déclaration champ d'application TestD441_3ArrêtDeTravail:
+  cas champ d'application RegistreAccidentsTravail
+
+champ d'application TestD441_3ArrêtDeTravail:
+  # Cas d'essai synthétique : date d'appréciation postérieure au début de la version.
+  définition cas.date_d_application égal à |2026-06-01|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; l'accident a entraîné un arrêt de travail.
+  définition cas.appréciation_registre_légalement_utilisable égal à Présent contenu vrai
+  définition cas.appréciation_accident_du_travail_du_personnel égal à Présent contenu vrai
+  définition cas.arrêt_de_travail égal à Présent contenu vrai
+  définition cas.soins_médicaux_donnant_lieu_à_prise_en_charge égal à Présent contenu faux
+  définition cas.inscription égal à D441_3InscriptionNonEffectuée
+  définition cas.heures_totales_de_l_accident_à_l_inscription égal à Absent
+  définition cas.heures_non_exclues_de_l_accident_à_l_inscription égal à Absent
+  définition cas.heures_totales_de_l_accident_à_l_observation égal à Présent contenu 49,0
+  définition cas.heures_non_exclues_de_l_accident_à_l_observation égal à Présent contenu 49,0
+  assertion cas.champ_de_l_obligation_d_inscription = D441_3HorsChamp
+  assertion cas.état_du_délai = D441_3NonApplicable
+
+#[test]
+déclaration champ d'application TestD441_3SoinsPrisEnCharge:
+  cas champ d'application RegistreAccidentsTravail
+
+champ d'application TestD441_3SoinsPrisEnCharge:
+  # Cas d'essai synthétique : date d'appréciation postérieure au début de la version.
+  définition cas.date_d_application égal à |2026-06-01|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; l'accident a entraîné des soins pris en charge.
+  définition cas.appréciation_registre_légalement_utilisable égal à Présent contenu vrai
+  définition cas.appréciation_accident_du_travail_du_personnel égal à Présent contenu vrai
+  définition cas.arrêt_de_travail égal à Présent contenu faux
+  définition cas.soins_médicaux_donnant_lieu_à_prise_en_charge égal à Présent contenu vrai
+  définition cas.inscription égal à D441_3InscriptionNonEffectuée
+  définition cas.heures_totales_de_l_accident_à_l_inscription égal à Absent
+  définition cas.heures_non_exclues_de_l_accident_à_l_inscription égal à Absent
+  définition cas.heures_totales_de_l_accident_à_l_observation égal à Présent contenu 49,0
+  définition cas.heures_non_exclues_de_l_accident_à_l_observation égal à Présent contenu 49,0
+  assertion cas.champ_de_l_obligation_d_inscription = D441_3HorsChamp
+  assertion cas.état_du_délai = D441_3NonApplicable
+
+#[test]
+déclaration champ d'application TestD441_3ArrêtEtRegistreInconnu:
+  cas champ d'application RegistreAccidentsTravail
+
+champ d'application TestD441_3ArrêtEtRegistreInconnu:
+  # Cas d'essai synthétique : date d'appréciation postérieure au début de la version.
+  définition cas.date_d_application égal à |2026-06-01|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; arrêt de travail, usage du registre inconnu : le hors champ est certain.
+  définition cas.appréciation_registre_légalement_utilisable égal à Absent
+  définition cas.appréciation_accident_du_travail_du_personnel égal à Présent contenu vrai
+  définition cas.arrêt_de_travail égal à Présent contenu vrai
+  définition cas.soins_médicaux_donnant_lieu_à_prise_en_charge égal à Présent contenu faux
+  définition cas.inscription égal à D441_3InscriptionNonEffectuée
+  définition cas.heures_totales_de_l_accident_à_l_inscription égal à Absent
+  définition cas.heures_non_exclues_de_l_accident_à_l_inscription égal à Absent
+  définition cas.heures_totales_de_l_accident_à_l_observation égal à Présent contenu 49,0
+  définition cas.heures_non_exclues_de_l_accident_à_l_observation égal à Présent contenu 49,0
+  assertion cas.champ_de_l_obligation_d_inscription = D441_3HorsChamp
+  assertion cas.état_du_délai = D441_3NonApplicable
+
+#[test]
+déclaration champ d'application TestD441_3RegistreInconnu:
+  cas champ d'application RegistreAccidentsTravail
+
+champ d'application TestD441_3RegistreInconnu:
+  # Cas d'essai synthétique : date d'appréciation postérieure au début de la version.
+  définition cas.date_d_application égal à |2026-06-01|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; l'usage légal du registre n'est pas établi.
+  définition cas.appréciation_registre_légalement_utilisable égal à Absent
+  définition cas.appréciation_accident_du_travail_du_personnel égal à Présent contenu vrai
+  définition cas.arrêt_de_travail égal à Présent contenu faux
+  définition cas.soins_médicaux_donnant_lieu_à_prise_en_charge égal à Présent contenu faux
+  définition cas.inscription égal à D441_3InscriptionEffectuée
+  définition cas.heures_totales_de_l_accident_à_l_inscription égal à Présent contenu 48,0
+  définition cas.heures_non_exclues_de_l_accident_à_l_inscription égal à Présent contenu 48,0
+  définition cas.heures_totales_de_l_accident_à_l_observation égal à Absent
+  définition cas.heures_non_exclues_de_l_accident_à_l_observation égal à Absent
+  assertion cas.champ_de_l_obligation_d_inscription = D441_3ChampInconnu
+  assertion cas.état_du_délai = D441_3DonnéeManquante
+
+#[test]
+déclaration champ d'application TestD441_3AccidentInconnu:
+  cas champ d'application RegistreAccidentsTravail
+
+champ d'application TestD441_3AccidentInconnu:
+  # Cas d'essai synthétique : date d'appréciation postérieure au début de la version.
+  définition cas.date_d_application égal à |2026-06-01|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; la nature de l'accident n'est pas établie.
+  définition cas.appréciation_registre_légalement_utilisable égal à Présent contenu vrai
+  définition cas.appréciation_accident_du_travail_du_personnel égal à Absent
+  définition cas.arrêt_de_travail égal à Présent contenu faux
+  définition cas.soins_médicaux_donnant_lieu_à_prise_en_charge égal à Présent contenu faux
+  définition cas.inscription égal à D441_3InscriptionEffectuée
+  définition cas.heures_totales_de_l_accident_à_l_inscription égal à Présent contenu 48,0
+  définition cas.heures_non_exclues_de_l_accident_à_l_inscription égal à Présent contenu 48,0
+  définition cas.heures_totales_de_l_accident_à_l_observation égal à Absent
+  définition cas.heures_non_exclues_de_l_accident_à_l_observation égal à Absent
+  assertion cas.champ_de_l_obligation_d_inscription = D441_3ChampInconnu
+  assertion cas.état_du_délai = D441_3DonnéeManquante
+
+#[test]
+déclaration champ d'application TestD441_3ArrêtInconnu:
+  cas champ d'application RegistreAccidentsTravail
+
+champ d'application TestD441_3ArrêtInconnu:
+  # Cas d'essai synthétique : date d'appréciation postérieure au début de la version.
+  définition cas.date_d_application égal à |2026-06-01|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; on ignore si l'accident a entraîné un arrêt.
+  définition cas.appréciation_registre_légalement_utilisable égal à Présent contenu vrai
+  définition cas.appréciation_accident_du_travail_du_personnel égal à Présent contenu vrai
+  définition cas.arrêt_de_travail égal à Absent
+  définition cas.soins_médicaux_donnant_lieu_à_prise_en_charge égal à Présent contenu faux
+  définition cas.inscription égal à D441_3InscriptionEffectuée
+  définition cas.heures_totales_de_l_accident_à_l_inscription égal à Présent contenu 48,0
+  définition cas.heures_non_exclues_de_l_accident_à_l_inscription égal à Présent contenu 48,0
+  définition cas.heures_totales_de_l_accident_à_l_observation égal à Absent
+  définition cas.heures_non_exclues_de_l_accident_à_l_observation égal à Absent
+  assertion cas.champ_de_l_obligation_d_inscription = D441_3ChampInconnu
+  assertion cas.état_du_délai = D441_3DonnéeManquante
+
+#[test]
+déclaration champ d'application TestD441_3SoinsInconnus:
+  cas champ d'application RegistreAccidentsTravail
+
+champ d'application TestD441_3SoinsInconnus:
+  # Cas d'essai synthétique : date d'appréciation postérieure au début de la version.
+  définition cas.date_d_application égal à |2026-06-01|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; on ignore si les soins sont pris en charge.
+  définition cas.appréciation_registre_légalement_utilisable égal à Présent contenu vrai
+  définition cas.appréciation_accident_du_travail_du_personnel égal à Présent contenu vrai
+  définition cas.arrêt_de_travail égal à Présent contenu faux
+  définition cas.soins_médicaux_donnant_lieu_à_prise_en_charge égal à Absent
+  définition cas.inscription égal à D441_3InscriptionEffectuée
+  définition cas.heures_totales_de_l_accident_à_l_inscription égal à Présent contenu 48,0
+  définition cas.heures_non_exclues_de_l_accident_à_l_inscription égal à Présent contenu 48,0
+  définition cas.heures_totales_de_l_accident_à_l_observation égal à Absent
+  définition cas.heures_non_exclues_de_l_accident_à_l_observation égal à Absent
+  assertion cas.champ_de_l_obligation_d_inscription = D441_3ChampInconnu
+  assertion cas.état_du_délai = D441_3DonnéeManquante
+```

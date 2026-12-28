@@ -1,0 +1,179 @@
+#### Article R513-2|LEGIARTI000029714148
+
+I. - L'évaluation de la qualité de crédit des personnes publiques mentionnée aux 2 à 5 de l'article L. 513-4 est celle retenue par l'organisme externe d'évaluation de crédit lors de l'inscription de l'exposition à l'actif de la société de crédit foncier. II. - Les expositions mentionnées au 5 du I de l'article L. 513-4 ne peuvent excéder 20 % du montant nominal des obligations foncières et autres ressources bénéficiant du privilège mentionnées au 2 du I de l'article L. 513-2, émises par la société de crédit foncier.
+
+Interface `PlafondExpositionsR513_2@v2`. Version applicable à compter du 2014-11-06, sans date de fin connue.
+
+Seul le II est calculé, pour une société de crédit foncier et à une même date. Le plafond est rendu en euros décimaux exacts, fractions de centime comprises. La règle du I, qui désigne l'évaluation de crédit retenue, ne donne aucun chiffre et n'est pas calculée.
+
+```catala
+déclaration énumération PlafondR513_2:
+  -- PlafondRespecté
+  -- PlafondDépassé
+  -- PlafondDonnéeInconnue
+
+déclaration champ d'application PlafondExpositionsR513_2:
+  entrée date_d_application contenu date
+  entrée montant_nominal_des_obligations_foncières_et_autres_ressources_privilégiées contenu optionnel de argent
+  entrée montant_des_expositions_mentionnées_au_5_du_I_de_L513_4 contenu optionnel de argent
+  résultat plafond_des_expositions contenu optionnel de décimal
+  résultat plafond_respecté contenu PlafondR513_2
+
+champ d'application PlafondExpositionsR513_2:
+  # LEGIARTI000029714148, version applicable du 2014-11-06 : la version ne vaut qu'à compter de cette date.
+  assertion date_d_application >= |2014-11-06|
+
+  # Cohérence des entrées, Code monétaire et financier, article R513-2, II : « Les expositions mentionnées au 5 du I de l'article L. 513-4 » : leur montant n'est pas négatif.
+  assertion (selon montant_des_expositions_mentionnées_au_5_du_I_de_L513_4 sous forme -- Absent : vrai -- Présent contenu expositions : expositions >= 0 €)
+
+  # Valeur négative admise : montant_nominal_des_obligations_foncières_et_autres_ressources_privilégiées — la fiche le reçoit et répond « donnée inconnue »
+  # CMF, article R513-2, II : « ne peuvent excéder 20 % du montant nominal des obligations foncières et autres ressources bénéficiant du privilège ».
+  définition plafond_des_expositions égal à
+    selon montant_nominal_des_obligations_foncières_et_autres_ressources_privilégiées sous forme
+    -- Absent : Absent
+    -- Présent contenu nominal :
+      # CMF, article R513-2, II (fiche v2, classement) : un nominal négatif (moins de 0 €) n'est pas interprétable.
+      si nominal < 0 € alors Absent
+      # CMF, article R513-2, II : « 20 % du montant nominal », en euros exacts, sans arrondi.
+      sinon Présent contenu ((décimal de nominal) * 20,0 / 100,0)
+
+  # CMF, article R513-2, II : « ne peuvent excéder » : l'égalité est admise ; la comparaison porte sur des euros exacts.
+  définition plafond_respecté égal à
+    selon plafond_des_expositions sous forme
+    -- Absent : PlafondDonnéeInconnue
+    -- Présent contenu plafond :
+      (selon montant_des_expositions_mentionnées_au_5_du_I_de_L513_4 sous forme
+      -- Absent : PlafondDonnéeInconnue
+      -- Présent contenu expositions :
+        si (décimal de expositions) <= plafond alors PlafondRespecté sinon PlafondDépassé)
+
+#[test]
+déclaration champ d'application TestR513_2SousLePlafondDUnCentime:
+  cas champ d'application PlafondExpositionsR513_2
+
+champ d'application TestR513_2SousLePlafondDUnCentime:
+  # LEGIARTI000029714148, date de début de la version : le cas s'applique dès le premier jour.
+  définition cas.date_d_application égal à |2014-11-06|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; 1,03 € × 20 % = 0,206 € ; 0,20 € reçu.
+  définition cas.montant_nominal_des_obligations_foncières_et_autres_ressources_privilégiées égal à Présent contenu 1,03 €
+  définition cas.montant_des_expositions_mentionnées_au_5_du_I_de_L513_4 égal à Présent contenu 0,20 €
+  assertion cas.plafond_des_expositions = Présent contenu 0,206
+  assertion cas.plafond_respecté = PlafondRespecté
+
+#[test]
+déclaration champ d'application TestR513_2PlafondNonArrondi:
+  cas champ d'application PlafondExpositionsR513_2
+
+champ d'application TestR513_2PlafondNonArrondi:
+  # Cas d'essai synthétique : date d'appréciation postérieure au début de la version.
+  définition cas.date_d_application égal à |2026-06-01|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; 1,03 € × 20 % = 0,206 € ; 0,21 € reçu dépasse, même si le plafond affiché au centime est 0,21 €.
+  définition cas.montant_nominal_des_obligations_foncières_et_autres_ressources_privilégiées égal à Présent contenu 1,03 €
+  définition cas.montant_des_expositions_mentionnées_au_5_du_I_de_L513_4 égal à Présent contenu 0,21 €
+  assertion cas.plafond_des_expositions = Présent contenu 0,206
+  assertion cas.plafond_respecté = PlafondDépassé
+
+#[test]
+déclaration champ d'application TestR513_2ÉgalitéExacte:
+  cas champ d'application PlafondExpositionsR513_2
+
+champ d'application TestR513_2ÉgalitéExacte:
+  # Cas d'essai synthétique : date d'appréciation postérieure au début de la version.
+  définition cas.date_d_application égal à |2026-06-01|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; 1 € × 20 % = 0,20 € ; égalité admise.
+  définition cas.montant_nominal_des_obligations_foncières_et_autres_ressources_privilégiées égal à Présent contenu 1 €
+  définition cas.montant_des_expositions_mentionnées_au_5_du_I_de_L513_4 égal à Présent contenu 0,20 €
+  assertion cas.plafond_des_expositions = Présent contenu 0,2
+  assertion cas.plafond_respecté = PlafondRespecté
+
+#[test]
+déclaration champ d'application TestR513_2NominalNulSansExposition:
+  cas champ d'application PlafondExpositionsR513_2
+
+champ d'application TestR513_2NominalNulSansExposition:
+  # Cas d'essai synthétique : date d'appréciation postérieure au début de la version.
+  définition cas.date_d_application égal à |2026-06-01|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; nominal et expositions nuls.
+  définition cas.montant_nominal_des_obligations_foncières_et_autres_ressources_privilégiées égal à Présent contenu 0 €
+  définition cas.montant_des_expositions_mentionnées_au_5_du_I_de_L513_4 égal à Présent contenu 0 €
+  assertion cas.plafond_des_expositions = Présent contenu 0,0
+  assertion cas.plafond_respecté = PlafondRespecté
+
+#[test]
+déclaration champ d'application TestR513_2NominalNulAvecExposition:
+  cas champ d'application PlafondExpositionsR513_2
+
+champ d'application TestR513_2NominalNulAvecExposition:
+  # Cas d'essai synthétique : date d'appréciation postérieure au début de la version.
+  définition cas.date_d_application égal à |2026-06-01|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; nominal nul, un centime d'exposition.
+  définition cas.montant_nominal_des_obligations_foncières_et_autres_ressources_privilégiées égal à Présent contenu 0 €
+  définition cas.montant_des_expositions_mentionnées_au_5_du_I_de_L513_4 égal à Présent contenu 0,01 €
+  assertion cas.plafond_des_expositions = Présent contenu 0,0
+  assertion cas.plafond_respecté = PlafondDépassé
+
+#[test]
+déclaration champ d'application TestR513_2ExpositionsInconnues:
+  cas champ d'application PlafondExpositionsR513_2
+
+champ d'application TestR513_2ExpositionsInconnues:
+  # Cas d'essai synthétique : date d'appréciation postérieure au début de la version.
+  définition cas.date_d_application égal à |2026-06-01|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; 1 000 000 € × 20 % = 200 000 € ; expositions non reçues.
+  définition cas.montant_nominal_des_obligations_foncières_et_autres_ressources_privilégiées égal à Présent contenu 1 000 000 €
+  définition cas.montant_des_expositions_mentionnées_au_5_du_I_de_L513_4 égal à Absent
+  assertion cas.plafond_des_expositions = Présent contenu 200000,0
+  assertion cas.plafond_respecté = PlafondDonnéeInconnue
+
+#[test]
+déclaration champ d'application TestR513_2NominalInconnu:
+  cas champ d'application PlafondExpositionsR513_2
+
+champ d'application TestR513_2NominalInconnu:
+  # Cas d'essai synthétique : date d'appréciation postérieure au début de la version.
+  définition cas.date_d_application égal à |2026-06-01|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; nominal non reçu.
+  définition cas.montant_nominal_des_obligations_foncières_et_autres_ressources_privilégiées égal à Absent
+  définition cas.montant_des_expositions_mentionnées_au_5_du_I_de_L513_4 égal à Présent contenu 200 000 €
+  assertion cas.plafond_des_expositions = Absent
+  assertion cas.plafond_respecté = PlafondDonnéeInconnue
+
+#[test]
+déclaration champ d'application TestR513_2NominalNégatif:
+  cas champ d'application PlafondExpositionsR513_2
+
+champ d'application TestR513_2NominalNégatif:
+  # Cas d'essai synthétique : date d'appréciation postérieure au début de la version.
+  définition cas.date_d_application égal à |2026-06-01|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; nominal négatif, non interprétable.
+  définition cas.montant_nominal_des_obligations_foncières_et_autres_ressources_privilégiées égal à Présent contenu -1 €
+  définition cas.montant_des_expositions_mentionnées_au_5_du_I_de_L513_4 égal à Présent contenu 0 €
+  assertion cas.plafond_des_expositions = Absent
+  assertion cas.plafond_respecté = PlafondDonnéeInconnue
+
+#[test]
+déclaration champ d'application TestR513_2AuDessusDUnCentime:
+  cas champ d'application PlafondExpositionsR513_2
+
+champ d'application TestR513_2AuDessusDUnCentime:
+  # Cas d'essai synthétique : date d'appréciation postérieure au début de la version.
+  définition cas.date_d_application égal à |2026-06-01|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; 1 000 000 € × 20 % = 200 000 € ; 200 000,01 € reçus.
+  définition cas.montant_nominal_des_obligations_foncières_et_autres_ressources_privilégiées égal à Présent contenu 1 000 000 €
+  définition cas.montant_des_expositions_mentionnées_au_5_du_I_de_L513_4 égal à Présent contenu 200 000,01 €
+  assertion cas.plafond_des_expositions = Présent contenu 200000,0
+  assertion cas.plafond_respecté = PlafondDépassé
+
+#[test]
+déclaration champ d'application TestR513_2EnDessousDUnCentime:
+  cas champ d'application PlafondExpositionsR513_2
+
+champ d'application TestR513_2EnDessousDUnCentime:
+  # Cas d'essai synthétique : date d'appréciation postérieure au début de la version.
+  définition cas.date_d_application égal à |2026-06-01|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; 1 000 000 € × 20 % = 200 000 € ; 199 999,99 € reçus.
+  définition cas.montant_nominal_des_obligations_foncières_et_autres_ressources_privilégiées égal à Présent contenu 1 000 000 €
+  définition cas.montant_des_expositions_mentionnées_au_5_du_I_de_L513_4 égal à Présent contenu 199 999,99 €
+  assertion cas.plafond_des_expositions = Présent contenu 200000,0
+  assertion cas.plafond_respecté = PlafondRespecté
+```

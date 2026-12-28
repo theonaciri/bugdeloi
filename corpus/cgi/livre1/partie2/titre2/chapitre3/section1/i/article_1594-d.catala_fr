@@ -1,0 +1,237 @@
+#### Article 1594 D|LEGIARTI000030024636
+
+Sauf dispositions particulières, le taux de la taxe de publicité foncière ou du droit d'enregistrement prévu à l'article 683 est fixé à 3,80 %. Il peut être modifié par les conseils départementaux sans que ces modifications puissent avoir pour effet de le réduire à moins de 1,20 % ou de le relever au-delà de 4,50 % (1).
+
+Interface `TauxDeLaTaxeDePublicitéFoncière@v2`. Version applicable à compter du 2016-03-01, sans date de fin connue.
+
+Les taux se fournissent et se lisent en fraction : 4,50 % s'écrit 0,045. L'appelant dit si le régime ordinaire de l'article 1594 D s'applique à l'acte et quelle modification départementale lui est applicable. Un taux fondé sur une disposition particulière, dont la dérogation temporaire de l'article 116 de la loi n° 2025-127, relève de `régime_ordinaire_1594_D_applicable` à faux. Un état d'écart ne donne aucun taux de remplacement.
+
+```catala
+déclaration énumération SituationDépartementale1594D:
+  -- AucuneModificationApplicable
+  -- ModificationApplicableTauxConnu contenu décimal
+  -- ModificationApplicableTauxInconnu
+  -- SituationDépartementaleInconnue
+
+déclaration énumération ÉtatDuTaux1594D:
+  -- TauxDansLesLimites
+  -- TauxInférieurÀLaLimiteBasse
+  -- TauxSupérieurÀLaLimiteHaute
+  -- TauxÀQualifier
+  -- RégimeOrdinaireHorsChamp
+
+déclaration champ d'application TauxDeLaTaxeDePublicitéFoncière:
+  entrée date_d_application contenu date
+  entrée régime_ordinaire_1594_D_applicable contenu optionnel de booléen
+  entrée situation_départementale contenu SituationDépartementale1594D
+  résultat taux_applicable contenu optionnel de décimal
+  résultat état_du_taux contenu ÉtatDuTaux1594D
+
+champ d'application TauxDeLaTaxeDePublicitéFoncière:
+  # LEGIARTI000030024636, version applicable du 2016-03-01 : la version ne vaut qu'à compter de cette date.
+  assertion date_d_application >= |2016-03-01|
+
+  # CGI, article 1594 D, première phrase : « Sauf dispositions particulières » : une disposition particulière établie écarte le taux de cet article.
+  définition état_du_taux sous condition régime_ordinaire_1594_D_applicable = Présent contenu faux
+  conséquence égal à RégimeOrdinaireHorsChamp
+
+  # Fiche v2, classement des alinéas : le régime ordinaire n'est pas qualifié.
+  définition état_du_taux sous condition régime_ordinaire_1594_D_applicable = Absent
+  conséquence égal à TauxÀQualifier
+
+  # CGI, article 1594 D, deuxième phrase : « Il peut être modifié par les conseils départementaux sans que ces modifications puissent avoir pour effet de le réduire à moins de 1,20 % ou de le relever au-delà de 4,50 % ».
+  définition état_du_taux sous condition régime_ordinaire_1594_D_applicable = Présent contenu vrai
+  conséquence égal à
+    selon situation_départementale sous forme
+    -- AucuneModificationApplicable : TauxDansLesLimites
+    -- ModificationApplicableTauxConnu contenu taux :
+      # CGI, article 1594 D, deuxième phrase : « à moins de 1,20 % » ; 1,20 % est admis.
+      si taux < 1,20 % alors TauxInférieurÀLaLimiteBasse
+      # CGI, article 1594 D, deuxième phrase : « au-delà de 4,50 % » ; 4,50 % est admis.
+      sinon si taux > 4,50 % alors TauxSupérieurÀLaLimiteHaute
+      sinon TauxDansLesLimites
+    -- ModificationApplicableTauxInconnu : TauxÀQualifier
+    -- SituationDépartementaleInconnue : TauxÀQualifier
+
+  # CGI, article 1594 D, première phrase : « le taux de la taxe de publicité foncière ou du droit d'enregistrement prévu à l'article 683 est fixé à 3,80 % » ; deuxième phrase : « Il peut être modifié par les conseils départementaux ».
+  définition taux_applicable sous condition état_du_taux = TauxDansLesLimites
+  conséquence égal à
+    selon situation_départementale sous forme
+    # CGI, article 1594 D, première phrase : « est fixé à 3,80 % ».
+    -- AucuneModificationApplicable : Présent contenu 3,80 %
+    -- ModificationApplicableTauxConnu contenu taux : Présent contenu taux
+    -- n'importe quel : Absent
+
+  # Fiche v2, classement des alinéas : hors du régime ordinaire, à qualifier ou hors des limites, aucun taux n'est donné.
+  définition taux_applicable sous condition non (état_du_taux = TauxDansLesLimites)
+  conséquence égal à Absent
+
+#[test]
+déclaration champ d'application Test1594DAucuneModification:
+  cas champ d'application TauxDeLaTaxeDePublicitéFoncière
+
+champ d'application Test1594DAucuneModification:
+  # LEGIARTI000030024636, date de début de la version : le cas s'applique dès le premier jour.
+  définition cas.date_d_application égal à |2016-03-01|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; absence de modification établie : 3,80 %.
+  définition cas.régime_ordinaire_1594_D_applicable égal à Présent contenu vrai
+  définition cas.situation_départementale égal à AucuneModificationApplicable
+  assertion cas.état_du_taux = TauxDansLesLimites
+  assertion cas.taux_applicable = Présent contenu 0,038
+
+#[test]
+déclaration champ d'application Test1594DTauxInconnu:
+  cas champ d'application TauxDeLaTaxeDePublicitéFoncière
+
+champ d'application Test1594DTauxInconnu:
+  # Cas d'essai synthétique : date d'appréciation postérieure au début de la version.
+  définition cas.date_d_application égal à |2026-06-01|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; modification applicable, taux inconnu : le taux ordinaire n'est pas présumé.
+  définition cas.régime_ordinaire_1594_D_applicable égal à Présent contenu vrai
+  définition cas.situation_départementale égal à ModificationApplicableTauxInconnu
+  assertion cas.état_du_taux = TauxÀQualifier
+  assertion cas.taux_applicable = Absent
+
+#[test]
+déclaration champ d'application Test1594DSituationInconnue:
+  cas champ d'application TauxDeLaTaxeDePublicitéFoncière
+
+champ d'application Test1594DSituationInconnue:
+  # Cas d'essai synthétique : date d'appréciation postérieure au début de la version.
+  définition cas.date_d_application égal à |2026-06-01|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; existence d'une modification inconnue.
+  définition cas.régime_ordinaire_1594_D_applicable égal à Présent contenu vrai
+  définition cas.situation_départementale égal à SituationDépartementaleInconnue
+  assertion cas.état_du_taux = TauxÀQualifier
+  assertion cas.taux_applicable = Absent
+
+#[test]
+déclaration champ d'application Test1594DLimiteHaute:
+  cas champ d'application TauxDeLaTaxeDePublicitéFoncière
+
+champ d'application Test1594DLimiteHaute:
+  # Cas d'essai synthétique : date d'appréciation postérieure au début de la version.
+  définition cas.date_d_application égal à |2026-06-01|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; modification à 4,50 %, limite admise.
+  définition cas.régime_ordinaire_1594_D_applicable égal à Présent contenu vrai
+  définition cas.situation_départementale égal à ModificationApplicableTauxConnu contenu 0,045
+  assertion cas.état_du_taux = TauxDansLesLimites
+  assertion cas.taux_applicable = Présent contenu 0,045
+
+#[test]
+déclaration champ d'application Test1594DSousLaLimiteHaute:
+  cas champ d'application TauxDeLaTaxeDePublicitéFoncière
+
+champ d'application Test1594DSousLaLimiteHaute:
+  # Cas d'essai synthétique : date d'appréciation postérieure au début de la version.
+  définition cas.date_d_application égal à |2026-06-01|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; modification à 4,49 %.
+  définition cas.régime_ordinaire_1594_D_applicable égal à Présent contenu vrai
+  définition cas.situation_départementale égal à ModificationApplicableTauxConnu contenu 0,0449
+  assertion cas.état_du_taux = TauxDansLesLimites
+  assertion cas.taux_applicable = Présent contenu 0,0449
+
+#[test]
+déclaration champ d'application Test1594DAuDessusDeLaLimiteHaute:
+  cas champ d'application TauxDeLaTaxeDePublicitéFoncière
+
+champ d'application Test1594DAuDessusDeLaLimiteHaute:
+  # Cas d'essai synthétique : date d'appréciation postérieure au début de la version.
+  définition cas.date_d_application égal à |2026-06-01|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; modification à 4,51 %.
+  définition cas.régime_ordinaire_1594_D_applicable égal à Présent contenu vrai
+  définition cas.situation_départementale égal à ModificationApplicableTauxConnu contenu 0,0451
+  assertion cas.état_du_taux = TauxSupérieurÀLaLimiteHaute
+  assertion cas.taux_applicable = Absent
+
+#[test]
+déclaration champ d'application Test1594DLimiteBasse:
+  cas champ d'application TauxDeLaTaxeDePublicitéFoncière
+
+champ d'application Test1594DLimiteBasse:
+  # Cas d'essai synthétique : date d'appréciation postérieure au début de la version.
+  définition cas.date_d_application égal à |2026-06-01|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; modification à 1,20 %, limite admise.
+  définition cas.régime_ordinaire_1594_D_applicable égal à Présent contenu vrai
+  définition cas.situation_départementale égal à ModificationApplicableTauxConnu contenu 0,012
+  assertion cas.état_du_taux = TauxDansLesLimites
+  assertion cas.taux_applicable = Présent contenu 0,012
+
+#[test]
+déclaration champ d'application Test1594DAuDessusDeLaLimiteBasse:
+  cas champ d'application TauxDeLaTaxeDePublicitéFoncière
+
+champ d'application Test1594DAuDessusDeLaLimiteBasse:
+  # Cas d'essai synthétique : date d'appréciation postérieure au début de la version.
+  définition cas.date_d_application égal à |2026-06-01|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; modification à 1,21 %.
+  définition cas.régime_ordinaire_1594_D_applicable égal à Présent contenu vrai
+  définition cas.situation_départementale égal à ModificationApplicableTauxConnu contenu 0,0121
+  assertion cas.état_du_taux = TauxDansLesLimites
+  assertion cas.taux_applicable = Présent contenu 0,0121
+
+#[test]
+déclaration champ d'application Test1594DSousLaLimiteBasse:
+  cas champ d'application TauxDeLaTaxeDePublicitéFoncière
+
+champ d'application Test1594DSousLaLimiteBasse:
+  # Cas d'essai synthétique : date d'appréciation postérieure au début de la version.
+  définition cas.date_d_application égal à |2026-06-01|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; modification à 1,19 %.
+  définition cas.régime_ordinaire_1594_D_applicable égal à Présent contenu vrai
+  définition cas.situation_départementale égal à ModificationApplicableTauxConnu contenu 0,0119
+  assertion cas.état_du_taux = TauxInférieurÀLaLimiteBasse
+  assertion cas.taux_applicable = Absent
+
+#[test]
+déclaration champ d'application Test1594DRégimeSpécial:
+  cas champ d'application TauxDeLaTaxeDePublicitéFoncière
+
+champ d'application Test1594DRégimeSpécial:
+  # Cas d'essai synthétique : date d'appréciation postérieure au début de la version.
+  définition cas.date_d_application égal à |2026-06-01|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; disposition particulière établie, modification à 5 % reçue.
+  définition cas.régime_ordinaire_1594_D_applicable égal à Présent contenu faux
+  définition cas.situation_départementale égal à ModificationApplicableTauxConnu contenu 0,05
+  assertion cas.état_du_taux = RégimeOrdinaireHorsChamp
+  assertion cas.taux_applicable = Absent
+
+#[test]
+déclaration champ d'application Test1594DRégimeSpécialSituationInconnue:
+  cas champ d'application TauxDeLaTaxeDePublicitéFoncière
+
+champ d'application Test1594DRégimeSpécialSituationInconnue:
+  # Cas d'essai synthétique : date d'appréciation postérieure au début de la version.
+  définition cas.date_d_application égal à |2026-06-01|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; disposition particulière établie, situation départementale inconnue.
+  définition cas.régime_ordinaire_1594_D_applicable égal à Présent contenu faux
+  définition cas.situation_départementale égal à SituationDépartementaleInconnue
+  assertion cas.état_du_taux = RégimeOrdinaireHorsChamp
+  assertion cas.taux_applicable = Absent
+
+#[test]
+déclaration champ d'application Test1594DRégimeInconnu:
+  cas champ d'application TauxDeLaTaxeDePublicitéFoncière
+
+champ d'application Test1594DRégimeInconnu:
+  # Cas d'essai synthétique : date d'appréciation postérieure au début de la version.
+  définition cas.date_d_application égal à |2026-06-01|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; régime non qualifié, absence de modification établie.
+  définition cas.régime_ordinaire_1594_D_applicable égal à Absent
+  définition cas.situation_départementale égal à AucuneModificationApplicable
+  assertion cas.état_du_taux = TauxÀQualifier
+  assertion cas.taux_applicable = Absent
+
+#[test]
+déclaration champ d'application Test1594DRégimeInconnuTauxExcessif:
+  cas champ d'application TauxDeLaTaxeDePublicitéFoncière
+
+champ d'application Test1594DRégimeInconnuTauxExcessif:
+  # Cas d'essai synthétique : date d'appréciation postérieure au début de la version.
+  définition cas.date_d_application égal à |2026-06-01|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; régime non qualifié, modification à 5 % : aucun écart n'est affirmé.
+  définition cas.régime_ordinaire_1594_D_applicable égal à Absent
+  définition cas.situation_départementale égal à ModificationApplicableTauxConnu contenu 0,05
+  assertion cas.état_du_taux = TauxÀQualifier
+  assertion cas.taux_applicable = Absent
+```
