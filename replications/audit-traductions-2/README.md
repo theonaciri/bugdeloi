@@ -71,7 +71,8 @@ Le détail est dans `audit.csv`.
 - Les 37 autres articles classés « conforme » dont le texte porte une réserve ou une exception (« sous réserve », « sauf »,
   « toutefois », « par dérogation »…) ont été relus. CCH R461-16 passe en abstention ; les 36 autres verdicts ne changent pas.
 - `audit.csv` comptait les essais écrits, pas les essais exécutés. Il lit maintenant `rejeu.json`, que `rejouer.sh` écrit à partir du
-  résultat de clerk. Une empreinte différente, un essai manquant ou un échec arrête le programme.
+  résultat de clerk. Une empreinte différente, un essai manquant, un échec ou un code de sortie non nul de
+  clerk arrête le programme.
 
 ## Hors tirage, à traiter avant le 1er janvier 2027
 

@@ -38,5 +38,9 @@ done
 docker run --rm --pull=never --network=none --read-only --pids-limit=256 \
   --tmpfs /tmp:rw,nodev,nosuid,size=128m,mode=1777 --tmpfs /build:rw,nodev,nosuid,exec,size=2g,mode=1777 \
   -e CLERK_BUILD_DIR=/build -e CLERK_TARGET_DIR=/build/targets -v "$travail/copie:/work:ro" -w /work "$image" \
-  clerk test --color=never --json "${cibles[@]}" > "$travail/clerk.json" || echo 'clerk signale un échec' >&2
+  clerk test --color=never --json "${cibles[@]}" > "$travail/clerk.json" || {
+  code=$?
+  echo "clerk s'est terminé avec le code $code : aucun relevé écrit" >&2
+  exit 1
+}
 bun "$ici/relever.ts" "$travail" "$partie"
