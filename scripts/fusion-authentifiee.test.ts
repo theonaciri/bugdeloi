@@ -51,6 +51,7 @@ const etat = (e: Partial<Etat> = {}): Etat => ({
   numero: 7,
   tete: TETE,
   base: 'b'.repeat(40),
+  baseDatee: '2026-12-28T09:00:00Z',
   branche: 'main',
   brouillon: false,
   fork: false,
@@ -98,6 +99,11 @@ describe('fusion authentifiée', () => {
   test.each<[string, Partial<Etat>]>([
     ['aucun avis', { revues: [] }],
     ['clé qui n’est pas enregistrée', { revues: [revue({}, paire().privee)] }],
+    [
+      'base avancée après l’avis, tête inchangée',
+      { base: 'e'.repeat(40), baseDatee: '2026-12-28T11:00:00Z' },
+    ],
+    ['date de la base illisible', { baseDatee: '' }],
     ['autre commit', { revues: [revue({ commit: 'c'.repeat(40) })] }],
     ['autre PR', { revues: [revue({ pr: 8 })] }],
     ['remarques en ligne', { revues: [revue({ defauts: 1 })] }],

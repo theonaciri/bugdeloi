@@ -29,6 +29,8 @@ export interface Etat {
   numero: number
   tete: string
   base: string
+  /** Date du commit de tête de la branche visée : un avis déposé avant elle a jugé une autre base. */
+  baseDatee: string
   branche: string
   brouillon: boolean
   fork: boolean
@@ -72,7 +74,7 @@ export function horsListe(fichiers: readonly Fichier[]): string[] {
  */
 export const RESERVES: readonly string[] = [
   'indépendance présumée : la famille des auteurs est déclarée, pas authentifiée',
-  'base et diff non couverts par la signature',
+  'base et diff non signés : seul l’ordre des dates est contrôlé',
 ]
 
 /** Une exécution exigée qui n'a pas réussi, même à côté d'une réussite : on ne sait pas laquelle est la dernière. */
@@ -118,6 +120,8 @@ export function decider(e: Etat, cles: Readonly<Record<string, readonly string[]
     const avis = avisEnVigueur(e.revues, { depot: e.depot, pr: e.numero, famille }, cles)
     // Un refus signé, ou un avis retiré, bloque même s'il vient d'une famille qui a contribué.
     if (!avis) raisons.push(`avis ${famille} défavorable, retiré ou illisible`)
+    else if (!(Date.parse(avis.revue.submittedAt ?? '') > Date.parse(e.baseDatee)))
+      raisons.push(`avis ${famille} antérieur à la base actuelle`)
     else if (
       avis.verdict.commit === e.tete &&
       avis.verdict.defauts === 0 &&
@@ -184,7 +188,8 @@ async function graphql<T>(query: string, variables: Record<string, unknown>): Pr
 }
 
 const PR = `query($owner:String!,$name:String!,$numero:Int!){repository(owner:$owner,name:$name){pullRequest(number:$numero){
-  isDraft isCrossRepository body headRefOid baseRefName baseRefOid changedFiles
+  isDraft isCrossRepository body headRefOid baseRefName changedFiles
+  baseRef{target{oid ... on Commit{committedDate}}}
   files(first:100){totalCount nodes{path changeType}}
   commits(first:100){totalCount nodes{commit{message}}}
   reviews(first:100){totalCount nodes{body submittedAt lastEditedAt authorAssociation commit{oid}}}
@@ -205,7 +210,7 @@ interface Donnees {
   body: string
   headRefOid: string
   baseRefName: string
-  baseRefOid: string
+  baseRef: { target: { oid: string; committedDate?: string } } | null
   changedFiles: number
   files: Liste<{ path: string; changeType: string }>
   commits: Liste<{ commit: { message: string } }>
@@ -240,7 +245,8 @@ const github: Depot = {
       depot: repository,
       numero,
       tete: pr.headRefOid,
-      base: pr.baseRefOid,
+      base: pr.baseRef?.target.oid ?? '',
+      baseDatee: pr.baseRef?.target.committedDate ?? '',
       branche: pr.baseRefName,
       brouillon: pr.isDraft,
       fork: pr.isCrossRepository,

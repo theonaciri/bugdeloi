@@ -13,7 +13,8 @@
 4. `verify` et `corpus-check` sont verts sur la tête, produits par leurs workflows, sans autre exécution non réussie à
    côté, et aucun fil n'est ouvert.
 5. Une famille qui n'a pas contribué a signé un avis favorable, sans remarque, sur la tête exacte
-   ([verdicts signés](verdicts-signes.md)). Un refus signé ou un avis retiré bloque.
+   ([verdicts signés](verdicts-signes.md)), déposé après le dernier commit de la branche visée. Un refus signé ou un avis
+   retiré bloque.
 
 **La signature prouve qui a relu, pas qui a écrit.** La famille des auteurs est déclarée : l'indépendance est présumée,
 pas démontrée. Chaque trace d'ombre le dit (`reserves`), et le code refuse de fusionner, même en mode actif, tant que
@@ -32,8 +33,8 @@ Une information absente vaut attente.
    tort.
 4. **Auteurs authentifiés.** Des identités distinctes, ou des attestations de provenance que l'auteur ne peut pas
    modifier. Sans cela, qui détient la clé d'une famille peut approuver son propre travail en déclarant une autre famille.
-5. **Avis V2.** La signature couvre la base de fusion, le diff, la consigne et la preuve de CI. Aujourd'hui un avis reste
-   valable après un changement de base.
+5. **Avis V2.** La signature couvre la base de fusion, le diff, la consigne et la preuve de CI. Aujourd'hui seule la date
+   du dépôt de l'avis est comparée à la base : une relecture commencée avant une fusion et déposée après passe.
 6. **Activation**, dans une PR séparée : `BUGDELOI_FUSION=active` et les droits `contents: write` et
    `pull-requests: write`.
 
