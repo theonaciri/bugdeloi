@@ -1,0 +1,1462 @@
+#### Article R131-15|LEGIARTI000006678843
+
+Le tiré qui a refusé en tout ou en partie le paiement d'un chèque pour défaut de provision suffisante adresse au titulaire du compte l'injonction prévue par l'article L. 131-73 par lettre recommandée avec demande d'avis de réception. Il lui précise le numéro et le montant du chèque dont le règlement n'a pu être assuré, ainsi que la situation du compte à la date du refus de paiement. Il lui enjoint de restituer à tous les banquiers dont il est le client les formules de chèques en sa possession et en celle de ses mandataires. Il lui interdit d'émettre à l'avenir des chèques, sauf des chèques de retrait ou certifiés, jusqu'à la régularisation effectuée dans les conditions prévues par les articles R. 131-20 à R. 131-22 ou, à défaut, pendant cinq ans à compter de l'injonction. Il informe par tout moyen tout mandataire que le titulaire, à sa demande, lui aura fait connaître comme étant en possession de chèques utilisables sur le compte qu'il ne lui est plus possible, jusqu'à régularisation, d'émettre des chèques sur ce compte. En cas de refus de paiement du même chèque lors d'une nouvelle présentation, le tiré n'adresse pas de lettre d'injonction.
+
+Interface `CmfR131_15@v2`. Version applicable à compter du 2006-09-07, sans date de fin connue.
+
+L'appelant décrit le refus de paiement, l'injonction, la régularisation et le jour d'évaluation, qui peut être antérieur à une régularisation. `ÉmissionDuChèqueViséAutoriséeDéterminé contenu vrai` veut dire que cet article n'interdit pas l'émission. `Absent` signifie « donnée non connue ». Une réponse n'est rendue que si elle vaut pour toutes les valeurs possibles des données inconnues et pour toutes les lectures non choisies. C'est pourquoi un plafond de cinq ans déjà atteint donne faux, même si la régularisation est inconnue ou antérieure à l'injonction.
+
+```catala
+déclaration énumération CmfR131_15FaitDaté:
+  -- FaitLe contenu date
+  -- FaitNonAccompli
+  -- FaitÀDateInconnue
+  -- FaitNonRenseigné
+
+déclaration énumération CmfR131_15TypeDeChèqueVisé:
+  -- ChèqueDeRetrait
+  -- ChèqueCertifié
+  -- AutreChèque
+
+déclaration énumération CmfR131_15LectureDuJourDeFin:
+  -- JourDeFinInclus
+  -- JourDeFinExclu
+
+déclaration énumération CmfR131_15LectureDuTermeDuVingtNeuf:
+  -- TermeAu28Février
+  -- TermeAu1erMars
+
+déclaration énumération CmfR131_15IssueEnvoyerLettreDInjonction:
+  -- EnvoyerLettreDInjonctionDéterminé contenu booléen
+  -- EnvoyerLettreDInjonctionHorsChamp
+  -- EnvoyerLettreDInjonctionDonnéeManquante
+  -- EnvoyerLettreDInjonctionÀQualifier
+
+déclaration énumération CmfR131_15IssueInterdictionEnCours:
+  -- InterdictionEnCoursDéterminé contenu booléen
+  -- InterdictionEnCoursHorsChamp
+  -- InterdictionEnCoursDonnéeManquante
+  -- InterdictionEnCoursÀQualifier
+
+déclaration énumération CmfR131_15IssueÉmissionDuChèqueViséAutorisée:
+  -- ÉmissionDuChèqueViséAutoriséeDéterminé contenu booléen
+  -- ÉmissionDuChèqueViséAutoriséeHorsChamp
+  -- ÉmissionDuChèqueViséAutoriséeDonnéeManquante
+  -- ÉmissionDuChèqueViséAutoriséeÀQualifier
+
+# Cohérence des entrées de l'article R131-15 : un fait accompli à une date connue n'est pas postérieur à la date d'application.
+déclaration fait_non_postérieur_R131_15 contenu booléen
+  dépend de fait contenu CmfR131_15FaitDaté,
+            date_d_application contenu date
+  égal à
+    selon fait sous forme
+    -- FaitLe contenu jour_du_fait : jour_du_fait <= date_d_application
+    -- n'importe quel : vrai
+
+# Terme des cinq ans. Lecture : vrai pour le 28 février, faux pour le 1er mars, quand l'injonction date d'un 29 février.
+déclaration terme_R131_15 contenu date
+  dépend de injonction contenu date,
+            au_28_février contenu booléen
+  égal à
+    # Article R131-15, troisième alinéa : « à défaut, pendant cinq ans à compter de l'injonction ».
+    si au_28_février alors Date.ajout_arrondi_inférieur de injonction, 5 an
+    # Article R131-15, troisième alinéa : mêmes cinq ans, 29 février reporté au 1er mars.
+    sinon Date.ajout_arrondi_supérieur de injonction, 5 an
+
+# Fin de l'interdiction : la régularisation faite depuis l'injonction, si elle précède le terme des cinq ans ; sinon ce terme.
+déclaration fin_R131_15 contenu date
+  dépend de régularisation contenu CmfR131_15FaitDaté,
+            injonction contenu date,
+            terme contenu date
+  égal à
+    selon régularisation sous forme
+    -- FaitLe contenu jour_de_régularisation :
+      (si jour_de_régularisation < injonction alors terme sinon Date.min de jour_de_régularisation, terme)
+    -- n'importe quel : terme
+
+# L'interdiction court-elle le jour évalué, pour une fin et une lecture du jour de fin données ?
+déclaration court_R131_15 contenu booléen
+  dépend de évaluation contenu date,
+            fin contenu date,
+            jour_de_fin_inclus contenu booléen
+  égal à évaluation < fin ou (évaluation = fin et jour_de_fin_inclus)
+
+déclaration champ d'application CmfR131_15:
+  entrée date_d_application contenu date
+  entrée refus_pour_défaut_de_provision contenu optionnel de booléen
+  entrée refus_du_même_chèque_lors_d_une_nouvelle_présentation contenu optionnel de booléen
+  entrée injonction contenu CmfR131_15FaitDaté
+  entrée régularisation contenu CmfR131_15FaitDaté
+  entrée date_d_évaluation contenu optionnel de date
+  entrée type_de_chèque_visé contenu optionnel de CmfR131_15TypeDeChèqueVisé
+  entrée appréciation_lecture_1 contenu optionnel de CmfR131_15LectureDuJourDeFin
+  entrée appréciation_lecture_2 contenu optionnel de CmfR131_15LectureDuTermeDuVingtNeuf
+  résultat envoyer_lettre_d_injonction contenu CmfR131_15IssueEnvoyerLettreDInjonction
+  résultat interdiction_en_cours contenu CmfR131_15IssueInterdictionEnCours
+  résultat émission_du_chèque_visé_autorisée contenu CmfR131_15IssueÉmissionDuChèqueViséAutorisée
+  interne injonction_retenue contenu optionnel de date
+  interne évaluation_dans_le_champ contenu booléen
+  interne évaluation_hors_champ contenu booléen
+  interne issues_possibles contenu liste de booléen
+  interne régularisation_utilisable contenu booléen
+
+champ d'application CmfR131_15:
+  # Code monétaire et financier, article R131-15, LEGIARTI000006678843 : version applicable à compter du 2006-09-07.
+  assertion date_d_application >= |2006-09-07|
+
+  # Cohérence des entrées de l'article R131-15 : un fait accompli à une date connue n'est pas postérieur à la date d'application.
+  assertion fait_non_postérieur_R131_15 de injonction, date_d_application
+  assertion fait_non_postérieur_R131_15 de régularisation, date_d_application
+
+  # Fiche v2 de l'article R131-15, règle 4 : une donnée inconnue peut changer la réponse.
+  étiquette lettre_incertaine
+  définition envoyer_lettre_d_injonction égal à EnvoyerLettreDInjonctionDonnéeManquante
+
+  # Article R131-15, dernier alinéa : « En cas de refus de paiement du même chèque lors d'une nouvelle présentation, le tiré n'adresse pas de lettre d'injonction » (règle 1).
+  exception lettre_incertaine
+  définition envoyer_lettre_d_injonction sous condition
+    refus_du_même_chèque_lors_d_une_nouvelle_présentation = Présent contenu vrai
+  conséquence égal à EnvoyerLettreDInjonctionDéterminé contenu faux
+
+  # Article R131-15, premier alinéa : « Le tiré qui a refusé en tout ou en partie le paiement d'un chèque pour défaut de provision suffisante adresse au titulaire du compte l'injonction » (règle 2).
+  exception lettre_incertaine
+  définition envoyer_lettre_d_injonction sous condition
+    refus_du_même_chèque_lors_d_une_nouvelle_présentation = Présent contenu faux
+    et refus_pour_défaut_de_provision = Présent contenu vrai
+  conséquence égal à EnvoyerLettreDInjonctionDéterminé contenu vrai
+
+  # Fiche v2 de l'article R131-15, règle 3 : l'article ne règle que le refus pour défaut de provision.
+  exception lettre_incertaine
+  définition envoyer_lettre_d_injonction sous condition
+    refus_du_même_chèque_lors_d_une_nouvelle_présentation = Présent contenu faux
+    et refus_pour_défaut_de_provision = Présent contenu faux
+  conséquence égal à EnvoyerLettreDInjonctionHorsChamp
+
+  définition injonction_retenue égal à
+    selon injonction sous forme
+    -- FaitLe contenu jour_de_l_injonction : Présent contenu jour_de_l_injonction
+    -- n'importe quel : Absent
+
+  # Fiche v2 de l'article R131-15, règle 5 : aucune interdiction sans injonction, ni avant elle.
+  définition évaluation_hors_champ égal à
+    injonction = FaitNonAccompli
+    ou (selon injonction_retenue sous forme
+        -- Absent : faux
+        -- Présent contenu jour_de_l_injonction :
+          (selon date_d_évaluation sous forme
+          -- Absent : faux
+          -- Présent contenu évaluation : évaluation < jour_de_l_injonction))
+  définition évaluation_dans_le_champ égal à
+    non (injonction_retenue = Absent) et non (date_d_évaluation = Absent) et non évaluation_hors_champ
+
+  # Article R131-15, troisième alinéa : « jusqu'à la régularisation » ou, « à défaut, pendant cinq ans » ; une issue par terme possible et par lecture du jour de fin encore admise.
+  # TODO juridique : le texte ne dit pas si le jour de fin est inclus, ni quel jour termine cinq ans après un 29 février ; les lectures sont reçues.
+  définition issues_possibles égal à
+    selon injonction_retenue sous forme
+    -- Absent : []
+    -- Présent contenu jour_de_l_injonction :
+      (selon date_d_évaluation sous forme
+      -- Absent : []
+      -- Présent contenu évaluation :
+        (soit fin_au_plus_tôt égal à
+          fin_R131_15 de régularisation, jour_de_l_injonction,
+            (terme_R131_15 de jour_de_l_injonction, (non (appréciation_lecture_2 = Présent contenu TermeAu1erMars)))
+        dans
+        soit fin_au_plus_tard égal à
+          fin_R131_15 de régularisation, jour_de_l_injonction,
+            (terme_R131_15 de jour_de_l_injonction, (appréciation_lecture_2 = Présent contenu TermeAu28Février))
+        dans
+        soit inclus_si_choisi égal à non (appréciation_lecture_1 = Présent contenu JourDeFinExclu) dans
+        soit inclus_sinon égal à appréciation_lecture_1 = Présent contenu JourDeFinInclus dans
+        [ court_R131_15 de évaluation, fin_au_plus_tôt, inclus_si_choisi;
+          court_R131_15 de évaluation, fin_au_plus_tôt, inclus_sinon;
+          court_R131_15 de évaluation, fin_au_plus_tard, inclus_si_choisi;
+          court_R131_15 de évaluation, fin_au_plus_tard, inclus_sinon ]))
+
+  # Fiche v2 de l'article R131-15, règles 7 à 11 et 24 : une régularisation est utilisable si elle n'a pas eu lieu, ou si elle est datée depuis l'injonction.
+  définition régularisation_utilisable égal à
+    selon régularisation sous forme
+    -- FaitLe contenu jour_de_régularisation :
+      (selon injonction_retenue sous forme
+      -- Absent : faux
+      -- Présent contenu jour_de_l_injonction : jour_de_régularisation >= jour_de_l_injonction)
+    -- FaitNonAccompli : vrai
+    -- FaitÀDateInconnue : faux
+    -- FaitNonRenseigné : faux
+
+  # Fiche v2 de l'article R131-15, règles 6 et 12 : injonction, évaluation ou régularisation inconnue.
+  étiquette interdiction_incertaine
+  définition interdiction_en_cours égal à InterdictionEnCoursDonnéeManquante
+
+  exception interdiction_incertaine
+  définition interdiction_en_cours sous condition évaluation_hors_champ
+  conséquence égal à InterdictionEnCoursHorsChamp
+
+  # Article R131-15, troisième alinéa : fin dépassée sous toutes les lectures ; une régularisation ne peut que raccourcir l'interdiction (règles 8, 10, 12, 17, 19, 21 et 25 à 27).
+  exception interdiction_incertaine
+  définition interdiction_en_cours sous condition
+    évaluation_dans_le_champ et (pour tout court parmi issues_possibles on a non court)
+  conséquence égal à InterdictionEnCoursDéterminé contenu faux
+
+  # Article R131-15, troisième alinéa : l'interdiction court sous toutes les lectures (règles 7, 9, 16, 18 et 22).
+  exception interdiction_incertaine
+  définition interdiction_en_cours sous condition
+    évaluation_dans_le_champ et régularisation_utilisable et (pour tout court parmi issues_possibles on a court)
+  conséquence égal à InterdictionEnCoursDéterminé contenu vrai
+
+  # Fiche v2 de l'article R131-15, règles 11, 20, 23 et 24 : les lectures divergent, ou la régularisation connue précède l'injonction.
+  exception interdiction_incertaine
+  définition interdiction_en_cours sous condition
+    évaluation_dans_le_champ
+    et non (régularisation = FaitÀDateInconnue)
+    et non (régularisation = FaitNonRenseigné)
+    et (existe court parmi issues_possibles tel que court)
+    et non (régularisation_utilisable et (pour tout court parmi issues_possibles on a court))
+  conséquence égal à InterdictionEnCoursÀQualifier
+
+  # Fiche v2 de l'article R131-15, règles 6 et 15 : le champ, le type de chèque ou l'interdiction reste inconnu.
+  étiquette émission_incertaine
+  définition émission_du_chèque_visé_autorisée égal à ÉmissionDuChèqueViséAutoriséeDonnéeManquante
+
+  exception émission_incertaine
+  définition émission_du_chèque_visé_autorisée sous condition évaluation_hors_champ
+  conséquence égal à ÉmissionDuChèqueViséAutoriséeHorsChamp
+
+  # Article R131-15, troisième alinéa : « sauf des chèques de retrait ou certifiés » (règle 13) ; ou interdiction terminée (règles 14 et 15).
+  exception émission_incertaine
+  définition émission_du_chèque_visé_autorisée sous condition
+    évaluation_dans_le_champ
+    et (type_de_chèque_visé = Présent contenu ChèqueDeRetrait
+        ou type_de_chèque_visé = Présent contenu ChèqueCertifié
+        ou interdiction_en_cours = InterdictionEnCoursDéterminé contenu faux)
+  conséquence égal à ÉmissionDuChèqueViséAutoriséeDéterminé contenu vrai
+
+  # Article R131-15, troisième alinéa : « Il lui interdit d'émettre à l'avenir des chèques » (règle 14).
+  exception émission_incertaine
+  définition émission_du_chèque_visé_autorisée sous condition
+    type_de_chèque_visé = Présent contenu AutreChèque
+    et interdiction_en_cours = InterdictionEnCoursDéterminé contenu vrai
+  conséquence égal à ÉmissionDuChèqueViséAutoriséeDéterminé contenu faux
+
+  # Fiche v2 de l'article R131-15, règle 14 : l'émission suit l'état « à qualifier » de l'interdiction.
+  exception émission_incertaine
+  définition émission_du_chèque_visé_autorisée sous condition
+    type_de_chèque_visé = Présent contenu AutreChèque et interdiction_en_cours = InterdictionEnCoursÀQualifier
+  conséquence égal à ÉmissionDuChèqueViséAutoriséeÀQualifier
+
+#[test]
+déclaration champ d'application TestR131_15InterdictionEnCours:
+  cas champ d'application CmfR131_15
+
+champ d'application TestR131_15InterdictionEnCours:
+  définition cas.date_d_application égal à |2026-06-01|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; exemple de la fiche v2, interdiction en cours.
+  définition cas.refus_pour_défaut_de_provision égal à Présent contenu vrai
+  définition cas.refus_du_même_chèque_lors_d_une_nouvelle_présentation égal à Présent contenu faux
+  définition cas.injonction égal à FaitLe contenu |2020-01-01|
+  définition cas.régularisation égal à FaitNonAccompli
+  définition cas.date_d_évaluation égal à Présent contenu |2022-06-01|
+  définition cas.type_de_chèque_visé égal à Présent contenu AutreChèque
+  définition cas.appréciation_lecture_1 égal à Absent
+  définition cas.appréciation_lecture_2 égal à Absent
+  assertion cas.envoyer_lettre_d_injonction = EnvoyerLettreDInjonctionDéterminé contenu vrai
+  assertion cas.interdiction_en_cours = InterdictionEnCoursDéterminé contenu vrai
+  assertion cas.émission_du_chèque_visé_autorisée = ÉmissionDuChèqueViséAutoriséeDéterminé contenu faux
+
+#[test]
+déclaration champ d'application TestR131_15NouvellePrésentation:
+  cas champ d'application CmfR131_15
+
+champ d'application TestR131_15NouvellePrésentation:
+  définition cas.date_d_application égal à |2026-06-01|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; exemple de la fiche v2, nouvelle présentation.
+  définition cas.refus_pour_défaut_de_provision égal à Présent contenu vrai
+  définition cas.refus_du_même_chèque_lors_d_une_nouvelle_présentation égal à Présent contenu vrai
+  définition cas.injonction égal à FaitLe contenu |2020-01-01|
+  définition cas.régularisation égal à FaitNonAccompli
+  définition cas.date_d_évaluation égal à Présent contenu |2022-06-01|
+  définition cas.type_de_chèque_visé égal à Présent contenu AutreChèque
+  définition cas.appréciation_lecture_1 égal à Absent
+  définition cas.appréciation_lecture_2 égal à Absent
+  assertion cas.envoyer_lettre_d_injonction = EnvoyerLettreDInjonctionDéterminé contenu faux
+  assertion cas.interdiction_en_cours = InterdictionEnCoursDéterminé contenu vrai
+  assertion cas.émission_du_chèque_visé_autorisée = ÉmissionDuChèqueViséAutoriséeDéterminé contenu faux
+
+#[test]
+déclaration champ d'application TestR131_15ChèqueCertifié:
+  cas champ d'application CmfR131_15
+
+champ d'application TestR131_15ChèqueCertifié:
+  définition cas.date_d_application égal à |2026-06-01|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; exemple de la fiche v2, chèque certifié.
+  définition cas.refus_pour_défaut_de_provision égal à Présent contenu vrai
+  définition cas.refus_du_même_chèque_lors_d_une_nouvelle_présentation égal à Présent contenu faux
+  définition cas.injonction égal à FaitLe contenu |2020-01-01|
+  définition cas.régularisation égal à FaitNonAccompli
+  définition cas.date_d_évaluation égal à Présent contenu |2022-06-01|
+  définition cas.type_de_chèque_visé égal à Présent contenu ChèqueCertifié
+  définition cas.appréciation_lecture_1 égal à Absent
+  définition cas.appréciation_lecture_2 égal à Absent
+  assertion cas.envoyer_lettre_d_injonction = EnvoyerLettreDInjonctionDéterminé contenu vrai
+  assertion cas.interdiction_en_cours = InterdictionEnCoursDéterminé contenu vrai
+  assertion cas.émission_du_chèque_visé_autorisée = ÉmissionDuChèqueViséAutoriséeDéterminé contenu vrai
+
+#[test]
+déclaration champ d'application TestR131_15RégularisationTardive:
+  cas champ d'application CmfR131_15
+
+champ d'application TestR131_15RégularisationTardive:
+  définition cas.date_d_application égal à |2026-06-01|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; exemple de la fiche v2, régularisation tardive.
+  définition cas.refus_pour_défaut_de_provision égal à Présent contenu vrai
+  définition cas.refus_du_même_chèque_lors_d_une_nouvelle_présentation égal à Présent contenu faux
+  définition cas.injonction égal à FaitLe contenu |2020-01-01|
+  définition cas.régularisation égal à FaitLe contenu |2026-03-01|
+  définition cas.date_d_évaluation égal à Présent contenu |2026-02-01|
+  définition cas.type_de_chèque_visé égal à Présent contenu AutreChèque
+  définition cas.appréciation_lecture_1 égal à Absent
+  définition cas.appréciation_lecture_2 égal à Absent
+  assertion cas.envoyer_lettre_d_injonction = EnvoyerLettreDInjonctionDéterminé contenu vrai
+  assertion cas.interdiction_en_cours = InterdictionEnCoursDéterminé contenu faux
+  assertion cas.émission_du_chèque_visé_autorisée = ÉmissionDuChèqueViséAutoriséeDéterminé contenu vrai
+
+#[test]
+déclaration champ d'application TestR131_15RégularisationAntérieureÀLÉvaluation:
+  cas champ d'application CmfR131_15
+
+champ d'application TestR131_15RégularisationAntérieureÀLÉvaluation:
+  définition cas.date_d_application égal à |2026-06-01|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; exemple de la fiche v2, régularisation antérieure à l'évaluation.
+  définition cas.refus_pour_défaut_de_provision égal à Présent contenu vrai
+  définition cas.refus_du_même_chèque_lors_d_une_nouvelle_présentation égal à Présent contenu faux
+  définition cas.injonction égal à FaitLe contenu |2020-01-01|
+  définition cas.régularisation égal à FaitLe contenu |2021-03-01|
+  définition cas.date_d_évaluation égal à Présent contenu |2022-01-01|
+  définition cas.type_de_chèque_visé égal à Présent contenu AutreChèque
+  définition cas.appréciation_lecture_1 égal à Absent
+  définition cas.appréciation_lecture_2 égal à Absent
+  assertion cas.envoyer_lettre_d_injonction = EnvoyerLettreDInjonctionDéterminé contenu vrai
+  assertion cas.interdiction_en_cours = InterdictionEnCoursDéterminé contenu faux
+  assertion cas.émission_du_chèque_visé_autorisée = ÉmissionDuChèqueViséAutoriséeDéterminé contenu vrai
+
+#[test]
+déclaration champ d'application TestR131_15VeilleDesCinqAns:
+  cas champ d'application CmfR131_15
+
+champ d'application TestR131_15VeilleDesCinqAns:
+  définition cas.date_d_application égal à |2026-06-01|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; exemple de la fiche v2, veille des cinq ans.
+  définition cas.refus_pour_défaut_de_provision égal à Présent contenu vrai
+  définition cas.refus_du_même_chèque_lors_d_une_nouvelle_présentation égal à Présent contenu faux
+  définition cas.injonction égal à FaitLe contenu |2020-01-01|
+  définition cas.régularisation égal à FaitNonAccompli
+  définition cas.date_d_évaluation égal à Présent contenu |2024-12-31|
+  définition cas.type_de_chèque_visé égal à Présent contenu AutreChèque
+  définition cas.appréciation_lecture_1 égal à Absent
+  définition cas.appréciation_lecture_2 égal à Absent
+  assertion cas.envoyer_lettre_d_injonction = EnvoyerLettreDInjonctionDéterminé contenu vrai
+  assertion cas.interdiction_en_cours = InterdictionEnCoursDéterminé contenu vrai
+  assertion cas.émission_du_chèque_visé_autorisée = ÉmissionDuChèqueViséAutoriséeDéterminé contenu faux
+
+#[test]
+déclaration champ d'application TestR131_15LendemainDesCinqAns:
+  cas champ d'application CmfR131_15
+
+champ d'application TestR131_15LendemainDesCinqAns:
+  définition cas.date_d_application égal à |2026-06-01|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; exemple de la fiche v2, lendemain des cinq ans.
+  définition cas.refus_pour_défaut_de_provision égal à Présent contenu vrai
+  définition cas.refus_du_même_chèque_lors_d_une_nouvelle_présentation égal à Présent contenu faux
+  définition cas.injonction égal à FaitLe contenu |2020-01-01|
+  définition cas.régularisation égal à FaitNonAccompli
+  définition cas.date_d_évaluation égal à Présent contenu |2025-01-02|
+  définition cas.type_de_chèque_visé égal à Présent contenu AutreChèque
+  définition cas.appréciation_lecture_1 égal à Absent
+  définition cas.appréciation_lecture_2 égal à Absent
+  assertion cas.envoyer_lettre_d_injonction = EnvoyerLettreDInjonctionDéterminé contenu vrai
+  assertion cas.interdiction_en_cours = InterdictionEnCoursDéterminé contenu faux
+  assertion cas.émission_du_chèque_visé_autorisée = ÉmissionDuChèqueViséAutoriséeDéterminé contenu vrai
+
+#[test]
+déclaration champ d'application TestR131_15JourDesCinqAnsInclus:
+  cas champ d'application CmfR131_15
+
+champ d'application TestR131_15JourDesCinqAnsInclus:
+  définition cas.date_d_application égal à |2026-06-01|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; exemple de la fiche v2, jour des cinq ans, inclus.
+  définition cas.refus_pour_défaut_de_provision égal à Présent contenu vrai
+  définition cas.refus_du_même_chèque_lors_d_une_nouvelle_présentation égal à Présent contenu faux
+  définition cas.injonction égal à FaitLe contenu |2020-01-01|
+  définition cas.régularisation égal à FaitNonAccompli
+  définition cas.date_d_évaluation égal à Présent contenu |2025-01-01|
+  définition cas.type_de_chèque_visé égal à Présent contenu AutreChèque
+  définition cas.appréciation_lecture_1 égal à Présent contenu JourDeFinInclus
+  définition cas.appréciation_lecture_2 égal à Absent
+  assertion cas.envoyer_lettre_d_injonction = EnvoyerLettreDInjonctionDéterminé contenu vrai
+  assertion cas.interdiction_en_cours = InterdictionEnCoursDéterminé contenu vrai
+  assertion cas.émission_du_chèque_visé_autorisée = ÉmissionDuChèqueViséAutoriséeDéterminé contenu faux
+
+#[test]
+déclaration champ d'application TestR131_15JourDesCinqAnsExclu:
+  cas champ d'application CmfR131_15
+
+champ d'application TestR131_15JourDesCinqAnsExclu:
+  définition cas.date_d_application égal à |2026-06-01|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; exemple de la fiche v2, jour des cinq ans, exclu.
+  définition cas.refus_pour_défaut_de_provision égal à Présent contenu vrai
+  définition cas.refus_du_même_chèque_lors_d_une_nouvelle_présentation égal à Présent contenu faux
+  définition cas.injonction égal à FaitLe contenu |2020-01-01|
+  définition cas.régularisation égal à FaitNonAccompli
+  définition cas.date_d_évaluation égal à Présent contenu |2025-01-01|
+  définition cas.type_de_chèque_visé égal à Présent contenu AutreChèque
+  définition cas.appréciation_lecture_1 égal à Présent contenu JourDeFinExclu
+  définition cas.appréciation_lecture_2 égal à Absent
+  assertion cas.envoyer_lettre_d_injonction = EnvoyerLettreDInjonctionDéterminé contenu vrai
+  assertion cas.interdiction_en_cours = InterdictionEnCoursDéterminé contenu faux
+  assertion cas.émission_du_chèque_visé_autorisée = ÉmissionDuChèqueViséAutoriséeDéterminé contenu vrai
+
+#[test]
+déclaration champ d'application TestR131_15JourDesCinqAnsLectureNonChoisie:
+  cas champ d'application CmfR131_15
+
+champ d'application TestR131_15JourDesCinqAnsLectureNonChoisie:
+  définition cas.date_d_application égal à |2026-06-01|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; exemple de la fiche v2, jour des cinq ans, lecture non choisie.
+  définition cas.refus_pour_défaut_de_provision égal à Présent contenu vrai
+  définition cas.refus_du_même_chèque_lors_d_une_nouvelle_présentation égal à Présent contenu faux
+  définition cas.injonction égal à FaitLe contenu |2020-01-01|
+  définition cas.régularisation égal à FaitNonAccompli
+  définition cas.date_d_évaluation égal à Présent contenu |2025-01-01|
+  définition cas.type_de_chèque_visé égal à Présent contenu AutreChèque
+  définition cas.appréciation_lecture_1 égal à Absent
+  définition cas.appréciation_lecture_2 égal à Absent
+  assertion cas.envoyer_lettre_d_injonction = EnvoyerLettreDInjonctionDéterminé contenu vrai
+  assertion cas.interdiction_en_cours = InterdictionEnCoursÀQualifier
+  assertion cas.émission_du_chèque_visé_autorisée = ÉmissionDuChèqueViséAutoriséeÀQualifier
+
+#[test]
+déclaration champ d'application TestR131_15JourDeLaRégularisationLectureNonChoisie:
+  cas champ d'application CmfR131_15
+
+champ d'application TestR131_15JourDeLaRégularisationLectureNonChoisie:
+  définition cas.date_d_application égal à |2026-06-01|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; exemple de la fiche v2, jour de la régularisation, lecture non choisie.
+  définition cas.refus_pour_défaut_de_provision égal à Présent contenu vrai
+  définition cas.refus_du_même_chèque_lors_d_une_nouvelle_présentation égal à Présent contenu faux
+  définition cas.injonction égal à FaitLe contenu |2020-01-01|
+  définition cas.régularisation égal à FaitLe contenu |2021-03-01|
+  définition cas.date_d_évaluation égal à Présent contenu |2021-03-01|
+  définition cas.type_de_chèque_visé égal à Présent contenu AutreChèque
+  définition cas.appréciation_lecture_1 égal à Absent
+  définition cas.appréciation_lecture_2 égal à Absent
+  assertion cas.envoyer_lettre_d_injonction = EnvoyerLettreDInjonctionDéterminé contenu vrai
+  assertion cas.interdiction_en_cours = InterdictionEnCoursÀQualifier
+  assertion cas.émission_du_chèque_visé_autorisée = ÉmissionDuChèqueViséAutoriséeÀQualifier
+
+#[test]
+déclaration champ d'application TestR131_15RégularisationNonDatée:
+  cas champ d'application CmfR131_15
+
+champ d'application TestR131_15RégularisationNonDatée:
+  définition cas.date_d_application égal à |2026-06-01|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; exemple de la fiche v2, régularisation non datée.
+  définition cas.refus_pour_défaut_de_provision égal à Présent contenu vrai
+  définition cas.refus_du_même_chèque_lors_d_une_nouvelle_présentation égal à Présent contenu faux
+  définition cas.injonction égal à FaitLe contenu |2020-01-01|
+  définition cas.régularisation égal à FaitÀDateInconnue
+  définition cas.date_d_évaluation égal à Présent contenu |2022-06-01|
+  définition cas.type_de_chèque_visé égal à Présent contenu AutreChèque
+  définition cas.appréciation_lecture_1 égal à Absent
+  définition cas.appréciation_lecture_2 égal à Absent
+  assertion cas.envoyer_lettre_d_injonction = EnvoyerLettreDInjonctionDéterminé contenu vrai
+  assertion cas.interdiction_en_cours = InterdictionEnCoursDonnéeManquante
+  assertion cas.émission_du_chèque_visé_autorisée = ÉmissionDuChèqueViséAutoriséeDonnéeManquante
+
+#[test]
+déclaration champ d'application TestR131_15RégularisationNonDatéeCinqAnsExpirés:
+  cas champ d'application CmfR131_15
+
+champ d'application TestR131_15RégularisationNonDatéeCinqAnsExpirés:
+  définition cas.date_d_application égal à |2026-06-01|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; exemple de la fiche v2, régularisation non datée, cinq ans expirés.
+  définition cas.refus_pour_défaut_de_provision égal à Présent contenu vrai
+  définition cas.refus_du_même_chèque_lors_d_une_nouvelle_présentation égal à Présent contenu faux
+  définition cas.injonction égal à FaitLe contenu |2020-01-01|
+  définition cas.régularisation égal à FaitÀDateInconnue
+  définition cas.date_d_évaluation égal à Présent contenu |2026-02-01|
+  définition cas.type_de_chèque_visé égal à Présent contenu AutreChèque
+  définition cas.appréciation_lecture_1 égal à Absent
+  définition cas.appréciation_lecture_2 égal à Absent
+  assertion cas.envoyer_lettre_d_injonction = EnvoyerLettreDInjonctionDéterminé contenu vrai
+  assertion cas.interdiction_en_cours = InterdictionEnCoursDéterminé contenu faux
+  assertion cas.émission_du_chèque_visé_autorisée = ÉmissionDuChèqueViséAutoriséeDéterminé contenu vrai
+
+#[test]
+déclaration champ d'application TestR131_15InjonctionNonDatée:
+  cas champ d'application CmfR131_15
+
+champ d'application TestR131_15InjonctionNonDatée:
+  définition cas.date_d_application égal à |2026-06-01|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; exemple de la fiche v2, injonction non datée.
+  définition cas.refus_pour_défaut_de_provision égal à Présent contenu vrai
+  définition cas.refus_du_même_chèque_lors_d_une_nouvelle_présentation égal à Présent contenu faux
+  définition cas.injonction égal à FaitÀDateInconnue
+  définition cas.régularisation égal à FaitNonAccompli
+  définition cas.date_d_évaluation égal à Présent contenu |2022-06-01|
+  définition cas.type_de_chèque_visé égal à Présent contenu AutreChèque
+  définition cas.appréciation_lecture_1 égal à Absent
+  définition cas.appréciation_lecture_2 égal à Absent
+  assertion cas.envoyer_lettre_d_injonction = EnvoyerLettreDInjonctionDéterminé contenu vrai
+  assertion cas.interdiction_en_cours = InterdictionEnCoursDonnéeManquante
+  assertion cas.émission_du_chèque_visé_autorisée = ÉmissionDuChèqueViséAutoriséeDonnéeManquante
+
+#[test]
+déclaration champ d'application TestR131_15ÉvaluationAvantLInjonction:
+  cas champ d'application CmfR131_15
+
+champ d'application TestR131_15ÉvaluationAvantLInjonction:
+  définition cas.date_d_application égal à |2026-06-01|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; exemple de la fiche v2, évaluation avant l'injonction.
+  définition cas.refus_pour_défaut_de_provision égal à Présent contenu vrai
+  définition cas.refus_du_même_chèque_lors_d_une_nouvelle_présentation égal à Présent contenu faux
+  définition cas.injonction égal à FaitLe contenu |2020-01-01|
+  définition cas.régularisation égal à FaitNonAccompli
+  définition cas.date_d_évaluation égal à Présent contenu |2019-12-31|
+  définition cas.type_de_chèque_visé égal à Présent contenu AutreChèque
+  définition cas.appréciation_lecture_1 égal à Absent
+  définition cas.appréciation_lecture_2 égal à Absent
+  assertion cas.envoyer_lettre_d_injonction = EnvoyerLettreDInjonctionDéterminé contenu vrai
+  assertion cas.interdiction_en_cours = InterdictionEnCoursHorsChamp
+  assertion cas.émission_du_chèque_visé_autorisée = ÉmissionDuChèqueViséAutoriséeHorsChamp
+
+#[test]
+déclaration champ d'application TestR131_15AucuneInjonction:
+  cas champ d'application CmfR131_15
+
+champ d'application TestR131_15AucuneInjonction:
+  définition cas.date_d_application égal à |2026-06-01|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; exemple de la fiche v2, aucune injonction.
+  définition cas.refus_pour_défaut_de_provision égal à Présent contenu vrai
+  définition cas.refus_du_même_chèque_lors_d_une_nouvelle_présentation égal à Présent contenu faux
+  définition cas.injonction égal à FaitNonAccompli
+  définition cas.régularisation égal à FaitNonAccompli
+  définition cas.date_d_évaluation égal à Présent contenu |2022-06-01|
+  définition cas.type_de_chèque_visé égal à Présent contenu AutreChèque
+  définition cas.appréciation_lecture_1 égal à Absent
+  définition cas.appréciation_lecture_2 égal à Absent
+  assertion cas.envoyer_lettre_d_injonction = EnvoyerLettreDInjonctionDéterminé contenu vrai
+  assertion cas.interdiction_en_cours = InterdictionEnCoursHorsChamp
+  assertion cas.émission_du_chèque_visé_autorisée = ÉmissionDuChèqueViséAutoriséeHorsChamp
+
+#[test]
+déclaration champ d'application TestR131_15AutreMotifDeRefus:
+  cas champ d'application CmfR131_15
+
+champ d'application TestR131_15AutreMotifDeRefus:
+  définition cas.date_d_application égal à |2026-06-01|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; exemple de la fiche v2, autre motif de refus.
+  définition cas.refus_pour_défaut_de_provision égal à Présent contenu faux
+  définition cas.refus_du_même_chèque_lors_d_une_nouvelle_présentation égal à Présent contenu faux
+  définition cas.injonction égal à FaitLe contenu |2020-01-01|
+  définition cas.régularisation égal à FaitNonAccompli
+  définition cas.date_d_évaluation égal à Présent contenu |2022-06-01|
+  définition cas.type_de_chèque_visé égal à Présent contenu AutreChèque
+  définition cas.appréciation_lecture_1 égal à Absent
+  définition cas.appréciation_lecture_2 égal à Absent
+  assertion cas.envoyer_lettre_d_injonction = EnvoyerLettreDInjonctionHorsChamp
+  assertion cas.interdiction_en_cours = InterdictionEnCoursDéterminé contenu vrai
+  assertion cas.émission_du_chèque_visé_autorisée = ÉmissionDuChèqueViséAutoriséeDéterminé contenu faux
+
+#[test]
+déclaration champ d'application TestR131_1529FévrierInclusTermeNonChoisi:
+  cas champ d'application CmfR131_15
+
+champ d'application TestR131_1529FévrierInclusTermeNonChoisi:
+  définition cas.date_d_application égal à |2026-06-01|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; exemple de la fiche v2, 29 février, inclus, terme non choisi.
+  définition cas.refus_pour_défaut_de_provision égal à Présent contenu vrai
+  définition cas.refus_du_même_chèque_lors_d_une_nouvelle_présentation égal à Présent contenu faux
+  définition cas.injonction égal à FaitLe contenu |2020-02-29|
+  définition cas.régularisation égal à FaitNonAccompli
+  définition cas.date_d_évaluation égal à Présent contenu |2025-03-01|
+  définition cas.type_de_chèque_visé égal à Présent contenu AutreChèque
+  définition cas.appréciation_lecture_1 égal à Présent contenu JourDeFinInclus
+  définition cas.appréciation_lecture_2 égal à Absent
+  assertion cas.envoyer_lettre_d_injonction = EnvoyerLettreDInjonctionDéterminé contenu vrai
+  assertion cas.interdiction_en_cours = InterdictionEnCoursÀQualifier
+  assertion cas.émission_du_chèque_visé_autorisée = ÉmissionDuChèqueViséAutoriséeÀQualifier
+
+#[test]
+déclaration champ d'application TestR131_1529FévrierInclusTermeAu28:
+  cas champ d'application CmfR131_15
+
+champ d'application TestR131_1529FévrierInclusTermeAu28:
+  définition cas.date_d_application égal à |2026-06-01|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; exemple de la fiche v2, 29 février, inclus, terme au 28.
+  définition cas.refus_pour_défaut_de_provision égal à Présent contenu vrai
+  définition cas.refus_du_même_chèque_lors_d_une_nouvelle_présentation égal à Présent contenu faux
+  définition cas.injonction égal à FaitLe contenu |2020-02-29|
+  définition cas.régularisation égal à FaitNonAccompli
+  définition cas.date_d_évaluation égal à Présent contenu |2025-03-01|
+  définition cas.type_de_chèque_visé égal à Présent contenu AutreChèque
+  définition cas.appréciation_lecture_1 égal à Présent contenu JourDeFinInclus
+  définition cas.appréciation_lecture_2 égal à Présent contenu TermeAu28Février
+  assertion cas.envoyer_lettre_d_injonction = EnvoyerLettreDInjonctionDéterminé contenu vrai
+  assertion cas.interdiction_en_cours = InterdictionEnCoursDéterminé contenu faux
+  assertion cas.émission_du_chèque_visé_autorisée = ÉmissionDuChèqueViséAutoriséeDéterminé contenu vrai
+
+#[test]
+déclaration champ d'application TestR131_1529FévrierInclusTermeAuPremierMars:
+  cas champ d'application CmfR131_15
+
+champ d'application TestR131_1529FévrierInclusTermeAuPremierMars:
+  définition cas.date_d_application égal à |2026-06-01|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; exemple de la fiche v2, 29 février, inclus, terme au premier mars.
+  définition cas.refus_pour_défaut_de_provision égal à Présent contenu vrai
+  définition cas.refus_du_même_chèque_lors_d_une_nouvelle_présentation égal à Présent contenu faux
+  définition cas.injonction égal à FaitLe contenu |2020-02-29|
+  définition cas.régularisation égal à FaitNonAccompli
+  définition cas.date_d_évaluation égal à Présent contenu |2025-03-01|
+  définition cas.type_de_chèque_visé égal à Présent contenu AutreChèque
+  définition cas.appréciation_lecture_1 égal à Présent contenu JourDeFinInclus
+  définition cas.appréciation_lecture_2 égal à Présent contenu TermeAu1erMars
+  assertion cas.envoyer_lettre_d_injonction = EnvoyerLettreDInjonctionDéterminé contenu vrai
+  assertion cas.interdiction_en_cours = InterdictionEnCoursDéterminé contenu vrai
+  assertion cas.émission_du_chèque_visé_autorisée = ÉmissionDuChèqueViséAutoriséeDéterminé contenu faux
+
+#[test]
+déclaration champ d'application TestR131_1529FévrierÉvaluationLe27:
+  cas champ d'application CmfR131_15
+
+champ d'application TestR131_1529FévrierÉvaluationLe27:
+  définition cas.date_d_application égal à |2026-06-01|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; exemple de la fiche v2, 29 février, évaluation le 27.
+  définition cas.refus_pour_défaut_de_provision égal à Présent contenu vrai
+  définition cas.refus_du_même_chèque_lors_d_une_nouvelle_présentation égal à Présent contenu faux
+  définition cas.injonction égal à FaitLe contenu |2020-02-29|
+  définition cas.régularisation égal à FaitNonAccompli
+  définition cas.date_d_évaluation égal à Présent contenu |2025-02-27|
+  définition cas.type_de_chèque_visé égal à Présent contenu AutreChèque
+  définition cas.appréciation_lecture_1 égal à Absent
+  définition cas.appréciation_lecture_2 égal à Absent
+  assertion cas.envoyer_lettre_d_injonction = EnvoyerLettreDInjonctionDéterminé contenu vrai
+  assertion cas.interdiction_en_cours = InterdictionEnCoursDéterminé contenu vrai
+  assertion cas.émission_du_chèque_visé_autorisée = ÉmissionDuChèqueViséAutoriséeDéterminé contenu faux
+
+#[test]
+déclaration champ d'application TestR131_15RégularisationAntérieureÀLInjonction:
+  cas champ d'application CmfR131_15
+
+champ d'application TestR131_15RégularisationAntérieureÀLInjonction:
+  définition cas.date_d_application égal à |2026-06-01|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; exemple de la fiche v2, régularisation antérieure à l'injonction.
+  définition cas.refus_pour_défaut_de_provision égal à Présent contenu vrai
+  définition cas.refus_du_même_chèque_lors_d_une_nouvelle_présentation égal à Présent contenu faux
+  définition cas.injonction égal à FaitLe contenu |2020-01-01|
+  définition cas.régularisation égal à FaitLe contenu |2019-06-01|
+  définition cas.date_d_évaluation égal à Présent contenu |2021-01-01|
+  définition cas.type_de_chèque_visé égal à Présent contenu AutreChèque
+  définition cas.appréciation_lecture_1 égal à Absent
+  définition cas.appréciation_lecture_2 égal à Absent
+  assertion cas.envoyer_lettre_d_injonction = EnvoyerLettreDInjonctionDéterminé contenu vrai
+  assertion cas.interdiction_en_cours = InterdictionEnCoursÀQualifier
+  assertion cas.émission_du_chèque_visé_autorisée = ÉmissionDuChèqueViséAutoriséeÀQualifier
+
+#[test]
+déclaration champ d'application TestR131_1529FévrierRégularisationLePremierMarsExclu:
+  cas champ d'application CmfR131_15
+
+champ d'application TestR131_1529FévrierRégularisationLePremierMarsExclu:
+  définition cas.date_d_application égal à |2026-06-01|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; exemple de la fiche v2, 29 février, régularisation le premier mars, exclu.
+  définition cas.refus_pour_défaut_de_provision égal à Présent contenu vrai
+  définition cas.refus_du_même_chèque_lors_d_une_nouvelle_présentation égal à Présent contenu faux
+  définition cas.injonction égal à FaitLe contenu |2020-02-29|
+  définition cas.régularisation égal à FaitLe contenu |2025-03-01|
+  définition cas.date_d_évaluation égal à Présent contenu |2025-02-28|
+  définition cas.type_de_chèque_visé égal à Présent contenu AutreChèque
+  définition cas.appréciation_lecture_1 égal à Présent contenu JourDeFinExclu
+  définition cas.appréciation_lecture_2 égal à Absent
+  assertion cas.envoyer_lettre_d_injonction = EnvoyerLettreDInjonctionDéterminé contenu vrai
+  assertion cas.interdiction_en_cours = InterdictionEnCoursÀQualifier
+  assertion cas.émission_du_chèque_visé_autorisée = ÉmissionDuChèqueViséAutoriséeÀQualifier
+
+#[test]
+déclaration champ d'application TestR131_1529FévrierRégularisationNonDatéeExclu:
+  cas champ d'application CmfR131_15
+
+champ d'application TestR131_1529FévrierRégularisationNonDatéeExclu:
+  définition cas.date_d_application égal à |2026-06-01|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; exemple de la fiche v2, 29 février, régularisation non datée, exclu.
+  définition cas.refus_pour_défaut_de_provision égal à Présent contenu vrai
+  définition cas.refus_du_même_chèque_lors_d_une_nouvelle_présentation égal à Présent contenu faux
+  définition cas.injonction égal à FaitLe contenu |2020-02-29|
+  définition cas.régularisation égal à FaitÀDateInconnue
+  définition cas.date_d_évaluation égal à Présent contenu |2025-03-01|
+  définition cas.type_de_chèque_visé égal à Présent contenu AutreChèque
+  définition cas.appréciation_lecture_1 égal à Présent contenu JourDeFinExclu
+  définition cas.appréciation_lecture_2 égal à Absent
+  assertion cas.envoyer_lettre_d_injonction = EnvoyerLettreDInjonctionDéterminé contenu vrai
+  assertion cas.interdiction_en_cours = InterdictionEnCoursDéterminé contenu faux
+  assertion cas.émission_du_chèque_visé_autorisée = ÉmissionDuChèqueViséAutoriséeDéterminé contenu vrai
+
+#[test]
+déclaration champ d'application TestR131_1529FévrierRégularisationNonDatéeExcluTermeAu28:
+  cas champ d'application CmfR131_15
+
+champ d'application TestR131_1529FévrierRégularisationNonDatéeExcluTermeAu28:
+  définition cas.date_d_application égal à |2026-06-01|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; exemple de la fiche v2, 29 février, régularisation non datée, exclu, terme au 28.
+  définition cas.refus_pour_défaut_de_provision égal à Présent contenu vrai
+  définition cas.refus_du_même_chèque_lors_d_une_nouvelle_présentation égal à Présent contenu faux
+  définition cas.injonction égal à FaitLe contenu |2020-02-29|
+  définition cas.régularisation égal à FaitÀDateInconnue
+  définition cas.date_d_évaluation égal à Présent contenu |2025-02-28|
+  définition cas.type_de_chèque_visé égal à Présent contenu AutreChèque
+  définition cas.appréciation_lecture_1 égal à Présent contenu JourDeFinExclu
+  définition cas.appréciation_lecture_2 égal à Présent contenu TermeAu28Février
+  assertion cas.envoyer_lettre_d_injonction = EnvoyerLettreDInjonctionDéterminé contenu vrai
+  assertion cas.interdiction_en_cours = InterdictionEnCoursDéterminé contenu faux
+  assertion cas.émission_du_chèque_visé_autorisée = ÉmissionDuChèqueViséAutoriséeDéterminé contenu vrai
+
+#[test]
+déclaration champ d'application TestR131_15RégularisationAntérieureCinqAnsExpirés:
+  cas champ d'application CmfR131_15
+
+champ d'application TestR131_15RégularisationAntérieureCinqAnsExpirés:
+  définition cas.date_d_application égal à |2026-06-01|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; exemple de la fiche v2, régularisation antérieure, cinq ans expirés.
+  définition cas.refus_pour_défaut_de_provision égal à Présent contenu vrai
+  définition cas.refus_du_même_chèque_lors_d_une_nouvelle_présentation égal à Présent contenu faux
+  définition cas.injonction égal à FaitLe contenu |2020-01-01|
+  définition cas.régularisation égal à FaitLe contenu |2019-06-01|
+  définition cas.date_d_évaluation égal à Présent contenu |2026-01-01|
+  définition cas.type_de_chèque_visé égal à Présent contenu AutreChèque
+  définition cas.appréciation_lecture_1 égal à Absent
+  définition cas.appréciation_lecture_2 égal à Absent
+  assertion cas.envoyer_lettre_d_injonction = EnvoyerLettreDInjonctionDéterminé contenu vrai
+  assertion cas.interdiction_en_cours = InterdictionEnCoursDéterminé contenu faux
+  assertion cas.émission_du_chèque_visé_autorisée = ÉmissionDuChèqueViséAutoriséeDéterminé contenu vrai
+
+#[test]
+déclaration champ d'application TestR131_1529FévrierRégularisationNonDatéeInclusTermeAu28:
+  cas champ d'application CmfR131_15
+
+champ d'application TestR131_1529FévrierRégularisationNonDatéeInclusTermeAu28:
+  définition cas.date_d_application égal à |2026-06-01|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; exemple de la fiche v2, 29 février, régularisation non datée, inclus, terme au 28.
+  définition cas.refus_pour_défaut_de_provision égal à Présent contenu vrai
+  définition cas.refus_du_même_chèque_lors_d_une_nouvelle_présentation égal à Présent contenu faux
+  définition cas.injonction égal à FaitLe contenu |2020-02-29|
+  définition cas.régularisation égal à FaitÀDateInconnue
+  définition cas.date_d_évaluation égal à Présent contenu |2025-03-01|
+  définition cas.type_de_chèque_visé égal à Présent contenu AutreChèque
+  définition cas.appréciation_lecture_1 égal à Présent contenu JourDeFinInclus
+  définition cas.appréciation_lecture_2 égal à Présent contenu TermeAu28Février
+  assertion cas.envoyer_lettre_d_injonction = EnvoyerLettreDInjonctionDéterminé contenu vrai
+  assertion cas.interdiction_en_cours = InterdictionEnCoursDéterminé contenu faux
+  assertion cas.émission_du_chèque_visé_autorisée = ÉmissionDuChèqueViséAutoriséeDéterminé contenu vrai
+
+#[test]
+déclaration champ d'application TestR131_15JourDeLInjonction:
+  cas champ d'application CmfR131_15
+
+champ d'application TestR131_15JourDeLInjonction:
+  définition cas.date_d_application égal à |2026-06-01|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; jour de l'injonction.
+  définition cas.refus_pour_défaut_de_provision égal à Présent contenu vrai
+  définition cas.refus_du_même_chèque_lors_d_une_nouvelle_présentation égal à Présent contenu faux
+  définition cas.injonction égal à FaitLe contenu |2020-01-01|
+  définition cas.régularisation égal à FaitNonAccompli
+  définition cas.date_d_évaluation égal à Présent contenu |2020-01-01|
+  définition cas.type_de_chèque_visé égal à Présent contenu AutreChèque
+  définition cas.appréciation_lecture_1 égal à Absent
+  définition cas.appréciation_lecture_2 égal à Absent
+  assertion cas.envoyer_lettre_d_injonction = EnvoyerLettreDInjonctionDéterminé contenu vrai
+  assertion cas.interdiction_en_cours = InterdictionEnCoursDéterminé contenu vrai
+  assertion cas.émission_du_chèque_visé_autorisée = ÉmissionDuChèqueViséAutoriséeDéterminé contenu faux
+
+#[test]
+déclaration champ d'application TestR131_15JourDeLInjonctionRégularisationLeMêmeJourInclus:
+  cas champ d'application CmfR131_15
+
+champ d'application TestR131_15JourDeLInjonctionRégularisationLeMêmeJourInclus:
+  définition cas.date_d_application égal à |2026-06-01|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; jour de l'injonction, régularisation le même jour, inclus.
+  définition cas.refus_pour_défaut_de_provision égal à Présent contenu vrai
+  définition cas.refus_du_même_chèque_lors_d_une_nouvelle_présentation égal à Présent contenu faux
+  définition cas.injonction égal à FaitLe contenu |2020-01-01|
+  définition cas.régularisation égal à FaitLe contenu |2020-01-01|
+  définition cas.date_d_évaluation égal à Présent contenu |2020-01-01|
+  définition cas.type_de_chèque_visé égal à Présent contenu AutreChèque
+  définition cas.appréciation_lecture_1 égal à Présent contenu JourDeFinInclus
+  définition cas.appréciation_lecture_2 égal à Absent
+  assertion cas.envoyer_lettre_d_injonction = EnvoyerLettreDInjonctionDéterminé contenu vrai
+  assertion cas.interdiction_en_cours = InterdictionEnCoursDéterminé contenu vrai
+  assertion cas.émission_du_chèque_visé_autorisée = ÉmissionDuChèqueViséAutoriséeDéterminé contenu faux
+
+#[test]
+déclaration champ d'application TestR131_15JourDeLInjonctionRégularisationLeMêmeJourExclu:
+  cas champ d'application CmfR131_15
+
+champ d'application TestR131_15JourDeLInjonctionRégularisationLeMêmeJourExclu:
+  définition cas.date_d_application égal à |2026-06-01|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; jour de l'injonction, régularisation le même jour, exclu.
+  définition cas.refus_pour_défaut_de_provision égal à Présent contenu vrai
+  définition cas.refus_du_même_chèque_lors_d_une_nouvelle_présentation égal à Présent contenu faux
+  définition cas.injonction égal à FaitLe contenu |2020-01-01|
+  définition cas.régularisation égal à FaitLe contenu |2020-01-01|
+  définition cas.date_d_évaluation égal à Présent contenu |2020-01-01|
+  définition cas.type_de_chèque_visé égal à Présent contenu AutreChèque
+  définition cas.appréciation_lecture_1 égal à Présent contenu JourDeFinExclu
+  définition cas.appréciation_lecture_2 égal à Absent
+  assertion cas.envoyer_lettre_d_injonction = EnvoyerLettreDInjonctionDéterminé contenu vrai
+  assertion cas.interdiction_en_cours = InterdictionEnCoursDéterminé contenu faux
+  assertion cas.émission_du_chèque_visé_autorisée = ÉmissionDuChèqueViséAutoriséeDéterminé contenu vrai
+
+#[test]
+déclaration champ d'application TestR131_15JourDeLaRégularisationInclus:
+  cas champ d'application CmfR131_15
+
+champ d'application TestR131_15JourDeLaRégularisationInclus:
+  définition cas.date_d_application égal à |2026-06-01|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; jour de la régularisation, inclus.
+  définition cas.refus_pour_défaut_de_provision égal à Présent contenu vrai
+  définition cas.refus_du_même_chèque_lors_d_une_nouvelle_présentation égal à Présent contenu faux
+  définition cas.injonction égal à FaitLe contenu |2020-01-01|
+  définition cas.régularisation égal à FaitLe contenu |2021-03-01|
+  définition cas.date_d_évaluation égal à Présent contenu |2021-03-01|
+  définition cas.type_de_chèque_visé égal à Présent contenu AutreChèque
+  définition cas.appréciation_lecture_1 égal à Présent contenu JourDeFinInclus
+  définition cas.appréciation_lecture_2 égal à Absent
+  assertion cas.envoyer_lettre_d_injonction = EnvoyerLettreDInjonctionDéterminé contenu vrai
+  assertion cas.interdiction_en_cours = InterdictionEnCoursDéterminé contenu vrai
+  assertion cas.émission_du_chèque_visé_autorisée = ÉmissionDuChèqueViséAutoriséeDéterminé contenu faux
+
+#[test]
+déclaration champ d'application TestR131_15JourDeLaRégularisationExclu:
+  cas champ d'application CmfR131_15
+
+champ d'application TestR131_15JourDeLaRégularisationExclu:
+  définition cas.date_d_application égal à |2026-06-01|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; jour de la régularisation, exclu.
+  définition cas.refus_pour_défaut_de_provision égal à Présent contenu vrai
+  définition cas.refus_du_même_chèque_lors_d_une_nouvelle_présentation égal à Présent contenu faux
+  définition cas.injonction égal à FaitLe contenu |2020-01-01|
+  définition cas.régularisation égal à FaitLe contenu |2021-03-01|
+  définition cas.date_d_évaluation égal à Présent contenu |2021-03-01|
+  définition cas.type_de_chèque_visé égal à Présent contenu AutreChèque
+  définition cas.appréciation_lecture_1 égal à Présent contenu JourDeFinExclu
+  définition cas.appréciation_lecture_2 égal à Absent
+  assertion cas.envoyer_lettre_d_injonction = EnvoyerLettreDInjonctionDéterminé contenu vrai
+  assertion cas.interdiction_en_cours = InterdictionEnCoursDéterminé contenu faux
+  assertion cas.émission_du_chèque_visé_autorisée = ÉmissionDuChèqueViséAutoriséeDéterminé contenu vrai
+
+#[test]
+déclaration champ d'application TestR131_15VeilleDeLaRégularisation:
+  cas champ d'application CmfR131_15
+
+champ d'application TestR131_15VeilleDeLaRégularisation:
+  définition cas.date_d_application égal à |2026-06-01|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; veille de la régularisation.
+  définition cas.refus_pour_défaut_de_provision égal à Présent contenu vrai
+  définition cas.refus_du_même_chèque_lors_d_une_nouvelle_présentation égal à Présent contenu faux
+  définition cas.injonction égal à FaitLe contenu |2020-01-01|
+  définition cas.régularisation égal à FaitLe contenu |2021-03-01|
+  définition cas.date_d_évaluation égal à Présent contenu |2021-02-28|
+  définition cas.type_de_chèque_visé égal à Présent contenu AutreChèque
+  définition cas.appréciation_lecture_1 égal à Absent
+  définition cas.appréciation_lecture_2 égal à Absent
+  assertion cas.envoyer_lettre_d_injonction = EnvoyerLettreDInjonctionDéterminé contenu vrai
+  assertion cas.interdiction_en_cours = InterdictionEnCoursDéterminé contenu vrai
+  assertion cas.émission_du_chèque_visé_autorisée = ÉmissionDuChèqueViséAutoriséeDéterminé contenu faux
+
+#[test]
+déclaration champ d'application TestR131_15LendemainDeLaRégularisation:
+  cas champ d'application CmfR131_15
+
+champ d'application TestR131_15LendemainDeLaRégularisation:
+  définition cas.date_d_application égal à |2026-06-01|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; lendemain de la régularisation.
+  définition cas.refus_pour_défaut_de_provision égal à Présent contenu vrai
+  définition cas.refus_du_même_chèque_lors_d_une_nouvelle_présentation égal à Présent contenu faux
+  définition cas.injonction égal à FaitLe contenu |2020-01-01|
+  définition cas.régularisation égal à FaitLe contenu |2021-03-01|
+  définition cas.date_d_évaluation égal à Présent contenu |2021-03-02|
+  définition cas.type_de_chèque_visé égal à Présent contenu AutreChèque
+  définition cas.appréciation_lecture_1 égal à Absent
+  définition cas.appréciation_lecture_2 égal à Absent
+  assertion cas.envoyer_lettre_d_injonction = EnvoyerLettreDInjonctionDéterminé contenu vrai
+  assertion cas.interdiction_en_cours = InterdictionEnCoursDéterminé contenu faux
+  assertion cas.émission_du_chèque_visé_autorisée = ÉmissionDuChèqueViséAutoriséeDéterminé contenu vrai
+
+#[test]
+déclaration champ d'application TestR131_1529FévrierÉvaluationLe28AucuneLecture:
+  cas champ d'application CmfR131_15
+
+champ d'application TestR131_1529FévrierÉvaluationLe28AucuneLecture:
+  définition cas.date_d_application égal à |2026-06-01|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; 29 février, évaluation le 28, aucune lecture.
+  définition cas.refus_pour_défaut_de_provision égal à Présent contenu vrai
+  définition cas.refus_du_même_chèque_lors_d_une_nouvelle_présentation égal à Présent contenu faux
+  définition cas.injonction égal à FaitLe contenu |2020-02-29|
+  définition cas.régularisation égal à FaitNonAccompli
+  définition cas.date_d_évaluation égal à Présent contenu |2025-02-28|
+  définition cas.type_de_chèque_visé égal à Présent contenu AutreChèque
+  définition cas.appréciation_lecture_1 égal à Absent
+  définition cas.appréciation_lecture_2 égal à Absent
+  assertion cas.envoyer_lettre_d_injonction = EnvoyerLettreDInjonctionDéterminé contenu vrai
+  assertion cas.interdiction_en_cours = InterdictionEnCoursÀQualifier
+  assertion cas.émission_du_chèque_visé_autorisée = ÉmissionDuChèqueViséAutoriséeÀQualifier
+
+#[test]
+déclaration champ d'application TestR131_1529FévrierÉvaluationLe28TermeAuPremierMars:
+  cas champ d'application CmfR131_15
+
+champ d'application TestR131_1529FévrierÉvaluationLe28TermeAuPremierMars:
+  définition cas.date_d_application égal à |2026-06-01|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; 29 février, évaluation le 28, terme au premier mars.
+  définition cas.refus_pour_défaut_de_provision égal à Présent contenu vrai
+  définition cas.refus_du_même_chèque_lors_d_une_nouvelle_présentation égal à Présent contenu faux
+  définition cas.injonction égal à FaitLe contenu |2020-02-29|
+  définition cas.régularisation égal à FaitNonAccompli
+  définition cas.date_d_évaluation égal à Présent contenu |2025-02-28|
+  définition cas.type_de_chèque_visé égal à Présent contenu AutreChèque
+  définition cas.appréciation_lecture_1 égal à Absent
+  définition cas.appréciation_lecture_2 égal à Présent contenu TermeAu1erMars
+  assertion cas.envoyer_lettre_d_injonction = EnvoyerLettreDInjonctionDéterminé contenu vrai
+  assertion cas.interdiction_en_cours = InterdictionEnCoursDéterminé contenu vrai
+  assertion cas.émission_du_chèque_visé_autorisée = ÉmissionDuChèqueViséAutoriséeDéterminé contenu faux
+
+#[test]
+déclaration champ d'application TestR131_1529FévrierÉvaluationLe28Inclus:
+  cas champ d'application CmfR131_15
+
+champ d'application TestR131_1529FévrierÉvaluationLe28Inclus:
+  définition cas.date_d_application égal à |2026-06-01|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; 29 février, évaluation le 28, inclus.
+  définition cas.refus_pour_défaut_de_provision égal à Présent contenu vrai
+  définition cas.refus_du_même_chèque_lors_d_une_nouvelle_présentation égal à Présent contenu faux
+  définition cas.injonction égal à FaitLe contenu |2020-02-29|
+  définition cas.régularisation égal à FaitNonAccompli
+  définition cas.date_d_évaluation égal à Présent contenu |2025-02-28|
+  définition cas.type_de_chèque_visé égal à Présent contenu AutreChèque
+  définition cas.appréciation_lecture_1 égal à Présent contenu JourDeFinInclus
+  définition cas.appréciation_lecture_2 égal à Absent
+  assertion cas.envoyer_lettre_d_injonction = EnvoyerLettreDInjonctionDéterminé contenu vrai
+  assertion cas.interdiction_en_cours = InterdictionEnCoursDéterminé contenu vrai
+  assertion cas.émission_du_chèque_visé_autorisée = ÉmissionDuChèqueViséAutoriséeDéterminé contenu faux
+
+#[test]
+déclaration champ d'application TestR131_1529FévrierÉvaluationLe28ExcluTermeAu28:
+  cas champ d'application CmfR131_15
+
+champ d'application TestR131_1529FévrierÉvaluationLe28ExcluTermeAu28:
+  définition cas.date_d_application égal à |2026-06-01|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; 29 février, évaluation le 28, exclu, terme au 28.
+  définition cas.refus_pour_défaut_de_provision égal à Présent contenu vrai
+  définition cas.refus_du_même_chèque_lors_d_une_nouvelle_présentation égal à Présent contenu faux
+  définition cas.injonction égal à FaitLe contenu |2020-02-29|
+  définition cas.régularisation égal à FaitNonAccompli
+  définition cas.date_d_évaluation égal à Présent contenu |2025-02-28|
+  définition cas.type_de_chèque_visé égal à Présent contenu AutreChèque
+  définition cas.appréciation_lecture_1 égal à Présent contenu JourDeFinExclu
+  définition cas.appréciation_lecture_2 égal à Présent contenu TermeAu28Février
+  assertion cas.envoyer_lettre_d_injonction = EnvoyerLettreDInjonctionDéterminé contenu vrai
+  assertion cas.interdiction_en_cours = InterdictionEnCoursDéterminé contenu faux
+  assertion cas.émission_du_chèque_visé_autorisée = ÉmissionDuChèqueViséAutoriséeDéterminé contenu vrai
+
+#[test]
+déclaration champ d'application TestR131_1529FévrierÉvaluationLePremierMarsExclu:
+  cas champ d'application CmfR131_15
+
+champ d'application TestR131_1529FévrierÉvaluationLePremierMarsExclu:
+  définition cas.date_d_application égal à |2026-06-01|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; 29 février, évaluation le premier mars, exclu.
+  définition cas.refus_pour_défaut_de_provision égal à Présent contenu vrai
+  définition cas.refus_du_même_chèque_lors_d_une_nouvelle_présentation égal à Présent contenu faux
+  définition cas.injonction égal à FaitLe contenu |2020-02-29|
+  définition cas.régularisation égal à FaitNonAccompli
+  définition cas.date_d_évaluation égal à Présent contenu |2025-03-01|
+  définition cas.type_de_chèque_visé égal à Présent contenu AutreChèque
+  définition cas.appréciation_lecture_1 égal à Présent contenu JourDeFinExclu
+  définition cas.appréciation_lecture_2 égal à Absent
+  assertion cas.envoyer_lettre_d_injonction = EnvoyerLettreDInjonctionDéterminé contenu vrai
+  assertion cas.interdiction_en_cours = InterdictionEnCoursDéterminé contenu faux
+  assertion cas.émission_du_chèque_visé_autorisée = ÉmissionDuChèqueViséAutoriséeDéterminé contenu vrai
+
+#[test]
+déclaration champ d'application TestR131_1529FévrierÉvaluationLe2Mars:
+  cas champ d'application CmfR131_15
+
+champ d'application TestR131_1529FévrierÉvaluationLe2Mars:
+  définition cas.date_d_application égal à |2026-06-01|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; 29 février, évaluation le 2 mars.
+  définition cas.refus_pour_défaut_de_provision égal à Présent contenu vrai
+  définition cas.refus_du_même_chèque_lors_d_une_nouvelle_présentation égal à Présent contenu faux
+  définition cas.injonction égal à FaitLe contenu |2020-02-29|
+  définition cas.régularisation égal à FaitNonAccompli
+  définition cas.date_d_évaluation égal à Présent contenu |2025-03-02|
+  définition cas.type_de_chèque_visé égal à Présent contenu AutreChèque
+  définition cas.appréciation_lecture_1 égal à Absent
+  définition cas.appréciation_lecture_2 égal à Absent
+  assertion cas.envoyer_lettre_d_injonction = EnvoyerLettreDInjonctionDéterminé contenu vrai
+  assertion cas.interdiction_en_cours = InterdictionEnCoursDéterminé contenu faux
+  assertion cas.émission_du_chèque_visé_autorisée = ÉmissionDuChèqueViséAutoriséeDéterminé contenu vrai
+
+#[test]
+déclaration champ d'application TestR131_15JourDesCinqAnsRégularisationInconnueExclu:
+  cas champ d'application CmfR131_15
+
+champ d'application TestR131_15JourDesCinqAnsRégularisationInconnueExclu:
+  définition cas.date_d_application égal à |2026-06-01|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; jour des cinq ans, régularisation inconnue, exclu.
+  définition cas.refus_pour_défaut_de_provision égal à Présent contenu vrai
+  définition cas.refus_du_même_chèque_lors_d_une_nouvelle_présentation égal à Présent contenu faux
+  définition cas.injonction égal à FaitLe contenu |2020-01-01|
+  définition cas.régularisation égal à FaitNonRenseigné
+  définition cas.date_d_évaluation égal à Présent contenu |2025-01-01|
+  définition cas.type_de_chèque_visé égal à Présent contenu AutreChèque
+  définition cas.appréciation_lecture_1 égal à Présent contenu JourDeFinExclu
+  définition cas.appréciation_lecture_2 égal à Absent
+  assertion cas.envoyer_lettre_d_injonction = EnvoyerLettreDInjonctionDéterminé contenu vrai
+  assertion cas.interdiction_en_cours = InterdictionEnCoursDéterminé contenu faux
+  assertion cas.émission_du_chèque_visé_autorisée = ÉmissionDuChèqueViséAutoriséeDéterminé contenu vrai
+
+#[test]
+déclaration champ d'application TestR131_15JourDesCinqAnsRégularisationInconnueInclus:
+  cas champ d'application CmfR131_15
+
+champ d'application TestR131_15JourDesCinqAnsRégularisationInconnueInclus:
+  définition cas.date_d_application égal à |2026-06-01|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; jour des cinq ans, régularisation inconnue, inclus.
+  définition cas.refus_pour_défaut_de_provision égal à Présent contenu vrai
+  définition cas.refus_du_même_chèque_lors_d_une_nouvelle_présentation égal à Présent contenu faux
+  définition cas.injonction égal à FaitLe contenu |2020-01-01|
+  définition cas.régularisation égal à FaitNonRenseigné
+  définition cas.date_d_évaluation égal à Présent contenu |2025-01-01|
+  définition cas.type_de_chèque_visé égal à Présent contenu AutreChèque
+  définition cas.appréciation_lecture_1 égal à Présent contenu JourDeFinInclus
+  définition cas.appréciation_lecture_2 égal à Absent
+  assertion cas.envoyer_lettre_d_injonction = EnvoyerLettreDInjonctionDéterminé contenu vrai
+  assertion cas.interdiction_en_cours = InterdictionEnCoursDonnéeManquante
+  assertion cas.émission_du_chèque_visé_autorisée = ÉmissionDuChèqueViséAutoriséeDonnéeManquante
+
+#[test]
+déclaration champ d'application TestR131_15JourDesCinqAnsRégularisationAntérieureExclu:
+  cas champ d'application CmfR131_15
+
+champ d'application TestR131_15JourDesCinqAnsRégularisationAntérieureExclu:
+  définition cas.date_d_application égal à |2026-06-01|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; jour des cinq ans, régularisation antérieure, exclu.
+  définition cas.refus_pour_défaut_de_provision égal à Présent contenu vrai
+  définition cas.refus_du_même_chèque_lors_d_une_nouvelle_présentation égal à Présent contenu faux
+  définition cas.injonction égal à FaitLe contenu |2020-01-01|
+  définition cas.régularisation égal à FaitLe contenu |2019-06-01|
+  définition cas.date_d_évaluation égal à Présent contenu |2025-01-01|
+  définition cas.type_de_chèque_visé égal à Présent contenu AutreChèque
+  définition cas.appréciation_lecture_1 égal à Présent contenu JourDeFinExclu
+  définition cas.appréciation_lecture_2 égal à Absent
+  assertion cas.envoyer_lettre_d_injonction = EnvoyerLettreDInjonctionDéterminé contenu vrai
+  assertion cas.interdiction_en_cours = InterdictionEnCoursDéterminé contenu faux
+  assertion cas.émission_du_chèque_visé_autorisée = ÉmissionDuChèqueViséAutoriséeDéterminé contenu vrai
+
+#[test]
+déclaration champ d'application TestR131_15JourDesCinqAnsRégularisationAntérieureInclus:
+  cas champ d'application CmfR131_15
+
+champ d'application TestR131_15JourDesCinqAnsRégularisationAntérieureInclus:
+  définition cas.date_d_application égal à |2026-06-01|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; jour des cinq ans, régularisation antérieure, inclus.
+  définition cas.refus_pour_défaut_de_provision égal à Présent contenu vrai
+  définition cas.refus_du_même_chèque_lors_d_une_nouvelle_présentation égal à Présent contenu faux
+  définition cas.injonction égal à FaitLe contenu |2020-01-01|
+  définition cas.régularisation égal à FaitLe contenu |2019-06-01|
+  définition cas.date_d_évaluation égal à Présent contenu |2025-01-01|
+  définition cas.type_de_chèque_visé égal à Présent contenu AutreChèque
+  définition cas.appréciation_lecture_1 égal à Présent contenu JourDeFinInclus
+  définition cas.appréciation_lecture_2 égal à Absent
+  assertion cas.envoyer_lettre_d_injonction = EnvoyerLettreDInjonctionDéterminé contenu vrai
+  assertion cas.interdiction_en_cours = InterdictionEnCoursÀQualifier
+  assertion cas.émission_du_chèque_visé_autorisée = ÉmissionDuChèqueViséAutoriséeÀQualifier
+
+#[test]
+déclaration champ d'application TestR131_15RégularisationInconnueChèqueCertifié:
+  cas champ d'application CmfR131_15
+
+champ d'application TestR131_15RégularisationInconnueChèqueCertifié:
+  définition cas.date_d_application égal à |2026-06-01|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; régularisation inconnue, chèque certifié.
+  définition cas.refus_pour_défaut_de_provision égal à Présent contenu vrai
+  définition cas.refus_du_même_chèque_lors_d_une_nouvelle_présentation égal à Présent contenu faux
+  définition cas.injonction égal à FaitLe contenu |2020-01-01|
+  définition cas.régularisation égal à FaitNonRenseigné
+  définition cas.date_d_évaluation égal à Présent contenu |2022-06-01|
+  définition cas.type_de_chèque_visé égal à Présent contenu ChèqueCertifié
+  définition cas.appréciation_lecture_1 égal à Absent
+  définition cas.appréciation_lecture_2 égal à Absent
+  assertion cas.envoyer_lettre_d_injonction = EnvoyerLettreDInjonctionDéterminé contenu vrai
+  assertion cas.interdiction_en_cours = InterdictionEnCoursDonnéeManquante
+  assertion cas.émission_du_chèque_visé_autorisée = ÉmissionDuChèqueViséAutoriséeDéterminé contenu vrai
+
+#[test]
+déclaration champ d'application TestR131_15RégularisationAntérieureChèqueDeRetrait:
+  cas champ d'application CmfR131_15
+
+champ d'application TestR131_15RégularisationAntérieureChèqueDeRetrait:
+  définition cas.date_d_application égal à |2026-06-01|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; régularisation antérieure, chèque de retrait.
+  définition cas.refus_pour_défaut_de_provision égal à Présent contenu vrai
+  définition cas.refus_du_même_chèque_lors_d_une_nouvelle_présentation égal à Présent contenu faux
+  définition cas.injonction égal à FaitLe contenu |2020-01-01|
+  définition cas.régularisation égal à FaitLe contenu |2019-06-01|
+  définition cas.date_d_évaluation égal à Présent contenu |2021-01-01|
+  définition cas.type_de_chèque_visé égal à Présent contenu ChèqueDeRetrait
+  définition cas.appréciation_lecture_1 égal à Absent
+  définition cas.appréciation_lecture_2 égal à Absent
+  assertion cas.envoyer_lettre_d_injonction = EnvoyerLettreDInjonctionDéterminé contenu vrai
+  assertion cas.interdiction_en_cours = InterdictionEnCoursÀQualifier
+  assertion cas.émission_du_chèque_visé_autorisée = ÉmissionDuChèqueViséAutoriséeDéterminé contenu vrai
+
+#[test]
+déclaration champ d'application TestR131_15InjonctionDExistenceInconnueChèqueCertifié:
+  cas champ d'application CmfR131_15
+
+champ d'application TestR131_15InjonctionDExistenceInconnueChèqueCertifié:
+  définition cas.date_d_application égal à |2026-06-01|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; injonction d'existence inconnue, chèque certifié.
+  définition cas.refus_pour_défaut_de_provision égal à Présent contenu vrai
+  définition cas.refus_du_même_chèque_lors_d_une_nouvelle_présentation égal à Présent contenu faux
+  définition cas.injonction égal à FaitNonRenseigné
+  définition cas.régularisation égal à FaitNonAccompli
+  définition cas.date_d_évaluation égal à Présent contenu |2022-06-01|
+  définition cas.type_de_chèque_visé égal à Présent contenu ChèqueCertifié
+  définition cas.appréciation_lecture_1 égal à Absent
+  définition cas.appréciation_lecture_2 égal à Absent
+  assertion cas.envoyer_lettre_d_injonction = EnvoyerLettreDInjonctionDéterminé contenu vrai
+  assertion cas.interdiction_en_cours = InterdictionEnCoursDonnéeManquante
+  assertion cas.émission_du_chèque_visé_autorisée = ÉmissionDuChèqueViséAutoriséeDonnéeManquante
+
+#[test]
+déclaration champ d'application TestR131_15ÉvaluationInconnueChèqueCertifié:
+  cas champ d'application CmfR131_15
+
+champ d'application TestR131_15ÉvaluationInconnueChèqueCertifié:
+  définition cas.date_d_application égal à |2026-06-01|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; évaluation inconnue, chèque certifié.
+  définition cas.refus_pour_défaut_de_provision égal à Présent contenu vrai
+  définition cas.refus_du_même_chèque_lors_d_une_nouvelle_présentation égal à Présent contenu faux
+  définition cas.injonction égal à FaitLe contenu |2020-01-01|
+  définition cas.régularisation égal à FaitNonAccompli
+  définition cas.date_d_évaluation égal à Absent
+  définition cas.type_de_chèque_visé égal à Présent contenu ChèqueCertifié
+  définition cas.appréciation_lecture_1 égal à Absent
+  définition cas.appréciation_lecture_2 égal à Absent
+  assertion cas.envoyer_lettre_d_injonction = EnvoyerLettreDInjonctionDéterminé contenu vrai
+  assertion cas.interdiction_en_cours = InterdictionEnCoursDonnéeManquante
+  assertion cas.émission_du_chèque_visé_autorisée = ÉmissionDuChèqueViséAutoriséeDonnéeManquante
+
+#[test]
+déclaration champ d'application TestR131_15TypeInconnuInterdictionEnCours:
+  cas champ d'application CmfR131_15
+
+champ d'application TestR131_15TypeInconnuInterdictionEnCours:
+  définition cas.date_d_application égal à |2026-06-01|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; type inconnu, interdiction en cours.
+  définition cas.refus_pour_défaut_de_provision égal à Présent contenu vrai
+  définition cas.refus_du_même_chèque_lors_d_une_nouvelle_présentation égal à Présent contenu faux
+  définition cas.injonction égal à FaitLe contenu |2020-01-01|
+  définition cas.régularisation égal à FaitNonAccompli
+  définition cas.date_d_évaluation égal à Présent contenu |2022-06-01|
+  définition cas.type_de_chèque_visé égal à Absent
+  définition cas.appréciation_lecture_1 égal à Absent
+  définition cas.appréciation_lecture_2 égal à Absent
+  assertion cas.envoyer_lettre_d_injonction = EnvoyerLettreDInjonctionDéterminé contenu vrai
+  assertion cas.interdiction_en_cours = InterdictionEnCoursDéterminé contenu vrai
+  assertion cas.émission_du_chèque_visé_autorisée = ÉmissionDuChèqueViséAutoriséeDonnéeManquante
+
+#[test]
+déclaration champ d'application TestR131_15TypeInconnuInterdictionTerminée:
+  cas champ d'application CmfR131_15
+
+champ d'application TestR131_15TypeInconnuInterdictionTerminée:
+  définition cas.date_d_application égal à |2026-06-01|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; type inconnu, interdiction terminée.
+  définition cas.refus_pour_défaut_de_provision égal à Présent contenu vrai
+  définition cas.refus_du_même_chèque_lors_d_une_nouvelle_présentation égal à Présent contenu faux
+  définition cas.injonction égal à FaitLe contenu |2020-01-01|
+  définition cas.régularisation égal à FaitNonAccompli
+  définition cas.date_d_évaluation égal à Présent contenu |2025-01-02|
+  définition cas.type_de_chèque_visé égal à Absent
+  définition cas.appréciation_lecture_1 égal à Absent
+  définition cas.appréciation_lecture_2 égal à Absent
+  assertion cas.envoyer_lettre_d_injonction = EnvoyerLettreDInjonctionDéterminé contenu vrai
+  assertion cas.interdiction_en_cours = InterdictionEnCoursDéterminé contenu faux
+  assertion cas.émission_du_chèque_visé_autorisée = ÉmissionDuChèqueViséAutoriséeDéterminé contenu vrai
+
+#[test]
+déclaration champ d'application TestR131_15TypeInconnuJourDesCinqAns:
+  cas champ d'application CmfR131_15
+
+champ d'application TestR131_15TypeInconnuJourDesCinqAns:
+  définition cas.date_d_application égal à |2026-06-01|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; type inconnu, jour des cinq ans.
+  définition cas.refus_pour_défaut_de_provision égal à Présent contenu vrai
+  définition cas.refus_du_même_chèque_lors_d_une_nouvelle_présentation égal à Présent contenu faux
+  définition cas.injonction égal à FaitLe contenu |2020-01-01|
+  définition cas.régularisation égal à FaitNonAccompli
+  définition cas.date_d_évaluation égal à Présent contenu |2025-01-01|
+  définition cas.type_de_chèque_visé égal à Absent
+  définition cas.appréciation_lecture_1 égal à Absent
+  définition cas.appréciation_lecture_2 égal à Absent
+  assertion cas.envoyer_lettre_d_injonction = EnvoyerLettreDInjonctionDéterminé contenu vrai
+  assertion cas.interdiction_en_cours = InterdictionEnCoursÀQualifier
+  assertion cas.émission_du_chèque_visé_autorisée = ÉmissionDuChèqueViséAutoriséeDonnéeManquante
+
+#[test]
+déclaration champ d'application TestR131_15AucuneInjonctionÉvaluationInconnue:
+  cas champ d'application CmfR131_15
+
+champ d'application TestR131_15AucuneInjonctionÉvaluationInconnue:
+  définition cas.date_d_application égal à |2026-06-01|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; aucune injonction, évaluation inconnue.
+  définition cas.refus_pour_défaut_de_provision égal à Présent contenu vrai
+  définition cas.refus_du_même_chèque_lors_d_une_nouvelle_présentation égal à Présent contenu faux
+  définition cas.injonction égal à FaitNonAccompli
+  définition cas.régularisation égal à FaitNonRenseigné
+  définition cas.date_d_évaluation égal à Absent
+  définition cas.type_de_chèque_visé égal à Présent contenu AutreChèque
+  définition cas.appréciation_lecture_1 égal à Absent
+  définition cas.appréciation_lecture_2 égal à Absent
+  assertion cas.envoyer_lettre_d_injonction = EnvoyerLettreDInjonctionDéterminé contenu vrai
+  assertion cas.interdiction_en_cours = InterdictionEnCoursHorsChamp
+  assertion cas.émission_du_chèque_visé_autorisée = ÉmissionDuChèqueViséAutoriséeHorsChamp
+
+#[test]
+déclaration champ d'application TestR131_15MotifInconnuNouvellePrésentation:
+  cas champ d'application CmfR131_15
+
+champ d'application TestR131_15MotifInconnuNouvellePrésentation:
+  définition cas.date_d_application égal à |2026-06-01|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; motif inconnu, nouvelle présentation.
+  définition cas.refus_pour_défaut_de_provision égal à Absent
+  définition cas.refus_du_même_chèque_lors_d_une_nouvelle_présentation égal à Présent contenu vrai
+  définition cas.injonction égal à FaitLe contenu |2020-01-01|
+  définition cas.régularisation égal à FaitNonAccompli
+  définition cas.date_d_évaluation égal à Présent contenu |2022-06-01|
+  définition cas.type_de_chèque_visé égal à Présent contenu AutreChèque
+  définition cas.appréciation_lecture_1 égal à Absent
+  définition cas.appréciation_lecture_2 égal à Absent
+  assertion cas.envoyer_lettre_d_injonction = EnvoyerLettreDInjonctionDéterminé contenu faux
+  assertion cas.interdiction_en_cours = InterdictionEnCoursDéterminé contenu vrai
+  assertion cas.émission_du_chèque_visé_autorisée = ÉmissionDuChèqueViséAutoriséeDéterminé contenu faux
+
+#[test]
+déclaration champ d'application TestR131_15AutreMotifPrésentationInconnue:
+  cas champ d'application CmfR131_15
+
+champ d'application TestR131_15AutreMotifPrésentationInconnue:
+  définition cas.date_d_application égal à |2026-06-01|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; autre motif, présentation inconnue.
+  définition cas.refus_pour_défaut_de_provision égal à Présent contenu faux
+  définition cas.refus_du_même_chèque_lors_d_une_nouvelle_présentation égal à Absent
+  définition cas.injonction égal à FaitLe contenu |2020-01-01|
+  définition cas.régularisation égal à FaitNonAccompli
+  définition cas.date_d_évaluation égal à Présent contenu |2022-06-01|
+  définition cas.type_de_chèque_visé égal à Présent contenu AutreChèque
+  définition cas.appréciation_lecture_1 égal à Absent
+  définition cas.appréciation_lecture_2 égal à Absent
+  assertion cas.envoyer_lettre_d_injonction = EnvoyerLettreDInjonctionDonnéeManquante
+  assertion cas.interdiction_en_cours = InterdictionEnCoursDéterminé contenu vrai
+  assertion cas.émission_du_chèque_visé_autorisée = ÉmissionDuChèqueViséAutoriséeDéterminé contenu faux
+
+#[test]
+déclaration champ d'application TestR131_15CasDeBaseRefus_pour_défaut_de_provisionNonReçue:
+  cas champ d'application CmfR131_15
+
+champ d'application TestR131_15CasDeBaseRefus_pour_défaut_de_provisionNonReçue:
+  définition cas.date_d_application égal à |2026-06-01|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; cas de base, refus_pour_défaut_de_provision non reçue.
+  définition cas.refus_pour_défaut_de_provision égal à Absent
+  définition cas.refus_du_même_chèque_lors_d_une_nouvelle_présentation égal à Présent contenu faux
+  définition cas.injonction égal à FaitLe contenu |2020-01-01|
+  définition cas.régularisation égal à FaitNonAccompli
+  définition cas.date_d_évaluation égal à Présent contenu |2022-06-01|
+  définition cas.type_de_chèque_visé égal à Présent contenu AutreChèque
+  définition cas.appréciation_lecture_1 égal à Absent
+  définition cas.appréciation_lecture_2 égal à Absent
+  assertion cas.envoyer_lettre_d_injonction = EnvoyerLettreDInjonctionDonnéeManquante
+  assertion cas.interdiction_en_cours = InterdictionEnCoursDéterminé contenu vrai
+  assertion cas.émission_du_chèque_visé_autorisée = ÉmissionDuChèqueViséAutoriséeDéterminé contenu faux
+
+#[test]
+déclaration champ d'application TestR131_15CasDeBaseRefus_du_même_chèque_lors_d_une_nouvelle_présentationNonReçue:
+  cas champ d'application CmfR131_15
+
+champ d'application TestR131_15CasDeBaseRefus_du_même_chèque_lors_d_une_nouvelle_présentationNonReçue:
+  définition cas.date_d_application égal à |2026-06-01|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; cas de base, refus_du_même_chèque_lors_d_une_nouvelle_présentation non reçue.
+  définition cas.refus_pour_défaut_de_provision égal à Présent contenu vrai
+  définition cas.refus_du_même_chèque_lors_d_une_nouvelle_présentation égal à Absent
+  définition cas.injonction égal à FaitLe contenu |2020-01-01|
+  définition cas.régularisation égal à FaitNonAccompli
+  définition cas.date_d_évaluation égal à Présent contenu |2022-06-01|
+  définition cas.type_de_chèque_visé égal à Présent contenu AutreChèque
+  définition cas.appréciation_lecture_1 égal à Absent
+  définition cas.appréciation_lecture_2 égal à Absent
+  assertion cas.envoyer_lettre_d_injonction = EnvoyerLettreDInjonctionDonnéeManquante
+  assertion cas.interdiction_en_cours = InterdictionEnCoursDéterminé contenu vrai
+  assertion cas.émission_du_chèque_visé_autorisée = ÉmissionDuChèqueViséAutoriséeDéterminé contenu faux
+
+#[test]
+déclaration champ d'application TestR131_15CasDeBaseInjonctionFaitNonRenseigné:
+  cas champ d'application CmfR131_15
+
+champ d'application TestR131_15CasDeBaseInjonctionFaitNonRenseigné:
+  définition cas.date_d_application égal à |2026-06-01|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; cas de base, injonction : FaitNonRenseigné.
+  définition cas.refus_pour_défaut_de_provision égal à Présent contenu vrai
+  définition cas.refus_du_même_chèque_lors_d_une_nouvelle_présentation égal à Présent contenu faux
+  définition cas.injonction égal à FaitNonRenseigné
+  définition cas.régularisation égal à FaitNonAccompli
+  définition cas.date_d_évaluation égal à Présent contenu |2022-06-01|
+  définition cas.type_de_chèque_visé égal à Présent contenu AutreChèque
+  définition cas.appréciation_lecture_1 égal à Absent
+  définition cas.appréciation_lecture_2 égal à Absent
+  assertion cas.envoyer_lettre_d_injonction = EnvoyerLettreDInjonctionDéterminé contenu vrai
+  assertion cas.interdiction_en_cours = InterdictionEnCoursDonnéeManquante
+  assertion cas.émission_du_chèque_visé_autorisée = ÉmissionDuChèqueViséAutoriséeDonnéeManquante
+
+#[test]
+déclaration champ d'application TestR131_15CasDeBaseRégularisationFaitNonRenseigné:
+  cas champ d'application CmfR131_15
+
+champ d'application TestR131_15CasDeBaseRégularisationFaitNonRenseigné:
+  définition cas.date_d_application égal à |2026-06-01|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; cas de base, régularisation : FaitNonRenseigné.
+  définition cas.refus_pour_défaut_de_provision égal à Présent contenu vrai
+  définition cas.refus_du_même_chèque_lors_d_une_nouvelle_présentation égal à Présent contenu faux
+  définition cas.injonction égal à FaitLe contenu |2020-01-01|
+  définition cas.régularisation égal à FaitNonRenseigné
+  définition cas.date_d_évaluation égal à Présent contenu |2022-06-01|
+  définition cas.type_de_chèque_visé égal à Présent contenu AutreChèque
+  définition cas.appréciation_lecture_1 égal à Absent
+  définition cas.appréciation_lecture_2 égal à Absent
+  assertion cas.envoyer_lettre_d_injonction = EnvoyerLettreDInjonctionDéterminé contenu vrai
+  assertion cas.interdiction_en_cours = InterdictionEnCoursDonnéeManquante
+  assertion cas.émission_du_chèque_visé_autorisée = ÉmissionDuChèqueViséAutoriséeDonnéeManquante
+
+#[test]
+déclaration champ d'application TestR131_15CasDeBaseDate_d_évaluationNonReçue:
+  cas champ d'application CmfR131_15
+
+champ d'application TestR131_15CasDeBaseDate_d_évaluationNonReçue:
+  définition cas.date_d_application égal à |2026-06-01|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; cas de base, date_d_évaluation non reçue.
+  définition cas.refus_pour_défaut_de_provision égal à Présent contenu vrai
+  définition cas.refus_du_même_chèque_lors_d_une_nouvelle_présentation égal à Présent contenu faux
+  définition cas.injonction égal à FaitLe contenu |2020-01-01|
+  définition cas.régularisation égal à FaitNonAccompli
+  définition cas.date_d_évaluation égal à Absent
+  définition cas.type_de_chèque_visé égal à Présent contenu AutreChèque
+  définition cas.appréciation_lecture_1 égal à Absent
+  définition cas.appréciation_lecture_2 égal à Absent
+  assertion cas.envoyer_lettre_d_injonction = EnvoyerLettreDInjonctionDéterminé contenu vrai
+  assertion cas.interdiction_en_cours = InterdictionEnCoursDonnéeManquante
+  assertion cas.émission_du_chèque_visé_autorisée = ÉmissionDuChèqueViséAutoriséeDonnéeManquante
+
+#[test]
+déclaration champ d'application TestR131_15CasDeBaseType_de_chèque_viséChèqueDeRetrait:
+  cas champ d'application CmfR131_15
+
+champ d'application TestR131_15CasDeBaseType_de_chèque_viséChèqueDeRetrait:
+  définition cas.date_d_application égal à |2026-06-01|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; cas de base, type_de_chèque_visé : ChèqueDeRetrait.
+  définition cas.refus_pour_défaut_de_provision égal à Présent contenu vrai
+  définition cas.refus_du_même_chèque_lors_d_une_nouvelle_présentation égal à Présent contenu faux
+  définition cas.injonction égal à FaitLe contenu |2020-01-01|
+  définition cas.régularisation égal à FaitNonAccompli
+  définition cas.date_d_évaluation égal à Présent contenu |2022-06-01|
+  définition cas.type_de_chèque_visé égal à Présent contenu ChèqueDeRetrait
+  définition cas.appréciation_lecture_1 égal à Absent
+  définition cas.appréciation_lecture_2 égal à Absent
+  assertion cas.envoyer_lettre_d_injonction = EnvoyerLettreDInjonctionDéterminé contenu vrai
+  assertion cas.interdiction_en_cours = InterdictionEnCoursDéterminé contenu vrai
+  assertion cas.émission_du_chèque_visé_autorisée = ÉmissionDuChèqueViséAutoriséeDéterminé contenu vrai
+
+#[test]
+déclaration champ d'application TestR131_15CasDeBaseAppréciation_lecture_1JourDeFinInclus:
+  cas champ d'application CmfR131_15
+
+champ d'application TestR131_15CasDeBaseAppréciation_lecture_1JourDeFinInclus:
+  définition cas.date_d_application égal à |2026-06-01|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; cas de base, appréciation_lecture_1 : JourDeFinInclus.
+  définition cas.refus_pour_défaut_de_provision égal à Présent contenu vrai
+  définition cas.refus_du_même_chèque_lors_d_une_nouvelle_présentation égal à Présent contenu faux
+  définition cas.injonction égal à FaitLe contenu |2020-01-01|
+  définition cas.régularisation égal à FaitNonAccompli
+  définition cas.date_d_évaluation égal à Présent contenu |2022-06-01|
+  définition cas.type_de_chèque_visé égal à Présent contenu AutreChèque
+  définition cas.appréciation_lecture_1 égal à Présent contenu JourDeFinInclus
+  définition cas.appréciation_lecture_2 égal à Absent
+  assertion cas.envoyer_lettre_d_injonction = EnvoyerLettreDInjonctionDéterminé contenu vrai
+  assertion cas.interdiction_en_cours = InterdictionEnCoursDéterminé contenu vrai
+  assertion cas.émission_du_chèque_visé_autorisée = ÉmissionDuChèqueViséAutoriséeDéterminé contenu faux
+
+#[test]
+déclaration champ d'application TestR131_15CasDeBaseAppréciation_lecture_1JourDeFinExclu:
+  cas champ d'application CmfR131_15
+
+champ d'application TestR131_15CasDeBaseAppréciation_lecture_1JourDeFinExclu:
+  définition cas.date_d_application égal à |2026-06-01|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; cas de base, appréciation_lecture_1 : JourDeFinExclu.
+  définition cas.refus_pour_défaut_de_provision égal à Présent contenu vrai
+  définition cas.refus_du_même_chèque_lors_d_une_nouvelle_présentation égal à Présent contenu faux
+  définition cas.injonction égal à FaitLe contenu |2020-01-01|
+  définition cas.régularisation égal à FaitNonAccompli
+  définition cas.date_d_évaluation égal à Présent contenu |2022-06-01|
+  définition cas.type_de_chèque_visé égal à Présent contenu AutreChèque
+  définition cas.appréciation_lecture_1 égal à Présent contenu JourDeFinExclu
+  définition cas.appréciation_lecture_2 égal à Absent
+  assertion cas.envoyer_lettre_d_injonction = EnvoyerLettreDInjonctionDéterminé contenu vrai
+  assertion cas.interdiction_en_cours = InterdictionEnCoursDéterminé contenu vrai
+  assertion cas.émission_du_chèque_visé_autorisée = ÉmissionDuChèqueViséAutoriséeDéterminé contenu faux
+
+#[test]
+déclaration champ d'application TestR131_15CasDeBaseAppréciation_lecture_2TermeAu28Février:
+  cas champ d'application CmfR131_15
+
+champ d'application TestR131_15CasDeBaseAppréciation_lecture_2TermeAu28Février:
+  définition cas.date_d_application égal à |2026-06-01|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; cas de base, appréciation_lecture_2 : TermeAu28Février.
+  définition cas.refus_pour_défaut_de_provision égal à Présent contenu vrai
+  définition cas.refus_du_même_chèque_lors_d_une_nouvelle_présentation égal à Présent contenu faux
+  définition cas.injonction égal à FaitLe contenu |2020-01-01|
+  définition cas.régularisation égal à FaitNonAccompli
+  définition cas.date_d_évaluation égal à Présent contenu |2022-06-01|
+  définition cas.type_de_chèque_visé égal à Présent contenu AutreChèque
+  définition cas.appréciation_lecture_1 égal à Absent
+  définition cas.appréciation_lecture_2 égal à Présent contenu TermeAu28Février
+  assertion cas.envoyer_lettre_d_injonction = EnvoyerLettreDInjonctionDéterminé contenu vrai
+  assertion cas.interdiction_en_cours = InterdictionEnCoursDéterminé contenu vrai
+  assertion cas.émission_du_chèque_visé_autorisée = ÉmissionDuChèqueViséAutoriséeDéterminé contenu faux
+
+#[test]
+déclaration champ d'application TestR131_15CasDeBaseAppréciation_lecture_2TermeAu1erMars:
+  cas champ d'application CmfR131_15
+
+champ d'application TestR131_15CasDeBaseAppréciation_lecture_2TermeAu1erMars:
+  définition cas.date_d_application égal à |2026-06-01|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; cas de base, appréciation_lecture_2 : TermeAu1erMars.
+  définition cas.refus_pour_défaut_de_provision égal à Présent contenu vrai
+  définition cas.refus_du_même_chèque_lors_d_une_nouvelle_présentation égal à Présent contenu faux
+  définition cas.injonction égal à FaitLe contenu |2020-01-01|
+  définition cas.régularisation égal à FaitNonAccompli
+  définition cas.date_d_évaluation égal à Présent contenu |2022-06-01|
+  définition cas.type_de_chèque_visé égal à Présent contenu AutreChèque
+  définition cas.appréciation_lecture_1 égal à Absent
+  définition cas.appréciation_lecture_2 égal à Présent contenu TermeAu1erMars
+  assertion cas.envoyer_lettre_d_injonction = EnvoyerLettreDInjonctionDéterminé contenu vrai
+  assertion cas.interdiction_en_cours = InterdictionEnCoursDéterminé contenu vrai
+  assertion cas.émission_du_chèque_visé_autorisée = ÉmissionDuChèqueViséAutoriséeDéterminé contenu faux
+```

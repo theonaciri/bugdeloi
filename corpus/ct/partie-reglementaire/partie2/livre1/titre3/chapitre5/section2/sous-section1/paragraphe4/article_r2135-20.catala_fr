@@ -1,0 +1,586 @@
+#### Article R2135-20|LEGIARTI000030172723
+
+Pour l'application des dispositions du quatrième alinéa du II de l'article L. 2135-15, le commissaire du Gouvernement dispose, pour s'y opposer, d'un délai de vingt et un jours à compter de la date de réception de la délibération du conseil d'administration ou de la décision prise par une autre instance ou autorité interne qui lui est transmise par tout moyen propre à conférer date certaine à sa réception. La mise en œuvre de la procédure de transmission prévue au premier alinéa a pour effet de suspendre l'exécution de la délibération ou décision concernée, jusqu'à l'expiration du délai de vingt et un jours défini à l'alinéa précédent, ou jusqu'à la date, si elle est antérieure, à laquelle le commissaire du Gouvernement fait connaître qu'il n'entend pas exercer son droit d'opposition. L'exercice par le commissaire du Gouvernement de son droit d'opposition dans le délai mentionné au premier alinéa fait obstacle à la mise en œuvre de la délibération ou de la décision qui en fait l'objet.
+
+Interface `DélibérationR2135_20@v2`. Version applicable à compter du 2015-02-01, sans date de fin connue.
+
+`date_d_application` choisit la version ; les faits sont jugés à `date_d_observation`. Une date antérieure à la réception ou postérieure à l'observation n'est pas refusée : la fiche la rend « à qualifier ». « Possible » s'entend au regard de cet article seulement.
+
+```catala
+déclaration énumération OppositionR2135_20:
+  -- OppositionR2135_20ForméeLe contenu date
+  -- OppositionR2135_20NonFormée
+  -- OppositionR2135_20Inconnue
+
+déclaration énumération RenonciationR2135_20:
+  -- RenonciationR2135_20CommuniquéeLe contenu date
+  -- RenonciationR2135_20NonCommuniquée
+  -- RenonciationR2135_20Inconnue
+
+déclaration énumération MiseEnŒuvreR2135_20:
+  -- MiseEnŒuvreR2135_20Possible
+  -- MiseEnŒuvreR2135_20Impossible
+  -- MiseEnŒuvreR2135_20Suspendue
+  -- MiseEnŒuvreR2135_20ÀQualifier
+
+# Un acte daté est-il cohérent : ni avant la réception, ni après l'observation ?
+déclaration chronologie_admise_R2135_20 contenu booléen
+  dépend de jour_de_l_acte contenu optionnel de date,
+            réception contenu date,
+            observation contenu date
+  égal à
+    selon jour_de_l_acte sous forme
+    -- Absent : vrai
+    -- Présent contenu jour_connu : jour_connu >= réception et jour_connu <= observation
+
+# Un acte daté est-il au plus tard à la limite ?
+déclaration au_plus_tard_R2135_20 contenu booléen
+  dépend de jour_de_l_acte contenu optionnel de date,
+            limite contenu date
+  égal à
+    selon jour_de_l_acte sous forme
+    -- Absent : faux
+    -- Présent contenu jour_connu : jour_connu <= limite
+
+# Dernier jour utile pour s'opposer, à partir de la réception.
+déclaration limite_R2135_20 contenu date
+  dépend de réception contenu date
+  # Article R2135-20, premier alinéa : « d'un délai de vingt et un jours à compter de la date de réception » ; TODO juridique : le jour de la réception n'est pas compté, comme dans la fiche.
+  égal à réception + 21 jour
+
+déclaration champ d'application DélibérationR2135_20:
+  entrée date_d_application contenu date
+  entrée date_de_réception_par_le_commissaire contenu optionnel de date
+  entrée opposition contenu OppositionR2135_20
+  entrée renonciation_à_l_opposition contenu RenonciationR2135_20
+  entrée date_d_observation contenu date
+  résultat date_limite_d_opposition contenu optionnel de date
+  résultat date_de_fin_de_la_suspension contenu optionnel de date
+  résultat opposition_dans_le_délai contenu optionnel de booléen
+  résultat mise_en_œuvre contenu MiseEnŒuvreR2135_20
+  interne jour_de_l_opposition contenu optionnel de date
+  interne jour_de_la_renonciation contenu optionnel de date
+  interne opposition_en_temps_utile contenu booléen
+  interne chronologie_cohérente contenu booléen
+  interne délai_expiré contenu booléen
+
+champ d'application DélibérationR2135_20:
+  # Code du travail, article R2135-20, LEGIARTI000030172723 : version applicable à compter du 2015-02-01.
+  assertion date_d_application >= |2015-02-01|
+
+  définition jour_de_l_opposition égal à
+    selon opposition sous forme
+    -- OppositionR2135_20ForméeLe contenu jour_de_l_acte : Présent contenu jour_de_l_acte
+    -- n'importe quel : Absent
+  définition jour_de_la_renonciation égal à
+    selon renonciation_à_l_opposition sous forme
+    -- RenonciationR2135_20CommuniquéeLe contenu jour_de_l_acte : Présent contenu jour_de_l_acte
+    -- n'importe quel : Absent
+
+  # Article R2135-20, premier alinéa : délai de vingt et un jours, dernier jour utile inclus ; sans date de réception, pas de limite.
+  définition date_limite_d_opposition égal à
+    selon date_de_réception_par_le_commissaire sous forme
+    -- Absent : Absent
+    -- Présent contenu réception : Présent contenu (limite_R2135_20 de réception)
+
+  # Fiche v2 de l'article R2135-20 : réception, opposition et renonciation connues se suivent, et rien n'est postérieur à l'observation.
+  définition chronologie_cohérente égal à
+    selon date_de_réception_par_le_commissaire sous forme
+    -- Absent : faux
+    -- Présent contenu réception :
+      réception <= date_d_observation
+      et (chronologie_admise_R2135_20 de jour_de_l_opposition, réception, date_d_observation)
+      et (chronologie_admise_R2135_20 de jour_de_la_renonciation, réception, date_d_observation)
+
+  # Article R2135-20, troisième alinéa : l'opposition compte « dans le délai mentionné au premier alinéa » ; sans opposition datée et cohérente, la question reste ouverte.
+  définition opposition_dans_le_délai égal à
+    selon date_de_réception_par_le_commissaire sous forme
+    -- Absent : Absent
+    -- Présent contenu réception :
+      (si non (jour_de_l_opposition = Absent)
+        et (chronologie_admise_R2135_20 de jour_de_l_opposition, réception, date_d_observation)
+      alors Présent contenu (au_plus_tard_R2135_20 de jour_de_l_opposition, (limite_R2135_20 de réception))
+      sinon Absent)
+  définition opposition_en_temps_utile égal à opposition_dans_le_délai = Présent contenu vrai
+
+  # Article R2135-20, deuxième alinéa : la suspension court « jusqu'à l'expiration du délai de vingt et un jours », ou jusqu'à la renonciation « si elle est antérieure ».
+  définition date_de_fin_de_la_suspension égal à
+    selon date_de_réception_par_le_commissaire sous forme
+    -- Absent : Absent
+    -- Présent contenu réception :
+      (soit terme_ordinaire égal à limite_R2135_20 de réception dans
+      si réception > date_d_observation alors Absent
+      sinon
+        selon renonciation_à_l_opposition sous forme
+        -- RenonciationR2135_20Inconnue : Absent
+        -- RenonciationR2135_20NonCommuniquée : Présent contenu terme_ordinaire
+        -- RenonciationR2135_20CommuniquéeLe contenu jour_de_l_acte :
+          (si non (chronologie_admise_R2135_20 de Présent contenu jour_de_l_acte, réception, date_d_observation) alors Absent
+          sinon Présent contenu (Date.min de jour_de_l_acte, terme_ordinaire)))
+
+  # Fiche v2 de l'article R2135-20 : le dernier jour utile est inclus ; le délai est expiré le lendemain.
+  définition délai_expiré égal à
+    selon date_limite_d_opposition sous forme
+    -- Absent : faux
+    -- Présent contenu dernier_jour : date_d_observation > dernier_jour
+
+  # Fiche v2 de l'article R2135-20 : réception inconnue, chronologie incohérente, contradiction ou fait inconnu : l'issue reste à qualifier.
+  étiquette issue_à_qualifier
+  définition mise_en_œuvre égal à MiseEnŒuvreR2135_20ÀQualifier
+
+  # Article R2135-20, troisième alinéa : l'opposition dans le délai « fait obstacle à la mise en œuvre » ; une renonciation communiquée la contredirait.
+  exception issue_à_qualifier
+  définition mise_en_œuvre sous condition
+    chronologie_cohérente et opposition_en_temps_utile et jour_de_la_renonciation = Absent
+  conséquence égal à MiseEnŒuvreR2135_20Impossible
+
+  # Article R2135-20, deuxième alinéa : délai expiré, ou renonciation connue, sans opposition dans le délai.
+  exception issue_à_qualifier
+  définition mise_en_œuvre sous condition
+    chronologie_cohérente
+    et (opposition = OppositionR2135_20NonFormée ou opposition_dans_le_délai = Présent contenu faux)
+    et (délai_expiré ou non (jour_de_la_renonciation = Absent))
+  conséquence égal à MiseEnŒuvreR2135_20Possible
+
+  # Article R2135-20, deuxième alinéa : la transmission « a pour effet de suspendre l'exécution » tant que le délai court.
+  exception issue_à_qualifier
+  définition mise_en_œuvre sous condition
+    chronologie_cohérente
+    et opposition = OppositionR2135_20NonFormée
+    et renonciation_à_l_opposition = RenonciationR2135_20NonCommuniquée
+    et non délai_expiré
+  conséquence égal à MiseEnŒuvreR2135_20Suspendue
+
+#[test]
+déclaration champ d'application TestR2135_20LendemainDeLaRéception:
+  cas champ d'application DélibérationR2135_20
+
+champ d'application TestR2135_20LendemainDeLaRéception:
+  définition cas.date_d_application égal à |2026-06-01|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; exemple de la fiche v2, lendemain de la réception.
+  définition cas.date_de_réception_par_le_commissaire égal à Présent contenu |2026-03-01|
+  définition cas.opposition égal à OppositionR2135_20NonFormée
+  définition cas.renonciation_à_l_opposition égal à RenonciationR2135_20NonCommuniquée
+  définition cas.date_d_observation égal à |2026-03-02|
+  assertion cas.date_limite_d_opposition = Présent contenu |2026-03-22|
+  assertion cas.date_de_fin_de_la_suspension = Présent contenu |2026-03-22|
+  assertion cas.opposition_dans_le_délai = Absent
+  assertion cas.mise_en_œuvre = MiseEnŒuvreR2135_20Suspendue
+
+#[test]
+déclaration champ d'application TestR2135_20DernierJourUtile:
+  cas champ d'application DélibérationR2135_20
+
+champ d'application TestR2135_20DernierJourUtile:
+  définition cas.date_d_application égal à |2026-06-01|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; exemple de la fiche v2, dernier jour utile.
+  définition cas.date_de_réception_par_le_commissaire égal à Présent contenu |2026-03-01|
+  définition cas.opposition égal à OppositionR2135_20NonFormée
+  définition cas.renonciation_à_l_opposition égal à RenonciationR2135_20NonCommuniquée
+  définition cas.date_d_observation égal à |2026-03-22|
+  assertion cas.date_limite_d_opposition = Présent contenu |2026-03-22|
+  assertion cas.date_de_fin_de_la_suspension = Présent contenu |2026-03-22|
+  assertion cas.opposition_dans_le_délai = Absent
+  assertion cas.mise_en_œuvre = MiseEnŒuvreR2135_20Suspendue
+
+#[test]
+déclaration champ d'application TestR2135_20DélaiExpiré:
+  cas champ d'application DélibérationR2135_20
+
+champ d'application TestR2135_20DélaiExpiré:
+  définition cas.date_d_application égal à |2026-06-01|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; exemple de la fiche v2, délai expiré.
+  définition cas.date_de_réception_par_le_commissaire égal à Présent contenu |2026-03-01|
+  définition cas.opposition égal à OppositionR2135_20NonFormée
+  définition cas.renonciation_à_l_opposition égal à RenonciationR2135_20NonCommuniquée
+  définition cas.date_d_observation égal à |2026-03-23|
+  assertion cas.date_limite_d_opposition = Présent contenu |2026-03-22|
+  assertion cas.date_de_fin_de_la_suspension = Présent contenu |2026-03-22|
+  assertion cas.opposition_dans_le_délai = Absent
+  assertion cas.mise_en_œuvre = MiseEnŒuvreR2135_20Possible
+
+#[test]
+déclaration champ d'application TestR2135_20OppositionLeDernierJour:
+  cas champ d'application DélibérationR2135_20
+
+champ d'application TestR2135_20OppositionLeDernierJour:
+  définition cas.date_d_application égal à |2026-06-01|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; exemple de la fiche v2, opposition le dernier jour.
+  définition cas.date_de_réception_par_le_commissaire égal à Présent contenu |2026-03-01|
+  définition cas.opposition égal à OppositionR2135_20ForméeLe contenu |2026-03-22|
+  définition cas.renonciation_à_l_opposition égal à RenonciationR2135_20NonCommuniquée
+  définition cas.date_d_observation égal à |2026-03-22|
+  assertion cas.date_limite_d_opposition = Présent contenu |2026-03-22|
+  assertion cas.date_de_fin_de_la_suspension = Présent contenu |2026-03-22|
+  assertion cas.opposition_dans_le_délai = Présent contenu vrai
+  assertion cas.mise_en_œuvre = MiseEnŒuvreR2135_20Impossible
+
+#[test]
+déclaration champ d'application TestR2135_20OppositionLeLendemain:
+  cas champ d'application DélibérationR2135_20
+
+champ d'application TestR2135_20OppositionLeLendemain:
+  définition cas.date_d_application égal à |2026-06-01|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; exemple de la fiche v2, opposition le lendemain.
+  définition cas.date_de_réception_par_le_commissaire égal à Présent contenu |2026-03-01|
+  définition cas.opposition égal à OppositionR2135_20ForméeLe contenu |2026-03-23|
+  définition cas.renonciation_à_l_opposition égal à RenonciationR2135_20NonCommuniquée
+  définition cas.date_d_observation égal à |2026-03-23|
+  assertion cas.date_limite_d_opposition = Présent contenu |2026-03-22|
+  assertion cas.date_de_fin_de_la_suspension = Présent contenu |2026-03-22|
+  assertion cas.opposition_dans_le_délai = Présent contenu faux
+  assertion cas.mise_en_œuvre = MiseEnŒuvreR2135_20Possible
+
+#[test]
+déclaration champ d'application TestR2135_20RenonciationCommuniquée:
+  cas champ d'application DélibérationR2135_20
+
+champ d'application TestR2135_20RenonciationCommuniquée:
+  définition cas.date_d_application égal à |2026-06-01|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; exemple de la fiche v2, renonciation communiquée.
+  définition cas.date_de_réception_par_le_commissaire égal à Présent contenu |2026-03-01|
+  définition cas.opposition égal à OppositionR2135_20NonFormée
+  définition cas.renonciation_à_l_opposition égal à RenonciationR2135_20CommuniquéeLe contenu |2026-03-02|
+  définition cas.date_d_observation égal à |2026-03-02|
+  assertion cas.date_limite_d_opposition = Présent contenu |2026-03-22|
+  assertion cas.date_de_fin_de_la_suspension = Présent contenu |2026-03-02|
+  assertion cas.opposition_dans_le_délai = Absent
+  assertion cas.mise_en_œuvre = MiseEnŒuvreR2135_20Possible
+
+#[test]
+déclaration champ d'application TestR2135_20RenonciationInconnue:
+  cas champ d'application DélibérationR2135_20
+
+champ d'application TestR2135_20RenonciationInconnue:
+  définition cas.date_d_application égal à |2026-06-01|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; exemple de la fiche v2, renonciation inconnue.
+  définition cas.date_de_réception_par_le_commissaire égal à Présent contenu |2026-03-01|
+  définition cas.opposition égal à OppositionR2135_20NonFormée
+  définition cas.renonciation_à_l_opposition égal à RenonciationR2135_20Inconnue
+  définition cas.date_d_observation égal à |2026-03-02|
+  assertion cas.date_limite_d_opposition = Présent contenu |2026-03-22|
+  assertion cas.date_de_fin_de_la_suspension = Absent
+  assertion cas.opposition_dans_le_délai = Absent
+  assertion cas.mise_en_œuvre = MiseEnŒuvreR2135_20ÀQualifier
+
+#[test]
+déclaration champ d'application TestR2135_20OppositionInconnueAprèsLeDélai:
+  cas champ d'application DélibérationR2135_20
+
+champ d'application TestR2135_20OppositionInconnueAprèsLeDélai:
+  définition cas.date_d_application égal à |2026-06-01|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; exemple de la fiche v2, opposition inconnue après le délai.
+  définition cas.date_de_réception_par_le_commissaire égal à Présent contenu |2026-03-01|
+  définition cas.opposition égal à OppositionR2135_20Inconnue
+  définition cas.renonciation_à_l_opposition égal à RenonciationR2135_20NonCommuniquée
+  définition cas.date_d_observation égal à |2026-03-23|
+  assertion cas.date_limite_d_opposition = Présent contenu |2026-03-22|
+  assertion cas.date_de_fin_de_la_suspension = Présent contenu |2026-03-22|
+  assertion cas.opposition_dans_le_délai = Absent
+  assertion cas.mise_en_œuvre = MiseEnŒuvreR2135_20ÀQualifier
+
+#[test]
+déclaration champ d'application TestR2135_20RéceptionInconnue:
+  cas champ d'application DélibérationR2135_20
+
+champ d'application TestR2135_20RéceptionInconnue:
+  définition cas.date_d_application égal à |2026-06-01|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; réception inconnue.
+  définition cas.date_de_réception_par_le_commissaire égal à Absent
+  définition cas.opposition égal à OppositionR2135_20NonFormée
+  définition cas.renonciation_à_l_opposition égal à RenonciationR2135_20NonCommuniquée
+  définition cas.date_d_observation égal à |2026-03-02|
+  assertion cas.date_limite_d_opposition = Absent
+  assertion cas.date_de_fin_de_la_suspension = Absent
+  assertion cas.opposition_dans_le_délai = Absent
+  assertion cas.mise_en_œuvre = MiseEnŒuvreR2135_20ÀQualifier
+
+#[test]
+déclaration champ d'application TestR2135_20RéceptionInconnueOppositionDatée:
+  cas champ d'application DélibérationR2135_20
+
+champ d'application TestR2135_20RéceptionInconnueOppositionDatée:
+  définition cas.date_d_application égal à |2026-06-01|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; réception inconnue, opposition datée.
+  définition cas.date_de_réception_par_le_commissaire égal à Absent
+  définition cas.opposition égal à OppositionR2135_20ForméeLe contenu |2026-03-02|
+  définition cas.renonciation_à_l_opposition égal à RenonciationR2135_20NonCommuniquée
+  définition cas.date_d_observation égal à |2026-03-02|
+  assertion cas.date_limite_d_opposition = Absent
+  assertion cas.date_de_fin_de_la_suspension = Absent
+  assertion cas.opposition_dans_le_délai = Absent
+  assertion cas.mise_en_œuvre = MiseEnŒuvreR2135_20ÀQualifier
+
+#[test]
+déclaration champ d'application TestR2135_20RéceptionAprèsLObservation:
+  cas champ d'application DélibérationR2135_20
+
+champ d'application TestR2135_20RéceptionAprèsLObservation:
+  définition cas.date_d_application égal à |2026-06-01|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; réception après l'observation.
+  définition cas.date_de_réception_par_le_commissaire égal à Présent contenu |2026-03-03|
+  définition cas.opposition égal à OppositionR2135_20NonFormée
+  définition cas.renonciation_à_l_opposition égal à RenonciationR2135_20NonCommuniquée
+  définition cas.date_d_observation égal à |2026-03-02|
+  assertion cas.date_limite_d_opposition = Présent contenu |2026-03-24|
+  assertion cas.date_de_fin_de_la_suspension = Absent
+  assertion cas.opposition_dans_le_délai = Absent
+  assertion cas.mise_en_œuvre = MiseEnŒuvreR2135_20ÀQualifier
+
+#[test]
+déclaration champ d'application TestR2135_20RéceptionLeJourDeLObservation:
+  cas champ d'application DélibérationR2135_20
+
+champ d'application TestR2135_20RéceptionLeJourDeLObservation:
+  définition cas.date_d_application égal à |2026-06-01|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; réception le jour de l'observation.
+  définition cas.date_de_réception_par_le_commissaire égal à Présent contenu |2026-03-02|
+  définition cas.opposition égal à OppositionR2135_20NonFormée
+  définition cas.renonciation_à_l_opposition égal à RenonciationR2135_20NonCommuniquée
+  définition cas.date_d_observation égal à |2026-03-02|
+  assertion cas.date_limite_d_opposition = Présent contenu |2026-03-23|
+  assertion cas.date_de_fin_de_la_suspension = Présent contenu |2026-03-23|
+  assertion cas.opposition_dans_le_délai = Absent
+  assertion cas.mise_en_œuvre = MiseEnŒuvreR2135_20Suspendue
+
+#[test]
+déclaration champ d'application TestR2135_20OppositionAvantLaRéception:
+  cas champ d'application DélibérationR2135_20
+
+champ d'application TestR2135_20OppositionAvantLaRéception:
+  définition cas.date_d_application égal à |2026-06-01|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; opposition avant la réception.
+  définition cas.date_de_réception_par_le_commissaire égal à Présent contenu |2026-03-01|
+  définition cas.opposition égal à OppositionR2135_20ForméeLe contenu |2026-02-28|
+  définition cas.renonciation_à_l_opposition égal à RenonciationR2135_20NonCommuniquée
+  définition cas.date_d_observation égal à |2026-03-02|
+  assertion cas.date_limite_d_opposition = Présent contenu |2026-03-22|
+  assertion cas.date_de_fin_de_la_suspension = Présent contenu |2026-03-22|
+  assertion cas.opposition_dans_le_délai = Absent
+  assertion cas.mise_en_œuvre = MiseEnŒuvreR2135_20ÀQualifier
+
+#[test]
+déclaration champ d'application TestR2135_20OppositionLeJourDeLaRéception:
+  cas champ d'application DélibérationR2135_20
+
+champ d'application TestR2135_20OppositionLeJourDeLaRéception:
+  définition cas.date_d_application égal à |2026-06-01|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; opposition le jour de la réception.
+  définition cas.date_de_réception_par_le_commissaire égal à Présent contenu |2026-03-01|
+  définition cas.opposition égal à OppositionR2135_20ForméeLe contenu |2026-03-01|
+  définition cas.renonciation_à_l_opposition égal à RenonciationR2135_20NonCommuniquée
+  définition cas.date_d_observation égal à |2026-03-02|
+  assertion cas.date_limite_d_opposition = Présent contenu |2026-03-22|
+  assertion cas.date_de_fin_de_la_suspension = Présent contenu |2026-03-22|
+  assertion cas.opposition_dans_le_délai = Présent contenu vrai
+  assertion cas.mise_en_œuvre = MiseEnŒuvreR2135_20Impossible
+
+#[test]
+déclaration champ d'application TestR2135_20OppositionAprèsLObservation:
+  cas champ d'application DélibérationR2135_20
+
+champ d'application TestR2135_20OppositionAprèsLObservation:
+  définition cas.date_d_application égal à |2026-06-01|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; opposition après l'observation.
+  définition cas.date_de_réception_par_le_commissaire égal à Présent contenu |2026-03-01|
+  définition cas.opposition égal à OppositionR2135_20ForméeLe contenu |2026-03-03|
+  définition cas.renonciation_à_l_opposition égal à RenonciationR2135_20NonCommuniquée
+  définition cas.date_d_observation égal à |2026-03-02|
+  assertion cas.date_limite_d_opposition = Présent contenu |2026-03-22|
+  assertion cas.date_de_fin_de_la_suspension = Présent contenu |2026-03-22|
+  assertion cas.opposition_dans_le_délai = Absent
+  assertion cas.mise_en_œuvre = MiseEnŒuvreR2135_20ÀQualifier
+
+#[test]
+déclaration champ d'application TestR2135_20RenonciationAvantLaRéception:
+  cas champ d'application DélibérationR2135_20
+
+champ d'application TestR2135_20RenonciationAvantLaRéception:
+  définition cas.date_d_application égal à |2026-06-01|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; renonciation avant la réception.
+  définition cas.date_de_réception_par_le_commissaire égal à Présent contenu |2026-03-01|
+  définition cas.opposition égal à OppositionR2135_20NonFormée
+  définition cas.renonciation_à_l_opposition égal à RenonciationR2135_20CommuniquéeLe contenu |2026-02-28|
+  définition cas.date_d_observation égal à |2026-03-02|
+  assertion cas.date_limite_d_opposition = Présent contenu |2026-03-22|
+  assertion cas.date_de_fin_de_la_suspension = Absent
+  assertion cas.opposition_dans_le_délai = Absent
+  assertion cas.mise_en_œuvre = MiseEnŒuvreR2135_20ÀQualifier
+
+#[test]
+déclaration champ d'application TestR2135_20RenonciationAprèsLObservation:
+  cas champ d'application DélibérationR2135_20
+
+champ d'application TestR2135_20RenonciationAprèsLObservation:
+  définition cas.date_d_application égal à |2026-06-01|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; renonciation après l'observation.
+  définition cas.date_de_réception_par_le_commissaire égal à Présent contenu |2026-03-01|
+  définition cas.opposition égal à OppositionR2135_20NonFormée
+  définition cas.renonciation_à_l_opposition égal à RenonciationR2135_20CommuniquéeLe contenu |2026-03-03|
+  définition cas.date_d_observation égal à |2026-03-02|
+  assertion cas.date_limite_d_opposition = Présent contenu |2026-03-22|
+  assertion cas.date_de_fin_de_la_suspension = Absent
+  assertion cas.opposition_dans_le_délai = Absent
+  assertion cas.mise_en_œuvre = MiseEnŒuvreR2135_20ÀQualifier
+
+#[test]
+déclaration champ d'application TestR2135_20OppositionEtRenonciationDansLeDélai:
+  cas champ d'application DélibérationR2135_20
+
+champ d'application TestR2135_20OppositionEtRenonciationDansLeDélai:
+  définition cas.date_d_application égal à |2026-06-01|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; opposition et renonciation dans le délai.
+  définition cas.date_de_réception_par_le_commissaire égal à Présent contenu |2026-03-01|
+  définition cas.opposition égal à OppositionR2135_20ForméeLe contenu |2026-03-05|
+  définition cas.renonciation_à_l_opposition égal à RenonciationR2135_20CommuniquéeLe contenu |2026-03-04|
+  définition cas.date_d_observation égal à |2026-03-10|
+  assertion cas.date_limite_d_opposition = Présent contenu |2026-03-22|
+  assertion cas.date_de_fin_de_la_suspension = Présent contenu |2026-03-04|
+  assertion cas.opposition_dans_le_délai = Présent contenu vrai
+  assertion cas.mise_en_œuvre = MiseEnŒuvreR2135_20ÀQualifier
+
+#[test]
+déclaration champ d'application TestR2135_20OppositionDansLeDélaiRenonciationInconnue:
+  cas champ d'application DélibérationR2135_20
+
+champ d'application TestR2135_20OppositionDansLeDélaiRenonciationInconnue:
+  définition cas.date_d_application égal à |2026-06-01|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; opposition dans le délai, renonciation inconnue.
+  définition cas.date_de_réception_par_le_commissaire égal à Présent contenu |2026-03-01|
+  définition cas.opposition égal à OppositionR2135_20ForméeLe contenu |2026-03-05|
+  définition cas.renonciation_à_l_opposition égal à RenonciationR2135_20Inconnue
+  définition cas.date_d_observation égal à |2026-03-10|
+  assertion cas.date_limite_d_opposition = Présent contenu |2026-03-22|
+  assertion cas.date_de_fin_de_la_suspension = Absent
+  assertion cas.opposition_dans_le_délai = Présent contenu vrai
+  assertion cas.mise_en_œuvre = MiseEnŒuvreR2135_20Impossible
+
+#[test]
+déclaration champ d'application TestR2135_20OppositionTardiveRenonciationAntérieure:
+  cas champ d'application DélibérationR2135_20
+
+champ d'application TestR2135_20OppositionTardiveRenonciationAntérieure:
+  définition cas.date_d_application égal à |2026-06-01|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; opposition tardive, renonciation antérieure.
+  définition cas.date_de_réception_par_le_commissaire égal à Présent contenu |2026-03-01|
+  définition cas.opposition égal à OppositionR2135_20ForméeLe contenu |2026-03-25|
+  définition cas.renonciation_à_l_opposition égal à RenonciationR2135_20CommuniquéeLe contenu |2026-03-10|
+  définition cas.date_d_observation égal à |2026-04-01|
+  assertion cas.date_limite_d_opposition = Présent contenu |2026-03-22|
+  assertion cas.date_de_fin_de_la_suspension = Présent contenu |2026-03-10|
+  assertion cas.opposition_dans_le_délai = Présent contenu faux
+  assertion cas.mise_en_œuvre = MiseEnŒuvreR2135_20Possible
+
+#[test]
+déclaration champ d'application TestR2135_20OppositionTardiveRenonciationInconnue:
+  cas champ d'application DélibérationR2135_20
+
+champ d'application TestR2135_20OppositionTardiveRenonciationInconnue:
+  définition cas.date_d_application égal à |2026-06-01|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; opposition tardive, renonciation inconnue.
+  définition cas.date_de_réception_par_le_commissaire égal à Présent contenu |2026-03-01|
+  définition cas.opposition égal à OppositionR2135_20ForméeLe contenu |2026-03-25|
+  définition cas.renonciation_à_l_opposition égal à RenonciationR2135_20Inconnue
+  définition cas.date_d_observation égal à |2026-04-01|
+  assertion cas.date_limite_d_opposition = Présent contenu |2026-03-22|
+  assertion cas.date_de_fin_de_la_suspension = Absent
+  assertion cas.opposition_dans_le_délai = Présent contenu faux
+  assertion cas.mise_en_œuvre = MiseEnŒuvreR2135_20Possible
+
+#[test]
+déclaration champ d'application TestR2135_20RenonciationAprèsLeTerme:
+  cas champ d'application DélibérationR2135_20
+
+champ d'application TestR2135_20RenonciationAprèsLeTerme:
+  définition cas.date_d_application égal à |2026-06-01|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; renonciation après le terme.
+  définition cas.date_de_réception_par_le_commissaire égal à Présent contenu |2026-03-01|
+  définition cas.opposition égal à OppositionR2135_20NonFormée
+  définition cas.renonciation_à_l_opposition égal à RenonciationR2135_20CommuniquéeLe contenu |2026-03-25|
+  définition cas.date_d_observation égal à |2026-04-01|
+  assertion cas.date_limite_d_opposition = Présent contenu |2026-03-22|
+  assertion cas.date_de_fin_de_la_suspension = Présent contenu |2026-03-22|
+  assertion cas.opposition_dans_le_délai = Absent
+  assertion cas.mise_en_œuvre = MiseEnŒuvreR2135_20Possible
+
+#[test]
+déclaration champ d'application TestR2135_20DélaiExpiréRenonciationInconnue:
+  cas champ d'application DélibérationR2135_20
+
+champ d'application TestR2135_20DélaiExpiréRenonciationInconnue:
+  définition cas.date_d_application égal à |2026-06-01|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; délai expiré, renonciation inconnue.
+  définition cas.date_de_réception_par_le_commissaire égal à Présent contenu |2026-03-01|
+  définition cas.opposition égal à OppositionR2135_20NonFormée
+  définition cas.renonciation_à_l_opposition égal à RenonciationR2135_20Inconnue
+  définition cas.date_d_observation égal à |2026-03-23|
+  assertion cas.date_limite_d_opposition = Présent contenu |2026-03-22|
+  assertion cas.date_de_fin_de_la_suspension = Absent
+  assertion cas.opposition_dans_le_délai = Absent
+  assertion cas.mise_en_œuvre = MiseEnŒuvreR2135_20Possible
+
+#[test]
+déclaration champ d'application TestR2135_20OppositionInconnueDansLeDélai:
+  cas champ d'application DélibérationR2135_20
+
+champ d'application TestR2135_20OppositionInconnueDansLeDélai:
+  définition cas.date_d_application égal à |2026-06-01|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; opposition inconnue dans le délai.
+  définition cas.date_de_réception_par_le_commissaire égal à Présent contenu |2026-03-01|
+  définition cas.opposition égal à OppositionR2135_20Inconnue
+  définition cas.renonciation_à_l_opposition égal à RenonciationR2135_20NonCommuniquée
+  définition cas.date_d_observation égal à |2026-03-02|
+  assertion cas.date_limite_d_opposition = Présent contenu |2026-03-22|
+  assertion cas.date_de_fin_de_la_suspension = Présent contenu |2026-03-22|
+  assertion cas.opposition_dans_le_délai = Absent
+  assertion cas.mise_en_œuvre = MiseEnŒuvreR2135_20ÀQualifier
+
+#[test]
+déclaration champ d'application TestR2135_20OppositionInconnueRenonciationCommuniquée:
+  cas champ d'application DélibérationR2135_20
+
+champ d'application TestR2135_20OppositionInconnueRenonciationCommuniquée:
+  définition cas.date_d_application égal à |2026-06-01|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; opposition inconnue, renonciation communiquée.
+  définition cas.date_de_réception_par_le_commissaire égal à Présent contenu |2026-03-01|
+  définition cas.opposition égal à OppositionR2135_20Inconnue
+  définition cas.renonciation_à_l_opposition égal à RenonciationR2135_20CommuniquéeLe contenu |2026-03-02|
+  définition cas.date_d_observation égal à |2026-03-02|
+  assertion cas.date_limite_d_opposition = Présent contenu |2026-03-22|
+  assertion cas.date_de_fin_de_la_suspension = Présent contenu |2026-03-02|
+  assertion cas.opposition_dans_le_délai = Absent
+  assertion cas.mise_en_œuvre = MiseEnŒuvreR2135_20ÀQualifier
+
+#[test]
+déclaration champ d'application TestR2135_20OppositionDansLeDélaiObservéePlusTard:
+  cas champ d'application DélibérationR2135_20
+
+champ d'application TestR2135_20OppositionDansLeDélaiObservéePlusTard:
+  définition cas.date_d_application égal à |2026-06-01|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; opposition dans le délai, observée plus tard.
+  définition cas.date_de_réception_par_le_commissaire égal à Présent contenu |2026-03-01|
+  définition cas.opposition égal à OppositionR2135_20ForméeLe contenu |2026-03-22|
+  définition cas.renonciation_à_l_opposition égal à RenonciationR2135_20NonCommuniquée
+  définition cas.date_d_observation égal à |2026-05-01|
+  assertion cas.date_limite_d_opposition = Présent contenu |2026-03-22|
+  assertion cas.date_de_fin_de_la_suspension = Présent contenu |2026-03-22|
+  assertion cas.opposition_dans_le_délai = Présent contenu vrai
+  assertion cas.mise_en_œuvre = MiseEnŒuvreR2135_20Impossible
+
+#[test]
+déclaration champ d'application TestR2135_20PremierJourDeLaVersion:
+  cas champ d'application DélibérationR2135_20
+
+champ d'application TestR2135_20PremierJourDeLaVersion:
+  # LEGIARTI000030172723, date de début de la version.
+  définition cas.date_d_application égal à |2015-02-01|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; premier jour de la version.
+  définition cas.date_de_réception_par_le_commissaire égal à Présent contenu |2026-03-01|
+  définition cas.opposition égal à OppositionR2135_20NonFormée
+  définition cas.renonciation_à_l_opposition égal à RenonciationR2135_20NonCommuniquée
+  définition cas.date_d_observation égal à |2026-03-02|
+  assertion cas.date_limite_d_opposition = Présent contenu |2026-03-22|
+  assertion cas.date_de_fin_de_la_suspension = Présent contenu |2026-03-22|
+  assertion cas.opposition_dans_le_délai = Absent
+  assertion cas.mise_en_œuvre = MiseEnŒuvreR2135_20Suspendue
+```

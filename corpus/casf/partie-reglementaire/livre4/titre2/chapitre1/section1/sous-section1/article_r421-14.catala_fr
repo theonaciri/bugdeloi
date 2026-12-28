@@ -1,0 +1,375 @@
+#### Article R421-14|LEGIARTI000006907573
+
+Lorsqu'une même personne obtient un agrément d'assistant maternel et un agrément d'assistant familial, le nombre des enfants qu'elle est autorisée à accueillir ne peut être au total, sauf dérogation, supérieur à trois.
+
+Interface `ActionSocialeR421_14@v2`. Version applicable à compter du 2007-01-01, sans date de fin connue.
+
+L'appelant donne le nombre d'enfants autorisé par chaque agrément et dit si une dérogation est accordée. `SansLimite` veut dire que ce plafond de trois ne joue pas ; les limites propres à chaque agrément relèvent d'autres articles. La table de la fiche se lit dans l'ordre.
+
+```catala
+déclaration énumération ActionSocialeR421_14NombreAutorisé:
+  -- PasDAgrément
+  -- ÀUnNombre contenu entier
+  -- NombreNonQualifié
+
+déclaration énumération ActionSocialeR421_14Dérogation:
+  -- DérogationAccordée
+  -- AucuneDérogation
+  -- DérogationNonQualifiée
+
+déclaration énumération ActionSocialeR421_14Issue:
+  -- DansLaLimite
+  -- AuDelàDeLaLimite
+  -- SansLimite
+  -- IssueNonQualifiée
+
+# Cohérence des entrées de l'article R421-14 : un nombre d'enfants n'est pas négatif, même avec une dérogation.
+déclaration nombre_admis_R421_14 contenu booléen
+  dépend de agrément contenu ActionSocialeR421_14NombreAutorisé
+  égal à
+    selon agrément sous forme
+    # Cohérence des entrées de l'article R421-14 : zéro est admis.
+    -- ÀUnNombre contenu nombre_d_enfants : nombre_d_enfants >= 0
+    -- n'importe quel : vrai
+
+# Nombre d'enfants autorisé par un agrément, quand il est connu.
+déclaration nombre_connu_R421_14 contenu optionnel de entier
+  dépend de agrément contenu ActionSocialeR421_14NombreAutorisé
+  égal à
+    selon agrément sous forme
+    -- ÀUnNombre contenu nombre_d_enfants : Présent contenu nombre_d_enfants
+    -- n'importe quel : Absent
+
+# Le total des deux agréments dépasse-t-il le plafond ?
+déclaration plafond_dépassé_R421_14 contenu optionnel de booléen
+  dépend de nombre_maternel contenu optionnel de entier,
+            nombre_familial contenu optionnel de entier
+  égal à
+    selon nombre_maternel sous forme
+    -- Absent : Absent
+    -- Présent contenu premier_nombre :
+      (selon nombre_familial sous forme
+      -- Absent : Absent
+      # Article R421-14 : le nombre des enfants « ne peut être au total, sauf dérogation, supérieur à trois ».
+      -- Présent contenu second_nombre : Présent contenu (premier_nombre + second_nombre > 3))
+
+déclaration champ d'application ActionSocialeR421_14:
+  entrée date_d_application contenu date
+  entrée agrément_assistant_maternel contenu ActionSocialeR421_14NombreAutorisé
+  entrée agrément_assistant_familial contenu ActionSocialeR421_14NombreAutorisé
+  entrée dérogation contenu ActionSocialeR421_14Dérogation
+  résultat issue_au_regard_de_l_article contenu ActionSocialeR421_14Issue
+  interne plafond_écarté contenu booléen
+  interne dépassement contenu optionnel de booléen
+
+champ d'application ActionSocialeR421_14:
+  # Code de l'action sociale et des familles, article R421-14, LEGIARTI000006907573 : version applicable à compter du 2007-01-01.
+  assertion date_d_application >= |2007-01-01|
+
+  assertion nombre_admis_R421_14 de agrément_assistant_maternel
+  assertion nombre_admis_R421_14 de agrément_assistant_familial
+
+  # Article R421-14 : « sauf dérogation », et seulement si « une même personne obtient » les deux agréments.
+  définition plafond_écarté égal à
+    dérogation = DérogationAccordée
+    ou agrément_assistant_maternel = PasDAgrément
+    ou agrément_assistant_familial = PasDAgrément
+  définition dépassement égal à
+    plafond_dépassé_R421_14 de
+      (nombre_connu_R421_14 de agrément_assistant_maternel),
+      (nombre_connu_R421_14 de agrément_assistant_familial)
+
+  # Fiche v2 de l'article R421-14, troisième ligne et fin de la table : nombre non qualifié, ou dépassement que couvrirait peut-être une dérogation.
+  étiquette issue_incertaine
+  définition issue_au_regard_de_l_article égal à IssueNonQualifiée
+
+  # Article R421-14 : dérogation accordée, ou un seul agrément.
+  exception issue_incertaine
+  définition issue_au_regard_de_l_article sous condition plafond_écarté
+  conséquence égal à SansLimite
+
+  # Article R421-14 : le total n'est pas « supérieur à trois », quelle que soit la dérogation.
+  exception issue_incertaine
+  définition issue_au_regard_de_l_article sous condition
+    non plafond_écarté et dépassement = Présent contenu faux
+  conséquence égal à DansLaLimite
+
+  # Article R421-14 : le total est « supérieur à trois » et aucune dérogation n'est accordée.
+  exception issue_incertaine
+  définition issue_au_regard_de_l_article sous condition
+    non plafond_écarté et dépassement = Présent contenu vrai et dérogation = AucuneDérogation
+  conséquence égal à AuDelàDeLaLimite
+
+#[test]
+déclaration champ d'application TestR421_14DérogationAccordée:
+  cas champ d'application ActionSocialeR421_14
+
+champ d'application TestR421_14DérogationAccordée:
+  # LEGIARTI000006907573, date de début de la version.
+  définition cas.date_d_application égal à |2007-01-01|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; exemple de la fiche v2, dérogation accordée.
+  définition cas.agrément_assistant_maternel égal à ÀUnNombre contenu 3
+  définition cas.agrément_assistant_familial égal à ÀUnNombre contenu 3
+  définition cas.dérogation égal à DérogationAccordée
+  assertion cas.issue_au_regard_de_l_article = SansLimite
+
+#[test]
+déclaration champ d'application TestR421_14UnSeulAgrémentMaternel:
+  cas champ d'application ActionSocialeR421_14
+
+champ d'application TestR421_14UnSeulAgrémentMaternel:
+  # LEGIARTI000006907573, date de début de la version.
+  définition cas.date_d_application égal à |2007-01-01|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; exemple de la fiche v2, un seul agrément, maternel.
+  définition cas.agrément_assistant_maternel égal à ÀUnNombre contenu 4
+  définition cas.agrément_assistant_familial égal à PasDAgrément
+  définition cas.dérogation égal à AucuneDérogation
+  assertion cas.issue_au_regard_de_l_article = SansLimite
+
+#[test]
+déclaration champ d'application TestR421_14UnSeulAgrémentFamilial:
+  cas champ d'application ActionSocialeR421_14
+
+champ d'application TestR421_14UnSeulAgrémentFamilial:
+  # LEGIARTI000006907573, date de début de la version.
+  définition cas.date_d_application égal à |2007-01-01|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; exemple de la fiche v2, un seul agrément, familial.
+  définition cas.agrément_assistant_maternel égal à PasDAgrément
+  définition cas.agrément_assistant_familial égal à ÀUnNombre contenu 4
+  définition cas.dérogation égal à AucuneDérogation
+  assertion cas.issue_au_regard_de_l_article = SansLimite
+
+#[test]
+déclaration champ d'application TestR421_14NombreNonQualifié:
+  cas champ d'application ActionSocialeR421_14
+
+champ d'application TestR421_14NombreNonQualifié:
+  # LEGIARTI000006907573, date de début de la version.
+  définition cas.date_d_application égal à |2007-01-01|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; exemple de la fiche v2, nombre non qualifié.
+  définition cas.agrément_assistant_maternel égal à NombreNonQualifié
+  définition cas.agrément_assistant_familial égal à ÀUnNombre contenu 1
+  définition cas.dérogation égal à AucuneDérogation
+  assertion cas.issue_au_regard_de_l_article = IssueNonQualifiée
+
+#[test]
+déclaration champ d'application TestR421_14TotalDeTrois:
+  cas champ d'application ActionSocialeR421_14
+
+champ d'application TestR421_14TotalDeTrois:
+  # LEGIARTI000006907573, date de début de la version.
+  définition cas.date_d_application égal à |2007-01-01|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; exemple de la fiche v2, total de trois.
+  définition cas.agrément_assistant_maternel égal à ÀUnNombre contenu 2
+  définition cas.agrément_assistant_familial égal à ÀUnNombre contenu 1
+  définition cas.dérogation égal à AucuneDérogation
+  assertion cas.issue_au_regard_de_l_article = DansLaLimite
+
+#[test]
+déclaration champ d'application TestR421_14TotalDeQuatre:
+  cas champ d'application ActionSocialeR421_14
+
+champ d'application TestR421_14TotalDeQuatre:
+  # LEGIARTI000006907573, date de début de la version.
+  définition cas.date_d_application égal à |2007-01-01|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; exemple de la fiche v2, total de quatre.
+  définition cas.agrément_assistant_maternel égal à ÀUnNombre contenu 2
+  définition cas.agrément_assistant_familial égal à ÀUnNombre contenu 2
+  définition cas.dérogation égal à AucuneDérogation
+  assertion cas.issue_au_regard_de_l_article = AuDelàDeLaLimite
+
+#[test]
+déclaration champ d'application TestR421_14TotalDeQuatreDérogationNonQualifiée:
+  cas champ d'application ActionSocialeR421_14
+
+champ d'application TestR421_14TotalDeQuatreDérogationNonQualifiée:
+  # LEGIARTI000006907573, date de début de la version.
+  définition cas.date_d_application égal à |2007-01-01|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; exemple de la fiche v2, total de quatre, dérogation non qualifiée.
+  définition cas.agrément_assistant_maternel égal à ÀUnNombre contenu 2
+  définition cas.agrément_assistant_familial égal à ÀUnNombre contenu 2
+  définition cas.dérogation égal à DérogationNonQualifiée
+  assertion cas.issue_au_regard_de_l_article = IssueNonQualifiée
+
+#[test]
+déclaration champ d'application TestR421_14TotalDeTroisDérogationNonQualifiée:
+  cas champ d'application ActionSocialeR421_14
+
+champ d'application TestR421_14TotalDeTroisDérogationNonQualifiée:
+  # LEGIARTI000006907573, date de début de la version.
+  définition cas.date_d_application égal à |2007-01-01|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; exemple de la fiche v2, total de trois, dérogation non qualifiée.
+  définition cas.agrément_assistant_maternel égal à ÀUnNombre contenu 1
+  définition cas.agrément_assistant_familial égal à ÀUnNombre contenu 2
+  définition cas.dérogation égal à DérogationNonQualifiée
+  assertion cas.issue_au_regard_de_l_article = DansLaLimite
+
+#[test]
+déclaration champ d'application TestR421_14TotalDeDeux:
+  cas champ d'application ActionSocialeR421_14
+
+champ d'application TestR421_14TotalDeDeux:
+  # LEGIARTI000006907573, date de début de la version.
+  définition cas.date_d_application égal à |2007-01-01|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; total de deux.
+  définition cas.agrément_assistant_maternel égal à ÀUnNombre contenu 2
+  définition cas.agrément_assistant_familial égal à ÀUnNombre contenu 0
+  définition cas.dérogation égal à AucuneDérogation
+  assertion cas.issue_au_regard_de_l_article = DansLaLimite
+
+#[test]
+déclaration champ d'application TestR421_14AucunEnfant:
+  cas champ d'application ActionSocialeR421_14
+
+champ d'application TestR421_14AucunEnfant:
+  # LEGIARTI000006907573, date de début de la version.
+  définition cas.date_d_application égal à |2007-01-01|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; aucun enfant.
+  définition cas.agrément_assistant_maternel égal à ÀUnNombre contenu 0
+  définition cas.agrément_assistant_familial égal à ÀUnNombre contenu 0
+  définition cas.dérogation égal à AucuneDérogation
+  assertion cas.issue_au_regard_de_l_article = DansLaLimite
+
+#[test]
+déclaration champ d'application TestR421_14SecondNombreNonQualifié:
+  cas champ d'application ActionSocialeR421_14
+
+champ d'application TestR421_14SecondNombreNonQualifié:
+  # LEGIARTI000006907573, date de début de la version.
+  définition cas.date_d_application égal à |2007-01-01|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; second nombre non qualifié.
+  définition cas.agrément_assistant_maternel égal à ÀUnNombre contenu 4
+  définition cas.agrément_assistant_familial égal à NombreNonQualifié
+  définition cas.dérogation égal à AucuneDérogation
+  assertion cas.issue_au_regard_de_l_article = IssueNonQualifiée
+
+#[test]
+déclaration champ d'application TestR421_14NombreNonQualifiéDérogationAccordée:
+  cas champ d'application ActionSocialeR421_14
+
+champ d'application TestR421_14NombreNonQualifiéDérogationAccordée:
+  # LEGIARTI000006907573, date de début de la version.
+  définition cas.date_d_application égal à |2007-01-01|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; nombre non qualifié, dérogation accordée.
+  définition cas.agrément_assistant_maternel égal à NombreNonQualifié
+  définition cas.agrément_assistant_familial égal à ÀUnNombre contenu 4
+  définition cas.dérogation égal à DérogationAccordée
+  assertion cas.issue_au_regard_de_l_article = SansLimite
+
+#[test]
+déclaration champ d'application TestR421_14NombreNonQualifiéUnSeulAgrément:
+  cas champ d'application ActionSocialeR421_14
+
+champ d'application TestR421_14NombreNonQualifiéUnSeulAgrément:
+  # LEGIARTI000006907573, date de début de la version.
+  définition cas.date_d_application égal à |2007-01-01|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; nombre non qualifié, un seul agrément.
+  définition cas.agrément_assistant_maternel égal à NombreNonQualifié
+  définition cas.agrément_assistant_familial égal à PasDAgrément
+  définition cas.dérogation égal à AucuneDérogation
+  assertion cas.issue_au_regard_de_l_article = SansLimite
+
+#[test]
+déclaration champ d'application TestR421_14AucunAgrémentDérogationNonQualifiée:
+  cas champ d'application ActionSocialeR421_14
+
+champ d'application TestR421_14AucunAgrémentDérogationNonQualifiée:
+  # LEGIARTI000006907573, date de début de la version.
+  définition cas.date_d_application égal à |2007-01-01|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; aucun agrément, dérogation non qualifiée.
+  définition cas.agrément_assistant_maternel égal à PasDAgrément
+  définition cas.agrément_assistant_familial égal à PasDAgrément
+  définition cas.dérogation égal à DérogationNonQualifiée
+  assertion cas.issue_au_regard_de_l_article = SansLimite
+
+#[test]
+déclaration champ d'application TestR421_14NombreEtDérogationNonQualifiés:
+  cas champ d'application ActionSocialeR421_14
+
+champ d'application TestR421_14NombreEtDérogationNonQualifiés:
+  # LEGIARTI000006907573, date de début de la version.
+  définition cas.date_d_application égal à |2007-01-01|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; nombre et dérogation non qualifiés.
+  définition cas.agrément_assistant_maternel égal à NombreNonQualifié
+  définition cas.agrément_assistant_familial égal à ÀUnNombre contenu 1
+  définition cas.dérogation égal à DérogationNonQualifiée
+  assertion cas.issue_au_regard_de_l_article = IssueNonQualifiée
+
+#[test]
+déclaration champ d'application TestR421_14CasDeBase:
+  cas champ d'application ActionSocialeR421_14
+
+champ d'application TestR421_14CasDeBase:
+  # LEGIARTI000006907573, date de début de la version.
+  définition cas.date_d_application égal à |2007-01-01|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; cas de base.
+  définition cas.agrément_assistant_maternel égal à ÀUnNombre contenu 1
+  définition cas.agrément_assistant_familial égal à ÀUnNombre contenu 1
+  définition cas.dérogation égal à AucuneDérogation
+  assertion cas.issue_au_regard_de_l_article = DansLaLimite
+
+#[test]
+déclaration champ d'application TestR421_14CasDeBaseAgrément_assistant_maternelPasDAgrément:
+  cas champ d'application ActionSocialeR421_14
+
+champ d'application TestR421_14CasDeBaseAgrément_assistant_maternelPasDAgrément:
+  # LEGIARTI000006907573, date de début de la version.
+  définition cas.date_d_application égal à |2007-01-01|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; cas de base, agrément_assistant_maternel : PasDAgrément.
+  définition cas.agrément_assistant_maternel égal à PasDAgrément
+  définition cas.agrément_assistant_familial égal à ÀUnNombre contenu 1
+  définition cas.dérogation égal à AucuneDérogation
+  assertion cas.issue_au_regard_de_l_article = SansLimite
+
+#[test]
+déclaration champ d'application TestR421_14CasDeBaseAgrément_assistant_familialPasDAgrément:
+  cas champ d'application ActionSocialeR421_14
+
+champ d'application TestR421_14CasDeBaseAgrément_assistant_familialPasDAgrément:
+  # LEGIARTI000006907573, date de début de la version.
+  définition cas.date_d_application égal à |2007-01-01|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; cas de base, agrément_assistant_familial : PasDAgrément.
+  définition cas.agrément_assistant_maternel égal à ÀUnNombre contenu 1
+  définition cas.agrément_assistant_familial égal à PasDAgrément
+  définition cas.dérogation égal à AucuneDérogation
+  assertion cas.issue_au_regard_de_l_article = SansLimite
+
+#[test]
+déclaration champ d'application TestR421_14CasDeBaseAgrément_assistant_familialNombreNonQualifié:
+  cas champ d'application ActionSocialeR421_14
+
+champ d'application TestR421_14CasDeBaseAgrément_assistant_familialNombreNonQualifié:
+  # LEGIARTI000006907573, date de début de la version.
+  définition cas.date_d_application égal à |2007-01-01|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; cas de base, agrément_assistant_familial : NombreNonQualifié.
+  définition cas.agrément_assistant_maternel égal à ÀUnNombre contenu 1
+  définition cas.agrément_assistant_familial égal à NombreNonQualifié
+  définition cas.dérogation égal à AucuneDérogation
+  assertion cas.issue_au_regard_de_l_article = IssueNonQualifiée
+
+#[test]
+déclaration champ d'application TestR421_14CasDeBaseDérogationDérogationAccordée:
+  cas champ d'application ActionSocialeR421_14
+
+champ d'application TestR421_14CasDeBaseDérogationDérogationAccordée:
+  # LEGIARTI000006907573, date de début de la version.
+  définition cas.date_d_application égal à |2007-01-01|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; cas de base, dérogation : DérogationAccordée.
+  définition cas.agrément_assistant_maternel égal à ÀUnNombre contenu 1
+  définition cas.agrément_assistant_familial égal à ÀUnNombre contenu 1
+  définition cas.dérogation égal à DérogationAccordée
+  assertion cas.issue_au_regard_de_l_article = SansLimite
+
+#[test]
+déclaration champ d'application TestR421_14CasDeBaseDérogationDérogationNonQualifiée:
+  cas champ d'application ActionSocialeR421_14
+
+champ d'application TestR421_14CasDeBaseDérogationDérogationNonQualifiée:
+  # LEGIARTI000006907573, date de début de la version.
+  définition cas.date_d_application égal à |2007-01-01|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; cas de base, dérogation : DérogationNonQualifiée.
+  définition cas.agrément_assistant_maternel égal à ÀUnNombre contenu 1
+  définition cas.agrément_assistant_familial égal à ÀUnNombre contenu 1
+  définition cas.dérogation égal à DérogationNonQualifiée
+  assertion cas.issue_au_regard_de_l_article = DansLaLimite
+```

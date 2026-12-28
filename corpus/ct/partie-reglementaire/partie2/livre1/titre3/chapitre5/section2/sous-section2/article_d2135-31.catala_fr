@@ -1,0 +1,549 @@
+#### Article D2135-31|LEGIARTI000030172753
+
+En application des dispositions du 3° de l'article L. 2135-13, le fonds attribue les crédits entre chacune des organisations mentionnées au 3° de l'article L. 2135-12 en fonction de leur audience selon les modalités suivantes : 1° Une part est attribuée proportionnellement à l'audience obtenue par chacune d'entre elles lors des élections prévues au 3° de l'article L. 2122-9 ; 2° Une part des crédits, qui ne peut être inférieure à 7,9 millions d'euros ni supérieure au quart de la part prévue au 1°, est répartie à parts égales entre chacune des organisations.
+
+Interface `RépartitionFondsParitaireD2135_31@v2`. Version applicable à compter du 2015-02-01, sans date de fin connue.
+
+Une invocation porte sur une organisation. `montant_total_des_crédits` est l'enveloppe des deux parts. Un montant négatif, ou une part du 2° supérieure au total, ne donne aucun montant : la fiche le demande au lieu d'un refus. Les parts individuelles décrivent la proposition et ne disent pas qu'elle est valable ; c'est `part_2_dans_les_limites` qui le contrôle.
+
+```catala
+déclaration énumération RépartitionFondsParitaireD2135_31Montant:
+  -- MontantConnu contenu argent
+  -- MontantInconnu
+
+déclaration énumération RépartitionFondsParitaireD2135_31Entier:
+  -- EntierConnu contenu entier
+  -- EntierInconnu
+
+déclaration énumération RépartitionFondsParitaireD2135_31LimitesPart2:
+  -- Part2DansLesLimites
+  -- Part2SousLeMinimum
+  -- Part2AuDessusDuQuartDeLaPart1
+  -- LimitesPart2Inconnues
+
+# Cohérence des entrées de l'article D2135-31 : un nombre de suffrages ou d'organisations n'est pas négatif. Un nombre inconnu n'est jamais refusé.
+déclaration entier_admis_D2135_31 contenu booléen
+  dépend de nombre_reçu contenu RépartitionFondsParitaireD2135_31Entier
+  égal à
+    selon nombre_reçu sous forme
+    -- EntierInconnu : vrai
+    # Cohérence des entrées de l'article D2135-31 : zéro est admis.
+    -- EntierConnu contenu nombre_connu : nombre_connu >= 0
+
+# Cohérence des entrées de l'article D2135-31 : l'audience d'une organisation est une partie de l'audience totale.
+déclaration audience_admise_D2135_31 contenu booléen
+  dépend de audience contenu RépartitionFondsParitaireD2135_31Entier,
+            audience_de_toutes contenu RépartitionFondsParitaireD2135_31Entier
+  égal à
+    selon audience sous forme
+    -- EntierInconnu : vrai
+    -- EntierConnu contenu voix :
+      (selon audience_de_toutes sous forme
+      -- EntierInconnu : vrai
+      -- EntierConnu contenu voix_de_toutes : voix <= voix_de_toutes)
+
+déclaration champ d'application RépartitionFondsParitaireD2135_31:
+  entrée date_d_application contenu date
+  entrée montant_total_des_crédits contenu RépartitionFondsParitaireD2135_31Montant
+  entrée audience_de_l_organisation contenu RépartitionFondsParitaireD2135_31Entier
+  entrée audience_totale contenu RépartitionFondsParitaireD2135_31Entier
+  entrée montant_de_la_part_2 contenu RépartitionFondsParitaireD2135_31Montant
+  entrée nombre_d_organisations_bénéficiaires contenu RépartitionFondsParitaireD2135_31Entier
+  résultat part_1_de_l_organisation contenu RépartitionFondsParitaireD2135_31Montant
+  résultat part_2_de_l_organisation contenu RépartitionFondsParitaireD2135_31Montant
+  résultat part_2_dans_les_limites contenu RépartitionFondsParitaireD2135_31LimitesPart2
+  interne crédits contenu optionnel de argent
+  interne part_égale contenu optionnel de argent
+  interne masse_proportionnelle contenu optionnel de argent
+  interne enveloppes_incohérentes contenu booléen
+
+champ d'application RépartitionFondsParitaireD2135_31:
+  # Code du travail, article D2135-31, LEGIARTI000030172753 : version applicable à compter du 2015-02-01.
+  assertion date_d_application >= |2015-02-01|
+
+  # Cohérence des entrées de l'article D2135-31 : aucun nombre négatif, et l'audience de l'organisation est comprise dans l'audience totale.
+  assertion entier_admis_D2135_31 de audience_de_l_organisation
+  assertion entier_admis_D2135_31 de audience_totale
+  assertion entier_admis_D2135_31 de nombre_d_organisations_bénéficiaires
+  assertion audience_admise_D2135_31 de audience_de_l_organisation, audience_totale
+
+  # Fiche v2 de l'article D2135-31 : un montant négatif n'est pas interprétable et vaut comme un montant inconnu.
+  définition crédits égal à
+    selon montant_total_des_crédits sous forme
+    -- MontantInconnu : Absent
+    # Fiche v2 de l'article D2135-31 : « montant négatif » ; zéro est admis.
+    -- MontantConnu contenu montant_reçu : (si montant_reçu < 0 € alors Absent sinon Présent contenu montant_reçu)
+  définition part_égale égal à
+    selon montant_de_la_part_2 sous forme
+    -- MontantInconnu : Absent
+    # Fiche v2 de l'article D2135-31 : « montant négatif » ; zéro est admis.
+    -- MontantConnu contenu montant_reçu : (si montant_reçu < 0 € alors Absent sinon Présent contenu montant_reçu)
+
+  # Fiche v2 de l'article D2135-31 : la masse du 1° est le total des crédits moins la part du 2°, si celle-ci ne dépasse pas le total.
+  définition masse_proportionnelle égal à
+    selon crédits sous forme
+    -- Absent : Absent
+    -- Présent contenu montant_des_crédits :
+      (selon part_égale sous forme
+      -- Absent : Absent
+      -- Présent contenu montant_de_la_part :
+        (si montant_de_la_part > montant_des_crédits alors Absent
+        sinon Présent contenu (montant_des_crédits - montant_de_la_part)))
+
+  # Fiche v2 de l'article D2135-31 : les enveloppes reçues « sont incohérentes » : total négatif, ou part du 2° supérieure au total.
+  définition enveloppes_incohérentes égal à
+    masse_proportionnelle = Absent
+    et non (part_égale = Absent)
+    et non (montant_total_des_crédits = MontantInconnu)
+
+  # Article D2135-31, 1° : « Une part est attribuée proportionnellement à l'audience obtenue par chacune d'entre elles ».
+  # TODO juridique : le texte ne fixe pas d'arrondi ni le sort du reliquat de centimes ; Catala arrondit la part au centime, une seule fois.
+  définition part_1_de_l_organisation égal à
+    selon masse_proportionnelle sous forme
+    -- Absent : MontantInconnu
+    -- Présent contenu masse :
+      (selon audience_de_l_organisation sous forme
+      -- EntierInconnu : MontantInconnu
+      -- EntierConnu contenu voix :
+        (selon audience_totale sous forme
+        -- EntierInconnu : MontantInconnu
+        -- EntierConnu contenu voix_de_toutes :
+          # Fiche v2 de l'article D2135-31 : audience totale nulle, aucune division.
+          (si voix_de_toutes = 0 alors MontantInconnu
+          sinon MontantConnu contenu (masse * (voix / voix_de_toutes)))))
+
+  # Article D2135-31, 2° : « est répartie à parts égales entre chacune des organisations ».
+  # TODO juridique : le texte ne fixe pas d'arrondi ni le sort du reliquat de centimes ; Catala arrondit la part au centime.
+  définition part_2_de_l_organisation égal à
+    selon part_égale sous forme
+    -- Absent : MontantInconnu
+    -- Présent contenu montant_de_la_part :
+      (selon nombre_d_organisations_bénéficiaires sous forme
+      -- EntierInconnu : MontantInconnu
+      -- EntierConnu contenu nombre_d_organisations :
+        # Fiche v2 de l'article D2135-31 : nombre nul ou enveloppes incohérentes, aucun montant.
+        (si nombre_d_organisations = 0 ou enveloppes_incohérentes alors MontantInconnu
+        sinon MontantConnu contenu (montant_de_la_part / (décimal de nombre_d_organisations))))
+
+  # Article D2135-31, 2° : « qui ne peut être inférieure à 7,9 millions d'euros ni supérieure au quart de la part prévue au 1° » ; montants exacts, égalités admises.
+  définition part_2_dans_les_limites égal à
+    selon masse_proportionnelle sous forme
+    -- Absent : LimitesPart2Inconnues
+    -- Présent contenu masse :
+      (selon part_égale sous forme
+      -- Absent : LimitesPart2Inconnues
+      -- Présent contenu montant_de_la_part :
+        # Article D2135-31, 2° : « inférieure à 7,9 millions d'euros ».
+        (si montant_de_la_part < 7 900 000 € alors Part2SousLeMinimum
+        # Article D2135-31, 2° : « supérieure au quart de la part prévue au 1° », soit quatre fois la part du 2° au-dessus de celle du 1°.
+        sinon si montant_de_la_part * 4,0 > masse alors Part2AuDessusDuQuartDeLaPart1
+        sinon Part2DansLesLimites))
+
+#[test]
+déclaration champ d'application TestD2135_31HuitMillionsSurCinquante:
+  cas champ d'application RépartitionFondsParitaireD2135_31
+
+champ d'application TestD2135_31HuitMillionsSurCinquante:
+  # LEGIARTI000030172753, date de début de la version.
+  définition cas.date_d_application égal à |2015-02-01|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; exemple de la fiche v2, huit millions sur cinquante.
+  définition cas.montant_total_des_crédits égal à MontantConnu contenu 50 000 000 €
+  définition cas.audience_de_l_organisation égal à EntierConnu contenu 50
+  définition cas.audience_totale égal à EntierConnu contenu 100
+  définition cas.montant_de_la_part_2 égal à MontantConnu contenu 8 000 000 €
+  définition cas.nombre_d_organisations_bénéficiaires égal à EntierConnu contenu 2
+  assertion cas.part_1_de_l_organisation = MontantConnu contenu 21 000 000 €
+  assertion cas.part_2_de_l_organisation = MontantConnu contenu 4 000 000 €
+  assertion cas.part_2_dans_les_limites = Part2DansLesLimites
+
+#[test]
+déclaration champ d'application TestD2135_31ÉgalitéAuQuart:
+  cas champ d'application RépartitionFondsParitaireD2135_31
+
+champ d'application TestD2135_31ÉgalitéAuQuart:
+  # LEGIARTI000030172753, date de début de la version.
+  définition cas.date_d_application égal à |2015-02-01|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; exemple de la fiche v2, égalité au quart.
+  définition cas.montant_total_des_crédits égal à MontantConnu contenu 50 000 000 €
+  définition cas.audience_de_l_organisation égal à EntierConnu contenu 50
+  définition cas.audience_totale égal à EntierConnu contenu 100
+  définition cas.montant_de_la_part_2 égal à MontantConnu contenu 10 000 000 €
+  définition cas.nombre_d_organisations_bénéficiaires égal à EntierConnu contenu 2
+  assertion cas.part_1_de_l_organisation = MontantConnu contenu 20 000 000 €
+  assertion cas.part_2_de_l_organisation = MontantConnu contenu 5 000 000 €
+  assertion cas.part_2_dans_les_limites = Part2DansLesLimites
+
+#[test]
+déclaration champ d'application TestD2135_31AuDessusDuQuartDeLaPartDu1:
+  cas champ d'application RépartitionFondsParitaireD2135_31
+
+champ d'application TestD2135_31AuDessusDuQuartDeLaPartDu1:
+  # LEGIARTI000030172753, date de début de la version.
+  définition cas.date_d_application égal à |2015-02-01|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; exemple de la fiche v2, au-dessus du quart de la part du 1°.
+  définition cas.montant_total_des_crédits égal à MontantConnu contenu 50 000 000 €
+  définition cas.audience_de_l_organisation égal à EntierConnu contenu 50
+  définition cas.audience_totale égal à EntierConnu contenu 100
+  définition cas.montant_de_la_part_2 égal à MontantConnu contenu 11 000 000 €
+  définition cas.nombre_d_organisations_bénéficiaires égal à EntierConnu contenu 2
+  assertion cas.part_1_de_l_organisation = MontantConnu contenu 19 500 000 €
+  assertion cas.part_2_de_l_organisation = MontantConnu contenu 5 500 000 €
+  assertion cas.part_2_dans_les_limites = Part2AuDessusDuQuartDeLaPart1
+
+#[test]
+déclaration champ d'application TestD2135_31ÉgalitéAuxDeuxBornes:
+  cas champ d'application RépartitionFondsParitaireD2135_31
+
+champ d'application TestD2135_31ÉgalitéAuxDeuxBornes:
+  # LEGIARTI000030172753, date de début de la version.
+  définition cas.date_d_application égal à |2015-02-01|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; exemple de la fiche v2, égalité aux deux bornes.
+  définition cas.montant_total_des_crédits égal à MontantConnu contenu 39 500 000 €
+  définition cas.audience_de_l_organisation égal à EntierConnu contenu 50
+  définition cas.audience_totale égal à EntierConnu contenu 100
+  définition cas.montant_de_la_part_2 égal à MontantConnu contenu 7 900 000 €
+  définition cas.nombre_d_organisations_bénéficiaires égal à EntierConnu contenu 2
+  assertion cas.part_1_de_l_organisation = MontantConnu contenu 15 800 000 €
+  assertion cas.part_2_de_l_organisation = MontantConnu contenu 3 950 000 €
+  assertion cas.part_2_dans_les_limites = Part2DansLesLimites
+
+#[test]
+déclaration champ d'application TestD2135_31SousLeMinimum:
+  cas champ d'application RépartitionFondsParitaireD2135_31
+
+champ d'application TestD2135_31SousLeMinimum:
+  # LEGIARTI000030172753, date de début de la version.
+  définition cas.date_d_application égal à |2015-02-01|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; exemple de la fiche v2, sous le minimum.
+  définition cas.montant_total_des_crédits égal à MontantConnu contenu 50 000 000 €
+  définition cas.audience_de_l_organisation égal à EntierConnu contenu 50
+  définition cas.audience_totale égal à EntierConnu contenu 100
+  définition cas.montant_de_la_part_2 égal à MontantConnu contenu 7 890 000 €
+  définition cas.nombre_d_organisations_bénéficiaires égal à EntierConnu contenu 2
+  assertion cas.part_1_de_l_organisation = MontantConnu contenu 21 055 000 €
+  assertion cas.part_2_de_l_organisation = MontantConnu contenu 3 945 000 €
+  assertion cas.part_2_dans_les_limites = Part2SousLeMinimum
+
+#[test]
+déclaration champ d'application TestD2135_31PartDu2Inconnue:
+  cas champ d'application RépartitionFondsParitaireD2135_31
+
+champ d'application TestD2135_31PartDu2Inconnue:
+  # LEGIARTI000030172753, date de début de la version.
+  définition cas.date_d_application égal à |2015-02-01|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; exemple de la fiche v2, part du 2° inconnue.
+  définition cas.montant_total_des_crédits égal à MontantConnu contenu 50 000 000 €
+  définition cas.audience_de_l_organisation égal à EntierConnu contenu 50
+  définition cas.audience_totale égal à EntierConnu contenu 100
+  définition cas.montant_de_la_part_2 égal à MontantInconnu
+  définition cas.nombre_d_organisations_bénéficiaires égal à EntierConnu contenu 2
+  assertion cas.part_1_de_l_organisation = MontantInconnu
+  assertion cas.part_2_de_l_organisation = MontantInconnu
+  assertion cas.part_2_dans_les_limites = LimitesPart2Inconnues
+
+#[test]
+déclaration champ d'application TestD2135_31UnCentimeSousLeMinimum:
+  cas champ d'application RépartitionFondsParitaireD2135_31
+
+champ d'application TestD2135_31UnCentimeSousLeMinimum:
+  # LEGIARTI000030172753, date de début de la version.
+  définition cas.date_d_application égal à |2015-02-01|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; un centime sous le minimum.
+  définition cas.montant_total_des_crédits égal à MontantConnu contenu 50 000 000 €
+  définition cas.audience_de_l_organisation égal à EntierConnu contenu 50
+  définition cas.audience_totale égal à EntierConnu contenu 100
+  définition cas.montant_de_la_part_2 égal à MontantConnu contenu 7 899 999,99 €
+  définition cas.nombre_d_organisations_bénéficiaires égal à EntierConnu contenu 2
+  assertion cas.part_1_de_l_organisation = MontantConnu contenu 21 050 000,01 €
+  assertion cas.part_2_de_l_organisation = MontantConnu contenu 3 950 000 €
+  assertion cas.part_2_dans_les_limites = Part2SousLeMinimum
+
+#[test]
+déclaration champ d'application TestD2135_31UnCentimeDeTotalEnMoinsAuQuart:
+  cas champ d'application RépartitionFondsParitaireD2135_31
+
+champ d'application TestD2135_31UnCentimeDeTotalEnMoinsAuQuart:
+  # LEGIARTI000030172753, date de début de la version.
+  définition cas.date_d_application égal à |2015-02-01|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; un centime de total en moins, au quart.
+  définition cas.montant_total_des_crédits égal à MontantConnu contenu 39 499 999,99 €
+  définition cas.audience_de_l_organisation égal à EntierConnu contenu 50
+  définition cas.audience_totale égal à EntierConnu contenu 100
+  définition cas.montant_de_la_part_2 égal à MontantConnu contenu 7 900 000 €
+  définition cas.nombre_d_organisations_bénéficiaires égal à EntierConnu contenu 2
+  assertion cas.part_1_de_l_organisation = MontantConnu contenu 15 800 000 €
+  assertion cas.part_2_de_l_organisation = MontantConnu contenu 3 950 000 €
+  assertion cas.part_2_dans_les_limites = Part2AuDessusDuQuartDeLaPart1
+
+#[test]
+déclaration champ d'application TestD2135_31UnCentimeDePlusQueLeQuart:
+  cas champ d'application RépartitionFondsParitaireD2135_31
+
+champ d'application TestD2135_31UnCentimeDePlusQueLeQuart:
+  # LEGIARTI000030172753, date de début de la version.
+  définition cas.date_d_application égal à |2015-02-01|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; un centime de plus que le quart.
+  définition cas.montant_total_des_crédits égal à MontantConnu contenu 50 000 000 €
+  définition cas.audience_de_l_organisation égal à EntierConnu contenu 50
+  définition cas.audience_totale égal à EntierConnu contenu 100
+  définition cas.montant_de_la_part_2 égal à MontantConnu contenu 10 000 000,01 €
+  définition cas.nombre_d_organisations_bénéficiaires égal à EntierConnu contenu 2
+  assertion cas.part_1_de_l_organisation = MontantConnu contenu 20 000 000 €
+  assertion cas.part_2_de_l_organisation = MontantConnu contenu 5 000 000,01 €
+  assertion cas.part_2_dans_les_limites = Part2AuDessusDuQuartDeLaPart1
+
+#[test]
+déclaration champ d'application TestD2135_31TotalInconnu:
+  cas champ d'application RépartitionFondsParitaireD2135_31
+
+champ d'application TestD2135_31TotalInconnu:
+  # LEGIARTI000030172753, date de début de la version.
+  définition cas.date_d_application égal à |2015-02-01|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; total inconnu.
+  définition cas.montant_total_des_crédits égal à MontantInconnu
+  définition cas.audience_de_l_organisation égal à EntierConnu contenu 50
+  définition cas.audience_totale égal à EntierConnu contenu 100
+  définition cas.montant_de_la_part_2 égal à MontantConnu contenu 8 000 000 €
+  définition cas.nombre_d_organisations_bénéficiaires égal à EntierConnu contenu 2
+  assertion cas.part_1_de_l_organisation = MontantInconnu
+  assertion cas.part_2_de_l_organisation = MontantConnu contenu 4 000 000 €
+  assertion cas.part_2_dans_les_limites = LimitesPart2Inconnues
+
+#[test]
+déclaration champ d'application TestD2135_31PartSupérieureAuTotal:
+  cas champ d'application RépartitionFondsParitaireD2135_31
+
+champ d'application TestD2135_31PartSupérieureAuTotal:
+  # LEGIARTI000030172753, date de début de la version.
+  définition cas.date_d_application égal à |2015-02-01|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; part supérieure au total.
+  définition cas.montant_total_des_crédits égal à MontantConnu contenu 7 000 000 €
+  définition cas.audience_de_l_organisation égal à EntierConnu contenu 50
+  définition cas.audience_totale égal à EntierConnu contenu 100
+  définition cas.montant_de_la_part_2 égal à MontantConnu contenu 8 000 000 €
+  définition cas.nombre_d_organisations_bénéficiaires égal à EntierConnu contenu 2
+  assertion cas.part_1_de_l_organisation = MontantInconnu
+  assertion cas.part_2_de_l_organisation = MontantInconnu
+  assertion cas.part_2_dans_les_limites = LimitesPart2Inconnues
+
+#[test]
+déclaration champ d'application TestD2135_31PartÉgaleAuTotal:
+  cas champ d'application RépartitionFondsParitaireD2135_31
+
+champ d'application TestD2135_31PartÉgaleAuTotal:
+  # LEGIARTI000030172753, date de début de la version.
+  définition cas.date_d_application égal à |2015-02-01|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; part égale au total.
+  définition cas.montant_total_des_crédits égal à MontantConnu contenu 8 000 000 €
+  définition cas.audience_de_l_organisation égal à EntierConnu contenu 50
+  définition cas.audience_totale égal à EntierConnu contenu 100
+  définition cas.montant_de_la_part_2 égal à MontantConnu contenu 8 000 000 €
+  définition cas.nombre_d_organisations_bénéficiaires égal à EntierConnu contenu 2
+  assertion cas.part_1_de_l_organisation = MontantConnu contenu 0 €
+  assertion cas.part_2_de_l_organisation = MontantConnu contenu 4 000 000 €
+  assertion cas.part_2_dans_les_limites = Part2AuDessusDuQuartDeLaPart1
+
+#[test]
+déclaration champ d'application TestD2135_31TotalNégatif:
+  cas champ d'application RépartitionFondsParitaireD2135_31
+
+champ d'application TestD2135_31TotalNégatif:
+  # LEGIARTI000030172753, date de début de la version.
+  définition cas.date_d_application égal à |2015-02-01|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; total négatif.
+  définition cas.montant_total_des_crédits égal à MontantConnu contenu -0,01 €
+  définition cas.audience_de_l_organisation égal à EntierConnu contenu 50
+  définition cas.audience_totale égal à EntierConnu contenu 100
+  définition cas.montant_de_la_part_2 égal à MontantConnu contenu 8 000 000 €
+  définition cas.nombre_d_organisations_bénéficiaires égal à EntierConnu contenu 2
+  assertion cas.part_1_de_l_organisation = MontantInconnu
+  assertion cas.part_2_de_l_organisation = MontantInconnu
+  assertion cas.part_2_dans_les_limites = LimitesPart2Inconnues
+
+#[test]
+déclaration champ d'application TestD2135_31PartNégative:
+  cas champ d'application RépartitionFondsParitaireD2135_31
+
+champ d'application TestD2135_31PartNégative:
+  # LEGIARTI000030172753, date de début de la version.
+  définition cas.date_d_application égal à |2015-02-01|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; part négative.
+  définition cas.montant_total_des_crédits égal à MontantConnu contenu 50 000 000 €
+  définition cas.audience_de_l_organisation égal à EntierConnu contenu 50
+  définition cas.audience_totale égal à EntierConnu contenu 100
+  définition cas.montant_de_la_part_2 égal à MontantConnu contenu -0,01 €
+  définition cas.nombre_d_organisations_bénéficiaires égal à EntierConnu contenu 2
+  assertion cas.part_1_de_l_organisation = MontantInconnu
+  assertion cas.part_2_de_l_organisation = MontantInconnu
+  assertion cas.part_2_dans_les_limites = LimitesPart2Inconnues
+
+#[test]
+déclaration champ d'application TestD2135_31PartNégativeTotalInconnu:
+  cas champ d'application RépartitionFondsParitaireD2135_31
+
+champ d'application TestD2135_31PartNégativeTotalInconnu:
+  # LEGIARTI000030172753, date de début de la version.
+  définition cas.date_d_application égal à |2015-02-01|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; part négative, total inconnu.
+  définition cas.montant_total_des_crédits égal à MontantInconnu
+  définition cas.audience_de_l_organisation égal à EntierConnu contenu 50
+  définition cas.audience_totale égal à EntierConnu contenu 100
+  définition cas.montant_de_la_part_2 égal à MontantConnu contenu -0,01 €
+  définition cas.nombre_d_organisations_bénéficiaires égal à EntierConnu contenu 2
+  assertion cas.part_1_de_l_organisation = MontantInconnu
+  assertion cas.part_2_de_l_organisation = MontantInconnu
+  assertion cas.part_2_dans_les_limites = LimitesPart2Inconnues
+
+#[test]
+déclaration champ d'application TestD2135_31AudienceTotaleNulle:
+  cas champ d'application RépartitionFondsParitaireD2135_31
+
+champ d'application TestD2135_31AudienceTotaleNulle:
+  # LEGIARTI000030172753, date de début de la version.
+  définition cas.date_d_application égal à |2015-02-01|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; audience totale nulle.
+  définition cas.montant_total_des_crédits égal à MontantConnu contenu 50 000 000 €
+  définition cas.audience_de_l_organisation égal à EntierConnu contenu 0
+  définition cas.audience_totale égal à EntierConnu contenu 0
+  définition cas.montant_de_la_part_2 égal à MontantConnu contenu 8 000 000 €
+  définition cas.nombre_d_organisations_bénéficiaires égal à EntierConnu contenu 2
+  assertion cas.part_1_de_l_organisation = MontantInconnu
+  assertion cas.part_2_de_l_organisation = MontantConnu contenu 4 000 000 €
+  assertion cas.part_2_dans_les_limites = Part2DansLesLimites
+
+#[test]
+déclaration champ d'application TestD2135_31AudienceNulle:
+  cas champ d'application RépartitionFondsParitaireD2135_31
+
+champ d'application TestD2135_31AudienceNulle:
+  # LEGIARTI000030172753, date de début de la version.
+  définition cas.date_d_application égal à |2015-02-01|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; audience nulle.
+  définition cas.montant_total_des_crédits égal à MontantConnu contenu 50 000 000 €
+  définition cas.audience_de_l_organisation égal à EntierConnu contenu 0
+  définition cas.audience_totale égal à EntierConnu contenu 100
+  définition cas.montant_de_la_part_2 égal à MontantConnu contenu 8 000 000 €
+  définition cas.nombre_d_organisations_bénéficiaires égal à EntierConnu contenu 2
+  assertion cas.part_1_de_l_organisation = MontantConnu contenu 0 €
+  assertion cas.part_2_de_l_organisation = MontantConnu contenu 4 000 000 €
+  assertion cas.part_2_dans_les_limites = Part2DansLesLimites
+
+#[test]
+déclaration champ d'application TestD2135_31TouteLAudience:
+  cas champ d'application RépartitionFondsParitaireD2135_31
+
+champ d'application TestD2135_31TouteLAudience:
+  # LEGIARTI000030172753, date de début de la version.
+  définition cas.date_d_application égal à |2015-02-01|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; toute l'audience.
+  définition cas.montant_total_des_crédits égal à MontantConnu contenu 50 000 000 €
+  définition cas.audience_de_l_organisation égal à EntierConnu contenu 100
+  définition cas.audience_totale égal à EntierConnu contenu 100
+  définition cas.montant_de_la_part_2 égal à MontantConnu contenu 8 000 000 €
+  définition cas.nombre_d_organisations_bénéficiaires égal à EntierConnu contenu 2
+  assertion cas.part_1_de_l_organisation = MontantConnu contenu 42 000 000 €
+  assertion cas.part_2_de_l_organisation = MontantConnu contenu 4 000 000 €
+  assertion cas.part_2_dans_les_limites = Part2DansLesLimites
+
+#[test]
+déclaration champ d'application TestD2135_31AudienceTotaleInconnue:
+  cas champ d'application RépartitionFondsParitaireD2135_31
+
+champ d'application TestD2135_31AudienceTotaleInconnue:
+  # LEGIARTI000030172753, date de début de la version.
+  définition cas.date_d_application égal à |2015-02-01|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; audience totale inconnue.
+  définition cas.montant_total_des_crédits égal à MontantConnu contenu 50 000 000 €
+  définition cas.audience_de_l_organisation égal à EntierConnu contenu 50
+  définition cas.audience_totale égal à EntierInconnu
+  définition cas.montant_de_la_part_2 égal à MontantConnu contenu 8 000 000 €
+  définition cas.nombre_d_organisations_bénéficiaires égal à EntierConnu contenu 2
+  assertion cas.part_1_de_l_organisation = MontantInconnu
+  assertion cas.part_2_de_l_organisation = MontantConnu contenu 4 000 000 €
+  assertion cas.part_2_dans_les_limites = Part2DansLesLimites
+
+#[test]
+déclaration champ d'application TestD2135_31AudienceDeLOrganisationInconnue:
+  cas champ d'application RépartitionFondsParitaireD2135_31
+
+champ d'application TestD2135_31AudienceDeLOrganisationInconnue:
+  # LEGIARTI000030172753, date de début de la version.
+  définition cas.date_d_application égal à |2015-02-01|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; audience de l'organisation inconnue.
+  définition cas.montant_total_des_crédits égal à MontantConnu contenu 50 000 000 €
+  définition cas.audience_de_l_organisation égal à EntierInconnu
+  définition cas.audience_totale égal à EntierConnu contenu 100
+  définition cas.montant_de_la_part_2 égal à MontantConnu contenu 8 000 000 €
+  définition cas.nombre_d_organisations_bénéficiaires égal à EntierConnu contenu 2
+  assertion cas.part_1_de_l_organisation = MontantInconnu
+  assertion cas.part_2_de_l_organisation = MontantConnu contenu 4 000 000 €
+  assertion cas.part_2_dans_les_limites = Part2DansLesLimites
+
+#[test]
+déclaration champ d'application TestD2135_31AucuneOrganisation:
+  cas champ d'application RépartitionFondsParitaireD2135_31
+
+champ d'application TestD2135_31AucuneOrganisation:
+  # LEGIARTI000030172753, date de début de la version.
+  définition cas.date_d_application égal à |2015-02-01|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; aucune organisation.
+  définition cas.montant_total_des_crédits égal à MontantConnu contenu 50 000 000 €
+  définition cas.audience_de_l_organisation égal à EntierConnu contenu 50
+  définition cas.audience_totale égal à EntierConnu contenu 100
+  définition cas.montant_de_la_part_2 égal à MontantConnu contenu 8 000 000 €
+  définition cas.nombre_d_organisations_bénéficiaires égal à EntierConnu contenu 0
+  assertion cas.part_1_de_l_organisation = MontantConnu contenu 21 000 000 €
+  assertion cas.part_2_de_l_organisation = MontantInconnu
+  assertion cas.part_2_dans_les_limites = Part2DansLesLimites
+
+#[test]
+déclaration champ d'application TestD2135_31NombreDOrganisationsInconnu:
+  cas champ d'application RépartitionFondsParitaireD2135_31
+
+champ d'application TestD2135_31NombreDOrganisationsInconnu:
+  # LEGIARTI000030172753, date de début de la version.
+  définition cas.date_d_application égal à |2015-02-01|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; nombre d'organisations inconnu.
+  définition cas.montant_total_des_crédits égal à MontantConnu contenu 50 000 000 €
+  définition cas.audience_de_l_organisation égal à EntierConnu contenu 50
+  définition cas.audience_totale égal à EntierConnu contenu 100
+  définition cas.montant_de_la_part_2 égal à MontantConnu contenu 8 000 000 €
+  définition cas.nombre_d_organisations_bénéficiaires égal à EntierInconnu
+  assertion cas.part_1_de_l_organisation = MontantConnu contenu 21 000 000 €
+  assertion cas.part_2_de_l_organisation = MontantInconnu
+  assertion cas.part_2_dans_les_limites = Part2DansLesLimites
+
+#[test]
+déclaration champ d'application TestD2135_31PartsNonEntières:
+  cas champ d'application RépartitionFondsParitaireD2135_31
+
+champ d'application TestD2135_31PartsNonEntières:
+  # LEGIARTI000030172753, date de début de la version.
+  définition cas.date_d_application égal à |2015-02-01|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; parts non entières.
+  définition cas.montant_total_des_crédits égal à MontantConnu contenu 50 000 000 €
+  définition cas.audience_de_l_organisation égal à EntierConnu contenu 1
+  définition cas.audience_totale égal à EntierConnu contenu 3
+  définition cas.montant_de_la_part_2 égal à MontantConnu contenu 8 000 000 €
+  définition cas.nombre_d_organisations_bénéficiaires égal à EntierConnu contenu 7
+  assertion cas.part_1_de_l_organisation = MontantConnu contenu 14 000 000 €
+  assertion cas.part_2_de_l_organisation = MontantConnu contenu 1 142 857,14 €
+  assertion cas.part_2_dans_les_limites = Part2DansLesLimites
+
+#[test]
+déclaration champ d'application TestD2135_31SousLeMinimumEtAuDessusDuQuart:
+  cas champ d'application RépartitionFondsParitaireD2135_31
+
+champ d'application TestD2135_31SousLeMinimumEtAuDessusDuQuart:
+  # LEGIARTI000030172753, date de début de la version.
+  définition cas.date_d_application égal à |2015-02-01|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; sous le minimum et au-dessus du quart.
+  définition cas.montant_total_des_crédits égal à MontantConnu contenu 10 000 000 €
+  définition cas.audience_de_l_organisation égal à EntierConnu contenu 50
+  définition cas.audience_totale égal à EntierConnu contenu 100
+  définition cas.montant_de_la_part_2 égal à MontantConnu contenu 5 000 000 €
+  définition cas.nombre_d_organisations_bénéficiaires égal à EntierConnu contenu 2
+  assertion cas.part_1_de_l_organisation = MontantConnu contenu 2 500 000 €
+  assertion cas.part_2_de_l_organisation = MontantConnu contenu 2 500 000 €
+  assertion cas.part_2_dans_les_limites = Part2SousLeMinimum
+```

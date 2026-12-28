@@ -1,0 +1,1479 @@
+#### Article D382-23|LEGIARTI000006736692
+
+L'option pour le régime particulier doit être formulée pour une durée de deux ans. Pour continuer à bénéficier du régime au-delà de cette période, une nouvelle demande doit être formée auprès de la caisse d'assurance vieillesse, invalidité et maladie des cultes trois mois avant l'expiration de ladite période.
+
+Interface `CssD382_23@v2`. Version applicable à compter du 2006-11-01, sans date de fin connue.
+
+L'appelant donne la date d'effet de l'option, la nouvelle demande et le jour observé, à sa clôture. Un dépôt daté après le jour observé, ou avant l'effet de l'option, n'est pas refusé : la fiche le place hors champ (règle 28). `Absent` signifie « donnée non connue ». Une réponse n'est rendue que si elle vaut pour toutes les valeurs possibles des données inconnues et pour toutes les lectures non choisies.
+
+```catala
+déclaration énumération CssD382_23D38223Evenement:
+  -- SurvenuLe contenu date
+  -- NonSurvenu
+  -- DateInconnue
+  -- SurvenanceInconnue
+
+déclaration énumération CssD382_23D38223EtatDeLaDemande:
+  -- Recevable
+  -- Tardive
+  -- TropTot
+  -- EnAttente
+
+déclaration énumération CssD382_23IssueDateDExpirationDeLOption:
+  -- DateDExpirationDeLOptionDéterminé contenu date
+  -- DateDExpirationDeLOptionHorsChamp
+  -- DateDExpirationDeLOptionDonnéeManquante
+  -- DateDExpirationDeLOptionÀQualifier
+
+déclaration énumération CssD382_23IssueDateLimiteDeDepot:
+  -- DateLimiteDeDepotDéterminé contenu date
+  -- DateLimiteDeDepotHorsChamp
+  -- DateLimiteDeDepotDonnéeManquante
+  -- DateLimiteDeDepotÀQualifier
+
+déclaration énumération CssD382_23IssueEtatDeLaNouvelleDemande:
+  -- EtatDeLaNouvelleDemandeDéterminé contenu CssD382_23D38223EtatDeLaDemande
+  -- EtatDeLaNouvelleDemandeHorsChamp
+  -- EtatDeLaNouvelleDemandeDonnéeManquante
+  -- EtatDeLaNouvelleDemandeÀQualifier
+
+déclaration énumération CssD382_23Lecture1:
+  -- DernierJourDeFevrier
+  -- PremierMars
+
+déclaration énumération CssD382_23Lecture2:
+  -- LimiteDernierJourDuMois
+  -- LimiteJourExcedentaire
+
+déclaration énumération CssD382_23Lecture3:
+  -- JourInclus
+  -- JourExclu
+
+déclaration énumération CssD382_23Lecture4:
+  -- LectureMinimale
+  -- LectureExacte
+
+# Cohérence des entrées de l'article D382-23 : un fait accompli à une date connue n'est pas postérieur à la date d'application.
+déclaration fait_non_postérieur_D382_23 contenu booléen
+  dépend de fait contenu optionnel de CssD382_23D38223Evenement,
+            date_d_application contenu date
+  égal à
+    selon fait sous forme
+    -- Absent : vrai
+    -- Présent contenu demande :
+      (selon demande sous forme
+      -- SurvenuLe contenu jour_du_fait : jour_du_fait <= date_d_application
+      -- n'importe quel : vrai)
+
+# Jour de dépôt de la nouvelle demande, quand il est connu.
+déclaration dépôt_connu_D382_23 contenu optionnel de date
+  dépend de nouvelle_demande contenu optionnel de CssD382_23D38223Evenement
+  égal à
+    selon nouvelle_demande sous forme
+    -- Absent : Absent
+    -- Présent contenu demande :
+      (selon demande sous forme
+      -- SurvenuLe contenu jour_du_dépôt : Présent contenu jour_du_dépôt
+      -- n'importe quel : Absent)
+
+# Le premier jour est-il strictement après le second, les deux étant connus ?
+déclaration après_D382_23 contenu booléen
+  dépend de premier_jour contenu optionnel de date,
+            second_jour contenu optionnel de date
+  égal à
+    selon premier_jour sous forme
+    -- Absent : faux
+    -- Présent contenu jour_examiné :
+      (selon second_jour sous forme
+      -- Absent : faux
+      -- Présent contenu jour_de_référence : jour_examiné > jour_de_référence)
+
+# Expiration de l'option. Lecture : vrai pour le 28 février, faux pour le 1er mars, quand l'effet est un 29 février.
+déclaration expiration_D382_23 contenu date
+  dépend de effet contenu date,
+            au_dernier_jour contenu booléen
+  égal à
+    # Article D382-23, première phrase : « pour une durée de deux ans ».
+    si au_dernier_jour alors Date.ajout_arrondi_inférieur de effet, 2 an
+    # Article D382-23, première phrase : même durée de deux ans, 29 février reporté au 1er mars.
+    sinon Date.ajout_arrondi_supérieur de effet, 2 an
+
+# Date limite de dépôt. Lecture : vrai pour le dernier jour du mois d'arrivée, faux pour le jour excédentaire reporté.
+déclaration limite_D382_23 contenu date
+  dépend de expiration contenu date,
+            au_dernier_jour contenu booléen
+  égal à
+    # Article D382-23, seconde phrase : « trois mois avant l'expiration de ladite période ».
+    si au_dernier_jour alors Date.soustraction_arrondi_inférieur de expiration, 3 mois
+    # Article D382-23, seconde phrase : mêmes trois mois ; les jours en trop se comptent depuis le premier jour du mois d'arrivée.
+    sinon (Date.soustraction_arrondi_inférieur de (Date.premier_jour_du_mois de expiration), 3 mois)
+      + (expiration - (Date.premier_jour_du_mois de expiration))
+
+# État d'une demande pour une date limite et des lectures choisies ; sans dépôt, c'est le jour observé, à sa clôture, qui compte.
+déclaration état_D382_23 contenu CssD382_23D38223EtatDeLaDemande
+  dépend de dépôt contenu optionnel de date,
+            observation contenu date,
+            limite contenu date,
+            jour_limite_inclus contenu booléen,
+            délai_minimal contenu booléen
+  égal à
+    selon dépôt sous forme
+    -- Présent contenu jour_du_dépôt :
+      # Article D382-23, seconde phrase : « trois mois avant l'expiration », délai minimal ou date exacte (règles 15 à 24).
+      (si jour_du_dépôt > limite alors Tardive
+      sinon si jour_du_dépôt = limite alors (si délai_minimal et non jour_limite_inclus alors Tardive sinon Recevable)
+      sinon si délai_minimal alors Recevable
+      sinon TropTot)
+    -- Absent :
+      # Fiche v2 de l'article D382-23, règles 12 à 14, 25 et 26 : un dépôt recevable reste-t-il possible après la clôture du jour observé ? Le dernier jour utile est la veille de la limite si elle est exclue, 1 jour avant.
+      (si observation >= (si délai_minimal et non jour_limite_inclus alors limite + (-1 jour) sinon limite) alors Tardive
+      sinon EnAttente)
+
+déclaration champ d'application CssD382_23:
+  entrée date_d_application contenu date
+  entrée date_d_effet_de_l_option contenu optionnel de date
+  entrée nouvelle_demande contenu optionnel de CssD382_23D38223Evenement
+  entrée date_d_observation contenu optionnel de date
+  entrée demande_de_renouvellement contenu optionnel de booléen
+  entrée appréciation_lecture_1 contenu optionnel de CssD382_23Lecture1
+  entrée appréciation_lecture_2 contenu optionnel de CssD382_23Lecture2
+  entrée appréciation_lecture_3 contenu optionnel de CssD382_23Lecture3
+  entrée appréciation_lecture_4 contenu optionnel de CssD382_23Lecture4
+  résultat date_d_expiration_de_l_option contenu CssD382_23IssueDateDExpirationDeLOption
+  résultat date_limite_de_depot contenu CssD382_23IssueDateLimiteDeDepot
+  résultat etat_de_la_nouvelle_demande contenu CssD382_23IssueEtatDeLaNouvelleDemande
+  interne dépôt contenu optionnel de date
+  interne expiration_au_plus_tôt contenu optionnel de date
+  interne expiration_au_plus_tard contenu optionnel de date
+  interne limite_au_plus_tôt contenu optionnel de date
+  interne limite_au_plus_tard contenu optionnel de date
+  interne dépôt_hors_champ contenu booléen
+  interne états_possibles contenu liste de CssD382_23D38223EtatDeLaDemande
+
+champ d'application CssD382_23:
+  # Code de la sécurité sociale, article D382-23, LEGIARTI000006736692 : version applicable à compter du 2006-11-01.
+  assertion date_d_application >= |2006-11-01|
+
+  # Cohérence des entrées de l'article D382-23 : une demande déposée à une date connue ne l'est pas après la date d'application.
+  assertion fait_non_postérieur_D382_23 de nouvelle_demande, date_d_application
+
+  définition dépôt égal à dépôt_connu_D382_23 de nouvelle_demande
+
+  # TODO juridique : effet un 29 février et échéance dans une année ordinaire : le texte ne choisit pas entre le 28 février et le 1er mars (lecture 1).
+  définition expiration_au_plus_tôt égal à
+    selon date_d_effet_de_l_option sous forme
+    -- Absent : Absent
+    -- Présent contenu effet :
+      Présent contenu (expiration_D382_23 de effet, (non (appréciation_lecture_1 = Présent contenu PremierMars)))
+  définition expiration_au_plus_tard égal à
+    selon date_d_effet_de_l_option sous forme
+    -- Absent : Absent
+    -- Présent contenu effet :
+      Présent contenu (expiration_D382_23 de effet, (appréciation_lecture_1 = Présent contenu DernierJourDeFevrier))
+
+  # Article D382-23, première phrase : « pour une durée de deux ans » (règles 1 à 4).
+  définition date_d_expiration_de_l_option égal à
+    selon expiration_au_plus_tôt sous forme
+    -- Absent : DateDExpirationDeLOptionDonnéeManquante
+    -- Présent contenu expiration :
+      (si expiration_au_plus_tôt = expiration_au_plus_tard
+      alors DateDExpirationDeLOptionDéterminé contenu expiration
+      sinon DateDExpirationDeLOptionÀQualifier)
+
+  # TODO juridique : quantième absent trois mois avant l'expiration : le texte ne dit pas quel jour retenir (lecture 2).
+  définition limite_au_plus_tôt égal à
+    selon expiration_au_plus_tôt sous forme
+    -- Absent : Absent
+    -- Présent contenu expiration :
+      Présent contenu (limite_D382_23 de expiration, (non (appréciation_lecture_2 = Présent contenu LimiteJourExcedentaire)))
+  définition limite_au_plus_tard égal à
+    selon expiration_au_plus_tard sous forme
+    -- Absent : Absent
+    -- Présent contenu expiration :
+      Présent contenu (limite_D382_23 de expiration, (appréciation_lecture_2 = Présent contenu LimiteDernierJourDuMois))
+
+  # Article D382-23, seconde phrase : « trois mois avant l'expiration de ladite période » (règles 5 à 9).
+  définition date_limite_de_depot égal à
+    selon limite_au_plus_tôt sous forme
+    -- Absent : DateLimiteDeDepotDonnéeManquante
+    -- Présent contenu limite :
+      (si limite_au_plus_tôt = limite_au_plus_tard
+      alors DateLimiteDeDepotDéterminé contenu limite
+      sinon DateLimiteDeDepotÀQualifier)
+
+  # Fiche v2 de l'article D382-23, règle 28 : dépôt postérieur au jour observé, ou antérieur à l'effet de l'option ; si l'effet suit le jour observé, tout dépôt fait est dans l'un de ces cas, même non daté.
+  définition dépôt_hors_champ égal à
+    (après_D382_23 de dépôt, date_d_observation)
+    ou (après_D382_23 de date_d_effet_de_l_option, dépôt)
+    ou (nouvelle_demande = Présent contenu DateInconnue
+        et (après_D382_23 de date_d_effet_de_l_option, date_d_observation))
+
+  # Fiche v2 de l'article D382-23 : un état par date limite possible et par lecture encore admise (lecture 3 : jour limite inclus ; lecture 4 : délai minimal).
+  définition états_possibles égal à
+    selon date_d_observation sous forme
+    -- Absent : []
+    -- Présent contenu observation :
+      (selon limite_au_plus_tôt sous forme
+      -- Absent : []
+      -- Présent contenu première_limite :
+        (selon limite_au_plus_tard sous forme
+        -- Absent : []
+        -- Présent contenu dernière_limite :
+          (soit inclus_si_choisi égal à non (appréciation_lecture_3 = Présent contenu JourExclu) dans
+          soit inclus_sinon égal à appréciation_lecture_3 = Présent contenu JourInclus dans
+          soit minimal_si_choisi égal à non (appréciation_lecture_4 = Présent contenu LectureExacte) dans
+          soit minimal_sinon égal à appréciation_lecture_4 = Présent contenu LectureMinimale dans
+          [ état_D382_23 de dépôt, observation, première_limite, inclus_si_choisi, minimal_si_choisi;
+            état_D382_23 de dépôt, observation, première_limite, inclus_si_choisi, minimal_sinon;
+            état_D382_23 de dépôt, observation, première_limite, inclus_sinon, minimal_si_choisi;
+            état_D382_23 de dépôt, observation, première_limite, inclus_sinon, minimal_sinon;
+            état_D382_23 de dépôt, observation, dernière_limite, inclus_si_choisi, minimal_si_choisi;
+            état_D382_23 de dépôt, observation, dernière_limite, inclus_si_choisi, minimal_sinon;
+            état_D382_23 de dépôt, observation, dernière_limite, inclus_sinon, minimal_si_choisi;
+            état_D382_23 de dépôt, observation, dernière_limite, inclus_sinon, minimal_sinon ])))
+
+  # Fiche v2 de l'article D382-23, règles 11 et 27 : une donnée inconnue peut changer l'état ; une date de dépôt inconnue peut précéder l'effet de l'option.
+  étiquette état_incertain
+  définition etat_de_la_nouvelle_demande égal à EtatDeLaNouvelleDemandeDonnéeManquante
+
+  # Fiche v2 de l'article D382-23, règles 10 et 28 : la demande ne vise pas à « continuer à bénéficier du régime au-delà de cette période », ou le dépôt est impossible.
+  exception état_incertain
+  définition etat_de_la_nouvelle_demande sous condition
+    demande_de_renouvellement = Présent contenu faux ou dépôt_hors_champ
+  conséquence égal à EtatDeLaNouvelleDemandeHorsChamp
+
+  # Article D382-23, seconde phrase : « une nouvelle demande doit être formée […] trois mois avant l'expiration » (règles 12 à 26) ; à qualifier si les lectures divergent.
+  exception état_incertain
+  définition etat_de_la_nouvelle_demande sous condition
+    demande_de_renouvellement = Présent contenu vrai
+    et non dépôt_hors_champ
+    et (non (dépôt = Absent) ou nouvelle_demande = Présent contenu NonSurvenu)
+    # Fiche v2 de l'article D382-23, règle 9 : sans date d'effet ni jour observé, la liste est vide et l'état n'est pas jugé.
+    et nombre de états_possibles > 0
+  conséquence égal à
+    (si pour tout possible parmi états_possibles on a possible = Recevable
+    alors EtatDeLaNouvelleDemandeDéterminé contenu Recevable
+    sinon si pour tout possible parmi états_possibles on a possible = Tardive
+    alors EtatDeLaNouvelleDemandeDéterminé contenu Tardive
+    sinon si pour tout possible parmi états_possibles on a possible = TropTot
+    alors EtatDeLaNouvelleDemandeDéterminé contenu TropTot
+    sinon si pour tout possible parmi états_possibles on a possible = EnAttente
+    alors EtatDeLaNouvelleDemandeDéterminé contenu EnAttente
+    sinon EtatDeLaNouvelleDemandeÀQualifier)
+
+#[test]
+déclaration champ d'application TestD382_23DépôtEnAvril:
+  cas champ d'application CssD382_23
+
+champ d'application TestD382_23DépôtEnAvril:
+  définition cas.date_d_application égal à |2026-06-01|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; exemple de la fiche v2, dépôt en avril.
+  définition cas.date_d_effet_de_l_option égal à Présent contenu |2023-01-15|
+  définition cas.nouvelle_demande égal à Présent contenu SurvenuLe contenu |2024-04-15|
+  définition cas.date_d_observation égal à Présent contenu |2024-04-15|
+  définition cas.demande_de_renouvellement égal à Présent contenu vrai
+  définition cas.appréciation_lecture_1 égal à Absent
+  définition cas.appréciation_lecture_2 égal à Absent
+  définition cas.appréciation_lecture_3 égal à Présent contenu JourInclus
+  définition cas.appréciation_lecture_4 égal à Présent contenu LectureMinimale
+  assertion cas.date_d_expiration_de_l_option = DateDExpirationDeLOptionDéterminé contenu |2025-01-15|
+  assertion cas.date_limite_de_depot = DateLimiteDeDepotDéterminé contenu |2024-10-15|
+  assertion cas.etat_de_la_nouvelle_demande = EtatDeLaNouvelleDemandeDéterminé contenu Recevable
+
+#[test]
+déclaration champ d'application TestD382_23DépôtLeJourLimiteInclus:
+  cas champ d'application CssD382_23
+
+champ d'application TestD382_23DépôtLeJourLimiteInclus:
+  définition cas.date_d_application égal à |2026-06-01|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; exemple de la fiche v2, dépôt le jour limite inclus.
+  définition cas.date_d_effet_de_l_option égal à Présent contenu |2023-01-15|
+  définition cas.nouvelle_demande égal à Présent contenu SurvenuLe contenu |2024-10-15|
+  définition cas.date_d_observation égal à Présent contenu |2024-10-15|
+  définition cas.demande_de_renouvellement égal à Présent contenu vrai
+  définition cas.appréciation_lecture_1 égal à Absent
+  définition cas.appréciation_lecture_2 égal à Absent
+  définition cas.appréciation_lecture_3 égal à Présent contenu JourInclus
+  définition cas.appréciation_lecture_4 égal à Présent contenu LectureMinimale
+  assertion cas.date_d_expiration_de_l_option = DateDExpirationDeLOptionDéterminé contenu |2025-01-15|
+  assertion cas.date_limite_de_depot = DateLimiteDeDepotDéterminé contenu |2024-10-15|
+  assertion cas.etat_de_la_nouvelle_demande = EtatDeLaNouvelleDemandeDéterminé contenu Recevable
+
+#[test]
+déclaration champ d'application TestD382_23DépôtLeJourLimiteExclu:
+  cas champ d'application CssD382_23
+
+champ d'application TestD382_23DépôtLeJourLimiteExclu:
+  définition cas.date_d_application égal à |2026-06-01|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; exemple de la fiche v2, dépôt le jour limite exclu.
+  définition cas.date_d_effet_de_l_option égal à Présent contenu |2023-01-15|
+  définition cas.nouvelle_demande égal à Présent contenu SurvenuLe contenu |2024-10-15|
+  définition cas.date_d_observation égal à Présent contenu |2024-10-15|
+  définition cas.demande_de_renouvellement égal à Présent contenu vrai
+  définition cas.appréciation_lecture_1 égal à Absent
+  définition cas.appréciation_lecture_2 égal à Absent
+  définition cas.appréciation_lecture_3 égal à Présent contenu JourExclu
+  définition cas.appréciation_lecture_4 égal à Présent contenu LectureMinimale
+  assertion cas.date_d_expiration_de_l_option = DateDExpirationDeLOptionDéterminé contenu |2025-01-15|
+  assertion cas.date_limite_de_depot = DateLimiteDeDepotDéterminé contenu |2024-10-15|
+  assertion cas.etat_de_la_nouvelle_demande = EtatDeLaNouvelleDemandeDéterminé contenu Tardive
+
+#[test]
+déclaration champ d'application TestD382_23AucunDépôtAuJourLimiteExclu:
+  cas champ d'application CssD382_23
+
+champ d'application TestD382_23AucunDépôtAuJourLimiteExclu:
+  définition cas.date_d_application égal à |2026-06-01|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; exemple de la fiche v2, aucun dépôt au jour limite exclu.
+  définition cas.date_d_effet_de_l_option égal à Présent contenu |2023-01-15|
+  définition cas.nouvelle_demande égal à Présent contenu NonSurvenu
+  définition cas.date_d_observation égal à Présent contenu |2024-10-15|
+  définition cas.demande_de_renouvellement égal à Présent contenu vrai
+  définition cas.appréciation_lecture_1 égal à Absent
+  définition cas.appréciation_lecture_2 égal à Absent
+  définition cas.appréciation_lecture_3 égal à Présent contenu JourExclu
+  définition cas.appréciation_lecture_4 égal à Présent contenu LectureMinimale
+  assertion cas.date_d_expiration_de_l_option = DateDExpirationDeLOptionDéterminé contenu |2025-01-15|
+  assertion cas.date_limite_de_depot = DateLimiteDeDepotDéterminé contenu |2024-10-15|
+  assertion cas.etat_de_la_nouvelle_demande = EtatDeLaNouvelleDemandeDéterminé contenu Tardive
+
+#[test]
+déclaration champ d'application TestD382_23EffetUn29Février28Février:
+  cas champ d'application CssD382_23
+
+champ d'application TestD382_23EffetUn29Février28Février:
+  définition cas.date_d_application égal à |2026-06-01|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; exemple de la fiche v2, effet un 29 février, 28 février.
+  définition cas.date_d_effet_de_l_option égal à Présent contenu |2024-02-29|
+  définition cas.nouvelle_demande égal à Présent contenu SurvenuLe contenu |2025-11-01|
+  définition cas.date_d_observation égal à Présent contenu |2025-11-01|
+  définition cas.demande_de_renouvellement égal à Présent contenu vrai
+  définition cas.appréciation_lecture_1 égal à Présent contenu DernierJourDeFevrier
+  définition cas.appréciation_lecture_2 égal à Absent
+  définition cas.appréciation_lecture_3 égal à Présent contenu JourInclus
+  définition cas.appréciation_lecture_4 égal à Présent contenu LectureMinimale
+  assertion cas.date_d_expiration_de_l_option = DateDExpirationDeLOptionDéterminé contenu |2026-02-28|
+  assertion cas.date_limite_de_depot = DateLimiteDeDepotDéterminé contenu |2025-11-28|
+  assertion cas.etat_de_la_nouvelle_demande = EtatDeLaNouvelleDemandeDéterminé contenu Recevable
+
+#[test]
+déclaration champ d'application TestD382_23EffetUn29FévrierPremierMars:
+  cas champ d'application CssD382_23
+
+champ d'application TestD382_23EffetUn29FévrierPremierMars:
+  définition cas.date_d_application égal à |2026-06-01|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; exemple de la fiche v2, effet un 29 février, premier mars.
+  définition cas.date_d_effet_de_l_option égal à Présent contenu |2024-02-29|
+  définition cas.nouvelle_demande égal à Présent contenu SurvenuLe contenu |2025-11-01|
+  définition cas.date_d_observation égal à Présent contenu |2025-11-01|
+  définition cas.demande_de_renouvellement égal à Présent contenu vrai
+  définition cas.appréciation_lecture_1 égal à Présent contenu PremierMars
+  définition cas.appréciation_lecture_2 égal à Absent
+  définition cas.appréciation_lecture_3 égal à Présent contenu JourInclus
+  définition cas.appréciation_lecture_4 égal à Présent contenu LectureMinimale
+  assertion cas.date_d_expiration_de_l_option = DateDExpirationDeLOptionDéterminé contenu |2026-03-01|
+  assertion cas.date_limite_de_depot = DateLimiteDeDepotDéterminé contenu |2025-12-01|
+  assertion cas.etat_de_la_nouvelle_demande = EtatDeLaNouvelleDemandeDéterminé contenu Recevable
+
+#[test]
+déclaration champ d'application TestD382_23EffetUn29FévrierLectureNonChoisie:
+  cas champ d'application CssD382_23
+
+champ d'application TestD382_23EffetUn29FévrierLectureNonChoisie:
+  définition cas.date_d_application égal à |2026-06-01|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; exemple de la fiche v2, effet un 29 février, lecture non choisie.
+  définition cas.date_d_effet_de_l_option égal à Présent contenu |2024-02-29|
+  définition cas.nouvelle_demande égal à Présent contenu SurvenuLe contenu |2025-11-01|
+  définition cas.date_d_observation égal à Présent contenu |2025-11-01|
+  définition cas.demande_de_renouvellement égal à Présent contenu vrai
+  définition cas.appréciation_lecture_1 égal à Absent
+  définition cas.appréciation_lecture_2 égal à Absent
+  définition cas.appréciation_lecture_3 égal à Absent
+  définition cas.appréciation_lecture_4 égal à Absent
+  assertion cas.date_d_expiration_de_l_option = DateDExpirationDeLOptionÀQualifier
+  assertion cas.date_limite_de_depot = DateLimiteDeDepotÀQualifier
+  assertion cas.etat_de_la_nouvelle_demande = EtatDeLaNouvelleDemandeÀQualifier
+
+#[test]
+déclaration champ d'application TestD382_23ExpirationUn31MaiDépôtAprèsLesDeuxDates:
+  cas champ d'application CssD382_23
+
+champ d'application TestD382_23ExpirationUn31MaiDépôtAprèsLesDeuxDates:
+  définition cas.date_d_application égal à |2026-06-01|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; exemple de la fiche v2, expiration un 31 mai, dépôt après les deux dates.
+  définition cas.date_d_effet_de_l_option égal à Présent contenu |2023-05-31|
+  définition cas.nouvelle_demande égal à Présent contenu SurvenuLe contenu |2025-03-10|
+  définition cas.date_d_observation égal à Présent contenu |2025-03-10|
+  définition cas.demande_de_renouvellement égal à Présent contenu vrai
+  définition cas.appréciation_lecture_1 égal à Absent
+  définition cas.appréciation_lecture_2 égal à Absent
+  définition cas.appréciation_lecture_3 égal à Absent
+  définition cas.appréciation_lecture_4 égal à Absent
+  assertion cas.date_d_expiration_de_l_option = DateDExpirationDeLOptionDéterminé contenu |2025-05-31|
+  assertion cas.date_limite_de_depot = DateLimiteDeDepotÀQualifier
+  assertion cas.etat_de_la_nouvelle_demande = EtatDeLaNouvelleDemandeDéterminé contenu Tardive
+
+#[test]
+déclaration champ d'application TestD382_23ExpirationUn31MaiDernierJourDeFévrier:
+  cas champ d'application CssD382_23
+
+champ d'application TestD382_23ExpirationUn31MaiDernierJourDeFévrier:
+  définition cas.date_d_application égal à |2026-06-01|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; exemple de la fiche v2, expiration un 31 mai, dernier jour de février.
+  définition cas.date_d_effet_de_l_option égal à Présent contenu |2023-05-31|
+  définition cas.nouvelle_demande égal à Présent contenu SurvenuLe contenu |2025-02-27|
+  définition cas.date_d_observation égal à Présent contenu |2025-02-27|
+  définition cas.demande_de_renouvellement égal à Présent contenu vrai
+  définition cas.appréciation_lecture_1 égal à Absent
+  définition cas.appréciation_lecture_2 égal à Présent contenu LimiteDernierJourDuMois
+  définition cas.appréciation_lecture_3 égal à Présent contenu JourInclus
+  définition cas.appréciation_lecture_4 égal à Présent contenu LectureMinimale
+  assertion cas.date_d_expiration_de_l_option = DateDExpirationDeLOptionDéterminé contenu |2025-05-31|
+  assertion cas.date_limite_de_depot = DateLimiteDeDepotDéterminé contenu |2025-02-28|
+  assertion cas.etat_de_la_nouvelle_demande = EtatDeLaNouvelleDemandeDéterminé contenu Recevable
+
+#[test]
+déclaration champ d'application TestD382_23ExpirationUn31MaiJourExcédentaire:
+  cas champ d'application CssD382_23
+
+champ d'application TestD382_23ExpirationUn31MaiJourExcédentaire:
+  définition cas.date_d_application égal à |2026-06-01|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; exemple de la fiche v2, expiration un 31 mai, jour excédentaire.
+  définition cas.date_d_effet_de_l_option égal à Présent contenu |2023-05-31|
+  définition cas.nouvelle_demande égal à Présent contenu SurvenuLe contenu |2025-03-04|
+  définition cas.date_d_observation égal à Présent contenu |2025-03-04|
+  définition cas.demande_de_renouvellement égal à Présent contenu vrai
+  définition cas.appréciation_lecture_1 égal à Absent
+  définition cas.appréciation_lecture_2 égal à Présent contenu LimiteJourExcedentaire
+  définition cas.appréciation_lecture_3 égal à Présent contenu JourInclus
+  définition cas.appréciation_lecture_4 égal à Présent contenu LectureMinimale
+  assertion cas.date_d_expiration_de_l_option = DateDExpirationDeLOptionDéterminé contenu |2025-05-31|
+  assertion cas.date_limite_de_depot = DateLimiteDeDepotDéterminé contenu |2025-03-03|
+  assertion cas.etat_de_la_nouvelle_demande = EtatDeLaNouvelleDemandeDéterminé contenu Tardive
+
+#[test]
+déclaration champ d'application TestD382_23LectureExacteLaVeille:
+  cas champ d'application CssD382_23
+
+champ d'application TestD382_23LectureExacteLaVeille:
+  définition cas.date_d_application égal à |2026-06-01|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; exemple de la fiche v2, lecture exacte, la veille.
+  définition cas.date_d_effet_de_l_option égal à Présent contenu |2023-01-15|
+  définition cas.nouvelle_demande égal à Présent contenu SurvenuLe contenu |2024-10-14|
+  définition cas.date_d_observation égal à Présent contenu |2024-10-14|
+  définition cas.demande_de_renouvellement égal à Présent contenu vrai
+  définition cas.appréciation_lecture_1 égal à Absent
+  définition cas.appréciation_lecture_2 égal à Absent
+  définition cas.appréciation_lecture_3 égal à Absent
+  définition cas.appréciation_lecture_4 égal à Présent contenu LectureExacte
+  assertion cas.date_d_expiration_de_l_option = DateDExpirationDeLOptionDéterminé contenu |2025-01-15|
+  assertion cas.date_limite_de_depot = DateLimiteDeDepotDéterminé contenu |2024-10-15|
+  assertion cas.etat_de_la_nouvelle_demande = EtatDeLaNouvelleDemandeDéterminé contenu TropTot
+
+#[test]
+déclaration champ d'application TestD382_23LectureExacteLeJour:
+  cas champ d'application CssD382_23
+
+champ d'application TestD382_23LectureExacteLeJour:
+  définition cas.date_d_application égal à |2026-06-01|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; exemple de la fiche v2, lecture exacte, le jour.
+  définition cas.date_d_effet_de_l_option égal à Présent contenu |2023-01-15|
+  définition cas.nouvelle_demande égal à Présent contenu SurvenuLe contenu |2024-10-15|
+  définition cas.date_d_observation égal à Présent contenu |2024-10-15|
+  définition cas.demande_de_renouvellement égal à Présent contenu vrai
+  définition cas.appréciation_lecture_1 égal à Absent
+  définition cas.appréciation_lecture_2 égal à Absent
+  définition cas.appréciation_lecture_3 égal à Absent
+  définition cas.appréciation_lecture_4 égal à Présent contenu LectureExacte
+  assertion cas.date_d_expiration_de_l_option = DateDExpirationDeLOptionDéterminé contenu |2025-01-15|
+  assertion cas.date_limite_de_depot = DateLimiteDeDepotDéterminé contenu |2024-10-15|
+  assertion cas.etat_de_la_nouvelle_demande = EtatDeLaNouvelleDemandeDéterminé contenu Recevable
+
+#[test]
+déclaration champ d'application TestD382_23DépôtNonDaté:
+  cas champ d'application CssD382_23
+
+champ d'application TestD382_23DépôtNonDaté:
+  définition cas.date_d_application égal à |2026-06-01|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; exemple de la fiche v2, dépôt non daté.
+  définition cas.date_d_effet_de_l_option égal à Présent contenu |2023-01-15|
+  définition cas.nouvelle_demande égal à Présent contenu DateInconnue
+  définition cas.date_d_observation égal à Présent contenu |2024-04-01|
+  définition cas.demande_de_renouvellement égal à Présent contenu vrai
+  définition cas.appréciation_lecture_1 égal à Absent
+  définition cas.appréciation_lecture_2 égal à Absent
+  définition cas.appréciation_lecture_3 égal à Absent
+  définition cas.appréciation_lecture_4 égal à Absent
+  assertion cas.date_d_expiration_de_l_option = DateDExpirationDeLOptionDéterminé contenu |2025-01-15|
+  assertion cas.date_limite_de_depot = DateLimiteDeDepotDéterminé contenu |2024-10-15|
+  assertion cas.etat_de_la_nouvelle_demande = EtatDeLaNouvelleDemandeDonnéeManquante
+
+#[test]
+déclaration champ d'application TestD382_23SansRenouvellement:
+  cas champ d'application CssD382_23
+
+champ d'application TestD382_23SansRenouvellement:
+  définition cas.date_d_application égal à |2026-06-01|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; exemple de la fiche v2, sans renouvellement.
+  définition cas.date_d_effet_de_l_option égal à Présent contenu |2023-01-15|
+  définition cas.nouvelle_demande égal à Présent contenu NonSurvenu
+  définition cas.date_d_observation égal à Présent contenu |2024-04-01|
+  définition cas.demande_de_renouvellement égal à Présent contenu faux
+  définition cas.appréciation_lecture_1 égal à Absent
+  définition cas.appréciation_lecture_2 égal à Absent
+  définition cas.appréciation_lecture_3 égal à Absent
+  définition cas.appréciation_lecture_4 égal à Absent
+  assertion cas.date_d_expiration_de_l_option = DateDExpirationDeLOptionDéterminé contenu |2025-01-15|
+  assertion cas.date_limite_de_depot = DateLimiteDeDepotDéterminé contenu |2024-10-15|
+  assertion cas.etat_de_la_nouvelle_demande = EtatDeLaNouvelleDemandeHorsChamp
+
+#[test]
+déclaration champ d'application TestD382_23AucunDépôtLaVeilleJourExclu:
+  cas champ d'application CssD382_23
+
+champ d'application TestD382_23AucunDépôtLaVeilleJourExclu:
+  définition cas.date_d_application égal à |2026-06-01|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; exemple de la fiche v2, aucun dépôt la veille, jour exclu.
+  définition cas.date_d_effet_de_l_option égal à Présent contenu |2023-01-15|
+  définition cas.nouvelle_demande égal à Présent contenu NonSurvenu
+  définition cas.date_d_observation égal à Présent contenu |2024-10-14|
+  définition cas.demande_de_renouvellement égal à Présent contenu vrai
+  définition cas.appréciation_lecture_1 égal à Absent
+  définition cas.appréciation_lecture_2 égal à Absent
+  définition cas.appréciation_lecture_3 égal à Présent contenu JourExclu
+  définition cas.appréciation_lecture_4 égal à Présent contenu LectureMinimale
+  assertion cas.date_d_expiration_de_l_option = DateDExpirationDeLOptionDéterminé contenu |2025-01-15|
+  assertion cas.date_limite_de_depot = DateLimiteDeDepotDéterminé contenu |2024-10-15|
+  assertion cas.etat_de_la_nouvelle_demande = EtatDeLaNouvelleDemandeDéterminé contenu Tardive
+
+#[test]
+déclaration champ d'application TestD382_23DépôtNonDatéLectureMinimale:
+  cas champ d'application CssD382_23
+
+champ d'application TestD382_23DépôtNonDatéLectureMinimale:
+  définition cas.date_d_application égal à |2026-06-01|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; exemple de la fiche v2, dépôt non daté, lecture minimale.
+  définition cas.date_d_effet_de_l_option égal à Présent contenu |2025-01-01|
+  définition cas.nouvelle_demande égal à Présent contenu DateInconnue
+  définition cas.date_d_observation égal à Présent contenu |2026-06-01|
+  définition cas.demande_de_renouvellement égal à Présent contenu vrai
+  définition cas.appréciation_lecture_1 égal à Absent
+  définition cas.appréciation_lecture_2 égal à Absent
+  définition cas.appréciation_lecture_3 égal à Absent
+  définition cas.appréciation_lecture_4 égal à Présent contenu LectureMinimale
+  assertion cas.date_d_expiration_de_l_option = DateDExpirationDeLOptionDéterminé contenu |2027-01-01|
+  assertion cas.date_limite_de_depot = DateLimiteDeDepotDéterminé contenu |2026-10-01|
+  assertion cas.etat_de_la_nouvelle_demande = EtatDeLaNouvelleDemandeDonnéeManquante
+
+#[test]
+déclaration champ d'application TestD382_23DépôtAprèsLeJourObservé:
+  cas champ d'application CssD382_23
+
+champ d'application TestD382_23DépôtAprèsLeJourObservé:
+  définition cas.date_d_application égal à |2026-06-01|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; exemple de la fiche v2, dépôt après le jour observé.
+  définition cas.date_d_effet_de_l_option égal à Présent contenu |2024-01-15|
+  définition cas.nouvelle_demande égal à Présent contenu SurvenuLe contenu |2025-10-15|
+  définition cas.date_d_observation égal à Présent contenu |2025-09-01|
+  définition cas.demande_de_renouvellement égal à Présent contenu vrai
+  définition cas.appréciation_lecture_1 égal à Absent
+  définition cas.appréciation_lecture_2 égal à Absent
+  définition cas.appréciation_lecture_3 égal à Présent contenu JourInclus
+  définition cas.appréciation_lecture_4 égal à Présent contenu LectureMinimale
+  assertion cas.date_d_expiration_de_l_option = DateDExpirationDeLOptionDéterminé contenu |2026-01-15|
+  assertion cas.date_limite_de_depot = DateLimiteDeDepotDéterminé contenu |2025-10-15|
+  assertion cas.etat_de_la_nouvelle_demande = EtatDeLaNouvelleDemandeHorsChamp
+
+#[test]
+déclaration champ d'application TestD382_23DépôtAvantLEffet:
+  cas champ d'application CssD382_23
+
+champ d'application TestD382_23DépôtAvantLEffet:
+  définition cas.date_d_application égal à |2026-06-01|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; exemple de la fiche v2, dépôt avant l'effet.
+  définition cas.date_d_effet_de_l_option égal à Présent contenu |2024-01-15|
+  définition cas.nouvelle_demande égal à Présent contenu SurvenuLe contenu |2024-01-10|
+  définition cas.date_d_observation égal à Présent contenu |2025-09-01|
+  définition cas.demande_de_renouvellement égal à Présent contenu vrai
+  définition cas.appréciation_lecture_1 égal à Absent
+  définition cas.appréciation_lecture_2 égal à Absent
+  définition cas.appréciation_lecture_3 égal à Présent contenu JourInclus
+  définition cas.appréciation_lecture_4 égal à Présent contenu LectureMinimale
+  assertion cas.date_d_expiration_de_l_option = DateDExpirationDeLOptionDéterminé contenu |2026-01-15|
+  assertion cas.date_limite_de_depot = DateLimiteDeDepotDéterminé contenu |2025-10-15|
+  assertion cas.etat_de_la_nouvelle_demande = EtatDeLaNouvelleDemandeHorsChamp
+
+#[test]
+déclaration champ d'application TestD382_23AucunDépôtAvantVeilleJourExclu:
+  cas champ d'application CssD382_23
+
+champ d'application TestD382_23AucunDépôtAvantVeilleJourExclu:
+  définition cas.date_d_application égal à |2026-06-01|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; aucun dépôt, avant-veille, jour exclu.
+  définition cas.date_d_effet_de_l_option égal à Présent contenu |2023-01-15|
+  définition cas.nouvelle_demande égal à Présent contenu NonSurvenu
+  définition cas.date_d_observation égal à Présent contenu |2024-10-13|
+  définition cas.demande_de_renouvellement égal à Présent contenu vrai
+  définition cas.appréciation_lecture_1 égal à Absent
+  définition cas.appréciation_lecture_2 égal à Absent
+  définition cas.appréciation_lecture_3 égal à Présent contenu JourExclu
+  définition cas.appréciation_lecture_4 égal à Présent contenu LectureMinimale
+  assertion cas.date_d_expiration_de_l_option = DateDExpirationDeLOptionDéterminé contenu |2025-01-15|
+  assertion cas.date_limite_de_depot = DateLimiteDeDepotDéterminé contenu |2024-10-15|
+  assertion cas.etat_de_la_nouvelle_demande = EtatDeLaNouvelleDemandeDéterminé contenu EnAttente
+
+#[test]
+déclaration champ d'application TestD382_23AucunDépôtLaVeilleLecturesNonChoisies:
+  cas champ d'application CssD382_23
+
+champ d'application TestD382_23AucunDépôtLaVeilleLecturesNonChoisies:
+  définition cas.date_d_application égal à |2026-06-01|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; aucun dépôt la veille, lectures non choisies.
+  définition cas.date_d_effet_de_l_option égal à Présent contenu |2023-01-15|
+  définition cas.nouvelle_demande égal à Présent contenu NonSurvenu
+  définition cas.date_d_observation égal à Présent contenu |2024-10-14|
+  définition cas.demande_de_renouvellement égal à Présent contenu vrai
+  définition cas.appréciation_lecture_1 égal à Absent
+  définition cas.appréciation_lecture_2 égal à Absent
+  définition cas.appréciation_lecture_3 égal à Absent
+  définition cas.appréciation_lecture_4 égal à Absent
+  assertion cas.date_d_expiration_de_l_option = DateDExpirationDeLOptionDéterminé contenu |2025-01-15|
+  assertion cas.date_limite_de_depot = DateLimiteDeDepotDéterminé contenu |2024-10-15|
+  assertion cas.etat_de_la_nouvelle_demande = EtatDeLaNouvelleDemandeÀQualifier
+
+#[test]
+déclaration champ d'application TestD382_23AucunDépôtLaVeilleJourInclus:
+  cas champ d'application CssD382_23
+
+champ d'application TestD382_23AucunDépôtLaVeilleJourInclus:
+  définition cas.date_d_application égal à |2026-06-01|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; aucun dépôt la veille, jour inclus.
+  définition cas.date_d_effet_de_l_option égal à Présent contenu |2023-01-15|
+  définition cas.nouvelle_demande égal à Présent contenu NonSurvenu
+  définition cas.date_d_observation égal à Présent contenu |2024-10-14|
+  définition cas.demande_de_renouvellement égal à Présent contenu vrai
+  définition cas.appréciation_lecture_1 égal à Absent
+  définition cas.appréciation_lecture_2 égal à Absent
+  définition cas.appréciation_lecture_3 égal à Présent contenu JourInclus
+  définition cas.appréciation_lecture_4 égal à Absent
+  assertion cas.date_d_expiration_de_l_option = DateDExpirationDeLOptionDéterminé contenu |2025-01-15|
+  assertion cas.date_limite_de_depot = DateLimiteDeDepotDéterminé contenu |2024-10-15|
+  assertion cas.etat_de_la_nouvelle_demande = EtatDeLaNouvelleDemandeDéterminé contenu EnAttente
+
+#[test]
+déclaration champ d'application TestD382_23AucunDépôtLaVeilleLectureExacte:
+  cas champ d'application CssD382_23
+
+champ d'application TestD382_23AucunDépôtLaVeilleLectureExacte:
+  définition cas.date_d_application égal à |2026-06-01|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; aucun dépôt la veille, lecture exacte.
+  définition cas.date_d_effet_de_l_option égal à Présent contenu |2023-01-15|
+  définition cas.nouvelle_demande égal à Présent contenu NonSurvenu
+  définition cas.date_d_observation égal à Présent contenu |2024-10-14|
+  définition cas.demande_de_renouvellement égal à Présent contenu vrai
+  définition cas.appréciation_lecture_1 égal à Absent
+  définition cas.appréciation_lecture_2 égal à Absent
+  définition cas.appréciation_lecture_3 égal à Absent
+  définition cas.appréciation_lecture_4 égal à Présent contenu LectureExacte
+  assertion cas.date_d_expiration_de_l_option = DateDExpirationDeLOptionDéterminé contenu |2025-01-15|
+  assertion cas.date_limite_de_depot = DateLimiteDeDepotDéterminé contenu |2024-10-15|
+  assertion cas.etat_de_la_nouvelle_demande = EtatDeLaNouvelleDemandeDéterminé contenu EnAttente
+
+#[test]
+déclaration champ d'application TestD382_23AucunDépôtAuJourLimiteJourInclus:
+  cas champ d'application CssD382_23
+
+champ d'application TestD382_23AucunDépôtAuJourLimiteJourInclus:
+  définition cas.date_d_application égal à |2026-06-01|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; aucun dépôt au jour limite, jour inclus.
+  définition cas.date_d_effet_de_l_option égal à Présent contenu |2023-01-15|
+  définition cas.nouvelle_demande égal à Présent contenu NonSurvenu
+  définition cas.date_d_observation égal à Présent contenu |2024-10-15|
+  définition cas.demande_de_renouvellement égal à Présent contenu vrai
+  définition cas.appréciation_lecture_1 égal à Absent
+  définition cas.appréciation_lecture_2 égal à Absent
+  définition cas.appréciation_lecture_3 égal à Présent contenu JourInclus
+  définition cas.appréciation_lecture_4 égal à Présent contenu LectureMinimale
+  assertion cas.date_d_expiration_de_l_option = DateDExpirationDeLOptionDéterminé contenu |2025-01-15|
+  assertion cas.date_limite_de_depot = DateLimiteDeDepotDéterminé contenu |2024-10-15|
+  assertion cas.etat_de_la_nouvelle_demande = EtatDeLaNouvelleDemandeDéterminé contenu Tardive
+
+#[test]
+déclaration champ d'application TestD382_23AucunDépôtAuJourLimiteLecturesNonChoisies:
+  cas champ d'application CssD382_23
+
+champ d'application TestD382_23AucunDépôtAuJourLimiteLecturesNonChoisies:
+  définition cas.date_d_application égal à |2026-06-01|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; aucun dépôt au jour limite, lectures non choisies.
+  définition cas.date_d_effet_de_l_option égal à Présent contenu |2023-01-15|
+  définition cas.nouvelle_demande égal à Présent contenu NonSurvenu
+  définition cas.date_d_observation égal à Présent contenu |2024-10-15|
+  définition cas.demande_de_renouvellement égal à Présent contenu vrai
+  définition cas.appréciation_lecture_1 égal à Absent
+  définition cas.appréciation_lecture_2 égal à Absent
+  définition cas.appréciation_lecture_3 égal à Absent
+  définition cas.appréciation_lecture_4 égal à Absent
+  assertion cas.date_d_expiration_de_l_option = DateDExpirationDeLOptionDéterminé contenu |2025-01-15|
+  assertion cas.date_limite_de_depot = DateLimiteDeDepotDéterminé contenu |2024-10-15|
+  assertion cas.etat_de_la_nouvelle_demande = EtatDeLaNouvelleDemandeDéterminé contenu Tardive
+
+#[test]
+déclaration champ d'application TestD382_23AucunDépôtAvantVeilleLecturesNonChoisies:
+  cas champ d'application CssD382_23
+
+champ d'application TestD382_23AucunDépôtAvantVeilleLecturesNonChoisies:
+  définition cas.date_d_application égal à |2026-06-01|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; aucun dépôt, avant-veille, lectures non choisies.
+  définition cas.date_d_effet_de_l_option égal à Présent contenu |2023-01-15|
+  définition cas.nouvelle_demande égal à Présent contenu NonSurvenu
+  définition cas.date_d_observation égal à Présent contenu |2024-10-13|
+  définition cas.demande_de_renouvellement égal à Présent contenu vrai
+  définition cas.appréciation_lecture_1 égal à Absent
+  définition cas.appréciation_lecture_2 égal à Absent
+  définition cas.appréciation_lecture_3 égal à Absent
+  définition cas.appréciation_lecture_4 égal à Absent
+  assertion cas.date_d_expiration_de_l_option = DateDExpirationDeLOptionDéterminé contenu |2025-01-15|
+  assertion cas.date_limite_de_depot = DateLimiteDeDepotDéterminé contenu |2024-10-15|
+  assertion cas.etat_de_la_nouvelle_demande = EtatDeLaNouvelleDemandeDéterminé contenu EnAttente
+
+#[test]
+déclaration champ d'application TestD382_23JourLimiteLecturesNonChoisies:
+  cas champ d'application CssD382_23
+
+champ d'application TestD382_23JourLimiteLecturesNonChoisies:
+  définition cas.date_d_application égal à |2026-06-01|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; jour limite, lectures non choisies.
+  définition cas.date_d_effet_de_l_option égal à Présent contenu |2023-01-15|
+  définition cas.nouvelle_demande égal à Présent contenu SurvenuLe contenu |2024-10-15|
+  définition cas.date_d_observation égal à Présent contenu |2024-10-15|
+  définition cas.demande_de_renouvellement égal à Présent contenu vrai
+  définition cas.appréciation_lecture_1 égal à Absent
+  définition cas.appréciation_lecture_2 égal à Absent
+  définition cas.appréciation_lecture_3 égal à Absent
+  définition cas.appréciation_lecture_4 égal à Absent
+  assertion cas.date_d_expiration_de_l_option = DateDExpirationDeLOptionDéterminé contenu |2025-01-15|
+  assertion cas.date_limite_de_depot = DateLimiteDeDepotDéterminé contenu |2024-10-15|
+  assertion cas.etat_de_la_nouvelle_demande = EtatDeLaNouvelleDemandeÀQualifier
+
+#[test]
+déclaration champ d'application TestD382_23JourLimiteLectureMinimaleSeule:
+  cas champ d'application CssD382_23
+
+champ d'application TestD382_23JourLimiteLectureMinimaleSeule:
+  définition cas.date_d_application égal à |2026-06-01|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; jour limite, lecture minimale seule.
+  définition cas.date_d_effet_de_l_option égal à Présent contenu |2023-01-15|
+  définition cas.nouvelle_demande égal à Présent contenu SurvenuLe contenu |2024-10-15|
+  définition cas.date_d_observation égal à Présent contenu |2024-10-15|
+  définition cas.demande_de_renouvellement égal à Présent contenu vrai
+  définition cas.appréciation_lecture_1 égal à Absent
+  définition cas.appréciation_lecture_2 égal à Absent
+  définition cas.appréciation_lecture_3 égal à Absent
+  définition cas.appréciation_lecture_4 égal à Présent contenu LectureMinimale
+  assertion cas.date_d_expiration_de_l_option = DateDExpirationDeLOptionDéterminé contenu |2025-01-15|
+  assertion cas.date_limite_de_depot = DateLimiteDeDepotDéterminé contenu |2024-10-15|
+  assertion cas.etat_de_la_nouvelle_demande = EtatDeLaNouvelleDemandeÀQualifier
+
+#[test]
+déclaration champ d'application TestD382_23JourLimiteJourInclusSeul:
+  cas champ d'application CssD382_23
+
+champ d'application TestD382_23JourLimiteJourInclusSeul:
+  définition cas.date_d_application égal à |2026-06-01|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; jour limite, jour inclus seul.
+  définition cas.date_d_effet_de_l_option égal à Présent contenu |2023-01-15|
+  définition cas.nouvelle_demande égal à Présent contenu SurvenuLe contenu |2024-10-15|
+  définition cas.date_d_observation égal à Présent contenu |2024-10-15|
+  définition cas.demande_de_renouvellement égal à Présent contenu vrai
+  définition cas.appréciation_lecture_1 égal à Absent
+  définition cas.appréciation_lecture_2 égal à Absent
+  définition cas.appréciation_lecture_3 égal à Présent contenu JourInclus
+  définition cas.appréciation_lecture_4 égal à Absent
+  assertion cas.date_d_expiration_de_l_option = DateDExpirationDeLOptionDéterminé contenu |2025-01-15|
+  assertion cas.date_limite_de_depot = DateLimiteDeDepotDéterminé contenu |2024-10-15|
+  assertion cas.etat_de_la_nouvelle_demande = EtatDeLaNouvelleDemandeDéterminé contenu Recevable
+
+#[test]
+déclaration champ d'application TestD382_23JourLimiteJourExcluSeul:
+  cas champ d'application CssD382_23
+
+champ d'application TestD382_23JourLimiteJourExcluSeul:
+  définition cas.date_d_application égal à |2026-06-01|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; jour limite, jour exclu seul.
+  définition cas.date_d_effet_de_l_option égal à Présent contenu |2023-01-15|
+  définition cas.nouvelle_demande égal à Présent contenu SurvenuLe contenu |2024-10-15|
+  définition cas.date_d_observation égal à Présent contenu |2024-10-15|
+  définition cas.demande_de_renouvellement égal à Présent contenu vrai
+  définition cas.appréciation_lecture_1 égal à Absent
+  définition cas.appréciation_lecture_2 égal à Absent
+  définition cas.appréciation_lecture_3 égal à Présent contenu JourExclu
+  définition cas.appréciation_lecture_4 égal à Absent
+  assertion cas.date_d_expiration_de_l_option = DateDExpirationDeLOptionDéterminé contenu |2025-01-15|
+  assertion cas.date_limite_de_depot = DateLimiteDeDepotDéterminé contenu |2024-10-15|
+  assertion cas.etat_de_la_nouvelle_demande = EtatDeLaNouvelleDemandeÀQualifier
+
+#[test]
+déclaration champ d'application TestD382_23LendemainLecturesNonChoisies:
+  cas champ d'application CssD382_23
+
+champ d'application TestD382_23LendemainLecturesNonChoisies:
+  définition cas.date_d_application égal à |2026-06-01|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; lendemain, lectures non choisies.
+  définition cas.date_d_effet_de_l_option égal à Présent contenu |2023-01-15|
+  définition cas.nouvelle_demande égal à Présent contenu SurvenuLe contenu |2024-10-16|
+  définition cas.date_d_observation égal à Présent contenu |2024-10-16|
+  définition cas.demande_de_renouvellement égal à Présent contenu vrai
+  définition cas.appréciation_lecture_1 égal à Absent
+  définition cas.appréciation_lecture_2 égal à Absent
+  définition cas.appréciation_lecture_3 égal à Absent
+  définition cas.appréciation_lecture_4 égal à Absent
+  assertion cas.date_d_expiration_de_l_option = DateDExpirationDeLOptionDéterminé contenu |2025-01-15|
+  assertion cas.date_limite_de_depot = DateLimiteDeDepotDéterminé contenu |2024-10-15|
+  assertion cas.etat_de_la_nouvelle_demande = EtatDeLaNouvelleDemandeDéterminé contenu Tardive
+
+#[test]
+déclaration champ d'application TestD382_23AvantLaLimiteLecturesNonChoisies:
+  cas champ d'application CssD382_23
+
+champ d'application TestD382_23AvantLaLimiteLecturesNonChoisies:
+  définition cas.date_d_application égal à |2026-06-01|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; avant la limite, lectures non choisies.
+  définition cas.date_d_effet_de_l_option égal à Présent contenu |2023-01-15|
+  définition cas.nouvelle_demande égal à Présent contenu SurvenuLe contenu |2024-10-14|
+  définition cas.date_d_observation égal à Présent contenu |2024-10-14|
+  définition cas.demande_de_renouvellement égal à Présent contenu vrai
+  définition cas.appréciation_lecture_1 égal à Absent
+  définition cas.appréciation_lecture_2 égal à Absent
+  définition cas.appréciation_lecture_3 égal à Absent
+  définition cas.appréciation_lecture_4 égal à Absent
+  assertion cas.date_d_expiration_de_l_option = DateDExpirationDeLOptionDéterminé contenu |2025-01-15|
+  assertion cas.date_limite_de_depot = DateLimiteDeDepotDéterminé contenu |2024-10-15|
+  assertion cas.etat_de_la_nouvelle_demande = EtatDeLaNouvelleDemandeÀQualifier
+
+#[test]
+déclaration champ d'application TestD382_23JourLimiteLectureExacteJourExclu:
+  cas champ d'application CssD382_23
+
+champ d'application TestD382_23JourLimiteLectureExacteJourExclu:
+  définition cas.date_d_application égal à |2026-06-01|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; jour limite, lecture exacte, jour exclu.
+  définition cas.date_d_effet_de_l_option égal à Présent contenu |2023-01-15|
+  définition cas.nouvelle_demande égal à Présent contenu SurvenuLe contenu |2024-10-15|
+  définition cas.date_d_observation égal à Présent contenu |2024-10-15|
+  définition cas.demande_de_renouvellement égal à Présent contenu vrai
+  définition cas.appréciation_lecture_1 égal à Absent
+  définition cas.appréciation_lecture_2 égal à Absent
+  définition cas.appréciation_lecture_3 égal à Présent contenu JourExclu
+  définition cas.appréciation_lecture_4 égal à Présent contenu LectureExacte
+  assertion cas.date_d_expiration_de_l_option = DateDExpirationDeLOptionDéterminé contenu |2025-01-15|
+  assertion cas.date_limite_de_depot = DateLimiteDeDepotDéterminé contenu |2024-10-15|
+  assertion cas.etat_de_la_nouvelle_demande = EtatDeLaNouvelleDemandeDéterminé contenu Recevable
+
+#[test]
+déclaration champ d'application TestD382_23ExpirationUn31MaiDépôtEntreLesDeuxDates:
+  cas champ d'application CssD382_23
+
+champ d'application TestD382_23ExpirationUn31MaiDépôtEntreLesDeuxDates:
+  définition cas.date_d_application égal à |2026-06-01|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; expiration un 31 mai, dépôt entre les deux dates.
+  définition cas.date_d_effet_de_l_option égal à Présent contenu |2023-05-31|
+  définition cas.nouvelle_demande égal à Présent contenu SurvenuLe contenu |2025-03-01|
+  définition cas.date_d_observation égal à Présent contenu |2025-03-01|
+  définition cas.demande_de_renouvellement égal à Présent contenu vrai
+  définition cas.appréciation_lecture_1 égal à Absent
+  définition cas.appréciation_lecture_2 égal à Absent
+  définition cas.appréciation_lecture_3 égal à Présent contenu JourInclus
+  définition cas.appréciation_lecture_4 égal à Présent contenu LectureMinimale
+  assertion cas.date_d_expiration_de_l_option = DateDExpirationDeLOptionDéterminé contenu |2025-05-31|
+  assertion cas.date_limite_de_depot = DateLimiteDeDepotÀQualifier
+  assertion cas.etat_de_la_nouvelle_demande = EtatDeLaNouvelleDemandeÀQualifier
+
+#[test]
+déclaration champ d'application TestD382_23ExpirationUn31MaiDépôtÀLaSecondeDateExclue:
+  cas champ d'application CssD382_23
+
+champ d'application TestD382_23ExpirationUn31MaiDépôtÀLaSecondeDateExclue:
+  définition cas.date_d_application égal à |2026-06-01|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; expiration un 31 mai, dépôt à la seconde date exclue.
+  définition cas.date_d_effet_de_l_option égal à Présent contenu |2023-05-31|
+  définition cas.nouvelle_demande égal à Présent contenu SurvenuLe contenu |2025-03-03|
+  définition cas.date_d_observation égal à Présent contenu |2025-03-03|
+  définition cas.demande_de_renouvellement égal à Présent contenu vrai
+  définition cas.appréciation_lecture_1 égal à Absent
+  définition cas.appréciation_lecture_2 égal à Absent
+  définition cas.appréciation_lecture_3 égal à Présent contenu JourExclu
+  définition cas.appréciation_lecture_4 égal à Présent contenu LectureMinimale
+  assertion cas.date_d_expiration_de_l_option = DateDExpirationDeLOptionDéterminé contenu |2025-05-31|
+  assertion cas.date_limite_de_depot = DateLimiteDeDepotÀQualifier
+  assertion cas.etat_de_la_nouvelle_demande = EtatDeLaNouvelleDemandeDéterminé contenu Tardive
+
+#[test]
+déclaration champ d'application TestD382_23ExpirationUn31MaiAucunDépôtEntreLesDeuxDates:
+  cas champ d'application CssD382_23
+
+champ d'application TestD382_23ExpirationUn31MaiAucunDépôtEntreLesDeuxDates:
+  définition cas.date_d_application égal à |2026-06-01|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; expiration un 31 mai, aucun dépôt entre les deux dates.
+  définition cas.date_d_effet_de_l_option égal à Présent contenu |2023-05-31|
+  définition cas.nouvelle_demande égal à Présent contenu NonSurvenu
+  définition cas.date_d_observation égal à Présent contenu |2025-03-01|
+  définition cas.demande_de_renouvellement égal à Présent contenu vrai
+  définition cas.appréciation_lecture_1 égal à Absent
+  définition cas.appréciation_lecture_2 égal à Absent
+  définition cas.appréciation_lecture_3 égal à Présent contenu JourInclus
+  définition cas.appréciation_lecture_4 égal à Présent contenu LectureMinimale
+  assertion cas.date_d_expiration_de_l_option = DateDExpirationDeLOptionDéterminé contenu |2025-05-31|
+  assertion cas.date_limite_de_depot = DateLimiteDeDepotÀQualifier
+  assertion cas.etat_de_la_nouvelle_demande = EtatDeLaNouvelleDemandeÀQualifier
+
+#[test]
+déclaration champ d'application TestD382_23EffetUn29FévrierDépôtAprèsLesDeuxDates:
+  cas champ d'application CssD382_23
+
+champ d'application TestD382_23EffetUn29FévrierDépôtAprèsLesDeuxDates:
+  définition cas.date_d_application égal à |2026-06-01|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; effet un 29 février, dépôt après les deux dates.
+  définition cas.date_d_effet_de_l_option égal à Présent contenu |2024-02-29|
+  définition cas.nouvelle_demande égal à Présent contenu SurvenuLe contenu |2025-12-02|
+  définition cas.date_d_observation égal à Présent contenu |2025-12-02|
+  définition cas.demande_de_renouvellement égal à Présent contenu vrai
+  définition cas.appréciation_lecture_1 égal à Absent
+  définition cas.appréciation_lecture_2 égal à Absent
+  définition cas.appréciation_lecture_3 égal à Absent
+  définition cas.appréciation_lecture_4 égal à Absent
+  assertion cas.date_d_expiration_de_l_option = DateDExpirationDeLOptionÀQualifier
+  assertion cas.date_limite_de_depot = DateLimiteDeDepotÀQualifier
+  assertion cas.etat_de_la_nouvelle_demande = EtatDeLaNouvelleDemandeDéterminé contenu Tardive
+
+#[test]
+déclaration champ d'application TestD382_23EffetInconnu:
+  cas champ d'application CssD382_23
+
+champ d'application TestD382_23EffetInconnu:
+  définition cas.date_d_application égal à |2026-06-01|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; effet inconnu.
+  définition cas.date_d_effet_de_l_option égal à Absent
+  définition cas.nouvelle_demande égal à Présent contenu SurvenuLe contenu |2024-04-15|
+  définition cas.date_d_observation égal à Présent contenu |2024-04-15|
+  définition cas.demande_de_renouvellement égal à Présent contenu vrai
+  définition cas.appréciation_lecture_1 égal à Absent
+  définition cas.appréciation_lecture_2 égal à Absent
+  définition cas.appréciation_lecture_3 égal à Présent contenu JourInclus
+  définition cas.appréciation_lecture_4 égal à Présent contenu LectureMinimale
+  assertion cas.date_d_expiration_de_l_option = DateDExpirationDeLOptionDonnéeManquante
+  assertion cas.date_limite_de_depot = DateLimiteDeDepotDonnéeManquante
+  assertion cas.etat_de_la_nouvelle_demande = EtatDeLaNouvelleDemandeDonnéeManquante
+
+#[test]
+déclaration champ d'application TestD382_23EffetInconnuDépôtAprèsLeJourObservé:
+  cas champ d'application CssD382_23
+
+champ d'application TestD382_23EffetInconnuDépôtAprèsLeJourObservé:
+  définition cas.date_d_application égal à |2026-06-01|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; effet inconnu, dépôt après le jour observé.
+  définition cas.date_d_effet_de_l_option égal à Absent
+  définition cas.nouvelle_demande égal à Présent contenu SurvenuLe contenu |2024-04-16|
+  définition cas.date_d_observation égal à Présent contenu |2024-04-15|
+  définition cas.demande_de_renouvellement égal à Présent contenu vrai
+  définition cas.appréciation_lecture_1 égal à Absent
+  définition cas.appréciation_lecture_2 égal à Absent
+  définition cas.appréciation_lecture_3 égal à Absent
+  définition cas.appréciation_lecture_4 égal à Absent
+  assertion cas.date_d_expiration_de_l_option = DateDExpirationDeLOptionDonnéeManquante
+  assertion cas.date_limite_de_depot = DateLimiteDeDepotDonnéeManquante
+  assertion cas.etat_de_la_nouvelle_demande = EtatDeLaNouvelleDemandeHorsChamp
+
+#[test]
+déclaration champ d'application TestD382_23JourObservéInconnu:
+  cas champ d'application CssD382_23
+
+champ d'application TestD382_23JourObservéInconnu:
+  définition cas.date_d_application égal à |2026-06-01|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; jour observé inconnu.
+  définition cas.date_d_effet_de_l_option égal à Présent contenu |2023-01-15|
+  définition cas.nouvelle_demande égal à Présent contenu SurvenuLe contenu |2024-04-15|
+  définition cas.date_d_observation égal à Absent
+  définition cas.demande_de_renouvellement égal à Présent contenu vrai
+  définition cas.appréciation_lecture_1 égal à Absent
+  définition cas.appréciation_lecture_2 égal à Absent
+  définition cas.appréciation_lecture_3 égal à Présent contenu JourInclus
+  définition cas.appréciation_lecture_4 égal à Présent contenu LectureMinimale
+  assertion cas.date_d_expiration_de_l_option = DateDExpirationDeLOptionDéterminé contenu |2025-01-15|
+  assertion cas.date_limite_de_depot = DateLimiteDeDepotDéterminé contenu |2024-10-15|
+  assertion cas.etat_de_la_nouvelle_demande = EtatDeLaNouvelleDemandeDonnéeManquante
+
+#[test]
+déclaration champ d'application TestD382_23JourObservéInconnuDépôtAvantLEffet:
+  cas champ d'application CssD382_23
+
+champ d'application TestD382_23JourObservéInconnuDépôtAvantLEffet:
+  définition cas.date_d_application égal à |2026-06-01|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; jour observé inconnu, dépôt avant l'effet.
+  définition cas.date_d_effet_de_l_option égal à Présent contenu |2023-01-15|
+  définition cas.nouvelle_demande égal à Présent contenu SurvenuLe contenu |2023-01-14|
+  définition cas.date_d_observation égal à Absent
+  définition cas.demande_de_renouvellement égal à Présent contenu vrai
+  définition cas.appréciation_lecture_1 égal à Absent
+  définition cas.appréciation_lecture_2 égal à Absent
+  définition cas.appréciation_lecture_3 égal à Absent
+  définition cas.appréciation_lecture_4 égal à Absent
+  assertion cas.date_d_expiration_de_l_option = DateDExpirationDeLOptionDéterminé contenu |2025-01-15|
+  assertion cas.date_limite_de_depot = DateLimiteDeDepotDéterminé contenu |2024-10-15|
+  assertion cas.etat_de_la_nouvelle_demande = EtatDeLaNouvelleDemandeHorsChamp
+
+#[test]
+déclaration champ d'application TestD382_23RenouvellementInconnu:
+  cas champ d'application CssD382_23
+
+champ d'application TestD382_23RenouvellementInconnu:
+  définition cas.date_d_application égal à |2026-06-01|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; renouvellement inconnu.
+  définition cas.date_d_effet_de_l_option égal à Présent contenu |2023-01-15|
+  définition cas.nouvelle_demande égal à Présent contenu SurvenuLe contenu |2024-04-15|
+  définition cas.date_d_observation égal à Présent contenu |2024-04-15|
+  définition cas.demande_de_renouvellement égal à Absent
+  définition cas.appréciation_lecture_1 égal à Absent
+  définition cas.appréciation_lecture_2 égal à Absent
+  définition cas.appréciation_lecture_3 égal à Présent contenu JourInclus
+  définition cas.appréciation_lecture_4 égal à Présent contenu LectureMinimale
+  assertion cas.date_d_expiration_de_l_option = DateDExpirationDeLOptionDéterminé contenu |2025-01-15|
+  assertion cas.date_limite_de_depot = DateLimiteDeDepotDéterminé contenu |2024-10-15|
+  assertion cas.etat_de_la_nouvelle_demande = EtatDeLaNouvelleDemandeDonnéeManquante
+
+#[test]
+déclaration champ d'application TestD382_23RenouvellementInconnuDépôtAvantLEffet:
+  cas champ d'application CssD382_23
+
+champ d'application TestD382_23RenouvellementInconnuDépôtAvantLEffet:
+  définition cas.date_d_application égal à |2026-06-01|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; renouvellement inconnu, dépôt avant l'effet.
+  définition cas.date_d_effet_de_l_option égal à Présent contenu |2023-01-15|
+  définition cas.nouvelle_demande égal à Présent contenu SurvenuLe contenu |2023-01-14|
+  définition cas.date_d_observation égal à Présent contenu |2024-04-15|
+  définition cas.demande_de_renouvellement égal à Absent
+  définition cas.appréciation_lecture_1 égal à Absent
+  définition cas.appréciation_lecture_2 égal à Absent
+  définition cas.appréciation_lecture_3 égal à Absent
+  définition cas.appréciation_lecture_4 égal à Absent
+  assertion cas.date_d_expiration_de_l_option = DateDExpirationDeLOptionDéterminé contenu |2025-01-15|
+  assertion cas.date_limite_de_depot = DateLimiteDeDepotDéterminé contenu |2024-10-15|
+  assertion cas.etat_de_la_nouvelle_demande = EtatDeLaNouvelleDemandeHorsChamp
+
+#[test]
+déclaration champ d'application TestD382_23DemandeDExistenceInconnue:
+  cas champ d'application CssD382_23
+
+champ d'application TestD382_23DemandeDExistenceInconnue:
+  définition cas.date_d_application égal à |2026-06-01|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; demande d'existence inconnue.
+  définition cas.date_d_effet_de_l_option égal à Présent contenu |2023-01-15|
+  définition cas.nouvelle_demande égal à Présent contenu SurvenanceInconnue
+  définition cas.date_d_observation égal à Présent contenu |2024-04-15|
+  définition cas.demande_de_renouvellement égal à Présent contenu vrai
+  définition cas.appréciation_lecture_1 égal à Absent
+  définition cas.appréciation_lecture_2 égal à Absent
+  définition cas.appréciation_lecture_3 égal à Absent
+  définition cas.appréciation_lecture_4 égal à Absent
+  assertion cas.date_d_expiration_de_l_option = DateDExpirationDeLOptionDéterminé contenu |2025-01-15|
+  assertion cas.date_limite_de_depot = DateLimiteDeDepotDéterminé contenu |2024-10-15|
+  assertion cas.etat_de_la_nouvelle_demande = EtatDeLaNouvelleDemandeDonnéeManquante
+
+#[test]
+déclaration champ d'application TestD382_23DemandeNonReçue:
+  cas champ d'application CssD382_23
+
+champ d'application TestD382_23DemandeNonReçue:
+  définition cas.date_d_application égal à |2026-06-01|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; demande non reçue.
+  définition cas.date_d_effet_de_l_option égal à Présent contenu |2023-01-15|
+  définition cas.nouvelle_demande égal à Absent
+  définition cas.date_d_observation égal à Présent contenu |2024-04-15|
+  définition cas.demande_de_renouvellement égal à Présent contenu vrai
+  définition cas.appréciation_lecture_1 égal à Absent
+  définition cas.appréciation_lecture_2 égal à Absent
+  définition cas.appréciation_lecture_3 égal à Absent
+  définition cas.appréciation_lecture_4 égal à Absent
+  assertion cas.date_d_expiration_de_l_option = DateDExpirationDeLOptionDéterminé contenu |2025-01-15|
+  assertion cas.date_limite_de_depot = DateLimiteDeDepotDéterminé contenu |2024-10-15|
+  assertion cas.etat_de_la_nouvelle_demande = EtatDeLaNouvelleDemandeDonnéeManquante
+
+#[test]
+déclaration champ d'application TestD382_23DépôtLeJourDeLEffet:
+  cas champ d'application CssD382_23
+
+champ d'application TestD382_23DépôtLeJourDeLEffet:
+  définition cas.date_d_application égal à |2026-06-01|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; dépôt le jour de l'effet.
+  définition cas.date_d_effet_de_l_option égal à Présent contenu |2023-01-15|
+  définition cas.nouvelle_demande égal à Présent contenu SurvenuLe contenu |2023-01-15|
+  définition cas.date_d_observation égal à Présent contenu |2024-04-15|
+  définition cas.demande_de_renouvellement égal à Présent contenu vrai
+  définition cas.appréciation_lecture_1 égal à Absent
+  définition cas.appréciation_lecture_2 égal à Absent
+  définition cas.appréciation_lecture_3 égal à Absent
+  définition cas.appréciation_lecture_4 égal à Présent contenu LectureMinimale
+  assertion cas.date_d_expiration_de_l_option = DateDExpirationDeLOptionDéterminé contenu |2025-01-15|
+  assertion cas.date_limite_de_depot = DateLimiteDeDepotDéterminé contenu |2024-10-15|
+  assertion cas.etat_de_la_nouvelle_demande = EtatDeLaNouvelleDemandeDéterminé contenu Recevable
+
+#[test]
+déclaration champ d'application TestD382_23DépôtNonDatéJourObservéAvantLEffet:
+  cas champ d'application CssD382_23
+
+champ d'application TestD382_23DépôtNonDatéJourObservéAvantLEffet:
+  définition cas.date_d_application égal à |2026-06-01|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; dépôt non daté, jour observé avant l'effet.
+  définition cas.date_d_effet_de_l_option égal à Présent contenu |2023-01-15|
+  définition cas.nouvelle_demande égal à Présent contenu DateInconnue
+  définition cas.date_d_observation égal à Présent contenu |2022-06-01|
+  définition cas.demande_de_renouvellement égal à Présent contenu vrai
+  définition cas.appréciation_lecture_1 égal à Absent
+  définition cas.appréciation_lecture_2 égal à Absent
+  définition cas.appréciation_lecture_3 égal à Absent
+  définition cas.appréciation_lecture_4 égal à Absent
+  assertion cas.date_d_expiration_de_l_option = DateDExpirationDeLOptionDéterminé contenu |2025-01-15|
+  assertion cas.date_limite_de_depot = DateLimiteDeDepotDéterminé contenu |2024-10-15|
+  assertion cas.etat_de_la_nouvelle_demande = EtatDeLaNouvelleDemandeHorsChamp
+
+#[test]
+déclaration champ d'application TestD382_23DépôtNonDatéJourObservéÉgalÀLEffet:
+  cas champ d'application CssD382_23
+
+champ d'application TestD382_23DépôtNonDatéJourObservéÉgalÀLEffet:
+  définition cas.date_d_application égal à |2026-06-01|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; dépôt non daté, jour observé égal à l'effet.
+  définition cas.date_d_effet_de_l_option égal à Présent contenu |2023-01-15|
+  définition cas.nouvelle_demande égal à Présent contenu DateInconnue
+  définition cas.date_d_observation égal à Présent contenu |2023-01-15|
+  définition cas.demande_de_renouvellement égal à Présent contenu vrai
+  définition cas.appréciation_lecture_1 égal à Absent
+  définition cas.appréciation_lecture_2 égal à Absent
+  définition cas.appréciation_lecture_3 égal à Absent
+  définition cas.appréciation_lecture_4 égal à Absent
+  assertion cas.date_d_expiration_de_l_option = DateDExpirationDeLOptionDéterminé contenu |2025-01-15|
+  assertion cas.date_limite_de_depot = DateLimiteDeDepotDéterminé contenu |2024-10-15|
+  assertion cas.etat_de_la_nouvelle_demande = EtatDeLaNouvelleDemandeDonnéeManquante
+
+#[test]
+déclaration champ d'application TestD382_23DemandeDExistenceInconnueJourObservéAvantLEffet:
+  cas champ d'application CssD382_23
+
+champ d'application TestD382_23DemandeDExistenceInconnueJourObservéAvantLEffet:
+  définition cas.date_d_application égal à |2026-06-01|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; demande d'existence inconnue, jour observé avant l'effet.
+  définition cas.date_d_effet_de_l_option égal à Présent contenu |2023-01-15|
+  définition cas.nouvelle_demande égal à Présent contenu SurvenanceInconnue
+  définition cas.date_d_observation égal à Présent contenu |2022-06-01|
+  définition cas.demande_de_renouvellement égal à Présent contenu vrai
+  définition cas.appréciation_lecture_1 égal à Absent
+  définition cas.appréciation_lecture_2 égal à Absent
+  définition cas.appréciation_lecture_3 égal à Absent
+  définition cas.appréciation_lecture_4 égal à Absent
+  assertion cas.date_d_expiration_de_l_option = DateDExpirationDeLOptionDéterminé contenu |2025-01-15|
+  assertion cas.date_limite_de_depot = DateLimiteDeDepotDéterminé contenu |2024-10-15|
+  assertion cas.etat_de_la_nouvelle_demande = EtatDeLaNouvelleDemandeDonnéeManquante
+
+#[test]
+déclaration champ d'application TestD382_23AucunDépôtJourObservéAvantLEffet:
+  cas champ d'application CssD382_23
+
+champ d'application TestD382_23AucunDépôtJourObservéAvantLEffet:
+  définition cas.date_d_application égal à |2026-06-01|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; aucun dépôt, jour observé avant l'effet.
+  définition cas.date_d_effet_de_l_option égal à Présent contenu |2023-01-15|
+  définition cas.nouvelle_demande égal à Présent contenu NonSurvenu
+  définition cas.date_d_observation égal à Présent contenu |2022-06-01|
+  définition cas.demande_de_renouvellement égal à Présent contenu vrai
+  définition cas.appréciation_lecture_1 égal à Absent
+  définition cas.appréciation_lecture_2 égal à Absent
+  définition cas.appréciation_lecture_3 égal à Présent contenu JourInclus
+  définition cas.appréciation_lecture_4 égal à Présent contenu LectureMinimale
+  assertion cas.date_d_expiration_de_l_option = DateDExpirationDeLOptionDéterminé contenu |2025-01-15|
+  assertion cas.date_limite_de_depot = DateLimiteDeDepotDéterminé contenu |2024-10-15|
+  assertion cas.etat_de_la_nouvelle_demande = EtatDeLaNouvelleDemandeDéterminé contenu EnAttente
+
+#[test]
+déclaration champ d'application TestD382_23AucunDépôtJourObservéInconnu:
+  cas champ d'application CssD382_23
+
+champ d'application TestD382_23AucunDépôtJourObservéInconnu:
+  définition cas.date_d_application égal à |2026-06-01|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; aucun dépôt, jour observé inconnu.
+  définition cas.date_d_effet_de_l_option égal à Présent contenu |2023-01-15|
+  définition cas.nouvelle_demande égal à Présent contenu NonSurvenu
+  définition cas.date_d_observation égal à Absent
+  définition cas.demande_de_renouvellement égal à Présent contenu vrai
+  définition cas.appréciation_lecture_1 égal à Absent
+  définition cas.appréciation_lecture_2 égal à Absent
+  définition cas.appréciation_lecture_3 égal à Absent
+  définition cas.appréciation_lecture_4 égal à Absent
+  assertion cas.date_d_expiration_de_l_option = DateDExpirationDeLOptionDéterminé contenu |2025-01-15|
+  assertion cas.date_limite_de_depot = DateLimiteDeDepotDéterminé contenu |2024-10-15|
+  assertion cas.etat_de_la_nouvelle_demande = EtatDeLaNouvelleDemandeDonnéeManquante
+
+#[test]
+déclaration champ d'application TestD382_23SansRenouvellementToutEstInconnu:
+  cas champ d'application CssD382_23
+
+champ d'application TestD382_23SansRenouvellementToutEstInconnu:
+  définition cas.date_d_application égal à |2026-06-01|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; sans renouvellement, tout est inconnu.
+  définition cas.date_d_effet_de_l_option égal à Absent
+  définition cas.nouvelle_demande égal à Absent
+  définition cas.date_d_observation égal à Absent
+  définition cas.demande_de_renouvellement égal à Présent contenu faux
+  définition cas.appréciation_lecture_1 égal à Absent
+  définition cas.appréciation_lecture_2 égal à Absent
+  définition cas.appréciation_lecture_3 égal à Absent
+  définition cas.appréciation_lecture_4 égal à Absent
+  assertion cas.date_d_expiration_de_l_option = DateDExpirationDeLOptionDonnéeManquante
+  assertion cas.date_limite_de_depot = DateLimiteDeDepotDonnéeManquante
+  assertion cas.etat_de_la_nouvelle_demande = EtatDeLaNouvelleDemandeHorsChamp
+
+#[test]
+déclaration champ d'application TestD382_23CasDeBaseNouvelle_demandeNonReçue:
+  cas champ d'application CssD382_23
+
+champ d'application TestD382_23CasDeBaseNouvelle_demandeNonReçue:
+  définition cas.date_d_application égal à |2026-06-01|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; cas de base, nouvelle_demande non reçue.
+  définition cas.date_d_effet_de_l_option égal à Présent contenu |2023-01-15|
+  définition cas.nouvelle_demande égal à Absent
+  définition cas.date_d_observation égal à Présent contenu |2024-04-15|
+  définition cas.demande_de_renouvellement égal à Présent contenu vrai
+  définition cas.appréciation_lecture_1 égal à Absent
+  définition cas.appréciation_lecture_2 égal à Absent
+  définition cas.appréciation_lecture_3 égal à Présent contenu JourInclus
+  définition cas.appréciation_lecture_4 égal à Présent contenu LectureMinimale
+  assertion cas.date_d_expiration_de_l_option = DateDExpirationDeLOptionDéterminé contenu |2025-01-15|
+  assertion cas.date_limite_de_depot = DateLimiteDeDepotDéterminé contenu |2024-10-15|
+  assertion cas.etat_de_la_nouvelle_demande = EtatDeLaNouvelleDemandeDonnéeManquante
+
+#[test]
+déclaration champ d'application TestD382_23CasDeBaseNouvelle_demandeNonSurvenu:
+  cas champ d'application CssD382_23
+
+champ d'application TestD382_23CasDeBaseNouvelle_demandeNonSurvenu:
+  définition cas.date_d_application égal à |2026-06-01|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; cas de base, nouvelle_demande : NonSurvenu.
+  définition cas.date_d_effet_de_l_option égal à Présent contenu |2023-01-15|
+  définition cas.nouvelle_demande égal à Présent contenu NonSurvenu
+  définition cas.date_d_observation égal à Présent contenu |2024-04-15|
+  définition cas.demande_de_renouvellement égal à Présent contenu vrai
+  définition cas.appréciation_lecture_1 égal à Absent
+  définition cas.appréciation_lecture_2 égal à Absent
+  définition cas.appréciation_lecture_3 égal à Présent contenu JourInclus
+  définition cas.appréciation_lecture_4 égal à Présent contenu LectureMinimale
+  assertion cas.date_d_expiration_de_l_option = DateDExpirationDeLOptionDéterminé contenu |2025-01-15|
+  assertion cas.date_limite_de_depot = DateLimiteDeDepotDéterminé contenu |2024-10-15|
+  assertion cas.etat_de_la_nouvelle_demande = EtatDeLaNouvelleDemandeDéterminé contenu EnAttente
+
+#[test]
+déclaration champ d'application TestD382_23CasDeBaseNouvelle_demandeDateInconnue:
+  cas champ d'application CssD382_23
+
+champ d'application TestD382_23CasDeBaseNouvelle_demandeDateInconnue:
+  définition cas.date_d_application égal à |2026-06-01|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; cas de base, nouvelle_demande : DateInconnue.
+  définition cas.date_d_effet_de_l_option égal à Présent contenu |2023-01-15|
+  définition cas.nouvelle_demande égal à Présent contenu DateInconnue
+  définition cas.date_d_observation égal à Présent contenu |2024-04-15|
+  définition cas.demande_de_renouvellement égal à Présent contenu vrai
+  définition cas.appréciation_lecture_1 égal à Absent
+  définition cas.appréciation_lecture_2 égal à Absent
+  définition cas.appréciation_lecture_3 égal à Présent contenu JourInclus
+  définition cas.appréciation_lecture_4 égal à Présent contenu LectureMinimale
+  assertion cas.date_d_expiration_de_l_option = DateDExpirationDeLOptionDéterminé contenu |2025-01-15|
+  assertion cas.date_limite_de_depot = DateLimiteDeDepotDéterminé contenu |2024-10-15|
+  assertion cas.etat_de_la_nouvelle_demande = EtatDeLaNouvelleDemandeDonnéeManquante
+
+#[test]
+déclaration champ d'application TestD382_23CasDeBaseNouvelle_demandeSurvenanceInconnue:
+  cas champ d'application CssD382_23
+
+champ d'application TestD382_23CasDeBaseNouvelle_demandeSurvenanceInconnue:
+  définition cas.date_d_application égal à |2026-06-01|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; cas de base, nouvelle_demande : SurvenanceInconnue.
+  définition cas.date_d_effet_de_l_option égal à Présent contenu |2023-01-15|
+  définition cas.nouvelle_demande égal à Présent contenu SurvenanceInconnue
+  définition cas.date_d_observation égal à Présent contenu |2024-04-15|
+  définition cas.demande_de_renouvellement égal à Présent contenu vrai
+  définition cas.appréciation_lecture_1 égal à Absent
+  définition cas.appréciation_lecture_2 égal à Absent
+  définition cas.appréciation_lecture_3 égal à Présent contenu JourInclus
+  définition cas.appréciation_lecture_4 égal à Présent contenu LectureMinimale
+  assertion cas.date_d_expiration_de_l_option = DateDExpirationDeLOptionDéterminé contenu |2025-01-15|
+  assertion cas.date_limite_de_depot = DateLimiteDeDepotDéterminé contenu |2024-10-15|
+  assertion cas.etat_de_la_nouvelle_demande = EtatDeLaNouvelleDemandeDonnéeManquante
+
+#[test]
+déclaration champ d'application TestD382_23CasDeBaseDemande_de_renouvellementFaux:
+  cas champ d'application CssD382_23
+
+champ d'application TestD382_23CasDeBaseDemande_de_renouvellementFaux:
+  définition cas.date_d_application égal à |2026-06-01|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; cas de base, demande_de_renouvellement : faux.
+  définition cas.date_d_effet_de_l_option égal à Présent contenu |2023-01-15|
+  définition cas.nouvelle_demande égal à Présent contenu SurvenuLe contenu |2024-04-15|
+  définition cas.date_d_observation égal à Présent contenu |2024-04-15|
+  définition cas.demande_de_renouvellement égal à Présent contenu faux
+  définition cas.appréciation_lecture_1 égal à Absent
+  définition cas.appréciation_lecture_2 égal à Absent
+  définition cas.appréciation_lecture_3 égal à Présent contenu JourInclus
+  définition cas.appréciation_lecture_4 égal à Présent contenu LectureMinimale
+  assertion cas.date_d_expiration_de_l_option = DateDExpirationDeLOptionDéterminé contenu |2025-01-15|
+  assertion cas.date_limite_de_depot = DateLimiteDeDepotDéterminé contenu |2024-10-15|
+  assertion cas.etat_de_la_nouvelle_demande = EtatDeLaNouvelleDemandeHorsChamp
+
+#[test]
+déclaration champ d'application TestD382_23CasDeBaseAppréciation_lecture_1DernierJourDeFevrier:
+  cas champ d'application CssD382_23
+
+champ d'application TestD382_23CasDeBaseAppréciation_lecture_1DernierJourDeFevrier:
+  définition cas.date_d_application égal à |2026-06-01|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; cas de base, appréciation_lecture_1 : DernierJourDeFevrier.
+  définition cas.date_d_effet_de_l_option égal à Présent contenu |2023-01-15|
+  définition cas.nouvelle_demande égal à Présent contenu SurvenuLe contenu |2024-04-15|
+  définition cas.date_d_observation égal à Présent contenu |2024-04-15|
+  définition cas.demande_de_renouvellement égal à Présent contenu vrai
+  définition cas.appréciation_lecture_1 égal à Présent contenu DernierJourDeFevrier
+  définition cas.appréciation_lecture_2 égal à Absent
+  définition cas.appréciation_lecture_3 égal à Présent contenu JourInclus
+  définition cas.appréciation_lecture_4 égal à Présent contenu LectureMinimale
+  assertion cas.date_d_expiration_de_l_option = DateDExpirationDeLOptionDéterminé contenu |2025-01-15|
+  assertion cas.date_limite_de_depot = DateLimiteDeDepotDéterminé contenu |2024-10-15|
+  assertion cas.etat_de_la_nouvelle_demande = EtatDeLaNouvelleDemandeDéterminé contenu Recevable
+
+#[test]
+déclaration champ d'application TestD382_23CasDeBaseAppréciation_lecture_1PremierMars:
+  cas champ d'application CssD382_23
+
+champ d'application TestD382_23CasDeBaseAppréciation_lecture_1PremierMars:
+  définition cas.date_d_application égal à |2026-06-01|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; cas de base, appréciation_lecture_1 : PremierMars.
+  définition cas.date_d_effet_de_l_option égal à Présent contenu |2023-01-15|
+  définition cas.nouvelle_demande égal à Présent contenu SurvenuLe contenu |2024-04-15|
+  définition cas.date_d_observation égal à Présent contenu |2024-04-15|
+  définition cas.demande_de_renouvellement égal à Présent contenu vrai
+  définition cas.appréciation_lecture_1 égal à Présent contenu PremierMars
+  définition cas.appréciation_lecture_2 égal à Absent
+  définition cas.appréciation_lecture_3 égal à Présent contenu JourInclus
+  définition cas.appréciation_lecture_4 égal à Présent contenu LectureMinimale
+  assertion cas.date_d_expiration_de_l_option = DateDExpirationDeLOptionDéterminé contenu |2025-01-15|
+  assertion cas.date_limite_de_depot = DateLimiteDeDepotDéterminé contenu |2024-10-15|
+  assertion cas.etat_de_la_nouvelle_demande = EtatDeLaNouvelleDemandeDéterminé contenu Recevable
+
+#[test]
+déclaration champ d'application TestD382_23CasDeBaseAppréciation_lecture_2LimiteDernierJourDuMois:
+  cas champ d'application CssD382_23
+
+champ d'application TestD382_23CasDeBaseAppréciation_lecture_2LimiteDernierJourDuMois:
+  définition cas.date_d_application égal à |2026-06-01|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; cas de base, appréciation_lecture_2 : LimiteDernierJourDuMois.
+  définition cas.date_d_effet_de_l_option égal à Présent contenu |2023-01-15|
+  définition cas.nouvelle_demande égal à Présent contenu SurvenuLe contenu |2024-04-15|
+  définition cas.date_d_observation égal à Présent contenu |2024-04-15|
+  définition cas.demande_de_renouvellement égal à Présent contenu vrai
+  définition cas.appréciation_lecture_1 égal à Absent
+  définition cas.appréciation_lecture_2 égal à Présent contenu LimiteDernierJourDuMois
+  définition cas.appréciation_lecture_3 égal à Présent contenu JourInclus
+  définition cas.appréciation_lecture_4 égal à Présent contenu LectureMinimale
+  assertion cas.date_d_expiration_de_l_option = DateDExpirationDeLOptionDéterminé contenu |2025-01-15|
+  assertion cas.date_limite_de_depot = DateLimiteDeDepotDéterminé contenu |2024-10-15|
+  assertion cas.etat_de_la_nouvelle_demande = EtatDeLaNouvelleDemandeDéterminé contenu Recevable
+
+#[test]
+déclaration champ d'application TestD382_23CasDeBaseAppréciation_lecture_2LimiteJourExcedentaire:
+  cas champ d'application CssD382_23
+
+champ d'application TestD382_23CasDeBaseAppréciation_lecture_2LimiteJourExcedentaire:
+  définition cas.date_d_application égal à |2026-06-01|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; cas de base, appréciation_lecture_2 : LimiteJourExcedentaire.
+  définition cas.date_d_effet_de_l_option égal à Présent contenu |2023-01-15|
+  définition cas.nouvelle_demande égal à Présent contenu SurvenuLe contenu |2024-04-15|
+  définition cas.date_d_observation égal à Présent contenu |2024-04-15|
+  définition cas.demande_de_renouvellement égal à Présent contenu vrai
+  définition cas.appréciation_lecture_1 égal à Absent
+  définition cas.appréciation_lecture_2 égal à Présent contenu LimiteJourExcedentaire
+  définition cas.appréciation_lecture_3 égal à Présent contenu JourInclus
+  définition cas.appréciation_lecture_4 égal à Présent contenu LectureMinimale
+  assertion cas.date_d_expiration_de_l_option = DateDExpirationDeLOptionDéterminé contenu |2025-01-15|
+  assertion cas.date_limite_de_depot = DateLimiteDeDepotDéterminé contenu |2024-10-15|
+  assertion cas.etat_de_la_nouvelle_demande = EtatDeLaNouvelleDemandeDéterminé contenu Recevable
+
+#[test]
+déclaration champ d'application TestD382_23CasDeBaseAppréciation_lecture_3NonReçue:
+  cas champ d'application CssD382_23
+
+champ d'application TestD382_23CasDeBaseAppréciation_lecture_3NonReçue:
+  définition cas.date_d_application égal à |2026-06-01|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; cas de base, appréciation_lecture_3 non reçue.
+  définition cas.date_d_effet_de_l_option égal à Présent contenu |2023-01-15|
+  définition cas.nouvelle_demande égal à Présent contenu SurvenuLe contenu |2024-04-15|
+  définition cas.date_d_observation égal à Présent contenu |2024-04-15|
+  définition cas.demande_de_renouvellement égal à Présent contenu vrai
+  définition cas.appréciation_lecture_1 égal à Absent
+  définition cas.appréciation_lecture_2 égal à Absent
+  définition cas.appréciation_lecture_3 égal à Absent
+  définition cas.appréciation_lecture_4 égal à Présent contenu LectureMinimale
+  assertion cas.date_d_expiration_de_l_option = DateDExpirationDeLOptionDéterminé contenu |2025-01-15|
+  assertion cas.date_limite_de_depot = DateLimiteDeDepotDéterminé contenu |2024-10-15|
+  assertion cas.etat_de_la_nouvelle_demande = EtatDeLaNouvelleDemandeDéterminé contenu Recevable
+
+#[test]
+déclaration champ d'application TestD382_23CasDeBaseAppréciation_lecture_3JourExclu:
+  cas champ d'application CssD382_23
+
+champ d'application TestD382_23CasDeBaseAppréciation_lecture_3JourExclu:
+  définition cas.date_d_application égal à |2026-06-01|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; cas de base, appréciation_lecture_3 : JourExclu.
+  définition cas.date_d_effet_de_l_option égal à Présent contenu |2023-01-15|
+  définition cas.nouvelle_demande égal à Présent contenu SurvenuLe contenu |2024-04-15|
+  définition cas.date_d_observation égal à Présent contenu |2024-04-15|
+  définition cas.demande_de_renouvellement égal à Présent contenu vrai
+  définition cas.appréciation_lecture_1 égal à Absent
+  définition cas.appréciation_lecture_2 égal à Absent
+  définition cas.appréciation_lecture_3 égal à Présent contenu JourExclu
+  définition cas.appréciation_lecture_4 égal à Présent contenu LectureMinimale
+  assertion cas.date_d_expiration_de_l_option = DateDExpirationDeLOptionDéterminé contenu |2025-01-15|
+  assertion cas.date_limite_de_depot = DateLimiteDeDepotDéterminé contenu |2024-10-15|
+  assertion cas.etat_de_la_nouvelle_demande = EtatDeLaNouvelleDemandeDéterminé contenu Recevable
+
+#[test]
+déclaration champ d'application TestD382_23CasDeBaseAppréciation_lecture_4NonReçue:
+  cas champ d'application CssD382_23
+
+champ d'application TestD382_23CasDeBaseAppréciation_lecture_4NonReçue:
+  définition cas.date_d_application égal à |2026-06-01|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; cas de base, appréciation_lecture_4 non reçue.
+  définition cas.date_d_effet_de_l_option égal à Présent contenu |2023-01-15|
+  définition cas.nouvelle_demande égal à Présent contenu SurvenuLe contenu |2024-04-15|
+  définition cas.date_d_observation égal à Présent contenu |2024-04-15|
+  définition cas.demande_de_renouvellement égal à Présent contenu vrai
+  définition cas.appréciation_lecture_1 égal à Absent
+  définition cas.appréciation_lecture_2 égal à Absent
+  définition cas.appréciation_lecture_3 égal à Présent contenu JourInclus
+  définition cas.appréciation_lecture_4 égal à Absent
+  assertion cas.date_d_expiration_de_l_option = DateDExpirationDeLOptionDéterminé contenu |2025-01-15|
+  assertion cas.date_limite_de_depot = DateLimiteDeDepotDéterminé contenu |2024-10-15|
+  assertion cas.etat_de_la_nouvelle_demande = EtatDeLaNouvelleDemandeÀQualifier
+
+#[test]
+déclaration champ d'application TestD382_23CasDeBaseAppréciation_lecture_4LectureExacte:
+  cas champ d'application CssD382_23
+
+champ d'application TestD382_23CasDeBaseAppréciation_lecture_4LectureExacte:
+  définition cas.date_d_application égal à |2026-06-01|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; cas de base, appréciation_lecture_4 : LectureExacte.
+  définition cas.date_d_effet_de_l_option égal à Présent contenu |2023-01-15|
+  définition cas.nouvelle_demande égal à Présent contenu SurvenuLe contenu |2024-04-15|
+  définition cas.date_d_observation égal à Présent contenu |2024-04-15|
+  définition cas.demande_de_renouvellement égal à Présent contenu vrai
+  définition cas.appréciation_lecture_1 égal à Absent
+  définition cas.appréciation_lecture_2 égal à Absent
+  définition cas.appréciation_lecture_3 égal à Présent contenu JourInclus
+  définition cas.appréciation_lecture_4 égal à Présent contenu LectureExacte
+  assertion cas.date_d_expiration_de_l_option = DateDExpirationDeLOptionDéterminé contenu |2025-01-15|
+  assertion cas.date_limite_de_depot = DateLimiteDeDepotDéterminé contenu |2024-10-15|
+  assertion cas.etat_de_la_nouvelle_demande = EtatDeLaNouvelleDemandeDéterminé contenu TropTot
+```

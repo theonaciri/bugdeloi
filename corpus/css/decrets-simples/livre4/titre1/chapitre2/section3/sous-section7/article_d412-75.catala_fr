@@ -1,0 +1,671 @@
+#### Article D412-75|LEGIARTI000006736824
+
+Le salaire servant de base au calcul des rentes dues en cas de décès ou pour une incapacité permanente supérieure ou égale au seuil fixé à l'article L. 434-16 est égal au salaire minimum prévu à l'article précité. Le montant retenu est celui en vigueur soit à la date de l'arrêt de travail résultant de l'accident, de la rechute ou de l'aggravation, soit, en l'absence d'arrêt de travail, à la date de la constatation de l'incapacité permanente.
+
+Interface `CssD412_75@v2`. Version applicable à compter du 2005-02-27, sans date de fin connue.
+
+L'appelant dit si la personne relève de la sous-section 7, donne la nature de la rente, l'arrêt de travail, la constatation, et le salaire minimum de l'article L. 434-16 à chacune de ces dates. Ce salaire est une valeur légale : à une même date, deux montants différents sont refusés. `Absent` signifie « donnée non connue ».
+
+```catala
+déclaration énumération CssD412_75FaitDaté:
+  -- FaitLe contenu date
+  -- FaitNonAccompli
+  -- FaitÀDateInconnue
+  -- FaitNonRenseigné
+
+déclaration énumération CssD412_75NatureRenteD412:
+  -- Deces
+  -- IncapacitePermanenteAuSeuilOuAuDela
+  -- IncapacitePermanenteSousLeSeuil
+
+déclaration énumération CssD412_75IssueDateDeReferenceDuSalaire:
+  -- DateDeReferenceDuSalaireDéterminé contenu date
+  -- DateDeReferenceDuSalaireHorsChamp
+  -- DateDeReferenceDuSalaireDonnéeManquante
+  -- DateDeReferenceDuSalaireÀQualifier
+
+déclaration énumération CssD412_75IssueSalaireDeBaseDesRentes:
+  -- SalaireDeBaseDesRentesDéterminé contenu argent
+  -- SalaireDeBaseDesRentesHorsChamp
+  -- SalaireDeBaseDesRentesDonnéeManquante
+  -- SalaireDeBaseDesRentesÀQualifier
+
+# Cohérence des entrées de l'article D412-75 : un fait accompli à une date connue n'est pas postérieur à la date d'application.
+déclaration fait_non_postérieur_D412_75 contenu booléen
+  dépend de fait contenu CssD412_75FaitDaté,
+            date_d_application contenu date
+  égal à
+    selon fait sous forme
+    -- FaitLe contenu jour_du_fait : jour_du_fait <= date_d_application
+    -- n'importe quel : vrai
+
+# Cohérence des entrées de l'article D412-75 : un salaire minimum n'est pas négatif. Une valeur inconnue n'est jamais refusée.
+déclaration salaire_admis_D412_75 contenu booléen
+  dépend de valeur contenu optionnel de argent
+  égal à
+    selon valeur sous forme
+    -- Absent : vrai
+    # Cohérence des entrées de l'article D412-75 : zéro est admis.
+    -- Présent contenu valeur_connue : valeur_connue >= 0 €
+
+# Un fait est-il accompli, à une date connue ou inconnue ?
+déclaration accompli_D412_75 contenu booléen
+  dépend de fait contenu CssD412_75FaitDaté
+  égal à
+    selon fait sous forme
+    -- FaitLe contenu jour_du_fait : vrai
+    -- FaitÀDateInconnue : vrai
+    -- FaitNonAccompli : faux
+    -- FaitNonRenseigné : faux
+
+# Les deux faits sont-ils accomplis le même jour, connu ?
+déclaration même_jour_D412_75 contenu booléen
+  dépend de premier_fait contenu CssD412_75FaitDaté,
+            second_fait contenu CssD412_75FaitDaté
+  égal à
+    selon premier_fait sous forme
+    -- FaitLe contenu jour_du_fait : second_fait = FaitLe contenu jour_du_fait
+    -- n'importe quel : faux
+
+# Date de référence tirée d'un fait accompli ; donnée manquante si son jour est inconnu.
+déclaration date_retenue_D412_75 contenu CssD412_75IssueDateDeReferenceDuSalaire
+  dépend de fait contenu CssD412_75FaitDaté
+  égal à
+    selon fait sous forme
+    -- FaitLe contenu jour_du_fait : DateDeReferenceDuSalaireDéterminé contenu jour_du_fait
+    -- n'importe quel : DateDeReferenceDuSalaireDonnéeManquante
+
+# Salaire de base tiré d'un montant reçu ; donnée manquante s'il est inconnu.
+déclaration salaire_retenu_D412_75 contenu CssD412_75IssueSalaireDeBaseDesRentes
+  dépend de montant_reçu contenu optionnel de argent
+  égal à
+    selon montant_reçu sous forme
+    -- Présent contenu montant_connu : SalaireDeBaseDesRentesDéterminé contenu montant_connu
+    -- Absent : SalaireDeBaseDesRentesDonnéeManquante
+
+déclaration champ d'application CssD412_75:
+  entrée date_d_application contenu date
+  entrée nature_de_la_rente contenu optionnel de CssD412_75NatureRenteD412
+  entrée arret_de_travail contenu CssD412_75FaitDaté
+  entrée constatation_incapacite_permanente contenu CssD412_75FaitDaté
+  entrée salaire_minimum_a_la_date_de_l_arret contenu optionnel de argent
+  entrée salaire_minimum_a_la_date_de_la_constatation contenu optionnel de argent
+  entrée personne_relevant_de_la_sous_section_7 contenu optionnel de booléen
+  résultat date_de_reference_du_salaire contenu CssD412_75IssueDateDeReferenceDuSalaire
+  résultat salaire_de_base_des_rentes contenu CssD412_75IssueSalaireDeBaseDesRentes
+  interne hors_champ contenu booléen
+  interne dans_le_champ contenu booléen
+  interne salaire_de_l_arrêt contenu optionnel de argent
+
+champ d'application CssD412_75:
+  # Code de la sécurité sociale, article D412-75, LEGIARTI000006736824 : version applicable à compter du 2005-02-27.
+  assertion date_d_application >= |2005-02-27|
+
+  # Cohérence des entrées de l'article D412-75 : ni l'arrêt ni la constatation n'est postérieur à la date d'application, et un salaire minimum n'est pas négatif.
+  assertion fait_non_postérieur_D412_75 de arret_de_travail, date_d_application
+  assertion fait_non_postérieur_D412_75 de constatation_incapacite_permanente, date_d_application
+  assertion salaire_admis_D412_75 de salaire_minimum_a_la_date_de_l_arret
+  assertion salaire_admis_D412_75 de salaire_minimum_a_la_date_de_la_constatation
+  # Cohérence des entrées de l'article D412-75 : « celui en vigueur » à une date est un montant unique ; deux faits du même jour ne reçoivent pas deux montants.
+  assertion non (même_jour_D412_75 de arret_de_travail, constatation_incapacite_permanente)
+    ou salaire_minimum_a_la_date_de_l_arret = Absent
+    ou salaire_minimum_a_la_date_de_la_constatation = Absent
+    ou salaire_minimum_a_la_date_de_l_arret = salaire_minimum_a_la_date_de_la_constatation
+
+  # Donnée non reçue que la définition des entrées permet de déduire : le même jour, le salaire minimum est le même.
+  définition salaire_de_l_arrêt égal à
+    si salaire_minimum_a_la_date_de_l_arret = Absent
+      et (même_jour_D412_75 de arret_de_travail, constatation_incapacite_permanente)
+    alors salaire_minimum_a_la_date_de_la_constatation
+    sinon salaire_minimum_a_la_date_de_l_arret
+
+  # Article D412-75, première phrase : « en cas de décès ou pour une incapacité permanente supérieure ou égale au seuil » ; la sous-section 7 en borne le champ (règle 1).
+  définition hors_champ égal à
+    nature_de_la_rente = Présent contenu IncapacitePermanenteSousLeSeuil
+    ou personne_relevant_de_la_sous_section_7 = Présent contenu faux
+  définition dans_le_champ égal à
+    (nature_de_la_rente = Présent contenu Deces
+      ou nature_de_la_rente = Présent contenu IncapacitePermanenteAuSeuilOuAuDela)
+    et personne_relevant_de_la_sous_section_7 = Présent contenu vrai
+
+  # Fiche v2 de l'article D412-75, règle 6 : une donnée inconnue peut changer la date.
+  étiquette date_incertaine
+  définition date_de_reference_du_salaire égal à DateDeReferenceDuSalaireDonnéeManquante
+
+  exception date_incertaine
+  définition date_de_reference_du_salaire sous condition hors_champ
+  conséquence égal à DateDeReferenceDuSalaireHorsChamp
+
+  # Article D412-75, seconde phrase : « à la date de l'arrêt de travail résultant de l'accident, de la rechute ou de l'aggravation » (règle 2).
+  exception date_incertaine
+  définition date_de_reference_du_salaire sous condition
+    dans_le_champ et (accompli_D412_75 de arret_de_travail)
+  conséquence égal à date_retenue_D412_75 de arret_de_travail
+
+  # Article D412-75, seconde phrase : « en l'absence d'arrêt de travail, à la date de la constatation de l'incapacité permanente » (règle 3).
+  exception date_incertaine
+  définition date_de_reference_du_salaire sous condition
+    dans_le_champ et arret_de_travail = FaitNonAccompli et (accompli_D412_75 de constatation_incapacite_permanente)
+  conséquence égal à date_retenue_D412_75 de constatation_incapacite_permanente
+
+  # TODO juridique : ni arrêt ni constatation, la seconde phrase ne fixe aucune date (règles 4 et 5).
+  exception date_incertaine
+  définition date_de_reference_du_salaire sous condition
+    dans_le_champ et arret_de_travail = FaitNonAccompli et constatation_incapacite_permanente = FaitNonAccompli
+  conséquence égal à DateDeReferenceDuSalaireÀQualifier
+
+  # Fiche v2 de l'article D412-75, règle 6 : une donnée inconnue peut changer le montant.
+  étiquette salaire_incertain
+  définition salaire_de_base_des_rentes égal à SalaireDeBaseDesRentesDonnéeManquante
+
+  exception salaire_incertain
+  définition salaire_de_base_des_rentes sous condition hors_champ
+  conséquence égal à SalaireDeBaseDesRentesHorsChamp
+
+  # Article D412-75 : « égal au salaire minimum prévu à l'article précité », en vigueur à la date de l'arrêt (règle 2) ; le jour de l'arrêt peut être inconnu.
+  exception salaire_incertain
+  définition salaire_de_base_des_rentes sous condition
+    dans_le_champ et (accompli_D412_75 de arret_de_travail)
+  conséquence égal à salaire_retenu_D412_75 de salaire_de_l_arrêt
+
+  # Article D412-75 : montant en vigueur à la date de la constatation, « en l'absence d'arrêt de travail » (règle 3).
+  exception salaire_incertain
+  définition salaire_de_base_des_rentes sous condition
+    dans_le_champ et arret_de_travail = FaitNonAccompli et (accompli_D412_75 de constatation_incapacite_permanente)
+  conséquence égal à salaire_retenu_D412_75 de salaire_minimum_a_la_date_de_la_constatation
+
+  # TODO juridique : ni arrêt ni constatation, la seconde phrase ne fixe aucun montant (règles 4 et 5).
+  exception salaire_incertain
+  définition salaire_de_base_des_rentes sous condition
+    dans_le_champ et arret_de_travail = FaitNonAccompli et constatation_incapacite_permanente = FaitNonAccompli
+  conséquence égal à SalaireDeBaseDesRentesÀQualifier
+
+  # Fiche v2 de l'article D412-75, règle 7 : on ignore si l'arrêt a eu lieu, mais les deux montants sont égaux ; il est retenu quelle que soit la date.
+  exception salaire_incertain
+  définition salaire_de_base_des_rentes sous condition
+    dans_le_champ
+    et arret_de_travail = FaitNonRenseigné
+    et (accompli_D412_75 de constatation_incapacite_permanente)
+    et salaire_minimum_a_la_date_de_l_arret = salaire_minimum_a_la_date_de_la_constatation
+  conséquence égal à salaire_retenu_D412_75 de salaire_minimum_a_la_date_de_la_constatation
+
+#[test]
+déclaration champ d'application TestD412_75ArrêtEtConstatation:
+  cas champ d'application CssD412_75
+
+champ d'application TestD412_75ArrêtEtConstatation:
+  définition cas.date_d_application égal à |2026-06-01|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; exemple de la fiche v2, arrêt et constatation.
+  définition cas.nature_de_la_rente égal à Présent contenu IncapacitePermanenteAuSeuilOuAuDela
+  définition cas.arret_de_travail égal à FaitLe contenu |2026-02-10|
+  définition cas.constatation_incapacite_permanente égal à FaitLe contenu |2026-05-01|
+  définition cas.salaire_minimum_a_la_date_de_l_arret égal à Présent contenu 20 000 €
+  définition cas.salaire_minimum_a_la_date_de_la_constatation égal à Présent contenu 21 000 €
+  définition cas.personne_relevant_de_la_sous_section_7 égal à Présent contenu vrai
+  assertion cas.date_de_reference_du_salaire = DateDeReferenceDuSalaireDéterminé contenu |2026-02-10|
+  assertion cas.salaire_de_base_des_rentes = SalaireDeBaseDesRentesDéterminé contenu 20 000 €
+
+#[test]
+déclaration champ d'application TestD412_75DécèsAprèsConstatationSansArrêt:
+  cas champ d'application CssD412_75
+
+champ d'application TestD412_75DécèsAprèsConstatationSansArrêt:
+  définition cas.date_d_application égal à |2026-06-01|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; exemple de la fiche v2, décès après constatation, sans arrêt.
+  définition cas.nature_de_la_rente égal à Présent contenu Deces
+  définition cas.arret_de_travail égal à FaitNonAccompli
+  définition cas.constatation_incapacite_permanente égal à FaitLe contenu |2026-03-01|
+  définition cas.salaire_minimum_a_la_date_de_l_arret égal à Absent
+  définition cas.salaire_minimum_a_la_date_de_la_constatation égal à Présent contenu 20 000 €
+  définition cas.personne_relevant_de_la_sous_section_7 égal à Présent contenu vrai
+  assertion cas.date_de_reference_du_salaire = DateDeReferenceDuSalaireDéterminé contenu |2026-03-01|
+  assertion cas.salaire_de_base_des_rentes = SalaireDeBaseDesRentesDéterminé contenu 20 000 €
+
+#[test]
+déclaration champ d'application TestD412_75DécèsNiArrêtNiConstatation:
+  cas champ d'application CssD412_75
+
+champ d'application TestD412_75DécèsNiArrêtNiConstatation:
+  définition cas.date_d_application égal à |2026-06-01|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; exemple de la fiche v2, décès, ni arrêt ni constatation.
+  définition cas.nature_de_la_rente égal à Présent contenu Deces
+  définition cas.arret_de_travail égal à FaitNonAccompli
+  définition cas.constatation_incapacite_permanente égal à FaitNonAccompli
+  définition cas.salaire_minimum_a_la_date_de_l_arret égal à Absent
+  définition cas.salaire_minimum_a_la_date_de_la_constatation égal à Absent
+  définition cas.personne_relevant_de_la_sous_section_7 égal à Présent contenu vrai
+  assertion cas.date_de_reference_du_salaire = DateDeReferenceDuSalaireÀQualifier
+  assertion cas.salaire_de_base_des_rentes = SalaireDeBaseDesRentesÀQualifier
+
+#[test]
+déclaration champ d'application TestD412_75DécèsArrêtNonDaté:
+  cas champ d'application CssD412_75
+
+champ d'application TestD412_75DécèsArrêtNonDaté:
+  définition cas.date_d_application égal à |2026-06-01|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; exemple de la fiche v2, décès, arrêt non daté.
+  définition cas.nature_de_la_rente égal à Présent contenu Deces
+  définition cas.arret_de_travail égal à FaitÀDateInconnue
+  définition cas.constatation_incapacite_permanente égal à FaitNonRenseigné
+  définition cas.salaire_minimum_a_la_date_de_l_arret égal à Absent
+  définition cas.salaire_minimum_a_la_date_de_la_constatation égal à Absent
+  définition cas.personne_relevant_de_la_sous_section_7 égal à Présent contenu vrai
+  assertion cas.date_de_reference_du_salaire = DateDeReferenceDuSalaireDonnéeManquante
+  assertion cas.salaire_de_base_des_rentes = SalaireDeBaseDesRentesDonnéeManquante
+
+#[test]
+déclaration champ d'application TestD412_75AucunArrêtConstatationDExistenceInconnue:
+  cas champ d'application CssD412_75
+
+champ d'application TestD412_75AucunArrêtConstatationDExistenceInconnue:
+  définition cas.date_d_application égal à |2026-06-01|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; exemple de la fiche v2, aucun arrêt, constatation d'existence inconnue.
+  définition cas.nature_de_la_rente égal à Présent contenu IncapacitePermanenteAuSeuilOuAuDela
+  définition cas.arret_de_travail égal à FaitNonAccompli
+  définition cas.constatation_incapacite_permanente égal à FaitNonRenseigné
+  définition cas.salaire_minimum_a_la_date_de_l_arret égal à Absent
+  définition cas.salaire_minimum_a_la_date_de_la_constatation égal à Absent
+  définition cas.personne_relevant_de_la_sous_section_7 égal à Présent contenu vrai
+  assertion cas.date_de_reference_du_salaire = DateDeReferenceDuSalaireDonnéeManquante
+  assertion cas.salaire_de_base_des_rentes = SalaireDeBaseDesRentesDonnéeManquante
+
+#[test]
+déclaration champ d'application TestD412_75SousLeSeuil:
+  cas champ d'application CssD412_75
+
+champ d'application TestD412_75SousLeSeuil:
+  définition cas.date_d_application égal à |2026-06-01|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; exemple de la fiche v2, sous le seuil.
+  définition cas.nature_de_la_rente égal à Présent contenu IncapacitePermanenteSousLeSeuil
+  définition cas.arret_de_travail égal à FaitLe contenu |2026-02-10|
+  définition cas.constatation_incapacite_permanente égal à FaitLe contenu |2026-05-01|
+  définition cas.salaire_minimum_a_la_date_de_l_arret égal à Présent contenu 20 000 €
+  définition cas.salaire_minimum_a_la_date_de_la_constatation égal à Présent contenu 21 000 €
+  définition cas.personne_relevant_de_la_sous_section_7 égal à Présent contenu vrai
+  assertion cas.date_de_reference_du_salaire = DateDeReferenceDuSalaireHorsChamp
+  assertion cas.salaire_de_base_des_rentes = SalaireDeBaseDesRentesHorsChamp
+
+#[test]
+déclaration champ d'application TestD412_75IncapacitéNiArrêtNiConstatation:
+  cas champ d'application CssD412_75
+
+champ d'application TestD412_75IncapacitéNiArrêtNiConstatation:
+  définition cas.date_d_application égal à |2026-06-01|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; exemple de la fiche v2, incapacité, ni arrêt ni constatation.
+  définition cas.nature_de_la_rente égal à Présent contenu IncapacitePermanenteAuSeuilOuAuDela
+  définition cas.arret_de_travail égal à FaitNonAccompli
+  définition cas.constatation_incapacite_permanente égal à FaitNonAccompli
+  définition cas.salaire_minimum_a_la_date_de_l_arret égal à Absent
+  définition cas.salaire_minimum_a_la_date_de_la_constatation égal à Absent
+  définition cas.personne_relevant_de_la_sous_section_7 égal à Présent contenu vrai
+  assertion cas.date_de_reference_du_salaire = DateDeReferenceDuSalaireÀQualifier
+  assertion cas.salaire_de_base_des_rentes = SalaireDeBaseDesRentesÀQualifier
+
+#[test]
+déclaration champ d'application TestD412_75ConstatationNonDatéeMontantConnu:
+  cas champ d'application CssD412_75
+
+champ d'application TestD412_75ConstatationNonDatéeMontantConnu:
+  définition cas.date_d_application égal à |2026-06-01|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; exemple de la fiche v2, constatation non datée, montant connu.
+  définition cas.nature_de_la_rente égal à Présent contenu IncapacitePermanenteAuSeuilOuAuDela
+  définition cas.arret_de_travail égal à FaitNonAccompli
+  définition cas.constatation_incapacite_permanente égal à FaitÀDateInconnue
+  définition cas.salaire_minimum_a_la_date_de_l_arret égal à Absent
+  définition cas.salaire_minimum_a_la_date_de_la_constatation égal à Présent contenu 20 000 €
+  définition cas.personne_relevant_de_la_sous_section_7 égal à Présent contenu vrai
+  assertion cas.date_de_reference_du_salaire = DateDeReferenceDuSalaireDonnéeManquante
+  assertion cas.salaire_de_base_des_rentes = SalaireDeBaseDesRentesDéterminé contenu 20 000 €
+
+#[test]
+déclaration champ d'application TestD412_75SalariéOrdinaire:
+  cas champ d'application CssD412_75
+
+champ d'application TestD412_75SalariéOrdinaire:
+  définition cas.date_d_application égal à |2026-06-01|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; exemple de la fiche v2, salarié ordinaire.
+  définition cas.nature_de_la_rente égal à Présent contenu IncapacitePermanenteAuSeuilOuAuDela
+  définition cas.arret_de_travail égal à FaitLe contenu |2026-02-10|
+  définition cas.constatation_incapacite_permanente égal à FaitLe contenu |2026-05-01|
+  définition cas.salaire_minimum_a_la_date_de_l_arret égal à Présent contenu 20 000 €
+  définition cas.salaire_minimum_a_la_date_de_la_constatation égal à Présent contenu 21 000 €
+  définition cas.personne_relevant_de_la_sous_section_7 égal à Présent contenu faux
+  assertion cas.date_de_reference_du_salaire = DateDeReferenceDuSalaireHorsChamp
+  assertion cas.salaire_de_base_des_rentes = SalaireDeBaseDesRentesHorsChamp
+
+#[test]
+déclaration champ d'application TestD412_75DécèsArrêtDaté:
+  cas champ d'application CssD412_75
+
+champ d'application TestD412_75DécèsArrêtDaté:
+  définition cas.date_d_application égal à |2026-06-01|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; décès, arrêt daté.
+  définition cas.nature_de_la_rente égal à Présent contenu Deces
+  définition cas.arret_de_travail égal à FaitLe contenu |2026-02-10|
+  définition cas.constatation_incapacite_permanente égal à FaitLe contenu |2026-05-01|
+  définition cas.salaire_minimum_a_la_date_de_l_arret égal à Présent contenu 20 000 €
+  définition cas.salaire_minimum_a_la_date_de_la_constatation égal à Présent contenu 21 000 €
+  définition cas.personne_relevant_de_la_sous_section_7 égal à Présent contenu vrai
+  assertion cas.date_de_reference_du_salaire = DateDeReferenceDuSalaireDéterminé contenu |2026-02-10|
+  assertion cas.salaire_de_base_des_rentes = SalaireDeBaseDesRentesDéterminé contenu 20 000 €
+
+#[test]
+déclaration champ d'application TestD412_75ArrêtNonDatéMontantConnu:
+  cas champ d'application CssD412_75
+
+champ d'application TestD412_75ArrêtNonDatéMontantConnu:
+  définition cas.date_d_application égal à |2026-06-01|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; arrêt non daté, montant connu.
+  définition cas.nature_de_la_rente égal à Présent contenu IncapacitePermanenteAuSeuilOuAuDela
+  définition cas.arret_de_travail égal à FaitÀDateInconnue
+  définition cas.constatation_incapacite_permanente égal à FaitLe contenu |2026-05-01|
+  définition cas.salaire_minimum_a_la_date_de_l_arret égal à Présent contenu 20 000 €
+  définition cas.salaire_minimum_a_la_date_de_la_constatation égal à Présent contenu 21 000 €
+  définition cas.personne_relevant_de_la_sous_section_7 égal à Présent contenu vrai
+  assertion cas.date_de_reference_du_salaire = DateDeReferenceDuSalaireDonnéeManquante
+  assertion cas.salaire_de_base_des_rentes = SalaireDeBaseDesRentesDéterminé contenu 20 000 €
+
+#[test]
+déclaration champ d'application TestD412_75ArrêtDatéMontantInconnu:
+  cas champ d'application CssD412_75
+
+champ d'application TestD412_75ArrêtDatéMontantInconnu:
+  définition cas.date_d_application égal à |2026-06-01|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; arrêt daté, montant inconnu.
+  définition cas.nature_de_la_rente égal à Présent contenu IncapacitePermanenteAuSeuilOuAuDela
+  définition cas.arret_de_travail égal à FaitLe contenu |2026-02-10|
+  définition cas.constatation_incapacite_permanente égal à FaitLe contenu |2026-05-01|
+  définition cas.salaire_minimum_a_la_date_de_l_arret égal à Absent
+  définition cas.salaire_minimum_a_la_date_de_la_constatation égal à Présent contenu 21 000 €
+  définition cas.personne_relevant_de_la_sous_section_7 égal à Présent contenu vrai
+  assertion cas.date_de_reference_du_salaire = DateDeReferenceDuSalaireDéterminé contenu |2026-02-10|
+  assertion cas.salaire_de_base_des_rentes = SalaireDeBaseDesRentesDonnéeManquante
+
+#[test]
+déclaration champ d'application TestD412_75MêmeJourSeulLeMontantDeLaConstatationEstReçu:
+  cas champ d'application CssD412_75
+
+champ d'application TestD412_75MêmeJourSeulLeMontantDeLaConstatationEstReçu:
+  définition cas.date_d_application égal à |2026-06-01|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; même jour, seul le montant de la constatation est reçu.
+  définition cas.nature_de_la_rente égal à Présent contenu IncapacitePermanenteAuSeuilOuAuDela
+  définition cas.arret_de_travail égal à FaitLe contenu |2026-02-10|
+  définition cas.constatation_incapacite_permanente égal à FaitLe contenu |2026-02-10|
+  définition cas.salaire_minimum_a_la_date_de_l_arret égal à Absent
+  définition cas.salaire_minimum_a_la_date_de_la_constatation égal à Présent contenu 20 000 €
+  définition cas.personne_relevant_de_la_sous_section_7 égal à Présent contenu vrai
+  assertion cas.date_de_reference_du_salaire = DateDeReferenceDuSalaireDéterminé contenu |2026-02-10|
+  assertion cas.salaire_de_base_des_rentes = SalaireDeBaseDesRentesDéterminé contenu 20 000 €
+
+#[test]
+déclaration champ d'application TestD412_75MêmeJourDeuxMontantsÉgaux:
+  cas champ d'application CssD412_75
+
+champ d'application TestD412_75MêmeJourDeuxMontantsÉgaux:
+  définition cas.date_d_application égal à |2026-06-01|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; même jour, deux montants égaux.
+  définition cas.nature_de_la_rente égal à Présent contenu IncapacitePermanenteAuSeuilOuAuDela
+  définition cas.arret_de_travail égal à FaitLe contenu |2026-02-10|
+  définition cas.constatation_incapacite_permanente égal à FaitLe contenu |2026-02-10|
+  définition cas.salaire_minimum_a_la_date_de_l_arret égal à Présent contenu 20 000 €
+  définition cas.salaire_minimum_a_la_date_de_la_constatation égal à Présent contenu 20 000 €
+  définition cas.personne_relevant_de_la_sous_section_7 égal à Présent contenu vrai
+  assertion cas.date_de_reference_du_salaire = DateDeReferenceDuSalaireDéterminé contenu |2026-02-10|
+  assertion cas.salaire_de_base_des_rentes = SalaireDeBaseDesRentesDéterminé contenu 20 000 €
+
+#[test]
+déclaration champ d'application TestD412_75ArrêtDExistenceInconnueMontantsÉgaux:
+  cas champ d'application CssD412_75
+
+champ d'application TestD412_75ArrêtDExistenceInconnueMontantsÉgaux:
+  définition cas.date_d_application égal à |2026-06-01|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; arrêt d'existence inconnue, montants égaux.
+  définition cas.nature_de_la_rente égal à Présent contenu IncapacitePermanenteAuSeuilOuAuDela
+  définition cas.arret_de_travail égal à FaitNonRenseigné
+  définition cas.constatation_incapacite_permanente égal à FaitLe contenu |2026-03-01|
+  définition cas.salaire_minimum_a_la_date_de_l_arret égal à Présent contenu 20 000 €
+  définition cas.salaire_minimum_a_la_date_de_la_constatation égal à Présent contenu 20 000 €
+  définition cas.personne_relevant_de_la_sous_section_7 égal à Présent contenu vrai
+  assertion cas.date_de_reference_du_salaire = DateDeReferenceDuSalaireDonnéeManquante
+  assertion cas.salaire_de_base_des_rentes = SalaireDeBaseDesRentesDéterminé contenu 20 000 €
+
+#[test]
+déclaration champ d'application TestD412_75ArrêtDExistenceInconnueMontantsDifférents:
+  cas champ d'application CssD412_75
+
+champ d'application TestD412_75ArrêtDExistenceInconnueMontantsDifférents:
+  définition cas.date_d_application égal à |2026-06-01|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; arrêt d'existence inconnue, montants différents.
+  définition cas.nature_de_la_rente égal à Présent contenu IncapacitePermanenteAuSeuilOuAuDela
+  définition cas.arret_de_travail égal à FaitNonRenseigné
+  définition cas.constatation_incapacite_permanente égal à FaitLe contenu |2026-05-01|
+  définition cas.salaire_minimum_a_la_date_de_l_arret égal à Présent contenu 20 000 €
+  définition cas.salaire_minimum_a_la_date_de_la_constatation égal à Présent contenu 21 000 €
+  définition cas.personne_relevant_de_la_sous_section_7 égal à Présent contenu vrai
+  assertion cas.date_de_reference_du_salaire = DateDeReferenceDuSalaireDonnéeManquante
+  assertion cas.salaire_de_base_des_rentes = SalaireDeBaseDesRentesDonnéeManquante
+
+#[test]
+déclaration champ d'application TestD412_75ArrêtDExistenceInconnueMontantsÉgauxConstatationNonDatée:
+  cas champ d'application CssD412_75
+
+champ d'application TestD412_75ArrêtDExistenceInconnueMontantsÉgauxConstatationNonDatée:
+  définition cas.date_d_application égal à |2026-06-01|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; arrêt d'existence inconnue, montants égaux, constatation non datée.
+  définition cas.nature_de_la_rente égal à Présent contenu IncapacitePermanenteAuSeuilOuAuDela
+  définition cas.arret_de_travail égal à FaitNonRenseigné
+  définition cas.constatation_incapacite_permanente égal à FaitÀDateInconnue
+  définition cas.salaire_minimum_a_la_date_de_l_arret égal à Présent contenu 20 000 €
+  définition cas.salaire_minimum_a_la_date_de_la_constatation égal à Présent contenu 20 000 €
+  définition cas.personne_relevant_de_la_sous_section_7 égal à Présent contenu vrai
+  assertion cas.date_de_reference_du_salaire = DateDeReferenceDuSalaireDonnéeManquante
+  assertion cas.salaire_de_base_des_rentes = SalaireDeBaseDesRentesDéterminé contenu 20 000 €
+
+#[test]
+déclaration champ d'application TestD412_75ArrêtDExistenceInconnueAucuneConstatationMontantsÉgaux:
+  cas champ d'application CssD412_75
+
+champ d'application TestD412_75ArrêtDExistenceInconnueAucuneConstatationMontantsÉgaux:
+  définition cas.date_d_application égal à |2026-06-01|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; arrêt d'existence inconnue, aucune constatation, montants égaux.
+  définition cas.nature_de_la_rente égal à Présent contenu IncapacitePermanenteAuSeuilOuAuDela
+  définition cas.arret_de_travail égal à FaitNonRenseigné
+  définition cas.constatation_incapacite_permanente égal à FaitNonAccompli
+  définition cas.salaire_minimum_a_la_date_de_l_arret égal à Présent contenu 20 000 €
+  définition cas.salaire_minimum_a_la_date_de_la_constatation égal à Présent contenu 20 000 €
+  définition cas.personne_relevant_de_la_sous_section_7 égal à Présent contenu vrai
+  assertion cas.date_de_reference_du_salaire = DateDeReferenceDuSalaireDonnéeManquante
+  assertion cas.salaire_de_base_des_rentes = SalaireDeBaseDesRentesDonnéeManquante
+
+#[test]
+déclaration champ d'application TestD412_75ArrêtDExistenceInconnueMontantsInconnus:
+  cas champ d'application CssD412_75
+
+champ d'application TestD412_75ArrêtDExistenceInconnueMontantsInconnus:
+  définition cas.date_d_application égal à |2026-06-01|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; arrêt d'existence inconnue, montants inconnus.
+  définition cas.nature_de_la_rente égal à Présent contenu IncapacitePermanenteAuSeuilOuAuDela
+  définition cas.arret_de_travail égal à FaitNonRenseigné
+  définition cas.constatation_incapacite_permanente égal à FaitLe contenu |2026-05-01|
+  définition cas.salaire_minimum_a_la_date_de_l_arret égal à Absent
+  définition cas.salaire_minimum_a_la_date_de_la_constatation égal à Absent
+  définition cas.personne_relevant_de_la_sous_section_7 égal à Présent contenu vrai
+  assertion cas.date_de_reference_du_salaire = DateDeReferenceDuSalaireDonnéeManquante
+  assertion cas.salaire_de_base_des_rentes = SalaireDeBaseDesRentesDonnéeManquante
+
+#[test]
+déclaration champ d'application TestD412_75AucunArrêtMontantInconnu:
+  cas champ d'application CssD412_75
+
+champ d'application TestD412_75AucunArrêtMontantInconnu:
+  définition cas.date_d_application égal à |2026-06-01|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; aucun arrêt, montant inconnu.
+  définition cas.nature_de_la_rente égal à Présent contenu IncapacitePermanenteAuSeuilOuAuDela
+  définition cas.arret_de_travail égal à FaitNonAccompli
+  définition cas.constatation_incapacite_permanente égal à FaitLe contenu |2026-05-01|
+  définition cas.salaire_minimum_a_la_date_de_l_arret égal à Présent contenu 20 000 €
+  définition cas.salaire_minimum_a_la_date_de_la_constatation égal à Absent
+  définition cas.personne_relevant_de_la_sous_section_7 égal à Présent contenu vrai
+  assertion cas.date_de_reference_du_salaire = DateDeReferenceDuSalaireDéterminé contenu |2026-05-01|
+  assertion cas.salaire_de_base_des_rentes = SalaireDeBaseDesRentesDonnéeManquante
+
+#[test]
+déclaration champ d'application TestD412_75NatureInconnueSalariéOrdinaire:
+  cas champ d'application CssD412_75
+
+champ d'application TestD412_75NatureInconnueSalariéOrdinaire:
+  définition cas.date_d_application égal à |2026-06-01|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; nature inconnue, salarié ordinaire.
+  définition cas.nature_de_la_rente égal à Absent
+  définition cas.arret_de_travail égal à FaitLe contenu |2026-02-10|
+  définition cas.constatation_incapacite_permanente égal à FaitLe contenu |2026-05-01|
+  définition cas.salaire_minimum_a_la_date_de_l_arret égal à Présent contenu 20 000 €
+  définition cas.salaire_minimum_a_la_date_de_la_constatation égal à Présent contenu 21 000 €
+  définition cas.personne_relevant_de_la_sous_section_7 égal à Présent contenu faux
+  assertion cas.date_de_reference_du_salaire = DateDeReferenceDuSalaireHorsChamp
+  assertion cas.salaire_de_base_des_rentes = SalaireDeBaseDesRentesHorsChamp
+
+#[test]
+déclaration champ d'application TestD412_75SousLeSeuilRégimeInconnu:
+  cas champ d'application CssD412_75
+
+champ d'application TestD412_75SousLeSeuilRégimeInconnu:
+  définition cas.date_d_application égal à |2026-06-01|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; sous le seuil, régime inconnu.
+  définition cas.nature_de_la_rente égal à Présent contenu IncapacitePermanenteSousLeSeuil
+  définition cas.arret_de_travail égal à FaitLe contenu |2026-02-10|
+  définition cas.constatation_incapacite_permanente égal à FaitLe contenu |2026-05-01|
+  définition cas.salaire_minimum_a_la_date_de_l_arret égal à Présent contenu 20 000 €
+  définition cas.salaire_minimum_a_la_date_de_la_constatation égal à Présent contenu 21 000 €
+  définition cas.personne_relevant_de_la_sous_section_7 égal à Absent
+  assertion cas.date_de_reference_du_salaire = DateDeReferenceDuSalaireHorsChamp
+  assertion cas.salaire_de_base_des_rentes = SalaireDeBaseDesRentesHorsChamp
+
+#[test]
+déclaration champ d'application TestD412_75NatureInconnue:
+  cas champ d'application CssD412_75
+
+champ d'application TestD412_75NatureInconnue:
+  définition cas.date_d_application égal à |2026-06-01|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; nature inconnue.
+  définition cas.nature_de_la_rente égal à Absent
+  définition cas.arret_de_travail égal à FaitLe contenu |2026-02-10|
+  définition cas.constatation_incapacite_permanente égal à FaitLe contenu |2026-05-01|
+  définition cas.salaire_minimum_a_la_date_de_l_arret égal à Présent contenu 20 000 €
+  définition cas.salaire_minimum_a_la_date_de_la_constatation égal à Présent contenu 21 000 €
+  définition cas.personne_relevant_de_la_sous_section_7 égal à Présent contenu vrai
+  assertion cas.date_de_reference_du_salaire = DateDeReferenceDuSalaireDonnéeManquante
+  assertion cas.salaire_de_base_des_rentes = SalaireDeBaseDesRentesDonnéeManquante
+
+#[test]
+déclaration champ d'application TestD412_75FaitsDuJourDeLaDateDApplication:
+  cas champ d'application CssD412_75
+
+champ d'application TestD412_75FaitsDuJourDeLaDateDApplication:
+  définition cas.date_d_application égal à |2026-06-01|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; faits du jour de la date d'application.
+  définition cas.nature_de_la_rente égal à Présent contenu IncapacitePermanenteAuSeuilOuAuDela
+  définition cas.arret_de_travail égal à FaitNonAccompli
+  définition cas.constatation_incapacite_permanente égal à FaitLe contenu |2026-06-01|
+  définition cas.salaire_minimum_a_la_date_de_l_arret égal à Présent contenu 20 000 €
+  définition cas.salaire_minimum_a_la_date_de_la_constatation égal à Présent contenu 21 000 €
+  définition cas.personne_relevant_de_la_sous_section_7 égal à Présent contenu vrai
+  assertion cas.date_de_reference_du_salaire = DateDeReferenceDuSalaireDéterminé contenu |2026-06-01|
+  assertion cas.salaire_de_base_des_rentes = SalaireDeBaseDesRentesDéterminé contenu 21 000 €
+
+#[test]
+déclaration champ d'application TestD412_75CasDeBaseArret_de_travailFaitNonAccompli:
+  cas champ d'application CssD412_75
+
+champ d'application TestD412_75CasDeBaseArret_de_travailFaitNonAccompli:
+  définition cas.date_d_application égal à |2026-06-01|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; cas de base, arret_de_travail : FaitNonAccompli.
+  définition cas.nature_de_la_rente égal à Présent contenu IncapacitePermanenteAuSeuilOuAuDela
+  définition cas.arret_de_travail égal à FaitNonAccompli
+  définition cas.constatation_incapacite_permanente égal à FaitLe contenu |2026-05-01|
+  définition cas.salaire_minimum_a_la_date_de_l_arret égal à Présent contenu 20 000 €
+  définition cas.salaire_minimum_a_la_date_de_la_constatation égal à Présent contenu 21 000 €
+  définition cas.personne_relevant_de_la_sous_section_7 égal à Présent contenu vrai
+  assertion cas.date_de_reference_du_salaire = DateDeReferenceDuSalaireDéterminé contenu |2026-05-01|
+  assertion cas.salaire_de_base_des_rentes = SalaireDeBaseDesRentesDéterminé contenu 21 000 €
+
+#[test]
+déclaration champ d'application TestD412_75CasDeBaseConstatation_incapacite_permanenteFaitNonAccompli:
+  cas champ d'application CssD412_75
+
+champ d'application TestD412_75CasDeBaseConstatation_incapacite_permanenteFaitNonAccompli:
+  définition cas.date_d_application égal à |2026-06-01|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; cas de base, constatation_incapacite_permanente : FaitNonAccompli.
+  définition cas.nature_de_la_rente égal à Présent contenu IncapacitePermanenteAuSeuilOuAuDela
+  définition cas.arret_de_travail égal à FaitLe contenu |2026-02-10|
+  définition cas.constatation_incapacite_permanente égal à FaitNonAccompli
+  définition cas.salaire_minimum_a_la_date_de_l_arret égal à Présent contenu 20 000 €
+  définition cas.salaire_minimum_a_la_date_de_la_constatation égal à Présent contenu 21 000 €
+  définition cas.personne_relevant_de_la_sous_section_7 égal à Présent contenu vrai
+  assertion cas.date_de_reference_du_salaire = DateDeReferenceDuSalaireDéterminé contenu |2026-02-10|
+  assertion cas.salaire_de_base_des_rentes = SalaireDeBaseDesRentesDéterminé contenu 20 000 €
+
+#[test]
+déclaration champ d'application TestD412_75CasDeBaseConstatation_incapacite_permanenteFaitÀDateInconnue:
+  cas champ d'application CssD412_75
+
+champ d'application TestD412_75CasDeBaseConstatation_incapacite_permanenteFaitÀDateInconnue:
+  définition cas.date_d_application égal à |2026-06-01|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; cas de base, constatation_incapacite_permanente : FaitÀDateInconnue.
+  définition cas.nature_de_la_rente égal à Présent contenu IncapacitePermanenteAuSeuilOuAuDela
+  définition cas.arret_de_travail égal à FaitLe contenu |2026-02-10|
+  définition cas.constatation_incapacite_permanente égal à FaitÀDateInconnue
+  définition cas.salaire_minimum_a_la_date_de_l_arret égal à Présent contenu 20 000 €
+  définition cas.salaire_minimum_a_la_date_de_la_constatation égal à Présent contenu 21 000 €
+  définition cas.personne_relevant_de_la_sous_section_7 égal à Présent contenu vrai
+  assertion cas.date_de_reference_du_salaire = DateDeReferenceDuSalaireDéterminé contenu |2026-02-10|
+  assertion cas.salaire_de_base_des_rentes = SalaireDeBaseDesRentesDéterminé contenu 20 000 €
+
+#[test]
+déclaration champ d'application TestD412_75CasDeBaseConstatation_incapacite_permanenteFaitNonRenseigné:
+  cas champ d'application CssD412_75
+
+champ d'application TestD412_75CasDeBaseConstatation_incapacite_permanenteFaitNonRenseigné:
+  définition cas.date_d_application égal à |2026-06-01|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; cas de base, constatation_incapacite_permanente : FaitNonRenseigné.
+  définition cas.nature_de_la_rente égal à Présent contenu IncapacitePermanenteAuSeuilOuAuDela
+  définition cas.arret_de_travail égal à FaitLe contenu |2026-02-10|
+  définition cas.constatation_incapacite_permanente égal à FaitNonRenseigné
+  définition cas.salaire_minimum_a_la_date_de_l_arret égal à Présent contenu 20 000 €
+  définition cas.salaire_minimum_a_la_date_de_la_constatation égal à Présent contenu 21 000 €
+  définition cas.personne_relevant_de_la_sous_section_7 égal à Présent contenu vrai
+  assertion cas.date_de_reference_du_salaire = DateDeReferenceDuSalaireDéterminé contenu |2026-02-10|
+  assertion cas.salaire_de_base_des_rentes = SalaireDeBaseDesRentesDéterminé contenu 20 000 €
+
+#[test]
+déclaration champ d'application TestD412_75CasDeBaseSalaire_minimum_a_la_date_de_la_constatationNonReçue:
+  cas champ d'application CssD412_75
+
+champ d'application TestD412_75CasDeBaseSalaire_minimum_a_la_date_de_la_constatationNonReçue:
+  définition cas.date_d_application égal à |2026-06-01|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; cas de base, salaire_minimum_a_la_date_de_la_constatation non reçue.
+  définition cas.nature_de_la_rente égal à Présent contenu IncapacitePermanenteAuSeuilOuAuDela
+  définition cas.arret_de_travail égal à FaitLe contenu |2026-02-10|
+  définition cas.constatation_incapacite_permanente égal à FaitLe contenu |2026-05-01|
+  définition cas.salaire_minimum_a_la_date_de_l_arret égal à Présent contenu 20 000 €
+  définition cas.salaire_minimum_a_la_date_de_la_constatation égal à Absent
+  définition cas.personne_relevant_de_la_sous_section_7 égal à Présent contenu vrai
+  assertion cas.date_de_reference_du_salaire = DateDeReferenceDuSalaireDéterminé contenu |2026-02-10|
+  assertion cas.salaire_de_base_des_rentes = SalaireDeBaseDesRentesDéterminé contenu 20 000 €
+
+#[test]
+déclaration champ d'application TestD412_75CasDeBasePersonne_relevant_de_la_sous_section_7NonReçue:
+  cas champ d'application CssD412_75
+
+champ d'application TestD412_75CasDeBasePersonne_relevant_de_la_sous_section_7NonReçue:
+  définition cas.date_d_application égal à |2026-06-01|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; cas de base, personne_relevant_de_la_sous_section_7 non reçue.
+  définition cas.nature_de_la_rente égal à Présent contenu IncapacitePermanenteAuSeuilOuAuDela
+  définition cas.arret_de_travail égal à FaitLe contenu |2026-02-10|
+  définition cas.constatation_incapacite_permanente égal à FaitLe contenu |2026-05-01|
+  définition cas.salaire_minimum_a_la_date_de_l_arret égal à Présent contenu 20 000 €
+  définition cas.salaire_minimum_a_la_date_de_la_constatation égal à Présent contenu 21 000 €
+  définition cas.personne_relevant_de_la_sous_section_7 égal à Absent
+  assertion cas.date_de_reference_du_salaire = DateDeReferenceDuSalaireDonnéeManquante
+  assertion cas.salaire_de_base_des_rentes = SalaireDeBaseDesRentesDonnéeManquante
+```
