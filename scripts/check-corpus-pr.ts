@@ -37,6 +37,7 @@ import {
 import { lireDeclaration } from '../packages/core/src/traduction.ts'
 import { testsWithoutAssertion } from './catala-test-assertions.ts'
 import { cached, corpusSnapshot, remember } from './check-corpus-cache.ts'
+import { inputProblems } from './check-inputs.ts'
 import { runN4Checks } from './check-n4.ts'
 import { indexSheets, interfaceTarget, readCorpusBase } from './corpus-interface-migration.ts'
 import { checkOracleRebinding, type OracleMigration } from './corpus-oracle-rebinding.ts'
@@ -277,6 +278,10 @@ for (const file of files) {
 
   const blocks = [...raw.matchAll(CODE_BLOCK)]
   const codeBlocks = blocks.map((m) => m[2] ?? '')
+  // Les traductions déjà en place ne sont pas rejugées : seules les nouvelles doivent répondre à ces deux questions.
+  if (!isInterface && !base.has(join(workdir, file))) {
+    for (const probleme of inputProblems(codeBlocks)) report(`[ENTRÉE] corpus/${file} : ${probleme}`)
+  }
   const moduleName = extractModuleTypes(raw).moduleName
   if (moduleName) {
     const previous = seenModules.get(moduleName)

@@ -307,6 +307,25 @@ champ d'application TestRevenuNetFoncier:
   assertion bénéficiaire.revenu_net_foncier = 8 500 €
 ```
 
+## Avant d’écrire les tests : les erreurs que la relecture trouve
+
+La CI refuse les deux premières dans une nouvelle traduction (`scripts/check-inputs.ts`). Les autres se vérifient à la
+main, une par une, contre le texte.
+
+1. **Quantité négative.** Tout montant, durée, nombre reçu a une assertion `>= 0`, ou un commentaire
+   `# Valeur négative admise : <entrée> — raison`.
+2. **Fait à venir.** Toute date d’un fait accompli est comparée à `date_d_application`. Une échéance prévue se dit :
+   `# Date à venir admise : <entrée> — raison`.
+3. **Donnée inconnue.** Pour chaque entrée optionnelle ou « inconnue » : si les autres suffisent à répondre, la réponse
+   est donnée ; sinon elle ne l’est jamais.
+4. **Renvoi et réserve.** Chaque « sous réserve », « sauf », « toutefois », « le cas échéant » ou renvoi à un autre
+   article a une entrée, une condition, ou une limite de périmètre écrite dans la prose et le nom de la sortie.
+5. **Quantificateur.** « Le ou les », « chaque », « toute » ne se réduisent pas à « au moins un ».
+6. **Et, ou.** Relire la phrase : des conditions cumulatives ne deviennent pas des alternatives, ni l’inverse.
+7. **Délais.** Point de départ, jour compté ou non, mois non convertis en jours sans source, le jour même.
+8. **Arrondi.** Une somme de parts arrondies ne dépasse pas le plafond commun.
+9. **Test.** Un essai ne confirme pas ce que le programme répond : la valeur attendue se calcule depuis le texte.
+
 ## Contrôler
 
 `bun tools/bdl.ts check <id>` (ou `bun tools/bdl.ts check <fichier.catala_fr>…` sans bail, pour corriger un

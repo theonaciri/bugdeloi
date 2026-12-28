@@ -95,6 +95,8 @@ export function readCorpusBase(argv: string[], env: NodeJS.ProcessEnv = process.
       (path) => path.endsWith('.catala_fr') && !path.startsWith('corpus/interfaces/'),
     ),
     oraclePaths: [...entries.keys()].filter((path) => /^corpus\/oracles\/.+\.yaml$/.test(path)),
+    /** Le fichier existe-t-il dans la base ? Sans lire son contenu. */
+    has: (path: string) => entries.has(path),
     read(path: string) {
       return entries.has(path) ? git(['show', `${sha}:${path}`]) : null
     },
