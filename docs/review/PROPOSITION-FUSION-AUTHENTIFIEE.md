@@ -14,13 +14,13 @@ authentifiée. Ne pas réintroduire une approbation humaine quotidienne.
 Au SHA `c6f3f2f0eff9ade9cdeb0d4b058e1bcd9f553bca`, 88 tests / 467 assertions réussissent, mais cinq fixtures indépendantes
 appelant `peerApproved`, `evaluate` et `mergeAction` montrent les problèmes suivants.
 
-| Contre-cas | Résultat observé | Résultat requis |
-| --- | --- | --- |
-| Auteur et relecteur : même compte ; famille de revue seulement déclarée différente | peer=true, success, arm | Attestation indépendante non établie |
-| Statut de revue retiré par une revue COMMENT ultérieure, même SHA, corpus exempté | peer=false, success, disarm au prochain passage | Pas de fusion en attente |
-| Modification de scripts/catala-test-assertions.ts (appelé par check-corpus-pr) | success, arm | Contrôle exclu de l'automatisme |
-| Modification de scripts/une-seule.sh (utilisé par verify/impeccable:pages) | success, arm | Contrôle exclu de l'automatisme |
-| Famille anthropic présente comme correcteur dans les commits, avis anthropic | success, arm | Autre famille que chaque contributeur pour l'automatisme |
+| Contre-cas                                                                         | Résultat observé                                | Résultat requis                                          |
+| ---------------------------------------------------------------------------------- | ----------------------------------------------- | -------------------------------------------------------- |
+| Auteur et relecteur : même compte ; famille de revue seulement déclarée différente | peer=true, success, arm                         | Attestation indépendante non établie                     |
+| Statut de revue retiré par une revue COMMENT ultérieure, même SHA, corpus exempté  | peer=false, success, disarm au prochain passage | Pas de fusion en attente                                 |
+| Modification de scripts/catala-test-assertions.ts (appelé par check-corpus-pr)     | success, arm                                    | Contrôle exclu de l'automatisme                          |
+| Modification de scripts/une-seule.sh (utilisé par verify/impeccable:pages)         | success, arm                                    | Contrôle exclu de l'automatisme                          |
+| Famille anthropic présente comme correcteur dans les commits, avis anthropic       | success, arm                                    | Autre famille que chaque contributeur pour l'automatisme |
 
 Voir la [revue GitHub](https://github.com/theonaciri/bugdeloi/pull/1710#pullrequestreview-6526524622). Aucun merge réel n'a été
 tenté. Le workflow de garde exclut pull_request_review et ne reçoit pas les check_run des contrôles Actions : entre la révocation
