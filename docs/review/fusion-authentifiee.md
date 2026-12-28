@@ -8,7 +8,7 @@
 
 1. La PR vise `main`, n'est ni un brouillon ni un fork.
 2. Elle ne touche que des traductions `article_*.catala_fr` rangées sous un code (`casf`, `cch`, `ccons`, `cgi`, `cmf`,
-   `cr`, `css`, `ct`) et des fiches `corpus/analyses/`, ajoutées ou modifiées, en fichiers ordinaires.
+   `cr`, `css`, `ct`) et des fiches `corpus/analyses/` (versions 1 à 3), ajoutées ou modifiées, en fichiers ordinaires.
 3. La famille de chaque contributeur est déclarée et connue.
 4. `verify` et `corpus-check` sont verts sur la tête, produits par leurs workflows, sans autre exécution non réussie à
    côté, aucun fil n'est ouvert, et la branche contient le dernier commit de `main`.

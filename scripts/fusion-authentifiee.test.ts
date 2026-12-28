@@ -176,6 +176,42 @@ describe('revue Codex', () => {
     expect(action({ robot: [dit({ has_any_findings: true })] })).toBe('attendre')
   })
 
+  const securite = (etat: Record<string, unknown>): Commentaire =>
+    dit({}, { body: dit().body.replace(/\} -->/, `,"security_review":${JSON.stringify(etat)}} -->`) })
+
+  test('une revue de sécurité de la tête avec constat bloque', () => {
+    const constat = {
+      commit_sha: TETE,
+      status: 'completed',
+      has_any_findings: true,
+      has_unresolved_findings: true,
+    }
+    expect(seule([securite(constat)])).toBe('attendre')
+  })
+
+  test('une revue de sécurité non demandée n’est pas exigée', () => {
+    expect(seule([securite({ commit_sha: null, status: null })])).toBe('fusionner')
+  })
+
+  test('deux résumés contradictoires : le dernier n’efface pas le constat', () => {
+    expect(seule([dit({ has_any_findings: true }), dit()])).toBe('attendre')
+  })
+
+  test('un texte du robot qui n’est pas son résumé ne compte pas', () => {
+    expect(seule([dit({}, { body: `Citation.\n${dit().body}` })])).toBe('attendre')
+  })
+
+  test('une revue signée puis modifiée retient la fusion, même avec la revue Codex', () => {
+    const effacee = { ...revue(), body: 'Plus rien.', lastEditedAt: '2026-12-28T12:00:00Z' }
+    expect(action({ revues: [effacee], robot: [dit()] })).toBe('attendre')
+  })
+
+  test('une fiche v3 fait partie de la liste', () => {
+    expect(seule([dit()], { fichiers: [fichier('corpus/analyses/LEGIARTI000000000001.v3.md')] })).toBe(
+      'fusionner',
+    )
+  })
+
   test('elle n’approuve pas une contribution openai', () => {
     const commits = [{ message: 'x\n\nBugDeLoi-Family: openai' }]
     expect(seule([dit()], { commits })).toBe('attendre')

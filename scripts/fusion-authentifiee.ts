@@ -57,29 +57,31 @@ const ROBOT = 'chatgpt-codex-connector'
 const estRobot = (a: Commentaire['author']) => a?.__typename === 'Bot' && a.login === ROBOT
 
 /**
- * Dernier état publié par la revue de code Codex sur ce commit : `true` s'il est terminé sans aucun constat, `false`
- * sinon, `null` si elle n'a rien dit de ce commit. Un commentaire modifié par un autre que le robot ne vaut rien.
+ * État des revues Codex de ce commit, code et sécurité : `true` si tout ce qui le vise est terminé sans aucun constat,
+ * `false` au premier état contraire, `null` si la revue de code n'a rien dit de ce commit. Seul compte le résumé du
+ * robot. Deux résumés qui se contredisent, ou un résumé modifié par un autre, valent refus.
  */
 export function avisRobot(commentaires: readonly Commentaire[], tete: string): boolean | null {
-  let avis: boolean | null = null
+  let code = false
   for (const c of commentaires) {
-    if (!estRobot(c.author)) continue
-    const etat = /<!-- codex-review-state:v1 (\{.*\}) -->/.exec(c.body)?.[1]
-    if (!etat) continue
-    let revue: Record<string, unknown> | undefined
+    if (!estRobot(c.author) || !c.body.startsWith('<!-- codex-pull-request-review-summary -->')) continue
+    const etat = /\n<!-- codex-review-state:v1 (\{.*\}) -->/.exec(c.body)?.[1]
+    if (!etat) return false
+    let revues: Record<string, Record<string, unknown> | undefined>
     try {
-      revue = (JSON.parse(etat) as { code_review?: Record<string, unknown> }).code_review
+      revues = JSON.parse(etat)
     } catch {
       return false
     }
-    if (revue?.commit_sha !== tete) continue
+    const surTete = [revues.code_review, revues.security_review].filter((r) => r?.commit_sha === tete)
+    if (!surTete.length) continue
     if (c.editor && !estRobot(c.editor)) return false
-    avis =
-      revue.status === 'completed' &&
-      revue.has_any_findings === false &&
-      revue.has_unresolved_findings === false
+    const propre = (r: Record<string, unknown> | undefined) =>
+      r?.status === 'completed' && r.has_any_findings === false && r.has_unresolved_findings === false
+    if (!surTete.every(propre)) return false
+    code ||= revues.code_review?.commit_sha === tete
   }
-  return avis
+  return code ? true : null
 }
 
 export type Decision = { action: 'fusionner' | 'attendre' | 'manuel'; raisons: string[] }
@@ -90,7 +92,7 @@ export type Decision = { action: 'fusionner' | 'attendre' | 'manuel'; raisons: s
  */
 const PERMIS = [
   /^corpus\/(?:casf|cch|ccons|cgi|cmf|cr|css|ct)\/(?:[a-z0-9][a-z0-9_-]*\/)*article_[a-z0-9_-]+\.catala_fr$/,
-  /^corpus\/analyses\/LEGIARTI\d{12}(?:\.v2)?\.md$/,
+  /^corpus\/analyses\/LEGIARTI\d{12}(?:\.v[23])?\.md$/,
 ]
 
 /** Ce qui sort la PR de l'automatisme, quel que soit l'avis. */
@@ -153,6 +155,7 @@ export function decider(e: Etat, cles: Readonly<Record<string, readonly string[]
   if (robot === false) raisons.push('la revue Codex de la tête n’est pas terminée sans constat')
   else if (robot && !auteurs.families.has('openai')) favorables.push('openai (revue Codex)')
 
+  let signe = false
   for (const famille of Object.keys(cles)) {
     const signes = e.revues.some((r) => {
       const v = lireVerdict(r.body, cles)
@@ -166,9 +169,14 @@ export function decider(e: Etat, cles: Readonly<Record<string, readonly string[]
       avis.verdict.commit === e.tete &&
       avis.verdict.defauts === 0 &&
       !auteurs.families.has(famille as never)
-    )
+    ) {
+      signe = true
       favorables.push(famille)
+    }
   }
+  // Une revue modifiée ne se lit plus : sans avis signé postérieur, elle a pu retirer le seul avis d'une famille.
+  if (!signe && e.revues.some((r) => r.lastEditedAt))
+    raisons.push('une revue a été modifiée : elle a pu retirer un avis signé')
   if (!favorables.length) raisons.push('aucun avis authentifié d’une autre famille sur la tête exacte')
   return raisons.length ? { action: 'attendre', raisons } : { action: 'fusionner', raisons: favorables }
 }
