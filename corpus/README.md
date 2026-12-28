@@ -50,7 +50,8 @@ Avant d'intégrer une fiche d'analyse (`corpus/analyses/*.md`) dans une PR, reli
    - l'ordre des règles ne fait pas passer le cas général avant son exception ;
    - une délivrance se juge sur les qualités au jour de la délivrance, pas sur les qualités actuelles ;
    - deux entrées qui peuvent se contredire (âge et minorité, date d'exercice et date d'effet) sont rapprochées par le contrat, qui refuse la combinaison impossible ;
-   - ni le BOFiP ni la jurisprudence ne remplissent un silence du texte dans les règles de la fiche.
+   - ni le BOFiP ni la jurisprudence ne remplissent un silence du texte dans les règles de la fiche ;
+   - un fait inconnu donne « donnée manquante », jamais « à qualifier », réservé à une lecture ouverte du texte (AGENTS.md §7).
 
 ### Pendant la revue (CodeRabbit ou humain)
 
