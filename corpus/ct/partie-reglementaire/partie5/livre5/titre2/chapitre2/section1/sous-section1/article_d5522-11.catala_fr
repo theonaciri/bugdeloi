@@ -1,0 +1,255 @@
+#### Article D5522-11|LEGIARTI000018524588
+
+En cas de rupture du contrat de travail à l'initiative de l'employeur avant le terme de la période mentionnée à l'article D. 5522-7, le montant de l'aide est intégralement reversé par l'employeur à l'Etat. Toutefois, le reversement n'est pas dû en cas de : 1° Rupture intervenant au cours de la période d'essai ; 2° Licenciement pour faute grave ou faute lourde du salarié ; 3° Force majeure ; 4° Inaptitude professionnelle ou médicalement constatée ; 5° Motif économique.
+
+Interface `ReversementDeLAideD5522_11@v1`. Version applicable à compter du 2008-05-01, sans date de fin connue.
+
+Une exception établie écarte le reversement, même si le terme de la période de l'article D. 5522-7 est inconnu. Le reversement porte sur toute l'aide reçue en entrée. Une faute simple ne figure pas parmi les exceptions. `ReversementNonDû` ne vaut qu'au titre de cet article.
+
+```catala
+déclaration énumération MotifDeLaRuptureD5522_11:
+  -- AucuneDesExceptionsPrévues
+  -- PériodeDEssai
+  -- FauteGraveOuLourde
+  -- ForceMajeure
+  -- InaptitudeConstatée
+  -- MotifÉconomique
+  -- MotifInconnu
+
+déclaration énumération ÉtatDuReversementD5522_11:
+  -- ReversementDû
+  -- ReversementNonDû
+  -- ReversementÀQualifier
+
+déclaration champ d'application ReversementDeLAideD5522_11:
+  entrée date_d_application contenu date
+  entrée rupture_à_l_initiative_de_l_employeur contenu booléen
+  entrée rupture_avant_le_terme_de_la_période contenu optionnel de booléen
+  entrée motif_de_la_rupture contenu MotifDeLaRuptureD5522_11
+  entrée montant_de_l_aide contenu argent
+  résultat reversement_dû contenu ÉtatDuReversementD5522_11
+  résultat montant_à_reverser contenu optionnel de argent
+
+champ d'application ReversementDeLAideD5522_11:
+  # LEGIARTI000018524588, version applicable du 2008-05-01 : la version ne vaut qu'à compter de cette date.
+  assertion date_d_application >= |2008-05-01|
+
+  # Cohérence des entrées, Code du travail, article D5522-11, alinéa 1 : un nombre ou un montant n'est pas négatif.
+  assertion montant_de_l_aide >= 0 €
+
+  # Code du travail, article D5522-11, alinéa 1 : « En cas de rupture du contrat de travail à l'initiative de l'employeur avant le terme de la période ».
+  définition reversement_dû sous condition
+    (rupture_à_l_initiative_de_l_employeur)
+    et (rupture_avant_le_terme_de_la_période = Présent contenu vrai)
+    et (motif_de_la_rupture sous forme AucuneDesExceptionsPrévues)
+  conséquence égal à ReversementDû
+
+  # Code du travail, article D5522-11, alinéa 1 : « Toutefois, le reversement n'est pas dû en cas de » : exception, autre initiative ou terme atteint.
+  définition reversement_dû sous condition
+    (non rupture_à_l_initiative_de_l_employeur)
+    ou (rupture_avant_le_terme_de_la_période = Présent contenu faux)
+    ou (motif_de_la_rupture sous forme PériodeDEssai ou motif_de_la_rupture sous forme FauteGraveOuLourde ou motif_de_la_rupture sous forme ForceMajeure ou motif_de_la_rupture sous forme InaptitudeConstatée ou motif_de_la_rupture sous forme MotifÉconomique)
+  conséquence égal à ReversementNonDû
+
+  # Code du travail, article D5522-11, alinéa 1 : « le montant de l'aide est intégralement reversé » : rien ne l'écarte, un fait est inconnu.
+  définition reversement_dû sous condition
+    non (non rupture_à_l_initiative_de_l_employeur)
+    et non (rupture_avant_le_terme_de_la_période = Présent contenu faux)
+    et non (motif_de_la_rupture sous forme PériodeDEssai ou motif_de_la_rupture sous forme FauteGraveOuLourde ou motif_de_la_rupture sous forme ForceMajeure ou motif_de_la_rupture sous forme InaptitudeConstatée ou motif_de_la_rupture sous forme MotifÉconomique)
+    et (non (rupture_à_l_initiative_de_l_employeur)
+      ou non (rupture_avant_le_terme_de_la_période = Présent contenu vrai)
+      ou non (motif_de_la_rupture sous forme AucuneDesExceptionsPrévues))
+  conséquence égal à ReversementÀQualifier
+
+  # Code du travail, article D5522-11, alinéa 1 : « le montant de l'aide est intégralement reversé par l'employeur à l'Etat ».
+  définition montant_à_reverser sous condition reversement_dû sous forme ReversementDû
+  conséquence égal à Présent contenu montant_de_l_aide
+
+  # Code du travail, article D5522-11, alinéa 1 : « le reversement n'est pas dû ».
+  définition montant_à_reverser sous condition reversement_dû sous forme ReversementNonDû
+  conséquence égal à Présent contenu 0 €
+
+  # Code du travail, article D5522-11, alinéa 1 : « le montant de l'aide est intégralement reversé » : reversement non déterminé.
+  définition montant_à_reverser sous condition reversement_dû sous forme ReversementÀQualifier
+  conséquence égal à Absent
+
+#[test]
+déclaration champ d'application TestD5522_11Base:
+  cas champ d'application ReversementDeLAideD5522_11
+
+champ d'application TestD5522_11Base:
+  # LEGIARTI000018524588, date de début de la version : le cas s'applique dès le premier jour.
+  définition cas.date_d_application égal à |2008-05-01|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; rupture par l’employeur avant le terme, sans exception.
+  définition cas.rupture_à_l_initiative_de_l_employeur égal à vrai
+  définition cas.rupture_avant_le_terme_de_la_période égal à Présent contenu vrai
+  définition cas.motif_de_la_rupture égal à AucuneDesExceptionsPrévues
+  définition cas.montant_de_l_aide égal à 3000,00 €
+  assertion cas.reversement_dû = ReversementDû
+  assertion cas.montant_à_reverser = Présent contenu 3000,00 €
+
+#[test]
+déclaration champ d'application TestD5522_11PériodeDEssai:
+  cas champ d'application ReversementDeLAideD5522_11
+
+champ d'application TestD5522_11PériodeDEssai:
+  # LEGIARTI000018524588, date de début de la version : le cas s'applique dès le premier jour.
+  définition cas.date_d_application égal à |2008-05-01|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; rupture pendant la période d’essai.
+  définition cas.rupture_à_l_initiative_de_l_employeur égal à vrai
+  définition cas.rupture_avant_le_terme_de_la_période égal à Présent contenu vrai
+  définition cas.motif_de_la_rupture égal à PériodeDEssai
+  définition cas.montant_de_l_aide égal à 3000,00 €
+  assertion cas.reversement_dû = ReversementNonDû
+  assertion cas.montant_à_reverser = Présent contenu 0,00 €
+
+#[test]
+déclaration champ d'application TestD5522_11FauteGraveOuLourde:
+  cas champ d'application ReversementDeLAideD5522_11
+
+champ d'application TestD5522_11FauteGraveOuLourde:
+  # LEGIARTI000018524588, date de début de la version : le cas s'applique dès le premier jour.
+  définition cas.date_d_application égal à |2008-05-01|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; faute grave ou lourde du salarié.
+  définition cas.rupture_à_l_initiative_de_l_employeur égal à vrai
+  définition cas.rupture_avant_le_terme_de_la_période égal à Présent contenu vrai
+  définition cas.motif_de_la_rupture égal à FauteGraveOuLourde
+  définition cas.montant_de_l_aide égal à 3000,00 €
+  assertion cas.reversement_dû = ReversementNonDû
+  assertion cas.montant_à_reverser = Présent contenu 0,00 €
+
+#[test]
+déclaration champ d'application TestD5522_11ForceMajeure:
+  cas champ d'application ReversementDeLAideD5522_11
+
+champ d'application TestD5522_11ForceMajeure:
+  # LEGIARTI000018524588, date de début de la version : le cas s'applique dès le premier jour.
+  définition cas.date_d_application égal à |2008-05-01|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; force majeure.
+  définition cas.rupture_à_l_initiative_de_l_employeur égal à vrai
+  définition cas.rupture_avant_le_terme_de_la_période égal à Présent contenu vrai
+  définition cas.motif_de_la_rupture égal à ForceMajeure
+  définition cas.montant_de_l_aide égal à 3000,00 €
+  assertion cas.reversement_dû = ReversementNonDû
+  assertion cas.montant_à_reverser = Présent contenu 0,00 €
+
+#[test]
+déclaration champ d'application TestD5522_11InaptitudeConstatée:
+  cas champ d'application ReversementDeLAideD5522_11
+
+champ d'application TestD5522_11InaptitudeConstatée:
+  # LEGIARTI000018524588, date de début de la version : le cas s'applique dès le premier jour.
+  définition cas.date_d_application égal à |2008-05-01|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; inaptitude.
+  définition cas.rupture_à_l_initiative_de_l_employeur égal à vrai
+  définition cas.rupture_avant_le_terme_de_la_période égal à Présent contenu vrai
+  définition cas.motif_de_la_rupture égal à InaptitudeConstatée
+  définition cas.montant_de_l_aide égal à 3000,00 €
+  assertion cas.reversement_dû = ReversementNonDû
+  assertion cas.montant_à_reverser = Présent contenu 0,00 €
+
+#[test]
+déclaration champ d'application TestD5522_11MotifÉconomique:
+  cas champ d'application ReversementDeLAideD5522_11
+
+champ d'application TestD5522_11MotifÉconomique:
+  # LEGIARTI000018524588, date de début de la version : le cas s'applique dès le premier jour.
+  définition cas.date_d_application égal à |2008-05-01|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; motif économique.
+  définition cas.rupture_à_l_initiative_de_l_employeur égal à vrai
+  définition cas.rupture_avant_le_terme_de_la_période égal à Présent contenu vrai
+  définition cas.motif_de_la_rupture égal à MotifÉconomique
+  définition cas.montant_de_l_aide égal à 3000,00 €
+  assertion cas.reversement_dû = ReversementNonDû
+  assertion cas.montant_à_reverser = Présent contenu 0,00 €
+
+#[test]
+déclaration champ d'application TestD5522_11InitiativeDuSalarié:
+  cas champ d'application ReversementDeLAideD5522_11
+
+champ d'application TestD5522_11InitiativeDuSalarié:
+  # LEGIARTI000018524588, date de début de la version : le cas s'applique dès le premier jour.
+  définition cas.date_d_application égal à |2008-05-01|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; rupture à l’initiative du salarié.
+  définition cas.rupture_à_l_initiative_de_l_employeur égal à faux
+  définition cas.rupture_avant_le_terme_de_la_période égal à Présent contenu vrai
+  définition cas.motif_de_la_rupture égal à AucuneDesExceptionsPrévues
+  définition cas.montant_de_l_aide égal à 3000,00 €
+  assertion cas.reversement_dû = ReversementNonDû
+  assertion cas.montant_à_reverser = Présent contenu 0,00 €
+
+#[test]
+déclaration champ d'application TestD5522_11TermeAtteint:
+  cas champ d'application ReversementDeLAideD5522_11
+
+champ d'application TestD5522_11TermeAtteint:
+  # LEGIARTI000018524588, date de début de la version : le cas s'applique dès le premier jour.
+  définition cas.date_d_application égal à |2008-05-01|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; rupture après le terme.
+  définition cas.rupture_à_l_initiative_de_l_employeur égal à vrai
+  définition cas.rupture_avant_le_terme_de_la_période égal à Présent contenu faux
+  définition cas.motif_de_la_rupture égal à AucuneDesExceptionsPrévues
+  définition cas.montant_de_l_aide égal à 3000,00 €
+  assertion cas.reversement_dû = ReversementNonDû
+  assertion cas.montant_à_reverser = Présent contenu 0,00 €
+
+#[test]
+déclaration champ d'application TestD5522_11TermeInconnu:
+  cas champ d'application ReversementDeLAideD5522_11
+
+champ d'application TestD5522_11TermeInconnu:
+  # LEGIARTI000018524588, date de début de la version : le cas s'applique dès le premier jour.
+  définition cas.date_d_application égal à |2008-05-01|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; terme inconnu, aucune exception.
+  définition cas.rupture_à_l_initiative_de_l_employeur égal à vrai
+  définition cas.rupture_avant_le_terme_de_la_période égal à Absent
+  définition cas.motif_de_la_rupture égal à AucuneDesExceptionsPrévues
+  définition cas.montant_de_l_aide égal à 3000,00 €
+  assertion cas.reversement_dû = ReversementÀQualifier
+  assertion cas.montant_à_reverser = Absent
+
+#[test]
+déclaration champ d'application TestD5522_11MotifInconnu:
+  cas champ d'application ReversementDeLAideD5522_11
+
+champ d'application TestD5522_11MotifInconnu:
+  # LEGIARTI000018524588, date de début de la version : le cas s'applique dès le premier jour.
+  définition cas.date_d_application égal à |2008-05-01|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; motif inconnu avant le terme.
+  définition cas.rupture_à_l_initiative_de_l_employeur égal à vrai
+  définition cas.rupture_avant_le_terme_de_la_période égal à Présent contenu vrai
+  définition cas.motif_de_la_rupture égal à MotifInconnu
+  définition cas.montant_de_l_aide égal à 3000,00 €
+  assertion cas.reversement_dû = ReversementÀQualifier
+  assertion cas.montant_à_reverser = Absent
+
+#[test]
+déclaration champ d'application TestD5522_11ExceptionTermeInconnu:
+  cas champ d'application ReversementDeLAideD5522_11
+
+champ d'application TestD5522_11ExceptionTermeInconnu:
+  # LEGIARTI000018524588, date de début de la version : le cas s'applique dès le premier jour.
+  définition cas.date_d_application égal à |2008-05-01|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; force majeure, terme inconnu.
+  définition cas.rupture_à_l_initiative_de_l_employeur égal à vrai
+  définition cas.rupture_avant_le_terme_de_la_période égal à Absent
+  définition cas.motif_de_la_rupture égal à ForceMajeure
+  définition cas.montant_de_l_aide égal à 3000,00 €
+  assertion cas.reversement_dû = ReversementNonDû
+  assertion cas.montant_à_reverser = Présent contenu 0,00 €
+
+#[test]
+déclaration champ d'application TestD5522_11AideNulle:
+  cas champ d'application ReversementDeLAideD5522_11
+
+champ d'application TestD5522_11AideNulle:
+  # LEGIARTI000018524588, date de début de la version : le cas s'applique dès le premier jour.
+  définition cas.date_d_application égal à |2008-05-01|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; aide nulle.
+  définition cas.rupture_à_l_initiative_de_l_employeur égal à vrai
+  définition cas.rupture_avant_le_terme_de_la_période égal à Présent contenu vrai
+  définition cas.motif_de_la_rupture égal à AucuneDesExceptionsPrévues
+  définition cas.montant_de_l_aide égal à 0,00 €
+  assertion cas.reversement_dû = ReversementDû
+  assertion cas.montant_à_reverser = Présent contenu 0,00 €
+```

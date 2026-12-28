@@ -1,0 +1,202 @@
+#### Article D357-10|LEGIARTI000020090046
+
+Pour les assurés mentionnés au deuxième alinéa de l'article L. 357-2, la pension définie au premier alinéa du même article est affectée d'un coefficient de minoration qui est fonction soit du nombre de trimestres correspondant à la durée séparant l'âge auquel la pension prend effet du soixante-cinquième anniversaire de l'assuré, soit du nombre de trimestres supplémentaires qui serait nécessaire, à la date d'effet de la pension, pour atteindre la durée d'assurance et de périodes reconnues équivalentes mentionnée au deuxième alinéa de l'article L. 351-1 ; le nombre de trimestres correspondant est éventuellement arrondi au chiffre immédiatement supérieur. Le plus petit de ces deux nombres est pris en considération. Pour chaque trimestre ainsi retenu, le coefficient de minoration à appliquer à cette pension est de 2,5 %.
+
+Interface `CoefficientMinorationPensionD357_10@v1`. Version applicable à compter du 2009-01-01, sans date de fin connue.
+
+Le premier nombre est reçu déjà arrondi au chiffre supérieur ; le texte ne fixe pas la conversion d'une durée en trimestres. Le second est l'écart entre la durée requise et les trimestres acquis, nul quand la durée est atteinte. Le coefficient s'exprime en proportion : 0,1 pour 10 %. Le montant de la pension n'est pas calculé.
+
+```catala
+déclaration énumération StatutCoefficientMinorationD357_10:
+  -- NonApplicable
+  -- Calculé
+
+déclaration champ d'application CoefficientMinorationPensionD357_10:
+  entrée date_d_application contenu date
+  entrée assuré_mentionné_l357_2_al2 contenu booléen
+  entrée trimestres_avant_65_ans contenu entier
+  entrée trimestres_acquis_a_la_date_effet contenu entier
+  entrée durée_requise_l351_1_en_trimestres contenu entier
+  résultat statut contenu StatutCoefficientMinorationD357_10
+  résultat nombre_de_trimestres_retenus contenu optionnel de entier
+  résultat coefficient_de_minoration contenu optionnel de décimal
+
+champ d'application CoefficientMinorationPensionD357_10:
+  # LEGIARTI000020090046, version applicable du 2009-01-01 : la version ne vaut qu'à compter de cette date.
+  assertion date_d_application >= |2009-01-01|
+
+  # Cohérence des entrées, Code de la sécurité sociale, article D357-10, alinéa 1 : un nombre ou un montant n'est pas négatif.
+  assertion trimestres_avant_65_ans >= 0
+  assertion trimestres_acquis_a_la_date_effet >= 0
+  assertion durée_requise_l351_1_en_trimestres >= 0
+
+  # Code de la sécurité sociale, article D357-10, alinéa 1 : « Pour les assurés mentionnés au deuxième alinéa de l'article L. 357-2 ».
+  définition statut sous condition assuré_mentionné_l357_2_al2
+  conséquence égal à Calculé
+
+  # Code de la sécurité sociale, article D357-10, alinéa 1 : « Pour les assurés mentionnés au deuxième alinéa de l'article L. 357-2 » : autre assuré.
+  définition statut sous condition non assuré_mentionné_l357_2_al2
+  conséquence égal à NonApplicable
+
+  # Code de la sécurité sociale, article D357-10, alinéa 1 : « Le plus petit de ces deux nombres est pris en considération ».
+  définition nombre_de_trimestres_retenus sous condition assuré_mentionné_l357_2_al2
+  conséquence égal à Présent contenu
+    # Code de la sécurité sociale, article D357-10, alinéa 1 : « nombre de trimestres supplémentaires qui serait nécessaire », nul si la durée est atteinte.
+    (soit trimestres_manquants égal à (si trimestres_acquis_a_la_date_effet >= durée_requise_l351_1_en_trimestres alors 0 sinon durée_requise_l351_1_en_trimestres - trimestres_acquis_a_la_date_effet) dans
+     si trimestres_avant_65_ans <= trimestres_manquants alors trimestres_avant_65_ans sinon trimestres_manquants)
+
+  # Code de la sécurité sociale, article D357-10, alinéa 1 : « Pour les assurés mentionnés au deuxième alinéa de l'article L. 357-2 » : autre assuré.
+  définition nombre_de_trimestres_retenus sous condition non assuré_mentionné_l357_2_al2
+  conséquence égal à Absent
+
+  # Code de la sécurité sociale, article D357-10, alinéa 1 : « Pour chaque trimestre ainsi retenu, le coefficient de minoration à appliquer à cette pension est de 2,5 % ».
+  définition coefficient_de_minoration égal à
+    selon nombre_de_trimestres_retenus sous forme
+    -- Absent : Absent
+    # Code de la sécurité sociale, article D357-10, alinéa 1 : « de 2,5 % ».
+    -- Présent contenu trimestres : Présent contenu (décimal de trimestres * 2,5%)
+
+#[test]
+déclaration champ d'application TestD357_10Base:
+  cas champ d'application CoefficientMinorationPensionD357_10
+
+champ d'application TestD357_10Base:
+  # LEGIARTI000020090046, date de début de la version : le cas s'applique dès le premier jour.
+  définition cas.date_d_application égal à |2009-01-01|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; quatre trimestres avant 65 ans, dix manquants : 4 × 2,5 % = 10 %.
+  définition cas.assuré_mentionné_l357_2_al2 égal à vrai
+  définition cas.trimestres_avant_65_ans égal à 4
+  définition cas.trimestres_acquis_a_la_date_effet égal à 150
+  définition cas.durée_requise_l351_1_en_trimestres égal à 160
+  assertion cas.statut = Calculé
+  assertion cas.nombre_de_trimestres_retenus = Présent contenu 4
+  assertion cas.coefficient_de_minoration = Présent contenu 0,1
+
+#[test]
+déclaration champ d'application TestD357_10DuréePlusPetite:
+  cas champ d'application CoefficientMinorationPensionD357_10
+
+champ d'application TestD357_10DuréePlusPetite:
+  # LEGIARTI000020090046, date de début de la version : le cas s'applique dès le premier jour.
+  définition cas.date_d_application égal à |2009-01-01|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; trois trimestres manquants, moins que les quatre avant 65 ans.
+  définition cas.assuré_mentionné_l357_2_al2 égal à vrai
+  définition cas.trimestres_avant_65_ans égal à 4
+  définition cas.trimestres_acquis_a_la_date_effet égal à 157
+  définition cas.durée_requise_l351_1_en_trimestres égal à 160
+  assertion cas.statut = Calculé
+  assertion cas.nombre_de_trimestres_retenus = Présent contenu 3
+  assertion cas.coefficient_de_minoration = Présent contenu 0,075
+
+#[test]
+déclaration champ d'application TestD357_10Égalité:
+  cas champ d'application CoefficientMinorationPensionD357_10
+
+champ d'application TestD357_10Égalité:
+  # LEGIARTI000020090046, date de début de la version : le cas s'applique dès le premier jour.
+  définition cas.date_d_application égal à |2009-01-01|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; quatre trimestres de part et d’autre.
+  définition cas.assuré_mentionné_l357_2_al2 égal à vrai
+  définition cas.trimestres_avant_65_ans égal à 4
+  définition cas.trimestres_acquis_a_la_date_effet égal à 156
+  définition cas.durée_requise_l351_1_en_trimestres égal à 160
+  assertion cas.statut = Calculé
+  assertion cas.nombre_de_trimestres_retenus = Présent contenu 4
+  assertion cas.coefficient_de_minoration = Présent contenu 0,1
+
+#[test]
+déclaration champ d'application TestD357_10CinqTrimestresManquants:
+  cas champ d'application CoefficientMinorationPensionD357_10
+
+champ d'application TestD357_10CinqTrimestresManquants:
+  # LEGIARTI000020090046, date de début de la version : le cas s'applique dès le premier jour.
+  définition cas.date_d_application égal à |2009-01-01|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; cinq trimestres manquants, plus que les quatre avant 65 ans.
+  définition cas.assuré_mentionné_l357_2_al2 égal à vrai
+  définition cas.trimestres_avant_65_ans égal à 4
+  définition cas.trimestres_acquis_a_la_date_effet égal à 155
+  définition cas.durée_requise_l351_1_en_trimestres égal à 160
+  assertion cas.statut = Calculé
+  assertion cas.nombre_de_trimestres_retenus = Présent contenu 4
+  assertion cas.coefficient_de_minoration = Présent contenu 0,1
+
+#[test]
+déclaration champ d'application TestD357_10DuréeAtteinte:
+  cas champ d'application CoefficientMinorationPensionD357_10
+
+champ d'application TestD357_10DuréeAtteinte:
+  # LEGIARTI000020090046, date de début de la version : le cas s'applique dès le premier jour.
+  définition cas.date_d_application égal à |2009-01-01|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; durée exactement atteinte.
+  définition cas.assuré_mentionné_l357_2_al2 égal à vrai
+  définition cas.trimestres_avant_65_ans égal à 4
+  définition cas.trimestres_acquis_a_la_date_effet égal à 160
+  définition cas.durée_requise_l351_1_en_trimestres égal à 160
+  assertion cas.statut = Calculé
+  assertion cas.nombre_de_trimestres_retenus = Présent contenu 0
+  assertion cas.coefficient_de_minoration = Présent contenu 0,0
+
+#[test]
+déclaration champ d'application TestD357_10DuréeDépassée:
+  cas champ d'application CoefficientMinorationPensionD357_10
+
+champ d'application TestD357_10DuréeDépassée:
+  # LEGIARTI000020090046, date de début de la version : le cas s'applique dès le premier jour.
+  définition cas.date_d_application égal à |2009-01-01|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; durée dépassée.
+  définition cas.assuré_mentionné_l357_2_al2 égal à vrai
+  définition cas.trimestres_avant_65_ans égal à 4
+  définition cas.trimestres_acquis_a_la_date_effet égal à 170
+  définition cas.durée_requise_l351_1_en_trimestres égal à 160
+  assertion cas.statut = Calculé
+  assertion cas.nombre_de_trimestres_retenus = Présent contenu 0
+  assertion cas.coefficient_de_minoration = Présent contenu 0,0
+
+#[test]
+déclaration champ d'application TestD357_10SoixanteCinqAns:
+  cas champ d'application CoefficientMinorationPensionD357_10
+
+champ d'application TestD357_10SoixanteCinqAns:
+  # LEGIARTI000020090046, date de début de la version : le cas s'applique dès le premier jour.
+  définition cas.date_d_application égal à |2009-01-01|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; pension prenant effet à 65 ans.
+  définition cas.assuré_mentionné_l357_2_al2 égal à vrai
+  définition cas.trimestres_avant_65_ans égal à 0
+  définition cas.trimestres_acquis_a_la_date_effet égal à 150
+  définition cas.durée_requise_l351_1_en_trimestres égal à 160
+  assertion cas.statut = Calculé
+  assertion cas.nombre_de_trimestres_retenus = Présent contenu 0
+  assertion cas.coefficient_de_minoration = Présent contenu 0,0
+
+#[test]
+déclaration champ d'application TestD357_10UnTrimestre:
+  cas champ d'application CoefficientMinorationPensionD357_10
+
+champ d'application TestD357_10UnTrimestre:
+  # LEGIARTI000020090046, date de début de la version : le cas s'applique dès le premier jour.
+  définition cas.date_d_application égal à |2009-01-01|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; un trimestre retenu.
+  définition cas.assuré_mentionné_l357_2_al2 égal à vrai
+  définition cas.trimestres_avant_65_ans égal à 1
+  définition cas.trimestres_acquis_a_la_date_effet égal à 150
+  définition cas.durée_requise_l351_1_en_trimestres égal à 160
+  assertion cas.statut = Calculé
+  assertion cas.nombre_de_trimestres_retenus = Présent contenu 1
+  assertion cas.coefficient_de_minoration = Présent contenu 0,025
+
+#[test]
+déclaration champ d'application TestD357_10AutreAssuré:
+  cas champ d'application CoefficientMinorationPensionD357_10
+
+champ d'application TestD357_10AutreAssuré:
+  # LEGIARTI000020090046, date de début de la version : le cas s'applique dès le premier jour.
+  définition cas.date_d_application égal à |2009-01-01|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; assuré non mentionné au deuxième alinéa.
+  définition cas.assuré_mentionné_l357_2_al2 égal à faux
+  définition cas.trimestres_avant_65_ans égal à 4
+  définition cas.trimestres_acquis_a_la_date_effet égal à 150
+  définition cas.durée_requise_l351_1_en_trimestres égal à 160
+  assertion cas.statut = NonApplicable
+  assertion cas.nombre_de_trimestres_retenus = Absent
+  assertion cas.coefficient_de_minoration = Absent
+```

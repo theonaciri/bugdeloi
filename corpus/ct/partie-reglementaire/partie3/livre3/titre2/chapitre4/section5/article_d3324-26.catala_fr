@@ -1,0 +1,130 @@
+#### Article D3324-26|LEGIARTI000018533231
+
+Lorsque la réserve spéciale de participation est consacrée à l'acquisition de titres émis par des sociétés d'investissement à capital variable, le portefeuille de ces sociétés est composé, au moins pour la moitié, de valeurs d'entreprises dont le siège est situé dans un Etat membre de la Communauté européenne ou d'un autre Etat partie à l'accord sur l'Espace économique européen. Ces sociétés inscrivent au nom de chacun des bénéficiaires le nombre d'actions ou de coupures d'actions correspondant aux sommes qui reviennent à celui-ci.
+
+Interface `PortefeuilleSicavR3324_26@v1`. Version applicable à compter du 2008-05-01, sans date de fin connue.
+
+La part est le rapport des deux valeurs reçues, à la même date. « au moins pour la moitié » admet l'égalité. Un portefeuille nul n'a pas de part : le quota reste à qualifier. L'inscription du nombre d'actions au nom des bénéficiaires n'est pas contrôlée.
+
+```catala
+déclaration énumération D3324_26Portefeuille:
+  -- QuotaRespecté
+  -- QuotaNonRespecté
+  -- QuotaÀQualifier
+
+déclaration champ d'application PortefeuilleSicavR3324_26:
+  entrée date_d_application contenu date
+  entrée valeur_totale_du_portefeuille contenu argent
+  entrée valeur_des_titres_d_entreprises_UE_EEE contenu optionnel de argent
+  résultat part_des_titres_UE_EEE contenu optionnel de décimal
+  résultat quota_respecté contenu D3324_26Portefeuille
+
+champ d'application PortefeuilleSicavR3324_26:
+  # LEGIARTI000018533231, version applicable du 2008-05-01 : la version ne vaut qu'à compter de cette date.
+  assertion date_d_application >= |2008-05-01|
+
+  # Cohérence des entrées, Code du travail, article D3324-26, alinéa 1 : un nombre ou un montant n'est pas négatif.
+  assertion valeur_totale_du_portefeuille >= 0 €
+
+  # Cohérence des entrées, Code du travail, article D3324-26, alinéa 1 : les titres d'entreprises européennes font partie du portefeuille.
+  assertion (selon valeur_des_titres_d_entreprises_UE_EEE sous forme -- Absent : vrai -- Présent contenu valeur : valeur >= 0 € et valeur <= valeur_totale_du_portefeuille)
+
+  # Code du travail, article D3324-26, alinéa 1 : « composé, au moins pour la moitié, de valeurs d'entreprises dont le siège est situé dans un Etat membre » : part de ces valeurs.
+  définition part_des_titres_UE_EEE égal à
+    selon valeur_des_titres_d_entreprises_UE_EEE sous forme
+    -- Absent : Absent
+    -- Présent contenu valeur :
+      # Code du travail, article D3324-26, alinéa 1 : « le portefeuille de ces sociétés est composé » ; un portefeuille nul n'a pas de part.
+      (si valeur_totale_du_portefeuille = 0 € alors Absent
+       sinon Présent contenu (valeur / valeur_totale_du_portefeuille))
+
+  # Code du travail, article D3324-26, alinéa 1 : « au moins pour la moitié ».
+  définition quota_respecté sous condition (selon part_des_titres_UE_EEE sous forme -- Absent : faux -- Présent contenu valeur : valeur >= 0,5)
+  conséquence égal à QuotaRespecté
+
+  # Code du travail, article D3324-26, alinéa 1 : « au moins pour la moitié » : part inférieure.
+  définition quota_respecté sous condition (selon part_des_titres_UE_EEE sous forme -- Absent : faux -- Présent contenu valeur : valeur < 0,5)
+  conséquence égal à QuotaNonRespecté
+
+  # Code du travail, article D3324-26, alinéa 1 : « au moins pour la moitié » : part non déterminée.
+  définition quota_respecté sous condition part_des_titres_UE_EEE = Absent
+  conséquence égal à QuotaÀQualifier
+
+#[test]
+déclaration champ d'application TestD3324_26Base:
+  cas champ d'application PortefeuilleSicavR3324_26
+
+champ d'application TestD3324_26Base:
+  # LEGIARTI000018533231, date de début de la version : le cas s'applique dès le premier jour.
+  définition cas.date_d_application égal à |2008-05-01|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; 600 000 € sur 1 000 000 €, soit 0,6.
+  définition cas.valeur_totale_du_portefeuille égal à 1000000,00 €
+  définition cas.valeur_des_titres_d_entreprises_UE_EEE égal à Présent contenu 600000,00 €
+  assertion cas.part_des_titres_UE_EEE = Présent contenu 0,6
+  assertion cas.quota_respecté = QuotaRespecté
+
+#[test]
+déclaration champ d'application TestD3324_26MoitiéExacte:
+  cas champ d'application PortefeuilleSicavR3324_26
+
+champ d'application TestD3324_26MoitiéExacte:
+  # LEGIARTI000018533231, date de début de la version : le cas s'applique dès le premier jour.
+  définition cas.date_d_application égal à |2008-05-01|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; moitié exacte du portefeuille.
+  définition cas.valeur_totale_du_portefeuille égal à 1000000,00 €
+  définition cas.valeur_des_titres_d_entreprises_UE_EEE égal à Présent contenu 500000,00 €
+  assertion cas.part_des_titres_UE_EEE = Présent contenu 0,5
+  assertion cas.quota_respecté = QuotaRespecté
+
+#[test]
+déclaration champ d'application TestD3324_26JusteSousLaMoitié:
+  cas champ d'application PortefeuilleSicavR3324_26
+
+champ d'application TestD3324_26JusteSousLaMoitié:
+  # LEGIARTI000018533231, date de début de la version : le cas s'applique dès le premier jour.
+  définition cas.date_d_application égal à |2008-05-01|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; un euro de moins que la moitié.
+  définition cas.valeur_totale_du_portefeuille égal à 1000000,00 €
+  définition cas.valeur_des_titres_d_entreprises_UE_EEE égal à Présent contenu 499999,00 €
+  assertion cas.part_des_titres_UE_EEE = Présent contenu 0,499999
+  assertion cas.quota_respecté = QuotaNonRespecté
+
+#[test]
+déclaration champ d'application TestD3324_26JusteAuDessus:
+  cas champ d'application PortefeuilleSicavR3324_26
+
+champ d'application TestD3324_26JusteAuDessus:
+  # LEGIARTI000018533231, date de début de la version : le cas s'applique dès le premier jour.
+  définition cas.date_d_application égal à |2008-05-01|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; un euro de plus que la moitié.
+  définition cas.valeur_totale_du_portefeuille égal à 1000000,00 €
+  définition cas.valeur_des_titres_d_entreprises_UE_EEE égal à Présent contenu 500001,00 €
+  assertion cas.part_des_titres_UE_EEE = Présent contenu 0,500001
+  assertion cas.quota_respecté = QuotaRespecté
+
+#[test]
+déclaration champ d'application TestD3324_26ValeurInconnue:
+  cas champ d'application PortefeuilleSicavR3324_26
+
+champ d'application TestD3324_26ValeurInconnue:
+  # LEGIARTI000018533231, date de début de la version : le cas s'applique dès le premier jour.
+  définition cas.date_d_application égal à |2008-05-01|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; valeur des titres européens inconnue.
+  définition cas.valeur_totale_du_portefeuille égal à 1000000,00 €
+  définition cas.valeur_des_titres_d_entreprises_UE_EEE égal à Absent
+  assertion cas.part_des_titres_UE_EEE = Absent
+  assertion cas.quota_respecté = QuotaÀQualifier
+
+#[test]
+déclaration champ d'application TestD3324_26PortefeuilleNul:
+  cas champ d'application PortefeuilleSicavR3324_26
+
+champ d'application TestD3324_26PortefeuilleNul:
+  # LEGIARTI000018533231, date de début de la version : le cas s'applique dès le premier jour.
+  définition cas.date_d_application égal à |2008-05-01|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; portefeuille sans valeur.
+  définition cas.valeur_totale_du_portefeuille égal à 0,00 €
+  définition cas.valeur_des_titres_d_entreprises_UE_EEE égal à Présent contenu 0,00 €
+  assertion cas.part_des_titres_UE_EEE = Absent
+  assertion cas.quota_respecté = QuotaÀQualifier
+```

@@ -1,0 +1,205 @@
+#### Article D1237-1|LEGIARTI000018537484
+
+Le taux de l'indemnité de départ en retraite prévue à l'article L. 1237-9 est au moins égal à : 1° Un demi-mois de salaire après dix ans d'ancienneté ; 2° Un mois de salaire après quinze ans d'ancienneté ; 3° Un mois et demi de salaire après vingt ans d'ancienneté ; 4° Deux mois de salaire après trente ans d'ancienneté.
+
+Interface `IndemnitéDeDépartEnRetraiteD1237_1@v1`. Version applicable à compter du 2008-05-01, sans date de fin connue.
+
+L'ancienneté se fournit en années et peut comporter une fraction. « après dix ans » est lu, comme dans la fiche, à partir de dix années révolues ; une lecture stricte ne différerait que le jour anniversaire. Avant dix ans, le barème ne fixe aucun taux. Les conditions du départ prévues à l'article L. 1237-9 et le choix du salaire de référence sont reçus.
+
+```catala
+déclaration énumération D1237_1Taux:
+  -- TauxMinimal contenu décimal
+  -- AucunTauxMinimal
+  -- TauxÀQualifier
+
+déclaration champ d'application IndemnitéDeDépartEnRetraiteD1237_1:
+  entrée date_d_application contenu date
+  entrée ancienneté_en_années contenu optionnel de décimal
+  entrée salaire_mensuel_de_référence contenu optionnel de argent
+  résultat taux_minimal_en_mois_de_salaire contenu D1237_1Taux
+  résultat indemnité_minimale contenu optionnel de argent
+
+champ d'application IndemnitéDeDépartEnRetraiteD1237_1:
+  # LEGIARTI000018537484, version applicable du 2008-05-01 : la version ne vaut qu'à compter de cette date.
+  assertion date_d_application >= |2008-05-01|
+
+  # Code du travail, article D1237-1, alinéa 1 : « Un demi-mois de salaire après dix ans d'ancienneté » : rien n'est fixé avant.
+  définition taux_minimal_en_mois_de_salaire sous condition (selon ancienneté_en_années sous forme -- Absent : faux -- Présent contenu valeur : valeur < 10,0)
+  conséquence égal à AucunTauxMinimal
+
+  # Code du travail, article D1237-1, alinéa 1 : « Un demi-mois de salaire après dix ans d'ancienneté ; 2° Un mois de salaire après quinze ans d'ancienneté ».
+  définition taux_minimal_en_mois_de_salaire sous condition (selon ancienneté_en_années sous forme -- Absent : faux -- Présent contenu valeur : valeur >= 10,0 et valeur < 15,0)
+  conséquence égal à TauxMinimal contenu 0,5
+
+  # Code du travail, article D1237-1, alinéa 1 : « Un mois de salaire après quinze ans d'ancienneté ; 3° Un mois et demi de salaire après vingt ans d'ancienneté ».
+  définition taux_minimal_en_mois_de_salaire sous condition (selon ancienneté_en_années sous forme -- Absent : faux -- Présent contenu valeur : valeur >= 15,0 et valeur < 20,0)
+  conséquence égal à TauxMinimal contenu 1,0
+
+  # Code du travail, article D1237-1, alinéa 1 : « Un mois et demi de salaire après vingt ans d'ancienneté ; 4° Deux mois de salaire après trente ans d'ancienneté ».
+  définition taux_minimal_en_mois_de_salaire sous condition (selon ancienneté_en_années sous forme -- Absent : faux -- Présent contenu valeur : valeur >= 20,0 et valeur < 30,0)
+  conséquence égal à TauxMinimal contenu 1,5
+
+  # Code du travail, article D1237-1, alinéa 1 : « Deux mois de salaire après trente ans d'ancienneté ».
+  définition taux_minimal_en_mois_de_salaire sous condition (selon ancienneté_en_années sous forme -- Absent : faux -- Présent contenu valeur : valeur >= 30,0)
+  conséquence égal à TauxMinimal contenu 2,0
+
+  # Code du travail, article D1237-1, alinéa 1 : « d'ancienneté » : ancienneté inconnue, aucun palier ne se choisit.
+  définition taux_minimal_en_mois_de_salaire sous condition ancienneté_en_années = Absent
+  conséquence égal à TauxÀQualifier
+
+  # TODO juridique : le texte ne fixe pas d'arrondi ; Catala arrondit au centime le produit du salaire et du taux.
+  # Code du travail, article D1237-1, alinéa 1 : « est au moins égal à » : taux du palier appliqué au salaire reçu.
+  définition indemnité_minimale égal à
+    selon taux_minimal_en_mois_de_salaire sous forme
+    -- TauxMinimal contenu taux :
+      (selon salaire_mensuel_de_référence sous forme
+       -- Absent : Absent
+       -- Présent contenu salaire : Présent contenu (salaire * taux))
+    -- n'importe quel : Absent
+
+  # Cohérence des entrées, Code du travail, article D1237-1, alinéa 1 : une ancienneté n'est pas négative.
+  assertion (selon ancienneté_en_années sous forme -- Absent : vrai -- Présent contenu valeur : valeur >= 0,0)
+
+#[test]
+déclaration champ d'application TestD1237_1Base:
+  cas champ d'application IndemnitéDeDépartEnRetraiteD1237_1
+
+champ d'application TestD1237_1Base:
+  # LEGIARTI000018537484, date de début de la version : le cas s'applique dès le premier jour.
+  définition cas.date_d_application égal à |2008-05-01|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; douze ans d’ancienneté, 2 400 € × 0,5 = 1 200 €.
+  définition cas.ancienneté_en_années égal à Présent contenu 12,0
+  définition cas.salaire_mensuel_de_référence égal à Présent contenu 2400,00 €
+  assertion cas.taux_minimal_en_mois_de_salaire = TauxMinimal contenu 0,5
+  assertion cas.indemnité_minimale = Présent contenu 1200,00 €
+
+#[test]
+déclaration champ d'application TestD1237_1NeufAnsEtDemi:
+  cas champ d'application IndemnitéDeDépartEnRetraiteD1237_1
+
+champ d'application TestD1237_1NeufAnsEtDemi:
+  # LEGIARTI000018537484, date de début de la version : le cas s'applique dès le premier jour.
+  définition cas.date_d_application égal à |2008-05-01|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; neuf ans et demi.
+  définition cas.ancienneté_en_années égal à Présent contenu 9,5
+  définition cas.salaire_mensuel_de_référence égal à Présent contenu 2400,00 €
+  assertion cas.taux_minimal_en_mois_de_salaire = AucunTauxMinimal
+  assertion cas.indemnité_minimale = Absent
+
+#[test]
+déclaration champ d'application TestD1237_1DixAns:
+  cas champ d'application IndemnitéDeDépartEnRetraiteD1237_1
+
+champ d'application TestD1237_1DixAns:
+  # LEGIARTI000018537484, date de début de la version : le cas s'applique dès le premier jour.
+  définition cas.date_d_application égal à |2008-05-01|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; dix ans exactement.
+  définition cas.ancienneté_en_années égal à Présent contenu 10,0
+  définition cas.salaire_mensuel_de_référence égal à Présent contenu 2400,00 €
+  assertion cas.taux_minimal_en_mois_de_salaire = TauxMinimal contenu 0,5
+  assertion cas.indemnité_minimale = Présent contenu 1200,00 €
+
+#[test]
+déclaration champ d'application TestD1237_1QuatorzeAnsEtDemi:
+  cas champ d'application IndemnitéDeDépartEnRetraiteD1237_1
+
+champ d'application TestD1237_1QuatorzeAnsEtDemi:
+  # LEGIARTI000018537484, date de début de la version : le cas s'applique dès le premier jour.
+  définition cas.date_d_application égal à |2008-05-01|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; quatorze ans et demi.
+  définition cas.ancienneté_en_années égal à Présent contenu 14,5
+  définition cas.salaire_mensuel_de_référence égal à Présent contenu 2400,00 €
+  assertion cas.taux_minimal_en_mois_de_salaire = TauxMinimal contenu 0,5
+  assertion cas.indemnité_minimale = Présent contenu 1200,00 €
+
+#[test]
+déclaration champ d'application TestD1237_1QuinzeAns:
+  cas champ d'application IndemnitéDeDépartEnRetraiteD1237_1
+
+champ d'application TestD1237_1QuinzeAns:
+  # LEGIARTI000018537484, date de début de la version : le cas s'applique dès le premier jour.
+  définition cas.date_d_application égal à |2008-05-01|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; quinze ans exactement.
+  définition cas.ancienneté_en_années égal à Présent contenu 15,0
+  définition cas.salaire_mensuel_de_référence égal à Présent contenu 2400,00 €
+  assertion cas.taux_minimal_en_mois_de_salaire = TauxMinimal contenu 1,0
+  assertion cas.indemnité_minimale = Présent contenu 2400,00 €
+
+#[test]
+déclaration champ d'application TestD1237_1DixNeufAnsEtDemi:
+  cas champ d'application IndemnitéDeDépartEnRetraiteD1237_1
+
+champ d'application TestD1237_1DixNeufAnsEtDemi:
+  # LEGIARTI000018537484, date de début de la version : le cas s'applique dès le premier jour.
+  définition cas.date_d_application égal à |2008-05-01|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; dix-neuf ans et demi.
+  définition cas.ancienneté_en_années égal à Présent contenu 19,5
+  définition cas.salaire_mensuel_de_référence égal à Présent contenu 2400,00 €
+  assertion cas.taux_minimal_en_mois_de_salaire = TauxMinimal contenu 1,0
+  assertion cas.indemnité_minimale = Présent contenu 2400,00 €
+
+#[test]
+déclaration champ d'application TestD1237_1VingtAns:
+  cas champ d'application IndemnitéDeDépartEnRetraiteD1237_1
+
+champ d'application TestD1237_1VingtAns:
+  # LEGIARTI000018537484, date de début de la version : le cas s'applique dès le premier jour.
+  définition cas.date_d_application égal à |2008-05-01|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; vingt ans exactement.
+  définition cas.ancienneté_en_années égal à Présent contenu 20,0
+  définition cas.salaire_mensuel_de_référence égal à Présent contenu 2400,00 €
+  assertion cas.taux_minimal_en_mois_de_salaire = TauxMinimal contenu 1,5
+  assertion cas.indemnité_minimale = Présent contenu 3600,00 €
+
+#[test]
+déclaration champ d'application TestD1237_1VingtNeufAnsEtDemi:
+  cas champ d'application IndemnitéDeDépartEnRetraiteD1237_1
+
+champ d'application TestD1237_1VingtNeufAnsEtDemi:
+  # LEGIARTI000018537484, date de début de la version : le cas s'applique dès le premier jour.
+  définition cas.date_d_application égal à |2008-05-01|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; vingt-neuf ans et demi.
+  définition cas.ancienneté_en_années égal à Présent contenu 29,5
+  définition cas.salaire_mensuel_de_référence égal à Présent contenu 2400,00 €
+  assertion cas.taux_minimal_en_mois_de_salaire = TauxMinimal contenu 1,5
+  assertion cas.indemnité_minimale = Présent contenu 3600,00 €
+
+#[test]
+déclaration champ d'application TestD1237_1TrenteAns:
+  cas champ d'application IndemnitéDeDépartEnRetraiteD1237_1
+
+champ d'application TestD1237_1TrenteAns:
+  # LEGIARTI000018537484, date de début de la version : le cas s'applique dès le premier jour.
+  définition cas.date_d_application égal à |2008-05-01|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; trente ans exactement.
+  définition cas.ancienneté_en_années égal à Présent contenu 30,0
+  définition cas.salaire_mensuel_de_référence égal à Présent contenu 2400,00 €
+  assertion cas.taux_minimal_en_mois_de_salaire = TauxMinimal contenu 2,0
+  assertion cas.indemnité_minimale = Présent contenu 4800,00 €
+
+#[test]
+déclaration champ d'application TestD1237_1AnciennetéInconnue:
+  cas champ d'application IndemnitéDeDépartEnRetraiteD1237_1
+
+champ d'application TestD1237_1AnciennetéInconnue:
+  # LEGIARTI000018537484, date de début de la version : le cas s'applique dès le premier jour.
+  définition cas.date_d_application égal à |2008-05-01|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; ancienneté inconnue.
+  définition cas.ancienneté_en_années égal à Absent
+  définition cas.salaire_mensuel_de_référence égal à Présent contenu 2400,00 €
+  assertion cas.taux_minimal_en_mois_de_salaire = TauxÀQualifier
+  assertion cas.indemnité_minimale = Absent
+
+#[test]
+déclaration champ d'application TestD1237_1SalaireInconnu:
+  cas champ d'application IndemnitéDeDépartEnRetraiteD1237_1
+
+champ d'application TestD1237_1SalaireInconnu:
+  # LEGIARTI000018537484, date de début de la version : le cas s'applique dès le premier jour.
+  définition cas.date_d_application égal à |2008-05-01|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; salaire inconnu, palier connu.
+  définition cas.ancienneté_en_années égal à Présent contenu 12,0
+  définition cas.salaire_mensuel_de_référence égal à Absent
+  assertion cas.taux_minimal_en_mois_de_salaire = TauxMinimal contenu 0,5
+  assertion cas.indemnité_minimale = Absent
+```

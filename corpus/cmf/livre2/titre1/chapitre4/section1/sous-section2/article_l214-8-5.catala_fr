@@ -1,0 +1,109 @@
+#### Article L214-8-5|LEGIARTI000027809960
+
+Les porteurs de parts ne sont tenus des dettes de la copropriété qu'à concurrence de l'actif du fonds et proportionnellement à leur quote-part.
+
+Interface `L214_8_5ResponsabilitéPorteur@v1`. Version applicable à compter du 2013-07-28, sans date de fin connue.
+
+Le plafond de l'actif s'applique au fonds, puis se répartit selon la quote-part, exprimée entre 0 et 1 : la somme des parts de tous les porteurs ne dépasse donc pas l'actif. Appliquer l'actif entier comme plafond de chaque porteur, lecture écartée par la fiche, permettrait ce dépassement.
+
+```catala
+déclaration champ d'application L214_8_5ResponsabilitéPorteur:
+  entrée date_d_application contenu date
+  entrée dettes_de_la_copropriété contenu argent
+  entrée actif_du_fonds contenu argent
+  entrée quote_part_du_porteur contenu décimal
+  résultat responsabilité_du_porteur contenu argent
+
+champ d'application L214_8_5ResponsabilitéPorteur:
+  # LEGIARTI000027809960, version applicable du 2013-07-28 : la version ne vaut qu'à compter de cette date.
+  assertion date_d_application >= |2013-07-28|
+
+  # Cohérence des entrées, Code monétaire et financier, article L214-8-5, alinéa 1 : un nombre ou un montant n'est pas négatif.
+  assertion dettes_de_la_copropriété >= 0 €
+  assertion actif_du_fonds >= 0 €
+
+  # Cohérence des entrées, Code monétaire et financier, article L214-8-5, alinéa 1 : « proportionnellement à leur quote-part », la quote-part est une fraction du fonds, de zéro à un.
+  assertion quote_part_du_porteur >= 0,0 et quote_part_du_porteur <= 1,0
+
+  # TODO juridique : le texte ne fixe pas d'arrondi ; Catala arrondit au centime le produit du montant et de la quote-part.
+  # Code monétaire et financier, article L214-8-5, alinéa 1 : « qu'à concurrence de l'actif du fonds et proportionnellement à leur quote-part ».
+  définition responsabilité_du_porteur égal à (Argent.min de dettes_de_la_copropriété, actif_du_fonds) * quote_part_du_porteur
+
+#[test]
+déclaration champ d'application TestL214_8_5Base:
+  cas champ d'application L214_8_5ResponsabilitéPorteur
+
+champ d'application TestL214_8_5Base:
+  # LEGIARTI000027809960, date de début de la version : le cas s'applique dès le premier jour.
+  définition cas.date_d_application égal à |2013-07-28|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; 80 000 € × 0,25 = 20 000 €, les dettes dépassant l’actif.
+  définition cas.dettes_de_la_copropriété égal à 100000,00 €
+  définition cas.actif_du_fonds égal à 80000,00 €
+  définition cas.quote_part_du_porteur égal à 0,25
+  assertion cas.responsabilité_du_porteur = 20000,00 €
+
+#[test]
+déclaration champ d'application TestL214_8_5DettesInférieures:
+  cas champ d'application L214_8_5ResponsabilitéPorteur
+
+champ d'application TestL214_8_5DettesInférieures:
+  # LEGIARTI000027809960, date de début de la version : le cas s'applique dès le premier jour.
+  définition cas.date_d_application égal à |2013-07-28|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; dettes de 60 000 €, inférieures à l’actif : 60 000 € × 0,25.
+  définition cas.dettes_de_la_copropriété égal à 60000,00 €
+  définition cas.actif_du_fonds égal à 80000,00 €
+  définition cas.quote_part_du_porteur égal à 0,25
+  assertion cas.responsabilité_du_porteur = 15000,00 €
+
+#[test]
+déclaration champ d'application TestL214_8_5DettesÉgales:
+  cas champ d'application L214_8_5ResponsabilitéPorteur
+
+champ d'application TestL214_8_5DettesÉgales:
+  # LEGIARTI000027809960, date de début de la version : le cas s'applique dès le premier jour.
+  définition cas.date_d_application égal à |2013-07-28|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; dettes égales à l’actif.
+  définition cas.dettes_de_la_copropriété égal à 80000,00 €
+  définition cas.actif_du_fonds égal à 80000,00 €
+  définition cas.quote_part_du_porteur égal à 0,25
+  assertion cas.responsabilité_du_porteur = 20000,00 €
+
+#[test]
+déclaration champ d'application TestL214_8_5ActifNul:
+  cas champ d'application L214_8_5ResponsabilitéPorteur
+
+champ d'application TestL214_8_5ActifNul:
+  # LEGIARTI000027809960, date de début de la version : le cas s'applique dès le premier jour.
+  définition cas.date_d_application égal à |2013-07-28|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; fonds sans actif.
+  définition cas.dettes_de_la_copropriété égal à 100000,00 €
+  définition cas.actif_du_fonds égal à 0,00 €
+  définition cas.quote_part_du_porteur égal à 0,25
+  assertion cas.responsabilité_du_porteur = 0,00 €
+
+#[test]
+déclaration champ d'application TestL214_8_5PorteurUnique:
+  cas champ d'application L214_8_5ResponsabilitéPorteur
+
+champ d'application TestL214_8_5PorteurUnique:
+  # LEGIARTI000027809960, date de début de la version : le cas s'applique dès le premier jour.
+  définition cas.date_d_application égal à |2013-07-28|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; quote-part entière.
+  définition cas.dettes_de_la_copropriété égal à 100000,00 €
+  définition cas.actif_du_fonds égal à 80000,00 €
+  définition cas.quote_part_du_porteur égal à 1,0
+  assertion cas.responsabilité_du_porteur = 80000,00 €
+
+#[test]
+déclaration champ d'application TestL214_8_5SansPart:
+  cas champ d'application L214_8_5ResponsabilitéPorteur
+
+champ d'application TestL214_8_5SansPart:
+  # LEGIARTI000027809960, date de début de la version : le cas s'applique dès le premier jour.
+  définition cas.date_d_application égal à |2013-07-28|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; quote-part nulle.
+  définition cas.dettes_de_la_copropriété égal à 100000,00 €
+  définition cas.actif_du_fonds égal à 80000,00 €
+  définition cas.quote_part_du_porteur égal à 0,0
+  assertion cas.responsabilité_du_porteur = 0,00 €
+```

@@ -1,0 +1,125 @@
+#### Article D1226-3|LEGIARTI000019225874
+
+Lors de chaque arrêt de travail, les durées d'indemnisation courent à compter du premier jour d'absence si celle-ci est consécutive à un accident du travail ou à une maladie professionnelle, à l'exclusion des accidents de trajet. Toutefois, dans tous les autres cas, le délai d'indemnisation court au-delà de sept jours d'absence.
+
+Interface `DébutDeLIndemnisationD1226_3@v2`. Version applicable à compter du 2008-07-20, sans date de fin connue.
+
+Un accident de trajet suit la règle des autres causes. Le premier jour d'absence compte parmi les sept jours : l'indemnisation commence alors le huitième jour. Les autres conditions de l'indemnité complémentaire ne sont pas examinées ; la date n'est que le point de départ de la durée d'indemnisation.
+
+```catala
+déclaration énumération CauseDeLArrêt:
+  -- AccidentDuTravailOuMaladieProfessionnelle
+  -- AccidentDeTrajet
+  -- AutreCause
+
+déclaration énumération IssueDébutIndemnisation:
+  -- IndemnisationDèsLePremierJour
+  -- IndemnisationAprèsSeptJours
+
+déclaration champ d'application DébutDeLIndemnisationD1226_3:
+  entrée date_d_application contenu date
+  entrée cause_de_l_arrêt contenu CauseDeLArrêt
+  entrée date_du_premier_jour_d_absence contenu optionnel de date
+  résultat délai_de_carence_en_jours contenu entier
+  résultat date_de_début_d_indemnisation contenu optionnel de date
+  résultat issue_indemnisation contenu IssueDébutIndemnisation
+
+champ d'application DébutDeLIndemnisationD1226_3:
+  # LEGIARTI000019225874, version applicable du 2008-07-20 : la version ne vaut qu'à compter de cette date.
+  assertion date_d_application >= |2008-07-20|
+
+  # Code du travail, article D1226-3, alinéa 1 : « à compter du premier jour d'absence si celle-ci est consécutive à un accident du travail ou à une maladie professionnelle ».
+  définition délai_de_carence_en_jours sous condition cause_de_l_arrêt sous forme AccidentDuTravailOuMaladieProfessionnelle
+  conséquence égal à 0
+
+  # Code du travail, article D1226-3, alinéa 1 : « dans tous les autres cas, le délai d'indemnisation court au-delà de sept jours d'absence ».
+  définition délai_de_carence_en_jours sous condition non (cause_de_l_arrêt sous forme AccidentDuTravailOuMaladieProfessionnelle)
+  conséquence égal à 7
+
+  # Code du travail, article D1226-3, alinéa 1 : « à compter du premier jour d'absence si celle-ci est consécutive à un accident du travail ou à une maladie professionnelle ».
+  définition issue_indemnisation sous condition cause_de_l_arrêt sous forme AccidentDuTravailOuMaladieProfessionnelle
+  conséquence égal à IndemnisationDèsLePremierJour
+
+  # Code du travail, article D1226-3, alinéa 1 : « à l'exclusion des accidents de trajet. Toutefois, dans tous les autres cas, le délai d'indemnisation court au-delà de sept jours ».
+  définition issue_indemnisation sous condition non (cause_de_l_arrêt sous forme AccidentDuTravailOuMaladieProfessionnelle)
+  conséquence égal à IndemnisationAprèsSeptJours
+
+  # TODO juridique : le texte ne dit pas si le premier jour d'absence est le premier des sept jours ; la fiche le compte.
+  # Code du travail, article D1226-3, alinéa 1 : « à compter du premier jour d'absence » ou « au-delà de sept jours d'absence ».
+  définition date_de_début_d_indemnisation égal à
+    selon date_du_premier_jour_d_absence sous forme
+    -- Absent : Absent
+    -- Présent contenu premier_jour :
+      # Code du travail, article D1226-3, alinéa 1 : « au-delà de sept jours d'absence ».
+      Présent contenu (si cause_de_l_arrêt sous forme AccidentDuTravailOuMaladieProfessionnelle alors premier_jour sinon premier_jour + 7 jour)
+
+#[test]
+déclaration champ d'application TestD1226_3Base:
+  cas champ d'application DébutDeLIndemnisationD1226_3
+
+champ d'application TestD1226_3Base:
+  # LEGIARTI000019225874, date de début de la version : le cas s'applique dès le premier jour.
+  définition cas.date_d_application égal à |2008-07-20|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; accident du travail, absence à partir du 2 mars.
+  définition cas.cause_de_l_arrêt égal à AccidentDuTravailOuMaladieProfessionnelle
+  définition cas.date_du_premier_jour_d_absence égal à Présent contenu |2026-03-02|
+  assertion cas.délai_de_carence_en_jours = 0
+  assertion cas.date_de_début_d_indemnisation = Présent contenu |2026-03-02|
+  assertion cas.issue_indemnisation = IndemnisationDèsLePremierJour
+
+#[test]
+déclaration champ d'application TestD1226_3Trajet:
+  cas champ d'application DébutDeLIndemnisationD1226_3
+
+champ d'application TestD1226_3Trajet:
+  # LEGIARTI000019225874, date de début de la version : le cas s'applique dès le premier jour.
+  définition cas.date_d_application égal à |2008-07-20|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; accident de trajet, huitième jour le 9 mars.
+  définition cas.cause_de_l_arrêt égal à AccidentDeTrajet
+  définition cas.date_du_premier_jour_d_absence égal à Présent contenu |2026-03-02|
+  assertion cas.délai_de_carence_en_jours = 7
+  assertion cas.date_de_début_d_indemnisation = Présent contenu |2026-03-09|
+  assertion cas.issue_indemnisation = IndemnisationAprèsSeptJours
+
+#[test]
+déclaration champ d'application TestD1226_3AutreCause:
+  cas champ d'application DébutDeLIndemnisationD1226_3
+
+champ d'application TestD1226_3AutreCause:
+  # LEGIARTI000019225874, date de début de la version : le cas s'applique dès le premier jour.
+  définition cas.date_d_application égal à |2008-07-20|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; autre cause, passage de février à mars.
+  définition cas.cause_de_l_arrêt égal à AutreCause
+  définition cas.date_du_premier_jour_d_absence égal à Présent contenu |2028-02-25|
+  assertion cas.délai_de_carence_en_jours = 7
+  assertion cas.date_de_début_d_indemnisation = Présent contenu |2028-03-03|
+  assertion cas.issue_indemnisation = IndemnisationAprèsSeptJours
+
+#[test]
+déclaration champ d'application TestD1226_3DateInconnue:
+  cas champ d'application DébutDeLIndemnisationD1226_3
+
+champ d'application TestD1226_3DateInconnue:
+  # LEGIARTI000019225874, date de début de la version : le cas s'applique dès le premier jour.
+  définition cas.date_d_application égal à |2008-07-20|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; date inconnue, accident du travail.
+  définition cas.cause_de_l_arrêt égal à AccidentDuTravailOuMaladieProfessionnelle
+  définition cas.date_du_premier_jour_d_absence égal à Absent
+  assertion cas.délai_de_carence_en_jours = 0
+  assertion cas.date_de_début_d_indemnisation = Absent
+  assertion cas.issue_indemnisation = IndemnisationDèsLePremierJour
+
+#[test]
+déclaration champ d'application TestD1226_3AutreCauseDateInconnue:
+  cas champ d'application DébutDeLIndemnisationD1226_3
+
+champ d'application TestD1226_3AutreCauseDateInconnue:
+  # LEGIARTI000019225874, date de début de la version : le cas s'applique dès le premier jour.
+  définition cas.date_d_application égal à |2008-07-20|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; date inconnue, autre cause.
+  définition cas.cause_de_l_arrêt égal à AutreCause
+  définition cas.date_du_premier_jour_d_absence égal à Absent
+  assertion cas.délai_de_carence_en_jours = 7
+  assertion cas.date_de_début_d_indemnisation = Absent
+  assertion cas.issue_indemnisation = IndemnisationAprèsSeptJours
+```

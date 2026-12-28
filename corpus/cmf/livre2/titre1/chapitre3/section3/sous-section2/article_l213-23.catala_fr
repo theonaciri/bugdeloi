@@ -1,0 +1,113 @@
+#### Article L213-23|LEGIARTI000027643145
+
+Les établissements de crédit, les sociétés de financement et les entreprises d'investissement doivent déposer à la Banque de France les bons du Trésor leur appartenant, si le montant nominal de ces bons dépasse au total 750 euros.
+
+Interface `DépôtBonsDuTrésorL213_23@v1`. Version applicable à compter du 2014-01-01, sans date de fin connue.
+
+Le montant est la valeur nominale totale des bons appartenant à l'entité. « dépasse » exclut 750 € exactement. Au-delà, l'obligation porte sur tous les bons, et non sur l'excédent.
+
+```catala
+déclaration énumération ObligationDeDépôt:
+  -- DépôtObligatoire
+  -- DépôtNonObligatoire
+  -- ObligationHorsChamp
+
+déclaration champ d'application DépôtBonsDuTrésorL213_23:
+  entrée date_d_application contenu date
+  entrée entité_assujettie contenu booléen
+  entrée montant_nominal_total_des_bons contenu argent
+  résultat obligation_de_dépôt contenu ObligationDeDépôt
+  résultat montant_à_déposer contenu optionnel de argent
+
+champ d'application DépôtBonsDuTrésorL213_23:
+  # LEGIARTI000027643145, version applicable du 2014-01-01 : la version ne vaut qu'à compter de cette date.
+  assertion date_d_application >= |2014-01-01|
+
+  # Cohérence des entrées, Code monétaire et financier, article L213-23, alinéa 1 : un nombre ou un montant n'est pas négatif.
+  assertion montant_nominal_total_des_bons >= 0 €
+
+  # Code monétaire et financier, article L213-23, alinéa 1 : « Les établissements de crédit, les sociétés de financement et les entreprises d'investissement » : autre entité.
+  définition obligation_de_dépôt sous condition non entité_assujettie
+  conséquence égal à ObligationHorsChamp
+
+  # Code monétaire et financier, article L213-23, alinéa 1 : « si le montant nominal de ces bons dépasse au total 750 euros ».
+  définition obligation_de_dépôt sous condition entité_assujettie et montant_nominal_total_des_bons > 750 €
+  conséquence égal à DépôtObligatoire
+
+  # Code monétaire et financier, article L213-23, alinéa 1 : « dépasse au total 750 euros » : montant qui ne dépasse pas ce seuil.
+  définition obligation_de_dépôt sous condition entité_assujettie et montant_nominal_total_des_bons <= 750 €
+  conséquence égal à DépôtNonObligatoire
+
+  # Code monétaire et financier, article L213-23, alinéa 1 : « doivent déposer à la Banque de France les bons du Trésor leur appartenant ».
+  définition montant_à_déposer sous condition obligation_de_dépôt sous forme DépôtObligatoire
+  conséquence égal à Présent contenu montant_nominal_total_des_bons
+
+  # Code monétaire et financier, article L213-23, alinéa 1 : « doivent déposer à la Banque de France » : aucun dépôt imposé.
+  définition montant_à_déposer sous condition non (obligation_de_dépôt sous forme DépôtObligatoire)
+  conséquence égal à Absent
+
+#[test]
+déclaration champ d'application TestL213_23Base:
+  cas champ d'application DépôtBonsDuTrésorL213_23
+
+champ d'application TestL213_23Base:
+  # LEGIARTI000027643145, date de début de la version : le cas s'applique dès le premier jour.
+  définition cas.date_d_application égal à |2014-01-01|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; établissement détenant 5 000 € de bons.
+  définition cas.entité_assujettie égal à vrai
+  définition cas.montant_nominal_total_des_bons égal à 5000,00 €
+  assertion cas.obligation_de_dépôt = DépôtObligatoire
+  assertion cas.montant_à_déposer = Présent contenu 5000,00 €
+
+#[test]
+déclaration champ d'application TestL213_23AuSeuil:
+  cas champ d'application DépôtBonsDuTrésorL213_23
+
+champ d'application TestL213_23AuSeuil:
+  # LEGIARTI000027643145, date de début de la version : le cas s'applique dès le premier jour.
+  définition cas.date_d_application égal à |2014-01-01|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; 750 € exactement.
+  définition cas.entité_assujettie égal à vrai
+  définition cas.montant_nominal_total_des_bons égal à 750,00 €
+  assertion cas.obligation_de_dépôt = DépôtNonObligatoire
+  assertion cas.montant_à_déposer = Absent
+
+#[test]
+déclaration champ d'application TestL213_23UnCentimeAuDessus:
+  cas champ d'application DépôtBonsDuTrésorL213_23
+
+champ d'application TestL213_23UnCentimeAuDessus:
+  # LEGIARTI000027643145, date de début de la version : le cas s'applique dès le premier jour.
+  définition cas.date_d_application égal à |2014-01-01|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; 750,01 €.
+  définition cas.entité_assujettie égal à vrai
+  définition cas.montant_nominal_total_des_bons égal à 750,01 €
+  assertion cas.obligation_de_dépôt = DépôtObligatoire
+  assertion cas.montant_à_déposer = Présent contenu 750,01 €
+
+#[test]
+déclaration champ d'application TestL213_23UnCentimeEnDessous:
+  cas champ d'application DépôtBonsDuTrésorL213_23
+
+champ d'application TestL213_23UnCentimeEnDessous:
+  # LEGIARTI000027643145, date de début de la version : le cas s'applique dès le premier jour.
+  définition cas.date_d_application égal à |2014-01-01|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; 749,99 €.
+  définition cas.entité_assujettie égal à vrai
+  définition cas.montant_nominal_total_des_bons égal à 749,99 €
+  assertion cas.obligation_de_dépôt = DépôtNonObligatoire
+  assertion cas.montant_à_déposer = Absent
+
+#[test]
+déclaration champ d'application TestL213_23AutreEntité:
+  cas champ d'application DépôtBonsDuTrésorL213_23
+
+champ d'application TestL213_23AutreEntité:
+  # LEGIARTI000027643145, date de début de la version : le cas s'applique dès le premier jour.
+  définition cas.date_d_application égal à |2014-01-01|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; entité non assujettie.
+  définition cas.entité_assujettie égal à faux
+  définition cas.montant_nominal_total_des_bons égal à 5000,00 €
+  assertion cas.obligation_de_dépôt = ObligationHorsChamp
+  assertion cas.montant_à_déposer = Absent
+```

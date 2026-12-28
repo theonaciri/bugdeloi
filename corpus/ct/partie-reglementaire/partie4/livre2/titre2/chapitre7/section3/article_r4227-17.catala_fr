@@ -1,0 +1,193 @@
+#### Article R4227-17|LEGIARTI000018532109
+
+Il est interdit de remplir les réservoirs des appareils de chauffage au cours du fonctionnement de l'appareil ou dans une pièce comportant des flammes, des éléments incandescents ou des surfaces portées à plus de 100 °C.
+
+Interface `RemplissageRéservoirChauffageR4227_17@v1`. Version applicable à compter du 2008-05-01, sans date de fin connue.
+
+La température reçue est celle de la surface la plus chaude de la pièce, en degrés Celsius ; 100 °C exactement n'est pas « plus de 100 °C ». `RemplissageAutorisé` signifie seulement que cet article n'interdit pas le remplissage. Une interdiction établie l'emporte sur une donnée inconnue.
+
+```catala
+déclaration énumération R4227_17Remplissage:
+  -- RemplissageInterdit
+  -- RemplissageAutorisé
+  -- RemplissageÀQualifier
+
+déclaration champ d'application RemplissageRéservoirChauffageR4227_17:
+  entrée date_d_application contenu date
+  entrée appareil_en_fonctionnement contenu optionnel de booléen
+  entrée présence_de_flammes_ou_d_éléments_incandescents contenu optionnel de booléen
+  entrée température_maximale_des_surfaces_en_degrés_celsius contenu optionnel de décimal
+  résultat remplissage_autorisé contenu R4227_17Remplissage
+
+champ d'application RemplissageRéservoirChauffageR4227_17:
+  # LEGIARTI000018532109, version applicable du 2008-05-01 : la version ne vaut qu'à compter de cette date.
+  assertion date_d_application >= |2008-05-01|
+
+  # Code du travail, article R4227-17, alinéa 1 : « à plus de 100 °C » : aucun des cas d'interdiction n'est présent.
+  définition remplissage_autorisé sous condition
+    (selon température_maximale_des_surfaces_en_degrés_celsius sous forme -- Absent : faux -- Présent contenu valeur : valeur <= 100,0)
+    et (appareil_en_fonctionnement = Présent contenu faux)
+    et (présence_de_flammes_ou_d_éléments_incandescents = Présent contenu faux)
+  conséquence égal à RemplissageAutorisé
+
+  # Code du travail, article R4227-17, alinéa 1 : « une pièce comportant des flammes, des éléments incandescents ou des surfaces portées à plus de 100 °C ».
+  définition remplissage_autorisé sous condition
+    (selon température_maximale_des_surfaces_en_degrés_celsius sous forme -- Absent : faux -- Présent contenu valeur : valeur > 100,0)
+    ou (appareil_en_fonctionnement = Présent contenu vrai)
+    ou (présence_de_flammes_ou_d_éléments_incandescents = Présent contenu vrai)
+  conséquence égal à RemplissageInterdit
+
+  # Code du travail, article R4227-17, alinéa 1 : « à plus de 100 °C » : aucun cas d'interdiction établi, un fait inconnu.
+  définition remplissage_autorisé sous condition
+    non (selon température_maximale_des_surfaces_en_degrés_celsius sous forme -- Absent : faux -- Présent contenu valeur : valeur > 100,0)
+    et non (appareil_en_fonctionnement = Présent contenu vrai)
+    et non (présence_de_flammes_ou_d_éléments_incandescents = Présent contenu vrai)
+    # Code du travail, article R4227-17, alinéa 1 : « à plus de 100 °C »
+    et (non (selon température_maximale_des_surfaces_en_degrés_celsius sous forme -- Absent : faux -- Présent contenu valeur : valeur <= 100,0)
+      ou non (appareil_en_fonctionnement = Présent contenu faux)
+      ou non (présence_de_flammes_ou_d_éléments_incandescents = Présent contenu faux))
+  conséquence égal à RemplissageÀQualifier
+
+#[test]
+déclaration champ d'application TestR4227_17Base:
+  cas champ d'application RemplissageRéservoirChauffageR4227_17
+
+champ d'application TestR4227_17Base:
+  # LEGIARTI000018532109, date de début de la version : le cas s'applique dès le premier jour.
+  définition cas.date_d_application égal à |2008-05-01|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; appareil arrêté, pièce sans flamme, surfaces à 60 °C.
+  définition cas.appareil_en_fonctionnement égal à Présent contenu faux
+  définition cas.présence_de_flammes_ou_d_éléments_incandescents égal à Présent contenu faux
+  définition cas.température_maximale_des_surfaces_en_degrés_celsius égal à Présent contenu 60,0
+  assertion cas.remplissage_autorisé = RemplissageAutorisé
+
+#[test]
+déclaration champ d'application TestR4227_17CentDegrés:
+  cas champ d'application RemplissageRéservoirChauffageR4227_17
+
+champ d'application TestR4227_17CentDegrés:
+  # LEGIARTI000018532109, date de début de la version : le cas s'applique dès le premier jour.
+  définition cas.date_d_application égal à |2008-05-01|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; surface à 100 °C exactement.
+  définition cas.appareil_en_fonctionnement égal à Présent contenu faux
+  définition cas.présence_de_flammes_ou_d_éléments_incandescents égal à Présent contenu faux
+  définition cas.température_maximale_des_surfaces_en_degrés_celsius égal à Présent contenu 100,0
+  assertion cas.remplissage_autorisé = RemplissageAutorisé
+
+#[test]
+déclaration champ d'application TestR4227_17PlusDeCentDegrés:
+  cas champ d'application RemplissageRéservoirChauffageR4227_17
+
+champ d'application TestR4227_17PlusDeCentDegrés:
+  # LEGIARTI000018532109, date de début de la version : le cas s'applique dès le premier jour.
+  définition cas.date_d_application égal à |2008-05-01|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; surface à 100,1 °C.
+  définition cas.appareil_en_fonctionnement égal à Présent contenu faux
+  définition cas.présence_de_flammes_ou_d_éléments_incandescents égal à Présent contenu faux
+  définition cas.température_maximale_des_surfaces_en_degrés_celsius égal à Présent contenu 100,1
+  assertion cas.remplissage_autorisé = RemplissageInterdit
+
+#[test]
+déclaration champ d'application TestR4227_17JusteSousCent:
+  cas champ d'application RemplissageRéservoirChauffageR4227_17
+
+champ d'application TestR4227_17JusteSousCent:
+  # LEGIARTI000018532109, date de début de la version : le cas s'applique dès le premier jour.
+  définition cas.date_d_application égal à |2008-05-01|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; surface à 99,9 °C.
+  définition cas.appareil_en_fonctionnement égal à Présent contenu faux
+  définition cas.présence_de_flammes_ou_d_éléments_incandescents égal à Présent contenu faux
+  définition cas.température_maximale_des_surfaces_en_degrés_celsius égal à Présent contenu 99,9
+  assertion cas.remplissage_autorisé = RemplissageAutorisé
+
+#[test]
+déclaration champ d'application TestR4227_17FonctionnementÉcarté:
+  cas champ d'application RemplissageRéservoirChauffageR4227_17
+
+champ d'application TestR4227_17FonctionnementÉcarté:
+  # LEGIARTI000018532109, date de début de la version : le cas s'applique dès le premier jour.
+  définition cas.date_d_application égal à |2008-05-01|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; appareil arrêté : condition écartée, les autres réunies.
+  définition cas.appareil_en_fonctionnement égal à Présent contenu vrai
+  définition cas.présence_de_flammes_ou_d_éléments_incandescents égal à Présent contenu faux
+  définition cas.température_maximale_des_surfaces_en_degrés_celsius égal à Présent contenu 60,0
+  assertion cas.remplissage_autorisé = RemplissageInterdit
+
+#[test]
+déclaration champ d'application TestR4227_17FlammesÉcarté:
+  cas champ d'application RemplissageRéservoirChauffageR4227_17
+
+champ d'application TestR4227_17FlammesÉcarté:
+  # LEGIARTI000018532109, date de début de la version : le cas s'applique dès le premier jour.
+  définition cas.date_d_application égal à |2008-05-01|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; ni flamme ni élément incandescent : condition écartée, les autres réunies.
+  définition cas.appareil_en_fonctionnement égal à Présent contenu faux
+  définition cas.présence_de_flammes_ou_d_éléments_incandescents égal à Présent contenu vrai
+  définition cas.température_maximale_des_surfaces_en_degrés_celsius égal à Présent contenu 60,0
+  assertion cas.remplissage_autorisé = RemplissageInterdit
+
+#[test]
+déclaration champ d'application TestR4227_17TempératureÉcarté:
+  cas champ d'application RemplissageRéservoirChauffageR4227_17
+
+champ d'application TestR4227_17TempératureÉcarté:
+  # LEGIARTI000018532109, date de début de la version : le cas s'applique dès le premier jour.
+  définition cas.date_d_application égal à |2008-05-01|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; surfaces à 100 °C au plus : condition écartée, les autres réunies.
+  définition cas.appareil_en_fonctionnement égal à Présent contenu faux
+  définition cas.présence_de_flammes_ou_d_éléments_incandescents égal à Présent contenu faux
+  définition cas.température_maximale_des_surfaces_en_degrés_celsius égal à Présent contenu 150,0
+  assertion cas.remplissage_autorisé = RemplissageInterdit
+
+#[test]
+déclaration champ d'application TestR4227_17FonctionnementInconnu:
+  cas champ d'application RemplissageRéservoirChauffageR4227_17
+
+champ d'application TestR4227_17FonctionnementInconnu:
+  # LEGIARTI000018532109, date de début de la version : le cas s'applique dès le premier jour.
+  définition cas.date_d_application égal à |2008-05-01|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; appareil arrêté : état inconnu, les autres conditions réunies.
+  définition cas.appareil_en_fonctionnement égal à Absent
+  définition cas.présence_de_flammes_ou_d_éléments_incandescents égal à Présent contenu faux
+  définition cas.température_maximale_des_surfaces_en_degrés_celsius égal à Présent contenu 60,0
+  assertion cas.remplissage_autorisé = RemplissageÀQualifier
+
+#[test]
+déclaration champ d'application TestR4227_17FlammesInconnu:
+  cas champ d'application RemplissageRéservoirChauffageR4227_17
+
+champ d'application TestR4227_17FlammesInconnu:
+  # LEGIARTI000018532109, date de début de la version : le cas s'applique dès le premier jour.
+  définition cas.date_d_application égal à |2008-05-01|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; ni flamme ni élément incandescent : état inconnu, les autres conditions réunies.
+  définition cas.appareil_en_fonctionnement égal à Présent contenu faux
+  définition cas.présence_de_flammes_ou_d_éléments_incandescents égal à Absent
+  définition cas.température_maximale_des_surfaces_en_degrés_celsius égal à Présent contenu 60,0
+  assertion cas.remplissage_autorisé = RemplissageÀQualifier
+
+#[test]
+déclaration champ d'application TestR4227_17TempératureInconnu:
+  cas champ d'application RemplissageRéservoirChauffageR4227_17
+
+champ d'application TestR4227_17TempératureInconnu:
+  # LEGIARTI000018532109, date de début de la version : le cas s'applique dès le premier jour.
+  définition cas.date_d_application égal à |2008-05-01|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; surfaces à 100 °C au plus : état inconnu, les autres conditions réunies.
+  définition cas.appareil_en_fonctionnement égal à Présent contenu faux
+  définition cas.présence_de_flammes_ou_d_éléments_incandescents égal à Présent contenu faux
+  définition cas.température_maximale_des_surfaces_en_degrés_celsius égal à Absent
+  assertion cas.remplissage_autorisé = RemplissageÀQualifier
+
+#[test]
+déclaration champ d'application TestR4227_17ÉcartéMalgréInconnu:
+  cas champ d'application RemplissageRéservoirChauffageR4227_17
+
+champ d'application TestR4227_17ÉcartéMalgréInconnu:
+  # LEGIARTI000018532109, date de début de la version : le cas s'applique dès le premier jour.
+  définition cas.date_d_application égal à |2008-05-01|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; une condition écartée suffit, une autre est inconnue.
+  définition cas.appareil_en_fonctionnement égal à Présent contenu vrai
+  définition cas.présence_de_flammes_ou_d_éléments_incandescents égal à Absent
+  définition cas.température_maximale_des_surfaces_en_degrés_celsius égal à Présent contenu 60,0
+  assertion cas.remplissage_autorisé = RemplissageInterdit
+```

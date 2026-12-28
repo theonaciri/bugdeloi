@@ -1,0 +1,158 @@
+#### Article R4311-1|LEGIARTI000018531910
+
+Est considéré comme "mis pour la première fois sur le marché", "neuf" ou "à l'état neuf", tout équipement de travail ou moyen de protection n'ayant pas été effectivement utilisé dans un Etat membre de la Communauté européenne et faisant l'objet d'une exposition, d'une mise en vente, d'une vente, d'une importation, d'une location, d'une mise à disposition ou cession à quelque titre que ce soit.
+
+Interface `NeufR4311_1@v1`. Version applicable à compter du 2008-05-01, sans date de fin connue.
+
+Les trois conditions de la définition sont reçues : la nature du bien, l'absence d'utilisation effective dans un État membre et l'une des opérations énumérées. L'utilisation est reçue positivement : c'est son absence établie qui remplit la condition. `NonConsidéréCommeNeuf` ne vaut qu'au sens de cette définition.
+
+```catala
+déclaration énumération FaitR4311_1:
+  -- Établi
+  -- NonÉtabli
+  -- FaitÀQualifier
+
+déclaration énumération QualificationR4311_1:
+  -- MisPourLaPremièreFoisSurLeMarchéNeuf
+  -- NonConsidéréCommeNeuf
+  -- QualificationÀQualifier
+
+déclaration champ d'application NeufR4311_1:
+  entrée date_d_application contenu date
+  entrée bien_équipement_de_travail_ou_moyen_de_protection contenu FaitR4311_1
+  entrée bien_effectivement_utilisé_dans_un_état_membre_de_la_communauté_européenne contenu FaitR4311_1
+  entrée bien_faisant_l_objet_d_une_des_opérations_énumérées contenu FaitR4311_1
+  résultat qualification_neuf contenu QualificationR4311_1
+
+champ d'application NeufR4311_1:
+  # LEGIARTI000018531910, version applicable du 2008-05-01 : la version ne vaut qu'à compter de cette date.
+  assertion date_d_application >= |2008-05-01|
+
+  # Code du travail, article R4311-1, alinéa 1 : « tout équipement de travail ou moyen de protection n'ayant pas été effectivement utilisé dans un Etat membre de la Communauté européenne ».
+  définition qualification_neuf sous condition
+    (bien_équipement_de_travail_ou_moyen_de_protection sous forme Établi)
+    et (bien_effectivement_utilisé_dans_un_état_membre_de_la_communauté_européenne sous forme NonÉtabli)
+    et (bien_faisant_l_objet_d_une_des_opérations_énumérées sous forme Établi)
+  conséquence égal à MisPourLaPremièreFoisSurLeMarchéNeuf
+
+  # Code du travail, article R4311-1, alinéa 1 : « n'ayant pas été effectivement utilisé » : une condition de la définition manque.
+  définition qualification_neuf sous condition
+    (bien_équipement_de_travail_ou_moyen_de_protection sous forme NonÉtabli)
+    ou (bien_effectivement_utilisé_dans_un_état_membre_de_la_communauté_européenne sous forme Établi)
+    ou (bien_faisant_l_objet_d_une_des_opérations_énumérées sous forme NonÉtabli)
+  conséquence égal à NonConsidéréCommeNeuf
+
+  # Code du travail, article R4311-1, alinéa 1 : « et faisant l'objet d'une exposition, d'une mise en vente » : aucune condition écartée, une inconnue.
+  définition qualification_neuf sous condition
+    non (bien_équipement_de_travail_ou_moyen_de_protection sous forme NonÉtabli)
+    et non (bien_effectivement_utilisé_dans_un_état_membre_de_la_communauté_européenne sous forme Établi)
+    et non (bien_faisant_l_objet_d_une_des_opérations_énumérées sous forme NonÉtabli)
+    et (non (bien_équipement_de_travail_ou_moyen_de_protection sous forme Établi)
+      ou non (bien_effectivement_utilisé_dans_un_état_membre_de_la_communauté_européenne sous forme NonÉtabli)
+      ou non (bien_faisant_l_objet_d_une_des_opérations_énumérées sous forme Établi))
+  conséquence égal à QualificationÀQualifier
+
+#[test]
+déclaration champ d'application TestR4311_1Base:
+  cas champ d'application NeufR4311_1
+
+champ d'application TestR4311_1Base:
+  # LEGIARTI000018531910, date de début de la version : le cas s'applique dès le premier jour.
+  définition cas.date_d_application égal à |2008-05-01|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; équipement jamais utilisé dans un État membre et mis en vente.
+  définition cas.bien_équipement_de_travail_ou_moyen_de_protection égal à Établi
+  définition cas.bien_effectivement_utilisé_dans_un_état_membre_de_la_communauté_européenne égal à NonÉtabli
+  définition cas.bien_faisant_l_objet_d_une_des_opérations_énumérées égal à Établi
+  assertion cas.qualification_neuf = MisPourLaPremièreFoisSurLeMarchéNeuf
+
+#[test]
+déclaration champ d'application TestR4311_1NatureÉcarté:
+  cas champ d'application NeufR4311_1
+
+champ d'application TestR4311_1NatureÉcarté:
+  # LEGIARTI000018531910, date de début de la version : le cas s'applique dès le premier jour.
+  définition cas.date_d_application égal à |2008-05-01|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; équipement de travail ou moyen de protection : condition écartée, les autres réunies.
+  définition cas.bien_équipement_de_travail_ou_moyen_de_protection égal à NonÉtabli
+  définition cas.bien_effectivement_utilisé_dans_un_état_membre_de_la_communauté_européenne égal à NonÉtabli
+  définition cas.bien_faisant_l_objet_d_une_des_opérations_énumérées égal à Établi
+  assertion cas.qualification_neuf = NonConsidéréCommeNeuf
+
+#[test]
+déclaration champ d'application TestR4311_1UtilisationÉcarté:
+  cas champ d'application NeufR4311_1
+
+champ d'application TestR4311_1UtilisationÉcarté:
+  # LEGIARTI000018531910, date de début de la version : le cas s'applique dès le premier jour.
+  définition cas.date_d_application égal à |2008-05-01|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; bien jamais utilisé dans un État membre : condition écartée, les autres réunies.
+  définition cas.bien_équipement_de_travail_ou_moyen_de_protection égal à Établi
+  définition cas.bien_effectivement_utilisé_dans_un_état_membre_de_la_communauté_européenne égal à Établi
+  définition cas.bien_faisant_l_objet_d_une_des_opérations_énumérées égal à Établi
+  assertion cas.qualification_neuf = NonConsidéréCommeNeuf
+
+#[test]
+déclaration champ d'application TestR4311_1OpérationÉcarté:
+  cas champ d'application NeufR4311_1
+
+champ d'application TestR4311_1OpérationÉcarté:
+  # LEGIARTI000018531910, date de début de la version : le cas s'applique dès le premier jour.
+  définition cas.date_d_application égal à |2008-05-01|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; bien exposé, vendu, loué ou cédé : condition écartée, les autres réunies.
+  définition cas.bien_équipement_de_travail_ou_moyen_de_protection égal à Établi
+  définition cas.bien_effectivement_utilisé_dans_un_état_membre_de_la_communauté_européenne égal à NonÉtabli
+  définition cas.bien_faisant_l_objet_d_une_des_opérations_énumérées égal à NonÉtabli
+  assertion cas.qualification_neuf = NonConsidéréCommeNeuf
+
+#[test]
+déclaration champ d'application TestR4311_1NatureInconnu:
+  cas champ d'application NeufR4311_1
+
+champ d'application TestR4311_1NatureInconnu:
+  # LEGIARTI000018531910, date de début de la version : le cas s'applique dès le premier jour.
+  définition cas.date_d_application égal à |2008-05-01|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; équipement de travail ou moyen de protection : état inconnu, les autres conditions réunies.
+  définition cas.bien_équipement_de_travail_ou_moyen_de_protection égal à FaitÀQualifier
+  définition cas.bien_effectivement_utilisé_dans_un_état_membre_de_la_communauté_européenne égal à NonÉtabli
+  définition cas.bien_faisant_l_objet_d_une_des_opérations_énumérées égal à Établi
+  assertion cas.qualification_neuf = QualificationÀQualifier
+
+#[test]
+déclaration champ d'application TestR4311_1UtilisationInconnu:
+  cas champ d'application NeufR4311_1
+
+champ d'application TestR4311_1UtilisationInconnu:
+  # LEGIARTI000018531910, date de début de la version : le cas s'applique dès le premier jour.
+  définition cas.date_d_application égal à |2008-05-01|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; bien jamais utilisé dans un État membre : état inconnu, les autres conditions réunies.
+  définition cas.bien_équipement_de_travail_ou_moyen_de_protection égal à Établi
+  définition cas.bien_effectivement_utilisé_dans_un_état_membre_de_la_communauté_européenne égal à FaitÀQualifier
+  définition cas.bien_faisant_l_objet_d_une_des_opérations_énumérées égal à Établi
+  assertion cas.qualification_neuf = QualificationÀQualifier
+
+#[test]
+déclaration champ d'application TestR4311_1OpérationInconnu:
+  cas champ d'application NeufR4311_1
+
+champ d'application TestR4311_1OpérationInconnu:
+  # LEGIARTI000018531910, date de début de la version : le cas s'applique dès le premier jour.
+  définition cas.date_d_application égal à |2008-05-01|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; bien exposé, vendu, loué ou cédé : état inconnu, les autres conditions réunies.
+  définition cas.bien_équipement_de_travail_ou_moyen_de_protection égal à Établi
+  définition cas.bien_effectivement_utilisé_dans_un_état_membre_de_la_communauté_européenne égal à NonÉtabli
+  définition cas.bien_faisant_l_objet_d_une_des_opérations_énumérées égal à FaitÀQualifier
+  assertion cas.qualification_neuf = QualificationÀQualifier
+
+#[test]
+déclaration champ d'application TestR4311_1ÉcartéMalgréInconnu:
+  cas champ d'application NeufR4311_1
+
+champ d'application TestR4311_1ÉcartéMalgréInconnu:
+  # LEGIARTI000018531910, date de début de la version : le cas s'applique dès le premier jour.
+  définition cas.date_d_application égal à |2008-05-01|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; une condition écartée suffit, une autre est inconnue.
+  définition cas.bien_équipement_de_travail_ou_moyen_de_protection égal à NonÉtabli
+  définition cas.bien_effectivement_utilisé_dans_un_état_membre_de_la_communauté_européenne égal à FaitÀQualifier
+  définition cas.bien_faisant_l_objet_d_une_des_opérations_énumérées égal à Établi
+  assertion cas.qualification_neuf = NonConsidéréCommeNeuf
+```

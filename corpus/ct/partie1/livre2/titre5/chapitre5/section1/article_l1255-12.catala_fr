@@ -1,0 +1,167 @@
+#### Article L1255-12|LEGIARTI000030435090
+
+Dans tous les cas prévus à la présente section, la juridiction peut ordonner, à titre de peine complémentaire, l'affichage du jugement aux frais de l'entrepreneur de travail temporaire ou de l'utilisateur condamné, dans les conditions prévues à l'article 131-35 du code pénal, et son insertion, intégrale ou par extraits, dans les journaux qu'elle désigne. Ces frais ne peuvent excéder le montant maximum de l'amende encourue.
+
+Interface `AffichageDuJugementL1255_12@v1`. Version applicable à compter du 2015-04-04, sans date de fin connue.
+
+`AffichagePrononcé` couvre l'affichage comme l'insertion dans les journaux, seuls ou réunis. Les frais reçus sont leur total. Le maximum de l'amende encourue vient de l'article qui la prévoit. Des frais égaux à ce maximum sont dans la limite.
+
+```catala
+déclaration énumération CtL1255_12PeineComplémentaire:
+  -- AffichageNonPrononcé
+  -- AffichagePrononcé
+  -- AffichageÀQualifier
+
+déclaration énumération CtL1255_12Frais:
+  -- FraisDansLaLimite
+  -- FraisAuDelàDeLaLimite
+  -- FraisSansObjet
+  -- FraisÀQualifier
+
+déclaration champ d'application AffichageDuJugementL1255_12:
+  entrée date_d_application contenu date
+  entrée affichage_ou_insertion_du_jugement_prononcé contenu optionnel de booléen
+  entrée frais_d_affichage_et_d_insertion contenu optionnel de argent
+  entrée montant_maximum_de_l_amende_encourue contenu argent
+  résultat état_de_la_peine_complémentaire contenu CtL1255_12PeineComplémentaire
+  résultat état_des_frais contenu CtL1255_12Frais
+
+champ d'application AffichageDuJugementL1255_12:
+  # LEGIARTI000030435090, version applicable du 2015-04-04 : la version ne vaut qu'à compter de cette date.
+  assertion date_d_application >= |2015-04-04|
+
+  # Cohérence des entrées, Code du travail, article L1255-12, alinéa 1 : un nombre ou un montant n'est pas négatif.
+  assertion montant_maximum_de_l_amende_encourue >= 0 €
+
+  # Cohérence des entrées, Code du travail, article L1255-12, alinéa 1 : un montant n'est pas négatif.
+  assertion (selon frais_d_affichage_et_d_insertion sous forme -- Absent : vrai -- Présent contenu valeur : valeur >= 0 €)
+
+  # Code du travail, article L1255-12, alinéa 1 : « la juridiction peut ordonner, à titre de peine complémentaire, l'affichage du jugement ».
+  définition état_de_la_peine_complémentaire sous condition affichage_ou_insertion_du_jugement_prononcé = Présent contenu vrai
+  conséquence égal à AffichagePrononcé
+
+  # Code du travail, article L1255-12, alinéa 1 : « la juridiction peut ordonner » : elle ne l'a pas fait.
+  définition état_de_la_peine_complémentaire sous condition affichage_ou_insertion_du_jugement_prononcé = Présent contenu faux
+  conséquence égal à AffichageNonPrononcé
+
+  # Code du travail, article L1255-12, alinéa 1 : « la juridiction peut ordonner » : décision inconnue.
+  définition état_de_la_peine_complémentaire sous condition affichage_ou_insertion_du_jugement_prononcé = Absent
+  conséquence égal à AffichageÀQualifier
+
+  # Code du travail, article L1255-12, alinéa 1 : « Ces frais » : sans affichage ni insertion, il n'y en a pas.
+  définition état_des_frais sous condition affichage_ou_insertion_du_jugement_prononcé = Présent contenu faux
+  conséquence égal à FraisSansObjet
+
+  # Code du travail, article L1255-12, alinéa 1 : « Ces frais ne peuvent excéder le montant maximum de l'amende encourue ».
+  définition état_des_frais sous condition affichage_ou_insertion_du_jugement_prononcé = Présent contenu vrai
+    et (selon frais_d_affichage_et_d_insertion sous forme -- Absent : faux -- Présent contenu valeur : valeur <= montant_maximum_de_l_amende_encourue)
+  conséquence égal à FraisDansLaLimite
+
+  # Code du travail, article L1255-12, alinéa 1 : « Ces frais ne peuvent excéder le montant maximum de l'amende encourue » : maximum dépassé.
+  définition état_des_frais sous condition affichage_ou_insertion_du_jugement_prononcé = Présent contenu vrai
+    et (selon frais_d_affichage_et_d_insertion sous forme -- Absent : faux -- Présent contenu valeur : valeur > montant_maximum_de_l_amende_encourue)
+  conséquence égal à FraisAuDelàDeLaLimite
+
+  # Code du travail, article L1255-12, alinéa 1 : « Ces frais ne peuvent excéder le montant maximum » : décision ou frais inconnus.
+  définition état_des_frais sous condition affichage_ou_insertion_du_jugement_prononcé = Absent
+    ou (affichage_ou_insertion_du_jugement_prononcé = Présent contenu vrai et frais_d_affichage_et_d_insertion = Absent)
+  conséquence égal à FraisÀQualifier
+
+#[test]
+déclaration champ d'application TestL1255_12Base:
+  cas champ d'application AffichageDuJugementL1255_12
+
+champ d'application TestL1255_12Base:
+  # LEGIARTI000030435090, date de début de la version : le cas s'applique dès le premier jour.
+  définition cas.date_d_application égal à |2015-04-04|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; frais de 2 000 €, maximum de 3 750 €.
+  définition cas.affichage_ou_insertion_du_jugement_prononcé égal à Présent contenu vrai
+  définition cas.frais_d_affichage_et_d_insertion égal à Présent contenu 2000,00 €
+  définition cas.montant_maximum_de_l_amende_encourue égal à 3750,00 €
+  assertion cas.état_de_la_peine_complémentaire = AffichagePrononcé
+  assertion cas.état_des_frais = FraisDansLaLimite
+
+#[test]
+déclaration champ d'application TestL1255_12AuMaximum:
+  cas champ d'application AffichageDuJugementL1255_12
+
+champ d'application TestL1255_12AuMaximum:
+  # LEGIARTI000030435090, date de début de la version : le cas s'applique dès le premier jour.
+  définition cas.date_d_application égal à |2015-04-04|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; frais égaux au maximum.
+  définition cas.affichage_ou_insertion_du_jugement_prononcé égal à Présent contenu vrai
+  définition cas.frais_d_affichage_et_d_insertion égal à Présent contenu 3750,00 €
+  définition cas.montant_maximum_de_l_amende_encourue égal à 3750,00 €
+  assertion cas.état_de_la_peine_complémentaire = AffichagePrononcé
+  assertion cas.état_des_frais = FraisDansLaLimite
+
+#[test]
+déclaration champ d'application TestL1255_12UnCentimeAuDessus:
+  cas champ d'application AffichageDuJugementL1255_12
+
+champ d'application TestL1255_12UnCentimeAuDessus:
+  # LEGIARTI000030435090, date de début de la version : le cas s'applique dès le premier jour.
+  définition cas.date_d_application égal à |2015-04-04|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; frais supérieurs d’un centime au maximum.
+  définition cas.affichage_ou_insertion_du_jugement_prononcé égal à Présent contenu vrai
+  définition cas.frais_d_affichage_et_d_insertion égal à Présent contenu 3750,01 €
+  définition cas.montant_maximum_de_l_amende_encourue égal à 3750,00 €
+  assertion cas.état_de_la_peine_complémentaire = AffichagePrononcé
+  assertion cas.état_des_frais = FraisAuDelàDeLaLimite
+
+#[test]
+déclaration champ d'application TestL1255_12UnCentimeEnDessous:
+  cas champ d'application AffichageDuJugementL1255_12
+
+champ d'application TestL1255_12UnCentimeEnDessous:
+  # LEGIARTI000030435090, date de début de la version : le cas s'applique dès le premier jour.
+  définition cas.date_d_application égal à |2015-04-04|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; frais inférieurs d’un centime au maximum.
+  définition cas.affichage_ou_insertion_du_jugement_prononcé égal à Présent contenu vrai
+  définition cas.frais_d_affichage_et_d_insertion égal à Présent contenu 3749,99 €
+  définition cas.montant_maximum_de_l_amende_encourue égal à 3750,00 €
+  assertion cas.état_de_la_peine_complémentaire = AffichagePrononcé
+  assertion cas.état_des_frais = FraisDansLaLimite
+
+#[test]
+déclaration champ d'application TestL1255_12NonPrononcé:
+  cas champ d'application AffichageDuJugementL1255_12
+
+champ d'application TestL1255_12NonPrononcé:
+  # LEGIARTI000030435090, date de début de la version : le cas s'applique dès le premier jour.
+  définition cas.date_d_application égal à |2015-04-04|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; affichage non ordonné.
+  définition cas.affichage_ou_insertion_du_jugement_prononcé égal à Présent contenu faux
+  définition cas.frais_d_affichage_et_d_insertion égal à Absent
+  définition cas.montant_maximum_de_l_amende_encourue égal à 3750,00 €
+  assertion cas.état_de_la_peine_complémentaire = AffichageNonPrononcé
+  assertion cas.état_des_frais = FraisSansObjet
+
+#[test]
+déclaration champ d'application TestL1255_12DécisionInconnue:
+  cas champ d'application AffichageDuJugementL1255_12
+
+champ d'application TestL1255_12DécisionInconnue:
+  # LEGIARTI000030435090, date de début de la version : le cas s'applique dès le premier jour.
+  définition cas.date_d_application égal à |2015-04-04|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; décision inconnue.
+  définition cas.affichage_ou_insertion_du_jugement_prononcé égal à Absent
+  définition cas.frais_d_affichage_et_d_insertion égal à Présent contenu 2000,00 €
+  définition cas.montant_maximum_de_l_amende_encourue égal à 3750,00 €
+  assertion cas.état_de_la_peine_complémentaire = AffichageÀQualifier
+  assertion cas.état_des_frais = FraisÀQualifier
+
+#[test]
+déclaration champ d'application TestL1255_12FraisInconnus:
+  cas champ d'application AffichageDuJugementL1255_12
+
+champ d'application TestL1255_12FraisInconnus:
+  # LEGIARTI000030435090, date de début de la version : le cas s'applique dès le premier jour.
+  définition cas.date_d_application égal à |2015-04-04|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; frais inconnus.
+  définition cas.affichage_ou_insertion_du_jugement_prononcé égal à Présent contenu vrai
+  définition cas.frais_d_affichage_et_d_insertion égal à Absent
+  définition cas.montant_maximum_de_l_amende_encourue égal à 3750,00 €
+  assertion cas.état_de_la_peine_complémentaire = AffichagePrononcé
+  assertion cas.état_des_frais = FraisÀQualifier
+```
