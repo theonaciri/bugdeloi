@@ -1,0 +1,363 @@
+#### Article R131-48|LEGIARTI000006679196
+
+Le certificat de non-paiement prévu par l'article L. 131-73 doit être conforme à un modèle fixé par arrêté conjoint du garde des sceaux, ministre de la justice, et du ministre chargé de l'économie. Il doit comporter tous renseignements permettant d'identifier le tireur et le tiré, ainsi que les numéro et montant du chèque dont le paiement a été refusé. Ce certificat est délivré par le tiré au plus tard quinze jours après la demande du porteur. Dans le cas d'une nouvelle présentation infructueuse et passé le délai de trente jours prévu à l'article L. 131-73, le banquier tiré délivre d'office le certificat de non-paiement au porteur du chèque, le cas échéant par l'intermédiaire du banquier de celui-ci. Cette délivrance se fera sans frais pour le porteur.
+
+Interface `CmfR131_48@v2`. Version applicable à compter du 2006-09-07, sans date de fin connue.
+
+L'appelant décrit la demande du porteur, la nouvelle présentation et l'échéance du délai de trente jours de l'article L. 131-73, qui est reçue et non calculée. `Absent` signifie « donnée non connue ».
+
+```catala
+déclaration énumération CmfR131_48FaitDaté:
+  -- FaitLe contenu date
+  -- FaitNonAccompli
+  -- FaitÀDateInconnue
+  -- FaitNonRenseigné
+
+déclaration énumération CmfR131_48IssueDateLimiteDeDélivrance:
+  -- DateLimiteDeDélivranceDéterminé contenu date
+  -- DateLimiteDeDélivranceHorsChamp
+  -- DateLimiteDeDélivranceDonnéeManquante
+  -- DateLimiteDeDélivranceÀQualifier
+
+déclaration énumération CmfR131_48IssueDélivranceDOfficeDue:
+  -- DélivranceDOfficeDueDéterminé contenu booléen
+  -- DélivranceDOfficeDueHorsChamp
+  -- DélivranceDOfficeDueDonnéeManquante
+  -- DélivranceDOfficeDueÀQualifier
+
+déclaration énumération CmfR131_48IssueFraisPourLePorteur:
+  -- FraisPourLePorteurDéterminé contenu argent
+  -- FraisPourLePorteurHorsChamp
+  -- FraisPourLePorteurDonnéeManquante
+  -- FraisPourLePorteurÀQualifier
+
+# Cohérence des entrées de l'article R131-48 : un fait accompli à une date connue n'est pas postérieur à la date d'application.
+déclaration fait_non_postérieur_R131_48 contenu booléen
+  dépend de fait contenu CmfR131_48FaitDaté,
+            date_d_application contenu date
+  égal à
+    selon fait sous forme
+    -- FaitLe contenu jour_du_fait : jour_du_fait <= date_d_application
+    -- n'importe quel : vrai
+
+# Le premier jour est-il strictement après le second ? Absent si l'un des deux est inconnu.
+déclaration passé_R131_48 contenu optionnel de booléen
+  dépend de observation contenu optionnel de date,
+            échéance contenu optionnel de date
+  égal à
+    selon observation sous forme
+    -- Absent : Absent
+    -- Présent contenu jour_observé :
+      (selon échéance sous forme
+      -- Absent : Absent
+      -- Présent contenu dernier_jour : Présent contenu (jour_observé > dernier_jour))
+
+déclaration champ d'application CmfR131_48:
+  entrée date_d_application contenu date
+  entrée demande_du_porteur contenu CmfR131_48FaitDaté
+  entrée nouvelle_présentation_infructueuse contenu optionnel de booléen
+  entrée échéance_du_délai_de_l_article_l131_73 contenu optionnel de date
+  entrée date_d_observation contenu optionnel de date
+  résultat date_limite_de_délivrance contenu CmfR131_48IssueDateLimiteDeDélivrance
+  résultat délivrance_d_office_due contenu CmfR131_48IssueDélivranceDOfficeDue
+  résultat frais_pour_le_porteur contenu CmfR131_48IssueFraisPourLePorteur
+  interne délai_passé contenu optionnel de booléen
+
+champ d'application CmfR131_48:
+  # Code monétaire et financier, article R131-48, LEGIARTI000006679196 : version applicable à compter du 2006-09-07.
+  assertion date_d_application >= |2006-09-07|
+
+  # Cohérence des entrées de l'article R131-48 : une demande faite à une date connue ne l'est pas après la date d'application.
+  assertion fait_non_postérieur_R131_48 de demande_du_porteur, date_d_application
+
+  # Article R131-48 : « au plus tard quinze jours après la demande du porteur » (règles 1 à 3).
+  # TODO juridique : le jour de la demande n'est pas compté, comme dans la fiche.
+  définition date_limite_de_délivrance égal à
+    selon demande_du_porteur sous forme
+    # Article R131-48 : « quinze jours après la demande ».
+    -- FaitLe contenu jour_de_la_demande : DateLimiteDeDélivranceDéterminé contenu (jour_de_la_demande + 15 jour)
+    -- FaitNonAccompli : DateLimiteDeDélivranceHorsChamp
+    -- FaitÀDateInconnue : DateLimiteDeDélivranceDonnéeManquante
+    -- FaitNonRenseigné : DateLimiteDeDélivranceDonnéeManquante
+
+  # Article R131-48 : « passé le délai de trente jours prévu à l'article L. 131-73 » ; le jour de l'échéance est encore dans le délai.
+  définition délai_passé égal à
+    passé_R131_48 de date_d_observation, échéance_du_délai_de_l_article_l131_73
+
+  # Fiche v2 de l'article R131-48, règles 6 et 7 : une donnée inconnue peut changer la réponse.
+  étiquette délivrance_incertaine
+  définition délivrance_d_office_due égal à DélivranceDOfficeDueDonnéeManquante
+
+  # Article R131-48 : pas de « nouvelle présentation infructueuse », ou délai non passé (règles 4, 5 et 7).
+  exception délivrance_incertaine
+  définition délivrance_d_office_due sous condition
+    nouvelle_présentation_infructueuse = Présent contenu faux ou délai_passé = Présent contenu faux
+  conséquence égal à DélivranceDOfficeDueDéterminé contenu faux
+
+  # Article R131-48 : « le banquier tiré délivre d'office le certificat de non-paiement au porteur du chèque » (règle 5).
+  exception délivrance_incertaine
+  définition délivrance_d_office_due sous condition
+    nouvelle_présentation_infructueuse = Présent contenu vrai et délai_passé = Présent contenu vrai
+  conséquence égal à DélivranceDOfficeDueDéterminé contenu vrai
+
+  # Article R131-48 : « Cette délivrance se fera sans frais pour le porteur » ; l'article ne règle que les frais de la délivrance d'office (règles 8 à 10).
+  définition frais_pour_le_porteur égal à
+    si délivrance_d_office_due = DélivranceDOfficeDueDéterminé contenu vrai alors FraisPourLePorteurDéterminé contenu 0 €
+    sinon si délivrance_d_office_due = DélivranceDOfficeDueDéterminé contenu faux alors FraisPourLePorteurHorsChamp
+    sinon FraisPourLePorteurDonnéeManquante
+
+#[test]
+déclaration champ d'application TestR131_48DélivranceDOfficeDue:
+  cas champ d'application CmfR131_48
+
+champ d'application TestR131_48DélivranceDOfficeDue:
+  définition cas.date_d_application égal à |2026-06-01|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; exemple de la fiche v2, délivrance d'office due.
+  définition cas.demande_du_porteur égal à FaitLe contenu |2026-01-05|
+  définition cas.nouvelle_présentation_infructueuse égal à Présent contenu vrai
+  définition cas.échéance_du_délai_de_l_article_l131_73 égal à Présent contenu |2026-02-09|
+  définition cas.date_d_observation égal à Présent contenu |2026-03-01|
+  assertion cas.date_limite_de_délivrance = DateLimiteDeDélivranceDéterminé contenu |2026-01-20|
+  assertion cas.délivrance_d_office_due = DélivranceDOfficeDueDéterminé contenu vrai
+  assertion cas.frais_pour_le_porteur = FraisPourLePorteurDéterminé contenu 0 €
+
+#[test]
+déclaration champ d'application TestR131_48DemandeLe10Janvier:
+  cas champ d'application CmfR131_48
+
+champ d'application TestR131_48DemandeLe10Janvier:
+  définition cas.date_d_application égal à |2026-06-01|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; exemple de la fiche v2, demande le 10 janvier.
+  définition cas.demande_du_porteur égal à FaitLe contenu |2026-01-10|
+  définition cas.nouvelle_présentation_infructueuse égal à Présent contenu vrai
+  définition cas.échéance_du_délai_de_l_article_l131_73 égal à Présent contenu |2026-02-09|
+  définition cas.date_d_observation égal à Présent contenu |2026-03-01|
+  assertion cas.date_limite_de_délivrance = DateLimiteDeDélivranceDéterminé contenu |2026-01-25|
+  assertion cas.délivrance_d_office_due = DélivranceDOfficeDueDéterminé contenu vrai
+  assertion cas.frais_pour_le_porteur = FraisPourLePorteurDéterminé contenu 0 €
+
+#[test]
+déclaration champ d'application TestR131_48ObservationLeJourDeLÉchéance:
+  cas champ d'application CmfR131_48
+
+champ d'application TestR131_48ObservationLeJourDeLÉchéance:
+  définition cas.date_d_application égal à |2026-06-01|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; exemple de la fiche v2, observation le jour de l'échéance.
+  définition cas.demande_du_porteur égal à FaitLe contenu |2026-01-05|
+  définition cas.nouvelle_présentation_infructueuse égal à Présent contenu vrai
+  définition cas.échéance_du_délai_de_l_article_l131_73 égal à Présent contenu |2026-02-09|
+  définition cas.date_d_observation égal à Présent contenu |2026-02-09|
+  assertion cas.date_limite_de_délivrance = DateLimiteDeDélivranceDéterminé contenu |2026-01-20|
+  assertion cas.délivrance_d_office_due = DélivranceDOfficeDueDéterminé contenu faux
+  assertion cas.frais_pour_le_porteur = FraisPourLePorteurHorsChamp
+
+#[test]
+déclaration champ d'application TestR131_48ObservationLeLendemain:
+  cas champ d'application CmfR131_48
+
+champ d'application TestR131_48ObservationLeLendemain:
+  définition cas.date_d_application égal à |2026-06-01|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; exemple de la fiche v2, observation le lendemain.
+  définition cas.demande_du_porteur égal à FaitLe contenu |2026-01-05|
+  définition cas.nouvelle_présentation_infructueuse égal à Présent contenu vrai
+  définition cas.échéance_du_délai_de_l_article_l131_73 égal à Présent contenu |2026-02-09|
+  définition cas.date_d_observation égal à Présent contenu |2026-02-10|
+  assertion cas.date_limite_de_délivrance = DateLimiteDeDélivranceDéterminé contenu |2026-01-20|
+  assertion cas.délivrance_d_office_due = DélivranceDOfficeDueDéterminé contenu vrai
+  assertion cas.frais_pour_le_porteur = FraisPourLePorteurDéterminé contenu 0 €
+
+#[test]
+déclaration champ d'application TestR131_48AucuneNouvellePrésentation:
+  cas champ d'application CmfR131_48
+
+champ d'application TestR131_48AucuneNouvellePrésentation:
+  définition cas.date_d_application égal à |2026-06-01|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; exemple de la fiche v2, aucune nouvelle présentation.
+  définition cas.demande_du_porteur égal à FaitLe contenu |2026-01-05|
+  définition cas.nouvelle_présentation_infructueuse égal à Présent contenu faux
+  définition cas.échéance_du_délai_de_l_article_l131_73 égal à Présent contenu |2026-02-09|
+  définition cas.date_d_observation égal à Présent contenu |2026-03-01|
+  assertion cas.date_limite_de_délivrance = DateLimiteDeDélivranceDéterminé contenu |2026-01-20|
+  assertion cas.délivrance_d_office_due = DélivranceDOfficeDueDéterminé contenu faux
+  assertion cas.frais_pour_le_porteur = FraisPourLePorteurHorsChamp
+
+#[test]
+déclaration champ d'application TestR131_48PrésentationInconnueDélaiNonPassé:
+  cas champ d'application CmfR131_48
+
+champ d'application TestR131_48PrésentationInconnueDélaiNonPassé:
+  définition cas.date_d_application égal à |2026-06-01|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; exemple de la fiche v2, présentation inconnue, délai non passé.
+  définition cas.demande_du_porteur égal à FaitLe contenu |2026-01-05|
+  définition cas.nouvelle_présentation_infructueuse égal à Absent
+  définition cas.échéance_du_délai_de_l_article_l131_73 égal à Présent contenu |2026-02-09|
+  définition cas.date_d_observation égal à Présent contenu |2026-02-08|
+  assertion cas.date_limite_de_délivrance = DateLimiteDeDélivranceDéterminé contenu |2026-01-20|
+  assertion cas.délivrance_d_office_due = DélivranceDOfficeDueDéterminé contenu faux
+  assertion cas.frais_pour_le_porteur = FraisPourLePorteurHorsChamp
+
+#[test]
+déclaration champ d'application TestR131_48PrésentationInconnueDélaiPassé:
+  cas champ d'application CmfR131_48
+
+champ d'application TestR131_48PrésentationInconnueDélaiPassé:
+  définition cas.date_d_application égal à |2026-06-01|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; exemple de la fiche v2, présentation inconnue, délai passé.
+  définition cas.demande_du_porteur égal à FaitLe contenu |2026-01-05|
+  définition cas.nouvelle_présentation_infructueuse égal à Absent
+  définition cas.échéance_du_délai_de_l_article_l131_73 égal à Présent contenu |2026-02-09|
+  définition cas.date_d_observation égal à Présent contenu |2026-03-01|
+  assertion cas.date_limite_de_délivrance = DateLimiteDeDélivranceDéterminé contenu |2026-01-20|
+  assertion cas.délivrance_d_office_due = DélivranceDOfficeDueDonnéeManquante
+  assertion cas.frais_pour_le_porteur = FraisPourLePorteurDonnéeManquante
+
+#[test]
+déclaration champ d'application TestR131_48ÉchéanceInconnue:
+  cas champ d'application CmfR131_48
+
+champ d'application TestR131_48ÉchéanceInconnue:
+  définition cas.date_d_application égal à |2026-06-01|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; exemple de la fiche v2, échéance inconnue.
+  définition cas.demande_du_porteur égal à FaitLe contenu |2026-01-05|
+  définition cas.nouvelle_présentation_infructueuse égal à Présent contenu vrai
+  définition cas.échéance_du_délai_de_l_article_l131_73 égal à Absent
+  définition cas.date_d_observation égal à Présent contenu |2026-02-08|
+  assertion cas.date_limite_de_délivrance = DateLimiteDeDélivranceDéterminé contenu |2026-01-20|
+  assertion cas.délivrance_d_office_due = DélivranceDOfficeDueDonnéeManquante
+  assertion cas.frais_pour_le_porteur = FraisPourLePorteurDonnéeManquante
+
+#[test]
+déclaration champ d'application TestR131_48DemandeNonDatée:
+  cas champ d'application CmfR131_48
+
+champ d'application TestR131_48DemandeNonDatée:
+  définition cas.date_d_application égal à |2026-06-01|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; exemple de la fiche v2, demande non datée.
+  définition cas.demande_du_porteur égal à FaitÀDateInconnue
+  définition cas.nouvelle_présentation_infructueuse égal à Présent contenu vrai
+  définition cas.échéance_du_délai_de_l_article_l131_73 égal à Présent contenu |2026-02-09|
+  définition cas.date_d_observation égal à Présent contenu |2026-03-01|
+  assertion cas.date_limite_de_délivrance = DateLimiteDeDélivranceDonnéeManquante
+  assertion cas.délivrance_d_office_due = DélivranceDOfficeDueDéterminé contenu vrai
+  assertion cas.frais_pour_le_porteur = FraisPourLePorteurDéterminé contenu 0 €
+
+#[test]
+déclaration champ d'application TestR131_48AucuneDemande:
+  cas champ d'application CmfR131_48
+
+champ d'application TestR131_48AucuneDemande:
+  définition cas.date_d_application égal à |2026-06-01|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; exemple de la fiche v2, aucune demande.
+  définition cas.demande_du_porteur égal à FaitNonAccompli
+  définition cas.nouvelle_présentation_infructueuse égal à Présent contenu vrai
+  définition cas.échéance_du_délai_de_l_article_l131_73 égal à Présent contenu |2026-02-09|
+  définition cas.date_d_observation égal à Présent contenu |2026-03-01|
+  assertion cas.date_limite_de_délivrance = DateLimiteDeDélivranceHorsChamp
+  assertion cas.délivrance_d_office_due = DélivranceDOfficeDueDéterminé contenu vrai
+  assertion cas.frais_pour_le_porteur = FraisPourLePorteurDéterminé contenu 0 €
+
+#[test]
+déclaration champ d'application TestR131_48DemandeDExistenceInconnue:
+  cas champ d'application CmfR131_48
+
+champ d'application TestR131_48DemandeDExistenceInconnue:
+  définition cas.date_d_application égal à |2026-06-01|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; demande d'existence inconnue.
+  définition cas.demande_du_porteur égal à FaitNonRenseigné
+  définition cas.nouvelle_présentation_infructueuse égal à Présent contenu vrai
+  définition cas.échéance_du_délai_de_l_article_l131_73 égal à Présent contenu |2026-02-09|
+  définition cas.date_d_observation égal à Présent contenu |2026-03-01|
+  assertion cas.date_limite_de_délivrance = DateLimiteDeDélivranceDonnéeManquante
+  assertion cas.délivrance_d_office_due = DélivranceDOfficeDueDéterminé contenu vrai
+  assertion cas.frais_pour_le_porteur = FraisPourLePorteurDéterminé contenu 0 €
+
+#[test]
+déclaration champ d'application TestR131_48ObservationInconnue:
+  cas champ d'application CmfR131_48
+
+champ d'application TestR131_48ObservationInconnue:
+  définition cas.date_d_application égal à |2026-06-01|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; observation inconnue.
+  définition cas.demande_du_porteur égal à FaitLe contenu |2026-01-05|
+  définition cas.nouvelle_présentation_infructueuse égal à Présent contenu vrai
+  définition cas.échéance_du_délai_de_l_article_l131_73 égal à Présent contenu |2026-02-09|
+  définition cas.date_d_observation égal à Absent
+  assertion cas.date_limite_de_délivrance = DateLimiteDeDélivranceDéterminé contenu |2026-01-20|
+  assertion cas.délivrance_d_office_due = DélivranceDOfficeDueDonnéeManquante
+  assertion cas.frais_pour_le_porteur = FraisPourLePorteurDonnéeManquante
+
+#[test]
+déclaration champ d'application TestR131_48AucunePrésentationResteInconnu:
+  cas champ d'application CmfR131_48
+
+champ d'application TestR131_48AucunePrésentationResteInconnu:
+  définition cas.date_d_application égal à |2026-06-01|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; aucune présentation, reste inconnu.
+  définition cas.demande_du_porteur égal à FaitNonRenseigné
+  définition cas.nouvelle_présentation_infructueuse égal à Présent contenu faux
+  définition cas.échéance_du_délai_de_l_article_l131_73 égal à Absent
+  définition cas.date_d_observation égal à Absent
+  assertion cas.date_limite_de_délivrance = DateLimiteDeDélivranceDonnéeManquante
+  assertion cas.délivrance_d_office_due = DélivranceDOfficeDueDéterminé contenu faux
+  assertion cas.frais_pour_le_porteur = FraisPourLePorteurHorsChamp
+
+#[test]
+déclaration champ d'application TestR131_48DemandeLeJourDeLaDateDApplication:
+  cas champ d'application CmfR131_48
+
+champ d'application TestR131_48DemandeLeJourDeLaDateDApplication:
+  définition cas.date_d_application égal à |2026-06-01|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; demande le jour de la date d'application.
+  définition cas.demande_du_porteur égal à FaitLe contenu |2026-06-01|
+  définition cas.nouvelle_présentation_infructueuse égal à Présent contenu vrai
+  définition cas.échéance_du_délai_de_l_article_l131_73 égal à Présent contenu |2026-02-09|
+  définition cas.date_d_observation égal à Présent contenu |2026-03-01|
+  assertion cas.date_limite_de_délivrance = DateLimiteDeDélivranceDéterminé contenu |2026-06-16|
+  assertion cas.délivrance_d_office_due = DélivranceDOfficeDueDéterminé contenu vrai
+  assertion cas.frais_pour_le_porteur = FraisPourLePorteurDéterminé contenu 0 €
+
+#[test]
+déclaration champ d'application TestR131_48DemandeEnFinDAnnée:
+  cas champ d'application CmfR131_48
+
+champ d'application TestR131_48DemandeEnFinDAnnée:
+  définition cas.date_d_application égal à |2026-06-01|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; demande en fin d'année.
+  définition cas.demande_du_porteur égal à FaitLe contenu |2025-12-20|
+  définition cas.nouvelle_présentation_infructueuse égal à Présent contenu vrai
+  définition cas.échéance_du_délai_de_l_article_l131_73 égal à Présent contenu |2026-02-09|
+  définition cas.date_d_observation égal à Présent contenu |2026-03-01|
+  assertion cas.date_limite_de_délivrance = DateLimiteDeDélivranceDéterminé contenu |2026-01-04|
+  assertion cas.délivrance_d_office_due = DélivranceDOfficeDueDéterminé contenu vrai
+  assertion cas.frais_pour_le_porteur = FraisPourLePorteurDéterminé contenu 0 €
+
+#[test]
+déclaration champ d'application TestR131_48PrésentationInconnueObservationLeJourDeLÉchéance:
+  cas champ d'application CmfR131_48
+
+champ d'application TestR131_48PrésentationInconnueObservationLeJourDeLÉchéance:
+  définition cas.date_d_application égal à |2026-06-01|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; présentation inconnue, observation le jour de l'échéance.
+  définition cas.demande_du_porteur égal à FaitLe contenu |2026-01-05|
+  définition cas.nouvelle_présentation_infructueuse égal à Absent
+  définition cas.échéance_du_délai_de_l_article_l131_73 égal à Présent contenu |2026-02-09|
+  définition cas.date_d_observation égal à Présent contenu |2026-02-09|
+  assertion cas.date_limite_de_délivrance = DateLimiteDeDélivranceDéterminé contenu |2026-01-20|
+  assertion cas.délivrance_d_office_due = DélivranceDOfficeDueDéterminé contenu faux
+  assertion cas.frais_pour_le_porteur = FraisPourLePorteurHorsChamp
+
+#[test]
+déclaration champ d'application TestR131_48CasDeBaseÉchéance_du_délai_de_l_article_l131_73NonReçue:
+  cas champ d'application CmfR131_48
+
+champ d'application TestR131_48CasDeBaseÉchéance_du_délai_de_l_article_l131_73NonReçue:
+  définition cas.date_d_application égal à |2026-06-01|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; cas de base, échéance_du_délai_de_l_article_l131_73 non reçue.
+  définition cas.demande_du_porteur égal à FaitLe contenu |2026-01-05|
+  définition cas.nouvelle_présentation_infructueuse égal à Présent contenu vrai
+  définition cas.échéance_du_délai_de_l_article_l131_73 égal à Absent
+  définition cas.date_d_observation égal à Présent contenu |2026-03-01|
+  assertion cas.date_limite_de_délivrance = DateLimiteDeDélivranceDéterminé contenu |2026-01-20|
+  assertion cas.délivrance_d_office_due = DélivranceDOfficeDueDonnéeManquante
+  assertion cas.frais_pour_le_porteur = FraisPourLePorteurDonnéeManquante
+```

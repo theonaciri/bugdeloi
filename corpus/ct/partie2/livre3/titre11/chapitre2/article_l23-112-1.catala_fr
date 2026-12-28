@@ -1,0 +1,537 @@
+#### Article L23-112-1|LEGIARTI000031129357
+
+La commission paritaire régionale interprofessionnelle est composée de vingt membres, salariés et employeurs d'entreprises de moins de onze salariés, désignés par les organisations syndicales de salariés et par les organisations professionnelles d'employeurs dans les conditions suivantes : 1° Dix sièges sont attribués aux organisations syndicales de salariés dont la vocation statutaire revêt un caractère interprofessionnel, proportionnellement à leur audience dans la région auprès des salariés que la commission représente aux élections prévues aux articles L. 2122-10-1 et L. 2122-6 ; 2° Dix sièges sont attribués aux organisations professionnelles d'employeurs dont la vocation statutaire revêt un caractère interprofessionnel, répartis proportionnellement à leur audience définie au 6° du I de l'article L. 2151-1 auprès des entreprises de moins de onze salariés implantées dans la région et appartenant aux branches couvertes par la commission. Les organisations syndicales de salariés et les organisations professionnelles d'employeurs pourvoient les sièges qui leur sont attribués en respectant la parité entre les femmes et les hommes. Si les sièges à pourvoir sont en nombre impair, l'écart entre le nombre de femmes et le nombre d'hommes ne peut être supérieur à un.
+
+Interface `CommissionParitaireRégionaleL23_112_1@v2`. Version applicable à compter du 2021-07-01, sans date de fin connue.
+
+Une invocation porte sur une seule organisation et sur ses seuls sièges attribués ; la répartition des sièges selon l'audience est reçue, pas calculée. `Absent` signifie « donnée non connue ». Une désignation incomplète laisse la parité à qualifier, comme l'écrit la fiche, même si l'écart ne peut plus être comblé.
+
+```catala
+déclaration énumération ParitéL23_112_1:
+  -- ParitéL23_112_1Respectée
+  -- ParitéL23_112_1NonRespectée
+  -- ParitéL23_112_1ÀQualifier
+  -- ParitéL23_112_1SansObjet
+
+# Cohérence des entrées de l'article L23-112-1 : un effectif ou un nombre de sièges n'est pas négatif. Une valeur inconnue n'est jamais refusée.
+déclaration effectif_admis_L23_112_1 contenu booléen
+  dépend de valeur contenu optionnel de entier
+  égal à
+    selon valeur sous forme
+    -- Absent : vrai
+    # Cohérence des entrées de l'article L23-112-1 : zéro est admis.
+    -- Présent contenu valeur_connue : valeur_connue >= 0
+
+# Total des personnes désignées, connu seulement si les deux effectifs le sont.
+déclaration total_L23_112_1 contenu optionnel de entier
+  dépend de femmes contenu optionnel de entier,
+            hommes contenu optionnel de entier
+  égal à
+    selon femmes sous forme
+    -- Absent : Absent
+    -- Présent contenu nombre_de_femmes :
+      (selon hommes sous forme
+      -- Absent : Absent
+      -- Présent contenu nombre_d_hommes : Présent contenu (nombre_de_femmes + nombre_d_hommes))
+
+# Un effectif connu dépasse-t-il, à coup sûr, un nombre de sièges connu ?
+déclaration dépasse_L23_112_1 contenu booléen
+  dépend de effectif contenu optionnel de entier,
+            sièges contenu optionnel de entier
+  égal à
+    selon effectif sous forme
+    -- Absent : faux
+    -- Présent contenu nombre_désigné :
+      (selon sièges sous forme
+      -- Absent : faux
+      -- Présent contenu nombre_de_sièges : nombre_désigné > nombre_de_sièges)
+
+# Écart admis entre le nombre de femmes et le nombre d'hommes, tous les sièges étant pourvus.
+déclaration écart_admis_L23_112_1 contenu entier
+  dépend de sièges contenu entier
+  égal à
+    # Article L23-112-1, dernière phrase : « Si les sièges à pourvoir sont en nombre impair, l'écart entre le nombre de femmes et le nombre d'hommes ne peut être supérieur à un » ; un nombre pair se divise exactement par 2.
+    si (arrondi de (sièges / 2)) = sièges / 2 alors 0 sinon 1
+
+déclaration champ d'application CommissionParitaireRégionaleL23_112_1:
+  entrée date_d_application contenu date
+  entrée sièges_attribués_à_l_organisation contenu optionnel de entier
+  entrée femmes_désignées_par_l_organisation contenu optionnel de entier
+  entrée hommes_désignés_par_l_organisation contenu optionnel de entier
+  résultat écart_entre_femmes_et_hommes contenu optionnel de entier
+  résultat parité_respectée contenu ParitéL23_112_1
+  résultat sièges_tous_pourvus contenu optionnel de booléen
+  interne désignés contenu optionnel de entier
+
+champ d'application CommissionParitaireRégionaleL23_112_1:
+  # Code du travail, article L23-112-1, LEGIARTI000031129357 : version applicable à compter du 2021-07-01.
+  assertion date_d_application >= |2021-07-01|
+
+  # Cohérence des entrées (fiche v2 de l'article L23-112-1) : un effectif négatif n'est pas interprétable et n'est pas traité comme un zéro.
+  assertion effectif_admis_L23_112_1 de sièges_attribués_à_l_organisation
+  assertion effectif_admis_L23_112_1 de femmes_désignées_par_l_organisation
+  assertion effectif_admis_L23_112_1 de hommes_désignés_par_l_organisation
+  # Article L23-112-1, 1° et 2° : « Dix sièges sont attribués » à chaque collège ; une organisation n'en reçoit pas davantage.
+  assertion non (dépasse_L23_112_1 de sièges_attribués_à_l_organisation, Présent contenu 10)
+
+  définition désignés égal à
+    total_L23_112_1 de femmes_désignées_par_l_organisation, hommes_désignés_par_l_organisation
+
+  # Article L23-112-1 : « l'écart entre le nombre de femmes et le nombre d'hommes », en valeur absolue.
+  définition écart_entre_femmes_et_hommes égal à
+    selon femmes_désignées_par_l_organisation sous forme
+    -- Absent : Absent
+    -- Présent contenu nombre_de_femmes :
+      (selon hommes_désignés_par_l_organisation sous forme
+      -- Absent : Absent
+      -- Présent contenu nombre_d_hommes :
+        Présent contenu (
+          si nombre_de_femmes >= nombre_d_hommes alors nombre_de_femmes - nombre_d_hommes
+          sinon nombre_d_hommes - nombre_de_femmes))
+
+  # Fiche v2 de l'article L23-112-1 : sans règle certaine ci-dessous, une donnée manque.
+  étiquette sièges_incertains
+  définition sièges_tous_pourvus égal à Absent
+
+  # Article L23-112-1 : les organisations « pourvoient les sièges qui leur sont attribués » ; tous le sont si le total désigné égale ce nombre.
+  exception sièges_incertains
+  définition sièges_tous_pourvus sous condition
+    non (désignés = Absent) et non (sièges_attribués_à_l_organisation = Absent)
+  conséquence égal à Présent contenu (désignés = sièges_attribués_à_l_organisation)
+
+  # Fiche v2 de l'article L23-112-1 : un seul effectif connu dépasse déjà les sièges attribués, quel que soit l'autre.
+  exception sièges_incertains
+  définition sièges_tous_pourvus sous condition
+    désignés = Absent
+    et ((dépasse_L23_112_1 de femmes_désignées_par_l_organisation, sièges_attribués_à_l_organisation)
+        ou (dépasse_L23_112_1 de hommes_désignés_par_l_organisation, sièges_attribués_à_l_organisation))
+  conséquence égal à Présent contenu faux
+
+  # Fiche v2 de l'article L23-112-1 : donnée manquante, désignation incomplète ou plus nombreuse que les sièges : la parité reste à qualifier.
+  étiquette parité_incertaine
+  définition parité_respectée égal à ParitéL23_112_1ÀQualifier
+
+  # Fiche v2 de l'article L23-112-1 : zéro siège attribué et personne de désigné : sans objet.
+  exception parité_incertaine
+  définition parité_respectée sous condition
+    sièges_attribués_à_l_organisation = Présent contenu 0 et désignés = Présent contenu 0
+  conséquence égal à ParitéL23_112_1SansObjet
+
+  # Article L23-112-1 : « en respectant la parité entre les femmes et les hommes », écart d'un admis si les sièges sont en nombre impair.
+  exception parité_incertaine
+  définition parité_respectée sous condition
+    # Fiche v2 de l'article L23-112-1 : au moins un siège attribué, tous pourvus.
+    sièges_tous_pourvus = Présent contenu vrai et non (sièges_attribués_à_l_organisation = Présent contenu 0)
+  conséquence égal à
+    (selon sièges_attribués_à_l_organisation sous forme
+    -- Absent : ParitéL23_112_1ÀQualifier
+    -- Présent contenu nombre_de_sièges :
+      (si dépasse_L23_112_1 de écart_entre_femmes_et_hommes, Présent contenu (écart_admis_L23_112_1 de nombre_de_sièges)
+      alors ParitéL23_112_1NonRespectée
+      sinon ParitéL23_112_1Respectée))
+
+#[test]
+déclaration champ d'application TestL23_112_1OrganisationADeuxFemmes:
+  cas champ d'application CommissionParitaireRégionaleL23_112_1
+
+champ d'application TestL23_112_1OrganisationADeuxFemmes:
+  # LEGIARTI000031129357, date de début de la version.
+  définition cas.date_d_application égal à |2021-07-01|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; exemple de la fiche v2, organisation A, deux femmes.
+  définition cas.sièges_attribués_à_l_organisation égal à Présent contenu 2
+  définition cas.femmes_désignées_par_l_organisation égal à Présent contenu 2
+  définition cas.hommes_désignés_par_l_organisation égal à Présent contenu 0
+  assertion cas.écart_entre_femmes_et_hommes = Présent contenu 2
+  assertion cas.parité_respectée = ParitéL23_112_1NonRespectée
+  assertion cas.sièges_tous_pourvus = Présent contenu vrai
+
+#[test]
+déclaration champ d'application TestL23_112_1OrganisationBDeuxHommes:
+  cas champ d'application CommissionParitaireRégionaleL23_112_1
+
+champ d'application TestL23_112_1OrganisationBDeuxHommes:
+  # LEGIARTI000031129357, date de début de la version.
+  définition cas.date_d_application égal à |2021-07-01|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; exemple de la fiche v2, organisation B, deux hommes.
+  définition cas.sièges_attribués_à_l_organisation égal à Présent contenu 2
+  définition cas.femmes_désignées_par_l_organisation égal à Présent contenu 0
+  définition cas.hommes_désignés_par_l_organisation égal à Présent contenu 2
+  assertion cas.écart_entre_femmes_et_hommes = Présent contenu 2
+  assertion cas.parité_respectée = ParitéL23_112_1NonRespectée
+  assertion cas.sièges_tous_pourvus = Présent contenu vrai
+
+#[test]
+déclaration champ d'application TestL23_112_1UnEtUn:
+  cas champ d'application CommissionParitaireRégionaleL23_112_1
+
+champ d'application TestL23_112_1UnEtUn:
+  # LEGIARTI000031129357, date de début de la version.
+  définition cas.date_d_application égal à |2021-07-01|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; exemple de la fiche v2, un et un.
+  définition cas.sièges_attribués_à_l_organisation égal à Présent contenu 2
+  définition cas.femmes_désignées_par_l_organisation égal à Présent contenu 1
+  définition cas.hommes_désignés_par_l_organisation égal à Présent contenu 1
+  assertion cas.écart_entre_femmes_et_hommes = Présent contenu 0
+  assertion cas.parité_respectée = ParitéL23_112_1Respectée
+  assertion cas.sièges_tous_pourvus = Présent contenu vrai
+
+#[test]
+déclaration champ d'application TestL23_112_1UnSiègeNonPourvu:
+  cas champ d'application CommissionParitaireRégionaleL23_112_1
+
+champ d'application TestL23_112_1UnSiègeNonPourvu:
+  # LEGIARTI000031129357, date de début de la version.
+  définition cas.date_d_application égal à |2021-07-01|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; exemple de la fiche v2, un siège non pourvu.
+  définition cas.sièges_attribués_à_l_organisation égal à Présent contenu 2
+  définition cas.femmes_désignées_par_l_organisation égal à Présent contenu 1
+  définition cas.hommes_désignés_par_l_organisation égal à Présent contenu 0
+  assertion cas.écart_entre_femmes_et_hommes = Présent contenu 1
+  assertion cas.parité_respectée = ParitéL23_112_1ÀQualifier
+  assertion cas.sièges_tous_pourvus = Présent contenu faux
+
+#[test]
+déclaration champ d'application TestL23_112_1TroisSiègesDeuxEtUn:
+  cas champ d'application CommissionParitaireRégionaleL23_112_1
+
+champ d'application TestL23_112_1TroisSiègesDeuxEtUn:
+  # LEGIARTI000031129357, date de début de la version.
+  définition cas.date_d_application égal à |2021-07-01|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; exemple de la fiche v2, trois sièges, deux et un.
+  définition cas.sièges_attribués_à_l_organisation égal à Présent contenu 3
+  définition cas.femmes_désignées_par_l_organisation égal à Présent contenu 2
+  définition cas.hommes_désignés_par_l_organisation égal à Présent contenu 1
+  assertion cas.écart_entre_femmes_et_hommes = Présent contenu 1
+  assertion cas.parité_respectée = ParitéL23_112_1Respectée
+  assertion cas.sièges_tous_pourvus = Présent contenu vrai
+
+#[test]
+déclaration champ d'application TestL23_112_1TroisSiègesTroisFemmes:
+  cas champ d'application CommissionParitaireRégionaleL23_112_1
+
+champ d'application TestL23_112_1TroisSiègesTroisFemmes:
+  # LEGIARTI000031129357, date de début de la version.
+  définition cas.date_d_application égal à |2021-07-01|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; exemple de la fiche v2, trois sièges, trois femmes.
+  définition cas.sièges_attribués_à_l_organisation égal à Présent contenu 3
+  définition cas.femmes_désignées_par_l_organisation égal à Présent contenu 3
+  définition cas.hommes_désignés_par_l_organisation égal à Présent contenu 0
+  assertion cas.écart_entre_femmes_et_hommes = Présent contenu 3
+  assertion cas.parité_respectée = ParitéL23_112_1NonRespectée
+  assertion cas.sièges_tous_pourvus = Présent contenu vrai
+
+#[test]
+déclaration champ d'application TestL23_112_1AucunSiège:
+  cas champ d'application CommissionParitaireRégionaleL23_112_1
+
+champ d'application TestL23_112_1AucunSiège:
+  # LEGIARTI000031129357, date de début de la version.
+  définition cas.date_d_application égal à |2021-07-01|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; exemple de la fiche v2, aucun siège.
+  définition cas.sièges_attribués_à_l_organisation égal à Présent contenu 0
+  définition cas.femmes_désignées_par_l_organisation égal à Présent contenu 0
+  définition cas.hommes_désignés_par_l_organisation égal à Présent contenu 0
+  assertion cas.écart_entre_femmes_et_hommes = Présent contenu 0
+  assertion cas.parité_respectée = ParitéL23_112_1SansObjet
+  assertion cas.sièges_tous_pourvus = Présent contenu vrai
+
+#[test]
+déclaration champ d'application TestL23_112_1FemmesInconnues:
+  cas champ d'application CommissionParitaireRégionaleL23_112_1
+
+champ d'application TestL23_112_1FemmesInconnues:
+  # LEGIARTI000031129357, date de début de la version.
+  définition cas.date_d_application égal à |2021-07-01|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; exemple de la fiche v2, femmes inconnues.
+  définition cas.sièges_attribués_à_l_organisation égal à Présent contenu 2
+  définition cas.femmes_désignées_par_l_organisation égal à Absent
+  définition cas.hommes_désignés_par_l_organisation égal à Présent contenu 1
+  assertion cas.écart_entre_femmes_et_hommes = Absent
+  assertion cas.parité_respectée = ParitéL23_112_1ÀQualifier
+  assertion cas.sièges_tous_pourvus = Absent
+
+#[test]
+déclaration champ d'application TestL23_112_1TroisSiègesUnEtDeux:
+  cas champ d'application CommissionParitaireRégionaleL23_112_1
+
+champ d'application TestL23_112_1TroisSiègesUnEtDeux:
+  # LEGIARTI000031129357, date de début de la version.
+  définition cas.date_d_application égal à |2021-07-01|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; trois sièges, un et deux.
+  définition cas.sièges_attribués_à_l_organisation égal à Présent contenu 3
+  définition cas.femmes_désignées_par_l_organisation égal à Présent contenu 1
+  définition cas.hommes_désignés_par_l_organisation égal à Présent contenu 2
+  assertion cas.écart_entre_femmes_et_hommes = Présent contenu 1
+  assertion cas.parité_respectée = ParitéL23_112_1Respectée
+  assertion cas.sièges_tous_pourvus = Présent contenu vrai
+
+#[test]
+déclaration champ d'application TestL23_112_1TroisSiègesTroisHommes:
+  cas champ d'application CommissionParitaireRégionaleL23_112_1
+
+champ d'application TestL23_112_1TroisSiègesTroisHommes:
+  # LEGIARTI000031129357, date de début de la version.
+  définition cas.date_d_application égal à |2021-07-01|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; trois sièges, trois hommes.
+  définition cas.sièges_attribués_à_l_organisation égal à Présent contenu 3
+  définition cas.femmes_désignées_par_l_organisation égal à Présent contenu 0
+  définition cas.hommes_désignés_par_l_organisation égal à Présent contenu 3
+  assertion cas.écart_entre_femmes_et_hommes = Présent contenu 3
+  assertion cas.parité_respectée = ParitéL23_112_1NonRespectée
+  assertion cas.sièges_tous_pourvus = Présent contenu vrai
+
+#[test]
+déclaration champ d'application TestL23_112_1CinqSiègesTroisEtDeux:
+  cas champ d'application CommissionParitaireRégionaleL23_112_1
+
+champ d'application TestL23_112_1CinqSiègesTroisEtDeux:
+  # LEGIARTI000031129357, date de début de la version.
+  définition cas.date_d_application égal à |2021-07-01|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; cinq sièges, trois et deux.
+  définition cas.sièges_attribués_à_l_organisation égal à Présent contenu 5
+  définition cas.femmes_désignées_par_l_organisation égal à Présent contenu 3
+  définition cas.hommes_désignés_par_l_organisation égal à Présent contenu 2
+  assertion cas.écart_entre_femmes_et_hommes = Présent contenu 1
+  assertion cas.parité_respectée = ParitéL23_112_1Respectée
+  assertion cas.sièges_tous_pourvus = Présent contenu vrai
+
+#[test]
+déclaration champ d'application TestL23_112_1CinqSiègesQuatreEtUn:
+  cas champ d'application CommissionParitaireRégionaleL23_112_1
+
+champ d'application TestL23_112_1CinqSiègesQuatreEtUn:
+  # LEGIARTI000031129357, date de début de la version.
+  définition cas.date_d_application égal à |2021-07-01|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; cinq sièges, quatre et un.
+  définition cas.sièges_attribués_à_l_organisation égal à Présent contenu 5
+  définition cas.femmes_désignées_par_l_organisation égal à Présent contenu 4
+  définition cas.hommes_désignés_par_l_organisation égal à Présent contenu 1
+  assertion cas.écart_entre_femmes_et_hommes = Présent contenu 3
+  assertion cas.parité_respectée = ParitéL23_112_1NonRespectée
+  assertion cas.sièges_tous_pourvus = Présent contenu vrai
+
+#[test]
+déclaration champ d'application TestL23_112_1UnSeulSiège:
+  cas champ d'application CommissionParitaireRégionaleL23_112_1
+
+champ d'application TestL23_112_1UnSeulSiège:
+  # LEGIARTI000031129357, date de début de la version.
+  définition cas.date_d_application égal à |2021-07-01|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; un seul siège.
+  définition cas.sièges_attribués_à_l_organisation égal à Présent contenu 1
+  définition cas.femmes_désignées_par_l_organisation égal à Présent contenu 0
+  définition cas.hommes_désignés_par_l_organisation égal à Présent contenu 1
+  assertion cas.écart_entre_femmes_et_hommes = Présent contenu 1
+  assertion cas.parité_respectée = ParitéL23_112_1Respectée
+  assertion cas.sièges_tous_pourvus = Présent contenu vrai
+
+#[test]
+déclaration champ d'application TestL23_112_1DixSiègesCinqEtCinq:
+  cas champ d'application CommissionParitaireRégionaleL23_112_1
+
+champ d'application TestL23_112_1DixSiègesCinqEtCinq:
+  # LEGIARTI000031129357, date de début de la version.
+  définition cas.date_d_application égal à |2021-07-01|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; dix sièges, cinq et cinq.
+  définition cas.sièges_attribués_à_l_organisation égal à Présent contenu 10
+  définition cas.femmes_désignées_par_l_organisation égal à Présent contenu 5
+  définition cas.hommes_désignés_par_l_organisation égal à Présent contenu 5
+  assertion cas.écart_entre_femmes_et_hommes = Présent contenu 0
+  assertion cas.parité_respectée = ParitéL23_112_1Respectée
+  assertion cas.sièges_tous_pourvus = Présent contenu vrai
+
+#[test]
+déclaration champ d'application TestL23_112_1DixSiègesSixEtQuatre:
+  cas champ d'application CommissionParitaireRégionaleL23_112_1
+
+champ d'application TestL23_112_1DixSiègesSixEtQuatre:
+  # LEGIARTI000031129357, date de début de la version.
+  définition cas.date_d_application égal à |2021-07-01|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; dix sièges, six et quatre.
+  définition cas.sièges_attribués_à_l_organisation égal à Présent contenu 10
+  définition cas.femmes_désignées_par_l_organisation égal à Présent contenu 6
+  définition cas.hommes_désignés_par_l_organisation égal à Présent contenu 4
+  assertion cas.écart_entre_femmes_et_hommes = Présent contenu 2
+  assertion cas.parité_respectée = ParitéL23_112_1NonRespectée
+  assertion cas.sièges_tous_pourvus = Présent contenu vrai
+
+#[test]
+déclaration champ d'application TestL23_112_1PlusDePersonnesQueDeSièges:
+  cas champ d'application CommissionParitaireRégionaleL23_112_1
+
+champ d'application TestL23_112_1PlusDePersonnesQueDeSièges:
+  # LEGIARTI000031129357, date de début de la version.
+  définition cas.date_d_application égal à |2021-07-01|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; plus de personnes que de sièges.
+  définition cas.sièges_attribués_à_l_organisation égal à Présent contenu 2
+  définition cas.femmes_désignées_par_l_organisation égal à Présent contenu 2
+  définition cas.hommes_désignés_par_l_organisation égal à Présent contenu 1
+  assertion cas.écart_entre_femmes_et_hommes = Présent contenu 1
+  assertion cas.parité_respectée = ParitéL23_112_1ÀQualifier
+  assertion cas.sièges_tous_pourvus = Présent contenu faux
+
+#[test]
+déclaration champ d'application TestL23_112_1FemmesPlusNombreusesQueLesSiègesHommesInconnus:
+  cas champ d'application CommissionParitaireRégionaleL23_112_1
+
+champ d'application TestL23_112_1FemmesPlusNombreusesQueLesSiègesHommesInconnus:
+  # LEGIARTI000031129357, date de début de la version.
+  définition cas.date_d_application égal à |2021-07-01|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; femmes plus nombreuses que les sièges, hommes inconnus.
+  définition cas.sièges_attribués_à_l_organisation égal à Présent contenu 2
+  définition cas.femmes_désignées_par_l_organisation égal à Présent contenu 3
+  définition cas.hommes_désignés_par_l_organisation égal à Absent
+  assertion cas.écart_entre_femmes_et_hommes = Absent
+  assertion cas.parité_respectée = ParitéL23_112_1ÀQualifier
+  assertion cas.sièges_tous_pourvus = Présent contenu faux
+
+#[test]
+déclaration champ d'application TestL23_112_1HommesPlusNombreuxQueLesSiègesFemmesInconnues:
+  cas champ d'application CommissionParitaireRégionaleL23_112_1
+
+champ d'application TestL23_112_1HommesPlusNombreuxQueLesSiègesFemmesInconnues:
+  # LEGIARTI000031129357, date de début de la version.
+  définition cas.date_d_application égal à |2021-07-01|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; hommes plus nombreux que les sièges, femmes inconnues.
+  définition cas.sièges_attribués_à_l_organisation égal à Présent contenu 2
+  définition cas.femmes_désignées_par_l_organisation égal à Absent
+  définition cas.hommes_désignés_par_l_organisation égal à Présent contenu 3
+  assertion cas.écart_entre_femmes_et_hommes = Absent
+  assertion cas.parité_respectée = ParitéL23_112_1ÀQualifier
+  assertion cas.sièges_tous_pourvus = Présent contenu faux
+
+#[test]
+déclaration champ d'application TestL23_112_1FemmesEnNombreÉgalAuxSiègesHommesInconnus:
+  cas champ d'application CommissionParitaireRégionaleL23_112_1
+
+champ d'application TestL23_112_1FemmesEnNombreÉgalAuxSiègesHommesInconnus:
+  # LEGIARTI000031129357, date de début de la version.
+  définition cas.date_d_application égal à |2021-07-01|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; femmes en nombre égal aux sièges, hommes inconnus.
+  définition cas.sièges_attribués_à_l_organisation égal à Présent contenu 2
+  définition cas.femmes_désignées_par_l_organisation égal à Présent contenu 2
+  définition cas.hommes_désignés_par_l_organisation égal à Absent
+  assertion cas.écart_entre_femmes_et_hommes = Absent
+  assertion cas.parité_respectée = ParitéL23_112_1ÀQualifier
+  assertion cas.sièges_tous_pourvus = Absent
+
+#[test]
+déclaration champ d'application TestL23_112_1SiègesInconnus:
+  cas champ d'application CommissionParitaireRégionaleL23_112_1
+
+champ d'application TestL23_112_1SiègesInconnus:
+  # LEGIARTI000031129357, date de début de la version.
+  définition cas.date_d_application égal à |2021-07-01|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; sièges inconnus.
+  définition cas.sièges_attribués_à_l_organisation égal à Absent
+  définition cas.femmes_désignées_par_l_organisation égal à Présent contenu 1
+  définition cas.hommes_désignés_par_l_organisation égal à Présent contenu 1
+  assertion cas.écart_entre_femmes_et_hommes = Présent contenu 0
+  assertion cas.parité_respectée = ParitéL23_112_1ÀQualifier
+  assertion cas.sièges_tous_pourvus = Absent
+
+#[test]
+déclaration champ d'application TestL23_112_1AucunSiègeMaisUnePersonne:
+  cas champ d'application CommissionParitaireRégionaleL23_112_1
+
+champ d'application TestL23_112_1AucunSiègeMaisUnePersonne:
+  # LEGIARTI000031129357, date de début de la version.
+  définition cas.date_d_application égal à |2021-07-01|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; aucun siège mais une personne.
+  définition cas.sièges_attribués_à_l_organisation égal à Présent contenu 0
+  définition cas.femmes_désignées_par_l_organisation égal à Présent contenu 1
+  définition cas.hommes_désignés_par_l_organisation égal à Présent contenu 0
+  assertion cas.écart_entre_femmes_et_hommes = Présent contenu 1
+  assertion cas.parité_respectée = ParitéL23_112_1ÀQualifier
+  assertion cas.sièges_tous_pourvus = Présent contenu faux
+
+#[test]
+déclaration champ d'application TestL23_112_1IncompletÉcartDéjàTropGrand:
+  cas champ d'application CommissionParitaireRégionaleL23_112_1
+
+champ d'application TestL23_112_1IncompletÉcartDéjàTropGrand:
+  # LEGIARTI000031129357, date de début de la version.
+  définition cas.date_d_application égal à |2021-07-01|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; incomplet, écart déjà trop grand.
+  définition cas.sièges_attribués_à_l_organisation égal à Présent contenu 4
+  définition cas.femmes_désignées_par_l_organisation égal à Présent contenu 3
+  définition cas.hommes_désignés_par_l_organisation égal à Présent contenu 0
+  assertion cas.écart_entre_femmes_et_hommes = Présent contenu 3
+  assertion cas.parité_respectée = ParitéL23_112_1ÀQualifier
+  assertion cas.sièges_tous_pourvus = Présent contenu faux
+
+#[test]
+déclaration champ d'application TestL23_112_1RienNEstConnu:
+  cas champ d'application CommissionParitaireRégionaleL23_112_1
+
+champ d'application TestL23_112_1RienNEstConnu:
+  # LEGIARTI000031129357, date de début de la version.
+  définition cas.date_d_application égal à |2021-07-01|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; rien n'est connu.
+  définition cas.sièges_attribués_à_l_organisation égal à Absent
+  définition cas.femmes_désignées_par_l_organisation égal à Absent
+  définition cas.hommes_désignés_par_l_organisation égal à Absent
+  assertion cas.écart_entre_femmes_et_hommes = Absent
+  assertion cas.parité_respectée = ParitéL23_112_1ÀQualifier
+  assertion cas.sièges_tous_pourvus = Absent
+
+#[test]
+déclaration champ d'application TestL23_112_1CasDeBase:
+  cas champ d'application CommissionParitaireRégionaleL23_112_1
+
+champ d'application TestL23_112_1CasDeBase:
+  # LEGIARTI000031129357, date de début de la version.
+  définition cas.date_d_application égal à |2021-07-01|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; cas de base.
+  définition cas.sièges_attribués_à_l_organisation égal à Présent contenu 4
+  définition cas.femmes_désignées_par_l_organisation égal à Présent contenu 2
+  définition cas.hommes_désignés_par_l_organisation égal à Présent contenu 2
+  assertion cas.écart_entre_femmes_et_hommes = Présent contenu 0
+  assertion cas.parité_respectée = ParitéL23_112_1Respectée
+  assertion cas.sièges_tous_pourvus = Présent contenu vrai
+
+#[test]
+déclaration champ d'application TestL23_112_1CasDeBaseSièges_attribués_à_l_organisationNonReçue:
+  cas champ d'application CommissionParitaireRégionaleL23_112_1
+
+champ d'application TestL23_112_1CasDeBaseSièges_attribués_à_l_organisationNonReçue:
+  # LEGIARTI000031129357, date de début de la version.
+  définition cas.date_d_application égal à |2021-07-01|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; cas de base, sièges_attribués_à_l_organisation non reçue.
+  définition cas.sièges_attribués_à_l_organisation égal à Absent
+  définition cas.femmes_désignées_par_l_organisation égal à Présent contenu 2
+  définition cas.hommes_désignés_par_l_organisation égal à Présent contenu 2
+  assertion cas.écart_entre_femmes_et_hommes = Présent contenu 0
+  assertion cas.parité_respectée = ParitéL23_112_1ÀQualifier
+  assertion cas.sièges_tous_pourvus = Absent
+
+#[test]
+déclaration champ d'application TestL23_112_1CasDeBaseFemmes_désignées_par_l_organisationNonReçue:
+  cas champ d'application CommissionParitaireRégionaleL23_112_1
+
+champ d'application TestL23_112_1CasDeBaseFemmes_désignées_par_l_organisationNonReçue:
+  # LEGIARTI000031129357, date de début de la version.
+  définition cas.date_d_application égal à |2021-07-01|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; cas de base, femmes_désignées_par_l_organisation non reçue.
+  définition cas.sièges_attribués_à_l_organisation égal à Présent contenu 4
+  définition cas.femmes_désignées_par_l_organisation égal à Absent
+  définition cas.hommes_désignés_par_l_organisation égal à Présent contenu 2
+  assertion cas.écart_entre_femmes_et_hommes = Absent
+  assertion cas.parité_respectée = ParitéL23_112_1ÀQualifier
+  assertion cas.sièges_tous_pourvus = Absent
+
+#[test]
+déclaration champ d'application TestL23_112_1CasDeBaseHommes_désignés_par_l_organisationNonReçue:
+  cas champ d'application CommissionParitaireRégionaleL23_112_1
+
+champ d'application TestL23_112_1CasDeBaseHommes_désignés_par_l_organisationNonReçue:
+  # LEGIARTI000031129357, date de début de la version.
+  définition cas.date_d_application égal à |2021-07-01|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; cas de base, hommes_désignés_par_l_organisation non reçue.
+  définition cas.sièges_attribués_à_l_organisation égal à Présent contenu 4
+  définition cas.femmes_désignées_par_l_organisation égal à Présent contenu 2
+  définition cas.hommes_désignés_par_l_organisation égal à Absent
+  assertion cas.écart_entre_femmes_et_hommes = Absent
+  assertion cas.parité_respectée = ParitéL23_112_1ÀQualifier
+  assertion cas.sièges_tous_pourvus = Absent
+```

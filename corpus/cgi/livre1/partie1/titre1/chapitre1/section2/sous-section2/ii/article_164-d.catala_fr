@@ -1,0 +1,625 @@
+#### Article 164 D|LEGIARTI000030061767
+
+Les personnes physiques exerçant des activités en France ou y possédant des biens, sans y avoir leur domicile fiscal, ainsi que les personnes mentionnées au 2 de l'article 4 B, peuvent être invitées, par le service des impôts, à désigner dans un délai de quatre-vingt-dix jours à compter de la réception de cette demande, un représentant en France autorisé à recevoir les communications relatives à l'assiette, au recouvrement et au contentieux de l'impôt. Toutefois, l'obligation de désigner un représentant fiscal ne s'applique ni aux personnes qui ont leur domicile fiscal dans un autre Etat membre de l'Union européenne ou dans un autre Etat partie à l'accord sur l'Espace économique européen ayant conclu avec la France une convention d'assistance administrative en vue de lutter contre la fraude et l'évasion fiscales ainsi qu'une convention d'assistance mutuelle en matière de recouvrement de l'impôt, ni aux personnes mentionnées au 2 du même article 4 B qui exercent leurs fonctions ou sont chargées de mission dans l'un de ces Etats.
+
+Interface `ReprésentantFiscal164D@v2`. Version applicable à compter du 2014-12-30, sans date de fin connue.
+
+L'appelant reçoit la situation de la personne et les dates de la demande et de la désignation, jugées au jour `date_d_application`. `DansLeChamp` ouvre au service la faculté de demander un représentant ; il ne dit pas que la demande a été faite. Une date postérieure à ce jour n'est pas refusée : la fiche n'en tire aucune conclusion (`Absent`). `Absent` signifie « donnée non connue ».
+
+```catala
+déclaration énumération ChampReprésentation164D:
+  -- DansLeChamp
+  -- HorsChamp
+  -- Exempté
+  -- ChampÀQualifier
+
+# Un jour connu est-il au plus tard au jour de référence ?
+déclaration au_plus_tard_164D contenu booléen
+  dépend de jour_examiné contenu optionnel de date,
+            jour_de_référence contenu date
+  égal à
+    selon jour_examiné sous forme
+    -- Absent : faux
+    -- Présent contenu jour_connu : jour_connu <= jour_de_référence
+
+déclaration champ d'application ReprésentantFiscal164D:
+  entrée date_d_application contenu date
+  entrée activité_ou_biens_en_France contenu optionnel de booléen
+  entrée domicile_fiscal_en_France contenu optionnel de booléen
+  entrée relève_du_2_de_4_B contenu optionnel de booléen
+  entrée domicile_fiscal_dans_un_État_visé contenu optionnel de booléen
+  entrée fonctions_ou_mission_dans_un_État_visé contenu optionnel de booléen
+  entrée date_de_réception_de_la_demande contenu optionnel de date
+  entrée date_de_désignation_du_représentant contenu optionnel de date
+  résultat champ contenu ChampReprésentation164D
+  résultat date_limite_de_désignation contenu optionnel de date
+  résultat désignation_dans_le_délai contenu optionnel de booléen
+  interne première_porte_ouverte contenu booléen
+  interne première_porte_fermée contenu booléen
+  interne exemption_établie contenu booléen
+  interne exemption_écartée contenu booléen
+
+champ d'application ReprésentantFiscal164D:
+  # CGI, article 164 D, LEGIARTI000030061767 : version applicable à compter du 2014-12-30.
+  assertion date_d_application >= |2014-12-30|
+
+  # CGI, article 164 D, première phrase : « exerçant des activités en France ou y possédant des biens, sans y avoir leur domicile fiscal ».
+  définition première_porte_ouverte égal à
+    activité_ou_biens_en_France = Présent contenu vrai et domicile_fiscal_en_France = Présent contenu faux
+  définition première_porte_fermée égal à
+    activité_ou_biens_en_France = Présent contenu faux ou domicile_fiscal_en_France = Présent contenu vrai
+
+  # CGI, article 164 D, seconde phrase : domicile fiscal dans un État visé, ou personnes « mentionnées au 2 du même article 4 B » qui y exercent leurs fonctions ou leur mission.
+  définition exemption_établie égal à
+    domicile_fiscal_dans_un_État_visé = Présent contenu vrai
+    ou (relève_du_2_de_4_B = Présent contenu vrai et fonctions_ou_mission_dans_un_État_visé = Présent contenu vrai)
+  définition exemption_écartée égal à
+    domicile_fiscal_dans_un_État_visé = Présent contenu faux
+    et (relève_du_2_de_4_B = Présent contenu faux ou fonctions_ou_mission_dans_un_État_visé = Présent contenu faux)
+
+  # Fiche v2 de l'article 164 D : les autres cas restent à qualifier.
+  étiquette champ_incertain
+  définition champ égal à ChampÀQualifier
+
+  # CGI, article 164 D, première phrase : aucune des deux portes n'est ouverte.
+  exception champ_incertain
+  définition champ sous condition
+    première_porte_fermée et relève_du_2_de_4_B = Présent contenu faux
+  conséquence égal à HorsChamp
+
+  # CGI, article 164 D, seconde phrase : « l'obligation de désigner un représentant fiscal ne s'applique ni aux personnes » qu'elle vise.
+  exception champ_incertain
+  définition champ sous condition
+    exemption_établie et non (première_porte_fermée et relève_du_2_de_4_B = Présent contenu faux)
+  conséquence égal à Exempté
+
+  # CGI, article 164 D, première phrase : une porte ouverte « ainsi que les personnes mentionnées au 2 de l'article 4 B », sans exemption.
+  exception champ_incertain
+  définition champ sous condition
+    (première_porte_ouverte ou relève_du_2_de_4_B = Présent contenu vrai) et exemption_écartée
+  conséquence égal à DansLeChamp
+
+  # Fiche v2 de l'article 164 D : l'échéance n'existe que dans le champ, pour une demande reçue au plus tard à la date d'application.
+  définition date_limite_de_désignation égal à
+    si champ = DansLeChamp et (au_plus_tard_164D de date_de_réception_de_la_demande, date_d_application) alors
+      (selon date_de_réception_de_la_demande sous forme
+      -- Absent : Absent
+      # CGI, article 164 D, première phrase : « dans un délai de quatre-vingt-dix jours à compter de la réception de cette demande ».
+      -- Présent contenu réception : Présent contenu (réception + 90 jour))
+    sinon Absent
+
+  # Fiche v2 de l'article 164 D : seule une désignation datée, faite depuis la réception et déjà intervenue, est comparée à la date limite, incluse.
+  définition désignation_dans_le_délai égal à
+    selon date_limite_de_désignation sous forme
+    -- Absent : Absent
+    -- Présent contenu dernier_jour :
+      (selon date_de_désignation_du_représentant sous forme
+      -- Absent : Absent
+      -- Présent contenu désignation :
+        (si désignation <= date_d_application et (au_plus_tard_164D de date_de_réception_de_la_demande, désignation)
+        alors Présent contenu (désignation <= dernier_jour)
+        sinon Absent))
+
+#[test]
+déclaration champ d'application Test164_DActivitéEtDomicileEnFrance:
+  cas champ d'application ReprésentantFiscal164D
+
+champ d'application Test164_DActivitéEtDomicileEnFrance:
+  définition cas.date_d_application égal à |2026-06-01|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; exemple de la fiche v2, activité et domicile en France.
+  définition cas.activité_ou_biens_en_France égal à Présent contenu vrai
+  définition cas.domicile_fiscal_en_France égal à Présent contenu vrai
+  définition cas.relève_du_2_de_4_B égal à Présent contenu faux
+  définition cas.domicile_fiscal_dans_un_État_visé égal à Présent contenu faux
+  définition cas.fonctions_ou_mission_dans_un_État_visé égal à Présent contenu faux
+  définition cas.date_de_réception_de_la_demande égal à Présent contenu |2026-01-01|
+  définition cas.date_de_désignation_du_représentant égal à Présent contenu |2026-04-01|
+  assertion cas.champ = HorsChamp
+  assertion cas.date_limite_de_désignation = Absent
+  assertion cas.désignation_dans_le_délai = Absent
+
+#[test]
+déclaration champ d'application Test164_DActivitéSansDomicile:
+  cas champ d'application ReprésentantFiscal164D
+
+champ d'application Test164_DActivitéSansDomicile:
+  définition cas.date_d_application égal à |2026-06-01|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; exemple de la fiche v2, activité sans domicile.
+  définition cas.activité_ou_biens_en_France égal à Présent contenu vrai
+  définition cas.domicile_fiscal_en_France égal à Présent contenu faux
+  définition cas.relève_du_2_de_4_B égal à Présent contenu faux
+  définition cas.domicile_fiscal_dans_un_État_visé égal à Présent contenu faux
+  définition cas.fonctions_ou_mission_dans_un_État_visé égal à Présent contenu faux
+  définition cas.date_de_réception_de_la_demande égal à Présent contenu |2026-01-01|
+  définition cas.date_de_désignation_du_représentant égal à Présent contenu |2026-04-01|
+  assertion cas.champ = DansLeChamp
+  assertion cas.date_limite_de_désignation = Présent contenu |2026-04-01|
+  assertion cas.désignation_dans_le_délai = Présent contenu vrai
+
+#[test]
+déclaration champ d'application Test164_DRelèveDu2De4B:
+  cas champ d'application ReprésentantFiscal164D
+
+champ d'application Test164_DRelèveDu2De4B:
+  définition cas.date_d_application égal à |2026-06-01|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; exemple de la fiche v2, relève du 2 de 4 B.
+  définition cas.activité_ou_biens_en_France égal à Présent contenu faux
+  définition cas.domicile_fiscal_en_France égal à Présent contenu vrai
+  définition cas.relève_du_2_de_4_B égal à Présent contenu vrai
+  définition cas.domicile_fiscal_dans_un_État_visé égal à Présent contenu faux
+  définition cas.fonctions_ou_mission_dans_un_État_visé égal à Présent contenu faux
+  définition cas.date_de_réception_de_la_demande égal à Présent contenu |2026-01-01|
+  définition cas.date_de_désignation_du_représentant égal à Présent contenu |2026-04-01|
+  assertion cas.champ = DansLeChamp
+  assertion cas.date_limite_de_désignation = Présent contenu |2026-04-01|
+  assertion cas.désignation_dans_le_délai = Présent contenu vrai
+
+#[test]
+déclaration champ d'application Test164_DFonctionsDansUnÉtatVisé:
+  cas champ d'application ReprésentantFiscal164D
+
+champ d'application Test164_DFonctionsDansUnÉtatVisé:
+  définition cas.date_d_application égal à |2026-06-01|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; exemple de la fiche v2, fonctions dans un État visé.
+  définition cas.activité_ou_biens_en_France égal à Présent contenu faux
+  définition cas.domicile_fiscal_en_France égal à Présent contenu vrai
+  définition cas.relève_du_2_de_4_B égal à Présent contenu vrai
+  définition cas.domicile_fiscal_dans_un_État_visé égal à Présent contenu faux
+  définition cas.fonctions_ou_mission_dans_un_État_visé égal à Présent contenu vrai
+  définition cas.date_de_réception_de_la_demande égal à Présent contenu |2026-01-01|
+  définition cas.date_de_désignation_du_représentant égal à Présent contenu |2026-04-01|
+  assertion cas.champ = Exempté
+  assertion cas.date_limite_de_désignation = Absent
+  assertion cas.désignation_dans_le_délai = Absent
+
+#[test]
+déclaration champ d'application Test164_DDomicileDansUnÉtatVisé:
+  cas champ d'application ReprésentantFiscal164D
+
+champ d'application Test164_DDomicileDansUnÉtatVisé:
+  définition cas.date_d_application égal à |2026-06-01|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; exemple de la fiche v2, domicile dans un État visé.
+  définition cas.activité_ou_biens_en_France égal à Présent contenu vrai
+  définition cas.domicile_fiscal_en_France égal à Présent contenu faux
+  définition cas.relève_du_2_de_4_B égal à Présent contenu faux
+  définition cas.domicile_fiscal_dans_un_État_visé égal à Présent contenu vrai
+  définition cas.fonctions_ou_mission_dans_un_État_visé égal à Présent contenu faux
+  définition cas.date_de_réception_de_la_demande égal à Présent contenu |2026-01-01|
+  définition cas.date_de_désignation_du_représentant égal à Présent contenu |2026-04-01|
+  assertion cas.champ = Exempté
+  assertion cas.date_limite_de_désignation = Absent
+  assertion cas.désignation_dans_le_délai = Absent
+
+#[test]
+déclaration champ d'application Test164_DFonctionsInconnues:
+  cas champ d'application ReprésentantFiscal164D
+
+champ d'application Test164_DFonctionsInconnues:
+  définition cas.date_d_application égal à |2026-06-01|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; exemple de la fiche v2, fonctions inconnues.
+  définition cas.activité_ou_biens_en_France égal à Présent contenu faux
+  définition cas.domicile_fiscal_en_France égal à Présent contenu vrai
+  définition cas.relève_du_2_de_4_B égal à Présent contenu vrai
+  définition cas.domicile_fiscal_dans_un_État_visé égal à Présent contenu faux
+  définition cas.fonctions_ou_mission_dans_un_État_visé égal à Absent
+  définition cas.date_de_réception_de_la_demande égal à Présent contenu |2026-01-01|
+  définition cas.date_de_désignation_du_représentant égal à Présent contenu |2026-04-01|
+  assertion cas.champ = ChampÀQualifier
+  assertion cas.date_limite_de_désignation = Absent
+  assertion cas.désignation_dans_le_délai = Absent
+
+#[test]
+déclaration champ d'application Test164_DDésignationLeLendemainDeLÉchéance:
+  cas champ d'application ReprésentantFiscal164D
+
+champ d'application Test164_DDésignationLeLendemainDeLÉchéance:
+  définition cas.date_d_application égal à |2026-06-01|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; exemple de la fiche v2, désignation le lendemain de l'échéance.
+  définition cas.activité_ou_biens_en_France égal à Présent contenu vrai
+  définition cas.domicile_fiscal_en_France égal à Présent contenu faux
+  définition cas.relève_du_2_de_4_B égal à Présent contenu faux
+  définition cas.domicile_fiscal_dans_un_État_visé égal à Présent contenu faux
+  définition cas.fonctions_ou_mission_dans_un_État_visé égal à Présent contenu faux
+  définition cas.date_de_réception_de_la_demande égal à Présent contenu |2026-01-01|
+  définition cas.date_de_désignation_du_représentant égal à Présent contenu |2026-04-02|
+  assertion cas.champ = DansLeChamp
+  assertion cas.date_limite_de_désignation = Présent contenu |2026-04-01|
+  assertion cas.désignation_dans_le_délai = Présent contenu faux
+
+#[test]
+déclaration champ d'application Test164_DMissionDansUnÉtatViséSansReleverDu2:
+  cas champ d'application ReprésentantFiscal164D
+
+champ d'application Test164_DMissionDansUnÉtatViséSansReleverDu2:
+  définition cas.date_d_application égal à |2026-06-01|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; mission dans un État visé sans relever du 2.
+  définition cas.activité_ou_biens_en_France égal à Présent contenu vrai
+  définition cas.domicile_fiscal_en_France égal à Présent contenu faux
+  définition cas.relève_du_2_de_4_B égal à Présent contenu faux
+  définition cas.domicile_fiscal_dans_un_État_visé égal à Présent contenu faux
+  définition cas.fonctions_ou_mission_dans_un_État_visé égal à Présent contenu vrai
+  définition cas.date_de_réception_de_la_demande égal à Présent contenu |2026-01-01|
+  définition cas.date_de_désignation_du_représentant égal à Présent contenu |2026-04-01|
+  assertion cas.champ = DansLeChamp
+  assertion cas.date_limite_de_désignation = Présent contenu |2026-04-01|
+  assertion cas.désignation_dans_le_délai = Présent contenu vrai
+
+#[test]
+déclaration champ d'application Test164_DAucuneActivitéDomicileDansUnÉtatVisé:
+  cas champ d'application ReprésentantFiscal164D
+
+champ d'application Test164_DAucuneActivitéDomicileDansUnÉtatVisé:
+  définition cas.date_d_application égal à |2026-06-01|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; aucune activité, domicile dans un État visé.
+  définition cas.activité_ou_biens_en_France égal à Présent contenu faux
+  définition cas.domicile_fiscal_en_France égal à Présent contenu faux
+  définition cas.relève_du_2_de_4_B égal à Présent contenu faux
+  définition cas.domicile_fiscal_dans_un_État_visé égal à Présent contenu vrai
+  définition cas.fonctions_ou_mission_dans_un_État_visé égal à Présent contenu faux
+  définition cas.date_de_réception_de_la_demande égal à Présent contenu |2026-01-01|
+  définition cas.date_de_désignation_du_représentant égal à Présent contenu |2026-04-01|
+  assertion cas.champ = HorsChamp
+  assertion cas.date_limite_de_désignation = Absent
+  assertion cas.désignation_dans_le_délai = Absent
+
+#[test]
+déclaration champ d'application Test164_DActivitéInconnueDomicileDansUnÉtatVisé:
+  cas champ d'application ReprésentantFiscal164D
+
+champ d'application Test164_DActivitéInconnueDomicileDansUnÉtatVisé:
+  définition cas.date_d_application égal à |2026-06-01|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; activité inconnue, domicile dans un État visé.
+  définition cas.activité_ou_biens_en_France égal à Absent
+  définition cas.domicile_fiscal_en_France égal à Présent contenu faux
+  définition cas.relève_du_2_de_4_B égal à Présent contenu faux
+  définition cas.domicile_fiscal_dans_un_État_visé égal à Présent contenu vrai
+  définition cas.fonctions_ou_mission_dans_un_État_visé égal à Présent contenu faux
+  définition cas.date_de_réception_de_la_demande égal à Présent contenu |2026-01-01|
+  définition cas.date_de_désignation_du_représentant égal à Présent contenu |2026-04-01|
+  assertion cas.champ = Exempté
+  assertion cas.date_limite_de_désignation = Absent
+  assertion cas.désignation_dans_le_délai = Absent
+
+#[test]
+déclaration champ d'application Test164_DActivitéInconnueDomicileEnFrance:
+  cas champ d'application ReprésentantFiscal164D
+
+champ d'application Test164_DActivitéInconnueDomicileEnFrance:
+  définition cas.date_d_application égal à |2026-06-01|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; activité inconnue, domicile en France.
+  définition cas.activité_ou_biens_en_France égal à Absent
+  définition cas.domicile_fiscal_en_France égal à Présent contenu vrai
+  définition cas.relève_du_2_de_4_B égal à Présent contenu faux
+  définition cas.domicile_fiscal_dans_un_État_visé égal à Présent contenu faux
+  définition cas.fonctions_ou_mission_dans_un_État_visé égal à Présent contenu faux
+  définition cas.date_de_réception_de_la_demande égal à Présent contenu |2026-01-01|
+  définition cas.date_de_désignation_du_représentant égal à Présent contenu |2026-04-01|
+  assertion cas.champ = HorsChamp
+  assertion cas.date_limite_de_désignation = Absent
+  assertion cas.désignation_dans_le_délai = Absent
+
+#[test]
+déclaration champ d'application Test164_DStatutInconnuAucuneExemptionPorteOuverte:
+  cas champ d'application ReprésentantFiscal164D
+
+champ d'application Test164_DStatutInconnuAucuneExemptionPorteOuverte:
+  définition cas.date_d_application égal à |2026-06-01|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; statut inconnu, aucune exemption, porte ouverte.
+  définition cas.activité_ou_biens_en_France égal à Présent contenu vrai
+  définition cas.domicile_fiscal_en_France égal à Présent contenu faux
+  définition cas.relève_du_2_de_4_B égal à Absent
+  définition cas.domicile_fiscal_dans_un_État_visé égal à Présent contenu faux
+  définition cas.fonctions_ou_mission_dans_un_État_visé égal à Présent contenu faux
+  définition cas.date_de_réception_de_la_demande égal à Présent contenu |2026-01-01|
+  définition cas.date_de_désignation_du_représentant égal à Présent contenu |2026-04-01|
+  assertion cas.champ = DansLeChamp
+  assertion cas.date_limite_de_désignation = Présent contenu |2026-04-01|
+  assertion cas.désignation_dans_le_délai = Présent contenu vrai
+
+#[test]
+déclaration champ d'application Test164_DStatutInconnuFonctionsDansUnÉtatVisé:
+  cas champ d'application ReprésentantFiscal164D
+
+champ d'application Test164_DStatutInconnuFonctionsDansUnÉtatVisé:
+  définition cas.date_d_application égal à |2026-06-01|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; statut inconnu, fonctions dans un État visé.
+  définition cas.activité_ou_biens_en_France égal à Présent contenu vrai
+  définition cas.domicile_fiscal_en_France égal à Présent contenu faux
+  définition cas.relève_du_2_de_4_B égal à Absent
+  définition cas.domicile_fiscal_dans_un_État_visé égal à Présent contenu faux
+  définition cas.fonctions_ou_mission_dans_un_État_visé égal à Présent contenu vrai
+  définition cas.date_de_réception_de_la_demande égal à Présent contenu |2026-01-01|
+  définition cas.date_de_désignation_du_représentant égal à Présent contenu |2026-04-01|
+  assertion cas.champ = ChampÀQualifier
+  assertion cas.date_limite_de_désignation = Absent
+  assertion cas.désignation_dans_le_délai = Absent
+
+#[test]
+déclaration champ d'application Test164_DStatutInconnuPremièrePorteFermée:
+  cas champ d'application ReprésentantFiscal164D
+
+champ d'application Test164_DStatutInconnuPremièrePorteFermée:
+  définition cas.date_d_application égal à |2026-06-01|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; statut inconnu, première porte fermée.
+  définition cas.activité_ou_biens_en_France égal à Présent contenu faux
+  définition cas.domicile_fiscal_en_France égal à Absent
+  définition cas.relève_du_2_de_4_B égal à Absent
+  définition cas.domicile_fiscal_dans_un_État_visé égal à Présent contenu faux
+  définition cas.fonctions_ou_mission_dans_un_État_visé égal à Présent contenu faux
+  définition cas.date_de_réception_de_la_demande égal à Présent contenu |2026-01-01|
+  définition cas.date_de_désignation_du_représentant égal à Présent contenu |2026-04-01|
+  assertion cas.champ = ChampÀQualifier
+  assertion cas.date_limite_de_désignation = Absent
+  assertion cas.désignation_dans_le_délai = Absent
+
+#[test]
+déclaration champ d'application Test164_DRienNEstConnu:
+  cas champ d'application ReprésentantFiscal164D
+
+champ d'application Test164_DRienNEstConnu:
+  définition cas.date_d_application égal à |2026-06-01|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; rien n'est connu.
+  définition cas.activité_ou_biens_en_France égal à Absent
+  définition cas.domicile_fiscal_en_France égal à Absent
+  définition cas.relève_du_2_de_4_B égal à Absent
+  définition cas.domicile_fiscal_dans_un_État_visé égal à Absent
+  définition cas.fonctions_ou_mission_dans_un_État_visé égal à Absent
+  définition cas.date_de_réception_de_la_demande égal à Absent
+  définition cas.date_de_désignation_du_représentant égal à Absent
+  assertion cas.champ = ChampÀQualifier
+  assertion cas.date_limite_de_désignation = Absent
+  assertion cas.désignation_dans_le_délai = Absent
+
+#[test]
+déclaration champ d'application Test164_DDemandeNonDatée:
+  cas champ d'application ReprésentantFiscal164D
+
+champ d'application Test164_DDemandeNonDatée:
+  définition cas.date_d_application égal à |2026-06-01|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; demande non datée.
+  définition cas.activité_ou_biens_en_France égal à Présent contenu vrai
+  définition cas.domicile_fiscal_en_France égal à Présent contenu faux
+  définition cas.relève_du_2_de_4_B égal à Présent contenu faux
+  définition cas.domicile_fiscal_dans_un_État_visé égal à Présent contenu faux
+  définition cas.fonctions_ou_mission_dans_un_État_visé égal à Présent contenu faux
+  définition cas.date_de_réception_de_la_demande égal à Absent
+  définition cas.date_de_désignation_du_représentant égal à Présent contenu |2026-04-01|
+  assertion cas.champ = DansLeChamp
+  assertion cas.date_limite_de_désignation = Absent
+  assertion cas.désignation_dans_le_délai = Absent
+
+#[test]
+déclaration champ d'application Test164_DDemandeÀVenir:
+  cas champ d'application ReprésentantFiscal164D
+
+champ d'application Test164_DDemandeÀVenir:
+  définition cas.date_d_application égal à |2026-06-01|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; demande à venir.
+  définition cas.activité_ou_biens_en_France égal à Présent contenu vrai
+  définition cas.domicile_fiscal_en_France égal à Présent contenu faux
+  définition cas.relève_du_2_de_4_B égal à Présent contenu faux
+  définition cas.domicile_fiscal_dans_un_État_visé égal à Présent contenu faux
+  définition cas.fonctions_ou_mission_dans_un_État_visé égal à Présent contenu faux
+  définition cas.date_de_réception_de_la_demande égal à Présent contenu |2026-06-02|
+  définition cas.date_de_désignation_du_représentant égal à Présent contenu |2026-04-01|
+  assertion cas.champ = DansLeChamp
+  assertion cas.date_limite_de_désignation = Absent
+  assertion cas.désignation_dans_le_délai = Absent
+
+#[test]
+déclaration champ d'application Test164_DDemandeLeJourDeLaDateDApplication:
+  cas champ d'application ReprésentantFiscal164D
+
+champ d'application Test164_DDemandeLeJourDeLaDateDApplication:
+  définition cas.date_d_application égal à |2026-06-01|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; demande le jour de la date d'application.
+  définition cas.activité_ou_biens_en_France égal à Présent contenu vrai
+  définition cas.domicile_fiscal_en_France égal à Présent contenu faux
+  définition cas.relève_du_2_de_4_B égal à Présent contenu faux
+  définition cas.domicile_fiscal_dans_un_État_visé égal à Présent contenu faux
+  définition cas.fonctions_ou_mission_dans_un_État_visé égal à Présent contenu faux
+  définition cas.date_de_réception_de_la_demande égal à Présent contenu |2026-06-01|
+  définition cas.date_de_désignation_du_représentant égal à Présent contenu |2026-06-01|
+  assertion cas.champ = DansLeChamp
+  assertion cas.date_limite_de_désignation = Présent contenu |2026-08-30|
+  assertion cas.désignation_dans_le_délai = Présent contenu vrai
+
+#[test]
+déclaration champ d'application Test164_DDésignationAvantLaDemande:
+  cas champ d'application ReprésentantFiscal164D
+
+champ d'application Test164_DDésignationAvantLaDemande:
+  définition cas.date_d_application égal à |2026-06-01|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; désignation avant la demande.
+  définition cas.activité_ou_biens_en_France égal à Présent contenu vrai
+  définition cas.domicile_fiscal_en_France égal à Présent contenu faux
+  définition cas.relève_du_2_de_4_B égal à Présent contenu faux
+  définition cas.domicile_fiscal_dans_un_État_visé égal à Présent contenu faux
+  définition cas.fonctions_ou_mission_dans_un_État_visé égal à Présent contenu faux
+  définition cas.date_de_réception_de_la_demande égal à Présent contenu |2026-01-01|
+  définition cas.date_de_désignation_du_représentant égal à Présent contenu |2025-12-31|
+  assertion cas.champ = DansLeChamp
+  assertion cas.date_limite_de_désignation = Présent contenu |2026-04-01|
+  assertion cas.désignation_dans_le_délai = Absent
+
+#[test]
+déclaration champ d'application Test164_DDésignationLeJourDeLaDemande:
+  cas champ d'application ReprésentantFiscal164D
+
+champ d'application Test164_DDésignationLeJourDeLaDemande:
+  définition cas.date_d_application égal à |2026-06-01|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; désignation le jour de la demande.
+  définition cas.activité_ou_biens_en_France égal à Présent contenu vrai
+  définition cas.domicile_fiscal_en_France égal à Présent contenu faux
+  définition cas.relève_du_2_de_4_B égal à Présent contenu faux
+  définition cas.domicile_fiscal_dans_un_État_visé égal à Présent contenu faux
+  définition cas.fonctions_ou_mission_dans_un_État_visé égal à Présent contenu faux
+  définition cas.date_de_réception_de_la_demande égal à Présent contenu |2026-01-01|
+  définition cas.date_de_désignation_du_représentant égal à Présent contenu |2026-01-01|
+  assertion cas.champ = DansLeChamp
+  assertion cas.date_limite_de_désignation = Présent contenu |2026-04-01|
+  assertion cas.désignation_dans_le_délai = Présent contenu vrai
+
+#[test]
+déclaration champ d'application Test164_DDésignationÀVenir:
+  cas champ d'application ReprésentantFiscal164D
+
+champ d'application Test164_DDésignationÀVenir:
+  définition cas.date_d_application égal à |2026-06-01|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; désignation à venir.
+  définition cas.activité_ou_biens_en_France égal à Présent contenu vrai
+  définition cas.domicile_fiscal_en_France égal à Présent contenu faux
+  définition cas.relève_du_2_de_4_B égal à Présent contenu faux
+  définition cas.domicile_fiscal_dans_un_État_visé égal à Présent contenu faux
+  définition cas.fonctions_ou_mission_dans_un_État_visé égal à Présent contenu faux
+  définition cas.date_de_réception_de_la_demande égal à Présent contenu |2026-01-01|
+  définition cas.date_de_désignation_du_représentant égal à Présent contenu |2026-06-02|
+  assertion cas.champ = DansLeChamp
+  assertion cas.date_limite_de_désignation = Présent contenu |2026-04-01|
+  assertion cas.désignation_dans_le_délai = Absent
+
+#[test]
+déclaration champ d'application Test164_DDésignationNonDatée:
+  cas champ d'application ReprésentantFiscal164D
+
+champ d'application Test164_DDésignationNonDatée:
+  définition cas.date_d_application égal à |2026-06-01|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; désignation non datée.
+  définition cas.activité_ou_biens_en_France égal à Présent contenu vrai
+  définition cas.domicile_fiscal_en_France égal à Présent contenu faux
+  définition cas.relève_du_2_de_4_B égal à Présent contenu faux
+  définition cas.domicile_fiscal_dans_un_État_visé égal à Présent contenu faux
+  définition cas.fonctions_ou_mission_dans_un_État_visé égal à Présent contenu faux
+  définition cas.date_de_réception_de_la_demande égal à Présent contenu |2026-01-01|
+  définition cas.date_de_désignation_du_représentant égal à Absent
+  assertion cas.champ = DansLeChamp
+  assertion cas.date_limite_de_désignation = Présent contenu |2026-04-01|
+  assertion cas.désignation_dans_le_délai = Absent
+
+#[test]
+déclaration champ d'application Test164_DPremierJourDeLaVersion:
+  cas champ d'application ReprésentantFiscal164D
+
+champ d'application Test164_DPremierJourDeLaVersion:
+  # LEGIARTI000030061767, date de début de la version.
+  définition cas.date_d_application égal à |2014-12-30|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; premier jour de la version.
+  définition cas.activité_ou_biens_en_France égal à Présent contenu vrai
+  définition cas.domicile_fiscal_en_France égal à Présent contenu faux
+  définition cas.relève_du_2_de_4_B égal à Présent contenu faux
+  définition cas.domicile_fiscal_dans_un_État_visé égal à Présent contenu faux
+  définition cas.fonctions_ou_mission_dans_un_État_visé égal à Présent contenu faux
+  définition cas.date_de_réception_de_la_demande égal à Absent
+  définition cas.date_de_désignation_du_représentant égal à Absent
+  assertion cas.champ = DansLeChamp
+  assertion cas.date_limite_de_désignation = Absent
+  assertion cas.désignation_dans_le_délai = Absent
+
+#[test]
+déclaration champ d'application Test164_DCasDeBaseActivité_ou_biens_en_FranceNonReçue:
+  cas champ d'application ReprésentantFiscal164D
+
+champ d'application Test164_DCasDeBaseActivité_ou_biens_en_FranceNonReçue:
+  définition cas.date_d_application égal à |2026-06-01|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; cas de base, activité_ou_biens_en_France non reçue.
+  définition cas.activité_ou_biens_en_France égal à Absent
+  définition cas.domicile_fiscal_en_France égal à Présent contenu faux
+  définition cas.relève_du_2_de_4_B égal à Présent contenu faux
+  définition cas.domicile_fiscal_dans_un_État_visé égal à Présent contenu faux
+  définition cas.fonctions_ou_mission_dans_un_État_visé égal à Présent contenu faux
+  définition cas.date_de_réception_de_la_demande égal à Présent contenu |2026-01-01|
+  définition cas.date_de_désignation_du_représentant égal à Présent contenu |2026-04-01|
+  assertion cas.champ = ChampÀQualifier
+  assertion cas.date_limite_de_désignation = Absent
+  assertion cas.désignation_dans_le_délai = Absent
+
+#[test]
+déclaration champ d'application Test164_DCasDeBaseActivité_ou_biens_en_FranceFaux:
+  cas champ d'application ReprésentantFiscal164D
+
+champ d'application Test164_DCasDeBaseActivité_ou_biens_en_FranceFaux:
+  définition cas.date_d_application égal à |2026-06-01|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; cas de base, activité_ou_biens_en_France : faux.
+  définition cas.activité_ou_biens_en_France égal à Présent contenu faux
+  définition cas.domicile_fiscal_en_France égal à Présent contenu faux
+  définition cas.relève_du_2_de_4_B égal à Présent contenu faux
+  définition cas.domicile_fiscal_dans_un_État_visé égal à Présent contenu faux
+  définition cas.fonctions_ou_mission_dans_un_État_visé égal à Présent contenu faux
+  définition cas.date_de_réception_de_la_demande égal à Présent contenu |2026-01-01|
+  définition cas.date_de_désignation_du_représentant égal à Présent contenu |2026-04-01|
+  assertion cas.champ = HorsChamp
+  assertion cas.date_limite_de_désignation = Absent
+  assertion cas.désignation_dans_le_délai = Absent
+
+#[test]
+déclaration champ d'application Test164_DCasDeBaseDomicile_fiscal_en_FranceNonReçue:
+  cas champ d'application ReprésentantFiscal164D
+
+champ d'application Test164_DCasDeBaseDomicile_fiscal_en_FranceNonReçue:
+  définition cas.date_d_application égal à |2026-06-01|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; cas de base, domicile_fiscal_en_France non reçue.
+  définition cas.activité_ou_biens_en_France égal à Présent contenu vrai
+  définition cas.domicile_fiscal_en_France égal à Absent
+  définition cas.relève_du_2_de_4_B égal à Présent contenu faux
+  définition cas.domicile_fiscal_dans_un_État_visé égal à Présent contenu faux
+  définition cas.fonctions_ou_mission_dans_un_État_visé égal à Présent contenu faux
+  définition cas.date_de_réception_de_la_demande égal à Présent contenu |2026-01-01|
+  définition cas.date_de_désignation_du_représentant égal à Présent contenu |2026-04-01|
+  assertion cas.champ = ChampÀQualifier
+  assertion cas.date_limite_de_désignation = Absent
+  assertion cas.désignation_dans_le_délai = Absent
+
+#[test]
+déclaration champ d'application Test164_DCasDeBaseRelève_du_2_de_4_BVrai:
+  cas champ d'application ReprésentantFiscal164D
+
+champ d'application Test164_DCasDeBaseRelève_du_2_de_4_BVrai:
+  définition cas.date_d_application égal à |2026-06-01|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; cas de base, relève_du_2_de_4_B : vrai.
+  définition cas.activité_ou_biens_en_France égal à Présent contenu vrai
+  définition cas.domicile_fiscal_en_France égal à Présent contenu faux
+  définition cas.relève_du_2_de_4_B égal à Présent contenu vrai
+  définition cas.domicile_fiscal_dans_un_État_visé égal à Présent contenu faux
+  définition cas.fonctions_ou_mission_dans_un_État_visé égal à Présent contenu faux
+  définition cas.date_de_réception_de_la_demande égal à Présent contenu |2026-01-01|
+  définition cas.date_de_désignation_du_représentant égal à Présent contenu |2026-04-01|
+  assertion cas.champ = DansLeChamp
+  assertion cas.date_limite_de_désignation = Présent contenu |2026-04-01|
+  assertion cas.désignation_dans_le_délai = Présent contenu vrai
+
+#[test]
+déclaration champ d'application Test164_DCasDeBaseDomicile_fiscal_dans_un_État_viséNonReçue:
+  cas champ d'application ReprésentantFiscal164D
+
+champ d'application Test164_DCasDeBaseDomicile_fiscal_dans_un_État_viséNonReçue:
+  définition cas.date_d_application égal à |2026-06-01|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; cas de base, domicile_fiscal_dans_un_État_visé non reçue.
+  définition cas.activité_ou_biens_en_France égal à Présent contenu vrai
+  définition cas.domicile_fiscal_en_France égal à Présent contenu faux
+  définition cas.relève_du_2_de_4_B égal à Présent contenu faux
+  définition cas.domicile_fiscal_dans_un_État_visé égal à Absent
+  définition cas.fonctions_ou_mission_dans_un_État_visé égal à Présent contenu faux
+  définition cas.date_de_réception_de_la_demande égal à Présent contenu |2026-01-01|
+  définition cas.date_de_désignation_du_représentant égal à Présent contenu |2026-04-01|
+  assertion cas.champ = ChampÀQualifier
+  assertion cas.date_limite_de_désignation = Absent
+  assertion cas.désignation_dans_le_délai = Absent
+
+#[test]
+déclaration champ d'application Test164_DCasDeBaseFonctions_ou_mission_dans_un_État_viséNonReçue:
+  cas champ d'application ReprésentantFiscal164D
+
+champ d'application Test164_DCasDeBaseFonctions_ou_mission_dans_un_État_viséNonReçue:
+  définition cas.date_d_application égal à |2026-06-01|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; cas de base, fonctions_ou_mission_dans_un_État_visé non reçue.
+  définition cas.activité_ou_biens_en_France égal à Présent contenu vrai
+  définition cas.domicile_fiscal_en_France égal à Présent contenu faux
+  définition cas.relève_du_2_de_4_B égal à Présent contenu faux
+  définition cas.domicile_fiscal_dans_un_État_visé égal à Présent contenu faux
+  définition cas.fonctions_ou_mission_dans_un_État_visé égal à Absent
+  définition cas.date_de_réception_de_la_demande égal à Présent contenu |2026-01-01|
+  définition cas.date_de_désignation_du_représentant égal à Présent contenu |2026-04-01|
+  assertion cas.champ = DansLeChamp
+  assertion cas.date_limite_de_désignation = Présent contenu |2026-04-01|
+  assertion cas.désignation_dans_le_délai = Présent contenu vrai
+```

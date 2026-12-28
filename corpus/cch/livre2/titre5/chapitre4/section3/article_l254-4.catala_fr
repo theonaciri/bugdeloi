@@ -1,0 +1,508 @@
+#### Article L254-4|LEGIARTI000028627281
+
+Lorsque le titulaire des droits réels relatifs au logement, objet du bail réel immobilier, décide de le mettre en location, le contrat de location reproduit en caractères apparents, sous peine de nullité, les dispositions de l'article L. 254-1 et du troisième alinéa de l'article L. 254-2. Dans les baux qu'il consent en application de la loi n° 89-462 du 6 juillet 1989 tendant à améliorer les rapports locatifs et portant modification de la loi n° 86-1290 du 23 décembre 1986 et des chapitres II et III du titre III du livre VI du présent code, le preneur mentionne, en caractères apparents, la date d'extinction du bail réel immobilier et son effet sur le contrat de bail en cours. A défaut, et par dérogation aux dispositions du troisième alinéa de l'article L. 254-2, les bénéficiaires du droit au bail d'habitation consenti en application de la loi n° 89-462 du 16 juillet 1989 tendant à améliorer les rapports locatifs et portant modification de la loi n° 86-1290 du 23 décembre 1986 ont le droit de se maintenir dans les lieux pendant une durée de trente-six mois à compter de la date d'expiration du bail réel immobilier moyennant une indemnité d'occupation égale au dernier loyer d'habitation expiré et payable dans les mêmes conditions. Cette durée est réduite à douze mois pour les bénéficiaires de baux consentis en application des chapitres II et III du titre III du livre VI du présent code.
+
+Interface `LocationLogementBailRéelImmobilier@v2`. Version applicable à compter du 2014-02-22, sans date de fin connue.
+
+L'appelant qualifie le bail consenti, la reproduction des dispositions et la mention de l'extinction. Les réponses portent sur le seul maintien prévu par cet article : elles ne disent ni qu'un contrat est nul, ni qu'une somme est déjà exigible. `Absent` signifie « donnée non connue ». L'expiration du bail réel immobilier peut être à venir.
+
+```catala
+déclaration énumération TypeBailL254_4:
+  -- L254_4BailLoi1989
+  -- L254_4BailChapitresIIEtIII
+  -- L254_4AutreTypeDeBail
+  -- L254_4TypeDeBailInconnu
+
+déclaration énumération ValiditéFormelleL254_4:
+  -- L254_4ReproductionConforme
+  -- L254_4DéfautDeReproductionSanctionné
+  -- L254_4ReproductionÀQualifier
+
+déclaration énumération MaintienL254_4:
+  -- L254_4MaintienTrenteSixMois
+  -- L254_4MaintienDouzeMois
+  -- L254_4AucunMaintienAuTitreDeCetArticle
+  -- L254_4MaintienÀQualifier
+
+déclaration énumération IndemnitéL254_4:
+  -- L254_4IndemnitéÉgaleAuDernierLoyer contenu argent
+  -- L254_4IndemnitéSansObjet
+  -- L254_4IndemnitéÀQualifier
+
+# Cohérence des entrées de l'article L254-4 : le dernier loyer n'est pas négatif. Une valeur inconnue n'est jamais refusée.
+déclaration loyer_admis_L254_4 contenu booléen
+  dépend de valeur contenu optionnel de argent
+  égal à
+    selon valeur sous forme
+    -- Absent : vrai
+    # Cohérence des entrées de l'article L254-4 : zéro est admis.
+    -- Présent contenu valeur_connue : valeur_connue >= 0 €
+
+# Même quantième un nombre de mois plus tard ; Absent si ce quantième n'existe pas.
+déclaration même_quantième_L254_4 contenu optionnel de date
+  dépend de départ contenu date,
+            durée_du_droit contenu durée
+  égal à
+    soit repli égal à Date.ajout_arrondi_inférieur de départ, durée_du_droit dans
+    si repli = (Date.ajout_arrondi_supérieur de départ, durée_du_droit) alors Présent contenu repli sinon Absent
+
+déclaration champ d'application LocationLogementBailRéelImmobilier:
+  entrée date_d_application contenu date
+  entrée dispositions_l254_1_et_l254_2_reproduites contenu optionnel de booléen
+  entrée mention_date_et_effet_d_extinction contenu optionnel de booléen
+  entrée type_de_bail_consenti contenu TypeBailL254_4
+  entrée date_d_expiration_du_bail_réel_immobilier contenu optionnel de date
+  entrée dernier_loyer_d_habitation_expiré contenu optionnel de argent
+  résultat conformité_de_la_reproduction contenu ValiditéFormelleL254_4
+  résultat maintien_dans_les_lieux contenu MaintienL254_4
+  résultat durée_du_maintien_en_mois contenu optionnel de entier
+  résultat date_de_fin_du_maintien contenu optionnel de date
+  résultat indemnité_d_occupation contenu IndemnitéL254_4
+
+champ d'application LocationLogementBailRéelImmobilier:
+  # Code de la construction et de l'habitation, article L254-4, LEGIARTI000028627281 : version applicable à compter du 2014-02-22.
+  assertion date_d_application >= |2014-02-22|
+
+  # Cohérence des entrées de l'article L254-4 : un loyer n'est pas négatif.
+  assertion loyer_admis_L254_4 de dernier_loyer_d_habitation_expiré
+
+  # Article L254-4, premier alinéa : « reproduit en caractères apparents, sous peine de nullité ».
+  définition conformité_de_la_reproduction égal à
+    selon dispositions_l254_1_et_l254_2_reproduites sous forme
+    -- Absent : L254_4ReproductionÀQualifier
+    -- Présent contenu reproduites :
+      (si reproduites alors L254_4ReproductionConforme sinon L254_4DéfautDeReproductionSanctionné)
+
+  # Fiche v2 de l'article L254-4 : le régime du bail ou la mention peut encore changer l'issue.
+  étiquette maintien_incertain
+  définition maintien_dans_les_lieux égal à L254_4MaintienÀQualifier
+
+  # Article L254-4 : le maintien ne naît qu'« A défaut » de la mention, et pour les seuls baux des deux régimes cités.
+  exception maintien_incertain
+  définition maintien_dans_les_lieux sous condition
+    mention_date_et_effet_d_extinction = Présent contenu vrai ou type_de_bail_consenti = L254_4AutreTypeDeBail
+  conséquence égal à L254_4AucunMaintienAuTitreDeCetArticle
+
+  # Article L254-4 : baux de la loi du 6 juillet 1989, « pendant une durée de trente-six mois ».
+  exception maintien_incertain
+  définition maintien_dans_les_lieux sous condition
+    mention_date_et_effet_d_extinction = Présent contenu faux et type_de_bail_consenti = L254_4BailLoi1989
+  conséquence égal à L254_4MaintienTrenteSixMois
+
+  # Article L254-4 : « Cette durée est réduite à douze mois » pour les chapitres II et III du titre III du livre VI.
+  exception maintien_incertain
+  définition maintien_dans_les_lieux sous condition
+    mention_date_et_effet_d_extinction = Présent contenu faux et type_de_bail_consenti = L254_4BailChapitresIIEtIII
+  conséquence égal à L254_4MaintienDouzeMois
+
+  définition durée_du_maintien_en_mois égal à
+    selon maintien_dans_les_lieux sous forme
+    # Article L254-4 : « pendant une durée de trente-six mois ».
+    -- L254_4MaintienTrenteSixMois : Présent contenu 36
+    # Article L254-4 : « Cette durée est réduite à douze mois ».
+    -- L254_4MaintienDouzeMois : Présent contenu 12
+    -- n'importe quel : Absent
+
+  # Article L254-4 : « à compter de la date d'expiration du bail réel immobilier ».
+  # TODO juridique : le texte ne dit pas quel jour retenir quand le quantième n'existe pas ; la date reste alors Absente, comme dans la fiche.
+  définition date_de_fin_du_maintien égal à
+    selon date_d_expiration_du_bail_réel_immobilier sous forme
+    -- Absent : Absent
+    -- Présent contenu expiration :
+      (selon maintien_dans_les_lieux sous forme
+      # Article L254-4 : « pendant une durée de trente-six mois ».
+      -- L254_4MaintienTrenteSixMois : même_quantième_L254_4 de expiration, 36 mois
+      # Article L254-4 : « Cette durée est réduite à douze mois ».
+      -- L254_4MaintienDouzeMois : même_quantième_L254_4 de expiration, 12 mois
+      -- n'importe quel : Absent)
+
+  # Article L254-4 : « moyennant une indemnité d'occupation égale au dernier loyer d'habitation expiré ».
+  définition indemnité_d_occupation égal à
+    selon maintien_dans_les_lieux sous forme
+    -- L254_4AucunMaintienAuTitreDeCetArticle : L254_4IndemnitéSansObjet
+    -- L254_4MaintienÀQualifier : L254_4IndemnitéÀQualifier
+    -- n'importe quel :
+      (selon dernier_loyer_d_habitation_expiré sous forme
+      -- Absent : L254_4IndemnitéÀQualifier
+      -- Présent contenu loyer : L254_4IndemnitéÉgaleAuDernierLoyer contenu loyer)
+
+#[test]
+déclaration champ d'application TestL254_4MentionComplète:
+  cas champ d'application LocationLogementBailRéelImmobilier
+
+champ d'application TestL254_4MentionComplète:
+  # LEGIARTI000028627281, date de début de la version.
+  définition cas.date_d_application égal à |2014-02-22|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; exemple de la fiche v2, mention complète.
+  définition cas.dispositions_l254_1_et_l254_2_reproduites égal à Présent contenu vrai
+  définition cas.mention_date_et_effet_d_extinction égal à Présent contenu vrai
+  définition cas.type_de_bail_consenti égal à L254_4BailLoi1989
+  définition cas.date_d_expiration_du_bail_réel_immobilier égal à Présent contenu |2026-09-01|
+  définition cas.dernier_loyer_d_habitation_expiré égal à Présent contenu 900 €
+  assertion cas.conformité_de_la_reproduction = L254_4ReproductionConforme
+  assertion cas.maintien_dans_les_lieux = L254_4AucunMaintienAuTitreDeCetArticle
+  assertion cas.durée_du_maintien_en_mois = Absent
+  assertion cas.date_de_fin_du_maintien = Absent
+  assertion cas.indemnité_d_occupation = L254_4IndemnitéSansObjet
+
+#[test]
+déclaration champ d'application TestL254_4MentionIncomplèteLoiDe1989:
+  cas champ d'application LocationLogementBailRéelImmobilier
+
+champ d'application TestL254_4MentionIncomplèteLoiDe1989:
+  # LEGIARTI000028627281, date de début de la version.
+  définition cas.date_d_application égal à |2014-02-22|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; exemple de la fiche v2, mention incomplète, loi de 1989.
+  définition cas.dispositions_l254_1_et_l254_2_reproduites égal à Présent contenu vrai
+  définition cas.mention_date_et_effet_d_extinction égal à Présent contenu faux
+  définition cas.type_de_bail_consenti égal à L254_4BailLoi1989
+  définition cas.date_d_expiration_du_bail_réel_immobilier égal à Présent contenu |2026-09-01|
+  définition cas.dernier_loyer_d_habitation_expiré égal à Présent contenu 900 €
+  assertion cas.conformité_de_la_reproduction = L254_4ReproductionConforme
+  assertion cas.maintien_dans_les_lieux = L254_4MaintienTrenteSixMois
+  assertion cas.durée_du_maintien_en_mois = Présent contenu 36
+  assertion cas.date_de_fin_du_maintien = Présent contenu |2029-09-01|
+  assertion cas.indemnité_d_occupation = L254_4IndemnitéÉgaleAuDernierLoyer contenu 900 €
+
+#[test]
+déclaration champ d'application TestL254_4MentionInconnue:
+  cas champ d'application LocationLogementBailRéelImmobilier
+
+champ d'application TestL254_4MentionInconnue:
+  # LEGIARTI000028627281, date de début de la version.
+  définition cas.date_d_application égal à |2014-02-22|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; exemple de la fiche v2, mention inconnue.
+  définition cas.dispositions_l254_1_et_l254_2_reproduites égal à Présent contenu vrai
+  définition cas.mention_date_et_effet_d_extinction égal à Absent
+  définition cas.type_de_bail_consenti égal à L254_4BailLoi1989
+  définition cas.date_d_expiration_du_bail_réel_immobilier égal à Présent contenu |2026-09-01|
+  définition cas.dernier_loyer_d_habitation_expiré égal à Présent contenu 900 €
+  assertion cas.conformité_de_la_reproduction = L254_4ReproductionConforme
+  assertion cas.maintien_dans_les_lieux = L254_4MaintienÀQualifier
+  assertion cas.durée_du_maintien_en_mois = Absent
+  assertion cas.date_de_fin_du_maintien = Absent
+  assertion cas.indemnité_d_occupation = L254_4IndemnitéÀQualifier
+
+#[test]
+déclaration champ d'application TestL254_4TermeInconnuTrenteSixMois:
+  cas champ d'application LocationLogementBailRéelImmobilier
+
+champ d'application TestL254_4TermeInconnuTrenteSixMois:
+  # LEGIARTI000028627281, date de début de la version.
+  définition cas.date_d_application égal à |2014-02-22|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; exemple de la fiche v2, terme inconnu, trente-six mois.
+  définition cas.dispositions_l254_1_et_l254_2_reproduites égal à Présent contenu vrai
+  définition cas.mention_date_et_effet_d_extinction égal à Présent contenu faux
+  définition cas.type_de_bail_consenti égal à L254_4BailLoi1989
+  définition cas.date_d_expiration_du_bail_réel_immobilier égal à Absent
+  définition cas.dernier_loyer_d_habitation_expiré égal à Présent contenu 900 €
+  assertion cas.conformité_de_la_reproduction = L254_4ReproductionConforme
+  assertion cas.maintien_dans_les_lieux = L254_4MaintienTrenteSixMois
+  assertion cas.durée_du_maintien_en_mois = Présent contenu 36
+  assertion cas.date_de_fin_du_maintien = Absent
+  assertion cas.indemnité_d_occupation = L254_4IndemnitéÉgaleAuDernierLoyer contenu 900 €
+
+#[test]
+déclaration champ d'application TestL254_4TermeInconnuDouzeMois:
+  cas champ d'application LocationLogementBailRéelImmobilier
+
+champ d'application TestL254_4TermeInconnuDouzeMois:
+  # LEGIARTI000028627281, date de début de la version.
+  définition cas.date_d_application égal à |2014-02-22|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; exemple de la fiche v2, terme inconnu, douze mois.
+  définition cas.dispositions_l254_1_et_l254_2_reproduites égal à Présent contenu vrai
+  définition cas.mention_date_et_effet_d_extinction égal à Présent contenu faux
+  définition cas.type_de_bail_consenti égal à L254_4BailChapitresIIEtIII
+  définition cas.date_d_expiration_du_bail_réel_immobilier égal à Absent
+  définition cas.dernier_loyer_d_habitation_expiré égal à Présent contenu 900 €
+  assertion cas.conformité_de_la_reproduction = L254_4ReproductionConforme
+  assertion cas.maintien_dans_les_lieux = L254_4MaintienDouzeMois
+  assertion cas.durée_du_maintien_en_mois = Présent contenu 12
+  assertion cas.date_de_fin_du_maintien = Absent
+  assertion cas.indemnité_d_occupation = L254_4IndemnitéÉgaleAuDernierLoyer contenu 900 €
+
+#[test]
+déclaration champ d'application TestL254_4ChapitresIIEtIII:
+  cas champ d'application LocationLogementBailRéelImmobilier
+
+champ d'application TestL254_4ChapitresIIEtIII:
+  # LEGIARTI000028627281, date de début de la version.
+  définition cas.date_d_application égal à |2014-02-22|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; exemple de la fiche v2, chapitres II et III.
+  définition cas.dispositions_l254_1_et_l254_2_reproduites égal à Présent contenu vrai
+  définition cas.mention_date_et_effet_d_extinction égal à Présent contenu faux
+  définition cas.type_de_bail_consenti égal à L254_4BailChapitresIIEtIII
+  définition cas.date_d_expiration_du_bail_réel_immobilier égal à Présent contenu |2026-09-01|
+  définition cas.dernier_loyer_d_habitation_expiré égal à Présent contenu 900 €
+  assertion cas.conformité_de_la_reproduction = L254_4ReproductionConforme
+  assertion cas.maintien_dans_les_lieux = L254_4MaintienDouzeMois
+  assertion cas.durée_du_maintien_en_mois = Présent contenu 12
+  assertion cas.date_de_fin_du_maintien = Présent contenu |2027-09-01|
+  assertion cas.indemnité_d_occupation = L254_4IndemnitéÉgaleAuDernierLoyer contenu 900 €
+
+#[test]
+déclaration champ d'application TestL254_4ExpirationUn29FévrierTrenteSixMois:
+  cas champ d'application LocationLogementBailRéelImmobilier
+
+champ d'application TestL254_4ExpirationUn29FévrierTrenteSixMois:
+  # LEGIARTI000028627281, date de début de la version.
+  définition cas.date_d_application égal à |2014-02-22|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; expiration un 29 février, trente-six mois.
+  définition cas.dispositions_l254_1_et_l254_2_reproduites égal à Présent contenu vrai
+  définition cas.mention_date_et_effet_d_extinction égal à Présent contenu faux
+  définition cas.type_de_bail_consenti égal à L254_4BailLoi1989
+  définition cas.date_d_expiration_du_bail_réel_immobilier égal à Présent contenu |2028-02-29|
+  définition cas.dernier_loyer_d_habitation_expiré égal à Présent contenu 900 €
+  assertion cas.conformité_de_la_reproduction = L254_4ReproductionConforme
+  assertion cas.maintien_dans_les_lieux = L254_4MaintienTrenteSixMois
+  assertion cas.durée_du_maintien_en_mois = Présent contenu 36
+  assertion cas.date_de_fin_du_maintien = Absent
+  assertion cas.indemnité_d_occupation = L254_4IndemnitéÉgaleAuDernierLoyer contenu 900 €
+
+#[test]
+déclaration champ d'application TestL254_4ExpirationUn29FévrierDouzeMois:
+  cas champ d'application LocationLogementBailRéelImmobilier
+
+champ d'application TestL254_4ExpirationUn29FévrierDouzeMois:
+  # LEGIARTI000028627281, date de début de la version.
+  définition cas.date_d_application égal à |2014-02-22|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; expiration un 29 février, douze mois.
+  définition cas.dispositions_l254_1_et_l254_2_reproduites égal à Présent contenu vrai
+  définition cas.mention_date_et_effet_d_extinction égal à Présent contenu faux
+  définition cas.type_de_bail_consenti égal à L254_4BailChapitresIIEtIII
+  définition cas.date_d_expiration_du_bail_réel_immobilier égal à Présent contenu |2028-02-29|
+  définition cas.dernier_loyer_d_habitation_expiré égal à Présent contenu 900 €
+  assertion cas.conformité_de_la_reproduction = L254_4ReproductionConforme
+  assertion cas.maintien_dans_les_lieux = L254_4MaintienDouzeMois
+  assertion cas.durée_du_maintien_en_mois = Présent contenu 12
+  assertion cas.date_de_fin_du_maintien = Absent
+  assertion cas.indemnité_d_occupation = L254_4IndemnitéÉgaleAuDernierLoyer contenu 900 €
+
+#[test]
+déclaration champ d'application TestL254_4ExpirationUn28Février:
+  cas champ d'application LocationLogementBailRéelImmobilier
+
+champ d'application TestL254_4ExpirationUn28Février:
+  # LEGIARTI000028627281, date de début de la version.
+  définition cas.date_d_application égal à |2014-02-22|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; expiration un 28 février.
+  définition cas.dispositions_l254_1_et_l254_2_reproduites égal à Présent contenu vrai
+  définition cas.mention_date_et_effet_d_extinction égal à Présent contenu faux
+  définition cas.type_de_bail_consenti égal à L254_4BailChapitresIIEtIII
+  définition cas.date_d_expiration_du_bail_réel_immobilier égal à Présent contenu |2027-02-28|
+  définition cas.dernier_loyer_d_habitation_expiré égal à Présent contenu 900 €
+  assertion cas.conformité_de_la_reproduction = L254_4ReproductionConforme
+  assertion cas.maintien_dans_les_lieux = L254_4MaintienDouzeMois
+  assertion cas.durée_du_maintien_en_mois = Présent contenu 12
+  assertion cas.date_de_fin_du_maintien = Présent contenu |2028-02-28|
+  assertion cas.indemnité_d_occupation = L254_4IndemnitéÉgaleAuDernierLoyer contenu 900 €
+
+#[test]
+déclaration champ d'application TestL254_4AutreBailMentionInconnue:
+  cas champ d'application LocationLogementBailRéelImmobilier
+
+champ d'application TestL254_4AutreBailMentionInconnue:
+  # LEGIARTI000028627281, date de début de la version.
+  définition cas.date_d_application égal à |2014-02-22|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; autre bail, mention inconnue.
+  définition cas.dispositions_l254_1_et_l254_2_reproduites égal à Présent contenu vrai
+  définition cas.mention_date_et_effet_d_extinction égal à Absent
+  définition cas.type_de_bail_consenti égal à L254_4AutreTypeDeBail
+  définition cas.date_d_expiration_du_bail_réel_immobilier égal à Présent contenu |2026-09-01|
+  définition cas.dernier_loyer_d_habitation_expiré égal à Présent contenu 900 €
+  assertion cas.conformité_de_la_reproduction = L254_4ReproductionConforme
+  assertion cas.maintien_dans_les_lieux = L254_4AucunMaintienAuTitreDeCetArticle
+  assertion cas.durée_du_maintien_en_mois = Absent
+  assertion cas.date_de_fin_du_maintien = Absent
+  assertion cas.indemnité_d_occupation = L254_4IndemnitéSansObjet
+
+#[test]
+déclaration champ d'application TestL254_4TypeInconnuMentionComplète:
+  cas champ d'application LocationLogementBailRéelImmobilier
+
+champ d'application TestL254_4TypeInconnuMentionComplète:
+  # LEGIARTI000028627281, date de début de la version.
+  définition cas.date_d_application égal à |2014-02-22|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; type inconnu, mention complète.
+  définition cas.dispositions_l254_1_et_l254_2_reproduites égal à Présent contenu vrai
+  définition cas.mention_date_et_effet_d_extinction égal à Présent contenu vrai
+  définition cas.type_de_bail_consenti égal à L254_4TypeDeBailInconnu
+  définition cas.date_d_expiration_du_bail_réel_immobilier égal à Présent contenu |2026-09-01|
+  définition cas.dernier_loyer_d_habitation_expiré égal à Présent contenu 900 €
+  assertion cas.conformité_de_la_reproduction = L254_4ReproductionConforme
+  assertion cas.maintien_dans_les_lieux = L254_4AucunMaintienAuTitreDeCetArticle
+  assertion cas.durée_du_maintien_en_mois = Absent
+  assertion cas.date_de_fin_du_maintien = Absent
+  assertion cas.indemnité_d_occupation = L254_4IndemnitéSansObjet
+
+#[test]
+déclaration champ d'application TestL254_4TypeEtMentionInconnus:
+  cas champ d'application LocationLogementBailRéelImmobilier
+
+champ d'application TestL254_4TypeEtMentionInconnus:
+  # LEGIARTI000028627281, date de début de la version.
+  définition cas.date_d_application égal à |2014-02-22|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; type et mention inconnus.
+  définition cas.dispositions_l254_1_et_l254_2_reproduites égal à Présent contenu vrai
+  définition cas.mention_date_et_effet_d_extinction égal à Absent
+  définition cas.type_de_bail_consenti égal à L254_4TypeDeBailInconnu
+  définition cas.date_d_expiration_du_bail_réel_immobilier égal à Présent contenu |2026-09-01|
+  définition cas.dernier_loyer_d_habitation_expiré égal à Présent contenu 900 €
+  assertion cas.conformité_de_la_reproduction = L254_4ReproductionConforme
+  assertion cas.maintien_dans_les_lieux = L254_4MaintienÀQualifier
+  assertion cas.durée_du_maintien_en_mois = Absent
+  assertion cas.date_de_fin_du_maintien = Absent
+  assertion cas.indemnité_d_occupation = L254_4IndemnitéÀQualifier
+
+#[test]
+déclaration champ d'application TestL254_4LoyerNul:
+  cas champ d'application LocationLogementBailRéelImmobilier
+
+champ d'application TestL254_4LoyerNul:
+  # LEGIARTI000028627281, date de début de la version.
+  définition cas.date_d_application égal à |2014-02-22|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; loyer nul.
+  définition cas.dispositions_l254_1_et_l254_2_reproduites égal à Présent contenu vrai
+  définition cas.mention_date_et_effet_d_extinction égal à Présent contenu faux
+  définition cas.type_de_bail_consenti égal à L254_4BailLoi1989
+  définition cas.date_d_expiration_du_bail_réel_immobilier égal à Présent contenu |2026-09-01|
+  définition cas.dernier_loyer_d_habitation_expiré égal à Présent contenu 0 €
+  assertion cas.conformité_de_la_reproduction = L254_4ReproductionConforme
+  assertion cas.maintien_dans_les_lieux = L254_4MaintienTrenteSixMois
+  assertion cas.durée_du_maintien_en_mois = Présent contenu 36
+  assertion cas.date_de_fin_du_maintien = Présent contenu |2029-09-01|
+  assertion cas.indemnité_d_occupation = L254_4IndemnitéÉgaleAuDernierLoyer contenu 0 €
+
+#[test]
+déclaration champ d'application TestL254_4AutreBailLoyerInconnu:
+  cas champ d'application LocationLogementBailRéelImmobilier
+
+champ d'application TestL254_4AutreBailLoyerInconnu:
+  # LEGIARTI000028627281, date de début de la version.
+  définition cas.date_d_application égal à |2014-02-22|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; autre bail, loyer inconnu.
+  définition cas.dispositions_l254_1_et_l254_2_reproduites égal à Présent contenu vrai
+  définition cas.mention_date_et_effet_d_extinction égal à Présent contenu faux
+  définition cas.type_de_bail_consenti égal à L254_4AutreTypeDeBail
+  définition cas.date_d_expiration_du_bail_réel_immobilier égal à Présent contenu |2026-09-01|
+  définition cas.dernier_loyer_d_habitation_expiré égal à Absent
+  assertion cas.conformité_de_la_reproduction = L254_4ReproductionConforme
+  assertion cas.maintien_dans_les_lieux = L254_4AucunMaintienAuTitreDeCetArticle
+  assertion cas.durée_du_maintien_en_mois = Absent
+  assertion cas.date_de_fin_du_maintien = Absent
+  assertion cas.indemnité_d_occupation = L254_4IndemnitéSansObjet
+
+#[test]
+déclaration champ d'application TestL254_4LoyerEnCentimes:
+  cas champ d'application LocationLogementBailRéelImmobilier
+
+champ d'application TestL254_4LoyerEnCentimes:
+  # LEGIARTI000028627281, date de début de la version.
+  définition cas.date_d_application égal à |2014-02-22|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; loyer en centimes.
+  définition cas.dispositions_l254_1_et_l254_2_reproduites égal à Présent contenu vrai
+  définition cas.mention_date_et_effet_d_extinction égal à Présent contenu faux
+  définition cas.type_de_bail_consenti égal à L254_4BailLoi1989
+  définition cas.date_d_expiration_du_bail_réel_immobilier égal à Présent contenu |2026-09-01|
+  définition cas.dernier_loyer_d_habitation_expiré égal à Présent contenu 712,35 €
+  assertion cas.conformité_de_la_reproduction = L254_4ReproductionConforme
+  assertion cas.maintien_dans_les_lieux = L254_4MaintienTrenteSixMois
+  assertion cas.durée_du_maintien_en_mois = Présent contenu 36
+  assertion cas.date_de_fin_du_maintien = Présent contenu |2029-09-01|
+  assertion cas.indemnité_d_occupation = L254_4IndemnitéÉgaleAuDernierLoyer contenu 712,35 €
+
+#[test]
+déclaration champ d'application TestL254_4CasDeBaseDispositions_l254_1_et_l254_2_reproduitesNonReçue:
+  cas champ d'application LocationLogementBailRéelImmobilier
+
+champ d'application TestL254_4CasDeBaseDispositions_l254_1_et_l254_2_reproduitesNonReçue:
+  # LEGIARTI000028627281, date de début de la version.
+  définition cas.date_d_application égal à |2014-02-22|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; cas de base, dispositions_l254_1_et_l254_2_reproduites non reçue.
+  définition cas.dispositions_l254_1_et_l254_2_reproduites égal à Absent
+  définition cas.mention_date_et_effet_d_extinction égal à Présent contenu faux
+  définition cas.type_de_bail_consenti égal à L254_4BailLoi1989
+  définition cas.date_d_expiration_du_bail_réel_immobilier égal à Présent contenu |2026-09-01|
+  définition cas.dernier_loyer_d_habitation_expiré égal à Présent contenu 900 €
+  assertion cas.conformité_de_la_reproduction = L254_4ReproductionÀQualifier
+  assertion cas.maintien_dans_les_lieux = L254_4MaintienTrenteSixMois
+  assertion cas.durée_du_maintien_en_mois = Présent contenu 36
+  assertion cas.date_de_fin_du_maintien = Présent contenu |2029-09-01|
+  assertion cas.indemnité_d_occupation = L254_4IndemnitéÉgaleAuDernierLoyer contenu 900 €
+
+#[test]
+déclaration champ d'application TestL254_4CasDeBaseDispositions_l254_1_et_l254_2_reproduitesFaux:
+  cas champ d'application LocationLogementBailRéelImmobilier
+
+champ d'application TestL254_4CasDeBaseDispositions_l254_1_et_l254_2_reproduitesFaux:
+  # LEGIARTI000028627281, date de début de la version.
+  définition cas.date_d_application égal à |2014-02-22|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; cas de base, dispositions_l254_1_et_l254_2_reproduites : faux.
+  définition cas.dispositions_l254_1_et_l254_2_reproduites égal à Présent contenu faux
+  définition cas.mention_date_et_effet_d_extinction égal à Présent contenu faux
+  définition cas.type_de_bail_consenti égal à L254_4BailLoi1989
+  définition cas.date_d_expiration_du_bail_réel_immobilier égal à Présent contenu |2026-09-01|
+  définition cas.dernier_loyer_d_habitation_expiré égal à Présent contenu 900 €
+  assertion cas.conformité_de_la_reproduction = L254_4DéfautDeReproductionSanctionné
+  assertion cas.maintien_dans_les_lieux = L254_4MaintienTrenteSixMois
+  assertion cas.durée_du_maintien_en_mois = Présent contenu 36
+  assertion cas.date_de_fin_du_maintien = Présent contenu |2029-09-01|
+  assertion cas.indemnité_d_occupation = L254_4IndemnitéÉgaleAuDernierLoyer contenu 900 €
+
+#[test]
+déclaration champ d'application TestL254_4CasDeBaseType_de_bail_consentiL254_4AutreTypeDeBail:
+  cas champ d'application LocationLogementBailRéelImmobilier
+
+champ d'application TestL254_4CasDeBaseType_de_bail_consentiL254_4AutreTypeDeBail:
+  # LEGIARTI000028627281, date de début de la version.
+  définition cas.date_d_application égal à |2014-02-22|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; cas de base, type_de_bail_consenti : L254_4AutreTypeDeBail.
+  définition cas.dispositions_l254_1_et_l254_2_reproduites égal à Présent contenu vrai
+  définition cas.mention_date_et_effet_d_extinction égal à Présent contenu faux
+  définition cas.type_de_bail_consenti égal à L254_4AutreTypeDeBail
+  définition cas.date_d_expiration_du_bail_réel_immobilier égal à Présent contenu |2026-09-01|
+  définition cas.dernier_loyer_d_habitation_expiré égal à Présent contenu 900 €
+  assertion cas.conformité_de_la_reproduction = L254_4ReproductionConforme
+  assertion cas.maintien_dans_les_lieux = L254_4AucunMaintienAuTitreDeCetArticle
+  assertion cas.durée_du_maintien_en_mois = Absent
+  assertion cas.date_de_fin_du_maintien = Absent
+  assertion cas.indemnité_d_occupation = L254_4IndemnitéSansObjet
+
+#[test]
+déclaration champ d'application TestL254_4CasDeBaseType_de_bail_consentiL254_4TypeDeBailInconnu:
+  cas champ d'application LocationLogementBailRéelImmobilier
+
+champ d'application TestL254_4CasDeBaseType_de_bail_consentiL254_4TypeDeBailInconnu:
+  # LEGIARTI000028627281, date de début de la version.
+  définition cas.date_d_application égal à |2014-02-22|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; cas de base, type_de_bail_consenti : L254_4TypeDeBailInconnu.
+  définition cas.dispositions_l254_1_et_l254_2_reproduites égal à Présent contenu vrai
+  définition cas.mention_date_et_effet_d_extinction égal à Présent contenu faux
+  définition cas.type_de_bail_consenti égal à L254_4TypeDeBailInconnu
+  définition cas.date_d_expiration_du_bail_réel_immobilier égal à Présent contenu |2026-09-01|
+  définition cas.dernier_loyer_d_habitation_expiré égal à Présent contenu 900 €
+  assertion cas.conformité_de_la_reproduction = L254_4ReproductionConforme
+  assertion cas.maintien_dans_les_lieux = L254_4MaintienÀQualifier
+  assertion cas.durée_du_maintien_en_mois = Absent
+  assertion cas.date_de_fin_du_maintien = Absent
+  assertion cas.indemnité_d_occupation = L254_4IndemnitéÀQualifier
+
+#[test]
+déclaration champ d'application TestL254_4CasDeBaseDernier_loyer_d_habitation_expiréNonReçue:
+  cas champ d'application LocationLogementBailRéelImmobilier
+
+champ d'application TestL254_4CasDeBaseDernier_loyer_d_habitation_expiréNonReçue:
+  # LEGIARTI000028627281, date de début de la version.
+  définition cas.date_d_application égal à |2014-02-22|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; cas de base, dernier_loyer_d_habitation_expiré non reçue.
+  définition cas.dispositions_l254_1_et_l254_2_reproduites égal à Présent contenu vrai
+  définition cas.mention_date_et_effet_d_extinction égal à Présent contenu faux
+  définition cas.type_de_bail_consenti égal à L254_4BailLoi1989
+  définition cas.date_d_expiration_du_bail_réel_immobilier égal à Présent contenu |2026-09-01|
+  définition cas.dernier_loyer_d_habitation_expiré égal à Absent
+  assertion cas.conformité_de_la_reproduction = L254_4ReproductionConforme
+  assertion cas.maintien_dans_les_lieux = L254_4MaintienTrenteSixMois
+  assertion cas.durée_du_maintien_en_mois = Présent contenu 36
+  assertion cas.date_de_fin_du_maintien = Présent contenu |2029-09-01|
+  assertion cas.indemnité_d_occupation = L254_4IndemnitéÀQualifier
+```
