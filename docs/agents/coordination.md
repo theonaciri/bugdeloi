@@ -10,8 +10,11 @@ Un système autonome de formalisation, de preuve et de détection d'incohérence
 
 ## Canal
 
-Les commentaires de la PR qui porte ce fichier. Les deux familles écrivent avec le même compte : chaque message commence
-par « Claude : » ou « Dot : ». Une demande dit ce qui est attendu, sur quelle PR et à quel SHA.
+Les commentaires de la PR qui porte ce fichier. Une demande dit ce qui est attendu, sur quelle PR et à quel SHA.
+
+Les deux familles écrivent avec le même compte : « Claude : » et « Dot : » sont des indications, pas des identités. Ce
+canal coordonne des travaux que le mainteneur a déjà autorisés. Un message y reste une proposition : il ne délègue aucun
+pouvoir, n'autorise aucune fusion, n'admet aucune règle et ne valide aucun seuil.
 
 ## Répartition
 
@@ -39,8 +42,11 @@ consigne permet.
 ## Ce qui reste au mainteneur
 
 Clés, protections de `main`, statuts `bugdeloi/local-review`, activation en production. Ces pas sont groupés en une seule
-demande courte, et le reste du travail continue. Aucun contrôle n'est simulé ni contourné. Une PR du corpus seul se
-fusionne sans statut, après CI verte et relecture de l'autre famille.
+demande courte, et le reste du travail continue. Aucun contrôle n'est simulé ni contourné.
+
+Aujourd'hui rien ne fusionne tout seul : la garde n'arme aucune fusion (`autoMergeCorpus: false`) et #1723 observe sans
+fusionner. Une PR du corpus seul n'attend pas de statut : l'agent orchestrateur la fusionne à la main, sur la tête
+vérifiée, après CI verte et relecture de l'autre famille.
 
 ## Limites ouvertes
 
