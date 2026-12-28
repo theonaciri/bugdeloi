@@ -45,3 +45,69 @@ test('une exception se dit avec sa raison, et un essai ou un commentaire ne vale
     inputProblems(programme('#[test]\n  assertion salaire >= 0 € et notification <= date_d_application')),
   ).toHaveLength(2)
 })
+
+const scope = (nom: string, entrees: string[], regles: string[]) =>
+  [
+    `déclaration champ d'application ${nom}:`,
+    ...entrees.map((e) => `  entrée ${e}`),
+    '  résultat r contenu booléen',
+    `champ d'application ${nom}:`,
+    '  définition r égal à vrai',
+    ...regles,
+  ].join('\n')
+
+test('chaque champ d’application répond pour ses propres entrées, même après un essai', () => {
+  const entrees = ['date_d_application contenu date', 'salaire contenu argent', 'notification contenu date']
+  const gardes = ['  assertion salaire >= 0 €', '  assertion notification <= date_d_application']
+  const memesNoms = inputProblems([scope('A', entrees, gardes), scope('B', entrees, [])])
+  expect(memesNoms).toHaveLength(2)
+  expect(memesNoms.every((p) => p.startsWith('B :'))).toBe(true)
+  const apresEssai = inputProblems([
+    scope('A', entrees, gardes),
+    `#[test]\n${scope('TestA', ['x contenu argent'], ['  assertion vrai'])}`,
+    scope('B', ['prime contenu argent'], []),
+  ])
+  expect(apresEssai).toHaveLength(1)
+  expect(apresEssai[0]).toContain('B : « prime »')
+})
+
+test('la borne doit porter sur l’entrée, dans un sens ou dans l’autre', () => {
+  const un = (assertion: string) => inputProblems([scope('A', ['salaire contenu argent'], [assertion])])
+  expect(un('  assertion 0 € <= salaire')).toEqual([])
+  expect(un('  assertion salaire >= 0 €')).toEqual([])
+  expect(un('  assertion salaire = salaire et 1 > 0')).toHaveLength(1)
+  expect(un('  assertion salaire <= 1 000 €')).toHaveLength(1)
+  expect(un('  assertion salaire >= -5 €')).toHaveLength(1)
+})
+
+test('une date portée par une énumération ou une structure compte aussi', () => {
+  const types = [
+    'déclaration énumération Opposition:',
+    '  -- Aucune',
+    '  -- FormeeLe contenu date',
+    'déclaration structure Contrat:',
+    '  donnée début contenu date',
+    '  donnée salaire contenu argent',
+  ].join('\n')
+  const entrees = [
+    'date_d_application contenu date',
+    'opposition contenu Opposition',
+    'contrat contenu Contrat',
+  ]
+  expect(inputProblems([types, scope('A', entrees, [])])).toHaveLength(3)
+  const gardes = [
+    '  assertion (selon opposition sous forme',
+    '    -- Aucune : vrai',
+    '    -- FormeeLe contenu d : d <= date_d_application)',
+    '  assertion contrat.début <= date_d_application',
+    '  assertion contrat.salaire >= 0 €',
+  ]
+  expect(inputProblems([types, scope('A', entrees, gardes)])).toEqual([])
+})
+
+test('une chaîne de dates jusqu’à la date d’application suffit', () => {
+  const entrees = ['date_d_application contenu date', 'communication contenu date', 'opposition contenu date']
+  const chaine = ['  assertion communication <= opposition et opposition <= date_d_application']
+  expect(inputProblems([scope('A', entrees, chaine)])).toEqual([])
+  expect(inputProblems([scope('A', entrees, ['  assertion communication <= opposition'])])).toHaveLength(2)
+})

@@ -309,8 +309,11 @@ champ d'application TestRevenuNetFoncier:
 
 ## Avant d’écrire les tests : les erreurs que la relecture trouve
 
-La CI refuse les deux premières dans une nouvelle traduction (`scripts/check-inputs.ts`). Les autres se vérifient à la
-main, une par une, contre le texte.
+La CI cherche les deux premières dans une nouvelle traduction (`scripts/check-inputs.ts`). C’est une heuristique sur le
+texte du programme : elle regarde chaque champ d’application, les entrées simples ou optionnelles et les contenus d’une
+structure ou d’une énumération déclarée dans le même fichier. Elle ne voit ni les listes, ni les types déclarés ailleurs,
+et ne dit pas que la borne est juste. Avec plusieurs champs, le commentaire s’écrit dans le champ concerné. Tout se
+vérifie donc aussi à la main, contre le texte.
 
 1. **Quantité négative.** Tout montant, durée, nombre reçu a une assertion `>= 0`, ou un commentaire
    `# Valeur négative admise : <entrée> — raison`.

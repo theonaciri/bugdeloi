@@ -9,6 +9,7 @@ const sources = [
   'scripts/corpus-oracle-rebinding.ts',
   'scripts/corpus-sheet.ts',
   'scripts/catala-test-assertions.ts',
+  'scripts/check-inputs.ts',
   'packages/core/src/legi.ts',
   'packages/core/src/oracles.ts',
 ]
