@@ -44,13 +44,13 @@ Avant d'intégrer une fiche d'analyse (`corpus/analyses/*.md`) dans une PR, reli
 
 8. **Défauts relevés en relecture, à écarter avant tout envoi** (PR #1726 à #1728) :
    - une interface remaniée garde les faits que l'ancienne permettait de connaître ;
-   - aucune borne absente du texte ; une borne de date ajoutée pour la technique est annoncée comme telle ;
+   - aucune borne absente du texte ; une borne technique n'est admise que si la représentation l'exige, avec sa justification, un refus explicite hors du domaine représentable et aucune conclusion juridique tirée de ce refus (AGENTS.md §7) ;
    - tous les modes d'acquisition, toutes les valeurs d'une entrée et le mois de chaque indice sont précisés ;
-   - une lecture ouverte ne produit jamais une date ou une durée sans fin ;
+   - une ambiguïté ou une donnée absente ne permet pas de déduire une durée illimitée ; une durée sans terme prévue par le texte reste possible (CASF D421-22) ;
    - l'ordre des règles ne fait pas passer le cas général avant son exception ;
    - une délivrance se juge sur les qualités au jour de la délivrance, pas sur les qualités actuelles ;
    - deux entrées qui peuvent se contredire (âge et minorité, date d'exercice et date d'effet) sont rapprochées par le contrat, qui refuse la combinaison impossible ;
-   - le BOFiP ne remplit jamais un silence du texte dans les règles de la fiche.
+   - ni le BOFiP ni la jurisprudence ne remplissent un silence du texte dans les règles de la fiche.
 
 ### Pendant la revue (CodeRabbit ou humain)
 
