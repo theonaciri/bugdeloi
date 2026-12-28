@@ -1,0 +1,230 @@
+#### Article R4534-32|LEGIARTI000018529260
+
+Des déblais ou du matériel ne peuvent être déposés le long d'une tranchée de plus de 1,30 mètre de profondeur que s'il est possible de ménager une berme d'une largeur de 40 centimètres au moins. Cette berme reste constamment dégagée de tout dépôt.
+
+Interface `TranchéeR4534_32@v2`. Version applicable à compter du 2008-05-01, sans date de fin connue.
+
+Les mesures sont en millimètres : 1,30 mètre fait 1 300, 40 centimètres font 400. La profondeur s'arrondit au millimètre supérieur et la berme au millimètre inférieur, pour ne pas franchir un seuil par arrondi. Une berme suffisante et dégagée permet de conclure même si la profondeur est inconnue. Le dépôt n'est « non interdit » qu'au regard de cet article.
+
+```catala
+déclaration énumération DépôtR4534_32:
+  -- DépôtNonInterditR4534_32
+  -- DépôtInterditR4534_32
+  -- DépôtDonnéeManquanteR4534_32
+
+déclaration champ d'application TranchéeR4534_32:
+  entrée date_d_application contenu date
+  entrée profondeur_de_la_tranchée_en_millimètres contenu optionnel de entier
+  entrée largeur_de_berme_possible_en_millimètres contenu optionnel de entier
+  entrée berme_constamment_dégagée contenu optionnel de booléen
+  résultat dépôt_le_long_de_la_tranchée contenu DépôtR4534_32
+  interne tranchée_sous_le_seuil contenu booléen
+    dépend de supposé contenu booléen
+  interne berme_suffisante_et_dégagée contenu booléen
+    dépend de supposé contenu booléen
+
+champ d'application TranchéeR4534_32:
+  # LEGIARTI000018529260, version applicable du 2008-05-01 : la version ne vaut qu'à compter de cette date.
+  assertion date_d_application >= |2008-05-01|
+
+  # Cohérence des entrées, Code du travail, article R4534-32 (contrat de la fiche) : une profondeur n'est pas négative.
+  assertion (selon profondeur_de_la_tranchée_en_millimètres sous forme -- Absent : vrai -- Présent contenu mesure : mesure >= 0)
+
+  # Cohérence des entrées, Code du travail, article R4534-32 (contrat de la fiche) : une largeur n'est pas négative.
+  assertion (selon largeur_de_berme_possible_en_millimètres sous forme -- Absent : vrai -- Présent contenu mesure : mesure >= 0)
+
+  # Code du travail, article R4534-32, phrase 1 : « une tranchée de plus de 1,30 mètre de profondeur » : à 1 300 millimètres, l'article n'exige rien.
+  définition tranchée_sous_le_seuil de supposé égal à
+    (selon profondeur_de_la_tranchée_en_millimètres sous forme -- Présent contenu mesure : mesure <= 1300 -- Absent : supposé)
+
+  # Code du travail, article R4534-32, phrase 1 : « une berme d'une largeur de 40 centimètres au moins », soit 400 millimètres.
+  définition berme_suffisante_et_dégagée de supposé égal à
+    (selon largeur_de_berme_possible_en_millimètres sous forme -- Présent contenu mesure : mesure >= 400 -- Absent : supposé)
+    # Code du travail, article R4534-32, phrase 2 : « Cette berme reste constamment dégagée de tout dépôt ».
+    et (selon berme_constamment_dégagée sous forme -- Présent contenu valeur : valeur -- Absent : supposé)
+
+  # Code du travail, article R4534-32, phrase 1 : « ne peuvent être déposés […] que s'il est possible de ménager une berme » : seuil non dépassé, ou berme conforme.
+  définition dépôt_le_long_de_la_tranchée sous condition (tranchée_sous_le_seuil de faux)
+    ou (berme_suffisante_et_dégagée de faux)
+  conséquence égal à DépôtNonInterditR4534_32
+
+  # Code du travail, article R4534-32, phrase 1 : « ne peuvent être déposés […] que s'il est possible de ménager une berme » : ni l'un ni l'autre n'est possible.
+  définition dépôt_le_long_de_la_tranchée sous condition non (tranchée_sous_le_seuil de vrai)
+    et non (berme_suffisante_et_dégagée de vrai)
+  conséquence égal à DépôtInterditR4534_32
+
+  # Fiche v2, règles : une donnée inconnue peut encore changer la réponse.
+  définition dépôt_le_long_de_la_tranchée sous condition non (tranchée_sous_le_seuil de faux)
+    et non (berme_suffisante_et_dégagée de faux)
+    et ((tranchée_sous_le_seuil de vrai) ou (berme_suffisante_et_dégagée de vrai))
+  conséquence égal à DépôtDonnéeManquanteR4534_32
+
+#[test]
+déclaration champ d'application TestR4534_32BermeSuffisanteProfondeurInconnue:
+  cas champ d'application TranchéeR4534_32
+
+champ d'application TestR4534_32BermeSuffisanteProfondeurInconnue:
+  # Cas d'essai synthétique : date d'appréciation postérieure au début de la version.
+  définition cas.date_d_application égal à |2026-06-01|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; exemple de la fiche v2 : berme suffisante, profondeur inconnue.
+  définition cas.profondeur_de_la_tranchée_en_millimètres égal à Absent
+  définition cas.largeur_de_berme_possible_en_millimètres égal à Présent contenu 400
+  définition cas.berme_constamment_dégagée égal à Présent contenu vrai
+  assertion cas.dépôt_le_long_de_la_tranchée = DépôtNonInterditR4534_32
+
+#[test]
+déclaration champ d'application TestR4534_32ProfondeurAuSeuilResteInconnu:
+  cas champ d'application TranchéeR4534_32
+
+champ d'application TestR4534_32ProfondeurAuSeuilResteInconnu:
+  # Cas d'essai synthétique : date d'appréciation postérieure au début de la version.
+  définition cas.date_d_application égal à |2026-06-01|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; exemple de la fiche v2 : profondeur au seuil, reste inconnu.
+  définition cas.profondeur_de_la_tranchée_en_millimètres égal à Présent contenu 1300
+  définition cas.largeur_de_berme_possible_en_millimètres égal à Absent
+  définition cas.berme_constamment_dégagée égal à Absent
+  assertion cas.dépôt_le_long_de_la_tranchée = DépôtNonInterditR4534_32
+
+#[test]
+déclaration champ d'application TestR4534_32JusteAuDelàBermeTropÉtroite:
+  cas champ d'application TranchéeR4534_32
+
+champ d'application TestR4534_32JusteAuDelàBermeTropÉtroite:
+  # Cas d'essai synthétique : date d'appréciation postérieure au début de la version.
+  définition cas.date_d_application égal à |2026-06-01|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; exemple de la fiche v2 : juste au-delà, berme trop étroite.
+  définition cas.profondeur_de_la_tranchée_en_millimètres égal à Présent contenu 1301
+  définition cas.largeur_de_berme_possible_en_millimètres égal à Présent contenu 399
+  définition cas.berme_constamment_dégagée égal à Absent
+  assertion cas.dépôt_le_long_de_la_tranchée = DépôtInterditR4534_32
+
+#[test]
+déclaration champ d'application TestR4534_32BermeEncombrée:
+  cas champ d'application TranchéeR4534_32
+
+champ d'application TestR4534_32BermeEncombrée:
+  # Cas d'essai synthétique : date d'appréciation postérieure au début de la version.
+  définition cas.date_d_application égal à |2026-06-01|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; exemple de la fiche v2 : berme encombrée.
+  définition cas.profondeur_de_la_tranchée_en_millimètres égal à Présent contenu 2000
+  définition cas.largeur_de_berme_possible_en_millimètres égal à Présent contenu 800
+  définition cas.berme_constamment_dégagée égal à Présent contenu faux
+  assertion cas.dépôt_le_long_de_la_tranchée = DépôtInterditR4534_32
+
+#[test]
+déclaration champ d'application TestR4534_32ProfondeurEtDégagementInconnus:
+  cas champ d'application TranchéeR4534_32
+
+champ d'application TestR4534_32ProfondeurEtDégagementInconnus:
+  # Cas d'essai synthétique : date d'appréciation postérieure au début de la version.
+  définition cas.date_d_application égal à |2026-06-01|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; exemple de la fiche v2 : profondeur et dégagement inconnus.
+  définition cas.profondeur_de_la_tranchée_en_millimètres égal à Absent
+  définition cas.largeur_de_berme_possible_en_millimètres égal à Présent contenu 800
+  définition cas.berme_constamment_dégagée égal à Absent
+  assertion cas.dépôt_le_long_de_la_tranchée = DépôtDonnéeManquanteR4534_32
+
+#[test]
+déclaration champ d'application TestR4534_32PremierJourDeLaVersion:
+  cas champ d'application TranchéeR4534_32
+
+champ d'application TestR4534_32PremierJourDeLaVersion:
+  # LEGIARTI000018529260, date de début de la version : le cas s'applique dès le premier jour.
+  définition cas.date_d_application égal à |2008-05-01|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; 2 mètres, berme de 40 centimètres dégagée, au premier jour de la version.
+  définition cas.profondeur_de_la_tranchée_en_millimètres égal à Présent contenu 2000
+  définition cas.largeur_de_berme_possible_en_millimètres égal à Présent contenu 400
+  définition cas.berme_constamment_dégagée égal à Présent contenu vrai
+  assertion cas.dépôt_le_long_de_la_tranchée = DépôtNonInterditR4534_32
+
+#[test]
+déclaration champ d'application TestR4534_32ProfondeurJusteSousLeSeuil:
+  cas champ d'application TranchéeR4534_32
+
+champ d'application TestR4534_32ProfondeurJusteSousLeSeuil:
+  # Cas d'essai synthétique : date d'appréciation postérieure au début de la version.
+  définition cas.date_d_application égal à |2026-06-01|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; 1 299 millimètres, aucune berme.
+  définition cas.profondeur_de_la_tranchée_en_millimètres égal à Présent contenu 1299
+  définition cas.largeur_de_berme_possible_en_millimètres égal à Présent contenu 0
+  définition cas.berme_constamment_dégagée égal à Présent contenu faux
+  assertion cas.dépôt_le_long_de_la_tranchée = DépôtNonInterditR4534_32
+
+#[test]
+déclaration champ d'application TestR4534_32ProfondeurJusteAuDessusBermeAuSeuil:
+  cas champ d'application TranchéeR4534_32
+
+champ d'application TestR4534_32ProfondeurJusteAuDessusBermeAuSeuil:
+  # Cas d'essai synthétique : date d'appréciation postérieure au début de la version.
+  définition cas.date_d_application égal à |2026-06-01|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; 1 301 millimètres, berme de 400 millimètres dégagée.
+  définition cas.profondeur_de_la_tranchée_en_millimètres égal à Présent contenu 1301
+  définition cas.largeur_de_berme_possible_en_millimètres égal à Présent contenu 400
+  définition cas.berme_constamment_dégagée égal à Présent contenu vrai
+  assertion cas.dépôt_le_long_de_la_tranchée = DépôtNonInterditR4534_32
+
+#[test]
+déclaration champ d'application TestR4534_32BermeJusteSousLeSeuil:
+  cas champ d'application TranchéeR4534_32
+
+champ d'application TestR4534_32BermeJusteSousLeSeuil:
+  # Cas d'essai synthétique : date d'appréciation postérieure au début de la version.
+  définition cas.date_d_application égal à |2026-06-01|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; 2 mètres, berme de 399 millimètres dégagée.
+  définition cas.profondeur_de_la_tranchée_en_millimètres égal à Présent contenu 2000
+  définition cas.largeur_de_berme_possible_en_millimètres égal à Présent contenu 399
+  définition cas.berme_constamment_dégagée égal à Présent contenu vrai
+  assertion cas.dépôt_le_long_de_la_tranchée = DépôtInterditR4534_32
+
+#[test]
+déclaration champ d'application TestR4534_32BermeJusteAuDessus:
+  cas champ d'application TranchéeR4534_32
+
+champ d'application TestR4534_32BermeJusteAuDessus:
+  # Cas d'essai synthétique : date d'appréciation postérieure au début de la version.
+  définition cas.date_d_application égal à |2026-06-01|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; 2 mètres, berme de 401 millimètres dégagée.
+  définition cas.profondeur_de_la_tranchée_en_millimètres égal à Présent contenu 2000
+  définition cas.largeur_de_berme_possible_en_millimètres égal à Présent contenu 401
+  définition cas.berme_constamment_dégagée égal à Présent contenu vrai
+  assertion cas.dépôt_le_long_de_la_tranchée = DépôtNonInterditR4534_32
+
+#[test]
+déclaration champ d'application TestR4534_32BermeInsuffisanteProfondeurInconnue:
+  cas champ d'application TranchéeR4534_32
+
+champ d'application TestR4534_32BermeInsuffisanteProfondeurInconnue:
+  # Cas d'essai synthétique : date d'appréciation postérieure au début de la version.
+  définition cas.date_d_application égal à |2026-06-01|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; berme trop étroite, profondeur inconnue.
+  définition cas.profondeur_de_la_tranchée_en_millimètres égal à Absent
+  définition cas.largeur_de_berme_possible_en_millimètres égal à Présent contenu 399
+  définition cas.berme_constamment_dégagée égal à Présent contenu vrai
+  assertion cas.dépôt_le_long_de_la_tranchée = DépôtDonnéeManquanteR4534_32
+
+#[test]
+déclaration champ d'application TestR4534_32DégagementInconnu:
+  cas champ d'application TranchéeR4534_32
+
+champ d'application TestR4534_32DégagementInconnu:
+  # Cas d'essai synthétique : date d'appréciation postérieure au début de la version.
+  définition cas.date_d_application égal à |2026-06-01|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; 2 mètres, berme suffisante, dégagement inconnu.
+  définition cas.profondeur_de_la_tranchée_en_millimètres égal à Présent contenu 2000
+  définition cas.largeur_de_berme_possible_en_millimètres égal à Présent contenu 400
+  définition cas.berme_constamment_dégagée égal à Absent
+  assertion cas.dépôt_le_long_de_la_tranchée = DépôtDonnéeManquanteR4534_32
+
+#[test]
+déclaration champ d'application TestR4534_32LargeurInconnueEncombrée:
+  cas champ d'application TranchéeR4534_32
+
+champ d'application TestR4534_32LargeurInconnueEncombrée:
+  # Cas d'essai synthétique : date d'appréciation postérieure au début de la version.
+  définition cas.date_d_application égal à |2026-06-01|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; 2 mètres, largeur inconnue, berme encombrée.
+  définition cas.profondeur_de_la_tranchée_en_millimètres égal à Présent contenu 2000
+  définition cas.largeur_de_berme_possible_en_millimètres égal à Absent
+  définition cas.berme_constamment_dégagée égal à Présent contenu faux
+  assertion cas.dépôt_le_long_de_la_tranchée = DépôtInterditR4534_32
+```

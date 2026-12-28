@@ -1,0 +1,274 @@
+#### Article D3323-12|LEGIARTI000018533308
+
+Les salariés sont informés de l'existence et du contenu de l'accord de participation par tout moyen prévu à cet accord et, à défaut, par voie d'affichage.
+
+Interface `InformationDesSalariésD3323_12@v2`. Version applicable à compter du 2008-05-01, sans date de fin connue.
+
+« Tout moyen prévu » est lu comme l'un quelconque des moyens prévus. La lecture de « à défaut » (défaut de moyen prévu, ou défaut d'information par ce moyen) est une entrée ; sans elle, « à qualifier » n'est rendu que si les deux lectures donnent des réponses certaines et différentes.
+
+```catala
+déclaration énumération LectureDéfautD3323_12:
+  -- DéfautDeMoyenPrévuD3323_12
+  -- DéfautDInformationD3323_12
+
+déclaration énumération InformationD3323_12:
+  -- InformationConformeD3323_12
+  -- InformationNonConformeD3323_12
+  -- InformationDonnéeManquanteD3323_12
+  -- InformationÀQualifierD3323_12
+
+déclaration champ d'application InformationDesSalariésD3323_12:
+  entrée date_d_application contenu date
+  entrée moyen_prévu_par_l_accord contenu optionnel de booléen
+  entrée information_par_un_moyen_prévu contenu optionnel de booléen
+  entrée information_par_affichage contenu optionnel de booléen
+  entrée appréciation_lecture_de_à_défaut contenu optionnel de LectureDéfautD3323_12
+  résultat information_des_salariés contenu InformationD3323_12
+  interne information_établie contenu booléen
+    dépend de lecture contenu LectureDéfautD3323_12
+  interne information_possible contenu booléen
+    dépend de lecture contenu LectureDéfautD3323_12
+  interne information_selon contenu InformationD3323_12
+    dépend de lecture contenu LectureDéfautD3323_12
+
+champ d'application InformationDesSalariésD3323_12:
+  # LEGIARTI000018533308, version applicable du 2008-05-01 : la version ne vaut qu'à compter de cette date.
+  assertion date_d_application >= |2008-05-01|
+
+  # Cohérence des entrées, Code du travail, article D3323-12 (contrat de la fiche) : une information par un moyen prévu suppose un moyen prévu.
+  assertion non (information_par_un_moyen_prévu = Présent contenu vrai et moyen_prévu_par_l_accord = Présent contenu faux)
+
+  # Code du travail, article D3323-12 : « par tout moyen prévu à cet accord et, à défaut, par voie d'affichage ».
+  définition information_établie de lecture égal à
+    information_par_un_moyen_prévu = Présent contenu vrai
+    ou (information_par_affichage = Présent contenu vrai
+      et (moyen_prévu_par_l_accord = Présent contenu faux ou lecture = DéfautDInformationD3323_12))
+
+  # Code du travail, article D3323-12 : « par tout moyen prévu à cet accord et, à défaut, par voie d'affichage » : ce qu'aucune donnée reçue n'écarte.
+  définition information_possible de lecture égal à
+    (non (information_par_un_moyen_prévu = Présent contenu faux) et non (moyen_prévu_par_l_accord = Présent contenu faux))
+    ou (non (information_par_affichage = Présent contenu faux)
+      et (non (moyen_prévu_par_l_accord = Présent contenu vrai) ou lecture = DéfautDInformationD3323_12))
+
+  # Code du travail, article D3323-12 : « Les salariés sont informés de l'existence et du contenu de l'accord de participation ».
+  définition information_selon de lecture sous condition information_établie de lecture
+  conséquence égal à InformationConformeD3323_12
+
+  # Code du travail, article D3323-12 : « Les salariés sont informés » : par aucune des deux voies.
+  définition information_selon de lecture sous condition non (information_possible de lecture)
+    et non (information_établie de lecture)
+  conséquence égal à InformationNonConformeD3323_12
+
+  # Fiche v2, règles : une donnée inconnue peut encore changer la réponse.
+  définition information_selon de lecture sous condition (information_possible de lecture)
+    et non (information_établie de lecture)
+  conséquence égal à InformationDonnéeManquanteD3323_12
+
+  # Fiche v2, règles : la lecture choisie est appliquée.
+  définition information_des_salariés sous condition appréciation_lecture_de_à_défaut = Présent contenu DéfautDeMoyenPrévuD3323_12
+  conséquence égal à information_selon de DéfautDeMoyenPrévuD3323_12
+
+  # Fiche v2, règles : la lecture choisie est appliquée.
+  définition information_des_salariés sous condition appréciation_lecture_de_à_défaut = Présent contenu DéfautDInformationD3323_12
+  conséquence égal à information_selon de DéfautDInformationD3323_12
+
+  # Fiche v2, règles : sans lecture choisie, une réponse commune aux deux lectures est rendue.
+  définition information_des_salariés sous condition appréciation_lecture_de_à_défaut = Absent
+    et (information_selon de DéfautDeMoyenPrévuD3323_12) = (information_selon de DéfautDInformationD3323_12)
+  conséquence égal à information_selon de DéfautDeMoyenPrévuD3323_12
+
+  # Fiche v2, règles : une donnée inconnue peut encore changer la réponse sous l'une des lectures.
+  définition information_des_salariés sous condition appréciation_lecture_de_à_défaut = Absent
+    et non ((information_selon de DéfautDeMoyenPrévuD3323_12) = (information_selon de DéfautDInformationD3323_12))
+    et ((information_selon de DéfautDeMoyenPrévuD3323_12) = InformationDonnéeManquanteD3323_12 ou (information_selon de DéfautDInformationD3323_12) = InformationDonnéeManquanteD3323_12)
+  conséquence égal à InformationDonnéeManquanteD3323_12
+
+  # TODO juridique : « à défaut » : à défaut de moyen prévu, ou à défaut d'information par ce moyen ? (candidat AMBIGUITE de la fiche)
+  définition information_des_salariés sous condition appréciation_lecture_de_à_défaut = Absent
+    et non ((information_selon de DéfautDeMoyenPrévuD3323_12) = (information_selon de DéfautDInformationD3323_12))
+    et non ((information_selon de DéfautDeMoyenPrévuD3323_12) = InformationDonnéeManquanteD3323_12)
+    et non ((information_selon de DéfautDInformationD3323_12) = InformationDonnéeManquanteD3323_12)
+  conséquence égal à InformationÀQualifierD3323_12
+
+#[test]
+déclaration champ d'application TestD3323_12AucuneInformationAccordInconnu:
+  cas champ d'application InformationDesSalariésD3323_12
+
+champ d'application TestD3323_12AucuneInformationAccordInconnu:
+  # Cas d'essai synthétique : date d'appréciation postérieure au début de la version.
+  définition cas.date_d_application égal à |2026-06-01|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; exemple de la fiche v2 : aucune information, accord inconnu.
+  définition cas.moyen_prévu_par_l_accord égal à Absent
+  définition cas.information_par_un_moyen_prévu égal à Présent contenu faux
+  définition cas.information_par_affichage égal à Présent contenu faux
+  définition cas.appréciation_lecture_de_à_défaut égal à Absent
+  assertion cas.information_des_salariés = InformationNonConformeD3323_12
+
+#[test]
+déclaration champ d'application TestD3323_12MoyenPrévuEmployé:
+  cas champ d'application InformationDesSalariésD3323_12
+
+champ d'application TestD3323_12MoyenPrévuEmployé:
+  # Cas d'essai synthétique : date d'appréciation postérieure au début de la version.
+  définition cas.date_d_application égal à |2026-06-01|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; exemple de la fiche v2 : moyen prévu employé.
+  définition cas.moyen_prévu_par_l_accord égal à Présent contenu vrai
+  définition cas.information_par_un_moyen_prévu égal à Présent contenu vrai
+  définition cas.information_par_affichage égal à Absent
+  définition cas.appréciation_lecture_de_à_défaut égal à Absent
+  assertion cas.information_des_salariés = InformationConformeD3323_12
+
+#[test]
+déclaration champ d'application TestD3323_12AucunMoyenPrévuAffichage:
+  cas champ d'application InformationDesSalariésD3323_12
+
+champ d'application TestD3323_12AucunMoyenPrévuAffichage:
+  # Cas d'essai synthétique : date d'appréciation postérieure au début de la version.
+  définition cas.date_d_application égal à |2026-06-01|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; exemple de la fiche v2 : aucun moyen prévu, affichage.
+  définition cas.moyen_prévu_par_l_accord égal à Présent contenu faux
+  définition cas.information_par_un_moyen_prévu égal à Absent
+  définition cas.information_par_affichage égal à Présent contenu vrai
+  définition cas.appréciation_lecture_de_à_défaut égal à Absent
+  assertion cas.information_des_salariés = InformationConformeD3323_12
+
+#[test]
+déclaration champ d'application TestD3323_12MoyenPrévuNonEmployéAffichage:
+  cas champ d'application InformationDesSalariésD3323_12
+
+champ d'application TestD3323_12MoyenPrévuNonEmployéAffichage:
+  # Cas d'essai synthétique : date d'appréciation postérieure au début de la version.
+  définition cas.date_d_application égal à |2026-06-01|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; exemple de la fiche v2 : moyen prévu non employé, affichage.
+  définition cas.moyen_prévu_par_l_accord égal à Présent contenu vrai
+  définition cas.information_par_un_moyen_prévu égal à Présent contenu faux
+  définition cas.information_par_affichage égal à Présent contenu vrai
+  définition cas.appréciation_lecture_de_à_défaut égal à Absent
+  assertion cas.information_des_salariés = InformationÀQualifierD3323_12
+
+#[test]
+déclaration champ d'application TestD3323_12MoyenPrévuInconnuAffichageSeul:
+  cas champ d'application InformationDesSalariésD3323_12
+
+champ d'application TestD3323_12MoyenPrévuInconnuAffichageSeul:
+  # Cas d'essai synthétique : date d'appréciation postérieure au début de la version.
+  définition cas.date_d_application égal à |2026-06-01|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; exemple de la fiche v2 : moyen prévu inconnu, affichage seul.
+  définition cas.moyen_prévu_par_l_accord égal à Absent
+  définition cas.information_par_un_moyen_prévu égal à Présent contenu faux
+  définition cas.information_par_affichage égal à Présent contenu vrai
+  définition cas.appréciation_lecture_de_à_défaut égal à Absent
+  assertion cas.information_des_salariés = InformationDonnéeManquanteD3323_12
+
+#[test]
+déclaration champ d'application TestD3323_12PremierJourDeLaVersion:
+  cas champ d'application InformationDesSalariésD3323_12
+
+champ d'application TestD3323_12PremierJourDeLaVersion:
+  # LEGIARTI000018533308, date de début de la version : le cas s'applique dès le premier jour.
+  définition cas.date_d_application égal à |2008-05-01|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; moyen prévu employé, au premier jour de la version.
+  définition cas.moyen_prévu_par_l_accord égal à Présent contenu vrai
+  définition cas.information_par_un_moyen_prévu égal à Présent contenu vrai
+  définition cas.information_par_affichage égal à Présent contenu faux
+  définition cas.appréciation_lecture_de_à_défaut égal à Absent
+  assertion cas.information_des_salariés = InformationConformeD3323_12
+
+#[test]
+déclaration champ d'application TestD3323_12AffichageLectureMoyenPrévu:
+  cas champ d'application InformationDesSalariésD3323_12
+
+champ d'application TestD3323_12AffichageLectureMoyenPrévu:
+  # Cas d'essai synthétique : date d'appréciation postérieure au début de la version.
+  définition cas.date_d_application égal à |2026-06-01|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; moyen prévu non employé, affichage, lecture du défaut de moyen prévu.
+  définition cas.moyen_prévu_par_l_accord égal à Présent contenu vrai
+  définition cas.information_par_un_moyen_prévu égal à Présent contenu faux
+  définition cas.information_par_affichage égal à Présent contenu vrai
+  définition cas.appréciation_lecture_de_à_défaut égal à Présent contenu DéfautDeMoyenPrévuD3323_12
+  assertion cas.information_des_salariés = InformationNonConformeD3323_12
+
+#[test]
+déclaration champ d'application TestD3323_12AffichageLectureInformation:
+  cas champ d'application InformationDesSalariésD3323_12
+
+champ d'application TestD3323_12AffichageLectureInformation:
+  # Cas d'essai synthétique : date d'appréciation postérieure au début de la version.
+  définition cas.date_d_application égal à |2026-06-01|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; moyen prévu non employé, affichage, lecture du défaut d'information.
+  définition cas.moyen_prévu_par_l_accord égal à Présent contenu vrai
+  définition cas.information_par_un_moyen_prévu égal à Présent contenu faux
+  définition cas.information_par_affichage égal à Présent contenu vrai
+  définition cas.appréciation_lecture_de_à_défaut égal à Présent contenu DéfautDInformationD3323_12
+  assertion cas.information_des_salariés = InformationConformeD3323_12
+
+#[test]
+déclaration champ d'application TestD3323_12AccordInconnuAffichageLectureInformation:
+  cas champ d'application InformationDesSalariésD3323_12
+
+champ d'application TestD3323_12AccordInconnuAffichageLectureInformation:
+  # Cas d'essai synthétique : date d'appréciation postérieure au début de la version.
+  définition cas.date_d_application égal à |2026-06-01|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; affichage seul, accord inconnu, lecture du défaut d'information.
+  définition cas.moyen_prévu_par_l_accord égal à Absent
+  définition cas.information_par_un_moyen_prévu égal à Absent
+  définition cas.information_par_affichage égal à Présent contenu vrai
+  définition cas.appréciation_lecture_de_à_défaut égal à Présent contenu DéfautDInformationD3323_12
+  assertion cas.information_des_salariés = InformationConformeD3323_12
+
+#[test]
+déclaration champ d'application TestD3323_12NiMoyenNiAffichage:
+  cas champ d'application InformationDesSalariésD3323_12
+
+champ d'application TestD3323_12NiMoyenNiAffichage:
+  # Cas d'essai synthétique : date d'appréciation postérieure au début de la version.
+  définition cas.date_d_application égal à |2026-06-01|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; moyen prévu non employé, pas d'affichage.
+  définition cas.moyen_prévu_par_l_accord égal à Présent contenu vrai
+  définition cas.information_par_un_moyen_prévu égal à Présent contenu faux
+  définition cas.information_par_affichage égal à Présent contenu faux
+  définition cas.appréciation_lecture_de_à_défaut égal à Absent
+  assertion cas.information_des_salariés = InformationNonConformeD3323_12
+
+#[test]
+déclaration champ d'application TestD3323_12AucunMoyenPrévuSansAffichage:
+  cas champ d'application InformationDesSalariésD3323_12
+
+champ d'application TestD3323_12AucunMoyenPrévuSansAffichage:
+  # Cas d'essai synthétique : date d'appréciation postérieure au début de la version.
+  définition cas.date_d_application égal à |2026-06-01|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; aucun moyen prévu, pas d'affichage.
+  définition cas.moyen_prévu_par_l_accord égal à Présent contenu faux
+  définition cas.information_par_un_moyen_prévu égal à Absent
+  définition cas.information_par_affichage égal à Présent contenu faux
+  définition cas.appréciation_lecture_de_à_défaut égal à Absent
+  assertion cas.information_des_salariés = InformationNonConformeD3323_12
+
+#[test]
+déclaration champ d'application TestD3323_12AffichageInconnu:
+  cas champ d'application InformationDesSalariésD3323_12
+
+champ d'application TestD3323_12AffichageInconnu:
+  # Cas d'essai synthétique : date d'appréciation postérieure au début de la version.
+  définition cas.date_d_application égal à |2026-06-01|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; moyen prévu non employé, affichage inconnu : la réponse peut changer sous une lecture.
+  définition cas.moyen_prévu_par_l_accord égal à Présent contenu vrai
+  définition cas.information_par_un_moyen_prévu égal à Présent contenu faux
+  définition cas.information_par_affichage égal à Absent
+  définition cas.appréciation_lecture_de_à_défaut égal à Absent
+  assertion cas.information_des_salariés = InformationDonnéeManquanteD3323_12
+
+#[test]
+déclaration champ d'application TestD3323_12MoyenEmployéAccordInconnu:
+  cas champ d'application InformationDesSalariésD3323_12
+
+champ d'application TestD3323_12MoyenEmployéAccordInconnu:
+  # Cas d'essai synthétique : date d'appréciation postérieure au début de la version.
+  définition cas.date_d_application égal à |2026-06-01|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; information par un moyen prévu, qui suppose ce moyen prévu.
+  définition cas.moyen_prévu_par_l_accord égal à Absent
+  définition cas.information_par_un_moyen_prévu égal à Présent contenu vrai
+  définition cas.information_par_affichage égal à Absent
+  définition cas.appréciation_lecture_de_à_défaut égal à Absent
+  assertion cas.information_des_salariés = InformationConformeD3323_12
+```

@@ -1,0 +1,166 @@
+#### Article R2524-4|LEGIARTI000018534778
+
+Des conseillers d'Etat et des magistrats, en activité ou honoraires, sont désignés à titre de suppléants en nombre égal à celui des membres titulaires pour la même durée. Ils sont nommés pour une durée de trois ans par décret pris sur le rapport conjoint du ministres chargé du travail et du garde des sceaux, ministre de la justice.
+
+Interface `CourSupArbitrageR2524_4@v2`. Version applicable à compter du 2008-05-01, sans date de fin connue.
+
+La durée se fournit en mois : trois ans font trente-six mois. Aucune date de fin n'est rendue, le texte ne disant pas de quel jour courent les trois ans. La forme du décret est hors périmètre.
+
+```catala
+déclaration énumération NombreR2524_4:
+  -- NombreConformeR2524_4
+  -- NombreNonConformeR2524_4
+  -- NombreDonnéeManquanteR2524_4
+
+déclaration énumération DuréeNominationR2524_4:
+  -- DuréeNominationConformeR2524_4
+  -- DuréeNominationNonConformeR2524_4
+  -- DuréeNominationDonnéeManquanteR2524_4
+
+déclaration champ d'application CourSupArbitrageR2524_4:
+  entrée date_d_application contenu date
+  entrée nombre_de_membres_titulaires contenu optionnel de entier
+  entrée nombre_de_suppléants_désignés contenu optionnel de entier
+  entrée durée_de_nomination_en_mois contenu optionnel de entier
+  résultat nombre_de_suppléants contenu NombreR2524_4
+  résultat durée_de_nomination contenu DuréeNominationR2524_4
+  interne autant_de_suppléants_que_de_titulaires contenu optionnel de booléen
+  interne durée_de_trois_ans contenu optionnel de booléen
+
+champ d'application CourSupArbitrageR2524_4:
+  # LEGIARTI000018534778, version applicable du 2008-05-01 : la version ne vaut qu'à compter de cette date.
+  assertion date_d_application >= |2008-05-01|
+
+  # Cohérence des entrées, Code du travail, article R2524-4 (contrat de la fiche) : un nombre de titulaires n'est pas négatif.
+  assertion (selon nombre_de_membres_titulaires sous forme -- Absent : vrai -- Présent contenu quantité : quantité >= 0)
+
+  # Cohérence des entrées, Code du travail, article R2524-4 (contrat de la fiche) : un nombre de suppléants n'est pas négatif.
+  assertion (selon nombre_de_suppléants_désignés sous forme -- Absent : vrai -- Présent contenu quantité : quantité >= 0)
+
+  # Cohérence des entrées, Code du travail, article R2524-4 (contrat de la fiche) : une durée n'est pas négative.
+  assertion (selon durée_de_nomination_en_mois sous forme -- Absent : vrai -- Présent contenu quantité : quantité >= 0)
+
+  # Code du travail, article R2524-4, phrase 1 : « en nombre égal à celui des membres titulaires ».
+  définition autant_de_suppléants_que_de_titulaires égal à
+    selon nombre_de_membres_titulaires sous forme
+    -- Absent : Absent
+    -- Présent contenu titulaires :
+      (selon nombre_de_suppléants_désignés sous forme
+       -- Absent : Absent
+       -- Présent contenu suppléants : Présent contenu (suppléants = titulaires))
+
+  # Code du travail, article R2524-4, phrase 2 : « Ils sont nommés pour une durée de trois ans ».
+  définition durée_de_trois_ans égal à
+    selon durée_de_nomination_en_mois sous forme
+    -- Absent : Absent
+    # Code du travail, article R2524-4, phrase 2 : « une durée de trois ans », soit trente-six mois.
+    -- Présent contenu quantité : Présent contenu (quantité = 36)
+
+  # Code du travail, article R2524-4, phrase 1 : « désignés à titre de suppléants en nombre égal à celui des membres titulaires ».
+  définition nombre_de_suppléants sous condition autant_de_suppléants_que_de_titulaires = Présent contenu vrai
+  conséquence égal à NombreConformeR2524_4
+
+  # Code du travail, article R2524-4, phrase 1 : « désignés à titre de suppléants en nombre égal à celui des membres titulaires » : ce n'est pas le cas.
+  définition nombre_de_suppléants sous condition autant_de_suppléants_que_de_titulaires = Présent contenu faux
+  conséquence égal à NombreNonConformeR2524_4
+
+  # Fiche v2, règles : une donnée inconnue peut encore changer la réponse.
+  définition nombre_de_suppléants sous condition autant_de_suppléants_que_de_titulaires = Absent
+  conséquence égal à NombreDonnéeManquanteR2524_4
+
+  # Code du travail, article R2524-4, phrase 2 : « nommés pour une durée de trois ans ».
+  définition durée_de_nomination sous condition durée_de_trois_ans = Présent contenu vrai
+  conséquence égal à DuréeNominationConformeR2524_4
+
+  # Code du travail, article R2524-4, phrase 2 : « nommés pour une durée de trois ans » : ce n'est pas le cas.
+  définition durée_de_nomination sous condition durée_de_trois_ans = Présent contenu faux
+  conséquence égal à DuréeNominationNonConformeR2524_4
+
+  # Fiche v2, règles : une donnée inconnue peut encore changer la réponse.
+  définition durée_de_nomination sous condition durée_de_trois_ans = Absent
+  conséquence égal à DuréeNominationDonnéeManquanteR2524_4
+
+#[test]
+déclaration champ d'application TestR2524_4Égalité:
+  cas champ d'application CourSupArbitrageR2524_4
+
+champ d'application TestR2524_4Égalité:
+  # Cas d'essai synthétique : date d'appréciation postérieure au début de la version.
+  définition cas.date_d_application égal à |2026-06-01|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; exemple de la fiche v2 : égalité.
+  définition cas.nombre_de_membres_titulaires égal à Présent contenu 5
+  définition cas.nombre_de_suppléants_désignés égal à Présent contenu 5
+  définition cas.durée_de_nomination_en_mois égal à Présent contenu 36
+  assertion cas.nombre_de_suppléants = NombreConformeR2524_4
+  assertion cas.durée_de_nomination = DuréeNominationConformeR2524_4
+
+#[test]
+déclaration champ d'application TestR2524_4UnDeMoins:
+  cas champ d'application CourSupArbitrageR2524_4
+
+champ d'application TestR2524_4UnDeMoins:
+  # Cas d'essai synthétique : date d'appréciation postérieure au début de la version.
+  définition cas.date_d_application égal à |2026-06-01|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; exemple de la fiche v2 : un de moins.
+  définition cas.nombre_de_membres_titulaires égal à Présent contenu 5
+  définition cas.nombre_de_suppléants_désignés égal à Présent contenu 4
+  définition cas.durée_de_nomination_en_mois égal à Présent contenu 35
+  assertion cas.nombre_de_suppléants = NombreNonConformeR2524_4
+  assertion cas.durée_de_nomination = DuréeNominationNonConformeR2524_4
+
+#[test]
+déclaration champ d'application TestR2524_4TitulairesInconnus:
+  cas champ d'application CourSupArbitrageR2524_4
+
+champ d'application TestR2524_4TitulairesInconnus:
+  # Cas d'essai synthétique : date d'appréciation postérieure au début de la version.
+  définition cas.date_d_application égal à |2026-06-01|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; exemple de la fiche v2 : titulaires inconnus.
+  définition cas.nombre_de_membres_titulaires égal à Absent
+  définition cas.nombre_de_suppléants_désignés égal à Présent contenu 5
+  définition cas.durée_de_nomination_en_mois égal à Présent contenu 36
+  assertion cas.nombre_de_suppléants = NombreDonnéeManquanteR2524_4
+  assertion cas.durée_de_nomination = DuréeNominationConformeR2524_4
+
+#[test]
+déclaration champ d'application TestR2524_4PremierJourDeLaVersion:
+  cas champ d'application CourSupArbitrageR2524_4
+
+champ d'application TestR2524_4PremierJourDeLaVersion:
+  # LEGIARTI000018534778, date de début de la version : le cas s'applique dès le premier jour.
+  définition cas.date_d_application égal à |2008-05-01|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; huit titulaires, huit suppléants, trois ans, au premier jour de la version.
+  définition cas.nombre_de_membres_titulaires égal à Présent contenu 8
+  définition cas.nombre_de_suppléants_désignés égal à Présent contenu 8
+  définition cas.durée_de_nomination_en_mois égal à Présent contenu 36
+  assertion cas.nombre_de_suppléants = NombreConformeR2524_4
+  assertion cas.durée_de_nomination = DuréeNominationConformeR2524_4
+
+#[test]
+déclaration champ d'application TestR2524_4UnDePlus:
+  cas champ d'application CourSupArbitrageR2524_4
+
+champ d'application TestR2524_4UnDePlus:
+  # Cas d'essai synthétique : date d'appréciation postérieure au début de la version.
+  définition cas.date_d_application égal à |2026-06-01|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; neuf suppléants pour huit titulaires, trente-sept mois.
+  définition cas.nombre_de_membres_titulaires égal à Présent contenu 8
+  définition cas.nombre_de_suppléants_désignés égal à Présent contenu 9
+  définition cas.durée_de_nomination_en_mois égal à Présent contenu 37
+  assertion cas.nombre_de_suppléants = NombreNonConformeR2524_4
+  assertion cas.durée_de_nomination = DuréeNominationNonConformeR2524_4
+
+#[test]
+déclaration champ d'application TestR2524_4SuppléantsEtDuréeInconnus:
+  cas champ d'application CourSupArbitrageR2524_4
+
+champ d'application TestR2524_4SuppléantsEtDuréeInconnus:
+  # Cas d'essai synthétique : date d'appréciation postérieure au début de la version.
+  définition cas.date_d_application égal à |2026-06-01|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; suppléants et durée inconnus.
+  définition cas.nombre_de_membres_titulaires égal à Présent contenu 8
+  définition cas.nombre_de_suppléants_désignés égal à Absent
+  définition cas.durée_de_nomination_en_mois égal à Absent
+  assertion cas.nombre_de_suppléants = NombreDonnéeManquanteR2524_4
+  assertion cas.durée_de_nomination = DuréeNominationDonnéeManquanteR2524_4
+```

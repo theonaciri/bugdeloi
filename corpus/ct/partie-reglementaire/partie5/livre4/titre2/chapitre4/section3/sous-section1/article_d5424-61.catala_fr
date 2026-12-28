@@ -1,0 +1,156 @@
+#### Article D5424-61|LEGIARTI000018524808
+
+Le versement de l'allocation de fin de droits cesse définitivement au titre de la même ouverture de droits dès lors que l'allocataire justifie des conditions d'attribution de l'allocation d'assurance chômage ou de l'allocation de professionnalisation et de solidarité.
+
+Interface `CessationAllocationFinDeDroitsD5424_61@v2`. Version applicable à compter du 2008-05-01, sans date de fin connue.
+
+La cessation est définitive pour une même ouverture de droits : une cessation antérieure, reçue en entrée, suffit même si les conditions ont disparu. « Non cessé par cet article » ne dit pas que l'allocation est due.
+
+```catala
+déclaration énumération VersementD5424_61:
+  -- VersementCesséD5424_61
+  -- VersementNonCesséParCetArticleD5424_61
+  -- VersementDonnéeManquanteD5424_61
+
+déclaration champ d'application CessationAllocationFinDeDroitsD5424_61:
+  entrée date_d_application contenu date
+  entrée cessation_antérieure_pour_la_même_ouverture_de_droits contenu optionnel de booléen
+  entrée justifie_des_conditions_de_l_assurance_chômage contenu optionnel de booléen
+  entrée justifie_des_conditions_de_l_allocation_de_professionnalisation_et_de_solidarité contenu optionnel de booléen
+  résultat effet_sur_le_versement contenu VersementD5424_61
+  interne cause_de_cessation_établie contenu booléen
+  interne toute_cause_écartée contenu booléen
+
+champ d'application CessationAllocationFinDeDroitsD5424_61:
+  # LEGIARTI000018524808, version applicable du 2008-05-01 : la version ne vaut qu'à compter de cette date.
+  assertion date_d_application >= |2008-05-01|
+
+  # Code du travail, article D5424-61 : « cesse définitivement au titre de la même ouverture de droits dès lors que l'allocataire justifie des conditions […] ou […] ».
+  définition cause_de_cessation_établie égal à
+    cessation_antérieure_pour_la_même_ouverture_de_droits = Présent contenu vrai
+    ou justifie_des_conditions_de_l_assurance_chômage = Présent contenu vrai
+    ou justifie_des_conditions_de_l_allocation_de_professionnalisation_et_de_solidarité = Présent contenu vrai
+
+  # Code du travail, article D5424-61 : « dès lors que l'allocataire justifie des conditions […] ou […] » : aucune des causes.
+  définition toute_cause_écartée égal à
+    cessation_antérieure_pour_la_même_ouverture_de_droits = Présent contenu faux
+    et justifie_des_conditions_de_l_assurance_chômage = Présent contenu faux
+    et justifie_des_conditions_de_l_allocation_de_professionnalisation_et_de_solidarité = Présent contenu faux
+
+  # Code du travail, article D5424-61 : « Le versement de l'allocation de fin de droits cesse définitivement ».
+  définition effet_sur_le_versement sous condition cause_de_cessation_établie
+  conséquence égal à VersementCesséD5424_61
+
+  # Code du travail, article D5424-61 : « dès lors que » : sans cause établie, cet article ne fait pas cesser le versement.
+  définition effet_sur_le_versement sous condition toute_cause_écartée
+  conséquence égal à VersementNonCesséParCetArticleD5424_61
+
+  # Fiche v2, règles : une donnée inconnue peut encore changer la réponse.
+  définition effet_sur_le_versement sous condition non cause_de_cessation_établie
+    et non toute_cause_écartée
+  conséquence égal à VersementDonnéeManquanteD5424_61
+
+#[test]
+déclaration champ d'application TestD5424_61ConditionsRempliesEnJuin:
+  cas champ d'application CessationAllocationFinDeDroitsD5424_61
+
+champ d'application TestD5424_61ConditionsRempliesEnJuin:
+  # Cas d'essai synthétique : date d'appréciation postérieure au début de la version.
+  définition cas.date_d_application égal à |2026-06-01|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; exemple de la fiche v2 : conditions remplies en juin.
+  définition cas.cessation_antérieure_pour_la_même_ouverture_de_droits égal à Présent contenu faux
+  définition cas.justifie_des_conditions_de_l_assurance_chômage égal à Présent contenu vrai
+  définition cas.justifie_des_conditions_de_l_allocation_de_professionnalisation_et_de_solidarité égal à Présent contenu faux
+  assertion cas.effet_sur_le_versement = VersementCesséD5424_61
+
+#[test]
+déclaration champ d'application TestD5424_61MêmeOuvertureEnJuilletConditionsDisparues:
+  cas champ d'application CessationAllocationFinDeDroitsD5424_61
+
+champ d'application TestD5424_61MêmeOuvertureEnJuilletConditionsDisparues:
+  # Cas d'essai synthétique : date d'appréciation postérieure au début de la version.
+  définition cas.date_d_application égal à |2026-07-01|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; exemple de la fiche v2 : même ouverture en juillet, conditions disparues.
+  définition cas.cessation_antérieure_pour_la_même_ouverture_de_droits égal à Présent contenu vrai
+  définition cas.justifie_des_conditions_de_l_assurance_chômage égal à Présent contenu faux
+  définition cas.justifie_des_conditions_de_l_allocation_de_professionnalisation_et_de_solidarité égal à Présent contenu faux
+  assertion cas.effet_sur_le_versement = VersementCesséD5424_61
+
+#[test]
+déclaration champ d'application TestD5424_61HistoriqueInconnu:
+  cas champ d'application CessationAllocationFinDeDroitsD5424_61
+
+champ d'application TestD5424_61HistoriqueInconnu:
+  # Cas d'essai synthétique : date d'appréciation postérieure au début de la version.
+  définition cas.date_d_application égal à |2026-06-01|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; exemple de la fiche v2 : historique inconnu.
+  définition cas.cessation_antérieure_pour_la_même_ouverture_de_droits égal à Absent
+  définition cas.justifie_des_conditions_de_l_assurance_chômage égal à Présent contenu faux
+  définition cas.justifie_des_conditions_de_l_allocation_de_professionnalisation_et_de_solidarité égal à Présent contenu faux
+  assertion cas.effet_sur_le_versement = VersementDonnéeManquanteD5424_61
+
+#[test]
+déclaration champ d'application TestD5424_61AucuneCause:
+  cas champ d'application CessationAllocationFinDeDroitsD5424_61
+
+champ d'application TestD5424_61AucuneCause:
+  # Cas d'essai synthétique : date d'appréciation postérieure au début de la version.
+  définition cas.date_d_application égal à |2026-06-01|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; exemple de la fiche v2 : aucune cause.
+  définition cas.cessation_antérieure_pour_la_même_ouverture_de_droits égal à Présent contenu faux
+  définition cas.justifie_des_conditions_de_l_assurance_chômage égal à Présent contenu faux
+  définition cas.justifie_des_conditions_de_l_allocation_de_professionnalisation_et_de_solidarité égal à Présent contenu faux
+  assertion cas.effet_sur_le_versement = VersementNonCesséParCetArticleD5424_61
+
+#[test]
+déclaration champ d'application TestD5424_61UneConditionSuffit:
+  cas champ d'application CessationAllocationFinDeDroitsD5424_61
+
+champ d'application TestD5424_61UneConditionSuffit:
+  # Cas d'essai synthétique : date d'appréciation postérieure au début de la version.
+  définition cas.date_d_application égal à |2026-06-01|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; exemple de la fiche v2 : une condition suffit.
+  définition cas.cessation_antérieure_pour_la_même_ouverture_de_droits égal à Absent
+  définition cas.justifie_des_conditions_de_l_assurance_chômage égal à Absent
+  définition cas.justifie_des_conditions_de_l_allocation_de_professionnalisation_et_de_solidarité égal à Présent contenu vrai
+  assertion cas.effet_sur_le_versement = VersementCesséD5424_61
+
+#[test]
+déclaration champ d'application TestD5424_61PremierJourDeLaVersion:
+  cas champ d'application CessationAllocationFinDeDroitsD5424_61
+
+champ d'application TestD5424_61PremierJourDeLaVersion:
+  # LEGIARTI000018524808, date de début de la version : le cas s'applique dès le premier jour.
+  définition cas.date_d_application égal à |2008-05-01|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; aucune cause au premier jour de la version.
+  définition cas.cessation_antérieure_pour_la_même_ouverture_de_droits égal à Présent contenu faux
+  définition cas.justifie_des_conditions_de_l_assurance_chômage égal à Présent contenu faux
+  définition cas.justifie_des_conditions_de_l_allocation_de_professionnalisation_et_de_solidarité égal à Présent contenu faux
+  assertion cas.effet_sur_le_versement = VersementNonCesséParCetArticleD5424_61
+
+#[test]
+déclaration champ d'application TestD5424_61ProfessionnalisationSeule:
+  cas champ d'application CessationAllocationFinDeDroitsD5424_61
+
+champ d'application TestD5424_61ProfessionnalisationSeule:
+  # Cas d'essai synthétique : date d'appréciation postérieure au début de la version.
+  définition cas.date_d_application égal à |2026-06-01|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; seules les conditions de l'allocation de professionnalisation et de solidarité sont remplies.
+  définition cas.cessation_antérieure_pour_la_même_ouverture_de_droits égal à Présent contenu faux
+  définition cas.justifie_des_conditions_de_l_assurance_chômage égal à Présent contenu faux
+  définition cas.justifie_des_conditions_de_l_allocation_de_professionnalisation_et_de_solidarité égal à Présent contenu vrai
+  assertion cas.effet_sur_le_versement = VersementCesséD5424_61
+
+#[test]
+déclaration champ d'application TestD5424_61AssuranceChômageInconnue:
+  cas champ d'application CessationAllocationFinDeDroitsD5424_61
+
+champ d'application TestD5424_61AssuranceChômageInconnue:
+  # Cas d'essai synthétique : date d'appréciation postérieure au début de la version.
+  définition cas.date_d_application égal à |2026-06-01|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; conditions de l'assurance chômage inconnues, autres causes écartées.
+  définition cas.cessation_antérieure_pour_la_même_ouverture_de_droits égal à Présent contenu faux
+  définition cas.justifie_des_conditions_de_l_assurance_chômage égal à Absent
+  définition cas.justifie_des_conditions_de_l_allocation_de_professionnalisation_et_de_solidarité égal à Présent contenu faux
+  assertion cas.effet_sur_le_versement = VersementDonnéeManquanteD5424_61
+```

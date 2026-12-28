@@ -1,0 +1,480 @@
+#### Article R8113-1|LEGIARTI000018520858
+
+Les employeurs, autres que ceux des professions agricoles, tiennent à la disposition de l'inspection du travail, au siège de leur établissement, une liste de leurs chantiers et autres lieux de travail à caractère temporaire. Ils informent par écrit l'inspection du travail de l'ouverture de tout chantier ou autre lieu de travail employant dix salariés au moins pendant plus d'une semaine.
+
+Interface `InformationSurChantiersTemporairesR8113_1@v2`. Version applicable à compter du 2008-05-01, sans date de fin connue.
+
+Les durées se fournissent en jours : une semaine en compte sept, et la durée doit la dépasser. L'effectif, ou la durée, suffit à écarter l'information, même si l'autre donnée est inconnue. La lecture de « pendant plus d'une semaine » (durée prévue ou durée constatée) est une entrée ; sans elle, « à qualifier » n'est rendu que si les deux lectures donnent des réponses certaines et différentes.
+
+```catala
+déclaration énumération LectureDuréeR8113_1:
+  -- DuréePrévueR8113_1
+  -- DuréeRéaliséeR8113_1
+
+déclaration énumération ListeR8113_1:
+  -- ListeConformeR8113_1
+  -- ListeNonConformeR8113_1
+  -- ListeHorsChampR8113_1
+  -- ListeDonnéeManquanteR8113_1
+
+déclaration énumération InformationR8113_1:
+  -- InformationFaiteR8113_1
+  -- InformationNonFaiteR8113_1
+  -- InformationNonDueR8113_1
+  -- InformationHorsChampR8113_1
+  -- InformationDonnéeManquanteR8113_1
+  -- InformationÀQualifierR8113_1
+
+déclaration champ d'application InformationSurChantiersTemporairesR8113_1:
+  entrée date_d_application contenu date
+  entrée employeur_des_professions_agricoles contenu optionnel de booléen
+  entrée liste_tenue_au_siège_à_disposition contenu optionnel de booléen
+  entrée lieu_est_un_chantier_ou_autre_lieu_de_travail contenu optionnel de booléen
+  entrée nombre_de_salariés_employés_sur_le_lieu contenu optionnel de entier
+  entrée durée_prévue_en_jours contenu optionnel de entier
+  entrée durée_réalisée_en_jours contenu optionnel de entier
+  entrée information_écrite_faite contenu optionnel de booléen
+  entrée appréciation_lecture_de_la_durée contenu optionnel de LectureDuréeR8113_1
+  résultat statut_de_la_liste contenu ListeR8113_1
+  résultat statut_de_l_information contenu InformationR8113_1
+  interne information_hors_champ contenu booléen
+  interne information_dans_le_champ contenu booléen
+  interne seuils_atteints contenu booléen
+    dépend de lecture contenu LectureDuréeR8113_1, supposé contenu booléen
+  interne information_selon contenu InformationR8113_1
+    dépend de lecture contenu LectureDuréeR8113_1
+
+champ d'application InformationSurChantiersTemporairesR8113_1:
+  # LEGIARTI000018520858, version applicable du 2008-05-01 : la version ne vaut qu'à compter de cette date.
+  assertion date_d_application >= |2008-05-01|
+
+  # Cohérence des entrées, Code du travail, article R8113-1 (contrat de la fiche) : un effectif n'est pas négatif.
+  assertion (selon nombre_de_salariés_employés_sur_le_lieu sous forme -- Absent : vrai -- Présent contenu quantité : quantité >= 0)
+
+  # Cohérence des entrées, Code du travail, article R8113-1 (contrat de la fiche) : une durée prévue n'est pas négative.
+  assertion (selon durée_prévue_en_jours sous forme -- Absent : vrai -- Présent contenu quantité : quantité >= 0)
+
+  # Cohérence des entrées, Code du travail, article R8113-1 (contrat de la fiche) : une durée constatée n'est pas négative.
+  assertion (selon durée_réalisée_en_jours sous forme -- Absent : vrai -- Présent contenu quantité : quantité >= 0)
+
+  # Code du travail, article R8113-1, phrase 1 : « Les employeurs, autres que ceux des professions agricoles ».
+  définition statut_de_la_liste sous condition employeur_des_professions_agricoles = Présent contenu vrai
+  conséquence égal à ListeHorsChampR8113_1
+
+  # Code du travail, article R8113-1, phrase 1 : « tiennent à la disposition de l'inspection du travail, au siège de leur établissement, une liste de leurs chantiers ».
+  définition statut_de_la_liste sous condition employeur_des_professions_agricoles = Présent contenu faux
+    et liste_tenue_au_siège_à_disposition = Présent contenu vrai
+  conséquence égal à ListeConformeR8113_1
+
+  # Code du travail, article R8113-1, phrase 1 : « tiennent à la disposition […] une liste » : liste non tenue.
+  définition statut_de_la_liste sous condition employeur_des_professions_agricoles = Présent contenu faux
+    et liste_tenue_au_siège_à_disposition = Présent contenu faux
+  conséquence égal à ListeNonConformeR8113_1
+
+  # Fiche v2, règles : une donnée inconnue peut encore changer la réponse.
+  définition statut_de_la_liste sous condition employeur_des_professions_agricoles = Absent
+    ou (employeur_des_professions_agricoles = Présent contenu faux et liste_tenue_au_siège_à_disposition = Absent)
+  conséquence égal à ListeDonnéeManquanteR8113_1
+
+  # Code du travail, article R8113-1, phrase 2 : « Ils informent », donc hors professions agricoles, « de l'ouverture de tout chantier ou autre lieu de travail ».
+  définition information_hors_champ égal à
+    employeur_des_professions_agricoles = Présent contenu vrai
+    ou lieu_est_un_chantier_ou_autre_lieu_de_travail = Présent contenu faux
+
+  # Code du travail, article R8113-1, phrase 2 : « Ils informent […] de l'ouverture de tout chantier ou autre lieu de travail ».
+  définition information_dans_le_champ égal à
+    employeur_des_professions_agricoles = Présent contenu faux
+    et lieu_est_un_chantier_ou_autre_lieu_de_travail = Présent contenu vrai
+
+  # Code du travail, article R8113-1, phrase 2 : « employant dix salariés au moins pendant plus d'une semaine » ; une donnée inconnue prend la valeur supposée.
+  définition seuils_atteints de lecture, supposé égal à
+    # Code du travail, article R8113-1, phrase 2 : « dix salariés au moins ».
+    (selon nombre_de_salariés_employés_sur_le_lieu sous forme -- Présent contenu quantité : quantité >= 10 -- Absent : supposé)
+    et (selon lecture sous forme
+      # Code du travail, article R8113-1, phrase 2 : « pendant plus d'une semaine », soit plus de sept jours, sur la durée prévue.
+      -- DuréePrévueR8113_1 : (selon durée_prévue_en_jours sous forme -- Présent contenu quantité : quantité > 7 -- Absent : supposé)
+      # Code du travail, article R8113-1, phrase 2 : « pendant plus d'une semaine », soit plus de sept jours, sur la durée constatée.
+      -- DuréeRéaliséeR8113_1 : (selon durée_réalisée_en_jours sous forme -- Présent contenu quantité : quantité > 7 -- Absent : supposé))
+
+  # Code du travail, article R8113-1, phrase 2 : « employant dix salariés au moins pendant plus d'une semaine » : un seuil au moins n'est pas atteint.
+  définition information_selon de lecture sous condition non (seuils_atteints de lecture, vrai)
+  conséquence égal à InformationNonDueR8113_1
+
+  # Code du travail, article R8113-1, phrase 2 : « Ils informent par écrit l'inspection du travail ».
+  définition information_selon de lecture sous condition (seuils_atteints de lecture, faux)
+    et information_écrite_faite = Présent contenu vrai
+  conséquence égal à InformationFaiteR8113_1
+
+  # Code du travail, article R8113-1, phrase 2 : « Ils informent par écrit l'inspection du travail » : information due et non faite.
+  définition information_selon de lecture sous condition (seuils_atteints de lecture, faux)
+    et information_écrite_faite = Présent contenu faux
+  conséquence égal à InformationNonFaiteR8113_1
+
+  # Fiche v2, règles : une donnée inconnue peut encore changer la réponse.
+  définition information_selon de lecture sous condition (seuils_atteints de lecture, vrai)
+    et (non (seuils_atteints de lecture, faux) ou information_écrite_faite = Absent)
+  conséquence égal à InformationDonnéeManquanteR8113_1
+
+  # Code du travail, article R8113-1, phrase 2 : « Ils informent […] de l'ouverture de tout chantier ou autre lieu de travail » : situation non visée.
+  définition statut_de_l_information sous condition information_hors_champ
+  conséquence égal à InformationHorsChampR8113_1
+
+  # Fiche v2, règles : le champ dépend d'une donnée inconnue.
+  définition statut_de_l_information sous condition non information_hors_champ
+    et non information_dans_le_champ
+  conséquence égal à InformationDonnéeManquanteR8113_1
+
+  # Fiche v2, règles : la lecture choisie est appliquée.
+  définition statut_de_l_information sous condition information_dans_le_champ
+    et appréciation_lecture_de_la_durée = Présent contenu DuréePrévueR8113_1
+  conséquence égal à information_selon de DuréePrévueR8113_1
+
+  # Fiche v2, règles : la lecture choisie est appliquée.
+  définition statut_de_l_information sous condition information_dans_le_champ
+    et appréciation_lecture_de_la_durée = Présent contenu DuréeRéaliséeR8113_1
+  conséquence égal à information_selon de DuréeRéaliséeR8113_1
+
+  # Fiche v2, règles : sans lecture choisie, une réponse commune aux deux lectures est rendue.
+  définition statut_de_l_information sous condition information_dans_le_champ
+    et appréciation_lecture_de_la_durée = Absent
+    et (information_selon de DuréePrévueR8113_1) = (information_selon de DuréeRéaliséeR8113_1)
+  conséquence égal à information_selon de DuréePrévueR8113_1
+
+  # Fiche v2, règles : une donnée inconnue peut encore changer la réponse sous l'une des lectures.
+  définition statut_de_l_information sous condition information_dans_le_champ
+    et appréciation_lecture_de_la_durée = Absent
+    et non ((information_selon de DuréePrévueR8113_1) = (information_selon de DuréeRéaliséeR8113_1))
+    et ((information_selon de DuréePrévueR8113_1) = InformationDonnéeManquanteR8113_1 ou (information_selon de DuréeRéaliséeR8113_1) = InformationDonnéeManquanteR8113_1)
+  conséquence égal à InformationDonnéeManquanteR8113_1
+
+  # TODO juridique : « pendant plus d'une semaine » se lit-il sur la durée prévue à l'ouverture ou sur la durée constatée ? (candidat AMBIGUITE de la fiche)
+  définition statut_de_l_information sous condition information_dans_le_champ
+    et appréciation_lecture_de_la_durée = Absent
+    et non ((information_selon de DuréePrévueR8113_1) = (information_selon de DuréeRéaliséeR8113_1))
+    et non ((information_selon de DuréePrévueR8113_1) = InformationDonnéeManquanteR8113_1)
+    et non ((information_selon de DuréeRéaliséeR8113_1) = InformationDonnéeManquanteR8113_1)
+  conséquence égal à InformationÀQualifierR8113_1
+
+#[test]
+déclaration champ d'application TestR8113_1NeufSalariésDuréeInconnue:
+  cas champ d'application InformationSurChantiersTemporairesR8113_1
+
+champ d'application TestR8113_1NeufSalariésDuréeInconnue:
+  # Cas d'essai synthétique : date d'appréciation postérieure au début de la version.
+  définition cas.date_d_application égal à |2026-06-01|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; exemple de la fiche v2 : neuf salariés, durée inconnue.
+  définition cas.employeur_des_professions_agricoles égal à Présent contenu faux
+  définition cas.liste_tenue_au_siège_à_disposition égal à Présent contenu vrai
+  définition cas.lieu_est_un_chantier_ou_autre_lieu_de_travail égal à Présent contenu vrai
+  définition cas.nombre_de_salariés_employés_sur_le_lieu égal à Présent contenu 9
+  définition cas.durée_prévue_en_jours égal à Absent
+  définition cas.durée_réalisée_en_jours égal à Absent
+  définition cas.information_écrite_faite égal à Présent contenu faux
+  définition cas.appréciation_lecture_de_la_durée égal à Absent
+  assertion cas.statut_de_la_liste = ListeConformeR8113_1
+  assertion cas.statut_de_l_information = InformationNonDueR8113_1
+
+#[test]
+déclaration champ d'application TestR8113_1SeuilsAtteintsExactement:
+  cas champ d'application InformationSurChantiersTemporairesR8113_1
+
+champ d'application TestR8113_1SeuilsAtteintsExactement:
+  # Cas d'essai synthétique : date d'appréciation postérieure au début de la version.
+  définition cas.date_d_application égal à |2026-06-01|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; exemple de la fiche v2 : seuils atteints exactement.
+  définition cas.employeur_des_professions_agricoles égal à Présent contenu faux
+  définition cas.liste_tenue_au_siège_à_disposition égal à Présent contenu vrai
+  définition cas.lieu_est_un_chantier_ou_autre_lieu_de_travail égal à Présent contenu vrai
+  définition cas.nombre_de_salariés_employés_sur_le_lieu égal à Présent contenu 10
+  définition cas.durée_prévue_en_jours égal à Présent contenu 8
+  définition cas.durée_réalisée_en_jours égal à Présent contenu 8
+  définition cas.information_écrite_faite égal à Présent contenu vrai
+  définition cas.appréciation_lecture_de_la_durée égal à Absent
+  assertion cas.statut_de_la_liste = ListeConformeR8113_1
+  assertion cas.statut_de_l_information = InformationFaiteR8113_1
+
+#[test]
+déclaration champ d'application TestR8113_1SeptJoursSousLesDeuxLectures:
+  cas champ d'application InformationSurChantiersTemporairesR8113_1
+
+champ d'application TestR8113_1SeptJoursSousLesDeuxLectures:
+  # Cas d'essai synthétique : date d'appréciation postérieure au début de la version.
+  définition cas.date_d_application égal à |2026-06-01|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; exemple de la fiche v2 : sept jours sous les deux lectures.
+  définition cas.employeur_des_professions_agricoles égal à Présent contenu faux
+  définition cas.liste_tenue_au_siège_à_disposition égal à Présent contenu faux
+  définition cas.lieu_est_un_chantier_ou_autre_lieu_de_travail égal à Présent contenu vrai
+  définition cas.nombre_de_salariés_employés_sur_le_lieu égal à Présent contenu 12
+  définition cas.durée_prévue_en_jours égal à Présent contenu 7
+  définition cas.durée_réalisée_en_jours égal à Présent contenu 7
+  définition cas.information_écrite_faite égal à Présent contenu faux
+  définition cas.appréciation_lecture_de_la_durée égal à Absent
+  assertion cas.statut_de_la_liste = ListeNonConformeR8113_1
+  assertion cas.statut_de_l_information = InformationNonDueR8113_1
+
+#[test]
+déclaration champ d'application TestR8113_1EffectifInconnuDuréesCourtes:
+  cas champ d'application InformationSurChantiersTemporairesR8113_1
+
+champ d'application TestR8113_1EffectifInconnuDuréesCourtes:
+  # Cas d'essai synthétique : date d'appréciation postérieure au début de la version.
+  définition cas.date_d_application égal à |2026-06-01|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; exemple de la fiche v2 : effectif inconnu, durées courtes.
+  définition cas.employeur_des_professions_agricoles égal à Présent contenu faux
+  définition cas.liste_tenue_au_siège_à_disposition égal à Présent contenu vrai
+  définition cas.lieu_est_un_chantier_ou_autre_lieu_de_travail égal à Présent contenu vrai
+  définition cas.nombre_de_salariés_employés_sur_le_lieu égal à Absent
+  définition cas.durée_prévue_en_jours égal à Présent contenu 5
+  définition cas.durée_réalisée_en_jours égal à Présent contenu 6
+  définition cas.information_écrite_faite égal à Présent contenu faux
+  définition cas.appréciation_lecture_de_la_durée égal à Absent
+  assertion cas.statut_de_la_liste = ListeConformeR8113_1
+  assertion cas.statut_de_l_information = InformationNonDueR8113_1
+
+#[test]
+déclaration champ d'application TestR8113_1LecturesDivergentes:
+  cas champ d'application InformationSurChantiersTemporairesR8113_1
+
+champ d'application TestR8113_1LecturesDivergentes:
+  # Cas d'essai synthétique : date d'appréciation postérieure au début de la version.
+  définition cas.date_d_application égal à |2026-06-01|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; exemple de la fiche v2 : lectures divergentes.
+  définition cas.employeur_des_professions_agricoles égal à Présent contenu faux
+  définition cas.liste_tenue_au_siège_à_disposition égal à Présent contenu vrai
+  définition cas.lieu_est_un_chantier_ou_autre_lieu_de_travail égal à Présent contenu vrai
+  définition cas.nombre_de_salariés_employés_sur_le_lieu égal à Présent contenu 12
+  définition cas.durée_prévue_en_jours égal à Présent contenu 5
+  définition cas.durée_réalisée_en_jours égal à Présent contenu 15
+  définition cas.information_écrite_faite égal à Présent contenu faux
+  définition cas.appréciation_lecture_de_la_durée égal à Absent
+  assertion cas.statut_de_la_liste = ListeConformeR8113_1
+  assertion cas.statut_de_l_information = InformationÀQualifierR8113_1
+
+#[test]
+déclaration champ d'application TestR8113_1DuréeRéaliséeInconnueSousLaLectureChoisie:
+  cas champ d'application InformationSurChantiersTemporairesR8113_1
+
+champ d'application TestR8113_1DuréeRéaliséeInconnueSousLaLectureChoisie:
+  # Cas d'essai synthétique : date d'appréciation postérieure au début de la version.
+  définition cas.date_d_application égal à |2026-06-01|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; exemple de la fiche v2 : durée réalisée inconnue sous la lecture choisie.
+  définition cas.employeur_des_professions_agricoles égal à Présent contenu faux
+  définition cas.liste_tenue_au_siège_à_disposition égal à Présent contenu vrai
+  définition cas.lieu_est_un_chantier_ou_autre_lieu_de_travail égal à Présent contenu vrai
+  définition cas.nombre_de_salariés_employés_sur_le_lieu égal à Présent contenu 12
+  définition cas.durée_prévue_en_jours égal à Présent contenu 5
+  définition cas.durée_réalisée_en_jours égal à Absent
+  définition cas.information_écrite_faite égal à Présent contenu faux
+  définition cas.appréciation_lecture_de_la_durée égal à Présent contenu DuréeRéaliséeR8113_1
+  assertion cas.statut_de_la_liste = ListeConformeR8113_1
+  assertion cas.statut_de_l_information = InformationDonnéeManquanteR8113_1
+
+#[test]
+déclaration champ d'application TestR8113_1EmployeurAgricole:
+  cas champ d'application InformationSurChantiersTemporairesR8113_1
+
+champ d'application TestR8113_1EmployeurAgricole:
+  # Cas d'essai synthétique : date d'appréciation postérieure au début de la version.
+  définition cas.date_d_application égal à |2026-06-01|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; exemple de la fiche v2 : employeur agricole.
+  définition cas.employeur_des_professions_agricoles égal à Présent contenu vrai
+  définition cas.liste_tenue_au_siège_à_disposition égal à Absent
+  définition cas.lieu_est_un_chantier_ou_autre_lieu_de_travail égal à Absent
+  définition cas.nombre_de_salariés_employés_sur_le_lieu égal à Absent
+  définition cas.durée_prévue_en_jours égal à Absent
+  définition cas.durée_réalisée_en_jours égal à Absent
+  définition cas.information_écrite_faite égal à Absent
+  définition cas.appréciation_lecture_de_la_durée égal à Absent
+  assertion cas.statut_de_la_liste = ListeHorsChampR8113_1
+  assertion cas.statut_de_l_information = InformationHorsChampR8113_1
+
+#[test]
+déclaration champ d'application TestR8113_1EmployeurDeNatureInconnue:
+  cas champ d'application InformationSurChantiersTemporairesR8113_1
+
+champ d'application TestR8113_1EmployeurDeNatureInconnue:
+  # Cas d'essai synthétique : date d'appréciation postérieure au début de la version.
+  définition cas.date_d_application égal à |2026-06-01|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; exemple de la fiche v2 : employeur de nature inconnue.
+  définition cas.employeur_des_professions_agricoles égal à Absent
+  définition cas.liste_tenue_au_siège_à_disposition égal à Présent contenu vrai
+  définition cas.lieu_est_un_chantier_ou_autre_lieu_de_travail égal à Présent contenu vrai
+  définition cas.nombre_de_salariés_employés_sur_le_lieu égal à Présent contenu 12
+  définition cas.durée_prévue_en_jours égal à Présent contenu 9
+  définition cas.durée_réalisée_en_jours égal à Présent contenu 9
+  définition cas.information_écrite_faite égal à Présent contenu vrai
+  définition cas.appréciation_lecture_de_la_durée égal à Absent
+  assertion cas.statut_de_la_liste = ListeDonnéeManquanteR8113_1
+  assertion cas.statut_de_l_information = InformationDonnéeManquanteR8113_1
+
+#[test]
+déclaration champ d'application TestR8113_1InformationNonFaite:
+  cas champ d'application InformationSurChantiersTemporairesR8113_1
+
+champ d'application TestR8113_1InformationNonFaite:
+  # Cas d'essai synthétique : date d'appréciation postérieure au début de la version.
+  définition cas.date_d_application égal à |2026-06-01|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; douze salariés pendant neuf jours, inspection non informée.
+  définition cas.employeur_des_professions_agricoles égal à Présent contenu faux
+  définition cas.liste_tenue_au_siège_à_disposition égal à Présent contenu vrai
+  définition cas.lieu_est_un_chantier_ou_autre_lieu_de_travail égal à Présent contenu vrai
+  définition cas.nombre_de_salariés_employés_sur_le_lieu égal à Présent contenu 12
+  définition cas.durée_prévue_en_jours égal à Présent contenu 9
+  définition cas.durée_réalisée_en_jours égal à Présent contenu 9
+  définition cas.information_écrite_faite égal à Présent contenu faux
+  définition cas.appréciation_lecture_de_la_durée égal à Absent
+  assertion cas.statut_de_la_liste = ListeConformeR8113_1
+  assertion cas.statut_de_l_information = InformationNonFaiteR8113_1
+
+#[test]
+déclaration champ d'application TestR8113_1NeufSalariés:
+  cas champ d'application InformationSurChantiersTemporairesR8113_1
+
+champ d'application TestR8113_1NeufSalariés:
+  # Cas d'essai synthétique : date d'appréciation postérieure au début de la version.
+  définition cas.date_d_application égal à |2026-06-01|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; neuf salariés, juste sous le seuil, neuf jours.
+  définition cas.employeur_des_professions_agricoles égal à Présent contenu faux
+  définition cas.liste_tenue_au_siège_à_disposition égal à Présent contenu vrai
+  définition cas.lieu_est_un_chantier_ou_autre_lieu_de_travail égal à Présent contenu vrai
+  définition cas.nombre_de_salariés_employés_sur_le_lieu égal à Présent contenu 9
+  définition cas.durée_prévue_en_jours égal à Présent contenu 9
+  définition cas.durée_réalisée_en_jours égal à Présent contenu 9
+  définition cas.information_écrite_faite égal à Présent contenu vrai
+  définition cas.appréciation_lecture_de_la_durée égal à Absent
+  assertion cas.statut_de_la_liste = ListeConformeR8113_1
+  assertion cas.statut_de_l_information = InformationNonDueR8113_1
+
+#[test]
+déclaration champ d'application TestR8113_1OnzeSalariésHuitJours:
+  cas champ d'application InformationSurChantiersTemporairesR8113_1
+
+champ d'application TestR8113_1OnzeSalariésHuitJours:
+  # Cas d'essai synthétique : date d'appréciation postérieure au début de la version.
+  définition cas.date_d_application égal à |2026-06-01|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; onze salariés pendant huit jours, juste au-dessus des seuils.
+  définition cas.employeur_des_professions_agricoles égal à Présent contenu faux
+  définition cas.liste_tenue_au_siège_à_disposition égal à Présent contenu vrai
+  définition cas.lieu_est_un_chantier_ou_autre_lieu_de_travail égal à Présent contenu vrai
+  définition cas.nombre_de_salariés_employés_sur_le_lieu égal à Présent contenu 11
+  définition cas.durée_prévue_en_jours égal à Présent contenu 8
+  définition cas.durée_réalisée_en_jours égal à Présent contenu 8
+  définition cas.information_écrite_faite égal à Présent contenu vrai
+  définition cas.appréciation_lecture_de_la_durée égal à Absent
+  assertion cas.statut_de_la_liste = ListeConformeR8113_1
+  assertion cas.statut_de_l_information = InformationFaiteR8113_1
+
+#[test]
+déclaration champ d'application TestR8113_1LectureDuréePrévue:
+  cas champ d'application InformationSurChantiersTemporairesR8113_1
+
+champ d'application TestR8113_1LectureDuréePrévue:
+  # Cas d'essai synthétique : date d'appréciation postérieure au début de la version.
+  définition cas.date_d_application égal à |2026-06-01|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; cinq jours prévus, quinze constatés, lecture de la durée prévue.
+  définition cas.employeur_des_professions_agricoles égal à Présent contenu faux
+  définition cas.liste_tenue_au_siège_à_disposition égal à Présent contenu vrai
+  définition cas.lieu_est_un_chantier_ou_autre_lieu_de_travail égal à Présent contenu vrai
+  définition cas.nombre_de_salariés_employés_sur_le_lieu égal à Présent contenu 12
+  définition cas.durée_prévue_en_jours égal à Présent contenu 5
+  définition cas.durée_réalisée_en_jours égal à Présent contenu 15
+  définition cas.information_écrite_faite égal à Présent contenu faux
+  définition cas.appréciation_lecture_de_la_durée égal à Présent contenu DuréePrévueR8113_1
+  assertion cas.statut_de_la_liste = ListeConformeR8113_1
+  assertion cas.statut_de_l_information = InformationNonDueR8113_1
+
+#[test]
+déclaration champ d'application TestR8113_1LectureDuréeRéalisée:
+  cas champ d'application InformationSurChantiersTemporairesR8113_1
+
+champ d'application TestR8113_1LectureDuréeRéalisée:
+  # Cas d'essai synthétique : date d'appréciation postérieure au début de la version.
+  définition cas.date_d_application égal à |2026-06-01|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; cinq jours prévus, quinze constatés, lecture de la durée constatée.
+  définition cas.employeur_des_professions_agricoles égal à Présent contenu faux
+  définition cas.liste_tenue_au_siège_à_disposition égal à Présent contenu vrai
+  définition cas.lieu_est_un_chantier_ou_autre_lieu_de_travail égal à Présent contenu vrai
+  définition cas.nombre_de_salariés_employés_sur_le_lieu égal à Présent contenu 12
+  définition cas.durée_prévue_en_jours égal à Présent contenu 5
+  définition cas.durée_réalisée_en_jours égal à Présent contenu 15
+  définition cas.information_écrite_faite égal à Présent contenu faux
+  définition cas.appréciation_lecture_de_la_durée égal à Présent contenu DuréeRéaliséeR8113_1
+  assertion cas.statut_de_la_liste = ListeConformeR8113_1
+  assertion cas.statut_de_l_information = InformationNonFaiteR8113_1
+
+#[test]
+déclaration champ d'application TestR8113_1AutreLieuEmployeurInconnu:
+  cas champ d'application InformationSurChantiersTemporairesR8113_1
+
+champ d'application TestR8113_1AutreLieuEmployeurInconnu:
+  # Cas d'essai synthétique : date d'appréciation postérieure au début de la version.
+  définition cas.date_d_application égal à |2026-06-01|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; lieu qui n'est ni un chantier ni un lieu de travail, employeur de nature inconnue.
+  définition cas.employeur_des_professions_agricoles égal à Absent
+  définition cas.liste_tenue_au_siège_à_disposition égal à Présent contenu vrai
+  définition cas.lieu_est_un_chantier_ou_autre_lieu_de_travail égal à Présent contenu faux
+  définition cas.nombre_de_salariés_employés_sur_le_lieu égal à Absent
+  définition cas.durée_prévue_en_jours égal à Absent
+  définition cas.durée_réalisée_en_jours égal à Absent
+  définition cas.information_écrite_faite égal à Absent
+  définition cas.appréciation_lecture_de_la_durée égal à Absent
+  assertion cas.statut_de_la_liste = ListeDonnéeManquanteR8113_1
+  assertion cas.statut_de_l_information = InformationHorsChampR8113_1
+
+#[test]
+déclaration champ d'application TestR8113_1AutreLieu:
+  cas champ d'application InformationSurChantiersTemporairesR8113_1
+
+champ d'application TestR8113_1AutreLieu:
+  # Cas d'essai synthétique : date d'appréciation postérieure au début de la version.
+  définition cas.date_d_application égal à |2026-06-01|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; employeur non agricole, lieu qui n'est ni un chantier ni un lieu de travail.
+  définition cas.employeur_des_professions_agricoles égal à Présent contenu faux
+  définition cas.liste_tenue_au_siège_à_disposition égal à Présent contenu vrai
+  définition cas.lieu_est_un_chantier_ou_autre_lieu_de_travail égal à Présent contenu faux
+  définition cas.nombre_de_salariés_employés_sur_le_lieu égal à Présent contenu 12
+  définition cas.durée_prévue_en_jours égal à Présent contenu 9
+  définition cas.durée_réalisée_en_jours égal à Présent contenu 9
+  définition cas.information_écrite_faite égal à Présent contenu vrai
+  définition cas.appréciation_lecture_de_la_durée égal à Absent
+  assertion cas.statut_de_la_liste = ListeConformeR8113_1
+  assertion cas.statut_de_l_information = InformationHorsChampR8113_1
+
+#[test]
+déclaration champ d'application TestR8113_1InformationInconnue:
+  cas champ d'application InformationSurChantiersTemporairesR8113_1
+
+champ d'application TestR8113_1InformationInconnue:
+  # Cas d'essai synthétique : date d'appréciation postérieure au début de la version.
+  définition cas.date_d_application égal à |2026-06-01|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; seuils atteints, information et liste non renseignées.
+  définition cas.employeur_des_professions_agricoles égal à Présent contenu faux
+  définition cas.liste_tenue_au_siège_à_disposition égal à Absent
+  définition cas.lieu_est_un_chantier_ou_autre_lieu_de_travail égal à Présent contenu vrai
+  définition cas.nombre_de_salariés_employés_sur_le_lieu égal à Présent contenu 12
+  définition cas.durée_prévue_en_jours égal à Présent contenu 9
+  définition cas.durée_réalisée_en_jours égal à Présent contenu 9
+  définition cas.information_écrite_faite égal à Absent
+  définition cas.appréciation_lecture_de_la_durée égal à Absent
+  assertion cas.statut_de_la_liste = ListeDonnéeManquanteR8113_1
+  assertion cas.statut_de_l_information = InformationDonnéeManquanteR8113_1
+
+#[test]
+déclaration champ d'application TestR8113_1UneDuréeInconnueSansLecture:
+  cas champ d'application InformationSurChantiersTemporairesR8113_1
+
+champ d'application TestR8113_1UneDuréeInconnueSansLecture:
+  # Cas d'essai synthétique : date d'appréciation postérieure au début de la version.
+  définition cas.date_d_application égal à |2026-06-01|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; durée constatée inconnue, aucune lecture choisie.
+  définition cas.employeur_des_professions_agricoles égal à Présent contenu faux
+  définition cas.liste_tenue_au_siège_à_disposition égal à Présent contenu vrai
+  définition cas.lieu_est_un_chantier_ou_autre_lieu_de_travail égal à Présent contenu vrai
+  définition cas.nombre_de_salariés_employés_sur_le_lieu égal à Présent contenu 12
+  définition cas.durée_prévue_en_jours égal à Présent contenu 9
+  définition cas.durée_réalisée_en_jours égal à Absent
+  définition cas.information_écrite_faite égal à Présent contenu vrai
+  définition cas.appréciation_lecture_de_la_durée égal à Absent
+  assertion cas.statut_de_la_liste = ListeConformeR8113_1
+  assertion cas.statut_de_l_information = InformationDonnéeManquanteR8113_1
+```

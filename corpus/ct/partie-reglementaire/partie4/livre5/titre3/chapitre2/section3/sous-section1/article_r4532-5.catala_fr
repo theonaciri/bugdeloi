@@ -1,0 +1,274 @@
+#### Article R4532-5|LEGIARTI000018529584
+
+Lorsque le maître d'ouvrage désigne, pour la phase de réalisation de l'ouvrage, un coordonnateur distinct de celui de la phase de conception, d'étude et d'élaboration du projet, cette désignation intervient avant le lancement de la consultation des entreprises.
+
+Interface `DésignationDuCoordonnateurR4532_5@v2`. Version applicable à compter du 2008-05-01, sans date de fin connue.
+
+La désignation examinée est faite : sa date, si elle est reçue, ne dépasse pas la date d'application. Des dates égales ne tranchent pas : seul l'ordre effectif des deux actes répond. Une désignation de date inconnue est antérieure à un lancement prévu après la date d'application ; un ordre contraire est alors refusé, comme des dates et un ordre contradictoires.
+
+```catala
+déclaration énumération DésignationR4532_5:
+  -- DésignationAntérieureR4532_5
+  -- DésignationNonAntérieureR4532_5
+  -- DésignationHorsChampR4532_5
+  -- DésignationDonnéeManquanteR4532_5
+
+déclaration champ d'application DésignationDuCoordonnateurR4532_5:
+  entrée date_d_application contenu date
+  entrée coordonnateur_distinct_de_celui_de_la_conception contenu optionnel de booléen
+  entrée date_de_désignation contenu optionnel de date
+  entrée date_de_lancement_de_la_consultation contenu optionnel de date
+  entrée désignation_intervenue_avant_le_lancement contenu optionnel de booléen
+  résultat moment_de_la_désignation contenu DésignationR4532_5
+  interne antériorité_établie contenu booléen
+  interne antériorité_écartée contenu booléen
+
+champ d'application DésignationDuCoordonnateurR4532_5:
+  # LEGIARTI000018529584, version applicable du 2008-05-01 : la version ne vaut qu'à compter de cette date.
+  assertion date_d_application >= |2008-05-01|
+
+  # Cohérence des entrées, Code du travail, article R4532-5 (contrat de la fiche) : une désignation reçue n'est pas postérieure à la date d'application.
+  assertion (selon date_de_désignation sous forme
+    -- Absent : vrai
+    -- Présent contenu désignation : désignation <= date_d_application)
+
+  # Cohérence des entrées, Code du travail, article R4532-5 (contrat de la fiche) : l'ordre effectif des actes ne contredit pas leurs dates.
+  assertion non (antériorité_établie et antériorité_écartée)
+
+  # Code du travail, article R4532-5 : « cette désignation intervient avant le lancement de la consultation des entreprises ».
+  définition antériorité_établie égal à
+    désignation_intervenue_avant_le_lancement = Présent contenu vrai
+    ou (selon date_de_lancement_de_la_consultation sous forme
+      -- Absent : faux
+      -- Présent contenu lancement :
+        (selon date_de_désignation sous forme
+         -- Présent contenu désignation : désignation < lancement
+         # Contrat de la fiche : la désignation, même de date inconnue, n'est pas postérieure à la date d'application.
+         -- Absent : date_d_application < lancement))
+
+  # Code du travail, article R4532-5 : « avant le lancement de la consultation des entreprises » : désignation après le lancement.
+  définition antériorité_écartée égal à
+    désignation_intervenue_avant_le_lancement = Présent contenu faux
+    ou (selon date_de_lancement_de_la_consultation sous forme
+      -- Absent : faux
+      -- Présent contenu lancement :
+        (selon date_de_désignation sous forme
+         -- Présent contenu désignation : désignation > lancement
+         -- Absent : faux))
+
+  # Code du travail, article R4532-5 : « un coordonnateur distinct de celui de la phase de conception » : coordonnateur non distinct.
+  définition moment_de_la_désignation sous condition coordonnateur_distinct_de_celui_de_la_conception = Présent contenu faux
+  conséquence égal à DésignationHorsChampR4532_5
+
+  # Code du travail, article R4532-5 : « cette désignation intervient avant le lancement de la consultation des entreprises ».
+  définition moment_de_la_désignation sous condition coordonnateur_distinct_de_celui_de_la_conception = Présent contenu vrai
+    et antériorité_établie
+  conséquence égal à DésignationAntérieureR4532_5
+
+  # Code du travail, article R4532-5 : « cette désignation intervient avant le lancement » : elle n'est pas antérieure.
+  définition moment_de_la_désignation sous condition coordonnateur_distinct_de_celui_de_la_conception = Présent contenu vrai
+    et antériorité_écartée
+    et non antériorité_établie
+  conséquence égal à DésignationNonAntérieureR4532_5
+
+  # Fiche v2, règles : une donnée inconnue, dont l'ordre d'actes du même jour, peut encore changer la réponse.
+  définition moment_de_la_désignation sous condition coordonnateur_distinct_de_celui_de_la_conception = Absent
+    ou (coordonnateur_distinct_de_celui_de_la_conception = Présent contenu vrai et non antériorité_établie et non antériorité_écartée)
+  conséquence égal à DésignationDonnéeManquanteR4532_5
+
+#[test]
+déclaration champ d'application TestR4532_5MêmeJourOrdreInconnu:
+  cas champ d'application DésignationDuCoordonnateurR4532_5
+
+champ d'application TestR4532_5MêmeJourOrdreInconnu:
+  # Cas d'essai synthétique : date d'appréciation postérieure au début de la version.
+  définition cas.date_d_application égal à |2026-06-01|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; exemple de la fiche v2 : même jour, ordre inconnu.
+  définition cas.coordonnateur_distinct_de_celui_de_la_conception égal à Présent contenu vrai
+  définition cas.date_de_désignation égal à Présent contenu |2026-05-04|
+  définition cas.date_de_lancement_de_la_consultation égal à Présent contenu |2026-05-04|
+  définition cas.désignation_intervenue_avant_le_lancement égal à Absent
+  assertion cas.moment_de_la_désignation = DésignationDonnéeManquanteR4532_5
+
+#[test]
+déclaration champ d'application TestR4532_5MêmeJourDésignationLeMatin:
+  cas champ d'application DésignationDuCoordonnateurR4532_5
+
+champ d'application TestR4532_5MêmeJourDésignationLeMatin:
+  # Cas d'essai synthétique : date d'appréciation postérieure au début de la version.
+  définition cas.date_d_application égal à |2026-06-01|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; exemple de la fiche v2 : même jour, désignation le matin.
+  définition cas.coordonnateur_distinct_de_celui_de_la_conception égal à Présent contenu vrai
+  définition cas.date_de_désignation égal à Présent contenu |2026-05-04|
+  définition cas.date_de_lancement_de_la_consultation égal à Présent contenu |2026-05-04|
+  définition cas.désignation_intervenue_avant_le_lancement égal à Présent contenu vrai
+  assertion cas.moment_de_la_désignation = DésignationAntérieureR4532_5
+
+#[test]
+déclaration champ d'application TestR4532_5LaVeille:
+  cas champ d'application DésignationDuCoordonnateurR4532_5
+
+champ d'application TestR4532_5LaVeille:
+  # Cas d'essai synthétique : date d'appréciation postérieure au début de la version.
+  définition cas.date_d_application égal à |2026-06-01|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; exemple de la fiche v2 : la veille.
+  définition cas.coordonnateur_distinct_de_celui_de_la_conception égal à Présent contenu vrai
+  définition cas.date_de_désignation égal à Présent contenu |2026-05-03|
+  définition cas.date_de_lancement_de_la_consultation égal à Présent contenu |2026-05-04|
+  définition cas.désignation_intervenue_avant_le_lancement égal à Absent
+  assertion cas.moment_de_la_désignation = DésignationAntérieureR4532_5
+
+#[test]
+déclaration champ d'application TestR4532_5LeLendemain:
+  cas champ d'application DésignationDuCoordonnateurR4532_5
+
+champ d'application TestR4532_5LeLendemain:
+  # Cas d'essai synthétique : date d'appréciation postérieure au début de la version.
+  définition cas.date_d_application égal à |2026-06-01|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; exemple de la fiche v2 : le lendemain.
+  définition cas.coordonnateur_distinct_de_celui_de_la_conception égal à Présent contenu vrai
+  définition cas.date_de_désignation égal à Présent contenu |2026-05-05|
+  définition cas.date_de_lancement_de_la_consultation égal à Présent contenu |2026-05-04|
+  définition cas.désignation_intervenue_avant_le_lancement égal à Absent
+  assertion cas.moment_de_la_désignation = DésignationNonAntérieureR4532_5
+
+#[test]
+déclaration champ d'application TestR4532_5ConsultationPasEncoreLancée:
+  cas champ d'application DésignationDuCoordonnateurR4532_5
+
+champ d'application TestR4532_5ConsultationPasEncoreLancée:
+  # Cas d'essai synthétique : date d'appréciation postérieure au début de la version.
+  définition cas.date_d_application égal à |2026-06-01|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; exemple de la fiche v2 : consultation pas encore lancée.
+  définition cas.coordonnateur_distinct_de_celui_de_la_conception égal à Présent contenu vrai
+  définition cas.date_de_désignation égal à Présent contenu |2026-05-04|
+  définition cas.date_de_lancement_de_la_consultation égal à Absent
+  définition cas.désignation_intervenue_avant_le_lancement égal à Présent contenu vrai
+  assertion cas.moment_de_la_désignation = DésignationAntérieureR4532_5
+
+#[test]
+déclaration champ d'application TestR4532_5LancementPrévuAprèsLAppréciation:
+  cas champ d'application DésignationDuCoordonnateurR4532_5
+
+champ d'application TestR4532_5LancementPrévuAprèsLAppréciation:
+  # Cas d'essai synthétique : date d'appréciation postérieure au début de la version.
+  définition cas.date_d_application égal à |2026-06-01|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; exemple de la fiche v2 : lancement prévu après l'appréciation.
+  définition cas.coordonnateur_distinct_de_celui_de_la_conception égal à Présent contenu vrai
+  définition cas.date_de_désignation égal à Présent contenu |2026-05-04|
+  définition cas.date_de_lancement_de_la_consultation égal à Présent contenu |2026-07-01|
+  définition cas.désignation_intervenue_avant_le_lancement égal à Absent
+  assertion cas.moment_de_la_désignation = DésignationAntérieureR4532_5
+
+#[test]
+déclaration champ d'application TestR4532_5MêmeCoordonnateur:
+  cas champ d'application DésignationDuCoordonnateurR4532_5
+
+champ d'application TestR4532_5MêmeCoordonnateur:
+  # Cas d'essai synthétique : date d'appréciation postérieure au début de la version.
+  définition cas.date_d_application égal à |2026-06-01|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; exemple de la fiche v2 : même coordonnateur.
+  définition cas.coordonnateur_distinct_de_celui_de_la_conception égal à Présent contenu faux
+  définition cas.date_de_désignation égal à Absent
+  définition cas.date_de_lancement_de_la_consultation égal à Absent
+  définition cas.désignation_intervenue_avant_le_lancement égal à Absent
+  assertion cas.moment_de_la_désignation = DésignationHorsChampR4532_5
+
+#[test]
+déclaration champ d'application TestR4532_5MêmeJourAprèsLeLancement:
+  cas champ d'application DésignationDuCoordonnateurR4532_5
+
+champ d'application TestR4532_5MêmeJourAprèsLeLancement:
+  # Cas d'essai synthétique : date d'appréciation postérieure au début de la version.
+  définition cas.date_d_application égal à |2026-06-01|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; même jour, désignation après le lancement.
+  définition cas.coordonnateur_distinct_de_celui_de_la_conception égal à Présent contenu vrai
+  définition cas.date_de_désignation égal à Présent contenu |2026-05-04|
+  définition cas.date_de_lancement_de_la_consultation égal à Présent contenu |2026-05-04|
+  définition cas.désignation_intervenue_avant_le_lancement égal à Présent contenu faux
+  assertion cas.moment_de_la_désignation = DésignationNonAntérieureR4532_5
+
+#[test]
+déclaration champ d'application TestR4532_5DateInconnueLancementÀVenir:
+  cas champ d'application DésignationDuCoordonnateurR4532_5
+
+champ d'application TestR4532_5DateInconnueLancementÀVenir:
+  # Cas d'essai synthétique : date d'appréciation postérieure au début de la version.
+  définition cas.date_d_application égal à |2026-06-01|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; désignation de date inconnue, lancement prévu après la date d'application.
+  définition cas.coordonnateur_distinct_de_celui_de_la_conception égal à Présent contenu vrai
+  définition cas.date_de_désignation égal à Absent
+  définition cas.date_de_lancement_de_la_consultation égal à Présent contenu |2026-07-01|
+  définition cas.désignation_intervenue_avant_le_lancement égal à Absent
+  assertion cas.moment_de_la_désignation = DésignationAntérieureR4532_5
+
+#[test]
+déclaration champ d'application TestR4532_5DateInconnueLancementLeJourMême:
+  cas champ d'application DésignationDuCoordonnateurR4532_5
+
+champ d'application TestR4532_5DateInconnueLancementLeJourMême:
+  # Cas d'essai synthétique : date d'appréciation postérieure au début de la version.
+  définition cas.date_d_application égal à |2026-06-01|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; désignation de date inconnue, lancement le jour de l'appréciation.
+  définition cas.coordonnateur_distinct_de_celui_de_la_conception égal à Présent contenu vrai
+  définition cas.date_de_désignation égal à Absent
+  définition cas.date_de_lancement_de_la_consultation égal à Présent contenu |2026-06-01|
+  définition cas.désignation_intervenue_avant_le_lancement égal à Absent
+  assertion cas.moment_de_la_désignation = DésignationDonnéeManquanteR4532_5
+
+#[test]
+déclaration champ d'application TestR4532_5OrdreSeulConnu:
+  cas champ d'application DésignationDuCoordonnateurR4532_5
+
+champ d'application TestR4532_5OrdreSeulConnu:
+  # Cas d'essai synthétique : date d'appréciation postérieure au début de la version.
+  définition cas.date_d_application égal à |2026-06-01|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; dates inconnues, désignation après le lancement.
+  définition cas.coordonnateur_distinct_de_celui_de_la_conception égal à Présent contenu vrai
+  définition cas.date_de_désignation égal à Absent
+  définition cas.date_de_lancement_de_la_consultation égal à Absent
+  définition cas.désignation_intervenue_avant_le_lancement égal à Présent contenu faux
+  assertion cas.moment_de_la_désignation = DésignationNonAntérieureR4532_5
+
+#[test]
+déclaration champ d'application TestR4532_5LancementInconnu:
+  cas champ d'application DésignationDuCoordonnateurR4532_5
+
+champ d'application TestR4532_5LancementInconnu:
+  # Cas d'essai synthétique : date d'appréciation postérieure au début de la version.
+  définition cas.date_d_application égal à |2026-06-01|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; date du lancement et ordre inconnus.
+  définition cas.coordonnateur_distinct_de_celui_de_la_conception égal à Présent contenu vrai
+  définition cas.date_de_désignation égal à Présent contenu |2026-05-04|
+  définition cas.date_de_lancement_de_la_consultation égal à Absent
+  définition cas.désignation_intervenue_avant_le_lancement égal à Absent
+  assertion cas.moment_de_la_désignation = DésignationDonnéeManquanteR4532_5
+
+#[test]
+déclaration champ d'application TestR4532_5DistinctionInconnue:
+  cas champ d'application DésignationDuCoordonnateurR4532_5
+
+champ d'application TestR4532_5DistinctionInconnue:
+  # Cas d'essai synthétique : date d'appréciation postérieure au début de la version.
+  définition cas.date_d_application égal à |2026-06-01|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; désignation antérieure, distinction des coordonnateurs inconnue.
+  définition cas.coordonnateur_distinct_de_celui_de_la_conception égal à Absent
+  définition cas.date_de_désignation égal à Présent contenu |2026-05-03|
+  définition cas.date_de_lancement_de_la_consultation égal à Présent contenu |2026-05-04|
+  définition cas.désignation_intervenue_avant_le_lancement égal à Absent
+  assertion cas.moment_de_la_désignation = DésignationDonnéeManquanteR4532_5
+
+#[test]
+déclaration champ d'application TestR4532_5PremierJourDeLaVersion:
+  cas champ d'application DésignationDuCoordonnateurR4532_5
+
+champ d'application TestR4532_5PremierJourDeLaVersion:
+  # LEGIARTI000018529584, date de début de la version : le cas s'applique dès le premier jour.
+  définition cas.date_d_application égal à |2008-05-01|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; désignation au premier jour de la version, lancement le lendemain.
+  définition cas.coordonnateur_distinct_de_celui_de_la_conception égal à Présent contenu vrai
+  définition cas.date_de_désignation égal à Présent contenu |2008-05-01|
+  définition cas.date_de_lancement_de_la_consultation égal à Présent contenu |2008-05-02|
+  définition cas.désignation_intervenue_avant_le_lancement égal à Absent
+  assertion cas.moment_de_la_désignation = DésignationAntérieureR4532_5
+```

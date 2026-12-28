@@ -1,0 +1,323 @@
+#### Article R4532-62|LEGIARTI000018529447
+
+A compter de la réception du contrat signé par l'entrepreneur, le sous-traitant dispose d'au moins trente jours pour établir le plan particulier de sécurité. Ce délai est réduit à huit jours pour les travaux du second œuvre lorsqu'il s'agit d'une opération de bâtiment ou pour les lots ou travaux accessoires dans le cas d'une opération de génie civil, dès lors que ceux-ci ne figurent pas sur la liste des travaux comportant des risques particuliers prévue à l'article L. 4532-8.
+
+Interface `PlanParticulierDeSécurité@v2`. Version applicable à compter du 2008-05-01, sans date de fin connue.
+
+Le délai est un minimum laissé au sous-traitant, pas une date limite. La réduction à huit jours vise deux cas distincts : le second œuvre d'une opération de bâtiment, et les lots ou travaux accessoires d'une opération de génie civil. La fin rendue est le dernier jour du délai minimal, en jours calendaires, le jour de la réception n'étant pas compté.
+
+```catala
+déclaration énumération OpérationR4532_62:
+  -- OpérationDeBâtimentR4532_62
+  -- OpérationDeGénieCivilR4532_62
+  -- AutreOpérationR4532_62
+
+déclaration énumération DélaiR4532_62:
+  -- TrenteJoursR4532_62
+  -- HuitJoursR4532_62
+  -- DélaiDonnéeManquanteR4532_62
+
+déclaration énumération FinDélaiR4532_62:
+  -- FinDélaiLeR4532_62 contenu date
+  -- FinDélaiDonnéeManquanteR4532_62
+
+déclaration champ d'application PlanParticulierDeSécurité:
+  entrée date_d_application contenu date
+  entrée date_de_réception_du_contrat_signé contenu optionnel de date
+  entrée type_d_opération contenu optionnel de OpérationR4532_62
+  entrée travaux_du_second_œuvre contenu optionnel de booléen
+  entrée lots_ou_travaux_accessoires contenu optionnel de booléen
+  entrée travaux_sur_la_liste_des_risques_particuliers contenu optionnel de booléen
+  résultat délai_minimal contenu DélaiR4532_62
+  résultat fin_du_délai_minimal contenu FinDélaiR4532_62
+  interne réduction_établie contenu booléen
+  interne réduction_possible contenu booléen
+
+champ d'application PlanParticulierDeSécurité:
+  # LEGIARTI000018529447, version applicable du 2008-05-01 : la version ne vaut qu'à compter de cette date.
+  assertion date_d_application >= |2008-05-01|
+
+  # Cohérence des entrées, Code du travail, article R4532-62 (contrat de la fiche) : une réception reçue n'est pas postérieure à la date d'application.
+  assertion (selon date_de_réception_du_contrat_signé sous forme
+    -- Absent : vrai
+    -- Présent contenu réception : réception <= date_d_application)
+
+  # Code du travail, article R4532-62, phrase 2 : « pour les travaux du second œuvre lorsqu'il s'agit d'une opération de bâtiment ou pour les lots ou travaux accessoires dans le cas d'une opération de génie civil ».
+  # TODO juridique : « ceux-ci ne figurent pas sur la liste » est lu comme visant les travaux des deux cas (lecture de la fiche).
+  définition réduction_établie égal à
+    travaux_sur_la_liste_des_risques_particuliers = Présent contenu faux
+    et ((type_d_opération = Présent contenu OpérationDeBâtimentR4532_62 et travaux_du_second_œuvre = Présent contenu vrai)
+      ou (type_d_opération = Présent contenu OpérationDeGénieCivilR4532_62 et lots_ou_travaux_accessoires = Présent contenu vrai))
+
+  # Code du travail, article R4532-62, phrase 2 : « dès lors que ceux-ci ne figurent pas sur la liste » : la réduction reste possible tant qu'aucune donnée reçue ne l'écarte.
+  définition réduction_possible égal à
+    non (travaux_sur_la_liste_des_risques_particuliers = Présent contenu vrai)
+    et (((type_d_opération = Présent contenu OpérationDeBâtimentR4532_62 ou type_d_opération = Absent) et non (travaux_du_second_œuvre = Présent contenu faux))
+      ou ((type_d_opération = Présent contenu OpérationDeGénieCivilR4532_62 ou type_d_opération = Absent) et non (lots_ou_travaux_accessoires = Présent contenu faux)))
+
+  # Code du travail, article R4532-62, phrase 1 : « le sous-traitant dispose d'au moins trente jours ».
+  définition délai_minimal sous condition non réduction_possible
+  conséquence égal à TrenteJoursR4532_62
+
+  # Code du travail, article R4532-62, phrase 2 : « Ce délai est réduit à huit jours ».
+  définition délai_minimal sous condition réduction_établie
+  conséquence égal à HuitJoursR4532_62
+
+  # Fiche v2, règles : une donnée inconnue peut encore changer la réponse.
+  définition délai_minimal sous condition réduction_possible
+    et non réduction_établie
+  conséquence égal à DélaiDonnéeManquanteR4532_62
+
+  # Code du travail, article R4532-62, phrase 1 : « A compter de la réception du contrat signé ».
+  # TODO juridique : le texte ne dit pas comment se comptent les jours ; la fiche retient des jours calendaires, sans report ni compte du jour de réception.
+  définition fin_du_délai_minimal égal à
+    selon date_de_réception_du_contrat_signé sous forme
+    -- Absent : FinDélaiDonnéeManquanteR4532_62
+    -- Présent contenu réception :
+      (selon délai_minimal sous forme
+       # Code du travail, article R4532-62, phrase 1 : « au moins trente jours ».
+       -- TrenteJoursR4532_62 : FinDélaiLeR4532_62 contenu (réception + 30 jour)
+       # Code du travail, article R4532-62, phrase 2 : « réduit à huit jours ».
+       -- HuitJoursR4532_62 : FinDélaiLeR4532_62 contenu (réception + 8 jour)
+       -- DélaiDonnéeManquanteR4532_62 : FinDélaiDonnéeManquanteR4532_62)
+
+#[test]
+déclaration champ d'application TestR4532_62TravauxAccessoiresDUnBâtiment:
+  cas champ d'application PlanParticulierDeSécurité
+
+champ d'application TestR4532_62TravauxAccessoiresDUnBâtiment:
+  # Cas d'essai synthétique : date d'appréciation postérieure au début de la version.
+  définition cas.date_d_application égal à |2026-06-01|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; exemple de la fiche v2 : travaux accessoires d'un bâtiment.
+  définition cas.date_de_réception_du_contrat_signé égal à Présent contenu |2026-03-10|
+  définition cas.type_d_opération égal à Présent contenu OpérationDeBâtimentR4532_62
+  définition cas.travaux_du_second_œuvre égal à Présent contenu faux
+  définition cas.lots_ou_travaux_accessoires égal à Présent contenu vrai
+  définition cas.travaux_sur_la_liste_des_risques_particuliers égal à Présent contenu faux
+  assertion cas.délai_minimal = TrenteJoursR4532_62
+  assertion cas.fin_du_délai_minimal = FinDélaiLeR4532_62 contenu |2026-04-09|
+
+#[test]
+déclaration champ d'application TestR4532_62SecondŒuvreDUnBâtiment:
+  cas champ d'application PlanParticulierDeSécurité
+
+champ d'application TestR4532_62SecondŒuvreDUnBâtiment:
+  # Cas d'essai synthétique : date d'appréciation postérieure au début de la version.
+  définition cas.date_d_application égal à |2026-06-01|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; exemple de la fiche v2 : second œuvre d'un bâtiment.
+  définition cas.date_de_réception_du_contrat_signé égal à Présent contenu |2026-03-10|
+  définition cas.type_d_opération égal à Présent contenu OpérationDeBâtimentR4532_62
+  définition cas.travaux_du_second_œuvre égal à Présent contenu vrai
+  définition cas.lots_ou_travaux_accessoires égal à Absent
+  définition cas.travaux_sur_la_liste_des_risques_particuliers égal à Présent contenu faux
+  assertion cas.délai_minimal = HuitJoursR4532_62
+  assertion cas.fin_du_délai_minimal = FinDélaiLeR4532_62 contenu |2026-03-18|
+
+#[test]
+déclaration champ d'application TestR4532_62TravauxÀRisquesOpérationInconnue:
+  cas champ d'application PlanParticulierDeSécurité
+
+champ d'application TestR4532_62TravauxÀRisquesOpérationInconnue:
+  # Cas d'essai synthétique : date d'appréciation postérieure au début de la version.
+  définition cas.date_d_application égal à |2026-06-01|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; exemple de la fiche v2 : travaux à risques, opération inconnue.
+  définition cas.date_de_réception_du_contrat_signé égal à Présent contenu |2026-03-10|
+  définition cas.type_d_opération égal à Absent
+  définition cas.travaux_du_second_œuvre égal à Absent
+  définition cas.lots_ou_travaux_accessoires égal à Absent
+  définition cas.travaux_sur_la_liste_des_risques_particuliers égal à Présent contenu vrai
+  assertion cas.délai_minimal = TrenteJoursR4532_62
+  assertion cas.fin_du_délai_minimal = FinDélaiLeR4532_62 contenu |2026-04-09|
+
+#[test]
+déclaration champ d'application TestR4532_62ListeInconnue:
+  cas champ d'application PlanParticulierDeSécurité
+
+champ d'application TestR4532_62ListeInconnue:
+  # Cas d'essai synthétique : date d'appréciation postérieure au début de la version.
+  définition cas.date_d_application égal à |2026-06-01|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; exemple de la fiche v2 : liste inconnue.
+  définition cas.date_de_réception_du_contrat_signé égal à Présent contenu |2026-03-10|
+  définition cas.type_d_opération égal à Présent contenu OpérationDeGénieCivilR4532_62
+  définition cas.travaux_du_second_œuvre égal à Absent
+  définition cas.lots_ou_travaux_accessoires égal à Présent contenu vrai
+  définition cas.travaux_sur_la_liste_des_risques_particuliers égal à Absent
+  assertion cas.délai_minimal = DélaiDonnéeManquanteR4532_62
+  assertion cas.fin_du_délai_minimal = FinDélaiDonnéeManquanteR4532_62
+
+#[test]
+déclaration champ d'application TestR4532_62RéceptionInconnue:
+  cas champ d'application PlanParticulierDeSécurité
+
+champ d'application TestR4532_62RéceptionInconnue:
+  # Cas d'essai synthétique : date d'appréciation postérieure au début de la version.
+  définition cas.date_d_application égal à |2026-06-01|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; exemple de la fiche v2 : réception inconnue.
+  définition cas.date_de_réception_du_contrat_signé égal à Absent
+  définition cas.type_d_opération égal à Présent contenu AutreOpérationR4532_62
+  définition cas.travaux_du_second_œuvre égal à Absent
+  définition cas.lots_ou_travaux_accessoires égal à Absent
+  définition cas.travaux_sur_la_liste_des_risques_particuliers égal à Absent
+  assertion cas.délai_minimal = TrenteJoursR4532_62
+  assertion cas.fin_du_délai_minimal = FinDélaiDonnéeManquanteR4532_62
+
+#[test]
+déclaration champ d'application TestR4532_62GénieCivilTravauxAccessoires:
+  cas champ d'application PlanParticulierDeSécurité
+
+champ d'application TestR4532_62GénieCivilTravauxAccessoires:
+  # Cas d'essai synthétique : date d'appréciation postérieure au début de la version.
+  définition cas.date_d_application égal à |2026-06-01|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; travaux accessoires d'une opération de génie civil.
+  définition cas.date_de_réception_du_contrat_signé égal à Présent contenu |2026-03-10|
+  définition cas.type_d_opération égal à Présent contenu OpérationDeGénieCivilR4532_62
+  définition cas.travaux_du_second_œuvre égal à Présent contenu faux
+  définition cas.lots_ou_travaux_accessoires égal à Présent contenu vrai
+  définition cas.travaux_sur_la_liste_des_risques_particuliers égal à Présent contenu faux
+  assertion cas.délai_minimal = HuitJoursR4532_62
+  assertion cas.fin_du_délai_minimal = FinDélaiLeR4532_62 contenu |2026-03-18|
+
+#[test]
+déclaration champ d'application TestR4532_62GénieCivilSecondŒuvre:
+  cas champ d'application PlanParticulierDeSécurité
+
+champ d'application TestR4532_62GénieCivilSecondŒuvre:
+  # Cas d'essai synthétique : date d'appréciation postérieure au début de la version.
+  définition cas.date_d_application égal à |2026-06-01|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; second œuvre d'une opération de génie civil, sans travaux accessoires.
+  définition cas.date_de_réception_du_contrat_signé égal à Présent contenu |2026-03-10|
+  définition cas.type_d_opération égal à Présent contenu OpérationDeGénieCivilR4532_62
+  définition cas.travaux_du_second_œuvre égal à Présent contenu vrai
+  définition cas.lots_ou_travaux_accessoires égal à Présent contenu faux
+  définition cas.travaux_sur_la_liste_des_risques_particuliers égal à Présent contenu faux
+  assertion cas.délai_minimal = TrenteJoursR4532_62
+  assertion cas.fin_du_délai_minimal = FinDélaiLeR4532_62 contenu |2026-04-09|
+
+#[test]
+déclaration champ d'application TestR4532_62AutreOpération:
+  cas champ d'application PlanParticulierDeSécurité
+
+champ d'application TestR4532_62AutreOpération:
+  # Cas d'essai synthétique : date d'appréciation postérieure au début de la version.
+  définition cas.date_d_application égal à |2026-06-01|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; ni bâtiment ni génie civil.
+  définition cas.date_de_réception_du_contrat_signé égal à Présent contenu |2026-03-10|
+  définition cas.type_d_opération égal à Présent contenu AutreOpérationR4532_62
+  définition cas.travaux_du_second_œuvre égal à Présent contenu vrai
+  définition cas.lots_ou_travaux_accessoires égal à Présent contenu vrai
+  définition cas.travaux_sur_la_liste_des_risques_particuliers égal à Présent contenu faux
+  assertion cas.délai_minimal = TrenteJoursR4532_62
+  assertion cas.fin_du_délai_minimal = FinDélaiLeR4532_62 contenu |2026-04-09|
+
+#[test]
+déclaration champ d'application TestR4532_62SecondŒuvreÀRisques:
+  cas champ d'application PlanParticulierDeSécurité
+
+champ d'application TestR4532_62SecondŒuvreÀRisques:
+  # Cas d'essai synthétique : date d'appréciation postérieure au début de la version.
+  définition cas.date_d_application égal à |2026-06-01|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; second œuvre d'un bâtiment, travaux sur la liste.
+  définition cas.date_de_réception_du_contrat_signé égal à Présent contenu |2026-03-10|
+  définition cas.type_d_opération égal à Présent contenu OpérationDeBâtimentR4532_62
+  définition cas.travaux_du_second_œuvre égal à Présent contenu vrai
+  définition cas.lots_ou_travaux_accessoires égal à Présent contenu faux
+  définition cas.travaux_sur_la_liste_des_risques_particuliers égal à Présent contenu vrai
+  assertion cas.délai_minimal = TrenteJoursR4532_62
+  assertion cas.fin_du_délai_minimal = FinDélaiLeR4532_62 contenu |2026-04-09|
+
+#[test]
+déclaration champ d'application TestR4532_62GrosŒuvreBâtiment:
+  cas champ d'application PlanParticulierDeSécurité
+
+champ d'application TestR4532_62GrosŒuvreBâtiment:
+  # Cas d'essai synthétique : date d'appréciation postérieure au début de la version.
+  définition cas.date_d_application égal à |2026-06-01|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; opération de bâtiment, ni second œuvre ni travaux accessoires.
+  définition cas.date_de_réception_du_contrat_signé égal à Présent contenu |2026-03-10|
+  définition cas.type_d_opération égal à Présent contenu OpérationDeBâtimentR4532_62
+  définition cas.travaux_du_second_œuvre égal à Présent contenu faux
+  définition cas.lots_ou_travaux_accessoires égal à Présent contenu faux
+  définition cas.travaux_sur_la_liste_des_risques_particuliers égal à Présent contenu faux
+  assertion cas.délai_minimal = TrenteJoursR4532_62
+  assertion cas.fin_du_délai_minimal = FinDélaiLeR4532_62 contenu |2026-04-09|
+
+#[test]
+déclaration champ d'application TestR4532_62OpérationInconnueAucunCas:
+  cas champ d'application PlanParticulierDeSécurité
+
+champ d'application TestR4532_62OpérationInconnueAucunCas:
+  # Cas d'essai synthétique : date d'appréciation postérieure au début de la version.
+  définition cas.date_d_application égal à |2026-06-01|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; opération inconnue, ni second œuvre ni travaux accessoires.
+  définition cas.date_de_réception_du_contrat_signé égal à Présent contenu |2026-03-10|
+  définition cas.type_d_opération égal à Absent
+  définition cas.travaux_du_second_œuvre égal à Présent contenu faux
+  définition cas.lots_ou_travaux_accessoires égal à Présent contenu faux
+  définition cas.travaux_sur_la_liste_des_risques_particuliers égal à Présent contenu faux
+  assertion cas.délai_minimal = TrenteJoursR4532_62
+  assertion cas.fin_du_délai_minimal = FinDélaiLeR4532_62 contenu |2026-04-09|
+
+#[test]
+déclaration champ d'application TestR4532_62OpérationInconnueDeuxCas:
+  cas champ d'application PlanParticulierDeSécurité
+
+champ d'application TestR4532_62OpérationInconnueDeuxCas:
+  # Cas d'essai synthétique : date d'appréciation postérieure au début de la version.
+  définition cas.date_d_application égal à |2026-06-01|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; opération inconnue, second œuvre et travaux accessoires : une autre opération reste possible.
+  définition cas.date_de_réception_du_contrat_signé égal à Présent contenu |2026-03-10|
+  définition cas.type_d_opération égal à Absent
+  définition cas.travaux_du_second_œuvre égal à Présent contenu vrai
+  définition cas.lots_ou_travaux_accessoires égal à Présent contenu vrai
+  définition cas.travaux_sur_la_liste_des_risques_particuliers égal à Présent contenu faux
+  assertion cas.délai_minimal = DélaiDonnéeManquanteR4532_62
+  assertion cas.fin_du_délai_minimal = FinDélaiDonnéeManquanteR4532_62
+
+#[test]
+déclaration champ d'application TestR4532_62SecondŒuvreInconnu:
+  cas champ d'application PlanParticulierDeSécurité
+
+champ d'application TestR4532_62SecondŒuvreInconnu:
+  # Cas d'essai synthétique : date d'appréciation postérieure au début de la version.
+  définition cas.date_d_application égal à |2026-06-01|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; opération de bâtiment, second œuvre inconnu.
+  définition cas.date_de_réception_du_contrat_signé égal à Présent contenu |2026-03-10|
+  définition cas.type_d_opération égal à Présent contenu OpérationDeBâtimentR4532_62
+  définition cas.travaux_du_second_œuvre égal à Absent
+  définition cas.lots_ou_travaux_accessoires égal à Présent contenu faux
+  définition cas.travaux_sur_la_liste_des_risques_particuliers égal à Présent contenu faux
+  assertion cas.délai_minimal = DélaiDonnéeManquanteR4532_62
+  assertion cas.fin_du_délai_minimal = FinDélaiDonnéeManquanteR4532_62
+
+#[test]
+déclaration champ d'application TestR4532_62RéceptionLeJourMême:
+  cas champ d'application PlanParticulierDeSécurité
+
+champ d'application TestR4532_62RéceptionLeJourMême:
+  # LEGIARTI000018529447, date de début de la version : le cas s'applique dès le premier jour.
+  définition cas.date_d_application égal à |2008-05-01|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; contrat reçu le jour de l'appréciation, qui est le premier jour de la version.
+  définition cas.date_de_réception_du_contrat_signé égal à Présent contenu |2008-05-01|
+  définition cas.type_d_opération égal à Présent contenu OpérationDeBâtimentR4532_62
+  définition cas.travaux_du_second_œuvre égal à Présent contenu vrai
+  définition cas.lots_ou_travaux_accessoires égal à Présent contenu faux
+  définition cas.travaux_sur_la_liste_des_risques_particuliers égal à Présent contenu faux
+  assertion cas.délai_minimal = HuitJoursR4532_62
+  assertion cas.fin_du_délai_minimal = FinDélaiLeR4532_62 contenu |2008-05-09|
+
+#[test]
+déclaration champ d'application TestR4532_62RéductionRéceptionInconnue:
+  cas champ d'application PlanParticulierDeSécurité
+
+champ d'application TestR4532_62RéductionRéceptionInconnue:
+  # Cas d'essai synthétique : date d'appréciation postérieure au début de la version.
+  définition cas.date_d_application égal à |2026-06-01|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; second œuvre d'un bâtiment, réception inconnue.
+  définition cas.date_de_réception_du_contrat_signé égal à Absent
+  définition cas.type_d_opération égal à Présent contenu OpérationDeBâtimentR4532_62
+  définition cas.travaux_du_second_œuvre égal à Présent contenu vrai
+  définition cas.lots_ou_travaux_accessoires égal à Présent contenu faux
+  définition cas.travaux_sur_la_liste_des_risques_particuliers égal à Présent contenu faux
+  assertion cas.délai_minimal = HuitJoursR4532_62
+  assertion cas.fin_du_délai_minimal = FinDélaiDonnéeManquanteR4532_62
+```

@@ -1,0 +1,186 @@
+#### Article R221-6|LEGIARTI000020030864
+
+L'opposition, mentionnée à l'article L. 221-3, du représentant légal au retrait par le mineur des sommes inscrites au crédit du livret A dont le mineur est titulaire est notifiée à l'établissement dépositaire par lettre recommandée avec demande d'avis de réception.
+
+Interface `NotificationOppositionR221_6@v2`. Version applicable à compter du 2009-01-01, sans date de fin connue.
+
+L'effet de l'opposition sur le retrait n'est pas rendu. Tant que l'auteur de l'opposition est inconnu, un défaut de notification ne permet pas de conclure : l'opposition d'un autre auteur est hors champ. Le texte exige l'envoi avec demande d'avis de réception, pas la réception de l'avis.
+
+```catala
+déclaration énumération OppositionR221_6:
+  -- OppositionConformeR221_6
+  -- OppositionNonConformeR221_6
+  -- OppositionHorsChampR221_6
+  -- OppositionDonnéeManquanteR221_6
+
+déclaration champ d'application NotificationOppositionR221_6:
+  entrée date_d_application contenu date
+  entrée opposition_du_représentant_légal contenu optionnel de booléen
+  entrée opposition_notifiée contenu optionnel de booléen
+  entrée notifiée_à_l_établissement_dépositaire contenu optionnel de booléen
+  entrée par_lettre_recommandée_avec_demande_d_avis_de_réception contenu optionnel de booléen
+  résultat conformité_de_la_notification contenu OppositionR221_6
+  interne conditions_de_la_notification_réunies contenu booléen
+  interne conditions_de_la_notification_en_défaut contenu booléen
+
+champ d'application NotificationOppositionR221_6:
+  # LEGIARTI000020030864, version applicable du 2009-01-01 : la version ne vaut qu'à compter de cette date.
+  assertion date_d_application >= |2009-01-01|
+
+  # Code monétaire et financier, article R221-6 : « est notifiée à l'établissement dépositaire par lettre recommandée avec demande d'avis de réception » : toutes les conditions sont établies.
+  définition conditions_de_la_notification_réunies égal à
+    opposition_notifiée = Présent contenu vrai
+    et notifiée_à_l_établissement_dépositaire = Présent contenu vrai
+    et par_lettre_recommandée_avec_demande_d_avis_de_réception = Présent contenu vrai
+
+  # Code monétaire et financier, article R221-6 : « est notifiée à l'établissement dépositaire par lettre recommandée avec demande d'avis de réception » : une condition au moins est écartée.
+  définition conditions_de_la_notification_en_défaut égal à
+    opposition_notifiée = Présent contenu faux
+    ou notifiée_à_l_établissement_dépositaire = Présent contenu faux
+    ou par_lettre_recommandée_avec_demande_d_avis_de_réception = Présent contenu faux
+
+  # Code monétaire et financier, article R221-6 : « L'opposition […] du représentant légal » : opposition d'un autre auteur.
+  définition conformité_de_la_notification sous condition opposition_du_représentant_légal = Présent contenu faux
+  conséquence égal à OppositionHorsChampR221_6
+
+  # Code monétaire et financier, article R221-6 : « est notifiée à l'établissement dépositaire par lettre recommandée avec demande d'avis de réception ».
+  définition conformité_de_la_notification sous condition opposition_du_représentant_légal = Présent contenu vrai
+    et conditions_de_la_notification_réunies
+  conséquence égal à OppositionConformeR221_6
+
+  # Code monétaire et financier, article R221-6 : « est notifiée à l'établissement dépositaire par lettre recommandée avec demande d'avis de réception » : une condition au moins manque.
+  définition conformité_de_la_notification sous condition opposition_du_représentant_légal = Présent contenu vrai
+    et conditions_de_la_notification_en_défaut
+  conséquence égal à OppositionNonConformeR221_6
+
+  # Fiche v2, règles : une donnée inconnue peut encore changer la réponse.
+  définition conformité_de_la_notification sous condition non (opposition_du_représentant_légal = Présent contenu faux)
+    et (non (opposition_du_représentant_légal = Présent contenu vrai) ou (non conditions_de_la_notification_réunies et non conditions_de_la_notification_en_défaut))
+  conséquence égal à OppositionDonnéeManquanteR221_6
+
+#[test]
+déclaration champ d'application TestR221_6AuteurInconnuRienDeNotifié:
+  cas champ d'application NotificationOppositionR221_6
+
+champ d'application TestR221_6AuteurInconnuRienDeNotifié:
+  # Cas d'essai synthétique : date d'appréciation postérieure au début de la version.
+  définition cas.date_d_application égal à |2026-06-01|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; exemple de la fiche v2 : auteur inconnu, rien de notifié.
+  définition cas.opposition_du_représentant_légal égal à Absent
+  définition cas.opposition_notifiée égal à Présent contenu faux
+  définition cas.notifiée_à_l_établissement_dépositaire égal à Absent
+  définition cas.par_lettre_recommandée_avec_demande_d_avis_de_réception égal à Absent
+  assertion cas.conformité_de_la_notification = OppositionDonnéeManquanteR221_6
+
+#[test]
+déclaration champ d'application TestR221_6ReprésentantLégalRienDeNotifié:
+  cas champ d'application NotificationOppositionR221_6
+
+champ d'application TestR221_6ReprésentantLégalRienDeNotifié:
+  # Cas d'essai synthétique : date d'appréciation postérieure au début de la version.
+  définition cas.date_d_application égal à |2026-06-01|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; exemple de la fiche v2 : représentant légal, rien de notifié.
+  définition cas.opposition_du_représentant_légal égal à Présent contenu vrai
+  définition cas.opposition_notifiée égal à Présent contenu faux
+  définition cas.notifiée_à_l_établissement_dépositaire égal à Absent
+  définition cas.par_lettre_recommandée_avec_demande_d_avis_de_réception égal à Absent
+  assertion cas.conformité_de_la_notification = OppositionNonConformeR221_6
+
+#[test]
+déclaration champ d'application TestR221_6AutreAuteur:
+  cas champ d'application NotificationOppositionR221_6
+
+champ d'application TestR221_6AutreAuteur:
+  # Cas d'essai synthétique : date d'appréciation postérieure au début de la version.
+  définition cas.date_d_application égal à |2026-06-01|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; exemple de la fiche v2 : autre auteur.
+  définition cas.opposition_du_représentant_légal égal à Présent contenu faux
+  définition cas.opposition_notifiée égal à Absent
+  définition cas.notifiée_à_l_établissement_dépositaire égal à Absent
+  définition cas.par_lettre_recommandée_avec_demande_d_avis_de_réception égal à Absent
+  assertion cas.conformité_de_la_notification = OppositionHorsChampR221_6
+
+#[test]
+déclaration champ d'application TestR221_6NotificationConforme:
+  cas champ d'application NotificationOppositionR221_6
+
+champ d'application TestR221_6NotificationConforme:
+  # Cas d'essai synthétique : date d'appréciation postérieure au début de la version.
+  définition cas.date_d_application égal à |2026-06-01|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; exemple de la fiche v2 : notification conforme.
+  définition cas.opposition_du_représentant_légal égal à Présent contenu vrai
+  définition cas.opposition_notifiée égal à Présent contenu vrai
+  définition cas.notifiée_à_l_établissement_dépositaire égal à Présent contenu vrai
+  définition cas.par_lettre_recommandée_avec_demande_d_avis_de_réception égal à Présent contenu vrai
+  assertion cas.conformité_de_la_notification = OppositionConformeR221_6
+
+#[test]
+déclaration champ d'application TestR221_6FormeInconnue:
+  cas champ d'application NotificationOppositionR221_6
+
+champ d'application TestR221_6FormeInconnue:
+  # Cas d'essai synthétique : date d'appréciation postérieure au début de la version.
+  définition cas.date_d_application égal à |2026-06-01|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; exemple de la fiche v2 : forme inconnue.
+  définition cas.opposition_du_représentant_légal égal à Présent contenu vrai
+  définition cas.opposition_notifiée égal à Présent contenu vrai
+  définition cas.notifiée_à_l_établissement_dépositaire égal à Présent contenu vrai
+  définition cas.par_lettre_recommandée_avec_demande_d_avis_de_réception égal à Absent
+  assertion cas.conformité_de_la_notification = OppositionDonnéeManquanteR221_6
+
+#[test]
+déclaration champ d'application TestR221_6PremierJourDeLaVersion:
+  cas champ d'application NotificationOppositionR221_6
+
+champ d'application TestR221_6PremierJourDeLaVersion:
+  # LEGIARTI000020030864, date de début de la version : le cas s'applique dès le premier jour.
+  définition cas.date_d_application égal à |2009-01-01|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; toutes les conditions remplies, au premier jour de la version.
+  définition cas.opposition_du_représentant_légal égal à Présent contenu vrai
+  définition cas.opposition_notifiée égal à Présent contenu vrai
+  définition cas.notifiée_à_l_établissement_dépositaire égal à Présent contenu vrai
+  définition cas.par_lettre_recommandée_avec_demande_d_avis_de_réception égal à Présent contenu vrai
+  assertion cas.conformité_de_la_notification = OppositionConformeR221_6
+
+#[test]
+déclaration champ d'application TestR221_6NonNotifiéeSeul:
+  cas champ d'application NotificationOppositionR221_6
+
+champ d'application TestR221_6NonNotifiéeSeul:
+  # Cas d'essai synthétique : date d'appréciation postérieure au début de la version.
+  définition cas.date_d_application égal à |2026-06-01|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; toutes les autres conditions remplies, opposition non notifiée.
+  définition cas.opposition_du_représentant_légal égal à Présent contenu vrai
+  définition cas.opposition_notifiée égal à Présent contenu faux
+  définition cas.notifiée_à_l_établissement_dépositaire égal à Présent contenu vrai
+  définition cas.par_lettre_recommandée_avec_demande_d_avis_de_réception égal à Présent contenu vrai
+  assertion cas.conformité_de_la_notification = OppositionNonConformeR221_6
+
+#[test]
+déclaration champ d'application TestR221_6AutreDestinataireSeul:
+  cas champ d'application NotificationOppositionR221_6
+
+champ d'application TestR221_6AutreDestinataireSeul:
+  # Cas d'essai synthétique : date d'appréciation postérieure au début de la version.
+  définition cas.date_d_application égal à |2026-06-01|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; toutes les autres conditions remplies, notification à un autre destinataire que l'établissement dépositaire.
+  définition cas.opposition_du_représentant_légal égal à Présent contenu vrai
+  définition cas.opposition_notifiée égal à Présent contenu vrai
+  définition cas.notifiée_à_l_établissement_dépositaire égal à Présent contenu faux
+  définition cas.par_lettre_recommandée_avec_demande_d_avis_de_réception égal à Présent contenu vrai
+  assertion cas.conformité_de_la_notification = OppositionNonConformeR221_6
+
+#[test]
+déclaration champ d'application TestR221_6AutreFormeSeul:
+  cas champ d'application NotificationOppositionR221_6
+
+champ d'application TestR221_6AutreFormeSeul:
+  # Cas d'essai synthétique : date d'appréciation postérieure au début de la version.
+  définition cas.date_d_application égal à |2026-06-01|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; toutes les autres conditions remplies, notification sous une autre forme.
+  définition cas.opposition_du_représentant_légal égal à Présent contenu vrai
+  définition cas.opposition_notifiée égal à Présent contenu vrai
+  définition cas.notifiée_à_l_établissement_dépositaire égal à Présent contenu vrai
+  définition cas.par_lettre_recommandée_avec_demande_d_avis_de_réception égal à Présent contenu faux
+  assertion cas.conformité_de_la_notification = OppositionNonConformeR221_6
+```

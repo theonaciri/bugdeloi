@@ -1,0 +1,199 @@
+#### Article R3262-33|LEGIARTI000018533454
+
+L'émetteur de titres-restaurant fait appel à un expert comptable chargé de constater au moins une fois par an les opérations accomplies par cet émetteur. Les constatations de cet expert comptable sont consignées dans un rapport que l'émetteur tient à la disposition de tout agent de contrôle.
+
+Interface `ContrôleGestionTitresRestaurantR3262_33@v2`. Version applicable à compter du 2008-05-01, sans date de fin connue.
+
+L'année est délimitée par l'appelant : le texte ne dit pas si elle est civile ou glissante. Sans constatation dans l'année, le rapport est sans objet ; le manquement porte alors sur la constatation elle-même.
+
+```catala
+déclaration énumération ConstatationR3262_33:
+  -- ConstatationFaiteR3262_33
+  -- ConstatationNonFaiteR3262_33
+  -- ConstatationDonnéeManquanteR3262_33
+
+déclaration énumération RapportR3262_33:
+  -- RapportConformeR3262_33
+  -- RapportNonConformeR3262_33
+  -- RapportHorsChampR3262_33
+  -- RapportDonnéeManquanteR3262_33
+
+déclaration champ d'application ContrôleGestionTitresRestaurantR3262_33:
+  entrée date_d_application contenu date
+  entrée nombre_de_constatations_de_l_expert_comptable_dans_l_année contenu optionnel de entier
+  entrée constatations_consignées_dans_un_rapport contenu optionnel de booléen
+  entrée rapport_tenu_à_la_disposition_des_agents_de_contrôle contenu optionnel de booléen
+  résultat constatation_annuelle contenu ConstatationR3262_33
+  résultat rapport contenu RapportR3262_33
+  interne au_moins_une_constatation contenu optionnel de booléen
+  interne obligations_du_rapport_réunies contenu booléen
+  interne obligations_du_rapport_en_défaut contenu booléen
+
+champ d'application ContrôleGestionTitresRestaurantR3262_33:
+  # LEGIARTI000018533454, version applicable du 2008-05-01 : la version ne vaut qu'à compter de cette date.
+  assertion date_d_application >= |2008-05-01|
+
+  # Cohérence des entrées, Code du travail, article R3262-33 (contrat de la fiche) : un nombre de constatations n'est pas négatif.
+  assertion (selon nombre_de_constatations_de_l_expert_comptable_dans_l_année sous forme -- Absent : vrai -- Présent contenu quantité : quantité >= 0)
+
+  # Code du travail, article R3262-33, phrase 1 : « constater au moins une fois par an les opérations accomplies ».
+  # TODO juridique : le texte ne dit pas si l'année est civile ou glissante ; l'appelant la délimite (fiche).
+  définition au_moins_une_constatation égal à
+    selon nombre_de_constatations_de_l_expert_comptable_dans_l_année sous forme
+    -- Absent : Absent
+    # Code du travail, article R3262-33, phrase 1 : « au moins une fois par an ».
+    -- Présent contenu quantité : Présent contenu (quantité >= 1)
+
+  # Code du travail, article R3262-33, phrase 1 : « chargé de constater au moins une fois par an ».
+  définition constatation_annuelle sous condition au_moins_une_constatation = Présent contenu vrai
+  conséquence égal à ConstatationFaiteR3262_33
+
+  # Code du travail, article R3262-33, phrase 1 : « au moins une fois par an » : aucune constatation.
+  définition constatation_annuelle sous condition au_moins_une_constatation = Présent contenu faux
+  conséquence égal à ConstatationNonFaiteR3262_33
+
+  # Fiche v2, règles : nombre de constatations inconnu.
+  définition constatation_annuelle sous condition au_moins_une_constatation = Absent
+  conséquence égal à ConstatationDonnéeManquanteR3262_33
+
+  # Code du travail, article R3262-33, phrase 2 : « consignées dans un rapport que l'émetteur tient à la disposition de tout agent de contrôle » : toutes les conditions sont établies.
+  définition obligations_du_rapport_réunies égal à
+    constatations_consignées_dans_un_rapport = Présent contenu vrai
+    et rapport_tenu_à_la_disposition_des_agents_de_contrôle = Présent contenu vrai
+
+  # Code du travail, article R3262-33, phrase 2 : « consignées dans un rapport que l'émetteur tient à la disposition de tout agent de contrôle » : une condition au moins est écartée.
+  définition obligations_du_rapport_en_défaut égal à
+    constatations_consignées_dans_un_rapport = Présent contenu faux
+    ou rapport_tenu_à_la_disposition_des_agents_de_contrôle = Présent contenu faux
+
+  # Code du travail, article R3262-33, phrase 2 : « Les constatations de cet expert comptable » : aucune constatation dans l'année, rien à consigner.
+  définition rapport sous condition au_moins_une_constatation = Présent contenu faux
+  conséquence égal à RapportHorsChampR3262_33
+
+  # Code du travail, article R3262-33, phrase 2 : « consignées dans un rapport que l'émetteur tient à la disposition de tout agent de contrôle ».
+  définition rapport sous condition au_moins_une_constatation = Présent contenu vrai
+    et obligations_du_rapport_réunies
+  conséquence égal à RapportConformeR3262_33
+
+  # Code du travail, article R3262-33, phrase 2 : « consignées dans un rapport que l'émetteur tient à la disposition de tout agent de contrôle » : une condition au moins manque.
+  définition rapport sous condition au_moins_une_constatation = Présent contenu vrai
+    et obligations_du_rapport_en_défaut
+  conséquence égal à RapportNonConformeR3262_33
+
+  # Fiche v2, règles : une donnée inconnue peut encore changer la réponse.
+  définition rapport sous condition non (au_moins_une_constatation = Présent contenu faux)
+    et (non (au_moins_une_constatation = Présent contenu vrai) ou (non obligations_du_rapport_réunies et non obligations_du_rapport_en_défaut))
+  conséquence égal à RapportDonnéeManquanteR3262_33
+
+#[test]
+déclaration champ d'application TestR3262_33AucuneConstatation:
+  cas champ d'application ContrôleGestionTitresRestaurantR3262_33
+
+champ d'application TestR3262_33AucuneConstatation:
+  # Cas d'essai synthétique : date d'appréciation postérieure au début de la version.
+  définition cas.date_d_application égal à |2026-06-01|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; exemple de la fiche v2 : aucune constatation.
+  définition cas.nombre_de_constatations_de_l_expert_comptable_dans_l_année égal à Présent contenu 0
+  définition cas.constatations_consignées_dans_un_rapport égal à Absent
+  définition cas.rapport_tenu_à_la_disposition_des_agents_de_contrôle égal à Absent
+  assertion cas.constatation_annuelle = ConstatationNonFaiteR3262_33
+  assertion cas.rapport = RapportHorsChampR3262_33
+
+#[test]
+déclaration champ d'application TestR3262_33UneConstatationRapportNonDisponible:
+  cas champ d'application ContrôleGestionTitresRestaurantR3262_33
+
+champ d'application TestR3262_33UneConstatationRapportNonDisponible:
+  # Cas d'essai synthétique : date d'appréciation postérieure au début de la version.
+  définition cas.date_d_application égal à |2026-06-01|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; exemple de la fiche v2 : une constatation, rapport non disponible.
+  définition cas.nombre_de_constatations_de_l_expert_comptable_dans_l_année égal à Présent contenu 1
+  définition cas.constatations_consignées_dans_un_rapport égal à Présent contenu vrai
+  définition cas.rapport_tenu_à_la_disposition_des_agents_de_contrôle égal à Présent contenu faux
+  assertion cas.constatation_annuelle = ConstatationFaiteR3262_33
+  assertion cas.rapport = RapportNonConformeR3262_33
+
+#[test]
+déclaration champ d'application TestR3262_33UneConstatationRapportConforme:
+  cas champ d'application ContrôleGestionTitresRestaurantR3262_33
+
+champ d'application TestR3262_33UneConstatationRapportConforme:
+  # Cas d'essai synthétique : date d'appréciation postérieure au début de la version.
+  définition cas.date_d_application égal à |2026-06-01|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; exemple de la fiche v2 : une constatation, rapport conforme.
+  définition cas.nombre_de_constatations_de_l_expert_comptable_dans_l_année égal à Présent contenu 1
+  définition cas.constatations_consignées_dans_un_rapport égal à Présent contenu vrai
+  définition cas.rapport_tenu_à_la_disposition_des_agents_de_contrôle égal à Présent contenu vrai
+  assertion cas.constatation_annuelle = ConstatationFaiteR3262_33
+  assertion cas.rapport = RapportConformeR3262_33
+
+#[test]
+déclaration champ d'application TestR3262_33NombreInconnu:
+  cas champ d'application ContrôleGestionTitresRestaurantR3262_33
+
+champ d'application TestR3262_33NombreInconnu:
+  # Cas d'essai synthétique : date d'appréciation postérieure au début de la version.
+  définition cas.date_d_application égal à |2026-06-01|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; exemple de la fiche v2 : nombre inconnu.
+  définition cas.nombre_de_constatations_de_l_expert_comptable_dans_l_année égal à Absent
+  définition cas.constatations_consignées_dans_un_rapport égal à Présent contenu vrai
+  définition cas.rapport_tenu_à_la_disposition_des_agents_de_contrôle égal à Présent contenu vrai
+  assertion cas.constatation_annuelle = ConstatationDonnéeManquanteR3262_33
+  assertion cas.rapport = RapportDonnéeManquanteR3262_33
+
+#[test]
+déclaration champ d'application TestR3262_33PremierJourDeLaVersion:
+  cas champ d'application ContrôleGestionTitresRestaurantR3262_33
+
+champ d'application TestR3262_33PremierJourDeLaVersion:
+  # LEGIARTI000018533454, date de début de la version : le cas s'applique dès le premier jour.
+  définition cas.date_d_application égal à |2008-05-01|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; deux constatations consignées et tenues à disposition, au premier jour de la version.
+  définition cas.nombre_de_constatations_de_l_expert_comptable_dans_l_année égal à Présent contenu 2
+  définition cas.constatations_consignées_dans_un_rapport égal à Présent contenu vrai
+  définition cas.rapport_tenu_à_la_disposition_des_agents_de_contrôle égal à Présent contenu vrai
+  assertion cas.constatation_annuelle = ConstatationFaiteR3262_33
+  assertion cas.rapport = RapportConformeR3262_33
+
+#[test]
+déclaration champ d'application TestR3262_33NonConsignées:
+  cas champ d'application ContrôleGestionTitresRestaurantR3262_33
+
+champ d'application TestR3262_33NonConsignées:
+  # Cas d'essai synthétique : date d'appréciation postérieure au début de la version.
+  définition cas.date_d_application égal à |2026-06-01|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; une constatation, non consignée dans un rapport.
+  définition cas.nombre_de_constatations_de_l_expert_comptable_dans_l_année égal à Présent contenu 1
+  définition cas.constatations_consignées_dans_un_rapport égal à Présent contenu faux
+  définition cas.rapport_tenu_à_la_disposition_des_agents_de_contrôle égal à Présent contenu vrai
+  assertion cas.constatation_annuelle = ConstatationFaiteR3262_33
+  assertion cas.rapport = RapportNonConformeR3262_33
+
+#[test]
+déclaration champ d'application TestR3262_33DisponibilitéInconnue:
+  cas champ d'application ContrôleGestionTitresRestaurantR3262_33
+
+champ d'application TestR3262_33DisponibilitéInconnue:
+  # Cas d'essai synthétique : date d'appréciation postérieure au début de la version.
+  définition cas.date_d_application égal à |2026-06-01|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; une constatation, mise à disposition inconnue.
+  définition cas.nombre_de_constatations_de_l_expert_comptable_dans_l_année égal à Présent contenu 1
+  définition cas.constatations_consignées_dans_un_rapport égal à Présent contenu vrai
+  définition cas.rapport_tenu_à_la_disposition_des_agents_de_contrôle égal à Absent
+  assertion cas.constatation_annuelle = ConstatationFaiteR3262_33
+  assertion cas.rapport = RapportDonnéeManquanteR3262_33
+
+#[test]
+déclaration champ d'application TestR3262_33ConsignationInconnueNonDisponible:
+  cas champ d'application ContrôleGestionTitresRestaurantR3262_33
+
+champ d'application TestR3262_33ConsignationInconnueNonDisponible:
+  # Cas d'essai synthétique : date d'appréciation postérieure au début de la version.
+  définition cas.date_d_application égal à |2026-06-01|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; une constatation, consignation inconnue, rapport non disponible.
+  définition cas.nombre_de_constatations_de_l_expert_comptable_dans_l_année égal à Présent contenu 1
+  définition cas.constatations_consignées_dans_un_rapport égal à Absent
+  définition cas.rapport_tenu_à_la_disposition_des_agents_de_contrôle égal à Présent contenu faux
+  assertion cas.constatation_annuelle = ConstatationFaiteR3262_33
+  assertion cas.rapport = RapportNonConformeR3262_33
+```
