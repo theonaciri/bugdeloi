@@ -1,0 +1,867 @@
+#### Article R7123-22|LEGIARTI000018521586
+
+En cas d'absorption ou de fusion d'agences de mannequins, le montant de la garantie de l'agence ainsi formée ne peut être inférieur au montant des garanties cumulées de ces agences. En cas de scission d'une agence de mannequins, le montant de sa garantie est ventilé entre les agences issues de la scission, proportionnellement à leur masse salariale respective.
+
+Interface `TravR7123_22@v2`. Version applicable à compter du 2008-05-01, sans date de fin connue.
+
+Les parts d'une garantie ventilée sont des euros décimaux exacts, dans l'ordre des masses salariales reçues : le texte ne fixe ni arrondi ni reliquat. Une fusion ou une scission établie suppose au moins deux agences ; une liste déclarée complète qui en compte moins contredit sa définition et elle est refusée. Une liste non reçue n'est jamais tenue pour vide. `ConditionPlancherGarantieRemplie` ne porte que sur le plancher de cet article, pas sur les autres conditions de la garantie financière.
+
+```catala
+déclaration énumération TravR7123_22IssueGarantieMinimaleAprèsFusion:
+  -- GarantieMinimaleAprèsFusionDéterminé contenu argent
+  -- GarantieMinimaleAprèsFusionHorsChamp
+  -- GarantieMinimaleAprèsFusionDonnéeManquante
+  -- GarantieMinimaleAprèsFusionÀQualifier
+
+déclaration énumération TravR7123_22IssueConditionPlancherGarantieRemplie:
+  -- ConditionPlancherGarantieRemplieDéterminé contenu booléen
+  -- ConditionPlancherGarantieRemplieHorsChamp
+  -- ConditionPlancherGarantieRemplieDonnéeManquante
+  -- ConditionPlancherGarantieRemplieÀQualifier
+
+déclaration énumération TravR7123_22IssueGarantiesVentilées:
+  -- GarantiesVentiléesDéterminé contenu liste de décimal
+  -- GarantiesVentiléesHorsChamp
+  -- GarantiesVentiléesDonnéeManquante
+  -- GarantiesVentiléesÀQualifier
+
+déclaration énumération TravR7123_22IssueVentilationDéfinie:
+  -- VentilationDéfinieDéterminé contenu booléen
+  -- VentilationDéfinieHorsChamp
+  -- VentilationDéfinieDonnéeManquante
+  -- VentilationDéfinieÀQualifier
+
+déclaration champ d'application TravR7123_22:
+  entrée date_d_application contenu date
+  entrée absorption_ou_fusion contenu optionnel de booléen
+  entrée scission contenu optionnel de booléen
+  entrée garanties_des_agences_concernées contenu optionnel de liste de argent
+  entrée garantie_de_l_agence_formée contenu optionnel de argent
+  entrée garantie_de_l_agence_scindée contenu optionnel de argent
+  entrée masses_salariales_des_agences_issues contenu optionnel de liste de argent
+  entrée garanties_des_agences_concernées_est_complète contenu optionnel de booléen
+  entrée masses_salariales_des_agences_issues_est_complète contenu optionnel de booléen
+  résultat garantie_minimale_après_fusion contenu TravR7123_22IssueGarantieMinimaleAprèsFusion
+  résultat condition_plancher_garantie_remplie contenu TravR7123_22IssueConditionPlancherGarantieRemplie
+  résultat garanties_ventilées contenu TravR7123_22IssueGarantiesVentilées
+  résultat ventilation_définie contenu TravR7123_22IssueVentilationDéfinie
+  interne garanties_reçues contenu liste de argent
+  interne garanties_complètes contenu booléen
+  interne garanties_incohérentes contenu booléen
+  interne garantie_formée_négative contenu booléen
+  interne masses_reçues contenu liste de argent
+  interne masses_complètes contenu booléen
+  interne scission_incohérente contenu booléen
+  interne total_des_masses contenu argent
+
+champ d'application TravR7123_22:
+  # LEGIARTI000018521586, version applicable du 2008-05-01 : la version ne vaut qu'à compter de cette date.
+  assertion date_d_application >= |2008-05-01|
+
+  # Fiche v2, règles 5 et 6 : une liste vaut comme complète si elle est reçue et déclarée complète.
+  définition garanties_reçues égal à
+    selon garanties_des_agences_concernées sous forme -- Absent : [] -- Présent contenu garanties : garanties
+  définition garanties_complètes égal à
+    non (garanties_des_agences_concernées = Absent)
+    et garanties_des_agences_concernées_est_complète = Présent contenu vrai
+  définition masses_reçues égal à
+    selon masses_salariales_des_agences_issues sous forme -- Absent : [] -- Présent contenu masses : masses
+  définition masses_complètes égal à
+    non (masses_salariales_des_agences_issues = Absent)
+    et masses_salariales_des_agences_issues_est_complète = Présent contenu vrai
+
+  # Cohérence des entrées, Code du travail, article R7123-22 : « absorption ou fusion d'agences de mannequins », « garanties cumulées de ces agences », absorbante comprise : au moins 2 agences dans une liste complète.
+  assertion non (absorption_ou_fusion = Présent contenu vrai et garanties_complètes) ou nombre de garanties_reçues >= 2
+
+  # Cohérence des entrées, Code du travail, article R7123-22 : « ventilé entre les agences issues de la scission » : au moins 2 agences dans une liste complète.
+  assertion non (scission = Présent contenu vrai et masses_complètes) ou nombre de masses_reçues >= 2
+
+  # CT, article R7123-22 (fiche v2, règle 16) : une garantie inférieure à 0 € est une donnée incohérente, même sur une liste incomplète.
+  définition garanties_incohérentes égal à existe garantie parmi garanties_reçues tel que garantie < 0 €
+
+  # CT, article R7123-22 (fiche v2, règle 18) : une garantie formée inférieure à 0 € est une donnée incohérente.
+  définition garantie_formée_négative égal à
+    selon garantie_de_l_agence_formée sous forme -- Absent : faux -- Présent contenu garantie : garantie < 0 €
+
+  # CT, article R7123-22 (fiche v2, règle 17) : une masse salariale ou une garantie scindée inférieure à 0 € est une donnée incohérente.
+  définition scission_incohérente égal à
+    (existe masse parmi masses_reçues tel que masse < 0 €)
+    # CT, article R7123-22 (fiche v2, règle 17) : garantie de l'agence scindée inférieure à 0 €.
+    ou (selon garantie_de_l_agence_scindée sous forme -- Absent : faux -- Présent contenu garantie : garantie < 0 €)
+
+  # Code du travail, article R7123-22 : « proportionnellement à leur masse salariale respective » : total des masses reçues.
+  définition total_des_masses égal à Argent.somme de masses_reçues
+
+  # Code du travail, article R7123-22, première phrase : « En cas d'absorption ou de fusion » : hors de ce cas (règle 1), ou données incohérentes (règle 16).
+  définition garantie_minimale_après_fusion sous condition
+    absorption_ou_fusion = Présent contenu faux ou garanties_incohérentes
+  conséquence égal à GarantieMinimaleAprèsFusionHorsChamp
+
+  # Fiche v2, règle 2 : on ignore si une fusion a eu lieu.
+  définition garantie_minimale_après_fusion sous condition
+    absorption_ou_fusion = Absent et non garanties_incohérentes
+  conséquence égal à GarantieMinimaleAprèsFusionDonnéeManquante
+
+  # Code du travail, article R7123-22, première phrase : « ne peut être inférieur au montant des garanties cumulées de ces agences ».
+  définition garantie_minimale_après_fusion sous condition
+    absorption_ou_fusion = Présent contenu vrai et non garanties_incohérentes
+  conséquence égal à
+    si garanties_complètes alors GarantieMinimaleAprèsFusionDéterminé contenu (Argent.somme de garanties_reçues)
+    sinon GarantieMinimaleAprèsFusionDonnéeManquante
+
+  # Code du travail, article R7123-22, première phrase : hors fusion (règle 1), ou données incohérentes (règles 16 et 18).
+  définition condition_plancher_garantie_remplie sous condition
+    absorption_ou_fusion = Présent contenu faux ou garanties_incohérentes ou garantie_formée_négative
+  conséquence égal à ConditionPlancherGarantieRemplieHorsChamp
+
+  # Fiche v2, règle 2 : on ignore si une fusion a eu lieu.
+  définition condition_plancher_garantie_remplie sous condition
+    absorption_ou_fusion = Absent et non garanties_incohérentes et non garantie_formée_négative
+  conséquence égal à ConditionPlancherGarantieRemplieDonnéeManquante
+
+  # Code du travail, article R7123-22, première phrase : « le montant de la garantie de l'agence ainsi formée ne peut être inférieur au montant des garanties cumulées » ; l'égalité est admise.
+  définition condition_plancher_garantie_remplie sous condition
+    absorption_ou_fusion = Présent contenu vrai et non garanties_incohérentes et non garantie_formée_négative
+  conséquence égal à
+    selon garantie_de_l_agence_formée sous forme
+    -- Absent :
+      # CT, article R7123-22 (fiche v2, lecture des règles) : une réponse certaine l'emporte ; toute garantie atteint un plancher de 0 €.
+      (si garanties_complètes et (Argent.somme de garanties_reçues) = 0 € alors ConditionPlancherGarantieRemplieDéterminé contenu vrai
+      sinon ConditionPlancherGarantieRemplieDonnéeManquante)
+    -- Présent contenu garantie :
+      # Fiche v2, règles 8 et 15 : le plancher est au moins la somme des garanties déjà reçues.
+      (si garantie < (Argent.somme de garanties_reçues) alors ConditionPlancherGarantieRemplieDéterminé contenu faux
+      sinon si garanties_complètes alors ConditionPlancherGarantieRemplieDéterminé contenu vrai
+      sinon ConditionPlancherGarantieRemplieDonnéeManquante)
+
+  # Code du travail, article R7123-22, seconde phrase : « En cas de scission » : hors de ce cas (règle 3), données incohérentes (règle 17), ou masse totale de 0 €, que le texte ne règle pas (règle 13).
+  définition garanties_ventilées sous condition
+    scission = Présent contenu faux ou scission_incohérente ou (masses_complètes et total_des_masses = 0 €)
+  conséquence égal à GarantiesVentiléesHorsChamp
+
+  # Fiche v2, règles 4, 12, 14 et 19 : la scission, la garantie ou l'ensemble des masses n'est pas connu. Une masse totale de 0 € est réglée ci-dessus (article R7123-22, seconde phrase).
+  définition garanties_ventilées sous condition
+    non (scission = Présent contenu faux) et non scission_incohérente et non (masses_complètes et total_des_masses = 0 €)
+    et (scission = Absent ou non masses_complètes ou garantie_de_l_agence_scindée = Absent)
+  conséquence égal à GarantiesVentiléesDonnéeManquante
+
+  # TODO juridique : le texte ne fixe ni arrondi ni reliquat ; les parts restent en euros décimaux exacts.
+  # Code du travail, article R7123-22, seconde phrase : « ventilé entre les agences issues de la scission, proportionnellement à leur masse salariale respective » ; la masse totale dépasse 0 €.
+  définition garanties_ventilées sous condition
+    scission = Présent contenu vrai et non scission_incohérente et masses_complètes et total_des_masses > 0 €
+    et non (garantie_de_l_agence_scindée = Absent)
+  conséquence égal à
+    selon garantie_de_l_agence_scindée sous forme
+    -- Absent : GarantiesVentiléesDonnéeManquante
+    -- Présent contenu garantie :
+      GarantiesVentiléesDéterminé contenu
+        (transforme chaque masse parmi masses_reçues en (décimal de garantie) * (décimal de masse) / (décimal de total_des_masses))
+
+  # Code du travail, article R7123-22, seconde phrase : hors scission (règle 3), ou données incohérentes (règle 17).
+  définition ventilation_définie sous condition scission = Présent contenu faux ou scission_incohérente
+  conséquence égal à VentilationDéfinieHorsChamp
+
+  # Fiche v2, règle 4 : on ignore si une scission a eu lieu.
+  définition ventilation_définie sous condition scission = Absent et non scission_incohérente
+  conséquence égal à VentilationDéfinieDonnéeManquante
+
+  # Code du travail, article R7123-22, seconde phrase : « proportionnellement » : une proportion existe si le total des masses dépasse 0 €, même sur une liste incomplète (règles 10, 13, 14 et 19).
+  définition ventilation_définie sous condition scission = Présent contenu vrai et non scission_incohérente
+  conséquence égal à
+    si total_des_masses > 0 € alors VentilationDéfinieDéterminé contenu vrai
+    sinon si masses_complètes alors VentilationDéfinieDéterminé contenu faux
+    sinon VentilationDéfinieDonnéeManquante
+
+#[test]
+déclaration champ d'application TestR7123_22FusionSousLePlancher:
+  cas champ d'application TravR7123_22
+
+champ d'application TestR7123_22FusionSousLePlancher:
+  # LEGIARTI000018521586, date de début de la version : le cas s'applique dès le premier jour.
+  définition cas.date_d_application égal à |2008-05-01|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; 1 200 € + 800 € = 2 000 € ; garantie formée de 1 500 €.
+  définition cas.absorption_ou_fusion égal à Présent contenu vrai
+  définition cas.garanties_des_agences_concernées égal à Présent contenu [1 200 €; 800 €]
+  définition cas.garanties_des_agences_concernées_est_complète égal à Présent contenu vrai
+  définition cas.garantie_de_l_agence_formée égal à Présent contenu 1 500 €
+  définition cas.scission égal à Présent contenu faux
+  définition cas.garantie_de_l_agence_scindée égal à Absent
+  définition cas.masses_salariales_des_agences_issues égal à Absent
+  définition cas.masses_salariales_des_agences_issues_est_complète égal à Absent
+  assertion cas.garantie_minimale_après_fusion = GarantieMinimaleAprèsFusionDéterminé contenu 2 000 €
+  assertion cas.condition_plancher_garantie_remplie = ConditionPlancherGarantieRemplieDéterminé contenu faux
+  assertion cas.garanties_ventilées = GarantiesVentiléesHorsChamp
+  assertion cas.ventilation_définie = VentilationDéfinieHorsChamp
+
+#[test]
+déclaration champ d'application TestR7123_22FusionAuPlancher:
+  cas champ d'application TravR7123_22
+
+champ d'application TestR7123_22FusionAuPlancher:
+  # Cas d'essai synthétique : date d'appréciation postérieure au début de la version.
+  définition cas.date_d_application égal à |2026-06-01|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; 1 200 € + 800 € = 2 000 € ; garantie formée de 2 000 €, égalité admise.
+  définition cas.absorption_ou_fusion égal à Présent contenu vrai
+  définition cas.garanties_des_agences_concernées égal à Présent contenu [1 200 €; 800 €]
+  définition cas.garanties_des_agences_concernées_est_complète égal à Présent contenu vrai
+  définition cas.garantie_de_l_agence_formée égal à Présent contenu 2 000 €
+  définition cas.scission égal à Présent contenu faux
+  définition cas.garantie_de_l_agence_scindée égal à Absent
+  définition cas.masses_salariales_des_agences_issues égal à Absent
+  définition cas.masses_salariales_des_agences_issues_est_complète égal à Absent
+  assertion cas.garantie_minimale_après_fusion = GarantieMinimaleAprèsFusionDéterminé contenu 2 000 €
+  assertion cas.condition_plancher_garantie_remplie = ConditionPlancherGarantieRemplieDéterminé contenu vrai
+  assertion cas.garanties_ventilées = GarantiesVentiléesHorsChamp
+  assertion cas.ventilation_définie = VentilationDéfinieHorsChamp
+
+#[test]
+déclaration champ d'application TestR7123_22FusionUnCentimeSous:
+  cas champ d'application TravR7123_22
+
+champ d'application TestR7123_22FusionUnCentimeSous:
+  # Cas d'essai synthétique : date d'appréciation postérieure au début de la version.
+  définition cas.date_d_application égal à |2026-06-01|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; garantie formée de 1 999,99 € pour un plancher de 2 000 €.
+  définition cas.absorption_ou_fusion égal à Présent contenu vrai
+  définition cas.garanties_des_agences_concernées égal à Présent contenu [1 200 €; 800 €]
+  définition cas.garanties_des_agences_concernées_est_complète égal à Présent contenu vrai
+  définition cas.garantie_de_l_agence_formée égal à Présent contenu 1 999,99 €
+  définition cas.scission égal à Présent contenu faux
+  définition cas.garantie_de_l_agence_scindée égal à Absent
+  définition cas.masses_salariales_des_agences_issues égal à Absent
+  définition cas.masses_salariales_des_agences_issues_est_complète égal à Absent
+  assertion cas.garantie_minimale_après_fusion = GarantieMinimaleAprèsFusionDéterminé contenu 2 000 €
+  assertion cas.condition_plancher_garantie_remplie = ConditionPlancherGarantieRemplieDéterminé contenu faux
+  assertion cas.garanties_ventilées = GarantiesVentiléesHorsChamp
+  assertion cas.ventilation_définie = VentilationDéfinieHorsChamp
+
+#[test]
+déclaration champ d'application TestR7123_22FusionUnCentimeAuDessus:
+  cas champ d'application TravR7123_22
+
+champ d'application TestR7123_22FusionUnCentimeAuDessus:
+  # Cas d'essai synthétique : date d'appréciation postérieure au début de la version.
+  définition cas.date_d_application égal à |2026-06-01|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; garantie formée de 2 000,01 € pour un plancher de 2 000 €.
+  définition cas.absorption_ou_fusion égal à Présent contenu vrai
+  définition cas.garanties_des_agences_concernées égal à Présent contenu [1 200 €; 800 €]
+  définition cas.garanties_des_agences_concernées_est_complète égal à Présent contenu vrai
+  définition cas.garantie_de_l_agence_formée égal à Présent contenu 2 000,01 €
+  définition cas.scission égal à Présent contenu faux
+  définition cas.garantie_de_l_agence_scindée égal à Absent
+  définition cas.masses_salariales_des_agences_issues égal à Absent
+  définition cas.masses_salariales_des_agences_issues_est_complète égal à Absent
+  assertion cas.garantie_minimale_après_fusion = GarantieMinimaleAprèsFusionDéterminé contenu 2 000 €
+  assertion cas.condition_plancher_garantie_remplie = ConditionPlancherGarantieRemplieDéterminé contenu vrai
+  assertion cas.garanties_ventilées = GarantiesVentiléesHorsChamp
+  assertion cas.ventilation_définie = VentilationDéfinieHorsChamp
+
+#[test]
+déclaration champ d'application TestR7123_22GarantieForméeInconnue:
+  cas champ d'application TravR7123_22
+
+champ d'application TestR7123_22GarantieForméeInconnue:
+  # Cas d'essai synthétique : date d'appréciation postérieure au début de la version.
+  définition cas.date_d_application égal à |2026-06-01|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; plancher de 2 000 €, garantie formée inconnue.
+  définition cas.absorption_ou_fusion égal à Présent contenu vrai
+  définition cas.garanties_des_agences_concernées égal à Présent contenu [1 200 €; 800 €]
+  définition cas.garanties_des_agences_concernées_est_complète égal à Présent contenu vrai
+  définition cas.garantie_de_l_agence_formée égal à Absent
+  définition cas.scission égal à Présent contenu faux
+  définition cas.garantie_de_l_agence_scindée égal à Absent
+  définition cas.masses_salariales_des_agences_issues égal à Absent
+  définition cas.masses_salariales_des_agences_issues_est_complète égal à Absent
+  assertion cas.garantie_minimale_après_fusion = GarantieMinimaleAprèsFusionDéterminé contenu 2 000 €
+  assertion cas.condition_plancher_garantie_remplie = ConditionPlancherGarantieRemplieDonnéeManquante
+  assertion cas.garanties_ventilées = GarantiesVentiléesHorsChamp
+  assertion cas.ventilation_définie = VentilationDéfinieHorsChamp
+
+#[test]
+déclaration champ d'application TestR7123_22GarantieForméeInconnuePlancherNul:
+  cas champ d'application TravR7123_22
+
+champ d'application TestR7123_22GarantieForméeInconnuePlancherNul:
+  # Cas d'essai synthétique : date d'appréciation postérieure au début de la version.
+  définition cas.date_d_application égal à |2026-06-01|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; deux garanties nulles : plancher de 0 €, atteint par toute garantie.
+  définition cas.absorption_ou_fusion égal à Présent contenu vrai
+  définition cas.garanties_des_agences_concernées égal à Présent contenu [0 €; 0 €]
+  définition cas.garanties_des_agences_concernées_est_complète égal à Présent contenu vrai
+  définition cas.garantie_de_l_agence_formée égal à Absent
+  définition cas.scission égal à Présent contenu faux
+  définition cas.garantie_de_l_agence_scindée égal à Absent
+  définition cas.masses_salariales_des_agences_issues égal à Absent
+  définition cas.masses_salariales_des_agences_issues_est_complète égal à Absent
+  assertion cas.garantie_minimale_après_fusion = GarantieMinimaleAprèsFusionDéterminé contenu 0 €
+  assertion cas.condition_plancher_garantie_remplie = ConditionPlancherGarantieRemplieDéterminé contenu vrai
+  assertion cas.garanties_ventilées = GarantiesVentiléesHorsChamp
+  assertion cas.ventilation_définie = VentilationDéfinieHorsChamp
+
+#[test]
+déclaration champ d'application TestR7123_22GarantiesInconnues:
+  cas champ d'application TravR7123_22
+
+champ d'application TestR7123_22GarantiesInconnues:
+  # Cas d'essai synthétique : date d'appréciation postérieure au début de la version.
+  définition cas.date_d_application égal à |2026-06-01|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; garanties des agences non reçues.
+  définition cas.absorption_ou_fusion égal à Présent contenu vrai
+  définition cas.garanties_des_agences_concernées égal à Absent
+  définition cas.garanties_des_agences_concernées_est_complète égal à Absent
+  définition cas.garantie_de_l_agence_formée égal à Présent contenu 1 000 €
+  définition cas.scission égal à Présent contenu faux
+  définition cas.garantie_de_l_agence_scindée égal à Absent
+  définition cas.masses_salariales_des_agences_issues égal à Absent
+  définition cas.masses_salariales_des_agences_issues_est_complète égal à Absent
+  assertion cas.garantie_minimale_après_fusion = GarantieMinimaleAprèsFusionDonnéeManquante
+  assertion cas.condition_plancher_garantie_remplie = ConditionPlancherGarantieRemplieDonnéeManquante
+  assertion cas.garanties_ventilées = GarantiesVentiléesHorsChamp
+  assertion cas.ventilation_définie = VentilationDéfinieHorsChamp
+
+#[test]
+déclaration champ d'application TestR7123_22GarantiesNonReçuesDitesComplètes:
+  cas champ d'application TravR7123_22
+
+champ d'application TestR7123_22GarantiesNonReçuesDitesComplètes:
+  # Cas d'essai synthétique : date d'appréciation postérieure au début de la version.
+  définition cas.date_d_application égal à |2026-06-01|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; liste non reçue mais déclarée complète : elle n'est pas vide.
+  définition cas.absorption_ou_fusion égal à Présent contenu vrai
+  définition cas.garanties_des_agences_concernées égal à Absent
+  définition cas.garanties_des_agences_concernées_est_complète égal à Présent contenu vrai
+  définition cas.garantie_de_l_agence_formée égal à Présent contenu 1 000 €
+  définition cas.scission égal à Présent contenu faux
+  définition cas.garantie_de_l_agence_scindée égal à Absent
+  définition cas.masses_salariales_des_agences_issues égal à Absent
+  définition cas.masses_salariales_des_agences_issues_est_complète égal à Absent
+  assertion cas.garantie_minimale_après_fusion = GarantieMinimaleAprèsFusionDonnéeManquante
+  assertion cas.condition_plancher_garantie_remplie = ConditionPlancherGarantieRemplieDonnéeManquante
+  assertion cas.garanties_ventilées = GarantiesVentiléesHorsChamp
+  assertion cas.ventilation_définie = VentilationDéfinieHorsChamp
+
+#[test]
+déclaration champ d'application TestR7123_22ListeIncomplèteAuDessus:
+  cas champ d'application TravR7123_22
+
+champ d'application TestR7123_22ListeIncomplèteAuDessus:
+  # Cas d'essai synthétique : date d'appréciation postérieure au début de la version.
+  définition cas.date_d_application égal à |2026-06-01|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; 2 000 € déjà reçus, liste incomplète, garantie formée de 2 500 €.
+  définition cas.absorption_ou_fusion égal à Présent contenu vrai
+  définition cas.garanties_des_agences_concernées égal à Présent contenu [1 200 €; 800 €]
+  définition cas.garanties_des_agences_concernées_est_complète égal à Présent contenu faux
+  définition cas.garantie_de_l_agence_formée égal à Présent contenu 2 500 €
+  définition cas.scission égal à Présent contenu faux
+  définition cas.garantie_de_l_agence_scindée égal à Absent
+  définition cas.masses_salariales_des_agences_issues égal à Absent
+  définition cas.masses_salariales_des_agences_issues_est_complète égal à Absent
+  assertion cas.garantie_minimale_après_fusion = GarantieMinimaleAprèsFusionDonnéeManquante
+  assertion cas.condition_plancher_garantie_remplie = ConditionPlancherGarantieRemplieDonnéeManquante
+  assertion cas.garanties_ventilées = GarantiesVentiléesHorsChamp
+  assertion cas.ventilation_définie = VentilationDéfinieHorsChamp
+
+#[test]
+déclaration champ d'application TestR7123_22ListeIncomplèteEnDessous:
+  cas champ d'application TravR7123_22
+
+champ d'application TestR7123_22ListeIncomplèteEnDessous:
+  # Cas d'essai synthétique : date d'appréciation postérieure au début de la version.
+  définition cas.date_d_application égal à |2026-06-01|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; 2 000 € déjà reçus, liste incomplète, garantie formée de 1 500 € : déjà insuffisante.
+  définition cas.absorption_ou_fusion égal à Présent contenu vrai
+  définition cas.garanties_des_agences_concernées égal à Présent contenu [1 200 €; 800 €]
+  définition cas.garanties_des_agences_concernées_est_complète égal à Présent contenu faux
+  définition cas.garantie_de_l_agence_formée égal à Présent contenu 1 500 €
+  définition cas.scission égal à Présent contenu faux
+  définition cas.garantie_de_l_agence_scindée égal à Absent
+  définition cas.masses_salariales_des_agences_issues égal à Absent
+  définition cas.masses_salariales_des_agences_issues_est_complète égal à Absent
+  assertion cas.garantie_minimale_après_fusion = GarantieMinimaleAprèsFusionDonnéeManquante
+  assertion cas.condition_plancher_garantie_remplie = ConditionPlancherGarantieRemplieDéterminé contenu faux
+  assertion cas.garanties_ventilées = GarantiesVentiléesHorsChamp
+  assertion cas.ventilation_définie = VentilationDéfinieHorsChamp
+
+#[test]
+déclaration champ d'application TestR7123_22ListeIncomplèteÉgale:
+  cas champ d'application TravR7123_22
+
+champ d'application TestR7123_22ListeIncomplèteÉgale:
+  # Cas d'essai synthétique : date d'appréciation postérieure au début de la version.
+  définition cas.date_d_application égal à |2026-06-01|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; une seule garantie reçue de 100 €, liste incomplète, garantie formée de 100 €.
+  définition cas.absorption_ou_fusion égal à Présent contenu vrai
+  définition cas.garanties_des_agences_concernées égal à Présent contenu [100 €]
+  définition cas.garanties_des_agences_concernées_est_complète égal à Présent contenu faux
+  définition cas.garantie_de_l_agence_formée égal à Présent contenu 100 €
+  définition cas.scission égal à Présent contenu faux
+  définition cas.garantie_de_l_agence_scindée égal à Absent
+  définition cas.masses_salariales_des_agences_issues égal à Absent
+  définition cas.masses_salariales_des_agences_issues_est_complète égal à Absent
+  assertion cas.garantie_minimale_après_fusion = GarantieMinimaleAprèsFusionDonnéeManquante
+  assertion cas.condition_plancher_garantie_remplie = ConditionPlancherGarantieRemplieDonnéeManquante
+  assertion cas.garanties_ventilées = GarantiesVentiléesHorsChamp
+  assertion cas.ventilation_définie = VentilationDéfinieHorsChamp
+
+#[test]
+déclaration champ d'application TestR7123_22ComplétudeInconnue:
+  cas champ d'application TravR7123_22
+
+champ d'application TestR7123_22ComplétudeInconnue:
+  # Cas d'essai synthétique : date d'appréciation postérieure au début de la version.
+  définition cas.date_d_application égal à |2026-06-01|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; 2 000 € déjà reçus, complétude inconnue, garantie formée de 1 500 €.
+  définition cas.absorption_ou_fusion égal à Présent contenu vrai
+  définition cas.garanties_des_agences_concernées égal à Présent contenu [1 200 €; 800 €]
+  définition cas.garanties_des_agences_concernées_est_complète égal à Absent
+  définition cas.garantie_de_l_agence_formée égal à Présent contenu 1 500 €
+  définition cas.scission égal à Présent contenu faux
+  définition cas.garantie_de_l_agence_scindée égal à Absent
+  définition cas.masses_salariales_des_agences_issues égal à Absent
+  définition cas.masses_salariales_des_agences_issues_est_complète égal à Absent
+  assertion cas.garantie_minimale_après_fusion = GarantieMinimaleAprèsFusionDonnéeManquante
+  assertion cas.condition_plancher_garantie_remplie = ConditionPlancherGarantieRemplieDéterminé contenu faux
+  assertion cas.garanties_ventilées = GarantiesVentiléesHorsChamp
+  assertion cas.ventilation_définie = VentilationDéfinieHorsChamp
+
+#[test]
+déclaration champ d'application TestR7123_22FusionInconnue:
+  cas champ d'application TravR7123_22
+
+champ d'application TestR7123_22FusionInconnue:
+  # Cas d'essai synthétique : date d'appréciation postérieure au début de la version.
+  définition cas.date_d_application égal à |2026-06-01|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; on ignore si une fusion a eu lieu.
+  définition cas.absorption_ou_fusion égal à Absent
+  définition cas.garanties_des_agences_concernées égal à Présent contenu [1 200 €; 800 €]
+  définition cas.garanties_des_agences_concernées_est_complète égal à Présent contenu vrai
+  définition cas.garantie_de_l_agence_formée égal à Présent contenu 1 500 €
+  définition cas.scission égal à Présent contenu faux
+  définition cas.garantie_de_l_agence_scindée égal à Absent
+  définition cas.masses_salariales_des_agences_issues égal à Absent
+  définition cas.masses_salariales_des_agences_issues_est_complète égal à Absent
+  assertion cas.garantie_minimale_après_fusion = GarantieMinimaleAprèsFusionDonnéeManquante
+  assertion cas.condition_plancher_garantie_remplie = ConditionPlancherGarantieRemplieDonnéeManquante
+  assertion cas.garanties_ventilées = GarantiesVentiléesHorsChamp
+  assertion cas.ventilation_définie = VentilationDéfinieHorsChamp
+
+#[test]
+déclaration champ d'application TestR7123_22GarantieNégative:
+  cas champ d'application TravR7123_22
+
+champ d'application TestR7123_22GarantieNégative:
+  # Cas d'essai synthétique : date d'appréciation postérieure au début de la version.
+  définition cas.date_d_application égal à |2026-06-01|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; une garantie de − 1 €, liste incomplète.
+  définition cas.absorption_ou_fusion égal à Présent contenu vrai
+  définition cas.garanties_des_agences_concernées égal à Présent contenu [1 200 €; -1 €]
+  définition cas.garanties_des_agences_concernées_est_complète égal à Présent contenu faux
+  définition cas.garantie_de_l_agence_formée égal à Présent contenu 1 500 €
+  définition cas.scission égal à Présent contenu faux
+  définition cas.garantie_de_l_agence_scindée égal à Absent
+  définition cas.masses_salariales_des_agences_issues égal à Absent
+  définition cas.masses_salariales_des_agences_issues_est_complète égal à Absent
+  assertion cas.garantie_minimale_après_fusion = GarantieMinimaleAprèsFusionHorsChamp
+  assertion cas.condition_plancher_garantie_remplie = ConditionPlancherGarantieRemplieHorsChamp
+  assertion cas.garanties_ventilées = GarantiesVentiléesHorsChamp
+  assertion cas.ventilation_définie = VentilationDéfinieHorsChamp
+
+#[test]
+déclaration champ d'application TestR7123_22GarantieNégativeFusionInconnue:
+  cas champ d'application TravR7123_22
+
+champ d'application TestR7123_22GarantieNégativeFusionInconnue:
+  # Cas d'essai synthétique : date d'appréciation postérieure au début de la version.
+  définition cas.date_d_application égal à |2026-06-01|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; une garantie de − 1 €, fusion inconnue : hors champ dans tous les cas.
+  définition cas.absorption_ou_fusion égal à Absent
+  définition cas.garanties_des_agences_concernées égal à Présent contenu [1 200 €; -1 €]
+  définition cas.garanties_des_agences_concernées_est_complète égal à Présent contenu vrai
+  définition cas.garantie_de_l_agence_formée égal à Présent contenu 1 500 €
+  définition cas.scission égal à Présent contenu faux
+  définition cas.garantie_de_l_agence_scindée égal à Absent
+  définition cas.masses_salariales_des_agences_issues égal à Absent
+  définition cas.masses_salariales_des_agences_issues_est_complète égal à Absent
+  assertion cas.garantie_minimale_après_fusion = GarantieMinimaleAprèsFusionHorsChamp
+  assertion cas.condition_plancher_garantie_remplie = ConditionPlancherGarantieRemplieHorsChamp
+  assertion cas.garanties_ventilées = GarantiesVentiléesHorsChamp
+  assertion cas.ventilation_définie = VentilationDéfinieHorsChamp
+
+#[test]
+déclaration champ d'application TestR7123_22GarantieForméeNégative:
+  cas champ d'application TravR7123_22
+
+champ d'application TestR7123_22GarantieForméeNégative:
+  # Cas d'essai synthétique : date d'appréciation postérieure au début de la version.
+  définition cas.date_d_application égal à |2026-06-01|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; garantie formée de − 1 €.
+  définition cas.absorption_ou_fusion égal à Présent contenu vrai
+  définition cas.garanties_des_agences_concernées égal à Présent contenu [1 200 €; 800 €]
+  définition cas.garanties_des_agences_concernées_est_complète égal à Présent contenu vrai
+  définition cas.garantie_de_l_agence_formée égal à Présent contenu -1 €
+  définition cas.scission égal à Présent contenu faux
+  définition cas.garantie_de_l_agence_scindée égal à Absent
+  définition cas.masses_salariales_des_agences_issues égal à Absent
+  définition cas.masses_salariales_des_agences_issues_est_complète égal à Absent
+  assertion cas.garantie_minimale_après_fusion = GarantieMinimaleAprèsFusionDéterminé contenu 2 000 €
+  assertion cas.condition_plancher_garantie_remplie = ConditionPlancherGarantieRemplieHorsChamp
+  assertion cas.garanties_ventilées = GarantiesVentiléesHorsChamp
+  assertion cas.ventilation_définie = VentilationDéfinieHorsChamp
+
+#[test]
+déclaration champ d'application TestR7123_22GarantieForméeNulle:
+  cas champ d'application TravR7123_22
+
+champ d'application TestR7123_22GarantieForméeNulle:
+  # Cas d'essai synthétique : date d'appréciation postérieure au début de la version.
+  définition cas.date_d_application égal à |2026-06-01|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; garantie formée de 0 € pour un plancher de 2 000 €.
+  définition cas.absorption_ou_fusion égal à Présent contenu vrai
+  définition cas.garanties_des_agences_concernées égal à Présent contenu [1 200 €; 800 €]
+  définition cas.garanties_des_agences_concernées_est_complète égal à Présent contenu vrai
+  définition cas.garantie_de_l_agence_formée égal à Présent contenu 0 €
+  définition cas.scission égal à Présent contenu faux
+  définition cas.garantie_de_l_agence_scindée égal à Absent
+  définition cas.masses_salariales_des_agences_issues égal à Absent
+  définition cas.masses_salariales_des_agences_issues_est_complète égal à Absent
+  assertion cas.garantie_minimale_après_fusion = GarantieMinimaleAprèsFusionDéterminé contenu 2 000 €
+  assertion cas.condition_plancher_garantie_remplie = ConditionPlancherGarantieRemplieDéterminé contenu faux
+  assertion cas.garanties_ventilées = GarantiesVentiléesHorsChamp
+  assertion cas.ventilation_définie = VentilationDéfinieHorsChamp
+
+#[test]
+déclaration champ d'application TestR7123_22GarantieScindéeNulle:
+  cas champ d'application TravR7123_22
+
+champ d'application TestR7123_22GarantieScindéeNulle:
+  # Cas d'essai synthétique : date d'appréciation postérieure au début de la version.
+  définition cas.date_d_application égal à |2026-06-01|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; garantie scindée de 0 € : chaque part est nulle.
+  définition cas.absorption_ou_fusion égal à Présent contenu faux
+  définition cas.garanties_des_agences_concernées égal à Absent
+  définition cas.garanties_des_agences_concernées_est_complète égal à Absent
+  définition cas.garantie_de_l_agence_formée égal à Absent
+  définition cas.scission égal à Présent contenu vrai
+  définition cas.garantie_de_l_agence_scindée égal à Présent contenu 0 €
+  définition cas.masses_salariales_des_agences_issues égal à Présent contenu [1 000 €; 2 000 €]
+  définition cas.masses_salariales_des_agences_issues_est_complète égal à Présent contenu vrai
+  assertion cas.garantie_minimale_après_fusion = GarantieMinimaleAprèsFusionHorsChamp
+  assertion cas.condition_plancher_garantie_remplie = ConditionPlancherGarantieRemplieHorsChamp
+  assertion cas.garanties_ventilées = GarantiesVentiléesDéterminé contenu [0,0; 0,0]
+  assertion cas.ventilation_définie = VentilationDéfinieDéterminé contenu vrai
+
+#[test]
+déclaration champ d'application TestR7123_22NiFusionNiScission:
+  cas champ d'application TravR7123_22
+
+champ d'application TestR7123_22NiFusionNiScission:
+  # Cas d'essai synthétique : date d'appréciation postérieure au début de la version.
+  définition cas.date_d_application égal à |2026-06-01|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; aucune des deux opérations.
+  définition cas.absorption_ou_fusion égal à Présent contenu faux
+  définition cas.garanties_des_agences_concernées égal à Absent
+  définition cas.garanties_des_agences_concernées_est_complète égal à Absent
+  définition cas.garantie_de_l_agence_formée égal à Absent
+  définition cas.scission égal à Présent contenu faux
+  définition cas.garantie_de_l_agence_scindée égal à Absent
+  définition cas.masses_salariales_des_agences_issues égal à Absent
+  définition cas.masses_salariales_des_agences_issues_est_complète égal à Absent
+  assertion cas.garantie_minimale_après_fusion = GarantieMinimaleAprèsFusionHorsChamp
+  assertion cas.condition_plancher_garantie_remplie = ConditionPlancherGarantieRemplieHorsChamp
+  assertion cas.garanties_ventilées = GarantiesVentiléesHorsChamp
+  assertion cas.ventilation_définie = VentilationDéfinieHorsChamp
+
+#[test]
+déclaration champ d'application TestR7123_22Scission:
+  cas champ d'application TravR7123_22
+
+champ d'application TestR7123_22Scission:
+  # Cas d'essai synthétique : date d'appréciation postérieure au début de la version.
+  définition cas.date_d_application égal à |2026-06-01|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; 9 000 € × 1 000 / 3 000 = 3 000 € ; 9 000 € × 2 000 / 3 000 = 6 000 €.
+  définition cas.absorption_ou_fusion égal à Présent contenu faux
+  définition cas.garanties_des_agences_concernées égal à Absent
+  définition cas.garanties_des_agences_concernées_est_complète égal à Absent
+  définition cas.garantie_de_l_agence_formée égal à Absent
+  définition cas.scission égal à Présent contenu vrai
+  définition cas.garantie_de_l_agence_scindée égal à Présent contenu 9 000 €
+  définition cas.masses_salariales_des_agences_issues égal à Présent contenu [1 000 €; 2 000 €]
+  définition cas.masses_salariales_des_agences_issues_est_complète égal à Présent contenu vrai
+  assertion cas.garantie_minimale_après_fusion = GarantieMinimaleAprèsFusionHorsChamp
+  assertion cas.condition_plancher_garantie_remplie = ConditionPlancherGarantieRemplieHorsChamp
+  assertion cas.garanties_ventilées = GarantiesVentiléesDéterminé contenu [3000,0; 6000,0]
+  assertion cas.ventilation_définie = VentilationDéfinieDéterminé contenu vrai
+
+#[test]
+déclaration champ d'application TestR7123_22ScissionPartsÉgales:
+  cas champ d'application TravR7123_22
+
+champ d'application TestR7123_22ScissionPartsÉgales:
+  # Cas d'essai synthétique : date d'appréciation postérieure au début de la version.
+  définition cas.date_d_application égal à |2026-06-01|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; 900 € × 100 / 200 = 450 € pour chacune.
+  définition cas.absorption_ou_fusion égal à Présent contenu faux
+  définition cas.garanties_des_agences_concernées égal à Absent
+  définition cas.garanties_des_agences_concernées_est_complète égal à Absent
+  définition cas.garantie_de_l_agence_formée égal à Absent
+  définition cas.scission égal à Présent contenu vrai
+  définition cas.garantie_de_l_agence_scindée égal à Présent contenu 900 €
+  définition cas.masses_salariales_des_agences_issues égal à Présent contenu [100 €; 100 €]
+  définition cas.masses_salariales_des_agences_issues_est_complète égal à Présent contenu vrai
+  assertion cas.garantie_minimale_après_fusion = GarantieMinimaleAprèsFusionHorsChamp
+  assertion cas.condition_plancher_garantie_remplie = ConditionPlancherGarantieRemplieHorsChamp
+  assertion cas.garanties_ventilées = GarantiesVentiléesDéterminé contenu [450,0; 450,0]
+  assertion cas.ventilation_définie = VentilationDéfinieDéterminé contenu vrai
+
+#[test]
+déclaration champ d'application TestR7123_22ScissionPartsNonArrondies:
+  cas champ d'application TravR7123_22
+
+champ d'application TestR7123_22ScissionPartsNonArrondies:
+  # Cas d'essai synthétique : date d'appréciation postérieure au début de la version.
+  définition cas.date_d_application égal à |2026-06-01|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; 0,02 € entre trois masses égales : 0,02 / 3 € chacune.
+  définition cas.absorption_ou_fusion égal à Présent contenu faux
+  définition cas.garanties_des_agences_concernées égal à Absent
+  définition cas.garanties_des_agences_concernées_est_complète égal à Absent
+  définition cas.garantie_de_l_agence_formée égal à Absent
+  définition cas.scission égal à Présent contenu vrai
+  définition cas.garantie_de_l_agence_scindée égal à Présent contenu 0,02 €
+  définition cas.masses_salariales_des_agences_issues égal à Présent contenu [100 €; 100 €; 100 €]
+  définition cas.masses_salariales_des_agences_issues_est_complète égal à Présent contenu vrai
+  assertion cas.garantie_minimale_après_fusion = GarantieMinimaleAprèsFusionHorsChamp
+  assertion cas.condition_plancher_garantie_remplie = ConditionPlancherGarantieRemplieHorsChamp
+  assertion cas.garanties_ventilées = GarantiesVentiléesDéterminé contenu [2,0 / 300,0; 2,0 / 300,0; 2,0 / 300,0]
+  assertion cas.ventilation_définie = VentilationDéfinieDéterminé contenu vrai
+
+#[test]
+déclaration champ d'application TestR7123_22ScissionUneMasseNulle:
+  cas champ d'application TravR7123_22
+
+champ d'application TestR7123_22ScissionUneMasseNulle:
+  # Cas d'essai synthétique : date d'appréciation postérieure au début de la version.
+  définition cas.date_d_application égal à |2026-06-01|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; une agence sans masse salariale ne reçoit rien.
+  définition cas.absorption_ou_fusion égal à Présent contenu faux
+  définition cas.garanties_des_agences_concernées égal à Absent
+  définition cas.garanties_des_agences_concernées_est_complète égal à Absent
+  définition cas.garantie_de_l_agence_formée égal à Absent
+  définition cas.scission égal à Présent contenu vrai
+  définition cas.garantie_de_l_agence_scindée égal à Présent contenu 900 €
+  définition cas.masses_salariales_des_agences_issues égal à Présent contenu [100 €; 0 €]
+  définition cas.masses_salariales_des_agences_issues_est_complète égal à Présent contenu vrai
+  assertion cas.garantie_minimale_après_fusion = GarantieMinimaleAprèsFusionHorsChamp
+  assertion cas.condition_plancher_garantie_remplie = ConditionPlancherGarantieRemplieHorsChamp
+  assertion cas.garanties_ventilées = GarantiesVentiléesDéterminé contenu [900,0; 0,0]
+  assertion cas.ventilation_définie = VentilationDéfinieDéterminé contenu vrai
+
+#[test]
+déclaration champ d'application TestR7123_22GarantieScindéeInconnue:
+  cas champ d'application TravR7123_22
+
+champ d'application TestR7123_22GarantieScindéeInconnue:
+  # Cas d'essai synthétique : date d'appréciation postérieure au début de la version.
+  définition cas.date_d_application égal à |2026-06-01|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; garantie de l'agence scindée inconnue.
+  définition cas.absorption_ou_fusion égal à Présent contenu faux
+  définition cas.garanties_des_agences_concernées égal à Absent
+  définition cas.garanties_des_agences_concernées_est_complète égal à Absent
+  définition cas.garantie_de_l_agence_formée égal à Absent
+  définition cas.scission égal à Présent contenu vrai
+  définition cas.garantie_de_l_agence_scindée égal à Absent
+  définition cas.masses_salariales_des_agences_issues égal à Présent contenu [1 000 €; 2 000 €]
+  définition cas.masses_salariales_des_agences_issues_est_complète égal à Présent contenu vrai
+  assertion cas.garantie_minimale_après_fusion = GarantieMinimaleAprèsFusionHorsChamp
+  assertion cas.condition_plancher_garantie_remplie = ConditionPlancherGarantieRemplieHorsChamp
+  assertion cas.garanties_ventilées = GarantiesVentiléesDonnéeManquante
+  assertion cas.ventilation_définie = VentilationDéfinieDéterminé contenu vrai
+
+#[test]
+déclaration champ d'application TestR7123_22MassesIncomplètes:
+  cas champ d'application TravR7123_22
+
+champ d'application TestR7123_22MassesIncomplètes:
+  # Cas d'essai synthétique : date d'appréciation postérieure au début de la version.
+  définition cas.date_d_application égal à |2026-06-01|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; masses de 1 000 € et 2 000 €, liste incomplète : une proportion existe, les parts sont inconnues.
+  définition cas.absorption_ou_fusion égal à Présent contenu faux
+  définition cas.garanties_des_agences_concernées égal à Absent
+  définition cas.garanties_des_agences_concernées_est_complète égal à Absent
+  définition cas.garantie_de_l_agence_formée égal à Absent
+  définition cas.scission égal à Présent contenu vrai
+  définition cas.garantie_de_l_agence_scindée égal à Présent contenu 9 000 €
+  définition cas.masses_salariales_des_agences_issues égal à Présent contenu [1 000 €; 2 000 €]
+  définition cas.masses_salariales_des_agences_issues_est_complète égal à Présent contenu faux
+  assertion cas.garantie_minimale_après_fusion = GarantieMinimaleAprèsFusionHorsChamp
+  assertion cas.condition_plancher_garantie_remplie = ConditionPlancherGarantieRemplieHorsChamp
+  assertion cas.garanties_ventilées = GarantiesVentiléesDonnéeManquante
+  assertion cas.ventilation_définie = VentilationDéfinieDéterminé contenu vrai
+
+#[test]
+déclaration champ d'application TestR7123_22MassesNulles:
+  cas champ d'application TravR7123_22
+
+champ d'application TestR7123_22MassesNulles:
+  # Cas d'essai synthétique : date d'appréciation postérieure au début de la version.
+  définition cas.date_d_application égal à |2026-06-01|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; deux masses nulles : aucune proportion.
+  définition cas.absorption_ou_fusion égal à Présent contenu faux
+  définition cas.garanties_des_agences_concernées égal à Absent
+  définition cas.garanties_des_agences_concernées_est_complète égal à Absent
+  définition cas.garantie_de_l_agence_formée égal à Absent
+  définition cas.scission égal à Présent contenu vrai
+  définition cas.garantie_de_l_agence_scindée égal à Présent contenu 900 €
+  définition cas.masses_salariales_des_agences_issues égal à Présent contenu [0 €; 0 €]
+  définition cas.masses_salariales_des_agences_issues_est_complète égal à Présent contenu vrai
+  assertion cas.garantie_minimale_après_fusion = GarantieMinimaleAprèsFusionHorsChamp
+  assertion cas.condition_plancher_garantie_remplie = ConditionPlancherGarantieRemplieHorsChamp
+  assertion cas.garanties_ventilées = GarantiesVentiléesHorsChamp
+  assertion cas.ventilation_définie = VentilationDéfinieDéterminé contenu faux
+
+#[test]
+déclaration champ d'application TestR7123_22MassesNullesIncomplètes:
+  cas champ d'application TravR7123_22
+
+champ d'application TestR7123_22MassesNullesIncomplètes:
+  # Cas d'essai synthétique : date d'appréciation postérieure au début de la version.
+  définition cas.date_d_application égal à |2026-06-01|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; masse nulle, liste incomplète.
+  définition cas.absorption_ou_fusion égal à Présent contenu faux
+  définition cas.garanties_des_agences_concernées égal à Absent
+  définition cas.garanties_des_agences_concernées_est_complète égal à Absent
+  définition cas.garantie_de_l_agence_formée égal à Absent
+  définition cas.scission égal à Présent contenu vrai
+  définition cas.garantie_de_l_agence_scindée égal à Présent contenu 900 €
+  définition cas.masses_salariales_des_agences_issues égal à Présent contenu [0 €]
+  définition cas.masses_salariales_des_agences_issues_est_complète égal à Présent contenu faux
+  assertion cas.garantie_minimale_après_fusion = GarantieMinimaleAprèsFusionHorsChamp
+  assertion cas.condition_plancher_garantie_remplie = ConditionPlancherGarantieRemplieHorsChamp
+  assertion cas.garanties_ventilées = GarantiesVentiléesDonnéeManquante
+  assertion cas.ventilation_définie = VentilationDéfinieDonnéeManquante
+
+#[test]
+déclaration champ d'application TestR7123_22MassesInconnues:
+  cas champ d'application TravR7123_22
+
+champ d'application TestR7123_22MassesInconnues:
+  # Cas d'essai synthétique : date d'appréciation postérieure au début de la version.
+  définition cas.date_d_application égal à |2026-06-01|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; masses salariales non reçues.
+  définition cas.absorption_ou_fusion égal à Présent contenu faux
+  définition cas.garanties_des_agences_concernées égal à Absent
+  définition cas.garanties_des_agences_concernées_est_complète égal à Absent
+  définition cas.garantie_de_l_agence_formée égal à Absent
+  définition cas.scission égal à Présent contenu vrai
+  définition cas.garantie_de_l_agence_scindée égal à Présent contenu 900 €
+  définition cas.masses_salariales_des_agences_issues égal à Absent
+  définition cas.masses_salariales_des_agences_issues_est_complète égal à Présent contenu vrai
+  assertion cas.garantie_minimale_après_fusion = GarantieMinimaleAprèsFusionHorsChamp
+  assertion cas.condition_plancher_garantie_remplie = ConditionPlancherGarantieRemplieHorsChamp
+  assertion cas.garanties_ventilées = GarantiesVentiléesDonnéeManquante
+  assertion cas.ventilation_définie = VentilationDéfinieDonnéeManquante
+
+#[test]
+déclaration champ d'application TestR7123_22MasseNégative:
+  cas champ d'application TravR7123_22
+
+champ d'application TestR7123_22MasseNégative:
+  # Cas d'essai synthétique : date d'appréciation postérieure au début de la version.
+  définition cas.date_d_application égal à |2026-06-01|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; masses de 200 € et − 100 €.
+  définition cas.absorption_ou_fusion égal à Présent contenu faux
+  définition cas.garanties_des_agences_concernées égal à Absent
+  définition cas.garanties_des_agences_concernées_est_complète égal à Absent
+  définition cas.garantie_de_l_agence_formée égal à Absent
+  définition cas.scission égal à Présent contenu vrai
+  définition cas.garantie_de_l_agence_scindée égal à Présent contenu 900 €
+  définition cas.masses_salariales_des_agences_issues égal à Présent contenu [200 €; -100 €]
+  définition cas.masses_salariales_des_agences_issues_est_complète égal à Présent contenu vrai
+  assertion cas.garantie_minimale_après_fusion = GarantieMinimaleAprèsFusionHorsChamp
+  assertion cas.condition_plancher_garantie_remplie = ConditionPlancherGarantieRemplieHorsChamp
+  assertion cas.garanties_ventilées = GarantiesVentiléesHorsChamp
+  assertion cas.ventilation_définie = VentilationDéfinieHorsChamp
+
+#[test]
+déclaration champ d'application TestR7123_22GarantieScindéeNégative:
+  cas champ d'application TravR7123_22
+
+champ d'application TestR7123_22GarantieScindéeNégative:
+  # Cas d'essai synthétique : date d'appréciation postérieure au début de la version.
+  définition cas.date_d_application égal à |2026-06-01|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; garantie scindée de − 1 €.
+  définition cas.absorption_ou_fusion égal à Présent contenu faux
+  définition cas.garanties_des_agences_concernées égal à Absent
+  définition cas.garanties_des_agences_concernées_est_complète égal à Absent
+  définition cas.garantie_de_l_agence_formée égal à Absent
+  définition cas.scission égal à Présent contenu vrai
+  définition cas.garantie_de_l_agence_scindée égal à Présent contenu -1 €
+  définition cas.masses_salariales_des_agences_issues égal à Présent contenu [100 €; 100 €]
+  définition cas.masses_salariales_des_agences_issues_est_complète égal à Présent contenu vrai
+  assertion cas.garantie_minimale_après_fusion = GarantieMinimaleAprèsFusionHorsChamp
+  assertion cas.condition_plancher_garantie_remplie = ConditionPlancherGarantieRemplieHorsChamp
+  assertion cas.garanties_ventilées = GarantiesVentiléesHorsChamp
+  assertion cas.ventilation_définie = VentilationDéfinieHorsChamp
+
+#[test]
+déclaration champ d'application TestR7123_22ScissionInconnue:
+  cas champ d'application TravR7123_22
+
+champ d'application TestR7123_22ScissionInconnue:
+  # Cas d'essai synthétique : date d'appréciation postérieure au début de la version.
+  définition cas.date_d_application égal à |2026-06-01|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; on ignore si une scission a eu lieu.
+  définition cas.absorption_ou_fusion égal à Présent contenu faux
+  définition cas.garanties_des_agences_concernées égal à Absent
+  définition cas.garanties_des_agences_concernées_est_complète égal à Absent
+  définition cas.garantie_de_l_agence_formée égal à Absent
+  définition cas.scission égal à Absent
+  définition cas.garantie_de_l_agence_scindée égal à Présent contenu 900 €
+  définition cas.masses_salariales_des_agences_issues égal à Présent contenu [100 €; 100 €]
+  définition cas.masses_salariales_des_agences_issues_est_complète égal à Présent contenu vrai
+  assertion cas.garantie_minimale_après_fusion = GarantieMinimaleAprèsFusionHorsChamp
+  assertion cas.condition_plancher_garantie_remplie = ConditionPlancherGarantieRemplieHorsChamp
+  assertion cas.garanties_ventilées = GarantiesVentiléesDonnéeManquante
+  assertion cas.ventilation_définie = VentilationDéfinieDonnéeManquante
+
+#[test]
+déclaration champ d'application TestR7123_22MassesNullesScissionInconnue:
+  cas champ d'application TravR7123_22
+
+champ d'application TestR7123_22MassesNullesScissionInconnue:
+  # Cas d'essai synthétique : date d'appréciation postérieure au début de la version.
+  définition cas.date_d_application égal à |2026-06-01|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; masses nulles, scission inconnue : aucune part dans tous les cas.
+  définition cas.absorption_ou_fusion égal à Présent contenu faux
+  définition cas.garanties_des_agences_concernées égal à Absent
+  définition cas.garanties_des_agences_concernées_est_complète égal à Absent
+  définition cas.garantie_de_l_agence_formée égal à Absent
+  définition cas.scission égal à Absent
+  définition cas.garantie_de_l_agence_scindée égal à Présent contenu 900 €
+  définition cas.masses_salariales_des_agences_issues égal à Présent contenu [0 €; 0 €]
+  définition cas.masses_salariales_des_agences_issues_est_complète égal à Présent contenu vrai
+  assertion cas.garantie_minimale_après_fusion = GarantieMinimaleAprèsFusionHorsChamp
+  assertion cas.condition_plancher_garantie_remplie = ConditionPlancherGarantieRemplieHorsChamp
+  assertion cas.garanties_ventilées = GarantiesVentiléesHorsChamp
+  assertion cas.ventilation_définie = VentilationDéfinieDonnéeManquante
+
+#[test]
+déclaration champ d'application TestR7123_22DeuxOpérations:
+  cas champ d'application TravR7123_22
+
+champ d'application TestR7123_22DeuxOpérations:
+  # Cas d'essai synthétique : date d'appréciation postérieure au début de la version.
+  définition cas.date_d_application égal à |2026-06-01|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; une fusion et une scission, jugées chacune sur ses données.
+  définition cas.absorption_ou_fusion égal à Présent contenu vrai
+  définition cas.garanties_des_agences_concernées égal à Présent contenu [300 €; 200 €]
+  définition cas.garanties_des_agences_concernées_est_complète égal à Présent contenu vrai
+  définition cas.garantie_de_l_agence_formée égal à Présent contenu 500 €
+  définition cas.scission égal à Présent contenu vrai
+  définition cas.garantie_de_l_agence_scindée égal à Présent contenu 900 €
+  définition cas.masses_salariales_des_agences_issues égal à Présent contenu [100 €; 200 €]
+  définition cas.masses_salariales_des_agences_issues_est_complète égal à Présent contenu vrai
+  assertion cas.garantie_minimale_après_fusion = GarantieMinimaleAprèsFusionDéterminé contenu 500 €
+  assertion cas.condition_plancher_garantie_remplie = ConditionPlancherGarantieRemplieDéterminé contenu vrai
+  assertion cas.garanties_ventilées = GarantiesVentiléesDéterminé contenu [300,0; 600,0]
+  assertion cas.ventilation_définie = VentilationDéfinieDéterminé contenu vrai
+```

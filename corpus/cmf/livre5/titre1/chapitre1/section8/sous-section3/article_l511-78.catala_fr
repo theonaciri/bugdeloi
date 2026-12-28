@@ -1,0 +1,927 @@
+#### Article L511-78|LEGIARTI000028634104
+
+La part variable de la rémunération totale des personnes mentionnées à l'article L. 511-71 ne peut excéder le montant de la part fixe de cette rémunération. Sur décision de l'assemblée générale compétente de l'établissement de crédit ou de la société de financement, elle peut être portée au double du montant de la rémunération fixe. L'assemblée générale compétente statue à la majorité des deux tiers à condition qu'au moins la moitié des actionnaires ou des titulaires de droits de propriété équivalents soient représentés. A défaut, elle statue à la majorité des trois quarts. Les personnes concernées par les plafonnements de la rémunération variable ne sont pas autorisées à exercer, directement ou indirectement, les droits de vote dont elles pourraient disposer en tant qu'actionnaires ou titulaires de droits de propriété équivalents donnant droit à participer au vote. Les établissements de crédit et les sociétés de financement informent, sans délai, l'Autorité de contrôle prudentiel et de résolution sur le plafond proposé à l'assemblée générale compétente et justifient leur choix auprès de celle-ci. Ils informent sans délai l'Autorité de contrôle prudentiel et de résolution du résultat du vote de l'assemblée générale compétente.
+
+Interface `PlafondRémunérationVariableL511_78@v2`. Version applicable à compter du 2014-01-01, sans date de fin connue.
+
+La rémunération est celle d'une personne mentionnée à l'article L. 511-71, dans un établissement de crédit ou une société de financement : cette qualité est un préalable d'appel que la fiche ne reçoit pas en entrée, et le programme ne s'emploie pour personne d'autre. Les proportions se fournissent en fraction, entre 0 et 1. L'exercice peut s'ouvrir après la date d'appréciation : l'assemblée statue aussi pour un exercice à venir.
+
+Note LEGI : la rédaction est applicable aux rémunérations versées au titre des exercices ouverts à compter du 1er janvier 2014 (ordonnance n° 2014-158, article 10, VII).
+
+```catala
+déclaration énumération ApplicationL511_78:
+  -- ExerciceDansLeChamp
+  -- ExerciceHorsChamp
+  -- ExerciceÀQualifier
+
+déclaration énumération BaseQuorumL511_78:
+  -- QuorumEnNombreDeTitulaires
+  -- QuorumEnDroits
+
+déclaration énumération BaseMajoritéL511_78:
+  -- VoixExprimées
+  -- VoixPrésentesOuReprésentées
+
+déclaration énumération MajoritéRequise:
+  -- MajoritéDesDeuxTiers
+  -- MajoritéDesTroisQuarts
+  -- MajoritéÀQualifier
+  -- MajoritéHorsChamp
+
+déclaration énumération IssueDuVote:
+  -- DécisionAcquise
+  -- DécisionNonAcquise
+  -- DécisionÀQualifier
+  -- DécisionSansObjet
+  -- DécisionHorsChamp
+  -- DécisionViciéeParLaParticipationDesPersonnesConcernées
+
+déclaration champ d'application PlafondRémunérationVariableL511_78:
+  entrée date_d_application contenu date
+  entrée date_d_ouverture_de_l_exercice contenu optionnel de date
+  entrée rémunération_fixe contenu optionnel de argent
+  entrée relèvement_au_double_soumis_au_vote contenu booléen
+  entrée proportion_des_titulaires_représentés contenu optionnel de décimal
+  entrée proportion_des_droits_représentés contenu optionnel de décimal
+  entrée appréciation_base_du_quorum contenu optionnel de BaseQuorumL511_78
+  entrée proportion_de_votes_favorables_parmi_les_voix_exprimées contenu optionnel de décimal
+  entrée proportion_de_votes_favorables_parmi_les_voix_présentes_ou_représentées contenu optionnel de décimal
+  entrée appréciation_base_de_la_majorité contenu optionnel de BaseMajoritéL511_78
+  entrée personnes_concernées_ont_exercé_des_droits_de_vote contenu booléen
+  résultat application_dans_le_temps contenu ApplicationL511_78
+  résultat majorité_requise contenu MajoritéRequise
+  résultat issue_du_vote contenu IssueDuVote
+  résultat plafond_de_la_part_variable contenu optionnel de argent
+  interne quorum_en_nombre contenu optionnel de booléen
+  interne quorum_en_droits contenu optionnel de booléen
+  interne majorité_si_dans_le_champ contenu MajoritéRequise
+  interne adoption_sur_voix_exprimées contenu optionnel de booléen
+  interne adoption_sur_voix_présentes contenu optionnel de booléen
+  interne adoption contenu optionnel de booléen
+
+# Fiche v2, entrées : une proportion est comprise entre 0 et 1 quand elle est reçue.
+déclaration proportion_valide_L511_78 contenu booléen
+  dépend de proportion contenu optionnel de décimal
+  # Code monétaire et financier, article L511-78 : une proportion va de 0 à 1.
+  égal à selon proportion sous forme -- Absent : vrai -- Présent contenu part : part >= 0,0 et part <= 1,0
+
+# Code monétaire et financier, article L511-78, troisième phrase : « à condition qu'au moins la moitié des actionnaires ou des titulaires de droits de propriété équivalents soient représentés ».
+déclaration quorum_atteint_L511_78 contenu optionnel de booléen
+  dépend de proportion contenu optionnel de décimal
+  égal à
+    selon proportion sous forme
+    -- Absent : Absent
+    # CMF, article L511-78, troisième phrase : « au moins la moitié » : 2 fois la part représentée atteint 1.
+    -- Présent contenu part : Présent contenu (part * 2,0 >= 1,0)
+
+# Fiche v2, règles de chaque sortie : la réponse de la lecture choisie ; sans lecture choisie, la réponse commune aux deux lectures.
+déclaration réponse_commune_L511_78 contenu optionnel de booléen
+  dépend de première contenu optionnel de booléen, seconde contenu optionnel de booléen
+  égal à si première = seconde alors première sinon Absent
+
+# Code monétaire et financier, article L511-78, troisième et quatrième phrases : « à la majorité des deux tiers », « A défaut, elle statue à la majorité des trois quarts ».
+déclaration adoption_sur_L511_78 contenu optionnel de booléen
+  dépend de proportion contenu optionnel de décimal, majorité contenu MajoritéRequise
+  égal à
+    selon proportion sous forme
+    -- Absent : Absent
+    -- Présent contenu part :
+      (selon majorité sous forme
+      # CMF, article L511-78, troisième phrase : « majorité des deux tiers », soit 3 fois la part au moins égale à 2.
+      -- MajoritéDesDeuxTiers : Présent contenu (part * 3,0 >= 2,0)
+      # CMF, article L511-78, quatrième phrase : « majorité des trois quarts », soit 4 fois la part au moins égale à 3.
+      -- MajoritéDesTroisQuarts : Présent contenu (part * 4,0 >= 3,0)
+      # Fiche v2, règles : majorité à qualifier ; acquise à partir de 3/4, non acquise sous 2/3, inconnue entre les deux.
+      -- MajoritéÀQualifier :
+        # CMF, article L511-78 : trois quarts (3 / 4) suffisent sous les deux majorités.
+        si part * 4,0 >= 3,0 alors Présent contenu vrai
+        # CMF, article L511-78 : moins de deux tiers (2 / 3) ne suffit sous aucune des deux.
+        sinon si part * 3,0 < 2,0 alors Présent contenu faux
+        sinon Absent
+      -- MajoritéHorsChamp : Absent)
+
+champ d'application PlafondRémunérationVariableL511_78:
+  # LEGIARTI000028634104, version applicable du 2014-01-01 : la version ne vaut qu'à compter de cette date.
+  assertion date_d_application >= |2014-01-01|
+
+  # Cohérence des entrées, Code monétaire et financier, article L511-78 : « le montant de la part fixe » n'est pas négatif (0 € au moins).
+  assertion (selon rémunération_fixe sous forme -- Absent : vrai -- Présent contenu fixe : fixe >= 0 €)
+
+  # Cohérence des entrées, fiche v2, entrées : chaque proportion est « entre zéro et un ».
+  assertion proportion_valide_L511_78 de proportion_des_titulaires_représentés
+  assertion proportion_valide_L511_78 de proportion_des_droits_représentés
+  assertion proportion_valide_L511_78 de proportion_de_votes_favorables_parmi_les_voix_exprimées
+  assertion proportion_valide_L511_78 de proportion_de_votes_favorables_parmi_les_voix_présentes_ou_représentées
+
+  # Cohérence des entrées, fiche v2, entrées : les mêmes voix favorables, rapportées à toutes les voix présentes ou représentées, abstentions comprises, ne pèsent pas plus que rapportées aux seules voix exprimées.
+  assertion (selon proportion_de_votes_favorables_parmi_les_voix_exprimées sous forme
+    -- Absent : vrai
+    -- Présent contenu sur_exprimées :
+      (selon proportion_de_votes_favorables_parmi_les_voix_présentes_ou_représentées sous forme
+      -- Absent : vrai
+      -- Présent contenu sur_présentes : sur_présentes <= sur_exprimées))
+
+  # Note LEGI de l'article L511-78 : « applicable aux rémunérations versées au titre des exercices ouverts à compter du 1er janvier 2014 ».
+  définition application_dans_le_temps égal à
+    selon date_d_ouverture_de_l_exercice sous forme
+    -- Absent : ExerciceÀQualifier
+    # CMF, article L511-78, note LEGI : « à compter du 1er janvier 2014 », ce jour compris.
+    -- Présent contenu ouverture : si ouverture >= |2014-01-01| alors ExerciceDansLeChamp sinon ExerciceHorsChamp
+
+  # CMF, article L511-78, troisième phrase : « au moins la moitié des actionnaires ou des titulaires de droits de propriété équivalents ».
+  définition quorum_en_nombre égal à quorum_atteint_L511_78 de proportion_des_titulaires_représentés
+  définition quorum_en_droits égal à quorum_atteint_L511_78 de proportion_des_droits_représentés
+
+  # TODO juridique : le texte ne dit pas si la moitié se compte en personnes ou en droits (Candidat AMBIGUITE de la fiche) ; sans lecture choisie, seule une réponse commune est donnée.
+  # CMF, article L511-78, troisième et quatrième phrases : « à la majorité des deux tiers à condition que », « A défaut, elle statue à la majorité des trois quarts ».
+  définition majorité_si_dans_le_champ égal à
+    selon (selon appréciation_base_du_quorum sous forme
+      -- Absent : réponse_commune_L511_78 de quorum_en_nombre, quorum_en_droits
+      -- Présent contenu base :
+        (selon base sous forme
+        -- QuorumEnNombreDeTitulaires : quorum_en_nombre
+        -- QuorumEnDroits : quorum_en_droits)) sous forme
+    -- Absent : MajoritéÀQualifier
+    -- Présent contenu atteint : si atteint alors MajoritéDesDeuxTiers sinon MajoritéDesTroisQuarts
+
+  # CMF, article L511-78, troisième et quatrième phrases.
+  définition majorité_requise sous condition application_dans_le_temps = ExerciceDansLeChamp
+  conséquence égal à majorité_si_dans_le_champ
+
+  # Note LEGI de l'article L511-78 : un exercice ouvert avant cette date ne relève pas de cette rédaction.
+  définition majorité_requise sous condition application_dans_le_temps = ExerciceHorsChamp
+  conséquence égal à MajoritéHorsChamp
+
+  # Fiche v2, règles : la date d'ouverture de l'exercice est inconnue.
+  définition majorité_requise sous condition application_dans_le_temps = ExerciceÀQualifier
+  conséquence égal à MajoritéÀQualifier
+
+  # CMF, article L511-78, troisième et quatrième phrases : la majorité requise, sur chacune des deux bases possibles.
+  définition adoption_sur_voix_exprimées égal à
+    adoption_sur_L511_78 de proportion_de_votes_favorables_parmi_les_voix_exprimées, majorité_si_dans_le_champ
+  définition adoption_sur_voix_présentes égal à
+    adoption_sur_L511_78 de proportion_de_votes_favorables_parmi_les_voix_présentes_ou_représentées, majorité_si_dans_le_champ
+
+  # TODO juridique : le texte ne dit pas sur quelles voix se calcule la majorité (Candidat AMBIGUITE de la fiche) ; sans lecture choisie, seule une réponse commune est donnée.
+  définition adoption égal à
+    selon appréciation_base_de_la_majorité sous forme
+    -- Absent : réponse_commune_L511_78 de adoption_sur_voix_exprimées, adoption_sur_voix_présentes
+    -- Présent contenu base :
+      (selon base sous forme
+      -- VoixExprimées : adoption_sur_voix_exprimées
+      -- VoixPrésentesOuReprésentées : adoption_sur_voix_présentes)
+
+  # Note LEGI de l'article L511-78 : aucun verdict de vote pour un exercice hors champ.
+  définition issue_du_vote sous condition application_dans_le_temps = ExerciceHorsChamp
+  conséquence égal à DécisionHorsChamp
+
+  # Fiche v2, règles : la date d'ouverture de l'exercice est inconnue.
+  définition issue_du_vote sous condition application_dans_le_temps = ExerciceÀQualifier
+  conséquence égal à DécisionÀQualifier
+
+  # CMF, article L511-78, deuxième phrase : « Sur décision de l'assemblée générale compétente » : aucun relèvement n'est soumis au vote.
+  définition issue_du_vote sous condition application_dans_le_temps = ExerciceDansLeChamp
+    et non relèvement_au_double_soumis_au_vote
+  conséquence égal à DécisionSansObjet
+
+  # CMF, article L511-78, cinquième phrase : les personnes concernées « ne sont pas autorisées à exercer, directement ou indirectement, les droits de vote ».
+  définition issue_du_vote sous condition application_dans_le_temps = ExerciceDansLeChamp
+    et relèvement_au_double_soumis_au_vote
+    et personnes_concernées_ont_exercé_des_droits_de_vote
+  conséquence égal à DécisionViciéeParLaParticipationDesPersonnesConcernées
+
+  # CMF, article L511-78, deuxième à quatrième phrases : l'assemblée générale statue à la majorité requise.
+  définition issue_du_vote sous condition application_dans_le_temps = ExerciceDansLeChamp
+    et relèvement_au_double_soumis_au_vote
+    et non personnes_concernées_ont_exercé_des_droits_de_vote
+  conséquence égal à
+    selon adoption sous forme
+    -- Absent : DécisionÀQualifier
+    -- Présent contenu acquise : si acquise alors DécisionAcquise sinon DécisionNonAcquise
+
+  # CMF, article L511-78, première phrase : la part variable « ne peut excéder le montant de la part fixe » ; deuxième phrase : « elle peut être portée au double du montant de la rémunération fixe ».
+  définition plafond_de_la_part_variable égal à
+    selon rémunération_fixe sous forme
+    -- Absent : Absent
+    -- Présent contenu fixe :
+      (selon issue_du_vote sous forme
+      -- DécisionSansObjet : Présent contenu fixe
+      -- DécisionNonAcquise : Présent contenu fixe
+      # CMF, article L511-78, deuxième phrase : « portée au double », soit 2 fois.
+      -- DécisionAcquise : Présent contenu (fixe * 2,0)
+      # Fiche v2, règles : hors champ, à qualifier ou vote vicié, aucun plafond n'est donné.
+      -- n'importe quel : Absent)
+
+#[test]
+déclaration champ d'application TestL511_78AucunRelèvement:
+  cas champ d'application PlafondRémunérationVariableL511_78
+
+champ d'application TestL511_78AucunRelèvement:
+  # LEGIARTI000028634104, date de début de la version : le cas s'applique dès le premier jour.
+  définition cas.date_d_application égal à |2014-01-01|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; aucun relèvement soumis au vote : une fois la part fixe.
+  définition cas.date_d_ouverture_de_l_exercice égal à Présent contenu |2014-01-01|
+  définition cas.rémunération_fixe égal à Présent contenu 100 000 €
+  définition cas.relèvement_au_double_soumis_au_vote égal à faux
+  définition cas.proportion_des_titulaires_représentés égal à Présent contenu 0,6
+  définition cas.proportion_des_droits_représentés égal à Présent contenu 0,6
+  définition cas.appréciation_base_du_quorum égal à Absent
+  définition cas.proportion_de_votes_favorables_parmi_les_voix_exprimées égal à Présent contenu 0,8
+  définition cas.proportion_de_votes_favorables_parmi_les_voix_présentes_ou_représentées égal à Présent contenu 0,8
+  définition cas.appréciation_base_de_la_majorité égal à Absent
+  définition cas.personnes_concernées_ont_exercé_des_droits_de_vote égal à faux
+  assertion cas.application_dans_le_temps = ExerciceDansLeChamp
+  assertion cas.majorité_requise = MajoritéDesDeuxTiers
+  assertion cas.issue_du_vote = DécisionSansObjet
+  assertion cas.plafond_de_la_part_variable = Présent contenu 100 000 €
+
+#[test]
+déclaration champ d'application TestL511_78DeuxTiersAcquis:
+  cas champ d'application PlafondRémunérationVariableL511_78
+
+champ d'application TestL511_78DeuxTiersAcquis:
+  # Cas d'essai synthétique : date d'appréciation postérieure au début de la version.
+  définition cas.date_d_application égal à |2026-06-01|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; 60 % représentés, 80 % de voix favorables : deux fois 100 000 €.
+  définition cas.date_d_ouverture_de_l_exercice égal à Présent contenu |2015-01-01|
+  définition cas.rémunération_fixe égal à Présent contenu 100 000 €
+  définition cas.relèvement_au_double_soumis_au_vote égal à vrai
+  définition cas.proportion_des_titulaires_représentés égal à Présent contenu 0,6
+  définition cas.proportion_des_droits_représentés égal à Présent contenu 0,6
+  définition cas.appréciation_base_du_quorum égal à Absent
+  définition cas.proportion_de_votes_favorables_parmi_les_voix_exprimées égal à Présent contenu 0,8
+  définition cas.proportion_de_votes_favorables_parmi_les_voix_présentes_ou_représentées égal à Présent contenu 0,8
+  définition cas.appréciation_base_de_la_majorité égal à Absent
+  définition cas.personnes_concernées_ont_exercé_des_droits_de_vote égal à faux
+  assertion cas.application_dans_le_temps = ExerciceDansLeChamp
+  assertion cas.majorité_requise = MajoritéDesDeuxTiers
+  assertion cas.issue_du_vote = DécisionAcquise
+  assertion cas.plafond_de_la_part_variable = Présent contenu 200 000 €
+
+#[test]
+déclaration champ d'application TestL511_78MajoritéSurVoixExprimées:
+  cas champ d'application PlafondRémunérationVariableL511_78
+
+champ d'application TestL511_78MajoritéSurVoixExprimées:
+  # Cas d'essai synthétique : date d'appréciation postérieure au début de la version.
+  définition cas.date_d_application égal à |2026-06-01|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; 60 pour, 30 contre, 10 abstentions : 60 / 90 = deux tiers, seuil atteint.
+  définition cas.date_d_ouverture_de_l_exercice égal à Présent contenu |2014-01-01|
+  définition cas.rémunération_fixe égal à Présent contenu 100 000 €
+  définition cas.relèvement_au_double_soumis_au_vote égal à vrai
+  définition cas.proportion_des_titulaires_représentés égal à Présent contenu 0,6
+  définition cas.proportion_des_droits_représentés égal à Présent contenu 0,6
+  définition cas.appréciation_base_du_quorum égal à Absent
+  définition cas.proportion_de_votes_favorables_parmi_les_voix_exprimées égal à Présent contenu (2,0 / 3,0)
+  définition cas.proportion_de_votes_favorables_parmi_les_voix_présentes_ou_représentées égal à Présent contenu 0,6
+  définition cas.appréciation_base_de_la_majorité égal à Présent contenu VoixExprimées
+  définition cas.personnes_concernées_ont_exercé_des_droits_de_vote égal à faux
+  assertion cas.application_dans_le_temps = ExerciceDansLeChamp
+  assertion cas.majorité_requise = MajoritéDesDeuxTiers
+  assertion cas.issue_du_vote = DécisionAcquise
+  assertion cas.plafond_de_la_part_variable = Présent contenu 200 000 €
+
+#[test]
+déclaration champ d'application TestL511_78MajoritéSurVoixPrésentes:
+  cas champ d'application PlafondRémunérationVariableL511_78
+
+champ d'application TestL511_78MajoritéSurVoixPrésentes:
+  # Cas d'essai synthétique : date d'appréciation postérieure au début de la version.
+  définition cas.date_d_application égal à |2026-06-01|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; 60 pour, 30 contre, 10 abstentions : 60 / 100, sous les deux tiers.
+  définition cas.date_d_ouverture_de_l_exercice égal à Présent contenu |2014-01-01|
+  définition cas.rémunération_fixe égal à Présent contenu 100 000 €
+  définition cas.relèvement_au_double_soumis_au_vote égal à vrai
+  définition cas.proportion_des_titulaires_représentés égal à Présent contenu 0,6
+  définition cas.proportion_des_droits_représentés égal à Présent contenu 0,6
+  définition cas.appréciation_base_du_quorum égal à Absent
+  définition cas.proportion_de_votes_favorables_parmi_les_voix_exprimées égal à Présent contenu (2,0 / 3,0)
+  définition cas.proportion_de_votes_favorables_parmi_les_voix_présentes_ou_représentées égal à Présent contenu 0,6
+  définition cas.appréciation_base_de_la_majorité égal à Présent contenu VoixPrésentesOuReprésentées
+  définition cas.personnes_concernées_ont_exercé_des_droits_de_vote égal à faux
+  assertion cas.application_dans_le_temps = ExerciceDansLeChamp
+  assertion cas.majorité_requise = MajoritéDesDeuxTiers
+  assertion cas.issue_du_vote = DécisionNonAcquise
+  assertion cas.plafond_de_la_part_variable = Présent contenu 100 000 €
+
+#[test]
+déclaration champ d'application TestL511_78BaseDeLaMajoritéNonChoisie:
+  cas champ d'application PlafondRémunérationVariableL511_78
+
+champ d'application TestL511_78BaseDeLaMajoritéNonChoisie:
+  # Cas d'essai synthétique : date d'appréciation postérieure au début de la version.
+  définition cas.date_d_application égal à |2026-06-01|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; 60 pour, 30 contre, 10 abstentions, aucune lecture choisie.
+  définition cas.date_d_ouverture_de_l_exercice égal à Présent contenu |2014-01-01|
+  définition cas.rémunération_fixe égal à Présent contenu 100 000 €
+  définition cas.relèvement_au_double_soumis_au_vote égal à vrai
+  définition cas.proportion_des_titulaires_représentés égal à Présent contenu 0,6
+  définition cas.proportion_des_droits_représentés égal à Présent contenu 0,6
+  définition cas.appréciation_base_du_quorum égal à Absent
+  définition cas.proportion_de_votes_favorables_parmi_les_voix_exprimées égal à Présent contenu (2,0 / 3,0)
+  définition cas.proportion_de_votes_favorables_parmi_les_voix_présentes_ou_représentées égal à Présent contenu 0,6
+  définition cas.appréciation_base_de_la_majorité égal à Absent
+  définition cas.personnes_concernées_ont_exercé_des_droits_de_vote égal à faux
+  assertion cas.application_dans_le_temps = ExerciceDansLeChamp
+  assertion cas.majorité_requise = MajoritéDesDeuxTiers
+  assertion cas.issue_du_vote = DécisionÀQualifier
+  assertion cas.plafond_de_la_part_variable = Absent
+
+#[test]
+déclaration champ d'application TestL511_78SousLesDeuxTiers:
+  cas champ d'application PlafondRémunérationVariableL511_78
+
+champ d'application TestL511_78SousLesDeuxTiers:
+  # Cas d'essai synthétique : date d'appréciation postérieure au début de la version.
+  définition cas.date_d_application égal à |2026-06-01|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; 66 % de voix favorables sur les deux bases.
+  définition cas.date_d_ouverture_de_l_exercice égal à Présent contenu |2015-01-01|
+  définition cas.rémunération_fixe égal à Présent contenu 100 000 €
+  définition cas.relèvement_au_double_soumis_au_vote égal à vrai
+  définition cas.proportion_des_titulaires_représentés égal à Présent contenu 0,6
+  définition cas.proportion_des_droits_représentés égal à Présent contenu 0,6
+  définition cas.appréciation_base_du_quorum égal à Absent
+  définition cas.proportion_de_votes_favorables_parmi_les_voix_exprimées égal à Présent contenu 0,66
+  définition cas.proportion_de_votes_favorables_parmi_les_voix_présentes_ou_représentées égal à Présent contenu 0,66
+  définition cas.appréciation_base_de_la_majorité égal à Absent
+  définition cas.personnes_concernées_ont_exercé_des_droits_de_vote égal à faux
+  assertion cas.application_dans_le_temps = ExerciceDansLeChamp
+  assertion cas.majorité_requise = MajoritéDesDeuxTiers
+  assertion cas.issue_du_vote = DécisionNonAcquise
+  assertion cas.plafond_de_la_part_variable = Présent contenu 100 000 €
+
+#[test]
+déclaration champ d'application TestL511_78JusteAuDessusDesDeuxTiers:
+  cas champ d'application PlafondRémunérationVariableL511_78
+
+champ d'application TestL511_78JusteAuDessusDesDeuxTiers:
+  # Cas d'essai synthétique : date d'appréciation postérieure au début de la version.
+  définition cas.date_d_application égal à |2026-06-01|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; 67 % de voix favorables sur les deux bases.
+  définition cas.date_d_ouverture_de_l_exercice égal à Présent contenu |2015-01-01|
+  définition cas.rémunération_fixe égal à Présent contenu 100 000 €
+  définition cas.relèvement_au_double_soumis_au_vote égal à vrai
+  définition cas.proportion_des_titulaires_représentés égal à Présent contenu 0,6
+  définition cas.proportion_des_droits_représentés égal à Présent contenu 0,6
+  définition cas.appréciation_base_du_quorum égal à Absent
+  définition cas.proportion_de_votes_favorables_parmi_les_voix_exprimées égal à Présent contenu 0,67
+  définition cas.proportion_de_votes_favorables_parmi_les_voix_présentes_ou_représentées égal à Présent contenu 0,67
+  définition cas.appréciation_base_de_la_majorité égal à Absent
+  définition cas.personnes_concernées_ont_exercé_des_droits_de_vote égal à faux
+  assertion cas.application_dans_le_temps = ExerciceDansLeChamp
+  assertion cas.majorité_requise = MajoritéDesDeuxTiers
+  assertion cas.issue_du_vote = DécisionAcquise
+  assertion cas.plafond_de_la_part_variable = Présent contenu 200 000 €
+
+#[test]
+déclaration champ d'application TestL511_78QuorumEnNombre:
+  cas champ d'application PlafondRémunérationVariableL511_78
+
+champ d'application TestL511_78QuorumEnNombre:
+  # Cas d'essai synthétique : date d'appréciation postérieure au début de la version.
+  définition cas.date_d_application égal à |2026-06-01|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; 40 % des titulaires détenant 70 % des droits, 70 % de voix favorables, quorum en nombre.
+  définition cas.date_d_ouverture_de_l_exercice égal à Présent contenu |2015-01-01|
+  définition cas.rémunération_fixe égal à Présent contenu 100 000 €
+  définition cas.relèvement_au_double_soumis_au_vote égal à vrai
+  définition cas.proportion_des_titulaires_représentés égal à Présent contenu 0,4
+  définition cas.proportion_des_droits_représentés égal à Présent contenu 0,7
+  définition cas.appréciation_base_du_quorum égal à Présent contenu QuorumEnNombreDeTitulaires
+  définition cas.proportion_de_votes_favorables_parmi_les_voix_exprimées égal à Présent contenu 0,7
+  définition cas.proportion_de_votes_favorables_parmi_les_voix_présentes_ou_représentées égal à Présent contenu 0,7
+  définition cas.appréciation_base_de_la_majorité égal à Absent
+  définition cas.personnes_concernées_ont_exercé_des_droits_de_vote égal à faux
+  assertion cas.application_dans_le_temps = ExerciceDansLeChamp
+  assertion cas.majorité_requise = MajoritéDesTroisQuarts
+  assertion cas.issue_du_vote = DécisionNonAcquise
+  assertion cas.plafond_de_la_part_variable = Présent contenu 100 000 €
+
+#[test]
+déclaration champ d'application TestL511_78QuorumEnDroits:
+  cas champ d'application PlafondRémunérationVariableL511_78
+
+champ d'application TestL511_78QuorumEnDroits:
+  # Cas d'essai synthétique : date d'appréciation postérieure au début de la version.
+  définition cas.date_d_application égal à |2026-06-01|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; 40 % des titulaires détenant 70 % des droits, 70 % de voix favorables, quorum en droits.
+  définition cas.date_d_ouverture_de_l_exercice égal à Présent contenu |2015-01-01|
+  définition cas.rémunération_fixe égal à Présent contenu 100 000 €
+  définition cas.relèvement_au_double_soumis_au_vote égal à vrai
+  définition cas.proportion_des_titulaires_représentés égal à Présent contenu 0,4
+  définition cas.proportion_des_droits_représentés égal à Présent contenu 0,7
+  définition cas.appréciation_base_du_quorum égal à Présent contenu QuorumEnDroits
+  définition cas.proportion_de_votes_favorables_parmi_les_voix_exprimées égal à Présent contenu 0,7
+  définition cas.proportion_de_votes_favorables_parmi_les_voix_présentes_ou_représentées égal à Présent contenu 0,7
+  définition cas.appréciation_base_de_la_majorité égal à Absent
+  définition cas.personnes_concernées_ont_exercé_des_droits_de_vote égal à faux
+  assertion cas.application_dans_le_temps = ExerciceDansLeChamp
+  assertion cas.majorité_requise = MajoritéDesDeuxTiers
+  assertion cas.issue_du_vote = DécisionAcquise
+  assertion cas.plafond_de_la_part_variable = Présent contenu 200 000 €
+
+#[test]
+déclaration champ d'application TestL511_78BaseDuQuorumNonChoisie:
+  cas champ d'application PlafondRémunérationVariableL511_78
+
+champ d'application TestL511_78BaseDuQuorumNonChoisie:
+  # Cas d'essai synthétique : date d'appréciation postérieure au début de la version.
+  définition cas.date_d_application égal à |2026-06-01|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; 40 % des titulaires détenant 70 % des droits, 70 % de voix favorables, aucune lecture choisie.
+  définition cas.date_d_ouverture_de_l_exercice égal à Présent contenu |2015-01-01|
+  définition cas.rémunération_fixe égal à Présent contenu 100 000 €
+  définition cas.relèvement_au_double_soumis_au_vote égal à vrai
+  définition cas.proportion_des_titulaires_représentés égal à Présent contenu 0,4
+  définition cas.proportion_des_droits_représentés égal à Présent contenu 0,7
+  définition cas.appréciation_base_du_quorum égal à Absent
+  définition cas.proportion_de_votes_favorables_parmi_les_voix_exprimées égal à Présent contenu 0,7
+  définition cas.proportion_de_votes_favorables_parmi_les_voix_présentes_ou_représentées égal à Présent contenu 0,7
+  définition cas.appréciation_base_de_la_majorité égal à Absent
+  définition cas.personnes_concernées_ont_exercé_des_droits_de_vote égal à faux
+  assertion cas.application_dans_le_temps = ExerciceDansLeChamp
+  assertion cas.majorité_requise = MajoritéÀQualifier
+  assertion cas.issue_du_vote = DécisionÀQualifier
+  assertion cas.plafond_de_la_part_variable = Absent
+
+#[test]
+déclaration champ d'application TestL511_78BaseDuQuorumIndifférenteTroisQuarts:
+  cas champ d'application PlafondRémunérationVariableL511_78
+
+champ d'application TestL511_78BaseDuQuorumIndifférenteTroisQuarts:
+  # Cas d'essai synthétique : date d'appréciation postérieure au début de la version.
+  définition cas.date_d_application égal à |2026-06-01|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; quorums divergents, 75 % de voix favorables : acquis sous les deux majorités.
+  définition cas.date_d_ouverture_de_l_exercice égal à Présent contenu |2015-01-01|
+  définition cas.rémunération_fixe égal à Présent contenu 100 000 €
+  définition cas.relèvement_au_double_soumis_au_vote égal à vrai
+  définition cas.proportion_des_titulaires_représentés égal à Présent contenu 0,4
+  définition cas.proportion_des_droits_représentés égal à Présent contenu 0,7
+  définition cas.appréciation_base_du_quorum égal à Absent
+  définition cas.proportion_de_votes_favorables_parmi_les_voix_exprimées égal à Présent contenu 0,75
+  définition cas.proportion_de_votes_favorables_parmi_les_voix_présentes_ou_représentées égal à Présent contenu 0,75
+  définition cas.appréciation_base_de_la_majorité égal à Absent
+  définition cas.personnes_concernées_ont_exercé_des_droits_de_vote égal à faux
+  assertion cas.application_dans_le_temps = ExerciceDansLeChamp
+  assertion cas.majorité_requise = MajoritéÀQualifier
+  assertion cas.issue_du_vote = DécisionAcquise
+  assertion cas.plafond_de_la_part_variable = Présent contenu 200 000 €
+
+#[test]
+déclaration champ d'application TestL511_78BaseDuQuorumIndifférenteSousDeuxTiers:
+  cas champ d'application PlafondRémunérationVariableL511_78
+
+champ d'application TestL511_78BaseDuQuorumIndifférenteSousDeuxTiers:
+  # Cas d'essai synthétique : date d'appréciation postérieure au début de la version.
+  définition cas.date_d_application égal à |2026-06-01|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; quorums divergents, 66 % de voix favorables : non acquis sous les deux majorités.
+  définition cas.date_d_ouverture_de_l_exercice égal à Présent contenu |2015-01-01|
+  définition cas.rémunération_fixe égal à Présent contenu 100 000 €
+  définition cas.relèvement_au_double_soumis_au_vote égal à vrai
+  définition cas.proportion_des_titulaires_représentés égal à Présent contenu 0,4
+  définition cas.proportion_des_droits_représentés égal à Présent contenu 0,7
+  définition cas.appréciation_base_du_quorum égal à Absent
+  définition cas.proportion_de_votes_favorables_parmi_les_voix_exprimées égal à Présent contenu 0,66
+  définition cas.proportion_de_votes_favorables_parmi_les_voix_présentes_ou_représentées égal à Présent contenu 0,66
+  définition cas.appréciation_base_de_la_majorité égal à Absent
+  définition cas.personnes_concernées_ont_exercé_des_droits_de_vote égal à faux
+  assertion cas.application_dans_le_temps = ExerciceDansLeChamp
+  assertion cas.majorité_requise = MajoritéÀQualifier
+  assertion cas.issue_du_vote = DécisionNonAcquise
+  assertion cas.plafond_de_la_part_variable = Présent contenu 100 000 €
+
+#[test]
+déclaration champ d'application TestL511_78MoitiéExactement:
+  cas champ d'application PlafondRémunérationVariableL511_78
+
+champ d'application TestL511_78MoitiéExactement:
+  # Cas d'essai synthétique : date d'appréciation postérieure au début de la version.
+  définition cas.date_d_application égal à |2026-06-01|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; la moitié des titulaires et des droits est représentée.
+  définition cas.date_d_ouverture_de_l_exercice égal à Présent contenu |2015-01-01|
+  définition cas.rémunération_fixe égal à Présent contenu 100 000 €
+  définition cas.relèvement_au_double_soumis_au_vote égal à vrai
+  définition cas.proportion_des_titulaires_représentés égal à Présent contenu 0,5
+  définition cas.proportion_des_droits_représentés égal à Présent contenu 0,5
+  définition cas.appréciation_base_du_quorum égal à Absent
+  définition cas.proportion_de_votes_favorables_parmi_les_voix_exprimées égal à Présent contenu 0,7
+  définition cas.proportion_de_votes_favorables_parmi_les_voix_présentes_ou_représentées égal à Présent contenu 0,7
+  définition cas.appréciation_base_de_la_majorité égal à Absent
+  définition cas.personnes_concernées_ont_exercé_des_droits_de_vote égal à faux
+  assertion cas.application_dans_le_temps = ExerciceDansLeChamp
+  assertion cas.majorité_requise = MajoritéDesDeuxTiers
+  assertion cas.issue_du_vote = DécisionAcquise
+  assertion cas.plafond_de_la_part_variable = Présent contenu 200 000 €
+
+#[test]
+déclaration champ d'application TestL511_78SousLaMoitié:
+  cas champ d'application PlafondRémunérationVariableL511_78
+
+champ d'application TestL511_78SousLaMoitié:
+  # Cas d'essai synthétique : date d'appréciation postérieure au début de la version.
+  définition cas.date_d_application égal à |2026-06-01|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; 49 % des titulaires et des droits représentés, 74 % de voix favorables.
+  définition cas.date_d_ouverture_de_l_exercice égal à Présent contenu |2015-01-01|
+  définition cas.rémunération_fixe égal à Présent contenu 100 000 €
+  définition cas.relèvement_au_double_soumis_au_vote égal à vrai
+  définition cas.proportion_des_titulaires_représentés égal à Présent contenu 0,49
+  définition cas.proportion_des_droits_représentés égal à Présent contenu 0,49
+  définition cas.appréciation_base_du_quorum égal à Absent
+  définition cas.proportion_de_votes_favorables_parmi_les_voix_exprimées égal à Présent contenu 0,74
+  définition cas.proportion_de_votes_favorables_parmi_les_voix_présentes_ou_représentées égal à Présent contenu 0,74
+  définition cas.appréciation_base_de_la_majorité égal à Absent
+  définition cas.personnes_concernées_ont_exercé_des_droits_de_vote égal à faux
+  assertion cas.application_dans_le_temps = ExerciceDansLeChamp
+  assertion cas.majorité_requise = MajoritéDesTroisQuarts
+  assertion cas.issue_du_vote = DécisionNonAcquise
+  assertion cas.plafond_de_la_part_variable = Présent contenu 100 000 €
+
+#[test]
+déclaration champ d'application TestL511_78TroisQuartsExactement:
+  cas champ d'application PlafondRémunérationVariableL511_78
+
+champ d'application TestL511_78TroisQuartsExactement:
+  # Cas d'essai synthétique : date d'appréciation postérieure au début de la version.
+  définition cas.date_d_application égal à |2026-06-01|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; 49 % des titulaires et des droits représentés, 75 % de voix favorables.
+  définition cas.date_d_ouverture_de_l_exercice égal à Présent contenu |2015-01-01|
+  définition cas.rémunération_fixe égal à Présent contenu 100 000 €
+  définition cas.relèvement_au_double_soumis_au_vote égal à vrai
+  définition cas.proportion_des_titulaires_représentés égal à Présent contenu 0,49
+  définition cas.proportion_des_droits_représentés égal à Présent contenu 0,49
+  définition cas.appréciation_base_du_quorum égal à Absent
+  définition cas.proportion_de_votes_favorables_parmi_les_voix_exprimées égal à Présent contenu 0,75
+  définition cas.proportion_de_votes_favorables_parmi_les_voix_présentes_ou_représentées égal à Présent contenu 0,75
+  définition cas.appréciation_base_de_la_majorité égal à Absent
+  définition cas.personnes_concernées_ont_exercé_des_droits_de_vote égal à faux
+  assertion cas.application_dans_le_temps = ExerciceDansLeChamp
+  assertion cas.majorité_requise = MajoritéDesTroisQuarts
+  assertion cas.issue_du_vote = DécisionAcquise
+  assertion cas.plafond_de_la_part_variable = Présent contenu 200 000 €
+
+#[test]
+déclaration champ d'application TestL511_78JusteAuDessusDesTroisQuarts:
+  cas champ d'application PlafondRémunérationVariableL511_78
+
+champ d'application TestL511_78JusteAuDessusDesTroisQuarts:
+  # Cas d'essai synthétique : date d'appréciation postérieure au début de la version.
+  définition cas.date_d_application égal à |2026-06-01|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; 49 % des titulaires et des droits représentés, 76 % de voix favorables.
+  définition cas.date_d_ouverture_de_l_exercice égal à Présent contenu |2015-01-01|
+  définition cas.rémunération_fixe égal à Présent contenu 100 000 €
+  définition cas.relèvement_au_double_soumis_au_vote égal à vrai
+  définition cas.proportion_des_titulaires_représentés égal à Présent contenu 0,49
+  définition cas.proportion_des_droits_représentés égal à Présent contenu 0,49
+  définition cas.appréciation_base_du_quorum égal à Absent
+  définition cas.proportion_de_votes_favorables_parmi_les_voix_exprimées égal à Présent contenu 0,76
+  définition cas.proportion_de_votes_favorables_parmi_les_voix_présentes_ou_représentées égal à Présent contenu 0,76
+  définition cas.appréciation_base_de_la_majorité égal à Absent
+  définition cas.personnes_concernées_ont_exercé_des_droits_de_vote égal à faux
+  assertion cas.application_dans_le_temps = ExerciceDansLeChamp
+  assertion cas.majorité_requise = MajoritéDesTroisQuarts
+  assertion cas.issue_du_vote = DécisionAcquise
+  assertion cas.plafond_de_la_part_variable = Présent contenu 200 000 €
+
+#[test]
+déclaration champ d'application TestL511_78ReprésentationInconnue:
+  cas champ d'application PlafondRémunérationVariableL511_78
+
+champ d'application TestL511_78ReprésentationInconnue:
+  # Cas d'essai synthétique : date d'appréciation postérieure au début de la version.
+  définition cas.date_d_application égal à |2026-06-01|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; représentation inconnue, 70 % de voix favorables.
+  définition cas.date_d_ouverture_de_l_exercice égal à Présent contenu |2015-01-01|
+  définition cas.rémunération_fixe égal à Présent contenu 100 000 €
+  définition cas.relèvement_au_double_soumis_au_vote égal à vrai
+  définition cas.proportion_des_titulaires_représentés égal à Absent
+  définition cas.proportion_des_droits_représentés égal à Absent
+  définition cas.appréciation_base_du_quorum égal à Absent
+  définition cas.proportion_de_votes_favorables_parmi_les_voix_exprimées égal à Présent contenu 0,7
+  définition cas.proportion_de_votes_favorables_parmi_les_voix_présentes_ou_représentées égal à Présent contenu 0,7
+  définition cas.appréciation_base_de_la_majorité égal à Absent
+  définition cas.personnes_concernées_ont_exercé_des_droits_de_vote égal à faux
+  assertion cas.application_dans_le_temps = ExerciceDansLeChamp
+  assertion cas.majorité_requise = MajoritéÀQualifier
+  assertion cas.issue_du_vote = DécisionÀQualifier
+  assertion cas.plafond_de_la_part_variable = Absent
+
+#[test]
+déclaration champ d'application TestL511_78QuorumChoisiInconnu:
+  cas champ d'application PlafondRémunérationVariableL511_78
+
+champ d'application TestL511_78QuorumChoisiInconnu:
+  # Cas d'essai synthétique : date d'appréciation postérieure au début de la version.
+  définition cas.date_d_application égal à |2026-06-01|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; quorum en nombre choisi, seule la part des droits est connue.
+  définition cas.date_d_ouverture_de_l_exercice égal à Présent contenu |2015-01-01|
+  définition cas.rémunération_fixe égal à Présent contenu 100 000 €
+  définition cas.relèvement_au_double_soumis_au_vote égal à vrai
+  définition cas.proportion_des_titulaires_représentés égal à Absent
+  définition cas.proportion_des_droits_représentés égal à Présent contenu 0,7
+  définition cas.appréciation_base_du_quorum égal à Présent contenu QuorumEnNombreDeTitulaires
+  définition cas.proportion_de_votes_favorables_parmi_les_voix_exprimées égal à Présent contenu 0,7
+  définition cas.proportion_de_votes_favorables_parmi_les_voix_présentes_ou_représentées égal à Présent contenu 0,7
+  définition cas.appréciation_base_de_la_majorité égal à Absent
+  définition cas.personnes_concernées_ont_exercé_des_droits_de_vote égal à faux
+  assertion cas.application_dans_le_temps = ExerciceDansLeChamp
+  assertion cas.majorité_requise = MajoritéÀQualifier
+  assertion cas.issue_du_vote = DécisionÀQualifier
+  assertion cas.plafond_de_la_part_variable = Absent
+
+#[test]
+déclaration champ d'application TestL511_78VotesInconnus:
+  cas champ d'application PlafondRémunérationVariableL511_78
+
+champ d'application TestL511_78VotesInconnus:
+  # Cas d'essai synthétique : date d'appréciation postérieure au début de la version.
+  définition cas.date_d_application égal à |2026-06-01|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; proportions de voix favorables inconnues.
+  définition cas.date_d_ouverture_de_l_exercice égal à Présent contenu |2015-01-01|
+  définition cas.rémunération_fixe égal à Présent contenu 100 000 €
+  définition cas.relèvement_au_double_soumis_au_vote égal à vrai
+  définition cas.proportion_des_titulaires_représentés égal à Présent contenu 0,6
+  définition cas.proportion_des_droits_représentés égal à Présent contenu 0,6
+  définition cas.appréciation_base_du_quorum égal à Absent
+  définition cas.proportion_de_votes_favorables_parmi_les_voix_exprimées égal à Absent
+  définition cas.proportion_de_votes_favorables_parmi_les_voix_présentes_ou_représentées égal à Absent
+  définition cas.appréciation_base_de_la_majorité égal à Absent
+  définition cas.personnes_concernées_ont_exercé_des_droits_de_vote égal à faux
+  assertion cas.application_dans_le_temps = ExerciceDansLeChamp
+  assertion cas.majorité_requise = MajoritéDesDeuxTiers
+  assertion cas.issue_du_vote = DécisionÀQualifier
+  assertion cas.plafond_de_la_part_variable = Absent
+
+#[test]
+déclaration champ d'application TestL511_78BaseChoisieInconnue:
+  cas champ d'application PlafondRémunérationVariableL511_78
+
+champ d'application TestL511_78BaseChoisieInconnue:
+  # Cas d'essai synthétique : date d'appréciation postérieure au début de la version.
+  définition cas.date_d_application égal à |2026-06-01|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; voix exprimées choisies, seule la proportion sur les voix présentes est connue.
+  définition cas.date_d_ouverture_de_l_exercice égal à Présent contenu |2015-01-01|
+  définition cas.rémunération_fixe égal à Présent contenu 100 000 €
+  définition cas.relèvement_au_double_soumis_au_vote égal à vrai
+  définition cas.proportion_des_titulaires_représentés égal à Présent contenu 0,6
+  définition cas.proportion_des_droits_représentés égal à Présent contenu 0,6
+  définition cas.appréciation_base_du_quorum égal à Absent
+  définition cas.proportion_de_votes_favorables_parmi_les_voix_exprimées égal à Absent
+  définition cas.proportion_de_votes_favorables_parmi_les_voix_présentes_ou_représentées égal à Présent contenu 0,7
+  définition cas.appréciation_base_de_la_majorité égal à Présent contenu VoixExprimées
+  définition cas.personnes_concernées_ont_exercé_des_droits_de_vote égal à faux
+  assertion cas.application_dans_le_temps = ExerciceDansLeChamp
+  assertion cas.majorité_requise = MajoritéDesDeuxTiers
+  assertion cas.issue_du_vote = DécisionÀQualifier
+  assertion cas.plafond_de_la_part_variable = Absent
+
+#[test]
+déclaration champ d'application TestL511_78BaseChoisieSuffisante:
+  cas champ d'application PlafondRémunérationVariableL511_78
+
+champ d'application TestL511_78BaseChoisieSuffisante:
+  # Cas d'essai synthétique : date d'appréciation postérieure au début de la version.
+  définition cas.date_d_application égal à |2026-06-01|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; voix exprimées choisies et connues, proportion sur les voix présentes inconnue.
+  définition cas.date_d_ouverture_de_l_exercice égal à Présent contenu |2015-01-01|
+  définition cas.rémunération_fixe égal à Présent contenu 100 000 €
+  définition cas.relèvement_au_double_soumis_au_vote égal à vrai
+  définition cas.proportion_des_titulaires_représentés égal à Présent contenu 0,6
+  définition cas.proportion_des_droits_représentés égal à Présent contenu 0,6
+  définition cas.appréciation_base_du_quorum égal à Absent
+  définition cas.proportion_de_votes_favorables_parmi_les_voix_exprimées égal à Présent contenu 0,7
+  définition cas.proportion_de_votes_favorables_parmi_les_voix_présentes_ou_représentées égal à Absent
+  définition cas.appréciation_base_de_la_majorité égal à Présent contenu VoixExprimées
+  définition cas.personnes_concernées_ont_exercé_des_droits_de_vote égal à faux
+  assertion cas.application_dans_le_temps = ExerciceDansLeChamp
+  assertion cas.majorité_requise = MajoritéDesDeuxTiers
+  assertion cas.issue_du_vote = DécisionAcquise
+  assertion cas.plafond_de_la_part_variable = Présent contenu 200 000 €
+
+#[test]
+déclaration champ d'application TestL511_78DeuxTiersExactementMajoritéÀQualifier:
+  cas champ d'application PlafondRémunérationVariableL511_78
+
+champ d'application TestL511_78DeuxTiersExactementMajoritéÀQualifier:
+  # Cas d'essai synthétique : date d'appréciation postérieure au début de la version.
+  définition cas.date_d_application égal à |2026-06-01|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; quorums divergents, exactement deux tiers de voix favorables : acquis sous une seule des deux majorités.
+  définition cas.date_d_ouverture_de_l_exercice égal à Présent contenu |2015-01-01|
+  définition cas.rémunération_fixe égal à Présent contenu 100 000 €
+  définition cas.relèvement_au_double_soumis_au_vote égal à vrai
+  définition cas.proportion_des_titulaires_représentés égal à Présent contenu 0,4
+  définition cas.proportion_des_droits_représentés égal à Présent contenu 0,7
+  définition cas.appréciation_base_du_quorum égal à Absent
+  définition cas.proportion_de_votes_favorables_parmi_les_voix_exprimées égal à Présent contenu (2,0 / 3,0)
+  définition cas.proportion_de_votes_favorables_parmi_les_voix_présentes_ou_représentées égal à Présent contenu (2,0 / 3,0)
+  définition cas.appréciation_base_de_la_majorité égal à Absent
+  définition cas.personnes_concernées_ont_exercé_des_droits_de_vote égal à faux
+  assertion cas.application_dans_le_temps = ExerciceDansLeChamp
+  assertion cas.majorité_requise = MajoritéÀQualifier
+  assertion cas.issue_du_vote = DécisionÀQualifier
+  assertion cas.plafond_de_la_part_variable = Absent
+
+#[test]
+déclaration champ d'application TestL511_78Unanimité:
+  cas champ d'application PlafondRémunérationVariableL511_78
+
+champ d'application TestL511_78Unanimité:
+  # Cas d'essai synthétique : date d'appréciation postérieure au début de la version.
+  définition cas.date_d_application égal à |2026-06-01|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; tous les titulaires et tous les droits représentés, toutes les voix favorables.
+  définition cas.date_d_ouverture_de_l_exercice égal à Présent contenu |2015-01-01|
+  définition cas.rémunération_fixe égal à Présent contenu 100 000 €
+  définition cas.relèvement_au_double_soumis_au_vote égal à vrai
+  définition cas.proportion_des_titulaires_représentés égal à Présent contenu 1,0
+  définition cas.proportion_des_droits_représentés égal à Présent contenu 1,0
+  définition cas.appréciation_base_du_quorum égal à Absent
+  définition cas.proportion_de_votes_favorables_parmi_les_voix_exprimées égal à Présent contenu 1,0
+  définition cas.proportion_de_votes_favorables_parmi_les_voix_présentes_ou_représentées égal à Présent contenu 1,0
+  définition cas.appréciation_base_de_la_majorité égal à Absent
+  définition cas.personnes_concernées_ont_exercé_des_droits_de_vote égal à faux
+  assertion cas.application_dans_le_temps = ExerciceDansLeChamp
+  assertion cas.majorité_requise = MajoritéDesDeuxTiers
+  assertion cas.issue_du_vote = DécisionAcquise
+  assertion cas.plafond_de_la_part_variable = Présent contenu 200 000 €
+
+#[test]
+déclaration champ d'application TestL511_78AucuneVoixFavorable:
+  cas champ d'application PlafondRémunérationVariableL511_78
+
+champ d'application TestL511_78AucuneVoixFavorable:
+  # Cas d'essai synthétique : date d'appréciation postérieure au début de la version.
+  définition cas.date_d_application égal à |2026-06-01|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; aucun titulaire représenté, aucune voix favorable.
+  définition cas.date_d_ouverture_de_l_exercice égal à Présent contenu |2015-01-01|
+  définition cas.rémunération_fixe égal à Présent contenu 100 000 €
+  définition cas.relèvement_au_double_soumis_au_vote égal à vrai
+  définition cas.proportion_des_titulaires_représentés égal à Présent contenu 0,0
+  définition cas.proportion_des_droits_représentés égal à Présent contenu 0,0
+  définition cas.appréciation_base_du_quorum égal à Absent
+  définition cas.proportion_de_votes_favorables_parmi_les_voix_exprimées égal à Présent contenu 0,0
+  définition cas.proportion_de_votes_favorables_parmi_les_voix_présentes_ou_représentées égal à Présent contenu 0,0
+  définition cas.appréciation_base_de_la_majorité égal à Absent
+  définition cas.personnes_concernées_ont_exercé_des_droits_de_vote égal à faux
+  assertion cas.application_dans_le_temps = ExerciceDansLeChamp
+  assertion cas.majorité_requise = MajoritéDesTroisQuarts
+  assertion cas.issue_du_vote = DécisionNonAcquise
+  assertion cas.plafond_de_la_part_variable = Présent contenu 100 000 €
+
+#[test]
+déclaration champ d'application TestL511_78ParticipationInterdite:
+  cas champ d'application PlafondRémunérationVariableL511_78
+
+champ d'application TestL511_78ParticipationInterdite:
+  # Cas d'essai synthétique : date d'appréciation postérieure au début de la version.
+  définition cas.date_d_application égal à |2026-06-01|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; les personnes concernées ont voté.
+  définition cas.date_d_ouverture_de_l_exercice égal à Présent contenu |2015-01-01|
+  définition cas.rémunération_fixe égal à Présent contenu 100 000 €
+  définition cas.relèvement_au_double_soumis_au_vote égal à vrai
+  définition cas.proportion_des_titulaires_représentés égal à Présent contenu 0,6
+  définition cas.proportion_des_droits_représentés égal à Présent contenu 0,6
+  définition cas.appréciation_base_du_quorum égal à Absent
+  définition cas.proportion_de_votes_favorables_parmi_les_voix_exprimées égal à Présent contenu 0,8
+  définition cas.proportion_de_votes_favorables_parmi_les_voix_présentes_ou_représentées égal à Présent contenu 0,8
+  définition cas.appréciation_base_de_la_majorité égal à Absent
+  définition cas.personnes_concernées_ont_exercé_des_droits_de_vote égal à vrai
+  assertion cas.application_dans_le_temps = ExerciceDansLeChamp
+  assertion cas.majorité_requise = MajoritéDesDeuxTiers
+  assertion cas.issue_du_vote = DécisionViciéeParLaParticipationDesPersonnesConcernées
+  assertion cas.plafond_de_la_part_variable = Absent
+
+#[test]
+déclaration champ d'application TestL511_78PartFixeInconnue:
+  cas champ d'application PlafondRémunérationVariableL511_78
+
+champ d'application TestL511_78PartFixeInconnue:
+  # Cas d'essai synthétique : date d'appréciation postérieure au début de la version.
+  définition cas.date_d_application égal à |2026-06-01|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; vote acquis, part fixe inconnue.
+  définition cas.date_d_ouverture_de_l_exercice égal à Présent contenu |2015-01-01|
+  définition cas.rémunération_fixe égal à Absent
+  définition cas.relèvement_au_double_soumis_au_vote égal à vrai
+  définition cas.proportion_des_titulaires_représentés égal à Présent contenu 0,6
+  définition cas.proportion_des_droits_représentés égal à Présent contenu 0,6
+  définition cas.appréciation_base_du_quorum égal à Absent
+  définition cas.proportion_de_votes_favorables_parmi_les_voix_exprimées égal à Présent contenu 0,8
+  définition cas.proportion_de_votes_favorables_parmi_les_voix_présentes_ou_représentées égal à Présent contenu 0,8
+  définition cas.appréciation_base_de_la_majorité égal à Absent
+  définition cas.personnes_concernées_ont_exercé_des_droits_de_vote égal à faux
+  assertion cas.application_dans_le_temps = ExerciceDansLeChamp
+  assertion cas.majorité_requise = MajoritéDesDeuxTiers
+  assertion cas.issue_du_vote = DécisionAcquise
+  assertion cas.plafond_de_la_part_variable = Absent
+
+#[test]
+déclaration champ d'application TestL511_78ExerciceAntérieur:
+  cas champ d'application PlafondRémunérationVariableL511_78
+
+champ d'application TestL511_78ExerciceAntérieur:
+  # Cas d'essai synthétique : date d'appréciation postérieure au début de la version.
+  définition cas.date_d_application égal à |2026-06-01|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; exercice ouvert le 31 décembre 2013.
+  définition cas.date_d_ouverture_de_l_exercice égal à Présent contenu |2013-12-31|
+  définition cas.rémunération_fixe égal à Présent contenu 100 000 €
+  définition cas.relèvement_au_double_soumis_au_vote égal à vrai
+  définition cas.proportion_des_titulaires_représentés égal à Présent contenu 0,6
+  définition cas.proportion_des_droits_représentés égal à Présent contenu 0,6
+  définition cas.appréciation_base_du_quorum égal à Absent
+  définition cas.proportion_de_votes_favorables_parmi_les_voix_exprimées égal à Présent contenu 0,8
+  définition cas.proportion_de_votes_favorables_parmi_les_voix_présentes_ou_représentées égal à Présent contenu 0,8
+  définition cas.appréciation_base_de_la_majorité égal à Absent
+  définition cas.personnes_concernées_ont_exercé_des_droits_de_vote égal à faux
+  assertion cas.application_dans_le_temps = ExerciceHorsChamp
+  assertion cas.majorité_requise = MajoritéHorsChamp
+  assertion cas.issue_du_vote = DécisionHorsChamp
+  assertion cas.plafond_de_la_part_variable = Absent
+
+#[test]
+déclaration champ d'application TestL511_78PremierExercice:
+  cas champ d'application PlafondRémunérationVariableL511_78
+
+champ d'application TestL511_78PremierExercice:
+  # Cas d'essai synthétique : date d'appréciation postérieure au début de la version.
+  définition cas.date_d_application égal à |2026-06-01|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; exercice ouvert le 1er janvier 2014.
+  définition cas.date_d_ouverture_de_l_exercice égal à Présent contenu |2014-01-01|
+  définition cas.rémunération_fixe égal à Présent contenu 100 000 €
+  définition cas.relèvement_au_double_soumis_au_vote égal à vrai
+  définition cas.proportion_des_titulaires_représentés égal à Présent contenu 0,6
+  définition cas.proportion_des_droits_représentés égal à Présent contenu 0,6
+  définition cas.appréciation_base_du_quorum égal à Absent
+  définition cas.proportion_de_votes_favorables_parmi_les_voix_exprimées égal à Présent contenu 0,8
+  définition cas.proportion_de_votes_favorables_parmi_les_voix_présentes_ou_représentées égal à Présent contenu 0,8
+  définition cas.appréciation_base_de_la_majorité égal à Absent
+  définition cas.personnes_concernées_ont_exercé_des_droits_de_vote égal à faux
+  assertion cas.application_dans_le_temps = ExerciceDansLeChamp
+  assertion cas.majorité_requise = MajoritéDesDeuxTiers
+  assertion cas.issue_du_vote = DécisionAcquise
+  assertion cas.plafond_de_la_part_variable = Présent contenu 200 000 €
+
+#[test]
+déclaration champ d'application TestL511_78DeuxièmeJour:
+  cas champ d'application PlafondRémunérationVariableL511_78
+
+champ d'application TestL511_78DeuxièmeJour:
+  # Cas d'essai synthétique : date d'appréciation postérieure au début de la version.
+  définition cas.date_d_application égal à |2026-06-01|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; exercice ouvert le 2 janvier 2014.
+  définition cas.date_d_ouverture_de_l_exercice égal à Présent contenu |2014-01-02|
+  définition cas.rémunération_fixe égal à Présent contenu 100 000 €
+  définition cas.relèvement_au_double_soumis_au_vote égal à vrai
+  définition cas.proportion_des_titulaires_représentés égal à Présent contenu 0,6
+  définition cas.proportion_des_droits_représentés égal à Présent contenu 0,6
+  définition cas.appréciation_base_du_quorum égal à Absent
+  définition cas.proportion_de_votes_favorables_parmi_les_voix_exprimées égal à Présent contenu 0,8
+  définition cas.proportion_de_votes_favorables_parmi_les_voix_présentes_ou_représentées égal à Présent contenu 0,8
+  définition cas.appréciation_base_de_la_majorité égal à Absent
+  définition cas.personnes_concernées_ont_exercé_des_droits_de_vote égal à faux
+  assertion cas.application_dans_le_temps = ExerciceDansLeChamp
+  assertion cas.majorité_requise = MajoritéDesDeuxTiers
+  assertion cas.issue_du_vote = DécisionAcquise
+  assertion cas.plafond_de_la_part_variable = Présent contenu 200 000 €
+
+#[test]
+déclaration champ d'application TestL511_78ExerciceInconnu:
+  cas champ d'application PlafondRémunérationVariableL511_78
+
+champ d'application TestL511_78ExerciceInconnu:
+  # Cas d'essai synthétique : date d'appréciation postérieure au début de la version.
+  définition cas.date_d_application égal à |2026-06-01|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; date d'ouverture de l'exercice inconnue.
+  définition cas.date_d_ouverture_de_l_exercice égal à Absent
+  définition cas.rémunération_fixe égal à Présent contenu 100 000 €
+  définition cas.relèvement_au_double_soumis_au_vote égal à vrai
+  définition cas.proportion_des_titulaires_représentés égal à Présent contenu 0,6
+  définition cas.proportion_des_droits_représentés égal à Présent contenu 0,6
+  définition cas.appréciation_base_du_quorum égal à Absent
+  définition cas.proportion_de_votes_favorables_parmi_les_voix_exprimées égal à Présent contenu 0,8
+  définition cas.proportion_de_votes_favorables_parmi_les_voix_présentes_ou_représentées égal à Présent contenu 0,8
+  définition cas.appréciation_base_de_la_majorité égal à Absent
+  définition cas.personnes_concernées_ont_exercé_des_droits_de_vote égal à faux
+  assertion cas.application_dans_le_temps = ExerciceÀQualifier
+  assertion cas.majorité_requise = MajoritéÀQualifier
+  assertion cas.issue_du_vote = DécisionÀQualifier
+  assertion cas.plafond_de_la_part_variable = Absent
+
+#[test]
+déclaration champ d'application TestL511_78ExerciceÀVenir:
+  cas champ d'application PlafondRémunérationVariableL511_78
+
+champ d'application TestL511_78ExerciceÀVenir:
+  # Cas d'essai synthétique : date d'appréciation postérieure au début de la version.
+  définition cas.date_d_application égal à |2026-06-01|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; vote pour un exercice qui s'ouvre après la date d'appréciation.
+  définition cas.date_d_ouverture_de_l_exercice égal à Présent contenu |2027-01-01|
+  définition cas.rémunération_fixe égal à Présent contenu 100 000 €
+  définition cas.relèvement_au_double_soumis_au_vote égal à vrai
+  définition cas.proportion_des_titulaires_représentés égal à Présent contenu 0,6
+  définition cas.proportion_des_droits_représentés égal à Présent contenu 0,6
+  définition cas.appréciation_base_du_quorum égal à Absent
+  définition cas.proportion_de_votes_favorables_parmi_les_voix_exprimées égal à Présent contenu 0,8
+  définition cas.proportion_de_votes_favorables_parmi_les_voix_présentes_ou_représentées égal à Présent contenu 0,8
+  définition cas.appréciation_base_de_la_majorité égal à Absent
+  définition cas.personnes_concernées_ont_exercé_des_droits_de_vote égal à faux
+  assertion cas.application_dans_le_temps = ExerciceDansLeChamp
+  assertion cas.majorité_requise = MajoritéDesDeuxTiers
+  assertion cas.issue_du_vote = DécisionAcquise
+  assertion cas.plafond_de_la_part_variable = Présent contenu 200 000 €
+```

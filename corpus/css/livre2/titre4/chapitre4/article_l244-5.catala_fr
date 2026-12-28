@@ -1,0 +1,476 @@
+#### Article L244-5|LEGIARTI000006742091
+
+Dans tous les cas prévus aux articles L. 244-1 à L. 244-4, le tribunal peut ordonner que le jugement de condamnation soit publié, intégralement ou par extraits, dans les journaux qu'il désigne, et affiché dans les lieux qu'il indique, le tout aux frais du contrevenant, sans que le coût de l'insertion puisse dépasser 1 % du plafond annuel mentionné à l'article L. 241-3.
+
+Interface `CssL244_5@v2`. Version applicable à compter du 1988-01-06, sans date de fin connue.
+
+La décision du tribunal est reçue : le programme ne dit pas que la publication est ordonnée ni qu'elle doit l'être. Seule l'insertion dans les journaux est plafonnée, pas l'affichage. Les résultats sont des montants théoriques en euros décimaux exacts, sans arrondi. Une réponse qui reste la même quelle que soit la donnée inconnue est donnée : une insertion gratuite reste à 0 € sous tout plafond.
+
+```catala
+déclaration énumération CssL244_5IssuePlafondDuCoûtDInsertion:
+  -- PlafondDuCoûtDInsertionDéterminé contenu décimal
+  -- PlafondDuCoûtDInsertionHorsChamp
+  -- PlafondDuCoûtDInsertionDonnéeManquante
+  -- PlafondDuCoûtDInsertionÀQualifier
+
+déclaration énumération CssL244_5IssueCoûtDInsertionRetenu:
+  -- CoûtDInsertionRetenuDéterminé contenu décimal
+  -- CoûtDInsertionRetenuHorsChamp
+  -- CoûtDInsertionRetenuDonnéeManquante
+  -- CoûtDInsertionRetenuÀQualifier
+
+déclaration énumération CssL244_5IssueDépassementDuPlafond:
+  -- DépassementDuPlafondDéterminé contenu décimal
+  -- DépassementDuPlafondHorsChamp
+  -- DépassementDuPlafondDonnéeManquante
+  -- DépassementDuPlafondÀQualifier
+
+déclaration énumération CssL244_5IssueCoûtTotalAprèsPlafonnementÀLaChargeDuContrevenant:
+  -- CoûtTotalAprèsPlafonnementÀLaChargeDuContrevenantDéterminé contenu décimal
+  -- CoûtTotalAprèsPlafonnementÀLaChargeDuContrevenantHorsChamp
+  -- CoûtTotalAprèsPlafonnementÀLaChargeDuContrevenantDonnéeManquante
+  -- CoûtTotalAprèsPlafonnementÀLaChargeDuContrevenantÀQualifier
+
+déclaration champ d'application CssL244_5:
+  entrée date_d_application contenu date
+  entrée condamnation_dans_un_cas_prévu_aux_l244_1_à_l244_4 contenu optionnel de booléen
+  entrée publication_ordonnée_par_le_tribunal contenu optionnel de booléen
+  entrée plafond_annuel_de_l241_3 contenu optionnel de argent
+  entrée coût_de_l_insertion contenu optionnel de argent
+  entrée coût_de_l_affichage contenu optionnel de argent
+  résultat plafond_du_coût_d_insertion contenu CssL244_5IssuePlafondDuCoûtDInsertion
+  résultat coût_d_insertion_retenu contenu CssL244_5IssueCoûtDInsertionRetenu
+  résultat dépassement_du_plafond contenu CssL244_5IssueDépassementDuPlafond
+  résultat coût_total_après_plafonnement_à_la_charge_du_contrevenant contenu CssL244_5IssueCoûtTotalAprèsPlafonnementÀLaChargeDuContrevenant
+  interne hors_champ contenu booléen
+  interne cadre_établi contenu booléen
+  interne plafond_exact contenu optionnel de décimal
+  interne insertion_retenue contenu optionnel de décimal
+
+champ d'application CssL244_5:
+  # LEGIARTI000006742091, version applicable du 1988-01-06 : la version ne vaut qu'à compter de cette date.
+  assertion date_d_application >= |1988-01-06|
+
+  # Code de la sécurité sociale, article L244-5 : « Dans tous les cas prévus aux articles L. 244-1 à L. 244-4, le tribunal peut ordonner ». Fiche v2, règle 2 : un montant négatif (moins de 0 €) est une donnée impossible, hors champ.
+  définition hors_champ égal à
+    condamnation_dans_un_cas_prévu_aux_l244_1_à_l244_4 = Présent contenu faux
+    ou publication_ordonnée_par_le_tribunal = Présent contenu faux
+    ou (existe montant parmi [plafond_annuel_de_l241_3; coût_de_l_insertion; coût_de_l_affichage] tel que
+      # CSS, article L244-5 (fiche v2, règle 2) : un montant connu inférieur à 0 €.
+      (selon montant sous forme -- Absent : faux -- Présent contenu valeur : valeur < 0 €))
+
+  # CSS, article L244-5 : une condamnation dans l'un de ces cas et une publication ordonnée.
+  définition cadre_établi égal à
+    non hors_champ
+    et condamnation_dans_un_cas_prévu_aux_l244_1_à_l244_4 = Présent contenu vrai
+    et publication_ordonnée_par_le_tribunal = Présent contenu vrai
+
+  # CSS, article L244-5 : « 1 % du plafond annuel mentionné à l'article L. 241-3 », sans arrondi.
+  définition plafond_exact égal à
+    selon plafond_annuel_de_l241_3 sous forme
+    -- Absent : Absent
+    # CSS, article L244-5 : « 1 % du plafond annuel ».
+    -- Présent contenu plafond_annuel : Présent contenu ((décimal de plafond_annuel) * 1 %)
+
+  # CSS, article L244-5 : « sans que le coût de l'insertion puisse dépasser 1 % du plafond annuel ». Un coût ou un plafond de 0 € donne 0 quelle que soit l'autre donnée.
+  définition insertion_retenue égal à
+    si coût_de_l_insertion = Présent contenu 0 € ou plafond_annuel_de_l241_3 = Présent contenu 0 € alors Présent contenu 0,0
+    sinon
+      (selon plafond_exact sous forme
+      -- Absent : Absent
+      -- Présent contenu plafond :
+        (selon coût_de_l_insertion sous forme
+        -- Absent : Absent
+        -- Présent contenu coût : Présent contenu (si (décimal de coût) <= plafond alors décimal de coût sinon plafond)))
+
+  # Fiche v2, règles 1 et 2 : hors champ établi.
+  définition plafond_du_coût_d_insertion sous condition hors_champ
+  conséquence égal à PlafondDuCoûtDInsertionHorsChamp
+
+  # CSS, article L244-5 : « 1 % du plafond annuel mentionné à l'article L. 241-3 ».
+  définition plafond_du_coût_d_insertion sous condition cadre_établi
+  conséquence égal à
+    selon plafond_exact sous forme
+    -- Absent : PlafondDuCoûtDInsertionDonnéeManquante
+    -- Présent contenu plafond : PlafondDuCoûtDInsertionDéterminé contenu plafond
+
+  # Fiche v2, règle 6 : le cas ou la publication est inconnu.
+  définition plafond_du_coût_d_insertion sous condition non hors_champ et non cadre_établi
+  conséquence égal à PlafondDuCoûtDInsertionDonnéeManquante
+
+  # Fiche v2, règles 1 et 2 : hors champ établi.
+  définition coût_d_insertion_retenu sous condition hors_champ
+  conséquence égal à CoûtDInsertionRetenuHorsChamp
+
+  # CSS, article L244-5 : « sans que le coût de l'insertion puisse dépasser » le plafond ; un coût égal au plafond est admis.
+  définition coût_d_insertion_retenu sous condition cadre_établi
+  conséquence égal à
+    selon insertion_retenue sous forme
+    -- Absent : CoûtDInsertionRetenuDonnéeManquante
+    -- Présent contenu retenu : CoûtDInsertionRetenuDéterminé contenu retenu
+
+  # Fiche v2, règle 6 : le cas ou la publication est inconnu.
+  définition coût_d_insertion_retenu sous condition non hors_champ et non cadre_établi
+  conséquence égal à CoûtDInsertionRetenuDonnéeManquante
+
+  # Fiche v2, règles 1 et 2 : hors champ établi.
+  définition dépassement_du_plafond sous condition hors_champ
+  conséquence égal à DépassementDuPlafondHorsChamp
+
+  # CSS, article L244-5 : part du coût de l'insertion qui dépasse le plafond, soit le coût moins la part retenue ; 0 s'il n'y en a pas.
+  définition dépassement_du_plafond sous condition cadre_établi
+  conséquence égal à
+    selon insertion_retenue sous forme
+    -- Absent : DépassementDuPlafondDonnéeManquante
+    -- Présent contenu retenu :
+      (selon coût_de_l_insertion sous forme
+      -- Absent : DépassementDuPlafondDonnéeManquante
+      -- Présent contenu coût : DépassementDuPlafondDéterminé contenu ((décimal de coût) - retenu))
+
+  # Fiche v2, règle 6 : le cas ou la publication est inconnu.
+  définition dépassement_du_plafond sous condition non hors_champ et non cadre_établi
+  conséquence égal à DépassementDuPlafondDonnéeManquante
+
+  # Fiche v2, règles 1 et 2 : hors champ établi.
+  définition coût_total_après_plafonnement_à_la_charge_du_contrevenant sous condition hors_champ
+  conséquence égal à CoûtTotalAprèsPlafonnementÀLaChargeDuContrevenantHorsChamp
+
+  # CSS, article L244-5 : « le tout aux frais du contrevenant » : l'insertion retenue, plus l'affichage, que l'article ne plafonne pas.
+  définition coût_total_après_plafonnement_à_la_charge_du_contrevenant sous condition cadre_établi
+  conséquence égal à
+    selon insertion_retenue sous forme
+    -- Absent : CoûtTotalAprèsPlafonnementÀLaChargeDuContrevenantDonnéeManquante
+    -- Présent contenu retenu :
+      (selon coût_de_l_affichage sous forme
+      -- Absent : CoûtTotalAprèsPlafonnementÀLaChargeDuContrevenantDonnéeManquante
+      -- Présent contenu affichage :
+        CoûtTotalAprèsPlafonnementÀLaChargeDuContrevenantDéterminé contenu (retenu + (décimal de affichage)))
+
+  # Fiche v2, règle 6 : le cas ou la publication est inconnu.
+  définition coût_total_après_plafonnement_à_la_charge_du_contrevenant sous condition non hors_champ et non cadre_établi
+  conséquence égal à CoûtTotalAprèsPlafonnementÀLaChargeDuContrevenantDonnéeManquante
+
+#[test]
+déclaration champ d'application TestL244_5InsertionPlafonnée:
+  cas champ d'application CssL244_5
+
+champ d'application TestL244_5InsertionPlafonnée:
+  # LEGIARTI000006742091, date de début de la version : le cas s'applique dès le premier jour.
+  définition cas.date_d_application égal à |1988-01-06|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; 1 % de 47 100 € = 471 € ; 1 000 € − 471 € = 529 € ; 471 € + 200 € = 671 €.
+  définition cas.condamnation_dans_un_cas_prévu_aux_l244_1_à_l244_4 égal à Présent contenu vrai
+  définition cas.publication_ordonnée_par_le_tribunal égal à Présent contenu vrai
+  définition cas.plafond_annuel_de_l241_3 égal à Présent contenu 47 100 €
+  définition cas.coût_de_l_insertion égal à Présent contenu 1 000 €
+  définition cas.coût_de_l_affichage égal à Présent contenu 200 €
+  assertion cas.plafond_du_coût_d_insertion = PlafondDuCoûtDInsertionDéterminé contenu 471,0
+  assertion cas.coût_d_insertion_retenu = CoûtDInsertionRetenuDéterminé contenu 471,0
+  assertion cas.dépassement_du_plafond = DépassementDuPlafondDéterminé contenu 529,0
+  assertion cas.coût_total_après_plafonnement_à_la_charge_du_contrevenant = CoûtTotalAprèsPlafonnementÀLaChargeDuContrevenantDéterminé contenu 671,0
+
+#[test]
+déclaration champ d'application TestL244_5ÉgalAuPlafond:
+  cas champ d'application CssL244_5
+
+champ d'application TestL244_5ÉgalAuPlafond:
+  # Cas d'essai synthétique : date d'appréciation postérieure au début de la version.
+  définition cas.date_d_application égal à |2026-06-01|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; 1 % de 100 € = 1 € ; insertion de 1 € ; 1 € + 200 € = 201 €.
+  définition cas.condamnation_dans_un_cas_prévu_aux_l244_1_à_l244_4 égal à Présent contenu vrai
+  définition cas.publication_ordonnée_par_le_tribunal égal à Présent contenu vrai
+  définition cas.plafond_annuel_de_l241_3 égal à Présent contenu 100 €
+  définition cas.coût_de_l_insertion égal à Présent contenu 1 €
+  définition cas.coût_de_l_affichage égal à Présent contenu 200 €
+  assertion cas.plafond_du_coût_d_insertion = PlafondDuCoûtDInsertionDéterminé contenu 1,0
+  assertion cas.coût_d_insertion_retenu = CoûtDInsertionRetenuDéterminé contenu 1,0
+  assertion cas.dépassement_du_plafond = DépassementDuPlafondDéterminé contenu 0,0
+  assertion cas.coût_total_après_plafonnement_à_la_charge_du_contrevenant = CoûtTotalAprèsPlafonnementÀLaChargeDuContrevenantDéterminé contenu 201,0
+
+#[test]
+déclaration champ d'application TestL244_5AuDessusDUnCentime:
+  cas champ d'application CssL244_5
+
+champ d'application TestL244_5AuDessusDUnCentime:
+  # Cas d'essai synthétique : date d'appréciation postérieure au début de la version.
+  définition cas.date_d_application égal à |2026-06-01|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; plafond de 1 € ; insertion de 1,01 €, dont 0,01 € écarté.
+  définition cas.condamnation_dans_un_cas_prévu_aux_l244_1_à_l244_4 égal à Présent contenu vrai
+  définition cas.publication_ordonnée_par_le_tribunal égal à Présent contenu vrai
+  définition cas.plafond_annuel_de_l241_3 égal à Présent contenu 100 €
+  définition cas.coût_de_l_insertion égal à Présent contenu 1,01 €
+  définition cas.coût_de_l_affichage égal à Présent contenu 200 €
+  assertion cas.plafond_du_coût_d_insertion = PlafondDuCoûtDInsertionDéterminé contenu 1,0
+  assertion cas.coût_d_insertion_retenu = CoûtDInsertionRetenuDéterminé contenu 1,0
+  assertion cas.dépassement_du_plafond = DépassementDuPlafondDéterminé contenu 0,01
+  assertion cas.coût_total_après_plafonnement_à_la_charge_du_contrevenant = CoûtTotalAprèsPlafonnementÀLaChargeDuContrevenantDéterminé contenu 201,0
+
+#[test]
+déclaration champ d'application TestL244_5EnDessousDUnCentime:
+  cas champ d'application CssL244_5
+
+champ d'application TestL244_5EnDessousDUnCentime:
+  # Cas d'essai synthétique : date d'appréciation postérieure au début de la version.
+  définition cas.date_d_application égal à |2026-06-01|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; plafond de 1 € ; insertion de 0,99 € ; 0,99 € + 200 € = 200,99 €.
+  définition cas.condamnation_dans_un_cas_prévu_aux_l244_1_à_l244_4 égal à Présent contenu vrai
+  définition cas.publication_ordonnée_par_le_tribunal égal à Présent contenu vrai
+  définition cas.plafond_annuel_de_l241_3 égal à Présent contenu 100 €
+  définition cas.coût_de_l_insertion égal à Présent contenu 0,99 €
+  définition cas.coût_de_l_affichage égal à Présent contenu 200 €
+  assertion cas.plafond_du_coût_d_insertion = PlafondDuCoûtDInsertionDéterminé contenu 1,0
+  assertion cas.coût_d_insertion_retenu = CoûtDInsertionRetenuDéterminé contenu 0,99
+  assertion cas.dépassement_du_plafond = DépassementDuPlafondDéterminé contenu 0,0
+  assertion cas.coût_total_après_plafonnement_à_la_charge_du_contrevenant = CoûtTotalAprèsPlafonnementÀLaChargeDuContrevenantDéterminé contenu 200,99
+
+#[test]
+déclaration champ d'application TestL244_5SansAffichagePayant:
+  cas champ d'application CssL244_5
+
+champ d'application TestL244_5SansAffichagePayant:
+  # Cas d'essai synthétique : date d'appréciation postérieure au début de la version.
+  définition cas.date_d_application égal à |2026-06-01|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; 1 % de 47 100 € = 471 € ; insertion de 300 €, affichage gratuit.
+  définition cas.condamnation_dans_un_cas_prévu_aux_l244_1_à_l244_4 égal à Présent contenu vrai
+  définition cas.publication_ordonnée_par_le_tribunal égal à Présent contenu vrai
+  définition cas.plafond_annuel_de_l241_3 égal à Présent contenu 47 100 €
+  définition cas.coût_de_l_insertion égal à Présent contenu 300 €
+  définition cas.coût_de_l_affichage égal à Présent contenu 0 €
+  assertion cas.plafond_du_coût_d_insertion = PlafondDuCoûtDInsertionDéterminé contenu 471,0
+  assertion cas.coût_d_insertion_retenu = CoûtDInsertionRetenuDéterminé contenu 300,0
+  assertion cas.dépassement_du_plafond = DépassementDuPlafondDéterminé contenu 0,0
+  assertion cas.coût_total_après_plafonnement_à_la_charge_du_contrevenant = CoûtTotalAprèsPlafonnementÀLaChargeDuContrevenantDéterminé contenu 300,0
+
+#[test]
+déclaration champ d'application TestL244_5PlafondNonArrondi:
+  cas champ d'application CssL244_5
+
+champ d'application TestL244_5PlafondNonArrondi:
+  # Cas d'essai synthétique : date d'appréciation postérieure au début de la version.
+  définition cas.date_d_application égal à |2026-06-01|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; 1 % de 100,50 € = 1,005 € ; 1,01 € − 1,005 € = 0,005 €.
+  définition cas.condamnation_dans_un_cas_prévu_aux_l244_1_à_l244_4 égal à Présent contenu vrai
+  définition cas.publication_ordonnée_par_le_tribunal égal à Présent contenu vrai
+  définition cas.plafond_annuel_de_l241_3 égal à Présent contenu 100,50 €
+  définition cas.coût_de_l_insertion égal à Présent contenu 1,01 €
+  définition cas.coût_de_l_affichage égal à Présent contenu 0 €
+  assertion cas.plafond_du_coût_d_insertion = PlafondDuCoûtDInsertionDéterminé contenu 1,005
+  assertion cas.coût_d_insertion_retenu = CoûtDInsertionRetenuDéterminé contenu 1,005
+  assertion cas.dépassement_du_plafond = DépassementDuPlafondDéterminé contenu 0,005
+  assertion cas.coût_total_après_plafonnement_à_la_charge_du_contrevenant = CoûtTotalAprèsPlafonnementÀLaChargeDuContrevenantDéterminé contenu 1,005
+
+#[test]
+déclaration champ d'application TestL244_5PlafondInconnu:
+  cas champ d'application CssL244_5
+
+champ d'application TestL244_5PlafondInconnu:
+  # Cas d'essai synthétique : date d'appréciation postérieure au début de la version.
+  définition cas.date_d_application égal à |2026-06-01|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; plafond annuel inconnu.
+  définition cas.condamnation_dans_un_cas_prévu_aux_l244_1_à_l244_4 égal à Présent contenu vrai
+  définition cas.publication_ordonnée_par_le_tribunal égal à Présent contenu vrai
+  définition cas.plafond_annuel_de_l241_3 égal à Absent
+  définition cas.coût_de_l_insertion égal à Présent contenu 1 000 €
+  définition cas.coût_de_l_affichage égal à Présent contenu 200 €
+  assertion cas.plafond_du_coût_d_insertion = PlafondDuCoûtDInsertionDonnéeManquante
+  assertion cas.coût_d_insertion_retenu = CoûtDInsertionRetenuDonnéeManquante
+  assertion cas.dépassement_du_plafond = DépassementDuPlafondDonnéeManquante
+  assertion cas.coût_total_après_plafonnement_à_la_charge_du_contrevenant = CoûtTotalAprèsPlafonnementÀLaChargeDuContrevenantDonnéeManquante
+
+#[test]
+déclaration champ d'application TestL244_5PlafondInconnuInsertionGratuite:
+  cas champ d'application CssL244_5
+
+champ d'application TestL244_5PlafondInconnuInsertionGratuite:
+  # Cas d'essai synthétique : date d'appréciation postérieure au début de la version.
+  définition cas.date_d_application égal à |2026-06-01|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; plafond annuel inconnu, insertion de 0 € : la part retenue est certaine.
+  définition cas.condamnation_dans_un_cas_prévu_aux_l244_1_à_l244_4 égal à Présent contenu vrai
+  définition cas.publication_ordonnée_par_le_tribunal égal à Présent contenu vrai
+  définition cas.plafond_annuel_de_l241_3 égal à Absent
+  définition cas.coût_de_l_insertion égal à Présent contenu 0 €
+  définition cas.coût_de_l_affichage égal à Présent contenu 200 €
+  assertion cas.plafond_du_coût_d_insertion = PlafondDuCoûtDInsertionDonnéeManquante
+  assertion cas.coût_d_insertion_retenu = CoûtDInsertionRetenuDéterminé contenu 0,0
+  assertion cas.dépassement_du_plafond = DépassementDuPlafondDéterminé contenu 0,0
+  assertion cas.coût_total_après_plafonnement_à_la_charge_du_contrevenant = CoûtTotalAprèsPlafonnementÀLaChargeDuContrevenantDéterminé contenu 200,0
+
+#[test]
+déclaration champ d'application TestL244_5PlafondNulInsertionInconnue:
+  cas champ d'application CssL244_5
+
+champ d'application TestL244_5PlafondNulInsertionInconnue:
+  # Cas d'essai synthétique : date d'appréciation postérieure au début de la version.
+  définition cas.date_d_application égal à |2026-06-01|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; plafond annuel de 0 €, insertion inconnue : la part retenue est certaine, pas le dépassement.
+  définition cas.condamnation_dans_un_cas_prévu_aux_l244_1_à_l244_4 égal à Présent contenu vrai
+  définition cas.publication_ordonnée_par_le_tribunal égal à Présent contenu vrai
+  définition cas.plafond_annuel_de_l241_3 égal à Présent contenu 0 €
+  définition cas.coût_de_l_insertion égal à Absent
+  définition cas.coût_de_l_affichage égal à Présent contenu 200 €
+  assertion cas.plafond_du_coût_d_insertion = PlafondDuCoûtDInsertionDéterminé contenu 0,0
+  assertion cas.coût_d_insertion_retenu = CoûtDInsertionRetenuDéterminé contenu 0,0
+  assertion cas.dépassement_du_plafond = DépassementDuPlafondDonnéeManquante
+  assertion cas.coût_total_après_plafonnement_à_la_charge_du_contrevenant = CoûtTotalAprèsPlafonnementÀLaChargeDuContrevenantDéterminé contenu 200,0
+
+#[test]
+déclaration champ d'application TestL244_5InsertionInconnue:
+  cas champ d'application CssL244_5
+
+champ d'application TestL244_5InsertionInconnue:
+  # Cas d'essai synthétique : date d'appréciation postérieure au début de la version.
+  définition cas.date_d_application égal à |2026-06-01|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; 1 % de 47 100 € = 471 € ; coût de l'insertion inconnu.
+  définition cas.condamnation_dans_un_cas_prévu_aux_l244_1_à_l244_4 égal à Présent contenu vrai
+  définition cas.publication_ordonnée_par_le_tribunal égal à Présent contenu vrai
+  définition cas.plafond_annuel_de_l241_3 égal à Présent contenu 47 100 €
+  définition cas.coût_de_l_insertion égal à Absent
+  définition cas.coût_de_l_affichage égal à Présent contenu 200 €
+  assertion cas.plafond_du_coût_d_insertion = PlafondDuCoûtDInsertionDéterminé contenu 471,0
+  assertion cas.coût_d_insertion_retenu = CoûtDInsertionRetenuDonnéeManquante
+  assertion cas.dépassement_du_plafond = DépassementDuPlafondDonnéeManquante
+  assertion cas.coût_total_après_plafonnement_à_la_charge_du_contrevenant = CoûtTotalAprèsPlafonnementÀLaChargeDuContrevenantDonnéeManquante
+
+#[test]
+déclaration champ d'application TestL244_5AffichageInconnu:
+  cas champ d'application CssL244_5
+
+champ d'application TestL244_5AffichageInconnu:
+  # Cas d'essai synthétique : date d'appréciation postérieure au début de la version.
+  définition cas.date_d_application égal à |2026-06-01|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; plafond et insertion connus, coût de l'affichage inconnu.
+  définition cas.condamnation_dans_un_cas_prévu_aux_l244_1_à_l244_4 égal à Présent contenu vrai
+  définition cas.publication_ordonnée_par_le_tribunal égal à Présent contenu vrai
+  définition cas.plafond_annuel_de_l241_3 égal à Présent contenu 47 100 €
+  définition cas.coût_de_l_insertion égal à Présent contenu 1 000 €
+  définition cas.coût_de_l_affichage égal à Absent
+  assertion cas.plafond_du_coût_d_insertion = PlafondDuCoûtDInsertionDéterminé contenu 471,0
+  assertion cas.coût_d_insertion_retenu = CoûtDInsertionRetenuDéterminé contenu 471,0
+  assertion cas.dépassement_du_plafond = DépassementDuPlafondDéterminé contenu 529,0
+  assertion cas.coût_total_après_plafonnement_à_la_charge_du_contrevenant = CoûtTotalAprèsPlafonnementÀLaChargeDuContrevenantDonnéeManquante
+
+#[test]
+déclaration champ d'application TestL244_5PublicationInconnue:
+  cas champ d'application CssL244_5
+
+champ d'application TestL244_5PublicationInconnue:
+  # Cas d'essai synthétique : date d'appréciation postérieure au début de la version.
+  définition cas.date_d_application égal à |2026-06-01|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; publication ordonnée inconnue.
+  définition cas.condamnation_dans_un_cas_prévu_aux_l244_1_à_l244_4 égal à Présent contenu vrai
+  définition cas.publication_ordonnée_par_le_tribunal égal à Absent
+  définition cas.plafond_annuel_de_l241_3 égal à Présent contenu 47 100 €
+  définition cas.coût_de_l_insertion égal à Présent contenu 1 000 €
+  définition cas.coût_de_l_affichage égal à Présent contenu 200 €
+  assertion cas.plafond_du_coût_d_insertion = PlafondDuCoûtDInsertionDonnéeManquante
+  assertion cas.coût_d_insertion_retenu = CoûtDInsertionRetenuDonnéeManquante
+  assertion cas.dépassement_du_plafond = DépassementDuPlafondDonnéeManquante
+  assertion cas.coût_total_après_plafonnement_à_la_charge_du_contrevenant = CoûtTotalAprèsPlafonnementÀLaChargeDuContrevenantDonnéeManquante
+
+#[test]
+déclaration champ d'application TestL244_5CondamnationInconnue:
+  cas champ d'application CssL244_5
+
+champ d'application TestL244_5CondamnationInconnue:
+  # Cas d'essai synthétique : date d'appréciation postérieure au début de la version.
+  définition cas.date_d_application égal à |2026-06-01|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; cas de condamnation inconnu.
+  définition cas.condamnation_dans_un_cas_prévu_aux_l244_1_à_l244_4 égal à Absent
+  définition cas.publication_ordonnée_par_le_tribunal égal à Présent contenu vrai
+  définition cas.plafond_annuel_de_l241_3 égal à Présent contenu 47 100 €
+  définition cas.coût_de_l_insertion égal à Présent contenu 1 000 €
+  définition cas.coût_de_l_affichage égal à Présent contenu 200 €
+  assertion cas.plafond_du_coût_d_insertion = PlafondDuCoûtDInsertionDonnéeManquante
+  assertion cas.coût_d_insertion_retenu = CoûtDInsertionRetenuDonnéeManquante
+  assertion cas.dépassement_du_plafond = DépassementDuPlafondDonnéeManquante
+  assertion cas.coût_total_après_plafonnement_à_la_charge_du_contrevenant = CoûtTotalAprèsPlafonnementÀLaChargeDuContrevenantDonnéeManquante
+
+#[test]
+déclaration champ d'application TestL244_5PublicationNonOrdonnée:
+  cas champ d'application CssL244_5
+
+champ d'application TestL244_5PublicationNonOrdonnée:
+  # Cas d'essai synthétique : date d'appréciation postérieure au début de la version.
+  définition cas.date_d_application égal à |2026-06-01|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; le tribunal n'a pas ordonné la publication.
+  définition cas.condamnation_dans_un_cas_prévu_aux_l244_1_à_l244_4 égal à Présent contenu vrai
+  définition cas.publication_ordonnée_par_le_tribunal égal à Présent contenu faux
+  définition cas.plafond_annuel_de_l241_3 égal à Présent contenu 47 100 €
+  définition cas.coût_de_l_insertion égal à Présent contenu 1 000 €
+  définition cas.coût_de_l_affichage égal à Présent contenu 200 €
+  assertion cas.plafond_du_coût_d_insertion = PlafondDuCoûtDInsertionHorsChamp
+  assertion cas.coût_d_insertion_retenu = CoûtDInsertionRetenuHorsChamp
+  assertion cas.dépassement_du_plafond = DépassementDuPlafondHorsChamp
+  assertion cas.coût_total_après_plafonnement_à_la_charge_du_contrevenant = CoûtTotalAprèsPlafonnementÀLaChargeDuContrevenantHorsChamp
+
+#[test]
+déclaration champ d'application TestL244_5AutreCondamnation:
+  cas champ d'application CssL244_5
+
+champ d'application TestL244_5AutreCondamnation:
+  # Cas d'essai synthétique : date d'appréciation postérieure au début de la version.
+  définition cas.date_d_application égal à |2026-06-01|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; condamnation hors des cas des articles L. 244-1 à L. 244-4.
+  définition cas.condamnation_dans_un_cas_prévu_aux_l244_1_à_l244_4 égal à Présent contenu faux
+  définition cas.publication_ordonnée_par_le_tribunal égal à Présent contenu vrai
+  définition cas.plafond_annuel_de_l241_3 égal à Présent contenu 47 100 €
+  définition cas.coût_de_l_insertion égal à Présent contenu 1 000 €
+  définition cas.coût_de_l_affichage égal à Présent contenu 200 €
+  assertion cas.plafond_du_coût_d_insertion = PlafondDuCoûtDInsertionHorsChamp
+  assertion cas.coût_d_insertion_retenu = CoûtDInsertionRetenuHorsChamp
+  assertion cas.dépassement_du_plafond = DépassementDuPlafondHorsChamp
+  assertion cas.coût_total_après_plafonnement_à_la_charge_du_contrevenant = CoûtTotalAprèsPlafonnementÀLaChargeDuContrevenantHorsChamp
+
+#[test]
+déclaration champ d'application TestL244_5InsertionNégative:
+  cas champ d'application CssL244_5
+
+champ d'application TestL244_5InsertionNégative:
+  # Cas d'essai synthétique : date d'appréciation postérieure au début de la version.
+  définition cas.date_d_application égal à |2026-06-01|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; insertion de − 100 €, donnée impossible.
+  définition cas.condamnation_dans_un_cas_prévu_aux_l244_1_à_l244_4 égal à Présent contenu vrai
+  définition cas.publication_ordonnée_par_le_tribunal égal à Présent contenu vrai
+  définition cas.plafond_annuel_de_l241_3 égal à Présent contenu 47 100 €
+  définition cas.coût_de_l_insertion égal à Présent contenu -100 €
+  définition cas.coût_de_l_affichage égal à Présent contenu 200 €
+  assertion cas.plafond_du_coût_d_insertion = PlafondDuCoûtDInsertionHorsChamp
+  assertion cas.coût_d_insertion_retenu = CoûtDInsertionRetenuHorsChamp
+  assertion cas.dépassement_du_plafond = DépassementDuPlafondHorsChamp
+  assertion cas.coût_total_après_plafonnement_à_la_charge_du_contrevenant = CoûtTotalAprèsPlafonnementÀLaChargeDuContrevenantHorsChamp
+
+#[test]
+déclaration champ d'application TestL244_5AffichageNégatif:
+  cas champ d'application CssL244_5
+
+champ d'application TestL244_5AffichageNégatif:
+  # Cas d'essai synthétique : date d'appréciation postérieure au début de la version.
+  définition cas.date_d_application égal à |2026-06-01|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; affichage de − 1 €, donnée impossible.
+  définition cas.condamnation_dans_un_cas_prévu_aux_l244_1_à_l244_4 égal à Présent contenu vrai
+  définition cas.publication_ordonnée_par_le_tribunal égal à Présent contenu vrai
+  définition cas.plafond_annuel_de_l241_3 égal à Présent contenu 47 100 €
+  définition cas.coût_de_l_insertion égal à Présent contenu 1 000 €
+  définition cas.coût_de_l_affichage égal à Présent contenu -1 €
+  assertion cas.plafond_du_coût_d_insertion = PlafondDuCoûtDInsertionHorsChamp
+  assertion cas.coût_d_insertion_retenu = CoûtDInsertionRetenuHorsChamp
+  assertion cas.dépassement_du_plafond = DépassementDuPlafondHorsChamp
+  assertion cas.coût_total_après_plafonnement_à_la_charge_du_contrevenant = CoûtTotalAprèsPlafonnementÀLaChargeDuContrevenantHorsChamp
+
+#[test]
+déclaration champ d'application TestL244_5PlafondNégatifChampInconnu:
+  cas champ d'application CssL244_5
+
+champ d'application TestL244_5PlafondNégatifChampInconnu:
+  # Cas d'essai synthétique : date d'appréciation postérieure au début de la version.
+  définition cas.date_d_application égal à |2026-06-01|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; plafond annuel négatif, cas et publication inconnus : hors champ dans tous les cas.
+  définition cas.condamnation_dans_un_cas_prévu_aux_l244_1_à_l244_4 égal à Absent
+  définition cas.publication_ordonnée_par_le_tribunal égal à Absent
+  définition cas.plafond_annuel_de_l241_3 égal à Présent contenu -1 €
+  définition cas.coût_de_l_insertion égal à Absent
+  définition cas.coût_de_l_affichage égal à Absent
+  assertion cas.plafond_du_coût_d_insertion = PlafondDuCoûtDInsertionHorsChamp
+  assertion cas.coût_d_insertion_retenu = CoûtDInsertionRetenuHorsChamp
+  assertion cas.dépassement_du_plafond = DépassementDuPlafondHorsChamp
+  assertion cas.coût_total_après_plafonnement_à_la_charge_du_contrevenant = CoûtTotalAprèsPlafonnementÀLaChargeDuContrevenantHorsChamp
+```
