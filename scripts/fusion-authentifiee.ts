@@ -8,7 +8,13 @@
  * Toute information absente ou illisible vaut attente, jamais succès.
  */
 import { avisEnVigueur, CLES, lireVerdict, type Revue } from './lib/verdict.ts'
-import { authorFamilies, type Check, ciState, normalizeRollup } from './review-gate-independent.ts'
+import {
+  authorFamilies,
+  type Check,
+  ciState,
+  normalizeRollup,
+  REQUIRED_CHECKS,
+} from './review-gate-independent.ts'
 
 export interface Fichier {
   path: string
@@ -40,11 +46,11 @@ export interface Etat {
 export type Decision = { action: 'fusionner' | 'attendre' | 'manuel'; raisons: string[] }
 
 /**
- * Liste positive : traductions ordinaires et fiches d'analyse. Tout le reste (oracles, certificats, notes de preuve,
- * scripts, infrastructure, garde) reste à la main.
+ * Liste positive : traductions rangées sous un code et fiches d'analyse. Tout le reste (interfaces, oracles, redteam,
+ * doctrine, scripts, infrastructure, garde) reste à la main.
  */
 const PERMIS = [
-  /^corpus\/(?:[a-z0-9][a-z0-9_-]*\/)+article_[a-z0-9_-]+\.catala_fr$/,
+  /^corpus\/(?:casf|cch|ccons|cgi|cmf|cr|css|ct)\/(?:[a-z0-9][a-z0-9_-]*\/)*article_[a-z0-9_-]+\.catala_fr$/,
   /^corpus\/analyses\/LEGIARTI\d{12}(?:\.v2)?\.md$/,
 ]
 
@@ -59,6 +65,28 @@ export function horsListe(fichiers: readonly Fichier[]): string[] {
     )
     .map((f) => f.path)
 }
+
+/**
+ * Ce que la signature V1 et les trailers ne démontrent pas. Tant que la liste n'est pas vide, rien n'est fusionné, même
+ * en mode actif ; chaque retrait demande sa preuve, par une PR de garde-fou.
+ */
+export const RESERVES: readonly string[] = [
+  'indépendance présumée : la famille des auteurs est déclarée, pas authentifiée',
+  'base et diff non couverts par la signature',
+]
+
+/** Une exécution exigée qui n'a pas réussi, même à côté d'une réussite : on ne sait pas laquelle est la dernière. */
+const douteux = (checks: readonly Check[]) =>
+  REQUIRED_CHECKS.filter((r) =>
+    checks.some(
+      (c) =>
+        c.kind === 'run' &&
+        c.name === r.name &&
+        c.workflow === r.workflow &&
+        c.producer === r.app &&
+        c.state !== 'success',
+    ),
+  ).map((r) => r.name)
 
 export function decider(e: Etat, cles: Readonly<Record<string, readonly string[]>> = CLES): Decision {
   const manuel = (raison: string): Decision => ({ action: 'manuel', raisons: [raison] })
@@ -76,6 +104,8 @@ export function decider(e: Etat, cles: Readonly<Record<string, readonly string[]
   if (e.brouillon) raisons.push('brouillon')
   const ci = ciState(e.checks)
   if (ci.state !== 'success') raisons.push(`CI ${ci.state} : ${ci.names.join(', ')}`)
+  else if (douteux(e.checks).length)
+    raisons.push(`exécution non réussie à côté d’une réussite : ${douteux(e.checks).join(', ')}`)
   if (e.filsOuverts) raisons.push(`${e.filsOuverts} fil(s) ouvert(s)`)
 
   const favorables: string[] = []
@@ -110,11 +140,14 @@ export async function traiter(
   numero: number,
   actif: boolean,
   cles: Readonly<Record<string, readonly string[]>> = CLES,
-): Promise<Decision & { numero: number; tete: string; base: string; fusionnee: boolean }> {
+  reserves: readonly string[] = RESERVES,
+): Promise<
+  Decision & { numero: number; tete: string; base: string; fusionnee: boolean; reserves: readonly string[] }
+> {
   const etat = await depot.lire(numero)
   const decision = decider(etat, cles)
-  const trace = { ...decision, numero, tete: etat.tete, base: etat.base, fusionnee: false }
-  if (decision.action !== 'fusionner' || !actif) return trace
+  const trace = { ...decision, numero, tete: etat.tete, base: etat.base, fusionnee: false, reserves }
+  if (decision.action !== 'fusionner' || !actif || reserves.length) return trace
   const relu = await depot.lire(numero)
   const seconde = decider(relu, cles)
   if (seconde.action !== 'fusionner' || relu.tete !== etat.tete || relu.base !== etat.base)

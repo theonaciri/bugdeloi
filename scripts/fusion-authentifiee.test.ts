@@ -110,6 +110,10 @@ describe('fusion authentifiée', () => {
       'contrôle homonyme',
       { checks: [succes('verify', 'Autre'), succes('corpus-check', 'Vérification du corpus Catala')] },
     ],
+    [
+      'seconde exécution neutre à côté d’une réussite',
+      { checks: [...etat().checks, { ...succes('verify', 'Vérification'), state: 'neutral' as const }] },
+    ],
   ])('attend : %s', (_, e) => {
     expect(action(e)).toBe('attendre')
   })
@@ -122,6 +126,10 @@ describe('fusion authentifiée', () => {
     ['renommage', { fichiers: [fichier(undefined, { change: 'RENAMED' })] }],
     ['suppression', { fichiers: [fichier(undefined, { change: 'DELETED', mode: null })] }],
     ['commit sans famille', { commits: [{ message: 'x' }] }],
+    ...['interfaces', 'oracles', 'redteam', 'doctrine'].map((d): [string, Partial<Etat>] => [
+      `répertoire réservé ${d}`,
+      { fichiers: [fichier(`corpus/${d}/article_l111-1.catala_fr`)] },
+    ]),
   ])('laisse à la main : %s', (_, e) => {
     expect(action(e)).toBe('manuel')
   })
@@ -146,9 +154,15 @@ describe('traiter', () => {
     expect(d.fusions).toEqual([])
   })
 
-  test('actif, fusionne la tête relue', async () => {
+  test('actif, ne fusionne pas tant qu’il reste une réserve', async () => {
     const d = depot(etat())
-    expect(await traiter(d, 7, true, CLES)).toMatchObject({ fusionnee: true })
+    expect(await traiter(d, 7, true, CLES)).toMatchObject({ action: 'fusionner', fusionnee: false })
+    expect(d.fusions).toEqual([])
+  })
+
+  test('sans réserve, fusionne la tête relue', async () => {
+    const d = depot(etat())
+    expect(await traiter(d, 7, true, CLES, [])).toMatchObject({ fusionnee: true })
     expect(d.fusions).toEqual([TETE])
   })
 
@@ -158,7 +172,7 @@ describe('traiter', () => {
     ['la tête change', { tete: 'e'.repeat(40) }],
   ])('ne fusionne pas si %s entre les deux lectures', async (_, e) => {
     const d = depot(etat(), etat(e))
-    expect(await traiter(d, 7, true, CLES)).toMatchObject({ action: 'attendre', fusionnee: false })
+    expect(await traiter(d, 7, true, CLES, [])).toMatchObject({ action: 'attendre', fusionnee: false })
     expect(d.fusions).toEqual([])
   })
 })
