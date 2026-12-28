@@ -7,7 +7,7 @@
  * qui écrit le contenu ; le workflow versionné ne fournit ni l'un ni l'autre. Aucune fusion n'est jamais armée.
  * Toute information absente ou illisible vaut attente, jamais succès.
  */
-import { avisEnVigueur, CLES, lireVerdict, type Revue } from './lib/verdict.ts'
+import { avisEnVigueur, CLES, lireVerdict, type Revue, tenteUnVerdict } from './lib/verdict.ts'
 import {
   authorFamilies,
   type Check,
@@ -32,6 +32,8 @@ export interface Etat {
   /** La tête contient le dernier commit de la branche visée : la fusion produit exactement l'arbre relu. */
   aJour: boolean
   branche: string
+  /** Branche proposée : `reception/…` reçoit les propositions publiques, jamais fusionnées telles quelles. */
+  source: string
   brouillon: boolean
   fork: boolean
   description: string
@@ -42,6 +44,8 @@ export interface Etat {
   revues: Revue[]
   /** Commentaires du robot de relecture Codex, que seule son application peut publier. */
   robot: Commentaire[]
+  /** Comptes dont un commentaire a été supprimé. */
+  supprimes: string[]
   filsOuverts: number
   /** Une liste n'a pas pu être lue en entier. */
   tronque: boolean
@@ -63,6 +67,8 @@ const estRobot = (a: Commentaire['author']) => a?.__typename === 'Bot' && a.logi
  */
 export function avisRobot(commentaires: readonly Commentaire[], tete: string): boolean | null {
   let code = false
+  // Avant tout filtre : un autre qui réécrit un commentaire du robot peut en avoir effacé le constat ou la tête.
+  if (commentaires.some((c) => estRobot(c.author) && c.editor && !estRobot(c.editor))) return false
   for (const c of commentaires) {
     if (!estRobot(c.author) || !c.body.startsWith('<!-- codex-pull-request-review-summary -->')) continue
     const etat = /\n<!-- codex-review-state:v1 (\{.*\}) -->/.exec(c.body)?.[1]
@@ -75,7 +81,6 @@ export function avisRobot(commentaires: readonly Commentaire[], tete: string): b
     }
     const surTete = [revues.code_review, revues.security_review].filter((r) => r?.commit_sha === tete)
     if (!surTete.length) continue
-    if (c.editor && !estRobot(c.editor)) return false
     const propre = (r: Record<string, unknown> | undefined) =>
       r?.status === 'completed' && r.has_any_findings === false && r.has_unresolved_findings === false
     if (!surTete.every(propre)) return false
@@ -133,6 +138,8 @@ export function decider(e: Etat, cles: Readonly<Record<string, readonly string[]
   const manuel = (raison: string): Decision => ({ action: 'manuel', raisons: [raison] })
   if (e.branche !== 'main') return manuel('la PR ne vise pas main')
   if (e.fork) return manuel('la PR vient d’un autre dépôt')
+  if (e.source.startsWith('reception/'))
+    return manuel('proposition publique : seul un train peut la fusionner')
   if (e.tronque || !e.fichiers.length) return { action: 'attendre', raisons: ['lecture incomplète de la PR'] }
   const exclus = horsListe(e.fichiers)
   if (exclus.length) return manuel(`hors de la liste positive : ${exclus.slice(0, 3).join(', ')}`)
@@ -151,6 +158,7 @@ export function decider(e: Etat, cles: Readonly<Record<string, readonly string[]
   if (!e.aJour) raisons.push('la branche ne contient pas le dernier commit de main')
 
   const favorables: string[] = []
+  if (e.supprimes.includes(ROBOT)) raisons.push('un commentaire du robot de relecture a été supprimé')
   const robot = avisRobot(e.robot, e.tete)
   if (robot === false) raisons.push('la revue Codex de la tête n’est pas terminée sans constat')
   else if (robot && !auteurs.families.has('openai')) favorables.push('openai (revue Codex)')
@@ -174,9 +182,10 @@ export function decider(e: Etat, cles: Readonly<Record<string, readonly string[]
       favorables.push(famille)
     }
   }
-  // Une revue modifiée ne se lit plus : sans avis signé postérieur, elle a pu retirer le seul avis d'une famille.
-  if (!signe && e.revues.some((r) => r.lastEditedAt))
-    raisons.push('une revue a été modifiée : elle a pu retirer un avis signé')
+  // Une revue modifiée ou un verdict illisible a pu retirer le seul avis d'une famille : il faut un avis signé postérieur.
+  const douteuse = (r: Revue) => r.lastEditedAt || (tenteUnVerdict(r.body) && !lireVerdict(r.body, cles))
+  if (!signe && e.revues.some(douteuse))
+    raisons.push('une revue modifiée ou un verdict illisible a pu retirer un avis signé')
   if (!favorables.length) raisons.push('aucun avis authentifié d’une autre famille sur la tête exacte')
   return raisons.length ? { action: 'attendre', raisons } : { action: 'fusionner', raisons: favorables }
 }
@@ -236,7 +245,8 @@ async function graphql<T>(query: string, variables: Record<string, unknown>): Pr
 }
 
 const PR = `query($owner:String!,$name:String!,$numero:Int!){repository(owner:$owner,name:$name){pullRequest(number:$numero){
-  isDraft isCrossRepository body headRefOid baseRefName changedFiles
+  isDraft isCrossRepository body headRefOid headRefName baseRefName changedFiles
+  timelineItems(first:100,itemTypes:[COMMENT_DELETED_EVENT]){totalCount nodes{... on CommentDeletedEvent{deletedCommentAuthor{login}}}}
   baseRef{target{oid}}
   comments(first:100){totalCount nodes{body author{login __typename} editor{login __typename}}}
   files(first:100){totalCount nodes{path changeType}}
@@ -261,6 +271,8 @@ interface Donnees {
   baseRefName: string
   baseRef: { target: { oid: string } } | null
   comments: Liste<Commentaire>
+  headRefName: string
+  timelineItems: Liste<{ deletedCommentAuthor: { login: string } | null }>
   changedFiles: number
   files: Liste<{ path: string; changeType: string }>
   commits: Liste<{ commit: { message: string } }>
@@ -302,6 +314,7 @@ const github: Depot = {
       base,
       aJour: ecart?.behind_by === 0,
       branche: pr.baseRefName,
+      source: pr.headRefName,
       brouillon: pr.isDraft,
       fork: pr.isCrossRepository,
       description: pr.body,
@@ -314,13 +327,16 @@ const github: Depot = {
       checks: normalizeRollup(checks?.nodes ?? []),
       revues: pr.reviews.nodes.filter((r) => DE_CONFIANCE.has(r.authorAssociation)),
       robot: pr.comments.nodes,
+      supprimes: pr.timelineItems.nodes.map((n) => n.deletedCommentAuthor?.login ?? ''),
       filsOuverts: pr.reviewThreads.nodes.filter((t) => !t.isResolved).length,
       tronque:
         arbre.truncated ||
         dernier?.oid !== pr.headRefOid ||
         !checks ||
         pr.files.totalCount !== pr.changedFiles ||
-        [pr.files, pr.commits, pr.reviews, pr.comments, pr.reviewThreads, checks].some(incomplete),
+        [pr.files, pr.commits, pr.reviews, pr.comments, pr.reviewThreads, pr.timelineItems, checks].some(
+          incomplete,
+        ),
     }
   },
   async fusionner(numero, tete) {

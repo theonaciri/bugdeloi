@@ -52,7 +52,9 @@ const etat = (e: Partial<Etat> = {}): Etat => ({
   tete: TETE,
   base: 'b'.repeat(40),
   aJour: true,
+  source: 'corpus/x',
   robot: [],
+  supprimes: [],
   branche: 'main',
   brouillon: false,
   fork: false,
@@ -204,6 +206,24 @@ describe('revue Codex', () => {
   test('une revue signée puis modifiée retient la fusion, même avec la revue Codex', () => {
     const effacee = { ...revue(), body: 'Plus rien.', lastEditedAt: '2026-12-28T12:00:00Z' }
     expect(action({ revues: [effacee], robot: [dit()] })).toBe('attendre')
+  })
+
+  test('réécrit par un autre, sans son marqueur, il retient encore la fusion', () => {
+    const efface = dit({}, { body: 'Plus de constat.', editor: { login: 'theonaciri', __typename: 'User' } })
+    expect(action({ robot: [efface] })).toBe('attendre')
+  })
+
+  test('un commentaire du robot supprimé retient la fusion', () => {
+    expect(seule([dit()], { supprimes: ['chatgpt-codex-connector'] })).toBe('attendre')
+  })
+
+  test('un verdict signé tronqué retient la fusion, même avec la revue Codex', () => {
+    const tronque = { ...revue(), body: '-----BEGIN BUGDELOI VERDICT-----\ntroncature' }
+    expect(action({ revues: [tronque], robot: [dit()] })).toBe('attendre')
+  })
+
+  test('une branche de réception reste manuelle', () => {
+    expect(seule([dit()], { source: 'reception/abc' })).toBe('manuel')
   })
 
   test('une fiche v3 fait partie de la liste', () => {
