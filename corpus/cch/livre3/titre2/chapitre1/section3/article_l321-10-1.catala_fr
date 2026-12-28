@@ -1,0 +1,258 @@
+#### Article L321-10-1|LEGIARTI000020466213
+
+La durée du contrat de location des logements conventionnés en application de l'article L. 321-8 est au moins égale à trois ans pour les bailleurs personnes physiques ainsi que pour les bailleurs définis à l'article 13 de la loi n° 89-462 du 6 juillet 1989 précitée, et à six ans pour les bailleurs personnes morales. Cette disposition ne s'applique ni aux contrats de sous-location ni à l'hébergement prévus par l'article L. 321-10.
+
+Interface `DuréeMinimaleLogementConventionnéL321_10_1@v2`. Version applicable à compter du 2009-03-28, sans date de fin connue.
+
+L'appelant dit si le logement est conventionné, si le contrat est une sous-location ou un hébergement prévus par l'article L. 321-10, et qualifie le bailleur. Un bailleur défini à l'article 13 de la loi du 6 juillet 1989 relève des trois ans, même s'il est une personne morale. `Absent` signifie « donnée non reçue » : une réponse n'est rendue que si elle vaut pour toutes les valeurs possibles des données inconnues.
+
+```catala
+déclaration énumération DuréeBailL321_10_1:
+  -- DuréeBailTroisAnsL321_10_1
+  -- DuréeBailSixAnsL321_10_1
+  -- DuréeBailHorsChampL321_10_1
+  -- DuréeBailDonnéeManquanteL321_10_1
+
+déclaration champ d'application DuréeMinimaleLogementConventionnéL321_10_1:
+  entrée date_d_application contenu date
+  entrée logement_conventionné_selon_L321_8 contenu optionnel de booléen
+  entrée contrat_de_sous_location contenu optionnel de booléen
+  entrée hébergement_de_L321_10 contenu optionnel de booléen
+  entrée bailleur_personne_morale contenu optionnel de booléen
+  entrée bailleur_défini_à_l_article_13 contenu optionnel de booléen
+  résultat durée_minimale contenu DuréeBailL321_10_1
+  interne dans_le_champ contenu booléen
+
+champ d'application DuréeMinimaleLogementConventionnéL321_10_1:
+  # Code de la construction et de l'habitation, article L321-10-1, LEGIARTI000020466213 : version applicable à compter du 2009-03-28.
+  assertion date_d_application >= |2009-03-28|
+
+  # Article L321-10-1 : « logements conventionnés en application de l'article L. 321-8 », hors des deux exclusions de la seconde phrase.
+  définition dans_le_champ égal à
+    logement_conventionné_selon_L321_8 = Présent contenu vrai
+    et contrat_de_sous_location = Présent contenu faux
+    et hébergement_de_L321_10 = Présent contenu faux
+
+  # Fiche v2, règles : tant qu'aucune règle ci-dessous n'est certaine, une donnée inconnue peut changer la réponse.
+  étiquette durée_incertaine
+  définition durée_minimale égal à DuréeBailDonnéeManquanteL321_10_1
+
+  # Article L321-10-1, seconde phrase : « Cette disposition ne s'applique ni aux contrats de sous-location ni à l'hébergement prévus par l'article L. 321-10. »
+  exception durée_incertaine
+  définition durée_minimale sous condition
+    logement_conventionné_selon_L321_8 = Présent contenu faux
+    ou contrat_de_sous_location = Présent contenu vrai
+    ou hébergement_de_L321_10 = Présent contenu vrai
+  conséquence égal à DuréeBailHorsChampL321_10_1
+
+  # Article L321-10-1, première phrase : « au moins égale à trois ans pour les bailleurs personnes physiques ainsi que pour les bailleurs définis à l'article 13 ».
+  # TODO juridique : le texte ne dit pas quelle durée vaut pour une personne morale définie à l'article 13 ; la mention spéciale l'emporte, sans quoi elle serait sans effet.
+  exception durée_incertaine
+  définition durée_minimale sous condition
+    dans_le_champ
+    et (bailleur_personne_morale = Présent contenu faux ou bailleur_défini_à_l_article_13 = Présent contenu vrai)
+  conséquence égal à DuréeBailTroisAnsL321_10_1
+
+  # Article L321-10-1, première phrase : « et à six ans pour les bailleurs personnes morales ».
+  exception durée_incertaine
+  définition durée_minimale sous condition
+    dans_le_champ
+    et bailleur_personne_morale = Présent contenu vrai
+    et bailleur_défini_à_l_article_13 = Présent contenu faux
+  conséquence égal à DuréeBailSixAnsL321_10_1
+
+#[test]
+déclaration champ d'application TestL321_10_1SociétéCivileFamilialeDeLArticle13:
+  cas champ d'application DuréeMinimaleLogementConventionnéL321_10_1
+
+champ d'application TestL321_10_1SociétéCivileFamilialeDeLArticle13:
+  # LEGIARTI000020466213, date de début de la version.
+  définition cas.date_d_application égal à |2009-03-28|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; exemple de la fiche v2, société civile familiale de l'article 13.
+  définition cas.logement_conventionné_selon_L321_8 égal à Présent contenu vrai
+  définition cas.contrat_de_sous_location égal à Présent contenu faux
+  définition cas.hébergement_de_L321_10 égal à Présent contenu faux
+  définition cas.bailleur_personne_morale égal à Présent contenu vrai
+  définition cas.bailleur_défini_à_l_article_13 égal à Présent contenu vrai
+  assertion cas.durée_minimale = DuréeBailTroisAnsL321_10_1
+
+#[test]
+déclaration champ d'application TestL321_10_1AutrePersonneMorale:
+  cas champ d'application DuréeMinimaleLogementConventionnéL321_10_1
+
+champ d'application TestL321_10_1AutrePersonneMorale:
+  # LEGIARTI000020466213, date de début de la version.
+  définition cas.date_d_application égal à |2009-03-28|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; exemple de la fiche v2, autre personne morale.
+  définition cas.logement_conventionné_selon_L321_8 égal à Présent contenu vrai
+  définition cas.contrat_de_sous_location égal à Présent contenu faux
+  définition cas.hébergement_de_L321_10 égal à Présent contenu faux
+  définition cas.bailleur_personne_morale égal à Présent contenu vrai
+  définition cas.bailleur_défini_à_l_article_13 égal à Présent contenu faux
+  assertion cas.durée_minimale = DuréeBailSixAnsL321_10_1
+
+#[test]
+déclaration champ d'application TestL321_10_1PersonnePhysiqueArticle13Inconnu:
+  cas champ d'application DuréeMinimaleLogementConventionnéL321_10_1
+
+champ d'application TestL321_10_1PersonnePhysiqueArticle13Inconnu:
+  # LEGIARTI000020466213, date de début de la version.
+  définition cas.date_d_application égal à |2009-03-28|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; exemple de la fiche v2, personne physique, article 13 inconnu.
+  définition cas.logement_conventionné_selon_L321_8 égal à Présent contenu vrai
+  définition cas.contrat_de_sous_location égal à Présent contenu faux
+  définition cas.hébergement_de_L321_10 égal à Présent contenu faux
+  définition cas.bailleur_personne_morale égal à Présent contenu faux
+  définition cas.bailleur_défini_à_l_article_13 égal à Absent
+  assertion cas.durée_minimale = DuréeBailTroisAnsL321_10_1
+
+#[test]
+déclaration champ d'application TestL321_10_1PersonneMoraleArticle13Inconnu:
+  cas champ d'application DuréeMinimaleLogementConventionnéL321_10_1
+
+champ d'application TestL321_10_1PersonneMoraleArticle13Inconnu:
+  # LEGIARTI000020466213, date de début de la version.
+  définition cas.date_d_application égal à |2009-03-28|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; exemple de la fiche v2, personne morale, article 13 inconnu.
+  définition cas.logement_conventionné_selon_L321_8 égal à Présent contenu vrai
+  définition cas.contrat_de_sous_location égal à Présent contenu faux
+  définition cas.hébergement_de_L321_10 égal à Présent contenu faux
+  définition cas.bailleur_personne_morale égal à Présent contenu vrai
+  définition cas.bailleur_défini_à_l_article_13 égal à Absent
+  assertion cas.durée_minimale = DuréeBailDonnéeManquanteL321_10_1
+
+#[test]
+déclaration champ d'application TestL321_10_1SousLocationResteInconnu:
+  cas champ d'application DuréeMinimaleLogementConventionnéL321_10_1
+
+champ d'application TestL321_10_1SousLocationResteInconnu:
+  # LEGIARTI000020466213, date de début de la version.
+  définition cas.date_d_application égal à |2009-03-28|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; exemple de la fiche v2, sous-location, reste inconnu.
+  définition cas.logement_conventionné_selon_L321_8 égal à Absent
+  définition cas.contrat_de_sous_location égal à Présent contenu vrai
+  définition cas.hébergement_de_L321_10 égal à Absent
+  définition cas.bailleur_personne_morale égal à Absent
+  définition cas.bailleur_défini_à_l_article_13 égal à Absent
+  assertion cas.durée_minimale = DuréeBailHorsChampL321_10_1
+
+#[test]
+déclaration champ d'application TestL321_10_1CasDeBaseDonnéeLogement_conventionné_selon_L321_8NonReçue:
+  cas champ d'application DuréeMinimaleLogementConventionnéL321_10_1
+
+champ d'application TestL321_10_1CasDeBaseDonnéeLogement_conventionné_selon_L321_8NonReçue:
+  # LEGIARTI000020466213, date de début de la version.
+  définition cas.date_d_application égal à |2009-03-28|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; cas de base, donnée logement_conventionné_selon_L321_8 non reçue.
+  définition cas.logement_conventionné_selon_L321_8 égal à Absent
+  définition cas.contrat_de_sous_location égal à Présent contenu faux
+  définition cas.hébergement_de_L321_10 égal à Présent contenu faux
+  définition cas.bailleur_personne_morale égal à Présent contenu vrai
+  définition cas.bailleur_défini_à_l_article_13 égal à Présent contenu faux
+  assertion cas.durée_minimale = DuréeBailDonnéeManquanteL321_10_1
+
+#[test]
+déclaration champ d'application TestL321_10_1CasDeBaseLogement_conventionné_selon_L321_8Faux:
+  cas champ d'application DuréeMinimaleLogementConventionnéL321_10_1
+
+champ d'application TestL321_10_1CasDeBaseLogement_conventionné_selon_L321_8Faux:
+  # LEGIARTI000020466213, date de début de la version.
+  définition cas.date_d_application égal à |2009-03-28|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; cas de base, logement_conventionné_selon_L321_8 : faux.
+  définition cas.logement_conventionné_selon_L321_8 égal à Présent contenu faux
+  définition cas.contrat_de_sous_location égal à Présent contenu faux
+  définition cas.hébergement_de_L321_10 égal à Présent contenu faux
+  définition cas.bailleur_personne_morale égal à Présent contenu vrai
+  définition cas.bailleur_défini_à_l_article_13 égal à Présent contenu faux
+  assertion cas.durée_minimale = DuréeBailHorsChampL321_10_1
+
+#[test]
+déclaration champ d'application TestL321_10_1CasDeBaseDonnéeContrat_de_sous_locationNonReçue:
+  cas champ d'application DuréeMinimaleLogementConventionnéL321_10_1
+
+champ d'application TestL321_10_1CasDeBaseDonnéeContrat_de_sous_locationNonReçue:
+  # LEGIARTI000020466213, date de début de la version.
+  définition cas.date_d_application égal à |2009-03-28|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; cas de base, donnée contrat_de_sous_location non reçue.
+  définition cas.logement_conventionné_selon_L321_8 égal à Présent contenu vrai
+  définition cas.contrat_de_sous_location égal à Absent
+  définition cas.hébergement_de_L321_10 égal à Présent contenu faux
+  définition cas.bailleur_personne_morale égal à Présent contenu vrai
+  définition cas.bailleur_défini_à_l_article_13 égal à Présent contenu faux
+  assertion cas.durée_minimale = DuréeBailDonnéeManquanteL321_10_1
+
+#[test]
+déclaration champ d'application TestL321_10_1CasDeBaseContrat_de_sous_locationVrai:
+  cas champ d'application DuréeMinimaleLogementConventionnéL321_10_1
+
+champ d'application TestL321_10_1CasDeBaseContrat_de_sous_locationVrai:
+  # LEGIARTI000020466213, date de début de la version.
+  définition cas.date_d_application égal à |2009-03-28|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; cas de base, contrat_de_sous_location : vrai.
+  définition cas.logement_conventionné_selon_L321_8 égal à Présent contenu vrai
+  définition cas.contrat_de_sous_location égal à Présent contenu vrai
+  définition cas.hébergement_de_L321_10 égal à Présent contenu faux
+  définition cas.bailleur_personne_morale égal à Présent contenu vrai
+  définition cas.bailleur_défini_à_l_article_13 égal à Présent contenu faux
+  assertion cas.durée_minimale = DuréeBailHorsChampL321_10_1
+
+#[test]
+déclaration champ d'application TestL321_10_1CasDeBaseDonnéeHébergement_de_L321_10NonReçue:
+  cas champ d'application DuréeMinimaleLogementConventionnéL321_10_1
+
+champ d'application TestL321_10_1CasDeBaseDonnéeHébergement_de_L321_10NonReçue:
+  # LEGIARTI000020466213, date de début de la version.
+  définition cas.date_d_application égal à |2009-03-28|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; cas de base, donnée hébergement_de_L321_10 non reçue.
+  définition cas.logement_conventionné_selon_L321_8 égal à Présent contenu vrai
+  définition cas.contrat_de_sous_location égal à Présent contenu faux
+  définition cas.hébergement_de_L321_10 égal à Absent
+  définition cas.bailleur_personne_morale égal à Présent contenu vrai
+  définition cas.bailleur_défini_à_l_article_13 égal à Présent contenu faux
+  assertion cas.durée_minimale = DuréeBailDonnéeManquanteL321_10_1
+
+#[test]
+déclaration champ d'application TestL321_10_1CasDeBaseHébergement_de_L321_10Vrai:
+  cas champ d'application DuréeMinimaleLogementConventionnéL321_10_1
+
+champ d'application TestL321_10_1CasDeBaseHébergement_de_L321_10Vrai:
+  # LEGIARTI000020466213, date de début de la version.
+  définition cas.date_d_application égal à |2009-03-28|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; cas de base, hébergement_de_L321_10 : vrai.
+  définition cas.logement_conventionné_selon_L321_8 égal à Présent contenu vrai
+  définition cas.contrat_de_sous_location égal à Présent contenu faux
+  définition cas.hébergement_de_L321_10 égal à Présent contenu vrai
+  définition cas.bailleur_personne_morale égal à Présent contenu vrai
+  définition cas.bailleur_défini_à_l_article_13 égal à Présent contenu faux
+  assertion cas.durée_minimale = DuréeBailHorsChampL321_10_1
+
+#[test]
+déclaration champ d'application TestL321_10_1CasDeBaseDonnéeBailleur_personne_moraleNonReçue:
+  cas champ d'application DuréeMinimaleLogementConventionnéL321_10_1
+
+champ d'application TestL321_10_1CasDeBaseDonnéeBailleur_personne_moraleNonReçue:
+  # LEGIARTI000020466213, date de début de la version.
+  définition cas.date_d_application égal à |2009-03-28|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; cas de base, donnée bailleur_personne_morale non reçue.
+  définition cas.logement_conventionné_selon_L321_8 égal à Présent contenu vrai
+  définition cas.contrat_de_sous_location égal à Présent contenu faux
+  définition cas.hébergement_de_L321_10 égal à Présent contenu faux
+  définition cas.bailleur_personne_morale égal à Absent
+  définition cas.bailleur_défini_à_l_article_13 égal à Présent contenu faux
+  assertion cas.durée_minimale = DuréeBailDonnéeManquanteL321_10_1
+
+#[test]
+déclaration champ d'application TestL321_10_1CasDeBaseBailleur_personne_moraleFaux:
+  cas champ d'application DuréeMinimaleLogementConventionnéL321_10_1
+
+champ d'application TestL321_10_1CasDeBaseBailleur_personne_moraleFaux:
+  # LEGIARTI000020466213, date de début de la version.
+  définition cas.date_d_application égal à |2009-03-28|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; cas de base, bailleur_personne_morale : faux.
+  définition cas.logement_conventionné_selon_L321_8 égal à Présent contenu vrai
+  définition cas.contrat_de_sous_location égal à Présent contenu faux
+  définition cas.hébergement_de_L321_10 égal à Présent contenu faux
+  définition cas.bailleur_personne_morale égal à Présent contenu faux
+  définition cas.bailleur_défini_à_l_article_13 égal à Présent contenu faux
+  assertion cas.durée_minimale = DuréeBailTroisAnsL321_10_1
+```

@@ -1,0 +1,187 @@
+#### Article R7123-12-1|LEGIARTI000024503443
+
+Pour l'application des dispositions de l'article L. 7123-4-1, les mannequins reconnus comme prestataires de services établis dans un Etat membre de l'Union européenne ou dans un autre Etat partie à l'accord sur l'Espace économique européen qui veulent exercer leur activité en France, par la voie de la prestation de services, à titre temporaire et indépendant, indiquent à l'autorité administrative mentionnée à l'article R. 7123-12 le ou les organismes auxquels ils versent les cotisations de sécurité sociale.
+
+Interface `MannequinsIndicationOrganismesR7123_12_1@v2`. Version applicable à compter du 2011-08-27, sans date de fin connue.
+
+L'appelant qualifie le mannequin et dit si tous les organismes auxquels il verse les cotisations de sécurité sociale, une partie ou aucun sont indiqués à l'autorité administrative. Le texte ne fixe ni délai ni sanction. `Absent` signifie « donnée non reçue » : une réponse n'est rendue que si elle vaut pour toutes les valeurs possibles des données inconnues.
+
+```catala
+déclaration énumération IndicationR7123_12_1:
+  -- TousLesOrganismesIndiquésR7123_12_1
+  -- OrganismesEnPartieIndiquésR7123_12_1
+  -- AucunOrganismeIndiquéR7123_12_1
+
+déclaration énumération ObligationR7123_12_1:
+  -- IndicationComplèteR7123_12_1
+  -- IndicationIncomplèteR7123_12_1
+  -- IndicationManquanteR7123_12_1
+  -- ObligationHorsChampR7123_12_1
+  -- ObligationDonnéeManquanteR7123_12_1
+
+déclaration champ d'application MannequinsIndicationOrganismesR7123_12_1:
+  entrée date_d_application contenu date
+  entrée reconnu_prestataire_établi_dans_l_Union_ou_l_Espace_économique_européen contenu optionnel de booléen
+  entrée veut_exercer_à_titre_temporaire_et_indépendant contenu optionnel de booléen
+  entrée organismes_indiqués_à_l_autorité contenu optionnel de IndicationR7123_12_1
+  résultat obligation_d_indication contenu ObligationR7123_12_1
+  interne dans_le_champ contenu booléen
+
+champ d'application MannequinsIndicationOrganismesR7123_12_1:
+  # Code du travail, article R7123-12-1, LEGIARTI000024503443 : version applicable à compter du 2011-08-27.
+  assertion date_d_application >= |2011-08-27|
+
+  # Article R7123-12-1 : « reconnus comme prestataires de services établis dans un Etat membre » et « qui veulent exercer leur activité en France ».
+  définition dans_le_champ égal à
+    reconnu_prestataire_établi_dans_l_Union_ou_l_Espace_économique_européen = Présent contenu vrai
+    et veut_exercer_à_titre_temporaire_et_indépendant = Présent contenu vrai
+
+  # Fiche v2, règles : tant qu'aucune règle ci-dessous n'est certaine, une donnée inconnue peut changer la réponse.
+  étiquette indication_incertaine
+  définition obligation_d_indication égal à ObligationDonnéeManquanteR7123_12_1
+
+  # Article R7123-12-1 : une des deux conditions du champ est écartée ; l'activité doit être exercée « à titre temporaire et indépendant ».
+  exception indication_incertaine
+  définition obligation_d_indication sous condition
+    reconnu_prestataire_établi_dans_l_Union_ou_l_Espace_économique_européen = Présent contenu faux
+    ou veut_exercer_à_titre_temporaire_et_indépendant = Présent contenu faux
+  conséquence égal à ObligationHorsChampR7123_12_1
+
+  # Article R7123-12-1 : « indiquent […] le ou les organismes auxquels ils versent les cotisations de sécurité sociale », donc chacun d'eux.
+  exception indication_incertaine
+  définition obligation_d_indication sous condition
+    dans_le_champ
+    et organismes_indiqués_à_l_autorité = Présent contenu TousLesOrganismesIndiquésR7123_12_1
+  conséquence égal à IndicationComplèteR7123_12_1
+
+  # Article R7123-12-1 : « le ou les organismes » ; l'un au moins est omis.
+  exception indication_incertaine
+  définition obligation_d_indication sous condition
+    dans_le_champ
+    et organismes_indiqués_à_l_autorité = Présent contenu OrganismesEnPartieIndiquésR7123_12_1
+  conséquence égal à IndicationIncomplèteR7123_12_1
+
+  # Article R7123-12-1 : « le ou les organismes » ; aucun n'est indiqué.
+  exception indication_incertaine
+  définition obligation_d_indication sous condition
+    dans_le_champ
+    et organismes_indiqués_à_l_autorité = Présent contenu AucunOrganismeIndiquéR7123_12_1
+  conséquence égal à IndicationManquanteR7123_12_1
+
+#[test]
+déclaration champ d'application TestR7123_12_1DeuxOrganismesUnSeulDéclaré:
+  cas champ d'application MannequinsIndicationOrganismesR7123_12_1
+
+champ d'application TestR7123_12_1DeuxOrganismesUnSeulDéclaré:
+  # LEGIARTI000024503443, date de début de la version.
+  définition cas.date_d_application égal à |2011-08-27|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; exemple de la fiche v2, deux organismes, un seul déclaré.
+  définition cas.reconnu_prestataire_établi_dans_l_Union_ou_l_Espace_économique_européen égal à Présent contenu vrai
+  définition cas.veut_exercer_à_titre_temporaire_et_indépendant égal à Présent contenu vrai
+  définition cas.organismes_indiqués_à_l_autorité égal à Présent contenu OrganismesEnPartieIndiquésR7123_12_1
+  assertion cas.obligation_d_indication = IndicationIncomplèteR7123_12_1
+
+#[test]
+déclaration champ d'application TestR7123_12_1TousDéclarés:
+  cas champ d'application MannequinsIndicationOrganismesR7123_12_1
+
+champ d'application TestR7123_12_1TousDéclarés:
+  # LEGIARTI000024503443, date de début de la version.
+  définition cas.date_d_application égal à |2011-08-27|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; exemple de la fiche v2, tous déclarés.
+  définition cas.reconnu_prestataire_établi_dans_l_Union_ou_l_Espace_économique_européen égal à Présent contenu vrai
+  définition cas.veut_exercer_à_titre_temporaire_et_indépendant égal à Présent contenu vrai
+  définition cas.organismes_indiqués_à_l_autorité égal à Présent contenu TousLesOrganismesIndiquésR7123_12_1
+  assertion cas.obligation_d_indication = IndicationComplèteR7123_12_1
+
+#[test]
+déclaration champ d'application TestR7123_12_1IndicationInconnue:
+  cas champ d'application MannequinsIndicationOrganismesR7123_12_1
+
+champ d'application TestR7123_12_1IndicationInconnue:
+  # LEGIARTI000024503443, date de début de la version.
+  définition cas.date_d_application égal à |2011-08-27|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; exemple de la fiche v2, indication inconnue.
+  définition cas.reconnu_prestataire_établi_dans_l_Union_ou_l_Espace_économique_européen égal à Présent contenu vrai
+  définition cas.veut_exercer_à_titre_temporaire_et_indépendant égal à Présent contenu vrai
+  définition cas.organismes_indiqués_à_l_autorité égal à Absent
+  assertion cas.obligation_d_indication = ObligationDonnéeManquanteR7123_12_1
+
+#[test]
+déclaration champ d'application TestR7123_12_1NonÉtabliDansLEspaceÉconomiqueEuropéen:
+  cas champ d'application MannequinsIndicationOrganismesR7123_12_1
+
+champ d'application TestR7123_12_1NonÉtabliDansLEspaceÉconomiqueEuropéen:
+  # LEGIARTI000024503443, date de début de la version.
+  définition cas.date_d_application égal à |2011-08-27|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; exemple de la fiche v2, non établi dans l'Espace économique européen.
+  définition cas.reconnu_prestataire_établi_dans_l_Union_ou_l_Espace_économique_européen égal à Présent contenu faux
+  définition cas.veut_exercer_à_titre_temporaire_et_indépendant égal à Absent
+  définition cas.organismes_indiqués_à_l_autorité égal à Absent
+  assertion cas.obligation_d_indication = ObligationHorsChampR7123_12_1
+
+#[test]
+déclaration champ d'application TestR7123_12_1CasDeBase:
+  cas champ d'application MannequinsIndicationOrganismesR7123_12_1
+
+champ d'application TestR7123_12_1CasDeBase:
+  # LEGIARTI000024503443, date de début de la version.
+  définition cas.date_d_application égal à |2011-08-27|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; cas de base.
+  définition cas.reconnu_prestataire_établi_dans_l_Union_ou_l_Espace_économique_européen égal à Présent contenu vrai
+  définition cas.veut_exercer_à_titre_temporaire_et_indépendant égal à Présent contenu vrai
+  définition cas.organismes_indiqués_à_l_autorité égal à Présent contenu AucunOrganismeIndiquéR7123_12_1
+  assertion cas.obligation_d_indication = IndicationManquanteR7123_12_1
+
+#[test]
+déclaration champ d'application TestR7123_12_1CasDeBaseDonnéeReconnu_prestataire_établi_dans_l_Union_ou_l_Espace_économique_européenNonReçue:
+  cas champ d'application MannequinsIndicationOrganismesR7123_12_1
+
+champ d'application TestR7123_12_1CasDeBaseDonnéeReconnu_prestataire_établi_dans_l_Union_ou_l_Espace_économique_européenNonReçue:
+  # LEGIARTI000024503443, date de début de la version.
+  définition cas.date_d_application égal à |2011-08-27|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; cas de base, donnée reconnu_prestataire_établi_dans_l_Union_ou_l_Espace_économique_européen non reçue.
+  définition cas.reconnu_prestataire_établi_dans_l_Union_ou_l_Espace_économique_européen égal à Absent
+  définition cas.veut_exercer_à_titre_temporaire_et_indépendant égal à Présent contenu vrai
+  définition cas.organismes_indiqués_à_l_autorité égal à Présent contenu AucunOrganismeIndiquéR7123_12_1
+  assertion cas.obligation_d_indication = ObligationDonnéeManquanteR7123_12_1
+
+#[test]
+déclaration champ d'application TestR7123_12_1CasDeBaseReconnu_prestataire_établi_dans_l_Union_ou_l_Espace_économique_européenFaux:
+  cas champ d'application MannequinsIndicationOrganismesR7123_12_1
+
+champ d'application TestR7123_12_1CasDeBaseReconnu_prestataire_établi_dans_l_Union_ou_l_Espace_économique_européenFaux:
+  # LEGIARTI000024503443, date de début de la version.
+  définition cas.date_d_application égal à |2011-08-27|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; cas de base, reconnu_prestataire_établi_dans_l_Union_ou_l_Espace_économique_européen : faux.
+  définition cas.reconnu_prestataire_établi_dans_l_Union_ou_l_Espace_économique_européen égal à Présent contenu faux
+  définition cas.veut_exercer_à_titre_temporaire_et_indépendant égal à Présent contenu vrai
+  définition cas.organismes_indiqués_à_l_autorité égal à Présent contenu AucunOrganismeIndiquéR7123_12_1
+  assertion cas.obligation_d_indication = ObligationHorsChampR7123_12_1
+
+#[test]
+déclaration champ d'application TestR7123_12_1CasDeBaseDonnéeVeut_exercer_à_titre_temporaire_et_indépendantNonReçue:
+  cas champ d'application MannequinsIndicationOrganismesR7123_12_1
+
+champ d'application TestR7123_12_1CasDeBaseDonnéeVeut_exercer_à_titre_temporaire_et_indépendantNonReçue:
+  # LEGIARTI000024503443, date de début de la version.
+  définition cas.date_d_application égal à |2011-08-27|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; cas de base, donnée veut_exercer_à_titre_temporaire_et_indépendant non reçue.
+  définition cas.reconnu_prestataire_établi_dans_l_Union_ou_l_Espace_économique_européen égal à Présent contenu vrai
+  définition cas.veut_exercer_à_titre_temporaire_et_indépendant égal à Absent
+  définition cas.organismes_indiqués_à_l_autorité égal à Présent contenu AucunOrganismeIndiquéR7123_12_1
+  assertion cas.obligation_d_indication = ObligationDonnéeManquanteR7123_12_1
+
+#[test]
+déclaration champ d'application TestR7123_12_1CasDeBaseVeut_exercer_à_titre_temporaire_et_indépendantFaux:
+  cas champ d'application MannequinsIndicationOrganismesR7123_12_1
+
+champ d'application TestR7123_12_1CasDeBaseVeut_exercer_à_titre_temporaire_et_indépendantFaux:
+  # LEGIARTI000024503443, date de début de la version.
+  définition cas.date_d_application égal à |2011-08-27|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; cas de base, veut_exercer_à_titre_temporaire_et_indépendant : faux.
+  définition cas.reconnu_prestataire_établi_dans_l_Union_ou_l_Espace_économique_européen égal à Présent contenu vrai
+  définition cas.veut_exercer_à_titre_temporaire_et_indépendant égal à Présent contenu faux
+  définition cas.organismes_indiqués_à_l_autorité égal à Présent contenu AucunOrganismeIndiquéR7123_12_1
+  assertion cas.obligation_d_indication = ObligationHorsChampR7123_12_1
+```

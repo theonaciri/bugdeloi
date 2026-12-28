@@ -1,0 +1,302 @@
+#### Article R262-33|LEGIARTI000020526088
+
+Sans préjudice des dispositions particulières prévues aux articles L. 262-37 et L. 262-38, l'allocation est due à compter du premier jour du mois civil au cours duquel la demande a été déposée auprès d'un des organismes mentionnés à l'article D. 262-26.
+
+Interface `DébutDeDroitRSA_R262_33@v2`. Version applicable à compter du 2009-06-01, sans date de fin connue.
+
+L'appelant dit si le droit est ouvert selon les autres conditions, où la demande a été déposée et si une disposition particulière s'applique. L'article ne fixe que le point de départ d'une allocation due ; il n'ouvre aucun droit. `Absent` signifie « donnée non reçue » : une réponse n'est rendue que si elle vaut pour toutes les valeurs possibles des données inconnues.
+
+```catala
+# Cohérence des entrées de l'article R262-33 : un fait reçu n'est pas postérieur à la date d'application. Une date inconnue n'est jamais refusée.
+déclaration non_postérieure_R262_33 contenu booléen
+  dépend de jour_du_fait contenu optionnel de date,
+            date_d_application contenu date
+  égal à
+    selon jour_du_fait sous forme
+    -- Absent : vrai
+    -- Présent contenu jour_connu : jour_connu <= date_d_application
+
+déclaration énumération EffetR262_33:
+  -- EffetAuPremierDuMoisR262_33 contenu date
+  -- EffetHorsChampR262_33
+  -- EffetDonnéeManquanteR262_33
+
+déclaration champ d'application DébutDeDroitRSA_R262_33:
+  entrée date_d_application contenu date
+  entrée droit_ouvert_selon_les_autres_conditions contenu optionnel de booléen
+  entrée dépôt_auprès_d_un_organisme_de_D262_26 contenu optionnel de booléen
+  entrée disposition_particulière_applicable contenu optionnel de booléen
+  entrée date_de_dépôt contenu optionnel de date
+  résultat date_d_effet contenu EffetR262_33
+  interne dépôt_déduit contenu optionnel de booléen
+
+champ d'application DébutDeDroitRSA_R262_33:
+  # Code de l'action sociale et des familles, article R262-33, LEGIARTI000020526088 : version applicable à compter du 2009-06-01.
+  assertion date_d_application >= |2009-06-01|
+
+  # Cohérence des entrées (fiche v2 de l'article R262-33) : le dépôt n'est pas postérieur à la date d'application, et une date de dépôt suppose un dépôt auprès d'un des organismes.
+  assertion non_postérieure_R262_33 de date_de_dépôt, date_d_application
+  assertion date_de_dépôt = Absent ou non (dépôt_auprès_d_un_organisme_de_D262_26 = Présent contenu faux)
+
+  # Donnée non reçue que le contrat des entrées permet de déduire : une date de dépôt suppose le dépôt.
+  définition dépôt_déduit égal à
+    si date_de_dépôt = Absent alors dépôt_auprès_d_un_organisme_de_D262_26 sinon Présent contenu vrai
+
+  # Fiche v2, règles : tant qu'aucune règle ci-dessous n'est certaine, une donnée inconnue peut changer la réponse.
+  étiquette effet_incertain
+  définition date_d_effet égal à EffetDonnéeManquanteR262_33
+
+  # Article R262-33 : « Sans préjudice des dispositions particulières prévues aux articles L. 262-37 et L. 262-38 » ; droit non ouvert ou dépôt ailleurs : l'article ne fixe pas la date.
+  exception effet_incertain
+  définition date_d_effet sous condition
+    droit_ouvert_selon_les_autres_conditions = Présent contenu faux
+    ou dépôt_déduit = Présent contenu faux
+    ou disposition_particulière_applicable = Présent contenu vrai
+  conséquence égal à EffetHorsChampR262_33
+
+  # Article R262-33 : « l'allocation est due à compter du premier jour du mois civil au cours duquel la demande a été déposée ».
+  exception effet_incertain
+  définition date_d_effet sous condition
+    droit_ouvert_selon_les_autres_conditions = Présent contenu vrai
+    et dépôt_déduit = Présent contenu vrai
+    et disposition_particulière_applicable = Présent contenu faux
+  conséquence égal à
+    (selon date_de_dépôt sous forme
+    -- Présent contenu jour_du_dépôt : EffetAuPremierDuMoisR262_33 contenu (Date.premier_jour_du_mois de jour_du_dépôt)
+    -- Absent : EffetDonnéeManquanteR262_33)
+
+#[test]
+déclaration champ d'application TestR262_33RessourcesTropÉlevées:
+  cas champ d'application DébutDeDroitRSA_R262_33
+
+champ d'application TestR262_33RessourcesTropÉlevées:
+  définition cas.date_d_application égal à |2026-06-01|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; exemple de la fiche v2, ressources trop élevées.
+  définition cas.droit_ouvert_selon_les_autres_conditions égal à Présent contenu faux
+  définition cas.dépôt_auprès_d_un_organisme_de_D262_26 égal à Présent contenu vrai
+  définition cas.disposition_particulière_applicable égal à Présent contenu faux
+  définition cas.date_de_dépôt égal à Présent contenu |2026-03-17|
+  assertion cas.date_d_effet = EffetHorsChampR262_33
+
+#[test]
+déclaration champ d'application TestR262_33DroitOuvert:
+  cas champ d'application DébutDeDroitRSA_R262_33
+
+champ d'application TestR262_33DroitOuvert:
+  définition cas.date_d_application égal à |2026-06-01|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; exemple de la fiche v2, droit ouvert.
+  définition cas.droit_ouvert_selon_les_autres_conditions égal à Présent contenu vrai
+  définition cas.dépôt_auprès_d_un_organisme_de_D262_26 égal à Présent contenu vrai
+  définition cas.disposition_particulière_applicable égal à Présent contenu faux
+  définition cas.date_de_dépôt égal à Présent contenu |2026-03-17|
+  assertion cas.date_d_effet = EffetAuPremierDuMoisR262_33 contenu |2026-03-01|
+
+#[test]
+déclaration champ d'application TestR262_33DernierJourDuMois:
+  cas champ d'application DébutDeDroitRSA_R262_33
+
+champ d'application TestR262_33DernierJourDuMois:
+  définition cas.date_d_application égal à |2026-06-01|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; exemple de la fiche v2, dernier jour du mois.
+  définition cas.droit_ouvert_selon_les_autres_conditions égal à Présent contenu vrai
+  définition cas.dépôt_auprès_d_un_organisme_de_D262_26 égal à Présent contenu vrai
+  définition cas.disposition_particulière_applicable égal à Présent contenu faux
+  définition cas.date_de_dépôt égal à Présent contenu |2026-03-31|
+  assertion cas.date_d_effet = EffetAuPremierDuMoisR262_33 contenu |2026-03-01|
+
+#[test]
+déclaration champ d'application TestR262_33OuvertureInconnue:
+  cas champ d'application DébutDeDroitRSA_R262_33
+
+champ d'application TestR262_33OuvertureInconnue:
+  définition cas.date_d_application égal à |2026-06-01|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; exemple de la fiche v2, ouverture inconnue.
+  définition cas.droit_ouvert_selon_les_autres_conditions égal à Absent
+  définition cas.dépôt_auprès_d_un_organisme_de_D262_26 égal à Présent contenu vrai
+  définition cas.disposition_particulière_applicable égal à Présent contenu faux
+  définition cas.date_de_dépôt égal à Présent contenu |2026-03-17|
+  assertion cas.date_d_effet = EffetDonnéeManquanteR262_33
+
+#[test]
+déclaration champ d'application TestR262_33DateInconnue:
+  cas champ d'application DébutDeDroitRSA_R262_33
+
+champ d'application TestR262_33DateInconnue:
+  définition cas.date_d_application égal à |2026-06-01|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; exemple de la fiche v2, date inconnue.
+  définition cas.droit_ouvert_selon_les_autres_conditions égal à Présent contenu vrai
+  définition cas.dépôt_auprès_d_un_organisme_de_D262_26 égal à Présent contenu vrai
+  définition cas.disposition_particulière_applicable égal à Présent contenu faux
+  définition cas.date_de_dépôt égal à Absent
+  assertion cas.date_d_effet = EffetDonnéeManquanteR262_33
+
+#[test]
+déclaration champ d'application TestR262_33DispositionParticulièreResteInconnu:
+  cas champ d'application DébutDeDroitRSA_R262_33
+
+champ d'application TestR262_33DispositionParticulièreResteInconnu:
+  définition cas.date_d_application égal à |2026-06-01|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; exemple de la fiche v2, disposition particulière, reste inconnu.
+  définition cas.droit_ouvert_selon_les_autres_conditions égal à Absent
+  définition cas.dépôt_auprès_d_un_organisme_de_D262_26 égal à Absent
+  définition cas.disposition_particulière_applicable égal à Présent contenu vrai
+  définition cas.date_de_dépôt égal à Absent
+  assertion cas.date_d_effet = EffetHorsChampR262_33
+
+#[test]
+déclaration champ d'application TestR262_33CasDeBase:
+  cas champ d'application DébutDeDroitRSA_R262_33
+
+champ d'application TestR262_33CasDeBase:
+  définition cas.date_d_application égal à |2026-06-01|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; cas de base.
+  définition cas.droit_ouvert_selon_les_autres_conditions égal à Présent contenu vrai
+  définition cas.dépôt_auprès_d_un_organisme_de_D262_26 égal à Présent contenu vrai
+  définition cas.disposition_particulière_applicable égal à Présent contenu faux
+  définition cas.date_de_dépôt égal à Présent contenu |2026-02-28|
+  assertion cas.date_d_effet = EffetAuPremierDuMoisR262_33 contenu |2026-02-01|
+
+#[test]
+déclaration champ d'application TestR262_33PremierJourDuMois:
+  cas champ d'application DébutDeDroitRSA_R262_33
+
+champ d'application TestR262_33PremierJourDuMois:
+  définition cas.date_d_application égal à |2026-06-01|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; premier jour du mois.
+  définition cas.droit_ouvert_selon_les_autres_conditions égal à Présent contenu vrai
+  définition cas.dépôt_auprès_d_un_organisme_de_D262_26 égal à Présent contenu vrai
+  définition cas.disposition_particulière_applicable égal à Présent contenu faux
+  définition cas.date_de_dépôt égal à Présent contenu |2026-03-01|
+  assertion cas.date_d_effet = EffetAuPremierDuMoisR262_33 contenu |2026-03-01|
+
+#[test]
+déclaration champ d'application TestR262_33DépôtLeJourDeLAppréciation:
+  cas champ d'application DébutDeDroitRSA_R262_33
+
+champ d'application TestR262_33DépôtLeJourDeLAppréciation:
+  définition cas.date_d_application égal à |2026-06-01|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; dépôt le jour de l'appréciation.
+  définition cas.droit_ouvert_selon_les_autres_conditions égal à Présent contenu vrai
+  définition cas.dépôt_auprès_d_un_organisme_de_D262_26 égal à Présent contenu vrai
+  définition cas.disposition_particulière_applicable égal à Présent contenu faux
+  définition cas.date_de_dépôt égal à Présent contenu |2026-06-01|
+  assertion cas.date_d_effet = EffetAuPremierDuMoisR262_33 contenu |2026-06-01|
+
+#[test]
+déclaration champ d'application TestR262_33DépôtInconnuDateReçue:
+  cas champ d'application DébutDeDroitRSA_R262_33
+
+champ d'application TestR262_33DépôtInconnuDateReçue:
+  définition cas.date_d_application égal à |2026-06-01|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; dépôt inconnu, date reçue.
+  définition cas.droit_ouvert_selon_les_autres_conditions égal à Présent contenu vrai
+  définition cas.dépôt_auprès_d_un_organisme_de_D262_26 égal à Absent
+  définition cas.disposition_particulière_applicable égal à Présent contenu faux
+  définition cas.date_de_dépôt égal à Présent contenu |2026-02-28|
+  assertion cas.date_d_effet = EffetAuPremierDuMoisR262_33 contenu |2026-02-01|
+
+#[test]
+déclaration champ d'application TestR262_33DépôtEnDécembre:
+  cas champ d'application DébutDeDroitRSA_R262_33
+
+champ d'application TestR262_33DépôtEnDécembre:
+  définition cas.date_d_application égal à |2026-06-01|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; dépôt en décembre.
+  définition cas.droit_ouvert_selon_les_autres_conditions égal à Présent contenu vrai
+  définition cas.dépôt_auprès_d_un_organisme_de_D262_26 égal à Présent contenu vrai
+  définition cas.disposition_particulière_applicable égal à Présent contenu faux
+  définition cas.date_de_dépôt égal à Présent contenu |2025-12-31|
+  assertion cas.date_d_effet = EffetAuPremierDuMoisR262_33 contenu |2025-12-01|
+
+#[test]
+déclaration champ d'application TestR262_33DispositionParticulière:
+  cas champ d'application DébutDeDroitRSA_R262_33
+
+champ d'application TestR262_33DispositionParticulière:
+  définition cas.date_d_application égal à |2026-06-01|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; disposition particulière.
+  définition cas.droit_ouvert_selon_les_autres_conditions égal à Présent contenu vrai
+  définition cas.dépôt_auprès_d_un_organisme_de_D262_26 égal à Présent contenu vrai
+  définition cas.disposition_particulière_applicable égal à Présent contenu vrai
+  définition cas.date_de_dépôt égal à Présent contenu |2026-02-28|
+  assertion cas.date_d_effet = EffetHorsChampR262_33
+
+#[test]
+déclaration champ d'application TestR262_33DépôtHorsDesOrganismes:
+  cas champ d'application DébutDeDroitRSA_R262_33
+
+champ d'application TestR262_33DépôtHorsDesOrganismes:
+  définition cas.date_d_application égal à |2026-06-01|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; dépôt hors des organismes.
+  définition cas.droit_ouvert_selon_les_autres_conditions égal à Présent contenu vrai
+  définition cas.dépôt_auprès_d_un_organisme_de_D262_26 égal à Présent contenu faux
+  définition cas.disposition_particulière_applicable égal à Présent contenu faux
+  définition cas.date_de_dépôt égal à Absent
+  assertion cas.date_d_effet = EffetHorsChampR262_33
+
+#[test]
+déclaration champ d'application TestR262_33DépôtInconnuEtNonDaté:
+  cas champ d'application DébutDeDroitRSA_R262_33
+
+champ d'application TestR262_33DépôtInconnuEtNonDaté:
+  définition cas.date_d_application égal à |2026-06-01|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; dépôt inconnu et non daté.
+  définition cas.droit_ouvert_selon_les_autres_conditions égal à Présent contenu vrai
+  définition cas.dépôt_auprès_d_un_organisme_de_D262_26 égal à Absent
+  définition cas.disposition_particulière_applicable égal à Présent contenu faux
+  définition cas.date_de_dépôt égal à Absent
+  assertion cas.date_d_effet = EffetDonnéeManquanteR262_33
+
+#[test]
+déclaration champ d'application TestR262_33PremierJourDeLaVersion:
+  cas champ d'application DébutDeDroitRSA_R262_33
+
+champ d'application TestR262_33PremierJourDeLaVersion:
+  # LEGIARTI000020526088, date de début de la version.
+  définition cas.date_d_application égal à |2009-06-01|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; premier jour de la version.
+  définition cas.droit_ouvert_selon_les_autres_conditions égal à Présent contenu vrai
+  définition cas.dépôt_auprès_d_un_organisme_de_D262_26 égal à Présent contenu vrai
+  définition cas.disposition_particulière_applicable égal à Présent contenu faux
+  définition cas.date_de_dépôt égal à Présent contenu |2009-06-01|
+  assertion cas.date_d_effet = EffetAuPremierDuMoisR262_33 contenu |2009-06-01|
+
+#[test]
+déclaration champ d'application TestR262_33CasDeBaseDonnéeDroit_ouvert_selon_les_autres_conditionsNonReçue:
+  cas champ d'application DébutDeDroitRSA_R262_33
+
+champ d'application TestR262_33CasDeBaseDonnéeDroit_ouvert_selon_les_autres_conditionsNonReçue:
+  définition cas.date_d_application égal à |2026-06-01|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; cas de base, donnée droit_ouvert_selon_les_autres_conditions non reçue.
+  définition cas.droit_ouvert_selon_les_autres_conditions égal à Absent
+  définition cas.dépôt_auprès_d_un_organisme_de_D262_26 égal à Présent contenu vrai
+  définition cas.disposition_particulière_applicable égal à Présent contenu faux
+  définition cas.date_de_dépôt égal à Présent contenu |2026-02-28|
+  assertion cas.date_d_effet = EffetDonnéeManquanteR262_33
+
+#[test]
+déclaration champ d'application TestR262_33CasDeBaseDroit_ouvert_selon_les_autres_conditionsFaux:
+  cas champ d'application DébutDeDroitRSA_R262_33
+
+champ d'application TestR262_33CasDeBaseDroit_ouvert_selon_les_autres_conditionsFaux:
+  définition cas.date_d_application égal à |2026-06-01|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; cas de base, droit_ouvert_selon_les_autres_conditions : faux.
+  définition cas.droit_ouvert_selon_les_autres_conditions égal à Présent contenu faux
+  définition cas.dépôt_auprès_d_un_organisme_de_D262_26 égal à Présent contenu vrai
+  définition cas.disposition_particulière_applicable égal à Présent contenu faux
+  définition cas.date_de_dépôt égal à Présent contenu |2026-02-28|
+  assertion cas.date_d_effet = EffetHorsChampR262_33
+
+#[test]
+déclaration champ d'application TestR262_33CasDeBaseDonnéeDisposition_particulière_applicableNonReçue:
+  cas champ d'application DébutDeDroitRSA_R262_33
+
+champ d'application TestR262_33CasDeBaseDonnéeDisposition_particulière_applicableNonReçue:
+  définition cas.date_d_application égal à |2026-06-01|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; cas de base, donnée disposition_particulière_applicable non reçue.
+  définition cas.droit_ouvert_selon_les_autres_conditions égal à Présent contenu vrai
+  définition cas.dépôt_auprès_d_un_organisme_de_D262_26 égal à Présent contenu vrai
+  définition cas.disposition_particulière_applicable égal à Absent
+  définition cas.date_de_dépôt égal à Présent contenu |2026-02-28|
+  assertion cas.date_d_effet = EffetDonnéeManquanteR262_33
+```

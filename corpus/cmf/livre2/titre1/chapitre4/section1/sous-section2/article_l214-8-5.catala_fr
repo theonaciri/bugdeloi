@@ -1,0 +1,261 @@
+#### Article L214-8-5|LEGIARTI000027809960
+
+Les porteurs de parts ne sont tenus des dettes de la copropriété qu'à concurrence de l'actif du fonds et proportionnellement à leur quote-part.
+
+Interface `L214_8_5ResponsabilitéPorteur@v2`. Version applicable à compter du 2013-07-28, sans date de fin connue.
+
+L'appelant donne les dettes de la copropriété, l'actif du fonds et la quote-part du porteur, entre 0 et 1. Les deux limites du texte se cumulent : l'actif plafonne le total, puis la quote-part le répartit. Le montant est exact, en euros décimaux ; répartir les centimes appartient à l'appelant. `Absent` signifie « donnée non reçue » : une réponse n'est rendue que si elle vaut pour toutes les valeurs possibles des données inconnues.
+
+```catala
+# Cohérence des entrées de l'article L214-8-5 : un montant reçu n'est pas négatif. Une valeur inconnue n'est jamais refusée.
+déclaration non_négatif_L214_8_5 contenu booléen
+  dépend de valeur contenu optionnel de argent
+  égal à
+    selon valeur sous forme
+    -- Absent : vrai
+    # Cohérence des entrées, article L214-8-5 : 0 est admis.
+    -- Présent contenu valeur_connue : valeur_connue >= 0 €
+
+déclaration énumération PartDesDettesL214_8_5:
+  -- PartEnEurosL214_8_5 contenu décimal
+  -- PartDesDettesDonnéeManquanteL214_8_5
+
+déclaration champ d'application L214_8_5ResponsabilitéPorteur:
+  entrée date_d_application contenu date
+  entrée dettes_de_la_copropriété contenu optionnel de argent
+  entrée actif_du_fonds contenu optionnel de argent
+  entrée quote_part_du_porteur contenu optionnel de décimal
+  résultat part_exacte_du_porteur contenu PartDesDettesL214_8_5
+  interne dettes_supportées contenu optionnel de argent
+
+champ d'application L214_8_5ResponsabilitéPorteur:
+  # Code monétaire et financier, article L214-8-5, LEGIARTI000027809960 : version applicable à compter du 2013-07-28.
+  assertion date_d_application >= |2013-07-28|
+
+  # Cohérence des entrées (fiche v2 de l'article L214-8-5) : un montant n'est pas négatif, et la quote-part est comprise entre 0 et 1.
+  assertion non_négatif_L214_8_5 de dettes_de_la_copropriété
+  assertion non_négatif_L214_8_5 de actif_du_fonds
+  assertion (selon quote_part_du_porteur sous forme
+    -- Absent : vrai
+    # Cohérence des entrées, article L214-8-5 : la « quote-part » est une fraction du fonds, entre 0 et 1.
+    -- Présent contenu quote_part : quote_part >= 0,0 et quote_part <= 1,0)
+
+  # Article L214-8-5 : « qu'à concurrence de l'actif du fonds » : le plus petit des dettes et de l'actif, dès que les deux sont connus ou que l'un est nul.
+  définition dettes_supportées égal à
+    si dettes_de_la_copropriété = Présent contenu 0 € ou actif_du_fonds = Présent contenu 0 € alors Présent contenu 0 €
+    sinon (selon dettes_de_la_copropriété sous forme
+      -- Absent : Absent
+      -- Présent contenu dettes :
+        (selon actif_du_fonds sous forme
+        -- Absent : Absent
+        -- Présent contenu actif : Présent contenu (si dettes <= actif alors dettes sinon actif)))
+
+  # Article L214-8-5 : « proportionnellement à leur quote-part ».
+  # TODO juridique : le texte ne fixe pas d'arrondi ; la part est rendue en décimal exact, car des parts arrondies peuvent dépasser ensemble l'actif du fonds.
+  définition part_exacte_du_porteur égal à
+    # Article L214-8-5 : une quote-part nulle, ou rien à supporter, donne 0 quelle que soit l'autre donnée.
+    si quote_part_du_porteur = Présent contenu 0,0 ou dettes_supportées = Présent contenu 0 €
+    alors PartEnEurosL214_8_5 contenu 0,0
+    sinon (selon quote_part_du_porteur sous forme
+      -- Absent : PartDesDettesDonnéeManquanteL214_8_5
+      -- Présent contenu quote_part :
+        (selon dettes_supportées sous forme
+        -- Absent : PartDesDettesDonnéeManquanteL214_8_5
+        # Article L214-8-5 : quote-part multipliée par le total plafonné, converti en euros décimaux (rapport à 1 €).
+        -- Présent contenu total_plafonné : PartEnEurosL214_8_5 contenu (quote_part * (total_plafonné / 1 €))))
+
+#[test]
+déclaration champ d'application TestL214_8_5DettesSupérieuresÀLActif:
+  cas champ d'application L214_8_5ResponsabilitéPorteur
+
+champ d'application TestL214_8_5DettesSupérieuresÀLActif:
+  # LEGIARTI000027809960, date de début de la version.
+  définition cas.date_d_application égal à |2013-07-28|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; exemple de la fiche v2, dettes supérieures à l'actif.
+  définition cas.dettes_de_la_copropriété égal à Présent contenu 1 000 €
+  définition cas.actif_du_fonds égal à Présent contenu 101 €
+  définition cas.quote_part_du_porteur égal à Présent contenu 0,5
+  assertion cas.part_exacte_du_porteur = PartEnEurosL214_8_5 contenu 50,5
+
+#[test]
+déclaration champ d'application TestL214_8_5DettesInférieuresÀLActif:
+  cas champ d'application L214_8_5ResponsabilitéPorteur
+
+champ d'application TestL214_8_5DettesInférieuresÀLActif:
+  # LEGIARTI000027809960, date de début de la version.
+  définition cas.date_d_application égal à |2013-07-28|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; exemple de la fiche v2, dettes inférieures à l'actif.
+  définition cas.dettes_de_la_copropriété égal à Présent contenu 1 000 €
+  définition cas.actif_du_fonds égal à Présent contenu 5 000 €
+  définition cas.quote_part_du_porteur égal à Présent contenu 0,25
+  assertion cas.part_exacte_du_porteur = PartEnEurosL214_8_5 contenu 250,0
+
+#[test]
+déclaration champ d'application TestL214_8_5QuotePartInconnue:
+  cas champ d'application L214_8_5ResponsabilitéPorteur
+
+champ d'application TestL214_8_5QuotePartInconnue:
+  # LEGIARTI000027809960, date de début de la version.
+  définition cas.date_d_application égal à |2013-07-28|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; exemple de la fiche v2, quote-part inconnue.
+  définition cas.dettes_de_la_copropriété égal à Présent contenu 1 000 €
+  définition cas.actif_du_fonds égal à Présent contenu 5 000 €
+  définition cas.quote_part_du_porteur égal à Absent
+  assertion cas.part_exacte_du_porteur = PartDesDettesDonnéeManquanteL214_8_5
+
+#[test]
+déclaration champ d'application TestL214_8_5AucuneDetteResteInconnu:
+  cas champ d'application L214_8_5ResponsabilitéPorteur
+
+champ d'application TestL214_8_5AucuneDetteResteInconnu:
+  # LEGIARTI000027809960, date de début de la version.
+  définition cas.date_d_application égal à |2013-07-28|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; exemple de la fiche v2, aucune dette, reste inconnu.
+  définition cas.dettes_de_la_copropriété égal à Présent contenu 0 €
+  définition cas.actif_du_fonds égal à Absent
+  définition cas.quote_part_du_porteur égal à Absent
+  assertion cas.part_exacte_du_porteur = PartEnEurosL214_8_5 contenu 0,0
+
+#[test]
+déclaration champ d'application TestL214_8_5CasDeBase:
+  cas champ d'application L214_8_5ResponsabilitéPorteur
+
+champ d'application TestL214_8_5CasDeBase:
+  # LEGIARTI000027809960, date de début de la version.
+  définition cas.date_d_application égal à |2013-07-28|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; cas de base.
+  définition cas.dettes_de_la_copropriété égal à Présent contenu 1 000 €
+  définition cas.actif_du_fonds égal à Présent contenu 100,01 €
+  définition cas.quote_part_du_porteur égal à Présent contenu 0,5
+  assertion cas.part_exacte_du_porteur = PartEnEurosL214_8_5 contenu 50,005
+
+#[test]
+déclaration champ d'application TestL214_8_5DettesÉgalesÀLActif:
+  cas champ d'application L214_8_5ResponsabilitéPorteur
+
+champ d'application TestL214_8_5DettesÉgalesÀLActif:
+  # LEGIARTI000027809960, date de début de la version.
+  définition cas.date_d_application égal à |2013-07-28|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; dettes égales à l'actif.
+  définition cas.dettes_de_la_copropriété égal à Présent contenu 100,01 €
+  définition cas.actif_du_fonds égal à Présent contenu 100,01 €
+  définition cas.quote_part_du_porteur égal à Présent contenu 0,5
+  assertion cas.part_exacte_du_porteur = PartEnEurosL214_8_5 contenu 50,005
+
+#[test]
+déclaration champ d'application TestL214_8_5UnCentimeDeDettesDePlusQueLActif:
+  cas champ d'application L214_8_5ResponsabilitéPorteur
+
+champ d'application TestL214_8_5UnCentimeDeDettesDePlusQueLActif:
+  # LEGIARTI000027809960, date de début de la version.
+  définition cas.date_d_application égal à |2013-07-28|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; un centime de dettes de plus que l'actif.
+  définition cas.dettes_de_la_copropriété égal à Présent contenu 100,02 €
+  définition cas.actif_du_fonds égal à Présent contenu 100,01 €
+  définition cas.quote_part_du_porteur égal à Présent contenu 1,0
+  assertion cas.part_exacte_du_porteur = PartEnEurosL214_8_5 contenu 100,01
+
+#[test]
+déclaration champ d'application TestL214_8_5UnCentimeDeDettesDeMoinsQueLActif:
+  cas champ d'application L214_8_5ResponsabilitéPorteur
+
+champ d'application TestL214_8_5UnCentimeDeDettesDeMoinsQueLActif:
+  # LEGIARTI000027809960, date de début de la version.
+  définition cas.date_d_application égal à |2013-07-28|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; un centime de dettes de moins que l'actif.
+  définition cas.dettes_de_la_copropriété égal à Présent contenu 100 €
+  définition cas.actif_du_fonds égal à Présent contenu 100,01 €
+  définition cas.quote_part_du_porteur égal à Présent contenu 1,0
+  assertion cas.part_exacte_du_porteur = PartEnEurosL214_8_5 contenu 100,0
+
+#[test]
+déclaration champ d'application TestL214_8_5ActifNulDettesInconnues:
+  cas champ d'application L214_8_5ResponsabilitéPorteur
+
+champ d'application TestL214_8_5ActifNulDettesInconnues:
+  # LEGIARTI000027809960, date de début de la version.
+  définition cas.date_d_application égal à |2013-07-28|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; actif nul, dettes inconnues.
+  définition cas.dettes_de_la_copropriété égal à Absent
+  définition cas.actif_du_fonds égal à Présent contenu 0 €
+  définition cas.quote_part_du_porteur égal à Présent contenu 0,5
+  assertion cas.part_exacte_du_porteur = PartEnEurosL214_8_5 contenu 0,0
+
+#[test]
+déclaration champ d'application TestL214_8_5QuotePartNulleResteInconnu:
+  cas champ d'application L214_8_5ResponsabilitéPorteur
+
+champ d'application TestL214_8_5QuotePartNulleResteInconnu:
+  # LEGIARTI000027809960, date de début de la version.
+  définition cas.date_d_application égal à |2013-07-28|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; quote-part nulle, reste inconnu.
+  définition cas.dettes_de_la_copropriété égal à Absent
+  définition cas.actif_du_fonds égal à Absent
+  définition cas.quote_part_du_porteur égal à Présent contenu 0,0
+  assertion cas.part_exacte_du_porteur = PartEnEurosL214_8_5 contenu 0,0
+
+#[test]
+déclaration champ d'application TestL214_8_5PartInférieureAuCentime:
+  cas champ d'application L214_8_5ResponsabilitéPorteur
+
+champ d'application TestL214_8_5PartInférieureAuCentime:
+  # LEGIARTI000027809960, date de début de la version.
+  définition cas.date_d_application égal à |2013-07-28|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; part inférieure au centime.
+  définition cas.dettes_de_la_copropriété égal à Présent contenu 0,01 €
+  définition cas.actif_du_fonds égal à Présent contenu 100,01 €
+  définition cas.quote_part_du_porteur égal à Présent contenu 0,25
+  assertion cas.part_exacte_du_porteur = PartEnEurosL214_8_5 contenu 0,0025
+
+#[test]
+déclaration champ d'application TestL214_8_5QuotePartEntière:
+  cas champ d'application L214_8_5ResponsabilitéPorteur
+
+champ d'application TestL214_8_5QuotePartEntière:
+  # LEGIARTI000027809960, date de début de la version.
+  définition cas.date_d_application égal à |2013-07-28|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; quote-part entière.
+  définition cas.dettes_de_la_copropriété égal à Présent contenu 1 000 €
+  définition cas.actif_du_fonds égal à Présent contenu 100,01 €
+  définition cas.quote_part_du_porteur égal à Présent contenu 1,0
+  assertion cas.part_exacte_du_porteur = PartEnEurosL214_8_5 contenu 100,01
+
+#[test]
+déclaration champ d'application TestL214_8_5CasDeBaseDonnéeDettes_de_la_copropriétéNonReçue:
+  cas champ d'application L214_8_5ResponsabilitéPorteur
+
+champ d'application TestL214_8_5CasDeBaseDonnéeDettes_de_la_copropriétéNonReçue:
+  # LEGIARTI000027809960, date de début de la version.
+  définition cas.date_d_application égal à |2013-07-28|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; cas de base, donnée dettes_de_la_copropriété non reçue.
+  définition cas.dettes_de_la_copropriété égal à Absent
+  définition cas.actif_du_fonds égal à Présent contenu 100,01 €
+  définition cas.quote_part_du_porteur égal à Présent contenu 0,5
+  assertion cas.part_exacte_du_porteur = PartDesDettesDonnéeManquanteL214_8_5
+
+#[test]
+déclaration champ d'application TestL214_8_5CasDeBaseDonnéeActif_du_fondsNonReçue:
+  cas champ d'application L214_8_5ResponsabilitéPorteur
+
+champ d'application TestL214_8_5CasDeBaseDonnéeActif_du_fondsNonReçue:
+  # LEGIARTI000027809960, date de début de la version.
+  définition cas.date_d_application égal à |2013-07-28|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; cas de base, donnée actif_du_fonds non reçue.
+  définition cas.dettes_de_la_copropriété égal à Présent contenu 1 000 €
+  définition cas.actif_du_fonds égal à Absent
+  définition cas.quote_part_du_porteur égal à Présent contenu 0,5
+  assertion cas.part_exacte_du_porteur = PartDesDettesDonnéeManquanteL214_8_5
+
+#[test]
+déclaration champ d'application TestL214_8_5CasDeBaseDonnéeQuote_part_du_porteurNonReçue:
+  cas champ d'application L214_8_5ResponsabilitéPorteur
+
+champ d'application TestL214_8_5CasDeBaseDonnéeQuote_part_du_porteurNonReçue:
+  # LEGIARTI000027809960, date de début de la version.
+  définition cas.date_d_application égal à |2013-07-28|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; cas de base, donnée quote_part_du_porteur non reçue.
+  définition cas.dettes_de_la_copropriété égal à Présent contenu 1 000 €
+  définition cas.actif_du_fonds égal à Présent contenu 100,01 €
+  définition cas.quote_part_du_porteur égal à Absent
+  assertion cas.part_exacte_du_porteur = PartDesDettesDonnéeManquanteL214_8_5
+```

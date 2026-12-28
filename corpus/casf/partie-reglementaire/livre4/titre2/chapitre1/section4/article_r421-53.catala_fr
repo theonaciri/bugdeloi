@@ -1,0 +1,150 @@
+#### Article R421-53|LEGIARTI000028251555
+
+Le fait pour toute personne, informée par le président du conseil départemental de la mise en demeure mentionnée à l'article L. 421-10 ou d'une mesure de refus, de suspension ou de retrait d'agrément, d'employer une personne en situation irrégulière est punie de la peine d'amende prévue pour les contraventions de la quatrième classe.
+
+Interface `ContraventionR421_53@v2`. Version applicable à compter du 2015-03-22, sans date de fin connue.
+
+L'appelant décrit un employeur et une personne employée déterminée, la même dans toutes les entrées. Le programme dit si les faits matériels décrits sont réunis : ni l'intention, ni les causes d'irresponsabilité, ni le montant de l'amende ne sont examinés. `Absent` signifie « donnée non reçue » : une réponse n'est rendue que si elle vaut pour toutes les valeurs possibles des données inconnues.
+
+```catala
+déclaration énumération FaitsR421_53:
+  -- FaitsDécritsRéunisR421_53
+  -- FaitsDécritsNonRéunisR421_53
+  -- FaitsDonnéeManquanteR421_53
+
+déclaration champ d'application ContraventionR421_53:
+  entrée date_d_application contenu date
+  entrée informée_d_une_mise_en_demeure_ou_mesure_visant_la_personne_employée contenu optionnel de booléen
+  entrée emploie_cette_personne_après_l_information contenu optionnel de booléen
+  entrée personne_employée_en_situation_irrégulière contenu optionnel de booléen
+  résultat faits_décrits_par_l_article contenu FaitsR421_53
+
+champ d'application ContraventionR421_53:
+  # Code de l'action sociale et des familles, article R421-53, LEGIARTI000028251555 : version applicable à compter du 2015-03-22.
+  assertion date_d_application >= |2015-03-22|
+
+  # Fiche v2, règles : tant qu'aucune règle ci-dessous n'est certaine, une donnée inconnue peut changer la réponse.
+  étiquette faits_incertains
+  définition faits_décrits_par_l_article égal à FaitsDonnéeManquanteR421_53
+
+  # Article R421-53 : « informée par le président du conseil départemental de la mise en demeure mentionnée à l'article L. 421-10 ou d'une mesure de refus, de suspension ou de retrait d'agrément » ;
+  # « d'employer une personne en situation irrégulière ».
+  exception faits_incertains
+  définition faits_décrits_par_l_article sous condition
+    informée_d_une_mise_en_demeure_ou_mesure_visant_la_personne_employée = Présent contenu vrai
+    et emploie_cette_personne_après_l_information = Présent contenu vrai
+    et personne_employée_en_situation_irrégulière = Présent contenu vrai
+  conséquence égal à FaitsDécritsRéunisR421_53
+
+  # Article R421-53 : un élément écarté suffit.
+  exception faits_incertains
+  définition faits_décrits_par_l_article sous condition
+    informée_d_une_mise_en_demeure_ou_mesure_visant_la_personne_employée = Présent contenu faux
+    ou emploie_cette_personne_après_l_information = Présent contenu faux
+    ou personne_employée_en_situation_irrégulière = Présent contenu faux
+  conséquence égal à FaitsDécritsNonRéunisR421_53
+
+#[test]
+déclaration champ d'application TestR421_53InformationSurUneAutrePersonne:
+  cas champ d'application ContraventionR421_53
+
+champ d'application TestR421_53InformationSurUneAutrePersonne:
+  # LEGIARTI000028251555, date de début de la version.
+  définition cas.date_d_application égal à |2015-03-22|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; exemple de la fiche v2, information sur une autre personne.
+  définition cas.informée_d_une_mise_en_demeure_ou_mesure_visant_la_personne_employée égal à Présent contenu faux
+  définition cas.emploie_cette_personne_après_l_information égal à Présent contenu vrai
+  définition cas.personne_employée_en_situation_irrégulière égal à Présent contenu vrai
+  assertion cas.faits_décrits_par_l_article = FaitsDécritsNonRéunisR421_53
+
+#[test]
+déclaration champ d'application TestR421_53InformationPuisPoursuiteDeLEmploi:
+  cas champ d'application ContraventionR421_53
+
+champ d'application TestR421_53InformationPuisPoursuiteDeLEmploi:
+  # LEGIARTI000028251555, date de début de la version.
+  définition cas.date_d_application égal à |2015-03-22|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; exemple de la fiche v2, information puis poursuite de l'emploi.
+  définition cas.informée_d_une_mise_en_demeure_ou_mesure_visant_la_personne_employée égal à Présent contenu vrai
+  définition cas.emploie_cette_personne_après_l_information égal à Présent contenu vrai
+  définition cas.personne_employée_en_situation_irrégulière égal à Présent contenu vrai
+  assertion cas.faits_décrits_par_l_article = FaitsDécritsRéunisR421_53
+
+#[test]
+déclaration champ d'application TestR421_53EmploiCesséAvantLInformation:
+  cas champ d'application ContraventionR421_53
+
+champ d'application TestR421_53EmploiCesséAvantLInformation:
+  # LEGIARTI000028251555, date de début de la version.
+  définition cas.date_d_application égal à |2015-03-22|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; exemple de la fiche v2, emploi cessé avant l'information.
+  définition cas.informée_d_une_mise_en_demeure_ou_mesure_visant_la_personne_employée égal à Présent contenu vrai
+  définition cas.emploie_cette_personne_après_l_information égal à Présent contenu faux
+  définition cas.personne_employée_en_situation_irrégulière égal à Absent
+  assertion cas.faits_décrits_par_l_article = FaitsDécritsNonRéunisR421_53
+
+#[test]
+déclaration champ d'application TestR421_53LienInconnu:
+  cas champ d'application ContraventionR421_53
+
+champ d'application TestR421_53LienInconnu:
+  # LEGIARTI000028251555, date de début de la version.
+  définition cas.date_d_application égal à |2015-03-22|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; exemple de la fiche v2, lien inconnu.
+  définition cas.informée_d_une_mise_en_demeure_ou_mesure_visant_la_personne_employée égal à Absent
+  définition cas.emploie_cette_personne_après_l_information égal à Présent contenu vrai
+  définition cas.personne_employée_en_situation_irrégulière égal à Présent contenu vrai
+  assertion cas.faits_décrits_par_l_article = FaitsDonnéeManquanteR421_53
+
+#[test]
+déclaration champ d'application TestR421_53CasDeBaseDonnéeEmploie_cette_personne_après_l_informationNonReçue:
+  cas champ d'application ContraventionR421_53
+
+champ d'application TestR421_53CasDeBaseDonnéeEmploie_cette_personne_après_l_informationNonReçue:
+  # LEGIARTI000028251555, date de début de la version.
+  définition cas.date_d_application égal à |2015-03-22|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; cas de base, donnée emploie_cette_personne_après_l_information non reçue.
+  définition cas.informée_d_une_mise_en_demeure_ou_mesure_visant_la_personne_employée égal à Présent contenu vrai
+  définition cas.emploie_cette_personne_après_l_information égal à Absent
+  définition cas.personne_employée_en_situation_irrégulière égal à Présent contenu vrai
+  assertion cas.faits_décrits_par_l_article = FaitsDonnéeManquanteR421_53
+
+#[test]
+déclaration champ d'application TestR421_53CasDeBaseEmploie_cette_personne_après_l_informationFaux:
+  cas champ d'application ContraventionR421_53
+
+champ d'application TestR421_53CasDeBaseEmploie_cette_personne_après_l_informationFaux:
+  # LEGIARTI000028251555, date de début de la version.
+  définition cas.date_d_application égal à |2015-03-22|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; cas de base, emploie_cette_personne_après_l_information : faux.
+  définition cas.informée_d_une_mise_en_demeure_ou_mesure_visant_la_personne_employée égal à Présent contenu vrai
+  définition cas.emploie_cette_personne_après_l_information égal à Présent contenu faux
+  définition cas.personne_employée_en_situation_irrégulière égal à Présent contenu vrai
+  assertion cas.faits_décrits_par_l_article = FaitsDécritsNonRéunisR421_53
+
+#[test]
+déclaration champ d'application TestR421_53CasDeBaseDonnéePersonne_employée_en_situation_irrégulièreNonReçue:
+  cas champ d'application ContraventionR421_53
+
+champ d'application TestR421_53CasDeBaseDonnéePersonne_employée_en_situation_irrégulièreNonReçue:
+  # LEGIARTI000028251555, date de début de la version.
+  définition cas.date_d_application égal à |2015-03-22|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; cas de base, donnée personne_employée_en_situation_irrégulière non reçue.
+  définition cas.informée_d_une_mise_en_demeure_ou_mesure_visant_la_personne_employée égal à Présent contenu vrai
+  définition cas.emploie_cette_personne_après_l_information égal à Présent contenu vrai
+  définition cas.personne_employée_en_situation_irrégulière égal à Absent
+  assertion cas.faits_décrits_par_l_article = FaitsDonnéeManquanteR421_53
+
+#[test]
+déclaration champ d'application TestR421_53CasDeBasePersonne_employée_en_situation_irrégulièreFaux:
+  cas champ d'application ContraventionR421_53
+
+champ d'application TestR421_53CasDeBasePersonne_employée_en_situation_irrégulièreFaux:
+  # LEGIARTI000028251555, date de début de la version.
+  définition cas.date_d_application égal à |2015-03-22|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; cas de base, personne_employée_en_situation_irrégulière : faux.
+  définition cas.informée_d_une_mise_en_demeure_ou_mesure_visant_la_personne_employée égal à Présent contenu vrai
+  définition cas.emploie_cette_personne_après_l_information égal à Présent contenu vrai
+  définition cas.personne_employée_en_situation_irrégulière égal à Présent contenu faux
+  assertion cas.faits_décrits_par_l_article = FaitsDécritsNonRéunisR421_53
+```

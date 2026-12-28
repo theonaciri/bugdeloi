@@ -1,0 +1,239 @@
+#### Article D174-18|LEGIARTI000030829693
+
+La dotation forfaitaire annuelle est fixée dans le respect des montants de crédits définis à l'article R. 1435-25 du code de la santé publique, en tenant compte notamment : 1° Du périmètre des dépenses d'activité définies à l'article D. 174-15 du présent code ; 2° De l'activité du centre constatée au cours des trois dernières années. Lorsque le centre est en activité depuis moins de trois ans, ou en cas de circonstances particulières, l'activité prise en compte est celle prévue pour l'exercice en cause ; 3° Du coût moyen des dépenses d'activité attendu du centre au regard de son activité prévisionnelle.
+
+Interface `DotationCentreGratuitD174_18@v2`. Version applicable à compter du 2016-01-01, sans date de fin connue.
+
+L'appelant donne le premier jour d'activité du centre et apprécie s'il est dans un cas de circonstances particulières, que le texte ne définit pas. Le programme dit quelle activité est prise en compte au titre du 2° ; il ne calcule pas la dotation. `Absent` signifie « donnée non reçue » : une réponse n'est rendue que si elle vaut pour toutes les valeurs possibles des données inconnues.
+
+```catala
+# Cohérence des entrées de l'article D174-18 : un fait reçu n'est pas postérieur à la date d'application. Une date inconnue n'est jamais refusée.
+déclaration non_postérieure_D174_18 contenu booléen
+  dépend de jour_du_fait contenu optionnel de date,
+            date_d_application contenu date
+  égal à
+    selon jour_du_fait sous forme
+    -- Absent : vrai
+    -- Présent contenu jour_connu : jour_connu <= date_d_application
+
+déclaration énumération ActivitéD174_18:
+  -- ActivitéDesTroisDernièresAnnéesD174_18
+  -- ActivitéPrévuePourLExerciceD174_18
+  -- ActivitéDonnéeManquanteD174_18
+
+déclaration champ d'application DotationCentreGratuitD174_18:
+  entrée date_d_application contenu date
+  entrée date_de_début_d_activité contenu optionnel de date
+  entrée appréciation_circonstances_particulières contenu optionnel de booléen
+  résultat activité_prise_en_compte contenu ActivitéD174_18
+  interne moins_de_trois_ans contenu optionnel de booléen
+
+champ d'application DotationCentreGratuitD174_18:
+  # Code de la sécurité sociale, article D174-18, LEGIARTI000030829693 : version applicable à compter du 2016-01-01.
+  assertion date_d_application >= |2016-01-01|
+
+  # Cohérence des entrées (fiche v2 de l'article D174-18) : l'article vise un centre en activité ; son début n'est pas postérieur à la date d'application.
+  assertion non_postérieure_D174_18 de date_de_début_d_activité, date_d_application
+
+  # TODO juridique : quand le quantième n'existe pas dans le mois d'arrivée, le dernier jour de ce mois est retenu ; le texte ne le dit pas.
+  définition moins_de_trois_ans égal à
+    selon date_de_début_d_activité sous forme
+    -- Absent : Absent
+    # Article D174-18, 2° : « Lorsque le centre est en activité depuis moins de trois ans » ; trois ans révolus suffisent.
+    -- Présent contenu premier_jour : Présent contenu (date_d_application < (Date.ajout_arrondi_inférieur de premier_jour, 3 an))
+
+  # Fiche v2, règles : tant qu'aucune règle ci-dessous n'est certaine, une donnée inconnue peut changer la réponse.
+  étiquette activité_incertaine
+  définition activité_prise_en_compte égal à ActivitéDonnéeManquanteD174_18
+
+  # Article D174-18, 2° : « depuis moins de trois ans, ou en cas de circonstances particulières, l'activité prise en compte est celle prévue pour l'exercice en cause ».
+  exception activité_incertaine
+  définition activité_prise_en_compte sous condition
+    appréciation_circonstances_particulières = Présent contenu vrai
+    ou moins_de_trois_ans = Présent contenu vrai
+  conséquence égal à ActivitéPrévuePourLExerciceD174_18
+
+  # Article D174-18, 2° : « l'activité du centre constatée au cours des trois dernières années ».
+  exception activité_incertaine
+  définition activité_prise_en_compte sous condition
+    appréciation_circonstances_particulières = Présent contenu faux
+    et moins_de_trois_ans = Présent contenu faux
+  conséquence égal à ActivitéDesTroisDernièresAnnéesD174_18
+
+#[test]
+déclaration champ d'application TestD174_18TroisAnsRévolus:
+  cas champ d'application DotationCentreGratuitD174_18
+
+champ d'application TestD174_18TroisAnsRévolus:
+  définition cas.date_d_application égal à |2026-06-01|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; exemple de la fiche v2, trois ans révolus.
+  définition cas.date_de_début_d_activité égal à Présent contenu |2023-06-01|
+  définition cas.appréciation_circonstances_particulières égal à Présent contenu faux
+  assertion cas.activité_prise_en_compte = ActivitéDesTroisDernièresAnnéesD174_18
+
+#[test]
+déclaration champ d'application TestD174_18TroisAnsMoinsUnJourCirconstancesInconnues:
+  cas champ d'application DotationCentreGratuitD174_18
+
+champ d'application TestD174_18TroisAnsMoinsUnJourCirconstancesInconnues:
+  définition cas.date_d_application égal à |2026-06-01|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; exemple de la fiche v2, trois ans moins un jour, circonstances inconnues.
+  définition cas.date_de_début_d_activité égal à Présent contenu |2023-06-02|
+  définition cas.appréciation_circonstances_particulières égal à Absent
+  assertion cas.activité_prise_en_compte = ActivitéPrévuePourLExerciceD174_18
+
+#[test]
+déclaration champ d'application TestD174_18CirconstancesParticulièresDébutInconnu:
+  cas champ d'application DotationCentreGratuitD174_18
+
+champ d'application TestD174_18CirconstancesParticulièresDébutInconnu:
+  définition cas.date_d_application égal à |2026-06-01|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; exemple de la fiche v2, circonstances particulières, début inconnu.
+  définition cas.date_de_début_d_activité égal à Absent
+  définition cas.appréciation_circonstances_particulières égal à Présent contenu vrai
+  assertion cas.activité_prise_en_compte = ActivitéPrévuePourLExerciceD174_18
+
+#[test]
+déclaration champ d'application TestD174_18CentreAncienCirconstancesInconnues:
+  cas champ d'application DotationCentreGratuitD174_18
+
+champ d'application TestD174_18CentreAncienCirconstancesInconnues:
+  définition cas.date_d_application égal à |2026-06-01|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; exemple de la fiche v2, centre ancien, circonstances inconnues.
+  définition cas.date_de_début_d_activité égal à Présent contenu |2020-01-01|
+  définition cas.appréciation_circonstances_particulières égal à Absent
+  assertion cas.activité_prise_en_compte = ActivitéDonnéeManquanteD174_18
+
+#[test]
+déclaration champ d'application TestD174_18CasDeBase:
+  cas champ d'application DotationCentreGratuitD174_18
+
+champ d'application TestD174_18CasDeBase:
+  définition cas.date_d_application égal à |2026-06-01|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; cas de base.
+  définition cas.date_de_début_d_activité égal à Présent contenu |2024-02-29|
+  définition cas.appréciation_circonstances_particulières égal à Présent contenu faux
+  assertion cas.activité_prise_en_compte = ActivitéPrévuePourLExerciceD174_18
+
+#[test]
+déclaration champ d'application TestD174_18DébutUn29FévrierTroisAnsLe28:
+  cas champ d'application DotationCentreGratuitD174_18
+
+champ d'application TestD174_18DébutUn29FévrierTroisAnsLe28:
+  définition cas.date_d_application égal à |2027-02-28|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; début un 29 février, trois ans le 28.
+  définition cas.date_de_début_d_activité égal à Présent contenu |2024-02-29|
+  définition cas.appréciation_circonstances_particulières égal à Présent contenu faux
+  assertion cas.activité_prise_en_compte = ActivitéDesTroisDernièresAnnéesD174_18
+
+#[test]
+déclaration champ d'application TestD174_18DébutUn29FévrierVeilleDesTroisAns:
+  cas champ d'application DotationCentreGratuitD174_18
+
+champ d'application TestD174_18DébutUn29FévrierVeilleDesTroisAns:
+  définition cas.date_d_application égal à |2027-02-27|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; début un 29 février, veille des trois ans.
+  définition cas.date_de_début_d_activité égal à Présent contenu |2024-02-29|
+  définition cas.appréciation_circonstances_particulières égal à Présent contenu faux
+  assertion cas.activité_prise_en_compte = ActivitéPrévuePourLExerciceD174_18
+
+#[test]
+déclaration champ d'application TestD174_18TroisAnsMoinsUnJour:
+  cas champ d'application DotationCentreGratuitD174_18
+
+champ d'application TestD174_18TroisAnsMoinsUnJour:
+  définition cas.date_d_application égal à |2026-06-01|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; trois ans moins un jour.
+  définition cas.date_de_début_d_activité égal à Présent contenu |2023-06-02|
+  définition cas.appréciation_circonstances_particulières égal à Présent contenu faux
+  assertion cas.activité_prise_en_compte = ActivitéPrévuePourLExerciceD174_18
+
+#[test]
+déclaration champ d'application TestD174_18TroisAnsEtUnJour:
+  cas champ d'application DotationCentreGratuitD174_18
+
+champ d'application TestD174_18TroisAnsEtUnJour:
+  définition cas.date_d_application égal à |2026-06-01|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; trois ans et un jour.
+  définition cas.date_de_début_d_activité égal à Présent contenu |2023-05-31|
+  définition cas.appréciation_circonstances_particulières égal à Présent contenu faux
+  assertion cas.activité_prise_en_compte = ActivitéDesTroisDernièresAnnéesD174_18
+
+#[test]
+déclaration champ d'application TestD174_18PremierJourDActivité:
+  cas champ d'application DotationCentreGratuitD174_18
+
+champ d'application TestD174_18PremierJourDActivité:
+  définition cas.date_d_application égal à |2026-06-01|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; premier jour d'activité.
+  définition cas.date_de_début_d_activité égal à Présent contenu |2026-06-01|
+  définition cas.appréciation_circonstances_particulières égal à Présent contenu faux
+  assertion cas.activité_prise_en_compte = ActivitéPrévuePourLExerciceD174_18
+
+#[test]
+déclaration champ d'application TestD174_18CentreAncienCirconstancesParticulières:
+  cas champ d'application DotationCentreGratuitD174_18
+
+champ d'application TestD174_18CentreAncienCirconstancesParticulières:
+  définition cas.date_d_application égal à |2026-06-01|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; centre ancien, circonstances particulières.
+  définition cas.date_de_début_d_activité égal à Présent contenu |2000-01-01|
+  définition cas.appréciation_circonstances_particulières égal à Présent contenu vrai
+  assertion cas.activité_prise_en_compte = ActivitéPrévuePourLExerciceD174_18
+
+#[test]
+déclaration champ d'application TestD174_18RienNEstConnu:
+  cas champ d'application DotationCentreGratuitD174_18
+
+champ d'application TestD174_18RienNEstConnu:
+  définition cas.date_d_application égal à |2026-06-01|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; rien n'est connu.
+  définition cas.date_de_début_d_activité égal à Absent
+  définition cas.appréciation_circonstances_particulières égal à Absent
+  assertion cas.activité_prise_en_compte = ActivitéDonnéeManquanteD174_18
+
+#[test]
+déclaration champ d'application TestD174_18PremierJourDeLaVersion:
+  cas champ d'application DotationCentreGratuitD174_18
+
+champ d'application TestD174_18PremierJourDeLaVersion:
+  # LEGIARTI000030829693, date de début de la version.
+  définition cas.date_d_application égal à |2016-01-01|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; premier jour de la version.
+  définition cas.date_de_début_d_activité égal à Présent contenu |2013-01-01|
+  définition cas.appréciation_circonstances_particulières égal à Présent contenu faux
+  assertion cas.activité_prise_en_compte = ActivitéDesTroisDernièresAnnéesD174_18
+
+#[test]
+déclaration champ d'application TestD174_18CasDeBaseDonnéeDate_de_début_d_activitéNonReçue:
+  cas champ d'application DotationCentreGratuitD174_18
+
+champ d'application TestD174_18CasDeBaseDonnéeDate_de_début_d_activitéNonReçue:
+  définition cas.date_d_application égal à |2026-06-01|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; cas de base, donnée date_de_début_d_activité non reçue.
+  définition cas.date_de_début_d_activité égal à Absent
+  définition cas.appréciation_circonstances_particulières égal à Présent contenu faux
+  assertion cas.activité_prise_en_compte = ActivitéDonnéeManquanteD174_18
+
+#[test]
+déclaration champ d'application TestD174_18CasDeBaseDonnéeAppréciation_circonstances_particulièresNonReçue:
+  cas champ d'application DotationCentreGratuitD174_18
+
+champ d'application TestD174_18CasDeBaseDonnéeAppréciation_circonstances_particulièresNonReçue:
+  définition cas.date_d_application égal à |2026-06-01|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; cas de base, donnée appréciation_circonstances_particulières non reçue.
+  définition cas.date_de_début_d_activité égal à Présent contenu |2024-02-29|
+  définition cas.appréciation_circonstances_particulières égal à Absent
+  assertion cas.activité_prise_en_compte = ActivitéPrévuePourLExerciceD174_18
+
+#[test]
+déclaration champ d'application TestD174_18CasDeBaseAppréciation_circonstances_particulièresVrai:
+  cas champ d'application DotationCentreGratuitD174_18
+
+champ d'application TestD174_18CasDeBaseAppréciation_circonstances_particulièresVrai:
+  définition cas.date_d_application égal à |2026-06-01|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; cas de base, appréciation_circonstances_particulières : vrai.
+  définition cas.date_de_début_d_activité égal à Présent contenu |2024-02-29|
+  définition cas.appréciation_circonstances_particulières égal à Présent contenu vrai
+  assertion cas.activité_prise_en_compte = ActivitéPrévuePourLExerciceD174_18
+```

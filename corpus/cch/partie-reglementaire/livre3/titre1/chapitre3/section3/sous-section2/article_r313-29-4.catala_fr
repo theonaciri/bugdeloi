@@ -1,0 +1,329 @@
+#### Article R313-29-4|LEGIARTI000025845319
+
+Les ressources de fonctionnement des organismes mentionnés au 1° de l'article R. 313-22 sont composées de toutes les ressources autres que celles de la participation des employeurs à l'effort de construction, de la participation supplémentaire des employeurs à l'effort de construction et de la participation des employeurs agricoles à l'effort de construction. Elles comportent notamment : 1° Les produits financiers constatés sur les emplois des ressources de la participation des employeurs à l'effort de construction, des ressources de la participation supplémentaire des employeurs à l'effort de construction et des ressources de la participation des employeurs agricoles à l'effort de construction réalisés sous forme de prêts ou de souscriptions de titres ; 2° Les produits financiers constatés sur le placement de leurs disponibilités en application de l'article R. 313-29-7 ; 3° Les prélèvements sur les ressources de la participation des employeurs à l'effort de construction autorisés dans des conditions fixées par arrêté du ministre chargé du logement pour couvrir les investissements et les charges nécessaires au fonctionnement de l'organisme pour assurer la collecte et l'emploi desdites ressources.
+
+Interface `RessourcesFonctionnementR313_29_4@v2`. Version applicable à compter du 2012-05-11, sans date de fin connue.
+
+L'appelant donne la nature d'une ligne de ressource. Pour un prélèvement sur la participation, il dit aussi s'il est autorisé dans les conditions de l'arrêté et destiné au fonctionnement ; ces deux données sont sans effet pour les autres natures. `Absent` signifie « donnée non reçue » : une réponse n'est rendue que si elle vaut pour toutes les valeurs possibles des données inconnues.
+
+```catala
+déclaration énumération NatureR313_29_4:
+  -- ParticipationDesEmployeursR313_29_4
+  -- ParticipationSupplémentaireR313_29_4
+  -- ParticipationAgricoleR313_29_4
+  -- ProduitsFinanciersDesEmploisR313_29_4
+  -- ProduitsFinanciersDesDisponibilitésR313_29_4
+  -- PrélèvementSurLaParticipationR313_29_4
+  -- AutreRessourceR313_29_4
+
+déclaration énumération RessourceR313_29_4:
+  -- RessourceDeFonctionnementR313_29_4
+  -- RessourceExclueR313_29_4
+  -- RessourceHorsChampR313_29_4
+  -- RessourceDonnéeManquanteR313_29_4
+
+déclaration champ d'application RessourcesFonctionnementR313_29_4:
+  entrée date_d_application contenu date
+  entrée organisme_mentionné_au_1_de_R313_22 contenu optionnel de booléen
+  entrée nature_de_la_ressource contenu optionnel de NatureR313_29_4
+  entrée prélèvement_autorisé_dans_les_conditions_de_l_arrêté contenu optionnel de booléen
+  entrée prélèvement_destiné_au_fonctionnement contenu optionnel de booléen
+  résultat classement_de_la_ressource contenu RessourceR313_29_4
+
+champ d'application RessourcesFonctionnementR313_29_4:
+  # Code de la construction et de l'habitation, article R313-29-4, LEGIARTI000025845319 : version applicable à compter du 2012-05-11.
+  assertion date_d_application >= |2012-05-11|
+
+  # Fiche v2, règles : tant qu'aucune règle ci-dessous n'est certaine, une donnée inconnue peut changer la réponse.
+  étiquette classement_incertain
+  définition classement_de_la_ressource égal à RessourceDonnéeManquanteR313_29_4
+
+  # Article R313-29-4 : « Les ressources de fonctionnement des organismes mentionnés au 1° de l'article R. 313-22 » ; autre organisme.
+  exception classement_incertain
+  définition classement_de_la_ressource sous condition
+    organisme_mentionné_au_1_de_R313_22 = Présent contenu faux
+  conséquence égal à RessourceHorsChampR313_29_4
+
+  # Article R313-29-4 : « toutes les ressources autres que celles de la participation des employeurs à l'effort de construction, de la participation supplémentaire […] et de la participation des employeurs agricoles » ;
+  # un prélèvement qui ne remplit pas les conditions du 3° reste une ressource de la participation.
+  exception classement_incertain
+  définition classement_de_la_ressource sous condition
+    organisme_mentionné_au_1_de_R313_22 = Présent contenu vrai
+    et (nature_de_la_ressource = Présent contenu ParticipationDesEmployeursR313_29_4
+      ou nature_de_la_ressource = Présent contenu ParticipationSupplémentaireR313_29_4
+      ou nature_de_la_ressource = Présent contenu ParticipationAgricoleR313_29_4
+      ou (nature_de_la_ressource = Présent contenu PrélèvementSurLaParticipationR313_29_4
+        et (prélèvement_autorisé_dans_les_conditions_de_l_arrêté = Présent contenu faux
+          ou prélèvement_destiné_au_fonctionnement = Présent contenu faux)))
+  conséquence égal à RessourceExclueR313_29_4
+
+  # Article R313-29-4 : « Elles comportent notamment », 1° et 2° pour les produits financiers ; « notamment » admet toute autre ressource.
+  exception classement_incertain
+  définition classement_de_la_ressource sous condition
+    organisme_mentionné_au_1_de_R313_22 = Présent contenu vrai
+    et (nature_de_la_ressource = Présent contenu ProduitsFinanciersDesEmploisR313_29_4
+      ou nature_de_la_ressource = Présent contenu ProduitsFinanciersDesDisponibilitésR313_29_4
+      ou nature_de_la_ressource = Présent contenu AutreRessourceR313_29_4)
+  conséquence égal à RessourceDeFonctionnementR313_29_4
+
+  # Article R313-29-4, 3° : « autorisés dans des conditions fixées par arrêté » et « pour couvrir les investissements et les charges nécessaires au fonctionnement de l'organisme ».
+  exception classement_incertain
+  définition classement_de_la_ressource sous condition
+    organisme_mentionné_au_1_de_R313_22 = Présent contenu vrai
+    et nature_de_la_ressource = Présent contenu PrélèvementSurLaParticipationR313_29_4
+    et prélèvement_autorisé_dans_les_conditions_de_l_arrêté = Présent contenu vrai
+    et prélèvement_destiné_au_fonctionnement = Présent contenu vrai
+  conséquence égal à RessourceDeFonctionnementR313_29_4
+
+#[test]
+déclaration champ d'application TestR313_29_4PrélèvementHorsDesConditions:
+  cas champ d'application RessourcesFonctionnementR313_29_4
+
+champ d'application TestR313_29_4PrélèvementHorsDesConditions:
+  # LEGIARTI000025845319, date de début de la version.
+  définition cas.date_d_application égal à |2012-05-11|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; exemple de la fiche v2, prélèvement hors des conditions.
+  définition cas.organisme_mentionné_au_1_de_R313_22 égal à Présent contenu vrai
+  définition cas.nature_de_la_ressource égal à Présent contenu PrélèvementSurLaParticipationR313_29_4
+  définition cas.prélèvement_autorisé_dans_les_conditions_de_l_arrêté égal à Présent contenu faux
+  définition cas.prélèvement_destiné_au_fonctionnement égal à Présent contenu vrai
+  assertion cas.classement_de_la_ressource = RessourceExclueR313_29_4
+
+#[test]
+déclaration champ d'application TestR313_29_4PrélèvementAutorisé:
+  cas champ d'application RessourcesFonctionnementR313_29_4
+
+champ d'application TestR313_29_4PrélèvementAutorisé:
+  # LEGIARTI000025845319, date de début de la version.
+  définition cas.date_d_application égal à |2012-05-11|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; exemple de la fiche v2, prélèvement autorisé.
+  définition cas.organisme_mentionné_au_1_de_R313_22 égal à Présent contenu vrai
+  définition cas.nature_de_la_ressource égal à Présent contenu PrélèvementSurLaParticipationR313_29_4
+  définition cas.prélèvement_autorisé_dans_les_conditions_de_l_arrêté égal à Présent contenu vrai
+  définition cas.prélèvement_destiné_au_fonctionnement égal à Présent contenu vrai
+  assertion cas.classement_de_la_ressource = RessourceDeFonctionnementR313_29_4
+
+#[test]
+déclaration champ d'application TestR313_29_4AutorisationInconnue:
+  cas champ d'application RessourcesFonctionnementR313_29_4
+
+champ d'application TestR313_29_4AutorisationInconnue:
+  # LEGIARTI000025845319, date de début de la version.
+  définition cas.date_d_application égal à |2012-05-11|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; exemple de la fiche v2, autorisation inconnue.
+  définition cas.organisme_mentionné_au_1_de_R313_22 égal à Présent contenu vrai
+  définition cas.nature_de_la_ressource égal à Présent contenu PrélèvementSurLaParticipationR313_29_4
+  définition cas.prélèvement_autorisé_dans_les_conditions_de_l_arrêté égal à Absent
+  définition cas.prélèvement_destiné_au_fonctionnement égal à Présent contenu vrai
+  assertion cas.classement_de_la_ressource = RessourceDonnéeManquanteR313_29_4
+
+#[test]
+déclaration champ d'application TestR313_29_4AutreRessourceAutorisationSansObjet:
+  cas champ d'application RessourcesFonctionnementR313_29_4
+
+champ d'application TestR313_29_4AutreRessourceAutorisationSansObjet:
+  # LEGIARTI000025845319, date de début de la version.
+  définition cas.date_d_application égal à |2012-05-11|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; exemple de la fiche v2, autre ressource, autorisation sans objet.
+  définition cas.organisme_mentionné_au_1_de_R313_22 égal à Présent contenu vrai
+  définition cas.nature_de_la_ressource égal à Présent contenu AutreRessourceR313_29_4
+  définition cas.prélèvement_autorisé_dans_les_conditions_de_l_arrêté égal à Absent
+  définition cas.prélèvement_destiné_au_fonctionnement égal à Absent
+  assertion cas.classement_de_la_ressource = RessourceDeFonctionnementR313_29_4
+
+#[test]
+déclaration champ d'application TestR313_29_4OrganismeNonVisé:
+  cas champ d'application RessourcesFonctionnementR313_29_4
+
+champ d'application TestR313_29_4OrganismeNonVisé:
+  # LEGIARTI000025845319, date de début de la version.
+  définition cas.date_d_application égal à |2012-05-11|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; exemple de la fiche v2, organisme non visé.
+  définition cas.organisme_mentionné_au_1_de_R313_22 égal à Présent contenu faux
+  définition cas.nature_de_la_ressource égal à Absent
+  définition cas.prélèvement_autorisé_dans_les_conditions_de_l_arrêté égal à Absent
+  définition cas.prélèvement_destiné_au_fonctionnement égal à Absent
+  assertion cas.classement_de_la_ressource = RessourceHorsChampR313_29_4
+
+#[test]
+déclaration champ d'application TestR313_29_4PrélèvementNonDestinéAuFonctionnementAutorisationInconnue:
+  cas champ d'application RessourcesFonctionnementR313_29_4
+
+champ d'application TestR313_29_4PrélèvementNonDestinéAuFonctionnementAutorisationInconnue:
+  # LEGIARTI000025845319, date de début de la version.
+  définition cas.date_d_application égal à |2012-05-11|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; prélèvement non destiné au fonctionnement, autorisation inconnue.
+  définition cas.organisme_mentionné_au_1_de_R313_22 égal à Présent contenu vrai
+  définition cas.nature_de_la_ressource égal à Présent contenu PrélèvementSurLaParticipationR313_29_4
+  définition cas.prélèvement_autorisé_dans_les_conditions_de_l_arrêté égal à Absent
+  définition cas.prélèvement_destiné_au_fonctionnement égal à Présent contenu faux
+  assertion cas.classement_de_la_ressource = RessourceExclueR313_29_4
+
+#[test]
+déclaration champ d'application TestR313_29_4ParticipationConstatsDuPrélèvementFavorables:
+  cas champ d'application RessourcesFonctionnementR313_29_4
+
+champ d'application TestR313_29_4ParticipationConstatsDuPrélèvementFavorables:
+  # LEGIARTI000025845319, date de début de la version.
+  définition cas.date_d_application égal à |2012-05-11|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; participation, constats du prélèvement favorables.
+  définition cas.organisme_mentionné_au_1_de_R313_22 égal à Présent contenu vrai
+  définition cas.nature_de_la_ressource égal à Présent contenu ParticipationDesEmployeursR313_29_4
+  définition cas.prélèvement_autorisé_dans_les_conditions_de_l_arrêté égal à Présent contenu vrai
+  définition cas.prélèvement_destiné_au_fonctionnement égal à Présent contenu vrai
+  assertion cas.classement_de_la_ressource = RessourceExclueR313_29_4
+
+#[test]
+déclaration champ d'application TestR313_29_4ProduitsFinanciersConstatsDuPrélèvementDéfavorables:
+  cas champ d'application RessourcesFonctionnementR313_29_4
+
+champ d'application TestR313_29_4ProduitsFinanciersConstatsDuPrélèvementDéfavorables:
+  # LEGIARTI000025845319, date de début de la version.
+  définition cas.date_d_application égal à |2012-05-11|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; produits financiers, constats du prélèvement défavorables.
+  définition cas.organisme_mentionné_au_1_de_R313_22 égal à Présent contenu vrai
+  définition cas.nature_de_la_ressource égal à Présent contenu ProduitsFinanciersDesEmploisR313_29_4
+  définition cas.prélèvement_autorisé_dans_les_conditions_de_l_arrêté égal à Présent contenu faux
+  définition cas.prélèvement_destiné_au_fonctionnement égal à Présent contenu faux
+  assertion cas.classement_de_la_ressource = RessourceDeFonctionnementR313_29_4
+
+#[test]
+déclaration champ d'application TestR313_29_4CasDeBaseDonnéeOrganisme_mentionné_au_1_de_R313_22NonReçue:
+  cas champ d'application RessourcesFonctionnementR313_29_4
+
+champ d'application TestR313_29_4CasDeBaseDonnéeOrganisme_mentionné_au_1_de_R313_22NonReçue:
+  # LEGIARTI000025845319, date de début de la version.
+  définition cas.date_d_application égal à |2012-05-11|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; cas de base, donnée organisme_mentionné_au_1_de_R313_22 non reçue.
+  définition cas.organisme_mentionné_au_1_de_R313_22 égal à Absent
+  définition cas.nature_de_la_ressource égal à Présent contenu PrélèvementSurLaParticipationR313_29_4
+  définition cas.prélèvement_autorisé_dans_les_conditions_de_l_arrêté égal à Présent contenu vrai
+  définition cas.prélèvement_destiné_au_fonctionnement égal à Présent contenu vrai
+  assertion cas.classement_de_la_ressource = RessourceDonnéeManquanteR313_29_4
+
+#[test]
+déclaration champ d'application TestR313_29_4CasDeBaseOrganisme_mentionné_au_1_de_R313_22Faux:
+  cas champ d'application RessourcesFonctionnementR313_29_4
+
+champ d'application TestR313_29_4CasDeBaseOrganisme_mentionné_au_1_de_R313_22Faux:
+  # LEGIARTI000025845319, date de début de la version.
+  définition cas.date_d_application égal à |2012-05-11|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; cas de base, organisme_mentionné_au_1_de_R313_22 : faux.
+  définition cas.organisme_mentionné_au_1_de_R313_22 égal à Présent contenu faux
+  définition cas.nature_de_la_ressource égal à Présent contenu PrélèvementSurLaParticipationR313_29_4
+  définition cas.prélèvement_autorisé_dans_les_conditions_de_l_arrêté égal à Présent contenu vrai
+  définition cas.prélèvement_destiné_au_fonctionnement égal à Présent contenu vrai
+  assertion cas.classement_de_la_ressource = RessourceHorsChampR313_29_4
+
+#[test]
+déclaration champ d'application TestR313_29_4CasDeBaseDonnéeNature_de_la_ressourceNonReçue:
+  cas champ d'application RessourcesFonctionnementR313_29_4
+
+champ d'application TestR313_29_4CasDeBaseDonnéeNature_de_la_ressourceNonReçue:
+  # LEGIARTI000025845319, date de début de la version.
+  définition cas.date_d_application égal à |2012-05-11|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; cas de base, donnée nature_de_la_ressource non reçue.
+  définition cas.organisme_mentionné_au_1_de_R313_22 égal à Présent contenu vrai
+  définition cas.nature_de_la_ressource égal à Absent
+  définition cas.prélèvement_autorisé_dans_les_conditions_de_l_arrêté égal à Présent contenu vrai
+  définition cas.prélèvement_destiné_au_fonctionnement égal à Présent contenu vrai
+  assertion cas.classement_de_la_ressource = RessourceDonnéeManquanteR313_29_4
+
+#[test]
+déclaration champ d'application TestR313_29_4CasDeBaseNature_de_la_ressourceParticipationSupplémentaireR313_29_4:
+  cas champ d'application RessourcesFonctionnementR313_29_4
+
+champ d'application TestR313_29_4CasDeBaseNature_de_la_ressourceParticipationSupplémentaireR313_29_4:
+  # LEGIARTI000025845319, date de début de la version.
+  définition cas.date_d_application égal à |2012-05-11|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; cas de base, nature_de_la_ressource : ParticipationSupplémentaireR313_29_4.
+  définition cas.organisme_mentionné_au_1_de_R313_22 égal à Présent contenu vrai
+  définition cas.nature_de_la_ressource égal à Présent contenu ParticipationSupplémentaireR313_29_4
+  définition cas.prélèvement_autorisé_dans_les_conditions_de_l_arrêté égal à Présent contenu vrai
+  définition cas.prélèvement_destiné_au_fonctionnement égal à Présent contenu vrai
+  assertion cas.classement_de_la_ressource = RessourceExclueR313_29_4
+
+#[test]
+déclaration champ d'application TestR313_29_4CasDeBaseNature_de_la_ressourceParticipationAgricoleR313_29_4:
+  cas champ d'application RessourcesFonctionnementR313_29_4
+
+champ d'application TestR313_29_4CasDeBaseNature_de_la_ressourceParticipationAgricoleR313_29_4:
+  # LEGIARTI000025845319, date de début de la version.
+  définition cas.date_d_application égal à |2012-05-11|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; cas de base, nature_de_la_ressource : ParticipationAgricoleR313_29_4.
+  définition cas.organisme_mentionné_au_1_de_R313_22 égal à Présent contenu vrai
+  définition cas.nature_de_la_ressource égal à Présent contenu ParticipationAgricoleR313_29_4
+  définition cas.prélèvement_autorisé_dans_les_conditions_de_l_arrêté égal à Présent contenu vrai
+  définition cas.prélèvement_destiné_au_fonctionnement égal à Présent contenu vrai
+  assertion cas.classement_de_la_ressource = RessourceExclueR313_29_4
+
+#[test]
+déclaration champ d'application TestR313_29_4CasDeBaseNature_de_la_ressourceProduitsFinanciersDesEmploisR313_29_4:
+  cas champ d'application RessourcesFonctionnementR313_29_4
+
+champ d'application TestR313_29_4CasDeBaseNature_de_la_ressourceProduitsFinanciersDesEmploisR313_29_4:
+  # LEGIARTI000025845319, date de début de la version.
+  définition cas.date_d_application égal à |2012-05-11|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; cas de base, nature_de_la_ressource : ProduitsFinanciersDesEmploisR313_29_4.
+  définition cas.organisme_mentionné_au_1_de_R313_22 égal à Présent contenu vrai
+  définition cas.nature_de_la_ressource égal à Présent contenu ProduitsFinanciersDesEmploisR313_29_4
+  définition cas.prélèvement_autorisé_dans_les_conditions_de_l_arrêté égal à Présent contenu vrai
+  définition cas.prélèvement_destiné_au_fonctionnement égal à Présent contenu vrai
+  assertion cas.classement_de_la_ressource = RessourceDeFonctionnementR313_29_4
+
+#[test]
+déclaration champ d'application TestR313_29_4CasDeBaseNature_de_la_ressourceProduitsFinanciersDesDisponibilitésR313_29_4:
+  cas champ d'application RessourcesFonctionnementR313_29_4
+
+champ d'application TestR313_29_4CasDeBaseNature_de_la_ressourceProduitsFinanciersDesDisponibilitésR313_29_4:
+  # LEGIARTI000025845319, date de début de la version.
+  définition cas.date_d_application égal à |2012-05-11|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; cas de base, nature_de_la_ressource : ProduitsFinanciersDesDisponibilitésR313_29_4.
+  définition cas.organisme_mentionné_au_1_de_R313_22 égal à Présent contenu vrai
+  définition cas.nature_de_la_ressource égal à Présent contenu ProduitsFinanciersDesDisponibilitésR313_29_4
+  définition cas.prélèvement_autorisé_dans_les_conditions_de_l_arrêté égal à Présent contenu vrai
+  définition cas.prélèvement_destiné_au_fonctionnement égal à Présent contenu vrai
+  assertion cas.classement_de_la_ressource = RessourceDeFonctionnementR313_29_4
+
+#[test]
+déclaration champ d'application TestR313_29_4CasDeBaseNature_de_la_ressourceAutreRessourceR313_29_4:
+  cas champ d'application RessourcesFonctionnementR313_29_4
+
+champ d'application TestR313_29_4CasDeBaseNature_de_la_ressourceAutreRessourceR313_29_4:
+  # LEGIARTI000025845319, date de début de la version.
+  définition cas.date_d_application égal à |2012-05-11|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; cas de base, nature_de_la_ressource : AutreRessourceR313_29_4.
+  définition cas.organisme_mentionné_au_1_de_R313_22 égal à Présent contenu vrai
+  définition cas.nature_de_la_ressource égal à Présent contenu AutreRessourceR313_29_4
+  définition cas.prélèvement_autorisé_dans_les_conditions_de_l_arrêté égal à Présent contenu vrai
+  définition cas.prélèvement_destiné_au_fonctionnement égal à Présent contenu vrai
+  assertion cas.classement_de_la_ressource = RessourceDeFonctionnementR313_29_4
+
+#[test]
+déclaration champ d'application TestR313_29_4CasDeBaseDonnéePrélèvement_destiné_au_fonctionnementNonReçue:
+  cas champ d'application RessourcesFonctionnementR313_29_4
+
+champ d'application TestR313_29_4CasDeBaseDonnéePrélèvement_destiné_au_fonctionnementNonReçue:
+  # LEGIARTI000025845319, date de début de la version.
+  définition cas.date_d_application égal à |2012-05-11|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; cas de base, donnée prélèvement_destiné_au_fonctionnement non reçue.
+  définition cas.organisme_mentionné_au_1_de_R313_22 égal à Présent contenu vrai
+  définition cas.nature_de_la_ressource égal à Présent contenu PrélèvementSurLaParticipationR313_29_4
+  définition cas.prélèvement_autorisé_dans_les_conditions_de_l_arrêté égal à Présent contenu vrai
+  définition cas.prélèvement_destiné_au_fonctionnement égal à Absent
+  assertion cas.classement_de_la_ressource = RessourceDonnéeManquanteR313_29_4
+
+#[test]
+déclaration champ d'application TestR313_29_4CasDeBasePrélèvement_destiné_au_fonctionnementFaux:
+  cas champ d'application RessourcesFonctionnementR313_29_4
+
+champ d'application TestR313_29_4CasDeBasePrélèvement_destiné_au_fonctionnementFaux:
+  # LEGIARTI000025845319, date de début de la version.
+  définition cas.date_d_application égal à |2012-05-11|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; cas de base, prélèvement_destiné_au_fonctionnement : faux.
+  définition cas.organisme_mentionné_au_1_de_R313_22 égal à Présent contenu vrai
+  définition cas.nature_de_la_ressource égal à Présent contenu PrélèvementSurLaParticipationR313_29_4
+  définition cas.prélèvement_autorisé_dans_les_conditions_de_l_arrêté égal à Présent contenu vrai
+  définition cas.prélèvement_destiné_au_fonctionnement égal à Présent contenu faux
+  assertion cas.classement_de_la_ressource = RessourceExclueR313_29_4
+```

@@ -1,0 +1,438 @@
+#### Article R214-97|LEGIARTI000027798167
+
+Un organisme de placement collectif immobilier ne peut détenir plus de 20 % d'une même catégorie d'instruments financiers mentionnés aux 4°, 6° et 7° du I de l'article L. 214-36 et à l'article R. 214-93 d'une même entité. Pour l'appréciation de cette limite, chacun des instruments financiers suivants constitue une catégorie : 1° Les actions ou parts d'une même entité ; 2° Les valeurs mobilières donnant directement ou indirectement accès au capital d'une même entité ; 3° Les titres de créances conférant directement ou indirectement un droit de créance général sur le patrimoine d'une même entité.
+
+Interface `LimiteDeDétentionOPCI@v2`. Version applicable à compter du 2013-07-31, sans date de fin connue.
+
+L'appelant donne la valeur détenue et la valeur totale d'une seule catégorie d'instruments d'une même entité ; chaque catégorie s'apprécie séparément. Il dit aussi si la dissolution est agréée (article R. 214-102) et si l'article R. 214-98 écarte la limite. `Absent` signifie « donnée non reçue » : une réponse n'est rendue que si elle vaut pour toutes les valeurs possibles des données inconnues.
+
+```catala
+# Cohérence des entrées de l'article R214-97 : un montant reçu n'est pas négatif. Une valeur inconnue n'est jamais refusée.
+déclaration non_négatif_R214_97 contenu booléen
+  dépend de valeur contenu optionnel de argent
+  égal à
+    selon valeur sous forme
+    -- Absent : vrai
+    # Cohérence des entrées, article R214-97 : 0 est admis.
+    -- Présent contenu valeur_connue : valeur_connue >= 0 €
+
+déclaration énumération LimiteR214_97:
+  -- LimiteRespectéeR214_97
+  -- LimiteDépasséeR214_97
+  -- LimiteHorsChampR214_97
+  -- LimiteDonnéeManquanteR214_97
+
+déclaration champ d'application LimiteDeDétentionOPCI:
+  entrée date_d_application contenu date
+  entrée instruments_visés_par_l_article contenu optionnel de booléen
+  entrée dissolution_agréée contenu optionnel de booléen
+  entrée exclusion_de_R214_98_applicable contenu optionnel de booléen
+  entrée valeur_détenue contenu optionnel de argent
+  entrée valeur_totale_de_la_catégorie contenu optionnel de argent
+  résultat limite_de_détention contenu LimiteR214_97
+  interne dans_le_champ contenu booléen
+  interne vingt_pour_cent_au_plus contenu optionnel de booléen
+
+champ d'application LimiteDeDétentionOPCI:
+  # Code monétaire et financier, article R214-97, LEGIARTI000027798167 : version applicable à compter du 2013-07-31.
+  assertion date_d_application >= |2013-07-31|
+
+  # Cohérence des entrées (fiche v2 de l'article R214-97) : une valeur n'est pas négative, et la valeur détenue ne dépasse pas la valeur totale de la catégorie.
+  assertion non_négatif_R214_97 de valeur_détenue
+  assertion non_négatif_R214_97 de valeur_totale_de_la_catégorie
+  assertion (selon valeur_détenue sous forme
+    -- Absent : vrai
+    -- Présent contenu détenue :
+      (selon valeur_totale_de_la_catégorie sous forme
+      -- Absent : vrai
+      -- Présent contenu totale : détenue <= totale))
+
+  # Article R214-97 : instruments mentionnés par le texte ; les articles R214-102 et R214-98 n'écartent pas la limite.
+  définition dans_le_champ égal à
+    instruments_visés_par_l_article = Présent contenu vrai
+    et dissolution_agréée = Présent contenu faux
+    et exclusion_de_R214_98_applicable = Présent contenu faux
+
+  # TODO juridique : le texte ne dit pas si la part se mesure en valeur ou en nombre ; la valeur est retenue, comme dans la fiche.
+  définition vingt_pour_cent_au_plus égal à
+    # Article R214-97, première phrase : sans aucune détention, « plus de 20 % » n'est jamais atteint, quel que soit le total.
+    si valeur_détenue = Présent contenu 0 € ou valeur_totale_de_la_catégorie = Présent contenu 0 € alors Présent contenu vrai
+    sinon (selon valeur_détenue sous forme
+      -- Absent : Absent
+      -- Présent contenu détenue :
+        (selon valeur_totale_de_la_catégorie sous forme
+        -- Absent : Absent
+        # Article R214-97, première phrase : « ne peut détenir plus de 20 % », soit cinq fois la valeur détenue au plus égales au total, sans arrondi.
+        -- Présent contenu totale : Présent contenu (détenue * 5,0 <= totale)))
+
+  # Fiche v2, règles : tant qu'aucune règle ci-dessous n'est certaine, une donnée inconnue peut changer la réponse.
+  étiquette limite_incertaine
+  définition limite_de_détention égal à LimiteDonnéeManquanteR214_97
+
+  # Article R214-97 : instruments autres que ceux « mentionnés aux 4°, 6° et 7° du I de l'article L. 214-36 et à l'article R. 214-93 », ou limite écartée par l'article R214-102 ou R214-98.
+  exception limite_incertaine
+  définition limite_de_détention sous condition
+    instruments_visés_par_l_article = Présent contenu faux
+    ou dissolution_agréée = Présent contenu vrai
+    ou exclusion_de_R214_98_applicable = Présent contenu vrai
+  conséquence égal à LimiteHorsChampR214_97
+
+  # Article R214-97, première phrase : « ne peut détenir plus de 20 % d'une même catégorie » ; vingt pour cent sont admis.
+  exception limite_incertaine
+  définition limite_de_détention sous condition
+    dans_le_champ
+    et vingt_pour_cent_au_plus = Présent contenu vrai
+  conséquence égal à LimiteRespectéeR214_97
+
+  # Article R214-97, première phrase : « ne peut détenir plus de 20 % d'une même catégorie » ; limite dépassée.
+  exception limite_incertaine
+  définition limite_de_détention sous condition
+    dans_le_champ
+    et vingt_pour_cent_au_plus = Présent contenu faux
+  conséquence égal à LimiteDépasséeR214_97
+
+#[test]
+déclaration champ d'application TestR214_97DissolutionAgréée:
+  cas champ d'application LimiteDeDétentionOPCI
+
+champ d'application TestR214_97DissolutionAgréée:
+  # LEGIARTI000027798167, date de début de la version.
+  définition cas.date_d_application égal à |2013-07-31|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; exemple de la fiche v2, dissolution agréée.
+  définition cas.instruments_visés_par_l_article égal à Présent contenu vrai
+  définition cas.dissolution_agréée égal à Présent contenu vrai
+  définition cas.exclusion_de_R214_98_applicable égal à Absent
+  définition cas.valeur_détenue égal à Présent contenu 30 €
+  définition cas.valeur_totale_de_la_catégorie égal à Présent contenu 100 €
+  assertion cas.limite_de_détention = LimiteHorsChampR214_97
+
+#[test]
+déclaration champ d'application TestR214_97VingtPourCent:
+  cas champ d'application LimiteDeDétentionOPCI
+
+champ d'application TestR214_97VingtPourCent:
+  # LEGIARTI000027798167, date de début de la version.
+  définition cas.date_d_application égal à |2013-07-31|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; exemple de la fiche v2, vingt pour cent.
+  définition cas.instruments_visés_par_l_article égal à Présent contenu vrai
+  définition cas.dissolution_agréée égal à Présent contenu faux
+  définition cas.exclusion_de_R214_98_applicable égal à Présent contenu faux
+  définition cas.valeur_détenue égal à Présent contenu 20 €
+  définition cas.valeur_totale_de_la_catégorie égal à Présent contenu 100 €
+  assertion cas.limite_de_détention = LimiteRespectéeR214_97
+
+#[test]
+déclaration champ d'application TestR214_97JusteAuDessus:
+  cas champ d'application LimiteDeDétentionOPCI
+
+champ d'application TestR214_97JusteAuDessus:
+  # LEGIARTI000027798167, date de début de la version.
+  définition cas.date_d_application égal à |2013-07-31|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; exemple de la fiche v2, juste au-dessus.
+  définition cas.instruments_visés_par_l_article égal à Présent contenu vrai
+  définition cas.dissolution_agréée égal à Présent contenu faux
+  définition cas.exclusion_de_R214_98_applicable égal à Présent contenu faux
+  définition cas.valeur_détenue égal à Présent contenu 21 €
+  définition cas.valeur_totale_de_la_catégorie égal à Présent contenu 100 €
+  assertion cas.limite_de_détention = LimiteDépasséeR214_97
+
+#[test]
+déclaration champ d'application TestR214_97ExclusionInconnue:
+  cas champ d'application LimiteDeDétentionOPCI
+
+champ d'application TestR214_97ExclusionInconnue:
+  # LEGIARTI000027798167, date de début de la version.
+  définition cas.date_d_application égal à |2013-07-31|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; exemple de la fiche v2, exclusion inconnue.
+  définition cas.instruments_visés_par_l_article égal à Présent contenu vrai
+  définition cas.dissolution_agréée égal à Présent contenu faux
+  définition cas.exclusion_de_R214_98_applicable égal à Absent
+  définition cas.valeur_détenue égal à Présent contenu 30 €
+  définition cas.valeur_totale_de_la_catégorie égal à Présent contenu 100 €
+  assertion cas.limite_de_détention = LimiteDonnéeManquanteR214_97
+
+#[test]
+déclaration champ d'application TestR214_97AucuneDétentionTotalInconnu:
+  cas champ d'application LimiteDeDétentionOPCI
+
+champ d'application TestR214_97AucuneDétentionTotalInconnu:
+  # LEGIARTI000027798167, date de début de la version.
+  définition cas.date_d_application égal à |2013-07-31|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; exemple de la fiche v2, aucune détention, total inconnu.
+  définition cas.instruments_visés_par_l_article égal à Présent contenu vrai
+  définition cas.dissolution_agréée égal à Présent contenu faux
+  définition cas.exclusion_de_R214_98_applicable égal à Présent contenu faux
+  définition cas.valeur_détenue égal à Présent contenu 0 €
+  définition cas.valeur_totale_de_la_catégorie égal à Absent
+  assertion cas.limite_de_détention = LimiteRespectéeR214_97
+
+#[test]
+déclaration champ d'application TestR214_97UnCentimeSousLaLimite:
+  cas champ d'application LimiteDeDétentionOPCI
+
+champ d'application TestR214_97UnCentimeSousLaLimite:
+  # LEGIARTI000027798167, date de début de la version.
+  définition cas.date_d_application égal à |2013-07-31|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; un centime sous la limite.
+  définition cas.instruments_visés_par_l_article égal à Présent contenu vrai
+  définition cas.dissolution_agréée égal à Présent contenu faux
+  définition cas.exclusion_de_R214_98_applicable égal à Présent contenu faux
+  définition cas.valeur_détenue égal à Présent contenu 19,99 €
+  définition cas.valeur_totale_de_la_catégorie égal à Présent contenu 100 €
+  assertion cas.limite_de_détention = LimiteRespectéeR214_97
+
+#[test]
+déclaration champ d'application TestR214_97UnCentimeAuDessus:
+  cas champ d'application LimiteDeDétentionOPCI
+
+champ d'application TestR214_97UnCentimeAuDessus:
+  # LEGIARTI000027798167, date de début de la version.
+  définition cas.date_d_application égal à |2013-07-31|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; un centime au-dessus.
+  définition cas.instruments_visés_par_l_article égal à Présent contenu vrai
+  définition cas.dissolution_agréée égal à Présent contenu faux
+  définition cas.exclusion_de_R214_98_applicable égal à Présent contenu faux
+  définition cas.valeur_détenue égal à Présent contenu 20,01 €
+  définition cas.valeur_totale_de_la_catégorie égal à Présent contenu 100 €
+  assertion cas.limite_de_détention = LimiteDépasséeR214_97
+
+#[test]
+déclaration champ d'application TestR214_97TotalIndivisibleParCinqPartAuDessus:
+  cas champ d'application LimiteDeDétentionOPCI
+
+champ d'application TestR214_97TotalIndivisibleParCinqPartAuDessus:
+  # LEGIARTI000027798167, date de début de la version.
+  définition cas.date_d_application égal à |2013-07-31|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; total indivisible par cinq, part au-dessus.
+  définition cas.instruments_visés_par_l_article égal à Présent contenu vrai
+  définition cas.dissolution_agréée égal à Présent contenu faux
+  définition cas.exclusion_de_R214_98_applicable égal à Présent contenu faux
+  définition cas.valeur_détenue égal à Présent contenu 0,01 €
+  définition cas.valeur_totale_de_la_catégorie égal à Présent contenu 0,04 €
+  assertion cas.limite_de_détention = LimiteDépasséeR214_97
+
+#[test]
+déclaration champ d'application TestR214_97CinquièmeExactEnCentimes:
+  cas champ d'application LimiteDeDétentionOPCI
+
+champ d'application TestR214_97CinquièmeExactEnCentimes:
+  # LEGIARTI000027798167, date de début de la version.
+  définition cas.date_d_application égal à |2013-07-31|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; cinquième exact en centimes.
+  définition cas.instruments_visés_par_l_article égal à Présent contenu vrai
+  définition cas.dissolution_agréée égal à Présent contenu faux
+  définition cas.exclusion_de_R214_98_applicable égal à Présent contenu faux
+  définition cas.valeur_détenue égal à Présent contenu 0,01 €
+  définition cas.valeur_totale_de_la_catégorie égal à Présent contenu 0,05 €
+  assertion cas.limite_de_détention = LimiteRespectéeR214_97
+
+#[test]
+déclaration champ d'application TestR214_97DétentionInconnueTotalNul:
+  cas champ d'application LimiteDeDétentionOPCI
+
+champ d'application TestR214_97DétentionInconnueTotalNul:
+  # LEGIARTI000027798167, date de début de la version.
+  définition cas.date_d_application égal à |2013-07-31|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; détention inconnue, total nul.
+  définition cas.instruments_visés_par_l_article égal à Présent contenu vrai
+  définition cas.dissolution_agréée égal à Présent contenu faux
+  définition cas.exclusion_de_R214_98_applicable égal à Présent contenu faux
+  définition cas.valeur_détenue égal à Absent
+  définition cas.valeur_totale_de_la_catégorie égal à Présent contenu 0 €
+  assertion cas.limite_de_détention = LimiteRespectéeR214_97
+
+#[test]
+déclaration champ d'application TestR214_97AucuneDétentionAucunTotal:
+  cas champ d'application LimiteDeDétentionOPCI
+
+champ d'application TestR214_97AucuneDétentionAucunTotal:
+  # LEGIARTI000027798167, date de début de la version.
+  définition cas.date_d_application égal à |2013-07-31|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; aucune détention, aucun total.
+  définition cas.instruments_visés_par_l_article égal à Présent contenu vrai
+  définition cas.dissolution_agréée égal à Présent contenu faux
+  définition cas.exclusion_de_R214_98_applicable égal à Présent contenu faux
+  définition cas.valeur_détenue égal à Présent contenu 0 €
+  définition cas.valeur_totale_de_la_catégorie égal à Présent contenu 0 €
+  assertion cas.limite_de_détention = LimiteRespectéeR214_97
+
+#[test]
+déclaration champ d'application TestR214_97AucuneDétentionExclusionInconnue:
+  cas champ d'application LimiteDeDétentionOPCI
+
+champ d'application TestR214_97AucuneDétentionExclusionInconnue:
+  # LEGIARTI000027798167, date de début de la version.
+  définition cas.date_d_application égal à |2013-07-31|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; aucune détention, exclusion inconnue.
+  définition cas.instruments_visés_par_l_article égal à Présent contenu vrai
+  définition cas.dissolution_agréée égal à Présent contenu faux
+  définition cas.exclusion_de_R214_98_applicable égal à Absent
+  définition cas.valeur_détenue égal à Présent contenu 0 €
+  définition cas.valeur_totale_de_la_catégorie égal à Présent contenu 100 €
+  assertion cas.limite_de_détention = LimiteDonnéeManquanteR214_97
+
+#[test]
+déclaration champ d'application TestR214_97TouteLaCatégorie:
+  cas champ d'application LimiteDeDétentionOPCI
+
+champ d'application TestR214_97TouteLaCatégorie:
+  # LEGIARTI000027798167, date de début de la version.
+  définition cas.date_d_application égal à |2013-07-31|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; toute la catégorie.
+  définition cas.instruments_visés_par_l_article égal à Présent contenu vrai
+  définition cas.dissolution_agréée égal à Présent contenu faux
+  définition cas.exclusion_de_R214_98_applicable égal à Présent contenu faux
+  définition cas.valeur_détenue égal à Présent contenu 100 €
+  définition cas.valeur_totale_de_la_catégorie égal à Présent contenu 100 €
+  assertion cas.limite_de_détention = LimiteDépasséeR214_97
+
+#[test]
+déclaration champ d'application TestR214_97DépassementEtExclusion:
+  cas champ d'application LimiteDeDétentionOPCI
+
+champ d'application TestR214_97DépassementEtExclusion:
+  # LEGIARTI000027798167, date de début de la version.
+  définition cas.date_d_application égal à |2013-07-31|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; dépassement et exclusion.
+  définition cas.instruments_visés_par_l_article égal à Présent contenu vrai
+  définition cas.dissolution_agréée égal à Présent contenu faux
+  définition cas.exclusion_de_R214_98_applicable égal à Présent contenu vrai
+  définition cas.valeur_détenue égal à Présent contenu 100 €
+  définition cas.valeur_totale_de_la_catégorie égal à Présent contenu 100 €
+  assertion cas.limite_de_détention = LimiteHorsChampR214_97
+
+#[test]
+déclaration champ d'application TestR214_97RienNEstConnu:
+  cas champ d'application LimiteDeDétentionOPCI
+
+champ d'application TestR214_97RienNEstConnu:
+  # LEGIARTI000027798167, date de début de la version.
+  définition cas.date_d_application égal à |2013-07-31|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; rien n'est connu.
+  définition cas.instruments_visés_par_l_article égal à Absent
+  définition cas.dissolution_agréée égal à Absent
+  définition cas.exclusion_de_R214_98_applicable égal à Absent
+  définition cas.valeur_détenue égal à Absent
+  définition cas.valeur_totale_de_la_catégorie égal à Absent
+  assertion cas.limite_de_détention = LimiteDonnéeManquanteR214_97
+
+#[test]
+déclaration champ d'application TestR214_97CasDeBaseDonnéeInstruments_visés_par_l_articleNonReçue:
+  cas champ d'application LimiteDeDétentionOPCI
+
+champ d'application TestR214_97CasDeBaseDonnéeInstruments_visés_par_l_articleNonReçue:
+  # LEGIARTI000027798167, date de début de la version.
+  définition cas.date_d_application égal à |2013-07-31|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; cas de base, donnée instruments_visés_par_l_article non reçue.
+  définition cas.instruments_visés_par_l_article égal à Absent
+  définition cas.dissolution_agréée égal à Présent contenu faux
+  définition cas.exclusion_de_R214_98_applicable égal à Présent contenu faux
+  définition cas.valeur_détenue égal à Présent contenu 20 €
+  définition cas.valeur_totale_de_la_catégorie égal à Présent contenu 100 €
+  assertion cas.limite_de_détention = LimiteDonnéeManquanteR214_97
+
+#[test]
+déclaration champ d'application TestR214_97CasDeBaseInstruments_visés_par_l_articleFaux:
+  cas champ d'application LimiteDeDétentionOPCI
+
+champ d'application TestR214_97CasDeBaseInstruments_visés_par_l_articleFaux:
+  # LEGIARTI000027798167, date de début de la version.
+  définition cas.date_d_application égal à |2013-07-31|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; cas de base, instruments_visés_par_l_article : faux.
+  définition cas.instruments_visés_par_l_article égal à Présent contenu faux
+  définition cas.dissolution_agréée égal à Présent contenu faux
+  définition cas.exclusion_de_R214_98_applicable égal à Présent contenu faux
+  définition cas.valeur_détenue égal à Présent contenu 20 €
+  définition cas.valeur_totale_de_la_catégorie égal à Présent contenu 100 €
+  assertion cas.limite_de_détention = LimiteHorsChampR214_97
+
+#[test]
+déclaration champ d'application TestR214_97CasDeBaseDonnéeDissolution_agrééeNonReçue:
+  cas champ d'application LimiteDeDétentionOPCI
+
+champ d'application TestR214_97CasDeBaseDonnéeDissolution_agrééeNonReçue:
+  # LEGIARTI000027798167, date de début de la version.
+  définition cas.date_d_application égal à |2013-07-31|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; cas de base, donnée dissolution_agréée non reçue.
+  définition cas.instruments_visés_par_l_article égal à Présent contenu vrai
+  définition cas.dissolution_agréée égal à Absent
+  définition cas.exclusion_de_R214_98_applicable égal à Présent contenu faux
+  définition cas.valeur_détenue égal à Présent contenu 20 €
+  définition cas.valeur_totale_de_la_catégorie égal à Présent contenu 100 €
+  assertion cas.limite_de_détention = LimiteDonnéeManquanteR214_97
+
+#[test]
+déclaration champ d'application TestR214_97CasDeBaseDissolution_agrééeVrai:
+  cas champ d'application LimiteDeDétentionOPCI
+
+champ d'application TestR214_97CasDeBaseDissolution_agrééeVrai:
+  # LEGIARTI000027798167, date de début de la version.
+  définition cas.date_d_application égal à |2013-07-31|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; cas de base, dissolution_agréée : vrai.
+  définition cas.instruments_visés_par_l_article égal à Présent contenu vrai
+  définition cas.dissolution_agréée égal à Présent contenu vrai
+  définition cas.exclusion_de_R214_98_applicable égal à Présent contenu faux
+  définition cas.valeur_détenue égal à Présent contenu 20 €
+  définition cas.valeur_totale_de_la_catégorie égal à Présent contenu 100 €
+  assertion cas.limite_de_détention = LimiteHorsChampR214_97
+
+#[test]
+déclaration champ d'application TestR214_97CasDeBaseDonnéeExclusion_de_R214_98_applicableNonReçue:
+  cas champ d'application LimiteDeDétentionOPCI
+
+champ d'application TestR214_97CasDeBaseDonnéeExclusion_de_R214_98_applicableNonReçue:
+  # LEGIARTI000027798167, date de début de la version.
+  définition cas.date_d_application égal à |2013-07-31|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; cas de base, donnée exclusion_de_R214_98_applicable non reçue.
+  définition cas.instruments_visés_par_l_article égal à Présent contenu vrai
+  définition cas.dissolution_agréée égal à Présent contenu faux
+  définition cas.exclusion_de_R214_98_applicable égal à Absent
+  définition cas.valeur_détenue égal à Présent contenu 20 €
+  définition cas.valeur_totale_de_la_catégorie égal à Présent contenu 100 €
+  assertion cas.limite_de_détention = LimiteDonnéeManquanteR214_97
+
+#[test]
+déclaration champ d'application TestR214_97CasDeBaseExclusion_de_R214_98_applicableVrai:
+  cas champ d'application LimiteDeDétentionOPCI
+
+champ d'application TestR214_97CasDeBaseExclusion_de_R214_98_applicableVrai:
+  # LEGIARTI000027798167, date de début de la version.
+  définition cas.date_d_application égal à |2013-07-31|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; cas de base, exclusion_de_R214_98_applicable : vrai.
+  définition cas.instruments_visés_par_l_article égal à Présent contenu vrai
+  définition cas.dissolution_agréée égal à Présent contenu faux
+  définition cas.exclusion_de_R214_98_applicable égal à Présent contenu vrai
+  définition cas.valeur_détenue égal à Présent contenu 20 €
+  définition cas.valeur_totale_de_la_catégorie égal à Présent contenu 100 €
+  assertion cas.limite_de_détention = LimiteHorsChampR214_97
+
+#[test]
+déclaration champ d'application TestR214_97CasDeBaseDonnéeValeur_détenueNonReçue:
+  cas champ d'application LimiteDeDétentionOPCI
+
+champ d'application TestR214_97CasDeBaseDonnéeValeur_détenueNonReçue:
+  # LEGIARTI000027798167, date de début de la version.
+  définition cas.date_d_application égal à |2013-07-31|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; cas de base, donnée valeur_détenue non reçue.
+  définition cas.instruments_visés_par_l_article égal à Présent contenu vrai
+  définition cas.dissolution_agréée égal à Présent contenu faux
+  définition cas.exclusion_de_R214_98_applicable égal à Présent contenu faux
+  définition cas.valeur_détenue égal à Absent
+  définition cas.valeur_totale_de_la_catégorie égal à Présent contenu 100 €
+  assertion cas.limite_de_détention = LimiteDonnéeManquanteR214_97
+
+#[test]
+déclaration champ d'application TestR214_97CasDeBaseDonnéeValeur_totale_de_la_catégorieNonReçue:
+  cas champ d'application LimiteDeDétentionOPCI
+
+champ d'application TestR214_97CasDeBaseDonnéeValeur_totale_de_la_catégorieNonReçue:
+  # LEGIARTI000027798167, date de début de la version.
+  définition cas.date_d_application égal à |2013-07-31|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; cas de base, donnée valeur_totale_de_la_catégorie non reçue.
+  définition cas.instruments_visés_par_l_article égal à Présent contenu vrai
+  définition cas.dissolution_agréée égal à Présent contenu faux
+  définition cas.exclusion_de_R214_98_applicable égal à Présent contenu faux
+  définition cas.valeur_détenue égal à Présent contenu 20 €
+  définition cas.valeur_totale_de_la_catégorie égal à Absent
+  assertion cas.limite_de_détention = LimiteDonnéeManquanteR214_97
+```

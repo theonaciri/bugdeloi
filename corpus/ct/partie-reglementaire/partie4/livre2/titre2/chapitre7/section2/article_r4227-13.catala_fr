@@ -1,0 +1,523 @@
+#### Article R4227-13|LEGIARTI000024769377
+
+Une signalisation indique le chemin vers la sortie la plus proche ainsi que le chemin vers l'espace d'attente sécurisé ou l'espace équivalent le plus proche. Une autre signalisation identifie ces espaces. Les dégagements qui ne servent pas habituellement de passage pendant la période de travail sont signalés par la mention sortie de secours.
+
+Interface `Signalisation4227_13@v2`. Version applicable à compter du 2011-11-10, sans date de fin connue.
+
+L'appelant dit si cette rédaction s'applique au bâtiment, puis décrit les signalisations. L'article 9 du décret n° 2011-1461, reproduit dans la note LEGI de la fiche, la réserve à certaines constructions neuves ; pour les autres, la version antérieure peut s'appliquer. Sans espace d'attente sécurisé ni dégagement non habituel, rien n'est à signaler à ce titre. `Absent` signifie « donnée non reçue » : une réponse n'est rendue que si elle vaut pour toutes les valeurs possibles des données inconnues.
+
+```catala
+déclaration énumération SignalisationR4227_13:
+  -- SignalisationConformeR4227_13
+  -- SignalisationNonConformeR4227_13
+  -- SignalisationHorsChampR4227_13
+  -- SignalisationDonnéeManquanteR4227_13
+
+déclaration champ d'application Signalisation4227_13:
+  entrée date_d_application contenu date
+  entrée opération_visée_par_l_article_9_du_décret_2011_1461 contenu optionnel de booléen
+  entrée chemin_vers_la_sortie_la_plus_proche_signalé contenu optionnel de booléen
+  entrée espace_d_attente_sécurisé_ou_équivalent_présent contenu optionnel de booléen
+  entrée chemin_vers_l_espace_le_plus_proche_signalé contenu optionnel de booléen
+  entrée espaces_identifiés_par_une_autre_signalisation contenu optionnel de booléen
+  entrée dégagements_non_habituels_présents contenu optionnel de booléen
+  entrée dégagements_signalés_sortie_de_secours contenu optionnel de booléen
+  résultat signalisation contenu SignalisationR4227_13
+  interne espaces_signalés contenu optionnel de booléen
+  interne dégagements_signalés contenu optionnel de booléen
+
+champ d'application Signalisation4227_13:
+  # Code du travail, article R4227-13, LEGIARTI000024769377 : version applicable à compter du 2011-11-10.
+  assertion date_d_application >= |2011-11-10|
+
+  # Condition à trois états : établie, écartée ou inconnue (Absent).
+  étiquette espaces_incertains
+  définition espaces_signalés égal à Absent
+
+  # Article R4227-13, alinéa 1 : « le chemin vers l'espace d'attente sécurisé ou l'espace équivalent le plus proche » et « Une autre signalisation identifie ces espaces. »
+  exception espaces_incertains
+  définition espaces_signalés sous condition
+    espace_d_attente_sécurisé_ou_équivalent_présent = Présent contenu faux
+    ou (chemin_vers_l_espace_le_plus_proche_signalé = Présent contenu vrai
+      et espaces_identifiés_par_une_autre_signalisation = Présent contenu vrai)
+  conséquence égal à Présent contenu vrai
+
+  # Article R4227-13, alinéa 1 : un espace existe, et le chemin ou l'espace lui-même n'est pas signalé.
+  exception espaces_incertains
+  définition espaces_signalés sous condition
+    espace_d_attente_sécurisé_ou_équivalent_présent = Présent contenu vrai
+    et (chemin_vers_l_espace_le_plus_proche_signalé = Présent contenu faux
+      ou espaces_identifiés_par_une_autre_signalisation = Présent contenu faux)
+  conséquence égal à Présent contenu faux
+
+  # Condition à trois états : établie, écartée ou inconnue (Absent).
+  étiquette dégagements_incertains
+  définition dégagements_signalés égal à Absent
+
+  # Article R4227-13 : « Les dégagements qui ne servent pas habituellement de passage pendant la période de travail sont signalés par la mention sortie de secours. »
+  exception dégagements_incertains
+  définition dégagements_signalés sous condition
+    dégagements_non_habituels_présents = Présent contenu faux
+    ou dégagements_signalés_sortie_de_secours = Présent contenu vrai
+  conséquence égal à Présent contenu vrai
+
+  # Article R4227-13 : de tels dégagements existent, sans « la mention sortie de secours ».
+  exception dégagements_incertains
+  définition dégagements_signalés sous condition
+    dégagements_non_habituels_présents = Présent contenu vrai
+    et dégagements_signalés_sortie_de_secours = Présent contenu faux
+  conséquence égal à Présent contenu faux
+
+  # Fiche v2, règles : tant qu'aucune règle ci-dessous n'est certaine, une donnée inconnue peut changer la réponse.
+  étiquette signalisation_incertaine
+  définition signalisation égal à SignalisationDonnéeManquanteR4227_13
+
+  # Décret n° 2011-1461 du 7 novembre 2011, article 9 (note LEGI) : la rédaction vise les « opérations de construction d'un bâtiment neuf ou de construction d'une partie neuve d'un bâtiment existant ».
+  exception signalisation_incertaine
+  définition signalisation sous condition
+    opération_visée_par_l_article_9_du_décret_2011_1461 = Présent contenu faux
+  conséquence égal à SignalisationHorsChampR4227_13
+
+  # Article R4227-13 : « Une signalisation indique le chemin vers la sortie la plus proche » ; les trois exigences sont remplies.
+  exception signalisation_incertaine
+  définition signalisation sous condition
+    opération_visée_par_l_article_9_du_décret_2011_1461 = Présent contenu vrai
+    et chemin_vers_la_sortie_la_plus_proche_signalé = Présent contenu vrai
+    et espaces_signalés = Présent contenu vrai
+    et dégagements_signalés = Présent contenu vrai
+  conséquence égal à SignalisationConformeR4227_13
+
+  # Article R4227-13 : une exigence non remplie suffit.
+  exception signalisation_incertaine
+  définition signalisation sous condition
+    opération_visée_par_l_article_9_du_décret_2011_1461 = Présent contenu vrai
+    et (chemin_vers_la_sortie_la_plus_proche_signalé = Présent contenu faux
+      ou espaces_signalés = Présent contenu faux
+      ou dégagements_signalés = Présent contenu faux)
+  conséquence égal à SignalisationNonConformeR4227_13
+
+#[test]
+déclaration champ d'application TestR4227_13AucunEspaceDAttente:
+  cas champ d'application Signalisation4227_13
+
+champ d'application TestR4227_13AucunEspaceDAttente:
+  # LEGIARTI000024769377, date de début de la version.
+  définition cas.date_d_application égal à |2011-11-10|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; exemple de la fiche v2, aucun espace d'attente.
+  définition cas.opération_visée_par_l_article_9_du_décret_2011_1461 égal à Présent contenu vrai
+  définition cas.chemin_vers_la_sortie_la_plus_proche_signalé égal à Présent contenu vrai
+  définition cas.espace_d_attente_sécurisé_ou_équivalent_présent égal à Présent contenu faux
+  définition cas.chemin_vers_l_espace_le_plus_proche_signalé égal à Absent
+  définition cas.espaces_identifiés_par_une_autre_signalisation égal à Absent
+  définition cas.dégagements_non_habituels_présents égal à Présent contenu faux
+  définition cas.dégagements_signalés_sortie_de_secours égal à Absent
+  assertion cas.signalisation = SignalisationConformeR4227_13
+
+#[test]
+déclaration champ d'application TestR4227_13EspaceNonIdentifié:
+  cas champ d'application Signalisation4227_13
+
+champ d'application TestR4227_13EspaceNonIdentifié:
+  # LEGIARTI000024769377, date de début de la version.
+  définition cas.date_d_application égal à |2011-11-10|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; exemple de la fiche v2, espace non identifié.
+  définition cas.opération_visée_par_l_article_9_du_décret_2011_1461 égal à Présent contenu vrai
+  définition cas.chemin_vers_la_sortie_la_plus_proche_signalé égal à Présent contenu vrai
+  définition cas.espace_d_attente_sécurisé_ou_équivalent_présent égal à Présent contenu vrai
+  définition cas.chemin_vers_l_espace_le_plus_proche_signalé égal à Présent contenu vrai
+  définition cas.espaces_identifiés_par_une_autre_signalisation égal à Présent contenu faux
+  définition cas.dégagements_non_habituels_présents égal à Absent
+  définition cas.dégagements_signalés_sortie_de_secours égal à Absent
+  assertion cas.signalisation = SignalisationNonConformeR4227_13
+
+#[test]
+déclaration champ d'application TestR4227_13DégagementSansMention:
+  cas champ d'application Signalisation4227_13
+
+champ d'application TestR4227_13DégagementSansMention:
+  # LEGIARTI000024769377, date de début de la version.
+  définition cas.date_d_application égal à |2011-11-10|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; exemple de la fiche v2, dégagement sans mention.
+  définition cas.opération_visée_par_l_article_9_du_décret_2011_1461 égal à Présent contenu vrai
+  définition cas.chemin_vers_la_sortie_la_plus_proche_signalé égal à Absent
+  définition cas.espace_d_attente_sécurisé_ou_équivalent_présent égal à Absent
+  définition cas.chemin_vers_l_espace_le_plus_proche_signalé égal à Absent
+  définition cas.espaces_identifiés_par_une_autre_signalisation égal à Absent
+  définition cas.dégagements_non_habituels_présents égal à Présent contenu vrai
+  définition cas.dégagements_signalés_sortie_de_secours égal à Présent contenu faux
+  assertion cas.signalisation = SignalisationNonConformeR4227_13
+
+#[test]
+déclaration champ d'application TestR4227_13ExistenceDeLEspaceInconnueToutEstSignalé:
+  cas champ d'application Signalisation4227_13
+
+champ d'application TestR4227_13ExistenceDeLEspaceInconnueToutEstSignalé:
+  # LEGIARTI000024769377, date de début de la version.
+  définition cas.date_d_application égal à |2011-11-10|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; exemple de la fiche v2, existence de l'espace inconnue, tout est signalé.
+  définition cas.opération_visée_par_l_article_9_du_décret_2011_1461 égal à Présent contenu vrai
+  définition cas.chemin_vers_la_sortie_la_plus_proche_signalé égal à Présent contenu vrai
+  définition cas.espace_d_attente_sécurisé_ou_équivalent_présent égal à Absent
+  définition cas.chemin_vers_l_espace_le_plus_proche_signalé égal à Présent contenu vrai
+  définition cas.espaces_identifiés_par_une_autre_signalisation égal à Présent contenu vrai
+  définition cas.dégagements_non_habituels_présents égal à Présent contenu faux
+  définition cas.dégagements_signalés_sortie_de_secours égal à Absent
+  assertion cas.signalisation = SignalisationConformeR4227_13
+
+#[test]
+déclaration champ d'application TestR4227_13BâtimentNonVisé:
+  cas champ d'application Signalisation4227_13
+
+champ d'application TestR4227_13BâtimentNonVisé:
+  # LEGIARTI000024769377, date de début de la version.
+  définition cas.date_d_application égal à |2011-11-10|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; exemple de la fiche v2, bâtiment non visé.
+  définition cas.opération_visée_par_l_article_9_du_décret_2011_1461 égal à Présent contenu faux
+  définition cas.chemin_vers_la_sortie_la_plus_proche_signalé égal à Présent contenu faux
+  définition cas.espace_d_attente_sécurisé_ou_équivalent_présent égal à Absent
+  définition cas.chemin_vers_l_espace_le_plus_proche_signalé égal à Absent
+  définition cas.espaces_identifiés_par_une_autre_signalisation égal à Absent
+  définition cas.dégagements_non_habituels_présents égal à Absent
+  définition cas.dégagements_signalés_sortie_de_secours égal à Absent
+  assertion cas.signalisation = SignalisationHorsChampR4227_13
+
+#[test]
+déclaration champ d'application TestR4227_13ApplicationInconnue:
+  cas champ d'application Signalisation4227_13
+
+champ d'application TestR4227_13ApplicationInconnue:
+  # LEGIARTI000024769377, date de début de la version.
+  définition cas.date_d_application égal à |2011-11-10|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; exemple de la fiche v2, application inconnue.
+  définition cas.opération_visée_par_l_article_9_du_décret_2011_1461 égal à Absent
+  définition cas.chemin_vers_la_sortie_la_plus_proche_signalé égal à Présent contenu faux
+  définition cas.espace_d_attente_sécurisé_ou_équivalent_présent égal à Absent
+  définition cas.chemin_vers_l_espace_le_plus_proche_signalé égal à Absent
+  définition cas.espaces_identifiés_par_une_autre_signalisation égal à Absent
+  définition cas.dégagements_non_habituels_présents égal à Absent
+  définition cas.dégagements_signalés_sortie_de_secours égal à Absent
+  assertion cas.signalisation = SignalisationDonnéeManquanteR4227_13
+
+#[test]
+déclaration champ d'application TestR4227_13CasDeBase:
+  cas champ d'application Signalisation4227_13
+
+champ d'application TestR4227_13CasDeBase:
+  # LEGIARTI000024769377, date de début de la version.
+  définition cas.date_d_application égal à |2011-11-10|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; cas de base.
+  définition cas.opération_visée_par_l_article_9_du_décret_2011_1461 égal à Présent contenu vrai
+  définition cas.chemin_vers_la_sortie_la_plus_proche_signalé égal à Présent contenu vrai
+  définition cas.espace_d_attente_sécurisé_ou_équivalent_présent égal à Présent contenu vrai
+  définition cas.chemin_vers_l_espace_le_plus_proche_signalé égal à Présent contenu vrai
+  définition cas.espaces_identifiés_par_une_autre_signalisation égal à Présent contenu vrai
+  définition cas.dégagements_non_habituels_présents égal à Présent contenu vrai
+  définition cas.dégagements_signalés_sortie_de_secours égal à Présent contenu vrai
+  assertion cas.signalisation = SignalisationConformeR4227_13
+
+#[test]
+déclaration champ d'application TestR4227_13CheminVersLaSortieAbsentResteInconnu:
+  cas champ d'application Signalisation4227_13
+
+champ d'application TestR4227_13CheminVersLaSortieAbsentResteInconnu:
+  # LEGIARTI000024769377, date de début de la version.
+  définition cas.date_d_application égal à |2011-11-10|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; chemin vers la sortie absent, reste inconnu.
+  définition cas.opération_visée_par_l_article_9_du_décret_2011_1461 égal à Présent contenu vrai
+  définition cas.chemin_vers_la_sortie_la_plus_proche_signalé égal à Présent contenu faux
+  définition cas.espace_d_attente_sécurisé_ou_équivalent_présent égal à Absent
+  définition cas.chemin_vers_l_espace_le_plus_proche_signalé égal à Absent
+  définition cas.espaces_identifiés_par_une_autre_signalisation égal à Absent
+  définition cas.dégagements_non_habituels_présents égal à Absent
+  définition cas.dégagements_signalés_sortie_de_secours égal à Absent
+  assertion cas.signalisation = SignalisationNonConformeR4227_13
+
+#[test]
+déclaration champ d'application TestR4227_13ExistenceDeLEspaceInconnueCheminNonSignalé:
+  cas champ d'application Signalisation4227_13
+
+champ d'application TestR4227_13ExistenceDeLEspaceInconnueCheminNonSignalé:
+  # LEGIARTI000024769377, date de début de la version.
+  définition cas.date_d_application égal à |2011-11-10|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; existence de l'espace inconnue, chemin non signalé.
+  définition cas.opération_visée_par_l_article_9_du_décret_2011_1461 égal à Présent contenu vrai
+  définition cas.chemin_vers_la_sortie_la_plus_proche_signalé égal à Présent contenu vrai
+  définition cas.espace_d_attente_sécurisé_ou_équivalent_présent égal à Absent
+  définition cas.chemin_vers_l_espace_le_plus_proche_signalé égal à Présent contenu faux
+  définition cas.espaces_identifiés_par_une_autre_signalisation égal à Présent contenu vrai
+  définition cas.dégagements_non_habituels_présents égal à Présent contenu vrai
+  définition cas.dégagements_signalés_sortie_de_secours égal à Présent contenu vrai
+  assertion cas.signalisation = SignalisationDonnéeManquanteR4227_13
+
+#[test]
+déclaration champ d'application TestR4227_13DégagementsInconnusMentionAbsente:
+  cas champ d'application Signalisation4227_13
+
+champ d'application TestR4227_13DégagementsInconnusMentionAbsente:
+  # LEGIARTI000024769377, date de début de la version.
+  définition cas.date_d_application égal à |2011-11-10|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; dégagements inconnus, mention absente.
+  définition cas.opération_visée_par_l_article_9_du_décret_2011_1461 égal à Présent contenu vrai
+  définition cas.chemin_vers_la_sortie_la_plus_proche_signalé égal à Présent contenu vrai
+  définition cas.espace_d_attente_sécurisé_ou_équivalent_présent égal à Présent contenu vrai
+  définition cas.chemin_vers_l_espace_le_plus_proche_signalé égal à Présent contenu vrai
+  définition cas.espaces_identifiés_par_une_autre_signalisation égal à Présent contenu vrai
+  définition cas.dégagements_non_habituels_présents égal à Absent
+  définition cas.dégagements_signalés_sortie_de_secours égal à Présent contenu faux
+  assertion cas.signalisation = SignalisationDonnéeManquanteR4227_13
+
+#[test]
+déclaration champ d'application TestR4227_13NiEspaceNiDégagementSignalisationsAbsentes:
+  cas champ d'application Signalisation4227_13
+
+champ d'application TestR4227_13NiEspaceNiDégagementSignalisationsAbsentes:
+  # LEGIARTI000024769377, date de début de la version.
+  définition cas.date_d_application égal à |2011-11-10|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; ni espace ni dégagement, signalisations absentes.
+  définition cas.opération_visée_par_l_article_9_du_décret_2011_1461 égal à Présent contenu vrai
+  définition cas.chemin_vers_la_sortie_la_plus_proche_signalé égal à Présent contenu vrai
+  définition cas.espace_d_attente_sécurisé_ou_équivalent_présent égal à Présent contenu faux
+  définition cas.chemin_vers_l_espace_le_plus_proche_signalé égal à Présent contenu faux
+  définition cas.espaces_identifiés_par_une_autre_signalisation égal à Présent contenu faux
+  définition cas.dégagements_non_habituels_présents égal à Présent contenu faux
+  définition cas.dégagements_signalés_sortie_de_secours égal à Présent contenu faux
+  assertion cas.signalisation = SignalisationConformeR4227_13
+
+#[test]
+déclaration champ d'application TestR4227_13CasDeBaseDonnéeOpération_visée_par_l_article_9_du_décret_2011_1461NonReçue:
+  cas champ d'application Signalisation4227_13
+
+champ d'application TestR4227_13CasDeBaseDonnéeOpération_visée_par_l_article_9_du_décret_2011_1461NonReçue:
+  # LEGIARTI000024769377, date de début de la version.
+  définition cas.date_d_application égal à |2011-11-10|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; cas de base, donnée opération_visée_par_l_article_9_du_décret_2011_1461 non reçue.
+  définition cas.opération_visée_par_l_article_9_du_décret_2011_1461 égal à Absent
+  définition cas.chemin_vers_la_sortie_la_plus_proche_signalé égal à Présent contenu vrai
+  définition cas.espace_d_attente_sécurisé_ou_équivalent_présent égal à Présent contenu vrai
+  définition cas.chemin_vers_l_espace_le_plus_proche_signalé égal à Présent contenu vrai
+  définition cas.espaces_identifiés_par_une_autre_signalisation égal à Présent contenu vrai
+  définition cas.dégagements_non_habituels_présents égal à Présent contenu vrai
+  définition cas.dégagements_signalés_sortie_de_secours égal à Présent contenu vrai
+  assertion cas.signalisation = SignalisationDonnéeManquanteR4227_13
+
+#[test]
+déclaration champ d'application TestR4227_13CasDeBaseOpération_visée_par_l_article_9_du_décret_2011_1461Faux:
+  cas champ d'application Signalisation4227_13
+
+champ d'application TestR4227_13CasDeBaseOpération_visée_par_l_article_9_du_décret_2011_1461Faux:
+  # LEGIARTI000024769377, date de début de la version.
+  définition cas.date_d_application égal à |2011-11-10|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; cas de base, opération_visée_par_l_article_9_du_décret_2011_1461 : faux.
+  définition cas.opération_visée_par_l_article_9_du_décret_2011_1461 égal à Présent contenu faux
+  définition cas.chemin_vers_la_sortie_la_plus_proche_signalé égal à Présent contenu vrai
+  définition cas.espace_d_attente_sécurisé_ou_équivalent_présent égal à Présent contenu vrai
+  définition cas.chemin_vers_l_espace_le_plus_proche_signalé égal à Présent contenu vrai
+  définition cas.espaces_identifiés_par_une_autre_signalisation égal à Présent contenu vrai
+  définition cas.dégagements_non_habituels_présents égal à Présent contenu vrai
+  définition cas.dégagements_signalés_sortie_de_secours égal à Présent contenu vrai
+  assertion cas.signalisation = SignalisationHorsChampR4227_13
+
+#[test]
+déclaration champ d'application TestR4227_13CasDeBaseDonnéeChemin_vers_la_sortie_la_plus_proche_signaléNonReçue:
+  cas champ d'application Signalisation4227_13
+
+champ d'application TestR4227_13CasDeBaseDonnéeChemin_vers_la_sortie_la_plus_proche_signaléNonReçue:
+  # LEGIARTI000024769377, date de début de la version.
+  définition cas.date_d_application égal à |2011-11-10|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; cas de base, donnée chemin_vers_la_sortie_la_plus_proche_signalé non reçue.
+  définition cas.opération_visée_par_l_article_9_du_décret_2011_1461 égal à Présent contenu vrai
+  définition cas.chemin_vers_la_sortie_la_plus_proche_signalé égal à Absent
+  définition cas.espace_d_attente_sécurisé_ou_équivalent_présent égal à Présent contenu vrai
+  définition cas.chemin_vers_l_espace_le_plus_proche_signalé égal à Présent contenu vrai
+  définition cas.espaces_identifiés_par_une_autre_signalisation égal à Présent contenu vrai
+  définition cas.dégagements_non_habituels_présents égal à Présent contenu vrai
+  définition cas.dégagements_signalés_sortie_de_secours égal à Présent contenu vrai
+  assertion cas.signalisation = SignalisationDonnéeManquanteR4227_13
+
+#[test]
+déclaration champ d'application TestR4227_13CasDeBaseChemin_vers_la_sortie_la_plus_proche_signaléFaux:
+  cas champ d'application Signalisation4227_13
+
+champ d'application TestR4227_13CasDeBaseChemin_vers_la_sortie_la_plus_proche_signaléFaux:
+  # LEGIARTI000024769377, date de début de la version.
+  définition cas.date_d_application égal à |2011-11-10|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; cas de base, chemin_vers_la_sortie_la_plus_proche_signalé : faux.
+  définition cas.opération_visée_par_l_article_9_du_décret_2011_1461 égal à Présent contenu vrai
+  définition cas.chemin_vers_la_sortie_la_plus_proche_signalé égal à Présent contenu faux
+  définition cas.espace_d_attente_sécurisé_ou_équivalent_présent égal à Présent contenu vrai
+  définition cas.chemin_vers_l_espace_le_plus_proche_signalé égal à Présent contenu vrai
+  définition cas.espaces_identifiés_par_une_autre_signalisation égal à Présent contenu vrai
+  définition cas.dégagements_non_habituels_présents égal à Présent contenu vrai
+  définition cas.dégagements_signalés_sortie_de_secours égal à Présent contenu vrai
+  assertion cas.signalisation = SignalisationNonConformeR4227_13
+
+#[test]
+déclaration champ d'application TestR4227_13CasDeBaseDonnéeEspace_d_attente_sécurisé_ou_équivalent_présentNonReçue:
+  cas champ d'application Signalisation4227_13
+
+champ d'application TestR4227_13CasDeBaseDonnéeEspace_d_attente_sécurisé_ou_équivalent_présentNonReçue:
+  # LEGIARTI000024769377, date de début de la version.
+  définition cas.date_d_application égal à |2011-11-10|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; cas de base, donnée espace_d_attente_sécurisé_ou_équivalent_présent non reçue.
+  définition cas.opération_visée_par_l_article_9_du_décret_2011_1461 égal à Présent contenu vrai
+  définition cas.chemin_vers_la_sortie_la_plus_proche_signalé égal à Présent contenu vrai
+  définition cas.espace_d_attente_sécurisé_ou_équivalent_présent égal à Absent
+  définition cas.chemin_vers_l_espace_le_plus_proche_signalé égal à Présent contenu vrai
+  définition cas.espaces_identifiés_par_une_autre_signalisation égal à Présent contenu vrai
+  définition cas.dégagements_non_habituels_présents égal à Présent contenu vrai
+  définition cas.dégagements_signalés_sortie_de_secours égal à Présent contenu vrai
+  assertion cas.signalisation = SignalisationConformeR4227_13
+
+#[test]
+déclaration champ d'application TestR4227_13CasDeBaseEspace_d_attente_sécurisé_ou_équivalent_présentFaux:
+  cas champ d'application Signalisation4227_13
+
+champ d'application TestR4227_13CasDeBaseEspace_d_attente_sécurisé_ou_équivalent_présentFaux:
+  # LEGIARTI000024769377, date de début de la version.
+  définition cas.date_d_application égal à |2011-11-10|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; cas de base, espace_d_attente_sécurisé_ou_équivalent_présent : faux.
+  définition cas.opération_visée_par_l_article_9_du_décret_2011_1461 égal à Présent contenu vrai
+  définition cas.chemin_vers_la_sortie_la_plus_proche_signalé égal à Présent contenu vrai
+  définition cas.espace_d_attente_sécurisé_ou_équivalent_présent égal à Présent contenu faux
+  définition cas.chemin_vers_l_espace_le_plus_proche_signalé égal à Présent contenu vrai
+  définition cas.espaces_identifiés_par_une_autre_signalisation égal à Présent contenu vrai
+  définition cas.dégagements_non_habituels_présents égal à Présent contenu vrai
+  définition cas.dégagements_signalés_sortie_de_secours égal à Présent contenu vrai
+  assertion cas.signalisation = SignalisationConformeR4227_13
+
+#[test]
+déclaration champ d'application TestR4227_13CasDeBaseDonnéeChemin_vers_l_espace_le_plus_proche_signaléNonReçue:
+  cas champ d'application Signalisation4227_13
+
+champ d'application TestR4227_13CasDeBaseDonnéeChemin_vers_l_espace_le_plus_proche_signaléNonReçue:
+  # LEGIARTI000024769377, date de début de la version.
+  définition cas.date_d_application égal à |2011-11-10|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; cas de base, donnée chemin_vers_l_espace_le_plus_proche_signalé non reçue.
+  définition cas.opération_visée_par_l_article_9_du_décret_2011_1461 égal à Présent contenu vrai
+  définition cas.chemin_vers_la_sortie_la_plus_proche_signalé égal à Présent contenu vrai
+  définition cas.espace_d_attente_sécurisé_ou_équivalent_présent égal à Présent contenu vrai
+  définition cas.chemin_vers_l_espace_le_plus_proche_signalé égal à Absent
+  définition cas.espaces_identifiés_par_une_autre_signalisation égal à Présent contenu vrai
+  définition cas.dégagements_non_habituels_présents égal à Présent contenu vrai
+  définition cas.dégagements_signalés_sortie_de_secours égal à Présent contenu vrai
+  assertion cas.signalisation = SignalisationDonnéeManquanteR4227_13
+
+#[test]
+déclaration champ d'application TestR4227_13CasDeBaseChemin_vers_l_espace_le_plus_proche_signaléFaux:
+  cas champ d'application Signalisation4227_13
+
+champ d'application TestR4227_13CasDeBaseChemin_vers_l_espace_le_plus_proche_signaléFaux:
+  # LEGIARTI000024769377, date de début de la version.
+  définition cas.date_d_application égal à |2011-11-10|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; cas de base, chemin_vers_l_espace_le_plus_proche_signalé : faux.
+  définition cas.opération_visée_par_l_article_9_du_décret_2011_1461 égal à Présent contenu vrai
+  définition cas.chemin_vers_la_sortie_la_plus_proche_signalé égal à Présent contenu vrai
+  définition cas.espace_d_attente_sécurisé_ou_équivalent_présent égal à Présent contenu vrai
+  définition cas.chemin_vers_l_espace_le_plus_proche_signalé égal à Présent contenu faux
+  définition cas.espaces_identifiés_par_une_autre_signalisation égal à Présent contenu vrai
+  définition cas.dégagements_non_habituels_présents égal à Présent contenu vrai
+  définition cas.dégagements_signalés_sortie_de_secours égal à Présent contenu vrai
+  assertion cas.signalisation = SignalisationNonConformeR4227_13
+
+#[test]
+déclaration champ d'application TestR4227_13CasDeBaseDonnéeEspaces_identifiés_par_une_autre_signalisationNonReçue:
+  cas champ d'application Signalisation4227_13
+
+champ d'application TestR4227_13CasDeBaseDonnéeEspaces_identifiés_par_une_autre_signalisationNonReçue:
+  # LEGIARTI000024769377, date de début de la version.
+  définition cas.date_d_application égal à |2011-11-10|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; cas de base, donnée espaces_identifiés_par_une_autre_signalisation non reçue.
+  définition cas.opération_visée_par_l_article_9_du_décret_2011_1461 égal à Présent contenu vrai
+  définition cas.chemin_vers_la_sortie_la_plus_proche_signalé égal à Présent contenu vrai
+  définition cas.espace_d_attente_sécurisé_ou_équivalent_présent égal à Présent contenu vrai
+  définition cas.chemin_vers_l_espace_le_plus_proche_signalé égal à Présent contenu vrai
+  définition cas.espaces_identifiés_par_une_autre_signalisation égal à Absent
+  définition cas.dégagements_non_habituels_présents égal à Présent contenu vrai
+  définition cas.dégagements_signalés_sortie_de_secours égal à Présent contenu vrai
+  assertion cas.signalisation = SignalisationDonnéeManquanteR4227_13
+
+#[test]
+déclaration champ d'application TestR4227_13CasDeBaseEspaces_identifiés_par_une_autre_signalisationFaux:
+  cas champ d'application Signalisation4227_13
+
+champ d'application TestR4227_13CasDeBaseEspaces_identifiés_par_une_autre_signalisationFaux:
+  # LEGIARTI000024769377, date de début de la version.
+  définition cas.date_d_application égal à |2011-11-10|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; cas de base, espaces_identifiés_par_une_autre_signalisation : faux.
+  définition cas.opération_visée_par_l_article_9_du_décret_2011_1461 égal à Présent contenu vrai
+  définition cas.chemin_vers_la_sortie_la_plus_proche_signalé égal à Présent contenu vrai
+  définition cas.espace_d_attente_sécurisé_ou_équivalent_présent égal à Présent contenu vrai
+  définition cas.chemin_vers_l_espace_le_plus_proche_signalé égal à Présent contenu vrai
+  définition cas.espaces_identifiés_par_une_autre_signalisation égal à Présent contenu faux
+  définition cas.dégagements_non_habituels_présents égal à Présent contenu vrai
+  définition cas.dégagements_signalés_sortie_de_secours égal à Présent contenu vrai
+  assertion cas.signalisation = SignalisationNonConformeR4227_13
+
+#[test]
+déclaration champ d'application TestR4227_13CasDeBaseDonnéeDégagements_non_habituels_présentsNonReçue:
+  cas champ d'application Signalisation4227_13
+
+champ d'application TestR4227_13CasDeBaseDonnéeDégagements_non_habituels_présentsNonReçue:
+  # LEGIARTI000024769377, date de début de la version.
+  définition cas.date_d_application égal à |2011-11-10|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; cas de base, donnée dégagements_non_habituels_présents non reçue.
+  définition cas.opération_visée_par_l_article_9_du_décret_2011_1461 égal à Présent contenu vrai
+  définition cas.chemin_vers_la_sortie_la_plus_proche_signalé égal à Présent contenu vrai
+  définition cas.espace_d_attente_sécurisé_ou_équivalent_présent égal à Présent contenu vrai
+  définition cas.chemin_vers_l_espace_le_plus_proche_signalé égal à Présent contenu vrai
+  définition cas.espaces_identifiés_par_une_autre_signalisation égal à Présent contenu vrai
+  définition cas.dégagements_non_habituels_présents égal à Absent
+  définition cas.dégagements_signalés_sortie_de_secours égal à Présent contenu vrai
+  assertion cas.signalisation = SignalisationConformeR4227_13
+
+#[test]
+déclaration champ d'application TestR4227_13CasDeBaseDégagements_non_habituels_présentsFaux:
+  cas champ d'application Signalisation4227_13
+
+champ d'application TestR4227_13CasDeBaseDégagements_non_habituels_présentsFaux:
+  # LEGIARTI000024769377, date de début de la version.
+  définition cas.date_d_application égal à |2011-11-10|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; cas de base, dégagements_non_habituels_présents : faux.
+  définition cas.opération_visée_par_l_article_9_du_décret_2011_1461 égal à Présent contenu vrai
+  définition cas.chemin_vers_la_sortie_la_plus_proche_signalé égal à Présent contenu vrai
+  définition cas.espace_d_attente_sécurisé_ou_équivalent_présent égal à Présent contenu vrai
+  définition cas.chemin_vers_l_espace_le_plus_proche_signalé égal à Présent contenu vrai
+  définition cas.espaces_identifiés_par_une_autre_signalisation égal à Présent contenu vrai
+  définition cas.dégagements_non_habituels_présents égal à Présent contenu faux
+  définition cas.dégagements_signalés_sortie_de_secours égal à Présent contenu vrai
+  assertion cas.signalisation = SignalisationConformeR4227_13
+
+#[test]
+déclaration champ d'application TestR4227_13CasDeBaseDonnéeDégagements_signalés_sortie_de_secoursNonReçue:
+  cas champ d'application Signalisation4227_13
+
+champ d'application TestR4227_13CasDeBaseDonnéeDégagements_signalés_sortie_de_secoursNonReçue:
+  # LEGIARTI000024769377, date de début de la version.
+  définition cas.date_d_application égal à |2011-11-10|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; cas de base, donnée dégagements_signalés_sortie_de_secours non reçue.
+  définition cas.opération_visée_par_l_article_9_du_décret_2011_1461 égal à Présent contenu vrai
+  définition cas.chemin_vers_la_sortie_la_plus_proche_signalé égal à Présent contenu vrai
+  définition cas.espace_d_attente_sécurisé_ou_équivalent_présent égal à Présent contenu vrai
+  définition cas.chemin_vers_l_espace_le_plus_proche_signalé égal à Présent contenu vrai
+  définition cas.espaces_identifiés_par_une_autre_signalisation égal à Présent contenu vrai
+  définition cas.dégagements_non_habituels_présents égal à Présent contenu vrai
+  définition cas.dégagements_signalés_sortie_de_secours égal à Absent
+  assertion cas.signalisation = SignalisationDonnéeManquanteR4227_13
+
+#[test]
+déclaration champ d'application TestR4227_13CasDeBaseDégagements_signalés_sortie_de_secoursFaux:
+  cas champ d'application Signalisation4227_13
+
+champ d'application TestR4227_13CasDeBaseDégagements_signalés_sortie_de_secoursFaux:
+  # LEGIARTI000024769377, date de début de la version.
+  définition cas.date_d_application égal à |2011-11-10|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; cas de base, dégagements_signalés_sortie_de_secours : faux.
+  définition cas.opération_visée_par_l_article_9_du_décret_2011_1461 égal à Présent contenu vrai
+  définition cas.chemin_vers_la_sortie_la_plus_proche_signalé égal à Présent contenu vrai
+  définition cas.espace_d_attente_sécurisé_ou_équivalent_présent égal à Présent contenu vrai
+  définition cas.chemin_vers_l_espace_le_plus_proche_signalé égal à Présent contenu vrai
+  définition cas.espaces_identifiés_par_une_autre_signalisation égal à Présent contenu vrai
+  définition cas.dégagements_non_habituels_présents égal à Présent contenu vrai
+  définition cas.dégagements_signalés_sortie_de_secours égal à Présent contenu faux
+  assertion cas.signalisation = SignalisationNonConformeR4227_13
+```

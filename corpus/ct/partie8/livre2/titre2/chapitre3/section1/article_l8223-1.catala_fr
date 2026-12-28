@@ -1,0 +1,236 @@
+#### Article L8223-1|LEGIARTI000029236635
+
+En cas de rupture de la relation de travail, le salarié auquel un employeur a eu recours dans les conditions de l'article L. 8221-3 ou en commettant les faits prévus à l'article L. 8221-5 a droit à une indemnité forfaitaire égale à six mois de salaire.
+
+Interface `IndemnitéTravailDissimuléL8223_1@v2`. Version applicable à compter du 2014-07-12, sans date de fin connue.
+
+L'appelant dit si la relation de travail est rompue, si l'employeur a eu recours au salarié dans les conditions de l'article L. 8221-3 ou en commettant les faits de l'article L. 8221-5, et donne le salaire d'un mois. Le texte ne dit ni la période ni l'assiette de ce salaire : l'appelant les choisit et les documente. `Absent` signifie « donnée non reçue » : une réponse n'est rendue que si elle vaut pour toutes les valeurs possibles des données inconnues.
+
+```catala
+# Cohérence des entrées de l'article L8223-1 : un montant reçu n'est pas négatif. Une valeur inconnue n'est jamais refusée.
+déclaration non_négatif_L8223_1 contenu booléen
+  dépend de valeur contenu optionnel de argent
+  égal à
+    selon valeur sous forme
+    -- Absent : vrai
+    # Cohérence des entrées, article L8223-1 : 0 est admis.
+    -- Présent contenu valeur_connue : valeur_connue >= 0 €
+
+déclaration énumération DroitL8223_1:
+  -- DroitOuvertL8223_1
+  -- DroitNonOuvertL8223_1
+  -- DroitDonnéeManquanteL8223_1
+
+déclaration énumération MontantL8223_1:
+  -- MontantDéterminéL8223_1 contenu argent
+  -- MontantHorsChampL8223_1
+  -- MontantDonnéeManquanteL8223_1
+
+déclaration champ d'application IndemnitéTravailDissimuléL8223_1:
+  entrée date_d_application contenu date
+  entrée rupture_de_la_relation_de_travail contenu optionnel de booléen
+  entrée recours_dans_les_conditions_de_L8221_3_ou_faits_de_L8221_5 contenu optionnel de booléen
+  entrée salaire_mensuel_de_référence contenu optionnel de argent
+  résultat droit_à_l_indemnité contenu DroitL8223_1
+  résultat montant_de_l_indemnité contenu MontantL8223_1
+
+champ d'application IndemnitéTravailDissimuléL8223_1:
+  # Code du travail, article L8223-1, LEGIARTI000029236635 : version applicable à compter du 2014-07-12.
+  assertion date_d_application >= |2014-07-12|
+
+  # Cohérence des entrées (fiche v2 de l'article L8223-1) : un salaire n'est pas négatif.
+  assertion non_négatif_L8223_1 de salaire_mensuel_de_référence
+
+  # Fiche v2, règles : tant qu'aucune règle ci-dessous n'est certaine, une donnée inconnue peut changer la réponse.
+  étiquette droit_incertain
+  définition droit_à_l_indemnité égal à DroitDonnéeManquanteL8223_1
+
+  # Article L8223-1 : « En cas de rupture de la relation de travail, le salarié auquel un employeur a eu recours dans les conditions de l'article L. 8221-3 ou en commettant les faits prévus à l'article L. 8221-5 a droit à une indemnité ».
+  exception droit_incertain
+  définition droit_à_l_indemnité sous condition
+    rupture_de_la_relation_de_travail = Présent contenu vrai
+    et recours_dans_les_conditions_de_L8221_3_ou_faits_de_L8221_5 = Présent contenu vrai
+  conséquence égal à DroitOuvertL8223_1
+
+  # Article L8223-1 : une condition écartée suffit.
+  exception droit_incertain
+  définition droit_à_l_indemnité sous condition
+    rupture_de_la_relation_de_travail = Présent contenu faux
+    ou recours_dans_les_conditions_de_L8221_3_ou_faits_de_L8221_5 = Présent contenu faux
+  conséquence égal à DroitNonOuvertL8223_1
+
+  # Fiche v2, règles : tant qu'aucune règle ci-dessous n'est certaine, une donnée inconnue peut changer la réponse.
+  étiquette montant_incertain
+  définition montant_de_l_indemnité égal à MontantDonnéeManquanteL8223_1
+
+  # Article L8223-1 : pas de droit au titre de cet article, donc pas de montant.
+  exception montant_incertain
+  définition montant_de_l_indemnité sous condition
+    droit_à_l_indemnité = DroitNonOuvertL8223_1
+  conséquence égal à MontantHorsChampL8223_1
+
+  # Article L8223-1 : « une indemnité forfaitaire égale à six mois de salaire ».
+  # TODO juridique : le texte ne définit pas le salaire mensuel ; il est reçu, sans correction.
+  exception montant_incertain
+  définition montant_de_l_indemnité sous condition
+    droit_à_l_indemnité = DroitOuvertL8223_1
+  conséquence égal à
+    (selon salaire_mensuel_de_référence sous forme
+    # Article L8223-1 : « six mois de salaire ».
+    -- Présent contenu salaire : MontantDéterminéL8223_1 contenu (salaire * 6,0)
+    -- Absent : MontantDonnéeManquanteL8223_1)
+
+#[test]
+déclaration champ d'application TestL8223_1DroitOuvertSalaireInconnu:
+  cas champ d'application IndemnitéTravailDissimuléL8223_1
+
+champ d'application TestL8223_1DroitOuvertSalaireInconnu:
+  # LEGIARTI000029236635, date de début de la version.
+  définition cas.date_d_application égal à |2014-07-12|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; exemple de la fiche v2, droit ouvert, salaire inconnu.
+  définition cas.rupture_de_la_relation_de_travail égal à Présent contenu vrai
+  définition cas.recours_dans_les_conditions_de_L8221_3_ou_faits_de_L8221_5 égal à Présent contenu vrai
+  définition cas.salaire_mensuel_de_référence égal à Absent
+  assertion cas.droit_à_l_indemnité = DroitOuvertL8223_1
+  assertion cas.montant_de_l_indemnité = MontantDonnéeManquanteL8223_1
+
+#[test]
+déclaration champ d'application TestL8223_1DroitEtMontant:
+  cas champ d'application IndemnitéTravailDissimuléL8223_1
+
+champ d'application TestL8223_1DroitEtMontant:
+  # LEGIARTI000029236635, date de début de la version.
+  définition cas.date_d_application égal à |2014-07-12|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; exemple de la fiche v2, droit et montant.
+  définition cas.rupture_de_la_relation_de_travail égal à Présent contenu vrai
+  définition cas.recours_dans_les_conditions_de_L8221_3_ou_faits_de_L8221_5 égal à Présent contenu vrai
+  définition cas.salaire_mensuel_de_référence égal à Présent contenu 2 000 €
+  assertion cas.droit_à_l_indemnité = DroitOuvertL8223_1
+  assertion cas.montant_de_l_indemnité = MontantDéterminéL8223_1 contenu 12 000 €
+
+#[test]
+déclaration champ d'application TestL8223_1SalaireNul:
+  cas champ d'application IndemnitéTravailDissimuléL8223_1
+
+champ d'application TestL8223_1SalaireNul:
+  # LEGIARTI000029236635, date de début de la version.
+  définition cas.date_d_application égal à |2014-07-12|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; exemple de la fiche v2, salaire nul.
+  définition cas.rupture_de_la_relation_de_travail égal à Présent contenu vrai
+  définition cas.recours_dans_les_conditions_de_L8221_3_ou_faits_de_L8221_5 égal à Présent contenu vrai
+  définition cas.salaire_mensuel_de_référence égal à Présent contenu 0 €
+  assertion cas.droit_à_l_indemnité = DroitOuvertL8223_1
+  assertion cas.montant_de_l_indemnité = MontantDéterminéL8223_1 contenu 0 €
+
+#[test]
+déclaration champ d'application TestL8223_1PasDeRuptureResteInconnu:
+  cas champ d'application IndemnitéTravailDissimuléL8223_1
+
+champ d'application TestL8223_1PasDeRuptureResteInconnu:
+  # LEGIARTI000029236635, date de début de la version.
+  définition cas.date_d_application égal à |2014-07-12|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; exemple de la fiche v2, pas de rupture, reste inconnu.
+  définition cas.rupture_de_la_relation_de_travail égal à Présent contenu faux
+  définition cas.recours_dans_les_conditions_de_L8221_3_ou_faits_de_L8221_5 égal à Absent
+  définition cas.salaire_mensuel_de_référence égal à Absent
+  assertion cas.droit_à_l_indemnité = DroitNonOuvertL8223_1
+  assertion cas.montant_de_l_indemnité = MontantHorsChampL8223_1
+
+#[test]
+déclaration champ d'application TestL8223_1CasDeBase:
+  cas champ d'application IndemnitéTravailDissimuléL8223_1
+
+champ d'application TestL8223_1CasDeBase:
+  # LEGIARTI000029236635, date de début de la version.
+  définition cas.date_d_application égal à |2014-07-12|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; cas de base.
+  définition cas.rupture_de_la_relation_de_travail égal à Présent contenu vrai
+  définition cas.recours_dans_les_conditions_de_L8221_3_ou_faits_de_L8221_5 égal à Présent contenu vrai
+  définition cas.salaire_mensuel_de_référence égal à Présent contenu 1 850,55 €
+  assertion cas.droit_à_l_indemnité = DroitOuvertL8223_1
+  assertion cas.montant_de_l_indemnité = MontantDéterminéL8223_1 contenu 11 103,30 €
+
+#[test]
+déclaration champ d'application TestL8223_1UnCentime:
+  cas champ d'application IndemnitéTravailDissimuléL8223_1
+
+champ d'application TestL8223_1UnCentime:
+  # LEGIARTI000029236635, date de début de la version.
+  définition cas.date_d_application égal à |2014-07-12|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; un centime.
+  définition cas.rupture_de_la_relation_de_travail égal à Présent contenu vrai
+  définition cas.recours_dans_les_conditions_de_L8221_3_ou_faits_de_L8221_5 égal à Présent contenu vrai
+  définition cas.salaire_mensuel_de_référence égal à Présent contenu 0,01 €
+  assertion cas.droit_à_l_indemnité = DroitOuvertL8223_1
+  assertion cas.montant_de_l_indemnité = MontantDéterminéL8223_1 contenu 0,06 €
+
+#[test]
+déclaration champ d'application TestL8223_1RuptureInconnueSalaireConnu:
+  cas champ d'application IndemnitéTravailDissimuléL8223_1
+
+champ d'application TestL8223_1RuptureInconnueSalaireConnu:
+  # LEGIARTI000029236635, date de début de la version.
+  définition cas.date_d_application égal à |2014-07-12|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; rupture inconnue, salaire connu.
+  définition cas.rupture_de_la_relation_de_travail égal à Absent
+  définition cas.recours_dans_les_conditions_de_L8221_3_ou_faits_de_L8221_5 égal à Présent contenu vrai
+  définition cas.salaire_mensuel_de_référence égal à Présent contenu 1 850,55 €
+  assertion cas.droit_à_l_indemnité = DroitDonnéeManquanteL8223_1
+  assertion cas.montant_de_l_indemnité = MontantDonnéeManquanteL8223_1
+
+#[test]
+déclaration champ d'application TestL8223_1RuptureInconnueRecoursÉcarté:
+  cas champ d'application IndemnitéTravailDissimuléL8223_1
+
+champ d'application TestL8223_1RuptureInconnueRecoursÉcarté:
+  # LEGIARTI000029236635, date de début de la version.
+  définition cas.date_d_application égal à |2014-07-12|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; rupture inconnue, recours écarté.
+  définition cas.rupture_de_la_relation_de_travail égal à Absent
+  définition cas.recours_dans_les_conditions_de_L8221_3_ou_faits_de_L8221_5 égal à Présent contenu faux
+  définition cas.salaire_mensuel_de_référence égal à Présent contenu 1 850,55 €
+  assertion cas.droit_à_l_indemnité = DroitNonOuvertL8223_1
+  assertion cas.montant_de_l_indemnité = MontantHorsChampL8223_1
+
+#[test]
+déclaration champ d'application TestL8223_1CasDeBaseRupture_de_la_relation_de_travailFaux:
+  cas champ d'application IndemnitéTravailDissimuléL8223_1
+
+champ d'application TestL8223_1CasDeBaseRupture_de_la_relation_de_travailFaux:
+  # LEGIARTI000029236635, date de début de la version.
+  définition cas.date_d_application égal à |2014-07-12|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; cas de base, rupture_de_la_relation_de_travail : faux.
+  définition cas.rupture_de_la_relation_de_travail égal à Présent contenu faux
+  définition cas.recours_dans_les_conditions_de_L8221_3_ou_faits_de_L8221_5 égal à Présent contenu vrai
+  définition cas.salaire_mensuel_de_référence égal à Présent contenu 1 850,55 €
+  assertion cas.droit_à_l_indemnité = DroitNonOuvertL8223_1
+  assertion cas.montant_de_l_indemnité = MontantHorsChampL8223_1
+
+#[test]
+déclaration champ d'application TestL8223_1CasDeBaseDonnéeRecours_dans_les_conditions_de_L8221_3_ou_faits_de_L8221_5NonReçue:
+  cas champ d'application IndemnitéTravailDissimuléL8223_1
+
+champ d'application TestL8223_1CasDeBaseDonnéeRecours_dans_les_conditions_de_L8221_3_ou_faits_de_L8221_5NonReçue:
+  # LEGIARTI000029236635, date de début de la version.
+  définition cas.date_d_application égal à |2014-07-12|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; cas de base, donnée recours_dans_les_conditions_de_L8221_3_ou_faits_de_L8221_5 non reçue.
+  définition cas.rupture_de_la_relation_de_travail égal à Présent contenu vrai
+  définition cas.recours_dans_les_conditions_de_L8221_3_ou_faits_de_L8221_5 égal à Absent
+  définition cas.salaire_mensuel_de_référence égal à Présent contenu 1 850,55 €
+  assertion cas.droit_à_l_indemnité = DroitDonnéeManquanteL8223_1
+  assertion cas.montant_de_l_indemnité = MontantDonnéeManquanteL8223_1
+
+#[test]
+déclaration champ d'application TestL8223_1CasDeBaseRecours_dans_les_conditions_de_L8221_3_ou_faits_de_L8221_5Faux:
+  cas champ d'application IndemnitéTravailDissimuléL8223_1
+
+champ d'application TestL8223_1CasDeBaseRecours_dans_les_conditions_de_L8221_3_ou_faits_de_L8221_5Faux:
+  # LEGIARTI000029236635, date de début de la version.
+  définition cas.date_d_application égal à |2014-07-12|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; cas de base, recours_dans_les_conditions_de_L8221_3_ou_faits_de_L8221_5 : faux.
+  définition cas.rupture_de_la_relation_de_travail égal à Présent contenu vrai
+  définition cas.recours_dans_les_conditions_de_L8221_3_ou_faits_de_L8221_5 égal à Présent contenu faux
+  définition cas.salaire_mensuel_de_référence égal à Présent contenu 1 850,55 €
+  assertion cas.droit_à_l_indemnité = DroitNonOuvertL8223_1
+  assertion cas.montant_de_l_indemnité = MontantHorsChampL8223_1
+```

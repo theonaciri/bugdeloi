@@ -1,0 +1,776 @@
+#### Article D312-18|LEGIARTI000020489124
+
+L'établissement ou le service assure l'accompagnement de l'insertion sociale et professionnelle de l'adolescent à sa sortie. Afin d'apporter son appui au jeune et à sa famille, en liaison avec les services administratifs et sociaux compétents auxquels il ne se substitue pas, il apporte son concours aux démarches nécessaires pour faciliter l'insertion professionnelle et l'insertion sociale. Cet accompagnement est poursuivi sur une durée minimum de trois ans.
+
+Interface `DuréeMinimaleAccompagnementD312_18@v2`. Version applicable à compter du 2009-04-05, sans date de fin connue.
+
+L'appelant reçoit la durée effective de l'accompagnement après la sortie, en mois révolus, et sa plus longue période sans interruption. La date de sortie ne fait que borner une durée inconnue. `Absent` signifie « donnée non reçue » : une réponse n'est rendue que si elle vaut pour toutes les valeurs possibles des données inconnues. Si seule la lecture du texte change la réponse, elle est « à qualifier ».
+
+```catala
+# Cohérence des entrées de l'article D312-18 : un fait reçu n'est pas postérieur à la date d'application. Une date inconnue n'est jamais refusée.
+déclaration non_postérieure_D312_18 contenu booléen
+  dépend de jour_du_fait contenu optionnel de date,
+            date_d_application contenu date
+  égal à
+    selon jour_du_fait sous forme
+    -- Absent : vrai
+    -- Présent contenu jour_connu : jour_connu <= date_d_application
+
+# Cohérence des entrées de l'article D312-18 : une durée reçue n'est pas négative. Une valeur inconnue n'est jamais refusée.
+déclaration durée_non_négative_D312_18 contenu booléen
+  dépend de valeur contenu optionnel de entier
+  égal à
+    selon valeur sous forme
+    -- Absent : vrai
+    # Cohérence des entrées, article D312-18 : 0 est admis.
+    -- Présent contenu valeur_connue : valeur_connue >= 0
+
+# Cohérence des entrées de l'article D312-18 : la plus longue période continue est comprise dans la durée cumulée.
+déclaration durée_au_plus_égale_D312_18 contenu booléen
+  dépend de durée_continue contenu optionnel de entier,
+            durée_cumulée contenu optionnel de entier
+  égal à
+    selon durée_continue sous forme
+    -- Absent : vrai
+    -- Présent contenu mois_continus :
+      (selon durée_cumulée sous forme
+      -- Absent : vrai
+      -- Présent contenu mois_cumulés : mois_continus <= mois_cumulés)
+
+# Cohérence des entrées de l'article D312-18 : une durée en mois révolus tient entre la sortie et la date d'application.
+déclaration durée_possible_D312_18 contenu booléen
+  dépend de date_de_sortie contenu optionnel de date,
+            durée_en_mois contenu optionnel de entier,
+            date_d_application contenu date
+  égal à
+    selon date_de_sortie sous forme
+    -- Absent : vrai
+    -- Présent contenu jour_de_sortie :
+      (selon durée_en_mois sous forme
+      -- Absent : vrai
+      -- Présent contenu mois_révolus :
+        # Article D312-18 : la durée reçue est comptée en mois révolus depuis « sa sortie ».
+        (Date.ajout_arrondi_inférieur de jour_de_sortie, (1 mois * mois_révolus)) <= date_d_application)
+
+# L'accompagnement a-t-il duré au moins un mois, à coup sûr ?
+déclaration durée_commencée_D312_18 contenu booléen
+  dépend de durée_en_mois contenu optionnel de entier
+  égal à
+    selon durée_en_mois sous forme
+    -- Absent : faux
+    # Cohérence des entrées, article D312-18 : 0 mois si l'accompagnement n'a pas commencé.
+    -- Présent contenu mois_révolus : mois_révolus > 0
+
+# Article D312-18 : « une durée minimum de trois ans », soit 36 mois ; une durée égale suffit.
+déclaration trois_ans_atteints_D312_18 contenu booléen
+  dépend de durée_en_mois contenu optionnel de entier
+  égal à
+    selon durée_en_mois sous forme
+    -- Absent : faux
+    # Article D312-18 : « une durée minimum de trois ans », soit 36 mois.
+    -- Présent contenu mois_révolus : mois_révolus >= 36
+
+# Article D312-18 : une durée connue de moins de trois ans.
+déclaration trois_ans_non_atteints_D312_18 contenu booléen
+  dépend de durée_en_mois contenu optionnel de entier
+  égal à
+    selon durée_en_mois sous forme
+    -- Absent : faux
+    # Article D312-18 : « une durée minimum de trois ans », soit 36 mois.
+    -- Présent contenu mois_révolus : mois_révolus < 36
+
+déclaration énumération LectureDuréeD312_18:
+  -- PériodesAdditionnéesD312_18
+  -- PériodeContinueD312_18
+
+déclaration énumération DuréeMinimaleD312_18:
+  -- DuréeMinimaleAtteinteD312_18
+  -- DuréeMinimaleNonAtteinteD312_18
+  -- DuréeMinimaleEnCoursD312_18
+  -- AccompagnementNonCommencéD312_18
+  -- DuréeMinimaleDonnéeManquanteD312_18
+  -- DuréeMinimaleÀQualifierD312_18
+
+déclaration champ d'application DuréeMinimaleAccompagnementD312_18:
+  entrée date_d_application contenu date
+  entrée date_de_sortie contenu optionnel de date
+  entrée accompagnement_commencé contenu optionnel de booléen
+  entrée accompagnement_terminé contenu optionnel de booléen
+  entrée durée_cumulée_en_mois contenu optionnel de entier
+  entrée plus_longue_durée_continue_en_mois contenu optionnel de entier
+  entrée appréciation_lecture_de_la_durée contenu optionnel de LectureDuréeD312_18
+  résultat durée_de_l_accompagnement contenu DuréeMinimaleD312_18
+  interne commencement_déduit contenu optionnel de booléen
+  interne trois_ans_écoulés_possibles contenu booléen
+  interne trois_ans_en_additionnant contenu optionnel de booléen
+  interne trois_ans_sans_interruption contenu optionnel de booléen
+  interne réponse_en_additionnant contenu DuréeMinimaleD312_18
+  interne réponse_sans_interruption contenu DuréeMinimaleD312_18
+
+# Article D312-18 : réponse sous une lecture donnée, l'accompagnement ayant commencé (fiche v2, règles 2 à 4).
+déclaration réponse_D312_18 contenu DuréeMinimaleD312_18
+  dépend de trois_ans_atteints contenu optionnel de booléen,
+            terminé contenu optionnel de booléen
+  égal à
+    si trois_ans_atteints = Présent contenu vrai alors DuréeMinimaleAtteinteD312_18
+    sinon si trois_ans_atteints = Présent contenu faux et terminé = Présent contenu vrai alors DuréeMinimaleNonAtteinteD312_18
+    sinon si trois_ans_atteints = Présent contenu faux et terminé = Présent contenu faux alors DuréeMinimaleEnCoursD312_18
+    sinon DuréeMinimaleDonnéeManquanteD312_18
+
+champ d'application DuréeMinimaleAccompagnementD312_18:
+  # Code de l'action sociale et des familles, article D312-18, LEGIARTI000020489124 : version applicable à compter du 2009-04-05.
+  assertion date_d_application >= |2009-04-05|
+
+  # Cohérence des entrées (fiche v2 de l'article D312-18) : la sortie n'est pas postérieure à la date d'application, une durée n'est pas négative.
+  assertion non_postérieure_D312_18 de date_de_sortie, date_d_application
+  assertion durée_non_négative_D312_18 de durée_cumulée_en_mois
+  assertion durée_non_négative_D312_18 de plus_longue_durée_continue_en_mois
+
+  # Cohérence des entrées (fiche v2 de l'article D312-18) : la durée continue ne dépasse pas la durée cumulée, et aucune des deux ne dépasse le temps écoulé depuis la sortie.
+  assertion durée_au_plus_égale_D312_18 de plus_longue_durée_continue_en_mois, durée_cumulée_en_mois
+  assertion durée_possible_D312_18 de date_de_sortie, durée_cumulée_en_mois, date_d_application
+  assertion durée_possible_D312_18 de date_de_sortie, plus_longue_durée_continue_en_mois, date_d_application
+
+  # Cohérence des entrées (fiche v2 de l'article D312-18) : un accompagnement non commencé n'est pas terminé et n'a pas duré.
+  assertion non (accompagnement_commencé = Présent contenu faux)
+    ou (non (accompagnement_terminé = Présent contenu vrai)
+      et non (durée_commencée_D312_18 de durée_cumulée_en_mois)
+      et non (durée_commencée_D312_18 de plus_longue_durée_continue_en_mois))
+
+  # Donnée non reçue que le contrat des entrées permet de déduire : un accompagnement terminé, ou qui a duré, a commencé.
+  définition commencement_déduit égal à
+    si accompagnement_terminé = Présent contenu vrai
+      ou (durée_commencée_D312_18 de durée_cumulée_en_mois)
+      ou (durée_commencée_D312_18 de plus_longue_durée_continue_en_mois)
+    alors Présent contenu vrai
+    sinon accompagnement_commencé
+
+  # TODO juridique : quand le quantième n'existe pas dans le mois d'arrivée, le dernier jour de ce mois est retenu ; le texte ne le dit pas.
+  définition trois_ans_écoulés_possibles égal à
+    selon date_de_sortie sous forme
+    -- Absent : vrai
+    -- Présent contenu jour_de_sortie :
+      # Article D312-18 : « une durée minimum de trois ans », soit 36 mois, qui ne tiennent pas entre une sortie récente et la date d'application.
+      (Date.ajout_arrondi_inférieur de jour_de_sortie, 36 mois) <= date_d_application
+
+  # Condition à trois états : établie, écartée ou inconnue (Absent).
+  étiquette addition_incertaine
+  définition trois_ans_en_additionnant égal à Absent
+
+  # Article D312-18 : « une durée minimum de trois ans », périodes additionnées ; la durée cumulée est au moins la durée continue.
+  exception addition_incertaine
+  définition trois_ans_en_additionnant sous condition
+    (trois_ans_atteints_D312_18 de durée_cumulée_en_mois)
+    ou (durée_cumulée_en_mois = Absent
+      et (trois_ans_atteints_D312_18 de plus_longue_durée_continue_en_mois))
+  conséquence égal à Présent contenu vrai
+
+  # Article D312-18 : « une durée minimum de trois ans », périodes additionnées : durée connue et trop courte, ou temps écoulé trop court.
+  exception addition_incertaine
+  définition trois_ans_en_additionnant sous condition
+    (trois_ans_non_atteints_D312_18 de durée_cumulée_en_mois)
+    ou (durée_cumulée_en_mois = Absent
+      et non (trois_ans_atteints_D312_18 de plus_longue_durée_continue_en_mois)
+      et non trois_ans_écoulés_possibles)
+  conséquence égal à Présent contenu faux
+
+  # Condition à trois états : établie, écartée ou inconnue (Absent).
+  étiquette continuité_incertaine
+  définition trois_ans_sans_interruption égal à Absent
+
+  # Article D312-18 : « une durée minimum de trois ans », sans interruption.
+  exception continuité_incertaine
+  définition trois_ans_sans_interruption sous condition
+    trois_ans_atteints_D312_18 de plus_longue_durée_continue_en_mois
+  conséquence égal à Présent contenu vrai
+
+  # Article D312-18 : « une durée minimum de trois ans », sans interruption ; une période inconnue ne dépasse ni la durée cumulée ni le temps écoulé.
+  exception continuité_incertaine
+  définition trois_ans_sans_interruption sous condition
+    (trois_ans_non_atteints_D312_18 de plus_longue_durée_continue_en_mois)
+    ou (plus_longue_durée_continue_en_mois = Absent
+      et ((trois_ans_non_atteints_D312_18 de durée_cumulée_en_mois) ou non trois_ans_écoulés_possibles))
+  conséquence égal à Présent contenu faux
+
+  # Article D312-18 : la réponse sous chacune des deux lectures de « poursuivi sur une durée minimum de trois ans ».
+  définition réponse_en_additionnant égal à
+    réponse_D312_18 de trois_ans_en_additionnant, accompagnement_terminé
+  définition réponse_sans_interruption égal à
+    réponse_D312_18 de trois_ans_sans_interruption, accompagnement_terminé
+
+  # Fiche v2, règles : tant qu'aucune règle ci-dessous n'est certaine, une donnée inconnue peut changer la réponse.
+  étiquette accompagnement_incertain
+  définition durée_de_l_accompagnement égal à DuréeMinimaleDonnéeManquanteD312_18
+
+  # Article D312-18 : « L'établissement ou le service assure l'accompagnement […] de l'adolescent à sa sortie » ; ici, aucun n'a commencé.
+  exception accompagnement_incertain
+  définition durée_de_l_accompagnement sous condition
+    commencement_déduit = Présent contenu faux
+  conséquence égal à AccompagnementNonCommencéD312_18
+
+  # Article D312-18 : « Cet accompagnement est poursuivi sur une durée minimum de trois ans. » Lecture choisie, ou même réponse sous les deux lectures.
+  exception accompagnement_incertain
+  définition durée_de_l_accompagnement sous condition
+    commencement_déduit = Présent contenu vrai
+    et (appréciation_lecture_de_la_durée = Présent contenu PériodesAdditionnéesD312_18
+      ou (appréciation_lecture_de_la_durée = Absent et réponse_en_additionnant = réponse_sans_interruption))
+  conséquence égal à réponse_en_additionnant
+
+  # Article D312-18 : « Cet accompagnement est poursuivi sur une durée minimum de trois ans. » Lecture d'une période sans interruption.
+  exception accompagnement_incertain
+  définition durée_de_l_accompagnement sous condition
+    commencement_déduit = Présent contenu vrai
+    et appréciation_lecture_de_la_durée = Présent contenu PériodeContinueD312_18
+  conséquence égal à réponse_sans_interruption
+
+  # TODO juridique : « poursuivi sur une durée minimum de trois ans » se lit d'une durée totale ou d'une durée sans interruption (candidat AMBIGUITE de la fiche) ; les faits sont connus et seule la lecture change la réponse.
+  exception accompagnement_incertain
+  définition durée_de_l_accompagnement sous condition
+    commencement_déduit = Présent contenu vrai
+    et appréciation_lecture_de_la_durée = Absent
+    et non (réponse_en_additionnant = réponse_sans_interruption)
+    et non (réponse_en_additionnant = DuréeMinimaleDonnéeManquanteD312_18)
+    et non (réponse_sans_interruption = DuréeMinimaleDonnéeManquanteD312_18)
+  conséquence égal à DuréeMinimaleÀQualifierD312_18
+
+#[test]
+déclaration champ d'application TestD312_18CommencéQuatreAnsAprèsLaSortie:
+  cas champ d'application DuréeMinimaleAccompagnementD312_18
+
+champ d'application TestD312_18CommencéQuatreAnsAprèsLaSortie:
+  définition cas.date_d_application égal à |2026-06-01|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; exemple de la fiche v2, commencé quatre ans après la sortie.
+  définition cas.date_de_sortie égal à Présent contenu |2021-01-01|
+  définition cas.accompagnement_commencé égal à Présent contenu vrai
+  définition cas.accompagnement_terminé égal à Présent contenu faux
+  définition cas.durée_cumulée_en_mois égal à Présent contenu 17
+  définition cas.plus_longue_durée_continue_en_mois égal à Présent contenu 17
+  définition cas.appréciation_lecture_de_la_durée égal à Absent
+  assertion cas.durée_de_l_accompagnement = DuréeMinimaleEnCoursD312_18
+
+#[test]
+déclaration champ d'application TestD312_18SortieAncienneDuréeInconnue:
+  cas champ d'application DuréeMinimaleAccompagnementD312_18
+
+champ d'application TestD312_18SortieAncienneDuréeInconnue:
+  définition cas.date_d_application égal à |2026-06-01|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; exemple de la fiche v2, sortie ancienne, durée inconnue.
+  définition cas.date_de_sortie égal à Présent contenu |2021-01-01|
+  définition cas.accompagnement_commencé égal à Présent contenu vrai
+  définition cas.accompagnement_terminé égal à Présent contenu faux
+  définition cas.durée_cumulée_en_mois égal à Absent
+  définition cas.plus_longue_durée_continue_en_mois égal à Absent
+  définition cas.appréciation_lecture_de_la_durée égal à Absent
+  assertion cas.durée_de_l_accompagnement = DuréeMinimaleDonnéeManquanteD312_18
+
+#[test]
+déclaration champ d'application TestD312_18SortieRécenteDuréeInconnue:
+  cas champ d'application DuréeMinimaleAccompagnementD312_18
+
+champ d'application TestD312_18SortieRécenteDuréeInconnue:
+  définition cas.date_d_application égal à |2026-06-01|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; exemple de la fiche v2, sortie récente, durée inconnue.
+  définition cas.date_de_sortie égal à Présent contenu |2025-01-01|
+  définition cas.accompagnement_commencé égal à Présent contenu vrai
+  définition cas.accompagnement_terminé égal à Présent contenu faux
+  définition cas.durée_cumulée_en_mois égal à Absent
+  définition cas.plus_longue_durée_continue_en_mois égal à Absent
+  définition cas.appréciation_lecture_de_la_durée égal à Absent
+  assertion cas.durée_de_l_accompagnement = DuréeMinimaleEnCoursD312_18
+
+#[test]
+déclaration champ d'application TestD312_18JamaisCommencé:
+  cas champ d'application DuréeMinimaleAccompagnementD312_18
+
+champ d'application TestD312_18JamaisCommencé:
+  définition cas.date_d_application égal à |2026-06-01|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; exemple de la fiche v2, jamais commencé.
+  définition cas.date_de_sortie égal à Présent contenu |2021-01-01|
+  définition cas.accompagnement_commencé égal à Présent contenu faux
+  définition cas.accompagnement_terminé égal à Absent
+  définition cas.durée_cumulée_en_mois égal à Absent
+  définition cas.plus_longue_durée_continue_en_mois égal à Absent
+  définition cas.appréciation_lecture_de_la_durée égal à Absent
+  assertion cas.durée_de_l_accompagnement = AccompagnementNonCommencéD312_18
+
+#[test]
+déclaration champ d'application TestD312_18TerminéUnMoisTropTôt:
+  cas champ d'application DuréeMinimaleAccompagnementD312_18
+
+champ d'application TestD312_18TerminéUnMoisTropTôt:
+  définition cas.date_d_application égal à |2026-06-01|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; exemple de la fiche v2, terminé un mois trop tôt.
+  définition cas.date_de_sortie égal à Présent contenu |2022-06-01|
+  définition cas.accompagnement_commencé égal à Présent contenu vrai
+  définition cas.accompagnement_terminé égal à Présent contenu vrai
+  définition cas.durée_cumulée_en_mois égal à Présent contenu 35
+  définition cas.plus_longue_durée_continue_en_mois égal à Présent contenu 35
+  définition cas.appréciation_lecture_de_la_durée égal à Absent
+  assertion cas.durée_de_l_accompagnement = DuréeMinimaleNonAtteinteD312_18
+
+#[test]
+déclaration champ d'application TestD312_18TerminéÀTroisAns:
+  cas champ d'application DuréeMinimaleAccompagnementD312_18
+
+champ d'application TestD312_18TerminéÀTroisAns:
+  définition cas.date_d_application égal à |2026-06-01|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; exemple de la fiche v2, terminé à trois ans.
+  définition cas.date_de_sortie égal à Présent contenu |2022-06-01|
+  définition cas.accompagnement_commencé égal à Présent contenu vrai
+  définition cas.accompagnement_terminé égal à Présent contenu vrai
+  définition cas.durée_cumulée_en_mois égal à Présent contenu 36
+  définition cas.plus_longue_durée_continue_en_mois égal à Présent contenu 36
+  définition cas.appréciation_lecture_de_la_durée égal à Absent
+  assertion cas.durée_de_l_accompagnement = DuréeMinimaleAtteinteD312_18
+
+#[test]
+déclaration champ d'application TestD312_18EnCoursTroisAnsDuJour:
+  cas champ d'application DuréeMinimaleAccompagnementD312_18
+
+champ d'application TestD312_18EnCoursTroisAnsDuJour:
+  définition cas.date_d_application égal à |2026-06-01|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; exemple de la fiche v2, en cours, trois ans du jour.
+  définition cas.date_de_sortie égal à Présent contenu |2023-06-01|
+  définition cas.accompagnement_commencé égal à Présent contenu vrai
+  définition cas.accompagnement_terminé égal à Présent contenu faux
+  définition cas.durée_cumulée_en_mois égal à Présent contenu 36
+  définition cas.plus_longue_durée_continue_en_mois égal à Présent contenu 36
+  définition cas.appréciation_lecture_de_la_durée égal à Absent
+  assertion cas.durée_de_l_accompagnement = DuréeMinimaleAtteinteD312_18
+
+#[test]
+déclaration champ d'application TestD312_18InterrompuDeuxAns:
+  cas champ d'application DuréeMinimaleAccompagnementD312_18
+
+champ d'application TestD312_18InterrompuDeuxAns:
+  définition cas.date_d_application égal à |2026-06-01|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; exemple de la fiche v2, interrompu deux ans.
+  définition cas.date_de_sortie égal à Présent contenu |2021-06-01|
+  définition cas.accompagnement_commencé égal à Présent contenu vrai
+  définition cas.accompagnement_terminé égal à Présent contenu faux
+  définition cas.durée_cumulée_en_mois égal à Présent contenu 36
+  définition cas.plus_longue_durée_continue_en_mois égal à Présent contenu 24
+  définition cas.appréciation_lecture_de_la_durée égal à Absent
+  assertion cas.durée_de_l_accompagnement = DuréeMinimaleÀQualifierD312_18
+
+#[test]
+déclaration champ d'application TestD312_18ÉtatInconnuSortieRécente:
+  cas champ d'application DuréeMinimaleAccompagnementD312_18
+
+champ d'application TestD312_18ÉtatInconnuSortieRécente:
+  définition cas.date_d_application égal à |2026-06-01|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; exemple de la fiche v2, état inconnu, sortie récente.
+  définition cas.date_de_sortie égal à Présent contenu |2025-01-01|
+  définition cas.accompagnement_commencé égal à Absent
+  définition cas.accompagnement_terminé égal à Absent
+  définition cas.durée_cumulée_en_mois égal à Absent
+  définition cas.plus_longue_durée_continue_en_mois égal à Absent
+  définition cas.appréciation_lecture_de_la_durée égal à Absent
+  assertion cas.durée_de_l_accompagnement = DuréeMinimaleDonnéeManquanteD312_18
+
+#[test]
+déclaration champ d'application TestD312_18LectureDesPériodesAdditionnées:
+  cas champ d'application DuréeMinimaleAccompagnementD312_18
+
+champ d'application TestD312_18LectureDesPériodesAdditionnées:
+  définition cas.date_d_application égal à |2026-06-01|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; lecture des périodes additionnées.
+  définition cas.date_de_sortie égal à Présent contenu |2021-06-01|
+  définition cas.accompagnement_commencé égal à Présent contenu vrai
+  définition cas.accompagnement_terminé égal à Présent contenu faux
+  définition cas.durée_cumulée_en_mois égal à Présent contenu 36
+  définition cas.plus_longue_durée_continue_en_mois égal à Présent contenu 24
+  définition cas.appréciation_lecture_de_la_durée égal à Présent contenu PériodesAdditionnéesD312_18
+  assertion cas.durée_de_l_accompagnement = DuréeMinimaleAtteinteD312_18
+
+#[test]
+déclaration champ d'application TestD312_18LectureDeLaPériodeContinue:
+  cas champ d'application DuréeMinimaleAccompagnementD312_18
+
+champ d'application TestD312_18LectureDeLaPériodeContinue:
+  définition cas.date_d_application égal à |2026-06-01|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; lecture de la période continue.
+  définition cas.date_de_sortie égal à Présent contenu |2021-06-01|
+  définition cas.accompagnement_commencé égal à Présent contenu vrai
+  définition cas.accompagnement_terminé égal à Présent contenu faux
+  définition cas.durée_cumulée_en_mois égal à Présent contenu 36
+  définition cas.plus_longue_durée_continue_en_mois égal à Présent contenu 24
+  définition cas.appréciation_lecture_de_la_durée égal à Présent contenu PériodeContinueD312_18
+  assertion cas.durée_de_l_accompagnement = DuréeMinimaleEnCoursD312_18
+
+#[test]
+déclaration champ d'application TestD312_18TrenteCinqMoisAdditionnésTerminé:
+  cas champ d'application DuréeMinimaleAccompagnementD312_18
+
+champ d'application TestD312_18TrenteCinqMoisAdditionnésTerminé:
+  définition cas.date_d_application égal à |2026-06-01|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; trente cinq mois additionnés, terminé.
+  définition cas.date_de_sortie égal à Présent contenu |2021-06-01|
+  définition cas.accompagnement_commencé égal à Présent contenu vrai
+  définition cas.accompagnement_terminé égal à Présent contenu vrai
+  définition cas.durée_cumulée_en_mois égal à Présent contenu 35
+  définition cas.plus_longue_durée_continue_en_mois égal à Présent contenu 24
+  définition cas.appréciation_lecture_de_la_durée égal à Absent
+  assertion cas.durée_de_l_accompagnement = DuréeMinimaleNonAtteinteD312_18
+
+#[test]
+déclaration champ d'application TestD312_18TrenteCinqMoisAdditionnésEnCours:
+  cas champ d'application DuréeMinimaleAccompagnementD312_18
+
+champ d'application TestD312_18TrenteCinqMoisAdditionnésEnCours:
+  définition cas.date_d_application égal à |2026-06-01|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; trente cinq mois additionnés, en cours.
+  définition cas.date_de_sortie égal à Présent contenu |2021-06-01|
+  définition cas.accompagnement_commencé égal à Présent contenu vrai
+  définition cas.accompagnement_terminé égal à Présent contenu faux
+  définition cas.durée_cumulée_en_mois égal à Présent contenu 35
+  définition cas.plus_longue_durée_continue_en_mois égal à Présent contenu 24
+  définition cas.appréciation_lecture_de_la_durée égal à Absent
+  assertion cas.durée_de_l_accompagnement = DuréeMinimaleEnCoursD312_18
+
+#[test]
+déclaration champ d'application TestD312_18TrenteSeptMoisSansInterruption:
+  cas champ d'application DuréeMinimaleAccompagnementD312_18
+
+champ d'application TestD312_18TrenteSeptMoisSansInterruption:
+  définition cas.date_d_application égal à |2026-06-01|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; trente sept mois sans interruption.
+  définition cas.date_de_sortie égal à Présent contenu |2021-06-01|
+  définition cas.accompagnement_commencé égal à Présent contenu vrai
+  définition cas.accompagnement_terminé égal à Présent contenu faux
+  définition cas.durée_cumulée_en_mois égal à Présent contenu 37
+  définition cas.plus_longue_durée_continue_en_mois égal à Présent contenu 37
+  définition cas.appréciation_lecture_de_la_durée égal à Absent
+  assertion cas.durée_de_l_accompagnement = DuréeMinimaleAtteinteD312_18
+
+#[test]
+déclaration champ d'application TestD312_18TerminéInterrompuLectureNonChoisie:
+  cas champ d'application DuréeMinimaleAccompagnementD312_18
+
+champ d'application TestD312_18TerminéInterrompuLectureNonChoisie:
+  définition cas.date_d_application égal à |2026-06-01|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; terminé, interrompu, lecture non choisie.
+  définition cas.date_de_sortie égal à Présent contenu |2021-06-01|
+  définition cas.accompagnement_commencé égal à Présent contenu vrai
+  définition cas.accompagnement_terminé égal à Présent contenu vrai
+  définition cas.durée_cumulée_en_mois égal à Présent contenu 36
+  définition cas.plus_longue_durée_continue_en_mois égal à Présent contenu 24
+  définition cas.appréciation_lecture_de_la_durée égal à Absent
+  assertion cas.durée_de_l_accompagnement = DuréeMinimaleÀQualifierD312_18
+
+#[test]
+déclaration champ d'application TestD312_18TerminéInterrompuLectureContinue:
+  cas champ d'application DuréeMinimaleAccompagnementD312_18
+
+champ d'application TestD312_18TerminéInterrompuLectureContinue:
+  définition cas.date_d_application égal à |2026-06-01|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; terminé, interrompu, lecture continue.
+  définition cas.date_de_sortie égal à Présent contenu |2021-06-01|
+  définition cas.accompagnement_commencé égal à Présent contenu vrai
+  définition cas.accompagnement_terminé égal à Présent contenu vrai
+  définition cas.durée_cumulée_en_mois égal à Présent contenu 36
+  définition cas.plus_longue_durée_continue_en_mois égal à Présent contenu 24
+  définition cas.appréciation_lecture_de_la_durée égal à Présent contenu PériodeContinueD312_18
+  assertion cas.durée_de_l_accompagnement = DuréeMinimaleNonAtteinteD312_18
+
+#[test]
+déclaration champ d'application TestD312_18DuréeCumuléeInconnueLectureAdditionnée:
+  cas champ d'application DuréeMinimaleAccompagnementD312_18
+
+champ d'application TestD312_18DuréeCumuléeInconnueLectureAdditionnée:
+  définition cas.date_d_application égal à |2026-06-01|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; durée cumulée inconnue, lecture additionnée.
+  définition cas.date_de_sortie égal à Présent contenu |2021-06-01|
+  définition cas.accompagnement_commencé égal à Présent contenu vrai
+  définition cas.accompagnement_terminé égal à Présent contenu faux
+  définition cas.durée_cumulée_en_mois égal à Absent
+  définition cas.plus_longue_durée_continue_en_mois égal à Présent contenu 24
+  définition cas.appréciation_lecture_de_la_durée égal à Présent contenu PériodesAdditionnéesD312_18
+  assertion cas.durée_de_l_accompagnement = DuréeMinimaleDonnéeManquanteD312_18
+
+#[test]
+déclaration champ d'application TestD312_18DuréeCumuléeInconnueTroisAnsContinus:
+  cas champ d'application DuréeMinimaleAccompagnementD312_18
+
+champ d'application TestD312_18DuréeCumuléeInconnueTroisAnsContinus:
+  définition cas.date_d_application égal à |2026-06-01|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; durée cumulée inconnue, trois ans continus.
+  définition cas.date_de_sortie égal à Présent contenu |2021-06-01|
+  définition cas.accompagnement_commencé égal à Présent contenu vrai
+  définition cas.accompagnement_terminé égal à Présent contenu faux
+  définition cas.durée_cumulée_en_mois égal à Absent
+  définition cas.plus_longue_durée_continue_en_mois égal à Présent contenu 36
+  définition cas.appréciation_lecture_de_la_durée égal à Absent
+  assertion cas.durée_de_l_accompagnement = DuréeMinimaleAtteinteD312_18
+
+#[test]
+déclaration champ d'application TestD312_18DuréeContinueInconnueCumulTropCourt:
+  cas champ d'application DuréeMinimaleAccompagnementD312_18
+
+champ d'application TestD312_18DuréeContinueInconnueCumulTropCourt:
+  définition cas.date_d_application égal à |2026-06-01|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; durée continue inconnue, cumul trop court.
+  définition cas.date_de_sortie égal à Présent contenu |2021-06-01|
+  définition cas.accompagnement_commencé égal à Présent contenu vrai
+  définition cas.accompagnement_terminé égal à Présent contenu faux
+  définition cas.durée_cumulée_en_mois égal à Présent contenu 35
+  définition cas.plus_longue_durée_continue_en_mois égal à Absent
+  définition cas.appréciation_lecture_de_la_durée égal à Absent
+  assertion cas.durée_de_l_accompagnement = DuréeMinimaleEnCoursD312_18
+
+#[test]
+déclaration champ d'application TestD312_18DuréeContinueInconnueCumulSuffisant:
+  cas champ d'application DuréeMinimaleAccompagnementD312_18
+
+champ d'application TestD312_18DuréeContinueInconnueCumulSuffisant:
+  définition cas.date_d_application égal à |2026-06-01|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; durée continue inconnue, cumul suffisant.
+  définition cas.date_de_sortie égal à Présent contenu |2021-06-01|
+  définition cas.accompagnement_commencé égal à Présent contenu vrai
+  définition cas.accompagnement_terminé égal à Présent contenu faux
+  définition cas.durée_cumulée_en_mois égal à Présent contenu 36
+  définition cas.plus_longue_durée_continue_en_mois égal à Absent
+  définition cas.appréciation_lecture_de_la_durée égal à Absent
+  assertion cas.durée_de_l_accompagnement = DuréeMinimaleDonnéeManquanteD312_18
+
+#[test]
+déclaration champ d'application TestD312_18DuréeContinueInconnueLectureAdditionnée:
+  cas champ d'application DuréeMinimaleAccompagnementD312_18
+
+champ d'application TestD312_18DuréeContinueInconnueLectureAdditionnée:
+  définition cas.date_d_application égal à |2026-06-01|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; durée continue inconnue, lecture additionnée.
+  définition cas.date_de_sortie égal à Présent contenu |2021-06-01|
+  définition cas.accompagnement_commencé égal à Présent contenu vrai
+  définition cas.accompagnement_terminé égal à Présent contenu faux
+  définition cas.durée_cumulée_en_mois égal à Présent contenu 36
+  définition cas.plus_longue_durée_continue_en_mois égal à Absent
+  définition cas.appréciation_lecture_de_la_durée égal à Présent contenu PériodesAdditionnéesD312_18
+  assertion cas.durée_de_l_accompagnement = DuréeMinimaleAtteinteD312_18
+
+#[test]
+déclaration champ d'application TestD312_18ÉtatInconnuDuréeReçue:
+  cas champ d'application DuréeMinimaleAccompagnementD312_18
+
+champ d'application TestD312_18ÉtatInconnuDuréeReçue:
+  définition cas.date_d_application égal à |2026-06-01|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; état inconnu, durée reçue.
+  définition cas.date_de_sortie égal à Présent contenu |2021-06-01|
+  définition cas.accompagnement_commencé égal à Absent
+  définition cas.accompagnement_terminé égal à Présent contenu faux
+  définition cas.durée_cumulée_en_mois égal à Présent contenu 36
+  définition cas.plus_longue_durée_continue_en_mois égal à Présent contenu 24
+  définition cas.appréciation_lecture_de_la_durée égal à Absent
+  assertion cas.durée_de_l_accompagnement = DuréeMinimaleÀQualifierD312_18
+
+#[test]
+déclaration champ d'application TestD312_18CommencementInconnuTerminéReçu:
+  cas champ d'application DuréeMinimaleAccompagnementD312_18
+
+champ d'application TestD312_18CommencementInconnuTerminéReçu:
+  définition cas.date_d_application égal à |2026-06-01|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; commencement inconnu, terminé reçu.
+  définition cas.date_de_sortie égal à Présent contenu |2021-06-01|
+  définition cas.accompagnement_commencé égal à Absent
+  définition cas.accompagnement_terminé égal à Présent contenu vrai
+  définition cas.durée_cumulée_en_mois égal à Absent
+  définition cas.plus_longue_durée_continue_en_mois égal à Absent
+  définition cas.appréciation_lecture_de_la_durée égal à Absent
+  assertion cas.durée_de_l_accompagnement = DuréeMinimaleDonnéeManquanteD312_18
+
+#[test]
+déclaration champ d'application TestD312_18FinInconnueTroisAnsAtteints:
+  cas champ d'application DuréeMinimaleAccompagnementD312_18
+
+champ d'application TestD312_18FinInconnueTroisAnsAtteints:
+  définition cas.date_d_application égal à |2026-06-01|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; fin inconnue, trois ans atteints.
+  définition cas.date_de_sortie égal à Présent contenu |2021-06-01|
+  définition cas.accompagnement_commencé égal à Présent contenu vrai
+  définition cas.accompagnement_terminé égal à Absent
+  définition cas.durée_cumulée_en_mois égal à Présent contenu 36
+  définition cas.plus_longue_durée_continue_en_mois égal à Présent contenu 36
+  définition cas.appréciation_lecture_de_la_durée égal à Absent
+  assertion cas.durée_de_l_accompagnement = DuréeMinimaleAtteinteD312_18
+
+#[test]
+déclaration champ d'application TestD312_18FinInconnueTroisAnsNonAtteints:
+  cas champ d'application DuréeMinimaleAccompagnementD312_18
+
+champ d'application TestD312_18FinInconnueTroisAnsNonAtteints:
+  définition cas.date_d_application égal à |2026-06-01|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; fin inconnue, trois ans non atteints.
+  définition cas.date_de_sortie égal à Présent contenu |2021-06-01|
+  définition cas.accompagnement_commencé égal à Présent contenu vrai
+  définition cas.accompagnement_terminé égal à Absent
+  définition cas.durée_cumulée_en_mois égal à Présent contenu 20
+  définition cas.plus_longue_durée_continue_en_mois égal à Présent contenu 20
+  définition cas.appréciation_lecture_de_la_durée égal à Absent
+  assertion cas.durée_de_l_accompagnement = DuréeMinimaleDonnéeManquanteD312_18
+
+#[test]
+déclaration champ d'application TestD312_18TroisAnsMoinsUnJourDepuisLaSortieDuréeInconnue:
+  cas champ d'application DuréeMinimaleAccompagnementD312_18
+
+champ d'application TestD312_18TroisAnsMoinsUnJourDepuisLaSortieDuréeInconnue:
+  définition cas.date_d_application égal à |2026-06-01|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; trois ans moins un jour depuis la sortie, durée inconnue.
+  définition cas.date_de_sortie égal à Présent contenu |2023-06-02|
+  définition cas.accompagnement_commencé égal à Présent contenu vrai
+  définition cas.accompagnement_terminé égal à Présent contenu faux
+  définition cas.durée_cumulée_en_mois égal à Absent
+  définition cas.plus_longue_durée_continue_en_mois égal à Absent
+  définition cas.appréciation_lecture_de_la_durée égal à Absent
+  assertion cas.durée_de_l_accompagnement = DuréeMinimaleEnCoursD312_18
+
+#[test]
+déclaration champ d'application TestD312_18TroisAnsDepuisLaSortieDuréeInconnue:
+  cas champ d'application DuréeMinimaleAccompagnementD312_18
+
+champ d'application TestD312_18TroisAnsDepuisLaSortieDuréeInconnue:
+  définition cas.date_d_application égal à |2026-06-01|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; trois ans depuis la sortie, durée inconnue.
+  définition cas.date_de_sortie égal à Présent contenu |2023-06-01|
+  définition cas.accompagnement_commencé égal à Présent contenu vrai
+  définition cas.accompagnement_terminé égal à Présent contenu faux
+  définition cas.durée_cumulée_en_mois égal à Absent
+  définition cas.plus_longue_durée_continue_en_mois égal à Absent
+  définition cas.appréciation_lecture_de_la_durée égal à Absent
+  assertion cas.durée_de_l_accompagnement = DuréeMinimaleDonnéeManquanteD312_18
+
+#[test]
+déclaration champ d'application TestD312_18SortieUn29FévrierTroisAnsLe28:
+  cas champ d'application DuréeMinimaleAccompagnementD312_18
+
+champ d'application TestD312_18SortieUn29FévrierTroisAnsLe28:
+  définition cas.date_d_application égal à |2027-02-28|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; sortie un 29 février, trois ans le 28.
+  définition cas.date_de_sortie égal à Présent contenu |2024-02-29|
+  définition cas.accompagnement_commencé égal à Présent contenu vrai
+  définition cas.accompagnement_terminé égal à Présent contenu faux
+  définition cas.durée_cumulée_en_mois égal à Présent contenu 36
+  définition cas.plus_longue_durée_continue_en_mois égal à Présent contenu 36
+  définition cas.appréciation_lecture_de_la_durée égal à Absent
+  assertion cas.durée_de_l_accompagnement = DuréeMinimaleAtteinteD312_18
+
+#[test]
+déclaration champ d'application TestD312_18SortieInconnueDuréeConnue:
+  cas champ d'application DuréeMinimaleAccompagnementD312_18
+
+champ d'application TestD312_18SortieInconnueDuréeConnue:
+  définition cas.date_d_application égal à |2026-06-01|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; sortie inconnue, durée connue.
+  définition cas.date_de_sortie égal à Absent
+  définition cas.accompagnement_commencé égal à Présent contenu vrai
+  définition cas.accompagnement_terminé égal à Présent contenu faux
+  définition cas.durée_cumulée_en_mois égal à Présent contenu 12
+  définition cas.plus_longue_durée_continue_en_mois égal à Présent contenu 12
+  définition cas.appréciation_lecture_de_la_durée égal à Absent
+  assertion cas.durée_de_l_accompagnement = DuréeMinimaleEnCoursD312_18
+
+#[test]
+déclaration champ d'application TestD312_18SortieInconnueDuréeInconnue:
+  cas champ d'application DuréeMinimaleAccompagnementD312_18
+
+champ d'application TestD312_18SortieInconnueDuréeInconnue:
+  définition cas.date_d_application égal à |2026-06-01|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; sortie inconnue, durée inconnue.
+  définition cas.date_de_sortie égal à Absent
+  définition cas.accompagnement_commencé égal à Présent contenu vrai
+  définition cas.accompagnement_terminé égal à Présent contenu faux
+  définition cas.durée_cumulée_en_mois égal à Absent
+  définition cas.plus_longue_durée_continue_en_mois égal à Absent
+  définition cas.appréciation_lecture_de_la_durée égal à Absent
+  assertion cas.durée_de_l_accompagnement = DuréeMinimaleDonnéeManquanteD312_18
+
+#[test]
+déclaration champ d'application TestD312_18NonCommencéDuréesNulles:
+  cas champ d'application DuréeMinimaleAccompagnementD312_18
+
+champ d'application TestD312_18NonCommencéDuréesNulles:
+  définition cas.date_d_application égal à |2026-06-01|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; non commencé, durées nulles.
+  définition cas.date_de_sortie égal à Présent contenu |2021-06-01|
+  définition cas.accompagnement_commencé égal à Présent contenu faux
+  définition cas.accompagnement_terminé égal à Présent contenu faux
+  définition cas.durée_cumulée_en_mois égal à Présent contenu 0
+  définition cas.plus_longue_durée_continue_en_mois égal à Présent contenu 0
+  définition cas.appréciation_lecture_de_la_durée égal à Absent
+  assertion cas.durée_de_l_accompagnement = AccompagnementNonCommencéD312_18
+
+#[test]
+déclaration champ d'application TestD312_18CommencéDuréeNulle:
+  cas champ d'application DuréeMinimaleAccompagnementD312_18
+
+champ d'application TestD312_18CommencéDuréeNulle:
+  définition cas.date_d_application égal à |2026-06-01|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; commencé, durée nulle.
+  définition cas.date_de_sortie égal à Présent contenu |2021-06-01|
+  définition cas.accompagnement_commencé égal à Présent contenu vrai
+  définition cas.accompagnement_terminé égal à Présent contenu faux
+  définition cas.durée_cumulée_en_mois égal à Présent contenu 0
+  définition cas.plus_longue_durée_continue_en_mois égal à Présent contenu 0
+  définition cas.appréciation_lecture_de_la_durée égal à Absent
+  assertion cas.durée_de_l_accompagnement = DuréeMinimaleEnCoursD312_18
+
+#[test]
+déclaration champ d'application TestD312_18PremierJourDeLaVersion:
+  cas champ d'application DuréeMinimaleAccompagnementD312_18
+
+champ d'application TestD312_18PremierJourDeLaVersion:
+  # LEGIARTI000020489124, date de début de la version.
+  définition cas.date_d_application égal à |2009-04-05|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; premier jour de la version.
+  définition cas.date_de_sortie égal à Présent contenu |2006-04-05|
+  définition cas.accompagnement_commencé égal à Présent contenu vrai
+  définition cas.accompagnement_terminé égal à Présent contenu faux
+  définition cas.durée_cumulée_en_mois égal à Présent contenu 36
+  définition cas.plus_longue_durée_continue_en_mois égal à Présent contenu 36
+  définition cas.appréciation_lecture_de_la_durée égal à Absent
+  assertion cas.durée_de_l_accompagnement = DuréeMinimaleAtteinteD312_18
+
+#[test]
+déclaration champ d'application TestD312_18CasDeBaseDonnéeDate_de_sortieNonReçue:
+  cas champ d'application DuréeMinimaleAccompagnementD312_18
+
+champ d'application TestD312_18CasDeBaseDonnéeDate_de_sortieNonReçue:
+  définition cas.date_d_application égal à |2026-06-01|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; cas de base, donnée date_de_sortie non reçue.
+  définition cas.date_de_sortie égal à Absent
+  définition cas.accompagnement_commencé égal à Présent contenu vrai
+  définition cas.accompagnement_terminé égal à Présent contenu faux
+  définition cas.durée_cumulée_en_mois égal à Présent contenu 36
+  définition cas.plus_longue_durée_continue_en_mois égal à Présent contenu 24
+  définition cas.appréciation_lecture_de_la_durée égal à Absent
+  assertion cas.durée_de_l_accompagnement = DuréeMinimaleÀQualifierD312_18
+
+#[test]
+déclaration champ d'application TestD312_18CasDeBaseDonnéeAccompagnement_terminéNonReçue:
+  cas champ d'application DuréeMinimaleAccompagnementD312_18
+
+champ d'application TestD312_18CasDeBaseDonnéeAccompagnement_terminéNonReçue:
+  définition cas.date_d_application égal à |2026-06-01|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; cas de base, donnée accompagnement_terminé non reçue.
+  définition cas.date_de_sortie égal à Présent contenu |2021-06-01|
+  définition cas.accompagnement_commencé égal à Présent contenu vrai
+  définition cas.accompagnement_terminé égal à Absent
+  définition cas.durée_cumulée_en_mois égal à Présent contenu 36
+  définition cas.plus_longue_durée_continue_en_mois égal à Présent contenu 24
+  définition cas.appréciation_lecture_de_la_durée égal à Absent
+  assertion cas.durée_de_l_accompagnement = DuréeMinimaleDonnéeManquanteD312_18
+
+#[test]
+déclaration champ d'application TestD312_18CasDeBaseDonnéeDurée_cumulée_en_moisNonReçue:
+  cas champ d'application DuréeMinimaleAccompagnementD312_18
+
+champ d'application TestD312_18CasDeBaseDonnéeDurée_cumulée_en_moisNonReçue:
+  définition cas.date_d_application égal à |2026-06-01|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; cas de base, donnée durée_cumulée_en_mois non reçue.
+  définition cas.date_de_sortie égal à Présent contenu |2021-06-01|
+  définition cas.accompagnement_commencé égal à Présent contenu vrai
+  définition cas.accompagnement_terminé égal à Présent contenu faux
+  définition cas.durée_cumulée_en_mois égal à Absent
+  définition cas.plus_longue_durée_continue_en_mois égal à Présent contenu 24
+  définition cas.appréciation_lecture_de_la_durée égal à Absent
+  assertion cas.durée_de_l_accompagnement = DuréeMinimaleDonnéeManquanteD312_18
+```

@@ -1,0 +1,446 @@
+#### Article 1594 I bis|LEGIARTI000030783679
+
+Les conseils départementaux des départements d'outre-mer peuvent, sur délibération, exonérer de la taxe de publicité foncière ou du droit d'enregistrement les acquisitions d'immeubles que l'acquéreur s'engage à affecter, dans un délai de quatre ans suivant la date de l'acte d'acquisition, à l'exploitation d'un hôtel, d'une résidence de tourisme ou d'un village de vacances classés pour une durée minimale de huit ans. La délibération prend effet dans les délais prévus à l'article 1594 E.
+
+Interface `ExonerationAcquisitionsOutreMer@v2`. Version applicable à compter du 2015-06-06, sans date de fin connue.
+
+L'appelant dit si la délibération du conseil départemental a pris effet, selon l'article 1594 E, au jour de l'acte, si l'acquéreur s'est engagé, à quel établissement l'immeuble est destiné et pour combien de mois celui-ci est classé. Le programme dit si les conditions de l'exonération sont réunies et quand finit le délai d'affectation ; il ne liquide aucun impôt. `Absent` signifie « donnée non reçue » : une réponse n'est rendue que si elle vaut pour toutes les valeurs possibles des données inconnues.
+
+```catala
+# Cohérence des entrées de l'article 1594 I bis : un fait reçu n'est pas postérieur à la date d'application. Une date inconnue n'est jamais refusée.
+déclaration non_postérieure_CGI1594Ibis contenu booléen
+  dépend de jour_du_fait contenu optionnel de date,
+            date_d_application contenu date
+  égal à
+    selon jour_du_fait sous forme
+    -- Absent : vrai
+    -- Présent contenu jour_connu : jour_connu <= date_d_application
+
+# Cohérence des entrées de l'article 1594 I bis : une durée reçue n'est pas négative. Une valeur inconnue n'est jamais refusée.
+déclaration durée_non_négative_CGI1594Ibis contenu booléen
+  dépend de valeur contenu optionnel de entier
+  égal à
+    selon valeur sous forme
+    -- Absent : vrai
+    # Cohérence des entrées, article 1594 I bis : 0 est admis.
+    -- Présent contenu valeur_connue : valeur_connue >= 0
+
+déclaration énumération ÉtablissementCGI1594Ibis:
+  -- HôtelCGI1594Ibis
+  -- RésidenceDeTourismeCGI1594Ibis
+  -- VillageDeVacancesCGI1594Ibis
+  -- AutreÉtablissementCGI1594Ibis
+
+déclaration énumération ExonérationCGI1594Ibis:
+  -- ExonérationConditionsRéuniesCGI1594Ibis
+  -- ExonérationConditionsNonRéuniesCGI1594Ibis
+  -- ExonérationDonnéeManquanteCGI1594Ibis
+
+déclaration énumération DélaiAffectationCGI1594Ibis:
+  -- DélaiAffectationJusquAuCGI1594Ibis contenu date
+  -- DélaiAffectationDonnéeManquanteCGI1594Ibis
+
+déclaration champ d'application ExonerationAcquisitionsOutreMer:
+  entrée date_d_application contenu date
+  entrée délibération_en_effet_à_la_date_de_l_acte contenu optionnel de booléen
+  entrée engagement_d_affecter_dans_les_quatre_ans contenu optionnel de booléen
+  entrée établissement contenu optionnel de ÉtablissementCGI1594Ibis
+  entrée durée_de_classement_en_mois contenu optionnel de entier
+  entrée date_de_l_acte_d_acquisition contenu optionnel de date
+  résultat conditions_de_l_exonération contenu ExonérationCGI1594Ibis
+  résultat fin_du_délai_d_affectation contenu DélaiAffectationCGI1594Ibis
+  interne classement_suffisant contenu optionnel de booléen
+
+champ d'application ExonerationAcquisitionsOutreMer:
+  # CGI, article 1594 I bis, LEGIARTI000030783679 : version applicable à compter du 2015-06-06.
+  assertion date_d_application >= |2015-06-06|
+
+  # Cohérence des entrées (fiche v2 de l'article 1594 I bis) : une durée n'est pas négative, et l'acte n'est pas postérieur à la date d'application.
+  assertion durée_non_négative_CGI1594Ibis de durée_de_classement_en_mois
+  assertion non_postérieure_CGI1594Ibis de date_de_l_acte_d_acquisition, date_d_application
+
+  # Condition à trois états : établie, écartée ou inconnue (Absent).
+  étiquette classement_incertain
+  définition classement_suffisant égal à Absent
+
+  # Article 1594 I bis, premier alinéa : « classés pour une durée minimale de huit ans » ; huit ans suffisent.
+  exception classement_incertain
+  définition classement_suffisant sous condition
+    (selon durée_de_classement_en_mois sous forme
+    -- Absent : faux
+    # Article 1594 I bis, premier alinéa : « une durée minimale de huit ans », soit 96 mois.
+    -- Présent contenu mois_de_classement : mois_de_classement >= 96)
+  conséquence égal à Présent contenu vrai
+
+  # Article 1594 I bis, premier alinéa : « classés pour une durée minimale de huit ans » ; classement trop court.
+  exception classement_incertain
+  définition classement_suffisant sous condition
+    (selon durée_de_classement_en_mois sous forme
+    -- Absent : faux
+    # Article 1594 I bis, premier alinéa : « une durée minimale de huit ans », soit 96 mois.
+    -- Présent contenu mois_de_classement : mois_de_classement < 96)
+  conséquence égal à Présent contenu faux
+
+  # Fiche v2, règles : tant qu'aucune règle ci-dessous n'est certaine, une donnée inconnue peut changer la réponse.
+  étiquette exonération_incertaine
+  définition conditions_de_l_exonération égal à ExonérationDonnéeManquanteCGI1594Ibis
+
+  # Article 1594 I bis : « peuvent, sur délibération, exonérer », « que l'acquéreur s'engage à affecter », « à l'exploitation d'un hôtel, d'une résidence de tourisme ou d'un village de vacances » ;
+  # « La délibération prend effet dans les délais prévus à l'article 1594 E. »
+  exception exonération_incertaine
+  définition conditions_de_l_exonération sous condition
+    délibération_en_effet_à_la_date_de_l_acte = Présent contenu vrai
+    et engagement_d_affecter_dans_les_quatre_ans = Présent contenu vrai
+    et classement_suffisant = Présent contenu vrai
+    et (établissement = Présent contenu HôtelCGI1594Ibis
+      ou établissement = Présent contenu RésidenceDeTourismeCGI1594Ibis
+      ou établissement = Présent contenu VillageDeVacancesCGI1594Ibis)
+  conséquence égal à ExonérationConditionsRéuniesCGI1594Ibis
+
+  # Article 1594 I bis : une condition écartée suffit.
+  exception exonération_incertaine
+  définition conditions_de_l_exonération sous condition
+    délibération_en_effet_à_la_date_de_l_acte = Présent contenu faux
+    ou engagement_d_affecter_dans_les_quatre_ans = Présent contenu faux
+    ou classement_suffisant = Présent contenu faux
+    ou établissement = Présent contenu AutreÉtablissementCGI1594Ibis
+  conséquence égal à ExonérationConditionsNonRéuniesCGI1594Ibis
+
+  # TODO juridique : quand le quantième n'existe pas dans le mois d'arrivée, le dernier jour de ce mois est retenu ; le texte ne le dit pas.
+  définition fin_du_délai_d_affectation égal à
+    selon date_de_l_acte_d_acquisition sous forme
+    -- Absent : DélaiAffectationDonnéeManquanteCGI1594Ibis
+    # Article 1594 I bis, premier alinéa : « dans un délai de quatre ans suivant la date de l'acte d'acquisition ».
+    -- Présent contenu jour_de_l_acte : DélaiAffectationJusquAuCGI1594Ibis contenu (Date.ajout_arrondi_inférieur de jour_de_l_acte, 4 an)
+
+#[test]
+déclaration champ d'application Test1594_I_bisDélibérationPasEncoreEnEffet:
+  cas champ d'application ExonerationAcquisitionsOutreMer
+
+champ d'application Test1594_I_bisDélibérationPasEncoreEnEffet:
+  définition cas.date_d_application égal à |2026-06-01|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; exemple de la fiche v2, délibération pas encore en effet.
+  définition cas.délibération_en_effet_à_la_date_de_l_acte égal à Présent contenu faux
+  définition cas.engagement_d_affecter_dans_les_quatre_ans égal à Présent contenu vrai
+  définition cas.établissement égal à Présent contenu HôtelCGI1594Ibis
+  définition cas.durée_de_classement_en_mois égal à Présent contenu 96
+  définition cas.date_de_l_acte_d_acquisition égal à Présent contenu |2026-03-10|
+  assertion cas.conditions_de_l_exonération = ExonérationConditionsNonRéuniesCGI1594Ibis
+  assertion cas.fin_du_délai_d_affectation = DélaiAffectationJusquAuCGI1594Ibis contenu |2030-03-10|
+
+#[test]
+déclaration champ d'application Test1594_I_bisConditionsRéunies:
+  cas champ d'application ExonerationAcquisitionsOutreMer
+
+champ d'application Test1594_I_bisConditionsRéunies:
+  définition cas.date_d_application égal à |2026-06-01|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; exemple de la fiche v2, conditions réunies.
+  définition cas.délibération_en_effet_à_la_date_de_l_acte égal à Présent contenu vrai
+  définition cas.engagement_d_affecter_dans_les_quatre_ans égal à Présent contenu vrai
+  définition cas.établissement égal à Présent contenu HôtelCGI1594Ibis
+  définition cas.durée_de_classement_en_mois égal à Présent contenu 96
+  définition cas.date_de_l_acte_d_acquisition égal à Présent contenu |2026-03-10|
+  assertion cas.conditions_de_l_exonération = ExonérationConditionsRéuniesCGI1594Ibis
+  assertion cas.fin_du_délai_d_affectation = DélaiAffectationJusquAuCGI1594Ibis contenu |2030-03-10|
+
+#[test]
+déclaration champ d'application Test1594_I_bisClassementTropCourtResteInconnu:
+  cas champ d'application ExonerationAcquisitionsOutreMer
+
+champ d'application Test1594_I_bisClassementTropCourtResteInconnu:
+  définition cas.date_d_application égal à |2026-06-01|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; exemple de la fiche v2, classement trop court, reste inconnu.
+  définition cas.délibération_en_effet_à_la_date_de_l_acte égal à Absent
+  définition cas.engagement_d_affecter_dans_les_quatre_ans égal à Absent
+  définition cas.établissement égal à Absent
+  définition cas.durée_de_classement_en_mois égal à Présent contenu 95
+  définition cas.date_de_l_acte_d_acquisition égal à Absent
+  assertion cas.conditions_de_l_exonération = ExonérationConditionsNonRéuniesCGI1594Ibis
+  assertion cas.fin_du_délai_d_affectation = DélaiAffectationDonnéeManquanteCGI1594Ibis
+
+#[test]
+déclaration champ d'application Test1594_I_bisEffetInconnu:
+  cas champ d'application ExonerationAcquisitionsOutreMer
+
+champ d'application Test1594_I_bisEffetInconnu:
+  définition cas.date_d_application égal à |2026-06-01|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; exemple de la fiche v2, effet inconnu.
+  définition cas.délibération_en_effet_à_la_date_de_l_acte égal à Absent
+  définition cas.engagement_d_affecter_dans_les_quatre_ans égal à Présent contenu vrai
+  définition cas.établissement égal à Présent contenu VillageDeVacancesCGI1594Ibis
+  définition cas.durée_de_classement_en_mois égal à Présent contenu 120
+  définition cas.date_de_l_acte_d_acquisition égal à Présent contenu |2026-03-10|
+  assertion cas.conditions_de_l_exonération = ExonérationDonnéeManquanteCGI1594Ibis
+  assertion cas.fin_du_délai_d_affectation = DélaiAffectationJusquAuCGI1594Ibis contenu |2030-03-10|
+
+#[test]
+déclaration champ d'application Test1594_I_bisCasDeBase:
+  cas champ d'application ExonerationAcquisitionsOutreMer
+
+champ d'application Test1594_I_bisCasDeBase:
+  définition cas.date_d_application égal à |2026-06-01|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; cas de base.
+  définition cas.délibération_en_effet_à_la_date_de_l_acte égal à Présent contenu vrai
+  définition cas.engagement_d_affecter_dans_les_quatre_ans égal à Présent contenu vrai
+  définition cas.établissement égal à Présent contenu RésidenceDeTourismeCGI1594Ibis
+  définition cas.durée_de_classement_en_mois égal à Présent contenu 97
+  définition cas.date_de_l_acte_d_acquisition égal à Présent contenu |2024-02-29|
+  assertion cas.conditions_de_l_exonération = ExonérationConditionsRéuniesCGI1594Ibis
+  assertion cas.fin_du_délai_d_affectation = DélaiAffectationJusquAuCGI1594Ibis contenu |2028-02-29|
+
+#[test]
+déclaration champ d'application Test1594_I_bisHuitAnsExactement:
+  cas champ d'application ExonerationAcquisitionsOutreMer
+
+champ d'application Test1594_I_bisHuitAnsExactement:
+  définition cas.date_d_application égal à |2026-06-01|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; huit ans exactement.
+  définition cas.délibération_en_effet_à_la_date_de_l_acte égal à Présent contenu vrai
+  définition cas.engagement_d_affecter_dans_les_quatre_ans égal à Présent contenu vrai
+  définition cas.établissement égal à Présent contenu RésidenceDeTourismeCGI1594Ibis
+  définition cas.durée_de_classement_en_mois égal à Présent contenu 96
+  définition cas.date_de_l_acte_d_acquisition égal à Présent contenu |2024-02-29|
+  assertion cas.conditions_de_l_exonération = ExonérationConditionsRéuniesCGI1594Ibis
+  assertion cas.fin_du_délai_d_affectation = DélaiAffectationJusquAuCGI1594Ibis contenu |2028-02-29|
+
+#[test]
+déclaration champ d'application Test1594_I_bisUnMoisDeMoins:
+  cas champ d'application ExonerationAcquisitionsOutreMer
+
+champ d'application Test1594_I_bisUnMoisDeMoins:
+  définition cas.date_d_application égal à |2026-06-01|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; un mois de moins.
+  définition cas.délibération_en_effet_à_la_date_de_l_acte égal à Présent contenu vrai
+  définition cas.engagement_d_affecter_dans_les_quatre_ans égal à Présent contenu vrai
+  définition cas.établissement égal à Présent contenu RésidenceDeTourismeCGI1594Ibis
+  définition cas.durée_de_classement_en_mois égal à Présent contenu 95
+  définition cas.date_de_l_acte_d_acquisition égal à Présent contenu |2024-02-29|
+  assertion cas.conditions_de_l_exonération = ExonérationConditionsNonRéuniesCGI1594Ibis
+  assertion cas.fin_du_délai_d_affectation = DélaiAffectationJusquAuCGI1594Ibis contenu |2028-02-29|
+
+#[test]
+déclaration champ d'application Test1594_I_bisNonClassé:
+  cas champ d'application ExonerationAcquisitionsOutreMer
+
+champ d'application Test1594_I_bisNonClassé:
+  définition cas.date_d_application égal à |2026-06-01|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; non classé.
+  définition cas.délibération_en_effet_à_la_date_de_l_acte égal à Présent contenu vrai
+  définition cas.engagement_d_affecter_dans_les_quatre_ans égal à Présent contenu vrai
+  définition cas.établissement égal à Présent contenu RésidenceDeTourismeCGI1594Ibis
+  définition cas.durée_de_classement_en_mois égal à Présent contenu 0
+  définition cas.date_de_l_acte_d_acquisition égal à Présent contenu |2024-02-29|
+  assertion cas.conditions_de_l_exonération = ExonérationConditionsNonRéuniesCGI1594Ibis
+  assertion cas.fin_du_délai_d_affectation = DélaiAffectationJusquAuCGI1594Ibis contenu |2028-02-29|
+
+#[test]
+déclaration champ d'application Test1594_I_bisActeUn28Février:
+  cas champ d'application ExonerationAcquisitionsOutreMer
+
+champ d'application Test1594_I_bisActeUn28Février:
+  définition cas.date_d_application égal à |2026-06-01|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; acte un 28 février.
+  définition cas.délibération_en_effet_à_la_date_de_l_acte égal à Présent contenu vrai
+  définition cas.engagement_d_affecter_dans_les_quatre_ans égal à Présent contenu vrai
+  définition cas.établissement égal à Présent contenu RésidenceDeTourismeCGI1594Ibis
+  définition cas.durée_de_classement_en_mois égal à Présent contenu 97
+  définition cas.date_de_l_acte_d_acquisition égal à Présent contenu |2025-02-28|
+  assertion cas.conditions_de_l_exonération = ExonérationConditionsRéuniesCGI1594Ibis
+  assertion cas.fin_du_délai_d_affectation = DélaiAffectationJusquAuCGI1594Ibis contenu |2029-02-28|
+
+#[test]
+déclaration champ d'application Test1594_I_bisÉtablissementNonViséResteInconnu:
+  cas champ d'application ExonerationAcquisitionsOutreMer
+
+champ d'application Test1594_I_bisÉtablissementNonViséResteInconnu:
+  définition cas.date_d_application égal à |2026-06-01|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; établissement non visé, reste inconnu.
+  définition cas.délibération_en_effet_à_la_date_de_l_acte égal à Absent
+  définition cas.engagement_d_affecter_dans_les_quatre_ans égal à Absent
+  définition cas.établissement égal à Présent contenu AutreÉtablissementCGI1594Ibis
+  définition cas.durée_de_classement_en_mois égal à Absent
+  définition cas.date_de_l_acte_d_acquisition égal à Présent contenu |2024-02-29|
+  assertion cas.conditions_de_l_exonération = ExonérationConditionsNonRéuniesCGI1594Ibis
+  assertion cas.fin_du_délai_d_affectation = DélaiAffectationJusquAuCGI1594Ibis contenu |2028-02-29|
+
+#[test]
+déclaration champ d'application Test1594_I_bisActeDuJourDeLAppréciation:
+  cas champ d'application ExonerationAcquisitionsOutreMer
+
+champ d'application Test1594_I_bisActeDuJourDeLAppréciation:
+  définition cas.date_d_application égal à |2026-06-01|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; acte du jour de l'appréciation.
+  définition cas.délibération_en_effet_à_la_date_de_l_acte égal à Présent contenu vrai
+  définition cas.engagement_d_affecter_dans_les_quatre_ans égal à Présent contenu vrai
+  définition cas.établissement égal à Présent contenu RésidenceDeTourismeCGI1594Ibis
+  définition cas.durée_de_classement_en_mois égal à Présent contenu 97
+  définition cas.date_de_l_acte_d_acquisition égal à Présent contenu |2026-06-01|
+  assertion cas.conditions_de_l_exonération = ExonérationConditionsRéuniesCGI1594Ibis
+  assertion cas.fin_du_délai_d_affectation = DélaiAffectationJusquAuCGI1594Ibis contenu |2030-06-01|
+
+#[test]
+déclaration champ d'application Test1594_I_bisPremierJourDeLaVersion:
+  cas champ d'application ExonerationAcquisitionsOutreMer
+
+champ d'application Test1594_I_bisPremierJourDeLaVersion:
+  # LEGIARTI000030783679, date de début de la version.
+  définition cas.date_d_application égal à |2015-06-06|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; premier jour de la version.
+  définition cas.délibération_en_effet_à_la_date_de_l_acte égal à Présent contenu vrai
+  définition cas.engagement_d_affecter_dans_les_quatre_ans égal à Présent contenu vrai
+  définition cas.établissement égal à Présent contenu RésidenceDeTourismeCGI1594Ibis
+  définition cas.durée_de_classement_en_mois égal à Présent contenu 97
+  définition cas.date_de_l_acte_d_acquisition égal à Présent contenu |2015-06-06|
+  assertion cas.conditions_de_l_exonération = ExonérationConditionsRéuniesCGI1594Ibis
+  assertion cas.fin_du_délai_d_affectation = DélaiAffectationJusquAuCGI1594Ibis contenu |2019-06-06|
+
+#[test]
+déclaration champ d'application Test1594_I_bisCasDeBaseDonnéeDélibération_en_effet_à_la_date_de_l_acteNonReçue:
+  cas champ d'application ExonerationAcquisitionsOutreMer
+
+champ d'application Test1594_I_bisCasDeBaseDonnéeDélibération_en_effet_à_la_date_de_l_acteNonReçue:
+  définition cas.date_d_application égal à |2026-06-01|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; cas de base, donnée délibération_en_effet_à_la_date_de_l_acte non reçue.
+  définition cas.délibération_en_effet_à_la_date_de_l_acte égal à Absent
+  définition cas.engagement_d_affecter_dans_les_quatre_ans égal à Présent contenu vrai
+  définition cas.établissement égal à Présent contenu RésidenceDeTourismeCGI1594Ibis
+  définition cas.durée_de_classement_en_mois égal à Présent contenu 97
+  définition cas.date_de_l_acte_d_acquisition égal à Présent contenu |2024-02-29|
+  assertion cas.conditions_de_l_exonération = ExonérationDonnéeManquanteCGI1594Ibis
+  assertion cas.fin_du_délai_d_affectation = DélaiAffectationJusquAuCGI1594Ibis contenu |2028-02-29|
+
+#[test]
+déclaration champ d'application Test1594_I_bisCasDeBaseDélibération_en_effet_à_la_date_de_l_acteFaux:
+  cas champ d'application ExonerationAcquisitionsOutreMer
+
+champ d'application Test1594_I_bisCasDeBaseDélibération_en_effet_à_la_date_de_l_acteFaux:
+  définition cas.date_d_application égal à |2026-06-01|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; cas de base, délibération_en_effet_à_la_date_de_l_acte : faux.
+  définition cas.délibération_en_effet_à_la_date_de_l_acte égal à Présent contenu faux
+  définition cas.engagement_d_affecter_dans_les_quatre_ans égal à Présent contenu vrai
+  définition cas.établissement égal à Présent contenu RésidenceDeTourismeCGI1594Ibis
+  définition cas.durée_de_classement_en_mois égal à Présent contenu 97
+  définition cas.date_de_l_acte_d_acquisition égal à Présent contenu |2024-02-29|
+  assertion cas.conditions_de_l_exonération = ExonérationConditionsNonRéuniesCGI1594Ibis
+  assertion cas.fin_du_délai_d_affectation = DélaiAffectationJusquAuCGI1594Ibis contenu |2028-02-29|
+
+#[test]
+déclaration champ d'application Test1594_I_bisCasDeBaseDonnéeEngagement_d_affecter_dans_les_quatre_ansNonReçue:
+  cas champ d'application ExonerationAcquisitionsOutreMer
+
+champ d'application Test1594_I_bisCasDeBaseDonnéeEngagement_d_affecter_dans_les_quatre_ansNonReçue:
+  définition cas.date_d_application égal à |2026-06-01|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; cas de base, donnée engagement_d_affecter_dans_les_quatre_ans non reçue.
+  définition cas.délibération_en_effet_à_la_date_de_l_acte égal à Présent contenu vrai
+  définition cas.engagement_d_affecter_dans_les_quatre_ans égal à Absent
+  définition cas.établissement égal à Présent contenu RésidenceDeTourismeCGI1594Ibis
+  définition cas.durée_de_classement_en_mois égal à Présent contenu 97
+  définition cas.date_de_l_acte_d_acquisition égal à Présent contenu |2024-02-29|
+  assertion cas.conditions_de_l_exonération = ExonérationDonnéeManquanteCGI1594Ibis
+  assertion cas.fin_du_délai_d_affectation = DélaiAffectationJusquAuCGI1594Ibis contenu |2028-02-29|
+
+#[test]
+déclaration champ d'application Test1594_I_bisCasDeBaseEngagement_d_affecter_dans_les_quatre_ansFaux:
+  cas champ d'application ExonerationAcquisitionsOutreMer
+
+champ d'application Test1594_I_bisCasDeBaseEngagement_d_affecter_dans_les_quatre_ansFaux:
+  définition cas.date_d_application égal à |2026-06-01|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; cas de base, engagement_d_affecter_dans_les_quatre_ans : faux.
+  définition cas.délibération_en_effet_à_la_date_de_l_acte égal à Présent contenu vrai
+  définition cas.engagement_d_affecter_dans_les_quatre_ans égal à Présent contenu faux
+  définition cas.établissement égal à Présent contenu RésidenceDeTourismeCGI1594Ibis
+  définition cas.durée_de_classement_en_mois égal à Présent contenu 97
+  définition cas.date_de_l_acte_d_acquisition égal à Présent contenu |2024-02-29|
+  assertion cas.conditions_de_l_exonération = ExonérationConditionsNonRéuniesCGI1594Ibis
+  assertion cas.fin_du_délai_d_affectation = DélaiAffectationJusquAuCGI1594Ibis contenu |2028-02-29|
+
+#[test]
+déclaration champ d'application Test1594_I_bisCasDeBaseDonnéeÉtablissementNonReçue:
+  cas champ d'application ExonerationAcquisitionsOutreMer
+
+champ d'application Test1594_I_bisCasDeBaseDonnéeÉtablissementNonReçue:
+  définition cas.date_d_application égal à |2026-06-01|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; cas de base, donnée établissement non reçue.
+  définition cas.délibération_en_effet_à_la_date_de_l_acte égal à Présent contenu vrai
+  définition cas.engagement_d_affecter_dans_les_quatre_ans égal à Présent contenu vrai
+  définition cas.établissement égal à Absent
+  définition cas.durée_de_classement_en_mois égal à Présent contenu 97
+  définition cas.date_de_l_acte_d_acquisition égal à Présent contenu |2024-02-29|
+  assertion cas.conditions_de_l_exonération = ExonérationDonnéeManquanteCGI1594Ibis
+  assertion cas.fin_du_délai_d_affectation = DélaiAffectationJusquAuCGI1594Ibis contenu |2028-02-29|
+
+#[test]
+déclaration champ d'application Test1594_I_bisCasDeBaseÉtablissementHôtelCGI1594Ibis:
+  cas champ d'application ExonerationAcquisitionsOutreMer
+
+champ d'application Test1594_I_bisCasDeBaseÉtablissementHôtelCGI1594Ibis:
+  définition cas.date_d_application égal à |2026-06-01|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; cas de base, établissement : HôtelCGI1594Ibis.
+  définition cas.délibération_en_effet_à_la_date_de_l_acte égal à Présent contenu vrai
+  définition cas.engagement_d_affecter_dans_les_quatre_ans égal à Présent contenu vrai
+  définition cas.établissement égal à Présent contenu HôtelCGI1594Ibis
+  définition cas.durée_de_classement_en_mois égal à Présent contenu 97
+  définition cas.date_de_l_acte_d_acquisition égal à Présent contenu |2024-02-29|
+  assertion cas.conditions_de_l_exonération = ExonérationConditionsRéuniesCGI1594Ibis
+  assertion cas.fin_du_délai_d_affectation = DélaiAffectationJusquAuCGI1594Ibis contenu |2028-02-29|
+
+#[test]
+déclaration champ d'application Test1594_I_bisCasDeBaseÉtablissementVillageDeVacancesCGI1594Ibis:
+  cas champ d'application ExonerationAcquisitionsOutreMer
+
+champ d'application Test1594_I_bisCasDeBaseÉtablissementVillageDeVacancesCGI1594Ibis:
+  définition cas.date_d_application égal à |2026-06-01|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; cas de base, établissement : VillageDeVacancesCGI1594Ibis.
+  définition cas.délibération_en_effet_à_la_date_de_l_acte égal à Présent contenu vrai
+  définition cas.engagement_d_affecter_dans_les_quatre_ans égal à Présent contenu vrai
+  définition cas.établissement égal à Présent contenu VillageDeVacancesCGI1594Ibis
+  définition cas.durée_de_classement_en_mois égal à Présent contenu 97
+  définition cas.date_de_l_acte_d_acquisition égal à Présent contenu |2024-02-29|
+  assertion cas.conditions_de_l_exonération = ExonérationConditionsRéuniesCGI1594Ibis
+  assertion cas.fin_du_délai_d_affectation = DélaiAffectationJusquAuCGI1594Ibis contenu |2028-02-29|
+
+#[test]
+déclaration champ d'application Test1594_I_bisCasDeBaseÉtablissementAutreÉtablissementCGI1594Ibis:
+  cas champ d'application ExonerationAcquisitionsOutreMer
+
+champ d'application Test1594_I_bisCasDeBaseÉtablissementAutreÉtablissementCGI1594Ibis:
+  définition cas.date_d_application égal à |2026-06-01|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; cas de base, établissement : AutreÉtablissementCGI1594Ibis.
+  définition cas.délibération_en_effet_à_la_date_de_l_acte égal à Présent contenu vrai
+  définition cas.engagement_d_affecter_dans_les_quatre_ans égal à Présent contenu vrai
+  définition cas.établissement égal à Présent contenu AutreÉtablissementCGI1594Ibis
+  définition cas.durée_de_classement_en_mois égal à Présent contenu 97
+  définition cas.date_de_l_acte_d_acquisition égal à Présent contenu |2024-02-29|
+  assertion cas.conditions_de_l_exonération = ExonérationConditionsNonRéuniesCGI1594Ibis
+  assertion cas.fin_du_délai_d_affectation = DélaiAffectationJusquAuCGI1594Ibis contenu |2028-02-29|
+
+#[test]
+déclaration champ d'application Test1594_I_bisCasDeBaseDonnéeDurée_de_classement_en_moisNonReçue:
+  cas champ d'application ExonerationAcquisitionsOutreMer
+
+champ d'application Test1594_I_bisCasDeBaseDonnéeDurée_de_classement_en_moisNonReçue:
+  définition cas.date_d_application égal à |2026-06-01|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; cas de base, donnée durée_de_classement_en_mois non reçue.
+  définition cas.délibération_en_effet_à_la_date_de_l_acte égal à Présent contenu vrai
+  définition cas.engagement_d_affecter_dans_les_quatre_ans égal à Présent contenu vrai
+  définition cas.établissement égal à Présent contenu RésidenceDeTourismeCGI1594Ibis
+  définition cas.durée_de_classement_en_mois égal à Absent
+  définition cas.date_de_l_acte_d_acquisition égal à Présent contenu |2024-02-29|
+  assertion cas.conditions_de_l_exonération = ExonérationDonnéeManquanteCGI1594Ibis
+  assertion cas.fin_du_délai_d_affectation = DélaiAffectationJusquAuCGI1594Ibis contenu |2028-02-29|
+
+#[test]
+déclaration champ d'application Test1594_I_bisCasDeBaseDonnéeDate_de_l_acte_d_acquisitionNonReçue:
+  cas champ d'application ExonerationAcquisitionsOutreMer
+
+champ d'application Test1594_I_bisCasDeBaseDonnéeDate_de_l_acte_d_acquisitionNonReçue:
+  définition cas.date_d_application égal à |2026-06-01|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; cas de base, donnée date_de_l_acte_d_acquisition non reçue.
+  définition cas.délibération_en_effet_à_la_date_de_l_acte égal à Présent contenu vrai
+  définition cas.engagement_d_affecter_dans_les_quatre_ans égal à Présent contenu vrai
+  définition cas.établissement égal à Présent contenu RésidenceDeTourismeCGI1594Ibis
+  définition cas.durée_de_classement_en_mois égal à Présent contenu 97
+  définition cas.date_de_l_acte_d_acquisition égal à Absent
+  assertion cas.conditions_de_l_exonération = ExonérationConditionsRéuniesCGI1594Ibis
+  assertion cas.fin_du_délai_d_affectation = DélaiAffectationDonnéeManquanteCGI1594Ibis
+```
