@@ -68,6 +68,9 @@ export function dgfipInputs(scenario: Scenario, mapping: DgfipMapping) {
   return fields
 }
 
+// Ce que `%.17g` écrit pour un nombre fini. Ni hexadécimal, ni espace, ni signe « + ».
+const NOMBRE_C = /^-?\d+(?:\.\d+)?(?:e[+-]\d{2,3})?$/
+
 /** Sorties du pont C. En protocole v2, `NA` dit qu'une variable n'est pas définie ; le v1, historique, écrit alors 0. */
 export function lireSortiesM(
   stdout: string,
@@ -75,14 +78,15 @@ export function lireSortiesM(
   outputs: string[],
   protocole: 1 | 2,
 ): Record<string, number | null>[] {
-  const lines = stdout.trim().split('\n')
+  // Seule la fin de ligne finale se retire : une tabulation en trop est une colonne en trop.
+  const lines = stdout.replace(/\r?\n$/, '').split(/\r?\n/)
   if (lines.length !== foyers) throw new Error('Nombre de sorties DGFiP incohérent.')
   return lines.map((line) => {
     const fields = line.split('\t')
     const absente = (v: string) => protocole === 2 && v === 'NA'
     if (
       fields.length !== outputs.length ||
-      fields.some((v) => !absente(v) && (!v.trim() || !Number.isFinite(Number(v))))
+      fields.some((v) => !absente(v) && !(NOMBRE_C.test(v) && Number.isFinite(Number(v))))
     ) {
       throw new Error('Sorties DGFiP invalides.')
     }
