@@ -96,6 +96,27 @@ test('seul le selon de l’entrée donne un nom à son contenu', () => {
   expect(problemes[0]).toContain('« salaire »')
 })
 
+test('un commentaire de fin de ligne ne pose pas la question', () => {
+  const entrees = ['salaire contenu argent', 'notification contenu date']
+  const corps = ['  assertion vrai # salaire >= 0 € et notification <= date_d_application']
+  expect(inputProblems([scope('A', entrees, corps)])).toHaveLength(2)
+})
+
+test('un même nom local dans un selon voisin ne vaut pas pour l’autre entrée', () => {
+  const entrees = ['salaire contenu optionnel de argent', 'prime contenu optionnel de argent']
+  const voisins = [
+    '  assertion (selon salaire sous forme',
+    '    -- Absent : vrai',
+    '    -- Présent contenu x : vrai)',
+    '  et (selon prime sous forme',
+    '    -- Absent : vrai',
+    '    -- Présent contenu x : x >= 0 €)',
+  ]
+  const problemes = inputProblems([scope('A', entrees, voisins)])
+  expect(problemes).toHaveLength(1)
+  expect(problemes[0]).toContain('« salaire »')
+})
+
 test('une chaîne de dates jusqu’à la date d’application suffit', () => {
   const entrees = ['date_d_application contenu date', 'communication contenu date', 'opposition contenu date']
   const chaine = ['  assertion communication <= opposition et opposition <= date_d_application']

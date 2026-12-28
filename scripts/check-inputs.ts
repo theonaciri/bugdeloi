@@ -58,17 +58,24 @@ function champs(code: string) {
   return { parNom }
 }
 
-const sansCommentaires = (lignes: readonly string[]) => lignes.filter((l) => !/^[ \t]*#/.test(l)).join('\n')
+/** Un commentaire, en début ou en fin de ligne, ne pose aucune question. */
+const sansCommentaires = (lignes: readonly string[]) => lignes.map((l) => l.replace(/#.*$/, '')).join('\n')
 
-/** Les noms qu'un `selon` de cette entrée donne à son contenu, avant tout autre `selon`. */
-function alias(bloc: string, nom: string): string[] {
+/**
+ * Où chercher une question sur cette entrée : dans tout le bloc sous son nom, et, pour le contenu qu'un de ses `selon`
+ * nomme, dans la seule branche qui le nomme. Le même nom local repris ailleurs ne compte pas.
+ */
+function portees(bloc: string, nom: string): { texte: string; nom: string }[] {
   const selons = bloc.matchAll(
     new RegExp(`selon\\s+${echappe(nom)}\\s+sous forme((?:(?!(?<!${NOM})selon(?!${NOM}))[\\s\\S])*)`, 'gu'),
   )
-  const lies = [...selons].flatMap((s) => [
-    ...(s[1] ?? '').matchAll(/--[ \t]*[^\s:]+[ \t]+contenu[ \t]+([\p{L}_][\p{L}\p{N}_]*)[ \t]*:/gu),
-  ])
-  return [nom, ...lies.map((m) => m[1] ?? '')]
+  const branches = [...selons].flatMap((s) =>
+    (s[1] ?? '').split('--').flatMap((branche) => {
+      const lie = /^[ \t]*[^\s:]+[ \t]+contenu[ \t]+([\p{L}_][\p{L}\p{N}_]*)[ \t]*:([\s\S]*)$/u.exec(branche)
+      return lie?.[1] ? [{ texte: lie[2] ?? '', nom: lie[1] }] : []
+    }),
+  )
+  return [{ texte: bloc, nom }, ...branches]
 }
 
 const exact = (nom: string) => `(?<![\\p{L}\\p{N}_.])${echappe(nom)}(?![\\p{L}\\p{N}_.])`
@@ -133,16 +140,22 @@ export function inputProblems(blocks: readonly string[]): string[] {
     )) {
       if (!nom || !type) continue
       if (QUANTITE.test(type)) {
-        const ok = assertions.some((b) => alias(b, nom).some((n) => bornee(b, n)))
+        const ok = assertions.some((b) => portees(b, nom).some((p) => bornee(p.texte, p.nom)))
         if (!ok && !admis('Valeur négative admise', nom))
           problemes.push(
             `${nomDuChamp} : « ${nom} » accepte une valeur négative : ajouter une assertion (>= 0), ou un commentaire « # Valeur négative admise : ${nom} — raison ».`,
           )
       }
       if (DATE.test(type) && !EVALUATION.test(nom)) {
-        const ok = regles.some((b) =>
-          alias(b, nom).some((n) => compareeALaDateDeReponse(b, n) || anterieure(assertions, n)),
-        )
+        const ok =
+          anterieure(assertions, nom) ||
+          regles.some((b) =>
+            portees(b, nom).some(
+              (p) =>
+                compareeALaDateDeReponse(p.texte, p.nom) ||
+                (/^\s*assertion/.test(b) && anterieure([p.texte], p.nom)),
+            ),
+          )
         if (!ok && !admis('Date à venir admise', nom))
           problemes.push(
             `${nomDuChamp} : « ${nom} » peut être postérieure à la date d'évaluation sans que rien ne le voie : la comparer à date_d_application, ou écrire « # Date à venir admise : ${nom} — raison ».`,
