@@ -1,6 +1,6 @@
 import { describe, expect, test } from 'bun:test'
 import { generateKeyPairSync } from 'node:crypto'
-import { decider, type Etat, type Fichier, traiter } from './fusion-authentifiee.ts'
+import { type Commentaire, decider, type Etat, type Fichier, traiter } from './fusion-authentifiee.ts'
 import { signer, type Verdict } from './lib/verdict.ts'
 
 const paire = () => {
@@ -51,7 +51,8 @@ const etat = (e: Partial<Etat> = {}): Etat => ({
   numero: 7,
   tete: TETE,
   base: 'b'.repeat(40),
-  baseDatee: '2026-12-28T09:00:00Z',
+  aJour: true,
+  robot: [],
   branche: 'main',
   brouillon: false,
   fork: false,
@@ -99,11 +100,7 @@ describe('fusion authentifiée', () => {
   test.each<[string, Partial<Etat>]>([
     ['aucun avis', { revues: [] }],
     ['clé qui n’est pas enregistrée', { revues: [revue({}, paire().privee)] }],
-    [
-      'base avancée après l’avis, tête inchangée',
-      { base: 'e'.repeat(40), baseDatee: '2026-12-28T11:00:00Z' },
-    ],
-    ['date de la base illisible', { baseDatee: '' }],
+    ['main avancé, tête inchangée', { base: 'e'.repeat(40), aJour: false }],
     ['autre commit', { revues: [revue({ commit: 'c'.repeat(40) })] }],
     ['autre PR', { revues: [revue({ pr: 8 })] }],
     ['remarques en ligne', { revues: [revue({ defauts: 1 })] }],
@@ -138,6 +135,50 @@ describe('fusion authentifiée', () => {
     ]),
   ])('laisse à la main : %s', (_, e) => {
     expect(action(e)).toBe('manuel')
+  })
+})
+
+const bot = { login: 'chatgpt-codex-connector', __typename: 'Bot' }
+const dit = (code: Record<string, unknown> = {}, c: Partial<Commentaire> = {}): Commentaire => ({
+  author: bot,
+  editor: bot,
+  body: `<!-- codex-pull-request-review-summary -->\n<!-- codex-review-state:v1 ${JSON.stringify({
+    code_review: {
+      commit_sha: TETE,
+      has_any_findings: false,
+      has_unresolved_findings: false,
+      status: 'completed',
+      ...code,
+    },
+  })} -->\n`,
+  ...c,
+})
+
+describe('revue Codex', () => {
+  const seule = (robot: Commentaire[], e: Partial<Etat> = {}) => action({ revues: [], robot, ...e })
+
+  test('terminée sans constat sur la tête, elle vaut avis d’une autre famille', () => {
+    expect(seule([dit()])).toBe('fusionner')
+  })
+
+  test.each<[string, Commentaire]>([
+    ['un constat', dit({ has_any_findings: true })],
+    ['en cours', dit({ status: 'running', has_any_findings: null })],
+    ['un autre commit', dit({ commit_sha: 'c'.repeat(40) })],
+    ['le compte partagé imite le robot', dit({}, { author: { login: 'theonaciri', __typename: 'User' } })],
+    ['un utilisateur porte le nom du robot', dit({}, { author: { ...bot, __typename: 'User' } })],
+    ['modifiée par un autre', dit({}, { editor: { login: 'theonaciri', __typename: 'User' } })],
+  ])('ne suffit pas : %s', (_, c) => {
+    expect(seule([c])).toBe('attendre')
+  })
+
+  test('un constat bloque même à côté d’un avis signé favorable', () => {
+    expect(action({ robot: [dit({ has_any_findings: true })] })).toBe('attendre')
+  })
+
+  test('elle n’approuve pas une contribution openai', () => {
+    const commits = [{ message: 'x\n\nBugDeLoi-Family: openai' }]
+    expect(seule([dit()], { commits })).toBe('attendre')
   })
 })
 
