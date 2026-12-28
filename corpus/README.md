@@ -51,7 +51,7 @@ Avant d'intégrer une fiche d'analyse (`corpus/analyses/*.md`) dans une PR, reli
    - une délivrance se juge sur les qualités au jour de la délivrance, pas sur les qualités actuelles ;
    - deux entrées qui peuvent se contredire (âge et minorité, date d'exercice et date d'effet) sont rapprochées par le contrat, qui refuse la combinaison impossible ;
    - ni le BOFiP ni la jurisprudence ne remplissent un silence du texte dans les règles de la fiche ;
-   - un fait inconnu donne « donnée manquante », jamais « à qualifier », réservé à une lecture ouverte du texte (AGENTS.md §7).
+   - une donnée manquante déterminante et une lecture juridique ouverte ne se confondent pas : la première donne « donnée manquante », la seconde « à qualifier » ; une réponse certaine quelle que soit la donnée inconnue est rendue (AGENTS.md §7).
 
 ### Pendant la revue (CodeRabbit ou humain)
 
