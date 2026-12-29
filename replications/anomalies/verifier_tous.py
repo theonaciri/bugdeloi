@@ -19,24 +19,47 @@ import schema  # noqa: E402
 DEFAULT_MANIFEST_PATH = HERE / "contexte-archives.json"
 
 
-def load_archive_manifest(
-    manifest_path: Path = DEFAULT_MANIFEST_PATH,
+HEX64_RE = __import__("re").compile(r"^[0-9a-f]{64}$")
+
+
+def _select_manifest_entries(
+    raw: dict[str, str],
+    source_label: str,
     up_to_stamp: str | None = None,
     global_archive: str | None = None,
 ) -> dict[str, str]:
-    """Charge la liste exhaustive d'archives DILA (noms + SHA-256) jusqu'à `up_to_stamp`."""
-    data = json.loads(manifest_path.read_text(encoding="utf-8"))
-    raw = data.get("sha256", {})
     if not isinstance(raw, dict) or not raw:
-        raise ValueError(f"Manifeste d'archives invalide : {manifest_path}")
-    global_stamp = dila_reader.archive_stamp(global_archive) if global_archive else None
-    selected: dict[str, str] = {}
+        raise ValueError(f"Manifeste d'archives vide ou invalide : {source_label}")
+    all_stamps: set[str] = set()
+    validated: list[tuple[str, str, str]] = []
     for name, sha in raw.items():
         if not isinstance(name, str) or not isinstance(sha, str):
-            raise ValueError(f"Entrée invalide dans {manifest_path} : {name!r}")
+            raise ValueError(f"Entrée invalide dans {source_label} : {name!r}")
+        sha_low = sha.lower()
+        if not HEX64_RE.match(sha_low):
+            raise ValueError(f"SHA-256 invalide dans {source_label} pour {name!r}")
+        if not (dila_reader.GLOBAL_RE.match(name) or dila_reader.INCR_RE.match(name)):
+            raise ValueError(f"Nom d'archive inconnu dans {source_label} : {name!r}")
         st = dila_reader.archive_stamp(name)
         if not st:
-            continue
+            raise ValueError(f"Horodatage absent dans {source_label} : {name!r}")
+        all_stamps.add(st)
+        validated.append((name, st, sha_low))
+
+    max_stamp = max(all_stamps)
+    if up_to_stamp is not None:
+        if up_to_stamp > max_stamp:
+            raise ValueError(
+                f"Coupure {up_to_stamp} postérieure à la couverture du manifeste {source_label} ({max_stamp})."
+            )
+        if up_to_stamp not in all_stamps:
+            raise ValueError(
+                f"Coupure {up_to_stamp} absente du manifeste {source_label} (dernière borne : {max_stamp})."
+            )
+
+    global_stamp = dila_reader.archive_stamp(global_archive) if global_archive else None
+    selected: dict[str, str] = {}
+    for name, st, sha_low in validated:
         if global_archive and name.startswith("Freemium_legi_global_"):
             if name != global_archive:
                 continue
@@ -44,10 +67,31 @@ def load_archive_manifest(
             continue
         if up_to_stamp and st > up_to_stamp:
             continue
-        selected[name] = sha.lower()
+        selected[name] = sha_low
     if global_archive and global_archive not in selected:
-        raise ValueError(f"Archive globale absente du manifeste {manifest_path} : {global_archive}")
+        raise ValueError(f"Archive globale absente du manifeste {source_label} : {global_archive}")
+    if not selected:
+        raise ValueError(f"Aucune archive sélectionnée dans le manifeste {source_label}.")
     return selected
+
+
+def load_archive_manifest(
+    manifest_path: Path = DEFAULT_MANIFEST_PATH,
+    up_to_stamp: str | None = None,
+    global_archive: str | None = None,
+) -> dict[str, str]:
+    """Charge la liste exhaustive d'archives DILA (noms + SHA-256) jusqu'à `up_to_stamp`."""
+    if not manifest_path.is_file():
+        raise FileNotFoundError(f"Manifeste d'archives introuvable : {manifest_path}")
+    data = json.loads(manifest_path.read_text(encoding="utf-8"))
+    if not isinstance(data, dict) or not isinstance(data.get("sha256"), dict):
+        raise ValueError(f"Manifeste d'archives invalide : {manifest_path}")
+    return _select_manifest_entries(
+        data["sha256"],
+        source_label=str(manifest_path),
+        up_to_stamp=up_to_stamp,
+        global_archive=global_archive,
+    )
 
 
 def load_articles_from_xml_dir(xml_dir: Path, wanted_ids: set[str]) -> dict[str, dila_reader.LegiArticle]:
@@ -74,8 +118,10 @@ def replay_dossiers(
     dossier_paths: list[Path],
     dila_dir: Path = dila_reader.DEFAULT_DILA_DIR,
     xml_dir: Path | None = None,
-    manifest_path: Path | None = DEFAULT_MANIFEST_PATH,
+    manifest_path: Path = DEFAULT_MANIFEST_PATH,
     manifest: dict[str, str] | None = None,
+    *,
+    allow_unmanifested_fixture: bool = False,
 ) -> tuple[bool, list[dict]]:
     loaded: list[tuple[Path, dict]] = []
     wanted: set[str] = set()
@@ -104,6 +150,8 @@ def replay_dossiers(
                 if isinstance(s, dict) and str(s.get("archive", "")).startswith("Freemium_legi_global_")
             }
         )
+        if len(global_names) > 1:
+            raise ValueError(f"Plusieurs archives globales incompatibles : {global_names}")
         pinned_global = global_names[0] if len(global_names) == 1 else None
         stamps = [
             st
@@ -118,36 +166,41 @@ def replay_dossiers(
             if isinstance(d.get("snapshot_up_to_stamp"), str) and d["snapshot_up_to_stamp"]
         ]
         up_to_stamp = max(explicit_cutoffs) if explicit_cutoffs else (max(stamps) if stamps else None)
+        if not up_to_stamp:
+            raise ValueError("Impossible de déterminer la coupure d'instantané (snapshot_up_to_stamp absent).")
+
+        use_strict_manifest = not allow_unmanifested_fixture
         if manifest is not None:
-            global_stamp = dila_reader.archive_stamp(pinned_global) if pinned_global else None
-            pinned_archives = {
-                name: sha.lower()
-                for name, sha in manifest.items()
-                if (st := dila_reader.archive_stamp(name))
-                and (not up_to_stamp or st <= up_to_stamp)
-                and (
-                    (pinned_global and name == pinned_global)
-                    or (not name.startswith("Freemium_legi_global_") and (not global_stamp or st > global_stamp))
-                )
-            }
-        elif manifest_path is not None and manifest_path.is_file():
+            pinned_archives = _select_manifest_entries(
+                manifest,
+                source_label="manifest (paramètre)",
+                up_to_stamp=up_to_stamp,
+                global_archive=pinned_global,
+            )
+            use_strict_manifest = True
+        elif allow_unmanifested_fixture:
+            pinned_archives = {}
+        else:
             pinned_archives = load_archive_manifest(
                 manifest_path=manifest_path,
                 up_to_stamp=up_to_stamp,
                 global_archive=pinned_global,
             )
-        else:
-            pinned_archives = {}
+
         for _, d in loaded:
             for s in d.get("sources_officielles", []):
                 if isinstance(s, dict) and s.get("archive") and s.get("archive_sha256"):
                     name = s["archive"]
                     sha = s["archive_sha256"].lower()
-                    if name in pinned_archives and pinned_archives[name] != sha:
-                        raise ValueError(
-                            f"SHA-256 divergent entre manifeste ({pinned_archives[name]}) et dossier ({sha}) pour {name}"
-                        )
-                    pinned_archives[name] = sha
+                    if use_strict_manifest:
+                        if name not in pinned_archives:
+                            raise ValueError(f"Archive du dossier absente du manifeste : {name}")
+                        if pinned_archives[name] != sha:
+                            raise ValueError(
+                                f"SHA-256 divergent entre manifeste ({pinned_archives[name]}) et dossier ({sha}) pour {name}"
+                            )
+                    else:
+                        pinned_archives[name] = sha
         articles, _ = dila_reader.load_articles_from_dila(
             wanted,
             dila_dir=dila_dir,
@@ -155,6 +208,7 @@ def replay_dossiers(
             global_archive=pinned_global,
             pinned_archives=pinned_archives or None,
             require_integrity=True,
+            strict_manifest=use_strict_manifest,
         )
         check_archive_sha = True
 
