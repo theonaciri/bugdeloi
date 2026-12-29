@@ -136,6 +136,11 @@ def canonical_member_path(member_name: str) -> str:
     return member_name[idx:] if idx >= 0 else member_name.lstrip("./")
 
 
+def _strip_xml_ext(path: str) -> str:
+    """Retire l'extension `.xml` finale (insensible à la casse) pour comparer les suppressions DILA."""
+    return path[:-4] if path.lower().endswith(".xml") else path
+
+
 def archive_stamp(name: str) -> str | None:
     m = STAMP_IN_NAME_RE.search(name)
     return m.group(1) if m else None
@@ -498,10 +503,11 @@ def load_articles_from_dila(
                 art = parse_article_xml(raw, entry.path.name, entry.sha256, canon)
                 articles[art.id] = art
         if sup_files or sup_dirs:
-            sup_set = set(sup_files)
+            sup_set = {_strip_xml_ext(s) for s in sup_files}
             for art in articles.values():
                 if art.archive == entry.path.name:
                     continue
-                if art.member_path in sup_set or any(art.member_path.startswith(d) for d in sup_dirs):
+                art_no_ext = _strip_xml_ext(art.member_path)
+                if art_no_ext in sup_set or any(art.member_path.startswith(d) for d in sup_dirs):
                     art.deleted_by = entry.path.name
     return articles, scanned_archives
