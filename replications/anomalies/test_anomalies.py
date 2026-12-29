@@ -119,6 +119,7 @@ def _base_dossier(fid: str, ftype: str, verification: str, sources: list[dict], 
         "distinction_juridique": "Distinction synthétique.",
         "ce_que_cela_change_concretement": "Impact concret synthétique.",
         "claim_publie": "Constat synthétique publié.",
+        "preuve_sha256": "0" * 64,
         "objections_essayees": [
             {"hypothese": "Hypothèse A", "verification": "Vérification A", "resultat": "non_retenue"}
         ],
@@ -653,6 +654,7 @@ class TestIndependentCheckers(unittest.TestCase):
                 "famille_agent": "google",
                 "modele_agent": "gemini-helium",
                 "date_examen": "2026-12-29",
+                "preuve_sha256": "0" * 64,
                 "snapshot_up_to_stamp": "20261227-212704",
                 "sources_officielles": [
                     {
@@ -762,6 +764,8 @@ class TestIndependentCheckers(unittest.TestCase):
             # (e) Régression Dot 5081202615 : dossier sans snapshot_up_to_stamp refusé par schéma et replay_dossiers.
             dossier_no_snap = {k: v for k, v in dossier_b.items() if k != "snapshot_up_to_stamp"}
             self.assertTrue(any("snapshot_up_to_stamp" in e for e in schema.validate_dossier(dossier_no_snap)))
+            dossier_no_pin = {k: v for k, v in dossier_b.items() if k != "preuve_sha256"}
+            self.assertTrue(any("preuve_sha256" in e for e in schema.validate_dossier(dossier_no_pin)))
             dp_b.write_text(json.dumps(dossier_no_snap, ensure_ascii=False), encoding="utf-8")
             with self.assertRaises(ValueError):
                 verifier_tous.replay_dossiers([dp_b], dila_dir=dila_dir, manifest={g_name: g_sha, inc_name: inc_sha})

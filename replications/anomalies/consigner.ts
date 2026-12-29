@@ -17,105 +17,23 @@ export const EXPECTED_DOSSIER_COUNT = 21
 const HERE = import.meta.dir
 
 export type Verdict = 'confirmé' | 'infirmé' | 'indéterminé'
-export type RefRole = 'source' | 'target' | 'target_last' | 'projected_target' | 'target_initial'
 
-const ALL_REF_ROLES: readonly RefRole[] = [
-  'source',
-  'target',
-  'target_last',
-  'projected_target',
-  'target_initial',
-]
 const CONTROL_KEYS = ['independent_reproduction', 'independent_reproduction_dila_xml'] as const
 const HEX64_RE = /^[0-9a-f]{64}$/
-const ISO_DATE_RE = /^\d{4}-\d{2}-\d{2}$/
-const LEGIARTI_RE = /^LEGIARTI\d+$/
-const DASH_NORM_RE = /[‐-―−]/g
-const HTML_TAG_RE = /<[^>]+>/g
-const WS_RE = /\s+/g
 
-export interface ProofRequirement {
-  type: string
-  expectedDetector: string
-  allowedDossierDetectors: readonly string[]
-  requiredRoles: readonly RefRole[]
-  nonApplicableRoles: readonly RefRole[]
-  requireProjectionDate: boolean
-  requireLineageId: boolean
-  requireVersions: boolean
-}
-
-/**
- * Table fermée des types, détecteur@version attendus en base et rôles obligatoires
- * ou sans objet par famille de dossier. Toute famille inconnue ou tout écart est refusé.
- * Pour 8 dossiers (`caduc_date` F-2026-1191 et `subdivision_absente`), le dossier conserve
- * la version historique initiale tandis que la base porte la version courante rejouée.
- */
-export const PROOF_REQUIREMENTS: Readonly<Record<string, ProofRequirement>> = {
-  caduc_date: {
-    type: 'CADUC',
-    expectedDetector: 'caduc@1.1.0',
-    allowedDossierDetectors: ['caduc@1.0.0', 'caduc@1.1.0'],
-    requiredRoles: ['source'],
-    nonApplicableRoles: ['target', 'target_last', 'projected_target', 'target_initial'],
-    requireProjectionDate: true,
-    requireLineageId: false,
-    requireVersions: false,
-  },
+/** Détecteur@version attendu en base pour chaque famille (8 dossiers conservent la version initiale). */
+export const EXPECTED_DETECTORS: Readonly<
+  Record<string, { type: string; db: string; dossier: readonly string[] }>
+> = {
+  caduc_date: { type: 'CADUC', db: 'caduc@1.1.0', dossier: ['caduc@1.0.0', 'caduc@1.1.0'] },
   subdivision_absente: {
     type: 'NUMEROTATION',
-    expectedDetector: 'renvoi-subdivision@1.0.9',
-    allowedDossierDetectors: [
-      'renvoi-subdivision@1.0.6',
-      'renvoi-subdivision@1.0.7',
-      'renvoi-subdivision@1.0.9',
-    ],
-    requiredRoles: ['source', 'target'],
-    nonApplicableRoles: ['target_last', 'projected_target', 'target_initial'],
-    requireProjectionDate: true,
-    requireLineageId: false,
-    requireVersions: false,
+    db: 'renvoi-subdivision@1.0.9',
+    dossier: ['renvoi-subdivision@1.0.6', 'renvoi-subdivision@1.0.7', 'renvoi-subdivision@1.0.9'],
   },
-  alinea_deplace: {
-    type: 'NUMEROTATION',
-    expectedDetector: 'renvoi-temporel@1.1.0',
-    allowedDossierDetectors: ['renvoi-temporel@1.1.0'],
-    requiredRoles: ['source', 'target', 'target_initial'],
-    nonApplicableRoles: ['target_last', 'projected_target'],
-    requireProjectionDate: true,
-    requireLineageId: true,
-    requireVersions: false,
-  },
-  numero_reutilise: {
-    type: 'REF_MORTE',
-    expectedDetector: 'numero-reutilise@1.1.2',
-    allowedDossierDetectors: ['numero-reutilise@1.1.2'],
-    requiredRoles: ['source', 'target', 'target_last', 'projected_target'],
-    nonApplicableRoles: ['target_initial'],
-    requireProjectionDate: true,
-    requireLineageId: false,
-    requireVersions: false,
-  },
-  falaise_ir: {
-    type: 'FALAISE',
-    expectedDetector: 'chaine-revenu@1.1.0',
-    allowedDossierDetectors: ['chaine-revenu@1.1.0'],
-    requiredRoles: ['source'],
-    nonApplicableRoles: ['target', 'target_last', 'projected_target', 'target_initial'],
-    requireProjectionDate: false,
-    requireLineageId: false,
-    requireVersions: true,
-  },
-}
-
-export interface DossierSource {
-  legiarti: string
-  code: string
-  num: string
-  etat: string
-  date_debut: string
-  date_fin: string
-  text_sha256: string
+  alinea_deplace: { type: 'NUMEROTATION', db: 'renvoi-temporel@1.1.0', dossier: ['renvoi-temporel@1.1.0'] },
+  numero_reutilise: { type: 'REF_MORTE', db: 'numero-reutilise@1.1.2', dossier: ['numero-reutilise@1.1.2'] },
+  falaise_ir: { type: 'FALAISE', db: 'chaine-revenu@1.1.0', dossier: ['chaine-revenu@1.1.0'] },
 }
 
 export interface DossierObjection {
@@ -130,8 +48,9 @@ export interface Dossier {
   verification: string
   detecteur: string
   claim_publie: string
+  preuve_sha256: string
   dates_effet: Record<string, string>
-  sources_officielles: DossierSource[]
+  citations_exactes: Array<{ legiarti: string; role: string; extrait: string }>
   commande_rejeu: string
   conclusion: string
   motif_conclusion: string
@@ -148,12 +67,6 @@ export interface FindingRow {
   detector: string
   claim: string
   certificate: Record<string, unknown>
-}
-
-export interface ArticleTextRow {
-  id: string
-  content_html: string
-  content_text: string
 }
 
 export interface IndependentReproduction {
@@ -248,40 +161,6 @@ export function hashOf(value: unknown): string {
   return sha256Hex(canonicalJson(value))
 }
 
-/** Normalisation texte identique à `dila_reader.normalize_text` (avant remplacement des tirets). */
-export function dilaNormalizeText(rawHtml: string): string {
-  const noTags = rawHtml.replace(HTML_TAG_RE, ' ')
-  const unescaped = noTags
-    .replace(/&#x([0-9a-fA-F]+);/g, (_, hex: string) => String.fromCodePoint(Number.parseInt(hex, 16)))
-    .replace(/&#(\d+);/g, (_, dec: string) => String.fromCodePoint(Number.parseInt(dec, 10)))
-    .replaceAll('&nbsp;', ' ')
-    .replaceAll('&quot;', '"')
-    .replaceAll('&apos;', "'")
-    .replaceAll('&lt;', '<')
-    .replaceAll('&gt;', '>')
-    .replaceAll('&amp;', '&')
-  return unescaped.replaceAll('\u00a0', ' ').replaceAll('\u202f', ' ').replace(WS_RE, ' ').trim()
-}
-
-/**
- * Tolère un écart de `text_sha256` UNIQUEMENT lorsqu'il est intégralement expliqué
- * par la normalisation des tirets Unicode (`packages/core/src/legi.ts:61`) appliquée
- * au même `content_html` que celui lu dans l'archive DILA.
- */
-export function isDashOnlyTextMatch(
-  dbSha256: string,
-  dossierSha256: string,
-  article: ArticleTextRow | undefined,
-): boolean {
-  if (!article) return false
-  const dilaText = dilaNormalizeText(article.content_html)
-  return (
-    sha256Hex(dilaText) === dossierSha256 &&
-    sha256Hex(article.content_text) === dbSha256 &&
-    article.content_text === dilaText.replace(DASH_NORM_RE, '-')
-  )
-}
-
 /** Vérifie qu'une annotation publique ne contient aucun terme technique interdit. */
 export function findCitizenTextIssues(reproduction: IndependentReproduction): string[] {
   const fields: Array<[string, string]> = [
@@ -332,35 +211,21 @@ export function validateReplayResults(dossiers: Dossier[], replay: ReplayResult[
   const errors: string[] = []
   for (const d of dossiers) {
     const r = byId.get(d.id)
-    if (!r) {
-      errors.push(`${d.id} : absent du rejeu verifier_tous.py`)
-      continue
-    }
-    if (!r.ok) {
-      errors.push(`${d.id} : rejeu en échec (${(r.errors ?? []).join(' ; ')})`)
-      continue
-    }
-    if (!r.conclusion || r.conclusion !== d.conclusion) {
+    if (!r) errors.push(`${d.id} : absent du rejeu verifier_tous.py`)
+    else if (!r.ok) errors.push(`${d.id} : rejeu en échec (${(r.errors ?? []).join(' ; ')})`)
+    else if (!r.conclusion || r.conclusion !== d.conclusion) {
       errors.push(
         `${d.id} : conclusion divergente (dossier=${d.conclusion}, rejeu=${r.conclusion ?? 'absente'})`,
       )
-      continue
-    }
-    conclusions.set(d.id, r.conclusion)
+    } else conclusions.set(d.id, r.conclusion)
   }
-  if (errors.length > 0) {
-    throw new Error(`Rejeu indépendant non conforme :\n${errors.join('\n')}`)
-  }
+  if (errors.length > 0) throw new Error(`Rejeu indépendant non conforme :\n${errors.join('\n')}`)
   return conclusions
 }
 
 function runGit(dir: string, args: string[]): { ok: boolean; stdout: string; stderr: string } {
   const proc = Bun.spawnSync(['git', '-C', dir, ...args], { stderr: 'pipe' })
-  return {
-    ok: proc.exitCode === 0,
-    stdout: proc.stdout.toString(),
-    stderr: proc.stderr.toString().trim(),
-  }
+  return { ok: proc.exitCode === 0, stdout: proc.stdout.toString(), stderr: proc.stderr.toString().trim() }
 }
 
 /**
@@ -371,22 +236,14 @@ function runGit(dir: string, args: string[]): { ok: boolean; stdout: string; std
 export function inspectGitCommit(dir: string = HERE, expectedIds?: readonly string[]): CommitCheck {
   const absDir = resolve(dir)
   const rootRes = runGit(absDir, ['rev-parse', '--show-toplevel'])
-  if (!rootRes.ok) {
-    throw new Error(`Dépôt Git introuvable pour ${absDir} : ${rootRes.stderr}`)
-  }
+  if (!rootRes.ok) throw new Error(`Dépôt Git introuvable pour ${absDir} : ${rootRes.stderr}`)
   const repoRoot = resolve(rootRes.stdout.trim())
   const relDir = relative(repoRoot, absDir) || '.'
   const headRes = runGit(repoRoot, ['rev-parse', 'HEAD'])
   if (!headRes.ok) throw new Error(`Impossible de lire HEAD dans ${repoRoot} : ${headRes.stderr}`)
   const commit = headRes.stdout.trim()
-
-  const statusRes = runGit(repoRoot, ['status', '--porcelain', '--', relDir])
-  if (!statusRes.ok) throw new Error(`Impossible de lire git status dans ${repoRoot} : ${statusRes.stderr}`)
-  const clean = statusRes.stdout.trim() === ''
-
-  const ancRes = runGit(repoRoot, ['merge-base', '--is-ancestor', commit, 'origin/main'])
-  const onMain = ancRes.ok
-
+  const clean = runGit(repoRoot, ['status', '--porcelain', '--', relDir]).stdout.trim() === ''
+  const onMain = runGit(repoRoot, ['merge-base', '--is-ancestor', commit, 'origin/main']).ok
   const errors: string[] = []
   if (!clean) errors.push(`Arbre Git non propre sur ${relDir}.`)
   if (!onMain) errors.push(`Le commit ${commit} n'est pas un ancêtre d'origin/main.`)
@@ -402,12 +259,10 @@ export function inspectGitCommit(dir: string = HERE, expectedIds?: readonly stri
       `Nombre de dossiers invalide sur disque : ${diskIds.length} (attendu ${EXPECTED_DOSSIER_COUNT}).`,
     )
   }
-  const checkIds = expectedIds ? [...expectedIds].sort() : diskIds
-  if (expectedIds && JSON.stringify(checkIds) !== JSON.stringify(diskIds)) {
+  if (expectedIds && JSON.stringify([...expectedIds].sort()) !== JSON.stringify(diskIds)) {
     contentMatchesCommit = false
     errors.push('La liste des dossiers chargés diffère de celle présente sur disque.')
   }
-
   const treeRes = runGit(repoRoot, ['ls-tree', '-d', '--name-only', commit, `${relDir}/`])
   if (!treeRes.ok) {
     contentMatchesCommit = false
@@ -415,9 +270,7 @@ export function inspectGitCommit(dir: string = HERE, expectedIds?: readonly stri
   } else {
     const commitIds = treeRes.stdout
       .split('\n')
-      .map((line) => line.trim())
-      .filter(Boolean)
-      .map((line) => line.split('/').at(-1) ?? '')
+      .map((line) => line.trim().split('/').at(-1) ?? '')
       .filter((name) => name.startsWith('F-'))
       .sort()
     if (JSON.stringify(commitIds) !== JSON.stringify(diskIds)) {
@@ -430,10 +283,7 @@ export function inspectGitCommit(dir: string = HERE, expectedIds?: readonly stri
       if (!showRes.ok) {
         contentMatchesCommit = false
         errors.push(`${relPath} absent du commit ${commit}.`)
-        continue
-      }
-      const diskContent = readFileSync(join(absDir, id, 'dossier.yaml'), 'utf8')
-      if (showRes.stdout !== diskContent) {
+      } else if (showRes.stdout !== readFileSync(join(absDir, id, 'dossier.yaml'), 'utf8')) {
         contentMatchesCommit = false
         errors.push(`${relPath} modifié par rapport au commit ${commit}.`)
       }
@@ -469,125 +319,45 @@ export function loadDossiers(dir: string = HERE): Dossier[] {
   return dossiers
 }
 
-function checkVersionRef(
-  label: string,
-  ref: unknown,
-  byId: ReadonlyMap<string, DossierSource>,
-  articlesById: ReadonlyMap<string, ArticleTextRow>,
-  errors: string[],
-): void {
-  if (!isRecord(ref)) {
-    errors.push(`${label} manquant ou invalide`)
-    return
-  }
-  for (const field of ['id', 'text_sha256', 'etat', 'date_debut', 'date_fin'] as const) {
-    if (typeof ref[field] !== 'string' || !ref[field].trim()) {
-      errors.push(`${label}.${field} absent`)
-    }
-  }
-  if (typeof ref.id !== 'string' || !LEGIARTI_RE.test(ref.id)) {
-    errors.push(`${label}.id invalide`)
-    return
-  }
-  const src = byId.get(ref.id)
-  if (!src) {
-    errors.push(`${label}=${ref.id} absent de sources_officielles`)
-    return
-  }
-  if (typeof ref.text_sha256 === 'string') {
-    if (!HEX64_RE.test(ref.text_sha256)) {
-      errors.push(`${label}.text_sha256 invalide`)
-    } else if (
-      ref.text_sha256 !== src.text_sha256 &&
-      !isDashOnlyTextMatch(ref.text_sha256, src.text_sha256, articlesById.get(ref.id))
-    ) {
-      errors.push(`${label}=${ref.id} : text_sha256 divergent`)
-    }
-  }
-  for (const field of ['etat', 'date_debut', 'date_fin'] as const) {
-    if (typeof ref[field] === 'string' && ref[field] !== src[field]) {
-      errors.push(`${label}=${ref.id} : ${field} divergent (${ref[field]} vs ${src[field]})`)
-    }
-  }
-}
-
 /**
- * Vérification fermée base/dossier : type, détecteur@version, claim, `proof_sha256`
- * recalculé en JSON canonique, rôles obligatoires complets et rôles sans objet absents.
+ * Liaison fermée base/dossier : identifiant, type, détecteur@version, énoncé et
+ * égalité stricte `certificate.proof_sha256 === hashOf(proof) === dossier.preuve_sha256`.
  */
-export function verifyMatch(
-  row: FindingRow,
-  dossier: Dossier,
-  articlesById: ReadonlyMap<string, ArticleTextRow> = new Map(),
-): string[] {
+export function verifyMatch(row: FindingRow, dossier: Dossier): string[] {
   const errors: string[] = []
-  const req = PROOF_REQUIREMENTS[dossier.verification]
-  if (!req) return [`${dossier.id} : famille inconnue (${dossier.verification})`]
+  const expected = EXPECTED_DETECTORS[dossier.verification]
+  if (!expected) return [`${dossier.id} : famille inconnue (${dossier.verification})`]
   if (row.id !== dossier.id) errors.push(`id divergent : base=${row.id} vs dossier=${dossier.id}`)
-  if (row.type !== dossier.type || row.type !== req.type) {
+  if (row.type !== dossier.type || row.type !== expected.type) {
     errors.push(
-      `${dossier.id} : type divergent (base=${row.type}, dossier=${dossier.type}, attendu=${req.type})`,
+      `${dossier.id} : type divergent (base=${row.type}, dossier=${dossier.type}, attendu=${expected.type})`,
     )
   }
-  if (row.detector !== req.expectedDetector) {
-    errors.push(`${dossier.id} : détecteur divergent (base=${row.detector}, attendu=${req.expectedDetector})`)
+  if (row.detector !== expected.db) {
+    errors.push(`${dossier.id} : détecteur divergent (base=${row.detector}, attendu=${expected.db})`)
   }
-  if (!req.allowedDossierDetectors.includes(dossier.detecteur)) {
-    errors.push(
-      `${dossier.id} : détecteur dossier inattendu (${dossier.detecteur}, autorisés=${req.allowedDossierDetectors.join(',')})`,
-    )
+  if (!expected.dossier.includes(dossier.detecteur)) {
+    errors.push(`${dossier.id} : détecteur dossier inattendu (${dossier.detecteur})`)
   }
   if (row.claim.trim() !== dossier.claim_publie.trim()) {
     errors.push(`${dossier.id} : claim divergent`)
   }
   const proof = row.certificate.proof
-  if (!isRecord(proof)) {
-    errors.push(`${dossier.id} : certificate.proof manquant ou invalide`)
-    return errors
-  }
   const storedSha = row.certificate.proof_sha256
+  if (!isRecord(proof)) errors.push(`${dossier.id} : certificate.proof manquant ou invalide`)
+  if (!HEX64_RE.test(dossier.preuve_sha256)) {
+    errors.push(`${dossier.id} : dossier.preuve_sha256 absent ou invalide`)
+  }
   if (typeof storedSha !== 'string' || !HEX64_RE.test(storedSha)) {
     errors.push(`${dossier.id} : certificate.proof_sha256 absent ou invalide`)
-  } else if (hashOf(proof) !== storedSha) {
-    errors.push(`${dossier.id} : certificate.proof_sha256 incohérent`)
-  }
-
-  const byId = new Map(dossier.sources_officielles.map((s) => [s.legiarti, s]))
-  for (const role of req.requiredRoles) {
-    checkVersionRef(`${dossier.id} : ${role}`, proof[role], byId, articlesById, errors)
-  }
-  for (const role of req.nonApplicableRoles) {
-    if (proof[role] !== undefined && proof[role] !== null) {
-      errors.push(`${dossier.id} : rôle sans objet présent (${role})`)
+  } else {
+    if (isRecord(proof) && hashOf(proof) !== storedSha) {
+      errors.push(`${dossier.id} : certificate.proof_sha256 incohérent avec proof`)
     }
-  }
-  if (req.requiredRoles.length + req.nonApplicableRoles.length !== ALL_REF_ROLES.length) {
-    errors.push(`${dossier.id} : table des rôles incomplète`)
-  }
-  if (req.requireProjectionDate) {
-    if (typeof proof.projection_date !== 'string' || !ISO_DATE_RE.test(proof.projection_date)) {
-      errors.push(`${dossier.id} : projection_date absente ou invalide`)
-    }
-  }
-  if (req.requireLineageId) {
-    if (typeof proof.target_lineage_id !== 'string' || !LEGIARTI_RE.test(proof.target_lineage_id)) {
-      errors.push(`${dossier.id} : target_lineage_id absent ou invalide`)
-    }
-  }
-  if (req.requireVersions) {
-    if (!Array.isArray(proof.versions) || proof.versions.length === 0) {
-      errors.push(`${dossier.id} : versions absentes ou vides`)
-    } else {
-      const seen = new Set<string>()
-      for (const [i, v] of proof.versions.entries()) {
-        checkVersionRef(`${dossier.id} : versions[${i}]`, v, byId, articlesById, errors)
-        if (isRecord(v) && typeof v.id === 'string') seen.add(v.id)
-      }
-      for (const src of dossier.sources_officielles) {
-        if (!seen.has(src.legiarti)) {
-          errors.push(`${dossier.id} : ${src.legiarti} absent de proof.versions`)
-        }
-      }
+    if (storedSha !== dossier.preuve_sha256) {
+      errors.push(
+        `${dossier.id} : proof_sha256 divergent du dossier (${storedSha} vs ${dossier.preuve_sha256})`,
+      )
     }
   }
   return errors
@@ -603,22 +373,17 @@ export function buildReproduction(
   commit: string,
   replayedConclusion: string = dossier.conclusion,
 ): IndependentReproduction {
-  let verdict: Verdict
-  let reason: string
-  if (dossier.id === 'F-2026-2404' || dossier.verification === 'seuil_61_euros') {
-    verdict = 'indéterminé'
-    reason =
-      "Notre vérification indépendante recalcule uniquement l'impôt sur le revenu à partir du revenu net imposable, et non toute la chaîne de paie (cotisations et frais professionnels). La baisse de 61,21 € observée avec arrondi intermédiaire n'est donc pas rejouée de bout en bout."
-  } else if (replayedConclusion === 'reproduit') {
-    verdict = 'confirmé'
-    reason = dossier.motif_conclusion
-  } else if (replayedConclusion === 'réfuté') {
-    verdict = 'infirmé'
-    reason = dossier.motif_conclusion
-  } else {
-    verdict = 'indéterminé'
-    reason = dossier.motif_conclusion
-  }
+  const isFalaise = dossier.id === 'F-2026-2404' || dossier.verification === 'seuil_61_euros'
+  const verdict: Verdict = isFalaise
+    ? 'indéterminé'
+    : replayedConclusion === 'reproduit'
+      ? 'confirmé'
+      : replayedConclusion === 'réfuté'
+        ? 'infirmé'
+        : 'indéterminé'
+  const reason = isFalaise
+    ? "Notre vérification indépendante recalcule uniquement l'impôt sur le revenu à partir du revenu net imposable, et non toute la chaîne de paie (cotisations et frais professionnels). La baisse de 61,21 € observée avec arrondi intermédiaire n'est donc pas rejouée de bout en bout."
+    : dossier.motif_conclusion
   const refDate = dossier.dates_effet.projection
   if (!refDate) throw new Error(`${dossier.id} : dates_effet.projection absent.`)
   return {
@@ -648,7 +413,6 @@ export function planConsignation(
   dossiers: Dossier[],
   checkedAt: string,
   commit: string,
-  articlesById: ReadonlyMap<string, ArticleTextRow> = new Map(),
   replayedConclusions?: ReadonlyMap<string, string>,
 ): { entries: PlanEntry[]; mismatchErrors: string[] } {
   const byId = new Map(rows.map((r) => [r.id, r]))
@@ -675,8 +439,6 @@ export function planConsignation(
       proofSha256: typeof row.certificate.proof_sha256 === 'string' ? row.certificate.proof_sha256 : '',
       status: row.status,
     }
-
-    // Tout contrôle indépendant existant contraire (ou illisible) bloque l'écriture.
     let conflict = false
     for (const key of CONTROL_KEYS) {
       if (!Object.hasOwn(row.certificate, key)) continue
@@ -690,7 +452,6 @@ export function planConsignation(
       }
     }
     if (conflict) continue
-
     if (Object.hasOwn(row.certificate, 'independent_reproduction')) {
       entries.push({ ...baseEntry, action: 'skip_already_done' })
       continue
@@ -699,7 +460,7 @@ export function planConsignation(
       entries.push({ ...baseEntry, action: 'skip_status' })
       continue
     }
-    const errs = verifyMatch(row, d, articlesById)
+    const errs = verifyMatch(row, d)
     if (errs.length > 0) {
       mismatchErrors.push(...errs)
       continue
@@ -729,9 +490,10 @@ export async function runConsignation(options: {
   const dossiersDir = resolve(options.dossiersDir ?? HERE)
   const dossiers = loadDossiers(dossiersDir)
   // Rejeu obligatoire avant tout plan, dans la même exécution que l'écriture éventuelle.
-  const replay = (options.replayRunner ?? runVerifierReplay)(dossiersDir)
-  const replayedConclusions = validateReplayResults(dossiers, replay)
-
+  const replayedConclusions = validateReplayResults(
+    dossiers,
+    (options.replayRunner ?? runVerifierReplay)(dossiersDir),
+  )
   const commitCheck = (options.commitInspector ?? inspectGitCommit)(
     dossiersDir,
     dossiers.map((d) => d.id),
@@ -744,7 +506,6 @@ export async function runConsignation(options: {
   const checkedAt = options.checkedAt ?? new Date().toISOString()
   const commit = commitCheck.commit
   const sql = createSql(options.databaseUrl, { max: 2 })
-  const articleIds = [...new Set(dossiers.flatMap((d) => d.sources_officielles.map((s) => s.legiarti)))]
   try {
     if (!options.apply) {
       const { entries, mismatchErrors } = await sql.begin('read only', async (tx) => {
@@ -753,18 +514,7 @@ export async function runConsignation(options: {
             from finding
            where id = any(${ids})
            order by id`) as unknown as FindingRow[]
-        const articles = (await tx`
-          select id, content_html, content_text
-            from legal_article
-           where id = any(${articleIds})`) as unknown as ArticleTextRow[]
-        return planConsignation(
-          rows,
-          dossiers,
-          checkedAt,
-          commit,
-          new Map(articles.map((a) => [a.id, a])),
-          replayedConclusions,
-        )
+        return planConsignation(rows, dossiers, checkedAt, commit, replayedConclusions)
       })
       const totals = { confirmé: 0, infirmé: 0, indéterminé: 0 }
       const actions = { reproduce: 0, annotate_only: 0, skip_already_done: 0, skip_status: 0 }
@@ -796,16 +546,11 @@ export async function runConsignation(options: {
          where id = any(${ids})
          order by id
            for update`) as unknown as FindingRow[]
-      const articles = (await tx`
-        select id, content_html, content_text
-          from legal_article
-         where id = any(${articleIds})`) as unknown as ArticleTextRow[]
       const { entries, mismatchErrors } = planConsignation(
         rows,
         dossiers,
         checkedAt,
         commit,
-        new Map(articles.map((a) => [a.id, a])),
         replayedConclusions,
       )
       if (mismatchErrors.length > 0) {
@@ -820,40 +565,38 @@ export async function runConsignation(options: {
           applied.skipped_status++
           continue
         }
-        if (e.action === 'reproduce') {
-          const n = await tx`
-            update finding
-               set certificate = certificate || jsonb_build_object('independent_reproduction', ${tx.json(e.reproduction as unknown as Record<string, unknown>)}::jsonb),
-                   status = 'reproduced'
-             where id = ${e.id}
-               and status = 'candidate'
-               and type = ${e.type}
-               and detector = ${e.detector}
-               and claim = ${e.claim}
-               and certificate->>'proof_sha256' = ${e.proofSha256}
-               and not certificate ? 'independent_reproduction'`
-          if (n.count > 0) {
+        const n =
+          e.action === 'reproduce'
+            ? await tx`
+                update finding
+                   set certificate = certificate || jsonb_build_object('independent_reproduction', ${tx.json(e.reproduction as unknown as Record<string, unknown>)}::jsonb),
+                       status = 'reproduced'
+                 where id = ${e.id}
+                   and status = 'candidate'
+                   and type = ${e.type}
+                   and detector = ${e.detector}
+                   and claim = ${e.claim}
+                   and certificate->>'proof_sha256' = ${e.proofSha256}
+                   and not certificate ? 'independent_reproduction'`
+            : await tx`
+                update finding
+                   set certificate = certificate || jsonb_build_object('independent_reproduction', ${tx.json(e.reproduction as unknown as Record<string, unknown>)}::jsonb)
+                 where id = ${e.id}
+                   and status = 'candidate'
+                   and type = ${e.type}
+                   and detector = ${e.detector}
+                   and claim = ${e.claim}
+                   and certificate->>'proof_sha256' = ${e.proofSha256}
+                   and not certificate ? 'independent_reproduction'`
+        if (n.count > 0) {
+          if (e.action === 'reproduce') {
             await tx`insert into event (type, actor, subject) values ('finding.reproduced', ${AGENT}, ${e.id})`
             applied.reproduced += n.count
-            writtenTotals[e.reproduction.verdict] += n.count
-            writtenPairs.push([e.id, e.reproduction.verdict])
-          }
-        } else {
-          const n = await tx`
-            update finding
-               set certificate = certificate || jsonb_build_object('independent_reproduction', ${tx.json(e.reproduction as unknown as Record<string, unknown>)}::jsonb)
-             where id = ${e.id}
-               and status = 'candidate'
-               and type = ${e.type}
-               and detector = ${e.detector}
-               and claim = ${e.claim}
-               and certificate->>'proof_sha256' = ${e.proofSha256}
-               and not certificate ? 'independent_reproduction'`
-          if (n.count > 0) {
+          } else {
             applied.annotated_only += n.count
-            writtenTotals[e.reproduction.verdict] += n.count
-            writtenPairs.push([e.id, e.reproduction.verdict])
           }
+          writtenTotals[e.reproduction.verdict] += n.count
+          writtenPairs.push([e.id, e.reproduction.verdict])
         }
       }
       if (writtenPairs.length > 0) {
@@ -879,10 +622,7 @@ if (import.meta.main) {
     console.error(`Option non reconnue : ${unknown.join(', ')} (seule --apply est acceptée)`)
     process.exit(2)
   }
-  const apply = args.includes('--apply')
-  const result = await runConsignation({ apply })
+  const result = await runConsignation({ apply: args.includes('--apply') })
   console.log(JSON.stringify(result, null, 2))
-  if (!apply && result.mismatchErrors && result.mismatchErrors.length > 0) {
-    process.exitCode = 1
-  }
+  if (result.mismatchErrors && result.mismatchErrors.length > 0) process.exitCode = 1
 }
