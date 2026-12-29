@@ -24,6 +24,7 @@ log() { printf '%s [nightly] %s\n' "$(date -u +%Y-%m-%dT%H:%M:%SZ)" "$*"; }
 safe_url() { printf '%s' "${DATABASE_URL%%\?*}" | sed -E 's#(://[^:/@]*):[^@]*@#\1:***@#'; }
 
 INGEST=("$BUN" packages/ingest/src/cli.ts legi --incremental --reproject)
+EFFACER=("$BUN" scripts/effacer-observations.ts)
 SWEEP=("$BUN" packages/sweep/src/cli.ts run)
 # Détecteurs de texte à la demande, relancés chaque nuit : un constat qui
 # n'est plus produit sur une source couverte est retiré (`withdrawn`, motif `source_change`). Un passage
@@ -35,6 +36,7 @@ if [[ "$DRY_RUN" == 1 ]]; then
   log "racine    : $ROOT"
   log "base      : $(safe_url)"
   log "verrou    : flock -n $LOCK, puis verrou de déploiement $(dirname "$ROOT")/deploy.lock"
+  log "avant     : cd $ROOT && ${EFFACER[*]}"
   log "étape 1/2 : cd $ROOT && ${INGEST[*]}"
   log "étape 2/2 : cd $ROOT && ${SWEEP[*]}"
   for d in "${SWEEP_TEXTE[@]}"; do log "            cd $ROOT && ${SWEEP[*]} --detectors $d"; done
@@ -76,6 +78,10 @@ fi
 cd "$ROOT"
 log "début (révision $(cat REVISION 2>/dev/null || echo inconnue), base $(safe_url))"
 
+# Explications privées des observations : effacées après 12 mois (docs/notes/observations.md).
+status=0
+"${EFFACER[@]}" || { log "échec : effacement des explications"; status=1; }
+
 log "étape 1/2 : ingestion LEGI incrémentale + reprojection"
 "${INGEST[@]}"
 # LEGI a pu changer un texte sans que le corpus bouge : le prochain passage du déploiement recontrôle les niveaux.
@@ -85,7 +91,6 @@ mkdir -p "$HOME/.cache/bugdeloi" && touch "$HOME/.cache/bugdeloi/legi-updated" |
 exec 8<&-
 
 log "étape 2/2 : balayage C0.2"
-status=0
 "${SWEEP[@]}" || { log "échec : balayage par défaut"; status=1; }
 for d in "${SWEEP_TEXTE[@]}"; do
   "${SWEEP[@]}" --detectors "$d" || { log "échec : balayage $d"; status=1; }

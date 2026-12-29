@@ -264,7 +264,7 @@ function download() {
   </div>
 
   {#key item.id}
-    <Observation id={item.id} status={item.status} />
+    <Observation id={item.id} status={item.status} claim={item.claim} {...data.observation} />
   {/key}
 
   <section class="border-t border-line bg-bg" aria-labelledby="donnees-techniques">

@@ -9,6 +9,7 @@ import {
   finding,
   legalArticle,
   legalText,
+  observation,
   schema,
 } from '../packages/db/src/index.ts'
 
@@ -24,6 +25,7 @@ export const fixtureRoutes = new Map([
   ['/anomalies/[id]', `/anomalies/${findingId}`],
   ['/article/[legiarti]', `/article/${articleId}`],
   ['/evenement/[id]', `/evenement/${eventId}`],
+  ['/observations/[id]', '/observations/1'],
   ['/taches/[id]', `/taches/${taskId}`],
 ])
 
@@ -161,6 +163,15 @@ export async function seedImpeccableFixtures(testUrl: string | undefined) {
           detector: 'impeccable-fixture',
         },
       ])
+      await tx.insert(observation).values({
+        id: 1,
+        findingId,
+        kind: 'contre-exemple',
+        articleId,
+        checkedFrom: 'inconnue',
+        textSha256,
+        passage: contentText,
+      })
       await tx
         .insert(event)
         .values({ id: eventId, type: 'ingest.finished', actor: 'system:impeccable-fixture' })

@@ -1107,3 +1107,8 @@ La PR #1 reprend le workflow de `main` et conserve son digest Catala amd64.
 
 - Sonde locale sans intégration CI, Catala 1.3.2 par le runner. [Situations et sorties](audits/2026-12-26-inconnues.md).
 - 14 alertes sur quatre traductions dont L5422-11 dans le tirage de dix. Les assertions excluent les valeurs refusées. Une corrélation absente du programme reste à examiner.
+
+### 29/12/2026 — Observations sans compte (anthropic)
+
+- Dépôt depuis la fiche d'un constat, contrôlé contre LEGI, avec un numéro public. L'explication reste privée et disparaît après 12 mois. [Contrat, limites et ouverture](notes/observations.md).
+- Fermé par défaut : `OBSERVATIONS_ENABLED=1` ouvre le dépôt, sinon la fiche garde le brouillon GitHub.
