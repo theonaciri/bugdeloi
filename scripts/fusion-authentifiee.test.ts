@@ -8,7 +8,8 @@ import {
   toutesLesPages,
   traiter,
 } from './fusion-authentifiee.ts'
-import { signer, type Verdict } from './lib/verdict.ts'
+import { type Avis, signerAvis } from './lib/avis.ts'
+import { signer } from './lib/verdict.ts'
 
 const paire = () => {
   const { publicKey, privateKey } = generateKeyPairSync('ed25519')
@@ -24,24 +25,27 @@ const CLES = { anthropic: [anthropic.publique], openai: [openai.publique] }
 const TETE = 'a'.repeat(40)
 const DEPOT = 'theonaciri/bugdeloi'
 
-const revue = (v: Partial<Verdict> = {}, cle = openai.privee, heure = '2026-12-28T10:00:00Z') => ({
-  body: `Relu.\n\n${signer(
-    {
-      depot: DEPOT,
-      pr: 7,
-      commit: TETE,
-      famille: 'openai',
-      avis: 'favorable',
-      defauts: 0,
-      date: heure,
-      ...v,
-    },
+const BASE = 'b'.repeat(40)
+const cible = {
+  depot: DEPOT,
+  pr: 7,
+  commit: TETE,
+  base: BASE,
+  diff: '1'.repeat(64),
+  politique: '2'.repeat(64),
+  auteurs: ['anthropic'],
+}
+const revue = (v: Partial<Avis> = {}, cle = openai.privee, heure = '2026-12-28T10:00:00Z') => ({
+  body: `Relu.\n\n${signerAvis(
+    { ...cible, role: 'relecteur', famille: 'openai', avis: 'favorable', defauts: 0, date: heure, ...v },
     cle,
   )}`,
   submittedAt: heure,
   lastEditedAt: null,
   commit: { oid: v.commit ?? TETE },
 })
+const attestation = (v: Partial<Avis> = {}, cle = anthropic.privee, heure?: string) =>
+  revue({ role: 'auteur', famille: 'anthropic', ...v }, cle, heure)
 
 const fichier = (path = 'corpus/cch/livre1/article_l111-1.catala_fr', f: Partial<Fichier> = {}) => ({
   path,
@@ -57,7 +61,9 @@ const etat = (e: Partial<Etat> = {}): Etat => ({
   depot: DEPOT,
   numero: 7,
   tete: TETE,
-  base: 'b'.repeat(40),
+  base: BASE,
+  diff: cible.diff,
+  politique: cible.politique,
   aJour: true,
   source: 'corpus/x',
   robot: [],
@@ -69,10 +75,11 @@ const etat = (e: Partial<Etat> = {}): Etat => ({
   fichiers: [fichier()],
   commits: [{ message: 'corpus: x\n\nBugDeLoi-Family: anthropic' }],
   checks: [succes('verify', 'Vérification'), succes('corpus-check', 'Vérification du corpus Catala')],
-  revues: [revue()],
   filsOuverts: 0,
   tronque: false,
   ...e,
+  // L'auteur a toujours attesté, sauf dans les essais qui portent sur l'attestation.
+  revues: [attestation(), ...(e.revues ?? [revue()])],
 })
 
 const action = (e: Partial<Etat> = {}) => decider(etat(e), CLES).action
@@ -102,8 +109,76 @@ describe('fusion authentifiée', () => {
       { message: 'x\n\nBugDeLoi-Family: openai' },
       { message: 'y\n\nBugDeLoi-Family: anthropic\nBugDeLoi-Role: correction' },
     ]
-    const soi = revue({ famille: 'anthropic' }, anthropic.privee)
-    expect(action({ commits, revues: [soi] })).toBe('attendre')
+    const auteurs = ['anthropic', 'openai']
+    const attestent = [attestation({ auteurs }), attestation({ auteurs, famille: 'openai' }, openai.privee)]
+    // Son outil refuse de signer ; un bloc qui omet sa contribution ne vise pas ce changement.
+    expect(() => revue({ auteurs, famille: 'anthropic' }, anthropic.privee)).toThrow('ne relit pas')
+    const omise = revue({ auteurs: ['openai'], famille: 'anthropic' }, anthropic.privee)
+    expect(decider({ ...etat({ commits }), revues: [...attestent, omise] }, CLES)).toEqual({
+      action: 'attendre',
+      raisons: ['aucun avis authentifié d’une autre famille sur la tête exacte'],
+    })
+  })
+
+  // Contre-cas de la relecture de #1723 : l'auteur réel déclare une autre famille, puis relit avec sa clé.
+  test('déclarer une autre famille ne permet pas de se relire', () => {
+    const commits = [{ message: 'x\n\nBugDeLoi-Family: openai' }]
+    const soi = revue({ auteurs: ['openai'], famille: 'anthropic' }, anthropic.privee)
+    const imitee = attestation({ auteurs: ['openai'], famille: 'openai' }, anthropic.privee)
+    for (const revues of [[soi], [imitee, soi]])
+      expect(decider(etat({ commits, revues }), CLES)).toEqual({
+        action: 'attendre',
+        raisons: ['auteur openai non authentifié sur ce changement'],
+      })
+  })
+
+  test('l’attestation manquante, retirée ou périmée retient la fusion', () => {
+    const seul = (...revues: Etat['revues']) => decider({ ...etat(), revues }, CLES).action
+    expect(seul(attestation(), revue())).toBe('fusionner')
+    expect(seul(revue())).toBe('attendre')
+    expect(seul(attestation({ base: 'e'.repeat(40) }), revue())).toBe('attendre')
+    expect(
+      seul(attestation(), revue(), attestation({ avis: 'defavorable' }, undefined, '2026-12-28T11:00:00Z')),
+    ).toBe('attendre')
+    // La revue Codex dit qui a relu, pas qui a écrit.
+    expect(decider({ ...etat(), revues: [], robot: [dit()] }, CLES).action).toBe('attendre')
+  })
+
+  // Second contre-cas : un avis valide rejoué quand la base, le diff ou la politique ont changé.
+  test.each<[string, Partial<Etat>]>([
+    ['la base', { base: 'e'.repeat(40) }],
+    ['le diff', { diff: '3'.repeat(64) }],
+    ['la politique', { politique: '4'.repeat(64) }],
+    ['la politique, illisible', { politique: null }],
+  ])('un avis signé ne vaut plus si %s change, même tête', (_, e) => {
+    expect(action(e)).toBe('attendre')
+  })
+
+  test('un avis favorable recopié après un refus ne le lève pas', () => {
+    const refus = revue({ avis: 'defavorable', defauts: 1 }, openai.privee, '2026-12-28T11:00:00Z')
+    const rejoue = { ...revue(), submittedAt: '2026-12-28T12:00:00Z' }
+    expect(action({ revues: [revue(), refus, rejoue] })).toBe('attendre')
+    expect(action({ revues: [revue(), refus, revue({}, undefined, '2026-12-28T13:00:00Z')] })).toBe(
+      'fusionner',
+    )
+  })
+
+  test('une clé retirée du registre n’autorise plus rien, un verdict V1 non plus', () => {
+    const nouvelle = { ...CLES, openai: [paire().publique] }
+    expect(decider(etat(), nouvelle).action).toBe('attendre')
+    const v1 = signer(
+      {
+        depot: DEPOT,
+        pr: 7,
+        commit: TETE,
+        famille: 'openai',
+        avis: 'favorable',
+        defauts: 0,
+        date: '2026-12-28T10:00:00Z',
+      },
+      openai.privee,
+    )
+    expect(action({ revues: [{ ...revue(), body: v1 }] })).toBe('attendre')
   })
 
   test.each<[string, Partial<Etat>]>([

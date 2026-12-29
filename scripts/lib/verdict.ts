@@ -96,24 +96,27 @@ const HORLOGE_MS = 2 * 60_000
  * signature. Le compte partagé peut réécrire le corps d'une revue, mais GitHub garde la date de modification et n'efface pas une revue
  * déposée.
  */
-export function avisEnVigueur<T extends Revue>(
+export function avisEnVigueur<T extends Revue, V extends Verdict = Verdict>(
   revues: readonly T[],
   cible: { depot: string; pr: number; famille: string },
   cles: Readonly<Record<string, readonly string[]>> = CLES,
-): { verdict: Verdict; revue: T } | null {
+  /** Lecture et repérage d'un bloc : ceux de la V1 par défaut, ceux de `avis.ts` pour la V2. */
+  lire: (corps: string) => V | null = (corps) => lireVerdict(corps, cles) as V | null,
+  tente: (corps: string) => boolean = tenteUnVerdict,
+): { verdict: V; revue: T } | null {
   // Une date absente ou illisible vaut « plus tard que tout » : rien ne peut être signé après elle.
   const instant = (d: string | null | undefined) => {
     const t = Date.parse(d ?? '')
     return Number.isNaN(t) ? Number.POSITIVE_INFINITY : t
   }
   let borne = Number.NEGATIVE_INFINITY
-  const favorables: { verdict: Verdict; revue: T; signe: number }[] = []
+  const favorables: { verdict: V; revue: T; signe: number }[] = []
   for (const revue of revues) {
     const depot = instant(revue.submittedAt)
-    const verdict = revue.lastEditedAt ? null : lireVerdict(revue.body, cles)
+    const verdict = revue.lastEditedAt ? null : lire(revue.body)
     if (!verdict) {
       if (revue.lastEditedAt) borne = Math.max(borne, depot, instant(revue.lastEditedAt))
-      else if (tenteUnVerdict(revue.body)) borne = Math.max(borne, depot)
+      else if (tente(revue.body)) borne = Math.max(borne, depot)
       continue
     }
     if (verdict.depot !== cible.depot || verdict.pr !== cible.pr || verdict.famille !== cible.famille)
