@@ -1,6 +1,7 @@
 import { expect, test } from 'bun:test'
 import { createSql, type Db, event, finding, schema } from '@bugdeloi/db'
 import { TEST_DATABASE_URL, testDatabaseReachable } from '@bugdeloi/db/testing'
+import { inArray, sql } from 'drizzle-orm'
 import { drizzle } from 'drizzle-orm/postgres-js'
 import {
   eventDetail,
@@ -8,6 +9,7 @@ import {
   findingDetail,
   historicalFindingFeedEntries,
   publicFindingCounts,
+  refutedFindings,
   workingFindings,
 } from './queries.ts'
 
@@ -76,6 +78,15 @@ test.skipIf(!reachable)('requêtes publiques et cimetière sur bugdeloi_test', a
           })),
         )
         const ids = new Set(fixtures.map(({ id }) => id))
+        const refutations = async () => (await refutedFindings(db)).filter((row) => ids.has(row.id))
+        expect(await refutations()).toEqual([])
+        await tx
+          .update(finding)
+          .set({
+            certificate: sql`${finding.certificate} || '{"independent_reproduction":{"verdict":"infirmé"}}'::jsonb`,
+          })
+          .where(inArray(finding.id, ['F-2099-7022', 'F-2099-7023']))
+        expect(await refutations()).toEqual([{ id: 'F-2099-7022' }])
         const after = await publicFindingCounts(db)
         expect(after.anomalies - before.anomalies).toBe(3)
         expect(after.renvois - before.renvois).toBe(2)

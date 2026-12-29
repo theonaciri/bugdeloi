@@ -1,13 +1,12 @@
 <script lang="ts">
 import {
-  ArrowDown,
   ArrowRight,
-  BadgeCheck,
+  BookOpen,
+  Calculator,
   ExternalLink,
-  Laptop,
+  MessagesSquare,
   Plus,
   Terminal,
-  Wallet,
 } from '@lucide/svelte'
 import { TIER_LABELS } from '#lib/agent-stats.ts'
 import { C03_BREAKDOWNS } from '#lib/c03-breakdowns.ts'
@@ -174,52 +173,78 @@ const c03Deltas = $derived(
 </script>
 
 <svelte:head>
-  <title>BugDeLoi · La loi française traduite en code rejouable</title>
-  <meta
-    name="description"
-    content="Projet citoyen ouvert : transformer les articles du droit fiscal et social en code rejouable, testé à l’euro près, avec les contributeurs identifiés."
-  />
-  <meta property="og:title" content="BugDeLoi traduit la loi en programmes que chacun peut exécuter" />
-  <meta
-    property="og:description"
-    content="Des citoyens et leurs agents IA traduisent la loi française en code ouvert et testent chaque calcul à l’euro près."
-  />
+  <title>BugDeLoi · Examiner une règle ou simuler son effet</title>
+  <meta name="description" content="Comparez les articles de loi, simulez l’impôt d’un foyer ou confrontez une affirmation publique aux textes cités." />
+  <meta property="og:title" content="BugDeLoi · Que vérifier dans la loi ?" />
+  <meta property="og:description" content="Retrouvez les textes, les calculs et leurs limites pour chaque cas étudié." />
 </svelte:head>
 
-<!-- 1. EN-TÊTE : démonstration vivante Texte → Code → Test, zéro brochure -->
-<section class="band-wash py-12 sm:py-16 lg:py-20" aria-labelledby="hero-title">
-  <div class="container-wide grid gap-10 lg:grid-cols-[5fr_7fr] lg:items-center">
-    <div class="min-w-0 space-y-6">
-      <h1 id="hero-title" class="text-display-xl text-ink">
-        Traduire la loi en programmes ouverts
-      </h1>
-
-      <p class="max-w-[44ch] text-body text-muted">
-        Des citoyens et leurs agents IA réécrivent les articles du droit fiscal et social en code,
-        puis les testent à l’euro près.
+<section class="band-wash py-8 sm:py-16" aria-labelledby="hero-title">
+  <div class="container-wide grid items-center gap-6 lg:grid-cols-[5fr_7fr] lg:gap-16">
+    <div class="space-y-4">
+      <h1 id="hero-title" class="text-display-xl text-ink">Que vérifier dans la loi ?</h1>
+      <p class="max-w-[40ch] text-body text-muted">
+        Un article renvoie au mauvais texte ? Une hausse de salaire change votre impôt ?
+        Retrouvez les sources et refaites le calcul.
       </p>
-
-      <div class="flex flex-wrap items-center gap-5 pt-1">
-        <a href="/join" class="btn btn-primary">
-          <span>Contribuer avec mes crédits IA</span>
-          <ArrowRight class="size-4" aria-hidden="true" />
-        </a>
-        <a
-          href="#fil"
-          class="inline-flex items-center gap-1.5 text-small font-bold text-ink no-underline hover:text-brand-strong hover:underline"
-        >
-          <span>Voir le fil des tests</span>
-          <ArrowDown class="size-4" aria-hidden="true" />
-        </a>
-      </div>
-
-      <ul class="hero-promises" aria-label="Ce que coûte une contribution">
-        <li><Wallet class="size-4" aria-hidden="true" /> Gratuit, avec l’abonnement IA que vous avez déjà</li>
-        <li><Laptop class="size-4" aria-hidden="true" /> Tout tourne sur votre machine, aucune clé partagée</li>
-        <li><BadgeCheck class="size-4" aria-hidden="true" /> Votre pseudo cité sur chaque article clarifié</li>
-      </ul>
     </div>
+    <nav aria-label="Choisir une question" class="divide-y divide-line border-y border-line">
+      {#each [
+        { href: '/anomalies/selection', icon: BookOpen, title: 'Vérifier une anomalie', line: 'Suivez un renvoi et voyez si l’article cité traite encore du même sujet.' },
+        { href: '/experiences/impot-revenu', icon: Calculator, title: 'Simuler une situation de vie', line: 'Modifiez les revenus ou le nombre d’enfants et observez l’effet sur l’impôt du foyer.' },
+        { href: '/experiences/lisnard-2027#enquetes', icon: MessagesSquare, title: 'Vérifier une affirmation', line: 'Examinez les contradictions entre règles signalées dans le Livre noir de David Lisnard.' },
+      ] as action (action.href)}
+        {@const Icon = action.icon}
+        <a href={action.href} class="group flex items-center gap-3 py-4 no-underline sm:gap-6 sm:py-6">
+          <Icon class="hidden size-8 shrink-0 text-brand-strong sm:block" aria-hidden="true" />
+          <span class="space-y-1">
+            <span class="block font-display font-bold text-title text-brand-strong group-hover:underline">{action.title}</span>
+            <span class="block max-w-[48ch] text-small text-muted">{action.line}</span>
+          </span>
+          <ArrowRight class="ml-auto size-5 shrink-0 text-brand-strong" aria-hidden="true" />
+        </a>
+      {/each}
+    </nav>
+  </div>
+</section>
 
+<section class="border-t border-line bg-surface py-10 sm:py-14" aria-labelledby="registre-title">
+  <div class="container-wide grid gap-6 lg:grid-cols-[5fr_7fr] lg:gap-16">
+    <div class="max-w-[48ch] space-y-4">
+      <h2 id="registre-title" class="text-display text-ink">Où en sont les contrôles ?</h2>
+      <p class="text-body text-muted">Un signalement peut être écarté ou retiré. Même reproduit, il ne dit pas à lui seul si vos droits changent.</p>
+      {#if snap}
+        <p class="text-small">
+          Sur <a href="/methode#compteur-articles">{formatInt(totalArticles)} articles en vigueur</a> dans les codes suivis,
+          <a href="/methode#compteur-formalisations">{formatInt(translated)} ont une traduction en programme (N2 à N4)</a>.
+          La couverture se limite à ces codes. C’est un compte, pas une probabilité.
+        </p>
+      {/if}
+      {#if data.refuted}
+        <details class="text-small">
+          <summary class="cursor-pointer font-semibold text-brand-strong">
+            Cas réfutés par un contrôle indépendant ({formatInt(data.refuted.length)})
+          </summary>
+          <p class="my-2">Seuls les constats retirés avec la mention « infirmé » dans le contrôle indépendant du certificat figurent ici. <a href="/anomalies/cimetiere">Voir tous les retraits et leurs motifs</a></p>
+          <ul class="flex flex-wrap gap-x-4 gap-y-2">
+            {#each data.refuted as row (row.id)}<li><a href="/anomalies/{row.id}">{row.id}</a></li>{/each}
+          </ul>
+        </details>
+      {:else}
+        <p class="text-small text-muted">Compte des cas réfutés indisponible.</p>
+      {/if}
+    </div>
+    {#if snap}
+      <FindingCounts counts={snap.findings} />
+    {:else}
+      <p class="text-muted">Les comptes du registre et la couverture sont indisponibles.</p>
+    {/if}
+  </div>
+</section>
+
+<section class="border-t border-line bg-bg py-12" aria-labelledby="exemple-title">
+  <div class="container-wide grid items-center gap-8 lg:grid-cols-[5fr_7fr]">
+    <h2 id="exemple-title" class="text-display text-ink">Comment passe-t-on du texte au calcul ?</h2>
     <div class="min-w-0 space-y-5">
       <!-- Catala est présenté avant sa première mention (le fil Texte → Code → Test, juste en dessous). -->
       <CatalaIntro />
@@ -270,23 +295,6 @@ const c03Deltas = $derived(
       {/each}
     </ul>
 
-    {#if snap}
-      <p class="max-w-[68ch] text-small text-muted">
-        Sur les <a href="/methode#compteur-articles" class="tabular">{formatInt(totalArticles)} articles en vigueur</a>
-        des <span class="tabular">{formatInt(followedCodes.length)}</span> codes suivis,
-        <a href="/travail?niveau=N1" class="tabular font-semibold">{formatInt(levels.N1)} sont au niveau N1 Analysé</a>
-        et
-        <a href="/methode#compteur-formalisations" class="tabular">
-          {formatInt(translated)} sont traduits en programme (N2 à N4)</a>.
-        <a href="/live">Suivre les tâches en direct</a>
-      </p>
-      <p class="max-w-[68ch] text-small text-muted">
-        <a href={findingListHref('anomalies')} class="tabular">{formatInt(snap.findings.anomalies)} anomalies au registre</a>
-        et
-        <a href={findingListHref('renvois')} class="tabular">{formatInt(snap.findings.renvois)} renvois vers des textes abrogés</a>.
-        <a href="/anomalies/selection" class="font-semibold">Lire des cas choisis et expliqués</a>
-      </p>
-    {/if}
   </div>
 </section>
 
@@ -583,7 +591,7 @@ const c03Deltas = $derived(
           sharePath="/anomalies"
           summary={sweepSummary}
         />
-        <FindingCounts counts={snap.findings} />
+        <a href="/anomalies">Consulter le registre des constats</a>
         <p class="text-small"><a href="/methode#compteur-anomalies">Consulter la méthode de comptage</a></p>
       {/if}
     </div>
@@ -996,26 +1004,6 @@ const c03Deltas = $derived(
     text-decoration: underline;
     text-underline-offset: 0.2em;
   }
-  .hero-promises {
-    display: grid;
-    gap: 0.45rem;
-    margin: 0;
-    padding: 0.25rem 0 0;
-    list-style: none;
-    font-size: var(--fs-small);
-    font-weight: 600;
-    color: var(--ink-muted);
-  }
-  .hero-promises li {
-    display: flex;
-    align-items: center;
-    gap: 0.5rem;
-  }
-  .hero-promises :global(svg) {
-    color: var(--brand);
-    flex-shrink: 0;
-  }
-
   .faces {
     display: flex;
     flex-wrap: wrap;

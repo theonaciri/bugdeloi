@@ -161,7 +161,9 @@ describe('constats choisis', () => {
     expect(new Set(tous.map((c) => c.titre)).size).toBe(tous.length)
     for (const c of tous) {
       expect(c.constats.length > 0 || c.issue).toBeTruthy()
-      expect(`${c.titre} ${c.explication} ${c.reserve ?? ''}`).not.toMatch(
+      expect(c.situation.trim()).toBeTruthy()
+      expect(c.reserve.trim()).toBeTruthy()
+      expect(`${c.situation} ${c.titre} ${c.explication} ${c.reserve}`).not.toMatch(
         /prouvé|vérifié|bug de la loi|absurde|erreur/iu,
       )
     }

@@ -535,6 +535,20 @@ export async function codeProgress(): Promise<CodeProgress[]> {
   return progress.some((c) => c.ingested) ? progress.filter((c) => c.ingested) : progress
 }
 
+/** Un retrait seul ne dit pas que le contrôle indépendant a infirmé le constat. */
+export async function refutedFindings(database = db()) {
+  return database
+    .select({ id: finding.id })
+    .from(finding)
+    .where(
+      and(
+        eq(finding.status, 'withdrawn'),
+        sql`${finding.certificate} #>> '{independent_reproduction,verdict}' = 'infirmé'`,
+      ),
+    )
+    .orderBy(asc(finding.id))
+}
+
 export async function publicFindingCounts(database = db()) {
   const rows = await database
     .select({ type: finding.type, status: finding.status, total: count() })
