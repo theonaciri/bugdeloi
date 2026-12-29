@@ -10,6 +10,7 @@
 import { randomUUID } from 'node:crypto'
 import { sha256Hex } from '../packages/core/src/legi.ts'
 import {
+  RESERVES,
   type REVIEW_CLOSURES,
   REVIEW_OUTCOMES,
   REVIEW_PER_DAY,
@@ -55,7 +56,7 @@ Question : l'observation apporte-t-elle, d'après les textes fournis, un éléme
 - element_nouveau : un texte fourni soutient l'objection, et elle n'a pas déjà été essayée.
 - rien_trouve : les textes fournis suffisent pour voir que l'objection ne change pas le constat.
 - indetermine : les textes fournis ne suffisent pas, ou admettent plusieurs lectures.
-- Le champ sources_non_garanties liste les textes dont la version lue par le constat n'est pas prouvée, et ceux qui manquent. S'il n'est pas vide, rien_trouve n'est pas permis.
+- Le champ sources_non_garanties liste les textes dont la version lue par le constat n'est pas prouvée, ceux qui manquent et ceux qui sont coupés. S'il n'est pas vide, rien_trouve n'est pas permis.
 N'utilise pas de texte de loi tiré de ta mémoire.
 
 Réponds avec ce seul objet JSON, sans autre champ et sans texte autour :
@@ -86,8 +87,10 @@ export interface Dossier {
   coupes: Map<string, { start: boolean; end: boolean }>
   objections: Objection[]
   exclus: string[]
+  /** Constat lu, comparé de nouveau avant d'enregistrer la réponse. */
+  constat: { id: string; claimSha256: string; proofSha256: string }
   /** Empreintes gardées avec l'essai. */
-  empreintes: Record<string, unknown>
+  empreintes: { textes: { article: string; sha256: string }[] } & Record<string, unknown>
 }
 
 const cles = (value: object, attendues: string[]) =>
@@ -205,12 +208,22 @@ export async function preparer(sql: Sql, id: number): Promise<Dossier | Cloture 
     .slice(0, ARTICLES_MAX)
     .flatMap((x) => articles.find((a) => a.id === x) ?? [])
     .map((a) => ({ a, ...fenetre(a.content_text, a.id === ligne.article_id ? ligne.passage : null) }))
+  // Le dépôt ne garantit que l'article qu'il ajoute : pour un texte du constat, seule sa preuve compte.
+  const duConstat = new Set([...ligne.legal_units.map((u: string) => u.split('@')[0]), ...preuve.keys()])
   const presents = new Set(envoyes.map(({ a }) => a.id as string))
   const sourcesNonGaranties = {
-    sans_empreinte: [...presents].filter((x) => !preuve.has(x) && x !== ligne.article_id),
+    sans_empreinte: [...presents].filter(
+      (x) => !preuve.has(x) && (duConstat.has(x) || x !== ligne.article_id),
+    ),
     non_envoyees: ids.filter((x) => !presents.has(x)),
+    coupees: envoyes
+      .filter(({ a, texte }) => texte.length < a.content_text.length)
+      .map(({ a }) => a.id as string),
+    preuve_sans_source: preuve.size === 0,
   }
-  const garanti = Object.values(sourcesNonGaranties).every((liste) => liste.length === 0)
+  const garanti = Object.values(sourcesNonGaranties).every((x) =>
+    typeof x === 'boolean' ? !x : x.length === 0,
+  )
   /** Le contrôle indépendant sans ses objections, envoyées à part avec un numéro. */
   const controles = [independent_reproduction, independent_reproduction_dila_xml].filter(Boolean)
   const objections = controles
@@ -266,12 +279,13 @@ export async function preparer(sql: Sql, id: number): Promise<Dossier | Cloture 
     ),
     objections: objections.map(({ hypothese, resultat }) => ({ hypothese, resultat })),
     exclus,
+    constat: { id: ligne.finding, claimSha256, proofSha256 },
     empreintes: {
       certificat_sha256: sha256Hex(JSON.stringify(ligne.certificate)),
       sources_non_garanties: sourcesNonGaranties,
       textes: envoyes.map(({ a, texte, debut }) => ({
         article: a.id,
-        sha256: actuelles.get(a.id),
+        sha256: sha256Hex(a.content_text),
         debut,
         fin: debut + texte.length,
         envoye_sha256: sha256Hex(texte),
@@ -330,12 +344,36 @@ const aExaminer = (sql: Sql) =>
     where ${REVIEW_PENDING} and (r.last_attempt_at is null or r.last_attempt_at < now() - interval '18 hours')
     order by o.id limit ${REVIEW_PER_DAY}`)
 
+/** Le constat et les textes sont-ils encore ceux qui ont été envoyés ? Les lignes restent verrouillées jusqu'à la fin. */
+async function ecart(tx: Pick<Sql, 'unsafe'>, { constat, empreintes }: Dossier): Promise<Cloture | null> {
+  const [actuel] = await tx.unsafe('select claim, certificate from finding where id = $1 for share', [
+    constat.id,
+  ])
+  if (!actuel) return 'constat_change'
+  const { claimSha256, proofSha256 } = findingHashes(actuel.claim, actuel.certificate)
+  if (claimSha256 !== constat.claimSha256 || proofSha256 !== constat.proofSha256) return 'constat_change'
+  const articles = await tx.unsafe(
+    'select id, content_text from legal_article where id = any($1::text[]) order by id for share',
+    [empreintes.textes.map((t) => t.article)],
+  )
+  const actuels = new Map(articles.map((a) => [a.id, sha256Hex(a.content_text)]))
+  return empreintes.textes.some((t) => actuels.get(t.article) !== t.sha256) ? 'texte_change' : null
+}
+
+const BASE_ESSAI = /^bugdeloi_(?:test|essai_[a-z0-9_]+)$/
+
 /** Un passage. `sql` doit tenir sur une seule connexion : le verrou lui appartient. */
 export async function passage(
   sql: Sql,
   examinateurs: readonly [Examinateur, Examinateur],
   journal: (ligne: string) => void = console.log,
+  reserves = RESERVES,
 ): Promise<number> {
+  const [base] = await sql`select current_database() as nom`
+  if (reserves.length && !BASE_ESSAI.test(base?.nom ?? '')) {
+    for (const reserve of reserves) journal(`examen refusé hors base d’essai · ${reserve}`)
+    return 0
+  }
   if ((await aExaminer(sql)).length === 0) return 0
   const [verrou] = await sql`select pg_try_advisory_lock(hashtext('bugdeloi.observations.examen')) as pris`
   if (!verrou?.pris) {
@@ -399,14 +437,20 @@ export async function passage(
         continue
       }
       pannes = 0
-      await sql.begin(async (tx) => {
+      const change = await sql.begin(async (tx) => {
+        const cause = await ecart(tx, contenu)
+        if (cause) {
+          await tx`update observation_review set closed = ${cause} where observation_id = ${id}`
+          return cause
+        }
         await tx`update observation_review set outcome = ${resultat.avis}, reason = ${resultat.motif},
           objection = ${resultat.objection ? tx.json({ ...resultat.objection }) : null},
           passages = ${tx.json(resultat.passages)}, families = ${examinateurs.map((e) => e.famille)},
           last_failure = null, reviewed_at = now() where observation_id = ${id}`
         await tx`update observation set state = 'examinee' where id = ${id}`
+        return null
       })
-      journal(`observation ${id} · ${resultat.avis}`)
+      journal(`observation ${id} · ${change ? `sans réponse : ${change}` : resultat.avis}`)
     }
     return vues
   } finally {

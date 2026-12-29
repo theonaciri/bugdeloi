@@ -20,6 +20,7 @@ import {
   OBSERVATIONS_PER_ADDRESS,
   type ObservationReply,
   observationDetail,
+  reviewsOpen,
   type StoredObservation,
   storeObservation,
 } from './observations.ts'
@@ -284,7 +285,17 @@ test.skipIf(!reachable)(
         drizzle(client, { schema }).transaction(async (tx) => {
           const db = tx as unknown as Db
           const store = async (change: Partial<ObservationInput> = {}, perDay?: number) =>
-            (await storeObservation({ ...valid, ...change }, crypto.randomUUID(), true, db, perDay)).reply
+            (
+              await storeObservation(
+                { ...valid, ...change },
+                crypto.randomUUID(),
+                true,
+                db,
+                perDay,
+                true,
+                reviewsOpen([]),
+              )
+            ).reply
           const total = async () => (await db.select().from(observation)).length
 
           await tx.insert(legalText).values({ id: 'LEGITEXT999999997100', title: 'Texte fictif' })
@@ -434,7 +445,9 @@ test.skipIf(!reachable)(
           await tx.execute(sql`savepoint file`)
           await tx.execute(pending)
           expect((await findingObservations(valid.constat, [], db)).queue).toBeGreaterThan(5)
-          expect(await storeObservation(valid, crypto.randomUUID(), true, db, 1000)).toMatchObject({
+          expect(
+            await storeObservation(valid, crypto.randomUUID(), true, db, 1000, true, true),
+          ).toMatchObject({
             reply: { ok: true, slot: 'file_pleine' },
           })
           // L'accord reste enregistré, et la page ne dit jamais qu'il n'a pas été donné.
@@ -444,8 +457,16 @@ test.skipIf(!reachable)(
           delete process.env.OBSERVATIONS_EXAMEN
           expect(await store({}, 1000)).toMatchObject({ slot: 'examen_ferme' })
           expect((await refusedSlots())[0]).toEqual([true, 'examen_ferme'])
-          expect((await findingObservations(valid.constat, [], db)).reviews).toBe(false)
+          expect((await findingObservations(valid.constat, [], db, reviewsOpen([]))).reviews).toBe(false)
           process.env.OBSERVATIONS_EXAMEN = '1'
+          // Tant qu'une réserve reste écrite, la clé seule n'ouvre rien.
+          expect(reviewsOpen([])).toBe(true)
+          expect(reviewsOpen(['connexion'])).toBe(false)
+          expect(reviewsOpen()).toBe(false)
+          expect((await findingObservations(valid.constat, [], db)).reviews).toBe(false)
+          expect(await storeObservation(valid, crypto.randomUUID(), true, db, 1000)).toMatchObject({
+            reply: { slot: 'examen_ferme' },
+          })
           await tx.execute(sql`update observation set explanation = null`)
           expect((await findingObservations(valid.constat, [], db)).queue).toBe(0)
           await tx.execute(sql`rollback to savepoint file`)

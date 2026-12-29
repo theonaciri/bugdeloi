@@ -5,7 +5,13 @@
  */
 import { FINDING_STATUSES } from '@bugdeloi/core/findings'
 import { CODES, isInForce, sha256Hex } from '@bugdeloi/core/legi'
-import { PASSAGE_MIN, QUEUE_FULL_DAYS, queueDays, type ReviewSlot } from '@bugdeloi/core/observations'
+import {
+  PASSAGE_MIN,
+  QUEUE_FULL_DAYS,
+  queueDays,
+  RESERVES,
+  type ReviewSlot,
+} from '@bugdeloi/core/observations'
 import { findingHashes, locatePassage } from '@bugdeloi/core/passage'
 import {
   type Db,
@@ -38,8 +44,9 @@ const MAX_BODY = 24 * 1024
 
 /** Fermé si la variable est absente ou différente de « 1 ». */
 export const observationsOpen = () => process.env.OBSERVATIONS_ENABLED === '1'
-/** Même clé que le programme quotidien : sans elle, aucun examen n'est proposé ni programmé. */
-const reviewsOpen = () => process.env.OBSERVATIONS_EXAMEN === '1'
+/** Même clé et mêmes réserves que le programme quotidien : sinon, aucun examen n'est proposé ni programmé. */
+export const reviewsOpen = (reserves = RESERVES) =>
+  process.env.OBSERVATIONS_EXAMEN === '1' && reserves.length === 0
 
 /** Accusé de réception : des éléments publics, jamais l'explication. */
 export interface ObservationReceipt {
@@ -179,6 +186,7 @@ export async function storeObservation(
   database: Pick<Db, 'transaction'> = db(),
   perDay = OBSERVATIONS_PER_DAY,
   mayCreate = true,
+  reviews = reviewsOpen(),
 ): Promise<StoredObservation> {
   const unsaved = (reply: ObservationReply) => ({ created: false, reply })
   return database.transaction(
@@ -227,7 +235,7 @@ export async function storeObservation(
 
       const slot: ReviewSlot | null = !aiConsent
         ? null
-        : !reviewsOpen()
+        : !reviews
           ? 'examen_ferme'
           : queueDays(await pendingReviews(tx)) > QUEUE_FULL_DAYS
             ? 'file_pleine'
@@ -444,7 +452,12 @@ export async function observationDetail(id: string, database = db()) {
 }
 
 /** Ce que la fiche montre : ouverture du dépôt, articles proposés en un clic, observations reçues. */
-export async function findingObservations(id: string, articleIds: string[], database = db()) {
+export async function findingObservations(
+  id: string,
+  articleIds: string[],
+  database = db(),
+  reviews = reviewsOpen(),
+) {
   const nothing = { articles: [], observations: [], total: 0, queue: 0 }
   const read = async () => {
     const [articles, rows, [all], pending] = await Promise.all([
@@ -476,7 +489,7 @@ export async function findingObservations(id: string, articleIds: string[], data
   }
   return {
     open: observationsOpen(),
-    reviews: reviewsOpen(),
+    reviews,
     ...(await optional(read(), nothing, 'observations')),
   }
 }

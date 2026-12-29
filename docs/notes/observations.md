@@ -67,8 +67,10 @@ un morceau. Si la phrase n'est pas délimitable sûrement (plusieurs phrases pos
 caractères), elle n'est pas publiée. Tout le reste est un désaccord.
 
 Au dépôt, le serveur garde l'empreinte de l'énoncé et de la preuve du constat contesté. S'ils ont changé, l'examen n'a pas lieu.
-Quand un texte envoyé n'a pas d'empreinte dans la preuve, ou qu'un texte manque, les modèles le savent et `rien_trouve` est
-interdit. Au 29/12/2026, cela concerne 2 289 constats publics sur 4 782, presque tous des renvois vers un texte abrogé.
+La même comparaison est refaite, lignes verrouillées, juste avant d'enregistrer la réponse : un écart apparu pendant l'examen
+garde l'essai et ne publie rien. `rien_trouve` est interdit, et les modèles le savent, si un texte du constat n'a pas
+d'empreinte dans sa preuve, s'il manque, s'il est coupé, ou si la preuve ne cite aucune source. Au 29/12/2026, cela concerne
+2333 constats publics sur 4782, surtout des renvois vers un texte abrogé.
 
 | Résultat                                                      | Ce que la page de suivi affiche                                     |
 | ------------------------------------------------------------- | ------------------------------------------------------------------- |
@@ -93,7 +95,8 @@ certificat et des textes envoyés. Cette colonne n'est pas publiée et ne contie
 - Les deux clients tournent sous `bwrap`, sans le dépôt, la base, l'environnement du service ni le dossier personnel.
 - **Réseau** (`scripts/lib/relais.ts`) : leur espace réseau est vide. Un relais n'ouvre que le port 443 de
   `api.anthropic.com` pour Claude, `daily-cloudcode-pa.googleapis.com` et `www.googleapis.com` pour `agy`. Les ports de la
-  machine, la télémétrie et les mises à jour sont refusés.
+  machine, la télémétrie et les mises à jour sont refusés. Le relais résout chaque nom une seule fois et ne joint que
+  l'adresse contrôlée, publique.
 - **Connexion** : quelques champs en liste blanche, en lecture seule, sans jeton de renouvellement. Cela reste un accès de
   courte durée au compte du mainteneur, pas une identité dédiée. `www.googleapis.com` sert aussi d'autres services Google.
 - **Outils** : `claude` annonce zéro outil, contrôlé à chaque appel. `agy` n'a pas cette option : il garde `manage_task`,
@@ -104,7 +107,15 @@ certificat et des textes envoyés. Cette colonne n'est pas publiée et ne contie
   `~/.cache/bugdeloi/clients`, que les mises à jour ne touchent pas. Pour changer de version, refaire un appel réel d'essai
   (sortie admise, appel de `manage_task` refusé), puis modifier `EPINGLES`.
 
-**Ouvrir** : copier `infra/systemd/bugdeloi-observations.{service,timer}` dans `~/.config/systemd/user/`, y ajouter
+**Réserves.** La liste `RESERVES` de `packages/core/src/observations.ts` dit ce qui empêche encore l'ouverture : aujourd'hui, le
+jeton est celui du mainteneur. Tant qu'elle n'est pas vide, le programme refuse toute base autre que `bugdeloi_test` ou
+`bugdeloi_essai_…`, et le site ne propose pas l'examen, même avec `OBSERVATIONS_EXAMEN=1`.
+
+**Essais du confinement.** Ils sont ignorés, avec un message, sur une machine qui ne permet pas ce confinement. Sur le serveur
+qui examine, lancer `BUGDELOI_CONFINEMENT_EXIGE=1 bun test scripts/examiner-observations.test.ts` : ils échouent alors au lieu
+d'être ignorés.
+
+**Ouvrir**, une fois `RESERVES` vide : copier `infra/systemd/bugdeloi-observations.{service,timer}` dans `~/.config/systemd/user/`, y ajouter
 `Environment=OBSERVATIONS_EXAMEN=1`, puis `systemctl --user enable --now bugdeloi-observations.timer`. Mettre aussi
 `OBSERVATIONS_EXAMEN=1` au service web : sans elle, le formulaire ne propose pas l'examen et n'en programme aucun. **Fermer** :
 désactiver la minuterie ou retirer la variable. Le déploiement n'installe pas ces unités.

@@ -41,6 +41,14 @@ export function reviewReason(outcome: ReviewOutcome, reason: string): string | n
   return Object.hasOwn(reasons, reason) ? (reasons[reason] ?? null) : null
 }
 
+/**
+ * Ce qui empêche encore d'examiner de vraies observations. Tant que la liste n'est pas vide, le programme refuse toute base
+ * autre qu'une base d'essai et le site ne propose pas l'examen, même avec OBSERVATIONS_EXAMEN=1.
+ */
+export const RESERVES: readonly string[] = [
+  'connexion : le jeton est celui du mainteneur, pas une identité réservée à l’examen',
+]
+
 export const REVIEW_ATTEMPTS = 3
 /** Observations examinées par jour au plus. */
 export const REVIEW_PER_DAY = 20

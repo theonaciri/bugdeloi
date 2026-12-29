@@ -4,7 +4,12 @@ import net from 'node:net'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { sha256Hex } from '../packages/core/src/legi.ts'
-import { REVIEW_OUTCOMES, REVIEW_REASONS, waitingSentence } from '../packages/core/src/observations.ts'
+import {
+  RESERVES,
+  REVIEW_OUTCOMES,
+  REVIEW_REASONS,
+  waitingSentence,
+} from '../packages/core/src/observations.ts'
 import { findingHashes, wholeSentence } from '../packages/core/src/passage.ts'
 import { createSql } from '../packages/db/src/index.ts'
 import { TEST_DATABASE_URL, testDatabaseReachable } from '../packages/db/src/testing.ts'
@@ -26,7 +31,7 @@ import {
   lireClaude,
   Panne,
 } from './lib/examinateurs.ts'
-import { ENTREE, ouvrirRelais } from './lib/relais.ts'
+import { adressePublique, ENTREE, ouvrirRelais } from './lib/relais.ts'
 
 const ARTICLE = 'LEGIARTI999999997201'
 const TEXTE = `L'employeur verse la prime au salarié. Le délai est de trois mois.`
@@ -37,7 +42,15 @@ const objections = [
   { hypothese: 'La prime ne serait plus due.', resultat: 'Piste écartée.' },
   { hypothese: 'Le délai aurait changé.', resultat: 'Piste écartée.' },
 ]
-const base: Dossier = { donnees: '', textes, coupes: new Map(), objections, exclus: [], empreintes: {} }
+const base: Dossier = {
+  donnees: '',
+  textes,
+  coupes: new Map(),
+  objections,
+  exclus: [],
+  constat: { id: 'F-2099-7201', claimSha256: '', proofSha256: '' },
+  empreintes: { textes: [] },
+}
 const rendu = (change: object = {}) =>
   JSON.stringify({
     avis: 'rien_trouve',
@@ -287,9 +300,6 @@ test('un client bloqué, bavard ou en échec est coupé, sans rien répéter de 
   expect(env).toEqual({ base: '' })
 })
 
-const confinement =
-  Bun.which('bwrap') !== null &&
-  Bun.spawnSync(['bwrap', '--ro-bind', '/', '/', '--unshare-all', '--share-net', 'true']).exitCode === 0
 /** Dossier jetable, effacé après l'essai. */
 async function jetable(action: (dossier: string) => Promise<void>) {
   const dossier = mkdtempSync(join(tmpdir(), 'bugdeloi-essai-'))
@@ -299,6 +309,107 @@ async function jetable(action: (dossier: string) => Promise<void>) {
     rmSync(dossier, { recursive: true, force: true })
   }
 }
+
+/** Capacités vraiment utilisées : confinement, boucle locale dans un réseau vide, socket Unix du relais. */
+async function sonder(): Promise<boolean> {
+  let vu = false
+  await jetable(async (dossier) => {
+    const travail = join(dossier, 'travail')
+    const chemin = (nom: string) => join(dossier, nom)
+    const acces = { connexion: chemin('c'), cible: 'c', relais: chemin('r.sock'), entree: chemin('e.js') }
+    mkdirSync(travail)
+    writeFileSync(acces.connexion, '{}')
+    writeFileSync(acces.entree, ENTREE)
+    writeFileSync(
+      join(travail, 'sonde.js'),
+      `const s = require('node:net').connect(3128, '127.0.0.1', () => s.write('CONNECT refus.test:443 HTTP/1.1\\r\\n\\r\\n'))
+s.on('data', (d) => { console.log(JSON.stringify({ relais: String(d).includes(' 403 ') })); process.exit(0) })`,
+    )
+    const relais = await ouvrirRelais(acces.relais, [])
+    try {
+      const commande = [...confiner(process.execPath, travail, acces), '/opt/client', '/travail/sonde.js']
+      const [ligne] = await lancer(commande, dossier, '', 10_000)
+      vu = ligne?.relais === true
+    } finally {
+      relais.fermer()
+    }
+  }).catch(() => {})
+  return vu
+}
+const confinement = await sonder()
+if (!confinement) {
+  const constat = 'Confinement indisponible sur cette machine : ses essais sont ignorés.'
+  // Posée sur le serveur qui examine : un confinement non essayé n'y passe jamais pour une réussite.
+  if (process.env.BUGDELOI_CONFINEMENT_EXIGE === '1') throw new Error(constat)
+  console.warn(constat)
+}
+
+test('le relais ne joint qu’une adresse publique, celle qu’il a contrôlée', async () => {
+  for (const adresse of [
+    ...['127.0.0.1', '10.1.2.3', '172.31.0.1', '192.168.1.1', '169.254.169.254', '100.64.0.1', '0.0.0.0'],
+    ...['224.0.0.1', '::1', '::', 'fe80::1', 'fd00::1', 'ff02::1', '::ffff:127.0.0.1', '::ffff:8.8.8.8'],
+    ...['64:ff9b::7f00:1', '2002:7f00:1::', '2001:db8::1', '2001::1', 'pas une adresse', ''],
+  ])
+    expect([adresse, adressePublique(adresse)]).toEqual([adresse, false])
+  for (const adresse of ['8.8.8.8', '172.32.0.1', '2607:6bc0::10', '2a00:1450:4007::1'])
+    expect([adresse, adressePublique(adresse)]).toEqual([adresse, true])
+
+  const joints: string[] = []
+  let resolutions = 0
+  let reponse: string[] = []
+  await jetable(async (dossier) => {
+    const socket = join(dossier, 'r.sock')
+    const echo = net.createServer((s) => s.pipe(s))
+    // Machine sans socket Unix : la sonde l'a déjà dit, la logique des adresses reste contrôlée ci-dessus.
+    const possible = await new Promise<boolean>((fin) => {
+      echo.once('error', () => fin(false))
+      echo.listen(join(dossier, 'e.sock'), () => fin(true))
+    })
+    if (!possible) return
+    const relais = await ouvrirRelais(socket, ['permis.test'], {
+      resoudre: async () => {
+        resolutions++
+        return reponse
+      },
+      connecter: (adresse) => {
+        joints.push(adresse)
+        return net.connect(join(dossier, 'e.sock'))
+      },
+    })
+    const demander = (entete: string) =>
+      new Promise<string>((fin) => {
+        let recu = ''
+        const s = net.connect(socket, () => s.write(entete))
+        s.on('data', (d) => {
+          recu += d
+          if (recu.endsWith('SUITE')) s.end()
+        })
+        s.on('error', () => {})
+        s.on('close', () => fin(recu.split('\r\n\r\n').join('|')))
+      })
+    const connect = 'CONNECT permis.test:443 HTTP/1.1\r\n'
+    try {
+      // Hôte permis, mais résolu vers la machine ou un réseau privé, seul ou mêlé à une adresse publique.
+      for (const adresses of [
+        ...[['127.0.0.1'], ['::1'], ['10.0.0.8'], ['::ffff:127.0.0.1'], ['8.8.8.8', '127.0.0.1'], []],
+      ]) {
+        reponse = adresses
+        expect(await demander(`${connect}\r\n`)).toStartWith('HTTP/1.1 403')
+      }
+      expect(joints).toEqual([])
+      resolutions = 0
+      reponse = ['8.8.8.8']
+      expect(await demander(`${connect}\r\nSUITE`)).toBe('HTTP/1.1 200 OK|SUITE')
+      expect([joints, resolutions]).toEqual([['8.8.8.8'], 1])
+      // En-tête trop long, séparateur compris dans le même envoi.
+      expect(await demander(`${connect}X: ${'a'.repeat(5000)}\r\n\r\n`)).toBe('')
+      expect(joints).toHaveLength(1)
+    } finally {
+      relais.fermer()
+      echo.close()
+    }
+  })
+})
 
 test.skipIf(!confinement)('le confinement cache le compte, le dépôt et l’environnement', async () => {
   const code = `cd /; printf '{"maison":"%s","dossiers":"%s","base":"%s"}\n' "$(ls -A /home/examen)" "$(echo /home/* /var* /root* /run*)" "$DATABASE_URL"`
@@ -383,6 +494,21 @@ test.skipIf(!confinement)('un client n’est admis que par sa version complète 
 })
 
 const reachable = await testDatabaseReachable()
+test('une réserve écrite interdit tout passage hors base d’essai', async () => {
+  let requetes = 0
+  const faux = (nom: string) =>
+    (() => {
+      requetes++
+      return Promise.resolve([{ nom }])
+    }) as never
+  const journal: string[] = []
+  const jamais = { ...fixe('google', ''), version: () => Promise.reject(new Error('appelé')) }
+  for (const nom of ['bugdeloi', 'bugdeloi_webdev', 'bugdeloi_test2', 'x_bugdeloi_test'])
+    expect(await passage(faux(nom), [jamais, jamais], (l) => journal.push(l), ['connexion : essai'])).toBe(0)
+  expect(requetes).toBe(4)
+  expect(journal).toEqual(Array(4).fill('examen refusé hors base d’essai · connexion : essai'))
+})
+
 test.skipIf(!reachable)('un passage complet, avec des examinateurs simulés', async () => {
   const LONG = 'LEGIARTI999999997203'
   const DEBUT = 'Le délai était de deux ans.'
@@ -406,6 +532,8 @@ test.skipIf(!reachable)('un passage complet, avec des examinateurs simulés', as
       values ('F-2099-7201', 'AMBIGUITE', 'reproduced', 'Constat fictif', ${[`${ARTICLE}@2020-01-01`]},
         ${sql.json(certificat)}, 'test')`
     const constat = await sql`select * from finding`
+    // Une réserve reste écrite : ce passage n'est permis que parce que la base est une base d'essai.
+    expect(RESERVES).not.toHaveLength(0)
     const lus = findingHashes('Constat fictif', certificat)
     const deposer = (id: number, explication: string, accord = true) => sql`
       insert into observation
@@ -548,6 +676,32 @@ test.skipIf(!reachable)('un passage complet, avec des examinateurs simulés', as
     expect(await etat(9)).toMatchObject({ closed: 'preuve_changee', attempts: 0 })
     await sql`update legal_article set content_text = ${TEXTE} where id = ${ARTICLE}`
 
+    // Constat ou texte corrigé pendant l'examen : l'essai est gardé, aucune réponse n'est publiée.
+    for (const [id, modifier, cause] of [
+      [60, () => autre`update finding set claim = 'Constat corrigé'`, 'constat_change'],
+      [
+        61,
+        () => autre`update legal_article set content_text = 'Autre texte.' where id = ${ARTICLE}`,
+        'texte_change',
+      ],
+    ] as const) {
+      await deposer(id, 'NOUVEAU')
+      const pendant: Examinateur = {
+        ...deux[0],
+        lire: async (c, d) => {
+          const lu = await deux[0].lire(c, d)
+          await modifier()
+          return lu
+        },
+      }
+      expect(await passage(sql, [pendant, deux[1]], (ligne) => journal.push(ligne))).toBe(1)
+      const apres = await etat(id)
+      expect(apres).toMatchObject({ state: 'recue', outcome: null, closed: cause, passages: [], attempts: 1 })
+      expect(apres?.runs).toHaveLength(1)
+      await sql`update finding set claim = 'Constat fictif'`
+      await sql`update legal_article set content_text = ${TEXTE} where id = ${ARTICLE}`
+    }
+
     // Constat corrigé après le dépôt, puis preuve qui se contredit : aucun envoi.
     await deposer(52, 'banal')
     await sql`update finding set claim = 'Constat corrigé'`
@@ -566,30 +720,49 @@ test.skipIf(!reachable)('un passage complet, avec des examinateurs simulés', as
     expect(await passer()).toBe(0)
     expect(await etat(54)).toMatchObject({ closed: 'preuve_incoherente', attempts: 0 })
 
-    // Preuve sans empreinte, ou textes au-delà de dix : dit aux examinateurs, et « rien trouvé » n'est plus permis.
-    const sans = { proof: { method: 'fictif' } }
+    // « Rien trouvé » est interdit dès qu'une source du constat n'est pas garantie, et les examinateurs le savent.
     await deposer(55, 'banal')
-    await sql`update finding set certificate = ${sql.json(sans)}`
-    await sql`update observation set proof_sha256 = ${findingHashes('', sans).proofSha256} where id = 55`
-    const garanti = await preparer(sql, 55)
-    await sql`update observation set article_id = null, passage = null, text_sha256 = null where id = 55`
-    const nonGaranti = await preparer(sql, 55)
+    const preparerAvec = async (
+      certificate: { proof: object },
+      unites: string[],
+      article: string,
+      texte: string,
+    ) => {
+      const { proofSha256 } = findingHashes('', certificate)
+      await sql`update finding set certificate = ${sql.json(certificate as never)}, legal_units = ${unites}`
+      await sql`update observation set proof_sha256 = ${proofSha256}, article_id = ${article},
+        passage = null, text_sha256 = ${sha256Hex(texte)} where id = 55`
+      const dossier = await preparer(sql, 55)
+      if (!dossier || typeof dossier === 'string') throw new Error('dossier attendu')
+      return dossier
+    }
+    const unite = [`${ARTICLE}@2020-01-01`]
+    const epingle = (id: string, texte: string) => ({
+      proof: { source: { id, text_sha256: sha256Hex(texte) } },
+    })
+    const garanti = await preparerAvec(epingle(ARTICLE, TEXTE), unite, ARTICLE, TEXTE)
+    expect(garanti.donnees).toContain('"sources_non_garanties":null')
+    expect(lireAvis(rendu(), garanti)).toMatchObject({ avis: 'rien_trouve' })
+    const long2 = `${TEXTE_LONG} Ajout.`
     const manquants = Array.from(
       { length: 11 },
       (_, i) => `LEGIARTI9999999973${String(i).padStart(2, '0')}@2020-01-01`,
     )
-    await sql`update finding set legal_units = ${manquants}`
-    const omis = await preparer(sql, 55)
-    if (!garanti || !nonGaranti || !omis) throw new Error('dossier attendu')
-    if (typeof garanti === 'string' || typeof nonGaranti === 'string' || typeof omis === 'string')
-      throw new Error('dossier attendu')
-    expect(garanti.donnees).toContain('"sources_non_garanties":null')
-    expect(lireAvis(rendu(), garanti)).toMatchObject({ avis: 'rien_trouve' })
-    expect(nonGaranti.donnees).toContain(`"sans_empreinte":["${ARTICLE}"]`)
-    expect(omis.donnees).toContain('"non_envoyees":["LEGIARTI999999997300"')
-    for (const dossier of [nonGaranti, omis]) {
+    for (const [dossier, attendu] of [
+      // Mutant de la relecture : preuve vide, l'article du dépôt est celui du constat.
+      [await preparerAvec({ proof: {} }, unite, ARTICLE, TEXTE), `"sans_empreinte":["${ARTICLE}"]`],
+      [await preparerAvec({ proof: {} }, [], ARTICLE, TEXTE), '"preuve_sans_source":true'],
+      // Mutant de la relecture : article garanti, mais coupé avant sa fin.
+      [await preparerAvec(epingle(LONG, long2), [], LONG, long2), `"coupees":["${LONG}"]`],
+      [
+        await preparerAvec(epingle(ARTICLE, TEXTE), manquants, ARTICLE, TEXTE),
+        '"non_envoyees":["LEGIARTI999999997300"',
+      ],
+    ] as const) {
+      expect(dossier.donnees).toContain(attendu)
+      expect(lireAvis(rendu({ passages: [] }), dossier)).toBe('format')
       expect(lireAvis(rendu(), dossier)).toBe('format')
-      expect(consigne(dossier.exclus)).not.toContain('- rien_trouve : texte')
+      expect(consigne(dossier.exclus)).not.toContain('texte_confirme (')
     }
     await sql`update observation set ai_consent = false where id = 55`
     await sql`update finding set certificate = ${sql.json(certificat)}, legal_units = ${[`${ARTICLE}@2020-01-01`]}`
@@ -600,7 +773,7 @@ test.skipIf(!reachable)('un passage complet, avec des examinateurs simulés', as
     await sql`update observation set explanation = null where id = 50`
     await sql`update observation set created_at = now() - interval '31 days' where id = 51`
     expect(await passer()).toBe(0)
-    expect(recus).toHaveLength(avant)
+    expect(recus).toHaveLength(avant + 4) // les deux examens pendant lesquels tout change
 
     // Pas de second essai le même jour, puis trois au plus.
     for (const attendu of [4, 4, 0]) {
