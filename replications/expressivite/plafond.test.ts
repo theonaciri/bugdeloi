@@ -1,8 +1,9 @@
 import { expect, test } from 'bun:test'
-import { readFileSync } from 'node:fs'
+import { cpSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
+import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { ecrire, empreinte, ICI, lireJson } from './commun.ts'
-import { plafonner } from './plafond.ts'
+import { piecesChangees, plafonner } from './plafond.ts'
 import type { Manifeste, Politique } from './rapprocher.ts'
 
 const ici = (f: string) => join(ICI, f)
@@ -42,4 +43,25 @@ test('le plafond publié se refait depuis le manifeste figé', () => {
     publie as never,
   )
   expect(readFileSync(ici('manifeste.json'), 'utf8')).toBe(`${ecrire(lireJson(ici('manifeste.json')))}\n`)
+})
+
+test('un seuil, un lot ou un manifeste changé après le gel est refusé', () => {
+  expect(piecesChangees()).toEqual([])
+  const dossier = mkdtempSync(join(tmpdir(), 'plafond-'))
+  try {
+    for (const [f, avant, apres] of [
+      ['politique.json', '"ensemble": 80', '"ensemble": 50'],
+      ['lot.json', 'LEGIARTI', 'LEGIARTX'],
+      ['manifeste.json', '"divergence": null', '"divergence":  null'],
+    ] as const) {
+      for (const g of ['politique.json', 'lot.json', 'manifeste.json', 'engagements.json'])
+        cpSync(ici(g), join(dossier, g))
+      const texte = readFileSync(ici(f), 'utf8')
+      expect(texte).toContain(avant)
+      writeFileSync(join(dossier, f), texte.replace(avant, apres))
+      expect(piecesChangees(dossier)).toEqual([`${f} n’est pas celui qui a été figé`])
+    }
+  } finally {
+    rmSync(dossier, { recursive: true, force: true })
+  }
 })

@@ -25,7 +25,7 @@ Un seul critère manqué arrête la mesure. Les seuils et les règles n'ont pas 
 ## Ce que ce résultat dit, et ne dit pas
 
 **Il ne dit rien du format des normes.** Personne ne l'a encore essayé sur ce lot. Il dit que la règle qui rapproche les deux lectures
-ne reconnaît pas assez d'effets communs.
+ne sait pas reconnaître une règle commune.
 
 - Les 101 effets non confirmés ont tous la même cause, `granularite` : l'autre lecture cite aussi ces mots, mais en regroupe ou en découpe
   autrement la citation. Aucun n'est `absent`.
@@ -34,21 +34,19 @@ ne reconnaît pas assez d'effets communs.
   confirmé. CSS R182-2 en donne plusieurs autres exemples.
 - Un même désaccord compte alors deux fois, une par lecture, ce qui baisse encore le taux.
 
-Cette explication vient de la lecture d'exemples. La part exacte des désaccords de pure forme n'est pas mesurée.
+**Le taux de 56,8 % n'est pas non plus une bonne estimation de l'accord réel.** La règle se trompe dans les deux sens. Elle accepte des
+rapprochements faux, relevés par la relecture d'OpenAI :
 
-## Suite proposée, à attaquer avant tout nouveau calcul
+- `CGI-197.14` réunit le plafond du quotient familial, 1 807 €, et la réduction de 1 801 € de l'article 195 ;
+- `CGI-1657.13` réunit une cotisation non recouvrée au profit de l'État et une allocation en non-valeurs au profit d'un autre budget.
 
-ARCHITECTURE-IR prévoit une nouvelle version de la mesure, sur le même lot et avec les mêmes seuils. Le résultat étant connu, toute règle choisie
-maintenant peut l'être pour réussir. D'où ces conditions :
+Des mots communs ne prouvent pas une règle commune. La part des erreurs dans chaque sens n'est pas mesurée. Ce résultat reste donc ce qu'il
+est : l'issue mécanique de la règle figée, qui arrête la mesure.
 
-1. Les seuils, le lot et les deux inventaires scellés ne changent pas. Cette première mesure reste publiée.
-2. La nouvelle règle est écrite, relue par l'autre famille et figée **avant** d'être appliquée. Elle doit aussi refuser des paires fausses,
-   préparées à l'avance : même phrase citée mais acte, personne, délai ou condition différents.
-3. Piste : pour chaque effet non confirmé, chaque famille dit séparément, sans voir la réponse de l'autre, quel effet de l'autre lecture énonce la même
-   règle. Seul un accord des deux compte. Un désaccord reste au dénominateur.
-4. Le rapport publie les deux résultats côte à côte, avec chaque rapprochement ajouté.
+## Suite
 
-Le format unique du noyau attend ce résultat. Aucun encodage ni aucune migration ne commence avant.
+La règle de remplacement est décrite dans [PROTOCOLE-2.md](PROTOCOLE-2.md), à attaquer avant toute exécution. Le lot actuel est connu : il ne sert plus
+qu'au diagnostic. Le format unique du noyau et toute migration du corpus attendent un résultat favorable sur un lot inédit.
 
 ## Refaire le calcul
 

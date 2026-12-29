@@ -70,11 +70,24 @@ export function plafonner(
   return { atteignable: criteres.every((c) => c.atteignable), criteres }
 }
 
+/** Tout ce que le calcul lit doit être ce que le gel a épinglé. Sinon un seuil baissé après coup changerait le résultat sans se voir. */
+export function piecesChangees(dossier = ICI): string[] {
+  const la = (f: string) => join(dossier, f)
+  const { lot_sha256, outillage } = lireJson<Manifeste>(la('manifeste.json'))
+  const attendues: [string, string | null | undefined][] = [
+    ['manifeste.json', lireJson<Engagements>(la('engagements.json')).manifeste],
+    ['lot.json', lot_sha256],
+    ['politique.json', outillage['replications/expressivite/politique.json']],
+  ]
+  return attendues
+    .filter(([f, sha]) => sha !== empreinte(la(f)))
+    .map(([f]) => `${f} n’est pas celui qui a été figé`)
+}
+
 if (import.meta.main) {
   const ici = (f: string) => join(ICI, f)
   const manifeste = ici('manifeste.json')
-  if (lireJson<Engagements>(ici('engagements.json')).manifeste !== empreinte(manifeste))
-    rejeterSi(['manifeste.json n’est pas celui des engagements'])
+  rejeterSi(piecesChangees())
   const p = {
     version: 1,
     manifeste_sha256: empreinte(manifeste),
