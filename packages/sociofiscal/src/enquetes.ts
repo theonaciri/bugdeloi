@@ -120,17 +120,16 @@ export const ENQUETES: Enquete[] = [
   {
     slug: 'falaise-rsa-apl',
     categorie: 'falaise',
-    chiffreChoc: { valeur: `−${perteRsa}`, legende: 'par an, pour un euro gagné en plus' },
-    titre: `Gagnez 1 € de plus, perdez ${perteRsa}`,
-    chapeau:
-      'Un couple avec deux enfants sort du RSA. Son aide au logement est alors recalculée sur tous ses revenus. Un euro de plus lui en coûte bien davantage.',
+    chiffreChoc: { valeur: `−${perteRsa}`, legende: 'sur le revenu disponible à la sortie du RSA' },
+    titre: `Sortie du RSA : une baisse de ${perteRsa} sur le revenu disponible`,
+    chapeau: `À la sortie du RSA, les revenus d’activité sont de nouveau pris en compte dans le calcul de l’aide au logement. Le passage de ${entiers(temoinRsa.situation.revenuNetImposableEuros)} à ${entiers(temoinRsa.situation.revenuNetImposableEuros + 1)} réduit le revenu disponible de ${perteRsa} sur l’année.`,
     statut: 'compile',
     statutDetail:
       'Les deux montants sont calculés par des programmes Catala testés et par le moteur de cette page. Ils n’ont pas été comparés à un calcul de la CAF.',
     histoire: [
       `Avec ${entiers(temoinRsa.situation.revenuNetImposableEuros)} de revenus par an, la famille touche encore un peu de RSA : ${euros(rsa.avant.rsa)} sur l’année. Ce petit reste compte beaucoup, car il ouvre une règle plus favorable pour l’aide au logement.`,
       `Tant que le RSA est versé, l’aide au logement ignore les salaires. Elle atteint ${entiers(rsa.avant.aideLogement)} par an.`,
-      `Un euro de plus, et le RSA s’arrête. Les salaires comptent de nouveau, et l’aide au logement tombe à ${entiers(rsa.apres.aideLogement)}. Au total, le foyer perd ${euros(-rsa.ecarts.revenuDisponible)}.`,
+      `À ${entiers(temoinRsa.situation.revenuNetImposableEuros + 1)}, le RSA cesse d’être versé. Les salaires comptent de nouveau, et l’aide au logement tombe à ${entiers(rsa.apres.aideLogement)}. Au total, le revenu disponible recule de ${euros(-rsa.ecarts.revenuDisponible)}.`,
     ],
     ceQueDitLaLoi: [
       souligner(TEXTES.casfL262_2, 'porte les ressources du foyer au niveau du montant forfaitaire'),
@@ -162,13 +161,13 @@ export const ENQUETES: Enquete[] = [
       valeur: `${nombre.format(tauxPic)} %`,
       legende: `sur ${temoinDecote.deltaEuros} euros de revenu`,
     },
-    titre: `Un taux marginal fantôme à ${nombre.format(tauxPic)} % pendant ${temoinDecote.deltaEuros} euros`,
+    titre: `Un taux marginal de ${nombre.format(tauxPic)} % à l’entrée de la tranche à 30 %`,
     chapeau: `Le barème affiche 11 %, 30 %, 41 % et 45 %. Pourtant, entre ${entiers(deuxiemeSeuil)} et ${entiers(finPic)}, une personne seule est taxée à un taux qui n’y figure pas.`,
     statut: 'compile',
     statutDetail:
       'L’impôt est calculé par un programme Catala testé. Le taux affiché est une pente déduite du texte : elle n’a pas été comparée à une référence extérieure. La comparaison de décembre 2026 avec le code de la DGFiP portait sur l’impôt dû, pas sur cette pente.',
     histoire: [
-      'La décote réduit les petits impôts. Elle diminue à mesure que l’impôt augmente : chaque euro d’impôt en plus fait perdre 45,25 centimes de décote.',
+      'La décote réduit les petits impôts. Elle diminue à mesure que la cotisation augmente, à raison de 45,25 % de chaque hausse d’impôt.',
       `À ${entiers(deuxiemeSeuil)}, le taux du barème passe de 11 % à 30 %. Mais la décote n’est pas encore éteinte. Les deux effets se cumulent : 30 % × 1,4525, soit ${nombre.format(tauxPic)} %.`,
       `Avant, la pente était de ${nombre.format(tauxAvantPic)} %. Après ${entiers(finPic + 1)}, elle redescend à ${nombre.format(tauxApresPic)} %.`,
     ],
@@ -186,7 +185,7 @@ export const ENQUETES: Enquete[] = [
     ],
     ceQueCelaChange: [
       `L’effet en euros est faible : ${entiers(decote.ecarts.impot)} d’impôt pour ${temoinDecote.deltaEuros} € de revenu.`,
-      'Le taux affiché par le barème ne suffit donc pas pour savoir ce que coûte un euro de plus.',
+      'Le barème par tranches ne suffit donc pas à lire le taux réellement appliqué sur cette plage de revenus.',
     ],
     limites: [
       'Le taux est la pente du calcul avant arrondi. L’impôt réel avance par euros entiers, donc par petites marches.',
@@ -203,23 +202,23 @@ export const ENQUETES: Enquete[] = [
   {
     slug: 'seuil-recouvrement-61-euros',
     categorie: 'falaise',
-    chiffreChoc: { valeur: impotSoudain, legende: 'd’impôt d’un coup, pour un euro gagné en plus' },
-    titre: `L’euro qui déclenche ${impotSoudain} d’impôt d’un coup`,
+    chiffreChoc: { valeur: impotSoudain, legende: 'd’impôt exigibles au franchissement du seuil de 61 €' },
+    titre: `Seuil de recouvrement : ${impotSoudain} d’impôt dès ${entiers(temoinSeuil.situation.revenuNetImposableEuros + 1)}`,
     chapeau: `À ${entiers(temoinSeuil.situation.revenuNetImposableEuros)} de revenu imposable, une personne seule ne paie rien. À ${entiers(temoinSeuil.situation.revenuNetImposableEuros + 1)}, elle doit ${impotSoudain}.`,
     statut: 'confronte',
     statutDetail:
       'Le calcul Catala de l’impôt a été comparé au code de la DGFiP sur 12 000 foyers en décembre 2026, sans écart au-delà de l’arrondi.',
     histoire: [
       `L’impôt existe déjà avant ce point : à ${entiers(temoinSeuil.situation.revenuNetImposableEuros)}, il est de ${entiers(seuil.avant.impotBrutAvant1657)}. Mais l’État ne réclame pas un impôt inférieur à 61 €.`,
-      `Un euro plus loin, l’impôt calculé vaut ${impotSoudain}. Le seuil est passé, et la somme est due en entier.`,
-      `Ce n’est pas 61 € mais ${impotSoudain}, car deux arrondis à l’euro jouent en même temps : l’impôt monte d’un euro et la décote baisse d’un euro.`,
+      `À ${entiers(temoinSeuil.situation.revenuNetImposableEuros + 1)}, l’impôt calculé atteint ${impotSoudain}. Le seuil légal est franchi, et la somme est due en entier.`,
+      `Ce n’est pas 61 € mais ${impotSoudain}, car deux arrondis à l’euro jouent en même temps : la cotisation brute monte et la décote recule.`,
     ],
     ceQueDitLaLoi: [
       souligner(TEXTES.cgi1657Seuil, 'inférieur à 61 €'),
       souligner(TEXTES.cgi1657Arrondi, 'sont arrondies'),
     ],
     ceQueCelaChange: [
-      `Le revenu disponible baisse de ${entiers(-seuil.ecarts.revenuDisponible)} pour un euro gagné.`,
+      `Entre ${entiers(temoinSeuil.situation.revenuNetImposableEuros)} et ${entiers(temoinSeuil.situation.revenuNetImposableEuros + 1)}, le revenu disponible recule de ${entiers(-seuil.ecarts.revenuDisponible)}.`,
       'La règle évite de recouvrer de très petites sommes. Son effet est une marche, à un revenu qui dépend du nombre de parts.',
     ],
     limites: [
@@ -339,7 +338,7 @@ export const ENQUETES: Enquete[] = [
     slug: 'numeros-detournes-legi',
     categorie: 'texte',
     chiffreChoc: { valeur: '3', legende: 'renvois qui mènent à un article sans rapport' },
-    titre: 'Quand un article abrogé change de sujet et casse la loi en silence',
+    titre: 'Renvois obsolètes : trois articles qui mènent vers un autre sujet',
     chapeau:
       'Un article est supprimé, puis son numéro sert à un texte tout autre. Les règles qui le citaient, elles, n’ont pas bougé. Elles envoient maintenant au mauvais endroit.',
     statutDetail:

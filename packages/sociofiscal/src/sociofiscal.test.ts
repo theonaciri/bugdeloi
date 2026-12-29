@@ -334,9 +334,9 @@ describe('Enquêtes', () => {
       'numeros-detournes-legi',
     ])
     const titre = (i: number) => ENQUETES[i]?.titre.replace(/\s/g, ' ')
-    expect(titre(0)).toBe('Gagnez 1 € de plus, perdez 1 056 €')
-    expect(titre(1)).toBe('Un taux marginal fantôme à 43,58 % pendant 15 euros')
-    expect(titre(2)).toBe('L’euro qui déclenche 62 € d’impôt d’un coup')
+    expect(titre(0)).toBe('Sortie du RSA : une baisse de 1 056 € sur le revenu disponible')
+    expect(titre(1)).toBe('Un taux marginal de 43,58 % à l’entrée de la tranche à 30 %')
+    expect(titre(2)).toBe('Seuil de recouvrement : 62 € d’impôt dès 17 596 €')
     for (const e of ENQUETES) {
       for (const liste of [e.histoire, e.ceQueDitLaLoi, e.ceQueCelaChange, e.limites, e.sources]) {
         expect(liste.length).toBeGreaterThan(0)

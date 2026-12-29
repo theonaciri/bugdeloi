@@ -2,31 +2,31 @@
 import { ArrowRight } from '@lucide/svelte'
 import EvidenceBadge from '#lib/components/v2/EvidenceBadge.svelte'
 import HeroInstrument from '#lib/components/v2/HeroInstrument.svelte'
-import { euros } from '#lib/foyer.ts'
 import { STATUTS } from '#lib/statuts.ts'
 import type { PageProps } from './$types'
 
 let { data }: PageProps = $props()
-const titre = $derived(`Gagnez 1 € de plus. Perdez ${euros(data.perte)}.`)
 
 const instruments = [
   {
     href: '/simuler',
-    titre: 'Simulateur Boîte de Verre',
-    texte: 'Décrivez votre foyer. Chaque montant s’ouvre sur sa formule et sur l’article qui le fixe.',
-    action: 'Simuler mon foyer',
+    titre: 'Simulateur impôt et aides',
+    texte:
+      'Décrivez un foyer : chaque ligne de calcul renvoie à sa formule et à l’article de loi qui la fixe.',
+    action: 'Ouvrir le simulateur',
   },
   {
     href: '/reformes',
-    titre: 'Banc d’essai des réformes',
+    titre: 'Comparateur de réformes',
     texte:
-      'Changez une règle et comparez, en euros, le droit en vigueur et le scénario sur les mêmes foyers.',
-    action: 'Tester une réforme',
+      'Modifiez un paramètre de la loi et comparez, en euros, le droit en vigueur et le scénario sur les mêmes foyers.',
+    action: 'Comparer une réforme',
   },
   {
     href: '/atelier',
-    titre: 'Atelier et Oracle MCP',
-    texte: 'Modifiez une règle en Catala, ou branchez votre assistant IA sur un calcul qui cite ses sources.',
+    titre: 'Atelier Catala et API MCP',
+    texte:
+      'Modifiez une règle en Catala, ou branchez un assistant sur des calculs sourcés aux articles officiels.',
     action: 'Ouvrir l’atelier',
   },
 ]
@@ -50,26 +50,29 @@ const chaine = [
 </script>
 
 <svelte:head>
-  <title>BugDeLoi · La loi française, exécutée ligne par ligne</title>
+  <title>BugDeLoi · La loi fiscale et sociale, exécutée ligne par ligne</title>
   <meta
     name="description"
-    content={`${titre} BugDeLoi exécute la loi sociale et fiscale ligne par ligne pour montrer ses falaises, comparer les simulateurs et tester les réformes.`}
+    content="BugDeLoi traduit les règles fiscales et sociales françaises en programmes ouverts, relie chaque montant à son article de loi et documente les effets de seuil."
   />
-  <meta property="og:title" content={titre} />
-  <meta property="og:description" content="La loi française s’exécute ligne par ligne." />
+  <meta property="og:title" content="BugDeLoi · La loi fiscale et sociale, exécutée ligne par ligne" />
+  <meta
+    property="og:description"
+    content="Programmes ouverts, simulateur sourcé à l’alinéa et dossiers sur les effets de seuil du droit français."
+  />
 </svelte:head>
 
 <section class="container-wide hero" aria-labelledby="titre">
   <div class="entete">
-    <h1 id="titre">Gagnez 1 € de plus. <span>Perdez {euros(data.perte)}.</span></h1>
+    <h1 id="titre">La loi fiscale et sociale, <span>exécutée ligne par ligne</span></h1>
     <div class="chapeau">
       <p>
-        La loi s’exécute ici ligne par ligne, pour révéler ses falaises, comparer les simulateurs publics et tester les
-        réformes.
+        BugDeLoi traduit en programmes ouverts les articles du droit français, relie chaque montant à son texte officiel
+        et met au jour les effets de seuil entre dispositifs.
       </p>
       <div class="actions">
-        <a href="/simuler" class="btn btn-primary">Simuler mon foyer</a>
-        <a href="/enquetes" class="btn btn-secondary">Lire les {data.enquetes.length} enquêtes</a>
+        <a href="/simuler" class="btn btn-primary">Ouvrir le simulateur</a>
+        <a href="/enquetes" class="btn btn-secondary">Consulter les {data.enquetes.length} enquêtes</a>
       </div>
     </div>
   </div>
@@ -78,7 +81,7 @@ const chaine = [
 
 <section class="container-wide bloc" aria-labelledby="failles">
   <div class="tete">
-    <h2 id="failles">Les grandes failles documentées</h2>
+    <h2 id="failles">Cas documentés</h2>
     <a href="/enquetes">Toutes les enquêtes</a>
   </div>
   <ol class="failles">
@@ -95,7 +98,7 @@ const chaine = [
 
 <section class="instruments" aria-labelledby="instruments">
   <div class="container-wide bloc">
-    <h2 id="instruments">Trois instruments publics</h2>
+    <h2 id="instruments">Consulter et tester</h2>
     <ul class="colonnes">
       {#each instruments as i (i.href)}
         <li>
@@ -110,7 +113,7 @@ const chaine = [
 
 <section class="container-wide bloc" aria-labelledby="preuve">
   <div class="tete">
-    <h2 id="preuve">Une chaîne de preuve ouverte</h2>
+    <h2 id="preuve">Du texte de loi au calcul</h2>
     <a href="/methode">Lire la méthode et ses limites</a>
   </div>
   <ol class="chaine">
@@ -145,7 +148,7 @@ const chaine = [
     margin-bottom: clamp(1.5rem, 3vw, 2.25rem);
   }
   h1 {
-    font-size: clamp(2.35rem, 6.4vw, 5.25rem);
+    font-size: clamp(2.1rem, 4.8vw, 4rem);
   }
   h1 span {
     display: block;

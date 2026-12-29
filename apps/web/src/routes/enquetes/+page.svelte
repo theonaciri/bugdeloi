@@ -11,10 +11,10 @@ const filtres = [{ id: 'tout' as const, libelle: 'Tout' }, ...CATEGORIES_ENQUETE
 </script>
 
 <svelte:head>
-  <title>Enquêtes : falaises, écarts et textes détournés · BugDeLoi</title>
+  <title>Enquêtes : effets de seuil, écarts et renvois · BugDeLoi</title>
   <meta
     name="description"
-    content="Des cas chiffrés et rejouables où la loi fait perdre de l’argent, où deux simulateurs divergent, où un renvoi mène au mauvais article."
+    content="Dossiers chiffrés et rejouables sur des effets de seuil, des écarts entre simulateurs et des renvois obsolètes dans les codes."
   />
 </svelte:head>
 

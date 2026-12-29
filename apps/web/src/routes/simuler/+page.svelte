@@ -8,7 +8,7 @@ let { data }: PageProps = $props()
 </script>
 
 <svelte:head>
-  <title>Simulateur Boîte de Verre : impôt et aides · BugDeLoi</title>
+  <title>Simulateur impôt et aides · BugDeLoi</title>
   <meta
     name="description"
     content="Calculez impôt, allocations familiales, aide au logement, RSA et prime d’activité, et ouvrez chaque étape sur l’article de loi appliqué."
@@ -16,10 +16,10 @@ let { data }: PageProps = $props()
 </svelte:head>
 
 <header class="container-wide">
-  <h1>Votre calcul, étape par étape</h1>
+  <h1>Simulateur impôt et aides</h1>
   <p>
-    Cliquez sur une ligne pour lire la règle qui l’a produite. Droit au {formatLegiDate(DATE_DE_CALCUL)}, calcul
-    indicatif.
+    Sélectionnez une ligne de résultat pour consulter la formule et l’article de loi appliqués. Droit au
+    {formatLegiDate(DATE_DE_CALCUL)}, calcul indicatif.
   </p>
 </header>
 

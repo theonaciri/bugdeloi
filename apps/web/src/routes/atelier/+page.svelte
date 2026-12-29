@@ -26,7 +26,7 @@ const outils = $derived([
   {
     nom: 'comparer_transition',
     role: 'Compare deux revenus et nomme les règles qui basculent.',
-    entrees: 'situation, deltaEuros (facultatif, 1 € par défaut, au centime près)',
+    entrees: 'situation, deltaEuros (facultatif, écart par défaut de 1 €, au centime près)',
   },
   {
     nom: 'chasser_falaises',
@@ -105,19 +105,19 @@ const ateliers = [
 </script>
 
 <svelte:head>
-  <title>Atelier et Oracle Juridique MCP · BugDeLoi</title>
+  <title>Atelier Catala et API MCP · BugDeLoi</title>
   <meta
     name="description"
-    content="Branchez votre assistant IA sur un calcul social et fiscal qui cite ses articles, ou modifiez une règle en Catala."
+    content="Branchez un assistant sur des calculs fiscaux et sociaux sourcés aux articles de loi, ou modifiez une règle en Catala."
   />
 </svelte:head>
 
 <div class="container-wide">
   <header>
-    <h1>Atelier et Oracle MCP</h1>
+    <h1>Atelier Catala et API MCP</h1>
     <p>
-      Un assistant IA peut inventer un barème ou se tromper d’arrondi, avec aplomb. Ici, il délègue le calcul à un
-      programme et reçoit l’article appliqué à chaque étape.
+      Un modèle de langage peut citer un barème obsolète ou se tromper d’arrondi. Le serveur MCP et l’API permettent de
+      déléguer le calcul à un programme et de récupérer l’article appliqué à chaque étape.
     </p>
   </header>
 

@@ -20,17 +20,25 @@ const libelles = { activation: 's’applique', extinction: 'cesse', montant: 'ch
     <p class="foyer">{temoin.libelle}</p>
   </div>
   <div class="pas">
-    <button type="button" class="filter-btn mono" onclick={() => (decalage -= 1)} disabled={revenu <= 0}>−1 €</button>
+    <button
+      type="button"
+      class="filter-btn mono"
+      aria-label="Diminuer le revenu annuel"
+      onclick={() => (decalage -= 1)}
+      disabled={revenu <= 0}>−</button
+    >
     <p class="mono depart"><span class="sr-only">Revenu de départ : </span>{euros(revenu)}</p>
-    <button type="button" class="filter-btn mono" onclick={() => (decalage += 1)}>+1 €</button>
+    <button type="button" class="filter-btn mono" aria-label="Augmenter le revenu annuel" onclick={() => (decalage += 1)}
+      >+</button
+    >
     {#if decalage !== 0}
       <button type="button" class="filter-btn" onclick={() => (decalage = 0)}>Revenir au cas de l’enquête</button>
     {/if}
   </div>
   <p class="bilan" aria-live="polite">
-    {euros(temoin.deltaEuros)} de revenu en plus :
-    <strong class="mono">{eurosSignes(t.ecarts.revenuDisponible)}</strong> de revenu disponible. Taux marginal de l’impôt
-    au départ : <span class="mono">{pourcent(t.avant.tauxMarginalPct)}</span>.
+    Passage de {euros(revenu)} à {euros(revenu + temoin.deltaEuros)} :
+    <strong class="mono">{eurosSignes(t.ecarts.revenuDisponible)}</strong> sur le revenu disponible. Taux marginal de
+    l’impôt au départ : <span class="mono">{pourcent(t.avant.tauxMarginalPct)}</span>.
   </p>
   <BudgetTable
     legende="Décomposition avant et après la hausse de revenu"

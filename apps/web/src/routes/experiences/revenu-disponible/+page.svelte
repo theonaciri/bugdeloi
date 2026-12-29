@@ -379,8 +379,8 @@ const coche = 'flex items-start gap-2.5 text-sm text-ink'
             Soit {euros.format(centimes(res.revenuDisponibleEuros / 12))} par mois, avant de payer le loyer.
           </p>
           <p class="mt-2 text-sm {deltaDisponible < 0 ? 'font-semibold text-ko' : 'text-muted'}">
-            Effet du dernier euro gagné : {signes(deltaDisponible)}
-            {#if deltaDisponible < 0}(un euro de revenu supplémentaire réduit le revenu disponible){/if}
+            Variation au franchissement du niveau actuel : {signes(deltaDisponible)}
+            {#if deltaDisponible < 0}(le revenu disponible diminue à ce seuil){/if}
           </p>
         </div>
 
@@ -448,8 +448,9 @@ const coche = 'flex items-start gap-2.5 text-sm text-ink'
       <h3 class="text-xl text-ink">Effets de seuil à essayer</h3>
       <p class="mt-2 max-w-[54ch] text-sm leading-relaxed text-muted">
         Pour un couple avec deux enfants, un seul revenu et un loyer de {euros.format(balayage.foyer.loyerMensuelEuros)}
-        par mois en zone 2, un programme a testé chaque euro de {euros.format(balayage.balayage.deEuros)} à
-        {euros.format(balayage.balayage.aEuros)}. Un effet de seuil est un saut du revenu disponible pour un euro de plus.
+        par mois en zone 2, un programme a comparé les revenus de {euros.format(balayage.balayage.deEuros)} à
+        {euros.format(balayage.balayage.aEuros)}. Un effet de seuil apparaît lorsqu’un palier fait varier brusquement le
+        revenu disponible.
       </p>
       <ul class="mt-5 grid gap-3 md:grid-cols-3">
         {#each baisses as effet (effet.revenuApresEuros)}

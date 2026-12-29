@@ -108,7 +108,13 @@ function charger(s: SituationFoyer) {
       <div class="revenu">
         <label class="field-label" for="revenu">Revenu net imposable, € par an</label>
         <div class="pas">
-          <button type="button" class="filter-btn mono" onclick={() => ajouter(-1)} disabled={revenu <= 0}>−1 €</button>
+          <button
+            type="button"
+            class="filter-btn mono"
+            aria-label="Diminuer le revenu annuel"
+            onclick={() => ajouter(-1)}
+            disabled={revenu <= 0}>−</button
+          >
           <input
             class="field"
             id="revenu"
@@ -119,7 +125,9 @@ function charger(s: SituationFoyer) {
             step="any"
             bind:value={reponses.revenu}
           />
-          <button type="button" class="filter-btn mono" onclick={() => ajouter(1)}>+1 €</button>
+          <button type="button" class="filter-btn mono" aria-label="Augmenter le revenu annuel" onclick={() => ajouter(1)}
+            >+</button
+          >
         </div>
         <input
           type="range"
@@ -142,10 +150,11 @@ function charger(s: SituationFoyer) {
         {eurosTable(r.revenuDisponible)} <span>par an</span>
       </p>
       <p class="prochain" class:falaise={t.estFalaise}>
-        Un euro de plus : <strong class="mono">{eurosSignes(t.ecarts.revenuDisponible)}</strong> de revenu disponible.
+        À {euros(revenu + 1)} : variation de <strong class="mono">{eurosSignes(t.ecarts.revenuDisponible)}</strong> sur
+        le revenu disponible.
         {#if t.estFalaise}
-          C’est une falaise.
-          <button type="button" class="filter-btn" onclick={() => ajouter(1)}>La franchir</button>
+          Effet de seuil.
+          <button type="button" class="filter-btn" onclick={() => ajouter(1)}>Passer à {euros(revenu + 1)}</button>
         {/if}
       </p>
       {#if r.revenuDisponiblePartiel}
@@ -217,16 +226,17 @@ function charger(s: SituationFoyer) {
 <section class="atelier" aria-labelledby="t-courbe" aria-busy={enCalcul}>
   <div class="container-wide courbe">
     <div>
-      <h2 id="t-courbe">Les falaises de ce foyer</h2>
+      <h2 id="t-courbe">Effets de seuil pour ce foyer</h2>
       <p>
         {#if enCalcul || !rapport}
-          Calcul de chaque euro entre 0 et 60 000 €…
+          Balayage des revenus entre 0 et 60 000 €…
         {:else}
-          {nombre(rapport.revenusCompares)} revenus comparés, euro par euro.
+          {nombre(rapport.revenusCompares)} niveaux de revenu comparés.
           {#if rapport.falaises.length === 0}
-            Aucune falaise de plus de 10 €.
+            Aucun effet de seuil de plus de 10 €.
           {:else}
-            {nombre(rapport.falaises.length)} {rapport.falaises.length > 1 ? 'falaises' : 'falaise'} de plus de 10 €.
+            {nombre(rapport.falaises.length)}
+            {rapport.falaises.length > 1 ? 'effets de seuil' : 'effet de seuil'} de plus de 10 €.
           {/if}
         {/if}
       </p>
@@ -243,7 +253,7 @@ function charger(s: SituationFoyer) {
       />
       <div class="listes">
         <div>
-          <h3>Les plus fortes falaises</h3>
+          <h3>Principaux effets de seuil</h3>
           {#if fortes.length > 0}
             <ol>
               {#each fortes as f (f.revenuApres)}

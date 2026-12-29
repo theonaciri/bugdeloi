@@ -75,7 +75,7 @@ const dossiers = [
 </script>
 
 <svelte:head>
-  <title>Banc d’essai des réformes 2027 · BugDeLoi</title>
+  <title>Comparateur de réformes · BugDeLoi</title>
   <meta
     name="description"
     content="Comparez, en euros, le droit en vigueur et une réforme sur les mêmes foyers, avec les articles modifiés et les hypothèses."
@@ -84,9 +84,10 @@ const dossiers = [
 
 <div class="container-wide page">
   <header>
-    <h1>Banc d’essai des réformes</h1>
+    <h1>Comparateur de réformes</h1>
     <p>
-      Une règle change, le reste du droit ne bouge pas. Voici l’effet sur les mêmes foyers, sans avis sur la réforme.
+      Un paramètre change, le reste du droit reste identique. Le tableau compare les deux situations sur les mêmes
+      foyers, avec leurs hypothèses explicites.
     </p>
   </header>
 

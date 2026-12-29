@@ -43,7 +43,7 @@ function choisir(i: number) {
       <label for="hero-revenu">Revenu du foyer, par an</label>
       <output for="hero-revenu" class="mono">{euros(affiche)}</output>
       <button type="button" class="plus" onclick={() => (franchi = !franchi)}>
-        {franchi ? `−1 € → ${euros(revenu)}` : `+1 € → ${euros(revenu + 1)}`}
+        {franchi ? `Revenir à ${euros(revenu)}` : `Passer à ${euros(revenu + 1)}`}
       </button>
     </div>
     <input
@@ -65,7 +65,7 @@ function choisir(i: number) {
     />
 
     <BudgetTable
-      legende="Revenu disponible du foyer, avant et après un euro de plus"
+      legende="Revenu disponible du foyer : comparaison entre deux niveaux de revenu"
       {situation}
       avant={{ titre: euros(revenu), revenu, montants: t.avant }}
       apres={franchi ? { titre: euros(revenu + 1), revenu: revenu + 1, montants: t.apres } : undefined}
@@ -75,10 +75,10 @@ function choisir(i: number) {
   <div class="loi">
     <p class="etat" aria-live="polite">
       {#if franchi}
-        <strong>Un euro de plus change le revenu disponible de <span class="mono">{eurosSignes(ecart)}</span>.</strong>
+        <strong>De {euros(revenu)} à {euros(revenu + 1)}, le revenu disponible varie de <span class="mono">{eurosSignes(ecart)}</span>.</strong>
         {regle.etat}.
       {:else if regle.bascule}
-        <strong>Le prochain euro touche cette règle.</strong> Ajoutez-le pour la voir basculer.
+        <strong>Un seuil fait basculer cette règle.</strong> Passez à {euros(revenu + 1)} pour observer son effet.
       {:else}
         <strong>{regle.etat}.</strong>
         Taux marginal de l’impôt : <span class="mono">{pourcent(montre.tauxMarginalPct)}</span>.
