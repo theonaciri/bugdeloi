@@ -1,4 +1,5 @@
 import { afterAll, beforeEach, expect, test } from 'bun:test'
+import { locatePassage } from '@bugdeloi/core/passage'
 import {
   createSql,
   type Db,
@@ -16,10 +17,10 @@ import type { ObservationInput } from '#lib/observation-contract.ts'
 import {
   createObservationHandler,
   findingObservations,
-  locatePassage,
   OBSERVATIONS_PER_ADDRESS,
   type ObservationReply,
   observationDetail,
+  reviewsOpen,
   type StoredObservation,
   storeObservation,
 } from './observations.ts'
@@ -29,8 +30,10 @@ const reachable = await testDatabaseReachable()
 const previous = process.env.OBSERVATIONS_ENABLED
 beforeEach(() => {
   process.env.OBSERVATIONS_ENABLED = '1'
+  process.env.OBSERVATIONS_EXAMEN = '1'
 })
 afterAll(() => {
+  delete process.env.OBSERVATIONS_EXAMEN
   if (previous === undefined) delete process.env.OBSERVATIONS_ENABLED
   else process.env.OBSERVATIONS_ENABLED = previous
 })
@@ -73,6 +76,7 @@ const saved: ObservationReply = {
   version: null,
   checkedOn: null,
   inForce: null,
+  slot: null,
 }
 const refused: StoredObservation = {
   created: false,
@@ -92,7 +96,7 @@ function call(
       'idempotency-key': crypto.randomUUID(),
       ...headers,
     },
-    body: typeof body === 'string' ? body : JSON.stringify(body),
+    body: typeof body === 'string' ? body : JSON.stringify({ observation: body, examen_ia: false }),
   })
   return handler(request, origin, () => address)
 }
@@ -123,6 +127,27 @@ test('le service reste fermé sans la clé, et n’accepte que la fiche du site'
   const accepted = await call(handler, valid, { address: '192.0.2.9' })
   expect(accepted.status).toBe(201)
   expect(accepted.headers.get('cache-control')).toBe('no-store')
+})
+
+test('l’accord à l’examen vient de l’envoi, jamais d’un bloc d’observation', async () => {
+  const seen: boolean[] = []
+  const handler = createObservationHandler(async (_input, _key, _mayCreate, aiConsent) => {
+    seen.push(aiConsent)
+    return { created: true, reply: saved }
+  })
+  const raw = (body: unknown) => call(handler, JSON.stringify(body)).then((r) => r.status)
+  expect(await raw({ observation: valid, examen_ia: true })).toBe(201)
+  expect(await raw({ observation: valid, examen_ia: false })).toBe(201)
+  expect(seen).toEqual([true, false])
+  for (const body of [
+    valid,
+    { observation: valid },
+    { observation: valid, examen_ia: 'oui' },
+    { observation: valid, examen_ia: true, nom: 'x' },
+    { observation: { ...valid, examen_ia: true }, examen_ia: false },
+  ])
+    expect(await raw(body)).toBe(400)
+  expect(seen).toHaveLength(2)
 })
 
 test('le débit se compte par adresse, à la minute et à la journée', async () => {
@@ -260,7 +285,17 @@ test.skipIf(!reachable)(
         drizzle(client, { schema }).transaction(async (tx) => {
           const db = tx as unknown as Db
           const store = async (change: Partial<ObservationInput> = {}, perDay?: number) =>
-            (await storeObservation({ ...valid, ...change }, crypto.randomUUID(), db, perDay)).reply
+            (
+              await storeObservation(
+                { ...valid, ...change },
+                crypto.randomUUID(),
+                true,
+                db,
+                perDay,
+                true,
+                reviewsOpen([]),
+              )
+            ).reply
           const total = async () => (await db.select().from(observation)).length
 
           await tx.insert(legalText).values({ id: 'LEGITEXT999999997100', title: 'Texte fictif' })
@@ -318,7 +353,7 @@ test.skipIf(!reachable)(
           expect(await total()).toBe(before)
 
           const key = crypto.randomUUID()
-          const { created, reply: first } = await storeObservation(valid, key, db)
+          const { created, reply: first } = await storeObservation(valid, key, false, db)
           expect(created).toBe(true)
           if (!first.ok) throw new Error(first.message)
           expect(first).toMatchObject({
@@ -329,8 +364,13 @@ test.skipIf(!reachable)(
           })
           // La même clé rend le même numéro, sans rien écrire, même au plafond.
           const afterFirst = await total()
-          expect(await storeObservation(valid, key, db, 0, false)).toEqual({ created: false, reply: first })
-          expect(await storeObservation(valid, crypto.randomUUID(), db, undefined, false)).toMatchObject({
+          expect(await storeObservation(valid, key, false, db, 0, false)).toEqual({
+            created: false,
+            reply: first,
+          })
+          expect(
+            await storeObservation(valid, crypto.randomUUID(), false, db, undefined, false),
+          ).toMatchObject({
             created: false,
             reply: { ok: false, status: 429 },
           })
@@ -397,6 +437,39 @@ test.skipIf(!reachable)(
           expect(undated).toMatchObject({ checkedOn: null, inForce: null })
           const [row] = await db.select().from(observation).where(eq(observation.id, undated.id))
           expect(row).toMatchObject({ checkedOn: null, checkedFrom: 'inconnue', inForce: null })
+
+          // File pleine : l'accord n'est pas retenu, et le reçu le dit. Une observation effacée ne compte plus.
+          expect((await store()) as object).toMatchObject({ ok: true, slot: 'programme' })
+          const pending = sql`insert into observation (finding_id, kind, checked_from, explanation, ai_consent, review_slot)
+            select ${valid.constat}, 'rejeu', 'inconnue', 'attente', true, 'programme' from generate_series(1, 100)`
+          await tx.execute(sql`savepoint file`)
+          await tx.execute(pending)
+          expect((await findingObservations(valid.constat, [], db)).queue).toBeGreaterThan(5)
+          expect(
+            await storeObservation(valid, crypto.randomUUID(), true, db, 1000, true, true),
+          ).toMatchObject({
+            reply: { ok: true, slot: 'file_pleine' },
+          })
+          // L'accord reste enregistré, et la page ne dit jamais qu'il n'a pas été donné.
+          const refusedSlots = async () =>
+            (await findingObservations(valid.constat, [], db)).observations.map((o) => [o.aiConsent, o.slot])
+          expect((await refusedSlots())[0]).toEqual([true, 'file_pleine'])
+          delete process.env.OBSERVATIONS_EXAMEN
+          expect(await store({}, 1000)).toMatchObject({ slot: 'examen_ferme' })
+          expect((await refusedSlots())[0]).toEqual([true, 'examen_ferme'])
+          expect((await findingObservations(valid.constat, [], db, reviewsOpen([]))).reviews).toBe(false)
+          process.env.OBSERVATIONS_EXAMEN = '1'
+          // Tant qu'une réserve reste écrite, la clé seule n'ouvre rien.
+          expect(reviewsOpen([])).toBe(true)
+          expect(reviewsOpen(['connexion'])).toBe(false)
+          expect(reviewsOpen()).toBe(false)
+          expect((await findingObservations(valid.constat, [], db)).reviews).toBe(false)
+          expect(await storeObservation(valid, crypto.randomUUID(), true, db, 1000)).toMatchObject({
+            reply: { slot: 'examen_ferme' },
+          })
+          await tx.execute(sql`update observation set explanation = null`)
+          expect((await findingObservations(valid.constat, [], db)).queue).toBe(0)
+          await tx.execute(sql`rollback to savepoint file`)
 
           // Le texte change sous le même LEGIARTI : le passage reste, et la page le signale.
           await tx

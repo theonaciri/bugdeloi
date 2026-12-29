@@ -4,9 +4,11 @@
  * depuis DILA + Git (docs/PLAN.md §5). Les tables `event` et `finding` sont publiques et
  * append-only dans l'esprit (on ajoute, on ne réécrit pas l'historique).
  */
+import { REVIEW_CLOSURES, REVIEW_FAILURES, REVIEW_OUTCOMES, REVIEW_SLOTS } from '@bugdeloi/core/observations'
 import type { ReasoningLevel } from '@bugdeloi/core/work-profile'
 import { sql } from 'drizzle-orm'
 import {
+  bigint,
   bigserial,
   boolean,
   customType,
@@ -335,6 +337,13 @@ export const observation = pgTable(
     /** Passage recopié depuis `legal_article.content_text`. */
     passage: text('passage'),
     explanation: text('explanation'),
+    /** Accord donné avant l'envoi pour que des modèles d'IA lisent l'explication. */
+    aiConsent: boolean('ai_consent').notNull().default(false),
+    /** Suite donnée à l'accord, à la réception : examen programmé, ou raison de ne pas le programmer. */
+    reviewSlot: text('review_slot', { enum: REVIEW_SLOTS }),
+    /** Énoncé et preuve du constat contesté, au moment du dépôt. */
+    claimSha256: text('claim_sha256'),
+    proofSha256: text('proof_sha256'),
     /** Clé aléatoire du navigateur : un renvoi du même envoi garde son numéro. Sans lien avec le contenu. */
     requestKey: text('request_key'),
     state: text('state', { enum: ['recue', 'examinee'] })
@@ -348,6 +357,31 @@ export const observation = pgTable(
     uniqueIndex('observation_request_key_uq').on(t.requestKey),
   ],
 )
+
+/**
+ * Examen quotidien d'une observation (scripts/examiner-observations.ts). Valeurs de listes fermées et passages
+ * relus dans LEGI : aucun texte écrit par un modèle. `outcome` nul : pas encore de réponse.
+ */
+export const observationReview = pgTable('observation_review', {
+  observationId: bigint('observation_id', { mode: 'number' })
+    .primaryKey()
+    .references(() => observation.id),
+  attempts: integer('attempts').notNull().default(0),
+  lastAttemptAt: timestamp('last_attempt_at', { withTimezone: true }),
+  /** Fin sans examen : un texte lu a changé. */
+  closed: text('closed', { enum: REVIEW_CLOSURES }),
+  /** Cause fermée du dernier essai sans réponse. */
+  lastFailure: text('last_failure', { enum: REVIEW_FAILURES }),
+  outcome: text('outcome', { enum: REVIEW_OUTCOMES }),
+  reason: text('reason'),
+  /** Objection déjà essayée que les deux familles ont désignée, recopiée du contrôle indépendant. */
+  objection: jsonb('objection').$type<{ hypothese: string; resultat: string }>(),
+  passages: jsonb('passages').$type<{ article: string; passage: string }[]>().notNull().default([]),
+  families: text('families').array().notNull().default(sql`'{}'::text[]`),
+  /** Un essai par entrée : consigne, empreintes envoyées, avis structuré de chaque famille. Non publié, sans texte libre. */
+  runs: jsonb('runs').$type<Record<string, unknown>[]>().notNull().default([]),
+  reviewedAt: timestamp('reviewed_at', { withTimezone: true }),
+})
 
 /** Clé de dédoublonnage pour les findings détectés automatiquement. */
 export const findingFingerprint = pgTable(

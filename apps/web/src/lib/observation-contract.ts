@@ -3,12 +3,12 @@
  * l'IA du lecteur et à `POST /api/observations`. Schéma fermé : une clé en trop est refusée.
  */
 import { FINDING_ID_RE } from '@bugdeloi/core/findings'
+import { PASSAGE_MIN } from '@bugdeloi/core/observations'
 import { formatLegiDate } from './format.ts'
 import { isLegiarti } from './ids.ts'
 import { categories } from './observation.ts'
 
 export const OBSERVATION_CONTRACT = 'bugdeloi-observation@1'
-export const PASSAGE_MIN = 12
 export const PASSAGE_MAX = 2000
 export const EXPLANATION_MAX = 1000
 
@@ -128,6 +128,19 @@ export function parseObservation(value: unknown): { ok: true; value: Observation
       autre_date: input.autre_date,
     },
   }
+}
+
+/** Corps de l'envoi : l'observation, et l'accord que seule la personne peut donner, hors du bloc d'une IA. */
+export function parseSubmission(value: unknown) {
+  const body = value && typeof value === 'object' && !Array.isArray(value) ? value : {}
+  if (
+    !('observation' in body && 'examen_ia' in body) ||
+    Object.keys(body).length !== 2 ||
+    typeof body.examen_ia !== 'boolean'
+  )
+    return refuse(null, 'L’envoi doit contenir « observation » et « examen_ia », et rien d’autre.')
+  const parsed = parseObservation(body.observation)
+  return parsed.ok ? { ...parsed, aiConsent: body.examen_ia } : parsed
 }
 
 /** Lit le bloc JSON rendu par l'IA du lecteur, avec ou sans texte autour. Rien n'est exécuté ni envoyé. */

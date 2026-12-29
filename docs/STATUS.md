@@ -1112,3 +1112,8 @@ La PR #1 reprend le workflow de `main` et conserve son digest Catala amd64.
 
 - Dépôt depuis la fiche d'un constat, contrôlé contre LEGI, avec un numéro public. L'explication reste privée et disparaît après 12 mois. [Contrat, limites et ouverture](notes/observations.md).
 - Fermé par défaut : `OBSERVATIONS_ENABLED=1` ouvre le dépôt, sinon la fiche garde le brouillon GitHub.
+
+### 29/12/2026 — Examen des observations (anthropic)
+
+- Examen quotidien par deux familles de modèles, sans outil, avec l'accord de la personne. Réponse prise dans une liste fermée, passages retrouvés dans LEGI. [Fonctionnement et ouverture](notes/observations.md#examen-quotidien).
+- Fermé par défaut (`OBSERVATIONS_EXAMEN`), minuterie fournie mais non installée.
