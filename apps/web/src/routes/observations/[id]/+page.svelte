@@ -1,10 +1,14 @@
 <script lang="ts">
+import { REVIEW_ATTEMPTS, REVIEW_SENTENCE, reviewReason } from '@bugdeloi/core/observations'
 import { formatLegiDate, formatParisDay } from '#lib/format.ts'
 import { inForceLabel, observationKind, observationState } from '#lib/observation-contract.ts'
 import type { PageProps } from './$types'
 
 let { data }: PageProps = $props()
 const item = $derived(data.observation)
+const reasons = $derived(
+  (item.reasons ?? []).flatMap((r) => (item.outcome ? (reviewReason(item.outcome, r) ?? []) : [])),
+)
 const article = $derived(
   [item.code, item.num ? `article ${item.num}` : item.articleId].filter(Boolean).join(' · '),
 )
@@ -49,9 +53,35 @@ const article = $derived(
             {/if}
           </section>
         {/if}
+        <section class="space-y-3" aria-labelledby="reponse">
+          <h2 id="reponse" class="text-title">Réponse</h2>
+          {#if item.outcome && item.reviewedAt}
+            <p class="font-semibold">{REVIEW_SENTENCE[item.outcome]}</p>
+            <ul class="list-disc space-y-1 ps-5">
+              {#each reasons as reason (reason)}<li>{reason}</li>{/each}
+            </ul>
+            {#each item.reviewPassages ?? [] as p (p.article + p.passage)}
+              <figure class="space-y-1">
+                <blockquote class="wrap-anywhere whitespace-pre-wrap border-y border-line py-3 font-law text-lg leading-relaxed">{p.passage}</blockquote>
+                <figcaption class="text-small"><a href="https://www.legifrance.gouv.fr/codes/article_lc/{p.article}" rel="external">{p.article} sur Légifrance</a></figcaption>
+              </figure>
+            {/each}
+            <p class="text-small text-muted">
+              Examen du {formatLegiDate(formatParisDay(item.reviewedAt))} par deux modèles d’IA, d’Anthropic et de Google, sans voir la réponse de l’autre.
+              Un programme a retrouvé chaque passage dans LEGI. Ce n’est pas une preuve : une IA peut se tromper.
+            </p>
+            {#if item.outcome === 'element_nouveau'}<p>L’observation est dans la liste à réexaminer.</p>{/if}
+          {:else if item.state === 'recue' && item.aiConsent}
+            <p>Pas encore de réponse.{(item.attempts ?? 0) >= REVIEW_ATTEMPTS ? ' Trois essais n’ont pas abouti. Aucun autre n’est prévu.' : ''}</p>
+          {:else if item.state === 'recue'}
+            <p>Pas encore de réponse. L’examen par IA n’a pas été demandé.</p>
+          {:else}
+            <p>Observation examinée.</p>
+          {/if}
+        </section>
         <section class="space-y-3" aria-labelledby="portee">
           <h2 id="portee" class="text-title">Ce que cela établit</h2>
-          <p>{item.passage ? 'Le passage existait dans cette version le jour du dépôt. ' : ''}Le programme ne dit pas si l’observation est juste. Elle ne change ni le statut du constat ni les compteurs.</p>
+          <p>{item.passage ? 'Le passage existait dans cette version le jour du dépôt. ' : ''}Rien ici ne dit que l’observation est juste ou fausse. Elle ne change ni le statut du constat ni les compteurs.</p>
           <p class="text-muted">Explication reçue, non publiée. Elle est effacée 12 mois après sa réception.</p>
         </section>
       </div>

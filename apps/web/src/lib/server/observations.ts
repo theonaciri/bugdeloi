@@ -4,16 +4,17 @@
  * par le site. Détail : docs/notes/observations.md.
  */
 import { FINDING_STATUSES } from '@bugdeloi/core/findings'
-import { CODES, isInForce, normalizeLegalText, sha256Hex } from '@bugdeloi/core/legi'
-import { type Db, event, finding, legalArticle, observation } from '@bugdeloi/db'
+import { CODES, isInForce, sha256Hex } from '@bugdeloi/core/legi'
+import { PASSAGE_MIN } from '@bugdeloi/core/observations'
+import { locatePassage } from '@bugdeloi/core/passage'
+import { type Db, event, finding, legalArticle, observation, observationReview } from '@bugdeloi/db'
 import { and, asc, count, desc, eq, inArray, sql } from 'drizzle-orm'
 import { formatInt, formatLegiDate } from '#lib/format.ts'
 import {
   isDay,
   type ObservationField,
   type ObservationInput,
-  PASSAGE_MIN,
-  parseObservation,
+  parseSubmission,
 } from '#lib/observation-contract.ts'
 import { db } from './db.ts'
 import { createDeskRateLimiter } from './desk-http.ts'
@@ -71,25 +72,6 @@ function checkedDay(certificate: Record<string, unknown>): string | null {
   const { proof } = certificate
   const day = proof && typeof proof === 'object' && 'projection_date' in proof ? proof.projection_date : null
   return typeof day === 'string' && isDay(day) ? day : null
-}
-
-/**
- * Retrouve un passage dans le texte LEGI, avec les règles de normalisation du dépôt (espaces, apostrophes,
- * guillemets, tirets). Renvoie le texte de LEGI, pas la saisie. `cut` : trouvé, mais en coupant un mot.
- */
-export function locatePassage(text: string, input: string): { passage: string } | 'cut' | 'short' | null {
-  const wanted = normalizeLegalText(input)
-  if (wanted.length < PASSAGE_MIN) return 'short'
-  const word = /[\p{L}\p{N}]/u
-  const splits = (a: string | undefined, b: string | undefined) => word.test(a ?? '') && word.test(b ?? '')
-  let found = false
-  for (let at = text.indexOf(wanted); at >= 0; at = text.indexOf(wanted, at + 1)) {
-    found = true
-    const end = at + wanted.length
-    if (!splits(text[at - 1], text[at]) && !splits(text[end - 1], text[end]))
-      return { passage: text.slice(at, end) }
-  }
-  return found ? 'cut' : null
 }
 
 type Tx = Parameters<Parameters<Db['transaction']>[0]>[0]
@@ -181,6 +163,7 @@ const NO_ARTICLE = {
 export async function storeObservation(
   input: ObservationInput,
   requestKey: string,
+  aiConsent = false,
   database: Pick<Db, 'transaction'> = db(),
   perDay = OBSERVATIONS_PER_DAY,
   mayCreate = true,
@@ -242,6 +225,7 @@ export async function storeObservation(
           textSha256,
           passage,
           explanation: input.explication,
+          aiConsent,
           requestKey,
         })
         .returning({ id: observation.id })
@@ -276,8 +260,8 @@ export async function storeObservation(
 
 /** Gestionnaire de `POST /api/observations`. Les adresses ne vivent qu'en mémoire, le temps des limites. */
 export function createObservationHandler(
-  store = (input: ObservationInput, requestKey: string, mayCreate: boolean) =>
-    storeObservation(input, requestKey, undefined, undefined, mayCreate),
+  store = (input: ObservationInput, requestKey: string, mayCreate: boolean, aiConsent: boolean) =>
+    storeObservation(input, requestKey, aiConsent, undefined, undefined, mayCreate),
 ) {
   const limit = createDeskRateLimiter(ATTEMPTS_PER_MINUTE)
   // Une table par jour : une place rendue après minuit ne touche pas le compte du lendemain.
@@ -337,10 +321,10 @@ export function createObservationHandler(
       } catch {
         return answer(refuse(400, null, 'Contenu JSON illisible.'))
       }
-      const parsed = parseObservation(body)
+      const parsed = parseSubmission(body)
       if (!parsed.ok) return answer(refuse(400, parsed.field, parsed.message))
       try {
-        const { created, reply } = await store(parsed.value, requestKey, mayCreate)
+        const { created, reply } = await store(parsed.value, requestKey, mayCreate, parsed.aiConsent)
         kept ||= created
         return answer(reply)
       } catch (error) {
@@ -375,6 +359,13 @@ const publicColumns = {
   passage: observation.passage,
   state: observation.state,
   createdAt: observation.createdAt,
+  aiConsent: observation.aiConsent,
+  attempts: observationReview.attempts,
+  outcome: observationReview.outcome,
+  reasons: observationReview.reasons,
+  reviewPassages: observationReview.passages,
+  families: observationReview.families,
+  reviewedAt: observationReview.reviewedAt,
   num: legalArticle.num,
   textId: legalArticle.textId,
 }
@@ -384,13 +375,15 @@ const publicObservations = (database: Db) =>
     .select(publicColumns)
     .from(observation)
     .leftJoin(legalArticle, eq(legalArticle.id, observation.articleId))
+    .leftJoin(observationReview, eq(observationReview.observationId, observation.id))
     .$dynamic()
 
 type PublicRow = Awaited<ReturnType<typeof publicObservations>>[number]
-const publicObservation = ({ textId, createdAt, ...row }: PublicRow) => ({
+const publicObservation = ({ textId, createdAt, reviewedAt, ...row }: PublicRow) => ({
   ...row,
   code: codeOf(textId),
   date: createdAt.toISOString(),
+  reviewedAt: reviewedAt?.toISOString() ?? null,
 })
 export type PublicObservation = ReturnType<typeof publicObservation>
 

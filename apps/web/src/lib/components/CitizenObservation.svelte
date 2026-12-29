@@ -34,9 +34,9 @@ const draft = $derived(observation(id, status, category))
         <p>Un passage manque ou le calcul donne un autre résultat ? Écrivez-le ici, sans compte. Un programme cherche aussitôt votre passage dans le texte officiel.</p>
         <p class="text-small text-muted">Passage retrouvé ne veut pas dire observation juste. Votre envoi ne modifie ni le statut du constat ni les compteurs.</p>
         <h3 class="pt-3 font-semibold">Ce qui devient public</h3>
-        <p class="text-small">Le type, l’article, sa version, le passage recopié depuis LEGI, la date et l’état.</p>
+        <p class="text-small">Le type, l’article, sa version, le passage recopié depuis LEGI, la date et l’état. Si vous demandez un examen, sa réponse aussi.</p>
         <h3 class="pt-1 font-semibold">Ce qui reste privé</h3>
-        <p class="text-small">Votre explication n’est pas publiée. Elle est effacée après 12 mois. N’y mettez aucune donnée personnelle. Votre adresse IP limite les envois en mémoire, sans être enregistrée.</p>
+        <p class="text-small">Votre explication n’est pas publiée. Elle est effacée de notre base après 12 mois. N’y mettez aucune donnée personnelle. Votre adresse IP limite les envois en mémoire, sans être enregistrée.</p>
       {:else}
         <p>Un passage manque ou le calcul donne un autre résultat ? Préparez une discussion sur la fiche {id}.</p>
         <p class="text-small text-muted">Une observation reste une piste à examiner. Elle ne modifie ni le corpus ni le statut du constat.</p>
@@ -50,7 +50,7 @@ const draft = $derived(observation(id, status, category))
                 <a class="font-semibold" href="/observations/{o.id}">Observation n° {o.id} · {observationKind(o.kind)}</a>
                 <p class="text-muted">
                   {#if o.articleId}{[o.code, o.num ? `article ${o.num}` : o.articleId].filter(Boolean).join(' · ')}, le{:else}Le{/if} {formatLegiDate(formatParisDay(o.date))}.
-                  {observationState(o)}. Explication non publiée.
+                  {observationState(o)}.{#if o.outcome === 'element_nouveau'}{' '}<strong class="text-ink">À réexaminer.</strong>{/if} Explication non publiée.
                 </p>
               </li>
             {/each}

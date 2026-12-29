@@ -33,6 +33,9 @@ identiques faits séparément reçoivent donc deux numéros.
 
 L'état d'une observation de type `rejeu` est « Reçue », sans mention de passage retrouvé.
 
+Le corps de l'envoi est `{"observation": …, "examen_ia": true|false}`. L'accord à l'examen reste hors de l'observation :
+seule la case du formulaire le donne, jamais le bloc rendu par une IA.
+
 ## Public, privé, effacé
 
 - **Public** : type, article, version, passage recopié depuis LEGI, date du contrôle, vigueur selon LEGI à cette date, date, état. Le journal ajoute un
@@ -48,12 +51,43 @@ Par adresse, en mémoire seulement : 10 envois par minute, 10 observations accep
 100 observations acceptées sur 24 heures. L'origine doit être celle du site et le corps tient en 24 Kio. Un redémarrage
 remet à zéro les compteurs par adresse, pas le plafond du site.
 
+## Examen quotidien
+
+`scripts/examiner-observations.ts` examine les observations dont l'auteur a donné son accord : 20 au plus par passage, la
+plus ancienne d'abord, un seul passage à la fois. Il s'arrête aussitôt s'il n'y a rien.
+
+Un modèle d'Anthropic et un modèle de Google lisent séparément le constat, les textes LEGI utiles, les objections déjà
+essayées et l'observation. Chacun rend un avis, un motif pris dans la liste de `packages/core/src/observations.ts` et trois
+passages au plus. Le programme refuse tout autre champ et retrouve chaque passage dans les textes fournis.
+
+| Résultat                                            | Ce que la page de suivi affiche                                     |
+| --------------------------------------------------- | ------------------------------------------------------------------- |
+| `element_nouveau`                                   | « Votre observation apporte un élément à réexaminer. »              |
+| `rien_trouve`                                       | « Nous n'avons pas trouvé d'élément qui change le constat. »        |
+| `indetermine`                                       | « L'examen ne permet pas de conclure. »                             |
+| désaccord, passage absent, format invalide ou panne | « Pas encore de réponse. » Nouvel essai le lendemain, trois au plus |
+
+Rien d'écrit par un modèle n'est gardé, publié ou journalisé. Aucun statut de constat ne change. Les observations à
+réexaminer sont signalées sur la fiche et par `bun scripts/examiner-observations.ts --liste`.
+
+**Isolement des modèles** (`scripts/lib/examinateurs.ts`) :
+
+- `claude` tourne avec zéro outil. Le programme le contrôle à chaque appel dans l'annonce du client.
+- `agy` n'a pas d'option « aucun outil ». Un agent dédié retire tous les outils sauf `manage_task`, que le client ajoute
+  toujours. Une règle refuse tout appel avant exécution, et une réponse qui contient un appel est perdue. Le client
+  tourne sous `bwrap`, sans le dépôt, la base ni le dossier personnel, sauf son jeton de connexion en lecture seule.
+- Les deux clients gardent le réseau, pour joindre leur fournisseur. L'explication part donc chez Anthropic et Google.
+
+**Ouvrir** : copier `infra/systemd/bugdeloi-observations.{service,timer}` dans `~/.config/systemd/user/`, y ajouter
+`Environment=OBSERVATIONS_EXAMEN=1`, puis `systemctl --user enable --now bugdeloi-observations.timer`. **Fermer** :
+désactiver la minuterie ou retirer la variable. Le déploiement n'installe pas ces unités.
+
 ## Ouvrir, fermer, lire
 
 Le dépôt est fermé si `OBSERVATIONS_ENABLED` est absent ou différent de `1`. La fiche garde alors le brouillon GitHub, et
 les observations déjà reçues restent visibles. Pour ouvrir : ajouter `Environment=OBSERVATIONS_ENABLED=1` au service web.
 
-Lire les explications et noter une observation comme examinée, depuis le serveur :
+Lire les explications des observations sans accord ou sans réponse, et les noter comme examinées, depuis le serveur :
 
 ```sql
 select id, finding_id, kind, article_id, passage, explanation from observation where state = 'recue' order by id;

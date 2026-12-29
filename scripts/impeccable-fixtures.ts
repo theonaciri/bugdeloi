@@ -10,6 +10,7 @@ import {
   legalArticle,
   legalText,
   observation,
+  observationReview,
   schema,
 } from '../packages/db/src/index.ts'
 
@@ -171,6 +172,16 @@ export async function seedImpeccableFixtures(testUrl: string | undefined) {
         checkedFrom: 'inconnue',
         textSha256,
         passage: contentText,
+      })
+      await tx.insert(observationReview).values({
+        observationId: 1,
+        attempts: 1,
+        lastAttemptAt: new Date('2099-01-02T10:00:00Z'),
+        outcome: 'element_nouveau',
+        reasons: ['exception', 'calcul'],
+        passages: [{ article: articleId, passage: contentText }],
+        families: ['anthropic', 'google'],
+        reviewedAt: new Date('2099-01-02T10:00:00Z'),
       })
       await tx
         .insert(event)

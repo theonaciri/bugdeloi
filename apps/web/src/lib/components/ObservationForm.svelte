@@ -32,6 +32,7 @@ let version = $state('')
 let passage = $state('')
 let explication = $state('')
 let otherDate = $state(false)
+let aiConsent = $state(false)
 let askOtherDate = $state(false)
 
 let ready = $state(false)
@@ -127,7 +128,7 @@ async function send(event: SubmitEvent) {
   } satisfies ObservationInput)
   if (!parsed.ok) return refuse(parsed)
   sending = true
-  const body = JSON.stringify(parsed.value)
+  const body = JSON.stringify({ observation: parsed.value, examen_ia: aiConsent })
   if (attempt.body !== body) attempt = { body, key: crypto.randomUUID() }
   refusal = null
   try {
@@ -141,7 +142,7 @@ async function send(event: SubmitEvent) {
     receipt = answer
     attempt = { body: '', key: '' }
     passage = explication = reply = aiMessage = ''
-    otherDate = askOtherDate = false
+    otherDate = askOtherDate = aiConsent = false
     await tick()
     result?.focus()
   } catch {
@@ -166,7 +167,7 @@ async function send(event: SubmitEvent) {
       {/if}
       {#if receipt.article}{inForceLabel(receipt)}{/if}
     </p>
-    <p class="text-small text-muted">Explication reçue, non publiée. Gardez le numéro : aucun message ne vous sera envoyé.</p>
+    <p class="text-small text-muted">Explication reçue, non publiée. La réponse à un examen demandé paraîtra sur la page de suivi : gardez le numéro, aucun message ne vous sera envoyé.</p>
     <div class="flex flex-wrap gap-3">
       <a class="btn btn-primary" href="/observations/{receipt.id}">Suivre l’observation n° {receipt.id}</a>
       <button type="button" class="btn btn-secondary" onclick={() => (receipt = null)}>Écrire une autre observation</button>
@@ -246,6 +247,14 @@ async function send(event: SubmitEvent) {
       <p id="obs-explication-aide" class="text-small text-muted">Non publiée. Aucune donnée personnelle. {explication.length} / {EXPLANATION_MAX} caractères.</p>
       <textarea id="obs-explication" name="explication" rows="5" class="field" bind:value={explication} required aria-invalid={invalid('explication')} aria-describedby="obs-explication-aide {invalid('explication') ? 'obs-erreur-explication' : ''}"></textarea>
       {@render problem('explication')}
+    </div>
+
+    <div class="space-y-2">
+      <label class="flex items-start gap-3">
+        <input type="checkbox" name="examen_ia" class="mt-1 size-5 shrink-0" bind:checked={aiConsent} aria-describedby="obs-ia-aide" />
+        <span>J’accepte que des modèles d’IA d’Anthropic et de Google lisent mon explication pour me répondre.</span>
+      </label>
+      <p id="obs-ia-aide" class="text-small text-muted">Facultatif. Sans accord, l’observation est enregistrée mais pas examinée. L’explication part chez ces deux sociétés, selon leurs propres règles de conservation. N’y mettez rien de personnel.</p>
     </div>
 
     {#if refusal && !['article', 'version', 'passage', 'autre_date', 'explication'].includes(refusal.field ?? '')}

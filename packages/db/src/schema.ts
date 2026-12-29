@@ -4,9 +4,11 @@
  * depuis DILA + Git (docs/PLAN.md §5). Les tables `event` et `finding` sont publiques et
  * append-only dans l'esprit (on ajoute, on ne réécrit pas l'historique).
  */
+import { REVIEW_FAILURES, REVIEW_OUTCOMES } from '@bugdeloi/core/observations'
 import type { ReasoningLevel } from '@bugdeloi/core/work-profile'
 import { sql } from 'drizzle-orm'
 import {
+  bigint,
   bigserial,
   boolean,
   customType,
@@ -335,6 +337,8 @@ export const observation = pgTable(
     /** Passage recopié depuis `legal_article.content_text`. */
     passage: text('passage'),
     explanation: text('explanation'),
+    /** Accord donné avant l'envoi pour que des modèles d'IA lisent l'explication. */
+    aiConsent: boolean('ai_consent').notNull().default(false),
     /** Clé aléatoire du navigateur : un renvoi du même envoi garde son numéro. Sans lien avec le contenu. */
     requestKey: text('request_key'),
     state: text('state', { enum: ['recue', 'examinee'] })
@@ -348,6 +352,25 @@ export const observation = pgTable(
     uniqueIndex('observation_request_key_uq').on(t.requestKey),
   ],
 )
+
+/**
+ * Examen quotidien d'une observation (scripts/examiner-observations.ts). Valeurs de listes fermées et passages
+ * relus dans LEGI : aucun texte écrit par un modèle. `outcome` nul : pas encore de réponse.
+ */
+export const observationReview = pgTable('observation_review', {
+  observationId: bigint('observation_id', { mode: 'number' })
+    .primaryKey()
+    .references(() => observation.id),
+  attempts: integer('attempts').notNull(),
+  lastAttemptAt: timestamp('last_attempt_at', { withTimezone: true }).notNull(),
+  /** Cause fermée du dernier essai sans réponse. */
+  lastFailure: text('last_failure', { enum: REVIEW_FAILURES }),
+  outcome: text('outcome', { enum: REVIEW_OUTCOMES }),
+  reasons: text('reasons').array().notNull().default(sql`'{}'::text[]`),
+  passages: jsonb('passages').$type<{ article: string; passage: string }[]>().notNull().default([]),
+  families: text('families').array().notNull().default(sql`'{}'::text[]`),
+  reviewedAt: timestamp('reviewed_at', { withTimezone: true }),
+})
 
 /** Clé de dédoublonnage pour les findings détectés automatiquement. */
 export const findingFingerprint = pgTable(

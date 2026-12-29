@@ -1,4 +1,5 @@
 import { afterAll, beforeEach, expect, test } from 'bun:test'
+import { locatePassage } from '@bugdeloi/core/passage'
 import {
   createSql,
   type Db,
@@ -16,7 +17,6 @@ import type { ObservationInput } from '#lib/observation-contract.ts'
 import {
   createObservationHandler,
   findingObservations,
-  locatePassage,
   OBSERVATIONS_PER_ADDRESS,
   type ObservationReply,
   observationDetail,
@@ -92,7 +92,7 @@ function call(
       'idempotency-key': crypto.randomUUID(),
       ...headers,
     },
-    body: typeof body === 'string' ? body : JSON.stringify(body),
+    body: typeof body === 'string' ? body : JSON.stringify({ observation: body, examen_ia: false }),
   })
   return handler(request, origin, () => address)
 }
@@ -123,6 +123,27 @@ test('le service reste fermé sans la clé, et n’accepte que la fiche du site'
   const accepted = await call(handler, valid, { address: '192.0.2.9' })
   expect(accepted.status).toBe(201)
   expect(accepted.headers.get('cache-control')).toBe('no-store')
+})
+
+test('l’accord à l’examen vient de l’envoi, jamais d’un bloc d’observation', async () => {
+  const seen: boolean[] = []
+  const handler = createObservationHandler(async (_input, _key, _mayCreate, aiConsent) => {
+    seen.push(aiConsent)
+    return { created: true, reply: saved }
+  })
+  const raw = (body: unknown) => call(handler, JSON.stringify(body)).then((r) => r.status)
+  expect(await raw({ observation: valid, examen_ia: true })).toBe(201)
+  expect(await raw({ observation: valid, examen_ia: false })).toBe(201)
+  expect(seen).toEqual([true, false])
+  for (const body of [
+    valid,
+    { observation: valid },
+    { observation: valid, examen_ia: 'oui' },
+    { observation: valid, examen_ia: true, nom: 'x' },
+    { observation: { ...valid, examen_ia: true }, examen_ia: false },
+  ])
+    expect(await raw(body)).toBe(400)
+  expect(seen).toHaveLength(2)
 })
 
 test('le débit se compte par adresse, à la minute et à la journée', async () => {
@@ -260,7 +281,7 @@ test.skipIf(!reachable)(
         drizzle(client, { schema }).transaction(async (tx) => {
           const db = tx as unknown as Db
           const store = async (change: Partial<ObservationInput> = {}, perDay?: number) =>
-            (await storeObservation({ ...valid, ...change }, crypto.randomUUID(), db, perDay)).reply
+            (await storeObservation({ ...valid, ...change }, crypto.randomUUID(), true, db, perDay)).reply
           const total = async () => (await db.select().from(observation)).length
 
           await tx.insert(legalText).values({ id: 'LEGITEXT999999997100', title: 'Texte fictif' })
@@ -318,7 +339,7 @@ test.skipIf(!reachable)(
           expect(await total()).toBe(before)
 
           const key = crypto.randomUUID()
-          const { created, reply: first } = await storeObservation(valid, key, db)
+          const { created, reply: first } = await storeObservation(valid, key, false, db)
           expect(created).toBe(true)
           if (!first.ok) throw new Error(first.message)
           expect(first).toMatchObject({
@@ -329,8 +350,13 @@ test.skipIf(!reachable)(
           })
           // La même clé rend le même numéro, sans rien écrire, même au plafond.
           const afterFirst = await total()
-          expect(await storeObservation(valid, key, db, 0, false)).toEqual({ created: false, reply: first })
-          expect(await storeObservation(valid, crypto.randomUUID(), db, undefined, false)).toMatchObject({
+          expect(await storeObservation(valid, key, false, db, 0, false)).toEqual({
+            created: false,
+            reply: first,
+          })
+          expect(
+            await storeObservation(valid, crypto.randomUUID(), false, db, undefined, false),
+          ).toMatchObject({
             created: false,
             reply: { ok: false, status: 429 },
           })
