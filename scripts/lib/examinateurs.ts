@@ -205,7 +205,7 @@ export const agy: Examinateur = {
             ...lecture(client, '/opt/agy'),
             ...lecture(dossier, '/travail'),
             ...['--chdir', '/travail', '/opt/agy', '--no-server', '--agent', AGENT],
-            ...['--model', 'gemini-4-neon-medium', '--disable-slash-commands'],
+            ...['--model', 'gemini-helium-medium', '--disable-slash-commands'],
             ...['--settings', '/travail/reglages.json'],
             ...['--input-format', 'stream-json', '--output-format', 'stream-json', '--print='],
           ],
