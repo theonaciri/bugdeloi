@@ -25,7 +25,7 @@ Les 21 cas `F-2026-*` retenus dans `selection.ts` couvrent 5 familles de détect
 
 | Reproduits | Réfutés | Indéterminés | Total examiné | Restent (sur 21) |
 | ---------: | ------: | -----------: | ------------: | ---------------: |
-|          5 |       0 |            0 |             5 |               16 |
+|         11 |       0 |            0 |            11 |               10 |
 
 | ID            | Type / détecteur                            | Conclusion  | Synthèse                                                                                                                                                            |
 | ------------- | ------------------------------------------- | ----------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
@@ -34,6 +34,12 @@ Les 21 cas `F-2026-*` retenus dans `selection.ts` couvrent 5 familles de détect
 | `F-2026-2404` | `FALAISE` / `chaine-revenu@1.1.0`           | `reproduit` | Seuil de 61 € (`CGI 1657 1 bis`) reproduit en `Decimal` (`-61,21 €` pour `+1 €` brut avec arrondi intermédiaire ; nuance H2 sans arrondi intermédiaire documentée). |
 | `F-2026-4320` | `CADUC` / `caduc@1.1.0`                     | `reproduit` | `CCONS L412-5` toujours `VIGUEUR` avec la borne « jusqu'au 31 décembre 2018 » (2 919 jours au 2026-12-28).                                                          |
 | `F-2026-4838` | `NUMEROTATION` / `renvoi-temporel@1.1.0`    | `reproduit` | Chaîne contiguë de 5 versions : passage de `L161-36-3` déplacé du rang 3 au rang 4 le 2026-06-27 (loi n° 2026-534, art. 78).                                        |
+| `F-2026-1464` | `NUMEROTATION` / `renvoi-subdivision@1.0.6` | `reproduit` | `CCH R813-5` cite le `2°` de `L813-1`, absent depuis le 2025-02-16 (liste `1°`, `5°`, `6°`).                                                                        |
+| `F-2026-1482` | `NUMEROTATION` / `renvoi-subdivision@1.0.6` | `reproduit` | `CCH R813-9` cite le `2°` de `L813-1`, absent depuis le 2025-02-16 (même suppression que `F-2026-1464`).                                                            |
+| `F-2026-1500` | `NUMEROTATION` / `renvoi-subdivision@1.0.6` | `reproduit` | `CSS L613-7` cite le `8°` de `L611-1`, disparu le 2018-06-14 (loueurs de meublés passés au `6°`).                                                                   |
+| `F-2026-1507` | `NUMEROTATION` / `renvoi-subdivision@1.0.6` | `reproduit` | `CSS R147-2` cite le `IV` de `R133-9-1`, supprimé le 2019-07-08 avec la fin du RSI (`I` à `III` présents).                                                          |
+| `F-2026-3522` | `NUMEROTATION` / `renvoi-subdivision@1.0.7` | `reproduit` | `CT R8242-2` cite le `4°` de `R8242-1`, disparu en 2015 (délai de quinze jours passé au `1°`).                                                                      |
+| `F-2026-3523` | `NUMEROTATION` / `renvoi-subdivision@1.0.7` | `reproduit` | `CT D8233-2` cite le `4°` de `D8233-1`, disparu le 2015-05-01 (délai de quinze jours passé au `1°`).                                                                |
 
 ## Commandes
 

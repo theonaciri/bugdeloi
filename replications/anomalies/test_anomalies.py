@@ -238,6 +238,32 @@ class TestIndependentCheckers(unittest.TestCase):
         res = checks.check_subdivision_absente(d, {src.id: src, prev.id: prev, curr.id: curr})
         self.assertTrue(res["ok"], res["errors"])
 
+    def test_subdivision_roman_absente_synthetic(self) -> None:
+        src = _make_article(
+            "LEGIARTI000000000211", "R147-2", "VIGUEUR", "2023-12-31", "2999-01-01",
+            "<p>Les dispositions du III et du IV de l'article R. 133-9-1 sont applicables.</p>",
+        )
+        prev = _make_article(
+            "LEGIARTI000000000212", "R133-9-1", "MODIFIE", "2019-03-02", "2019-07-08",
+            "<p>I.-A.</p><p>II.-B.</p><p>III.-C.</p><p>IV.-D.</p>",
+        )
+        curr = _make_article(
+            "LEGIARTI000000000213", "R133-9-1", "VIGUEUR", "2019-07-08", "2999-01-01",
+            "<p>I.-A.</p><p>II.-B.</p><p>III.-C.</p>",
+        )
+        d = _base_dossier(
+            "F-2026-9904", "NUMEROTATION", "subdivision_absente",
+            [_src_entry(src), _src_entry(prev), _src_entry(curr)],
+            [
+                _cit_entry(src, "citant", "du IV de l'article R. 133-9-1"),
+                _cit_entry(prev, "cible_anterieure", "IV.-D."),
+                _cit_entry(curr, "cible_actuelle", "III.-C."),
+            ],
+        )
+        res = checks.check_subdivision_absente(d, {src.id: src, prev.id: prev, curr.id: curr})
+        self.assertTrue(res["ok"], res["errors"])
+        self.assertEqual(res["details"]["subdivision_citee"], "IV")
+
     def test_alinea_deplace_synthetic(self) -> None:
         src = _make_article(
             "LEGIARTI000000000301", "D161-13-5", "VIGUEUR", "2016-07-01", "2999-01-01",

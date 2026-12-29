@@ -107,43 +107,48 @@ def check_numero_reutilise(dossier: dict[str, Any], articles: dict[str, LegiArti
     proj = dossier["dates_effet"]["projection"]
     source_id = next(c["legiarti"] for c in dossier["citations_exactes"] if c["role"] == "citant")
     orig_id = next(c["legiarti"] for c in dossier["citations_exactes"] if c["role"] == "cible_origine")
+    last_id = next(
+        (c["legiarti"] for c in dossier["citations_exactes"] if c["role"] == "cible_fin"),
+        orig_id,
+    )
     curr_id = next(c["legiarti"] for c in dossier["citations_exactes"] if c["role"] == "cible_actuelle")
     src = articles.get(source_id)
     orig = articles.get(orig_id)
+    last = articles.get(last_id)
     curr = articles.get(curr_id)
     details: dict[str, Any] = {}
-    if not (src and orig and curr):
+    if not (src and orig and last and curr):
         return {"ok": False, "conclusion": "indéterminé", "details": details, "errors": errors}
 
     if src.etat not in IN_FORCE_ETATS or not (src.date_debut <= proj < src.date_fin):
         errors.append(f"Source {src.id} non en vigueur au {proj} ({src.etat}, {src.date_debut}..{src.date_fin}).")
     if TEMPORAL_QUALIFIER_RE.search(src.content_text):
         errors.append(f"Source {src.id} contient un qualificatif temporel à vérifier.")
-    if orig.etat not in ENDED_ETATS:
-        errors.append(f"Cible d'origine {orig.id} non close ({orig.etat}).")
+    if last.etat not in ENDED_ETATS:
+        errors.append(f"Dernière version d'origine {last.id} non close ({last.etat}).")
     if not (orig.date_debut <= src.date_debut < orig.date_fin):
         errors.append(
             f"Cible d'origine {orig.id} ne couvre pas l'entrée en vigueur du citant ({src.date_debut})."
         )
-    if orig.date_fin >= curr.date_debut:
+    if last.date_fin >= curr.date_debut:
         errors.append(
-            f"Absence d'interruption entre {orig.id} (fin {orig.date_fin}) et {curr.id} (début {curr.date_debut})."
+            f"Absence d'interruption entre {last.id} (fin {last.date_fin}) et {curr.id} (début {curr.date_debut})."
         )
     if curr.etat not in IN_FORCE_ETATS or not (curr.date_debut <= proj < curr.date_fin):
         errors.append(f"Cible actuelle {curr.id} non en vigueur au {proj}.")
-    if normalize_num(orig.num) != normalize_num(curr.num):
-        errors.append(f"Numéros différents : {orig.num} vs {curr.num}.")
+    if normalize_num(orig.num) != normalize_num(curr.num) or normalize_num(last.num) != normalize_num(curr.num):
+        errors.append(f"Numéros différents : {orig.num} / {last.num} vs {curr.num}.")
 
     ratio, common = word_overlap_ratio(orig.content_text, curr.content_text)
     if ratio >= 0.4:
         errors.append(f"Recouvrement lexical élevé ({ratio:.4f}) : reprise probable du même texte.")
-    gap_days = (date.fromisoformat(curr.date_debut) - date.fromisoformat(orig.date_fin)).days
+    gap_days = (date.fromisoformat(curr.date_debut) - date.fromisoformat(last.date_fin)).days
     links_to_new = [l.id for l in src.liens if l.typelien == "CITATION" and l.id == curr.id]
     links_to_old = [
         l.id
         for l in src.liens
         if l.typelien == "CITATION"
-        and any(v.id == l.id and v.debut <= orig.date_debut for v in curr.versions)
+        and any(v.id == l.id and v.debut <= last.date_debut for v in curr.versions)
     ]
     details = {
         "projection": proj,
@@ -161,10 +166,11 @@ def check_numero_reutilise(dossier: dict[str, Any], articles: dict[str, LegiArti
     }
 
 
-def _top_level_numbered_items(paragraphs: list[str]) -> list[str]:
+def _top_level_items(paragraphs: list[str], is_roman: bool) -> list[str]:
     found: list[str] = []
+    pat = r"^(X{0,3}(?:IX|IV|V?I{1,3}|V))\s*[.)–—-]" if is_roman else r"^(\d+°)(?![\w°])"
     for p in paragraphs:
-        m = re.match(r"^(\d+°)(?![\w°])", p.strip())
+        m = re.match(pat, p.strip())
         if m:
             found.append(m.group(1))
     return found
@@ -192,7 +198,16 @@ def check_subdivision_absente(dossier: dict[str, Any], articles: dict[str, LegiA
         (
             m.group(1)
             for c in dossier["citations_exactes"]
-            if c["role"] == "citant" and (m := re.search(r"(?<!\d)(\d+°)(?![\w°])", c["extrait"]))
+            if c["role"] == "citant"
+            and (
+                m := (
+                    re.search(r"(?<!\d)(\d+°)(?![\w°])", c["extrait"])
+                    or re.search(
+                        r"\b(?:du|au|le|et du)\s+(X{0,3}(?:IX|IV|V?I{1,3}|V))\s+de l'article",
+                        c["extrait"],
+                    )
+                )
+            )
         ),
         None,
     )
@@ -200,16 +215,17 @@ def check_subdivision_absente(dossier: dict[str, Any], articles: dict[str, LegiA
         errors.append("Subdivision citée non extraite de la citation du citant.")
         return {"ok": False, "conclusion": "indéterminé", "details": details, "errors": errors}
 
-    curr_items = _top_level_numbered_items(curr.paragraphs)
+    is_roman = not cited_sub.endswith("°")
+    curr_items = _top_level_items(curr.paragraphs, is_roman)
     if cited_sub in curr_items:
         errors.append(f"La subdivision {cited_sub} est en fait présente dans {curr.id} ({curr_items}).")
     prev_items: dict[str, list[str]] = {}
     for pid in prev_ids:
         pa = articles.get(pid)
         if pa:
-            prev_items[pid] = _top_level_numbered_items(pa.paragraphs)
+            prev_items[pid] = _top_level_items(pa.paragraphs, is_roman)
             if cited_sub not in prev_items[pid]:
-                errors.append(f"Subdivision {cited_sub} introuvable dans la version antérieure {pid}.")
+                errors.append(f"Subdivision {cited_sub} introuvable dans la version antérieure {pid} ({prev_items[pid]}).")
     fut_persists: dict[str, bool] = {}
     for fid in fut_ids:
         fa = articles.get(fid)
