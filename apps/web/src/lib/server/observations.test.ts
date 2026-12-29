@@ -20,6 +20,7 @@ import {
   OBSERVATIONS_PER_ADDRESS,
   type ObservationReply,
   observationDetail,
+  type StoredObservation,
   storeObservation,
 } from './observations.ts'
 import { findingDetail, publicFindingCounts } from './queries.ts'
@@ -73,6 +74,10 @@ const saved: ObservationReply = {
   checkedOn: null,
   inForce: null,
 }
+const refused: StoredObservation = {
+  created: false,
+  reply: { ok: false, status: 422, field: null, message: '' },
+}
 const origin = 'https://exemple.test'
 function call(
   handler: ReturnType<typeof createObservationHandler>,
@@ -96,7 +101,7 @@ test('le service reste fermé sans la clé, et n’accepte que la fiche du site'
   let calls = 0
   const handler = createObservationHandler(async () => {
     calls++
-    return saved
+    return { created: true, reply: saved }
   })
   for (const value of [undefined, '0', 'true']) {
     if (value === undefined) delete process.env.OBSERVATIONS_ENABLED
@@ -121,12 +126,7 @@ test('le service reste fermé sans la clé, et n’accepte que la fiche du site'
 })
 
 test('le débit se compte par adresse, à la minute et à la journée', async () => {
-  const refusing = createObservationHandler(async () => ({
-    ok: false,
-    status: 422,
-    field: null,
-    message: '',
-  }))
+  const refusing = createObservationHandler(async () => refused)
   for (let i = 0; i < 10; i++) expect((await call(refusing)).status).toBe(422)
   const limited = await call(refusing)
   expect(limited.status).toBe(429)
@@ -136,9 +136,10 @@ test('le débit se compte par adresse, à la minute et à la journée', async ()
   const realNow = Date.now
   const start = realNow()
   let calls = 0
-  const accepting = createObservationHandler(async () => {
+  const accepting = createObservationHandler(async (_input, _key, mayCreate) => {
+    if (!mayCreate) return { created: false, reply: { ok: false, status: 429, field: null, message: '' } }
     calls++
-    return saved
+    return { created: true, reply: saved }
   })
   try {
     for (let i = 0; i < OBSERVATIONS_PER_ADDRESS + 2; i++) {
@@ -155,10 +156,14 @@ test('dix dépôts simultanés à neuf acceptations : un seul passe, et une plac
   const realNow = Date.now
   const start = realNow()
   let mode: 'accepte' | 'refuse' | 'echoue' = 'accepte'
-  const handler = createObservationHandler(async () => {
+  const handler = createObservationHandler(async (_input, _key, mayCreate) => {
     await Bun.sleep(40)
     if (mode === 'echoue') throw new Error('panne')
-    return mode === 'accepte' ? saved : { ok: false, status: 422, field: null, message: '' }
+    return mode === 'accepte' && mayCreate
+      ? { created: true, reply: saved }
+      : mayCreate
+        ? refused
+        : { created: false, reply: { ok: false, status: 429, field: null, message: '' } }
   })
   const warn = console.warn
   console.warn = () => {}
@@ -184,6 +189,47 @@ test('dix dépôts simultanés à neuf acceptations : un seul passe, et une plac
   } finally {
     Date.now = realNow
     console.warn = warn
+  }
+})
+
+test('un renvoi ne coûte aucune place, et le reçu perdu à la dixième se retrouve', async () => {
+  const realNow = Date.now
+  const start = realNow()
+  let minute = 0
+  const ids = new Map<string, number>()
+  // Même ordre que la base : la clé d'abord, puis le droit de créer.
+  const handler = createObservationHandler(async (_input, key, mayCreate) => {
+    const known = ids.get(key)
+    if (!known && !mayCreate)
+      return { created: false, reply: { ok: false, status: 429, field: null, message: '' } }
+    const id = known ?? ids.size + 1
+    ids.set(key, id)
+    return { created: !known, reply: { ...saved, id } }
+  })
+  const send = async (key: string = crypto.randomUUID()) => {
+    Date.now = () => start + minute++ * 61_000
+    const response = await call(handler, valid, { headers: { 'idempotency-key': key } })
+    return { status: response.status, ...((await response.json()) as { id?: number }) }
+  }
+  try {
+    const first = crypto.randomUUID()
+    for (let i = 0; i < 12; i++) expect(await send(first)).toMatchObject({ status: 201, id: 1 })
+    for (let id = 2; id < 10; id++) expect(await send()).toMatchObject({ status: 201, id })
+    const tenth = crypto.randomUUID()
+    await send(tenth) // réponse perdue en route
+    expect(await send(tenth)).toMatchObject({ status: 201, id: 10 })
+    expect((await send()).status).toBe(429)
+    expect(await send(first)).toMatchObject({ status: 201, id: 1 })
+    expect(ids.size).toBe(OBSERVATIONS_PER_ADDRESS)
+    // Le débit à la minute vaut aussi pour les renvois.
+    const now = start + minute * 61_000
+    Date.now = () => now
+    const burst = await Promise.all(
+      Array.from({ length: 11 }, () => call(handler, valid, { headers: { 'idempotency-key': first } })),
+    )
+    expect(burst.map((r) => r.status).sort()).toEqual([...Array(10).fill(201), 429])
+  } finally {
+    Date.now = realNow
   }
 })
 
@@ -213,8 +259,8 @@ test.skipIf(!reachable)(
       await expect(
         drizzle(client, { schema }).transaction(async (tx) => {
           const db = tx as unknown as Db
-          const store = (change: Partial<ObservationInput> = {}, perDay?: number) =>
-            storeObservation({ ...valid, ...change }, crypto.randomUUID(), db, perDay)
+          const store = async (change: Partial<ObservationInput> = {}, perDay?: number) =>
+            (await storeObservation({ ...valid, ...change }, crypto.randomUUID(), db, perDay)).reply
           const total = async () => (await db.select().from(observation)).length
 
           await tx.insert(legalText).values({ id: 'LEGITEXT999999997100', title: 'Texte fictif' })
@@ -272,7 +318,8 @@ test.skipIf(!reachable)(
           expect(await total()).toBe(before)
 
           const key = crypto.randomUUID()
-          const first = await storeObservation(valid, key, db)
+          const { created, reply: first } = await storeObservation(valid, key, db)
+          expect(created).toBe(true)
           if (!first.ok) throw new Error(first.message)
           expect(first).toMatchObject({
             num: '1',
@@ -282,7 +329,11 @@ test.skipIf(!reachable)(
           })
           // La même clé rend le même numéro, sans rien écrire, même au plafond.
           const afterFirst = await total()
-          expect(await storeObservation(valid, key, db, 0)).toEqual(first)
+          expect(await storeObservation(valid, key, db, 0, false)).toEqual({ created: false, reply: first })
+          expect(await storeObservation(valid, crypto.randomUUID(), db, undefined, false)).toMatchObject({
+            created: false,
+            reply: { ok: false, status: 429 },
+          })
           expect(await total()).toBe(afterFirst)
 
           // Un tiers qui devine l'explication exacte reçoit la même réponse que s'il se trompe.

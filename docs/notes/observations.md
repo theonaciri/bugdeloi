@@ -26,7 +26,8 @@ La date du contrôle vient de `certificate.proof.projection_date`. Sans elle, la
 « non déterminé » : la date d'enregistrement ne la remplace jamais. `isInForce` dit ce que LEGI signale à cette date, pas
 quelles dispositions transitoires s'appliquent. L'empreinte du texte lu est gardée : la page de suivi signale un texte modifié.
 
-L'en-tête `Idempotency-Key` porte un UUID aléatoire tiré par le navigateur. Renvoyer le même envoi rend le même numéro.
+L'en-tête `Idempotency-Key` porte un UUID aléatoire tiré par le navigateur. Renvoyer le même envoi rend le même numéro, ne compte pas
+comme un nouveau dépôt et reste possible quand le plafond du jour est atteint, dans la limite de 10 envois par minute.
 Le contenu n'est jamais comparé : aucune réponse ne permet de deviner l'explication d'une autre personne. Deux envois
 identiques faits séparément reçoivent donc deux numéros.
 

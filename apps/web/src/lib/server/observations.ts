@@ -57,6 +57,12 @@ const refuse = (status: number, field: ObservationField | null, message: string)
   message,
 })
 
+/** `created` reste interne : un renvoi rend le reçu existant sans compter comme un nouveau dépôt. */
+export interface StoredObservation {
+  created: boolean
+  reply: ObservationReply
+}
+
 /** Clé d'idempotence : un UUID aléatoire tiré par le navigateur, dans l'en-tête `Idempotency-Key`. */
 const REQUEST_KEY = /^[\da-f]{8}-[\da-f]{4}-4[\da-f]{3}-[89ab][\da-f]{3}-[\da-f]{12}$/
 
@@ -177,7 +183,9 @@ export async function storeObservation(
   requestKey: string,
   database: Pick<Db, 'transaction'> = db(),
   perDay = OBSERVATIONS_PER_DAY,
-): Promise<ObservationReply> {
+  mayCreate = true,
+): Promise<StoredObservation> {
+  const unsaved = (reply: ObservationReply) => ({ created: false, reply })
   return database.transaction(
     async (tx) => {
       // Un seul dépôt à la fois : la clé de renvoi et le plafond se lisent sans course.
@@ -195,17 +203,21 @@ export async function storeObservation(
         .from(observation)
         .leftJoin(legalArticle, eq(legalArticle.id, observation.articleId))
         .where(eq(observation.requestKey, requestKey))
-      if (same) return { ok: true, ...same }
+      if (same) return unsaved({ ok: true, ...same })
+      if (!mayCreate)
+        return unsaved(
+          refuse(429, null, 'Votre connexion a atteint sa limite pour aujourd’hui. Réessayez demain.'),
+        )
 
       const [target] = await tx
         .select({ certificate: finding.certificate })
         .from(finding)
         .where(and(eq(finding.id, input.constat), inArray(finding.status, FINDING_STATUSES)))
-      if (!target) return refuse(404, 'constat', `Le constat ${input.constat} n’existe pas.`)
+      if (!target) return unsaved(refuse(404, 'constat', `Le constat ${input.constat} n’existe pas.`))
 
       const checkedOn = checkedDay(target.certificate)
       const checked = input.article ? await checkArticle(tx, input, input.article, checkedOn) : NO_ARTICLE
-      if (!checked.ok) return checked
+      if (!checked.ok) return unsaved(checked)
       const { num, version, inForce, passage, textSha256 } = checked
 
       const [today] = await tx
@@ -213,7 +225,9 @@ export async function storeObservation(
         .from(observation)
         .where(sql`${observation.createdAt} > now() - interval '1 day'`)
       if ((today?.total ?? 0) >= perDay)
-        return refuse(429, null, 'Le nombre d’observations acceptées par jour est atteint. Réessayez demain.')
+        return unsaved(
+          refuse(429, null, 'Le nombre d’observations acceptées par jour est atteint. Réessayez demain.'),
+        )
 
       const [saved] = await tx
         .insert(observation)
@@ -243,14 +257,17 @@ export async function storeObservation(
         },
       })
       return {
-        ok: true,
-        id: saved.id,
-        kind: input.type,
-        article: input.article,
-        num,
-        version,
-        checkedOn,
-        inForce,
+        created: true,
+        reply: {
+          ok: true,
+          id: saved.id,
+          kind: input.type,
+          article: input.article,
+          num,
+          version,
+          checkedOn,
+          inForce,
+        },
       }
     },
     { accessMode: 'read write' },
@@ -259,7 +276,8 @@ export async function storeObservation(
 
 /** Gestionnaire de `POST /api/observations`. Les adresses ne vivent qu'en mémoire, le temps des limites. */
 export function createObservationHandler(
-  store = (input: ObservationInput, requestKey: string) => storeObservation(input, requestKey),
+  store = (input: ObservationInput, requestKey: string, mayCreate: boolean) =>
+    storeObservation(input, requestKey, undefined, undefined, mayCreate),
 ) {
   const limit = createDeskRateLimiter(ATTEMPTS_PER_MINUTE)
   // Une table par jour : une place rendue après minuit ne touche pas le compte du lendemain.
@@ -305,14 +323,10 @@ export function createObservationHandler(
     }
     const places = accepted
     const taken = places.get(address) ?? 0
-    if (taken >= OBSERVATIONS_PER_ADDRESS)
-      return answer(
-        refuse(429, null, 'Votre connexion a atteint sa limite pour aujourd’hui. Réessayez demain.'),
-      )
-
-    // Place prise avant la première attente, rendue si rien n'est accepté.
-    places.set(address, taken + 1)
-    let kept = false
+    // Place prise avant la première attente, rendue si rien n'est créé. Sans place, seul un reçu existant est rendu.
+    const mayCreate = taken < OBSERVATIONS_PER_ADDRESS
+    if (mayCreate) places.set(address, taken + 1)
+    let kept = !mayCreate
     try {
       let body: unknown
       try {
@@ -326,8 +340,8 @@ export function createObservationHandler(
       const parsed = parseObservation(body)
       if (!parsed.ok) return answer(refuse(400, parsed.field, parsed.message))
       try {
-        const reply = await store(parsed.value, requestKey)
-        kept = reply.ok
+        const { created, reply } = await store(parsed.value, requestKey, mayCreate)
+        kept ||= created
         return answer(reply)
       } catch (error) {
         // Jamais le message : celui d'une requête en échec contient ses paramètres, donc l'explication.
