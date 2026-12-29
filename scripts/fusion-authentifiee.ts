@@ -7,7 +7,8 @@
  * qui écrit le contenu ; le workflow versionné ne fournit ni l'un ni l'autre. Aucune fusion n'est jamais armée.
  * Toute information absente ou illisible vaut attente, jamais succès.
  */
-import { avisEnVigueur, CLES, lireVerdict, type Revue, tenteUnVerdict } from './lib/verdict.ts'
+import { type Cible, type Entree, empreinteDiff, empreintePolitique, lireAvis, position } from './lib/avis.ts'
+import { CLES, type Revue, tenteUnVerdict } from './lib/verdict.ts'
 import {
   authorFamilies,
   type Check,
@@ -29,6 +30,10 @@ export interface Etat {
   numero: number
   tete: string
   base: string
+  /** Empreinte des changements entre la base et la tête, calculée depuis les deux arbres. */
+  diff: string
+  /** Empreinte de la politique lue sur la base ; null si une de ses pièces manque. */
+  politique: string | null
   /** La tête contient le dernier commit de la branche visée : la fusion produit exactement l'arbre relu. */
   aJour: boolean
   branche: string
@@ -113,11 +118,11 @@ export function horsListe(fichiers: readonly Fichier[]): string[] {
 }
 
 /**
- * Ce que la signature V1 et les trailers ne démontrent pas. Tant que la liste n'est pas vide, rien n'est fusionné, même
+ * Ce que les signatures ne démontrent pas. Tant que la liste n'est pas vide, rien n'est fusionné, même
  * en mode actif ; chaque retrait demande sa preuve, par une PR de garde-fou.
  */
 export const RESERVES: readonly string[] = [
-  'indépendance présumée : la famille des auteurs est déclarée, pas authentifiée',
+  'garde des clés : rien n’établit qu’une famille ne puisse pas lire la clé d’une autre, ni taire un contributeur',
   'course entre la lecture et la fusion : la protection de main n’exige pas une branche à jour',
 ]
 
@@ -140,7 +145,8 @@ export function decider(e: Etat, cles: Readonly<Record<string, readonly string[]
   if (e.fork) return manuel('la PR vient d’un autre dépôt')
   if (e.source.startsWith('reception/'))
     return manuel('proposition publique : seul un train peut la fusionner')
-  if (e.tronque || !e.fichiers.length) return { action: 'attendre', raisons: ['lecture incomplète de la PR'] }
+  if (e.tronque || !e.fichiers.length || !e.politique)
+    return { action: 'attendre', raisons: ['lecture incomplète de la PR'] }
   const exclus = horsListe(e.fichiers)
   if (exclus.length) return manuel(`hors de la liste positive : ${exclus.slice(0, 3).join(', ')}`)
 
@@ -161,31 +167,37 @@ export function decider(e: Etat, cles: Readonly<Record<string, readonly string[]
   // Un auteur inconnu ('') ne prouve pas que le commentaire supprimé n’était pas celui du robot.
   if (e.supprimes.some((auteur) => auteur === ROBOT || auteur === ''))
     raisons.push('un commentaire du robot de relecture, ou d’auteur inconnu, a été supprimé')
-  const robot = avisRobot(e.robot, e.tete)
-  if (robot === false) raisons.push('la revue Codex de la tête n’est pas terminée sans constat')
-  else if (robot && !auteurs.families.has('openai')) favorables.push('openai (revue Codex)')
+  // Son résumé ne nomme que la tête, pas la base ni la politique : il peut retenir une fusion, jamais l'autoriser.
+  if (avisRobot(e.robot, e.tete) === false)
+    raisons.push('la revue Codex de la tête n’est pas terminée sans constat')
+
+  const cible: Cible = {
+    depot: e.depot,
+    pr: e.numero,
+    commit: e.tete,
+    base: e.base,
+    diff: e.diff,
+    politique: e.politique,
+    auteurs: [...auteurs.families].sort(),
+  }
+  // Un trailer se recopie : chaque famille déclarée doit reconnaître sa contribution, et la liste entière, avec sa clé.
+  for (const famille of cible.auteurs)
+    if (position(e.revues, cible, 'auteur', famille, cles) !== 'accord')
+      raisons.push(`auteur ${famille} non authentifié sur ce changement`)
 
   let signe = false
   for (const famille of Object.keys(cles)) {
-    const signes = e.revues.some((r) => {
-      const v = lireVerdict(r.body, cles)
-      return v?.famille === famille && v.pr === e.numero && v.depot === e.depot
-    })
-    if (!signes) continue
-    const avis = avisEnVigueur(e.revues, { depot: e.depot, pr: e.numero, famille }, cles)
+    const p = position(e.revues, cible, 'relecteur', famille, cles)
     // Un refus signé, ou un avis retiré, bloque même s'il vient d'une famille qui a contribué.
-    if (!avis) raisons.push(`avis ${famille} défavorable, retiré ou illisible`)
-    else if (
-      avis.verdict.commit === e.tete &&
-      avis.verdict.defauts === 0 &&
-      !auteurs.families.has(famille as never)
-    ) {
+    if (p === 'retire') raisons.push(`avis ${famille} défavorable, retiré ou illisible`)
+    else if (p === 'accord') {
       signe = true
       favorables.push(famille)
     }
   }
   // Une revue modifiée ou un verdict illisible a pu retirer le seul avis d'une famille : il faut un avis signé postérieur.
-  const douteuse = (r: Revue) => r.lastEditedAt || (tenteUnVerdict(r.body) && !lireVerdict(r.body, cles))
+  const douteuse = (r: Revue) =>
+    r.lastEditedAt || (tenteUnVerdict(r.body) && !lireAvis(r.body, 'relecteur', cles))
   if (!signe && e.revues.some(douteuse))
     raisons.push('une revue modifiée ou un verdict illisible a pu retirer un avis signé')
   if (!favorables.length) raisons.push('aucun avis authentifié d’une autre famille sur la tête exacte')
@@ -213,7 +225,12 @@ export async function traiter(
   if (decision.action !== 'fusionner' || !actif || reserves.length) return trace
   const relu = await depot.lire(numero)
   const seconde = decider(relu, cles)
-  if (seconde.action !== 'fusionner' || relu.tete !== etat.tete || relu.base !== etat.base)
+  if (
+    seconde.action !== 'fusionner' ||
+    relu.tete !== etat.tete ||
+    relu.base !== etat.base ||
+    relu.diff !== etat.diff
+  )
     return { ...trace, action: 'attendre', raisons: ['la PR a changé pendant la décision'] }
   await depot.fusionner(numero, etat.tete)
   return { ...trace, fusionnee: true }
@@ -248,7 +265,7 @@ async function graphql<T>(query: string, variables: Record<string, unknown>): Pr
 
 const PR = `query($owner:String!,$name:String!,$numero:Int!){repository(owner:$owner,name:$name){pullRequest(number:$numero){
   isDraft isCrossRepository body headRefOid headRefName baseRefName changedFiles
-  timelineItems(first:100,itemTypes:[COMMENT_DELETED_EVENT]){totalCount nodes{... on CommentDeletedEvent{deletedCommentAuthor{login}}}}
+  timelineItems(first:100,itemTypes:[COMMENT_DELETED_EVENT]){filteredCount nodes{... on CommentDeletedEvent{deletedCommentAuthor{login}}}}
   baseRef{target{oid}}
   comments(first:100){totalCount nodes{body author{login __typename} editor{login __typename}}}
   files(first:100){totalCount nodes{path changeType}}
@@ -274,7 +291,8 @@ interface Donnees {
   baseRef: { target: { oid: string } } | null
   comments: Liste<Commentaire>
   headRefName: string
-  timelineItems: Liste<{ deletedCommentAuthor: { login: string } | null }>
+  /** `totalCount` compterait tous les événements de la PR, pas seulement ceux du type demandé. */
+  timelineItems: { filteredCount: number; nodes: { deletedCommentAuthor: { login: string } | null }[] }
   changedFiles: number
   files: Liste<{ path: string; changeType: string }>
   commits: Liste<{ commit: { message: string } }>
@@ -290,7 +308,19 @@ interface Donnees {
   }
 }
 
-const github: Depot = {
+/** Fichiers d'un commit. Un commit inconnu ou un arbre coupé donne une lecture incomplète, donc une attente. */
+async function lireArbre(commit: string): Promise<{ complet: boolean; entrees: Entree[] }> {
+  if (!commit) return { complet: false, entrees: [] }
+  const a = await api<{ truncated: boolean; tree: (Entree & { type: string })[] }>(
+    `/repos/${repository}/git/trees/${commit}?recursive=1`,
+  )
+  return {
+    complet: !a.truncated,
+    entrees: a.tree.filter((t) => t.type !== 'tree').map(({ path, mode, sha }) => ({ path, mode, sha })),
+  }
+}
+
+export const github: Depot = {
   async lire(numero) {
     const { repository: depot } = await graphql<{ repository: { pullRequest: Donnees } }>(PR, {
       owner,
@@ -298,13 +328,11 @@ const github: Depot = {
       numero,
     })
     const pr = depot.pullRequest
-    const arbre = await api<{ truncated: boolean; tree: { path: string; mode: string }[] }>(
-      `/repos/${repository}/git/trees/${pr.headRefOid}?recursive=1`,
-    )
-    const modes = new Map(arbre.tree.map((t) => [t.path, t.mode]))
+    const base = pr.baseRef?.target.oid ?? ''
+    const [arbre, arbreBase] = await Promise.all([lireArbre(pr.headRefOid), lireArbre(base)])
+    const modes = new Map(arbre.entrees.map((t) => [t.path, t.mode]))
     const dernier = pr.head.nodes[0]?.commit
     const checks = dernier?.statusCheckRollup?.contexts
-    const base = pr.baseRef?.target.oid ?? ''
     const ecart = base
       ? await api<{ behind_by: number }>(`/repos/${repository}/compare/${base}...${pr.headRefOid}`)
       : null
@@ -314,6 +342,8 @@ const github: Depot = {
       numero,
       tete: pr.headRefOid,
       base,
+      diff: empreinteDiff(arbreBase.entrees, arbre.entrees),
+      politique: empreintePolitique(arbreBase.entrees),
       aJour: ecart?.behind_by === 0,
       branche: pr.baseRefName,
       source: pr.headRefName,
@@ -332,13 +362,13 @@ const github: Depot = {
       supprimes: pr.timelineItems.nodes.map((n) => n.deletedCommentAuthor?.login ?? ''),
       filsOuverts: pr.reviewThreads.nodes.filter((t) => !t.isResolved).length,
       tronque:
-        arbre.truncated ||
+        !arbre.complet ||
+        !arbreBase.complet ||
+        pr.timelineItems.filteredCount > pr.timelineItems.nodes.length ||
         dernier?.oid !== pr.headRefOid ||
         !checks ||
         pr.files.totalCount !== pr.changedFiles ||
-        [pr.files, pr.commits, pr.reviews, pr.comments, pr.reviewThreads, pr.timelineItems, checks].some(
-          incomplete,
-        ),
+        [pr.files, pr.commits, pr.reviews, pr.comments, pr.reviewThreads, checks].some(incomplete),
     }
   },
   async fusionner(numero, tete) {
