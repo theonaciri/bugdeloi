@@ -245,7 +245,7 @@ const dossiers = [
         avant={{ titre: 'En vigueur', revenu: situation.revenuNetImposableEuros, montants: resume.avant }}
         apres={{ titre: 'Après réforme', revenu: situation.revenuNetImposableEuros, montants: resume.apres }}
       />
-      <h3>Les falaises de ce foyer, de {euros(resume.falaises.min)} à {euros(resume.falaises.max)}</h3>
+      <h3>Effets de seuil entre {euros(resume.falaises.min)} et {euros(resume.falaises.max)}</h3>
       <table>
         <thead>
           <tr>

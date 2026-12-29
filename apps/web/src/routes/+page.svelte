@@ -50,12 +50,12 @@ const chaine = [
 </script>
 
 <svelte:head>
-  <title>BugDeLoi · La loi fiscale et sociale, exécutée ligne par ligne</title>
+  <title>BugDeLoi · La loi fiscale et sociale en code exécutable</title>
   <meta
     name="description"
-    content="BugDeLoi traduit les règles fiscales et sociales françaises en programmes ouverts, relie chaque montant à son article de loi et documente les effets de seuil."
+    content="BugDeLoi traduit les règles fiscales et sociales françaises en programmes ouverts et relie chaque montant calculé à son article de loi."
   />
-  <meta property="og:title" content="BugDeLoi · La loi fiscale et sociale, exécutée ligne par ligne" />
+  <meta property="og:title" content="BugDeLoi · La loi fiscale et sociale en code exécutable" />
   <meta
     property="og:description"
     content="Programmes ouverts, simulateur sourcé à l’alinéa et dossiers sur les effets de seuil du droit français."
@@ -64,11 +64,11 @@ const chaine = [
 
 <section class="container-wide hero" aria-labelledby="titre">
   <div class="entete">
-    <h1 id="titre">La loi fiscale et sociale, <span>exécutée ligne par ligne</span></h1>
+    <h1 id="titre">La loi fiscale et sociale <span>en code exécutable</span></h1>
     <div class="chapeau">
       <p>
-        BugDeLoi traduit en programmes ouverts les articles du droit français, relie chaque montant à son texte officiel
-        et met au jour les effets de seuil entre dispositifs.
+        BugDeLoi traduit les règles fiscales et sociales françaises en programmes ouverts et relie chaque montant calculé
+        à son article de loi.
       </p>
       <div class="actions">
         <a href="/simuler" class="btn btn-primary">Ouvrir le simulateur</a>
@@ -98,7 +98,7 @@ const chaine = [
 
 <section class="instruments" aria-labelledby="instruments">
   <div class="container-wide bloc">
-    <h2 id="instruments">Consulter et tester</h2>
+    <h2 id="instruments">Simulateur, réformes et API</h2>
     <ul class="colonnes">
       {#each instruments as i (i.href)}
         <li>
@@ -113,7 +113,7 @@ const chaine = [
 
 <section class="container-wide bloc" aria-labelledby="preuve">
   <div class="tete">
-    <h2 id="preuve">Du texte de loi au calcul</h2>
+    <h2 id="preuve">Fonctionnement</h2>
     <a href="/methode">Lire la méthode et ses limites</a>
   </div>
   <ol class="chaine">

@@ -271,7 +271,7 @@ function charger(s: SituationFoyer) {
           {/if}
         </div>
         <div>
-          <h3>Zones où plus de 60 % de chaque euro est repris</h3>
+          <h3>Plages de taux marginal supérieur à 60 %</h3>
           {#if rapport.picsMarginaux.length > 0}
             <ol>
               {#each rapport.picsMarginaux as p (p.debut)}

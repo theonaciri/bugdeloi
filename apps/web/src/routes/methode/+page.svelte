@@ -78,18 +78,18 @@ const archives = [
 
 <div class="container-wide page">
   <header>
-    <h1>Ce que nous affirmons, et ce que nous ne savons pas</h1>
-    <p>Chaque résultat publié dit comment il a été contrôlé, sur quel périmètre et avec quelles limites.</p>
+    <h1>Méthode, badges et limites</h1>
+    <p>Chaque résultat publié indique comment il a été contrôlé, sur quel périmètre et avec quelles limites.</p>
   </header>
 
   <section aria-labelledby="badges">
-    <h2 id="badges">Trois badges, cumulatifs</h2>
+    <h2 id="badges">Les trois badges de vérification</h2>
     <div class="badges">
       {#each data.badges as b (b.id)}
         <article>
           <h3><EvidenceBadge statut={b.id} lien={false} /></h3>
-          <p><strong>Il garantit.</strong> {b.garantit}</p>
-          <p><strong>Il ne garantit pas.</strong> {b.neGarantitPas}</p>
+          <p><strong>Garantit :</strong> {b.garantit}</p>
+          <p><strong>Ne garantit pas :</strong> {b.neGarantitPas}</p>
           <p class="compte">
             {b.dossiers === 0
               ? 'Aucune enquête ne l’a encore obtenu.'
@@ -131,7 +131,7 @@ const archives = [
         Toutes les réformes et tous les programmes suivent la même méthode : mêmes foyers, mêmes hypothèses affichées,
         même présentation des écarts. BugDeLoi mesure un effet et ne recommande aucun vote.
       </p>
-      <h2 id="vocabulaire">Des mots tenus</h2>
+      <h2 id="vocabulaire">Vocabulaire employé</h2>
       <dl class="mots">
         {#each vocabulaire as [mot, sens] (mot)}
           <div><dt>{mot}</dt><dd>{sens}</dd></div>

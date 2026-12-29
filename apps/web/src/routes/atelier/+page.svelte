@@ -157,8 +157,8 @@ const ateliers = [
 
 <section class="atelier" aria-labelledby="appel">
   <div class="container-wide appel">
-    <h2 id="appel">Un appel, tracé jusqu’à l’article</h2>
-    <p>{data.libelle}, un euro de revenu en plus. Le même calcul passe par l’outil MCP ou par l’API REST.</p>
+    <h2 id="appel">Exemple d’appel tracé</h2>
+    <p>{data.libelle} : comparaison entre deux niveaux de revenu consécutifs via l’outil MCP ou l’API REST.</p>
     <div class="echange">
       <figure>
         <figcaption>
@@ -210,7 +210,7 @@ const ateliers = [
 </section>
 
 <section class="container-wide bloc" aria-labelledby="ateliers">
-  <h2 id="ateliers">Trois ateliers dans la page</h2>
+  <h2 id="ateliers">Outils d’analyse dans le navigateur</h2>
   <ul class="ateliers">
     {#each ateliers as a (a.href)}
       <li>

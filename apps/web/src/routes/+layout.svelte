@@ -201,8 +201,7 @@ const ogImageUrl = $derived(`${page.url.origin}/images/og-bugdeloi.png`)
     <div class="space-y-3">
       <p class="font-display text-[1.5rem] font-bold tracking-tight">BugDeLoi</p>
       <p class="max-w-[38ch] leading-relaxed text-muted">
-        Projet citoyen et open source. Il rend le calcul des impôts et des aides exécutable, et traçable jusqu’au texte
-        applicable.
+        Projet citoyen open source. Calcul fiscal et social exécutable et relié au texte officiel.
       </p>
     </div>
     {@render liens('Outils', outils)}

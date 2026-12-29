@@ -1,6 +1,6 @@
 # Imprimerie Officielle × Instrument de Précision
 
-La charte BugDeLoi 2.0 associe une page d’édition sur vélin à un instrument de calcul.
+La charte BugDeLoi 2.0 associe une page d’édition sur papier blanc neutre à un instrument de calcul.
 La source, la règle exécutée et le résultat se lisent côte à côte. L’identité reste
 celle d’un site citoyen indépendant. Les emblèmes publics et le DSFR sont exclus.
 
@@ -8,10 +8,11 @@ celle d’un site citoyen indépendant. Les emblèmes publics et le DSFR sont ex
 
 | Rôle | Teinte | Usage |
 | --- | --- | --- |
-| Papier vélin | `#F6F2E9` | Fond des pages, des tableaux et du texte de loi. |
-| Encre noire | `#0C0D10` | Texte courant, chiffres et filets sur vélin. |
-| Fond Atelier | `#0B0D11` | Panneaux de courbes et de code en mode sombre, avec texte vélin. |
-| Vermillon | `#D9381E` | Failles, falaises et ruptures dans les courbes ou les résultats. |
+| Papier blanc neutre | `#FFFFFF` | Fond des pages, des tableaux et du texte de loi (le beige/crème chaud est écarté). |
+| Surface secondaire | `#F3F4F6` | Bandeaux et zones de contraste doux. |
+| Encre noire | `#0C0D10` | Texte courant, chiffres et filets. |
+| Fond Atelier | `#0B0D11` | Panneaux de courbes et de code en mode sombre, avec texte clair `#F8F9FB`. |
+| Vermillon | `#D9381E` | Failles, falaises et ruptures dans les courbes ou les résultats (`#A32611` en petit texte sur blanc). |
 | Bleu technique | `#1046C4` | Calculs exécutables, traces et repères liés à l’exécution. |
 | Surligneur jaune acide | `#F2E549` | Fond de l’alinéa actif, sous le texte en encre noire. |
 

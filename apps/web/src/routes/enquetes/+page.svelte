@@ -21,7 +21,7 @@ const filtres = [{ id: 'tout' as const, libelle: 'Tout' }, ...CATEGORIES_ENQUETE
 <div class="container-wide page">
   <header>
     <h1>Enquêtes</h1>
-    <p>Chaque dossier part d’un cas concret. Vous pouvez lire les textes, refaire le calcul et voir ses limites.</p>
+    <p>Cas documentés à partir des textes officiels, avec calcul rejouable et limites explicites.</p>
   </header>
 
   <div class="filters" role="group" aria-label="Filtrer par catégorie">
