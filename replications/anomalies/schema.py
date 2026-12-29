@@ -41,6 +41,7 @@ REQUIRED_TOP_KEYS = (
     "distinction_juridique",
     "ce_que_cela_change_concretement",
     "claim_publie",
+    "preuve_sha256",
     "snapshot_up_to_stamp",
     "objections_essayees",
     "limites",
@@ -104,6 +105,8 @@ def validate_dossier(data: dict[str, Any], expected_dir_name: str | None = None)
     date_examen = data.get("date_examen")
     if not isinstance(date_examen, str) or not DATE_RE.match(date_examen):
         errors.append(f"date_examen invalide : {date_examen!r}.")
+
+    _require_sha256(data, "preuve_sha256", "racine", errors)
 
     snap = data.get("snapshot_up_to_stamp")
     if not isinstance(snap, str) or not STAMP_RE.match(snap):
