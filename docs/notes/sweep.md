@@ -7,7 +7,7 @@ Apprentissages du chantier « première lumière sans LLM » (25/11/2026). Court
 
 ```sh
 bun packages/sweep/src/cli.ts run [--codes CGI,CSS,CCH] [--detectors a,b] [--dry-run] [--json]
-bun packages/sweep/src/cli.ts replay F-2026-0001        # code de sortie 0 si la preuve est identique
+bun packages/sweep/src/cli.ts replay F-2026-0001        # code 0 si identique, date_avancee ou version_detecteur_evoluee
 bun packages/sweep/src/cli.ts list --type REF_MORTE --subtype abrogé --limit 20
 bun replications/c0.2/run.ts [--report-only]            # balayage + candidates.json + results.json + REPORT.md
 bun replications/c0.2/triage-input.ts out.json          # retire l'échantillon de triage (graine 20261125)
@@ -76,7 +76,15 @@ qui a déployé le détecteur. Le retour arrière n'est terminé qu'après les d
    Le numéro dans `detector` ne suffit pas : un finding écrit par la nouvelle version peut ne plus être
    reproduit après un changement de la source. On rejoue donc chaque finding actif (`replay <id>`) :
    - `identique` (code de sortie 0) : le finding est reproduit ;
-   - `différente` : l'empreinte est toujours produite, seule la preuve a changé (champ `differences`). Le
+   - `date_avancee` (code de sortie 0, libellé « même constat, date de projection avancée ») : même détecteur,
+     même signal, empreinte stockée cohérente, seule `projection_date` avance (et `expired_days` / `broken_days`
+     cohérents avec une borne déjà atteinte à la projection stockée : `<` pour `expired_since`, `<=` pour `broken_since`) ;
+   - `version_detecteur_evoluee` (code de sortie 0, libellé « même constat, version du détecteur évoluée ») :
+     migration de version explicitement déclarée (`caduc@1.0.0 → 1.1.0` avec ajout exclusif de `expired_since`/`expired_days`
+     vérifiés et borne strictement antérieure à la projection stockée, `renvoi-subdivision@1.0.6/1.0.7 → 1.0.9`),
+     mêmes cible, texte, signal et conclusion ;
+   - `certificat_incoherent` (code de sortie 1) : l'empreinte stockée ne correspond pas au contenu enregistré ;
+   - `différente` (code de sortie 1) : l'empreinte est toujours produite, seule la preuve a changé (champ `differences`). Le
      balayage conserve ce finding et ne réécrit pas un certificat connu : la preuve et le signal restent ceux
      du premier constat (pour une falaise, l'empreinte ne contient ni le saut ni le signal). Le rejeu affiche,
      pour chaque chemin modifié, la valeur stockée et la valeur recalculée (`changes`), ainsi que l'indice
