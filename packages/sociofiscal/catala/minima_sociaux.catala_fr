@@ -1,0 +1,374 @@
+> Module Minima_sociaux
+
+# RSA et prime d’activité 2026 (CASF, art. L. 262-2, R. 262-1, R. 262-9, R. 262-10 et R. 262-39 ; CSS, art. L. 842-3, D. 843-1 à D. 843-3 et D. 846-2)
+
+Montants mensuels, situation stable, toutes conditions d’ouverture supposées remplies. Les ressources se limitent aux
+revenus d’activité, aux allocations familiales hors majoration pour âge et à l’aide au logement.
+
+Montants forfaitaires hors des codes importés : décret n° 2026-220 du 30 mars 2026 (LEGIARTI000053739360, 651,69 €) et
+décret n° 2026-222 du 30 mars 2026, article 2 (LEGIARTI000053739626, 638,28 €). SMIC horaire brut : arrêté du 22 mai
+2026 (LEGIARTI000054128446, 12,31 €).
+
+```catala-metadata
+déclaration structure CompositionFoyer:
+  donnée en_couple contenu booléen
+  donnée enfants contenu entier
+  # Appréciation : personne isolée ouvrant droit à la majoration temporaire (CASF L. 262-9, CSS L. 842-7).
+  donnée appréciation_isolé_majoré contenu booléen
+
+déclaration structure RessourcesMensuelles:
+  # Revenus professionnels de chaque travailleur du foyer, tous égaux.
+  donnée revenu_par_travailleur contenu décimal
+  donnée travailleurs contenu entier
+  # Hors majoration pour âge (CSS R. 844-5, 3°).
+  donnée allocations_familiales contenu décimal
+  donnée aide_logement contenu argent
+
+déclaration champ d'application MontantForfaitaire:
+  entrée base contenu décimal
+  entrée composition contenu CompositionFoyer
+  entrée aide_logement contenu argent
+  interne personnes contenu entier
+  interne coefficient contenu décimal
+  interne forfait_logement contenu décimal
+  résultat forfait contenu décimal
+  résultat aide_logement_comptée contenu décimal
+
+déclaration champ d'application RevenuSolidaritéActive:
+  entrée composition contenu CompositionFoyer
+  entrée ressources contenu RessourcesMensuelles
+  montant_forfaitaire champ d'application MontantForfaitaire
+  interne ressources_du_foyer contenu décimal
+  résultat montant_avant_seuil contenu argent
+  résultat montant_mensuel contenu argent
+
+déclaration champ d'application PrimeActivité:
+  entrée composition contenu CompositionFoyer
+  entrée ressources contenu RessourcesMensuelles
+  montant_forfaitaire champ d'application MontantForfaitaire
+  interne base contenu décimal
+  interne smic_horaire contenu décimal
+  interne revenus_professionnels contenu décimal
+  interne ressources_du_foyer contenu décimal
+  interne bonification_maximale contenu décimal
+  interne bonification contenu décimal
+  résultat montant_avant_seuil contenu argent
+  résultat montant_mensuel contenu argent
+```
+
+#### Article R262-1|LEGIARTI000031694448
+
+Le montant forfaitaire mentionné à l'article L. 262-2 applicable à un foyer composé d'une seule personne est majoré de 50 % lorsque le foyer comporte deux personnes. Ce montant est ensuite majoré de 30 % pour chaque personne supplémentaire présente au foyer et à la charge de l'intéressé. Toutefois, lorsque le foyer comporte plus de deux enfants ou personnes de moins de vingt-cinq ans à charge, à l'exception du conjoint, du partenaire lié par un pacte civil de solidarité ou du concubin de l'intéressé, la majoration à laquelle ouvre droit chacun de ces enfants ou personnes est portée à 40 % à partir de la troisième personne. Dans le cas des personnes isolées au sens de l'article L. 262-9, le montant majoré est égal à 128, 412 % du montant forfaitaire mentionné à l'article L. 262-2 applicable à un foyer composé d'une seule personne. S'y ajoute, pour chaque enfant à charge, un supplément égal à 42, 804 % du montant forfaitaire applicable à un foyer composé d'une seule personne, mentionné à l'article L. 262-2. Le même supplément s'applique lorsque le foyer comporte d'autres personnes à charge que des enfants.
+
+#### Article D843-1|LEGIARTI000031673885
+
+Le montant forfaitaire mentionné au 1° de l'article L. 842-3 applicable à un foyer composé d'une seule personne est majoré de 50 % lorsque le foyer comporte deux personnes. Ce montant est ensuite majoré de 30 % pour chaque personne supplémentaire présente au foyer et à la charge de l'intéressé. Toutefois, lorsque le foyer comporte plus de deux enfants ou personnes de moins de vingt-cinq ans à charge, à l'exception du conjoint, du partenaire lié par un pacte civil de solidarité ou du concubin de l'intéressé, la majoration à laquelle ouvre droit chacun de ces enfants ou personnes est portée à 40 % à partir de la troisième personne. Pour les personnes isolées au sens de l'article L. 842-7, le montant majoré est égal à 128,412 % du montant forfaitaire mentionné au 1° de l'article L. 842-3 applicable à un foyer composé d'une seule personne. S'y ajoute, pour chaque enfant à charge, un supplément égal à 42,804 % du montant forfaitaire applicable à un foyer composé d'une seule personne, mentionné au 1° de l'article L. 842-3. Le même supplément s'applique lorsque le foyer comporte d'autres personnes à charge que des enfants.
+
+```catala
+champ d'application MontantForfaitaire:
+  # Contrôle des entrées.
+  assertion composition.enfants >= 0
+  assertion aide_logement >= 0€
+
+  # CASF, article R. 262-1, et CSS, article D. 843-1 : personnes présentes au foyer.
+  définition personnes égal à (si composition.en_couple alors 2 sinon 1) + composition.enfants
+
+  # CASF, article R. 262-1, et CSS, article D. 843-1, premier alinéa : 50 % pour la deuxième personne, 30 % ensuite.
+  étiquette cas_général
+  définition coefficient égal à
+    # CASF, article R. 262-1, et CSS, article D. 843-1 : 50 %.
+    1,0 + (si personnes >= 2 alors 50% sinon 0,0)
+    # CASF, article R. 262-1, et CSS, article D. 843-1 : 30 % par personne supplémentaire.
+    + (décimal de (Entier.max de 0, (personnes - 2))) * 30%
+    # CASF, article R. 262-1, et CSS, article D. 843-1, « Toutefois » : 40 % au lieu de 30 % à partir du troisième enfant.
+    + (décimal de (Entier.max de 0, (composition.enfants - 2))) * 10%
+
+  # CASF, article R. 262-1, et CSS, article D. 843-1, dernier alinéa : personnes isolées.
+  exception cas_général
+  définition coefficient sous condition
+    composition.appréciation_isolé_majoré et non composition.en_couple
+  conséquence égal à
+    # CASF, article R. 262-1, et CSS, article D. 843-1 : 128,412 % et 42,804 % par enfant.
+    1,28412 + (décimal de composition.enfants) * 0,42804
+
+  définition forfait égal à base * coefficient
+```
+
+#### Article R262-9|LEGIARTI000048841599
+
+Sauf lorsqu'ils constituent un élément des revenus professionnels mentionnés à l'article R. 262-12, les avantages en nature procurés par un logement occupé soit par son propriétaire ne bénéficiant pas d'aide personnelle au logement, soit, à titre gratuit, par les membres du foyer, sont évalués mensuellement et de manière forfaitaire : 1° A 12 % du montant forfaitaire mentionné à l'article L. 262-2 applicable à un foyer composé d'une seule personne ; 2° A 16 % du montant forfaitaire calculé pour deux personnes lorsque le foyer se compose de deux personnes ; 3° A 16,5 % du montant forfaitaire calculé pour trois personnes lorsque le foyer se compose de trois personnes ou plus. Les avantages en nature procurés par un jardin exploité à usage privatif ne sont pas pris en compte.
+
+#### Article R844-3|LEGIARTI000048841687
+
+Sauf lorsqu'il constitue un élément des revenus professionnels mentionnés à l'article R. 844-1, l'avantage en nature procuré par un logement occupé soit par son propriétaire ne bénéficiant pas d'aide personnelle au logement, soit, à titre gratuit, par les membres du foyer, est évalué mensuellement et de manière forfaitaire : 1° A 12 % du montant forfaitaire mentionné au 1° de l'article L. 842-3 applicable à un foyer composé d'une seule personne ; 2° A 16 % du montant forfaitaire calculé pour deux personnes lorsque le foyer se compose de deux personnes ; 3° A 16,5 % du montant forfaitaire calculé pour trois personnes lorsque le foyer se compose de trois personnes ou plus. Les avantages en nature procurés par un jardin exploité à usage privatif ne sont pas pris en compte.
+
+#### Article R262-10|LEGIARTI000038928638
+
+Les aides personnelles au logement prévues à l'article L. 821-1 du code de la construction et de l'habitation sont incluses dans les ressources dans la limite d'un forfait calculé selon les modalités fixées aux 1°, 2° et 3° de l'article R. 262-9. Cependant, lorsque les personnes autres que le bénéficiaire mentionnées aux 2° et 3° de l'article R. 262-9 ne sont pas prises en compte pour l'attribution des aides personnelles au logement, elles sont exclues du calcul de ce forfait.
+
+#### Article R844-4|LEGIARTI000038929265
+
+I.-Les aides personnelles au logement prévues à l'article L. 821-1 du code de la construction et de l'habitation sont incluses dans les ressources, dans la limite d'un forfait calculé selon les modalités fixées aux 1°, 2° et 3° de l'article R. 844-3. Cependant, lorsque les personnes autres que le bénéficiaire mentionnées aux 2° et 3° de l'article R. 844-3 ne sont pas prises en compte pour l'attribution des aides personnelles au logement, elles sont exclues du calcul de ce forfait. II.-Le complément familial majoré, mentionné à l'article L. 522-3, est pris en compte pour la détermination du montant de prime d'activité, à hauteur d'un forfait égal à 41,65 % de la base mensuelle de calcul des allocations familiales déterminée en application de l'article L. 551-1. III.-L'allocation de soutien familial mentionnée à l'article L. 523-1 est prise en compte pour la détermination du montant de prime d'activité, dans la limite d'un forfait égal à : 1° 30 % de la base mensuelle de calcul des allocations familiales déterminée en application de l'article L. 551-1 pour chaque enfant mentionné au 1° de l'article L. 523-3 ; 2° 22,5 % de la base mensuelle de calcul des allocations familiales déterminée en application de l'article L. 551-1 pour chaque enfant mentionné au 2° de l'article L. 523-3.
+
+```catala
+champ d'application MontantForfaitaire:
+  # CASF, article R. 262-9, et CSS, article R. 844-3 : 12 %, 16 % et 16,5 % du montant forfaitaire.
+  définition forfait_logement égal à
+    # CASF, article R. 262-9, 1°, et CSS, article R. 844-3, 1° : 12 %, une personne.
+    si personnes = 1 alors base * 12%
+    # CASF, article R. 262-9, 2°, et CSS, article R. 844-3, 2° : 16 %, deux personnes (150 % de la base).
+    sinon si personnes = 2 alors base * 1,5 * 16%
+    # CASF, article R. 262-9, 3°, et CSS, article R. 844-3, 3° : 16,5 %, trois personnes (180 % de la base).
+    sinon base * 1,8 * 16,5%
+
+  # CASF, article R. 262-10, et CSS, article R. 844-4, I : « dans la limite d'un forfait ».
+  définition aide_logement_comptée égal à Décimal.min de (aide_logement / 1€), forfait_logement
+```
+
+#### Article L262-2|LEGIARTI000031087764
+
+Toute personne résidant en France de manière stable et effective, dont le foyer dispose de ressources inférieures à un montant forfaitaire, a droit au revenu de solidarité active dans les conditions définies au présent chapitre. Le revenu de solidarité active est une allocation qui porte les ressources du foyer au niveau du montant forfaitaire. Il est complété, le cas échéant, par l'aide personnalisée de retour à l'emploi mentionnée à l'article L. 5133-8 du code du travail.
+
+```catala
+champ d'application RevenuSolidaritéActive:
+  # Contrôle des entrées.
+  assertion ressources.revenu_par_travailleur >= 0,0 et ressources.travailleurs >= 0
+  assertion ressources.allocations_familiales >= 0,0
+
+  # CASF, article L. 262-3. Décret n° 2026-220 du 30 mars 2026, LEGIARTI000053739360 : 651,69 €.
+  définition montant_forfaitaire.base égal à 651,69
+  définition montant_forfaitaire.composition égal à composition
+  définition montant_forfaitaire.aide_logement égal à ressources.aide_logement
+
+  définition ressources_du_foyer égal à
+    ressources.revenu_par_travailleur * (décimal de ressources.travailleurs)
+    + ressources.allocations_familiales
+    + montant_forfaitaire.aide_logement_comptée
+
+  # CASF, article L. 262-2 : le RSA « porte les ressources du foyer au niveau du montant forfaitaire ».
+  # TODO juridique : le texte ne fixe pas d'arrondi ; le montant mensuel est arrondi une fois, au centime.
+  définition montant_avant_seuil égal à
+    1€ * (Décimal.positif de (montant_forfaitaire.forfait - ressources_du_foyer))
+```
+
+#### Article R262-39|LEGIARTI000020526072
+
+Le montant au-dessous duquel l'allocation n'est pas versée est fixé à 6 €.
+
+```catala
+champ d'application RevenuSolidaritéActive:
+  # CASF, article R. 262-39 : pas de versement au-dessous de 6 €.
+  définition montant_mensuel égal à si montant_avant_seuil < 6€ alors 0€ sinon montant_avant_seuil
+```
+
+#### Article L842-3|LEGIARTI000037994814
+
+La prime d'activité est égale à la différence entre : 1° Un montant forfaitaire dont le niveau varie en fonction de la composition du foyer et du nombre d'enfants à charge, augmenté d'une fraction des revenus professionnels des membres du foyer, et qui peut faire l'objet d'une ou de plusieurs bonifications ; 2° Les ressources du foyer, qui sont réputées être au moins égales au montant forfaitaire mentionné au 1°. Les bonifications mentionnées au 1° sont établies pour chaque travailleur, membre du foyer, compte tenu de ses revenus professionnels. Le montant forfaitaire, la fraction des revenus professionnels des membres du foyer, les modalités de calcul et le montant maximal des bonifications sont fixés par décret. Le montant forfaitaire et le montant maximal de la bonification principale sont revalorisés le 1er avril de chaque année par application du coefficient mentionné à l'article L. 161-25. Un décret détermine le montant minimal de la prime d'activité en dessous duquel celle-ci n'est pas versée.
+
+```catala
+champ d'application PrimeActivité:
+  # Contrôle des entrées.
+  assertion ressources.revenu_par_travailleur >= 0,0 et ressources.travailleurs >= 0
+  assertion ressources.allocations_familiales >= 0,0
+
+  # CSS, article L. 842-3. Décret n° 2026-222 du 30 mars 2026, article 2, LEGIARTI000053739626 : 638,28 €.
+  définition base égal à 638,28
+  définition montant_forfaitaire.base égal à base
+  définition montant_forfaitaire.composition égal à composition
+  définition montant_forfaitaire.aide_logement égal à ressources.aide_logement
+
+  définition revenus_professionnels égal à
+    ressources.revenu_par_travailleur * (décimal de ressources.travailleurs)
+
+  # CSS, article L. 842-3, 2° : ressources « réputées être au moins égales au montant forfaitaire ».
+  définition ressources_du_foyer égal à
+    Décimal.max de montant_forfaitaire.forfait,
+      (revenus_professionnels + ressources.allocations_familiales + montant_forfaitaire.aide_logement_comptée)
+```
+
+#### Article D843-2|LEGIARTI000053741714
+
+Pour chaque travailleur au sein du foyer, la bonification mentionnée à l'article L. 842-3 est nulle lorsque ses revenus professionnels mensuels sont inférieurs ou égaux à 59 fois le montant du salaire minimum interprofessionnel de croissance mentionné à l'article L. 3231-2 du code du travail. Au-delà, elle croît linéairement avec leur augmentation jusqu'à ce que ces revenus atteignent 138 fois le montant du salaire minimum interprofessionnel de croissance. Elle atteint alors un montant maximum qui reste constant avec l'augmentation des revenus professionnels. Le montant maximal de la bonification s'élève à 37,7 % du montant forfaitaire mentionné au 1° de l'article L. 842-3 applicable à un foyer composé d'une seule personne.
+
+```catala
+champ d'application PrimeActivité:
+  # CSS, article D. 843-2. SMIC horaire brut, arrêté du 22 mai 2026, LEGIARTI000054128446 : 12,31 €.
+  définition smic_horaire égal à 12,31
+  # CSS, article D. 843-2, dernier alinéa : 37,7 % du montant forfaitaire d'une personne.
+  définition bonification_maximale égal à base * 37,7%
+  # CSS, article D. 843-2 : nulle jusqu'à 59 SMIC horaires, linéaire jusqu'à 138, puis constante, par travailleur.
+  définition bonification égal à
+    soit seuil égal à smic_horaire * 59,0 dans
+    # CSS, article D. 843-2 : 138 SMIC horaires.
+    soit plein égal à smic_horaire * 138,0 dans
+    soit part égal à
+      Décimal.min de 1,0, (Décimal.positif de ((ressources.revenu_par_travailleur - seuil) / (plein - seuil)))
+    dans
+    part * bonification_maximale * (décimal de ressources.travailleurs)
+```
+
+#### Article D843-3|LEGIARTI000051396704
+
+La fraction des revenus professionnels mentionnée au 1° de l'article L. 842-3 est égale à 59,85 %.
+
+```catala
+champ d'application PrimeActivité:
+  # CSS, article L. 842-1 : la prime suppose des « revenus tirés d'une activité professionnelle ».
+  étiquette activité_exercée
+  définition montant_avant_seuil égal à
+    # CSS, articles L. 842-3 et D. 843-3 : 59,85 % des revenus professionnels.
+    # TODO juridique : le texte ne fixe pas d'arrondi ; le montant mensuel est arrondi une fois, au centime.
+    1€ * (Décimal.positif de (montant_forfaitaire.forfait
+      # CSS, article D. 843-3 : 59,85 %.
+      + revenus_professionnels * 59,85% + bonification - ressources_du_foyer))
+
+  # CSS, article L. 842-1 : aucun revenu professionnel, pas de prime.
+  exception activité_exercée
+  définition montant_avant_seuil sous condition revenus_professionnels <= 0,0 conséquence égal à 0€
+```
+
+#### Article L842-1|LEGIARTI000031087527
+
+Toute personne résidant en France de manière stable et effective qui perçoit des revenus tirés d'une activité professionnelle a droit à une prime d'activité, dans les conditions définies au présent titre.
+
+#### Article D846-2|LEGIARTI000031674204
+
+Le montant en dessous duquel la prime d'activité n'est pas versée est fixé à 15 euros.
+
+```catala
+champ d'application PrimeActivité:
+  # CSS, article D. 846-2 : pas de versement en dessous de 15 €.
+  définition montant_mensuel égal à si montant_avant_seuil < 15€ alors 0€ sinon montant_avant_seuil
+```
+
+## Essais
+
+```catala
+déclaration foyer_type contenu CompositionFoyer
+  dépend de couple contenu booléen, enfants contenu entier, majoré contenu booléen
+  égal à CompositionFoyer { -- en_couple: couple -- enfants: enfants -- appréciation_isolé_majoré: majoré }
+
+déclaration ressources_types contenu RessourcesMensuelles
+  dépend de revenu contenu décimal, travailleurs contenu entier, allocations contenu décimal, aide contenu argent
+  égal à RessourcesMensuelles {
+    -- revenu_par_travailleur: revenu
+    -- travailleurs: travailleurs
+    -- allocations_familiales: allocations
+    -- aide_logement: aide
+  }
+
+```
+
+```catala
+# CASF R. 262-1 et CSS D. 843-1 : pour une base de 1 000 €, selon la composition du foyer.
+#[test]
+déclaration champ d'application TestForfait262:
+  interne forfait_de contenu décimal dépend de composition contenu CompositionFoyer
+  résultat conforme contenu booléen
+
+champ d'application TestForfait262:
+  définition forfait_de de composition égal à
+    (résultat de MontantForfaitaire avec {
+      -- base: 1000,0 -- composition: composition -- aide_logement: 0€
+    }).forfait
+  assertion forfait_de de (foyer_type de faux, 0, faux) = 1000,0
+  assertion forfait_de de (foyer_type de vrai, 0, faux) = 1500,0
+  assertion forfait_de de (foyer_type de faux, 1, faux) = 1500,0
+  assertion forfait_de de (foyer_type de faux, 2, faux) = 1800,0
+  assertion forfait_de de (foyer_type de vrai, 2, faux) = 2100,0
+  assertion forfait_de de (foyer_type de vrai, 3, faux) = 2500,0
+  assertion forfait_de de (foyer_type de faux, 3, faux) = 2200,0
+  assertion forfait_de de (foyer_type de faux, 1, vrai) = 1712,16
+  définition conforme égal à vrai
+```
+
+```catala
+# CASF L. 262-2 : 651,69 € × 2,1 − 153,01 € − 193,55 € (forfait logement, 16,5 % de 1 173,04 €) = 1 021,99 €.
+#[test]
+déclaration champ d'application TestRsa262:
+  interne rsa_de contenu argent dépend de composition contenu CompositionFoyer, ressources contenu RessourcesMensuelles
+  résultat conforme contenu booléen
+
+champ d'application TestRsa262:
+  définition rsa_de de composition, ressources égal à
+    (résultat de RevenuSolidaritéActive avec {
+      -- composition: composition -- ressources: ressources
+    }).montant_mensuel
+  assertion rsa_de de (foyer_type de vrai, 2, faux), (ressources_types de 0,0, 1, 153,01, 492€) = 1 021,99€
+  # Personne seule sans autre ressource : le montant forfaitaire ; avec une aide au logement, moins 12 % (78,20 €).
+  assertion rsa_de de (foyer_type de faux, 0, faux), (ressources_types de 0,0, 1, 0,0, 0€) = 651,69€
+  assertion rsa_de de (foyer_type de faux, 0, faux), (ressources_types de 0,0, 1, 0,0, 300€) = 573,49€
+  définition conforme égal à vrai
+```
+
+```catala
+# CASF R. 262-39 : 6,00 € sont versés, 5,99 € ne le sont pas.
+#[test]
+déclaration champ d'application TestSeuilRsa262:
+  interne rsa_de contenu argent dépend de composition contenu CompositionFoyer, ressources contenu RessourcesMensuelles
+  résultat conforme contenu booléen
+
+champ d'application TestSeuilRsa262:
+  définition rsa_de de composition, ressources égal à
+    (résultat de RevenuSolidaritéActive avec {
+      -- composition: composition -- ressources: ressources
+    }).montant_mensuel
+  assertion rsa_de de (foyer_type de faux, 0, faux), (ressources_types de 645,69, 1, 0,0, 0€) = 6€
+  assertion rsa_de de (foyer_type de faux, 0, faux), (ressources_types de 645,70, 1, 0,0, 0€) = 0€
+  assertion rsa_de de (foyer_type de faux, 0, faux), (ressources_types de 700,0, 1, 0,0, 0€) = 0€
+  définition conforme égal à vrai
+```
+
+```catala
+# CSS L. 842-3 : 638,28 € + 59,85 % × 1 000 € + bonification de 67,73 € − 1 000 € = 304,51 €.
+#[test]
+déclaration champ d'application TestPrime842:
+  interne prime_de contenu argent dépend de composition contenu CompositionFoyer, ressources contenu RessourcesMensuelles
+  résultat conforme contenu booléen
+
+champ d'application TestPrime842:
+  définition prime_de de composition, ressources égal à
+    (résultat de PrimeActivité avec {
+      -- composition: composition -- ressources: ressources
+    }).montant_mensuel
+  # Bonification : (1 000 € − 726,29 €) / 972,49 € × 240,63156 € = 67,7259 €.
+  assertion prime_de de (foyer_type de faux, 0, faux), (ressources_types de 1000,0, 1, 0,0, 0€) = 304,51€
+  assertion prime_de de (foyer_type de faux, 0, faux), (ressources_types de 0,0, 1, 0,0, 0€) = 0€
+  définition conforme égal à vrai
+```
+
+```catala
+# CSS D. 843-2 : nulle à 726,29 € (59 SMIC horaires), 240,63 € à 1 698,78 € (138 SMIC horaires).
+#[test]
+déclaration champ d'application TestBornesBonification843:
+  interne prime_de contenu argent dépend de composition contenu CompositionFoyer, ressources contenu RessourcesMensuelles
+  résultat conforme contenu booléen
+
+champ d'application TestBornesBonification843:
+  définition prime_de de composition, ressources égal à
+    (résultat de PrimeActivité avec {
+      -- composition: composition -- ressources: ressources
+    }).montant_mensuel
+  # 638,28 € + 434,684565 € − 726,29 € = 346,67 €.
+  assertion prime_de de (foyer_type de faux, 0, faux), (ressources_types de 726,29, 1, 0,0, 0€) = 346,67€
+  # 638,28 € + 1 016,71983 € + 240,63156 € − 1 698,78 € = 196,85 €.
+  assertion prime_de de (foyer_type de faux, 0, faux), (ressources_types de 1698,78, 1, 0,0, 0€) = 196,85€
+  définition conforme égal à vrai
+```
+
+```catala
+# CSS D. 846-2 : sous le montant forfaitaire, la prime vaut 59,85 % du revenu ; 25,06 € donnent 15,00 €, 25,05 € donnent 14,99 €.
+#[test]
+déclaration champ d'application TestSeuilPrime846:
+  interne prime_de contenu argent dépend de composition contenu CompositionFoyer, ressources contenu RessourcesMensuelles
+  résultat conforme contenu booléen
+
+champ d'application TestSeuilPrime846:
+  définition prime_de de composition, ressources égal à
+    (résultat de PrimeActivité avec {
+      -- composition: composition -- ressources: ressources
+    }).montant_mensuel
+  assertion prime_de de (foyer_type de faux, 0, faux), (ressources_types de 25,06, 1, 0,0, 0€) = 15€
+  assertion prime_de de (foyer_type de faux, 0, faux), (ressources_types de 25,05, 1, 0,0, 0€) = 0€
+  définition conforme égal à vrai
+```

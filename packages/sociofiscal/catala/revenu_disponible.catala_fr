@@ -1,0 +1,312 @@
+> Module Revenu_disponible
+
+> Usage de Impot_revenu_2026 en tant que Impot
+> Usage de Allocations_familiales en tant que Allocations
+> Usage de Aide_logement en tant que Logement
+> Usage de Minima_sociaux en tant que Minima
+
+# Revenu disponible 2026 : impôt, allocations familiales, aide au logement, RSA et prime d’activité ensemble
+
+Revenu disponible = revenu − impôt mis en recouvrement + allocations familiales + aide au logement + prime d’activité
++ RSA, sur un an, avant paiement du loyer.
+
+Hypothèses du modèle, absentes des textes :
+
+- le même montant annuel sert de revenu net imposable, de revenu perçu et de ressources pour chaque aide ;
+- il est stable toute l’année, alors que chaque aide regarde une période différente ;
+- toutes les aides sont demandées, et les conditions d’âge, de résidence et de patrimoine sont remplies ;
+- les aides ne sont calculées qu’en métropole. Outre-mer, seul l’impôt l’est.
+
+```catala-metadata
+déclaration structure Location:
+  donnée zone contenu Logement.ZoneLogement
+  donnée loyer_mensuel contenu argent
+
+déclaration structure Activité:
+  # Couple : le revenu est partagé à parts égales entre deux travailleurs.
+  donnée deux_revenus contenu booléen
+  # Parent isolé ouvrant droit à la majoration temporaire (CASF L. 262-9, CSS L. 842-7).
+  donnée appréciation_isolé_majoré contenu booléen
+  # Les enfants en alternance sont comptés dans ce foyer pour le RSA et la prime d'activité.
+  donnée appréciation_compter_enfants_alternés contenu booléen
+
+déclaration champ d'application RevenuDisponible:
+  entrée revenu contenu argent
+  entrée foyer contenu Impot.FoyerFiscal
+  entrée enfants_ouvrant_majoration contenu entier
+  entrée logement contenu optionnel de Location
+  # Présent : le revenu est un revenu d'activité, le RSA et la prime d'activité sont calculés.
+  entrée activité contenu optionnel de Activité
+  impôt champ d'application Impot.ImpotRevenu
+  allocations champ d'application Allocations.AllocationsFamiliales
+  interne métropole contenu booléen
+  interne couple contenu booléen
+  interne composition contenu Minima.CompositionFoyer
+  interne travailleurs contenu entier
+  interne allocations_retenues contenu décimal
+  # Aide au logement selon que le foyer perçoit ou non le RSA.
+  interne aide_du_locataire contenu argent dépend de bénéficiaire_rsa contenu booléen
+  interne rsa_du_foyer contenu argent dépend de ressources contenu Minima.RessourcesMensuelles
+  interne prime_du_foyer contenu argent dépend de ressources contenu Minima.RessourcesMensuelles
+  interne aide_sous_rsa contenu argent
+  interne aide_sans_rsa contenu argent
+  interne rsa_sous_rsa contenu argent
+  interne rsa_mensuel contenu argent
+  interne aide_mensuelle contenu argent
+  interne prime_mensuelle contenu argent
+  résultat nombre_de_parts contenu décimal
+  résultat impôt_avant_recouvrement contenu argent
+  résultat impôt_mis_en_recouvrement contenu argent
+  résultat tranche_allocations contenu Allocations.TrancheAllocations
+  résultat allocations_familiales contenu argent
+  résultat aide_logement contenu argent
+  résultat rsa contenu argent
+  résultat prime_activité contenu argent
+  # Aucun état du RSA n'est cohérent avec l'aide au logement qu'il entraîne : le RSA est mis à zéro.
+  résultat rsa_apl_indéterminé contenu booléen
+  résultat revenu_disponible contenu argent
+
+déclaration ressources_mensuelles contenu Minima.RessourcesMensuelles
+  dépend de
+    revenu contenu argent,
+    travailleurs contenu entier,
+    allocations contenu décimal,
+    aide contenu argent
+  égal à
+    Minima.RessourcesMensuelles {
+      # Revenu annuel réparti sur douze mois, à parts égales entre les travailleurs.
+      -- revenu_par_travailleur: (revenu / 1€) / 12,0 / (décimal de travailleurs)
+      -- travailleurs: travailleurs
+      -- allocations_familiales: allocations
+      -- aide_logement: aide
+    }
+```
+
+```catala
+champ d'application RevenuDisponible:
+  assertion revenu >= 0€
+  définition métropole égal à foyer.domicile_fiscal = Impot.DomicileFiscal.Métropole
+  # Outre-mer : les aides ont des règles propres, non modélisées. Le foyer est refusé plutôt que mal calculé.
+  assertion métropole ou (logement = Absent et activité = Absent)
+
+  définition couple égal à foyer.situation_familiale = Impot.SituationFamiliale.ImpositionCommune
+
+  définition impôt.revenu_net_imposable égal à revenu
+  définition impôt.foyer égal à foyer
+  définition nombre_de_parts égal à impôt.nombre_de_parts
+  définition impôt_avant_recouvrement égal à impôt.impôt_avant_recouvrement
+  définition impôt_mis_en_recouvrement égal à impôt.impôt_mis_en_recouvrement
+
+  définition allocations.ressources_annuelles égal à revenu
+  définition allocations.enfants égal à foyer.enfants_exclusifs + foyer.enfants_alternés
+  définition allocations.enfants_alternés égal à foyer.enfants_alternés
+  définition allocations.enfants_ouvrant_majoration égal à enfants_ouvrant_majoration
+  définition tranche_allocations égal à
+    si métropole alors allocations.tranche sinon Allocations.TrancheAllocations.HorsPérimètre
+  définition allocations_familiales égal à si métropole alors allocations.montant_annuel sinon 0€
+
+  définition travailleurs égal à
+    selon activité sous forme
+    # Hypothèse du modèle : deux travailleurs quand le couple partage le revenu, un sinon.
+    -- Présent contenu a : (si couple et a.deux_revenus alors 2 sinon 1)
+    -- Absent : 1
+
+  définition composition égal à
+    Minima.CompositionFoyer {
+      -- en_couple: couple
+      -- enfants:
+        foyer.enfants_exclusifs
+        + (selon activité sous forme
+          -- Présent contenu a :
+            (si a.appréciation_compter_enfants_alternés alors foyer.enfants_alternés sinon 0)
+          -- Absent : 0)
+      -- appréciation_isolé_majoré:
+        non couple et foyer.appréciation_vit_seul
+        et foyer.enfants_exclusifs + foyer.enfants_alternés >= 1
+        et (selon activité sous forme
+          -- Présent contenu a : a.appréciation_isolé_majoré
+          -- Absent : faux)
+    }
+
+  # CSS, article R. 844-5, 3° : la majoration pour âge est exclue des ressources. Douze mois.
+  définition allocations_retenues égal à
+    ((allocations.montant_annuel - allocations.majoration_âge_annuelle) / 1€) / 12,0
+
+  définition aide_du_locataire de bénéficiaire_rsa égal à
+    selon logement sous forme
+    -- Absent : 0€
+    -- Présent contenu location :
+      (résultat de Logement.AideLogement avec {
+        -- couple: couple
+        -- enfants_exclusifs: foyer.enfants_exclusifs
+        -- enfants_alternés: foyer.enfants_alternés
+        -- zone: location.zone
+        -- loyer_mensuel: location.loyer_mensuel
+        -- ressources_annuelles: revenu
+        -- bénéficiaire_rsa: bénéficiaire_rsa
+      }).montant_mensuel
+
+  définition rsa_du_foyer de ressources égal à
+    (résultat de Minima.RevenuSolidaritéActive avec {
+      -- composition: composition -- ressources: ressources
+    }).montant_mensuel
+
+  définition prime_du_foyer de ressources égal à
+    (résultat de Minima.PrimeActivité avec {
+      -- composition: composition -- ressources: ressources
+    }).montant_mensuel
+
+  # CCH, article R. 822-17 : l'aide d'un bénéficiaire du RSA ignore les revenus d'activité.
+  définition aide_sous_rsa égal à aide_du_locataire de vrai
+  définition aide_sans_rsa égal à aide_du_locataire de faux
+
+  # CASF, article L. 262-2 : droit au RSA quand l'aide au logement est celle d'un bénéficiaire du RSA.
+  définition rsa_sous_rsa égal à
+    rsa_du_foyer de
+      (ressources_mensuelles de revenu, travailleurs, allocations_retenues, aide_sous_rsa)
+
+  # TODO juridique : le RSA dépend de l'aide au logement, qui dépend du RSA (CASF R. 262-10, CCH R. 822-17). Le
+  # modèle retient le RSA dès que l'état « bénéficiaire » est cohérent.
+  définition rsa_mensuel égal à si activité = Absent alors 0€ sinon rsa_sous_rsa
+  définition aide_mensuelle égal à si rsa_mensuel > 0€ alors aide_sous_rsa sinon aide_sans_rsa
+  définition rsa_apl_indéterminé égal à
+    activité != Absent et rsa_mensuel = 0€
+    et (rsa_du_foyer de
+      (ressources_mensuelles de revenu, travailleurs, allocations_retenues, aide_sans_rsa)) > 0€
+
+  définition prime_mensuelle égal à
+    si activité = Absent alors 0€
+    sinon prime_du_foyer de
+      (ressources_mensuelles de revenu, travailleurs, allocations_retenues, aide_mensuelle)
+
+  # Douze mensualités.
+  définition aide_logement égal à aide_mensuelle * 12,0
+  définition rsa égal à rsa_mensuel * 12,0
+  définition prime_activité égal à prime_mensuelle * 12,0
+
+  définition revenu_disponible égal à
+    revenu - impôt_mis_en_recouvrement + allocations_familiales + aide_logement + prime_activité + rsa
+```
+
+## Essais
+
+```catala
+déclaration personne_seule contenu Impot.FoyerFiscal égal à
+  Impot.FoyerFiscal {
+    -- situation_familiale: Impot.SituationFamiliale.Célibataire
+    -- enfants_exclusifs: 0
+    -- enfants_alternés: 0
+    -- appréciation_vit_seul: vrai
+    -- domicile_fiscal: Impot.DomicileFiscal.Métropole
+    -- adultes_invalides: 0
+    -- ancien_combattant_plus_74: faux
+  }
+
+déclaration couple_deux_enfants contenu Impot.FoyerFiscal égal à
+  personne_seule mais en remplaçant {
+    -- situation_familiale: Impot.SituationFamiliale.ImpositionCommune
+    -- enfants_exclusifs: 2
+    -- appréciation_vit_seul: faux
+  }
+
+déclaration location_type contenu optionnel de Location égal à
+  Présent contenu (Location { -- zone: Logement.ZoneLogement.Zone2 -- loyer_mensuel: 750€ })
+
+déclaration activité_type contenu optionnel de Activité égal à
+  Présent contenu (Activité {
+    -- deux_revenus: faux
+    -- appréciation_isolé_majoré: faux
+    -- appréciation_compter_enfants_alternés: faux
+  })
+```
+
+```catala
+# CASF L. 262-2 × CCH R. 822-17 : couple, deux enfants, loyer de 750 € en zone 2. Un euro de plus, 1 055,96 € de moins.
+#[test]
+déclaration champ d'application TestSortieRsa:
+  interne situation contenu RevenuDisponible dépend de revenu contenu argent, foyer contenu Impot.FoyerFiscal, logement contenu optionnel de Location, activité contenu optionnel de Activité
+  résultat conforme contenu booléen
+
+champ d'application TestSortieRsa:
+  définition situation de revenu, foyer, logement, activité égal à
+    résultat de RevenuDisponible avec {
+      -- revenu: revenu
+      -- foyer: foyer
+      -- enfants_ouvrant_majoration: 0
+      -- logement: logement
+      -- activité: activité
+    }
+  assertion (situation de 12 191€, couple_deux_enfants, location_type, activité_type).aide_logement = 5 904€
+  assertion (situation de 12 192€, couple_deux_enfants, location_type, activité_type).aide_logement = 4 920€
+  assertion (situation de 12 191€, couple_deux_enfants, location_type, activité_type).rsa > 0€
+  assertion (situation de 12 192€, couple_deux_enfants, location_type, activité_type).rsa = 0€
+  assertion (situation de 12 192€, couple_deux_enfants, location_type, activité_type).revenu_disponible - (situation de 12 191€, couple_deux_enfants, location_type, activité_type).revenu_disponible = - 1 055,96€
+  définition conforme égal à vrai
+```
+
+```catala
+# CGI 1657, 1 bis : personne seule sans aide ; 0 € d'impôt à 17 595 €, 62 € à 17 596 €, donc 61 € de revenu disponible en moins.
+#[test]
+déclaration champ d'application TestSeuilRecouvrement:
+  interne situation contenu RevenuDisponible dépend de revenu contenu argent, foyer contenu Impot.FoyerFiscal, logement contenu optionnel de Location, activité contenu optionnel de Activité
+  résultat conforme contenu booléen
+
+champ d'application TestSeuilRecouvrement:
+  définition situation de revenu, foyer, logement, activité égal à
+    résultat de RevenuDisponible avec {
+      -- revenu: revenu
+      -- foyer: foyer
+      -- enfants_ouvrant_majoration: 0
+      -- logement: logement
+      -- activité: activité
+    }
+  assertion (situation de 17 595€, personne_seule, Absent, Absent).impôt_mis_en_recouvrement = 0€
+  assertion (situation de 17 596€, personne_seule, Absent, Absent).impôt_mis_en_recouvrement = 62€
+  assertion (situation de 17 595€, personne_seule, Absent, Absent).revenu_disponible = 17 595€
+  assertion (situation de 17 596€, personne_seule, Absent, Absent).revenu_disponible = 17 534€
+  définition conforme égal à vrai
+```
+
+```catala
+# Sans logement ni activité : ni aide au logement, ni RSA, ni prime ; 10 000 € + 1 836,13 € d'allocations familiales.
+#[test]
+déclaration champ d'application TestSansOption:
+  interne situation contenu RevenuDisponible dépend de revenu contenu argent, foyer contenu Impot.FoyerFiscal, logement contenu optionnel de Location, activité contenu optionnel de Activité
+  résultat conforme contenu booléen
+
+champ d'application TestSansOption:
+  définition situation de revenu, foyer, logement, activité égal à
+    résultat de RevenuDisponible avec {
+      -- revenu: revenu
+      -- foyer: foyer
+      -- enfants_ouvrant_majoration: 0
+      -- logement: logement
+      -- activité: activité
+    }
+  assertion (situation de 10 000€, couple_deux_enfants, Absent, Absent).aide_logement = 0€
+  assertion (situation de 10 000€, couple_deux_enfants, Absent, Absent).rsa = 0€
+  assertion (situation de 10 000€, couple_deux_enfants, Absent, Absent).prime_activité = 0€
+  assertion (situation de 10 000€, couple_deux_enfants, Absent, Absent).revenu_disponible = 11 836,13€
+  définition conforme égal à vrai
+```
+
+```catala
+# Outre-mer : l'impôt est calculé, les allocations familiales sont hors périmètre et non nulles en droit.
+#[test]
+déclaration champ d'application TestOutreMer:
+  interne situation contenu RevenuDisponible dépend de revenu contenu argent, foyer contenu Impot.FoyerFiscal, logement contenu optionnel de Location, activité contenu optionnel de Activité
+  résultat conforme contenu booléen
+
+champ d'application TestOutreMer:
+  définition situation de revenu, foyer, logement, activité égal à
+    résultat de RevenuDisponible avec {
+      -- revenu: revenu
+      -- foyer: foyer
+      -- enfants_ouvrant_majoration: 0
+      -- logement: logement
+      -- activité: activité
+    }
+  assertion (situation de 50 000€, (personne_seule mais en remplaçant { -- domicile_fiscal: Impot.DomicileFiscal.GuyaneMayotte }), Absent, Absent).impôt_mis_en_recouvrement = 4 862€
+  assertion (situation de 50 000€, (couple_deux_enfants mais en remplaçant { -- domicile_fiscal: Impot.DomicileFiscal.GuyaneMayotte }), Absent, Absent).tranche_allocations = Allocations.TrancheAllocations.HorsPérimètre
+  définition conforme égal à vrai
+```

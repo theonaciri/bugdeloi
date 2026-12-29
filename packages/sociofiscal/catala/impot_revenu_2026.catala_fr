@@ -1,0 +1,494 @@
+> Module Impot_revenu_2026
+
+# Impôt sur le revenu 2026 étendu (CGI, art. 193, 194, 195, 197 et 1657)
+
+Formalisation des textes en vigueur au 1er juillet 2026 (base LEGI, DILA). Elle étend le noyau du corpus
+(`corpus/cgi/livre1/partie1/titre1/chapitre1/section5/noyau_ir.catala_fr`) à la résidence alternée et à une partie
+de l’article 195.
+
+Non modélisés : demi-parts des a, b et e du 1 de l’article 195, demi-part d’un enfant invalide (195, 2), personnes
+rattachées ou recueillies (196 A bis et 196 B), imposition distincte (6, 4), réductions et crédits d’impôt (197, I, 5),
+veuvage avec résidence alternée. Ce dernier foyer est refusé par une assertion.
+
+```catala-metadata
+déclaration énumération SituationFamiliale:
+  -- Célibataire
+  -- Divorcé
+  -- Veuf
+  -- ImpositionCommune
+
+déclaration énumération DomicileFiscal:
+  -- Métropole
+  -- GuadeloupeMartiniqueRéunion
+  -- GuyaneMayotte
+
+déclaration structure FoyerFiscal:
+  donnée situation_familiale contenu SituationFamiliale
+  # Enfants mineurs à charge exclusive ou principale.
+  donnée enfants_exclusifs contenu entier
+  # Enfants mineurs réputés à la charge égale des deux parents.
+  donnée enfants_alternés contenu entier
+  donnée appréciation_vit_seul contenu booléen
+  donnée domicile_fiscal contenu DomicileFiscal
+  # Adultes remplissant une condition des c, d ou d bis du 1 de l’article 195.
+  donnée adultes_invalides contenu entier
+  # Un adulte remplit les conditions du f du 1 ou du 6 de l’article 195.
+  donnée ancien_combattant_plus_74 contenu booléen
+
+déclaration champ d'application QuotientFamilial:
+  entrée foyer contenu FoyerFiscal
+  interne enfants_total contenu entier
+  interne couple contenu booléen
+  interne quarts_enfants_exclusifs contenu entier
+  interne quarts_enfants_alternés contenu entier
+  interne quarts_parent_isolé contenu entier
+  interne quarts_veuf contenu entier
+  résultat parent_isolé contenu booléen
+  résultat veuf_avec_enfants contenu booléen
+  résultat quarts_article_195 contenu entier
+  résultat quarts_de_référence contenu entier
+  résultat quarts contenu entier
+
+déclaration champ d'application BarèmeProgressif:
+  entrée revenu_imposable contenu argent
+  entrée nombre_de_parts contenu décimal
+  interne revenu_par_part contenu décimal
+  résultat cotisation contenu décimal
+
+déclaration champ d'application ImpotRevenu:
+  entrée revenu_net_imposable contenu argent
+  entrée foyer contenu FoyerFiscal
+  quotient champ d'application QuotientFamilial
+  barème_foyer champ d'application BarèmeProgressif
+  barème_référence champ d'application BarèmeProgressif
+  interne revenu_arrondi contenu argent
+  interne avantage_maximal contenu décimal
+  interne réduction_complémentaire contenu décimal
+  interne cotisation_plafonnée contenu décimal
+  interne réfaction_théorique contenu décimal
+  interne décote_théorique contenu décimal
+  résultat nombre_de_parts contenu décimal
+  résultat impôt_brut contenu argent
+  résultat impôt_après_plafond contenu argent
+  résultat réfaction_outre_mer contenu argent
+  résultat décote contenu argent
+  résultat impôt_avant_recouvrement contenu argent
+  résultat impôt_mis_en_recouvrement contenu argent
+```
+
+#### Article 193|LEGIARTI000054373592
+
+Sous réserve des dispositions de l'article 196 B, le revenu imposable est pour le calcul de l'impôt sur le revenu, divisé en un certain nombre de parts, fixé conformément à l'article 194, d'après la situation et les charges de famille du contribuable. Le revenu correspondant à une part entière est taxé par application du tarif prévu à l'article 197. L'impôt brut est égal au produit de la cotisation ainsi obtenue par le nombre de parts. L'impôt dû par le contribuable est calculé à partir de l'impôt brut diminué, s'il y a lieu, des réductions d'impôt prévues par les articles 199 quater F à 200, et, le cas échéant, des retenues à la source, prélèvements et crédits d'impôts mentionnés à l'article 117 quater, au I de l'article 125 A, aux articles 182 A, 182 A bis, 182 A ter, 182 B, 199 ter, 199 ter A, 199 quater C, au 4 de l'article 199 sexdecies et aux articles 200 quater à 200 undecies. Pour l'application du premier alinéa, le revenu imposable ainsi que les différents éléments ayant concouru à sa détermination, sont arrondis à l'euro le plus proche. La fraction d'euro égale à 0,50 est comptée pour 1.
+
+```catala
+champ d'application ImpotRevenu:
+  # Contrôle des entrées : un revenu négatif est un déficit, hors du périmètre.
+  assertion revenu_net_imposable >= 0€
+  # CGI, article 193, dernière phrase : arrondi à l'euro le plus proche, 0,50 compté pour 1.
+  définition revenu_arrondi égal à arrondi de revenu_net_imposable
+  définition quotient.foyer égal à foyer
+  # Quatre quarts font une part.
+  définition nombre_de_parts égal à (décimal de quotient.quarts) / 4,0
+  définition barème_foyer.revenu_imposable égal à revenu_arrondi
+  définition barème_foyer.nombre_de_parts égal à nombre_de_parts
+  définition barème_référence.revenu_imposable égal à revenu_arrondi
+  # CGI, article 197, I, 2 : une part pour une personne seule, deux pour une imposition commune.
+  définition barème_référence.nombre_de_parts égal à (décimal de quotient.quarts_de_référence) / 4,0
+  définition impôt_brut égal à 1€ * barème_foyer.cotisation
+```
+
+#### Article 194|LEGIARTI000033817781
+
+I. Le nombre de parts à prendre en considération pour la division du revenu imposable prévue à l'article 193 est déterminé conformément aux dispositions suivantes : SITUATION DE FAMILLE NOMBRE DE PARTS Célibataire, divorcé ou veuf sans enfant à charge 1 Marié sans enfant à charge 2 Célibataire ou divorcé ayant un enfant à charge 1,5 Marié ou veuf ayant un enfant à charge 2,5 Célibataire ou divorcé ayant deux enfants à charge 2 Marié ou veuf ayant deux enfants à charge 3 Célibataire ou divorcé ayant trois enfants à charge 3 Marié ou veuf ayant trois enfants à charge 4 Célibataire ou divorcé ayant quatre enfants à charge 4 Marié ou veuf ayant quatre enfants à charge 5 Célibataire ou divorcé ayant cinq enfants à charge 5 Marié ou veuf ayant cinq enfants à charge 6 Célibataire ou divorcé ayant six enfants à charge 6 et ainsi de suite, en augmentant d'une part par enfant à charge du contribuable. Lorsque les époux font l'objet d'une imposition séparée en application du 4 de l'article 6, chacun d'eux est considéré comme un célibataire ayant à sa charge les enfants dont il assume à titre principal l'entretien. Dans cette situation, ainsi qu'en cas de divorce, de rupture du pacte civil de solidarité ou de toute séparation de fait de parents non mariés, l'enfant est considéré, jusqu'à preuve du contraire, comme étant à la charge du parent chez lequel il réside à titre principal. En cas de résidence alternée au domicile de chacun des parents et sauf disposition contraire dans la convention de divorce mentionnée à l'article 229-1 du code civil, la convention homologuée par le juge, la décision judiciaire ou, le cas échéant, l'accord entre les parents, les enfants mineurs sont réputés être à la charge égale de l'un et de l'autre parent. Cette présomption peut être écartée s'il est justifié que l'un d'entre eux assume la charge principale des enfants. Lorsque les enfants sont réputés être à la charge égale de chacun des parents, ils ouvrent droit à une majoration de : a) 0,25 part pour chacun des deux premiers et 0,5 part à compter du troisième, lorsque par ailleurs le contribuable n'assume la charge exclusive ou principale d'aucun enfant ; b) 0,25 part pour le premier et 0,5 part à compter du deuxième, lorsque par ailleurs le contribuable assume la charge exclusive ou principale d'un enfant ; c) 0,5 part pour chacun des enfants, lorsque par ailleurs le contribuable assume la charge exclusive ou principale d'au moins deux enfants. Pour l'application des dispositions du premier alinéa, sont assimilées à des enfants à charge les personnes considérées comme étant à la charge du contribuable en vertu de l'article 196 A bis. II. Pour l'imposition des contribuables célibataires ou divorcés qui vivent seuls, le nombre de parts prévu au I est augmenté de 0,5 lorsqu'ils supportent à titre exclusif ou principal la charge d'au moins un enfant. Lorsqu'ils entretiennent uniquement des enfants dont la charge est réputée également partagée avec l'autre parent, la majoration est de 0,25 pour un seul enfant et de 0,5 si les enfants sont au moins deux. Ces dispositions s'appliquent nonobstant la perception éventuelle d'une pension alimentaire versée en vertu d'une convention de divorce par consentement mutuel déposée au rang des minutes d'un notaire ou d'une décision de justice pour l'entretien desdits enfants.
+
+```catala
+champ d'application QuotientFamilial:
+  # Contrôle des entrées : un nombre d'enfants ne peut pas être négatif.
+  assertion foyer.enfants_exclusifs >= 0
+  assertion foyer.enfants_alternés >= 0
+  # Veuvage avec résidence alternée : cas non modélisé, donc refusé.
+  assertion foyer.situation_familiale != Veuf ou foyer.enfants_alternés = 0
+
+  définition enfants_total égal à foyer.enfants_exclusifs + foyer.enfants_alternés
+  définition couple égal à foyer.situation_familiale = ImpositionCommune
+
+  # CGI, article 194, I, tableau : 2 parts (8 quarts) pour un couple, 1 part (4 quarts) sinon.
+  définition quarts_de_référence égal à si couple alors 8 sinon 4
+
+  # CGI, article 194, I, tableau : une demi-part pour chacun des deux premiers enfants, une part ensuite.
+  définition quarts_enfants_exclusifs égal à
+    si foyer.enfants_exclusifs <= 2 alors foyer.enfants_exclusifs * 2
+    # CGI, article 194, I : « en augmentant d'une part par enfant à charge ».
+    sinon 4 + (foyer.enfants_exclusifs - 2) * 4
+
+  # CGI, article 194, I, a, b et c : 0,25 part jusqu'au deuxième rang, 0,5 part ensuite, les enfants à charge
+  # exclusive ou principale occupant les premiers rangs.
+  définition quarts_enfants_alternés égal à
+    soit rangs_au_quart égal à
+      Entier.max de 0, (Entier.min de foyer.enfants_alternés, (2 - foyer.enfants_exclusifs))
+    dans
+    # CGI, article 194, I, a, b et c : 0,5 part (2 quarts) pour les autres.
+    rangs_au_quart + (foyer.enfants_alternés - rangs_au_quart) * 2
+
+  # CGI, article 194, II : contribuables célibataires ou divorcés qui vivent seuls.
+  définition parent_isolé égal à
+    (foyer.situation_familiale = Célibataire ou foyer.situation_familiale = Divorcé)
+    et foyer.appréciation_vit_seul
+    # CGI, article 194, II : au moins un enfant, exclusif ou en charge partagée.
+    et enfants_total >= 1
+
+  # CGI, article 194, II : 0,5 avec un enfant à titre exclusif ou principal.
+  définition quarts_parent_isolé sous condition parent_isolé et foyer.enfants_exclusifs >= 1 conséquence égal à 2
+  # CGI, article 194, II : 0,25 pour un seul enfant en charge partagée.
+  définition quarts_parent_isolé sous condition
+    parent_isolé et foyer.enfants_exclusifs = 0 et foyer.enfants_alternés = 1
+  conséquence égal à 1
+  # CGI, article 194, II : 0,5 si ces enfants sont au moins deux.
+  définition quarts_parent_isolé sous condition
+    parent_isolé et foyer.enfants_exclusifs = 0 et foyer.enfants_alternés >= 2
+  conséquence égal à 2
+  # CGI, article 194, II : sans objet pour les autres contribuables.
+  définition quarts_parent_isolé sous condition non parent_isolé conséquence égal à 0
+
+  # CGI, article 194, I, tableau : le veuf avec enfant à charge a une part de plus que le célibataire.
+  définition veuf_avec_enfants égal à foyer.situation_familiale = Veuf et foyer.enfants_exclusifs >= 1
+  # CGI, article 194, I, tableau : une part, soit 4 quarts.
+  définition quarts_veuf égal à si veuf_avec_enfants alors 4 sinon 0
+
+  définition quarts égal à
+    quarts_de_référence + quarts_enfants_exclusifs + quarts_enfants_alternés
+    + quarts_parent_isolé + quarts_veuf + quarts_article_195
+```
+
+#### Article 195|LEGIARTI000046860994
+
+1. Par dérogation aux dispositions qui précèdent, le revenu imposable des contribuables célibataires, divorcés ou veufs n'ayant pas d'enfant à leur charge, exclusive, principale ou réputée également partagée entre les parents, est divisé par 1,5 lorsque ces contribuables : a. Vivent seuls et ont un ou plusieurs enfants majeurs ou faisant l'objet d'une imposition distincte dont ces contribuables ont supporté à titre exclusif ou principal la charge pendant au moins cinq années au cours desquelles ils vivaient seuls ; b. Vivent seuls et ont eu un ou plusieurs enfants qui sont morts, à la condition que l'un d'eux au moins ait atteint l'âge de seize ans ou que l'un d'eux au moins soit décédé par suite de faits de guerre et que les contribuables aient supporté à titre exclusif ou principal la charge de l'un au moins de ces enfants pendant au moins cinq années au cours desquelles ils vivaient seuls ; c. Sont titulaires, soit pour une invalidité de 40 % ou au-dessus, soit à titre de veuve, d'une pension prévue par les dispositions du code des pensions militaires d'invalidité et des victimes de guerre reproduisant celles des lois des 31 mars et 24 juin 1919 ; d. Sont titulaires d'une pension d'invalidité pour accident du travail de 40 % ou au-dessus ; d bis. Sont titulaires de la carte “ mobilité inclusion ” portant la mention “ invalidité ” prévue à l'article L. 241-3 du code de l'action sociale et des familles ; e. Vivent seuls et ont adopté un enfant, à la condition que, si l'adoption a eu lieu alors que l'enfant était âgé de plus de dix ans, cet enfant ait été à la charge de l'adoptant comme enfant recueilli dans les conditions prévues à l'article 196 depuis l'âge de dix ans. Cette disposition n'est pas applicable si l'enfant adopté est décédé avant d'avoir atteint l'âge de seize ans ou si l'enfant adopté n'a pas été à la charge exclusive ou principale des contribuables pendant au moins cinq années au cours desquelles ceux-ci vivaient seuls ; f. Sont âgés de plus de 74 ans et titulaires de la carte du combattant ou d'une pension servie en vertu des dispositions du code des pensions militaires d'invalidité et des victimes de guerre ; cette disposition est également applicable aux conjoints survivants, âgés de plus de 74 ans, des personnes mentionnées ci-dessus ainsi que des personnes titulaires de la carte du combattant au moment de leur décès. 2. Le quotient familial prévu à l'article 194 est augmenté d'une demi-part pour chaque enfant à charge et d'un quart de part pour chaque enfant réputé à charge égale de l'un et l'autre de ses parents, titulaire de la carte "mobilité inclusion" portant la mention "invalidité" prévue à l'article L. 241-3 du code de l'action sociale et des familles. 3. Le quotient familial prévu à l'article 194 est augmenté d'une demi-part pour les contribuables mariés, lorsque l'un ou l'autre des conjoints remplit l'une des conditions fixées aux c, d et d bis du 1. 4. Le quotient familial prévu à l'article 194 est augmenté d'une part pour les contribuables mariés invalides lorsque chacun des conjoints remplit l'une des conditions fixées aux c, d et d bis du 1. 5. Le quotient familial prévu à l'article 194 est augmenté d'une demi-part pour les contribuables célibataires, divorcés ou veufs ayant un ou plusieurs enfants à charge, que celle-ci soit exclusive, principale ou réputée également partagée entre les parents, lorsque ces contribuables remplissent l'une des conditions d'invalidité fixées aux c, d ou d bis du 1. 6. Les contribuables mariés, lorsque l'un des conjoints est âgé de plus de 74 ans et titulaire de la carte du combattant ou d'une pension servie en vertu des dispositions du code des pensions militaires d'invalidité et des victimes de guerre, bénéficient d'une demi-part supplémentaire de quotient familial. Les contribuables qui bénéficient des dispositions des 3 ou 4 ne peuvent bénéficier des dispositions du premier alinéa.
+
+```catala
+champ d'application QuotientFamilial:
+  # Contrôle des entrées : pas plus d'adultes invalides que d'adultes dans le foyer.
+  assertion foyer.adultes_invalides >= 0
+  assertion foyer.adultes_invalides <= (si couple alors 2 sinon 1)
+
+  # CGI, article 195, 1, c à d bis, et 5 (personne seule), 3 et 4 (couple) : une demi-part par adulte invalide.
+  définition quarts_article_195 sous condition foyer.adultes_invalides >= 1 conséquence égal à
+    # CGI, article 195, 3 et 4 : une demi-part (2 quarts), puis une part (4 quarts).
+    foyer.adultes_invalides * 2
+  # CGI, article 195, 6, second alinéa : pas de cumul avec les 3 ou 4.
+  # CGI, article 195, 1, f : personne seule sans enfant à charge. CGI, article 195, 6 : couple.
+  définition quarts_article_195 sous condition
+    foyer.adultes_invalides = 0 et foyer.ancien_combattant_plus_74 et (couple ou enfants_total = 0)
+  conséquence égal à 2
+  # CGI, article 195 : aucune condition remplie.
+  définition quarts_article_195 sous condition
+    foyer.adultes_invalides = 0
+    et non (foyer.ancien_combattant_plus_74 et (couple ou enfants_total = 0))
+  conséquence égal à 0
+```
+
+#### Article 197|LEGIARTI000053542636
+
+I. - En ce qui concerne les contribuables visés à l'article 4 B, il est fait application des règles suivantes pour le calcul de l'impôt sur le revenu : 1. L'impôt est calculé en appliquant à la fraction de chaque part de revenu qui excède 11 600 € le taux de : - 11 % pour la fraction supérieure à 11 600 € et inférieure ou égale à 29 579 € ; - 30 % pour la fraction supérieure à 29 579 € et inférieure ou égale à 84 577 € ; - 41 % pour la fraction supérieure à 84 577 € et inférieure ou égale à 181 917 € ; - 45 % pour la fraction supérieure à 181 917 €. 2. La réduction d'impôt résultant de l'application du quotient familial ne peut excéder 1 807 € par demi-part ou la moitié de cette somme par quart de part s'ajoutant à une part pour les contribuables célibataires, divorcés, veufs ou soumis à l'imposition distincte prévue au 4 de l'article 6 et à deux parts pour les contribuables mariés soumis à une imposition commune. Toutefois, pour les contribuables célibataires, divorcés, ou soumis à l'imposition distincte prévue au 4 de l'article 6 qui répondent aux conditions fixées au II de l'article 194, la réduction d'impôt correspondant à la part accordée au titre du premier enfant à charge est limitée à 4 262 €. Lorsque les contribuables entretiennent uniquement des enfants dont la charge est réputée également partagée entre l'un et l'autre des parents, la réduction d'impôt correspondant à la demi-part accordée au titre de chacun des deux premiers enfants est limitée à la moitié de cette somme. Par dérogation aux dispositions du premier alinéa, la réduction d'impôt résultant de l'application du quotient familial, accordée aux contribuables qui bénéficient des dispositions des a, b et e du 1 de l'article 195, ne peut excéder 1 079 € ; Les contribuables qui bénéficient d'une demi-part au titre des a, b, c, d, d bis, e et f du 1 ainsi que des 2 à 6 de l'article 195 ont droit à une réduction d'impôt égale à 1 801 € pour chacune de ces demi-parts lorsque la réduction de leur cotisation d'impôt est plafonnée en application du premier alinéa. La réduction d'impôt est égale à la moitié de cette somme lorsque la majoration visée au 2 de l'article 195 est de un quart de part. Cette réduction d'impôt ne peut toutefois excéder l'augmentation de la cotisation d'impôt résultant du plafonnement. Les contribuables veufs ayant des enfants à charge qui bénéficient d'une part supplémentaire de quotient familial en application du I de l'article 194 ont droit à une réduction d'impôt égale à 2 011 € pour cette part supplémentaire lorsque la réduction de leur cotisation d'impôt est plafonnée en application du premier alinéa du présent 2. Cette réduction d'impôt ne peut toutefois excéder l'augmentation de la cotisation d'impôt résultant du plafonnement. 3. Le montant de l'impôt résultant de l'application des dispositions précédentes est réduit de 30 %, dans la limite de 2 450 €, pour les contribuables domiciliés dans les départements de la Guadeloupe, de la Martinique et de la Réunion ; cette réduction est égale à 40 %, dans la limite de 4 050 €, pour les contribuables domiciliés dans les départements de la Guyane et de Mayotte ; 4. a. Le montant de l'impôt résultant de l'application des dispositions précédentes est diminué, dans la limite de son montant, de la différence entre 897 € et 45,25 % de son montant pour les contribuables célibataires, divorcés ou veufs et de la différence entre 1 483 € et 45,25 % de son montant pour les contribuables soumis à imposition commune. b. (Abrogé) 5. Les réductions d'impôt mentionnées aux articles 199 quater F à 200 s'imputent sur l'impôt résultant de l'application des dispositions précédentes avant imputation des crédits d'impôt et des prélèvements ou retenues non libératoires ; elles ne peuvent pas donner lieu à remboursement. II. - (Abrogé)
+
+```catala
+champ d'application BarèmeProgressif:
+  définition revenu_par_part égal à (revenu_imposable / 1€) / nombre_de_parts
+  définition cotisation égal à
+    soit r égal à revenu_par_part dans
+    # CGI, article 197, I, 1 : 11 % de 11 600 € à 29 579 €.
+    soit t1 égal à (Décimal.positif de ((Décimal.min de r, 29579,0) - 11600,0)) * 11% dans
+    # CGI, article 197, I, 1 : 30 % de 29 579 € à 84 577 €.
+    soit t2 égal à (Décimal.positif de ((Décimal.min de r, 84577,0) - 29579,0)) * 30% dans
+    # CGI, article 197, I, 1 : 41 % de 84 577 € à 181 917 €.
+    soit t3 égal à (Décimal.positif de ((Décimal.min de r, 181917,0) - 84577,0)) * 41% dans
+    # CGI, article 197, I, 1 : 45 % au-delà de 181 917 €.
+    soit t4 égal à (Décimal.positif de (r - 181917,0)) * 45% dans
+    (t1 + t2 + t3 + t4) * nombre_de_parts
+
+champ d'application ImpotRevenu:
+  # CGI, article 197, I, 2, premier alinéa : 1 807 € par demi-part, la moitié par quart de part.
+  étiquette plafond_général
+  définition avantage_maximal égal à
+    # CGI, article 197, I, 2, premier alinéa : 1 807 € pour deux quarts.
+    (décimal de (quotient.quarts - quotient.quarts_de_référence)) * 1807,0 / 2,0
+
+  # CGI, article 197, I, 2, « Toutefois » : la part du premier enfant (4 quarts) est limitée à 4 262 €.
+  exception plafond_général
+  définition avantage_maximal sous condition
+    quotient.parent_isolé et foyer.enfants_exclusifs >= 1
+  conséquence égal à
+    # CGI, article 197, I, 2 : 4 262 €, puis 1 807 € par demi-part restante.
+    4262,0 + (décimal de (quotient.quarts - quotient.quarts_de_référence - 4)) * 1807,0 / 2,0
+
+  # CGI, article 197, I, 2, « Lorsque les contribuables entretiennent uniquement des enfants dont la charge est
+  # réputée également partagée » : la moitié de 4 262 € pour la demi-part de chacun des deux premiers enfants.
+  exception plafond_général
+  définition avantage_maximal sous condition
+    quotient.parent_isolé et foyer.enfants_exclusifs = 0
+  conséquence égal à
+    soit enfants_limités égal à Entier.min de foyer.enfants_alternés, 2 dans
+    # CGI, article 197, I, 2 : 4 262 € / 2 par enfant, puis 1 807 € par demi-part restante.
+    (décimal de enfants_limités) * 4262,0 / 2,0
+    + (décimal de (quotient.quarts - quotient.quarts_de_référence - 2 * enfants_limités)) * 1807,0 / 2,0
+
+  # CGI, article 197, I, 2 : 1 801 € par demi-part de l'article 195, 2 011 € pour la part du veuf.
+  définition réduction_complémentaire égal à
+    (décimal de quotient.quarts_article_195) / 2,0 * 1801,0
+    # CGI, article 197, I, 2, dernier alinéa : 2 011 €.
+    + (si quotient.veuf_avec_enfants alors 2011,0 sinon 0,0)
+
+  # CGI, article 197, I, 2 : la réduction est limitée, et les réductions complémentaires ne peuvent excéder
+  # l'augmentation due au plafonnement. L'impôt n'est donc jamais inférieur à la cotisation sans plafond.
+  définition cotisation_plafonnée égal à
+    Décimal.max de barème_foyer.cotisation,
+      (barème_référence.cotisation - avantage_maximal - réduction_complémentaire)
+
+  # CGI, article 197, I, 3 : aucune réduction en métropole.
+  définition réfaction_théorique sous condition foyer.domicile_fiscal = Métropole conséquence égal à 0,0
+  # CGI, article 197, I, 3 : 30 %, dans la limite de 2 450 €.
+  définition réfaction_théorique sous condition foyer.domicile_fiscal = GuadeloupeMartiniqueRéunion
+  conséquence égal à Décimal.min de ((décimal de impôt_après_plafond) * 30%), 2450,0
+  # CGI, article 197, I, 3 : 40 %, dans la limite de 4 050 €.
+  définition réfaction_théorique sous condition foyer.domicile_fiscal = GuyaneMayotte
+  conséquence égal à Décimal.min de ((décimal de impôt_après_plafond) * 40%), 4050,0
+
+  # CGI, article 197, I, 4, a : 1 483 € (imposition commune) ou 897 €, moins 45,25 % de l'impôt.
+  définition décote_théorique égal à
+    # CGI, article 197, I, 4, a : 1 483 € ou 897 €.
+    (si foyer.situation_familiale = ImpositionCommune alors 1483,0 sinon 897,0)
+    # CGI, article 197, I, 4, a : 45,25 %.
+    - (décimal de (impôt_après_plafond - réfaction_outre_mer)) * 45,25%
+```
+
+#### Article 1657|LEGIARTI000051219510
+
+1. Les bases de cotisation des impôts directs sont arrondies à l'euro le plus proche ; la fraction d'euro égale à 0,50 est comptée pour 1. Les bases des taxes foncières et de la taxe d'habitation sur les résidences secondaires ainsi que celles des taxes annexes correspondantes sont arrondies selon les modalités définies au premier alinéa. Les taux applicables aux bases de cotisations pour le calcul des impositions directes locales sont exprimés avec trois chiffres significatifs, le troisième chiffre étant augmenté d'une unité si le chiffre suivant est égal ou supérieur à 5. Les cotisations d'impôts directs de toute nature sont arrondies selon les modalités définies au premier alinéa. Il en est de même du montant des majorations, réductions et dégrèvements. Les tarifs par élément imposable prévus pour le calcul de certaines taxes perçues au profit des départements, des communes et de divers établissements sont, s'il y a lieu et nonobstant les maxima fixés par les dispositions les régissant, arrondis à l'euro le plus proche dans les mêmes conditions. En ce qui concerne les impositions locales perçues au profit des collectivités locales et organismes compétents, les différences en plus ou en moins résultant de l'arrondissement des taux et du montant des cotisations viennent en augmentation ou en diminution du produit des sommes revenant à l'Etat pour frais de dégrèvement et non-valeurs et pour frais d'assiette et de recouvrement. 1 bis. Les cotisations initiales d'impôt sur le revenu ne sont pas mises en recouvrement lorsque leur montant, avant imputation de tout crédit d'impôt, est inférieur à 61 €. 2. Les cotisations d'impôts directs dont le montant total par article de rôle est inférieur à 12 € ne sont pas mises en recouvrement si elles sont perçues au profit du budget de l'Etat ; elles sont allouées en non-valeurs si elles sont perçues au profit d'un autre budget.
+
+L’ordre des arrondis (cotisation, puis réfaction, puis décote) est une lecture : le code M de la DGFiP la suit, le
+texte ne l’écrit pas étape par étape.
+
+```catala
+champ d'application ImpotRevenu:
+  # CGI, article 1657, 1 : cotisation arrondie à l'euro le plus proche, 0,50 compté pour 1.
+  définition impôt_après_plafond égal à 1€ * (arrondi de cotisation_plafonnée)
+  # CGI, article 1657, 1 : « Il en est de même du montant des […] réductions ».
+  définition réfaction_outre_mer égal à 1€ * (arrondi de réfaction_théorique)
+  # CGI, article 197, I, 4, a : la décote joue « dans la limite de son montant » et n'est jamais négative.
+  définition décote égal à
+    Argent.min de (impôt_après_plafond - réfaction_outre_mer),
+      (Argent.positif de (1€ * (arrondi de décote_théorique)))
+  définition impôt_avant_recouvrement égal à impôt_après_plafond - réfaction_outre_mer - décote
+  # CGI, article 1657, 1 bis : pas de recouvrement sous 61 €.
+  définition impôt_mis_en_recouvrement égal à
+    si impôt_avant_recouvrement < 61€ alors 0€ sinon impôt_avant_recouvrement
+```
+
+## Essais
+
+Cas synthétiques : les entrées sont choisies pour l’essai, les résultats attendus sont calculés à la main depuis les
+articles cités.
+
+```catala
+déclaration personne_seule contenu FoyerFiscal égal à
+  FoyerFiscal {
+    -- situation_familiale: Célibataire
+    -- enfants_exclusifs: 0
+    -- enfants_alternés: 0
+    -- appréciation_vit_seul: vrai
+    -- domicile_fiscal: Métropole
+    -- adultes_invalides: 0
+    -- ancien_combattant_plus_74: faux
+  }
+
+déclaration couple_marié contenu FoyerFiscal égal à
+  personne_seule mais en remplaçant { -- situation_familiale: ImpositionCommune -- appréciation_vit_seul: faux }
+
+```
+
+```catala
+# CGI 194, I, tableau et II : quarts de part selon la situation et les enfants exclusifs.
+#[test]
+déclaration champ d'application TestPartsTableau194:
+  interne quarts_de contenu entier dépend de foyer contenu FoyerFiscal
+  résultat conforme contenu booléen
+
+champ d'application TestPartsTableau194:
+  définition quarts_de de foyer égal à
+(résultat de QuotientFamilial avec { -- foyer: foyer }).quarts
+  assertion quarts_de de personne_seule = 4
+  assertion quarts_de de couple_marié = 8
+  assertion quarts_de de (personne_seule mais en remplaçant { -- enfants_exclusifs: 1 }) = 8
+  assertion quarts_de de (personne_seule mais en remplaçant { -- enfants_exclusifs: 1 -- appréciation_vit_seul: faux }) = 6
+  assertion quarts_de de (couple_marié mais en remplaçant { -- enfants_exclusifs: 2 }) = 12
+  assertion quarts_de de (couple_marié mais en remplaçant { -- enfants_exclusifs: 3 }) = 16
+  assertion quarts_de de (personne_seule mais en remplaçant { -- situation_familiale: Veuf -- enfants_exclusifs: 1 }) = 10
+  assertion quarts_de de (personne_seule mais en remplaçant { -- situation_familiale: Veuf }) = 4
+  définition conforme égal à vrai
+```
+
+```catala
+# CGI 194, I, a, b et c, et II : résidence alternée, seule ou avec des enfants à charge principale.
+#[test]
+déclaration champ d'application TestResidenceAlternee194:
+  interne quarts_de contenu entier dépend de foyer contenu FoyerFiscal
+  résultat conforme contenu booléen
+
+champ d'application TestResidenceAlternee194:
+  définition quarts_de de foyer égal à
+(résultat de QuotientFamilial avec { -- foyer: foyer }).quarts
+  assertion quarts_de de (couple_marié mais en remplaçant { -- enfants_alternés: 1 }) = 9
+  assertion quarts_de de (couple_marié mais en remplaçant { -- enfants_alternés: 2 }) = 10
+  assertion quarts_de de (couple_marié mais en remplaçant { -- enfants_alternés: 3 }) = 12
+  assertion quarts_de de (couple_marié mais en remplaçant { -- enfants_exclusifs: 1 -- enfants_alternés: 1 }) = 11
+  assertion quarts_de de (couple_marié mais en remplaçant { -- enfants_exclusifs: 1 -- enfants_alternés: 2 }) = 13
+  assertion quarts_de de (couple_marié mais en remplaçant { -- enfants_exclusifs: 2 -- enfants_alternés: 1 }) = 14
+  assertion quarts_de de (personne_seule mais en remplaçant { -- enfants_alternés: 1 }) = 6
+  assertion quarts_de de (personne_seule mais en remplaçant { -- enfants_alternés: 2 }) = 8
+  assertion quarts_de de (personne_seule mais en remplaçant { -- enfants_exclusifs: 1 -- enfants_alternés: 1 }) = 9
+  définition conforme égal à vrai
+```
+
+```catala
+# CGI 195, 1 (c à f), 3, 4, 5 et 6 : demi-parts et règle de non-cumul.
+#[test]
+déclaration champ d'application TestDemiParts195:
+  interne quarts_de contenu entier dépend de foyer contenu FoyerFiscal
+  résultat conforme contenu booléen
+
+champ d'application TestDemiParts195:
+  définition quarts_de de foyer égal à
+(résultat de QuotientFamilial avec { -- foyer: foyer }).quarts
+  assertion quarts_de de (personne_seule mais en remplaçant { -- adultes_invalides: 1 }) = 6
+  assertion quarts_de de (personne_seule mais en remplaçant { -- ancien_combattant_plus_74: vrai }) = 6
+  assertion quarts_de de (personne_seule mais en remplaçant { -- adultes_invalides: 1 -- ancien_combattant_plus_74: vrai }) = 6
+  assertion quarts_de de (personne_seule mais en remplaçant { -- enfants_exclusifs: 1 -- ancien_combattant_plus_74: vrai }) = 8
+  assertion quarts_de de (couple_marié mais en remplaçant { -- adultes_invalides: 1 }) = 10
+  assertion quarts_de de (couple_marié mais en remplaçant { -- adultes_invalides: 2 }) = 12
+  assertion quarts_de de (couple_marié mais en remplaçant { -- ancien_combattant_plus_74: vrai }) = 10
+  assertion quarts_de de (couple_marié mais en remplaçant { -- adultes_invalides: 1 -- ancien_combattant_plus_74: vrai }) = 10
+  définition conforme égal à vrai
+```
+
+```catala
+# CGI 197, I, 1 : 11 600 € ne sont pas taxés ; 50 000 € donnent 1 977,69 € + 6 126,30 € = 8 103,99 €, soit 8 104 €.
+#[test]
+déclaration champ d'application TestBareme197:
+  interne impôt_dû contenu argent dépend de revenu contenu argent, foyer contenu FoyerFiscal
+  résultat conforme contenu booléen
+
+champ d'application TestBareme197:
+  définition impôt_dû de revenu, foyer égal à
+    (résultat de ImpotRevenu avec { -- revenu_net_imposable: revenu -- foyer: foyer }).impôt_mis_en_recouvrement
+  assertion impôt_dû de 0€, personne_seule = 0€
+  assertion impôt_dû de 11 600€, personne_seule = 0€
+  assertion impôt_dû de 50 000€, personne_seule = 8 104€
+  # 1 977,69 € + 16 499,40 € = 18 477,09 € à 84 577 € ; + 41 % de 97 340 € = 58 386,49 € à 181 917 €.
+  assertion impôt_dû de 84 577€, personne_seule = 18 477€
+  assertion impôt_dû de 181 917€, personne_seule = 58 386€
+  # + 45 % de 18 083 € = 8 137,35 €, soit 66 523,84 €.
+  assertion impôt_dû de 200 000€, personne_seule = 66 524€
+  définition conforme égal à vrai
+```
+
+```catala
+# CGI 197, I, 4, a : 1 144 € − 379 € = 765 € ; couple : 1 848 € − 647 € = 1 201 €.
+#[test]
+déclaration champ d'application TestDecote197:
+  interne impôt_dû contenu argent dépend de revenu contenu argent, foyer contenu FoyerFiscal
+  résultat conforme contenu booléen
+
+champ d'application TestDecote197:
+  définition impôt_dû de revenu, foyer égal à
+    (résultat de ImpotRevenu avec { -- revenu_net_imposable: revenu -- foyer: foyer }).impôt_mis_en_recouvrement
+  assertion impôt_dû de 22 000€, personne_seule = 765€
+  assertion impôt_dû de 40 000€, couple_marié = 1 201€
+  # 1 978 € − 2 € = 1 976 €, puis 1 982 € sans décote.
+  assertion impôt_dû de 29 579€, personne_seule = 1 976€
+  assertion impôt_dû de 29 594€, personne_seule = 1 982€
+  définition conforme égal à vrai
+```
+
+```catala
+# CGI 197, I, 2 : à 200 000 €, l'avantage est égal au plafond.
+#[test]
+déclaration champ d'application TestPlafondQuotient197:
+  interne impôt_dû contenu argent dépend de revenu contenu argent, foyer contenu FoyerFiscal
+  résultat conforme contenu booléen
+
+champ d'application TestPlafondQuotient197:
+  définition impôt_dû de revenu, foyer égal à
+    (résultat de ImpotRevenu avec { -- revenu_net_imposable: revenu -- foyer: foyer }).impôt_mis_en_recouvrement
+  assertion (impôt_dû de 200 000€, couple_marié) - (impôt_dû de 200 000€, (couple_marié mais en remplaçant { -- enfants_exclusifs: 2 })) = 3 614€
+  assertion (impôt_dû de 200 000€, couple_marié) - (impôt_dû de 200 000€, (couple_marié mais en remplaçant { -- enfants_alternés: 2 })) = 1 807€
+  assertion (impôt_dû de 200 000€, personne_seule) - (impôt_dû de 200 000€, (personne_seule mais en remplaçant { -- enfants_exclusifs: 1 })) = 4 262€
+  assertion (impôt_dû de 200 000€, personne_seule) - (impôt_dû de 200 000€, (personne_seule mais en remplaçant { -- enfants_alternés: 1 })) = 2 131€
+  assertion (impôt_dû de 200 000€, personne_seule) - (impôt_dû de 200 000€, (personne_seule mais en remplaçant { -- enfants_alternés: 2 })) = 4 262€
+  # 1 807 € + 1 801 € = 3 608 € par demi-part de l'article 195.
+  assertion (impôt_dû de 200 000€, personne_seule) - (impôt_dû de 200 000€, (personne_seule mais en remplaçant { -- adultes_invalides: 1 })) = 3 608€
+  assertion (impôt_dû de 200 000€, couple_marié) - (impôt_dû de 200 000€, (couple_marié mais en remplaçant { -- adultes_invalides: 2 })) = 7 216€
+  définition conforme égal à vrai
+```
+
+```catala
+# CGI 194, I et 197, I, 2, dernier alinéa : 2,5 parts, avantage de 3 × 1 807 € + 2 011 € = 7 432 €.
+#[test]
+déclaration champ d'application TestVeuf197:
+  interne impôt_dû contenu argent dépend de revenu contenu argent, foyer contenu FoyerFiscal
+  résultat conforme contenu booléen
+
+champ d'application TestVeuf197:
+  définition impôt_dû de revenu, foyer égal à
+    (résultat de ImpotRevenu avec { -- revenu_net_imposable: revenu -- foyer: foyer }).impôt_mis_en_recouvrement
+  assertion impôt_dû de 90 000€, (personne_seule mais en remplaçant { -- situation_familiale: Veuf -- enfants_exclusifs: 1 }) = 13 269€
+  définition conforme égal à vrai
+```
+
+```catala
+# CGI 197, I, 3 et 1657, 1 : 30 % de 8 104 € = 2 431,20 €, arrondis à 2 431 € ; 40 % plafonnés à 4 050 €.
+#[test]
+déclaration champ d'application TestOutreMer197:
+  interne impôt_dû contenu argent dépend de revenu contenu argent, foyer contenu FoyerFiscal
+  résultat conforme contenu booléen
+
+champ d'application TestOutreMer197:
+  définition impôt_dû de revenu, foyer égal à
+    (résultat de ImpotRevenu avec { -- revenu_net_imposable: revenu -- foyer: foyer }).impôt_mis_en_recouvrement
+  assertion impôt_dû de 50 000€, (personne_seule mais en remplaçant { -- domicile_fiscal: GuadeloupeMartiniqueRéunion }) = 5 673€
+  assertion impôt_dû de 80 000€, (personne_seule mais en remplaçant { -- domicile_fiscal: GuyaneMayotte }) = 13 054€
+  # 8 169 € − 2 450 € (plafond) = 5 719 €.
+  assertion impôt_dû de 50 216€, (personne_seule mais en remplaçant { -- domicile_fiscal: GuadeloupeMartiniqueRéunion }) = 5 719€
+  définition conforme égal à vrai
+```
+
+```catala
+# CGI 1657, 1 bis : 659 € − 599 € = 60 €, non recouvrés ; 660 € − 598 € = 62 €, recouvrés.
+#[test]
+déclaration champ d'application TestSeuil1657:
+  interne impôt_dû contenu argent dépend de revenu contenu argent, foyer contenu FoyerFiscal
+  résultat conforme contenu booléen
+
+champ d'application TestSeuil1657:
+  définition impôt_dû de revenu, foyer égal à
+    (résultat de ImpotRevenu avec { -- revenu_net_imposable: revenu -- foyer: foyer }).impôt_mis_en_recouvrement
+  assertion impôt_dû de 17 595€, personne_seule = 0€
+  assertion impôt_dû de 17 596€, personne_seule = 62€
+  # Le seuil est inclus : 1 063 € − 1 002 € = 61 € recouvrés ; un pas avant, 60 € ne le sont pas.
+  assertion impôt_dû de 32 864€, couple_marié = 61€
+  assertion impôt_dû de 32 859€, couple_marié = 0€
+  définition conforme égal à vrai
+```
+
+```catala
+# CGI 193, dernière phrase : 17 595,49 € comptent pour 17 595 €, 17 595,50 € pour 17 596 €.
+#[test]
+déclaration champ d'application TestArrondi193:
+  interne impôt_dû contenu argent dépend de revenu contenu argent, foyer contenu FoyerFiscal
+  résultat conforme contenu booléen
+
+champ d'application TestArrondi193:
+  définition impôt_dû de revenu, foyer égal à
+    (résultat de ImpotRevenu avec { -- revenu_net_imposable: revenu -- foyer: foyer }).impôt_mis_en_recouvrement
+  assertion impôt_dû de 17 595,49€, personne_seule = 0€
+  assertion impôt_dû de 17 595,50€, personne_seule = 62€
+  définition conforme égal à vrai
+```

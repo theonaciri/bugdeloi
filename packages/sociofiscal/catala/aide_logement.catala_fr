@@ -1,0 +1,355 @@
+> Module Aide_logement
+
+# Aide personnelle au logement en location (CCH, art. L. 821-1, D. 823-16, D. 823-17 et R. 822-17)
+
+Secteur locatif, logement ordinaire en métropole : hors colocation, chambre, foyer, accession, allocation aux adultes
+handicapés et réduction de loyer de solidarité. Montant mensuel net de CRDS.
+
+Les valeurs chiffrées viennent de l’arrêté du 27 septembre 2019, dans ses versions en vigueur au 1er juillet 2026. Cet
+arrêté n’est pas dans les codes importés par le site : son texte n’est pas recopié ici, chaque valeur en cite
+l’article et la version. Non modélisé : le montant en dessous duquel l’aide n’est pas versée.
+
+```catala-metadata
+déclaration énumération ZoneLogement:
+  -- Zone1
+  -- Zone2
+  -- Zone3
+
+déclaration champ d'application FormuleAideLogement:
+  entrée couple contenu booléen
+  entrée personnes_à_charge contenu entier
+  entrée zone contenu ZoneLogement
+  entrée loyer_mensuel contenu argent
+  entrée ressources_retenues contenu argent
+  interne plafond_loyer contenu décimal
+  interne loyer_principal contenu décimal
+  interne loyer_éligible contenu décimal
+  interne forfait_charges contenu décimal
+  interne participation_minimale contenu décimal
+  interne loyer_de_référence contenu décimal
+  interne rapport_loyer contenu décimal
+  interne taux_famille contenu décimal
+  interne taux_loyer contenu décimal
+  interne abattement contenu décimal
+  interne ressources_arrondies contenu décimal
+  interne participation contenu décimal
+  interne plafond_de_dégressivité contenu décimal
+  interne plafond_de_suppression contenu décimal
+  interne part_conservée contenu décimal
+  résultat aide_avant_minoration contenu décimal
+
+déclaration champ d'application AideLogement:
+  entrée couple contenu booléen
+  entrée enfants_exclusifs contenu entier
+  entrée enfants_alternés contenu entier
+  entrée zone contenu ZoneLogement
+  entrée loyer_mensuel contenu argent
+  entrée ressources_annuelles contenu argent
+  # Le bénéficiaire ou son conjoint perçoit le RSA, et ses seules ressources sont des revenus d'activité.
+  entrée bénéficiaire_rsa contenu booléen
+  sans_alternés champ d'application FormuleAideLogement
+  avec_alternés champ d'application FormuleAideLogement
+  interne ressources_retenues contenu argent
+  résultat montant_mensuel contenu argent
+```
+
+#### Article L821-1|LEGIARTI000038814980
+
+Les aides personnelles au logement ainsi que les primes accordées aux bénéficiaires de ces aides afin qu'ils déménagent pour s'assurer des conditions de logement plus adaptées sont régies par le présent livre. Les aides personnelles au logement comprennent : 1° L'aide personnalisée au logement ; 2° Les allocations de logement : a) L'allocation de logement familiale ; b) L'allocation de logement sociale.
+
+#### Article D823-16|LEGIARTI000038878905
+
+Pour les ménages mentionnés au 1° de l'article D. 823-9, le montant mensuel de l'aide est calculé selon la formule suivante : " Af = L + C-Pp " où : 1° " Af " est l'aide mensuelle résultant de la formule de calcul ; 2° " L " est le loyer éligible, correspondant au loyer principal pris en compte dans la limite d'un plafond fixé par arrêté en fonction de la zone géographique et, sauf dans le cas où le logement occupé est une chambre, de la composition familiale ; 3° " C " est le montant forfaitaire au titre des charges, fixé par arrêté en fonction de la composition familiale ; 4° " Pp " est la participation personnelle du ménage calculée selon les dispositions de l'article D. 823-17. Le montant ainsi calculé est diminué lorsque le loyer principal dépasse un plafond de dégressivité. Il décroît proportionnellement au dépassement de ce plafond, de telle sorte qu'il soit nul lorsqu'il atteint un plafond de suppression. Le montant de ces plafonds est obtenu par l'application de coefficients multiplicateurs, fixés par arrêté en fonction de la zone géographique, au montant du plafond de loyer mentionné au 2°. Le plafond de dégressivité ne peut être inférieur à ce plafond de loyer multiplié par 2,5. Toutefois, cette diminution ne s'applique pas lorsque le demandeur ou son conjoint est bénéficiaire de l'allocation aux adultes handicapés prévue à l'article L. 821-1 du code de la sécurité sociale ou de l'allocation d'éducation de l'enfant handicapé prévue à l'article L. 541-1 du même code. Le résultat ainsi obtenu est minoré d'un montant fixé forfaitairement par arrêté. Le montant qui en résulte est diminué d'un montant représentatif des contributions sociales qui s'y appliquent, arrondi à l'euro inférieur, puis majoré de ce montant représentatif. Pour les locataires qui bénéficient de la réduction de loyer de solidarité en application de l'article L. 442-2-1, ce résultat est réduit d'un montant égal à 98 % de la réduction de loyer de solidarité. Lorsque ce dernier résultat, calculé selon les dispositions précédentes, est inférieur à un montant fixé par arrêté, selon celle des trois aides dont le ménage bénéficie, il n'est pas procédé à son versement.
+
+```catala
+champ d'application FormuleAideLogement:
+  # Contrôle des entrées.
+  assertion personnes_à_charge >= 0
+  assertion loyer_mensuel >= 0€
+  assertion ressources_retenues >= 0€
+
+  définition loyer_principal égal à loyer_mensuel / 1€
+
+  # CCH, article D. 823-16, 2°. Arrêté du 27 septembre 2019, article 7, LEGIARTI000052233874.
+  définition plafond_loyer égal à
+    soit supplémentaires égal à décimal de (personnes_à_charge - 1) dans
+    selon zone sous forme
+    -- Zone1 :
+      # Arrêté, article 7, zone 1 : 401,78 €, 333,14 €, puis 454,10 € et 65,89 € par personne.
+      (si personnes_à_charge = 0 alors (si couple alors 401,78 sinon 333,14)
+      # Arrêté, article 7, zone 1.
+      sinon 454,10 + supplémentaires * 65,89)
+    -- Zone2 :
+      # Arrêté, article 7, zone 2 : 355,38 €, 290,34 €, puis 399,89 € et 58,21 € par personne.
+      (si personnes_à_charge = 0 alors (si couple alors 355,38 sinon 290,34)
+      # Arrêté, article 7, zone 2.
+      sinon 399,89 + supplémentaires * 58,21)
+    -- Zone3 :
+      # Arrêté, article 7, zone 3 : 329,88 €, 272,12 €, puis 369,88 € et 53,01 € par personne.
+      (si personnes_à_charge = 0 alors (si couple alors 329,88 sinon 272,12)
+      # Arrêté, article 7, zone 3.
+      sinon 369,88 + supplémentaires * 53,01)
+
+  définition loyer_éligible égal à Décimal.min de loyer_principal, plafond_loyer
+
+  # CCH, article D. 823-16, 3°. Arrêté, article 9, LEGIARTI000052233864 : 60,59 € et 13,74 € par personne.
+  définition forfait_charges égal à 60,59 + (décimal de personnes_à_charge) * 13,74
+
+  # CCH, article D. 823-16 : coefficients de dégressivité et de suppression. Arrêté, article 10,
+  # LEGIARTI000039160745 : 3,4 et 4 en zone 1, 2,5 et 3,1 en zones 2 et 3.
+  définition plafond_de_dégressivité égal à plafond_loyer * (si zone = Zone1 alors 3,4 sinon 2,5)
+  # Arrêté, article 10, LEGIARTI000039160745 : 4 et 3,1.
+  définition plafond_de_suppression égal à plafond_loyer * (si zone = Zone1 alors 4,0 sinon 3,1)
+
+  # CCH, article D. 823-16 : l'aide décroît proportionnellement et s'annule au plafond de suppression.
+  définition part_conservée égal à
+    Décimal.min de 1,0, (Décimal.positif de (
+      (plafond_de_suppression - loyer_principal) / (plafond_de_suppression - plafond_de_dégressivité)))
+
+  # CCH, article D. 823-16 : Af = L + C − Pp, sans aide négative.
+  définition aide_avant_minoration égal à
+    (Décimal.positif de (loyer_éligible + forfait_charges - participation)) * part_conservée
+```
+
+#### Article D823-17|LEGIARTI000041419255
+
+La participation personnelle du ménage, mentionnée au 4° de l'article D. 823-16, est la somme d'une participation minimale et d'une participation au titre des ressources du ménage, calculée selon la formule suivante : " Pp = P0 + Tp* (R-R0) " où : 1° " Pp " est la participation personnelle du ménage ; 2° " P0 " est la participation minimale calculée selon des modalités précisées par arrêté et qui ne peut être inférieure à un montant minimum défini par arrêté ; 3° " Tp " est le taux de prise en compte des ressources du ménage. Il est égal à la somme d'un premier taux en fonction de la composition familiale et d'un second taux en fonction du loyer éligible défini au 2° de l'article D. 823-16. Le second taux est obtenu par l'application de taux progressifs à des tranches successives du loyer éligible, exprimé en proportion d'un loyer de référence en fonction de la composition familiale. Les valeurs du premier taux, les modalités de calcul du second taux et les valeurs des loyers de référence sont fixées par arrêté ; 4° " R " représente les ressources du ménage, appréciées selon les modalités prévues à la section 2 du chapitre II du présent titre et arrondies à la centaine d'euros supérieure ; 5° “ R0 ” est un abattement forfaitaire appliqué aux ressources du ménage. Il est fixé par arrêté en fonction de la composition familiale et est revalorisé au 1er janvier de chaque année, en fonction de l'évolution de l'indice des prix à la consommation des ménages hors tabac. Cette évolution est appréciée entre le 1er octobre de l'avant-dernière année précédant la revalorisation et le 1er octobre de l'année précédant la revalorisation. Il est arrondi à l'euro inférieur.
+
+```catala
+champ d'application FormuleAideLogement:
+  # CCH, article D. 823-17, 2°. Arrêté, article 13, LEGIARTI000052233857 : 8,5 %, au moins 39,56 €.
+  définition participation_minimale égal à
+    Décimal.max de ((loyer_éligible + forfait_charges) * 8,5%), 39,56
+
+  # CCH, article D. 823-17, 3°. Arrêté, article 14, LEGIARTI000052233852 : loyers de référence.
+  définition loyer_de_référence égal à
+    # Arrêté, article 14 : 355,38 € et 290,34 €.
+    si personnes_à_charge = 0 alors (si couple alors 355,38 sinon 290,34)
+    # Arrêté, article 14 : 399,89 €, plus 58,21 € par personne supplémentaire.
+    sinon 399,89 + (décimal de (personnes_à_charge - 1)) * 58,21
+
+  # Arrêté, article 14 : rapport en pourcentage, arrondi à la deuxième décimale.
+  définition rapport_loyer égal à (arrondi de (loyer_éligible / loyer_de_référence * 10000,0)) / 100,0
+
+  # Arrêté, article 14, LEGIARTI000052233852 : premier taux TF, en pourcentage.
+  définition taux_famille égal à
+    # Arrêté, article 14 : 3,15 et 2,83.
+    si personnes_à_charge = 0 alors (si couple alors 3,15 sinon 2,83)
+    # Arrêté, article 14 : une personne à charge.
+    sinon si personnes_à_charge = 1 alors 2,70
+    # Arrêté, article 14 : deux personnes à charge.
+    sinon si personnes_à_charge = 2 alors 2,38
+    # Arrêté, article 14 : trois personnes à charge.
+    sinon si personnes_à_charge = 3 alors 2,01
+    # Arrêté, article 14 : quatre personnes à charge.
+    sinon si personnes_à_charge = 4 alors 1,85
+    # Arrêté, article 14 : cinq personnes à charge.
+    sinon si personnes_à_charge = 5 alors 1,79
+    # Arrêté, article 14 : six personnes à charge, puis 0,06 de moins par personne.
+    sinon 1,73 - (décimal de (personnes_à_charge - 6)) * 0,06
+
+  # Arrêté, article 14 : second taux TL, 0,45 % de 45 à 75 %, 0,68 % au-delà, arrondi à la troisième décimale.
+  définition taux_loyer égal à
+    soit moyen égal à
+      # Arrêté, article 14 : bornes de 45 et 75, taux de 0,45.
+      (Décimal.positif de ((Décimal.min de rapport_loyer, 75,0) - 45,0)) * 0,45
+    dans
+    soit haut égal à
+      # Arrêté, article 14 : borne de 75, taux de 0,68.
+      (Décimal.positif de (rapport_loyer - 75,0)) * 0,68
+    dans
+    # Arrêté, article 14 : pourcentage arrondi à la troisième décimale.
+    (arrondi de ((moyen + haut) / 100,0 * 1000,0)) / 1000,0
+
+  # CCH, article D. 823-17, 4° : ressources arrondies à la centaine d'euros supérieure.
+  définition ressources_arrondies égal à
+    # CCH, article D. 823-17, 4° : centaine d'euros.
+    (Décimal.arrondi_par_excès de (ressources_retenues / 100€)) * 100,0
+
+  # CCH, article D. 823-17, 5°. Arrêté, article 15, LEGIARTI000050931814 : abattement R0.
+  définition abattement égal à
+    # Arrêté, article 15 : 7 501 € et 5 235 €.
+    si personnes_à_charge = 0 alors (si couple alors 7501,0 sinon 5235,0)
+    # Arrêté, article 15 : une personne à charge.
+    sinon si personnes_à_charge = 1 alors 8947,0
+    # Arrêté, article 15 : deux personnes à charge.
+    sinon si personnes_à_charge = 2 alors 9148,0
+    # Arrêté, article 15 : trois personnes à charge.
+    sinon si personnes_à_charge = 3 alors 9498,0
+    # Arrêté, article 15 : quatre personnes à charge.
+    sinon si personnes_à_charge = 4 alors 9851,0
+    # Arrêté, article 15 : cinq personnes à charge.
+    sinon si personnes_à_charge = 5 alors 10202,0
+    # Arrêté, article 15 : six personnes à charge, puis 346 € par personne.
+    sinon 10554,0 + (décimal de (personnes_à_charge - 6)) * 346,0
+
+  # CCH, article D. 823-17 : Pp = P0 + Tp × (R − R0). Les taux sont en pourcentage.
+  définition participation égal à
+    participation_minimale
+    # Conversion du pourcentage : division par 100.
+    + (taux_famille + taux_loyer) / 100,0 * (Décimal.positif de (ressources_arrondies - abattement))
+
+champ d'application AideLogement:
+  assertion enfants_exclusifs >= 0 et enfants_alternés >= 0
+  définition sans_alternés.couple égal à couple
+  définition sans_alternés.personnes_à_charge égal à enfants_exclusifs
+  définition sans_alternés.zone égal à zone
+  définition sans_alternés.loyer_mensuel égal à loyer_mensuel
+  définition sans_alternés.ressources_retenues égal à ressources_retenues
+  définition avec_alternés.couple égal à couple
+  définition avec_alternés.personnes_à_charge égal à enfants_exclusifs + enfants_alternés
+  définition avec_alternés.zone égal à zone
+  définition avec_alternés.loyer_mensuel égal à loyer_mensuel
+  définition avec_alternés.ressources_retenues égal à ressources_retenues
+
+  définition montant_mensuel égal à
+    # Conseil d'État, 21 juillet 2017, n° 398563 : la part liée aux enfants en alternance suit le temps
+    # d'accueil, ici la moitié.
+    soit aide égal à
+      sans_alternés.aide_avant_minoration
+      + (avec_alternés.aide_avant_minoration - sans_alternés.aide_avant_minoration) * 0,5
+    dans
+    # Pas d'aide sans loyer.
+    si loyer_mensuel <= 0€ alors 0€
+    # CCH, article D. 823-16 : minoration forfaitaire (arrêté, article 11, LEGIARTI000039160747 : 5 €), CRDS de
+    # 0,5 % (ordonnance n° 96-50, article 19, LEGIARTI000041466982), euro inférieur.
+    sinon 1€ * (Décimal.arrondi_par_défaut de ((Décimal.positif de (aide - 5,0)) * 99,5%))
+```
+
+#### Article R822-17|LEGIARTI000041419333
+
+Lorsque le bénéficiaire ou son conjoint perçoit le revenu de solidarité active mentionné à l'article L. 262-2 du code de l'action sociale et des familles, il n'est tenu compte ni des revenus d'activité professionnelle, ni des indemnités de chômage dont bénéficie l'intéressé, à compter du premier jour du mois civil suivant celui au cours duquel ces conditions sont réunies et jusqu'au dernier jour du mois civil au cours duquel ces conditions cessent d'être réunies.
+
+L’appelant ne fournit que des revenus d’activité professionnelle : ils sont donc tous écartés quand le RSA est perçu. Le
+décalage au premier jour du mois suivant n’est pas représenté, la situation étant supposée stable sur l’année.
+
+```catala
+champ d'application AideLogement:
+  étiquette ressources_générales
+  définition ressources_retenues égal à ressources_annuelles
+
+  # CCH, article R. 822-17 : « il n'est tenu compte ni des revenus d'activité professionnelle ».
+  exception ressources_générales
+  définition ressources_retenues sous condition bénéficiaire_rsa conséquence égal à 0€
+```
+
+## Essais
+
+```catala
+# CCH D. 823-16 : L = 458,10 € ; C = 88,07 € ; Pp = 46,42 € ; (546,17 € − 46,42 € − 5 €) × 99,5 % = 492,28 €, soit 492 €.
+#[test]
+déclaration champ d'application TestFormuleAide823:
+  interne aide_mensuelle contenu argent dépend de couple contenu booléen, exclusifs contenu entier, alternés contenu entier, zone contenu ZoneLogement, loyer contenu argent, ressources contenu argent, rsa contenu booléen
+  résultat conforme contenu booléen
+
+champ d'application TestFormuleAide823:
+  définition aide_mensuelle de couple, exclusifs, alternés, zone, loyer, ressources, rsa égal à
+    (résultat de AideLogement avec {
+      -- couple: couple
+      -- enfants_exclusifs: exclusifs
+      -- enfants_alternés: alternés
+      -- zone: zone
+      -- loyer_mensuel: loyer
+      -- ressources_annuelles: ressources
+      -- bénéficiaire_rsa: rsa
+    }).montant_mensuel
+  assertion aide_mensuelle de vrai, 2, 0, Zone2, 750€, 0€, faux = 492€
+  # CCH D. 823-17 : R − R0 = 10 852 € ; Tp = 2,38 % + 0,305 % ; Pp = 337,80 € ; 203,37 € × 99,5 % = 202,35 €.
+  assertion aide_mensuelle de vrai, 2, 0, Zone2, 750€, 20 000€, faux = 202€
+  définition conforme égal à vrai
+```
+
+```catala
+# CCH D. 823-17, 4° : 20 001 € et 20 100 € comptent pour 20 100 €. Pp = 340,48 €, soit 199,68 €.
+#[test]
+déclaration champ d'application TestCentaineSuperieure823:
+  interne aide_mensuelle contenu argent dépend de couple contenu booléen, exclusifs contenu entier, alternés contenu entier, zone contenu ZoneLogement, loyer contenu argent, ressources contenu argent, rsa contenu booléen
+  résultat conforme contenu booléen
+
+champ d'application TestCentaineSuperieure823:
+  définition aide_mensuelle de couple, exclusifs, alternés, zone, loyer, ressources, rsa égal à
+    (résultat de AideLogement avec {
+      -- couple: couple
+      -- enfants_exclusifs: exclusifs
+      -- enfants_alternés: alternés
+      -- zone: zone
+      -- loyer_mensuel: loyer
+      -- ressources_annuelles: ressources
+      -- bénéficiaire_rsa: rsa
+    }).montant_mensuel
+  assertion aide_mensuelle de vrai, 2, 0, Zone2, 750€, 20 001€, faux = 199€
+  assertion aide_mensuelle de vrai, 2, 0, Zone2, 750€, 20 100€, faux = 199€
+  définition conforme égal à vrai
+```
+
+```catala
+# CCH D. 823-16 : plafond de 458,10 €, dégressivité à 1 145,25 €, suppression à 1 420,11 €.
+#[test]
+déclaration champ d'application TestDegressivite823:
+  interne aide_mensuelle contenu argent dépend de couple contenu booléen, exclusifs contenu entier, alternés contenu entier, zone contenu ZoneLogement, loyer contenu argent, ressources contenu argent, rsa contenu booléen
+  résultat conforme contenu booléen
+
+champ d'application TestDegressivite823:
+  définition aide_mensuelle de couple, exclusifs, alternés, zone, loyer, ressources, rsa égal à
+    (résultat de AideLogement avec {
+      -- couple: couple
+      -- enfants_exclusifs: exclusifs
+      -- enfants_alternés: alternés
+      -- zone: zone
+      -- loyer_mensuel: loyer
+      -- ressources_annuelles: ressources
+      -- bénéficiaire_rsa: rsa
+    }).montant_mensuel
+  assertion aide_mensuelle de vrai, 2, 0, Zone2, 1 145,25€, 0€, faux = 492€
+  assertion aide_mensuelle de vrai, 2, 0, Zone2, 1 420,11€, 0€, faux = 0€
+  assertion aide_mensuelle de vrai, 2, 0, Zone2, 0€, 0€, faux = 0€
+  définition conforme égal à vrai
+```
+
+```catala
+# CCH R. 822-17 : pour un bénéficiaire du RSA, 12 191 € de revenus d'activité comptent pour 0 €.
+#[test]
+déclaration champ d'application TestNeutralisation822:
+  interne aide_mensuelle contenu argent dépend de couple contenu booléen, exclusifs contenu entier, alternés contenu entier, zone contenu ZoneLogement, loyer contenu argent, ressources contenu argent, rsa contenu booléen
+  résultat conforme contenu booléen
+
+champ d'application TestNeutralisation822:
+  définition aide_mensuelle de couple, exclusifs, alternés, zone, loyer, ressources, rsa égal à
+    (résultat de AideLogement avec {
+      -- couple: couple
+      -- enfants_exclusifs: exclusifs
+      -- enfants_alternés: alternés
+      -- zone: zone
+      -- loyer_mensuel: loyer
+      -- ressources_annuelles: ressources
+      -- bénéficiaire_rsa: rsa
+    }).montant_mensuel
+  assertion aide_mensuelle de vrai, 2, 0, Zone2, 750€, 12 191€, vrai = 492€
+  # Sans RSA : R = 12 200 €, Pp = 46,42 € + 2,685 % × 3 052 € = 128,37 €, soit 410,74 €.
+  assertion aide_mensuelle de vrai, 2, 0, Zone2, 750€, 12 192€, faux = 410€
+  définition conforme égal à vrai
+```
+
+```catala
+# CE n° 398563 : couple, zone 2, moitié de la part liée à deux enfants en alternance.
+#[test]
+déclaration champ d'application TestAlternanceAide398563:
+  interne aide_mensuelle contenu argent dépend de couple contenu booléen, exclusifs contenu entier, alternés contenu entier, zone contenu ZoneLogement, loyer contenu argent, ressources contenu argent, rsa contenu booléen
+  résultat conforme contenu booléen
+
+champ d'application TestAlternanceAide398563:
+  définition aide_mensuelle de couple, exclusifs, alternés, zone, loyer, ressources, rsa égal à
+    (résultat de AideLogement avec {
+      -- couple: couple
+      -- enfants_exclusifs: exclusifs
+      -- enfants_alternés: alternés
+      -- zone: zone
+      -- loyer_mensuel: loyer
+      -- ressources_annuelles: ressources
+      -- bénéficiaire_rsa: rsa
+    }).montant_mensuel
+  # Sans enfant : L = 355,38 €, C = 60,59 €, P0 = 39,56 € (8,5 % feraient 35,36 €), Af = 376,41 €.
+  # Avec deux enfants : 499,75 € ; moyenne 438,08 € ; (438,08 € − 5 €) × 99,5 % = 430,91 €.
+  assertion aide_mensuelle de vrai, 0, 2, Zone2, 750€, 0€, faux = 430€
+  définition conforme égal à vrai
+```
