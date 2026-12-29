@@ -1,10 +1,17 @@
 <script lang="ts">
 import { isRemovedFindingStage, VERDICT_LABEL } from '@bugdeloi/core/findings'
 import { AuthorChip, Disclosure, ShareBar } from '#lib/components/editorial/index.ts'
-import FlowDiagram from '#lib/components/FlowDiagram.svelte'
 import { findingListHref } from '#lib/finding-links.ts'
+import {
+  certificateSections,
+  citedVersions,
+  exportText,
+  repository,
+  reviewText,
+  stageExplanation,
+} from '#lib/finding-review.ts'
 import { isRoundingFinding } from '#lib/finding-rounding.ts'
-import { etatLabel, formatDateTime, formatLegiDate } from '#lib/format.ts'
+import { formatDateTime, formatLegiDate } from '#lib/format.ts'
 import type { PageProps } from './$types'
 
 const STATUS_PILLS: Record<string, string> = {
@@ -25,18 +32,29 @@ const removed = $derived(isRemovedFindingStage(item.status))
 const registryHref = $derived(findingListHref(item.category, removed ? 'removed' : undefined))
 const title = $derived(item.type === 'SYNTAXE' ? 'Défaut typographique' : item.typeLabel)
 const statusPill = $derived(STATUS_PILLS[item.status] ?? 'pill-neutral')
-const otherArticles = $derived(
-  item.articles.filter((article) => article.id !== item.source?.id && article.id !== item.target?.id),
-)
-const abrogation = $derived(
-  item.target?.etat === 'ABROGE' && item.target.dateFin && !item.target.dateFin.startsWith('2999')
-    ? `Abrogé le ${formatLegiDate(item.target.dateFin)}`
-    : null,
-)
+const versions = $derived(citedVersions(item))
+const prompt = $derived(reviewText(item).prompt)
+let feedback = $state<{ id: string; message: string }>()
+let instruction = $state<HTMLDetailsElement>()
 
-function articleLabel(ref: typeof item.source, fallback: string) {
-  const label = ref?.num ? [ref.code, ref.num].filter(Boolean).join(' · ') : null
-  return label && label.length <= 20 ? `Art. ${label}` : fallback
+async function copyPrompt() {
+  const id = item.id
+  try {
+    await navigator.clipboard.writeText(prompt)
+    feedback = { id, message: 'Consigne copiée. Collez-la dans votre assistant.' }
+  } catch {
+    feedback = { id, message: 'Copie impossible. Sélectionnez la consigne ci-dessous.' }
+    if (instruction && item.id === id) instruction.open = true
+  }
+}
+
+function download() {
+  const blob = new Blob([exportText(item)], { type: 'text/plain;charset=utf-8' })
+  const link = document.createElement('a')
+  link.download = `${item.id}.txt`
+  link.href = URL.createObjectURL(blob)
+  link.click()
+  setTimeout(() => URL.revokeObjectURL(link.href), 1000)
 }
 </script>
 
@@ -64,96 +82,72 @@ function articleLabel(ref: typeof item.source, fallback: string) {
           <span class="text-sm text-muted">{item.signalLabel}</span>
         {/if}
       </div>
-      {#if !removed}
-        <ShareBar title={title} text={`${title} · ${item.id} (${item.statusLabel}) · BugDeLoi`} />
+      <p class="max-w-[62ch] text-body text-muted">{stageExplanation(item.status)}</p>
+      {#if removed}
+        <p class="max-w-[62ch] wrap-anywhere"><strong>Motif</strong> · {item.removalReason ?? 'Motif absent du certificat.'}</p>
       {/if}
+      <p class="max-w-[60ch] text-claim text-ink wrap-anywhere">{item.claim}</p>
+      <div class="flex flex-wrap items-center gap-4">
+        <ShareBar title={title} path={`/anomalies/${item.id}`} text={`${title} · ${item.id} (${item.statusLabel}) · BugDeLoi`} />
+        <button type="button" class="btn btn-secondary" onclick={download}>Exporter la fiche (.txt)</button>
+        <a href="#donnees-techniques" class="text-small font-semibold">Certificat et rejeu</a>
+      </div>
     </div>
   </header>
 
   <div class="border-t border-line bg-bg">
     <div class="container-wide space-y-12 py-12 sm:py-16">
-      <section class="max-w-3xl space-y-4" aria-labelledby="constat">
-        <h2 id="constat" class="text-2xl sm:text-3xl">Ce que le programme a repéré</h2>
-        <AuthorChip institution="sweep" size="sm" />
-        {#if item.type === 'REF_MORTE'}
-          <p class="leading-relaxed">Un article en vigueur renvoie à un article que le programme a identifié comme abrogé à la date du contrôle.</p>
-          <FlowDiagram
-            title="Le renvoi signalé"
-            description={`${articleLabel(item.source, 'L’article qui fait le renvoi')} cite ${articleLabel(item.target, 'l’article cité')}.`}
-            from={articleLabel(item.source, 'Article source')}
-            to={articleLabel(item.target, 'Article cité')}
-            relation="Cite"
-            detail={abrogation}
-          />
-          <p class="leading-relaxed text-muted">
-            Un renvoi à un ancien texte peut être volontaire. Une règle de transition peut, par exemple, maintenir
-            les anciennes règles pour certaines situations.
-          </p>
-          <Disclosure title="Afficher le signalement enregistré par le programme">
-            <p class="text-sm leading-relaxed">{item.claim}</p>
-          </Disclosure>
+      <section class="space-y-5" aria-labelledby="passage">
+        <h2 id="passage" class="scroll-mt-24 text-display text-ink">Comparer les textes</h2>
+        <p class="max-w-[62ch] text-small text-muted">
+          Les versions citées viennent de LEGI, la base de la DILA. Les extraits sont ceux du certificat.
+          {#if item.projectionDate}Date du contrôle des textes · {formatLegiDate(item.projectionDate)}.{:else}Date du contrôle des textes absente.{/if}
+        </p>
+        {#if item.excerpts.length}
+          <div class="grid gap-6 md:grid-cols-2">
+            {#each item.excerpts as excerpt}
+              <blockquote class="max-w-[62ch] min-w-0 wrap-anywhere whitespace-pre-wrap border-y border-line py-4 font-serif text-lg leading-relaxed">{excerpt.before}<mark>{excerpt.marked}</mark>{excerpt.after}</blockquote>
+            {/each}
+            {#if item.excerpts.length === 1 && versions.length > 1}
+              <p class="self-center text-small text-muted">Un seul extrait est affiché. Pour le comparer, ouvrez les versions citées sur Légifrance.</p>
+            {/if}
+          </div>
         {:else}
-          <p class="leading-relaxed">{item.claim}</p>
-          {#if isRounding}
-            <p class="rounded-[var(--radius-lg)] border border-line bg-surface p-4 text-sm leading-relaxed text-muted">
-              <strong class="text-ink">Écart d’arrondi :</strong> ce constat porte sur un écart de placement d’arrondi
-              inférieur ou égal à 1 € (ou sur le franchissement d’un seuil provoqué par cet écart). Il est distingué
-              des défauts structurels dans le registre des anomalies.
-            </p>
-          {/if}
-        {/if}
-      </section>
-
-      <section class="max-w-3xl space-y-4" aria-labelledby="passage">
-        <h2 id="passage" class="text-2xl sm:text-3xl">Passage exact du texte de loi</h2>
-        {#if item.excerpts.length > 0}
-          <p class="text-sm leading-relaxed text-muted">Le surlignage montre le passage relevé par le programme dans les extraits du certificat.</p>
-          {#each item.excerpts as excerpt}
-            <blockquote class="wrap-anywhere whitespace-pre-wrap rounded-[var(--radius-xl)] border border-line bg-surface p-5 font-law text-lg leading-relaxed">{excerpt.before}<mark>{excerpt.marked}</mark>{excerpt.after}</blockquote>
-          {/each}
-        {:else}
-          <p class="text-muted">Le dossier ne contient pas d’extrait. Les liens vers Légifrance ci-dessous donnent accès aux textes concernés.</p>
+          <p class="text-muted">Aucun extrait disponible pour cette fiche.</p>
         {/if}
         {#if item.hints.length}
-          <h3 class="text-xl">Mots et expressions à examiner</h3>
-          <p class="text-sm leading-relaxed text-muted">Ces expressions proches du passage peuvent aider à comprendre le contexte du signalement.</p>
-          <ul class="list-disc space-y-1 ps-5">
-            {#each item.hints as hint}<li>« {hint} »</li>{/each}
-          </ul>
+          <p class="max-w-[62ch] text-small wrap-anywhere">Expressions à examiner · {item.hints.join(' · ')}</p>
+        {/if}
+        <ul class="grid gap-5 md:grid-cols-2" aria-label="Versions citées sur Légifrance">
+          {#each versions as version (version.id)}
+            <li class="min-w-0 space-y-1 wrap-anywhere">
+              <h3 class="text-title text-ink">{version.title}</h3>
+              <p class="text-small text-muted">{version.dates}</p>
+              <a class="text-small" href={version.url} rel="external">{version.id} sur Légifrance</a>
+            </li>
+          {:else}
+            <li>Aucune version LEGI renseignée.</li>
+          {/each}
+        </ul>
+        {#if item.type === 'REF_MORTE'}
+          <p class="max-w-[62ch]">Un renvoi à un ancien texte peut être volontaire. Une règle de transition peut maintenir les anciennes règles pour certaines situations.</p>
+        {:else if isRounding}
+          <p class="max-w-[62ch]">Le placement de l’arrondi peut modifier le résultat ou faire franchir un seuil.</p>
         {/if}
       </section>
 
-      <section class="max-w-4xl space-y-4 border-t border-line pt-8" aria-labelledby="articles">
-        <h2 id="articles" class="text-2xl sm:text-3xl">Articles concernés</h2>
-        {#if item.projectionDate}
-          <p class="text-sm text-muted">Textes en vigueur examinés à la date du {formatLegiDate(item.projectionDate)}.</p>
-        {/if}
-        {#if item.source || item.target}
-          <div class="grid gap-y-5 {item.source && item.target ? 'sm:grid-cols-2 sm:divide-x sm:divide-line' : ''}">
-            {@render version(item.type === 'REF_MORTE' ? 'Article qui fait le renvoi' : 'Article signalé', item.source)}
-            {@render version('Article cité (dernière version connue)', item.target, Boolean(item.source))}
-          </div>
-        {/if}
-        {#if otherArticles.length}
-          <ul aria-label="Versions d’articles sur Légifrance" class="space-y-2 text-sm">
-            {#each otherArticles as article (article.id)}
-              <li>
-                <a href={article.url} rel="external">{article.id} sur Légifrance</a>{#if article.dateDebut} · version du {formatLegiDate(article.dateDebut)}{/if}
-              </li>
-            {/each}
-          </ul>
-        {:else if !item.source && !item.target}
-          <p class="text-sm text-muted">Aucune référence d’article n’est disponible pour ce dossier.</p>
-        {/if}
-      </section>
-
-      {#if removed && !item.qualification}
-        <section class="max-w-[54ch] space-y-3 border-t border-line pt-8">
-          <h2 class="text-2xl">Motif du retrait</h2>
-          <p class="whitespace-pre-wrap">{item.removalReason ?? 'Motif absent du certificat.'}</p>
+      {#key item.id}
+        <section class="space-y-4 border-t border-line pt-8" aria-labelledby="contre-exemple">
+          <h2 id="contre-exemple" class="scroll-mt-24 text-title">Chercher un contre-exemple</h2>
+          <p class="max-w-[62ch] text-body">Copiez une consigne pour votre assistant. Vous choisissez où la coller. Rien ne lui est envoyé ici. Sa réponse reste une piste à examiner.</p>
+          <button type="button" class="btn btn-primary" onclick={copyPrompt}>Vérifier avec mon IA</button>
+          <p class="text-small" role="status">{feedback?.id === item.id ? feedback.message : ''}</p>
+          <details bind:this={instruction} class="max-w-[65ch] text-small">
+            <summary class="cursor-pointer font-semibold text-brand-strong">Lire la consigne et les liens</summary>
+            <p class="mt-3 whitespace-pre-wrap wrap-anywhere select-all">{prompt}</p>
+          </details>
         </section>
-      {/if}
-
+      {/key}
       <div class="grid gap-4 border-t border-line pt-8 {item.qualification ? 'lg:grid-cols-2' : ''}">
         <section class="min-w-0 space-y-3 rounded-[var(--radius-xl)] border border-line bg-surface p-5 sm:p-6" aria-labelledby="controle-independant">
           <h2 id="controle-independant" class="text-2xl sm:text-3xl">Contrôle indépendant</h2>
@@ -175,7 +169,7 @@ function articleLabel(ref: typeof item.source, fallback: string) {
               {/if}
             </dl>
           {:else}
-            <p class="text-sm text-muted">Ce contrôle est facultatif.</p>
+            <p class="text-sm text-muted">Aucun résultat indépendant renseigné.</p>
           {/if}
         </section>
 
@@ -192,6 +186,8 @@ function articleLabel(ref: typeof item.source, fallback: string) {
             <p class="whitespace-pre-wrap leading-relaxed">{item.qualification.note}</p>
             <p class="text-sm"><a href="https://github.com/theonaciri/bugdeloi/commit/{item.qualification.commit}" rel="external">Voir le commit du verdict sur GitHub</a></p>
           </section>
+        {:else}
+          <p class="text-small text-muted">Aucun verdict du mainteneur renseigné.</p>
         {/if}
       </div>
     </div>
@@ -199,18 +195,26 @@ function articleLabel(ref: typeof item.source, fallback: string) {
 
   <section class="border-t border-line bg-bg" aria-labelledby="donnees-techniques">
     <div class="container-wide space-y-4 py-12 sm:py-16">
-      <h2 id="donnees-techniques" class="text-2xl sm:text-3xl">Données techniques et reproductibilité</h2>
+      <h2 id="donnees-techniques" class="scroll-mt-24 text-display">Certificat et rejeu</h2>
       <p class="max-w-[54ch] leading-relaxed text-muted">
-        Le certificat regroupe les données et les versions utilisées pour le contrôle. La commande permet de relancer ce contrôle.
+        Le certificat conserve les données du contrôle. Pour le rejouer, consultez le <a href={repository} rel="external">dépôt GitHub de BugDeLoi</a> et les versions indiquées. Relisez toute commande avant de la lancer.
       </p>
       <div class="grid max-w-4xl gap-3">
-        <Disclosure title="Commande de rejeu">
+        <h3 class="text-title">Commande de rejeu</h3>
           {#if item.replay}
             <pre class="wrap-anywhere whitespace-pre-wrap rounded-[var(--radius)] bg-obs-bg p-4 text-sm text-obs-ink"><code>{item.replay}</code></pre>
           {:else}
             <p class="text-sm text-muted">Le certificat ne contient aucune commande.</p>
           {/if}
-        </Disclosure>
+        {#each certificateSections(item.certificate) as section (section.title)}
+          {#if section.content}
+            <Disclosure title={section.title}>
+              <pre class="whitespace-pre-wrap wrap-anywhere text-small"><code>{section.content}</code></pre>
+            </Disclosure>
+          {:else}
+            <p class="text-small text-muted">{section.title} · information absente du certificat</p>
+          {/if}
+        {/each}
         <Disclosure title="Certificat complet (JSON)">
           <pre class="wrap-anywhere whitespace-pre-wrap rounded-[var(--radius)] bg-obs-bg p-4 text-sm text-obs-ink"><code>{item.certificate}</code></pre>
         </Disclosure>
@@ -218,26 +222,3 @@ function articleLabel(ref: typeof item.source, fallback: string) {
     </div>
   </section>
 </article>
-
-{#snippet version(label: string, ref: typeof item.source, separated = false)}
-  {#if ref}
-    <div class="min-w-0 space-y-2 pr-5 {separated ? 'sm:pl-5' : ''}">
-      <h3 class="text-xl">{label}</h3>
-      <p>
-        {#if ref.code || ref.num}
-          <strong>{[ref.code, ref.num ? `Article ${ref.num}` : null].filter(Boolean).join(' · ')}</strong>
-        {:else}
-          <strong>{ref.id}</strong>
-        {/if}
-      </p>
-      <p class="text-sm">
-        <a href={ref.url} target="_blank" rel="external noopener">Lire l’article sur Légifrance</a>
-      </p>
-      <dl class="space-y-1 text-sm">
-        <div><dt class="inline text-muted">État :</dt> <dd class="inline">{etatLabel(ref.etat)}</dd></div>
-        <div><dt class="inline text-muted">Début de la version :</dt> <dd class="inline">{ref.dateDebut ? formatLegiDate(ref.dateDebut) : 'Date inconnue'}</dd></div>
-        <div><dt class="inline text-muted">Fin de la version :</dt> <dd class="inline">{ref.dateFin ? formatLegiDate(ref.dateFin) : 'Date inconnue'}</dd></div>
-      </dl>
-    </div>
-  {/if}
-{/snippet}

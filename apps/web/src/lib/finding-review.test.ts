@@ -1,0 +1,60 @@
+import { expect, test } from 'bun:test'
+import { findingArticle } from '@bugdeloi/core/finding-certificate'
+import { FINDING_STATUSES } from '@bugdeloi/core/findings'
+import { certificateSections, citedVersions, reviewText, stageExplanation } from './finding-review.ts'
+
+const article = findingArticle('LEGIARTI999999999801@2020-01-01')
+if (!article) throw Error('Version de test invalide')
+const fixture = {
+  id: 'F-2099-7022',
+  type: 'REF_MORTE',
+  status: 'withdrawn',
+  statusLabel: 'Retirée',
+  claim: 'Cas de test',
+  source: null,
+  target: null,
+  projectedTarget: null,
+  articles: [article],
+}
+
+test('la consigne garde le retrait et les versions exactes, sans envoyer au guichet', () => {
+  const { prompt } = reviewText(fixture)
+  expect(prompt).toContain('contre-exemple')
+  expect(prompt).toContain('disposition transitoire')
+  expect(prompt).toContain('Retirée')
+  expect(prompt).toContain('https://bugdeloi.theonaciri.fr/anomalies/F-2099-7022#donnees-techniques')
+  expect(prompt).toContain('https://www.legifrance.gouv.fr/codes/article_lc/LEGIARTI999999999801')
+  expect(prompt).not.toMatch(/\/desk|\/join|\/api\/travail/)
+  expect(reviewText({ ...fixture, type: 'FALAISE' }).prompt).toContain('arrondis')
+})
+
+test('les rôles et les dates manquantes restent distincts des dates sans fin', () => {
+  const projectedTarget = {
+    ...article,
+    dateDebut: null,
+    dateFin: '2999-01-01',
+    code: 'CSS',
+    etat: null,
+    num: null,
+  }
+  const [version] = citedVersions({ ...fixture, projectedTarget })
+  expect(citedVersions({ ...fixture, projectedTarget })).toHaveLength(1)
+  expect(version?.title).toContain('Article cité')
+  expect(version?.dates).toContain('janvier 2020')
+  expect(version?.dates).toContain('sans date de fin')
+  expect(citedVersions(fixture)[0]?.dates).toContain('date inconnue')
+  expect(reviewText({ ...fixture, articles: [] }).prompt).toContain('Aucune version renseignée')
+})
+
+test('chaque étape a son explication, la mise en avant peut précéder un verdict', () => {
+  expect(new Set(FINDING_STATUSES.map(stageExplanation)).size).toBe(FINDING_STATUSES.length)
+  expect(stageExplanation('published')).toContain('ne garantit')
+  expect(stageExplanation('rejected')).toContain('mainteneur')
+  expect(stageExplanation('candidate')).toContain('reste à examiner')
+})
+test('les pièces absentes ne sont pas inventées', () => {
+  expect(
+    certificateSections('{"credits":[],"pinned":{},"evidence":null}').every((x) => x.content === null),
+  ).toBe(true)
+  expect(certificateSections('{"evidence":{"resultat":0}}')[1]?.content).toContain('"resultat": 0')
+})
