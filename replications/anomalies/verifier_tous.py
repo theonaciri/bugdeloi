@@ -16,6 +16,39 @@ import checks  # noqa: E402
 import dila_reader  # noqa: E402
 import schema  # noqa: E402
 
+DEFAULT_MANIFEST_PATH = HERE / "contexte-archives.json"
+
+
+def load_archive_manifest(
+    manifest_path: Path = DEFAULT_MANIFEST_PATH,
+    up_to_stamp: str | None = None,
+    global_archive: str | None = None,
+) -> dict[str, str]:
+    """Charge la liste exhaustive d'archives DILA (noms + SHA-256) jusqu'à `up_to_stamp`."""
+    data = json.loads(manifest_path.read_text(encoding="utf-8"))
+    raw = data.get("sha256", {})
+    if not isinstance(raw, dict) or not raw:
+        raise ValueError(f"Manifeste d'archives invalide : {manifest_path}")
+    global_stamp = dila_reader.archive_stamp(global_archive) if global_archive else None
+    selected: dict[str, str] = {}
+    for name, sha in raw.items():
+        if not isinstance(name, str) or not isinstance(sha, str):
+            raise ValueError(f"Entrée invalide dans {manifest_path} : {name!r}")
+        st = dila_reader.archive_stamp(name)
+        if not st:
+            continue
+        if global_archive and name.startswith("Freemium_legi_global_"):
+            if name != global_archive:
+                continue
+        elif global_stamp and st <= global_stamp:
+            continue
+        if up_to_stamp and st > up_to_stamp:
+            continue
+        selected[name] = sha.lower()
+    if global_archive and global_archive not in selected:
+        raise ValueError(f"Archive globale absente du manifeste {manifest_path} : {global_archive}")
+    return selected
+
 
 def load_articles_from_xml_dir(xml_dir: Path, wanted_ids: set[str]) -> dict[str, dila_reader.LegiArticle]:
     manifest_path = xml_dir / "manifest.json"
@@ -41,6 +74,8 @@ def replay_dossiers(
     dossier_paths: list[Path],
     dila_dir: Path = dila_reader.DEFAULT_DILA_DIR,
     xml_dir: Path | None = None,
+    manifest_path: Path | None = DEFAULT_MANIFEST_PATH,
+    manifest: dict[str, str] | None = None,
 ) -> tuple[bool, list[dict]]:
     loaded: list[tuple[Path, dict]] = []
     wanted: set[str] = set()
@@ -83,11 +118,36 @@ def replay_dossiers(
             if isinstance(d.get("snapshot_up_to_stamp"), str) and d["snapshot_up_to_stamp"]
         ]
         up_to_stamp = max(explicit_cutoffs) if explicit_cutoffs else (max(stamps) if stamps else None)
-        pinned_archives: dict[str, str] = {}
+        if manifest is not None:
+            global_stamp = dila_reader.archive_stamp(pinned_global) if pinned_global else None
+            pinned_archives = {
+                name: sha.lower()
+                for name, sha in manifest.items()
+                if (st := dila_reader.archive_stamp(name))
+                and (not up_to_stamp or st <= up_to_stamp)
+                and (
+                    (pinned_global and name == pinned_global)
+                    or (not name.startswith("Freemium_legi_global_") and (not global_stamp or st > global_stamp))
+                )
+            }
+        elif manifest_path is not None and manifest_path.is_file():
+            pinned_archives = load_archive_manifest(
+                manifest_path=manifest_path,
+                up_to_stamp=up_to_stamp,
+                global_archive=pinned_global,
+            )
+        else:
+            pinned_archives = {}
         for _, d in loaded:
             for s in d.get("sources_officielles", []):
                 if isinstance(s, dict) and s.get("archive") and s.get("archive_sha256"):
-                    pinned_archives[s["archive"]] = s["archive_sha256"]
+                    name = s["archive"]
+                    sha = s["archive_sha256"].lower()
+                    if name in pinned_archives and pinned_archives[name] != sha:
+                        raise ValueError(
+                            f"SHA-256 divergent entre manifeste ({pinned_archives[name]}) et dossier ({sha}) pour {name}"
+                        )
+                    pinned_archives[name] = sha
         articles, _ = dila_reader.load_articles_from_dila(
             wanted,
             dila_dir=dila_dir,
