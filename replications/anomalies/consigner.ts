@@ -128,6 +128,136 @@ export interface PlanEntry {
   reproduction?: IndependentReproduction
 }
 
+export interface ReplayResult {
+  id: string
+  ok: boolean
+  conclusion?: string
+  errors?: string[]
+}
+
+export interface CommitCheck {
+  commit: string
+  clean: boolean
+  onMain: boolean
+  errors: string[]
+}
+
+const CITIZEN_FORBIDDEN: ReadonlyArray<[RegExp, string]> = [
+  [/\bVIGUEUR(?:_DIFF)?\b/, 'VIGUEUR'],
+  [/\bABROGE(?:_DIFF)?\b/, 'ABROGE'],
+  [/\bNOTA\b/, 'NOTA'],
+  [/\.xml\b/i, '.xml'],
+  [/\.tar\.gz\b/i, '.tar.gz'],
+  [/\.yaml\b/i, '.yaml'],
+  [/\.ts\b/i, '.ts'],
+  [/\.py\b/i, '.py'],
+  [/<VERSIONS>/i, '<VERSIONS>'],
+  [/\bincréments?\b/i, 'incrément'],
+  [/\bnon_retenue\b/i, 'non_retenue'],
+  [/\bnuance_relevée\b/i, 'nuance_relevée'],
+  [/\bhors_archive\b/i, 'hors_archive'],
+  [/\btext_sha256\b/i, 'text_sha256'],
+  [/\bprojection_date\b/i, 'projection_date'],
+  [/\bdila_reader\b/i, 'dila_reader'],
+  [/\bLEGIARTI\d+\b/i, 'LEGIARTI'],
+  [/\bJORFTEXT\d+\b/i, 'JORFTEXT'],
+  [/\bLEGI\b/, 'LEGI'],
+  [/\bdétecteur\b/i, 'détecteur'],
+  [/(?:renvoi-subdivision|numero-reutilise|renvoi-temporel|chaine-revenu|caduc)@\d/i, 'version de détecteur'],
+  [/\b\d{4}-\d{2}-\d{2}\b/, 'date ISO'],
+  [/\b(?:CSS|CCH|CT|CASF|CGI|CMF|CCONS)\b/, 'code abrégé'],
+]
+
+/** Vérifie qu'une annotation publique ne contient aucun terme technique interdit. */
+export function findCitizenTextIssues(reproduction: IndependentReproduction): string[] {
+  const fields: Array<[string, string]> = [
+    ['reason', reproduction.reason],
+    ['portee', reproduction.portee],
+    ['effet', reproduction.effet],
+    ...reproduction.objections.flatMap(
+      (o, i): Array<[string, string]> => [
+        [`objections[${i}].hypothese`, o.hypothese],
+        [`objections[${i}].verification`, o.verification],
+        [`objections[${i}].resultat`, o.resultat],
+      ],
+    ),
+    ...reproduction.limites.map((l, i): [string, string] => [`limites[${i}]`, l]),
+  ]
+  const issues: string[] = []
+  for (const [name, value] of fields) {
+    for (const [pattern, label] of CITIZEN_FORBIDDEN) {
+      if (pattern.test(value)) issues.push(`${name} contient « ${label} »`)
+    }
+  }
+  return issues
+}
+
+/** Exécute `verifier_tous.py --json` sur les 21 dossiers avant tout plan. */
+export function runVerifierReplay(dir: string = HERE): ReplayResult[] {
+  const proc = Bun.spawnSync(['python3', '-I', `${dir}/verifier_tous.py`, '--json'], {
+    stderr: 'pipe',
+  })
+  if (proc.exitCode !== 0) {
+    throw new Error(
+      `Rejeu verifier_tous.py échoué (code ${proc.exitCode}) : ${proc.stderr.toString().trim()}`,
+    )
+  }
+  return JSON.parse(proc.stdout.toString()) as ReplayResult[]
+}
+
+/** Valide que le rejeu couvre exactement les dossiers attendus et concorde sur chaque conclusion. */
+export function validateReplayResults(dossiers: Dossier[], replay: ReplayResult[]): Map<string, string> {
+  const byId = new Map<string, ReplayResult>()
+  for (const r of replay) {
+    if (byId.has(r.id)) throw new Error(`Résultat de rejeu dupliqué pour ${r.id}.`)
+    byId.set(r.id, r)
+  }
+  const expectedIds = new Set(dossiers.map((d) => d.id))
+  for (const id of byId.keys()) {
+    if (!expectedIds.has(id)) throw new Error(`Résultat de rejeu inattendu : ${id}.`)
+  }
+  const conclusions = new Map<string, string>()
+  const errors: string[] = []
+  for (const d of dossiers) {
+    const r = byId.get(d.id)
+    if (!r) {
+      errors.push(`${d.id} : absent du rejeu verifier_tous.py`)
+      continue
+    }
+    if (!r.ok) {
+      errors.push(`${d.id} : rejeu en échec (${(r.errors ?? []).join(' ; ')})`)
+      continue
+    }
+    if (!r.conclusion || r.conclusion !== d.conclusion) {
+      errors.push(
+        `${d.id} : conclusion divergente (dossier=${d.conclusion}, rejeu=${r.conclusion ?? 'absente'})`,
+      )
+      continue
+    }
+    conclusions.set(d.id, r.conclusion)
+  }
+  if (errors.length > 0) {
+    throw new Error(`Rejeu indépendant non conforme :\n${errors.join('\n')}`)
+  }
+  return conclusions
+}
+
+/** Vérifie l'état Git courant : arbre propre et commit ancêtre d'`origin/main`. */
+export function inspectGitCommit(): CommitCheck {
+  const head = Bun.spawnSync(['git', 'rev-parse', 'HEAD'], { stderr: 'pipe' })
+  if (head.exitCode !== 0) throw new Error('Impossible de lire le commit Git courant.')
+  const commit = head.stdout.toString().trim()
+  const status = Bun.spawnSync(['git', 'status', '--porcelain'], { stderr: 'pipe' })
+  if (status.exitCode !== 0) throw new Error('Impossible de lire git status.')
+  const clean = status.stdout.toString().trim() === ''
+  const anc = Bun.spawnSync(['git', 'merge-base', '--is-ancestor', commit, 'origin/main'], { stderr: 'pipe' })
+  const onMain = anc.exitCode === 0
+  const errors: string[] = []
+  if (!clean) errors.push('Arbre Git non propre : commitez ou nettoyez les modifications locales.')
+  if (!onMain) errors.push(`Le commit ${commit} n'est pas un ancêtre d'origin/main.`)
+  return { commit, clean, onMain, errors }
+}
+
 /** Charge et valide tous les dossiers `F-*` via `schema.py` (aucune dépendance YAML externe). */
 export function loadDossiers(dir: string = HERE): Dossier[] {
   const script = [
@@ -149,12 +279,6 @@ export function loadDossiers(dir: string = HERE): Dossier[] {
     throw new Error(`Chargement des dossiers échoué : ${proc.stderr.toString().trim()}`)
   }
   return JSON.parse(proc.stdout.toString()) as Dossier[]
-}
-
-function currentCommit(): string {
-  const proc = Bun.spawnSync(['git', 'rev-parse', 'HEAD'])
-  if (proc.exitCode !== 0) throw new Error('Impossible de lire le commit Git courant.')
-  return proc.stdout.toString().trim()
 }
 
 /**
@@ -212,6 +336,7 @@ export function buildReproduction(
   dossier: Dossier,
   checkedAt: string,
   commit: string,
+  replayedConclusion: string = dossier.conclusion,
 ): IndependentReproduction {
   let verdict: Verdict
   let reason: string
@@ -219,10 +344,10 @@ export function buildReproduction(
     verdict = 'indéterminé'
     reason =
       "Notre vérification indépendante recalcule uniquement l'impôt sur le revenu à partir du revenu net imposable, et non toute la chaîne de paie (cotisations et frais professionnels). La baisse de 61,21 € observée avec arrondi intermédiaire n'est donc pas rejouée de bout en bout."
-  } else if (dossier.conclusion === 'reproduit') {
+  } else if (replayedConclusion === 'reproduit') {
     verdict = 'confirmé'
     reason = dossier.motif_conclusion
-  } else if (dossier.conclusion === 'réfuté') {
+  } else if (replayedConclusion === 'réfuté') {
     verdict = 'infirmé'
     reason = dossier.motif_conclusion
   } else {
@@ -259,6 +384,7 @@ export function planConsignation(
   checkedAt: string,
   commit: string,
   articlesById: ReadonlyMap<string, ArticleTextRow> = new Map(),
+  replayedConclusions?: ReadonlyMap<string, string>,
 ): { entries: PlanEntry[]; mismatchErrors: string[] } {
   const byId = new Map(rows.map((r) => [r.id, r]))
   const mismatchErrors: string[] = []
@@ -283,7 +409,17 @@ export function planConsignation(
       mismatchErrors.push(...errs)
       continue
     }
-    const reproduction = buildReproduction(d, checkedAt, commit)
+    const replayed = replayedConclusions ? replayedConclusions.get(d.id) : d.conclusion
+    if (!replayed) {
+      mismatchErrors.push(`${d.id} : résultat de rejeu absent`)
+      continue
+    }
+    const reproduction = buildReproduction(d, checkedAt, commit, replayed)
+    const textIssues = findCitizenTextIssues(reproduction)
+    if (textIssues.length > 0) {
+      mismatchErrors.push(`${d.id} : texte public non conforme (${textIssues.join(' ; ')})`)
+      continue
+    }
     entries.push({
       id: d.id,
       status: row.status,
@@ -300,11 +436,23 @@ export async function runConsignation(options: {
   dossiersDir?: string
   commit?: string
   checkedAt?: string
+  replayRunner?: (dir: string) => ReplayResult[]
+  commitInspector?: () => CommitCheck
 }) {
-  const dossiers = loadDossiers(options.dossiersDir)
+  const dossiersDir = options.dossiersDir ?? HERE
+  const dossiers = loadDossiers(dossiersDir)
+  // Rejeu obligatoire avant tout plan (mode à blanc comme --apply).
+  const replay = (options.replayRunner ?? runVerifierReplay)(dossiersDir)
+  const replayedConclusions = validateReplayResults(dossiers, replay)
+
+  const commitCheck = (options.commitInspector ?? inspectGitCommit)()
+  if (options.apply && commitCheck.errors.length > 0) {
+    throw new Error(`--apply refusé :\n${commitCheck.errors.join('\n')}`)
+  }
+
   const ids = dossiers.map((d) => d.id)
   const checkedAt = options.checkedAt ?? new Date().toISOString()
-  const commit = options.commit ?? currentCommit()
+  const commit = options.commit ?? commitCheck.commit
   const sql = createSql(options.databaseUrl, { max: 2 })
   const articleIds = [...new Set(dossiers.flatMap((d) => d.sources_officielles.map((s) => s.legiarti)))]
   try {
@@ -319,7 +467,14 @@ export async function runConsignation(options: {
           select id, content_html, content_text
             from legal_article
            where id = any(${articleIds})`) as unknown as ArticleTextRow[]
-        return planConsignation(rows, dossiers, checkedAt, commit, new Map(articles.map((a) => [a.id, a])))
+        return planConsignation(
+          rows,
+          dossiers,
+          checkedAt,
+          commit,
+          new Map(articles.map((a) => [a.id, a])),
+          replayedConclusions,
+        )
       })
       const totals = { confirmé: 0, infirmé: 0, indéterminé: 0 }
       const actions = { reproduce: 0, annotate_only: 0, skip_already_done: 0, skip_status: 0 }
@@ -327,7 +482,17 @@ export async function runConsignation(options: {
         actions[e.action]++
         if (e.reproduction) totals[e.reproduction.verdict]++
       }
-      return { applied: false, commit, checkedAt, totals, actions, mismatchErrors, entries }
+      return {
+        applied: false,
+        commit,
+        commitCheck,
+        replayedCount: replayedConclusions.size,
+        checkedAt,
+        totals,
+        actions,
+        mismatchErrors,
+        entries,
+      }
     }
 
     const applied = { reproduced: 0, annotated_only: 0, skipped_already_done: 0, skipped_status: 0 }
@@ -348,6 +513,7 @@ export async function runConsignation(options: {
         checkedAt,
         commit,
         new Map(articles.map((a) => [a.id, a])),
+        replayedConclusions,
       )
       if (mismatchErrors.length > 0) {
         throw new Error(`Correspondance base/dossier refusée :\n${mismatchErrors.join('\n')}`)

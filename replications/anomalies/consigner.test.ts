@@ -5,13 +5,17 @@ import {
   AGENT,
   buildReproduction,
   CHECKER,
+  type CommitCheck,
   dilaNormalizeText,
   type FindingRow,
+  findCitizenTextIssues,
   isDashOnlyTextMatch,
   loadDossiers,
   planConsignation,
+  type ReplayResult,
   runConsignation,
   SOURCE,
+  validateReplayResults,
   verifyMatch,
 } from './consigner.ts'
 
@@ -47,6 +51,9 @@ describe('consigner', () => {
 
     const r1494 = buildReproduction(d1494, '2026-12-29T03:00:00Z', 'a'.repeat(40))
     expect(r1494.verdict).toBe('confirmé')
+    expect(r1494.effet).toBe(
+      "Le recours reste possible. Mais la loi renvoie à un point 3 qui n'existe plus depuis le 1er janvier 2020 : la règle se trouve maintenant au point 2.",
+    )
     expect(Object.keys(r1494).sort()).toEqual(
       [
         'agent',
@@ -130,9 +137,93 @@ describe('consigner', () => {
     ).toBe(false)
   })
 
+  test('refuse les termes techniques dans les champs publics (21 dossiers propres)', () => {
+    for (const d of dossiers) {
+      const rep = buildReproduction(d, '2026-12-29T03:00:00Z', 'a'.repeat(40))
+      expect(findCitizenTextIssues(rep)).toEqual([])
+    }
+    const d1494 = byId.get('F-2026-1494')
+    if (!d1494) throw new Error('F-2026-1494 absent')
+    const base = buildReproduction(d1494, '2026-12-29T03:00:00Z', 'a'.repeat(40))
+    for (const bad of [
+      'affiché VIGUEUR',
+      'fichier article.xml',
+      'mention NOTA',
+      'balise <VERSIONS>',
+      'dernier incrément',
+      'non_retenue (test)',
+      'selection.ts',
+      'renvoi-subdivision@1.0.9',
+      'le 2020-01-01',
+      'code CSS',
+    ]) {
+      expect(findCitizenTextIssues({ ...base, effet: bad }).length).toBeGreaterThan(0)
+    }
+  })
+
+  test('refuse tout écart ou échec du rejeu verifier_tous.py avant de planifier', async () => {
+    const okReplay: ReplayResult[] = dossiers.map((d) => ({
+      id: d.id,
+      ok: true,
+      conclusion: d.conclusion,
+      errors: [],
+    }))
+    expect(validateReplayResults(dossiers, okReplay).size).toBe(21)
+
+    const diverging = okReplay.map((r) => (r.id === 'F-2026-1494' ? { ...r, conclusion: 'réfuté' } : r))
+    expect(() => validateReplayResults(dossiers, diverging)).toThrow('conclusion divergente')
+
+    const failed = okReplay.map((r) =>
+      r.id === 'F-2026-1494' ? { ...r, ok: false, errors: ['empreinte modifiée'] } : r,
+    )
+    expect(() => validateReplayResults(dossiers, failed)).toThrow('rejeu en échec')
+
+    const missing = okReplay.slice(1)
+    expect(() => validateReplayResults(dossiers, missing)).toThrow('absent du rejeu')
+
+    await expect(
+      runConsignation({
+        apply: false,
+        replayRunner: () => diverging,
+        commitInspector: () => ({ commit: 'b'.repeat(40), clean: true, onMain: true, errors: [] }),
+      }),
+    ).rejects.toThrow('conclusion divergente')
+  })
+
+  test('refuse --apply si l’arbre Git est sale ou si le commit n’est pas un ancêtre d’origin/main', async () => {
+    const okReplay = () => dossiers.map((d) => ({ id: d.id, ok: true, conclusion: d.conclusion, errors: [] }))
+    const dirty: CommitCheck = {
+      commit: 'b'.repeat(40),
+      clean: false,
+      onMain: true,
+      errors: ['Arbre Git non propre'],
+    }
+    await expect(
+      runConsignation({ apply: true, replayRunner: okReplay, commitInspector: () => dirty }),
+    ).rejects.toThrow('Arbre Git non propre')
+
+    const offMain: CommitCheck = {
+      commit: 'b'.repeat(40),
+      clean: true,
+      onMain: false,
+      errors: ["Le commit n'est pas un ancêtre d'origin/main."],
+    }
+    await expect(
+      runConsignation({ apply: true, replayRunner: okReplay, commitInspector: () => offMain }),
+    ).rejects.toThrow("ancêtre d'origin/main")
+  })
+
   test.skipIf(!hasTestDb)(
     'exécution --apply idempotente sur schéma PostgreSQL temporaire (supprimé ensuite)',
     async () => {
+      const okReplay = () =>
+        dossiers.map((d) => ({ id: d.id, ok: true, conclusion: d.conclusion, errors: [] }))
+      const cleanMain = (): CommitCheck => ({
+        commit: 'b'.repeat(40),
+        clean: true,
+        onMain: true,
+        errors: [],
+      })
       const schema = `consigner_test_${process.pid}`
       const adminSql = createSql(TEST_DATABASE_URL, { max: 1 })
       const scopedUrl = withSearchPath(TEST_DATABASE_URL, schema)
@@ -180,7 +271,13 @@ describe('consigner', () => {
               )`
           }
           // 1er --apply : 20 confirmés (-> reproduced), 1 indéterminé (F-2026-2404 reste candidate).
-          const first = await runConsignation({ apply: true, databaseUrl: scopedUrl, commit: 'b'.repeat(40) })
+          const first = await runConsignation({
+            apply: true,
+            databaseUrl: scopedUrl,
+            commit: 'b'.repeat(40),
+            replayRunner: okReplay,
+            commitInspector: cleanMain,
+          })
           expect(first.totals).toEqual({ confirmé: 20, infirmé: 0, indéterminé: 1 })
           const r1494 =
             await sql`select status, certificate->'independent_reproduction'->>'verdict' as v from finding where id = 'F-2026-1494'`
@@ -198,6 +295,8 @@ describe('consigner', () => {
             apply: true,
             databaseUrl: scopedUrl,
             commit: 'b'.repeat(40),
+            replayRunner: okReplay,
+            commitInspector: cleanMain,
           })
           expect(second.counts).toEqual({
             reproduced: 0,
