@@ -78,7 +78,9 @@ const current = (item: { href: string; alsoMatch?: string[] }) => {
 const isPage = (item: { href: string }) => page.url.pathname === item.href
 
 const hideMobileBar = $derived(
-  page.url.pathname === '/join' ||
+  page.url.pathname === '/' ||
+    page.url.pathname.startsWith('/anomalies/') ||
+    page.url.pathname === '/join' ||
     page.url.pathname.startsWith('/join/') ||
     page.url.pathname === '/taches' ||
     page.url.pathname.startsWith('/taches/'),
@@ -247,7 +249,7 @@ const ogImageUrl = $derived(`${page.url.origin}/images/og-bugdeloi.png`)
   {@render children()}
 </main>
 
-<!-- Barre mobile unique dans la zone du pouce (masquée sur /join et /taches) -->
+<!-- Barre mobile unique dans la zone du pouce -->
 {#if !hideMobileBar}
   <div class="fixed inset-x-0 bottom-0 z-40 border-t border-line bg-surface/95 px-4 py-2.5 backdrop-blur-sm sm:hidden">
     <a href="/join" class="btn btn-primary w-full py-2.5 text-small">

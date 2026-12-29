@@ -24,6 +24,7 @@ export interface Cas {
   constats: string[]
   issue?: number
   titre: string
+  situation: string
   /** Ce que fait la règle, sans jugement. */
   explication: string
   citant: Passage
@@ -32,7 +33,7 @@ export interface Cas {
   /** Autres versions lues pour écrire l'explication : second texte citant, ancienne version, cible d'un second constat. */
   pieces: string[]
   /** Ce que le constat ne permet pas de dire. */
-  reserve?: string
+  reserve: string
   /** Textes hors des codes chargés sur lesquels la réserve s'appuie. Leur contenu n'est pas contrôlé. */
   sources?: { nom: string; url: string }[]
 }
@@ -66,6 +67,7 @@ export const SELECTION: Groupe[] = [
       {
         constats: ['F-2026-4850'],
         pieces: ['LEGIARTI000006748457'],
+        situation: 'Une agence de mannequins calcule sa garantie financière.',
         titre: 'La garantie des agences de mannequins mène à une règle sur les pénalités',
         explication:
           'La garantie financière se calcule sur une déclaration annuelle de salaires. L’article qui la prévoyait a été abrogé en 2016. Depuis 2020, son numéro porte une règle sur le cumul des pénalités.',
@@ -85,6 +87,7 @@ export const SELECTION: Groupe[] = [
       {
         constats: ['F-2026-4853'],
         pieces: ['LEGIARTI000006748457'],
+        situation: 'Un employeur veut savoir quand il peut jeter un avis de réception.',
         titre: 'Un document à conserver jusqu’à une déclaration introuvable à cette adresse',
         explication:
           'L’employeur garde un avis de réception jusqu’à une déclaration annuelle de salaires. L’article qui la prévoyait a été abrogé en 2016, et son numéro porte depuis 2020 une règle sur les pénalités.',
@@ -104,6 +107,8 @@ export const SELECTION: Groupe[] = [
       {
         constats: ['F-2026-4839'],
         pieces: ['LEGIARTI000006741257'],
+        situation: 'Un créateur d’entreprise cherche à quoi correspond le délai annoncé.',
+        reserve: 'Le renvoi seul ne permet pas de savoir si ce délai concerne encore le créateur.',
         titre: 'Un délai de douze mois sans délai à fixer',
         explication:
           'En 1994, l’article cité aidait des demandeurs d’emploi qui créaient leur entreprise. Il traite aujourd’hui de la preuve d’existence des retraités qui vivent à l’étranger, et ne renvoie à aucun délai.',
@@ -123,6 +128,8 @@ export const SELECTION: Groupe[] = [
       {
         constats: ['F-2026-4855'],
         pieces: ['LEGIARTI000029962635'],
+        situation: 'Un professionnel cherche le délai de négociation pour classer un acte de biologie.',
+        reserve: 'Ce renvoi ne suffit pas pour appliquer ce délai à une demande de prise en charge.',
         titre: 'Le délai d’une négociation sur la biologie rattaché aux soins coûteux',
         explication:
           'Le délai de six mois concernait le classement des actes de biologie médicale. Depuis le 1er janvier 2026, le même numéro porte sur la prise en charge de soins coûteux.',
@@ -142,6 +149,9 @@ export const SELECTION: Groupe[] = [
       {
         constats: ['F-2026-4846'],
         pieces: ['LEGIARTI000006743649'],
+        situation:
+          'Une personne qui touche le minimum vieillesse cherche le plafond de son régime de retraite.',
+        reserve: 'La comparaison ne donne ni le plafond ni les ressources à retenir pour cette personne.',
         titre: 'Une liste de régimes de retraite a laissé place à une cotisation',
         explication:
           'Le minimum vieillesse ne compte pas dans les plafonds de certains régimes de retraite. L’article qui nommait ces régimes parle maintenant de cotisations supplémentaires des indépendants.',
@@ -161,6 +171,7 @@ export const SELECTION: Groupe[] = [
       {
         constats: ['F-2026-4848'],
         pieces: ['LEGIARTI000006825623'],
+        situation: 'Un organisme de logement social relit les conditions d’une ancienne avance.',
         titre: 'Des prêts anciens rattachés aux sociétés de vente de logements sociaux',
         explication:
           'Le texte de 1978 encadre les avances des sociétés de crédit immobilier. L’article cité définit depuis 2018 les sociétés de vente d’habitations à loyer modéré.',
@@ -188,6 +199,8 @@ export const SELECTION: Groupe[] = [
       {
         constats: ['F-2026-4847'],
         pieces: ['LEGIARTI000006825310'],
+        situation: 'Un organisme de logement social cherche quel document envoyer au ministre.',
+        reserve: 'Le renvoi ne permet pas de déterminer si une autre disposition impose cet envoi.',
         titre: 'Le ministre reçoit une communication que l’article cité ne prévoit pas',
         explication:
           'Le texte de 1978 désigne le ministre qui reçoit une communication. L’article cité organise depuis 2011 la coopération entre organismes de logement social.',
@@ -207,6 +220,8 @@ export const SELECTION: Groupe[] = [
       {
         constats: ['F-2026-4856', 'F-2026-4857'],
         pieces: ['LEGIARTI000034696286', 'LEGIARTI000031728733'],
+        situation:
+          'Une équipe qui accompagne des personnes en perte d’autonomie cherche comment se coordonner.',
         titre: 'Une méthode de coordination remplacée par une conférence nationale',
         explication:
           'Deux articles citent une méthode de travail entre professionnels de l’autonomie. Depuis 2024, le numéro cité crée une conférence nationale.',
@@ -239,6 +254,7 @@ export const SELECTION: Groupe[] = [
         constats: [],
         pieces: ['LEGIARTI000018260985', 'LEGIARTI000051011486', 'LEGIARTI000018518628'],
         issue: 1648,
+        situation: 'Une famille prépare le contrat de travail de son assistant maternel.',
         titre: 'Deux chiffres peut-être inversés pour les assistants maternels',
         explication:
           'Le contrat de travail doit reprendre les mentions d’un article sur le contrat d’engagement éducatif. L’article D423-5, lui, liste les mentions du contrat d’assistant maternel. L’article D423-17 fait le même renvoi.',
@@ -262,6 +278,7 @@ export const SELECTION: Groupe[] = [
       {
         constats: ['F-2026-1494'],
         pieces: ['LEGIARTI000033458830'],
+        situation: 'Une personne veut contester un refus de complémentaire santé solidaire.',
         titre: 'Le recours pour la complémentaire santé solidaire vise un 3° absent',
         explication:
           'En cas de refus, la personne peut saisir le juge « en application du 3° ». Depuis 2020, l’article n’a que deux points, et l’aide sociale est au 2°.',
@@ -282,6 +299,9 @@ export const SELECTION: Groupe[] = [
       {
         constats: ['F-2026-3522', 'F-2026-3523'],
         pieces: ['LEGIARTI000018520652', 'LEGIARTI000018520666', 'LEGIARTI000030422298'],
+        situation: 'Un salarié veut s’opposer à une action engagée pour lui par un syndicat.',
+        reserve:
+          'La comparaison concerne le numéro du point. Elle ne permet pas de dater le départ du délai dans un dossier individuel.',
         titre: 'Le silence du salarié vaut accord après un délai mal situé',
         explication:
           'Un syndicat peut agir pour un salarié qui ne s’y oppose pas sous quinze jours. Le délai est passé du 4° au 1° en 2015, et le 4° a disparu.',
@@ -301,6 +321,9 @@ export const SELECTION: Groupe[] = [
       {
         constats: ['F-2026-1500'],
         pieces: ['LEGIARTI000036391030'],
+        situation: 'Une personne loue un meublé de tourisme et cherche si elle bénéficie de l’abattement.',
+        reserve:
+          'La présence des loueurs à un autre point ne suffit pas à établir le droit à cet abattement.',
         titre: 'L’abattement des meublés de tourisme renvoie à un 8° qui n’est pas dans la liste',
         explication:
           'La liste s’arrête au 7°. Un 8° sur les loueurs de meublés a existé du 1er janvier au 14 juin 2018. Ces loueurs sont aujourd’hui au 6°. Le texte qui cite le 8° date du 28 décembre 2023.',
@@ -320,6 +343,8 @@ export const SELECTION: Groupe[] = [
       {
         constats: ['F-2026-1507'],
         pieces: ['LEGIARTI000038189950'],
+        situation: 'Une personne à qui on réclame une pénalité cherche la procédure de recouvrement.',
+        reserve: 'La disparition du paragraphe ne tranche pas la validité de la pénalité.',
         titre: 'Le recouvrement de pénalités s’appuie sur un IV retiré',
         vise: p(
           'CSS',
@@ -339,6 +364,7 @@ export const SELECTION: Groupe[] = [
       {
         constats: ['F-2026-1464', 'F-2026-1482'],
         pieces: ['LEGIARTI000044636876', 'LEGIARTI000044991381'],
+        situation: 'Une personne chargée du budget du fonds cherche les contributions à prévoir.',
         titre: 'Le budget des aides au logement compte sur un 2° retiré de la liste',
         explication:
           'Le fonds d’aide au logement prévoit les contributions du 2°. Depuis le 16 février 2025, la liste passe du 1° au 5°.',
@@ -360,6 +386,8 @@ export const SELECTION: Groupe[] = [
       {
         constats: ['F-2026-4838'],
         pieces: ['LEGIARTI000031928829'],
+        situation: 'Un professionnel de santé cherche où consulter les délais de paiement de sa caisse.',
+        reserve: 'Le décalage ne dit rien du délai réel de paiement de la caisse.',
         titre: 'La publication des délais de paiement cite un alinéa déplacé',
         explication:
           'Le troisième alinéa cité prévoit maintenant une pénalité de retard. La publication des délais est au quatrième.',
@@ -387,6 +415,7 @@ export const SELECTION: Groupe[] = [
         constats: [],
         issue: 1470,
         pieces: ['LEGIARTI000018526334', 'LEGIARTI000006903654'],
+        situation: 'Un employeur d’adultes-relais cherche quel organisme lui versera l’aide.',
         titre: 'Le code désigne encore une agence dissoute pour verser l’aide aux adultes-relais',
         explication:
           'L’État aide les employeurs d’adultes-relais, des médiateurs de quartier. Le code nomme toujours, pour le versement, une agence dissoute le 1er janvier 2016. Un second article prévoit encore sa présence à la signature des conventions.',
@@ -421,6 +450,7 @@ export const SELECTION: Groupe[] = [
         constats: [],
         issue: 1649,
         pieces: ['LEGIARTI000006648072'],
+        situation: 'Un employeur reprend le dossier d’un salarié âgé dont le contrat a été rompu.',
         titre: 'Une cotisation sur les ruptures de contrat des salariés âgés, supprimée en 2008',
         explication:
           'L’employeur versait une cotisation pour certaines ruptures de contrat de salariés âgés, quand elles ouvraient droit au chômage. Une loi de 2006 a supprimé cet article à partir du 1er janvier 2008, et la Cour de cassation l’a rappelé en 2016. La base officielle le donne toujours en vigueur, sans date de fin.',
@@ -461,6 +491,9 @@ export const SELECTION: Groupe[] = [
       {
         constats: ['F-2026-4310'],
         pieces: [],
+        situation: 'Une personne retrouve des billets en francs et cherche à les échanger.',
+        reserve:
+          'Le constat porte sur la reprise sans frais prévue par cet article. Il ne concerne pas la valeur de collection des billets.',
         titre: 'Les billets en francs repris jusqu’en 2012',
         explication: 'La reprise sans frais des derniers billets en francs s’est arrêtée le 17 février 2012.',
         citant: p(
@@ -473,6 +506,7 @@ export const SELECTION: Groupe[] = [
       {
         constats: ['F-2026-4320'],
         pieces: [],
+        situation: 'Un consommateur cherche la règle sur la mention de l’origine du lait ou de la viande.',
         titre: 'La loi garde la date de 2018 pour l’essai sur l’origine du lait et des viandes',
         explication:
           'L’article prévoit un étiquetage de l’origine, à titre expérimental, jusqu’au 31 décembre 2018. Cette date y figure toujours.',
@@ -493,6 +527,9 @@ export const SELECTION: Groupe[] = [
       {
         constats: ['F-2026-1191'],
         pieces: [],
+        situation: 'Une professionnelle libérale souhaite racheter des périodes sans cotisation.',
+        reserve:
+          'La date concerne ce dispositif. Elle ne renseigne pas sur les autres possibilités de rachat.',
         titre: 'Un rachat de périodes fermé depuis 2016',
         explication:
           'Des professionnels libéraux pouvaient racheter des périodes exonérées de cotisation. L’article fixe lui-même sa fin.',
@@ -509,6 +546,7 @@ export const SELECTION: Groupe[] = [
       {
         constats: ['F-2026-2404'],
         pieces: [],
+        situation: 'Une personne célibataire sans enfant compare deux salaires annuels très proches.',
         titre: 'Un impôt de 60 € n’est pas recouvré, un impôt de 62 € peut l’être',
         explication:
           'Dans notre simulation, 1 € brut de plus sur l’année fait passer l’impôt de 60 € à 62 €. Le salaire net après impôt baisse de 61,21 €. Elle porte sur une personne célibataire, sans enfant, en métropole, pour ses revenus de 2025.',
