@@ -1,6 +1,6 @@
 /**
  * Le travail sur le corpus, vu depuis le guichet : tâches à prendre, parcours d'une tâche,
- * tableau par étape. Lecture seule ; chaque compte est documenté sur /methode#compteurs.
+ * tableau par étape. Lecture seule ; chaque compte est documenté sur /methode/archive-v0#compteurs.
  *
  * Règles (AGENTS.md §6) :
  * - une tâche = un rôle × un article ; son identifiant est `analyst-<LEGIARTI>` ou

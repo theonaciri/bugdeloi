@@ -1,13 +1,12 @@
 <script lang="ts">
 import '../app.css'
-import { ArrowRight, Bot, HeartHandshake, Menu, Search, X } from '@lucide/svelte'
+import { Menu, Search, X } from '@lucide/svelte'
 import { type BugDeLoiWebMcpState, initBugDeLoiWebMcp } from '#lib/agent/webmcp.ts'
 import FictionalNotice from '#lib/components/FictionalNotice.svelte'
 import PatternDefs from '#lib/components/PatternDefs.svelte'
-import { AgentDrawer, Button, CommandSearch } from '#lib/components/ui/index.ts'
+import { AgentDrawer, CommandSearch } from '#lib/components/ui/index.ts'
 import { setShellActions } from '#lib/context/shell.ts'
 import { PHOTO_LIST } from '#lib/photos.ts'
-import { cn } from '#lib/utils/cn.ts'
 import { page } from '$app/state'
 import icon from '../../../../assets/icon.svg'
 import type { LayoutProps } from './$types'
@@ -42,49 +41,36 @@ $effect(() => {
   })
 })
 
-const tools = [
-  { href: '/editeur', label: 'Bac à sable Catala' },
-  { href: '/controle', label: 'Contrôle d’un brouillon' },
-  { href: '/impact', label: 'Impact d’un amendement' },
-  { href: '/api/v1/reference', label: 'API de référence (JSON)' },
-]
-
-// Rubriques secondaires : menu mobile, sous les rubriques principales.
-const extra = [
-  { href: '/certificats', label: 'Articles certifiés' },
-  { href: '/modeles', label: 'Modèles d’IA' },
-]
-
 const nav = [
-  { href: '/methode', label: 'Comprendre' },
-  {
-    href: '/carte',
-    label: 'Explorer',
-    alsoMatch: ['/experiences', '/anomalies', '/travail', '/article', '/references'],
-  },
-  { href: '/#outils', label: 'Outils', alsoMatch: ['/editeur', '/controle', '/impact'] },
-  { href: '/live', label: 'En direct', alsoMatch: ['/taches'] },
-  { href: '/contributeurs', label: 'Contributeurs', alsoMatch: ['/a', '/modeles'] },
+  { href: '/simuler', label: 'Simuler' },
+  { href: '/enquetes', label: 'Enquêtes' },
+  { href: '/reformes', label: 'Réformes 2027' },
+  { href: '/atelier', label: 'Atelier & MCP' },
+  { href: '/methode', label: 'Méthode' },
+]
+const outils = [
+  { href: '/editeur', label: 'Bac à sable Catala' },
+  { href: '/controle', label: 'Contrôle d’un brouillon de texte' },
+  { href: '/impact', label: 'Impact d’un amendement' },
+  { href: '/experiences/parlement', label: 'Amendements chiffrés' },
+  { href: '/experiences/lisnard-2027', label: 'Dossier Lisnard 2027' },
+]
+const archives = [
+  { href: '/carte', label: 'Carte des codes' },
+  { href: '/anomalies', label: 'Registre des constats' },
+  { href: '/anomalies/cimetiere', label: 'Constats retirés' },
+  { href: '/certificats', label: 'Articles certifiés' },
+  { href: '/contributeurs', label: 'Contributeurs' },
+  { href: '/methode/archive-v0', label: 'Méthode de la v0' },
+]
+const transparence = [
+  { href: '/status', label: 'État du service' },
+  { href: '/journal', label: 'Journal public' },
+  { href: 'https://github.com/theonaciri/bugdeloi', label: 'Code source' },
 ]
 
-/** Rubrique active (style) : la page courante ou une page rattachée. */
-const current = (item: { href: string; alsoMatch?: string[] }) => {
-  const path = page.url.pathname
-  const prefixes = [item.href, ...(item.alsoMatch ?? [])]
-  return prefixes.some((prefix) => path === prefix || path.startsWith(`${prefix}/`))
-}
-
-/** Page courante au sens strict (aria-current) : seulement la destination exacte du lien. */
-const isPage = (item: { href: string }) => page.url.pathname === item.href
-
-const hideMobileBar = $derived(
-  page.url.pathname === '/' ||
-    page.url.pathname.startsWith('/anomalies/') ||
-    page.url.pathname === '/join' ||
-    page.url.pathname.startsWith('/join/') ||
-    page.url.pathname === '/taches' ||
-    page.url.pathname.startsWith('/taches/'),
-)
+/** Rubrique active : la page ou l'une de ses sous-pages. `aria-current` reste réservé à la page exacte. */
+const active = (href: string) => page.url.pathname === href || page.url.pathname.startsWith(`${href}/`)
 const ogImageUrl = $derived(`${page.url.origin}/images/og-bugdeloi.png`)
 </script>
 
@@ -101,54 +87,39 @@ const ogImageUrl = $derived(`${page.url.origin}/images/og-bugdeloi.png`)
 
 <a
   href="#contenu"
-  class="fixed left-3 top-3 z-50 rounded-[var(--radius)] border border-brand bg-surface px-4 py-2 text-small font-semibold text-ink shadow-md [clip-path:inset(50%)] focus:[clip-path:none]"
+  class="fixed left-3 top-3 z-50 rounded-[var(--radius)] border border-brand bg-surface px-4 py-2 text-small font-semibold text-ink [clip-path:inset(50%)] focus:[clip-path:none]"
 >
   Aller au contenu
 </a>
 
-<!-- Bandeau permanent citoyen (AGENTS.md §9.5) -->
+<!-- Bandeau citoyen permanent -->
 <div class="bg-[var(--banner-bg)] text-[var(--banner-ink)]">
-  <div class="container-wide flex flex-wrap items-center justify-between gap-x-6 gap-y-1 py-2">
-    <p class="text-[0.8125rem] text-[var(--banner-ink)]/90">
-      Site citoyen indépendant · pas un service officiel · pas un conseil juridique
-    </p>
-    <div class="hidden items-center gap-4 text-[0.8125rem] sm:flex">
-      <button
-        type="button"
-        onclick={() => (agentOpen = true)}
-        class="inline-flex items-center gap-1.5 text-[var(--banner-ink)]/85 hover:text-white cursor-pointer"
-      >
-        <Bot class="size-3.5 text-obs-emerald" aria-hidden="true" />
-        <span>Accès agents IA · MCP</span>
-      </button>
-      <a href="/status" class="text-[var(--banner-ink)]/80 no-underline hover:text-white hover:underline">
-        État du service
-      </a>
-    </div>
-  </div>
+  <p class="container-wide py-2 text-[0.8125rem]">
+    Site citoyen indépendant · pas un service officiel · pas un conseil juridique
+  </p>
 </div>
 
 {#if data.fictional}<FictionalNotice />{/if}
 
-<header class="sticky top-0 z-40 border-b border-line bg-bg/95 backdrop-blur-sm">
+<header class="sticky top-0 z-40 border-b border-ink bg-bg">
   <div class="container-wide flex h-16 items-center justify-between gap-4">
-    <a href="/" class="flex items-center gap-2.5 text-ink no-underline shrink-0">
-      <img src={icon} alt="" width="28" height="28" />
-      <span class="font-display text-title font-extrabold tracking-tight text-ink">BugDeLoi</span>
+    <a
+      href="/"
+      aria-current={page.url.pathname === '/' ? 'page' : undefined}
+      class="shrink-0 font-display text-[1.5rem] font-bold tracking-tight text-ink no-underline hover:text-ink"
+    >
+      BugDeLoi
     </a>
 
-    <nav aria-label="Navigation principale" class="hidden lg:block">
-      <ul class="flex items-center gap-1">
+    <nav aria-label="Navigation principale" class="hidden h-full lg:block">
+      <ul class="flex h-full items-stretch gap-7">
         {#each nav as item (item.href)}
-          <li>
+          <li class="flex">
             <a
               href={item.href}
-              aria-current={isPage(item) ? 'page' : undefined}
-              data-active={current(item) ? 'true' : undefined}
-              class={cn(
-                'block whitespace-nowrap rounded-[var(--radius-pill)] px-3.5 py-1.5 text-small font-semibold text-muted transition-colors hover:bg-surface-2 hover:text-ink hover:no-underline',
-                'data-[active=true]:bg-surface data-[active=true]:text-ink data-[active=true]:shadow-xs',
-              )}
+              aria-current={page.url.pathname === item.href ? 'page' : undefined}
+              data-active={active(item.href) ? 'true' : undefined}
+              class="nav-lien"
             >
               {item.label}
             </a>
@@ -157,85 +128,50 @@ const ogImageUrl = $derived(`${page.url.origin}/images/og-bugdeloi.png`)
       </ul>
     </nav>
 
-    <div class="flex items-center gap-2.5 shrink-0">
+    <div class="flex shrink-0 items-center gap-2">
       <button
         type="button"
         onclick={() => (searchOpen = true)}
         aria-label="Rechercher un article de loi ou un constat"
-        class="inline-flex h-9 items-center gap-2 rounded-[var(--radius-pill)] border border-line bg-surface px-3.5 text-small font-medium text-muted transition-colors hover:border-line-strong hover:text-ink cursor-pointer"
+        aria-keyshortcuts="/"
+        class="inline-flex h-10 cursor-pointer items-center gap-2 rounded-[var(--radius)] border border-line-strong px-3 text-small font-medium text-ink hover:border-ink"
       >
         <Search class="size-4" aria-hidden="true" />
-        <span class="hidden md:inline">Chercher…</span>
-        <kbd class="mono hidden rounded bg-surface-2 px-1.5 py-0.5 text-[0.75rem] text-muted sm:inline">/</kbd>
+        <span class="hidden md:inline">Chercher</span>
+        <kbd class="mono hidden text-[0.8125rem] text-muted sm:inline">/</kbd>
       </button>
-
-      <div class="hidden sm:block">
-        <Button href="/join" variant="primary" size="sm">
-          <HeartHandshake class="size-4" aria-hidden="true" />
-          <span>Participer</span>
-        </Button>
-      </div>
-
       <button
         type="button"
         onclick={() => (mobileNavOpen = !mobileNavOpen)}
         aria-expanded={mobileNavOpen}
-        aria-label="Ouvrir le menu de navigation"
-        class="inline-flex size-9 items-center justify-center rounded-[var(--radius-pill)] border border-line bg-surface text-ink lg:hidden cursor-pointer"
+        aria-controls="menu-mobile"
+        aria-label={mobileNavOpen ? 'Fermer le menu' : 'Ouvrir le menu'}
+        class="inline-flex size-10 cursor-pointer items-center justify-center rounded-[var(--radius)] border border-line-strong text-ink lg:hidden"
       >
         {#if mobileNavOpen}
-          <X class="size-4" aria-hidden="true" />
+          <X class="size-5" aria-hidden="true" />
         {:else}
-          <Menu class="size-4" aria-hidden="true" />
+          <Menu class="size-5" aria-hidden="true" />
         {/if}
       </button>
     </div>
   </div>
 
   {#if mobileNavOpen}
-    <nav aria-label="Navigation mobile" class="border-t border-line bg-surface px-5 py-4 lg:hidden">
-      <ul class="grid gap-1">
+    <nav id="menu-mobile" aria-label="Menu" class="container-wide border-t border-line pb-3 lg:hidden">
+      <ul>
         {#each nav as item (item.href)}
-          <li>
+          <li class="border-b border-line last:border-b-0">
             <a
               href={item.href}
               onclick={() => (mobileNavOpen = false)}
-              aria-current={isPage(item) ? 'page' : undefined}
-              data-active={current(item) ? 'true' : undefined}
-              class="block rounded-[var(--radius)] px-3.5 py-2.5 text-body font-semibold text-ink hover:bg-surface-2 data-[active=true]:bg-brand-soft data-[active=true]:text-brand-strong"
+              aria-current={page.url.pathname === item.href ? 'page' : undefined}
+              class="block py-3 font-display text-[1.25rem] font-semibold text-ink"
             >
               {item.label}
             </a>
           </li>
         {/each}
-        {#each [...extra, ...tools] as tool (tool.href)}
-          <li>
-            <a
-              href={tool.href}
-              onclick={() => (mobileNavOpen = false)}
-              aria-current={isPage(tool) ? 'page' : undefined}
-              data-sveltekit-reload={tool.href.startsWith('/api/') ? '' : undefined}
-              class="block rounded-[var(--radius)] py-2 pl-7 pr-3.5 text-small font-semibold text-muted hover:bg-surface-2 hover:text-ink"
-            >
-              {tool.label}
-            </a>
-          </li>
-        {/each}
-        <li class="pt-3 flex gap-2">
-          <Button href="/join" variant="primary" size="sm" class="flex-1" onclick={() => (mobileNavOpen = false)}>
-            Participer
-          </Button>
-          <Button
-            variant="secondary"
-            size="sm"
-            onclick={() => {
-              mobileNavOpen = false
-              agentOpen = true
-            }}
-          >
-            MCP
-          </Button>
-        </li>
       </ul>
     </nav>
   {/if}
@@ -249,84 +185,38 @@ const ogImageUrl = $derived(`${page.url.origin}/images/og-bugdeloi.png`)
   {@render children()}
 </main>
 
-<!-- Barre mobile unique dans la zone du pouce -->
-{#if !hideMobileBar}
-  <div class="fixed inset-x-0 bottom-0 z-40 border-t border-line bg-surface/95 px-4 py-2.5 backdrop-blur-sm sm:hidden">
-    <a href="/join" class="btn btn-primary w-full py-2.5 text-small">
-      <HeartHandshake class="size-4" aria-hidden="true" />
-      <span>Contribuer avec mes crédits IA</span>
-      <ArrowRight class="size-4" aria-hidden="true" />
-    </a>
-  </div>
-{/if}
+{#snippet liens(titre: string, liste: { href: string; label: string }[])}
+  <nav aria-label={titre}>
+    <h2 class="mb-3 font-sans text-small font-bold tracking-normal text-ink">{titre}</h2>
+    <ul class="space-y-1">
+      {#each liste as l (l.href)}
+        <li><a href={l.href} class="inline-block py-0.5 text-ink">{l.label}</a></li>
+      {/each}
+    </ul>
+  </nav>
+{/snippet}
 
-<!-- La barre mobile fixe ne doit jamais recouvrir le pied de page : l'espace est réservé après lui. -->
-<footer class={cn('border-t border-line bg-surface', !hideMobileBar && 'pb-20 sm:pb-0')}>
-  <div class="container-wide grid gap-10 py-14 text-small text-muted sm:grid-cols-2 lg:grid-cols-4">
+<footer class="border-t border-ink">
+  <div class="container-wide grid gap-10 py-12 text-small sm:grid-cols-2 lg:grid-cols-[1.6fr_1fr_1fr_1fr]">
     <div class="space-y-3">
-      <a href="/" class="flex items-center gap-2 text-ink">
-        <img src={icon} alt="" width="24" height="24" />
-        <span class="font-display text-title font-extrabold">BugDeLoi</span>
-      </a>
-      <p class="leading-relaxed">
-        Projet citoyen ouvert qui traduit le droit calculable français en programmes rejouables, explique chaque écart
-        en clair et cite chaque contributeur.
-      </p>
-      <p class="pt-1">
-        <a href="/join" class="inline-flex items-center gap-1.5 font-semibold text-brand-strong">
-          <span>Contribuer avec mes crédits IA</span>
-          <ArrowRight class="size-4" aria-hidden="true" />
-        </a>
+      <p class="font-display text-[1.5rem] font-bold tracking-tight">BugDeLoi</p>
+      <p class="max-w-[38ch] leading-relaxed text-muted">
+        Projet citoyen et open source. Il rend le calcul des impôts et des aides exécutable, et traçable jusqu’au texte
+        applicable.
       </p>
     </div>
-
-    <nav aria-label="Outils publics">
-      <h2 class="mb-3 font-display text-small font-bold text-ink">Outils publics</h2>
-      <ul class="space-y-2">
-        {#each tools as tool (tool.href)}
-          <li>
-            <a href={tool.href} data-sveltekit-reload={tool.href.startsWith('/api/') ? '' : undefined}>{tool.label}</a>
-          </li>
-        {/each}
-      </ul>
-    </nav>
-
-    <nav aria-label="Explorer">
-      <h2 class="mb-3 font-display text-small font-bold text-ink">Explorer</h2>
-      <ul class="space-y-2">
-        <li><a href="/carte">Carte des codes suivis</a></li>
-        <li><a href="/experiences">Simulateurs (impôt, allocations, RSA)</a></li>
-        <li><a href="/taches">Tâches à prendre</a> · <a href="/live">Activité en direct</a></li>
-        <li><a href="/anomalies">Constats et certificats</a></li>
-        <li><a href="/anomalies/selection">Constats choisis et expliqués</a></li>
-        <li><a href="/anomalies/cimetiere">Cimetière des constats</a></li>
-        <li><a href="/references">Programmes de référence (Inria)</a></li>
-      </ul>
-    </nav>
-
-    <nav aria-label="Communauté et transparence">
-      <h2 class="mb-3 font-display text-small font-bold text-ink">Communauté et transparence</h2>
-      <ul class="space-y-2">
-        <li><a href="/contributeurs">Contributeurs et remerciements</a></li>
-        <li><a href="/modeles">Modèles d’IA des contributeurs</a></li>
-        <li><a href="/certificats">Articles certifiés par le noyau</a></li>
-        <li><a href="/methode">Méthode, niveaux N0 à N4 et limites</a></li>
-        <li><a href="/perspectives">Ce que la carte rendrait possible</a></li>
-        <li><a href="/journal">Journal public</a> · <a href="/feed.atom">Flux Atom</a></li>
-        <li><a href="/api/mcp">Serveur MCP</a> · <a href="/join.txt">Mode d’emploi brut</a></li>
-        <li><a href="/registre">Registre des comptes</a> · <a href="/status">État du service</a></li>
-      </ul>
-    </nav>
+    {@render liens('Outils', outils)}
+    {@render liens('Archives v0', archives)}
+    {@render liens('Transparence', transparence)}
   </div>
-
-  <div class="border-t border-line bg-bg/80">
-    <div class="container-wide flex flex-wrap items-center justify-between gap-4 py-4 text-[0.8125rem] text-subtle">
-      <p>
-        Textes officiels LEGI (DILA), Licence Ouverte 2.0. Seul Légifrance fait foi. Code GNU AGPL-3.0-or-later, zéro cookie.
+  <div class="border-t border-line">
+    <div class="container-wide flex flex-wrap items-start justify-between gap-4 py-4 text-[0.8125rem] text-muted">
+      <p class="max-w-none">
+        Textes officiels LEGI (DILA), Licence Ouverte 2.0. Seul Légifrance fait foi. Code AGPL-3.0-or-later. Zéro cookie.
       </p>
-      <details class="relative">
-        <summary class="cursor-pointer font-semibold text-muted hover:text-ink">Crédits photo (Wikimedia Commons)</summary>
-        <ul class="mt-2 space-y-1 text-[0.8125rem] text-muted">
+      <details>
+        <summary class="cursor-pointer font-semibold">Crédits photo des pages d’archive</summary>
+        <ul class="mt-2 space-y-1">
           {#each PHOTO_LIST as photo (photo.id)}
             <li>
               <a href={photo.sourceUrl} rel="external noopener" target="_blank">
@@ -339,3 +229,22 @@ const ogImageUrl = $derived(`${page.url.origin}/images/og-bugdeloi.png`)
     </div>
   </div>
 </footer>
+
+<style>
+  .nav-lien {
+    display: flex;
+    align-items: center;
+    font-size: 0.9375rem;
+    font-weight: 600;
+    color: var(--ink);
+    border-block: 3px solid transparent;
+  }
+  .nav-lien:hover {
+    color: var(--brand);
+    text-decoration: none;
+    border-bottom-color: var(--line-strong);
+  }
+  .nav-lien[data-active='true'] {
+    border-bottom-color: var(--ink);
+  }
+</style>

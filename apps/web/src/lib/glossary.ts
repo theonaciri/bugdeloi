@@ -1,7 +1,7 @@
 /**
  * Glossaire unique du site. Une définition par mot, en français courant ; le terme technique
  * vient en second. Toute page qui emploie un de ces mots s'appuie sur ce fichier
- * (composant `Term`, page /methode#glossaire). Les niveaux N0–N4 restent définis par
+ * (composant `Term`, page /methode/archive-v0#glossaire). Les niveaux N0–N4 restent définis par
  * `LEVEL_INFO` (@bugdeloi/core/levels), source normative alignée sur AGENTS.md §4.1.
  */
 

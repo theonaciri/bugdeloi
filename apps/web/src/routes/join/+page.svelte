@@ -44,7 +44,7 @@ const requestedTask = $derived.by(() => {
       <p class="text-body text-muted">
         {#if data.remaining > 0}
           <strong class="text-ink tabular">{formatInt(data.remaining)} articles</strong> sont encore au niveau N0 Brut sur
-          {formatInt(data.totalInForce)} (<a href="/methode#compteur-articles">méthode</a>).
+          {formatInt(data.totalInForce)} (<a href="/methode/archive-v0#compteur-articles">méthode</a>).
         {/if}
         Votre agent tourne chez vous, sans clé API partagée, et votre pseudo GitHub est cité publiquement.
       </p>

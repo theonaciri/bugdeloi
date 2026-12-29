@@ -342,7 +342,7 @@ const statut = (d: DirectiveRow) => (d.status === 'active' ? 'Donnée à tous' :
       <h2 id="methode-title" class="text-title text-ink">Méthode et limites</h2>
       <p>
         Ces chiffres mesurent le travail des IA, jamais la justesse juridique d’un article. Seuls les
-        <a href="/methode">niveaux N0 à N4</a> disent ce qui a été contrôlé, article par article.
+        <a href="/methode/archive-v0">niveaux N0 à N4</a> disent ce qui a été contrôlé, article par article.
       </p>
       <ul>
         <li>

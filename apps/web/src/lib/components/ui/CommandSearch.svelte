@@ -1,5 +1,5 @@
 <script lang="ts">
-import { ArrowRight, BookOpen, Cpu, FileText, Map as MapIcon, Search, ShieldAlert, X } from '@lucide/svelte'
+import { ArrowRight, Calculator, Cpu, FileText, Map as MapIcon, Scale, Search, X } from '@lucide/svelte'
 import {
   DialogBackdrop,
   DialogClose,
@@ -39,34 +39,29 @@ let inputEl = $state<HTMLInputElement | null>(null)
 
 const quickLinks = [
   {
-    href: '/carte',
-    label: 'Carte interactive des codes',
-    desc: 'Codes suivis : articles en vigueur par chapitre',
-    icon: MapIcon,
+    href: '/simuler',
+    label: 'Simuler un foyer',
+    desc: 'Impôt, aides et trace de chaque montant',
+    icon: Calculator,
   },
   {
-    href: '/experiences/allocations-familiales',
-    label: 'Expérience C0.3 · Allocations familiales',
-    desc: 'Traduction à l’aveugle : 12 cas sur 17 concordants, écarts Guyane et Mayotte',
-    icon: BookOpen,
+    href: '/enquetes',
+    label: 'Enquêtes',
+    desc: 'Falaises, écarts entre simulateurs, renvois détournés',
+    icon: FileText,
   },
+  { href: '/reformes', label: 'Réformes 2027', desc: 'Effet d’une règle modifiée, en euros', icon: Scale },
   {
-    href: '/anomalies',
-    label: 'Anomalies et cimetière',
-    desc: 'Registre des constats et motifs de retrait',
-    icon: ShieldAlert,
-  },
-  {
-    href: '/design-system',
-    label: 'Système de design et WebMCP',
-    desc: 'Composants @ui-sdk/svelte, jetons graphiques et inspecteur MCP',
+    href: '/atelier',
+    label: 'Atelier et MCP',
+    desc: 'Bac à sable Catala et accès pour assistants IA',
     icon: Cpu,
   },
   {
-    href: '/methode',
-    label: 'Méthode et niveaux N0 à N4',
-    desc: 'Définitions mécaniques, limites et calcul des compteurs',
-    icon: FileText,
+    href: '/carte',
+    label: 'Carte des codes (archive v0)',
+    desc: 'Articles en vigueur par chapitre',
+    icon: MapIcon,
   },
 ]
 
@@ -139,7 +134,7 @@ function close() {
 </script>
 
 <UiDialog bind:open>
-  <DialogBackdrop class="fixed inset-0 z-50 bg-black/60 backdrop-blur-[2px]" />
+  <DialogBackdrop class="fixed inset-0 z-50 bg-black/60 " />
   <DialogContent
     class="fixed left-1/2 top-[12vh] z-50 w-[calc(100vw-1.5rem)] max-w-2xl -translate-x-1/2 overflow-hidden rounded-[var(--radius-xl)] border border-line bg-surface text-ink shadow-[var(--shadow-lg)]"
   >
@@ -156,7 +151,7 @@ function close() {
       />
       <DialogClose
         aria-label="Fermer la recherche"
-        class="inline-flex size-7 shrink-0 items-center justify-center rounded-full border border-line text-muted hover:bg-surface-2 hover:text-ink cursor-pointer"
+        class="inline-flex size-8 shrink-0 items-center justify-center rounded-[var(--radius)] border border-line text-muted hover:bg-surface-2 hover:text-ink cursor-pointer"
       >
         <X class="size-3.5" aria-hidden="true" />
       </DialogClose>

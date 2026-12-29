@@ -56,7 +56,7 @@ const sizeClasses = $derived(
   aria-label={copied ? copiedLabel : label}
   onclick={copy}
   class={cn(
-    'inline-flex items-center justify-center rounded-full border font-mono font-medium transition-colors cursor-pointer select-none',
+    'inline-flex items-center justify-center rounded-[var(--radius)] border font-semibold transition-colors cursor-pointer select-none',
     toneClasses,
     sizeClasses,
     copied && (tone === 'observatory' ? 'border-obs-emerald text-obs-emerald' : 'border-brand text-brand-strong bg-brand-soft'),

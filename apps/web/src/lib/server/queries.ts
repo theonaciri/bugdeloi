@@ -1,7 +1,7 @@
 /**
  * Toutes les requêtes du site public, au même endroit (AGENTS.md §9.3 : « chaque nombre affiché
  * au public est calculé par une requête documentée »). Chaque fonction dit ce qu'elle compte ;
- * la page /methode#compteurs reprend ces définitions en français.
+ * la page /methode/archive-v0#compteurs reprend ces définitions en français.
  *
  * Conventions :
  * - « en vigueur » = `articleInForce()` (@bugdeloi/db/predicates) : intervalle de dates DILA qui contient

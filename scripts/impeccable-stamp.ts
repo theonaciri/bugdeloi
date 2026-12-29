@@ -36,6 +36,7 @@ export const frontendInputs = [
   'packages/core',
   'packages/db',
   'packages/parlement',
+  'packages/sociofiscal',
   'replications/c0.3',
   'replications/c0.4',
   'replications/c0.6',

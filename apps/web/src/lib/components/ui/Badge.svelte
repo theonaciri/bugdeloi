@@ -4,7 +4,7 @@ import { tv, type VariantProps } from 'tailwind-variants'
 import { cn } from '#lib/utils/cn.ts'
 
 export const badgeVariants = tv({
-  base: 'inline-flex items-center gap-1.5 rounded-full border font-mono text-[0.72rem] font-semibold tracking-tight leading-none whitespace-nowrap',
+  base: 'inline-flex items-center gap-1.5 rounded-[var(--radius)] border font-mono text-[0.72rem] font-semibold tracking-tight leading-none whitespace-nowrap',
   variants: {
     variant: {
       default: 'border-line bg-surface-2 text-ink',

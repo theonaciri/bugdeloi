@@ -359,10 +359,10 @@ $effect(() => {
   }
   @keyframes pulse {
     0% {
-      box-shadow: 0 0 0 0 rgb(13 122 86 / 0.45);
+      box-shadow: 0 0 0 0 rgb(16 70 196 / 0.45);
     }
     100% {
-      box-shadow: 0 0 0 10px rgb(13 122 86 / 0);
+      box-shadow: 0 0 0 10px rgb(16 70 196 / 0);
     }
   }
   @keyframes heart-pop {

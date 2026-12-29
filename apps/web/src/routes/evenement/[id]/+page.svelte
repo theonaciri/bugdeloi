@@ -70,10 +70,10 @@ const replayCounts = $derived(Object.entries(Object.groupBy(entry.replayStatuses
                 </li>
               {/each}
             </ul>
-            <p class="text-sm"><a href={entry.type === 'sweep.finished' ? '/methode#compteur-journal' : '/methode#compteur-articles'}>Méthode de calcul</a></p>
+            <p class="text-sm"><a href={entry.type === 'sweep.finished' ? '/methode/archive-v0#compteur-journal' : '/methode/archive-v0#compteur-articles'}>Méthode de calcul</a></p>
           {/if}
           {#if entry.reference !== null}
-            <p>{plural(entry.reference, 'article portant le marqueur ★', 'articles portant le marqueur ★')} · <a href="/methode#compteur-avancement">Conditions d’attribution de l’étoile ★</a></p>
+            <p>{plural(entry.reference, 'article portant le marqueur ★', 'articles portant le marqueur ★')} · <a href="/methode/archive-v0#compteur-avancement">Conditions d’attribution de l’étoile ★</a></p>
           {/if}
           {#if replayCounts.length}
             <ul class="space-y-2">
@@ -81,7 +81,7 @@ const replayCounts = $derived(Object.entries(Object.groupBy(entry.replayStatuses
                 <li>{plural(runs?.length ?? 0, 'suite')} · {replayStatus(status)}</li>
               {/each}
             </ul>
-            <p class="text-sm"><a href="/methode#compteur-rejeux">Méthode de calcul du compteur des tests de référence</a></p>
+            <p class="text-sm"><a href="/methode/archive-v0#compteur-rejeux">Méthode de calcul du compteur des tests de référence</a></p>
           {/if}
           {#if entry.promotedArticles.length}
             <div class="overflow-x-auto rounded-xl border border-line bg-bg">

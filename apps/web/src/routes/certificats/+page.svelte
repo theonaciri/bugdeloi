@@ -216,7 +216,7 @@ const renvois = $derived(releve ? releve.bilan.presque.filter((p) => p.motif ===
           fausserait tous les certificats qui l’emploient.
         </li>
         <li>
-          Il est indépendant des <a href="/methode">niveaux N0 à N4</a> : il n’en donne aucun et n’atteste rien sur les fiches
+          Il est indépendant des <a href="/methode/archive-v0">niveaux N0 à N4</a> : il n’en donne aucun et n’atteste rien sur les fiches
           écrites par des IA.
         </li>
         <li>

@@ -1,16 +1,11 @@
-import { getAnalysesSummary } from '#lib/server/analyses.ts'
+import { ENQUETES } from '@bugdeloi/sociofiscal/enquetes'
 import { CACHE } from '#lib/server/http.ts'
-import { getLevelCounts, ingestedCodeTitles } from '#lib/server/queries.ts'
+import { STATUTS } from '#lib/statuts.ts'
 import type { PageServerLoad } from './$types'
 
-/** Page éditoriale + compteurs par niveau de preuve (cache 60 s) et analyses pré-N1. */
-export const load: PageServerLoad = async ({ setHeaders }) => {
-  setHeaders({ 'cache-control': CACHE.data })
-  const [counts, codeTitles] = await Promise.all([getLevelCounts(), ingestedCodeTitles()])
-  const a = getAnalysesSummary()
+export const load: PageServerLoad = ({ setHeaders }) => {
+  setHeaders({ 'cache-control': CACHE.editorial })
   return {
-    counts,
-    codeTitles,
-    analyses: { total: a.total, byCategory: a.byCategory },
+    badges: STATUTS.map((s) => ({ ...s, dossiers: ENQUETES.filter((e) => e.statut === s.id).length })),
   }
 }

@@ -4,7 +4,7 @@ import type { Snippet } from 'svelte'
 import { glossary } from '#lib/glossary.ts'
 
 /**
- * Terme défini au glossaire unique (`lib/glossary.ts`). Lien vers /methode#g-<id> ;
+ * Terme défini au glossaire unique (`lib/glossary.ts`). Lien vers /methode/archive-v0#g-<id> ;
  * la définition s'ouvre au survol ou au focus clavier. Sans JS, le lien reste utile.
  */
 let { id, children, tone = 'paper' }: { id: string; children?: Snippet; tone?: 'paper' | 'night' } = $props()
@@ -13,7 +13,7 @@ const entry = $derived(glossary(id))
 
 <UiHoverCard delay={160} closeDelay={140}
   ><HoverCardTrigger
-    href={`/methode#g-${id}`}
+    href={`/methode/archive-v0#g-${id}`}
     class={tone === 'night'
       ? 'term term-night cursor-help text-inherit no-underline'
       : 'term cursor-help text-inherit no-underline'}
@@ -28,7 +28,7 @@ const entry = $derived(glossary(id))
     {#if entry.more}<p class="mt-2 text-xs leading-relaxed text-muted">{entry.more}</p>{/if}
     {#if entry.link}
       <!-- La bulle n'apparaît qu'au survol : elle reste sans élément interactif (WCAG 1.4.13, 2.1.1). Le lien
-           vers la source est sur /methode#g-<id>, où mène le terme lui-même. -->
+           vers la source est sur /methode/archive-v0#g-<id>, où mène le terme lui-même. -->
       <p class="mt-2 text-xs text-subtle">
         Source : {entry.link.label} ({new URL(entry.link.href).hostname}), lien dans le glossaire.
       </p>

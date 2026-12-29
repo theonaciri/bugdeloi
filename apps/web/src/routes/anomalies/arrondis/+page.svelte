@@ -52,7 +52,7 @@ const euros = new Intl.NumberFormat('fr-FR', { style: 'currency', currency: 'EUR
       <a href={scanner} rel="external">lecture mécanique des programmes</a> <Term id="catala">Catala</Term>. Les cas de test sont ignorés. Pour
       chaque opération, l’écart dû à un arrondi au centime reste inférieur à 1 €. Un signalement
       <code>ARRONDI</code> suppose deux façons d’arrondir permises par le texte et un écart de plus de 1 € entre leurs
-      résultats (<a href="/methode">méthode</a>).
+      résultats (<a href="/methode/archive-v0">méthode</a>).
     </p>
   </div>
 </header>

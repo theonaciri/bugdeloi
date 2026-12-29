@@ -211,7 +211,7 @@ const coverage = (r: PerformanceRow) =>
   .axis { stroke: var(--ink-muted); fill: none; }
   .tick { font-size: 14px; fill: var(--ink-muted); }
   .axis-label { font-size: 15px; fill: var(--ink); font-weight: 600; }
-  .series-0 { color: #0d7a56; }
+  .series-0 { color: #1046c4; }
   .series-1 { color: #0369a1; }
   .series-2 { color: #b3123f; }
   .series-3 { color: #8b5c10; }

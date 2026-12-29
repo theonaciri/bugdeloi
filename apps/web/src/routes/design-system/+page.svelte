@@ -314,22 +314,18 @@ $effect(() => {
     <div class="grid gap-8 sm:grid-cols-2 lg:grid-cols-4">
       <div class="space-y-2">
         <p class="font-law text-3xl font-semibold tracking-tight">Source Serif 4</p>
-        <p class="text-xs text-muted">Réservée aux citations de textes officiels</p>
+        <p class="text-xs text-muted">Titres et textes officiels</p>
         <p class="pt-2 font-law text-base leading-relaxed text-ink">
           « Les allocations familiales sont dues à partir du deuxième enfant à charge. »
         </p>
       </div>
       <div class="space-y-2">
-        <p class="font-display text-2xl font-extrabold tracking-tight">Bricolage Grotesque</p>
-        <p class="text-sm text-muted">Titres et chiffres tabulaires</p>
-      </div>
-      <div class="space-y-2">
-        <p class="font-sans text-2xl font-semibold">Figtree</p>
+        <p class="font-sans text-2xl font-semibold">Archivo</p>
         <p class="text-sm text-muted">Texte courant et libellés de l’interface</p>
       </div>
       <div class="space-y-2">
         <p class="font-mono text-xl font-semibold">JetBrains Mono</p>
-        <p class="text-xs text-muted">Identifiants officiels, empreintes et code Catala</p>
+        <p class="text-xs text-muted">Montants, formules, identifiants et code Catala</p>
         <p class="pt-2 font-mono text-xs leading-relaxed text-muted">
           LEGIARTI000006738575<br />
           POST /api/mcp → tools/call
