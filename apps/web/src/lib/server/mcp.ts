@@ -31,12 +31,22 @@ import {
   type WorkingFindingsOptions,
   workingFindings,
 } from './queries.ts'
+import {
+  catalogue,
+  executerChasseFalaises,
+  executerSimulation,
+  executerSimulationReforme,
+  executerTransition,
+  lireEnquetes,
+  schemas,
+} from './sociofiscal-api.ts'
 
 const protocolVersion = '2025-03-26'
-const serverInfo = { name: 'bugdeloi', version: '0.1.0' }
+const serverInfo = { name: 'bugdeloi', version: '0.2.0' }
 const endpoint = '/api/mcp'
 
 const instructions =
+  'BugDeLoi 2.0 · Oracle Juridique. Les simulations dépendent des hypothèses indiquées. Les badges Compilé, Confronté et Éprouvé concernent un périmètre et une version de droit. Les niveaux suivants appartiennent aux archives. ' +
   'BugDeLoi documente la formalisation du droit français. N0 brut, N1 ancré, N2 compilé, N3 testé, ' +
   'N4 éprouvé. ★ indique une formalisation de référence externe de la version en vigueur ' +
   'dont la suite de tests a réussi dans notre environnement. ' +
@@ -57,6 +67,43 @@ function tool(
 }
 
 const codeProperty = { type: 'string', enum: CODE_KEYS }
+const oracle = [
+  {
+    name: 'simuler_situation',
+    description:
+      'Calculer l’impôt 2026, les allocations familiales, l’APL, le RSA et la prime d’activité avec la trace des alinéas LEGI. Logement et activité en métropole uniquement.',
+    schema: schemas.simulation,
+    run: executerSimulation,
+  },
+  {
+    name: 'comparer_transition',
+    description:
+      'Comparer deux revenus annuels (+1 € par défaut), le taux marginal effectif et les étapes basculées. La variation doit être non nulle.',
+    schema: schemas.transition,
+    run: executerTransition,
+  },
+  {
+    name: 'chasser_falaises',
+    description:
+      'Repérer les pertes et pics marginaux entre min et max (0 à 60 000 € par défaut, pas de 1 €). Un pas plus grand peut masquer des falaises.',
+    schema: schemas.chasse,
+    run: executerChasseFalaises,
+  },
+  {
+    name: 'simuler_reforme',
+    description:
+      'Comparer le droit en vigueur et une réforme pour ce foyer et cinq foyers types, avec hypothèses.',
+    schema: schemas.reforme,
+    run: executerSimulationReforme,
+  },
+  {
+    name: 'lister_enquetes',
+    description:
+      'Lire les six enquêtes socio-fiscales ou un dossier par slug, avec son statut et ses limites.',
+    schema: schemas.enquetes,
+    run: (args: Record<string, unknown>) => lireEnquetes(args.slug),
+  },
+]
 const tools = [
   tool(
     'get_project_snapshot',
@@ -101,9 +148,14 @@ const tools = [
     'get_c03_experiment',
     'Consulter les scores, les cas et les revues indépendantes de l’expérience C0.3.',
   ),
+  ...oracle.map(({ name, description, schema }) =>
+    tool(name, description, schema.properties, schema.required),
+  ),
 ]
 
 const resources = [
+  { uri: 'bugdeloi://enquetes', name: 'Enquêtes socio-fiscales', mimeType: 'application/json' },
+  { uri: 'bugdeloi://reformes', name: 'Catalogue des réformes', mimeType: 'application/json' },
   { uri: 'bugdeloi://snapshot', name: 'Instantané du projet', mimeType: 'application/json' },
   { uri: 'bugdeloi://c03-experiment', name: 'Expérience C0.3', mimeType: 'application/json' },
   { uri: 'bugdeloi://join-instructions', name: 'Instructions de participation', mimeType: 'text/plain' },
@@ -232,6 +284,15 @@ async function callTool(params: Record<string, unknown>, sources: McpSources) {
   ) {
     return null
   }
+  const operation = oracle.find((o) => o.name === name)
+  if (operation) {
+    try {
+      return operation.run(args)
+    } catch (e) {
+      if (e instanceof RangeError) return null
+      throw e
+    }
+  }
   switch (name) {
     case 'get_project_snapshot':
       return sources.snapshot()
@@ -299,6 +360,8 @@ function publicSurface(sources: McpSources): McpSurface {
       )
     },
     async read(uri) {
+      if (uri === 'bugdeloi://enquetes') return JSON.stringify(lireEnquetes())
+      if (uri === 'bugdeloi://reformes') return JSON.stringify(catalogue)
       return uri === 'bugdeloi://join-instructions'
         ? sources.join()
         : JSON.stringify(

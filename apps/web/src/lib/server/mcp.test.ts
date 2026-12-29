@@ -37,7 +37,7 @@ describe('MCP Streamable HTTP', () => {
       result: {
         protocolVersion: '2025-03-26',
         capabilities: { tools: {}, resources: {} },
-        serverInfo: { name: 'bugdeloi', version: '0.1.0' },
+        serverInfo: { name: 'bugdeloi', version: '0.2.0' },
       },
     })
     expect(initialized.result.instructions).toContain('publics dès leur détection')
@@ -62,7 +62,7 @@ describe('MCP Streamable HTTP', () => {
     ])
   })
 
-  test('les six outils publiés déclarent leur schéma et leur lecture seule', async () => {
+  test('les onze outils publiés déclarent leur schéma et leur lecture seule', async () => {
     const tools = mcpManifest(origin).tools
     expect(tools.map(({ name }) => name)).toEqual([
       'get_project_snapshot',
@@ -71,6 +71,11 @@ describe('MCP Streamable HTTP', () => {
       'list_findings',
       'get_finding',
       'get_c03_experiment',
+      'simuler_situation',
+      'comparer_transition',
+      'chasser_falaises',
+      'simuler_reforme',
+      'lister_enquetes',
     ])
     for (const tool of tools) {
       expect(tool.inputSchema).toMatchObject({ type: 'object', additionalProperties: false })
