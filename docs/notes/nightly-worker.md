@@ -64,6 +64,9 @@ Toute modification de `infra/systemd/bugdeloi-compare.service` (p. ex. `TimeoutS
 budget cumulé des étapes) demande de relancer, après la mise en production, la commande `install -m 0644 infra/systemd/bugdeloi-compare.{service,timer} …`
 puis `systemctl --user daemon-reload`.
 
+Avant l'ingestion, `scripts/effacer-observations.ts` efface les explications privées de plus de 12 mois
+([observations](observations.md)). Son échec est signalé sans bloquer la suite.
+
 ## Essai à blanc
 
 ```bash

@@ -19,6 +19,8 @@ const dataRoutes = new Map([
   ['/article/[legiarti]', '/article/LEGIARTI000026950057'],
   ['/evenement/[id]', '/evenement/1355'],
   ['/taches/[id]', '/taches/analyst-LEGIARTI000026950057'],
+  // Aucune observation publique garantie en base : contrôlée avec `--fixtures` seulement.
+  ['/observations/[id]', ''],
 ])
 
 interface Finding {
@@ -37,11 +39,12 @@ function pageRoutes(workspace: string, examples: Map<string, string>, useFixture
   const routes = [...new Bun.Glob('**/+page.svelte').scanSync(routesDir)].sort().map((file) => {
     const pattern = routePattern(file)
     const example = examples.get(pattern)
-    if (pattern.includes('[') && !example) throw new Error(`Ajoutez un exemple Impeccable pour ${pattern}.`)
+    if (pattern.includes('[') && example === undefined)
+      throw new Error(`Ajoutez un exemple Impeccable pour ${pattern}.`)
     return example ?? pattern
   })
   return [
-    ...routes,
+    ...routes.filter(Boolean),
     '/anomalies?category=renvois',
     '/anomalies?category=renvois&stage=candidate',
     '/anomalies/cimetiere?category=renvois&stage=withdrawn',
@@ -157,6 +160,7 @@ async function scanBuild(useFixtures: boolean, shard?: string): Promise<number> 
         HOST: '127.0.0.1',
         PORT: port,
         ORIGIN: base,
+        ...(useFixtures ? { OBSERVATIONS_ENABLED: '1' } : {}),
       },
       stdout: 'ignore',
       stderr: 'inherit',

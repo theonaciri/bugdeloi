@@ -8,6 +8,7 @@ import type { ReasoningLevel } from '@bugdeloi/core/work-profile'
 import { sql } from 'drizzle-orm'
 import {
   bigserial,
+  boolean,
   customType,
   date,
   index,
@@ -305,6 +306,41 @@ export const event = pgTable(
     payload: jsonb('payload').$type<Record<string, unknown>>().notNull().default({}),
   },
   (t) => [index('event_ts_brin').using('brin', t.ts), index('event_type_idx').on(t.type)],
+)
+
+/**
+ * Observation déposée sans compte sur une fiche. Aucune donnée sur l'auteur : ni nom, ni adresse.
+ * Privé : `explanation` et `fingerprint`, effacés après 12 mois (scripts/effacer-observations.ts).
+ * Le reste est public et contrôlé par programme. Voir docs/notes/observations.md.
+ */
+export const observation = pgTable(
+  'observation',
+  {
+    id: bigserial('id', { mode: 'number' }).primaryKey(),
+    findingId: text('finding_id')
+      .notNull()
+      .references(() => finding.id),
+    kind: text('kind').notNull(),
+    articleId: text('article_id').notNull(),
+    /** Début de la version citée, relevé dans LEGI. */
+    versionStart: date('version_start'),
+    /** La version s'appliquait-elle à la date du constat ? Calculé, jamais déclaré. */
+    applicable: boolean('applicable').notNull(),
+    /** Passage recopié depuis `legal_article.content_text`. */
+    passage: text('passage').notNull(),
+    explanation: text('explanation'),
+    /** Empreinte du dépôt entier, pour refuser un doublon exact. */
+    fingerprint: text('fingerprint'),
+    state: text('state', { enum: ['recue', 'examinee'] })
+      .notNull()
+      .default('recue'),
+    createdAt: timestamp('created_at', { withTimezone: true }).notNull().defaultNow(),
+  },
+  (t) => [
+    index('observation_finding_idx').on(t.findingId, t.id),
+    index('observation_created_idx').on(t.createdAt),
+    uniqueIndex('observation_fingerprint_uq').on(t.fingerprint),
+  ],
 )
 
 /** Clé de dédoublonnage pour les findings détectés automatiquement. */

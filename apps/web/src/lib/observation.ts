@@ -1,16 +1,26 @@
 import { FINDING_ID_RE, FINDING_STATUS_LABEL, isFindingStatus } from '@bugdeloi/core/findings'
 
 export const categories = [
-  { title: 'Contre-exemple', question: 'Dans quelle situation précise le constat ne tient-il plus ?' },
   {
+    id: 'contre-exemple',
+    title: 'Contre-exemple',
+    question: 'Dans quelle situation précise le constat ne tient-il plus ?',
+  },
+  {
+    id: 'version-renvoi',
     title: 'Version ou renvoi',
     question: 'Quelle version ou quelle disposition change la lecture du texte ?',
   },
   {
+    id: 'ecart-calcul',
     title: 'Écart de calcul',
     question: 'Quelles entrées et quelles étapes permettent de reproduire l’écart ?',
   },
-  { title: 'Problème de rejeu', question: 'Quelle étape du rejeu échoue et dans quel environnement ?' },
+  {
+    id: 'rejeu',
+    title: 'Problème de rejeu',
+    question: 'Quelle étape du rejeu échoue et dans quel environnement ?',
+  },
 ] as const
 
 /** Seuls le numéro public, le statut et les libellés prédéfinis partent vers GitHub. */
