@@ -62,8 +62,12 @@
      l’accueil. Les scénarios suivent une méthode commune et politiquement neutre.
   Phase 1 documentée par openai (`gpt-6.2-sol`). La [charte 2.0](../AGENTS.md),
   la [vision produit](../PRODUCT.md) et l’[archive v0](ARCHIVE-V0.md) cadrent la transition.
-  Le gel consigné ici est documentaire. Les bascules du moteur, du site et de l’Oracle MCP
-  relèvent des phases suivantes.
+  Intégration sur la branche `v2/reconstruction` (orchestrateur `google`) :
+  - timers de l’ancienne usine désactivés (`bugdeloi-integrateur`, `bugdeloi-noyau`, `bugdeloi-guidance`) ;
+  - `@bugdeloi/sociofiscal` (`anthropic / claude-opus-5-6`) : 5 modules Catala 1.3.2 (30/30 `clerk test`), moteur miroir sans dépendance Node à 0,00 € d’écart sur plus de 1 200 foyers, traces LEGI, chasseur de falaises, 7 réformes et 6 enquêtes ;
+  - Oracle Juridique MCP 0.2.0 + API REST `/api/v2/*` (`openai / gpt-6.3-astra`) : 5 outils socio-fiscaux tracés, 2 ressources, validation stricte ;
+  - refonte site public en 6 pages anti-slop (`anthropic / claude-opus-5-6`) : charte vélin/encre/vermillon/bleu technique/surligneur jaune, accueil interactif `+1 € = −1 056 €`, `/simuler`, `/enquetes`, `/reformes`, `/atelier`, `/methode` (ancienne méthode conservée sur `/methode/archive-v0`) ;
+  - `bun run verify` vert (1 879 pass, 4 skip, 0 fail), build `@bugdeloi/web` vert, 10/10 routes et API en HTTP 200 localement ; revue indépendante croisée lancée avant fusion sur `main`.
 
 - 27/12/2026 · Anthropic · Traductions hors guichet fusionnées après relecture openai de leurs têtes respectives.
   Les empreintes qui suivent sont les commits de fusion, pas les commits relus (ceux-ci figurent dans le commentaire
