@@ -22,7 +22,7 @@ const source = 'https://github.com/theonaciri/bugdeloi/blob/main/apps/web/src/li
 </script>
 
 <svelte:head>
-  <title>Constats choisis et expliqués · BugDeLoi</title>
+  <title>Quelle règle pose question ? · BugDeLoi</title>
   <meta
     name="description"
     content="Des renvois qui mènent à un autre sujet, des points disparus et des dates passées, avec les textes de loi cités."
@@ -33,20 +33,20 @@ const source = 'https://github.com/theonaciri/bugdeloi/blob/main/apps/web/src/li
   <div class="container-page space-y-6">
     <p class="text-small"><a href="/anomalies">← Retour aux anomalies</a></p>
     <div class="max-w-[58ch] space-y-4">
-      <h1 class="text-display text-ink">Constats choisis et expliqués</h1>
+      <h1 class="text-display text-ink">Quelle règle pose question ?</h1>
       <p class="text-body text-muted">
-        {plural(data.affiches, 'cas relevé', 'cas relevés')} dans des articles en vigueur, avec les mots de la loi. Un constat décrit ce que
-        dit le texte. Il ne prouve ni une faute, ni un effet sur vos droits : une règle de transition ou un autre texte peut
-        régler la question.
+        <a href="#methode">{plural(data.affiches, 'cas expliqué', 'cas expliqués')}</a> à partir des articles en vigueur.
+        Comparez les passages cités. Un écart dans le texte ne suffit pas à établir un effet sur vos droits.
       </p>
-      <p class="text-small text-muted">
-        Un modèle d’IA a choisi et expliqué ces cas. Aucun juriste n’a relu ses explications. Un programme
-        compare les articles de nos codes utilisés ici, anciens ou actuels, et la preuve des constats à ce qui a été lu.
-        Si l’un d’eux change, le cas est retiré jusqu’à une nouvelle lecture
-        (<a href={source} rel="external">liste et contrôle</a>). Les textes liés après « À savoir » et les discussions ne
-        sont pas suivis automatiquement.
-        {#if data.retires}{plural(data.retires, 'cas a disparu', 'cas ont disparu')} depuis la dernière lecture.{/if}
-      </p>
+      <p class="text-small text-muted">Une IA a choisi et expliqué ces cas sans relecture juridique.</p>
+      <details id="methode" class="text-small text-muted">
+        <summary class="cursor-pointer font-semibold text-brand-strong">Comment les cas sont-ils comptés ?</summary>
+        <p class="mt-2">Un cas peut réunir plusieurs constats ou venir d’une discussion GitHub.
+          Le <a href={source} rel="external">programme de sélection</a> masque le cas si une version de LEGI ou une pièce du certificat change,
+          ou si un constat quitte le registre actif. Les discussions et les sources complémentaires ne sont pas suivies automatiquement.
+          {#if data.retires}{plural(data.retires, 'cas masqué', 'cas masqués')} depuis la dernière lecture.{/if}
+        </p>
+      </details>
     </div>
     {#if data.groupes.length > 1}
       <nav aria-label="Sur cette page">
@@ -76,21 +76,24 @@ const source = 'https://github.com/theonaciri/bugdeloi/blob/main/apps/web/src/li
   >
     <div class="container-page space-y-8">
       <div class="max-w-[58ch] space-y-2">
-        <h2 id={groupe.id} class="text-title text-ink">{groupe.titre}</h2>
+        <h2 id={groupe.id} class="scroll-mt-20 text-title text-ink">{groupe.titre}</h2>
         <p class="text-body text-muted">{groupe.chapeau}</p>
       </div>
       <ol class="divide-y divide-line border-y border-line">
         {#each groupe.cas as cas (cas.titre)}
-          <li class="grid gap-6 py-8 lg:grid-cols-2 lg:gap-12">
+          <li class="scroll-mt-20 grid gap-6 py-8 lg:grid-cols-2 lg:gap-12">
             <div class="max-w-[52ch] space-y-3">
-              <h3 class="text-claim font-semibold text-ink">{cas.titre}</h3>
-              <p class="text-body">{cas.explication}</p>
-              {#if cas.reserve}
-                <p class="text-small text-muted">
-                  À savoir : {cas.reserve}
-                  {#each cas.sources ?? [] as x, n (x.url)}{n ? ', ' : ''}<a href={x.url} rel="external">{x.nom}</a>{/each}
-                </p>
-              {/if}
+              <h3 class="text-title text-ink">{cas.situation}</h3>
+              <dl class="space-y-3">
+                <div><dt class="font-semibold">Problème</dt><dd>{cas.titre}</dd></div>
+                <div><dt class="font-semibold">Résultat</dt><dd>{cas.explication}</dd></div>
+                <div class="text-small text-muted">
+                  <dt class="font-semibold text-ink">Limite</dt>
+                  <dd>{cas.reserve}
+                    {#each cas.sources ?? [] as x, n (x.url)}{n ? ', ' : ' '}<a href={x.url} rel="external">{x.nom}</a>{/each}
+                  </dd>
+                </div>
+              </dl>
               <p class="text-small">
                 {#each cas.statuts as s, n (s.id)}{n ? ', ' : ''}<a href="/anomalies/{s.id}">{s.id}</a> ({statut(s.statut)}){/each}
                 {#if cas.issue}
@@ -98,8 +101,8 @@ const source = 'https://github.com/theonaciri/bugdeloi/blob/main/apps/web/src/li
                 {/if}
               </p>
             </div>
-            <div class="space-y-5">
-              {@render passage(cas.citant, cas.vise ? 'Le texte qui renvoie' : 'Le texte')}
+            <div class="min-w-0 space-y-5 wrap-anywhere">
+              {@render passage(cas.citant, 'Règle')}
               {#if cas.vise}{@render passage(cas.vise, 'Ce que dit aujourd’hui l’article cité')}{/if}
             </div>
           </li>
@@ -111,7 +114,7 @@ const source = 'https://github.com/theonaciri/bugdeloi/blob/main/apps/web/src/li
   <section class="bg-surface py-12 sm:py-16">
     <div class="container-page">
       <p class="text-body text-muted">
-        Aucun cas ne peut être affiché : les textes cités ne sont pas dans la base de ce site.
+        Aucun cas ne remplit actuellement les conditions de sélection.
         <a href="/anomalies">Voir toutes les anomalies</a>
       </p>
     </div>

@@ -19,6 +19,7 @@ import {
   contributorTotals,
   findingPreviewById,
   primaryTranslator,
+  refutedFindings,
 } from '#lib/server/queries.ts'
 import summary from '../../../../replications/c0.3/summary.json'
 import type { PageServerLoad } from './$types'
@@ -167,7 +168,7 @@ export const load: PageServerLoad = async ({ setHeaders, url }) => {
   try {
     // L'instantané est indispensable ; l'attribution ne l'est pas : son échec ou sa lenteur vide
     // seulement sa partie (null = indisponible, distinct d'une liste vide mesurée).
-    const [snap, level, contributors, totals, specimenAuthors, spotlight] = await Promise.all([
+    const [snap, level, contributors, totals, specimenAuthors, refuted, spotlight] = await Promise.all([
       cachedSnapshot(),
       specimen
         ? optional(specimenLevel(specimen.legiarti), null, 'niveau du spécimen')
@@ -184,12 +185,14 @@ export const load: PageServerLoad = async ({ setHeaders, url }) => {
             'attribution du spécimen',
           )
         : Promise.resolve([]),
+      optional(refutedFindings(), null, 'constats infirmés'),
       optional(findingPreviewById(SPOTLIGHT_FINDING_ID), null, 'constat mis en avant'),
     ])
     const primaryAuthor = primaryTranslator(specimenAuthors)
     setHeaders({ 'cache-control': CACHE.live })
     return {
       snapshot: snap,
+      refuted,
       topModels,
       spotlight: isExpectedSpotlight(spotlight) ? spotlight : null,
       c03,
@@ -215,6 +218,7 @@ export const load: PageServerLoad = async ({ setHeaders, url }) => {
     setHeaders({ 'cache-control': 'no-store' })
     return {
       snapshot: null,
+      refuted: null,
       topModels,
       spotlight: null,
       c03,
