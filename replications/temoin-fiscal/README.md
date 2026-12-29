@@ -60,6 +60,8 @@ La comparaison live a également mis au jour puis corrigé deux omissions de la 
 
 - Écarts bruts par sortie (`TSN`, `PRN`, `RNG`, `ABMAR`, `ABVIE`, `RNI`) : `[5832, 4559, 7593, 2022, 225, 7522]`.
 - Catala 1.3.2 : `0` écart face au contrat, `0` abstention, `0` abstention imprévue, `8 251` écarts face à M (correspondant aux classes ci-dessus).
+- **Rappel historique protocole v1 (`replications/ecarts-fiscaux/resultats.json`, lu par programme)** : avant le protocole v2 (#1684/#1706), `5 187` foyers étaient classés `indetermines` (zéro vs `NA` non distinguables) et seuls `988` identiques, `3 879` arrondis et `186` frais étaient `determines`. Avec le protocole v2 ci-dessus, `indéterminé = 0`.
+- **Barrière de périmètre (`valider_entree_ir`)** : toute entrée hors périmètre (situation ou territoire inconnu, revenu non entier ou négatif, enfant majeur `>= 18` ans, `> 8` enfants, charge non exclusive, absence de `appreciationVitSeul` explicite pour célibataire/divorcé avec enfant) est refusée par `ValueError`.
 
 ### Données manquantes (hors couverture actuelle)
 

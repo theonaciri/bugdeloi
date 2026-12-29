@@ -90,6 +90,87 @@ class TestTemoinFiscal(unittest.TestCase):
         self.assertEqual(c010["ecarts_openfisca_recouvrement"], 1)
         self.assertEqual(c010["ecarts_catala_pre283_recouvrement"], 4)
 
+    def test_tampered_c010_certificate_updates_full_inventory_report(self) -> None:
+        # Régression Dot #1741 (5080965160) : altérer outputs_a.recouvrement.dgfip_m en mémoire
+        # doit modifier le rapport complet et la nature dans l'inventaire (jamais de « 6/6 » en dur).
+        import copy
+
+        orig_loader = temoin.charger_certificats_c010
+        certs = copy.deepcopy(orig_loader())
+        certs[0]["evidence"]["outputs_a"]["recouvrement"]["dgfip_m"] = 999999
+        temoin.charger_certificats_c010 = lambda: certs
+        try:
+            full = temoin.executer_temoin()
+        finally:
+            temoin.charger_certificats_c010 = orig_loader
+        self.assertEqual(full["c010_certificats_consignes"]["ecarts_fraction_vs_dgfip_m_consigne"], 1)
+        self.assertEqual(full["inventaire"]["par_scope"][0]["nature"], "donnee_manquante")
+        # La ligne openfisca ou catala reste dynamique ; vérifie que le nombre d'écarts suit bien la mutation.
+        # Pour détecter directement une altération de la référence M vs Fraction, on passe un artefact noyau_live :
+        bad_noyau = {
+            "protocol": "mlang-presence-v2",
+            "arch": "arm64",
+            "binarySha256": "deadbeef",
+            "period": 2025,
+            "seed": 1,
+            "foyers": [
+                {
+                    "id": "tampered",
+                    "input": certs[0]["evidence"]["inputs_a"],
+                    "m": {k: certs[0]["evidence"]["outputs_a"][k]["dgfip_m"] for k in temoin.OUTPUT_KEYS},
+                }
+            ],
+        }
+        inv = temoin.construire_inventaire(
+            temoin.comparer_noyau_live(bad_noyau), None, full["c010_certificats_consignes"]
+        )
+        self.assertEqual(inv["par_scope"][0]["nature"], "divergence")
+        self.assertEqual(inv["par_scope"][0]["mesures"]["ecarts_fraction_etapes_vs_m"], 1)
+
+    def test_separates_historical_v1_determines_indetermines_from_live_v2(self) -> None:
+        # Régression Dot #1741 (5080965165) : expose séparément le relevé historique v1
+        # (determines vs indetermines) lu depuis replications/ecarts-fiscaux/resultats.json.
+        res = temoin.executer_temoin()
+        v1 = res["assiette_historique_v1"]
+        self.assertIsNotNone(v1)
+        self.assertEqual(v1["determines"], {"identique": 988, "arrondi": 3879, "frais": 186})
+        self.assertEqual(v1["indetermines"]["foyers"], 5187)
+        self.assertIn("historique-v1", v1["protocole"])
+
+    def test_rejects_out_of_scope_inputs(self) -> None:
+        # Régression Dot #1741 (5080965172) : aucune entrée hors périmètre n'est calculée silencieusement.
+        base = {
+            "revenuEuros": 29579,
+            "situationFamiliale": "Célibataire",
+            "domicileFiscal": "Métropole",
+            "agesEnfants": [],
+        }
+        bad_cases = [
+            # Contre-cas exact cité par Dot :
+            {
+                "revenuEuros": 29579,
+                "situationFamiliale": "inconnu",
+                "domicileFiscal": "inconnu",
+                "agesEnfants": [21],
+            },
+            {**base, "situationFamiliale": "inconnu"},
+            {**base, "domicileFiscal": "inconnu"},
+            {**base, "agesEnfants": [21]},
+            {**base, "agesEnfants": [18]},
+            {**base, "agesEnfants": [10] * 9},
+            {**base, "revenuEuros": 17595.49},
+            {**base, "revenuEuros": -1},
+            {**base, "revenuEuros": True},
+            # Célibataire/divorcé avec enfant sans appreciationVitSeul explicite :
+            {**base, "agesEnfants": [10]},
+            {**base, "situationFamiliale": "Divorcé", "agesEnfants": [10], "appreciationVitSeul": "oui"},
+            # Charge non exclusive :
+            {**base, "agesEnfants": [10], "appreciationVitSeul": False, "chargeExclusive": False},
+        ]
+        for bad in bad_cases:
+            with self.assertRaises(ValueError, msg=f"Devrait refuser {bad!r}"):
+                temoin.calculer_ir_2025(bad)
+
     def test_inventory_is_computed_from_inputs_not_hardcoded(self) -> None:
         # Sans artefact live, les deux scopes live doivent être classés donnee_manquante.
         inv_offline = temoin.executer_temoin()["inventaire"]

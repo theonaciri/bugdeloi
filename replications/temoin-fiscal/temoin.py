@@ -25,6 +25,9 @@ from typing import Any
 
 REPO_ROOT = Path(__file__).resolve().parents[2]
 C010_DIR = REPO_ROOT / "replications" / "c0.10-dgfip"
+ECARTS_PATH = REPO_ROOT / "replications" / "ecarts-fiscaux" / "resultats.json"
+SITUATIONS_VALIDES = frozenset({"Célibataire", "Divorcé", "Veuf", "ImpositionCommune"})
+DOMICILES_VALIDES = frozenset({"Métropole", "GuadeloupeMartiniqueRéunion", "Guyane", "GuyaneMayotte"})
 
 # Barème et paramètres revenus 2025 (CGI 197, LEGIARTI000053542636@2026-02-21 ; CGI 1657, LEGIARTI000051219510@2025-02-16)
 TRANCHES_2025: tuple[tuple[Fraction | None, Fraction], ...] = (
@@ -151,9 +154,42 @@ def bareme_une_part(rni_par_part: Fraction) -> Fraction:
     return total
 
 
+def valider_entree_ir(inp: dict[str, Any]) -> None:
+    """Refuse toute entrée hors du périmètre strict de `CalculImpôtRevenu@v1`."""
+    if not isinstance(inp, dict):
+        raise ValueError("Entrée foyer invalide : dictionnaire requis.")
+    rni = inp.get("revenuEuros")
+    if isinstance(rni, bool) or not isinstance(rni, int) or rni < 0:
+        raise ValueError(f"revenuEuros hors périmètre (entier >= 0 requis) : {rni!r}")
+    situation = inp.get("situationFamiliale")
+    if situation not in SITUATIONS_VALIDES:
+        raise ValueError(f"situationFamiliale hors périmètre : {situation!r}")
+    domicile = inp.get("domicileFiscal")
+    if domicile not in DOMICILES_VALIDES:
+        raise ValueError(f"domicileFiscal hors périmètre : {domicile!r}")
+    ages = inp.get("agesEnfants", [])
+    if not isinstance(ages, (list, tuple)):
+        raise ValueError(f"agesEnfants invalide : {ages!r}")
+    if len(ages) > 8:
+        raise ValueError(f"Plus de 8 enfants mineurs hors périmètre DGFiP : {len(ages)}")
+    for age in ages:
+        if isinstance(age, bool) or not isinstance(age, int) or age < 0 or age >= 18:
+            raise ValueError(f"Âge d'enfant hors périmètre (mineur 0..17 requis) : {age!r}")
+    if "chargeExclusive" in inp and inp["chargeExclusive"] is not True:
+        raise ValueError(f"Charge non exclusive hors périmètre : {inp['chargeExclusive']!r}")
+    if situation in ("Célibataire", "Divorcé") and len(ages) >= 1:
+        if "appreciationVitSeul" not in inp or not isinstance(inp["appreciationVitSeul"], bool):
+            raise ValueError(
+                "appreciationVitSeul (booléen explicite) requis pour un célibataire ou divorcé avec enfant."
+            )
+    elif "appreciationVitSeul" in inp and not isinstance(inp["appreciationVitSeul"], bool):
+        raise ValueError(f"appreciationVitSeul invalide : {inp['appreciationVitSeul']!r}")
+
+
 def calculer_ir_2025(inp: dict[str, Any], mode_arrondi: str = "cgi_1657_etapes") -> dict[str, Fraction]:
     """Calcule l'impôt dans le périmètre `CalculImpôtRevenu@v1` en rationnels exacts."""
-    rni = Fraction(str(inp["revenuEuros"]))
+    valider_entree_ir(inp)
+    rni = Fraction(inp["revenuEuros"])
     situation = inp["situationFamiliale"]
     nb_enfants = len(inp.get("agesEnfants", []))
     domicile = inp["domicileFiscal"]
@@ -237,6 +273,25 @@ def charger_certificats_c010() -> list[dict[str, Any]]:
         data["_file_sha256"] = hashlib.sha256(raw).hexdigest()
         certs.append(data)
     return certs
+
+
+def charger_assiette_historique_v1(ecarts_path: Path = ECARTS_PATH) -> dict[str, Any] | None:
+    """Lit le relevé historique v1 (`replications/ecarts-fiscaux/resultats.json`) sans confondre déterminés et indéterminés."""
+    if not ecarts_path.is_file():
+        return None
+    raw = json.loads(ecarts_path.read_text(encoding="utf-8"))
+    hyp = raw.get("assiette", {}).get("hypothesesM")
+    if not isinstance(hyp, dict):
+        return None
+    return {
+        "source": str(ecarts_path.relative_to(REPO_ROOT)) if ecarts_path.is_relative_to(REPO_ROOT) else str(ecarts_path),
+        "protocole": "historique-v1 (0 vs NA confondus avant #1706)",
+        "foyers": hyp.get("foyers"),
+        "determines": hyp.get("determines"),
+        "indetermines": hyp.get("indetermines"),
+        "diagnostics_totaux": hyp.get("diagnostics"),
+        "ecarts_par_sortie": hyp.get("ecartsParSortie"),
+    }
 
 
 def comparer_noyau_live(noyau_data: dict[str, Any]) -> dict[str, Any]:
@@ -532,11 +587,13 @@ def executer_temoin(
     if ir_assiette_path is not None:
         assiette_live = resumer_assiette_live(json.loads(ir_assiette_path.read_text()))
     c010 = comparer_c010_consignes()
+    assiette_v1 = charger_assiette_historique_v1()
     inventaire = construire_inventaire(noyau_live, assiette_live, c010)
     return {
         "note": "Un compte, pas une probabilité. Périmètre restreint : noyau_ir (CalculImpôtRevenu@v1) et assiette_ir (CGI 83/158/196 B/157 bis), revenus 2025. Arithmétique rationnelle exacte (fractions.Fraction).",
         "noyau_live_dgfip_m_v2": noyau_live,
         "assiette_live_dgfip_m_v2": assiette_live,
+        "assiette_historique_v1": assiette_v1,
         "c010_certificats_consignes": c010,
         "inventaire": inventaire,
     }
