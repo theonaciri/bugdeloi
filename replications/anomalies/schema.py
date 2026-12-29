@@ -38,6 +38,8 @@ REQUIRED_TOP_KEYS = (
     "conclusion",
     "motif_conclusion",
     "distinction_juridique",
+    "ce_que_cela_change_concretement",
+    "claim_publie",
     "objections_essayees",
     "limites",
 )
@@ -92,6 +94,8 @@ def validate_dossier(data: dict[str, Any], expected_dir_name: str | None = None)
         "commande_rejeu",
         "motif_conclusion",
         "distinction_juridique",
+        "ce_que_cela_change_concretement",
+        "claim_publie",
     ):
         _require_non_empty_str(data, key, "racine", errors)
 
