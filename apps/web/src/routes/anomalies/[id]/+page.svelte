@@ -1,5 +1,6 @@
 <script lang="ts">
 import { isRemovedFindingStage, VERDICT_LABEL } from '@bugdeloi/core/findings'
+import Observation from '#lib/components/CitizenObservation.svelte'
 import { AuthorChip, Disclosure, ShareBar } from '#lib/components/editorial/index.ts'
 import { findingListHref } from '#lib/finding-links.ts'
 import {
@@ -76,6 +77,7 @@ function download() {
         </a>
       </p>
       <h1 class="text-4xl tracking-tight sm:text-5xl">{title}</h1>
+      <a href="#observation" class="inline-block text-small font-semibold">Déposer une observation</a>
       <div class="flex flex-wrap items-center gap-x-3 gap-y-2">
         <code class="text-sm text-muted">{item.id}</code>
         <span class="pill {statusPill}">{item.statusLabel}</span>
@@ -196,6 +198,10 @@ function download() {
       </div>
     </div>
   </div>
+
+  {#key item.id}
+    <Observation id={item.id} status={item.status} />
+  {/key}
 
   <section class="border-t border-line bg-bg" aria-labelledby="donnees-techniques">
     <div class="container-wide space-y-4 py-12 sm:py-16">
