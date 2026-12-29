@@ -3,9 +3,9 @@ import * as calcul from '../../routes/api/v2/calcul/+server.ts'
 import * as enquetes from '../../routes/api/v2/enquetes/+server.ts'
 import * as falaises from '../../routes/api/v2/falaises/+server.ts'
 import * as reforme from '../../routes/api/v2/reforme/+server.ts'
-import { DEFAULT_MAX_REQUESTS } from './desk-http.ts'
 import { handleMcpPost } from './mcp.ts'
 import {
+  API_V2_MAX_REQUESTS,
   catalogue,
   executerChasseFalaises,
   executerSimulation,
@@ -207,11 +207,20 @@ test('les trois POST bornent les octets et le débit par IP', async () => {
     reel.headers.set('content-length', '1')
     expect((await envoyer(annonce)).status).toBe(413)
     expect((await envoyer(reel)).status).toBe(413)
-    for (let n = 2; n < DEFAULT_MAX_REQUESTS; n++)
+    for (let n = 2; n < API_V2_MAX_REQUESTS; n++)
       expect((await envoyer(new Request(origin, { method: 'POST', body: '{}' }))).status).toBe(415)
     const refus = await envoyer(requete('{}'))
     expect(refus.status).toBe(429)
     expect(Number(refus.headers.get('retry-after'))).toBeGreaterThan(0)
     expect(refus.headers.get('cache-control')).toBe('no-store')
   }
+})
+test('traiterPost tolère une absence d’adresse client sans erreur 500', async () => {
+  const res = await calcul.POST({
+    request: requete(JSON.stringify({ situation })),
+    getClientAddress: () => {
+      throw new Error('no ip')
+    },
+  } as never)
+  expect(res.status).toBe(200)
 })

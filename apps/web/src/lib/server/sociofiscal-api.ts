@@ -125,7 +125,7 @@ export function enveloppeCommune() {
       execution: 'miroir-typescript',
       paquet: '@bugdeloi/sociofiscal',
       referenceCatala,
-      note: `Miroir TypeScript déterministe vérifié contre les modules Catala ${referenceCatala} du paquet.`,
+      note: `Miroir TypeScript déterministe de @bugdeloi/sociofiscal, comparé aux cinq modules Catala ${referenceCatala} du paquet (IR 2026, allocations familiales, APL, RSA, prime d’activité) sur les suites de parité.`,
     },
     dateDeCalcul: DATE_DE_CALCUL,
     hypotheses: HYPOTHESES,
@@ -254,13 +254,20 @@ export function repondre(action: () => unknown, cache: string = CACHE.data) {
   }
 }
 
-const limiter = createDeskRateLimiter()
+export const API_V2_MAX_REQUESTS = 1200
+const limiter = createDeskRateLimiter(API_V2_MAX_REQUESTS)
 const limite = 16 * 1024
 export async function traiterPost(
   { request, getClientAddress }: { request: Request; getClientAddress: () => string },
   action: (payload: unknown) => unknown,
 ) {
-  const refus = limiter(getClientAddress())
+  let address = ''
+  try {
+    address = getClientAddress()
+  } catch {
+    // Quota commun lorsque l’adaptateur ne fournit pas d’adresse client.
+  }
+  const refus = limiter(address)
   if (refus) {
     refus.headers.set('cache-control', CACHE.none)
     return refus

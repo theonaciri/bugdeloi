@@ -23,7 +23,8 @@ export const GET: RequestHandler = ({ request, url }) => {
   return Response.json(mcpManifest(url.origin), { headers: { 'cache-control': CACHE.data, vary } })
 }
 
-const limitRequests = createDeskRateLimiter()
+const MCP_MAX_REQUESTS = 1200
+const limitRequests = createDeskRateLimiter(MCP_MAX_REQUESTS)
 
 export const POST: RequestHandler = ({ request, url, getClientAddress }) => {
   if (!mcpOriginAllowed(request, url.origin)) return handleMcpPost(request, url.origin)
