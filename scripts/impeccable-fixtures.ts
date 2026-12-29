@@ -125,7 +125,25 @@ export async function seedImpeccableFixtures(testUrl: string | undefined) {
           status: 'candidate',
           claim: 'Renvoi fictif détecté par un premier programme.',
           legalUnits: [articleId],
-          certificate: {},
+          certificate: {
+            // Contrôle complet, pour mesurer le rendu du réexamen.
+            independent_reproduction: {
+              source: 'réexamen synthétique',
+              checker: 'exemple',
+              agent: 'exemple',
+              verdict: 'indéterminé',
+              reason: 'Raison fictive utilisée pour contrôler le rendu.',
+              checked_at: '2099-01-02T10:00:00.000Z',
+              reference_date: '2099-01-01',
+              commit: 'a'.repeat(40),
+              dossier: 'docs/dossiers/exemple.md',
+              replay: 'bun exemple.ts',
+              effet: 'Effet fictif.',
+              portee: 'Portée fictive.',
+              objections: [{ hypothese: 'Hypothèse fictive', verification: 'Essai', resultat: 'Sans suite' }],
+              limites: ['Limite fictive'],
+            },
+          },
           detector: 'impeccable-fixture',
         },
         {

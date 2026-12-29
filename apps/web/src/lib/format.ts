@@ -24,12 +24,18 @@ export function formatShare(part: number, total: number): string | null {
   return pctFmt.format(part / total)
 }
 
-/** Date LEGI (AAAA-MM-JJ). 2999-01-01 = « sans date de fin » (convention DILA). */
-export function formatLegiDate(d: string | null | undefined): string {
+const DATE_NON_FIXEE = 'date non fixée'
+
+/**
+ * Date LEGI (AAAA-MM-JJ). Conventions de la DILA : 2222-02-22 = date non fixée ; 2999-01-01 = sans fin
+ * connue, et début non fixé quand il ouvre une version.
+ */
+export function formatLegiDate(d: string | null | undefined, borne?: 'debut'): string {
   if (!d) return 'date inconnue'
+  if (d === '2222-02-22' || (borne === 'debut' && d.startsWith('2999'))) return DATE_NON_FIXEE
   if (d.startsWith('2999')) return 'sans date de fin'
   const parsed = new Date(`${d}T12:00:00Z`)
-  return Number.isNaN(parsed.getTime()) ? d : dateFmt.format(parsed)
+  return Number.isNaN(parsed.getTime()) ? d : dateFmt.format(parsed).replace(/^1 /, '1er ')
 }
 
 export function formatDateTime(iso: string | null | undefined): string {
@@ -102,9 +108,16 @@ export function linkTypeLabel(type: string): string {
 /** « en vigueur depuis le 1 janvier 2026 » ou « du 1 janvier 2019 au 31 décembre 2025 ». */
 export function formatPeriod(debut: string | null | undefined, fin: string | null | undefined): string {
   const open = !fin || fin.startsWith('2999')
-  if (!debut) return open ? 'dates inconnues' : `jusqu’au ${formatLegiDate(fin)}`
-  return open
-    ? `depuis le ${formatLegiDate(debut)}, sans date de fin`
+  const unset = !open && formatLegiDate(fin) === DATE_NON_FIXEE
+  if (debut && formatLegiDate(debut, 'debut') === DATE_NON_FIXEE)
+    return 'entrée en vigueur à une date non fixée'
+  if (!debut) {
+    if (open) return 'dates inconnues'
+    return unset ? 'fin à une date non fixée' : `jusqu’au ${formatLegiDate(fin)}`
+  }
+  if (open) return `depuis le ${formatLegiDate(debut)}, sans date de fin`
+  return unset
+    ? `depuis le ${formatLegiDate(debut)}, fin à une date non fixée`
     : `du ${formatLegiDate(debut)} au ${formatLegiDate(fin)}`
 }
 

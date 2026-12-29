@@ -310,7 +310,7 @@ const stationMeta = $derived.by(() => {
                         {/if}
                       </td>
                       <td class="px-4 py-2.5">{v.inDb ? etatLabel(v.etat) : 'Légifrance'}</td>
-                      <td class="px-4 py-2.5 tabular">{v.dateDebut ? formatLegiDate(v.dateDebut) : 'Inconnue'}</td>
+                      <td class="px-4 py-2.5 tabular">{v.dateDebut ? formatLegiDate(v.dateDebut, 'debut') : 'Inconnue'}</td>
                       <td class="px-4 py-2.5 tabular">{v.dateFin ? formatLegiDate(v.dateFin) : 'Inconnue'}</td>
                     </tr>
                   {/each}

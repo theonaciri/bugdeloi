@@ -9,7 +9,14 @@ import {
 } from '#lib/components/editorial/index.ts'
 import Term from '#lib/components/Term.svelte'
 import { CopyButton } from '#lib/components/ui/index.ts'
-import { formatDateTime, formatInt, formatLegiDate, formatTime, relativeTime } from '#lib/format.ts'
+import {
+  formatDateTime,
+  formatInt,
+  formatLegiDate,
+  formatPeriod,
+  formatTime,
+  relativeTime,
+} from '#lib/format.ts'
 import { LEVEL_INFO, type Level } from '#lib/levels.ts'
 import { COLUMN_INFO, COLUMNS, type Column, ROLE_LABEL, STAGE_INFO, type TaskStep } from '#lib/work.ts'
 import type { PageProps } from './$types'
@@ -104,7 +111,7 @@ const curl = $derived(
       <div class="min-w-0 space-y-3">
         <h1 class="text-display text-ink">{headline}</h1>
         <p class="text-body text-muted">
-          {j.codeTitle}{#if j.dateDebut} · en vigueur depuis le {formatLegiDate(j.dateDebut)}{/if}
+          {j.codeTitle}{#if j.dateDebut} · {formatPeriod(j.dateDebut, null).replace(', sans date de fin', '')}{/if}
         </p>
         <p class="max-w-[54ch] text-body text-ink">{nowLine}</p>
       </div>
