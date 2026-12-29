@@ -13,7 +13,14 @@ import { detectorByName } from './detectors/index.ts'
 import { certificateScope, coveredSource } from './run.ts'
 import { detectorId, runDetector } from './types.ts'
 
-export type ReplayVerdict = 'identique' | 'date_avancee' | 'différente' | 'introuvable' | 'non_concluant'
+export type ReplayVerdict =
+  | 'identique'
+  | 'date_avancee'
+  | 'version_detecteur_evoluee'
+  | 'certificat_incoherent'
+  | 'différente'
+  | 'introuvable'
+  | 'non_concluant'
 
 export interface ReplayResult {
   id: string
@@ -67,10 +74,14 @@ function collectDiffs(a: unknown, b: unknown, path: string, out: Change[], limit
   }
   if (canonicalJson(a) === canonicalJson(b)) return false
   if (Array.isArray(a) && Array.isArray(b)) {
-    for (let i = 0; i < Math.max(a.length, b.length); i++) {
+    if (a.length !== b.length) {
+      out.push({ path: path ? `${path}.length` : 'length', stored: a.length, recomputed: b.length })
+    }
+    for (let i = 0; i < Math.min(a.length, b.length); i++) {
       if (out.length >= limit) return true
       if (collectDiffs(a[i], b[i], `${path}[${i}]`, out, limit)) return true
     }
+    return false
   } else {
     if (out.length >= limit) return true
     out.push({ path: path || '(racine)', stored: a ?? null, recomputed: b ?? null })
@@ -134,19 +145,83 @@ export function isProjectionDateAdvance(stored: unknown, proof: unknown): boolea
   return true
 }
 
+const ALLOWED_DETECTOR_MIGRATIONS: Readonly<Record<string, ReadonlySet<string>>> = {
+  'caduc@1.0.0->caduc@1.1.0': new Set(['expired_since', 'expired_days']),
+  'renvoi-subdivision@1.0.6->renvoi-subdivision@1.0.9': new Set(),
+  'renvoi-subdivision@1.0.7->renvoi-subdivision@1.0.9': new Set(),
+}
+
+/**
+ * Vrai uniquement si `proof` retrouve exactement `stored` (même cible, même texte, même conclusion)
+ * sous une migration de version explicitement déclarée, sans aucune modification de champ existant
+ * autre que `method` (et éventuellement `projection_date` strictement avancée / `expired_days`),
+ * et avec les seuls champs ajoutés déclarés par la migration.
+ */
+export function isDeclaredDetectorUpgrade(
+  stored: unknown,
+  proof: unknown,
+  storedDetector: string,
+  currentDetector: string,
+): boolean {
+  if (storedDetector === currentDetector) return false
+  const allowedAdditions = ALLOWED_DETECTOR_MIGRATIONS[`${storedDetector}->${currentDetector}`]
+  if (!allowedAdditions) return false
+  if (!isPlainObject(stored) || !isPlainObject(proof)) return false
+  if (stored.method !== storedDetector || proof.method !== currentDetector) return false
+  const storedDate = stored.projection_date
+  const proofDate = proof.projection_date
+  if (!isValidIsoDate(storedDate) || !isValidIsoDate(proofDate) || proofDate < storedDate) {
+    return false
+  }
+  const allDiffs: Change[] = []
+  const truncated = collectDiffs(stored, proof, '', allDiffs, 26)
+  if (truncated || allDiffs.length === 0) return false
+
+  for (const diff of allDiffs) {
+    if (diff.path === 'method') continue
+    if (diff.path === 'projection_date') continue
+    if (allowedAdditions.has(diff.path)) {
+      if (Object.hasOwn(stored, diff.path) || !Object.hasOwn(proof, diff.path)) return false
+      continue
+    }
+    return false
+  }
+  if (allowedAdditions.has('expired_since') || allowedAdditions.has('expired_days')) {
+    const bound = proof.latest_expiry
+    if (!isValidIsoDate(bound) || stored.latest_expiry !== bound) return false
+    if (proof.expired_since !== bound) return false
+    if (!Number.isInteger(proof.expired_days)) return false
+    if (proof.expired_days !== daysBetween(bound, proofDate)) return false
+  }
+  return true
+}
+
 /**
  * Compare la preuve du certificat à la preuve recalculée. `changes` est borné à 25 chemins ;
  * `recomputedProof` porte la preuve complète dès qu'elle diffère, pour qu'aucun changement ne se perde.
  */
-export function compareProofs(stored: unknown, storedSha256: unknown, proof: unknown) {
+export function compareProofs(
+  stored: unknown,
+  storedSha256: unknown,
+  proof: unknown,
+  detectors?: { stored: string; current: string },
+) {
   const recomputed = hashOf(proof)
-  const same = recomputed === storedSha256
   const storedIntegrityOk = typeof storedSha256 === 'string' && hashOf(stored) === storedSha256
+  const same = storedIntegrityOk && recomputed === storedSha256
   const dateAdvanced = !same && storedIntegrityOk && isProjectionDateAdvance(stored, proof)
+  const detectorUpgraded =
+    !same &&
+    storedIntegrityOk &&
+    !dateAdvanced &&
+    detectors !== undefined &&
+    isDeclaredDetectorUpgrade(stored, proof, detectors.stored, detectors.current)
   return {
     recomputed,
+    storedIntegrityOk,
     same,
     dateAdvanced,
+    detectorUpgraded,
     changes: same ? [] : diffPaths(stored, proof),
     recomputedProof: same ? null : proof,
   }
@@ -235,15 +310,22 @@ export async function replayFinding(db: Db, id: string): Promise<ReplayResult> {
         : 'Le détecteur ne produit plus cette anomalie : la base a changé depuis le certificat (nouveau lot DILA : version modifiée, article abrogé ou corrigé).',
     }
   }
-  const { recomputed, same, dateAdvanced, changes, recomputedProof } = compareProofs(
-    cert.proof,
-    cert.proof_sha256,
-    match.proof,
-  )
-  const sameDetector = detectorId(detector) === stored
+  const currentDetector = detectorId(detector)
+  const { recomputed, storedIntegrityOk, same, dateAdvanced, detectorUpgraded, changes, recomputedProof } =
+    compareProofs(cert.proof, cert.proof_sha256, match.proof, { stored, current: currentDetector })
+  const sameDetector = currentDetector === stored
   const sameSignal = (match.signal ?? null) === (cert.signal ?? null)
   const onlyDateAdvanced = !same && dateAdvanced && sameDetector && sameSignal
-  const verdict: ReplayVerdict = same ? 'identique' : onlyDateAdvanced ? 'date_avancee' : 'différente'
+  const upgradedOk = !same && detectorUpgraded && sameSignal
+  const verdict: ReplayVerdict = !storedIntegrityOk
+    ? 'certificat_incoherent'
+    : same
+      ? 'identique'
+      : onlyDateAdvanced
+        ? 'date_avancee'
+        : upgradedOk
+          ? 'version_detecteur_evoluee'
+          : 'différente'
   return {
     ...base,
     verdict,
@@ -253,12 +335,16 @@ export async function replayFinding(db: Db, id: string): Promise<ReplayResult> {
     changes,
     recomputedProof,
     recomputedSignal: match.signal ?? null,
-    note: same
-      ? legiState.same
-        ? 'La preuve recalculée depuis la base est identique, à la même date de projection et au même lot DILA.'
-        : 'La preuve recalculée est identique, mais la base a avancé (date de projection ou lot DILA différent).'
-      : onlyDateAdvanced
-        ? "Même constat, date de projection avancée (aucun changement de texte, d'identifiant, de subdivision, de borne, de signal ni de détecteur)."
-        : 'La preuve recalculée diffère de celle du certificat (voir les chemins).',
+    note: !storedIntegrityOk
+      ? 'Certificat incohérent : empreinte stockée différente du contenu enregistré.'
+      : same
+        ? legiState.same
+          ? 'La preuve recalculée depuis la base est identique, à la même date de projection et au même lot DILA.'
+          : 'La preuve recalculée est identique, mais la base a avancé (date de projection ou lot DILA différent).'
+        : onlyDateAdvanced
+          ? "Même constat, date de projection avancée (aucun changement de texte, d'identifiant, de subdivision, de borne, de signal ni de détecteur)."
+          : upgradedOk
+            ? `Même constat, version du détecteur évoluée (${stored} → ${currentDetector}), mêmes cible, texte, signal et conclusion.`
+            : 'La preuve recalculée diffère de celle du certificat (voir les chemins).',
   }
 }

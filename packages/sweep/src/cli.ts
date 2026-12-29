@@ -92,7 +92,13 @@ try {
       if (values.json) console.log(JSON.stringify(r, null, 2))
       else {
         const label =
-          r.verdict === 'date_avancee' ? 'même constat, date de projection avancée' : `preuve ${r.verdict}`
+          r.verdict === 'date_avancee'
+            ? 'même constat, date de projection avancée'
+            : r.verdict === 'version_detecteur_evoluee'
+              ? `même constat, version du détecteur évoluée (${r.detector.stored} → ${r.detector.current})`
+              : r.verdict === 'certificat_incoherent'
+                ? 'certificat incohérent'
+                : `preuve ${r.verdict}`
         console.log(`${r.id} : ${label}`)
         console.log(
           `  détecteur : certificat ${r.detector.stored}, dépôt ${r.detector.current ?? '(absent)'}`,
@@ -107,7 +113,10 @@ try {
           console.log('  (25 chemins au plus ; preuve complète : --json, `recomputedProof`)')
         console.log(`  ${r.note}`)
       }
-      process.exitCode = r.verdict === 'identique' || r.verdict === 'date_avancee' ? 0 : 1
+      process.exitCode =
+        r.verdict === 'identique' || r.verdict === 'date_avancee' || r.verdict === 'version_detecteur_evoluee'
+          ? 0
+          : 1
       break
     }
     case 'list': {

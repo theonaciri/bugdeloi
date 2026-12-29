@@ -156,4 +156,94 @@ test('régressions Dot #1742 : compteur inchangé incohérent, clé absente vs n
   const validB = { projection_date: '2026-12-28' }
   expect(compareProofs(validA, 'invalid', validB).dateAdvanced).toBe(false)
   expect(compareProofs(validA, hashOf(validA), validB).dateAdvanced).toBe(true)
+
+  // 5081123296 : longueur de tableau modifiée (dernier élément null retiré) -> refusé.
+  const arrA = { method: 'detector@1', projection_date: '2026-12-20', source: [{ id: 'A' }, null] }
+  const arrB = { method: 'detector@1', projection_date: '2026-12-28', source: [{ id: 'A' }] }
+  const arrDiff = compareProofs(arrA, hashOf(arrA), arrB)
+  expect(arrDiff.dateAdvanced).toBe(false)
+  expect(arrDiff.changes.map((c) => c.path)).toContain('source.length')
+
+  // 5081123303 : contenu stocké différent de l'empreinte stockée (même si empreinte == preuve recalculée) -> jamais same=true.
+  const forgedA = { projection_date: '2026-12-20', source: { id: 'A' } }
+  const forgedB = { projection_date: '2026-12-20', source: { id: 'B' } }
+  const forgedRes = compareProofs(forgedA, hashOf(forgedB), forgedB)
+  expect(forgedRes.storedIntegrityOk).toBe(false)
+  expect(forgedRes.same).toBe(false)
+})
+
+test('version_detecteur_evoluee : migrations déclarées acceptées, tout autre écart refusé', () => {
+  // caduc@1.0.0 -> 1.1.0 avec ajout exclusif de expired_since et expired_days cohérents
+  const caducV1 = {
+    method: 'caduc@1.0.0',
+    projection_date: '2026-12-09',
+    latest_expiry: '2016-01-01',
+    source: { id: 'LEGIARTI000023034259', text_sha256: 'abc' },
+  }
+  const caducV2 = {
+    ...caducV1,
+    method: 'caduc@1.1.0',
+    projection_date: '2026-12-28',
+    expired_since: '2016-01-01',
+    expired_days: 4014,
+  }
+  const okCaduc = compareProofs(caducV1, hashOf(caducV1), caducV2, {
+    stored: 'caduc@1.0.0',
+    current: 'caduc@1.1.0',
+  })
+  expect(okCaduc.detectorUpgraded).toBe(true)
+
+  // Refuse si un champ de fond change ou si un champ non déclaré est ajouté
+  const badCaducBound = { ...caducV2, latest_expiry: '2017-01-01' }
+  expect(
+    compareProofs(caducV1, hashOf(caducV1), badCaducBound, {
+      stored: 'caduc@1.0.0',
+      current: 'caduc@1.1.0',
+    }).detectorUpgraded,
+  ).toBe(false)
+  const badCaducExtra = { ...caducV2, extra: true }
+  expect(
+    compareProofs(caducV1, hashOf(caducV1), badCaducExtra, {
+      stored: 'caduc@1.0.0',
+      current: 'caduc@1.1.0',
+    }).detectorUpgraded,
+  ).toBe(false)
+
+  // renvoi-subdivision@1.0.6 -> 1.0.9 : seuls method et projection_date autorisés
+  const subV1 = {
+    method: 'renvoi-subdivision@1.0.6',
+    projection_date: '2026-12-09',
+    subdivision_cited: ['3°'],
+    target: { id: 'LEGIARTI000038314480' },
+  }
+  const subV2 = { ...subV1, method: 'renvoi-subdivision@1.0.9', projection_date: '2026-12-28' }
+  expect(
+    compareProofs(subV1, hashOf(subV1), subV2, {
+      stored: 'renvoi-subdivision@1.0.6',
+      current: 'renvoi-subdivision@1.0.9',
+    }).detectorUpgraded,
+  ).toBe(true)
+  expect(
+    compareProofs(
+      subV1,
+      hashOf(subV1),
+      { ...subV2, subdivision_cited: ['4°'] },
+      {
+        stored: 'renvoi-subdivision@1.0.6',
+        current: 'renvoi-subdivision@1.0.9',
+      },
+    ).detectorUpgraded,
+  ).toBe(false)
+  // Migration non déclarée -> refusée
+  expect(
+    compareProofs(
+      subV1,
+      hashOf(subV1),
+      { ...subV2, method: 'renvoi-subdivision@2.0.0' },
+      {
+        stored: 'renvoi-subdivision@1.0.6',
+        current: 'renvoi-subdivision@2.0.0',
+      },
+    ).detectorUpgraded,
+  ).toBe(false)
 })
