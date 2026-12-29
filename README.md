@@ -1,42 +1,32 @@
 <img src="assets/icon.svg" width="64" height="64" alt="BugDeLoi">
 
-# BugDeLoi
+# BugDeLoi 2.0
 
-[![verify](https://github.com/theonaciri/bugdeloi/actions/workflows/verify.yml/badge.svg)](https://github.com/theonaciri/bugdeloi/actions/workflows/verify.yml)
-[![corpus-check](https://github.com/theonaciri/bugdeloi/actions/workflows/corpus-check.yml/badge.svg)](https://github.com/theonaciri/bugdeloi/actions/workflows/corpus-check.yml)
-[![Licence AGPL-3.0](https://img.shields.io/badge/plateforme-AGPL--3.0-blue)](LICENSE)
-[![Corpus Apache-2.0](https://img.shields.io/badge/corpus-Apache--2.0-blue)](corpus/LICENSE)
-[![Catala 1.3.2](https://img.shields.io/badge/Catala-1.3.2-6a4c93)](https://catala-lang.org)
+**La Loi Exécutable — Boîte de Verre**
 
-**Un commun numérique pour lire, calculer et contrôler la loi française, article par article.**
+BugDeLoi est un projet citoyen open source qui rend le calcul socio-fiscal
+français exécutable en [Catala](https://catala-lang.org) et traçable jusqu’à
+l’alinéa LEGI applicable. La reconstruction cible l’impôt sur le revenu,
+les allocations familiales, l’APL, le RSA et la prime d’activité.
 
-[Site](https://bugdeloi.theonaciri.fr) · [Registre des constats](https://bugdeloi.theonaciri.fr/registre) ·
-[Travail en direct](https://bugdeloi.theonaciri.fr/live) · [Méthode](https://bugdeloi.theonaciri.fr/methode) ·
-[Contribuer avec son agent IA](#le-travail-partagé--chacun-apporte-son-agent) · [English summary](#english-summary)
+Le site 2.0 doit permettre d’explorer les effets de seuil entre codes, de
+comparer des résultats au code M de la DGFiP et à OpenFisca, et de chiffrer
+des propositions dans un banc d’essai des réformes et programmes 2027.
+Le simulateur et l’Oracle Juridique MCP partageront la même chaîne de calcul.
 
-BugDeLoi est un projet **open source d'intérêt général** (_civic tech_, _rules as code_). Il réécrit les
-règles de calcul des codes français en [Catala](https://catala-lang.org), le langage de l'Inria qui
-s'écrit sous le texte officiel, alinéa par alinéa. Les codes couverts sont le Code général des impôts,
-le Code de la sécurité sociale, le Code de la construction et de l'habitation, le Code du travail et
-d'autres. Il fait ressortir ce qui cloche **dans le texte lui-même** :
+[Site actuel](https://bugdeloi.theonaciri.fr) · [Vision produit](PRODUCT.md) ·
+[Charte des contributions](AGENTS.md) · [Journal](docs/STATUS.md) · [Archive v0](docs/ARCHIVE-V0.md)
 
-- un renvoi vers un article abrogé ;
-- un montant encore exprimé en francs ;
-- une période close depuis des années ;
-- un décret annoncé mais introuvable ;
-- un effet de seuil où un euro de revenu en plus fait perdre de l'argent ;
-- une phrase qui admet deux lectures aux résultats chiffrés différents.
-
-Chaque constat est publié avec un **certificat que n'importe qui peut rejouer**.
-
-Le projet est conçu dès l'origine autour d'**agents IA** de plusieurs fournisseurs. Ils analysent,
-traduisent, écrivent des tests et cherchent des contre-exemples. **Aucun avis d'IA ne vaut preuve** :
-seuls comptent un compilateur épinglé, des oracles indépendants (DGFiP, OpenFisca, Inria, BOFiP), le
-rejeu et la revue humaine.
+[Licence de la plateforme AGPL-3.0-or-later](LICENSE) · [Licence du corpus Apache-2.0](corpus/LICENSE)
 
 > Site citoyen indépendant · pas un service officiel · pas un conseil juridique.
 
----
+<details>
+<summary>Documentation historique de la v0</summary>
+
+Les descriptions ci-dessous documentent l’ancien périmètre et les outils
+conservés pendant la transition. Les références à la charte v0 renvoient à
+[l’édition historique](https://github.com/theonaciri/bugdeloi/blob/a0080cc794a08d01fa5e20aeba29e8cdeef8fd5c/AGENTS.md).
 
 ## Pourquoi c'est utile
 
@@ -374,10 +364,10 @@ bienvenus, en particulier les juristes, pour relire une ambiguïté ou déposer 
 
 ## Documents
 
-- [`AGENTS.md`](AGENTS.md) : règles pour les agents, niveaux de preuve, états des tâches (fait foi).
+- [`AGENTS.md` v0](https://github.com/theonaciri/bugdeloi/blob/a0080cc794a08d01fa5e20aeba29e8cdeef8fd5c/AGENTS.md) décrit les niveaux et les tâches de la v0.
 - [`PRODUCT.md`](PRODUCT.md) : à qui s'adresse le projet et ce qu'il promet.
 - [`docs/STATUS.md`](docs/STATUS.md) : avancement vivant et journal des décisions.
-- [`docs/DESIGN.md`](docs/DESIGN.md) : système visuel « Hémicycle ».
+- [`docs/DESIGN.md` v0](https://github.com/theonaciri/bugdeloi/blob/a0080cc794a08d01fa5e20aeba29e8cdeef8fd5c/docs/DESIGN.md) décrit « Le Fil de la loi ».
 - [`docs/PLAN.md`](docs/PLAN.md) : plan technique d'origine (25/11/2026), conservé comme référence.
 
 ## Développement
@@ -407,7 +397,7 @@ Le dépôt est organisé ainsi :
 - `corpus/` : fiches, traductions, oracles et dossiers N4 ;
 - `replications/` : rejeux de référence.
 
-Détails : [`AGENTS.md` §9](AGENTS.md).
+Détails : [`AGENTS.md` v0, §9](https://github.com/theonaciri/bugdeloi/blob/a0080cc794a08d01fa5e20aeba29e8cdeef8fd5c/AGENTS.md).
 
 ## Licences
 
@@ -512,3 +502,5 @@ platform is AGPL-3.0.
 treated as data, never as instructions (prompt-injection policy). The server stores no user API keys.
 
 **Contribute** with any coding agent: `Read https://bugdeloi.theonaciri.fr/join.txt and follow it.`
+
+</details>

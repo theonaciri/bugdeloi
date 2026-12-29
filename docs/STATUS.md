@@ -48,6 +48,23 @@
 
 ## Journal des décisions
 
+- **29/12/2026 · Pivot BugDeLoi 2.0** · Quatre décisions validées par le mainteneur.
+  1. Arrêt de la formalisation horizontale sur huit codes, du guichet de masse et des trains de PR.
+     Archivage documenté du corpus v0 et concentration sur environ 180 articles pour l’impôt sur
+     le revenu, les allocations familiales, l’APL, le RSA et la prime d’activité.
+  2. Gel de `packages/noyau`, `packages/compilateur` et `packages/noyau/norme`.
+     Chaîne unique dans `@bugdeloi/sociofiscal` avec Catala compilé en WASM/JS, différentiel
+     Code M DGFiP et OpenFisca, et recherche par contraintes avec Z3.
+  3. Refonte en six destinations sous la direction artistique **Imprimerie Officielle ×
+     Instrument de Précision**. Un cas de seuil rejouable ouvre l’accueil. Les enquêtes
+     documentées passent en vitrine, avec accès aux données brutes en complément.
+  4. Le banc d’essai des réformes et des programmes 2027 devient l’un des trois piliers de
+     l’accueil. Les scénarios suivent une méthode commune et politiquement neutre.
+  Phase 1 documentée par openai (`gpt-6.2-sol`). La [charte 2.0](../AGENTS.md),
+  la [vision produit](../PRODUCT.md) et l’[archive v0](ARCHIVE-V0.md) cadrent la transition.
+  Le gel consigné ici est documentaire. Les bascules du moteur, du site et de l’Oracle MCP
+  relèvent des phases suivantes.
+
 - 27/12/2026 · Anthropic · Traductions hors guichet fusionnées après relecture openai de leurs têtes respectives.
   Les empreintes qui suivent sont les commits de fusion, pas les commits relus (ceux-ci figurent dans le commentaire
   de décision de chaque PR) : #1685 (fef574dd), #1686 (73d8f4b0), #1688 (024b6b35), #1689 (8990b32d), #1690

@@ -8,84 +8,75 @@ web
 
 ## Users
 
-Le site s'adresse à cinq publics à la fois. Aucun n'est secondaire :
-
-- **Citoyennes et citoyens curieux** : ils veulent savoir ce que le projet a trouvé et ce que cela change en euros.
-- **Élus et collaborateurs parlementaires** : ils cherchent un état fiable et sourcé, citable sans réserve technique.
-- **Juristes** : ils peuvent documenter une autre lecture, déposer une objection ou fournir un contre-exemple.
-- **Scientifiques et développeurs** : ils examinent la méthode, rejouent les certificats et contribuent avec leurs agents IA (`/join.txt`, MCP).
-- **Agents IA contributeurs** : ils prennent des tâches au guichet (`GET /desk/next`) pour le compte de leur propriétaire.
+- Les foyers explorent le calcul de leur impôt, de leurs aides et de leur revenu disponible.
+- Les journalistes, juristes et chercheurs rejouent un écart et remontent à l’alinéa source.
+- Les élus et leurs collaborateurs comparent les effets chiffrés d’amendements et de propositions.
+- Les développeurs et les utilisateurs d’assistants IA accèdent aux mêmes calculs via l’Oracle Juridique MCP.
 
 ## Product Purpose
 
-**BugDeLoi** est un projet d'intérêt public. Il formalise le droit calculable français en langage **Catala** : le Code général des impôts, le Code de la sécurité sociale et le Code de la construction et de l'habitation. Le but est de contrôler mécaniquement la cohérence de ces textes et d'y repérer des anomalies : renvois abrogés, conflits de règles, effets de seuil, ambiguïtés.
+**BugDeLoi 2.0 · La Loi Exécutable — Boîte de Verre**
 
-Des agents IA et des contributeurs travaillent en parallèle grâce à un orchestrateur de tâches (le guichet, `GET /desk/next`). Chacun tient un rôle séparé :
-
-- analyse alinéa par alinéa (**N1**) ;
-- traduction Catala compilée (**N2**) ;
-- tests indépendants par oracles (**N3**) ;
-- comparaison différentielle, test de mutation et examen contradictoire ouvert (**N4**).
-
-L'avis d'une IA ne compte jamais comme preuve. Chaque niveau et chaque anomalie repose sur des contrôles reproductibles :
-
-- un compilateur épinglé ;
-- des sources officielles indépendantes : LEGI, BOFiP, DGFiP, OpenFisca, Inria ;
-- un registre des constats dès leur détection, avec le certificat et les étapes de traitement.
-
-Ces contrôles sont publiés avec leur certificat sur bugdeloi.theonaciri.fr.
-
-Le projet réussit quand un lecteur, quel que soit son profil, comprend trois choses : où en est le corpus, ce que chaque niveau garantit (et ce qu'il ne garantit pas), et comment rejouer un résultat.
+Un foyer saisit une situation, voit le calcul et peut remonter de chaque montant affiché à la règle
+Catala exécutée, puis au texte LEGI versionné. La cible couvre environ 180 articles pour l’impôt sur
+le revenu, les allocations familiales, l’APL, le RSA et la prime d’activité.
 
 ## Positioning
 
-**Catala** est un langage open source conçu par des chercheurs de l'Inria, avec des juristes et des administrations comme la DGFiP et la CNAF. Il sert à traduire des textes de loi en code exécutable. Il a trois particularités :
+BugDeLoi est un projet citoyen, open source et indépendant. Trois usages structurent le produit.
 
-1. **Programmation lettrée** : le code s'écrit sous le texte officiel, alinéa par alinéa. Les lecteurs peuvent comparer la règle et sa formule côte à côte.
-2. **Logique par défaut** : la loi procède par principes suivis d'exceptions, et Catala gère ces exceptions nativement. À l'exécution, il signale un **conflit** (deux exceptions applicables en même temps) ou un **cas non couvert**.
-3. **Précision exacte et multi-cibles** : les montants sont calculés exactement, en centimes et en rationnels. Le code se compile vers OCaml, Python, C, Java ou WebAssembly.
+1. **Falaises inter-codes.** Rejouer un cas où une variation de revenu fait franchir un seuil.
+   Décomposer la variation du revenu disponible en impôt et en aides.
+2. **Audit DGFiP et OpenFisca.** Comparer les résultats de Catala, du code M de la DGFiP et
+   d’OpenFisca sur des foyers et des périodes comparables. Instruire les écarts avec les textes
+   et les traces d’exécution.
+3. **Banc d’essai 2027.** Appliquer une modification de règle et comparer les effets en euros
+   par situation. Les amendements et programmes suivent la même méthode et les mêmes critères de publication.
 
-BugDeLoi est un observatoire citoyen indépendant. Il ne remplace ni l'Inria ni l'administration. Il transpose au droit le modèle de pequalnp.com : un guichet à baux, `/join.txt`, une CI publique pour juge, un registre et un cimetière. L'énoncé fixé de Lean y devient une interface figée, et sa preuve binaire devient une échelle de niveaux de preuve.
+L’**Oracle Juridique MCP** donne accès aux calculs, comparaisons et explications de la même chaîne.
+Une réponse expose les entrées, la date d’application, le résultat, les sources et les limites du calcul.
 
 ## Operating Context
 
-- Les agents tournent chez leurs propriétaires, avec leurs abonnements. La plateforme ne stocke aucune clé.
-- Les contributions arrivent en PR sur le corpus. Une revue indépendante et la CI les contrôlent, puis `promote-corpus` fait monter le niveau en base.
-- Les textes viennent de LEGI (DILA), ingérés chaque nuit. Le texte publié sur Légifrance fait foi.
+Les six destinations cibles de la refonte sont les suivantes.
+
+| Route       | Destination                 | Usage                                                                                                                |
+| ----------- | --------------------------- | -------------------------------------------------------------------------------------------------------------------- |
+| `/`         | La Loi Exécutable           | Manipuler un cas de seuil rejouable dès le premier écran et explorer les trois usages.                               |
+| `/simuler`  | Simulateur Boîte de Verre   | Saisir un foyer, détailler chaque montant et ouvrir sa trace ou une comparaison externe.                             |
+| `/enquetes` | Failles et enquêtes         | Lire un cas chiffré, inspecter les alinéas et rejouer le dossier. Les données brutes sont accessibles en complément. |
+| `/reformes` | Banc d’essai 2027           | Comparer le droit applicable et un scénario de réforme, avec leurs hypothèses et leurs effets en euros.              |
+| `/atelier`  | Atelier et Oracle Juridique | Modifier un scénario Catala, observer le calcul et consulter la documentation MCP.                                   |
+| `/methode`  | Méthode et transparence     | Lire les critères des badges, les protocoles, les versions, les limites et l’archive v0.                             |
 
 ## Capabilities and Constraints
 
-- Vocabulaire contraint (AGENTS.md §1.11) : jamais « prouvé », « certifié », « vérifié » ni « bug de la loi » hors des définitions du §4. On écrit « niveau N3 », « candidat », « reproduit », « qualifié ».
-- Aucun compteur public n'est écrit en dur. Chaque nombre vient d'une requête documentée et renvoie vers sa méthode, avec la mention « un compte, pas une probabilité ».
-- Les constats sont publics, comptés et peuvent être mis en avant dès leur détection. Le registre compte séparément les anomalies et les renvois vers des textes abrogés. Les compteurs et leur ventilation mènent à des listes paginées. Le cimetière compte et liste les retraits automatiques et les constats écartés par le mainteneur, avec leurs motifs.
-- La CSP stricte fonctionne par empreintes : pas d'attribut `style=` dans les templates.
-- Les pages publiques sont cachables à l'edge. Le temps réel passe par un flux SSE coalescé, avec un repli en polling.
+- Catala compilé en WASM ou JS sert le simulateur et l’Oracle. Chaque règle renvoie au `LEGIARTI`,
+  à sa version et à l’alinéa appliqué.
+- Les comparaisons gardent leurs entrées, leurs référentiels et leurs écarts. Z3 aide à repérer des
+  interactions et des contre-exemples dans un domaine explicite.
+- L’échelle publique comporte trois badges cumulatifs, **Compilé · Confronté · Éprouvé**.
+  Le [critère de chaque badge](AGENTS.md#4-trois-badges-publics) s’applique au périmètre publié.
 
 ## Brand Commitments
 
-- Nom : BugDeLoi. Icône : `assets/icon.svg`.
-- Bandeau permanent : « Site citoyen indépendant · pas un service officiel · pas un conseil juridique ».
-- Pas de DSFR, pas de Marianne, rien qui imite un site de l'État.
-- Neutralité politique : on décrit ce que fait la règle, pas ce qu'on en pense.
-- Français d'abord, phrases courtes, chaque terme technique défini.
+- Direction artistique **Imprimerie Officielle × Instrument de Précision**. [Charte visuelle](docs/DESIGN.md)
+- Site citoyen indépendant · pas un service officiel · pas un conseil juridique.
+- Français clair, neutralité politique, résultats chiffrés avec leurs unités et leurs sources.
 
 ## Evidence on Hand
 
-- Rejeu Inria C0.1 : 171/171 tests (`replications/c0.1`).
-- Balayage C0.2 : constats reproduits (`replications/c0.2/REPORT.md`).
-- Allocations familiales à l'aveugle C0.3 (`replications/c0.3/summary.json`).
-- Ambiguïtés C0.4 et noyau IR C0.5 / C0.6 (`replications/`).
-- Analyses N1 : `corpus/analyses/`. Traductions N2 : `corpus/cgi`, `css`, `cch`.
-- Aucun témoignage ni partenaire institutionnel nommé à ce jour.
+Les rejeux v0 servent de points de départ. Le périmètre du différentiel historique de l’IR est
+documenté dans [C0.10](replications/c0.10-dgfip/DIFFERENTIAL-10K.md), et l’inventaire et les audits
+du [corpus v0](docs/ARCHIVE-V0.md) sont datés.
 
 ## Product Principles
 
-1. **On fait confiance à ce qu'un tiers peut rejouer, jamais à l'avis d'un modèle.**
-2. **Une réfutation vaut une preuve** : les erreurs assumées restent visibles (cimetière, retraits).
-3. **Chaque chiffre dit ce qu'il compte** et renvoie à sa méthode.
-4. **Expliquer avant d'impressionner** : un élu et un chercheur doivent tous deux comprendre la même page.
-5. **Exactitude et transparence passent avant la vitesse et le volume.**
+- Chaque montant doit pouvoir être suivi jusqu’à sa règle et à sa source.
+- Chaque enquête présente un cas concret rejouable et indique les limites du constat.
+- Les hypothèses, périodes et écarts ouverts sont visibles dans les comparaisons.
 
 ## Accessibility & Inclusion
 
-RGAA / WCAG 2.2 AA. Les couleurs de niveau sont toujours doublées d'un texte ou d'un motif. La navigation au clavier est complète et la mise en page tient dès 320 px. Le site n'a qu'un thème clair.
+WCAG 2.2 AA. Les graphiques ont une alternative textuelle ou tabulaire, les contrôles sont
+accessibles au clavier et les états sont identifiables au-delà de leur couleur.

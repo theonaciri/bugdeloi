@@ -1,63 +1,61 @@
-# Système de design BugDeLoi — « Le Fil de la loi »
+# Imprimerie Officielle × Instrument de Précision
 
-## Direction artistique
+La charte BugDeLoi 2.0 associe une page d’édition sur vélin à un instrument de calcul.
+La source, la règle exécutée et le résultat se lisent côte à côte. L’identité reste
+celle d’un site citoyen indépendant. Les emblèmes publics et le DSFR sont exclus.
 
-BugDeLoi est un **fil public** dont l’objectif est d’ouvrir chaque article du droit français, de le traduire en code Catala et de le mettre à l’épreuve, avec les citoyennes et citoyens qui y contribuent identifiés à visage découvert.
+## Couleurs
 
-Trois objets signature portent toute l’interface :
+| Rôle | Teinte | Usage |
+| --- | --- | --- |
+| Papier vélin | `#F6F2E9` | Fond des pages, des tableaux et du texte de loi. |
+| Encre noire | `#0C0D10` | Texte courant, chiffres et filets sur vélin. |
+| Fond Atelier | `#0B0D11` | Panneaux de courbes et de code en mode sombre, avec texte vélin. |
+| Vermillon | `#D9381E` | Failles, falaises et ruptures dans les courbes ou les résultats. |
+| Bleu technique | `#1046C4` | Calculs exécutables, traces et repères liés à l’exécution. |
+| Surligneur jaune acide | `#F2E549` | Fond de l’alinéa actif, sous le texte en encre noire. |
 
-1. **La jauge à 4 crans (`ProofGauge`)** : N0 à N4 en rampe émeraude unique (la forme porte le niveau avant la couleur, accessible nativement au daltonisme), entourée d’un anneau or pour le marqueur externe ★ Référence.
-2. **Le Fil (`.band-ink`)** : le seul passage sombre du site (`#111218`), en colonne unique de `46rem`, rail vertical horodaté, cartes blanches épurées (`FactCard`) à énoncé en Figtree 500, portrait perché avec pointe de bulle, un seul tag de code et bande de verdict rentrée de 12 px.
-3. **Le mur des cases** : chaque article en vigueur est une case. Les cases neutres attendent un contributeur ; les cases émeraude sont engagées.
+Les trois accents ont un rôle sémantique strict. Le vermillon sur vélin et le bleu
+sur fond Atelier sont réservés aux éléments graphiques compatibles avec le seuil
+de contraste applicable. Les valeurs et légendes gardent l’encre ou le vélin comme
+couleur de texte. Sur fond sombre, identifie les traces au moyen d’un trait clair
+et d’un libellé. Contrôle les contrastes sur les fonds réellement rendus.
 
-## Couleurs (chaque couleur a un seul rôle)
+## Typographie
 
-- **Papier** `#f2f5f3` (`--bg`, neutre teinté d’émeraude ; le crème chaud est écarté, signature d’interface générée), **surfaces secondaires** `#e5ebe7` (`--surface-2`), **encre** `#111218` (`--ink`). Le blanc `#ffffff` est réservé aux cartes du Fil et aux surfaces principales.
-- **Marque citoyenne** : émeraude `#0d7a56` (`--brand`), réservé au CTA « Participer » et aux liens.
-- **Rampe de preuve unique** : N0 `#dde4df`, N1 `#c3e3d2`, N2 `#86c9a8`, N3 `#3d9e76` (texte encre `#111218`), N4 `#17744f`, anneau ★ Référence `#d99b18`.
-- **Verdicts du Fil** : conforme/reproduit `#0e7f57 → #0b6b49` (texte blanc, ≥ 5:1 sur toute la largeur), candidat à qualifier `#f4b23a → #e08f12` (texte encre `#111218` pour contraste ≥ 4,5:1), écart qualifié `#d63a5e → #b3123f` (texte blanc), en cours `#0275b3 → #0369a1` (texte blanc, ≥ 5:1).
-- **Identité par code** (duotone photo + tag unique) : CGI or `#e0a21a`, CSS ciel `#2b8fd6`, CCH corail `#e2566f`.
-- **Sélection & surligneur** : ambre clair `#ffe7a8`.
+| Rôle | Police | Usage |
+| --- | --- | --- |
+| Éditorial | **Source Serif 4**, serif | Titres et texte de loi cité. |
+| Interface | **Archivo**, sans-serif | Navigation, commandes, libellés, légendes et texte courant. |
+| Mesure et code | **JetBrains Mono**, monospace | Chiffres tabulaires, euros, formules, code, traces et identifiants `LEGIARTI`. |
 
-## Typographie (rampe stricte de 6 tailles, plancher 0,8125rem)
+Aligne les montants à droite dans les tableaux avec `font-variant-numeric: tabular-nums`.
+Affiche leur signe, leur unité et leur période. Garde les citations dans une colonne
+de lecture et laisse les identifiants et les formules se replier sur petit écran.
 
-| Rôle | Police | Taille | Graisse / interligne |
-|---|---|---|---|
-| `display-xl` | Bricolage Grotesque | `clamp(2.5rem, 5.6vw, 4.75rem)` | 800 / 0,98 |
-| `display` | Bricolage Grotesque | `clamp(1.85rem, 3.4vw, 2.85rem)` | 750 / 1,04 |
-| `title` | Bricolage Grotesque | `1.375rem` | 700 / 1,15 |
-| `claim` | Figtree | `clamp(1.125rem, 1.8vw, 1.25rem)` | 500 / 1,42 |
-| `body` | Figtree | `1.0625rem` | 400 / 1,6 |
-| `small` | Figtree | `0.875rem` | 500 / 1,4 |
+## Composition
 
-- **Source Serif 4** : uniquement le texte officiel de la loi cité.
-- **JetBrains Mono** : uniquement le code Catala, les identifiants LEGIARTI et les commandes.
+- Structure la page par des colonnes et des filets stricts de 1 px, avec des marges
+  régulières et des panneaux à angles droits. Zéro carte molle `rounded-2xl` et zéro halo pastel.
+- Dès le premier écran de l’accueil, une commande de revenu déclenche un cas de seuil
+  rejouable. La variation de la courbe, les postes du calcul et l’alinéa actif se répondent.
+- Dans le simulateur, une ligne de résultat ouvre sa trace et son alinéa. Sur mobile,
+  présente la commande, le résultat et sa source dans cet ordre.
+- Une enquête part d’un chiffre et d’une situation, montre les textes concernés,
+  puis donne accès au rejeu et aux limites. Une réforme aligne les valeurs du droit
+  applicable et du scénario sur la même échelle.
+- Affiche les badges **Compilé · Confronté · Éprouvé** avec leur libellé et un accès
+  à leur définition. Donne aussi un libellé aux états des graphiques et des contrôles.
 
-## Photographie et visages
+## Accessibilité et implémentation
 
-- Les photographies publiques Wikimedia Commons (auto-hébergées dans `apps/web/static/images/photos/`) sont traitées en duotone dans la couleur du code (`DuotonePhoto`), avec crédit en `figcaption` sous l’image.
-- Les visages des contributeurs sont servis depuis `'self'` via `/a/[handle]/avatar` (cache serveur GitHub + repli monogramme SVG déterministe).
-
-## Règles strictes (Craft Floor & CSP)
-
-- Zéro attribut `style="..."` inline (CSP stricte `apps/web/vite.config.ts`).
-- Zéro surtitre en pilule ou en capitales (`.kicker` supprimé).
-- Zéro halo pastel décoratif, zéro barre latérale colorée sur les citations, zéro grille répétitive de cartes identiques.
-- Mouvement : seulement quand il explique un état ou un lien (voir ci-dessous), toujours avec une variante `prefers-reduced-motion`.
-
-## Mouvement
-
-Chaque animation explique quelque chose ; le contenu est visible par défaut (rendu serveur = état final).
-Courbe d’arrivée `cubic-bezier(0.16, 1, 0.3, 1)`, retours d’action 150–300 ms, moments écrits 500–900 ms.
-
-| Moment | Composant | Ce qu’il montre |
-|---|---|---|
-| Le fil de la loi | `HeroTriptych` | Un fil émeraude et une perle relient texte → code → test ; jauges façon « stories », pause au survol, au focus, hors écran et par bouton. |
-| Le mur des cases | `LawMosaic` | Une case par article en vigueur, colorée par niveau ; vague d’allumage à l’entrée, légende qui isole un niveau. |
-| Le parcours | `ArticleVoyage` | Récit au défilement (carrousel sur mobile) : une fiche gagne un calque par niveau, les calques manquants restent en pointillé. |
-| Le déroulé | `AgentReplay` | Terminal rejoué une fois à l’entrée (illustration annoncée), puis bouton « Rejouer » ; la carte de remerciement s’allume à la fin. |
-| Les compteurs | `countUp` (`#lib/motion.ts`) | Les nombres comptent jusqu’à leur valeur une seule fois à l’entrée dans l’écran. |
-
-- Aucune boucle infinie hors lecture explicite ; toute lecture automatique s’arrête hors écran.
-- Jamais d’attribut `style` dans le HTML (CSP) : les variables CSS passent par `element.style.setProperty`.
-- `prefers-reduced-motion` : aucun déplacement ni lecture automatique ; les changements d’état (couleur, calques) restent.
+- Respecte WCAG 2.2 AA dans les deux modes. Vise au moins 4,5:1 pour le texte courant, 3:1
+  pour le grand texte et les composants graphiques concernés. Garde un focus visible.
+- Associe la couleur à un libellé, une forme ou un motif. Fournis une alternative
+  textuelle ou tabulaire pour les graphiques et un équivalent clavier pour les gestes.
+- Anime uniquement les changements d’état utiles à la lecture. Respecte
+  `prefers-reduced-motion` et rends le résultat accessible dès son calcul.
+- Applique la CSP stricte. Zéro attribut inline `style=` dans les templates ou le
+  HTML généré. Utilise des classes CSS, des attributs de données ou les attributs
+  géométriques propres aux graphiques.
+- Soumets les sources et les pages rendues aux contrôles Impeccable du dépôt.
