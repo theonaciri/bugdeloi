@@ -1,7 +1,8 @@
 import { expect, test } from 'bun:test'
-import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
+import { existsSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { dirname, join } from 'node:path'
+import { runOracleChecks } from './check-oracles.ts'
 import { echecEssais, lotsParDossiers, withStagedCorpus } from './stage-corpus.ts'
 
 test('copie restreinte : dossiers demandés, modules et inclusions, tirets renommés', async () => {
@@ -68,3 +69,18 @@ test('un lot sans essai n’est pas une réussite, sauf s’il ne contient que d
   expect(echecEssais(['ct/a.catala_fr'], run(1, passe))).toContain('code 1')
   expect(echecEssais(['interfaces/m.catala_fr'], run(1, rien))).toContain('code 1')
 })
+
+// Le contrôle des oracles a échoué sans bruit en production du 26 au 29/12/2026 : il montait tout le corpus.
+test('oracles : la copie reste sous la limite de dossiers de clerk', async () => {
+  const dir = mkdtempSync(join(tmpdir(), 'bugdeloi-oracles-limite-'))
+  try {
+    const { ok, generatedFiles = [] } = await runOracleChecks(join(import.meta.dir, '../corpus'), dir)
+    expect(ok).toBe(true)
+    const dossiers = (racine: string) =>
+      readdirSync(racine, { recursive: true, withFileTypes: true }).filter((e) => e.isDirectory()).length
+    await withStagedCorpus(dir, async (copie) => expect(dossiers(copie)).toBeLessThan(500), generatedFiles)
+    expect(dossiers(dir)).toBeGreaterThan(500)
+  } finally {
+    rmSync(dir, { recursive: true, force: true })
+  }
+}, 60_000)

@@ -26,7 +26,7 @@ import {
   validateOracleCases,
 } from '../packages/core/src/oracles.ts'
 import { runInSandbox } from '../packages/runner/src/index.ts'
-import { withStagedCorpus } from './stage-corpus.ts'
+import { echecEssais, withStagedCorpus } from './stage-corpus.ts'
 
 export interface OracleN3Article {
   legiarti: string
@@ -244,20 +244,25 @@ export async function runOracleChecks(workdir = 'corpus', emitOnlyDir?: string):
       }
     }
 
-    const sandbox = await withStagedCorpus(tmpDir, (staged) =>
-      runInSandbox({
-        workdir: staged,
-        command: ['clerk', 'test', '-I', '.', '--color=never', ...generatedFiles],
-        timeoutMs: 300_000,
-        memoryMb: 1536,
-        cpus: 2,
-        network: false,
-      }),
+    // Seulement les dossiers utiles : sur tout le corpus, la commande de clerk est trop longue et aucun oracle n'est jugé.
+    const sandbox = await withStagedCorpus(
+      tmpDir,
+      (staged) =>
+        runInSandbox({
+          workdir: staged,
+          command: ['clerk', 'test', '-I', '.', '--color=never', ...generatedFiles],
+          timeoutMs: 300_000,
+          memoryMb: 1536,
+          cpus: 2,
+          network: false,
+        }),
+      generatedFiles,
     )
 
-    if (sandbox.exitCode !== 0) {
+    const echec = echecEssais(generatedFiles, sandbox)
+    if (echec) {
       errors.push(
-        `clerk test sur les oracles a échoué (code ${sandbox.exitCode}) :\n${sandbox.stdout}${sandbox.stderr}`.trim(),
+        `clerk test sur les oracles a échoué : ${echec} :\n${sandbox.stdout}${sandbox.stderr}`.trim(),
       )
       return {
         ok: false,

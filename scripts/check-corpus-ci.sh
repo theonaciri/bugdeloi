@@ -298,9 +298,9 @@ case "$partie" in
     mapfile -t LOT < "$travail/liste"
     repartir
     ((${#LOT[@]})) || finish SKIPPED 'N3 · aucun oracle sur cette machine' 0
-    # Même défaut de clerk pour les oracles : copie renommée, inclusions et chemins ajustés.
+    # Même défaut et même limite de clerk pour les oracles : copie renommée, réduite aux dossiers utiles à cette machine.
     mkdir "$travail/copie"
-    tools/stage-corpus.sh "$travail/oracles" "$travail/copie" > "$log" 2>&1 || finish REJECTED 'N3 · copie des oracles' "$?"
+    tools/stage-corpus.sh "$travail/oracles" "$travail/copie" "${LOT[@]}" > "$log" 2>&1 || finish REJECTED 'N3 · copie des oracles' "$?"
     for i in "${!LOT[@]}"; do
       f=${LOT[$i]}
       if [[ $f == */* ]]; then
