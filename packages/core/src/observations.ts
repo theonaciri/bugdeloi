@@ -23,7 +23,7 @@ export const REVIEW_REASONS = {
     calcul: 'Le calcul peut donner un autre résultat.',
   },
   rien_trouve: {
-    deja_essaye: 'Cette objection a déjà été essayée lors d’un contrôle précédent.',
+    deja_essaye: 'Les deux modèles la rapprochent d’une objection déjà essayée lors d’un contrôle précédent.',
     texte_confirme: 'Les textes cités vont dans le sens du constat.',
     hors_date: 'Le texte cité n’est pas en vigueur, selon LEGI, à la date du contrôle.',
     autre_sujet: 'L’observation porte sur un autre point que le constat.',
@@ -42,3 +42,36 @@ export function reviewReason(outcome: ReviewOutcome, reason: string): string | n
 }
 
 export const REVIEW_ATTEMPTS = 3
+/** Observations examinées par jour au plus. */
+export const REVIEW_PER_DAY = 20
+/** Au-delà, une observation sans réponse n'est plus examinée. */
+export const REVIEW_DAYS = 30
+/** Jours de file à partir desquels le délai est annoncé, puis l'examen n'est plus proposé. */
+export const QUEUE_NOTICE_DAYS = 2
+export const QUEUE_FULL_DAYS = 5
+export const queueDays = (pending: number) => Math.ceil(pending / REVIEW_PER_DAY)
+
+export const REVIEW_CLOSURES = ['texte_change', 'preuve_changee'] as const
+export const CLOSURE_SENTENCE: Record<(typeof REVIEW_CLOSURES)[number], string> = {
+  texte_change: 'Le texte a changé depuis votre envoi. L’examen n’a pas eu lieu.',
+  preuve_changee: 'Le texte a changé depuis le contrôle du constat. L’examen n’a pas eu lieu.',
+}
+
+/** Ce que la page de suivi dit d'une observation sans avis. */
+export function waitingSentence(
+  o: {
+    aiConsent: boolean
+    attempts: number | null
+    closed: (typeof REVIEW_CLOSURES)[number] | null
+    date: string
+    erased: boolean
+  },
+  now = Date.now(),
+): string {
+  if (!o.aiConsent) return 'Pas encore de réponse. L’examen par IA n’a pas été demandé.'
+  if (o.closed) return CLOSURE_SENTENCE[o.closed]
+  if (o.erased || now - Date.parse(o.date) > REVIEW_DAYS * 86_400_000) return 'Sans réponse : délai dépassé.'
+  return (o.attempts ?? 0) >= REVIEW_ATTEMPTS
+    ? 'Pas encore de réponse. Trois essais n’ont pas abouti. Aucun autre n’est prévu.'
+    : 'Pas encore de réponse.'
+}

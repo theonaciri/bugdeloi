@@ -1,12 +1,15 @@
 CREATE TABLE "observation_review" (
 	"observation_id" bigint PRIMARY KEY NOT NULL,
-	"attempts" integer NOT NULL,
-	"last_attempt_at" timestamp with time zone NOT NULL,
+	"attempts" integer DEFAULT 0 NOT NULL,
+	"last_attempt_at" timestamp with time zone,
+	"closed" text,
 	"last_failure" text,
 	"outcome" text,
-	"reasons" text[] DEFAULT '{}'::text[] NOT NULL,
+	"reason" text,
+	"objection" jsonb,
 	"passages" jsonb DEFAULT '[]'::jsonb NOT NULL,
 	"families" text[] DEFAULT '{}'::text[] NOT NULL,
+	"runs" jsonb DEFAULT '[]'::jsonb NOT NULL,
 	"reviewed_at" timestamp with time zone
 );
 --> statement-breakpoint

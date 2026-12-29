@@ -57,26 +57,43 @@ remet à zéro les compteurs par adresse, pas le plafond du site.
 plus ancienne d'abord, un seul passage à la fois. Il s'arrête aussitôt s'il n'y a rien.
 
 Un modèle d'Anthropic et un modèle de Google lisent séparément le constat, les textes LEGI utiles, les objections déjà
-essayées et l'observation. Chacun rend un avis, un motif pris dans la liste de `packages/core/src/observations.ts` et trois
-passages au plus. Le programme refuse tout autre champ et retrouve chaque passage dans les textes fournis.
+essayées et l'observation. Chacun rend un avis, un motif de la liste de `packages/core/src/observations.ts`, le numéro d'une
+objection déjà essayée s'il y a lieu, et trois passages au plus. Le programme refuse tout autre champ et ne retient un passage
+que s'il figure dans la partie du texte réellement envoyée.
 
-| Résultat                                            | Ce que la page de suivi affiche                                     |
-| --------------------------------------------------- | ------------------------------------------------------------------- |
-| `element_nouveau`                                   | « Votre observation apporte un élément à réexaminer. »              |
-| `rien_trouve`                                       | « Nous n'avons pas trouvé d'élément qui change le constat. »        |
-| `indetermine`                                       | « L'examen ne permet pas de conclure. »                             |
-| désaccord, passage absent, format invalide ou panne | « Pas encore de réponse. » Nouvel essai le lendemain, trois au plus |
+Il y a accord si l'avis, le motif et l'objection désignée sont les mêmes. Pour `element_nouveau`, les deux doivent aussi
+citer un même passage. Seule la partie commune des passages est publiée. Tout le reste est un désaccord.
 
-Rien d'écrit par un modèle n'est gardé, publié ou journalisé. Aucun statut de constat ne change. Les observations à
-réexaminer sont signalées sur la fiche et par `bun scripts/examiner-observations.ts --liste`.
+| Résultat                                                       | Ce que la page de suivi affiche                                     |
+| -------------------------------------------------------------- | ------------------------------------------------------------------- |
+| `element_nouveau`                                              | « Votre observation apporte un élément à réexaminer. »              |
+| `rien_trouve`                                                  | « Nous n'avons pas trouvé d'élément qui change le constat. »        |
+| `indetermine`                                                  | « L'examen ne permet pas de conclure. »                             |
+| désaccord, passage absent, format invalide ou panne            | « Pas encore de réponse. » Nouvel essai le lendemain, trois au plus |
+| texte changé depuis le dépôt, ou depuis le contrôle du constat | « Le texte a changé… L'examen n'a pas eu lieu. »                    |
+| 30 jours sans réponse, ou explication effacée                  | « Sans réponse : délai dépassé. »                                   |
 
-**Isolement des modèles** (`scripts/lib/examinateurs.ts`) :
+Au-delà de deux jours de file, le formulaire annonce l'attente. Au-delà de cinq, il ne propose plus l'examen et le serveur
+ne retient plus l'accord.
 
-- `claude` tourne avec zéro outil. Le programme le contrôle à chaque appel dans l'annonce du client.
-- `agy` n'a pas d'option « aucun outil ». Un agent dédié retire tous les outils sauf `manage_task`, que le client ajoute
-  toujours. Une règle refuse tout appel avant exécution, et une réponse qui contient un appel est perdue. Le client
-  tourne sous `bwrap`, sans le dépôt, la base ni le dossier personnel, sauf son jeton de connexion en lecture seule.
-- Les deux clients gardent le réseau, pour joindre leur fournisseur. L'explication part donc chez Anthropic et Google.
+Rien d'écrit par un modèle n'est publié ou journalisé. Aucun statut de constat ne change. Les observations à réexaminer sont
+signalées sur la fiche et par `bun scripts/examiner-observations.ts --liste`. Pour chaque essai, `observation_review.runs`
+garde l'avis structuré de chaque famille, le modèle, la version du client, celle de la consigne et les empreintes du
+certificat et des textes envoyés. Cette colonne n'est pas publiée et ne contient aucun texte libre.
+
+**Confinement des modèles** (`scripts/lib/examinateurs.ts`) :
+
+- Les deux clients tournent sous `bwrap`, sans le dépôt, la base, l'environnement du service ni le dossier personnel. Chacun ne
+  voit que sa connexion, en lecture seule. Pour `claude`, c'est un accès de courte durée, sans jeton de renouvellement.
+- **Ce n'est pas une isolation réseau.** Le réseau est partagé pour joindre les fournisseurs, et il atteint aussi les ports
+  locaux de la machine. L'explication part chez Anthropic et Google.
+- `claude` annonce zéro outil, contrôlé à chaque appel. `agy` n'a pas cette option : il garde `manage_task`, dont une règle
+  refuse tout appel avant exécution.
+- Les événements admis sont dans une liste fermée. Un événement inconnu, une ligne qui n'est pas du JSON ou une trace d'outil
+  font perdre la réponse.
+- Les versions des clients sont épinglées. Une autre version arrête l'examen sans compter d'essai. Ces clients se mettent à
+  jour seuls : après chaque mise à jour, refaire un appel réel d'essai (sortie admise, appel de `manage_task` refusé), puis
+  ajouter la version à `VERSIONS`.
 
 **Ouvrir** : copier `infra/systemd/bugdeloi-observations.{service,timer}` dans `~/.config/systemd/user/`, y ajouter
 `Environment=OBSERVATIONS_EXAMEN=1`, puis `systemctl --user enable --now bugdeloi-observations.timer`. **Fermer** :

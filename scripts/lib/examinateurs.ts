@@ -15,12 +15,33 @@ export interface Usage {
 }
 export interface Examinateur {
   famille: 'anthropic' | 'google'
+  modele: string
+  /** Version du client, si elle est admise. Lève `Panne` sinon : aucun texte ne lui est confié. */
+  version: () => Promise<string>
   lire: (consigne: string, donnees: string) => Promise<{ texte: string; usage: Usage }>
 }
 export class Panne extends Error {}
 
 const DELAI_MS = 180_000
 const SORTIE_MAX = 512 * 1024
+
+/**
+ * Versions dont le format de sortie et le refus des outils ont été essayés. Une autre version arrête l'examen : relancer
+ * les essais de docs/notes/observations.md avant de l'ajouter ici.
+ */
+const VERSIONS = { claude: ['2.1.358'], agy: ['1.6.5'] }
+
+async function versionAdmise(client: keyof typeof VERSIONS): Promise<string> {
+  const processus = Bun.spawn([client, '--version'], {
+    stdin: 'ignore',
+    stdout: 'pipe',
+    stderr: 'ignore',
+    timeout: 20_000,
+  })
+  const version = /^\d+\.\d+\.\d+/.exec(await new Response(processus.stdout).text())?.[0] ?? ''
+  if ((await processus.exited) !== 0 || !VERSIONS[client].includes(version)) throw new Panne()
+  return version
+}
 
 /** Dossier de travail neuf, effacé après l'appel. */
 async function avecDossier<T>(action: (dossier: string) => Promise<T>): Promise<T> {
@@ -60,25 +81,53 @@ export async function lancer(
   try {
     return sortie
       .split('\n')
-      .filter((ligne) => ligne.startsWith('{'))
-      .map((ligne) => objet(JSON.parse(ligne)))
+      .filter(Boolean)
+      .map((ligne) => {
+        const evenement: unknown = JSON.parse(ligne)
+        if (!evenement || typeof evenement !== 'object' || Array.isArray(evenement)) throw new Panne()
+        return evenement as Ligne
+      })
   } catch {
     throw new Panne()
   }
 }
 
+const vide = (value: unknown) => Array.isArray(value) && value.length === 0
+/** Un seul début, en premier ; une seule fin, en dernier. */
+const encadre = (lignes: Ligne[], debut: (l: Ligne) => boolean, fin: (l: Ligne) => boolean) =>
+  lignes.filter(debut).length === 1 &&
+  lignes.filter(fin).length === 1 &&
+  debut(lignes[0] ?? {}) &&
+  fin(lignes.at(-1) ?? {})
+
+/** Compteur émis pendant la réflexion : des nombres et des identifiants, aucun texte. */
+const COMPTEUR = ['type', 'subtype', 'estimated_tokens', 'estimated_tokens_delta', 'session_id', 'uuid']
+
+/** Événements admis, et eux seuls. Tout ce qui n'est pas décrit ici est une panne. */
 export function lireClaude(lignes: Ligne[]) {
-  const debut = lignes.find((l) => l.type === 'system' && l.subtype === 'init')
-  const vide = (value: unknown) => Array.isArray(value) && value.length === 0
-  if (!debut || !vide(debut.tools) || !vide(debut.mcp_servers)) throw new Panne()
-  for (const ligne of lignes) {
-    const contenu = objet(ligne.message).content
-    if (ligne.type === 'user') throw new Panne()
-    if (Array.isArray(contenu) && contenu.some((c) => !['text', 'thinking'].includes(String(objet(c).type))))
+  const estDebut = (l: Ligne) => l.type === 'system' && l.subtype === 'init'
+  if (!encadre(lignes, estDebut, (l) => l.type === 'result')) throw new Panne()
+  const [debut = {}] = lignes
+  if (
+    !vide(debut.tools) ||
+    !vide(debut.mcp_servers) ||
+    !VERSIONS.claude.includes(String(debut.claude_code_version))
+  )
+    throw new Panne()
+  for (const ligne of lignes.slice(1, -1)) {
+    if (ligne.type === 'rate_limit_event') continue
+    if (ligne.type === 'system' && ligne.subtype === 'thinking_tokens') {
+      if (Object.keys(ligne).some((cle) => !COMPTEUR.includes(cle))) throw new Panne()
+      continue
+    }
+    const { content } = objet(ligne.message)
+    if (ligne.type !== 'assistant' || !Array.isArray(content)) throw new Panne()
+    if (content.some((c) => !['text', 'thinking', 'redacted_thinking'].includes(String(objet(c).type))))
       throw new Panne()
   }
   const fin = lignes.findLast((l) => l.type === 'result')
-  if (!fin || fin.is_error !== false || typeof fin.result !== 'string') throw new Panne()
+  if (!fin || fin.is_error !== false || !vide(fin.permission_denials) || typeof fin.result !== 'string')
+    throw new Panne()
   const u = objet(fin.usage)
   return {
     texte: fin.result,
@@ -91,16 +140,36 @@ export function lireClaude(lignes: Ligne[]) {
   }
 }
 
+const ETAPE = [
+  'conversation_id',
+  'step_index',
+  'state',
+  'step_type',
+  'text_delta',
+  'duration_seconds',
+  'usage',
+]
+
 export function lireAgy(lignes: Ligne[]) {
-  const debut = objet(lignes.find((l) => l.event === 'init')?.init)
+  if (
+    !encadre(
+      lignes,
+      (l) => l.event === 'init',
+      (l) => l.event === 'result',
+    )
+  )
+    throw new Panne()
   // `init.tools` est le catalogue du client, pas ce que l'agent reçoit : on contrôle l'agent et chaque étape.
-  if (debut.agent !== AGENT) throw new Panne()
-  for (const ligne of lignes)
+  if (objet(lignes[0]?.init).agent !== AGENT) throw new Panne()
+  for (const ligne of lignes.slice(1, -1)) {
+    const etape = objet(ligne.step_update)
     if (
-      ligne.event === 'step_update' &&
-      !['user_input', 'agent_response', 'checkpoint'].includes(String(objet(ligne.step_update).step_type))
+      ligne.event !== 'step_update' ||
+      !['user_input', 'agent_response', 'checkpoint'].includes(String(etape.step_type)) ||
+      Object.keys(etape).some((cle) => !ETAPE.includes(cle))
     )
       throw new Panne()
+  }
   const fin = objet(lignes.findLast((l) => l.event === 'result')?.result)
   if (fin.status !== 'SUCCESS' || typeof fin.response !== 'string') throw new Panne()
   const u = objet(fin.usage)
@@ -110,48 +179,110 @@ export function lireAgy(lignes: Ligne[]) {
   }
 }
 
+const lecture = (chemin: string, cible = chemin) => ['--ro-bind', chemin, cible]
+
+/**
+ * Enveloppe commune : ni dépôt, ni base, ni dossier personnel, sauf `connexion` en lecture seule. Ce que le client écrit
+ * disparaît avec lui. Le réseau est partagé, pour joindre le modèle : il donne aussi accès aux ports locaux de la
+ * machine. Ce n'est pas une isolation réseau.
+ */
+export function confiner(
+  client: string,
+  dossier: string,
+  connexion: { source: string; cible: string } | null,
+) {
+  return [
+    'bwrap',
+    ...['--unshare-all', '--share-net', '--die-with-parent', '--new-session', '--clearenv'],
+    ...['--setenv', 'HOME', '/home/examen', '--setenv', 'PATH', '/usr/bin:/bin'],
+    ...['--setenv', 'LANG', 'C.UTF-8'],
+    ...lecture('/usr'),
+    ...['--symlink', 'usr/bin', '/bin', '--symlink', 'usr/lib', '/lib', '--symlink', 'usr/lib64', '/lib64'],
+    ...['/etc/resolv.conf', '/etc/ssl', '/etc/hosts', '/etc/nsswitch.conf'].flatMap((f) => lecture(f)),
+    ...['--proc', '/proc', '--dev', '/dev', '--tmpfs', '/tmp', '--tmpfs', '/home/examen'],
+    ...(connexion ? lecture(connexion.source, `/home/examen/${connexion.cible}`) : []),
+    ...lecture(client, '/opt/client'),
+    ...lecture(dossier, '/travail'),
+    ...['--chdir', '/travail', '/opt/client'],
+  ]
+}
+
+function installe(client: string): string {
+  const chemin = Bun.which(client)
+  if (!chemin) throw new Panne()
+  return chemin
+}
+
+/** Accès de courte durée seulement : le jeton de renouvellement et les autres connexions du compte ne sont pas transmis. */
+async function connexionClaude(): Promise<string> {
+  const lire = async () =>
+    objet(objet(await Bun.file(join(homedir(), '.claude/.credentials.json')).json()).claudeAiOauth)
+  const valable = (c: Ligne) => nombre(c.expiresAt) > Date.now() + DELAI_MS + 30_000
+  let compte = await lire()
+  if (!valable(compte)) {
+    // Un appel vide, hors confinement et sans aucune donnée, laisse le client renouveler son accès lui-même.
+    await lancer(
+      [
+        'claude',
+        '-p',
+        '--model=claude-haiku-5-5',
+        '--output-format=json',
+        '--tools=',
+        '--strict-mcp-config',
+        '--setting-sources=',
+        '--no-session-persistence',
+      ],
+      tmpdir(),
+      'Réponds OK.',
+      60_000,
+    )
+    compte = await lire()
+    if (!valable(compte)) throw new Panne()
+  }
+  const { refreshToken: _r, refreshTokenExpiresAt: _e, ...acces } = compte
+  return JSON.stringify({ claudeAiOauth: acces })
+}
+
+const CLAUDE = 'claude-opus-5-6'
 export const claude: Examinateur = {
   famille: 'anthropic',
+  modele: `${CLAUDE} low`,
+  version: () => versionAdmise('claude'),
   lire: (consigne, donnees) =>
-    avecDossier(async (dossier) =>
-      lireClaude(
+    avecDossier(async (dossier) => {
+      const travail = join(dossier, 'travail')
+      const source = join(dossier, 'connexion.json')
+      mkdirSync(travail)
+      writeFileSync(source, await connexionClaude(), { mode: 0o600 })
+      return lireClaude(
         await lancer(
           [
-            'claude',
-            '-p',
-            '--model=claude-opus-5-6',
-            '--effort=low',
-            '--output-format=stream-json',
-            '--verbose',
-            '--tools=',
-            '--strict-mcp-config',
-            '--setting-sources=',
-            '--disable-slash-commands',
-            '--no-session-persistence',
-            '--system-prompt',
-            consigne,
+            ...confiner(installe('claude'), travail, { source, cible: '.claude/.credentials.json' }),
+            ...['-p', `--model=${CLAUDE}`, '--effort=low', '--output-format=stream-json', '--verbose'],
+            ...['--tools=', '--strict-mcp-config', '--setting-sources=', '--disable-slash-commands'],
+            ...['--no-session-persistence', '--system-prompt', consigne],
           ],
           dossier,
           donnees,
         ),
-      ),
-    ),
+      )
+    }),
 }
 
 const AGENT = 'examinateur'
+const HELIUM = 'gemini-helium-medium'
 const REFUS = '{"decision":"deny","reason":"aucun outil"}'
 
 /**
  * `agy` n'a pas d'option « aucun outil ». Son agent dédié ne reçoit que `manage_task`, que le client ajoute toujours ;
- * une règle refuse tout appel avant exécution. Le client tourne dans un espace isolé, sans dépôt, sans base et sans
- * dossier personnel : l'historique qu'il écrit disparaît avec lui. Le réseau lui reste, pour joindre son modèle.
+ * une règle refuse tout appel avant exécution.
  */
 export const agy: Examinateur = {
   famille: 'google',
+  modele: HELIUM,
+  version: () => versionAdmise('agy'),
   lire: (consigne, donnees) =>
     avecDossier(async (dossier) => {
-      const client = Bun.which('agy')
-      if (!client) throw new Panne()
       mkdirSync(join(dossier, '.agents/agents'), { recursive: true })
       writeFileSync(
         join(dossier, `.agents/agents/${AGENT}.md`),
@@ -185,27 +316,12 @@ export const agy: Examinateur = {
           },
         }),
       )
-      const jeton = '.gemini/antigravity-cli/antigravity-oauth-token'
-      const lecture = (chemin: string, cible = chemin) => ['--ro-bind', chemin, cible]
+      const cible = '.gemini/antigravity-cli/antigravity-oauth-token'
       return lireAgy(
         await lancer(
           [
-            'bwrap',
-            ...['--unshare-all', '--share-net', '--die-with-parent', '--new-session', '--clearenv'],
-            ...['--setenv', 'HOME', '/home/examen', '--setenv', 'PATH', '/usr/bin:/bin'],
-            ...['--setenv', 'LANG', 'C.UTF-8'],
-            ...lecture('/usr'),
-            ...['--symlink', 'usr/bin', '/bin', '--symlink', 'usr/lib', '/lib'],
-            ...['--symlink', 'usr/lib64', '/lib64'],
-            ...['/etc/resolv.conf', '/etc/ssl', '/etc/hosts', '/etc/nsswitch.conf'].flatMap((f) =>
-              lecture(f),
-            ),
-            ...['--proc', '/proc', '--dev', '/dev', '--tmpfs', '/tmp', '--tmpfs', '/home/examen'],
-            ...lecture(join(homedir(), jeton), `/home/examen/${jeton}`),
-            ...lecture(client, '/opt/agy'),
-            ...lecture(dossier, '/travail'),
-            ...['--chdir', '/travail', '/opt/agy', '--no-server', '--agent', AGENT],
-            ...['--model', 'gemini-helium-medium', '--disable-slash-commands'],
+            ...confiner(installe('agy'), dossier, { source: join(homedir(), cible), cible }),
+            ...['--no-server', '--agent', AGENT, '--model', HELIUM, '--disable-slash-commands'],
             ...['--settings', '/travail/reglages.json'],
             ...['--input-format', 'stream-json', '--output-format', 'stream-json', '--print='],
           ],

@@ -8,6 +8,7 @@ export interface CitedArticle {
 </script>
 
 <script lang="ts">
+import { QUEUE_FULL_DAYS, QUEUE_NOTICE_DAYS } from '@bugdeloi/core/observations'
 import { onMount, tick } from 'svelte'
 import { formatLegiDate } from '#lib/format.ts'
 import { categories } from '#lib/observation.ts'
@@ -24,7 +25,12 @@ import {
 } from '#lib/observation-contract.ts'
 import type { ObservationReply } from '#lib/server/observations.ts'
 
-let { id, claim, articles }: { id: string; claim: string; articles: CitedArticle[] } = $props()
+let {
+  id,
+  claim,
+  articles,
+  queue,
+}: { id: string; claim: string; articles: CitedArticle[]; queue: number } = $props()
 
 let type = $state<ObservationKind>('contre-exemple')
 let article = $state('')
@@ -167,7 +173,7 @@ async function send(event: SubmitEvent) {
       {/if}
       {#if receipt.article}{inForceLabel(receipt)}{/if}
     </p>
-    <p class="text-small text-muted">Explication reçue, non publiée. La réponse à un examen demandé paraîtra sur la page de suivi : gardez le numéro, aucun message ne vous sera envoyé.</p>
+    <p class="text-small text-muted">Explication reçue, non publiée. {receipt.aiConsent ? 'La réponse paraîtra sur la page de suivi.' : 'Aucun examen par IA n’est prévu.'} Gardez le numéro : aucun message ne vous sera envoyé.</p>
     <div class="flex flex-wrap gap-3">
       <a class="btn btn-primary" href="/observations/{receipt.id}">Suivre l’observation n° {receipt.id}</a>
       <button type="button" class="btn btn-secondary" onclick={() => (receipt = null)}>Écrire une autre observation</button>
@@ -249,13 +255,20 @@ async function send(event: SubmitEvent) {
       {@render problem('explication')}
     </div>
 
-    <div class="space-y-2">
-      <label class="flex items-start gap-3">
-        <input type="checkbox" name="examen_ia" class="mt-1 size-5 shrink-0" bind:checked={aiConsent} aria-describedby="obs-ia-aide" />
-        <span>J’accepte que des modèles d’IA d’Anthropic et de Google lisent mon explication pour me répondre.</span>
-      </label>
-      <p id="obs-ia-aide" class="text-small text-muted">Facultatif. Sans accord, l’observation est enregistrée mais pas examinée. L’explication part chez ces deux sociétés, selon leurs propres règles de conservation. N’y mettez rien de personnel.</p>
-    </div>
+    {#if queue > QUEUE_FULL_DAYS}
+      <p class="text-small text-muted">Trop d’observations attendent un examen par IA : il n’est pas proposé pour le moment. La vôtre sera enregistrée sans examen.</p>
+    {:else}
+      <div class="space-y-2">
+        <label class="flex items-start gap-3">
+          <input type="checkbox" name="examen_ia" class="mt-1 size-5 shrink-0" bind:checked={aiConsent} aria-describedby="obs-ia-aide" />
+          <span>J’accepte que des modèles d’IA d’Anthropic et de Google lisent mon explication pour me répondre.</span>
+        </label>
+        <p id="obs-ia-aide" class="text-small text-muted">
+          Facultatif. Sans accord, l’observation est enregistrée mais pas examinée.{#if queue > QUEUE_NOTICE_DAYS}{' '}Attente actuelle : environ {queue} jours.{/if}
+          L’explication part chez ces deux sociétés, selon leurs propres règles de conservation. N’y mettez rien de personnel.
+        </p>
+      </div>
+    {/if}
 
     {#if refusal && !['article', 'version', 'passage', 'autre_date', 'explication'].includes(refusal.field ?? '')}
       <p class="refusal" role="alert" tabindex="-1" bind:this={result}>

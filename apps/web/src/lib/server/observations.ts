@@ -5,9 +5,17 @@
  */
 import { FINDING_STATUSES } from '@bugdeloi/core/findings'
 import { CODES, isInForce, sha256Hex } from '@bugdeloi/core/legi'
-import { PASSAGE_MIN } from '@bugdeloi/core/observations'
+import { PASSAGE_MIN, QUEUE_FULL_DAYS, queueDays } from '@bugdeloi/core/observations'
 import { locatePassage } from '@bugdeloi/core/passage'
-import { type Db, event, finding, legalArticle, observation, observationReview } from '@bugdeloi/db'
+import {
+  type Db,
+  event,
+  finding,
+  legalArticle,
+  observation,
+  observationReview,
+  REVIEW_PENDING,
+} from '@bugdeloi/db'
 import { and, asc, count, desc, eq, inArray, sql } from 'drizzle-orm'
 import { formatInt, formatLegiDate } from '#lib/format.ts'
 import {
@@ -41,6 +49,8 @@ export interface ObservationReceipt {
   version: string | null
   checkedOn: string | null
   inForce: boolean | null
+  /** Examen prévu. Faux sans accord, ou si la file était pleine à la réception. */
+  aiConsent: boolean
 }
 interface ObservationRejection {
   ok: false
@@ -182,6 +192,7 @@ export async function storeObservation(
           version: observation.versionStart,
           checkedOn: observation.checkedOn,
           inForce: observation.inForce,
+          aiConsent: observation.aiConsent,
         })
         .from(observation)
         .leftJoin(legalArticle, eq(legalArticle.id, observation.articleId))
@@ -212,6 +223,7 @@ export async function storeObservation(
           refuse(429, null, 'Le nombre d’observations acceptées par jour est atteint. Réessayez demain.'),
         )
 
+      const examined = aiConsent && queueDays(await pendingReviews(tx)) <= QUEUE_FULL_DAYS
       const [saved] = await tx
         .insert(observation)
         .values({
@@ -225,7 +237,7 @@ export async function storeObservation(
           textSha256,
           passage,
           explanation: input.explication,
-          aiConsent,
+          aiConsent: examined,
           requestKey,
         })
         .returning({ id: observation.id })
@@ -251,11 +263,22 @@ export async function storeObservation(
           version,
           checkedOn,
           inForce,
+          aiConsent: examined,
         },
       }
     },
     { accessMode: 'read write' },
   )
+}
+
+/** Observations qui attendent un examen, même règle que le programme quotidien. */
+async function pendingReviews(database: Pick<Db, 'execute'>): Promise<number> {
+  const rows = await database.execute<{ total: number }>(
+    sql.raw(
+      `select count(*)::int as total from observation o left join observation_review r on r.observation_id = o.id where ${REVIEW_PENDING}`,
+    ),
+  )
+  return rows[0]?.total ?? 0
 }
 
 /** Gestionnaire de `POST /api/observations`. Les adresses ne vivent qu'en mémoire, le temps des limites. */
@@ -362,7 +385,10 @@ const publicColumns = {
   aiConsent: observation.aiConsent,
   attempts: observationReview.attempts,
   outcome: observationReview.outcome,
-  reasons: observationReview.reasons,
+  closed: observationReview.closed,
+  reason: observationReview.reason,
+  objection: observationReview.objection,
+  erased: sql<boolean>`${observation.explanation} is null`,
   reviewPassages: observationReview.passages,
   families: observationReview.families,
   reviewedAt: observationReview.reviewedAt,
@@ -408,9 +434,9 @@ export async function observationDetail(id: string, database = db()) {
 
 /** Ce que la fiche montre : ouverture du dépôt, articles proposés en un clic, observations reçues. */
 export async function findingObservations(id: string, articleIds: string[], database = db()) {
-  const nothing = { articles: [], observations: [], total: 0 }
+  const nothing = { articles: [], observations: [], total: 0, queue: 0 }
   const read = async () => {
-    const [articles, rows, [all]] = await Promise.all([
+    const [articles, rows, [all], pending] = await Promise.all([
       articleIds.length
         ? database
             .select({
@@ -428,11 +454,13 @@ export async function findingObservations(id: string, articleIds: string[], data
         .orderBy(desc(observation.id))
         .limit(LISTED),
       database.select({ total: count() }).from(observation).where(eq(observation.findingId, id)),
+      observationsOpen() ? pendingReviews(database) : 0,
     ])
     return {
       articles: articles.map(({ textId, ...a }) => ({ ...a, code: codeOf(textId) })),
       observations: rows.map(publicObservation),
       total: all?.total ?? 0,
+      queue: queueDays(pending),
     }
   }
   return { open: observationsOpen(), ...(await optional(read(), nothing, 'observations')) }

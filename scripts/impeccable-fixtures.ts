@@ -178,7 +178,7 @@ export async function seedImpeccableFixtures(testUrl: string | undefined) {
         attempts: 1,
         lastAttemptAt: new Date('2099-01-02T10:00:00Z'),
         outcome: 'element_nouveau',
-        reasons: ['exception', 'calcul'],
+        reason: 'exception',
         passages: [{ article: articleId, passage: contentText }],
         families: ['anthropic', 'google'],
         reviewedAt: new Date('2099-01-02T10:00:00Z'),

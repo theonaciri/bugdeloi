@@ -1,27 +1,57 @@
 import { expect, test } from 'bun:test'
-import { REVIEW_OUTCOMES, REVIEW_REASONS } from '../packages/core/src/observations.ts'
+import { sha256Hex } from '../packages/core/src/legi.ts'
+import { REVIEW_OUTCOMES, REVIEW_REASONS, waitingSentence } from '../packages/core/src/observations.ts'
 import { createSql } from '../packages/db/src/index.ts'
 import { TEST_DATABASE_URL, testDatabaseReachable } from '../packages/db/src/testing.ts'
-import { aReexaminer, consigne, examiner, lireAvis, passage } from './examiner-observations.ts'
-import { type Examinateur, lancer, lireAgy, lireClaude, Panne } from './lib/examinateurs.ts'
+import {
+  aReexaminer,
+  consigne,
+  type Dossier,
+  examiner,
+  lireAvis,
+  passage,
+  preparer,
+} from './examiner-observations.ts'
+import { confiner, type Examinateur, lancer, lireAgy, lireClaude, Panne } from './lib/examinateurs.ts'
 
 const ARTICLE = 'LEGIARTI999999997201'
 const TEXTE = `L'employeur verse la prime au salarié. Le délai est de trois mois.`
-const textes = new Map([[ARTICLE, TEXTE]])
 const PASSAGE = 'Le délai est de trois mois.'
+const textes = new Map([[ARTICLE, TEXTE]])
+/** Deux objections sans rapport, comme dans le contre-cas de la relecture. */
+const objections = [
+  { hypothese: 'La prime ne serait plus due.', resultat: 'Piste écartée.' },
+  { hypothese: 'Le délai aurait changé.', resultat: 'Piste écartée.' },
+]
+const base: Dossier = { donnees: '', textes, objections, exclus: [], empreintes: {} }
 const rendu = (change: object = {}) =>
   JSON.stringify({
     avis: 'rien_trouve',
     motif: 'texte_confirme',
+    objection: null,
     passages: [{ article: ARTICLE, texte: PASSAGE }],
     ...change,
   })
+/** Examinateur simulé qui rend toujours le même texte. */
+const fixe = (famille: Examinateur['famille'], texte: string): Examinateur => ({
+  famille,
+  modele: 'simulé',
+  version: async () => '1.0.0',
+  lire: async () => ({ texte, usage: { entree: 0, sortie: 0, usd: null } }),
+})
+const comparer = async (a: object, b: object, dossier = base) =>
+  (await examiner(dossier, [fixe('anthropic', rendu(a)), fixe('google', rendu(b))])).resultat
 
-test('la réponse est fermée : avis, motif de la liste et passages retrouvés dans les textes fournis', () => {
+test('la réponse est fermée : avis, motif de la liste et passages retrouvés dans les textes envoyés', () => {
   const passages = [{ article: ARTICLE, passage: PASSAGE }]
-  expect(lireAvis(rendu(), textes)).toEqual({ avis: 'rien_trouve', motif: 'texte_confirme', passages })
-  expect(lireAvis(`\`\`\`json\n${rendu()}\n\`\`\``, textes)).toMatchObject({ passages })
-  expect(lireAvis(rendu({ passages: [] }), textes)).toMatchObject({ passages: [] })
+  expect(lireAvis(rendu(), base)).toEqual({
+    avis: 'rien_trouve',
+    motif: 'texte_confirme',
+    objection: null,
+    passages,
+  })
+  expect(lireAvis(`\`\`\`json\n${rendu()}\n\`\`\``, base)).toMatchObject({ passages })
+  expect(lireAvis(rendu({ passages: [] }), base)).toMatchObject({ passages: [] })
   for (const mauvais of [
     'Je refuse.',
     `Voici : ${rendu()}`,
@@ -36,70 +66,142 @@ test('la réponse est fermée : avis, motif de la liste et passages retrouvés d
     rendu({ passages: [{ article: ARTICLE, texte: PASSAGE, note: 'x' }] }),
     rendu({ avis: 'element_nouveau', motif: 'calcul', passages: [] }),
   ])
-    expect(lireAvis(mauvais, textes)).toBe('format')
+    expect(lireAvis(mauvais, base)).toBe('format')
   for (const p of [
     { article: ARTICLE, texte: 'Le délai est de six mois.' },
     { article: ARTICLE, texte: 'e délai est de trois mois.' },
     { article: 'LEGIARTI999999997299', texte: PASSAGE },
   ])
-    expect(lireAvis(rendu({ passages: [p] }), textes)).toBe('passage')
+    expect(lireAvis(rendu({ passages: [p] }), base)).toBe('passage')
 })
 
-test('la consigne nomme chaque avis et chaque motif', () => {
+test('la consigne nomme chaque avis et chaque motif, sauf ceux que le dossier contredit', () => {
   for (const avis of REVIEW_OUTCOMES)
-    for (const motif of Object.keys(REVIEW_REASONS[avis])) expect(consigne()).toContain(motif)
-  // « Déjà essayée » serait faux pour un constat sans objection enregistrée : le motif est retiré, puis refusé.
-  expect(consigne(['deja_essaye'])).not.toContain('deja_essaye')
-  expect(lireAvis(rendu({ motif: 'deja_essaye' }), textes)).toMatchObject({ motif: 'deja_essaye' })
-  expect(lireAvis(rendu({ motif: 'deja_essaye' }), textes, ['deja_essaye'])).toBe('format')
+    for (const motif of Object.keys(REVIEW_REASONS[avis])) expect(consigne()).toContain(`${motif} (`)
+  expect(consigne(['deja_essaye'])).not.toContain('deja_essaye (')
+  const deja = rendu({ motif: 'deja_essaye', objection: 2 })
+  expect(lireAvis(deja, { ...base, exclus: ['deja_essaye'] })).toBe('format')
 })
 
-test('un passage contenu dans un autre n’est publié qu’une fois', async () => {
-  const lit = (famille: Examinateur['famille'], ...cites: string[]): Examinateur => ({
-    famille,
-    lire: async () => ({
-      texte: rendu({ passages: cites.map((texte) => ({ article: ARTICLE, texte })) }),
-      usage: { entree: 0, sortie: 0, usd: null },
-    }),
+test('« déjà essayée » désigne une objection fournie, la même pour les deux', async () => {
+  const deja = { motif: 'deja_essaye', passages: [] }
+  // Contre-cas de la relecture : le motif seul, alors que l'ancienne objection porte sur autre chose.
+  expect(await comparer(deja, deja)).toBe('format')
+  for (const objection of [null, 0, 3, 1.5, '1'])
+    expect(lireAvis(rendu({ ...deja, objection }), base)).toBe('format')
+  expect(await comparer({ ...deja, objection: 1 }, { ...deja, objection: 2 })).toBe('desaccord')
+  expect(await comparer({ ...deja, objection: 2 }, { ...deja, objection: 2 })).toEqual({
+    avis: 'rien_trouve',
+    motif: 'deja_essaye',
+    objection: { hypothese: 'Le délai aurait changé.', resultat: 'Piste écartée.' },
+    passages: [],
   })
-  const resultat = await examiner({ donnees: '', textes, exclus: [] }, [
-    lit('anthropic', 'délai est de trois mois', PASSAGE),
-    lit('google', PASSAGE, 'verse la prime au salarié'),
-  ])
-  expect(resultat).toMatchObject({
-    passages: [{ passage: PASSAGE }, { passage: 'verse la prime au salarié' }],
-  })
+  expect(lireAvis(rendu({ objection: 1 }), base)).toBe('format')
 })
 
-test('un client qui annonce ou tente un outil est une panne', () => {
-  const init = { type: 'system', subtype: 'init', tools: [], mcp_servers: [] }
+test('l’accord porte sur l’avis, le motif et le passage, jamais sur une réunion', async () => {
+  const B = 'LEGIARTI999999997202'
+  const deux = { ...base, textes: new Map([...textes, [B, 'La prime est versée au salarié.']]) }
+  const nouveau = (motif: string, article: string, texte: string) => ({
+    avis: 'element_nouveau',
+    motif,
+    passages: [{ article, texte }],
+  })
+  const delai = 'Le délai est de trois mois'
+  const prime = 'La prime est versée au salarié'
+  // Contre-cas de la relecture : motifs et articles différents, puis chaque écart seul.
+  for (const [a, b] of [
+    [nouveau('exception', ARTICLE, delai), nouveau('calcul', B, prime)],
+    [nouveau('exception', ARTICLE, delai), nouveau('calcul', ARTICLE, delai)],
+    [nouveau('calcul', ARTICLE, delai), nouveau('calcul', B, prime)],
+    [{}, nouveau('calcul', B, prime)],
+  ] as const)
+    expect(await comparer(a, b, deux)).toBe('desaccord')
+  // Seule la partie commune est publiée, pas le reste de chacun.
+  const large = [
+    { article: ARTICLE, texte: PASSAGE },
+    { article: B, texte: prime },
+  ]
+  expect(
+    await comparer(
+      { ...nouveau('calcul', ARTICLE, PASSAGE), passages: large },
+      nouveau('calcul', ARTICLE, 'délai est de trois mois'),
+      deux,
+    ),
+  ).toMatchObject({ motif: 'calcul', passages: [{ article: ARTICLE, passage: 'délai est de trois mois' }] })
+  const ailleurs = { passages: [{ article: ARTICLE, texte: 'verse la prime au salarié' }] }
+  expect(await comparer({}, ailleurs)).toMatchObject({ avis: 'rien_trouve', passages: [] })
+})
+
+test('une observation sans réponse finit par le dire', () => {
+  const o = { aiConsent: true, attempts: 0, closed: null, date: '2099-01-01T00:00:00Z', erased: false }
+  const jour = (n: number) => Date.parse(o.date) + n * 86_400_000
+  expect(waitingSentence(o, jour(1))).toBe('Pas encore de réponse.')
+  expect(waitingSentence(o, jour(31))).toBe('Sans réponse : délai dépassé.')
+  expect(waitingSentence({ ...o, erased: true }, jour(1))).toBe('Sans réponse : délai dépassé.')
+  expect(waitingSentence({ ...o, attempts: 3 }, jour(4))).toContain('Aucun autre n’est prévu')
+  expect(waitingSentence({ ...o, closed: 'texte_change' }, jour(1))).toContain('depuis votre envoi')
+  expect(waitingSentence({ ...o, aiConsent: false }, jour(400))).toContain('n’a pas été demandé')
+})
+
+test('claude : seuls les événements décrits sont admis', () => {
+  const init = {
+    type: 'system',
+    subtype: 'init',
+    tools: [],
+    mcp_servers: [],
+    claude_code_version: '2.1.358',
+  }
   const fin = {
     type: 'result',
     is_error: false,
     result: 'ok',
     usage: { input_tokens: 2 },
     total_cost_usd: 0.1,
+    permission_denials: [],
   }
-  expect(lireClaude([init, fin])).toEqual({ texte: 'ok', usage: { entree: 2, sortie: 0, usd: 0.1 } })
-  const appel = { type: 'assistant', message: { content: [{ type: 'tool_use', name: 'Bash' }] } }
+  const dit = (type: string) => ({ type: 'assistant', message: { content: [{ type }] } })
+  const lu = { texte: 'ok', usage: { entree: 2, sortie: 0, usd: 0.1 } }
+  expect(lireClaude([init, dit('thinking'), dit('text'), { type: 'rate_limit_event' }, fin])).toEqual(lu)
+  // Vu au passage réel : ce compteur accompagne toute réflexion.
+  const compteur = { type: 'system', subtype: 'thinking_tokens' }
+  expect(lireClaude([init, compteur, dit('text'), fin])).toEqual(lu)
   for (const lignes of [
+    [init, { ...compteur, tool_name: 'Bash' }, fin],
     [fin],
+    [init],
     [{ ...init, tools: ['Bash'] }, fin],
     [{ ...init, mcp_servers: [{ name: 'x' }] }, fin],
-    [init, appel, fin],
+    [{ ...init, claude_code_version: '9.9.9' }, fin],
+    [init, dit('tool_use'), fin],
+    // Mutant de la relecture, puis d'autres événements inconnus.
+    [init, { type: 'tool_progress', tool_name: 'Bash' }, fin],
+    [init, { type: 'user', message: { content: [] } }, fin],
+    [init, { type: 'system', subtype: 'autre' }, fin],
+    [init, fin, dit('text')],
+    [init, init, fin],
     [init, { ...fin, is_error: true }],
-    [init],
+    [init, { ...fin, permission_denials: [{ tool_name: 'Bash' }] }],
   ])
     expect(() => lireClaude(lignes)).toThrow(Panne)
+})
 
+test('agy : seuls les événements décrits sont admis', () => {
   const debut = { event: 'init', init: { agent: 'examinateur', tools: ['run_command'] } }
-  const etape = (step_type: string) => ({ event: 'step_update', step_update: { step_type } })
+  const etape = (step_type: string, plus = {}) => ({
+    event: 'step_update',
+    step_update: { step_type, ...plus },
+  })
   const bout = { event: 'result', result: { status: 'SUCCESS', response: 'ok', usage: {} } }
   expect(lireAgy([debut, etape('user_input'), etape('agent_response'), bout]).texte).toBe('ok')
   for (const lignes of [
     [bout],
     [{ event: 'init', init: {} }, bout],
     [debut, etape('tool'), bout],
+    // Mutant de la relecture, puis une trace d'outil sous un type admis.
+    [debut, { event: 'tool_call', tool: 'manage_task' }, bout],
+    [debut, etape('agent_response', { tool_info: {} }), bout],
+    [debut, bout, etape('agent_response')],
     [debut, { event: 'result', result: { status: 'ERROR', response: 'ok' } }],
   ])
     expect(() => lireAgy(lignes)).toThrow(Panne)
@@ -112,6 +214,8 @@ test('un client bloqué, bavard ou en échec est coupé, sans rien répéter de 
     () => essai('exec sleep 20', 200),
     () => essai('cat; cat >&2; exit 3'),
     () => essai('echo "{illisible PRIVÉ"'),
+    () => essai('echo "avertissement PRIVÉ"; echo "{}"'),
+    () => essai('echo "[]"'),
     () => essai('exec yes'),
   ]) {
     const erreur = await appel().then(
@@ -126,8 +230,20 @@ test('un client bloqué, bavard ou en échec est coupé, sans rien répéter de 
   expect(env).toEqual({ base: '' })
 })
 
+const confinement =
+  Bun.which('bwrap') !== null &&
+  Bun.spawnSync(['bwrap', '--ro-bind', '/', '/', '--unshare-all', '--share-net', 'true']).exitCode === 0
+test.skipIf(!confinement)('le confinement cache le compte, le dépôt et l’environnement', async () => {
+  const code = `cd /; printf '{"maison":"%s","dossiers":"%s","base":"%s"}\n' "$(ls -A /home/examen)" "$(echo /home/* /var* /root* /run*)" "$DATABASE_URL"`
+  const [vu] = await lancer([...confiner('/bin/sh', '/usr/share', null), '-c', code], '/tmp', '')
+  expect(vu).toEqual({ maison: '', dossiers: '/home/examen /var* /root* /run*', base: '' })
+})
+
 const reachable = await testDatabaseReachable()
 test.skipIf(!reachable)('un passage complet, avec des examinateurs simulés', async () => {
+  const LONG = 'LEGIARTI999999997203'
+  const DEBUT = 'Le délai était de deux ans.'
+  const TEXTE_LONG = `${DEBUT} ${'mot '.repeat(6000)}${PASSAGE}`
   const schema = `examen_${crypto.randomUUID().replaceAll('-', '')}`
   const options = { max: 1, idle_timeout: 0, connection: { search_path: `${schema},public` } }
   const admin = createSql(TEST_DATABASE_URL, { max: 1, onnotice: () => {} })
@@ -138,48 +254,52 @@ test.skipIf(!reachable)('un passage complet, avec des examinateurs simulés', as
     for (const table of ['legal_article', 'finding', 'observation', 'observation_review'])
       await admin.unsafe(`create table ${schema}.${table} (like public.${table} including all)`)
     await sql`insert into legal_article (id, text_id, num, content_text, text_sha256)
-      values (${ARTICLE}, 'LEGITEXT1', '1', ${TEXTE}, 'x')`
+      values (${ARTICLE}, 'LEGITEXT1', '1', ${TEXTE}, 'x'), (${LONG}, 'LEGITEXT1', '2', ${TEXTE_LONG}, 'x')`
     const certificat = {
-      proof: { method: 'fictif' },
-      independent_reproduction: { objections: [{ hypothese: 'OBJECTION-CONNUE' }] },
+      proof: { source: { id: ARTICLE, text_sha256: sha256Hex(TEXTE) } },
+      independent_reproduction: { objections: [{ hypothese: 'OBJECTION-CONNUE', resultat: 'Écartée.' }] },
     }
     await sql`insert into finding (id, type, status, claim, legal_units, certificate, detector)
       values ('F-2099-7201', 'AMBIGUITE', 'reproduced', 'Constat fictif', ${[`${ARTICLE}@2020-01-01`]},
         ${sql.json(certificat)}, 'test')`
     const constat = await sql`select * from finding`
     const deposer = (id: number, explication: string, accord = true) => sql`
-      insert into observation (id, finding_id, kind, article_id, passage, checked_from, explanation, ai_consent)
-      values (${id}, 'F-2099-7201', 'contre-exemple', ${ARTICLE}, ${PASSAGE}, 'inconnue', ${explication}, ${accord})`
+      insert into observation
+        (id, finding_id, kind, article_id, passage, text_sha256, checked_from, explanation, ai_consent)
+      values (${id}, 'F-2099-7201', 'contre-exemple', ${ARTICLE}, ${PASSAGE}, ${sha256Hex(TEXTE)}, 'inconnue',
+        ${explication}, ${accord})`
     const journal: string[] = []
     const recus: string[] = []
     /** Chaque examinateur répond selon le mot écrit dans l'explication. */
     const simule = (famille: Examinateur['famille']): Examinateur => ({
       famille,
+      modele: `simulé ${famille}`,
+      version: async () => '1.2.3',
       lire: async (texteConsigne, donnees) => {
-        expect(texteConsigne).toContain('deja_essaye')
-        expect(texteConsigne).not.toContain('hors_date')
+        expect(texteConsigne).toContain('deja_essaye (')
+        expect(texteConsigne).not.toContain('hors_date (')
         recus.push(donnees)
         const usage = { entree: 10, sortie: 5, usd: famille === 'anthropic' ? 0.01 : null }
-        const texte = donnees.includes('NOUVEAU')
-          ? rendu({ avis: 'element_nouveau', motif: famille === 'google' ? 'calcul' : 'exception' })
-          : donnees.includes('DESACCORD') && famille === 'google'
-            ? rendu({ avis: 'indetermine', motif: 'texte_manquant' })
-            : donnees.includes('INVENTE')
-              ? rendu({ passages: [{ article: ARTICLE, texte: 'La prime est de mille euros.' }] })
-              : donnees.includes('RECOPIE')
-                ? 'SECRET-RECOPIE'
-                : donnees.includes('PANNE')
-                  ? null
-                  : rendu()
-        if (texte === null) throw new Error('SECRET-PANNE')
-        return { texte, usage }
+        if (donnees.includes('PANNE')) throw new Error('SECRET-PANNE')
+        if (donnees.includes('RECOPIE')) return { texte: 'SECRET-RECOPIE', usage }
+        if (donnees.includes('INVENTE'))
+          return {
+            texte: rendu({ passages: [{ article: ARTICLE, texte: 'La prime est de mille euros.' }] }),
+            usage,
+          }
+        if (donnees.includes('NOUVEAU'))
+          return { texte: rendu({ avis: 'element_nouveau', motif: 'calcul' }), usage }
+        if (donnees.includes('DESACCORD') && famille === 'google')
+          return { texte: rendu({ avis: 'indetermine', motif: 'texte_manquant' }), usage }
+        return { texte: rendu(), usage }
       },
     })
-    const deux = [simule('anthropic'), simule('google')]
+    const deux: [Examinateur, Examinateur] = [simule('anthropic'), simule('google')]
     const passer = () => passage(sql, deux, (ligne) => journal.push(ligne))
     const etat = async (id: number) =>
       (
-        await sql`select o.state, r.attempts, r.outcome, r.reasons, r.last_failure, r.passages, r.families
+        await sql`select o.state, r.attempts, r.outcome, r.reason, r.runs, r.closed, r.last_failure, r.passages,
+            r.families
           from observation o left join observation_review r on r.observation_id = o.id where o.id = ${id}`
       )[0]
 
@@ -198,6 +318,12 @@ test.skipIf(!reachable)('un passage complet, avec des examinateurs simulés', as
     expect(recus).toHaveLength(0)
     await autre`select pg_advisory_unlock(hashtext('bugdeloi.observations.examen'))`
 
+    // Un client dont la version n'est pas admise : rien n'est envoyé, aucun essai compté.
+    const nonAdmis = { ...deux[1], version: () => Promise.reject(new Panne()) }
+    expect(await passage(sql, [deux[0], nonAdmis], (ligne) => journal.push(ligne))).toBe(0)
+    expect(recus).toHaveLength(0)
+    expect((await etat(1))?.attempts).toBeNull()
+
     expect(await passer()).toBe(6)
     expect(recus).toHaveLength(12)
     expect(recus.join()).not.toContain('SECRET-7')
@@ -206,14 +332,14 @@ test.skipIf(!reachable)('un passage complet, avec des examinateurs simulés', as
     expect(await etat(1)).toMatchObject({
       state: 'examinee',
       outcome: 'element_nouveau',
-      reasons: ['exception', 'calcul'],
+      reason: 'calcul',
       passages: [{ article: ARTICLE, passage: PASSAGE }],
       families: ['anthropic', 'google'],
     })
     expect(await etat(2)).toMatchObject({
       state: 'examinee',
       outcome: 'rien_trouve',
-      reasons: ['texte_confirme'],
+      reason: 'texte_confirme',
     })
     for (const [id, cause] of [
       [3, 'desaccord'],
@@ -226,21 +352,72 @@ test.skipIf(!reachable)('un passage complet, avec des examinateurs simulés', as
         outcome: null,
         attempts: 1,
         last_failure: cause,
-        reasons: [],
+        reason: null,
         passages: [],
       })
     expect(await etat(7)).toMatchObject({ state: 'recue', attempts: null })
-    expect([...(await aReexaminer(sql))]).toEqual([
-      { id: 1, finding: 'F-2099-7201', reasons: ['exception', 'calcul'] },
+    expect([...(await aReexaminer(sql))]).toEqual([{ id: 1, finding: 'F-2099-7201', reason: 'calcul' }])
+
+    // L'essai garde l'avis de chaque famille, les modèles, la consigne et les empreintes.
+    expect((await etat(3))?.runs).toMatchObject([
+      {
+        consigne: { version: 'examen@2', sha256: expect.stringMatching(/^[0-9a-f]{64}$/) },
+        textes: [{ article: ARTICLE, sha256: sha256Hex(TEXTE), debut: 0, fin: TEXTE.length }],
+        familles: [
+          {
+            famille: 'anthropic',
+            modele: 'simulé anthropic',
+            client: '1.2.3',
+            reponse: { avis: 'rien_trouve' },
+          },
+          { famille: 'google', reponse: { avis: 'indetermine', motif: 'texte_manquant' } },
+        ],
+        resultat: 'desaccord',
+      },
     ])
 
-    // Pas de second essai le même jour, puis trois au plus.
+    // Contre-cas de la relecture : citation présente dans l'article, mais hors de la fenêtre envoyée.
+    await deposer(8, 'banal')
+    await sql`update observation set article_id = ${LONG}, passage = ${DEBUT}, text_sha256 = ${sha256Hex(TEXTE_LONG)}
+      where id = 8`
+    const long = await preparer(sql, 8)
+    if (!long || typeof long === 'string') throw new Error('dossier attendu')
+    expect(long.donnees).toContain(DEBUT)
+    expect(long.textes.get(LONG)?.endsWith(' mot')).toBe(true)
+    const hors = {
+      avis: 'element_nouveau',
+      motif: 'calcul',
+      passages: [{ article: LONG, texte: PASSAGE }],
+    }
+    expect(await comparer(hors, hors, long)).toBe('passage')
+
+    // Texte modifié sous le même identifiant, puis preuve du constat modifiée : aucun envoi.
+    const avant = recus.length
+    await sql`update legal_article set content_text = content_text || ' Ajout.' where id = ${LONG}`
     expect(await passer()).toBe(0)
+    expect(await etat(8)).toMatchObject({ closed: 'texte_change', attempts: 0, outcome: null })
+    await deposer(9, 'banal')
+    await sql`update observation set article_id = null, passage = null, text_sha256 = null where id = 9`
+    await sql`update legal_article set content_text = 'Autre texte.' where id = ${ARTICLE}`
+    expect(await passer()).toBe(0)
+    expect(await etat(9)).toMatchObject({ closed: 'preuve_changee', attempts: 0 })
+    await sql`update legal_article set content_text = ${TEXTE} where id = ${ARTICLE}`
+
+    // Effacée ou trop ancienne avant son premier essai : jamais envoyée.
+    await deposer(50, 'banal')
+    await deposer(51, 'banal')
+    await sql`update observation set explanation = null where id = 50`
+    await sql`update observation set created_at = now() - interval '31 days' where id = 51`
+    expect(await passer()).toBe(0)
+    expect(recus).toHaveLength(avant)
+
+    // Pas de second essai le même jour, puis trois au plus.
     for (const attendu of [4, 4, 0]) {
       await sql`update observation_review set last_attempt_at = last_attempt_at - interval '1 day'`
       expect(await passer()).toBe(attendu)
     }
     expect((await etat(3))?.attempts).toBe(3)
+    expect((await etat(3))?.runs).toHaveLength(3)
 
     // Vingt au plus, la plus ancienne d'abord ; trois pannes d'affilée arrêtent le passage.
     for (let id = 30; id >= 10; id--) await deposer(id, 'banal')

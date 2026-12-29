@@ -73,6 +73,7 @@ const saved: ObservationReply = {
   version: null,
   checkedOn: null,
   inForce: null,
+  aiConsent: false,
 }
 const refused: StoredObservation = {
   created: false,
@@ -423,6 +424,20 @@ test.skipIf(!reachable)(
           expect(undated).toMatchObject({ checkedOn: null, inForce: null })
           const [row] = await db.select().from(observation).where(eq(observation.id, undated.id))
           expect(row).toMatchObject({ checkedOn: null, checkedFrom: 'inconnue', inForce: null })
+
+          // File pleine : l'accord n'est pas retenu, et le reçu le dit. Une observation effacée ne compte plus.
+          expect((await store()) as object).toMatchObject({ ok: true, aiConsent: true })
+          const pending = sql`insert into observation (finding_id, kind, checked_from, explanation, ai_consent)
+            select ${valid.constat}, 'rejeu', 'inconnue', 'attente', true from generate_series(1, 100)`
+          await tx.execute(sql`savepoint file`)
+          await tx.execute(pending)
+          expect((await findingObservations(valid.constat, [], db)).queue).toBeGreaterThan(5)
+          expect(await storeObservation(valid, crypto.randomUUID(), true, db, 1000)).toMatchObject({
+            reply: { ok: true, aiConsent: false },
+          })
+          await tx.execute(sql`update observation set explanation = null`)
+          expect((await findingObservations(valid.constat, [], db)).queue).toBe(0)
+          await tx.execute(sql`rollback to savepoint file`)
 
           // Le texte change sous le même LEGIARTI : le passage reste, et la page le signale.
           await tx

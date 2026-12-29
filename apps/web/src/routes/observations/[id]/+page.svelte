@@ -1,14 +1,12 @@
 <script lang="ts">
-import { REVIEW_ATTEMPTS, REVIEW_SENTENCE, reviewReason } from '@bugdeloi/core/observations'
+import { REVIEW_SENTENCE, reviewReason, waitingSentence } from '@bugdeloi/core/observations'
 import { formatLegiDate, formatParisDay } from '#lib/format.ts'
 import { inForceLabel, observationKind, observationState } from '#lib/observation-contract.ts'
 import type { PageProps } from './$types'
 
 let { data }: PageProps = $props()
 const item = $derived(data.observation)
-const reasons = $derived(
-  (item.reasons ?? []).flatMap((r) => (item.outcome ? (reviewReason(item.outcome, r) ?? []) : [])),
-)
+const reason = $derived(item.outcome && item.reason ? reviewReason(item.outcome, item.reason) : null)
 const article = $derived(
   [item.code, item.num ? `article ${item.num}` : item.articleId].filter(Boolean).join(' · '),
 )
@@ -57,9 +55,13 @@ const article = $derived(
           <h2 id="reponse" class="text-title">Réponse</h2>
           {#if item.outcome && item.reviewedAt}
             <p class="font-semibold">{REVIEW_SENTENCE[item.outcome]}</p>
-            <ul class="list-disc space-y-1 ps-5">
-              {#each reasons as reason (reason)}<li>{reason}</li>{/each}
-            </ul>
+            {#if reason}<p>{reason}</p>{/if}
+            {#if item.objection}
+              <dl class="space-y-2 border-y border-line py-3">
+                <div><dt class="text-small text-muted">Objection déjà essayée</dt><dd>{item.objection.hypothese}</dd></div>
+                <div><dt class="text-small text-muted">Résultat consigné</dt><dd>{item.objection.resultat}</dd></div>
+              </dl>
+            {/if}
             {#each item.reviewPassages ?? [] as p (p.article + p.passage)}
               <figure class="space-y-1">
                 <blockquote class="wrap-anywhere whitespace-pre-wrap border-y border-line py-3 font-law text-lg leading-relaxed">{p.passage}</blockquote>
@@ -68,13 +70,11 @@ const article = $derived(
             {/each}
             <p class="text-small text-muted">
               Examen du {formatLegiDate(formatParisDay(item.reviewedAt))} par deux modèles d’IA, d’Anthropic et de Google, sans voir la réponse de l’autre.
-              Un programme a retrouvé chaque passage dans LEGI. Ce n’est pas une preuve : une IA peut se tromper.
+              {#if item.reviewPassages?.length}Un programme a retrouvé les passages dans LEGI.{/if} Ce n’est pas une preuve : une IA peut se tromper.
             </p>
             {#if item.outcome === 'element_nouveau'}<p>L’observation est dans la liste à réexaminer.</p>{/if}
-          {:else if item.state === 'recue' && item.aiConsent}
-            <p>Pas encore de réponse.{(item.attempts ?? 0) >= REVIEW_ATTEMPTS ? ' Trois essais n’ont pas abouti. Aucun autre n’est prévu.' : ''}</p>
           {:else if item.state === 'recue'}
-            <p>Pas encore de réponse. L’examen par IA n’a pas été demandé.</p>
+            <p>{waitingSentence(item)}</p>
           {:else}
             <p>Observation examinée.</p>
           {/if}
