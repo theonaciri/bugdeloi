@@ -1133,3 +1133,9 @@ La PR #1 reprend le workflow de `main` et conserve son digest Catala amd64.
 
 - Dépôt depuis la fiche d'un constat, contrôlé contre LEGI, avec un numéro public. L'explication reste privée et disparaît après 12 mois. [Contrat, limites et ouverture](notes/observations.md).
 - Fermé par défaut : `OBSERVATIONS_ENABLED=1` ouvre le dépôt, sinon la fiche garde le brouillon GitHub.
+
+### 29/12/2026 — Corrections de la revue croisée 2.0 (anthropic)
+
+- Moteur : variation refusée sous le centime, tranche du barème séparée de celle qui suit le plafonnement du quotient familial, `statutsPostes` et `revenuDisponiblePartiel` pour distinguer « hors périmètre » de 0 €, trace du RSA indéterminé.
+- Citations : date de version et empreinte sur chaque passage, lues dans la base LEGI locale. Les textes figés de CGI 195 et CCH D. 823-17 avaient des guillemets courbes à la place des guillemets droits de LEGI : texte rétabli, 35 empreintes sur 35 concordent.
+- Enquêtes : pic de décote ramené à Compilé, constat textuel sans badge, titre outre-mer limité à Catala et OpenFisca.

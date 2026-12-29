@@ -125,8 +125,8 @@ const requestedTask = $derived.by(() => {
             <a href="https://github.com/theonaciri/bugdeloi/issues/new" class="btn btn-secondary text-small">
               <span>Déposer une objection sur GitHub</span>
             </a>
-            <a href="https://github.com/theonaciri/bugdeloi/blob/main/AGENTS.md#5-rôles-des-agents-du-droit" class="text-small">
-              Voir le format d’objection et le rôle de mise à l’épreuve (redteam)
+            <a href="https://github.com/theonaciri/bugdeloi/blob/main/AGENTS.md#1-règles-non-négociables" class="text-small">
+              Lire les règles du projet sur les désaccords et les réfutations
             </a>
           </div>
         </div>

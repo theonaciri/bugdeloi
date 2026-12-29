@@ -25,6 +25,9 @@ export const STATUTS: { id: StatutEnquete; libelle: string; garantit: string; ne
   },
 ]
 
+/** Libellé des dossiers sans badge : une comparaison de textes, sans programme Catala. */
+export const CONSTAT_TEXTUEL = 'Constat textuel · LEGI'
+
 export const CATEGORIES_ENQUETE: { id: CategorieEnquete; libelle: string }[] = [
   { id: 'falaise', libelle: 'Falaises' },
   { id: 'taux_marginal', libelle: 'Taux marginal' },

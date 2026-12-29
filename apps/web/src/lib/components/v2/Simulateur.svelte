@@ -64,7 +64,11 @@ const foyer = $derived(JSON.stringify({ ...situation, revenuNetImposableEuros: 0
 let dernierFoyer = untrack(() => (rapportInitial ? foyer : ''))
 $effect(() => {
   const demande = foyer
-  if (demande === dernierFoyer) return
+  if (demande === dernierFoyer) {
+    // Foyer revenu à sa valeur calculée avant la fin de l'attente : la minuterie est annulée, rien n'est en cours.
+    enCalcul = false
+    return
+  }
   enCalcul = true
   const minuterie = setTimeout(() => {
     rapport = chasserFalaises(JSON.parse(demande) as SituationFoyer)
@@ -144,8 +148,8 @@ function charger(s: SituationFoyer) {
           <button type="button" class="filter-btn" onclick={() => ajouter(1)}>La franchir</button>
         {/if}
       </p>
-      {#if situation.domicileFiscal !== 'Métropole'}
-        <p class="prochain">Ce total ne compte aucune aide : outre-mer, elles ne sont pas modélisées.</p>
+      {#if r.revenuDisponiblePartiel}
+        <p class="prochain">Ce total est partiel. Il ne compte aucune aide : outre-mer, elles ne sont pas modélisées.</p>
       {/if}
       {#if r.rsaAplIndetermine}
         <p class="prochain">

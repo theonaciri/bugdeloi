@@ -16,6 +16,11 @@ let {
   formule?: string
 } = $props()
 
+const dateVersion = $derived(
+  new Intl.DateTimeFormat('fr-FR', { dateStyle: 'long', timeZone: 'UTC' })
+    .format(new Date(passage.version))
+    .replace(/^1 /, '1er '),
+)
 const morceaux = $derived.by(() => {
   const { extrait } = passage
   if (!actif) return { avant: extrait, marque: '', apres: '' }
@@ -29,6 +34,11 @@ const morceaux = $derived.by(() => {
   <figcaption>
     <span class="article">{passage.code} {passage.article}</span>
     <span class="mono version">{passage.legiarti}</span>
+    <span class="version">Version du <time datetime={passage.version}>{dateVersion}</time></span>
+    <details class="version empreinte">
+      <summary title={passage.empreinte}>SHA-256 <code>{passage.empreinte.slice(0, 12)}…</code></summary>
+      <code>{passage.empreinte}</code>
+    </details>
   </figcaption>
   <blockquote cite={passage.legifranceUrl}>
     « {morceaux.avant}{#if morceaux.marque}<mark>{morceaux.marque}</mark>{/if}{morceaux.apres} »
@@ -68,6 +78,13 @@ const morceaux = $derived.by(() => {
     font-size: 0.8125rem;
     color: var(--texte-second);
     overflow-wrap: anywhere;
+  }
+  .empreinte summary {
+    cursor: pointer;
+    min-height: 1.5rem;
+  }
+  .empreinte[open] {
+    flex-basis: 100%;
   }
   blockquote {
     font-family: var(--font-law);

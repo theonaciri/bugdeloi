@@ -18,21 +18,69 @@ const connexions = $derived([
   },
 ])
 const outils = $derived([
-  { nom: 'simuler_situation', role: 'Calcule l’impôt et les aides d’un foyer, avec la trace complète.' },
-  { nom: 'comparer_transition', role: 'Compare deux revenus et nomme les règles qui basculent.' },
+  {
+    nom: 'simuler_situation',
+    role: 'Calcule l’impôt et les aides d’un foyer, avec la trace complète.',
+    entrees: 'situation',
+  },
+  {
+    nom: 'comparer_transition',
+    role: 'Compare deux revenus et nomme les règles qui basculent.',
+    entrees: 'situation, deltaEuros (facultatif, 1 € par défaut, au centime près)',
+  },
   {
     nom: 'chasser_falaises',
     role: 'Parcourt une plage de revenus et liste les pertes et les pics marginaux.',
+    entrees: 'situation, options (facultatif) : min, max, pas en euros entiers',
   },
   {
     nom: 'simuler_reforme',
     role: `Applique l’une des ${data.nombres.reformes} réformes du catalogue et mesure l’écart en euros.`,
+    entrees: 'situation, reformeId',
   },
   {
     nom: 'lister_enquetes',
     role: `Donne les ${data.nombres.enquetes} enquêtes, leurs textes, leur badge et leurs limites.`,
+    entrees: 'slug (facultatif, pour un seul dossier)',
   },
 ])
+const routes = [
+  {
+    nom: 'POST /api/v2/calcul',
+    role: 'Calcule un foyer. Avec deltaEuros, compare deux revenus. En GET, la route donne son schéma et un exemple.',
+    entrees: 'situation, deltaEuros (facultatif)',
+  },
+  {
+    nom: 'POST /api/v2/falaises',
+    role: 'Liste les pertes et les pics marginaux sur une plage de revenus, de 0 à 60 000 € par défaut.',
+    entrees: 'situation, options (facultatif) : min, max, pas',
+  },
+  {
+    nom: 'POST /api/v2/reforme',
+    role: 'Compare le droit en vigueur et une réforme. En GET, la route donne le catalogue et ses identifiants.',
+    entrees: 'situation, reformeId',
+  },
+  {
+    nom: 'GET /api/v2/enquetes',
+    role: 'Donne toutes les enquêtes, ou une seule avec son slug.',
+    entrees: '?slug= (facultatif)',
+  },
+]
+const champsRequis = [
+  'revenuNetImposableEuros',
+  'situationFamiliale',
+  'domicileFiscal',
+  'appreciationVitSeul',
+  'enfantsAChargeExclusiveOuPrincipale',
+]
+const champsFacultatifs = [
+  'enfantsEnResidenceAlternee',
+  'enfantsOuvrantMajoration',
+  'adultesInvalides',
+  'ancienCombattantPlus74',
+  'logement { zone, loyerMensuelEuros }',
+  'activite { deuxRevenus, appreciationIsoleMajore, appreciationCompterEnfantsAlternes }',
+]
 const ateliers = [
   {
     href: '/editeur',
@@ -94,6 +142,7 @@ const ateliers = [
             <div>
               <dt class="mono">{o.nom}</dt>
               <dd>{o.role}</dd>
+              <dd>Entrées : <span class="mono">{o.entrees}</span></dd>
             </div>
           {/each}
         </dl>
@@ -124,6 +173,38 @@ const ateliers = [
         <!-- svelte-ignore a11y_no_noninteractive_tabindex -->
         <pre tabindex="0" aria-label="Réponse JSON"><code>{data.reponse}</code></pre>
       </figure>
+    </div>
+  </div>
+</section>
+
+<section class="container-wide bloc" aria-labelledby="routes">
+  <h2 id="routes">Quatre routes REST v2</h2>
+  <div class="deux">
+    <dl>
+      {#each routes as r (r.nom)}
+        <div>
+          <dt class="mono">{r.nom}</dt>
+          <dd>{r.role}</dd>
+          <dd>Entrées : <span class="mono">{r.entrees}</span></dd>
+        </div>
+      {/each}
+    </dl>
+    <div>
+      <h3>Décrire un foyer : l’objet situation</h3>
+      <dl>
+        <div>
+          <dt>Champs obligatoires</dt>
+          {#each champsRequis as c (c)}<dd class="mono">{c}</dd>{/each}
+        </div>
+        <div>
+          <dt>Champs facultatifs</dt>
+          {#each champsFacultatifs as c (c)}<dd class="mono">{c}</dd>{/each}
+        </div>
+      </dl>
+      <p class="note">
+        Les outils MCP et les routes REST lisent le même objet. Sans logement ou sans activité, l’aide correspondante
+        n’est pas calculée. Outre-mer, seul l’impôt est modélisé.
+      </p>
     </div>
   </div>
 </section>
@@ -210,6 +291,10 @@ const ateliers = [
   dt {
     font-weight: 700;
     font-size: var(--fs-small);
+  }
+  dd,
+  dt {
+    overflow-wrap: anywhere;
   }
   dd {
     margin-top: 0.2rem;

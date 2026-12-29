@@ -9,6 +9,7 @@ import { DROIT_EN_VIGUEUR } from './parametres.ts'
 import { droitReforme, FOYERS_TYPES, REFORMES_CATALOGUE, simulerReforme } from './reforms.ts'
 import { type Passage, TEXTES } from './textes.ts'
 import textes from './textes-legi.json'
+import versions from './versions-legi.json'
 
 const seul: SituationFoyer = {
   revenuNetImposableEuros: 0,
@@ -66,6 +67,22 @@ describe('Moteur', () => {
     expect(() => comparerTransition(seul, 0)).toThrow(RangeError)
   })
 
+  test('refuse une variation plus fine que le centime', () => {
+    for (const delta of [0.006, 0.001, 1.005, -0.006]) {
+      expect(() => comparerTransition(seul, delta)).toThrow('centimes exacts')
+    }
+    // Sans aide ni impôt, le foyer garde tout : aucun taux fantôme.
+    for (const delta of [0.01, 0.29, 0.1 + 0.2]) {
+      expect(comparerTransition(seul, delta).tauxMarginalEffectifPct).toBe(0)
+    }
+    expect(comparerTransition(seul, 9_999_999.99).deltaRevenuEuros).toBe(9_999_999.99)
+    // Un revenu de départ trop précis est lu au centime, et la hausse part de ce centime.
+    const t = comparerTransition({ ...seul, revenuNetImposableEuros: 100.006 }, 0.01)
+    expect([t.deltaRevenuEuros, t.ecarts.revenuDisponible, t.tauxMarginalEffectifPct]).toEqual([
+      0.01, 0.01, 0,
+    ])
+  })
+
   test('outre-mer, signale les allocations hors périmètre au lieu d’un droit nul', () => {
     const r = calculerSituation({
       ...seul,
@@ -75,6 +92,35 @@ describe('Moteur', () => {
     })
     expect(r.trancheAF).toBe('hors_perimetre')
     expect(r.trace.find((e) => e.id === 'af-droit')?.formule).toContain('pas modélisées')
+  })
+
+  test('distingue un poste hors périmètre ou non demandé d’un montant nul', () => {
+    const mayotte = calculerSituation({
+      ...famille,
+      domicileFiscal: 'GuyaneMayotte',
+      logement: undefined,
+      activite: undefined,
+      revenuNetImposableEuros: 30_000,
+    })
+    expect(mayotte.statutsPostes).toEqual({
+      impot: 'calcule',
+      allocationsFamiliales: 'hors_perimetre',
+      aideLogement: 'hors_perimetre',
+      primeActivite: 'hors_perimetre',
+      rsa: 'hors_perimetre',
+    })
+    expect([mayotte.revenuDisponiblePartiel, mayotte.allocationsFamiliales]).toEqual([true, 0])
+
+    const metropole = calculerSituation(seul)
+    expect(metropole.statutsPostes).toEqual({
+      impot: 'calcule',
+      allocationsFamiliales: 'calcule',
+      aideLogement: 'non_demande',
+      primeActivite: 'non_demande',
+      rsa: 'non_demande',
+    })
+    expect(metropole.revenuDisponiblePartiel).toBe(false)
+    expect(new Set(Object.values(calculerSituation(famille).statutsPostes))).toEqual(new Set(['calcule']))
   })
 })
 
@@ -99,12 +145,54 @@ describe('Trace', () => {
   })
 })
 
+describe('Trace des cas relus', () => {
+  const formule = (s: SituationFoyer, id: string) =>
+    calculerSituation(s)
+      .trace.find((e) => e.id === id)
+      ?.formule.replace(/\s/g, ' ')
+
+  test('sépare la tranche du barème et celle qui suit le plafonnement', () => {
+    const parent: SituationFoyer = {
+      ...seul,
+      enfantsAChargeExclusiveOuPrincipale: 1,
+      appreciationVitSeul: false,
+      revenuNetImposableEuros: 40_000,
+    }
+    const r = calculerSituation(parent)
+    expect([r.nombreDeParts, r.tauxMarginalPct]).toEqual([1.5, 30])
+    expect(formule(parent, 'ir-bareme')).toEndWith('Dernière tranche touchée : 11 %.')
+    expect(formule(parent, 'ir-plafond-quotient')).toEndWith('passe de la tranche à 11 % à celle à 30 %.')
+    // Sous le plafond, les deux tranches se confondent et rien n'est annoncé.
+    const modeste = { ...parent, revenuNetImposableEuros: 25_000 }
+    expect(formule(modeste, 'ir-plafond-quotient')).toContain('sous la limite')
+  })
+
+  test('explique un RSA sans état cohérent avant le seuil de 6 €', () => {
+    const s: SituationFoyer = {
+      ...seul,
+      revenuNetImposableEuros: 6860,
+      logement: { zone: 2, loyerMensuelEuros: 850 },
+      activite: {},
+    }
+    expect(calculerSituation(s)).toMatchObject({ rsaAplIndetermine: true, rsa: 0 })
+    expect(formule(s, 'rsa-minimum')).toStartWith(
+      'Aucun état n’est cohérent entre le RSA et l’aide au logement.',
+    )
+    expect(formule(s, 'rsa-minimum')).toContain('R. 822-17')
+  })
+})
+
 describe('Citations', () => {
-  const legi = textes as Record<string, { code: string; article: string; sha256: string; texte: string }>
-  const verifier = ({ code, article, legiarti, legifranceUrl, extrait }: Passage) => {
+  const legi = textes as Record<
+    string,
+    { code: string; article: string; version: string; sha256: string; texte: string }
+  >
+  const verifier = ({ code, article, legiarti, legifranceUrl, version, empreinte, extrait }: Passage) => {
     const texte = legi[legiarti]
     if (!texte) throw new Error(`Texte absent : ${legiarti}`)
     expect(texte.texte).toContain(extrait)
+    expect([version, empreinte]).toEqual([texte.version, texte.sha256])
+    expect(version).toMatch(/^\d{4}-\d{2}-\d{2}$/)
     expect(code).toBe(texte.code as Passage['code'])
     // « Art. R. 822-17, I » désigne l'article R822-17.
     expect(article.replace('Art. ', '').split(',')[0]?.replace('. ', '')).toBe(texte.article)
@@ -126,8 +214,12 @@ describe('Citations', () => {
     const differents = Object.entries(legi)
       .filter(([, t]) => createHash('sha256').update(t.texte).digest('hex') !== t.sha256)
       .map(([id]) => id)
-    // Pour ces deux textes, l'empreinte publiée diffère du texte affiché par le site. Cause non établie.
-    expect(differents).toEqual(['LEGIARTI000041419255', 'LEGIARTI000046860994'])
+    expect(differents).toEqual([])
+  })
+
+  test('versions-legi.json reprend toutes les dates et empreintes des textes', () => {
+    const attendu = Object.entries(legi).map(([id, { version, sha256 }]) => [id, { version, sha256 }])
+    expect(versions).toEqual(Object.fromEntries(attendu))
   })
 
   test('les programmes Catala portent le même texte officiel', async () => {
@@ -250,6 +342,18 @@ describe('Enquêtes', () => {
         expect(liste.length).toBeGreaterThan(0)
       }
     }
+  })
+
+  test('ne donne un badge qu’aux calculs, et « confronté » qu’à ce qui a été comparé', () => {
+    expect(ENQUETES.map((e) => e.statut)).toEqual([
+      'compile',
+      'compile',
+      'confronte',
+      'confronte',
+      'confronte',
+      undefined,
+    ])
+    expect(ENQUETES[3]?.titre.replace(/\s/g, ' ')).toBe('62 € d’écart outre-mer entre Catala et OpenFisca')
   })
 
   test('n’emploie pas le vocabulaire réservé d’AGENTS.md', () => {
