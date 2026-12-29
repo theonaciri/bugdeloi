@@ -79,7 +79,7 @@ $effect(() => {
     rapport = chasserFalaises(JSON.parse(demande) as SituationFoyer)
     dernierFoyer = demande
     enCalcul = false
-  }, 250)
+  }, 200)
   return () => clearTimeout(minuterie)
 })
 
@@ -210,6 +210,77 @@ function basculerPoste(cle: string, premiereEtapeId?: string) {
         </p>
       {/if}
 
+      <div class="bloc-courbe" aria-labelledby="t-courbe" aria-busy={enCalcul}>
+        <div class="tete-courbe">
+          <h3 id="t-courbe">Évolution selon votre revenu</h3>
+          <p class="courbe-desc">
+            {#if enCalcul || !rapport}
+              Mise à jour de la courbe…
+            {:else if rapport.falaises.length === 0}
+              Aucun effet de seuil supérieur à 10 € entre 0 et 60 000 €.
+            {:else}
+              {nombre(rapport.falaises.length)}
+              {rapport.falaises.length > 1 ? 'effets de seuil' : 'effet de seuil'} en rouge (cliquez sur un repère pour
+              y aller).
+            {/if}
+          </p>
+        </div>
+        {#if rapport}
+          <RevenueCurve
+            courbe={rapport.courbe}
+            falaises={rapport.falaises}
+            {revenu}
+            disponible={r.revenuDisponible}
+            hauteur={210}
+            reperes={6}
+            onchoisir={aller}
+          />
+          {#if fortes.length > 0 || rapport.picsMarginaux.length > 0}
+            <details class="details-seuils">
+              <summary>Voir la liste des seuils et des pics de taux marginal</summary>
+              <div class="listes">
+                <div>
+                  <h4>Principaux effets de seuil</h4>
+                  {#if fortes.length > 0}
+                    <ol>
+                      {#each fortes as f (f.revenuApres)}
+                        <li>
+                          <button type="button" class="saut" onclick={() => aller(f.revenuAvant)}>
+                            <span class="mono">{euros(f.revenuAvant)}</span>
+                            <span>{f.libelleCause}</span>
+                            <strong class="mono">{eurosSignes(f.delta)}</strong>
+                          </button>
+                        </li>
+                      {/each}
+                    </ol>
+                  {:else}
+                    <p>Aucun dans cette plage.</p>
+                  {/if}
+                </div>
+                <div>
+                  <h4>Zones où le taux marginal dépasse 60 %</h4>
+                  {#if rapport.picsMarginaux.length > 0}
+                    <ol>
+                      {#each rapport.picsMarginaux as p (p.debut)}
+                        <li>
+                          <button type="button" class="saut" onclick={() => aller(p.debut)}>
+                            <span class="mono">{euros(p.debut)}</span>
+                            <span>jusqu’à {euros(p.fin)}</span>
+                            <strong class="mono">{pourcent(p.tauxMoyenPct)} en moyenne</strong>
+                          </button>
+                        </li>
+                      {/each}
+                    </ol>
+                  {:else}
+                    <p>Aucune dans cette plage.</p>
+                  {/if}
+                </div>
+              </div>
+            </details>
+          {/if}
+        {/if}
+      </div>
+
       <div class="boite">
         <div class="etapes">
           <h3 class="sous-section">Détail par impôt et aide</h3>
@@ -276,82 +347,6 @@ function basculerPoste(cle: string, premiereEtapeId?: string) {
   </div>
 </div>
 
-<section class="bande-courbe" aria-labelledby="t-courbe" aria-busy={enCalcul}>
-  <div class="container-wide courbe">
-    <div>
-      <h2 id="t-courbe">Évolution selon le niveau de revenu</h2>
-      <p class="courbe-desc">
-        {#if enCalcul || !rapport}
-          Calcul de la courbe entre 0 et 60 000 €…
-        {:else if rapport.falaises.length === 0}
-          Sur {nombre(rapport.revenusCompares)} niveaux de revenu testés pour ce foyer, aucun effet de seuil supérieur à
-          10 € n’a été relevé.
-        {:else}
-          Sur {nombre(rapport.revenusCompares)} niveaux de revenu testés, {nombre(rapport.falaises.length)}
-          {rapport.falaises.length > 1 ? 'effets de seuil supérieurs' : 'effet de seuil supérieur'} à 10 € apparaissent
-          (en rouge sur la courbe). Cliquez sur un repère pour sauter à ce revenu.
-        {/if}
-      </p>
-    </div>
-    {#if rapport}
-      <div class="cadre-courbe">
-        <RevenueCurve
-          courbe={rapport.courbe}
-          falaises={rapport.falaises}
-          {revenu}
-          disponible={r.revenuDisponible}
-          hauteur={320}
-          reperes={6}
-          onchoisir={aller}
-        />
-      </div>
-      {#if fortes.length > 0 || rapport.picsMarginaux.length > 0}
-        <details class="details-seuils">
-          <summary>Voir la liste des seuils et des pics de taux marginal</summary>
-          <div class="listes">
-            <div>
-              <h3>Principaux effets de seuil</h3>
-              {#if fortes.length > 0}
-                <ol>
-                  {#each fortes as f (f.revenuApres)}
-                    <li>
-                      <button type="button" class="saut" onclick={() => aller(f.revenuAvant)}>
-                        <span class="mono">{euros(f.revenuAvant)}</span>
-                        <span>{f.libelleCause}</span>
-                        <strong class="mono">{eurosSignes(f.delta)}</strong>
-                      </button>
-                    </li>
-                  {/each}
-                </ol>
-              {:else}
-                <p>Aucun dans cette plage.</p>
-              {/if}
-            </div>
-            <div>
-              <h3>Zones où le taux marginal dépasse 60 %</h3>
-              {#if rapport.picsMarginaux.length > 0}
-                <ol>
-                  {#each rapport.picsMarginaux as p (p.debut)}
-                    <li>
-                      <button type="button" class="saut" onclick={() => aller(p.debut)}>
-                        <span class="mono">{euros(p.debut)}</span>
-                        <span>jusqu’à {euros(p.fin)}</span>
-                        <strong class="mono">{pourcent(p.tauxMoyenPct)} en moyenne</strong>
-                      </button>
-                    </li>
-                  {/each}
-                </ol>
-              {:else}
-                <p>Aucune dans cette plage.</p>
-              {/if}
-            </div>
-          </div>
-        </details>
-      {/if}
-    {/if}
-  </div>
-</section>
-
 <section class="container-wide hypotheses">
   <details>
     <summary>Hypothèses et limites du modèle</summary>
@@ -375,8 +370,8 @@ function basculerPoste(cle: string, premiereEtapeId?: string) {
     display: flex;
     flex-wrap: wrap;
     align-items: center;
-    gap: 0.65rem 1rem;
-    padding-bottom: 1.5rem;
+    gap: 0.55rem 0.9rem;
+    padding-bottom: 1.15rem;
   }
   .presets-label {
     font-size: var(--fs-small);
@@ -385,13 +380,13 @@ function basculerPoste(cle: string, premiereEtapeId?: string) {
   }
   .plan {
     display: grid;
-    gap: 2.5rem;
+    gap: 2rem;
     border-top: 1px solid var(--line);
-    padding-block: 1.75rem 4rem;
+    padding-block: 1.35rem 3rem;
   }
   .saisie {
     display: grid;
-    gap: 1.25rem;
+    gap: 1.15rem;
     align-content: start;
   }
   .pas {
@@ -408,69 +403,71 @@ function basculerPoste(cle: string, premiereEtapeId?: string) {
   input[type='range'] {
     width: 100%;
     height: 1.75rem;
-    margin-top: 0.4rem;
+    margin-top: 0.35rem;
   }
   .prive {
     font-size: var(--fs-small);
     color: var(--ink-muted);
   }
   .verre {
+    display: grid;
+    gap: 1.25rem;
+    align-content: start;
     min-width: 0;
   }
   .resume {
     display: grid;
-    gap: 1.25rem 2rem;
+    gap: 1rem 1.75rem;
     background: var(--surface-2);
     border: 1px solid var(--line);
     border-radius: var(--radius-lg);
-    padding: clamp(1.25rem, 3vw, 1.75rem);
+    padding: 1.15rem 1.4rem;
   }
   .total {
     font-family: var(--font-mono);
-    font-size: clamp(2rem, 4.5vw, 3rem);
+    font-size: clamp(1.85rem, 3.8vw, 2.5rem);
     font-weight: 700;
     letter-spacing: -0.04em;
     line-height: 1.1;
     font-variant-numeric: tabular-nums;
-    margin-top: 0.35rem;
+    margin-top: 0.25rem;
     max-width: none;
   }
   .total span {
     font-family: var(--font-sans);
-    font-size: 1rem;
+    font-size: 0.95rem;
     font-weight: 500;
     letter-spacing: 0;
     color: var(--ink-muted);
   }
   .annuel {
-    margin-top: 0.3rem;
+    margin-top: 0.2rem;
     font-size: var(--fs-small);
     color: var(--ink-muted);
   }
   .synthese {
     display: grid;
     grid-template-columns: repeat(2, minmax(0, 1fr));
-    gap: 0.9rem 1.5rem;
+    gap: 0.7rem 1.25rem;
     align-content: center;
     border-top: 1px solid var(--line);
-    padding-top: 1rem;
+    padding-top: 0.85rem;
   }
   .synthese dt {
     font-size: 0.8125rem;
     color: var(--ink-muted);
   }
   .synthese dd {
-    font-size: 1rem;
+    font-size: 0.95rem;
     font-weight: 700;
     font-variant-numeric: tabular-nums;
-    margin-top: 0.15rem;
+    margin-top: 0.1rem;
   }
   .alerte {
-    margin-top: 1rem;
     background: var(--ko-soft);
     border: 1px solid var(--coral-line);
     border-radius: var(--radius);
-    padding: 0.85rem 1rem;
+    padding: 0.8rem 1rem;
     font-size: var(--fs-small);
     color: var(--ink);
     max-width: none;
@@ -479,22 +476,85 @@ function basculerPoste(cle: string, premiereEtapeId?: string) {
     color: var(--ko);
   }
   .note-calcul {
-    margin-top: 0.9rem;
     font-size: var(--fs-small);
     color: var(--ink-muted);
     max-width: none;
   }
+  .bloc-courbe {
+    display: grid;
+    gap: 0.75rem;
+    background: var(--surface);
+    border: 1px solid var(--line);
+    border-radius: var(--radius-lg);
+    padding: 1.1rem 1.35rem;
+  }
+  .tete-courbe {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: baseline;
+    justify-content: space-between;
+    gap: 0.35rem 1.25rem;
+  }
+  .tete-courbe h3 {
+    font-family: var(--font-sans);
+    font-size: 1rem;
+    font-weight: 700;
+    letter-spacing: 0;
+  }
+  .courbe-desc {
+    font-size: var(--fs-small);
+    color: var(--ink-muted);
+    max-width: none;
+  }
+  .details-seuils {
+    border-top: 1px solid var(--line);
+    padding-top: 0.7rem;
+  }
+  .details-seuils summary {
+    cursor: pointer;
+    font-weight: 600;
+    font-size: var(--fs-small);
+    color: var(--brand-strong);
+  }
+  .listes {
+    display: grid;
+    gap: 1.5rem 2rem;
+    margin-top: 0.9rem;
+  }
+  .listes h4 {
+    font-size: var(--fs-small);
+    font-weight: 700;
+    margin-bottom: 0.45rem;
+  }
+  .listes li {
+    border-top: 1px solid var(--line);
+  }
+  .saut {
+    display: grid;
+    grid-template-columns: 6rem minmax(0, 1fr) auto;
+    gap: 0.75rem;
+    align-items: baseline;
+    width: 100%;
+    padding: 0.55rem 0.35rem;
+    font-size: var(--fs-small);
+    text-align: left;
+    cursor: pointer;
+  }
+  .saut:hover {
+    background: var(--surface-2);
+  }
+
   .boite {
     display: grid;
-    gap: 2rem;
-    margin-top: 1.75rem;
+    gap: 1.75rem;
+    margin-top: 0.5rem;
   }
   .sous-section {
     font-size: 1.125rem;
   }
   .aide-clic {
     margin-top: 0.3rem;
-    margin-bottom: 1rem;
+    margin-bottom: 0.9rem;
     font-size: var(--fs-small);
     color: var(--ink-muted);
   }
@@ -510,7 +570,7 @@ function basculerPoste(cle: string, premiereEtapeId?: string) {
     align-items: center;
     gap: 1rem;
     width: 100%;
-    padding: 0.85rem 0.25rem;
+    padding: 0.8rem 0.25rem;
     font-size: 1rem;
     font-weight: 600;
     text-align: left;
@@ -542,7 +602,7 @@ function basculerPoste(cle: string, premiereEtapeId?: string) {
     color: var(--ink-muted);
   }
   .sous-etapes {
-    padding: 0 0 0.75rem 1.5rem;
+    padding: 0 0 0.7rem 1.4rem;
     display: grid;
     gap: 0.35rem;
   }
@@ -590,66 +650,9 @@ function basculerPoste(cle: string, premiereEtapeId?: string) {
     font-size: var(--fs-title);
     margin-bottom: 1rem;
   }
-  .bande-courbe {
-    background: var(--surface-2);
-    border-block: 1px solid var(--line);
-  }
-  .courbe {
-    display: grid;
-    gap: 1.25rem;
-    padding-block: clamp(2.5rem, 5vw, 4rem);
-  }
-  .courbe h2 {
-    font-size: var(--fs-display);
-    margin-bottom: 0.4rem;
-  }
-  .courbe-desc {
-    color: var(--ink-muted);
-    max-width: 65ch;
-  }
-  .cadre-courbe {
-    background: var(--surface);
-    border: 1px solid var(--line);
-    border-radius: var(--radius-lg);
-    padding: 1.25rem;
-  }
-  .details-seuils summary {
-    cursor: pointer;
-    font-weight: 600;
-    font-size: var(--fs-small);
-    color: var(--brand-strong);
-    padding-block: 0.4rem;
-  }
-  .courbe h3 {
-    font-family: var(--font-sans);
-    font-size: 1rem;
-    letter-spacing: 0;
-    margin-bottom: 0.6rem;
-  }
-  .listes {
-    display: grid;
-    gap: 2rem 3rem;
-    margin-top: 1rem;
-  }
-  .listes li {
-    border-top: 1px solid var(--line);
-  }
-  .saut {
-    display: grid;
-    grid-template-columns: 6.5rem minmax(0, 1fr) auto;
-    gap: 1rem;
-    align-items: baseline;
-    width: 100%;
-    padding: 0.6rem 0.4rem;
-    font-size: var(--fs-small);
-    text-align: left;
-    cursor: pointer;
-  }
-  .saut:hover {
-    background: var(--surface);
-  }
   .hypotheses {
-    padding-block: 2.25rem 4rem;
+    border-top: 1px solid var(--line);
+    padding-block: 1.75rem 3.5rem;
   }
   .hypotheses summary {
     font-weight: 700;
@@ -682,23 +685,27 @@ function basculerPoste(cle: string, premiereEtapeId?: string) {
   }
   @media (min-width: 56rem) {
     .resume {
-      grid-template-columns: minmax(0, 0.9fr) minmax(0, 1.1fr);
+      grid-template-columns: minmax(0, 0.85fr) minmax(0, 1.15fr);
       align-items: center;
     }
     .synthese {
       border-top: 0;
       border-left: 1px solid var(--line);
       padding-top: 0;
-      padding-left: 1.75rem;
+      padding-left: 1.5rem;
+    }
+    .listes {
+      grid-template-columns: repeat(2, minmax(0, 1fr));
     }
   }
   @media (min-width: 60rem) {
     .plan {
-      grid-template-columns: 19rem minmax(0, 1fr);
-      gap: 3rem;
+      grid-template-columns: 18.5rem minmax(0, 1fr);
+      gap: 2.25rem;
     }
-    .listes {
-      grid-template-columns: repeat(2, minmax(0, 1fr));
+    .saisie {
+      position: sticky;
+      top: 5rem;
     }
   }
   @media (min-width: 75rem) {
@@ -708,12 +715,12 @@ function basculerPoste(cle: string, premiereEtapeId?: string) {
     .source {
       display: block;
       position: sticky;
-      top: 5.5rem;
+      top: 5rem;
       align-self: start;
       background: var(--surface);
       border: 1px solid var(--line);
       border-radius: var(--radius-lg);
-      padding: 1.5rem;
+      padding: 1.35rem;
     }
     .source-mobile {
       display: none;

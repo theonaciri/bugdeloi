@@ -1,6 +1,9 @@
 <script lang="ts">
 import { ArrowRight } from '@lucide/svelte'
+import { scaleLinear } from 'd3-scale'
 import EvidenceBadge from '#lib/components/v2/EvidenceBadge.svelte'
+import SchemaLoiCode from '#lib/components/v2/SchemaLoiCode.svelte'
+import { PUBLIC_PHOTOS } from '#lib/photos.ts'
 import { STATUTS } from '#lib/statuts.ts'
 import type { PageProps } from './$types'
 
@@ -82,6 +85,34 @@ const controles = [
 const perteFormatee = $derived(
   new Intl.NumberFormat('fr-FR', { maximumFractionDigits: 0 }).format(data.perte),
 )
+
+// Aperçu graphique épuré de la chute RSA/APL dans l'exemple de l'accueil (calculé sur la vraie courbe).
+const apercu = $derived.by(() => {
+  const pts = data.courbeExemple
+  if (pts.length < 2) return null
+  const [w, h] = [440, 126]
+  const [ml, mr, mt, mb] = [14, 14, 22, 24]
+  const x = scaleLinear()
+    .domain([pts[0]?.revenu ?? 0, pts.at(-1)?.revenu ?? 1])
+    .range([ml, w - mr])
+  const ys = pts.map((p) => p.revenuDisponible)
+  const y = scaleLinear()
+    .domain([Math.min(...ys), Math.max(...ys)])
+    .nice(3)
+    .range([h - mb, mt])
+  const trace = pts
+    .map((p, i) => `${i ? 'L' : 'M'}${x(p.revenu).toFixed(1)} ${y(p.revenuDisponible).toFixed(1)}`)
+    .join('')
+  const parRevenu = new Map(pts.map((p) => [p.revenu, p.revenuDisponible]))
+  const f = data.falaiseExemple
+  const haut = f ? parRevenu.get(f.revenuAvant) : undefined
+  const bas = f ? parRevenu.get(f.revenuApres) : undefined
+  const chute =
+    f && haut !== undefined && bas !== undefined ? { x: x(f.revenuApres), y1: y(haut), y2: y(bas) } : null
+  return { w, h, trace, chute, mb }
+})
+
+const photoBiblio = PUBLIC_PHOTOS.bibliothequeLois
 </script>
 
 <svelte:head>
@@ -115,7 +146,34 @@ const perteFormatee = $derived(
   </div>
 
   <aside class="exemple" aria-labelledby="exemple-titre">
-    <h2 id="exemple-titre">Un exemple concret</h2>
+    <h2 id="exemple-titre">Un exemple concret : la sortie du RSA</h2>
+    {#if apercu}
+      <div class="visuel-courbe">
+        <svg
+          viewBox={`0 0 ${apercu.w} ${apercu.h}`}
+          role="img"
+          aria-label={`Courbe du revenu disponible d’une famille avec deux enfants : la courbe monte avec le revenu puis chute brutalement de ${perteFormatee} € par an à la sortie du RSA.`}
+        >
+          <line x1="14" x2={apercu.w - 14} y1={apercu.h - apercu.mb} y2={apercu.h - apercu.mb} class="axe-ligne" />
+          <path d={apercu.trace} class="courbe-path" />
+          {#if apercu.chute}
+            <line
+              x1={apercu.chute.x}
+              x2={apercu.chute.x}
+              y1={apercu.chute.y1}
+              y2={apercu.chute.y2}
+              class="chute-ligne"
+            />
+            <circle cx={apercu.chute.x} cy={apercu.chute.y1} r="4" class="chute-pt" />
+            <text x={apercu.chute.x + 10} y={apercu.chute.y1 + 5} class="chute-label">
+              −{perteFormatee} € / an
+            </text>
+          {/if}
+          <text x="14" y={apercu.h - 6} class="axe-txt">Revenu annuel du foyer →</text>
+          <text x={apercu.w - 14} y="14" text-anchor="end" class="axe-txt">Revenu disponible</text>
+        </svg>
+      </div>
+    {/if}
     <ol class="parcours">
       <li>
         <h3>Texte de loi</h3>
@@ -125,18 +183,11 @@ const perteFormatee = $derived(
           calculer l’APL d’un bénéficiaire du RSA.
         </blockquote>
       </li>
-      <li>
+      <li class="constat">
         <h3>Effet quand les codes se croisent</h3>
         <p>
-          Tant qu’un foyer touche le RSA, ses revenus d’activité ne comptent pas dans l’APL. Dès qu’il sort du RSA,
-          tous ses revenus sont soudain pris en compte.
-        </p>
-      </li>
-      <li class="constat">
-        <h3>Conséquence mesurée</h3>
-        <p>
-          Une famille avec deux enfants perd <strong class="mono">{perteFormatee} €</strong> par an d’aides au moment
-          où elle quitte le RSA.
+          Dès qu’une famille avec deux enfants quitte le RSA, ses revenus recommencent soudain à compter pour l’APL :
+          son revenu disponible baisse de <strong class="mono">{perteFormatee} €</strong> par an.
         </p>
       </li>
     </ol>
@@ -177,6 +228,7 @@ const perteFormatee = $derived(
       foyer.
     </p>
   </div>
+  <SchemaLoiCode />
   <ul class="grille-trois">
     {#each benefices as b (b.titre)}
       <li class="colonne">
@@ -194,7 +246,9 @@ const perteFormatee = $derived(
         <h2 id="enquetes-titre">Exemples d’enquêtes</h2>
         <p class="sous-titre">Des cas précis, documentés à partir des textes officiels et rejouables en un clic.</p>
       </div>
-      <a href="/enquetes" class="tous">Voir les {data.totalEnquetes} enquêtes <ArrowRight class="size-4" aria-hidden="true" /></a>
+      <a href="/enquetes" class="tous"
+        >Voir les {data.totalEnquetes} enquêtes <ArrowRight class="size-4" aria-hidden="true" /></a
+      >
     </div>
     <ol class="liste-enquetes">
       {#each data.enquetesUne as e (e.slug)}
@@ -217,22 +271,35 @@ const perteFormatee = $derived(
 </section>
 
 <section class="container-wide bloc" aria-labelledby="methode-titre">
-  <div class="tete">
+  <div class="methode-grille">
     <div>
-      <h2 id="methode-titre">Comment les résultats sont contrôlés</h2>
-      <p class="sous-titre">Aucun modèle d’IA ne valide un calcul. Chaque étape reste ouverte et vérifiable.</p>
+      <div class="tete-methode">
+        <h2 id="methode-titre">Comment les résultats sont contrôlés</h2>
+        <p class="sous-titre">Aucun modèle d’IA ne valide un calcul. Chaque étape reste ouverte et vérifiable.</p>
+      </div>
+      <ol class="etapes-liste">
+        {#each controles as c (c.titre)}
+          <li>
+            <h3>{c.titre}</h3>
+            <p class="detail mono">{c.detail}</p>
+            <p>{c.texte}</p>
+          </li>
+        {/each}
+      </ol>
+      <p class="lien-methode">
+        <a href="/methode" class="tous">Lire la méthode et les limites <ArrowRight class="size-4" aria-hidden="true" /></a>
+      </p>
     </div>
-    <a href="/methode" class="tous">Lire la méthode et les limites <ArrowRight class="size-4" aria-hidden="true" /></a>
+
+    <figure class="photo-cadre">
+      <img src={photoBiblio.src} alt={photoBiblio.alt} width="1280" height="960" loading="lazy" />
+      <figcaption>
+        {photoBiblio.title} — {photoBiblio.caption}
+        <span class="credit">Photo : {photoBiblio.credit} ({photoBiblio.license})</span>
+      </figcaption>
+    </figure>
   </div>
-  <ol class="grille-trois etapes-methode">
-    {#each controles as c (c.titre)}
-      <li class="carte">
-        <h3>{c.titre}</h3>
-        <p class="detail mono">{c.detail}</p>
-        <p>{c.texte}</p>
-      </li>
-    {/each}
-  </ol>
+
   <dl class="badges">
     {#each STATUTS as s (s.id)}
       <div>
@@ -248,7 +315,7 @@ const perteFormatee = $derived(
     display: grid;
     gap: 2.5rem 3.5rem;
     align-items: start;
-    padding-block: clamp(2.5rem, 6vw, 4.75rem) clamp(3rem, 6vw, 5rem);
+    padding-block: clamp(2.25rem, 5.5vw, 4.25rem) clamp(2.75rem, 5.5vw, 4.5rem);
   }
   .hero-texte {
     display: grid;
@@ -280,11 +347,11 @@ const perteFormatee = $derived(
 
   .exemple {
     display: grid;
-    gap: 1.25rem;
+    gap: 1rem;
     background: var(--surface-2);
     border: 1px solid var(--line);
     border-radius: var(--radius-lg);
-    padding: clamp(1.25rem, 3vw, 1.85rem);
+    padding: clamp(1.25rem, 3vw, 1.75rem);
   }
   .exemple h2 {
     font-family: var(--font-sans);
@@ -292,6 +359,44 @@ const perteFormatee = $derived(
     font-weight: 700;
     letter-spacing: 0;
     color: var(--ink);
+  }
+  .visuel-courbe {
+    padding-block: 0.25rem 0.15rem;
+  }
+  .visuel-courbe svg {
+    display: block;
+    width: 100%;
+    height: auto;
+  }
+  .axe-ligne {
+    stroke: var(--line);
+    stroke-width: 1;
+  }
+  .courbe-path {
+    fill: none;
+    stroke: var(--brand);
+    stroke-width: 2.25;
+    stroke-linejoin: round;
+  }
+  .chute-ligne {
+    stroke: var(--vermillion);
+    stroke-width: 3.5;
+  }
+  .chute-pt {
+    fill: var(--vermillion);
+    stroke: var(--surface);
+    stroke-width: 1.5;
+  }
+  .chute-label {
+    fill: var(--ko);
+    font-family: var(--font-mono);
+    font-size: 12.5px;
+    font-weight: 700;
+  }
+  .axe-txt {
+    fill: var(--ink-subtle);
+    font-family: var(--font-sans);
+    font-size: 12.5px;
   }
   .parcours {
     display: grid;
@@ -301,7 +406,7 @@ const perteFormatee = $derived(
     display: grid;
     gap: 0.3rem;
     border-top: 1px solid var(--line);
-    padding-block: 0.95rem;
+    padding-block: 0.85rem;
   }
   .parcours li:last-child {
     padding-bottom: 0;
@@ -324,16 +429,16 @@ const perteFormatee = $derived(
   }
   .parcours blockquote {
     font-family: var(--font-law);
-    font-size: 0.98rem;
+    font-size: 0.96rem;
     line-height: 1.5;
     color: var(--ink);
   }
   .parcours .constat {
-    margin-top: 0.25rem;
+    margin-top: 0.2rem;
     background: var(--ko-soft);
     border: 1px solid var(--coral-line);
     border-radius: var(--radius);
-    padding: 0.9rem 1rem;
+    padding: 0.85rem 1rem;
   }
   .parcours .constat p {
     color: var(--ink);
@@ -485,13 +590,67 @@ const perteFormatee = $derived(
     font-variant-numeric: tabular-nums;
   }
 
+  .methode-grille {
+    display: grid;
+    gap: 2rem 3rem;
+    align-items: start;
+  }
+  .tete-methode {
+    margin-bottom: 1.5rem;
+  }
+  .etapes-liste {
+    display: grid;
+    gap: 1.1rem;
+  }
+  .etapes-liste li {
+    display: grid;
+    gap: 0.25rem;
+    border-top: 1px solid var(--line);
+    padding-top: 1rem;
+  }
+  .etapes-liste h3 {
+    font-size: 1.125rem;
+  }
+  .etapes-liste p:not(.detail) {
+    font-size: 0.95rem;
+    line-height: 1.55;
+    color: var(--ink-muted);
+  }
+  .lien-methode {
+    margin-top: 1.25rem;
+  }
+  .photo-cadre {
+    display: grid;
+    gap: 0.6rem;
+  }
+  .photo-cadre img {
+    display: block;
+    width: 100%;
+    height: auto;
+    aspect-ratio: 4 / 3;
+    object-fit: cover;
+    border-radius: var(--radius-lg);
+    border: 1px solid var(--line);
+  }
+  .photo-cadre figcaption {
+    font-size: var(--fs-small);
+    line-height: 1.5;
+    color: var(--ink-muted);
+  }
+  .credit {
+    display: block;
+    font-size: 0.8125rem;
+    color: var(--ink-subtle);
+    margin-top: 0.2rem;
+  }
+
   .detail {
     font-size: var(--fs-small);
     font-weight: 600;
     color: var(--brand-strong);
   }
   .badges {
-    margin-top: 2rem;
+    margin-top: 2.25rem;
     padding-top: 1.75rem;
     border-top: 1px solid var(--line);
   }
@@ -522,11 +681,14 @@ const perteFormatee = $derived(
   }
   @media (min-width: 62rem) {
     .hero {
-      grid-template-columns: minmax(0, 1.05fr) minmax(0, 0.95fr);
+      grid-template-columns: minmax(0, 1.02fr) minmax(0, 0.98fr);
     }
     .grille-trois,
     .badges {
       grid-template-columns: repeat(3, minmax(0, 1fr));
+    }
+    .methode-grille {
+      grid-template-columns: minmax(0, 1.05fr) minmax(0, 0.95fr);
     }
   }
 </style>

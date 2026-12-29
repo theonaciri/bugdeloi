@@ -35,14 +35,14 @@ let { data }: PageProps = $props()
 <style>
   header {
     display: grid;
-    gap: 0.75rem;
-    padding-block: clamp(2rem, 5vw, 3.25rem) 1.5rem;
+    gap: 0.5rem;
+    padding-block: clamp(1.5rem, 3vw, 2.25rem) 1rem;
   }
   h1 {
-    font-size: clamp(2rem, 4.4vw, 3.25rem);
+    font-size: clamp(1.85rem, 3.8vw, 2.75rem);
   }
   header p {
     color: var(--ink-muted);
-    max-width: 60ch;
+    max-width: 54ch;
   }
 </style>
