@@ -105,19 +105,20 @@ const ateliers = [
 </script>
 
 <svelte:head>
-  <title>Atelier Catala et API MCP · BugDeLoi</title>
+  <title>API ouverte, serveur MCP et outils Catala · BugDeLoi</title>
   <meta
     name="description"
-    content="Branchez un assistant sur des calculs fiscaux et sociaux sourcés aux articles de loi, ou modifiez une règle en Catala."
+    content="Branchez un assistant IA ou une application sur des calculs fiscaux et sociaux sourcés aux articles de loi, ou modifiez une règle en Catala."
   />
 </svelte:head>
 
 <div class="container-wide">
   <header>
-    <h1>Atelier Catala et API MCP</h1>
+    <h1>API ouverte, serveur MCP et outils Catala</h1>
     <p>
-      Un modèle de langage peut citer un barème obsolète ou se tromper d’arrondi. Le serveur MCP et l’API permettent de
-      déléguer le calcul à un programme et de récupérer l’article appliqué à chaque étape.
+      Pour les développeurs, chercheurs et utilisateurs d’assistants IA. Au lieu de laisser un modèle estimer un barème
+      ou se tromper d’arrondi, appelez notre moteur ouvert en lecture seule pour obtenir un calcul exact relié aux
+      articles de Légifrance.
     </p>
   </header>
 
@@ -155,12 +156,12 @@ const ateliers = [
   </section>
 </div>
 
-<section class="atelier" aria-labelledby="appel">
+<section class="bande-appel" aria-labelledby="appel">
   <div class="container-wide appel">
     <h2 id="appel">Exemple d’appel tracé</h2>
     <p>{data.libelle} : comparaison entre deux niveaux de revenu consécutifs via l’outil MCP ou l’API REST.</p>
     <div class="echange">
-      <figure>
+      <figure class="atelier">
         <figcaption>
           <span class="mono">POST /api/v2/calcul</span>
           <CopyButton text={data.requete} label="Copier la requête" tone="observatory" />
@@ -168,7 +169,7 @@ const ateliers = [
         <!-- svelte-ignore a11y_no_noninteractive_tabindex -->
         <pre tabindex="0" aria-label="Requête JSON"><code>{data.requete}</code></pre>
       </figure>
-      <figure>
+      <figure class="atelier">
         <figcaption><span>Réponse abrégée, calculée par le moteur de ce site</span></figcaption>
         <!-- svelte-ignore a11y_no_noninteractive_tabindex -->
         <pre tabindex="0" aria-label="Réponse JSON"><code>{data.reponse}</code></pre>
@@ -241,7 +242,7 @@ const ateliers = [
     font-size: 1.125rem;
   }
   .bloc {
-    border-top: 1px solid var(--ink);
+    border-top: 1px solid var(--line);
     padding-block: 2rem clamp(3rem, 6vw, 4.5rem);
   }
   .bloc.container-wide {
@@ -278,6 +279,7 @@ const ateliers = [
     overflow-wrap: anywhere;
   }
   .connexions pre {
+    border-radius: var(--radius);
     padding: 0.9rem 1rem;
   }
   dl {
@@ -306,19 +308,24 @@ const ateliers = [
     font-size: var(--fs-small);
     color: var(--ink-muted);
   }
+  .bande-appel {
+    background: var(--surface-2);
+    border-block: 1px solid var(--line);
+  }
   .appel {
     display: grid;
     gap: 1rem;
-    padding-block: clamp(2.5rem, 6vw, 4.5rem);
+    padding-block: clamp(2.5rem, 5vw, 4rem);
   }
   .echange {
     display: grid;
-    gap: 1.5rem 3rem;
+    gap: 1.5rem 2rem;
     margin-top: 0.75rem;
   }
   figure {
     min-width: 0;
-    border-top: 1px solid var(--obs-line-strong);
+    border-radius: var(--radius-lg);
+    padding: 1rem 1.25rem 1.25rem;
   }
   figcaption {
     display: flex;
@@ -326,13 +333,16 @@ const ateliers = [
     justify-content: space-between;
     align-items: center;
     gap: 0.5rem;
-    min-height: 3.25rem;
+    min-height: 2.75rem;
+    margin-bottom: 0.75rem;
+    border-bottom: 1px solid var(--obs-line);
+    padding-bottom: 0.5rem;
     font-size: var(--fs-small);
     font-weight: 600;
   }
   .ateliers {
     display: grid;
-    gap: 2rem;
+    gap: 1.5rem;
     margin-top: 1.75rem;
   }
   .ateliers li {
@@ -340,8 +350,10 @@ const ateliers = [
     flex-direction: column;
     align-items: flex-start;
     gap: 0.75rem;
-    border-top: 1px solid var(--ink);
-    padding-top: 1rem;
+    background: var(--surface);
+    border: 1px solid var(--line);
+    border-radius: var(--radius-lg);
+    padding: 1.35rem 1.45rem;
   }
   .ateliers h3 {
     font-size: var(--fs-title);

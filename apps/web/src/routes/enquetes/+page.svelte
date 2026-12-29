@@ -11,17 +11,20 @@ const filtres = [{ id: 'tout' as const, libelle: 'Tout' }, ...CATEGORIES_ENQUETE
 </script>
 
 <svelte:head>
-  <title>Enquêtes : effets de seuil, écarts et renvois · BugDeLoi</title>
+  <title>Enquêtes sur les effets de seuil et écarts · BugDeLoi</title>
   <meta
     name="description"
-    content="Dossiers chiffrés et rejouables sur des effets de seuil, des écarts entre simulateurs et des renvois obsolètes dans les codes."
+    content="Dossiers expliqués en langage clair et rejouables sur des effets de seuil, des écarts entre simulateurs et des renvois cassés dans les codes."
   />
 </svelte:head>
 
 <div class="container-wide page">
   <header>
     <h1>Enquêtes</h1>
-    <p>Cas documentés à partir des textes officiels, avec calcul rejouable et limites explicites.</p>
+    <p>
+      Chaque dossier examine une règle précise du droit fiscal ou social, montre son effet concret sur un foyer et
+      permet de refaire le calcul avec les textes officiels.
+    </p>
   </header>
 
   <div class="filters" role="group" aria-label="Filtrer par catégorie">
@@ -38,75 +41,102 @@ const filtres = [{ id: 'tout' as const, libelle: 'Tout' }, ...CATEGORIES_ENQUETE
   </div>
   <p class="sr-only" aria-live="polite">{visibles.length} enquêtes affichées</p>
 
-  <ol>
+  <ol class="liste">
     {#each visibles as e (e.slug)}
-      <li>
-        <div>
-          <p class="choc">{e.chiffreChoc.valeur}</p>
-          <p class="legende">{e.chiffreChoc.legende}</p>
-        </div>
+      <li class="dossier">
         <div class="recit">
           <h2><a href={`/enquetes/${e.slug}`}>{e.titre}</a></h2>
           <p>{e.chapeau}</p>
         </div>
-        <EvidenceBadge statut={e.statut} />
+        <div class="meta">
+          <p class="repere">
+            <strong class="mono">{e.chiffreChoc.valeur}</strong>
+            <span>{e.chiffreChoc.legende}</span>
+          </p>
+          <EvidenceBadge statut={e.statut} />
+        </div>
       </li>
     {/each}
   </ol>
 
   <p class="brut">
-    Les relevés bruts de la v0 restent consultables : <a href="/anomalies">registre des constats</a> et
+    Les relevés bruts de la première version restent consultables : <a href="/anomalies">registre des constats</a> et
     <a href="/anomalies/cimetiere">constats retirés</a>.
   </p>
 </div>
 
 <style>
   .page {
-    padding-block: clamp(2rem, 5vw, 3.5rem) 4rem;
+    padding-block: clamp(2rem, 5vw, 3.25rem) 4rem;
   }
   header {
     display: grid;
     gap: 0.75rem;
-    margin-bottom: 2rem;
+    margin-bottom: 1.75rem;
   }
   h1 {
-    font-size: clamp(2.5rem, 6vw, 4.5rem);
+    font-size: clamp(2.1rem, 4.5vw, 3.4rem);
   }
-  ol {
-    margin-top: 1.5rem;
-    border-bottom: 1px solid var(--ink);
-  }
-  li {
-    display: grid;
-    gap: 1rem 2.5rem;
-    border-top: 1px solid var(--ink);
-    padding-block: 1.75rem;
-    align-items: start;
-  }
-  .choc {
-    font-family: var(--font-mono);
-    font-size: clamp(2.5rem, 4.4vw, 3.75rem);
-    font-weight: 700;
-    line-height: 1;
-    letter-spacing: -0.06em;
-    white-space: nowrap;
-  }
-  .legende {
-    margin-top: 0.5rem;
-    font-size: var(--fs-small);
+  header p {
     color: var(--ink-muted);
+    max-width: 60ch;
+  }
+  .liste {
+    display: grid;
+    gap: 1.15rem;
+    margin-top: 1.75rem;
+  }
+  .dossier {
+    display: grid;
+    gap: 1rem 2rem;
+    background: var(--surface);
+    border: 1px solid var(--line);
+    border-radius: var(--radius-lg);
+    padding: 1.4rem 1.5rem;
+    align-items: center;
   }
   .recit {
     display: grid;
-    gap: 0.75rem;
+    gap: 0.55rem;
   }
   h2 {
-    font-size: clamp(1.4rem, 2.4vw, 1.9rem);
-    line-height: 1.2;
+    font-size: clamp(1.3rem, 2.2vw, 1.65rem);
+    line-height: 1.25;
   }
   h2 a {
     color: var(--ink);
-    text-decoration-color: var(--line-strong);
+    text-decoration: none;
+  }
+  h2 a:hover {
+    color: var(--brand);
+    text-decoration: underline;
+    text-decoration-color: var(--brand);
+  }
+  .recit p {
+    font-size: 0.96rem;
+    line-height: 1.6;
+    color: var(--ink-muted);
+  }
+  .meta {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: space-between;
+    gap: 0.75rem 1.5rem;
+    border-top: 1px solid var(--line);
+    padding-top: 0.9rem;
+  }
+  .repere {
+    display: grid;
+    gap: 0.2rem;
+    font-size: var(--fs-small);
+    color: var(--ink-muted);
+    max-width: none;
+  }
+  .repere strong {
+    font-size: 1.25rem;
+    color: var(--ink);
+    font-variant-numeric: tabular-nums;
   }
   .brut {
     margin-top: 2rem;
@@ -114,9 +144,17 @@ const filtres = [{ id: 'tout' as const, libelle: 'Tout' }, ...CATEGORIES_ENQUETE
     color: var(--ink-muted);
     max-width: none;
   }
-  @media (min-width: 60rem) {
-    li {
-      grid-template-columns: 17rem minmax(0, 1fr) 8rem;
+  @media (min-width: 56rem) {
+    .dossier {
+      grid-template-columns: minmax(0, 1fr) 17rem;
+    }
+    .meta {
+      flex-direction: column;
+      align-items: flex-start;
+      border-top: 0;
+      border-left: 1px solid var(--line);
+      padding-top: 0;
+      padding-left: 1.5rem;
     }
   }
 </style>

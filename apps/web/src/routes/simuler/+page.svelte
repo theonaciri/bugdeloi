@@ -11,15 +11,15 @@ let { data }: PageProps = $props()
   <title>Simulateur impôt et aides · BugDeLoi</title>
   <meta
     name="description"
-    content="Calculez impôt, allocations familiales, aide au logement, RSA et prime d’activité, et ouvrez chaque étape sur l’article de loi appliqué."
+    content="Estimez votre revenu disponible après impôt et aides sociales, et cliquez sur n’importe quelle ligne pour lire l’article de loi appliqué."
   />
 </svelte:head>
 
 <header class="container-wide">
   <h1>Simulateur impôt et aides</h1>
   <p>
-    Sélectionnez une ligne de résultat pour consulter la formule et l’article de loi appliqués. Droit au
-    {formatLegiDate(DATE_DE_CALCUL)}, calcul indicatif.
+    Renseignez votre situation à gauche pour voir votre impôt, vos aides et ce qu’il vous reste par mois. Cliquez sur
+    une règle pour lire le texte officiel appliqué. Droit au {formatLegiDate(DATE_DE_CALCUL)}, calcul indicatif.
   </p>
 </header>
 
@@ -36,9 +36,13 @@ let { data }: PageProps = $props()
   header {
     display: grid;
     gap: 0.75rem;
-    padding-block: clamp(2rem, 5vw, 3.5rem) 1.5rem;
+    padding-block: clamp(2rem, 5vw, 3.25rem) 1.5rem;
   }
   h1 {
-    font-size: clamp(2.25rem, 5vw, 3.75rem);
+    font-size: clamp(2rem, 4.4vw, 3.25rem);
+  }
+  header p {
+    color: var(--ink-muted);
+    max-width: 60ch;
   }
 </style>

@@ -42,10 +42,10 @@ $effect(() => {
 })
 
 const nav = [
-  { href: '/simuler', label: 'Simuler' },
+  { href: '/simuler', label: 'Simulateur' },
   { href: '/enquetes', label: 'Enquêtes' },
-  { href: '/reformes', label: 'Réformes 2027' },
-  { href: '/atelier', label: 'Atelier & MCP' },
+  { href: '/reformes', label: 'Réformes' },
+  { href: '/atelier', label: 'API & IA' },
   { href: '/methode', label: 'Méthode' },
 ]
 const outils = [
@@ -93,15 +93,15 @@ const ogImageUrl = $derived(`${page.url.origin}/images/og-bugdeloi.png`)
 </a>
 
 <!-- Bandeau citoyen permanent -->
-<div class="bg-[var(--banner-bg)] text-[var(--banner-ink)]">
+<div class="border-b border-line bg-[var(--banner-bg)] text-[var(--banner-ink)]">
   <p class="container-wide py-2 text-[0.8125rem]">
-    Site citoyen indépendant · pas un service officiel · pas un conseil juridique
+    Projet citoyen indépendant · ni service officiel ni conseil juridique · textes issus de Légifrance (LEGI)
   </p>
 </div>
 
 {#if data.fictional}<FictionalNotice />{/if}
 
-<header class="sticky top-0 z-40 border-b border-ink bg-bg">
+<header class="sticky top-0 z-40 border-b border-line bg-bg">
   <div class="container-wide flex h-16 items-center justify-between gap-4">
     <a
       href="/"
@@ -196,7 +196,7 @@ const ogImageUrl = $derived(`${page.url.origin}/images/og-bugdeloi.png`)
   </nav>
 {/snippet}
 
-<footer class="border-t border-ink">
+<footer class="border-t border-line bg-surface-2">
   <div class="container-wide grid gap-10 py-12 text-small sm:grid-cols-2 lg:grid-cols-[1.6fr_1fr_1fr_1fr]">
     <div class="space-y-3">
       <p class="font-display text-[1.5rem] font-bold tracking-tight">BugDeLoi</p>
@@ -244,6 +244,7 @@ const ogImageUrl = $derived(`${page.url.origin}/images/og-bugdeloi.png`)
     border-bottom-color: var(--line-strong);
   }
   .nav-lien[data-active='true'] {
-    border-bottom-color: var(--ink);
+    color: var(--brand);
+    border-bottom-color: var(--brand);
   }
 </style>

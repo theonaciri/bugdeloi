@@ -3,13 +3,13 @@ import type { Falaise, PointCourbe } from '@bugdeloi/sociofiscal/chasseur'
 import { scaleLinear } from 'd3-scale'
 import { euros, eurosSignes, nombre } from '#lib/foyer.ts'
 
-/** Courbe du revenu disponible, sur fond Atelier. Les falaises sont en vermillon, avec leur montant. */
+/** Courbe du revenu disponible. S'adapte au thème clair par défaut ou au thème sombre dans .atelier. */
 let {
   courbe,
   falaises,
   revenu,
   disponible,
-  hauteur = 220,
+  hauteur = 260,
   reperes = 1,
   onchoisir,
 }: {
@@ -24,7 +24,7 @@ let {
 } = $props()
 
 let largeur = $state(640)
-const M = { haut: 26, droite: 26, bas: 28, gauche: 62 }
+const M = { haut: 28, droite: 28, bas: 30, gauche: 64 }
 
 const x = $derived(
   scaleLinear()
@@ -61,8 +61,8 @@ const visible = $derived(revenu >= (x.domain()[0] ?? 0) && revenu <= (x.domain()
 const resume = $derived(
   `Revenu disponible selon le revenu perçu, de ${euros(x.domain()[0] ?? 0)} à ${euros(x.domain()[1] ?? 0)}.` +
     (principale
-      ? ` Plus forte falaise : ${eurosSignes(principale.f.delta)} entre ${euros(principale.f.revenuAvant)} et ${euros(principale.f.revenuApres)}.`
-      : ' Aucune falaise de plus de 10 € dans cette plage.'),
+      ? ` Plus forte baisse : ${eurosSignes(principale.f.delta)} entre ${euros(principale.f.revenuAvant)} et ${euros(principale.f.revenuApres)}.`
+      : ' Aucun effet de seuil supérieur à 10 € dans cette plage.'),
 )
 function clavier(e: KeyboardEvent, valeur: number) {
   if (e.key !== 'Enter' && e.key !== ' ') return
@@ -86,7 +86,7 @@ function clavier(e: KeyboardEvent, valeur: number) {
     {#each x.ticks(largeur < 480 ? 3 : 6) as t (t)}
       <text class="axe" x={x(t)} y={hauteur - 8} text-anchor="middle">{nombre(t)}</text>
     {/each}
-    <text class="axe" x="0" y="12">Disponible, €/an</text>
+    <text class="axe" x="0" y="13">Disponible (€/an)</text>
 
     <path class="courbe" d={trace} />
     {#if visible}
@@ -99,7 +99,7 @@ function clavier(e: KeyboardEvent, valeur: number) {
           class="cible"
           role="button"
           tabindex="0"
-          aria-label={`Aller à la falaise de ${euros(m.f.revenuApres)} : ${eurosSignes(m.f.delta)}`}
+          aria-label={`Aller à l’effet de seuil de ${euros(m.f.revenuApres)} : ${eurosSignes(m.f.delta)}`}
           onclick={() => onchoisir(m.f.revenuAvant)}
           onkeydown={(e) => clavier(e, m.f.revenuAvant)}
         >
@@ -118,7 +118,7 @@ function clavier(e: KeyboardEvent, valeur: number) {
       >
     {/if}
     {#if visible}
-      <circle class="point" cx={curseur.x} cy={curseur.y} r="5" />
+      <circle class="point" cx={curseur.x} cy={curseur.y} r="5.5" />
     {/if}
   </svg>
 </div>
@@ -133,23 +133,23 @@ function clavier(e: KeyboardEvent, valeur: number) {
     max-width: 100%;
   }
   .grille {
-    stroke: var(--obs-line);
+    stroke: var(--line);
   }
   .axe {
-    fill: var(--obs-muted);
+    fill: var(--ink-muted);
     font-family: var(--font-mono);
     font-size: 12px;
     font-variant-numeric: tabular-nums;
   }
   .courbe {
     fill: none;
-    stroke: var(--obs-ink);
-    stroke-width: 2;
+    stroke: var(--brand);
+    stroke-width: 2.25;
     stroke-linejoin: round;
   }
   .falaise {
     stroke: var(--vermillion);
-    stroke-width: 5;
+    stroke-width: 4;
   }
   .repere {
     fill: var(--vermillion);
@@ -158,24 +158,44 @@ function clavier(e: KeyboardEvent, valeur: number) {
     cursor: pointer;
   }
   .cible:hover .repere {
-    fill: var(--mark);
+    fill: var(--ink);
   }
   .curseur {
-    stroke: var(--obs-trace);
+    stroke: var(--line-strong);
     stroke-dasharray: 3 3;
   }
   .point {
-    fill: var(--mark);
-    stroke: var(--obs-bg);
-    stroke-width: 2;
+    fill: var(--brand);
+    stroke: var(--surface);
+    stroke-width: 2.5;
   }
   .etiquette {
-    fill: var(--obs-ink);
+    fill: var(--ko);
     font-family: var(--font-mono);
-    font-size: 14px;
+    font-size: 13px;
     font-weight: 700;
     paint-order: stroke;
-    stroke: var(--obs-bg);
+    stroke: var(--surface);
     stroke-width: 4px;
+  }
+  :global(.atelier) .grille {
+    stroke: var(--obs-line);
+  }
+  :global(.atelier) .axe {
+    fill: var(--obs-muted);
+  }
+  :global(.atelier) .courbe {
+    stroke: var(--obs-ink);
+  }
+  :global(.atelier) .curseur {
+    stroke: var(--obs-trace);
+  }
+  :global(.atelier) .point {
+    fill: var(--mark);
+    stroke: var(--obs-bg);
+  }
+  :global(.atelier) .etiquette {
+    fill: var(--obs-ink);
+    stroke: var(--obs-bg);
   }
 </style>

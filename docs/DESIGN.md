@@ -1,62 +1,50 @@
-# Imprimerie Officielle × Instrument de Précision
+# Charte visuelle BugDeLoi 2.0
 
-La charte BugDeLoi 2.0 associe une page d’édition sur papier blanc neutre à un instrument de calcul.
-La source, la règle exécutée et le résultat se lisent côte à côte. L’identité reste
-celle d’un site citoyen indépendant. Les emblèmes publics et le DSFR sont exclus.
+La charte BugDeLoi 2.0 privilégie la compréhension immédiate : une page éditoriale claire sur papier
+blanc neutre, une divulgation progressive des détails techniques (identifiants `LEGIARTI`, empreintes
+SHA-256, formules) et des surfaces calmes. L’identité reste celle d’un site citoyen indépendant, sans
+emblèmes publics ni DSFR.
 
 ## Couleurs
 
 | Rôle | Teinte | Usage |
 | --- | --- | --- |
-| Papier blanc neutre | `#FFFFFF` | Fond des pages, des tableaux et du texte de loi (le beige/crème chaud est écarté). |
-| Surface secondaire | `#F3F4F6` | Bandeaux et zones de contraste doux. |
-| Encre noire | `#0C0D10` | Texte courant, chiffres et filets. |
-| Fond Atelier | `#0B0D11` | Panneaux de courbes et de code en mode sombre, avec texte clair `#F8F9FB`. |
-| Vermillon | `#D9381E` | Failles, falaises et ruptures dans les courbes ou les résultats (`#A32611` en petit texte sur blanc). |
-| Bleu technique | `#1046C4` | Calculs exécutables, traces et repères liés à l’exécution. |
-| Surligneur jaune acide | `#F2E549` | Fond de l’alinéa actif, sous le texte en encre noire. |
-
-Les trois accents ont un rôle sémantique strict. Le vermillon sur vélin et le bleu
-sur fond Atelier sont réservés aux éléments graphiques compatibles avec le seuil
-de contraste applicable. Les valeurs et légendes gardent l’encre ou le vélin comme
-couleur de texte. Sur fond sombre, identifie les traces au moyen d’un trait clair
-et d’un libellé. Contrôle les contrastes sur les fonds réellement rendus.
+| Papier blanc neutre | `#FFFFFF` | Fond principal des pages, des tableaux et du texte de loi. |
+| Surface secondaire | `#F5F7FA` | Bandeaux narratifs alternés, encadrés de résumé et fond de graphique. |
+| Encre ardoise | `#0F172A` | Texte courant, titres et chiffres. |
+| Bordure discrète | `#DCE3EC` | Séparations, tableaux et contours des panneaux. |
+| Bleu civique | `#1546B8` | Actions principales, états actifs, courbes et liens. |
+| Vermillon | `#C9351C` | Alertes et effets de seuil marqués (`#A32611` en texte courant sur blanc ou teinte douce `#FCECE9`). |
+| Fond code | `#0F141E` | Réservé aux blocs de code Catala, JSON et commandes CLI, avec texte clair `#F8FAFC`. |
+| Surligneur jaune | `#F2E549` | Passage ciblé à l’intérieur d’une citation officielle ouverte. |
 
 ## Typographie
 
 | Rôle | Police | Usage |
 | --- | --- | --- |
-| Éditorial | **Source Serif 4**, serif | Titres et texte de loi cité. |
-| Interface | **Archivo**, sans-serif | Navigation, commandes, libellés, légendes et texte courant. |
-| Mesure et code | **JetBrains Mono**, monospace | Chiffres tabulaires, euros, formules, code, traces et identifiants `LEGIARTI`. |
+| Éditorial | **Source Serif 4**, serif | Titres et citations officielles de la loi. |
+| Interface | **Archivo**, sans-serif | Navigation, commandes, libellés, explications et texte courant. |
+| Mesure et code | **JetBrains Mono**, monospace | Montants, taux, formules, code, identifiants `LEGIARTI` et commandes. |
 
 Aligne les montants à droite dans les tableaux avec `font-variant-numeric: tabular-nums`.
-Affiche leur signe, leur unité et leur période. Garde les citations dans une colonne
-de lecture et laisse les identifiants et les formules se replier sur petit écran.
+Affiche leur signe, leur unité et leur période (par mois et par an dans le simulateur).
 
 ## Composition
 
-- Structure la page par des colonnes et des filets stricts de 1 px, avec des marges
-  régulières et des panneaux à angles droits. Zéro carte molle `rounded-2xl` et zéro halo pastel.
-- Dès le premier écran de l’accueil, une commande de revenu déclenche un cas de seuil
-  rejouable. La variation de la courbe, les postes du calcul et l’alinéa actif se répondent.
-- Dans le simulateur, une ligne de résultat ouvre sa trace et son alinéa. Sur mobile,
-  présente la commande, le résultat et sa source dans cet ordre.
-- Une enquête part d’un chiffre et d’une situation, montre les textes concernés,
-  puis donne accès au rejeu et aux limites. Une réforme aligne les valeurs du droit
-  applicable et du scénario sur la même échelle.
-- Affiche les badges **Compilé · Confronté · Éprouvé** avec leur libellé et un accès
-  à leur définition. Donne aussi un libellé aux états des graphiques et des contrôles.
+- **Clarté d’abord, preuve à la demande.** L’accueil répond en un regard à trois questions : ce qu’est
+  BugDeLoi, ce qu’on peut y faire et un exemple concret en langage courant. Les tables détaillées et les
+  empreintes cryptographiques restent dans les pages d’usage ou derrière un panneau dépliable.
+- Dans le simulateur, le foyer de départ représente une situation courante, avec un total mensuel et annuel,
+  et des lignes pliables dont chaque règle ouvre la citation de loi correspondante.
+- Dans les enquêtes, le titre et le résumé humain passent avant le chiffre repère.
+- Les panneaux utilisent des rayons contenus (`6 px` à `10 px`), sans cartes imbriquées ni filets noirs
+  agressifs.
 
 ## Accessibilité et implémentation
 
-- Respecte WCAG 2.2 AA dans les deux modes. Vise au moins 4,5:1 pour le texte courant, 3:1
-  pour le grand texte et les composants graphiques concernés. Garde un focus visible.
-- Associe la couleur à un libellé, une forme ou un motif. Fournis une alternative
-  textuelle ou tabulaire pour les graphiques et un équivalent clavier pour les gestes.
-- Anime uniquement les changements d’état utiles à la lecture. Respecte
-  `prefers-reduced-motion` et rends le résultat accessible dès son calcul.
-- Applique la CSP stricte. Zéro attribut inline `style=` dans les templates ou le
-  HTML généré. Utilise des classes CSS, des attributs de données ou les attributs
-  géométriques propres aux graphiques.
-- Soumets les sources et les pages rendues aux contrôles Impeccable du dépôt.
+- Respecte WCAG 2.2 AA (au moins 4,5:1 pour le texte courant, 3:1 pour le grand texte et les composants
+  graphiques, focus visible).
+- Associe la couleur à un libellé, une forme ou un motif. Fournis une alternative textuelle ou tabulaire
+  pour les graphiques et un équivalent clavier pour chaque contrôle.
+- Applique la CSP stricte : zéro attribut inline `style=` dans les templates ou le HTML généré.
+- Soumets les sources et les pages rendues aux contrôles Impeccable et `bun run check:copy`.

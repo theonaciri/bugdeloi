@@ -21,13 +21,13 @@ const e = $derived(data.enquete)
   <header>
     <p class="retour"><a href="/enquetes">Toutes les enquêtes</a></p>
     <div class="une">
-      <div>
-        <p class="choc">{e.chiffreChoc.valeur}</p>
-        <p class="legende">{e.chiffreChoc.legende}</p>
-      </div>
       <div class="titre">
         <h1>{e.titre}</h1>
         <p class="chapeau">{e.chapeau}</p>
+      </div>
+      <div class="repere-cadre">
+        <p class="choc">{e.chiffreChoc.valeur}</p>
+        <p class="legende">{e.chiffreChoc.legende}</p>
       </div>
     </div>
     <div class="statut">
@@ -52,7 +52,9 @@ const e = $derived(data.enquete)
     <h2 id="loi">Ce que dit la loi</h2>
     <div class="passages">
       {#each e.ceQueDitLaLoi as p (p.legiarti + p.extrait)}
-        <LawPassage passage={p} surligne={p.surligne} />
+        <div class="passage-cadre">
+          <LawPassage passage={p} surligne={p.surligne} />
+        </div>
       {/each}
     </div>
     <div class="change">
@@ -64,7 +66,7 @@ const e = $derived(data.enquete)
   </section>
 
   <details class="tiroir">
-    <summary>Limites, rejeu et sources</summary>
+    <summary>Limites, commande de rejeu et sources</summary>
     <div class="contenu">
       <div>
         <h3>Limites</h3>
@@ -73,7 +75,7 @@ const e = $derived(data.enquete)
         </ul>
       </div>
       <div>
-        <h3>Refaire le calcul</h3>
+        <h3>Refaire le calcul en ligne de commande</h3>
         <div class="atelier commande">
           <code>{e.commandeRejeu}</code>
           <CopyButton text={e.commandeRejeu} tone="observatory" />
@@ -90,7 +92,7 @@ const e = $derived(data.enquete)
     </div>
   </details>
 
-  <p class="suivante">Enquête suivante : <a href={`/enquetes/${data.suivante.slug}`}>{data.suivante.titre}</a></p>
+  <p class="suivante">Enquête suivante : <a href={`/enquetes/${data.suivante.slug}`}>{data.suivante.titre}</a></p>
 </article>
 
 <style>
@@ -103,49 +105,60 @@ const e = $derived(data.enquete)
   }
   .une {
     display: grid;
-    gap: 1.5rem 3rem;
-    padding-block: clamp(1.5rem, 4vw, 3rem);
-  }
-  .choc {
-    font-family: var(--font-mono);
-    font-size: clamp(3.5rem, 9vw, 6.5rem);
-    font-weight: 700;
-    line-height: 0.95;
-    letter-spacing: -0.07em;
-    white-space: nowrap;
-  }
-  .legende {
-    margin-top: 0.75rem;
-    max-width: 24ch;
+    gap: 1.5rem 2.5rem;
+    align-items: start;
+    padding-block: clamp(1.25rem, 3.5vw, 2.5rem);
   }
   .titre {
     display: grid;
-    gap: 1rem;
+    gap: 0.9rem;
     align-content: start;
   }
   h1 {
-    font-size: clamp(2rem, 4.4vw, 3.5rem);
-    line-height: 1.08;
+    font-size: clamp(1.9rem, 4vw, 3.1rem);
+    line-height: 1.1;
   }
   .chapeau {
-    font-size: var(--fs-claim);
-    line-height: 1.55;
+    font-size: clamp(1.0625rem, 1.6vw, 1.2rem);
+    line-height: 1.6;
+    color: var(--ink-muted);
+  }
+  .repere-cadre {
+    background: var(--surface-2);
+    border: 1px solid var(--line);
+    border-radius: var(--radius-lg);
+    padding: 1.25rem 1.4rem;
+  }
+  .choc {
+    font-family: var(--font-mono);
+    font-size: clamp(2rem, 4.5vw, 3rem);
+    font-weight: 700;
+    line-height: 1.05;
+    letter-spacing: -0.05em;
+    white-space: nowrap;
+  }
+  .legende {
+    margin-top: 0.5rem;
+    font-size: var(--fs-small);
+    color: var(--ink-muted);
+    max-width: 28ch;
   }
   .statut {
     display: grid;
-    gap: 0.4rem 2rem;
-    border-block: 1px solid var(--ink);
+    gap: 0.45rem 1.5rem;
+    border-block: 1px solid var(--line);
     padding-block: 1rem;
     align-items: baseline;
   }
   .statut p {
     font-size: var(--fs-small);
+    color: var(--ink-muted);
     max-width: 65ch;
   }
   .corps {
     display: grid;
     gap: 2.5rem 3rem;
-    padding-block: clamp(2rem, 5vw, 3.5rem);
+    padding-block: clamp(2rem, 5vw, 3.25rem);
   }
   .histoire {
     display: grid;
@@ -159,13 +172,19 @@ const e = $derived(data.enquete)
     font-size: var(--fs-title);
   }
   .loi {
-    border-top: 1px solid var(--ink);
-    padding-block: clamp(2rem, 5vw, 3.5rem);
+    border-top: 1px solid var(--line);
+    padding-block: clamp(2rem, 5vw, 3.25rem);
   }
   .passages {
     display: grid;
-    gap: 2.5rem 3rem;
-    margin-top: 1.75rem;
+    gap: 1.5rem 2rem;
+    margin-top: 1.5rem;
+  }
+  .passage-cadre {
+    background: var(--surface);
+    border: 1px solid var(--line);
+    border-radius: var(--radius-lg);
+    padding: 1.4rem 1.5rem;
   }
   ul {
     list-style: disc;
@@ -176,16 +195,18 @@ const e = $derived(data.enquete)
     margin-top: 0.5rem;
   }
   .change {
-    margin-top: 3rem;
+    margin-top: 2.25rem;
     background: var(--surface-2);
-    padding: 1.5rem;
+    border: 1px solid var(--line);
+    border-radius: var(--radius-lg);
+    padding: 1.4rem 1.5rem;
   }
   .change ul,
   .contenu ul {
     margin-top: 0.75rem;
   }
   .tiroir {
-    border-block: 1px solid var(--ink);
+    border-block: 1px solid var(--line);
   }
   summary {
     cursor: pointer;
@@ -206,6 +227,7 @@ const e = $derived(data.enquete)
     align-items: center;
     justify-content: space-between;
     gap: 0.75rem;
+    border-radius: var(--radius);
     padding: 0.9rem 1rem;
     margin-block: 0.75rem 1.75rem;
   }
@@ -216,15 +238,15 @@ const e = $derived(data.enquete)
     margin-top: 2rem;
     max-width: none;
   }
-  @media (min-width: 60rem) {
+  @media (min-width: 56rem) {
     .une {
-      grid-template-columns: auto minmax(0, 1fr);
+      grid-template-columns: minmax(0, 1fr) 18rem;
     }
     .statut {
       grid-template-columns: 9rem minmax(0, 1fr);
     }
     .corps:not(.seul) {
-      grid-template-columns: minmax(0, 1fr) minmax(0, 1.25fr);
+      grid-template-columns: minmax(0, 1fr) minmax(0, 1.15fr);
     }
     .passages {
       grid-template-columns: repeat(2, minmax(0, 1fr));

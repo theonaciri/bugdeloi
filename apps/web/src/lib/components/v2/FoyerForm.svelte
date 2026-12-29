@@ -143,8 +143,8 @@ const alternance = $derived(reponses.situation !== 'Veuf' && reponses.alternes >
     display: grid;
     gap: 0.75rem;
     min-width: 0;
-    border-top: 1px solid var(--ink);
-    padding-top: 0.75rem;
+    border-top: 1px solid var(--line);
+    padding-top: 0.85rem;
   }
   legend {
     float: left;

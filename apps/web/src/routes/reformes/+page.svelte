@@ -86,8 +86,8 @@ const dossiers = [
   <header>
     <h1>Comparateur de réformes</h1>
     <p>
-      Un paramètre change, le reste du droit reste identique. Le tableau compare les deux situations sur les mêmes
-      foyers, avec leurs hypothèses explicites.
+      Choisissez une proposition de réforme pour voir ce qu’elle change, en euros par an, pour cinq foyers types — puis
+      testez-la sur votre propre situation en bas de page.
     </p>
   </header>
 
@@ -173,10 +173,10 @@ const dossiers = [
   </div>
 </div>
 
-<section class="atelier" aria-labelledby="essai" aria-busy={enCalcul}>
+<section class="bande-essai" aria-labelledby="essai" aria-busy={enCalcul}>
   <div class="container-wide essai">
     <div class="saisie">
-      <h2 id="essai">Test sur votre foyer</h2>
+      <h2 id="essai">Tester sur votre foyer</h2>
       <div>
         <label class="field-label" for="r-revenu">Revenu net imposable, € par an</label>
         <input
@@ -245,35 +245,37 @@ const dossiers = [
         avant={{ titre: 'En vigueur', revenu: situation.revenuNetImposableEuros, montants: resume.avant }}
         apres={{ titre: 'Après réforme', revenu: situation.revenuNetImposableEuros, montants: resume.apres }}
       />
-      <h3>Effets de seuil entre {euros(resume.falaises.min)} et {euros(resume.falaises.max)}</h3>
-      <table>
-        <thead>
-          <tr>
-            <th scope="col"><span class="sr-only">Mesure</span></th>
-            <th scope="col">En vigueur</th>
-            <th scope="col">Après</th>
-          </tr>
-        </thead>
-        <tbody>
-          <tr>
-            <th scope="row">Falaises de plus de 10 €</th>
-            <td>{resume.falaises.avant.nombre}</td>
-            <td>{resume.falaises.apres.nombre}</td>
-          </tr>
-          <tr>
-            <th scope="row">La plus forte</th>
-            {#each [resume.falaises.avant.plusForte, resume.falaises.apres.plusForte] as f, i (i)}
-              <td>{f ? eurosSignes(f.delta) : 'aucune'}</td>
-            {/each}
-          </tr>
-          <tr>
-            <th scope="row">À quel revenu</th>
-            {#each [resume.falaises.avant.plusForte, resume.falaises.apres.plusForte] as f, i (i)}
-              <td>{f ? euros(f.revenuAvant) : 'sans objet'}</td>
-            {/each}
-          </tr>
-        </tbody>
-      </table>
+      <details class="details-falaises">
+        <summary>Effets de seuil entre {euros(resume.falaises.min)} et {euros(resume.falaises.max)}</summary>
+        <table>
+          <thead>
+            <tr>
+              <th scope="col"><span class="sr-only">Mesure</span></th>
+              <th scope="col">En vigueur</th>
+              <th scope="col">Après</th>
+            </tr>
+          </thead>
+          <tbody>
+            <tr>
+              <th scope="row">Effets de seuil de plus de 10 €</th>
+              <td>{resume.falaises.avant.nombre}</td>
+              <td>{resume.falaises.apres.nombre}</td>
+            </tr>
+            <tr>
+              <th scope="row">La plus forte baisse</th>
+              {#each [resume.falaises.avant.plusForte, resume.falaises.apres.plusForte] as f, i (i)}
+                <td>{f ? eurosSignes(f.delta) : 'aucune'}</td>
+              {/each}
+            </tr>
+            <tr>
+              <th scope="row">À quel revenu</th>
+              {#each [resume.falaises.avant.plusForte, resume.falaises.apres.plusForte] as f, i (i)}
+                <td>{f ? euros(f.revenuAvant) : 'sans objet'}</td>
+              {/each}
+            </tr>
+          </tbody>
+        </table>
+      </details>
     </div>
   </div>
 </section>
@@ -312,7 +314,7 @@ const dossiers = [
     display: grid;
     gap: 2rem 3rem;
     margin-top: 1.5rem;
-    border-top: 1px solid var(--ink);
+    border-top: 1px solid var(--line);
     padding-top: 1.5rem;
   }
   .choix {
@@ -322,7 +324,8 @@ const dossiers = [
   .choix button {
     width: 100%;
     border-top: 1px solid var(--line);
-    padding: 0.8rem 0.75rem;
+    padding: 0.85rem 0.9rem;
+    border-radius: var(--radius-sm);
     text-align: left;
     font-weight: 600;
     line-height: 1.35;
@@ -332,8 +335,8 @@ const dossiers = [
     background: var(--surface-2);
   }
   .choix button[aria-pressed='true'] {
-    background: var(--ink);
-    color: var(--bg);
+    background: var(--brand);
+    color: var(--brand-ink);
   }
   .fiche {
     min-width: 0;
@@ -416,6 +419,10 @@ const dossiers = [
     font-size: var(--fs-small);
     color: var(--ink-muted);
   }
+  .bande-essai {
+    background: var(--surface-2);
+    border-block: 1px solid var(--line);
+  }
   .essai {
     display: grid;
     gap: 2.5rem 4rem;
@@ -437,39 +444,52 @@ const dossiers = [
   }
   .contexte {
     font-size: var(--fs-small);
-    color: var(--obs-muted);
+    color: var(--ink-muted);
   }
   .effet {
     display: grid;
     gap: 1.25rem;
     min-width: 0;
+    background: var(--surface);
+    border: 1px solid var(--line);
+    border-radius: var(--radius-lg);
+    padding: clamp(1.25rem, 3vw, 1.85rem);
   }
   .bilan strong {
     display: block;
-    font-size: clamp(2rem, 5vw, 3.25rem);
+    font-size: clamp(1.85rem, 4.5vw, 2.85rem);
     line-height: 1.1;
-    letter-spacing: -0.05em;
+    letter-spacing: -0.04em;
   }
-  .effet h3 {
-    margin-top: 1rem;
-    font-family: var(--font-sans);
-    font-size: 1rem;
-    letter-spacing: 0;
+  .details-falaises {
+    border-top: 1px solid var(--line);
+    padding-top: 0.85rem;
+  }
+  .details-falaises summary {
+    cursor: pointer;
+    font-size: var(--fs-small);
+    font-weight: 600;
+    color: var(--brand-strong);
+  }
+  .details-falaises table {
+    margin-top: 0.75rem;
   }
   .dossiers {
-    padding-block: clamp(3rem, 6vw, 5rem);
+    padding-block: clamp(3rem, 6vw, 4.5rem);
   }
   .dossiers ul {
     display: grid;
-    gap: 2rem;
+    gap: 1.5rem;
     margin-top: 1.75rem;
   }
   .dossiers li {
     display: grid;
     gap: 0.6rem;
     align-content: start;
-    border-top: 1px solid var(--ink);
-    padding-top: 1rem;
+    background: var(--surface);
+    border: 1px solid var(--line);
+    border-radius: var(--radius-lg);
+    padding: 1.35rem 1.45rem;
   }
   .dossiers h3 {
     font-size: var(--fs-title);

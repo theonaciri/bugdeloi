@@ -16,7 +16,6 @@ const FILES = [
   'apps/web/src/routes/reformes/+page.svelte',
   'apps/web/src/routes/atelier/+page.svelte',
   'apps/web/src/routes/methode/+page.svelte',
-  'apps/web/src/lib/components/v2/HeroInstrument.svelte',
   'apps/web/src/lib/components/v2/Simulateur.svelte',
   'apps/web/src/lib/components/v2/Rejeu.svelte',
   'apps/web/src/lib/components/v2/BudgetTable.svelte',

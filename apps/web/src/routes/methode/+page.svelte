@@ -177,8 +177,8 @@ const archives = [
     scroll-margin-top: 6rem;
   }
   section {
-    border-top: 1px solid var(--ink);
-    padding-block: 2rem clamp(2.5rem, 6vw, 4.5rem);
+    border-top: 1px solid var(--line);
+    padding-block: 2rem clamp(2.5rem, 6vw, 4rem);
   }
   section p {
     margin-top: 0.9rem;

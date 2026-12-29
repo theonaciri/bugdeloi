@@ -1150,3 +1150,9 @@ La PR #1 reprend le workflow de `main` et conserve son digest Catala amd64.
 - Les trois POST partagent une limite par IP (relevée à 1 200 req/min sur `/api/v2/*` et `/api/mcp`) et acceptent jusqu’à 16 Kio de JSON. Un lot MCP accepte un seul calcul lourd. La chasse compare au plus 60 001 revenus et publie les 100 pertes les plus fortes avec le total.
 - Les cinq outils et les routes exposent le moteur, la date, les hypothèses, les sources et les réserves. Les prestations hors périmètre valent `null` et le revenu est signalé partiel. Les erreurs de domaine sont lisibles dans MCP.
 - Mise en ligne BugDeLoi 2.0 approuvée par le mainteneur (charte 2.0 incluse) après double avis favorable des contre-visites OpenAI et Anthropic.
+
+### 29/12/2026 — Refonte clarté et compréhension immédiate du site public (google)
+
+- Accueil repensé sans surcharge chiffrée : explication claire de BugDeLoi dès le premier écran, exemple concret unique (texte de loi → règle exécutée → effet mesuré), quatre usages explicites, bénéfices en langage courant et contrôle des calculs.
+- Simulateur recentré sur un foyer courant par défaut (célibataire, 28 000 €/an), affichage mensuel et annuel, lignes pliables par impôt/aide, courbe en thème clair, et divulgation progressive des identifiants LEGIARTI et empreintes SHA-256 dans `LawPassage.svelte`.
+- Enquêtes, comparateur de réformes et page API & IA réorganisés autour du récit avant les chiffres, avec palette adoucie (`#F5F7FA`, `#0F172A`, `#1546B8`, `#DCE3EC`) et navigation renommée (`Simulateur`, `Enquêtes`, `Réformes`, `API & IA`, `Méthode`).

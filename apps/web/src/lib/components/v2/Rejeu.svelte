@@ -14,9 +14,9 @@ const t = $derived(comparerTransition(situation, temoin.deltaEuros))
 const libelles = { activation: 's’applique', extinction: 'cesse', montant: 'change' } as const
 </script>
 
-<div class="atelier rejeu">
+<div class="rejeu">
   <div>
-    <h2 id="rejeu">Rejouer dans la page</h2>
+    <h2 id="rejeu">Rejouer ce cas</h2>
     <p class="foyer">{temoin.libelle}</p>
   </div>
   <div class="pas">
@@ -27,7 +27,7 @@ const libelles = { activation: 's’applique', extinction: 'cesse', montant: 'ch
       onclick={() => (decalage -= 1)}
       disabled={revenu <= 0}>−</button
     >
-    <p class="mono depart"><span class="sr-only">Revenu de départ : </span>{euros(revenu)}</p>
+    <p class="mono depart"><span class="sr-only">Revenu de départ : </span>{euros(revenu)}</p>
     <button type="button" class="filter-btn mono" aria-label="Augmenter le revenu annuel" onclick={() => (decalage += 1)}
       >+</button
     >
@@ -36,9 +36,9 @@ const libelles = { activation: 's’applique', extinction: 'cesse', montant: 'ch
     {/if}
   </div>
   <p class="bilan" aria-live="polite">
-    Passage de {euros(revenu)} à {euros(revenu + temoin.deltaEuros)} :
+    Passage de {euros(revenu)} à {euros(revenu + temoin.deltaEuros)} :
     <strong class="mono">{eurosSignes(t.ecarts.revenuDisponible)}</strong> sur le revenu disponible. Taux marginal de
-    l’impôt au départ : <span class="mono">{pourcent(t.avant.tauxMarginalPct)}</span>.
+    l’impôt au départ : <span class="mono">{pourcent(t.avant.tauxMarginalPct)}</span>.
   </p>
   <BudgetTable
     legende="Décomposition avant et après la hausse de revenu"
@@ -75,11 +75,14 @@ const libelles = { activation: 's’applique', extinction: 'cesse', montant: 'ch
   .rejeu {
     display: grid;
     gap: 1.25rem;
-    padding: clamp(1.1rem, 3vw, 2rem);
+    background: var(--surface-2);
+    border: 1px solid var(--line);
+    border-radius: var(--radius-lg);
+    padding: clamp(1.25rem, 3vw, 1.85rem);
     align-content: start;
   }
   h2 {
-    font-size: var(--fs-display);
+    font-size: var(--fs-title);
   }
   h3 {
     font-family: var(--font-sans);
@@ -88,29 +91,32 @@ const libelles = { activation: 's’applique', extinction: 'cesse', montant: 'ch
     margin-bottom: 0.5rem;
   }
   .foyer {
-    margin-top: 0.4rem;
-    color: var(--obs-muted);
+    margin-top: 0.35rem;
+    font-size: var(--fs-small);
+    color: var(--ink-muted);
   }
   .pas {
     display: flex;
     flex-wrap: wrap;
     align-items: center;
-    gap: 0.75rem;
+    gap: 0.65rem;
   }
   .depart {
-    font-size: clamp(1.6rem, 4vw, 2.25rem);
+    font-size: clamp(1.45rem, 3.5vw, 1.95rem);
     font-weight: 700;
     font-variant-numeric: tabular-nums;
     letter-spacing: -0.03em;
   }
   .bilan {
     max-width: none;
+    font-size: var(--fs-small);
+    line-height: 1.55;
   }
   li {
     display: flex;
     justify-content: space-between;
     gap: 1rem;
-    border-top: 1px solid var(--obs-line);
+    border-top: 1px solid var(--line);
     padding-block: 0.5rem;
     font-size: var(--fs-small);
   }
@@ -118,10 +124,11 @@ const libelles = { activation: 's’applique', extinction: 'cesse', montant: 'ch
     white-space: nowrap;
   }
   .ref {
-    color: var(--obs-muted);
+    color: var(--ink-muted);
   }
   .ouvrir {
     font-weight: 600;
+    font-size: var(--fs-small);
     justify-self: start;
   }
 </style>
