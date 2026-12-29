@@ -60,7 +60,42 @@ def replay_dossiers(
         articles = load_articles_from_xml_dir(xml_dir, wanted)
         check_archive_sha = False
     else:
-        articles, _ = dila_reader.load_articles_from_dila(wanted, dila_dir=dila_dir)
+        # Épingler l'archive globale et la borne d'incréments sur l'instantané des dossiers.
+        global_names = sorted(
+            {
+                s["archive"]
+                for _, d in loaded
+                for s in d.get("sources_officielles", [])
+                if isinstance(s, dict) and str(s.get("archive", "")).startswith("Freemium_legi_global_")
+            }
+        )
+        pinned_global = global_names[0] if len(global_names) == 1 else None
+        stamps = [
+            st
+            for _, d in loaded
+            for s in d.get("sources_officielles", [])
+            if isinstance(s, dict) and (st := dila_reader.archive_stamp(str(s.get("archive", ""))))
+        ]
+        # Si un dossier épingle explicitement snapshot_up_to_stamp, l'utiliser ; sinon le plus récent des dossiers.
+        explicit_cutoffs = [
+            d["snapshot_up_to_stamp"]
+            for _, d in loaded
+            if isinstance(d.get("snapshot_up_to_stamp"), str) and d["snapshot_up_to_stamp"]
+        ]
+        up_to_stamp = max(explicit_cutoffs) if explicit_cutoffs else (max(stamps) if stamps else None)
+        pinned_archives: dict[str, str] = {}
+        for _, d in loaded:
+            for s in d.get("sources_officielles", []):
+                if isinstance(s, dict) and s.get("archive") and s.get("archive_sha256"):
+                    pinned_archives[s["archive"]] = s["archive_sha256"]
+        articles, _ = dila_reader.load_articles_from_dila(
+            wanted,
+            dila_dir=dila_dir,
+            up_to_stamp=up_to_stamp,
+            global_archive=pinned_global,
+            pinned_archives=pinned_archives or None,
+            require_integrity=True,
+        )
         check_archive_sha = True
 
     all_ok = True

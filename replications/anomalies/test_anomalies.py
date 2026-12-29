@@ -117,6 +117,8 @@ def _base_dossier(fid: str, ftype: str, verification: str, sources: list[dict], 
         "conclusion": "reproduit",
         "motif_conclusion": "Motif synthétique.",
         "distinction_juridique": "Distinction synthétique.",
+        "ce_que_cela_change_concretement": "Impact concret synthétique.",
+        "claim_publie": "Constat synthétique publié.",
         "objections_essayees": [
             {"hypothese": "Hypothèse A", "verification": "Vérification A", "resultat": "non_retenue"}
         ],
@@ -204,11 +206,12 @@ class TestIndependentCheckers(unittest.TestCase):
             "F-2026-9901", "REF_MORTE", "numero_reutilise",
             [_src_entry(src, "CT"), _src_entry(old, "CSS"), _src_entry(new, "CSS")],
             [
-                _cit_entry(src, "citant", "article R. 243-14"),
+                _cit_entry(src, "citant", "article R. 243-14 du code de la sécurité sociale"),
                 _cit_entry(old, "cible_origine", "déclaration nominative"),
                 _cit_entry(new, "cible_actuelle", "pénalités sont exclusives"),
             ],
         )
+        d["dates_effet"]["reemploi_numero"] = "2020-01-01"
         res = checks.check_numero_reutilise(d, {src.id: src, old.id: old, new.id: new})
         self.assertTrue(res["ok"], res["errors"])
         self.assertEqual(res["conclusion"], "reproduit")
@@ -289,6 +292,310 @@ class TestIndependentCheckers(unittest.TestCase):
         res = checks.check_alinea_deplace(d, {src.id: src, v1.id: v1, v2.id: v2})
         self.assertTrue(res["ok"], res["errors"])
         self.assertEqual(res["details"]["rang_final"], 4)
+
+    def test_numero_reutilise_rejects_wrong_cited_article_ref(self) -> None:
+        # Contre-cas P1 #1734 : le citant mentionne R. 999-9, pas R. 243-14.
+        src = _make_article(
+            "LEGIARTI000000000101", "R7123-21", "VIGUEUR", "2008-05-01", "2999-01-01",
+            "<p>Calculé sur les déclarations de l'article R. 999-9 du code de la sécurité sociale.</p>",
+            text_id="LEGITEXT000006072050",
+        )
+        old = _make_article(
+            "LEGIARTI000000000102", "R243-14", "ABROGE", "1990-12-01", "2016-11-24",
+            "<p>Tout employeur adresse chaque année une déclaration nominative des rémunérations.</p>",
+        )
+        new = _make_article(
+            "LEGIARTI000000000103", "R243-14", "VIGUEUR", "2020-01-01", "2999-01-01",
+            "<p>Les pénalités sont exclusives de toute autre sanction administrative similaire.</p>",
+        )
+        d = _base_dossier(
+            "F-2026-9911", "REF_MORTE", "numero_reutilise",
+            [_src_entry(src, "CT"), _src_entry(old, "CSS"), _src_entry(new, "CSS")],
+            [
+                _cit_entry(src, "citant", "article R. 999-9 du code de la sécurité sociale"),
+                _cit_entry(old, "cible_origine", "déclaration nominative"),
+                _cit_entry(new, "cible_actuelle", "pénalités sont exclusives"),
+            ],
+        )
+        res = checks.check_numero_reutilise(d, {src.id: src, old.id: old, new.id: new})
+        self.assertFalse(res["ok"])
+        self.assertTrue(any("ne renvoie pas à" in e for e in res["errors"]), res["errors"])
+
+    def test_alinea_deplace_uses_cited_ordinal_not_hardcoded_3(self) -> None:
+        # Contre-cas P1 #1734 : le citant vise le deuxième alinéa, qui n'a pas bougé.
+        src = _make_article(
+            "LEGIARTI000000000301", "D161-13-5", "VIGUEUR", "2016-07-01", "2999-01-01",
+            "<p>En application du deuxième alinéa de l'article L. 161-36-3.</p>",
+        )
+        v1 = _make_article(
+            "LEGIARTI000000000302", "L161-36-3", "MODIFIE", "2016-01-28", "2026-06-27",
+            "<p>Premier.</p><p>Deuxième.</p><p>Publication périodique.</p><p>Quatrième.</p>",
+        )
+        v2 = _make_article(
+            "LEGIARTI000000000303", "L161-36-3", "VIGUEUR", "2026-06-27", "2999-01-01",
+            "<p>Premier.</p><p>Deuxième.</p><p>Ajout.</p><p>Publication périodique.</p><p>Quatrième.</p>",
+        )
+        d = _base_dossier(
+            "F-2026-9912", "NUMEROTATION", "alinea_deplace",
+            [_src_entry(src), _src_entry(v1, role="cible_chaine"), _src_entry(v2, role="cible_chaine")],
+            [
+                _cit_entry(src, "citant", "deuxième alinéa de l'article L. 161-36-3"),
+                _cit_entry(v1, "cible_origine", "Deuxième."),
+                _cit_entry(v2, "cible_actuelle", "Deuxième."),
+            ],
+        )
+        res = checks.check_alinea_deplace(d, {src.id: src, v1.id: v1, v2.id: v2})
+        self.assertFalse(res["ok"])
+        self.assertTrue(any("même rang" in e for e in res["errors"]), res["errors"])
+
+    def test_numero_reutilise_rejects_cross_code_cible_fin(self) -> None:
+        # Contre-cas P1 #1736 : cible_fin appartient à un autre code (text_id différent).
+        vers = [
+            ("LEGIARTI000000000402", "R243-14", "MODIFIE", "1990-12-01", "2016-11-24"),
+            ("LEGIARTI000000000403", "R243-14", "MODIFIE", "2016-11-24", "2020-01-01"),
+            ("LEGIARTI000000000404", "R243-14", "VIGUEUR", "2020-01-01", "2999-01-01"),
+        ]
+        src = _make_article(
+            "LEGIARTI000000000401", "R7123-21", "VIGUEUR", "2008-05-01", "2999-01-01",
+            "<p>Renvoi vers l'article R. 243-14 du code de la sécurité sociale.</p>",
+            text_id="LEGITEXT000006072050",
+        )
+        orig = _make_article(
+            "LEGIARTI000000000402", "R243-14", "MODIFIE", "1990-12-01", "2016-11-24",
+            "<p>Déclaration annuelle nominative des salaires.</p>",
+            versions=vers,
+        )
+        fake_fin = _make_article(
+            "LEGIARTI000000000499", "R243-14", "ABROGE", "1980-01-01", "1985-01-01",
+            "<p>Autre article abrogé dans un autre code.</p>",
+            text_id="LEGITEXT000099999999",
+        )
+        curr = _make_article(
+            "LEGIARTI000000000404", "R243-14", "VIGUEUR", "2020-01-01", "2999-01-01",
+            "<p>Pénalités administratives exclusives de toute sanction.</p>",
+            versions=vers,
+        )
+        d = _base_dossier(
+            "F-2026-9913", "REF_MORTE", "numero_reutilise",
+            [_src_entry(src, "CT"), _src_entry(orig, "CSS"), _src_entry(fake_fin, "CSS"), _src_entry(curr, "CSS")],
+            [
+                _cit_entry(src, "citant", "article R. 243-14 du code de la sécurité sociale"),
+                _cit_entry(orig, "cible_origine", "Déclaration annuelle"),
+                _cit_entry(fake_fin, "cible_fin", "Autre article abrogé"),
+                _cit_entry(curr, "cible_actuelle", "Pénalités administratives"),
+            ],
+        )
+        d["dates_effet"]["reemploi_numero"] = "2020-01-01"
+        res = checks.check_numero_reutilise(d, {src.id: src, orig.id: orig, fake_fin.id: fake_fin, curr.id: curr})
+        self.assertFalse(res["ok"])
+        self.assertTrue(any("text_id" in e or "lignée" in e for e in res["errors"]), res["errors"])
+
+    def test_roman_unparsed_colon_marker_abstains(self) -> None:
+        # Contre-cas P1 #1736 : "<p>IV : D.</p>" ne doit pas être lu comme une absence de IV.
+        src = _make_article(
+            "LEGIARTI000000000211", "R147-2", "VIGUEUR", "2023-12-31", "2999-01-01",
+            "<p>Les dispositions du III et du IV de l'article R. 133-9-1 sont applicables.</p>",
+        )
+        prev = _make_article(
+            "LEGIARTI000000000212", "R133-9-1", "MODIFIE", "2019-03-02", "2019-07-08",
+            "<p>I.-A.</p><p>II.-B.</p><p>III.-C.</p><p>IV.-D.</p>",
+        )
+        curr = _make_article(
+            "LEGIARTI000000000213", "R133-9-1", "VIGUEUR", "2019-07-08", "2999-01-01",
+            "<p>I.-A.</p><p>II.-B.</p><p>III.-C.</p><p>IV : D.</p>",
+        )
+        d = _base_dossier(
+            "F-2026-9914", "NUMEROTATION", "subdivision_absente",
+            [_src_entry(src), _src_entry(prev), _src_entry(curr)],
+            [
+                _cit_entry(src, "citant", "du IV de l'article R. 133-9-1"),
+                _cit_entry(prev, "cible_anterieure", "IV.-D."),
+                _cit_entry(curr, "cible_actuelle", "III.-C."),
+            ],
+        )
+        res = checks.check_subdivision_absente(d, {src.id: src, prev.id: prev, curr.id: curr})
+        self.assertFalse(res["ok"])
+        self.assertTrue(any("présente" in e for e in res["errors"]), res["errors"])
+
+    def test_roman_unparsed_bare_marker_abstains(self) -> None:
+        # Un marqueur romain plausible sans séparateur standard doit déclencher l'abstention.
+        src = _make_article(
+            "LEGIARTI000000000221", "R147-2", "VIGUEUR", "2023-12-31", "2999-01-01",
+            "<p>Les dispositions du III et du IV de l'article R. 133-9-1 sont applicables.</p>",
+        )
+        prev = _make_article(
+            "LEGIARTI000000000222", "R133-9-1", "MODIFIE", "2019-03-02", "2019-07-08",
+            "<p>I.-A.</p><p>II.-B.</p><p>III.-C.</p><p>IV.-D.</p>",
+        )
+        curr = _make_article(
+            "LEGIARTI000000000223", "R133-9-1", "VIGUEUR", "2019-07-08", "2999-01-01",
+            "<p>I.-A.</p><p>II.-B.</p><p>III.-C.</p><p>IV Dispositions diverses.</p>",
+        )
+        d = _base_dossier(
+            "F-2026-9916", "NUMEROTATION", "subdivision_absente",
+            [_src_entry(src), _src_entry(prev), _src_entry(curr)],
+            [
+                _cit_entry(src, "citant", "du IV de l'article R. 133-9-1"),
+                _cit_entry(prev, "cible_anterieure", "IV.-D."),
+                _cit_entry(curr, "cible_actuelle", "III.-C."),
+            ],
+        )
+        res = checks.check_subdivision_absente(d, {src.id: src, prev.id: prev, curr.id: curr})
+        self.assertFalse(res["ok"])
+        self.assertTrue(any("non classés" in e for e in res["errors"]), res["errors"])
+
+    def test_old_wrong_reemploi_dates_4839_4846_4847_rejected(self) -> None:
+        # Régression Point A : les anciennes dates de réemploi (2026-07-23, 2023-12-28, 2016-10-22)
+        # et anciennes durées de vacance (6788, 2552, 12042) doivent échouer.
+        cases = [
+            ("F-2026-4839", "2026-07-23", "vacance de 6788 jours", "2020-12-16"),
+            ("F-2026-4846", "2023-12-28", "vacance de 2552 jours", "2018-01-01"),
+            ("F-2026-4847", "2016-10-22", "vacance de 12042 jours", "2011-05-19"),
+        ]
+        for fid, wrong_date, wrong_gap, expected_date in cases:
+            p = HERE / fid / "dossier.yaml"
+            if not p.is_file():
+                continue
+            data = schema.load_dossier(p)
+            self.assertEqual(data["dates_effet"]["reemploi_numero"], expected_date, fid)
+            # Construire un jeu minimal de LegiArticle synthétiques reflétant les dates de version du dossier.
+            arts = {}
+            vers = [
+                (
+                    s["legiarti"],
+                    s["num"],
+                    s["etat"],
+                    s["date_debut"],
+                    s["date_fin"],
+                )
+                for s in data["sources_officielles"]
+                if s["code"] == data["sources_officielles"][1]["code"]
+            ]
+            for s in data["sources_officielles"]:
+                quotes = [c["extrait"] for c in data["citations_exactes"] if c["legiarti"] == s["legiarti"]]
+                body = "<p>" + " ".join(quotes or ["Texte neutre sans recouvrement."]) + "</p>"
+                tid = "LEGITEXT000006072050" if s["code"] == "CT" else "LEGITEXT000006073189"
+                art = _make_article(
+                    s["legiarti"], s["num"], s["etat"], s["date_debut"], s["date_fin"], body,
+                    text_id=tid,
+                    versions=vers if s["code"] == data["sources_officielles"][1]["code"] else None,
+                )
+                arts[art.id] = art
+            bad = copy.deepcopy(data)
+            for s in bad["sources_officielles"]:
+                a = arts[s["legiarti"]]
+                s["archive_sha256"] = a.archive_sha256
+                s["xml_sha256"] = a.xml_sha256
+                s["text_sha256"] = a.content_text_sha256
+                s["member_path"] = a.member_path
+            bad["dates_effet"]["reemploi_numero"] = wrong_date
+            bad["resultat_obtenu"] = f"Ancien texte erroné ({wrong_gap})."
+            res = checks.check_numero_reutilise(bad, arts)
+            self.assertFalse(res["ok"], f"{fid} devrait échouer sur {wrong_date}")
+            self.assertTrue(any(expected_date in e for e in res["errors"]), res["errors"])
+            self.assertTrue(any("vacance" in e.lower() for e in res["errors"]), res["errors"])
+
+    def test_numero_reutilise_rejects_late_reemploi_date(self) -> None:
+        # Régression Point A (#1738) : si une première version réemployée existe en 2020
+        # avant la version actuelle de 2026, déclarer 2026 doit échouer.
+        vers = [
+            ("LEGIARTI000000000502", "L161-24", "ABROGE", "1985-12-21", "2007-12-22"),
+            ("LEGIARTI000000000503", "L161-24", "MODIFIE", "2020-12-16", "2026-07-23"),
+            ("LEGIARTI000000000504", "L161-24", "VIGUEUR", "2026-07-23", "2999-01-01"),
+        ]
+        src = _make_article(
+            "LEGIARTI000000000501", "D161-3", "VIGUEUR", "1994-03-22", "2999-01-01",
+            "<p>Le délai prévu à l'article L. 161-24 est fixé à douze mois.</p>",
+        )
+        orig = _make_article(
+            "LEGIARTI000000000502", "L161-24", "ABROGE", "1985-12-21", "2007-12-22",
+            "<p>Aide aux demandeurs d'emploi créant une entreprise nouvelle.</p>",
+            versions=vers,
+        )
+        first = _make_article(
+            "LEGIARTI000000000503", "L161-24", "MODIFIE", "2020-12-16", "2026-07-23",
+            "<p>Preuve annuelle d'existence des retraités résidant hors de France.</p>",
+            versions=vers,
+        )
+        curr = _make_article(
+            "LEGIARTI000000000504", "L161-24", "VIGUEUR", "2026-07-23", "2999-01-01",
+            "<p>Justification annuelle d'existence des pensionnés résidant à l'étranger.</p>",
+            versions=vers,
+        )
+        d = _base_dossier(
+            "F-2026-9915", "REF_MORTE", "numero_reutilise",
+            [_src_entry(src), _src_entry(orig), _src_entry(first), _src_entry(curr)],
+            [
+                _cit_entry(src, "citant", "article L. 161-24"),
+                _cit_entry(orig, "cible_origine", "demandeurs d'emploi"),
+                _cit_entry(curr, "cible_actuelle", "pensionnés résidant"),
+            ],
+        )
+        d["dates_effet"]["reemploi_numero"] = "2026-07-23"
+        d["claim_publie"] = "Le même numéro désigne depuis le 2020-12-16 un autre texte."
+        res = checks.check_numero_reutilise(d, {src.id: src, orig.id: orig, first.id: first, curr.id: curr})
+        self.assertFalse(res["ok"])
+        self.assertTrue(any("2020-12-16" in e for e in res["errors"]), res["errors"])
+
+    def test_dila_reader_reads_parent_version_etat(self) -> None:
+        # Régression Codex #1734 : etat est sur <VERSION>, pas sur <LIEN_ART>.
+        fixture = Path(__file__).resolve().parents[2] / "packages" / "ingest" / "src" / "fixtures" / "article.xml"
+        art = dila_reader.parse_article_xml(fixture.read_bytes(), "fixture.tar.gz", "b" * 64, "legi/fixture.xml")
+        etats = {v.id: v.etat for v in art.versions}
+        self.assertEqual(etats["LEGIARTI999990000001"], "MODIFIE")
+        self.assertEqual(etats["LEGIARTI999990000002"], "VIGUEUR")
+
+    def test_dila_reader_snapshot_and_integrity_checks(self) -> None:
+        # Régression Codex #1734 (global cutoff) et P1 #1734 (sidecar faux sur incrément suppression-only + incrément manquant).
+        import io
+        import tarfile
+        import tempfile
+
+        def make_targz(path: Path, files: dict[str, bytes]) -> str:
+            buf = io.BytesIO()
+            with tarfile.open(fileobj=buf, mode="w:gz") as tf:
+                for name, data in files.items():
+                    ti = tarfile.TarInfo(name)
+                    ti.size = len(data)
+                    tf.addfile(ti, io.BytesIO(data))
+            raw = buf.getvalue()
+            path.write_bytes(raw)
+            return hashlib.sha256(raw).hexdigest()
+
+        with tempfile.TemporaryDirectory(dir=os.environ.get("TMPDIR")) as td:
+            d = Path(td)
+            xml_bytes = (
+                Path(__file__).resolve().parents[2] / "packages" / "ingest" / "src" / "fixtures" / "article.xml"
+            ).read_bytes()
+            g_nov = d / "Freemium_legi_global_20261108-140000.tar.gz"
+            g_jan = d / "Freemium_legi_global_20270101-140000.tar.gz"
+            inc = d / "LEGI_20261215-210000.tar.gz"
+            sha_nov = make_targz(g_nov, {"legi/global/LEGIARTI999990000002.xml": xml_bytes})
+            make_targz(g_jan, {"legi/global/LEGIARTI999990000002.xml": xml_bytes})
+            make_targz(inc, {"20261215-210000/liste_suppression_legi.dat": b"legi/other.xml\n"})
+
+            # Cutoff décembre doit choisir le global de novembre, pas janvier.
+            chosen = dila_reader.list_archives(d, up_to_stamp="20261231-235959")
+            self.assertEqual([e.path.name for e in chosen], [g_nov.name, inc.name])
+
+            # Sidecar absent sur le stock -> refusé si require_integrity=True.
+            with self.assertRaises(ValueError):
+                dila_reader.load_articles_from_dila({"LEGIARTI999990000002"}, dila_dir=d, up_to_stamp="20261231-235959")
+
+            # Sidecar valide sur le stock mais faux sur incrément suppression-only -> refusé.
+            Path(str(g_nov) + ".sha256").write_text(sha_nov + "\n", encoding="utf-8")
+            Path(str(inc) + ".sha256").write_text("0" * 64 + "\n", encoding="utf-8")
+            with self.assertRaises(ValueError):
+                dila_reader.load_articles_from_dila({"LEGIARTI999990000002"}, dila_dir=d, up_to_stamp="20261231-235959")
+
+            # Incrément épinglé absent -> refusé.
+            with self.assertRaises(FileNotFoundError):
+                dila_reader.load_articles_from_dila(
+                    {"LEGIARTI999990000002"},
+                    dila_dir=d,
+                    up_to_stamp="20261231-235959",
+                    pinned_archives={"LEGI_20261220-210000.tar.gz": "a" * 64},
+                )
 
 
 @unittest.skipUnless(

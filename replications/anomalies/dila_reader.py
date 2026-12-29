@@ -5,6 +5,14 @@ Lit directement le stock global (`Freemium_legi_global_*.tar.gz`) et les
 incréments (`LEGI_*.tar.gz`) via un parseur POSIX tar brut (lookup O(1) sur le
 nom de fichier), sans dépendre de PostgreSQL ni du code de `packages/sweep`.
 Aucun fichier d'archive n'est modifié ni extrait en masse sur disque.
+
+Garanties d'intégrité :
+- l'état historique de chaque version est lu sur l'élément parent `<VERSION etat="...">`
+  (avec repli sur `<LIEN_ART etat="...">` si absent) ;
+- la sélection de l'archive globale respecte `global_archive` (épinglage d'instantané)
+  et `up_to_stamp` (jamais un global postérieur à la coupure) ;
+- le SHA-256 de CHAQUE archive parcourue (y compris les incréments ne contenant
+  que des suppressions) est vérifié contre son fichier `.sha256` ou `pinned_archives`.
 """
 
 from __future__ import annotations
@@ -22,6 +30,7 @@ DEFAULT_DILA_DIR = Path("/home/ubuntu/.cache/bugdeloi/dila")
 
 GLOBAL_RE = re.compile(r"^Freemium_legi_global_(\d{8}-\d{6})\.tar\.gz$")
 INCR_RE = re.compile(r"^LEGI_(\d{8}-\d{6})\.tar\.gz$")
+STAMP_IN_NAME_RE = re.compile(r"(\d{8}-\d{6})")
 TAG_RE = re.compile(r"<[^>]+>")
 BR_P_RE = re.compile(r"<(?:/?(?:p|div|li|tr|h[1-6]|blockquote)\b[^>]*|br\s*/?)>", re.IGNORECASE)
 WS_RE = re.compile(r"\s+")
@@ -35,6 +44,7 @@ class ArchiveEntry:
     kind: str  # "global" | "increment"
     stamp: str
     sha256: str = ""
+    sha256_source: str = ""  # "sidecar" | "pinned" | "unverified"
 
 
 @dataclass
@@ -126,10 +136,17 @@ def canonical_member_path(member_name: str) -> str:
     return member_name[idx:] if idx >= 0 else member_name.lstrip("./")
 
 
+def archive_stamp(name: str) -> str | None:
+    m = STAMP_IN_NAME_RE.search(name)
+    return m.group(1) if m else None
+
+
 def list_archives(
     dila_dir: Path = DEFAULT_DILA_DIR,
     up_to_stamp: str | None = None,
+    global_archive: str | None = None,
 ) -> list[ArchiveEntry]:
+    """Sélectionne l'instantané global épinglé (ou le plus récent <= up_to_stamp) et ses incréments."""
     globals_: list[ArchiveEntry] = []
     incrs: list[ArchiveEntry] = []
     for name in sorted(os.listdir(dila_dir)):
@@ -143,10 +160,30 @@ def list_archives(
         m_i = INCR_RE.match(name)
         if m_i:
             incrs.append(ArchiveEntry(path=p, kind="increment", stamp=m_i.group(1)))
-    if not globals_:
-        raise FileNotFoundError(f"Aucune archive globale Freemium_legi_global_*.tar.gz dans {dila_dir}")
-    globals_.sort(key=lambda e: e.stamp)
-    selected_global = globals_[-1]
+
+    if global_archive is not None:
+        matches = [e for e in globals_ if e.path.name == global_archive]
+        if not matches:
+            raise FileNotFoundError(
+                f"Archive globale épinglée introuvable dans {dila_dir} : {global_archive}"
+            )
+        selected_global = matches[0]
+        if up_to_stamp is not None and selected_global.stamp > up_to_stamp:
+            raise ValueError(
+                f"Archive globale épinglée {global_archive} postérieure à up_to_stamp {up_to_stamp}."
+            )
+    else:
+        eligible_globals = [
+            e for e in globals_ if up_to_stamp is None or e.stamp <= up_to_stamp
+        ]
+        if not eligible_globals:
+            raise FileNotFoundError(
+                f"Aucune archive globale Freemium_legi_global_*.tar.gz compatible dans {dila_dir}"
+                + (f" (<= {up_to_stamp})" if up_to_stamp else "")
+            )
+        eligible_globals.sort(key=lambda e: e.stamp)
+        selected_global = eligible_globals[-1]
+
     selected_incrs = [
         e
         for e in sorted(incrs, key=lambda x: x.stamp)
@@ -155,18 +192,50 @@ def list_archives(
     return [selected_global, *selected_incrs]
 
 
-def verify_sidecar_sha256(entry: ArchiveEntry) -> str:
+def verify_archive_sha256(
+    entry: ArchiveEntry,
+    pinned_sha256: str | None = None,
+    require_verification: bool = True,
+) -> str:
+    """Calcule le SHA-256 réel de l'archive et exige sa correspondance avec `.sha256` et/ou `pinned_sha256`."""
     digest = sha256_file(entry.path)
     sidecar = Path(str(entry.path) + ".sha256")
+    verified_by: list[str] = []
+
     if sidecar.is_file():
-        expected = sidecar.read_text(encoding="utf-8").strip().split()[0].lower()
-        if expected and expected != digest:
+        raw_sidecar = sidecar.read_text(encoding="utf-8").strip().split()
+        expected_sidecar = raw_sidecar[0].lower() if raw_sidecar else ""
+        if not expected_sidecar:
+            raise ValueError(f"Fichier sidecar vide pour {entry.path.name}")
+        if expected_sidecar != digest:
             raise ValueError(
-                f"Empreinte SHA-256 incohérente pour {entry.path.name}: "
-                f"attendu {expected}, obtenu {digest}"
+                f"Empreinte SHA-256 sidecar incohérente pour {entry.path.name}: "
+                f"attendu {expected_sidecar}, obtenu {digest}"
             )
+        verified_by.append("sidecar")
+
+    if pinned_sha256 is not None:
+        exp_pin = pinned_sha256.strip().lower()
+        if exp_pin != digest:
+            raise ValueError(
+                f"Empreinte SHA-256 épinglée incohérente pour {entry.path.name}: "
+                f"attendu {exp_pin}, obtenu {digest}"
+            )
+        verified_by.append("pinned")
+
+    if require_verification and not verified_by:
+        raise ValueError(
+            f"Intégrité non attestée pour {entry.path.name} : aucun sidecar .sha256 ni empreinte épinglée."
+        )
+
     entry.sha256 = digest
+    entry.sha256_source = "+".join(verified_by) if verified_by else "unverified"
     return digest
+
+
+def verify_sidecar_sha256(entry: ArchiveEntry) -> str:
+    """Alias rétrocompatible de `verify_archive_sha256`."""
+    return verify_archive_sha256(entry, require_verification=True)
 
 
 def _inner_xml(elem: ET.Element | None) -> str:
@@ -210,17 +279,23 @@ def parse_article_xml(
     content_text = normalize_text(content_html)
     paragraphs = split_paragraphs(content_html)
 
-    versions = [
-        LegiVersionLink(
-            id=(el.attrib.get("id") or "").strip(),
-            num=(el.attrib.get("num") or "").strip(),
-            etat=(el.attrib.get("etat") or "").strip(),
-            debut=(el.attrib.get("debut") or "").strip(),
-            fin=(el.attrib.get("fin") or "").strip(),
-            origine=(el.attrib.get("origine") or "").strip(),
-        )
-        for el in root.findall("./VERSIONS/VERSION/LIEN_ART")
-    ]
+    # DILA stocke l'état historique sur l'élément parent <VERSION etat="...">,
+    # pas sur son enfant <LIEN_ART>. Repli sur LIEN_ART.etat uniquement si absent.
+    versions: list[LegiVersionLink] = []
+    for ver_el in root.findall("./VERSIONS/VERSION"):
+        ver_etat = (ver_el.attrib.get("etat") or "").strip()
+        for el in ver_el.findall("./LIEN_ART"):
+            child_etat = (el.attrib.get("etat") or "").strip()
+            versions.append(
+                LegiVersionLink(
+                    id=(el.attrib.get("id") or "").strip(),
+                    num=(el.attrib.get("num") or "").strip(),
+                    etat=ver_etat or child_etat,
+                    debut=(el.attrib.get("debut") or "").strip(),
+                    fin=(el.attrib.get("fin") or "").strip(),
+                    origine=(el.attrib.get("origine") or "").strip(),
+                )
+            )
 
     liens = [
         LegiCitationLink(
@@ -364,7 +439,10 @@ def _scan_tar_raw(
             pass
     finally:
         st.close()
-        stderr = proc.stderr.read().decode("utf-8", errors="replace") if proc.stderr else ""
+        stderr = ""
+        if proc.stderr:
+            stderr = proc.stderr.read().decode("utf-8", errors="replace")
+            proc.stderr.close()
         rc = proc.wait()
         if rc != 0:
             raise RuntimeError(f"gzip -dc a échoué sur {archive_path.name} (code {rc}): {stderr}")
@@ -375,24 +453,46 @@ def load_articles_from_dila(
     wanted_ids: set[str],
     dila_dir: Path = DEFAULT_DILA_DIR,
     up_to_stamp: str | None = None,
+    global_archive: str | None = None,
+    pinned_archives: dict[str, str] | None = None,
     compute_archive_sha256: bool = True,
+    require_integrity: bool = True,
 ) -> tuple[dict[str, LegiArticle], list[ArchiveEntry]]:
-    """Lit les archives DILA en ordre chronologique et retourne les articles demandés."""
-    archives = list_archives(dila_dir=dila_dir, up_to_stamp=up_to_stamp)
+    """Lit les archives DILA en ordre chronologique et retourne les articles demandés + toutes les archives lues.
+
+    Chaque archive parcourue (global et incréments, même sans article trouvé) est contrôlée
+    par `.sha256` et/ou `pinned_archives`, et retournée dans la seconde valeur pour attester
+    l'absence de modification ou de suppression ultérieure.
+    """
+    archives = list_archives(
+        dila_dir=dila_dir,
+        up_to_stamp=up_to_stamp,
+        global_archive=global_archive,
+    )
+    if pinned_archives:
+        present = {e.path.name for e in archives}
+        missing = sorted(set(pinned_archives.keys()) - present)
+        if missing:
+            raise FileNotFoundError(
+                f"Archives épinglées absentes du répertoire {dila_dir} : {missing}"
+            )
+
     wanted_names = {f"{lid}.xml".encode("ascii") for lid in wanted_ids}
     articles: dict[str, LegiArticle] = {}
-    used_archives: list[ArchiveEntry] = []
+    scanned_archives: list[ArchiveEntry] = []
 
     for entry in archives:
+        if compute_archive_sha256:
+            pin = pinned_archives.get(entry.path.name) if pinned_archives else None
+            verify_archive_sha256(entry, pinned_sha256=pin, require_verification=require_integrity)
+        scanned_archives.append(entry)
+
         found, sup_files, sup_dirs = _scan_tar_raw(
             entry.path,
             wanted_names,
             read_suppressions=(entry.kind == "increment"),
         )
         if found:
-            if compute_archive_sha256:
-                verify_sidecar_sha256(entry)
-            used_archives.append(entry)
             for member_name, raw in found.items():
                 canon = canonical_member_path(member_name)
                 art = parse_article_xml(raw, entry.path.name, entry.sha256, canon)
@@ -404,4 +504,4 @@ def load_articles_from_dila(
                     continue
                 if art.member_path in sup_set or any(art.member_path.startswith(d) for d in sup_dirs):
                     art.deleted_by = entry.path.name
-    return articles, used_archives
+    return articles, scanned_archives

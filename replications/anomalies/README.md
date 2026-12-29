@@ -1,5 +1,7 @@
 # Réexamen indépendant des anomalies (`replications/anomalies/`)
 
+> **Portée de « reproduit »** : ce mot signifie que le script indépendant retrouve **un fait de texte** dans les XML DILA officiels (numéro réattribué, subdivision absente, date passée, alinéa déplacé ou effet de seuil arithmétique), **pas une impossibilité juridique** ni une « erreur de droit ». Les 21 cas ci-dessous ont été choisis dans `selection.ts` parmi les plus nets : ce compte (`reproduit` / `réfuté` / `indéterminé`) **ne mesure donc pas le taux d'erreur des détecteurs** sur l'ensemble du registre.
+
 Ce dossier rassemble la vérification indépendante des 21 anomalies sélectionnées dans `apps/web/src/lib/server/selection.ts`. Chaque cas dispose d'un dossier structuré (`<id>/dossier.yaml`), d'un lanceur de rejeu (`<id>/rejeu.py`) et d'une conclusion limitée à un seul mot : `reproduit`, `réfuté` ou `indéterminé`.
 
 **Aucun verdict n'est posé ici** : rien n'est modifié dans PostgreSQL ni dans `qualifications/`. Ces dossiers sont des propositions soumises au mainteneur.
@@ -7,19 +9,9 @@ Ce dossier rassemble la vérification indépendante des 21 anomalies sélectionn
 ## Méthode
 
 1. **Rejeu du détecteur existant** : `bun packages/sweep/src/cli.ts replay <id>` (lecture seule).
-2. **Seconde implémentation déterministe et indépendante** (`dila_reader.py`, `checks.py`, `verifier_tous.py`), sans importer ni recopier `packages/sweep` et sans interroger PostgreSQL : lecture directe en flux du stock global DILA (`Freemium_legi_global_20261108-140000.tar.gz`) et de ses incréments jusqu'au `2026-12-27`, avec vérification des fichiers `.sha256`, des empreintes XML et texte, des suppressions et des citations verbatim.
-3. **Contre-vérification active** : recherche d'exceptions, de renvois temporels, de versions ultérieures ou différées, de reprises lexicales et de variations d'arrondi. Chaque piste explorée (même hors archive locale) est consignée dans `objections_essayees`.
+2. **Seconde implémentation déterministe et indépendante** (`dila_reader.py`, `checks.py`, `verifier_tous.py`), sans importer ni recopier `packages/sweep` et sans interroger PostgreSQL : lecture directe en flux du stock global DILA épinglé (`Freemium_legi_global_20261108-140000.tar.gz`) et de ses incréments jusqu'au `2026-12-27`, avec vérification SHA-256 de chaque archive parcourue, état historique lu sur `<VERSION etat="...">`, liaison de la cible à la référence verbatim, détection automatique de la première version réemployée et contrôle de cohérence avec `claim_publie`.
+3. **Contre-vérification active** : recherche d'exceptions, de renvois temporels, de versions ultérieures ou différées, de reprises lexicales et de variations d'arrondi.
 4. **Distinction juridique** : chaque dossier sépare explicitement une mauvaise référence, une caducité textuelle ou un effet de seuil d'une véritable impossibilité juridique.
-
-## Choix du premier lot (5 cas contrastés)
-
-Les 21 cas `F-2026-*` retenus dans `selection.ts` couvrent 5 familles de détecteurs (`numero-reutilise`, `renvoi-subdivision`, `renvoi-temporel`, `caduc`, `chaine-revenu`). Le cas « organisme dissous » (`CT D5134-157`, issue #1470) n'a pas de constat `F-2026-*` dans `selection.ts`, et aucun constat `CONFLIT`/`AMBIGUITE` ne figure dans cette liste. Le premier lot couvre donc les 5 familles effectivement présentes, en incluant `F-2026-4850` et `F-2026-1494` :
-
-- **Numéro réutilisé** : `F-2026-4850` (`CT R7123-21` → `CSS R243-14`, `numero-reutilise@1.1.2`).
-- **Subdivision inexistante** : `F-2026-1494` (`CSS L861-5` → `3° de CSS L142-8`, `renvoi-subdivision@1.0.6`).
-- **Seuil (falaise)** : `F-2026-2404` (`CGI 1657`, seuil de 61 €, `chaine-revenu@1.1.0`).
-- **Date passée (caducité)** : `F-2026-4320` (`CCONS L412-5`, « jusqu'au 31 décembre 2018 », `caduc@1.1.0`).
-- **Alinéa déplacé** (le renvoi pointe désormais vers une règle de pénalité sans rapport) : `F-2026-4838` (`CSS D161-13-5` → `3e alinéa de CSS L161-36-3`, `renvoi-temporel@1.1.0`).
 
 ## Bilan
 
@@ -27,39 +19,31 @@ Les 21 cas `F-2026-*` retenus dans `selection.ts` couvrent 5 familles de détect
 | ---------: | ------: | -----------: | ------------: | ---------------: |
 |         16 |       0 |            0 |            16 |                5 |
 
-| ID            | Type / détecteur                            | Conclusion  | Synthèse                                                                                                                                                            |
-| ------------- | ------------------------------------------- | ----------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `F-2026-4850` | `REF_MORTE` / `numero-reutilise@1.1.2`      | `reproduit` | `CT R7123-21` cite `CSS R243-14`, abrogé le 2016-11-24 et réutilisé le 2020-01-01 pour des pénalités (DSN substituée en pratique).                                  |
-| `F-2026-1494` | `NUMEROTATION` / `renvoi-subdivision@1.0.6` | `reproduit` | `CSS L861-5` (`ABROGE_DIFF` et future `VIGUEUR_DIFF`) cite le `3°` de `L142-8`, supprimé le 2020-01-01 (sujet passé au `2°`).                                       |
-| `F-2026-2404` | `FALAISE` / `chaine-revenu@1.1.0`           | `reproduit` | Seuil de 61 € (`CGI 1657 1 bis`) reproduit en `Decimal` (`-61,21 €` pour `+1 €` brut avec arrondi intermédiaire ; nuance H2 sans arrondi intermédiaire documentée). |
-| `F-2026-4320` | `CADUC` / `caduc@1.1.0`                     | `reproduit` | `CCONS L412-5` toujours `VIGUEUR` avec la borne « jusqu'au 31 décembre 2018 » (2 919 jours au 2026-12-28).                                                          |
-| `F-2026-4838` | `NUMEROTATION` / `renvoi-temporel@1.1.0`    | `reproduit` | Chaîne contiguë de 5 versions : passage de `L161-36-3` déplacé du rang 3 au rang 4 le 2026-06-27 (loi n° 2026-534, art. 78).                                        |
-| `F-2026-1464` | `NUMEROTATION` / `renvoi-subdivision@1.0.6` | `reproduit` | `CCH R813-5` cite le `2°` de `L813-1`, absent depuis le 2025-02-16 (liste `1°`, `5°`, `6°`).                                                                        |
-| `F-2026-1482` | `NUMEROTATION` / `renvoi-subdivision@1.0.6` | `reproduit` | `CCH R813-9` cite le `2°` de `L813-1`, absent depuis le 2025-02-16 (même suppression que `F-2026-1464`).                                                            |
-| `F-2026-1500` | `NUMEROTATION` / `renvoi-subdivision@1.0.6` | `reproduit` | `CSS L613-7` cite le `8°` de `L611-1`, disparu le 2018-06-14 (loueurs de meublés passés au `6°`).                                                                   |
-| `F-2026-1507` | `NUMEROTATION` / `renvoi-subdivision@1.0.6` | `reproduit` | `CSS R147-2` cite le `IV` de `R133-9-1`, supprimé le 2019-07-08 avec la fin du RSI (`I` à `III` présents).                                                          |
-| `F-2026-3522` | `NUMEROTATION` / `renvoi-subdivision@1.0.7` | `reproduit` | `CT R8242-2` cite le `4°` de `R8242-1`, disparu en 2015 (délai de quinze jours passé au `1°`).                                                                      |
-| `F-2026-3523` | `NUMEROTATION` / `renvoi-subdivision@1.0.7` | `reproduit` | `CT D8233-2` cite le `4°` de `D8233-1`, disparu le 2015-05-01 (délai de quinze jours passé au `1°`).                                                                |
-| `F-2026-4839` | `REF_MORTE` / `numero-reutilise@1.1.2`      | `reproduit` | `CSS D161-3` cite `L161-24`, abrogé le 2007-12-22 et réutilisé le 2026-07-23 (vacance 6 788 j, retraités à l'étranger).                                             |
-| `F-2026-4846` | `REF_MORTE` / `numero-reutilise@1.1.2`      | `reproduit` | `CSS R815-21` cite `L621-2`, abrogé le 2017-01-01 et réutilisé le 2023-12-28 (vacance 2 552 j, cotisations indépendants).                                           |
-| `F-2026-4847` | `REF_MORTE` / `numero-reutilise@1.1.2`      | `reproduit` | `CCH R423-79` cite `L423-6`, abrogé le 1983-11-03 et réutilisé le 2016-10-22 (vacance 12 042 j, coopération HLM).                                                   |
-| `F-2026-4848` | `REF_MORTE` / `numero-reutilise@1.1.2`      | `reproduit` | `CCH R431-22` cite `L422-4`, abrogé le 2008-01-01 et réutilisé le 2018-11-25 (vacance 3 981 j, sociétés de vente HLM).                                              |
-| `F-2026-4853` | `REF_MORTE` / `numero-reutilise@1.1.2`      | `reproduit` | `CT R1221-8` cite `CSS R243-14`, abrogé le 2016-11-24 et réutilisé le 2020-01-01 (même réemploi que `F-2026-4850`).                                                 |
+| ID            | Type / détecteur                            | Conclusion                             | Synthèse                                                                                                                                                                   | Ce que cela change concrètement                                                                                              |
+| ------------- | ------------------------------------------- | -------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------- |
+| `F-2026-4850` | `REF_MORTE` / `numero-reutilise@1.1.2`      | `reproduit`                            | `CT R7123-21` cite `CSS R243-14`, abrogé le 2016-11-24 et réutilisé le 2020-01-01 pour des pénalités.                                                                      | La base déclarative visée a disparu ; en pratique la DSN remplace la DADS et le plancher de 15 200 € demeure.                |
+| `F-2026-1494` | `NUMEROTATION` / `renvoi-subdivision@1.0.6` | `reproduit`                            | `CSS L861-5` (`ABROGE_DIFF` et future `VIGUEUR_DIFF`) cite le `3°` de `L142-8`, supprimé le 2020-01-01.                                                                    | Le recours reste ouvert via `L142-3`/`L142-4`, mais le numéro renvoie à un point absent (sujet passé au `2°`).               |
+| `F-2026-2404` | `FALAISE` / `chaine-revenu@1.1.0`           | `reproduit avec arrondi intermédiaire` | Seuil de 61 € (`CGI 1657 1 bis`) reproduit en `Decimal` (`-61,21 €` pour `+1 €` brut avec arrondi intermédiaire ; pas de saut sur cette paire sans arrondi intermédiaire). | Dans ce profil et avec arrondi par étape, +1 € brut en décembre baisse le net annuel après impôt de 61,21 € (avant crédits). |
+| `F-2026-4320` | `CADUC` / `caduc@1.1.0`                     | `reproduit`                            | `CCONS L412-5` toujours `VIGUEUR` avec la borne « jusqu'au 31 décembre 2018 » (2 919 jours au 2026-12-28).                                                                 | Le code affiche une expérimentation close depuis 2018 ; le droit actuel ne se lit pas dans ce seul article.                  |
+| `F-2026-4838` | `NUMEROTATION` / `renvoi-temporel@1.1.0`    | `reproduit`                            | Chaîne contiguë de 5 versions : passage de `L161-36-3` déplacé du rang 3 au rang 4 le 2026-06-27 (loi n° 2026-534, art. 78).                                               | Le rang littéralement cité désigne la pénalité de retard ; la publication périodique reste au quatrième alinéa.              |
+| `F-2026-1464` | `NUMEROTATION` / `renvoi-subdivision@1.0.6` | `reproduit`                            | `CCH R813-5` cite le `2°` de `L813-1`, absent depuis le 2025-02-16 (liste `1°`, `5°`, `6°`).                                                                               | Ne permet plus d'identifier à cet endroit la contribution des employeurs au FNAL.                                            |
+| `F-2026-1482` | `NUMEROTATION` / `renvoi-subdivision@1.0.6` | `reproduit`                            | `CCH R813-9` cite le `2°` de `L813-1`, absent depuis le 2025-02-16 (même suppression que `1464`).                                                                          | Même renvoi brisé vers un `2°` absent pour les prélèvements employeurs.                                                      |
+| `F-2026-1500` | `NUMEROTATION` / `renvoi-subdivision@1.0.6` | `reproduit`                            | `CSS L613-7` cite le `8°` de `L611-1`, disparu le 2018-06-14 (loueurs de meublés passés au `6°`).                                                                          | La catégorie reste décrite en toutes lettres, seul le numéro `8°` est décalé vers `6°`.                                      |
+| `F-2026-1507` | `NUMEROTATION` / `renvoi-subdivision@1.0.6` | `reproduit`                            | `CSS R147-2` cite le `IV` de `R133-9-1`, supprimé le 2019-07-08 avec la fin du RSI.                                                                                        | Seul le renvoi au `III` reste effectif pour le recouvrement des pénalités.                                                   |
+| `F-2026-3522` | `NUMEROTATION` / `renvoi-subdivision@1.0.7` | `reproduit`                            | `CT R8242-2` cite le `4°` de `R8242-1`, déplacé au `1°` dès le **2015-05-01** (`LEGIARTI000030422292`, décret n° 2015-364, art. 15).                                       | Le délai de 15 jours reste écrit des deux côtés ; seul le numéro `4°` est périmé.                                            |
+| `F-2026-3523` | `NUMEROTATION` / `renvoi-subdivision@1.0.7` | `reproduit`                            | `CT D8233-2` cite le `4°` de `D8233-1`, disparu le 2015-05-01 (délai passé au `1°`).                                                                                       | Le délai de 15 jours reste écrit des deux côtés ; seul le numéro `4°` est périmé.                                            |
+| `F-2026-4839` | `REF_MORTE` / `numero-reutilise@1.1.2`      | `reproduit`                            | `CSS D161-3` cite `L161-24`, abrogé le 2007-12-22 et réutilisé dès le **2020-12-16** (`LEGIARTI000042686429`, vacance **4 743 j**).                                        | `D161-3` ne fixe plus aucun délai réellement prévu par `L161-24` (preuve d'existence annuelle).                              |
+| `F-2026-4846` | `REF_MORTE` / `numero-reutilise@1.1.2`      | `reproduit`                            | `CSS R815-21` cite `L621-2`, abrogé le 2017-01-01 et réutilisé dès le **2018-01-01** (`LEGIARTI000036391233`, vacance **365 j**).                                          | L'exclusion de l'ASPA demeure, mais `L621-2` ne liste plus les régimes concernés.                                            |
+| `F-2026-4847` | `REF_MORTE` / `numero-reutilise@1.1.2`      | `reproduit`                            | `CCH R423-79` cite `L423-6`, abrogé le 1983-11-03 et réutilisé dès le **2011-05-19** (`LEGIARTI000024040952`, vacance **10 059 j**).                                       | `L423-6` ne prévoit plus la communication ni l'autorisation mentionnées à `R423-79`.                                         |
+| `F-2026-4848` | `REF_MORTE` / `numero-reutilise@1.1.2`      | `reproduit`                            | `CCH R431-22` cite `L422-4`, abrogé le 2008-01-01 et réutilisé le 2018-11-25 (vacance 3 981 j, sociétés de vente HLM).                                                     | `L422-4` ne vise plus les sociétés de crédit immobilier (réserve contrats antérieurs à 2006).                                |
+| `F-2026-4853` | `REF_MORTE` / `numero-reutilise@1.1.2`      | `reproduit`                            | `CT R1221-8` cite `CSS R243-14`, abrogé le 2016-11-24 et réutilisé le 2020-01-01 (même réemploi que `4850`).                                                               | La conservation de l'avis vise un article de pénalités ; en pratique la DSN remplace la DADS.                                |
 
 ## Commandes
 
 ```bash
-# Validation du schéma commun (sans archive DILA)
 python3 -I replications/anomalies/schema.py
-
-# Tests unitaires et garde-fous d'empreintes/citations (sans archive DILA si BDL_SKIP_DILA_LIVE=1)
-BDL_SKIP_DILA_LIVE=1 python3 -I -m unittest -v replications/anomalies/test_anomalies.py
-
-# Rejeu complet en flux sur les archives DILA locales
+BDL_SKIP_DILA_LIVE=1 python3 -I replications/anomalies/test_anomalies.py -v
 python3 -I replications/anomalies/verifier_tous.py
-
-# Rejeu indépendant d'un cas précis
-python3 -I replications/anomalies/F-2026-4850/rejeu.py
 ```
 
 _Famille de modèles : `google` (`gemini-helium`)._
