@@ -217,7 +217,7 @@ const events: Record<string, Explanation> = {
     title: 'Une observation a été reçue',
     why: 'Toute personne peut contester ou compléter un constat depuis sa fiche, sans compte.',
     meaning:
-      'Un programme a retrouvé dans LEGI le passage cité. L’observation reste à examiner : elle ne change ni le statut du constat ni les compteurs.',
+      'Un programme a contrôlé la forme de l’envoi. Un passage cité a été retrouvé dans LEGI. L’observation reste à examiner : elle ne change ni le statut du constat ni les compteurs.',
     next: 'La fiche du constat liste ses observations. L’explication de la personne n’est pas publiée.',
   },
   'level.changed': {

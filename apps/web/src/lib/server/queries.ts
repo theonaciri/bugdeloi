@@ -271,7 +271,10 @@ function formatEventCopy(r: typeof event.$inferSelect): { headline: string; deta
   if (r.type === 'observation.received' && r.subject) {
     return {
       headline: `Observation reçue sur le constat ${r.subject}`,
-      detail: 'Le passage cité a été retrouvé dans LEGI. L’observation reste à examiner.',
+      detail:
+        p.kind === 'rejeu'
+          ? 'Elle signale un problème de rejeu et reste à examiner.'
+          : 'Le passage cité a été retrouvé dans LEGI. L’observation reste à examiner.',
     }
   }
 

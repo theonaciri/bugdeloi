@@ -11,26 +11,33 @@ compteur, ni un niveau de preuve.
 `POST /api/observations`, JSON, schéma fermé (`apps/web/src/lib/observation-contract.ts`). Le formulaire et le bloc rendu
 par l'IA du lecteur donnent le même objet.
 
-| Champ         | Contenu                                                                                 |
-| ------------- | --------------------------------------------------------------------------------------- |
-| `contrat`     | `bugdeloi-observation@1`                                                                |
-| `constat`     | `F-AAAA-NNNN`, présent au registre                                                      |
-| `type`        | `contre-exemple`, `version-renvoi`, `ecart-calcul` ou `rejeu`                           |
-| `article`     | `LEGIARTI` et 12 chiffres, présent dans `legal_article`                                 |
-| `version`     | début de la version (`AAAA-MM-JJ`), ou `null`                                           |
-| `passage`     | 12 à 2 000 caractères, retrouvés mot pour mot après `normalizeLegalText`                |
-| `explication` | 1 000 caractères au plus                                                                |
-| `autre_date`  | `true` si la version citée ne s'appliquait pas à la date du constat, et que c'est voulu |
+| Champ         | Contenu                                                                                                     |
+| ------------- | ----------------------------------------------------------------------------------------------------------- |
+| `contrat`     | `bugdeloi-observation@1`                                                                                    |
+| `constat`     | `F-AAAA-NNNN`, présent au registre                                                                          |
+| `type`        | `contre-exemple`, `version-renvoi`, `ecart-calcul` ou `rejeu`                                               |
+| `article`     | `LEGIARTI` et 12 chiffres, présent dans `legal_article` ; `null` possible pour `rejeu`                      |
+| `version`     | début de la version (`AAAA-MM-JJ`), ou `null`                                                               |
+| `passage`     | 12 à 2 000 caractères, retrouvés mot pour mot après `normalizeLegalText` ; `null` possible pour `rejeu`     |
+| `explication` | 1 000 caractères au plus                                                                                    |
+| `autre_date`  | `true` si l'auteur cite volontairement une version que LEGI ne signale pas en vigueur à la date du contrôle |
 
-La date du constat est `certificate.proof.projection_date`, sinon le jour de son enregistrement. L'applicabilité est
-calculée par `isInForce` ; la déclaration ne sert qu'à accepter une version hors date.
+La date du contrôle vient de `certificate.proof.projection_date`. Sans elle, la provenance est `inconnue` et la page affiche
+« non déterminé » : la date d'enregistrement ne la remplace jamais. `isInForce` dit ce que LEGI signale à cette date, pas
+quelles dispositions transitoires s'appliquent. L'empreinte du texte lu est gardée : la page de suivi signale un texte modifié.
+
+L'en-tête `Idempotency-Key` porte un UUID aléatoire tiré par le navigateur. Renvoyer le même envoi rend le même numéro.
+Le contenu n'est jamais comparé : aucune réponse ne permet de deviner l'explication d'une autre personne. Deux envois
+identiques faits séparément reçoivent donc deux numéros.
+
+L'état d'une observation de type `rejeu` est « Reçue », sans mention de passage retrouvé.
 
 ## Public, privé, effacé
 
-- **Public** : type, article, version, passage recopié depuis LEGI, applicabilité, date, état. Le journal ajoute un
+- **Public** : type, article, version, passage recopié depuis LEGI, date du contrôle, vigueur selon LEGI à cette date, date, état. Le journal ajoute un
   événement `observation.received` avec le numéro, le type et l'article.
-- **Privé** : l'explication et l'empreinte du dépôt (refus des doublons exacts). Aucune page ni API ne les lit.
-- **Effacé après 12 mois** : l'explication et l'empreinte, chaque nuit, par `scripts/effacer-observations.ts`
+- **Privé** : l'explication et la clé d'envoi. Aucune page ni API ne les lit.
+- **Effacé après 12 mois** : l'explication et la clé d'envoi, chaque nuit, par `scripts/effacer-observations.ts`
   (appelé par `scripts/nightly-sync.sh`). Une sauvegarde de la base suit sa propre durée de conservation.
 - **Jamais enregistré** : nom, e-mail, adresse IP, cookie, navigateur.
 

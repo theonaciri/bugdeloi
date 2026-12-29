@@ -150,7 +150,8 @@ export async function seedImpeccableFixtures(testUrl: string | undefined) {
         findingId,
         kind: 'contre-exemple',
         articleId,
-        applicable: false,
+        checkedFrom: 'inconnue',
+        textSha256,
         passage: contentText,
       })
       await tx

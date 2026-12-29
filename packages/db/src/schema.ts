@@ -310,7 +310,7 @@ export const event = pgTable(
 
 /**
  * Observation déposée sans compte sur une fiche. Aucune donnée sur l'auteur : ni nom, ni adresse.
- * Privé : `explanation` et `fingerprint`, effacés après 12 mois (scripts/effacer-observations.ts).
+ * Privé : `explanation` et `requestKey`, effacés après 12 mois (scripts/effacer-observations.ts).
  * Le reste est public et contrôlé par programme. Voir docs/notes/observations.md.
  */
 export const observation = pgTable(
@@ -321,16 +321,22 @@ export const observation = pgTable(
       .notNull()
       .references(() => finding.id),
     kind: text('kind').notNull(),
-    articleId: text('article_id').notNull(),
+    /** Article et passage : facultatifs pour un problème de rejeu, présents sinon. */
+    articleId: text('article_id'),
     /** Début de la version citée, relevé dans LEGI. */
     versionStart: date('version_start'),
-    /** La version s'appliquait-elle à la date du constat ? Calculé, jamais déclaré. */
-    applicable: boolean('applicable').notNull(),
+    /** Date de contrôle du constat, et sa provenance : jamais la date d'enregistrement. */
+    checkedOn: date('checked_on'),
+    checkedFrom: text('checked_from', { enum: ['certificat', 'inconnue'] }).notNull(),
+    /** Version signalée en vigueur par LEGI à `checkedOn`. Null : non déterminé. */
+    inForce: boolean('in_force'),
+    /** sha256 du texte LEGI lu au dépôt : dit si cette version a changé depuis. */
+    textSha256: text('text_sha256'),
     /** Passage recopié depuis `legal_article.content_text`. */
-    passage: text('passage').notNull(),
+    passage: text('passage'),
     explanation: text('explanation'),
-    /** Empreinte du dépôt entier, pour refuser un doublon exact. */
-    fingerprint: text('fingerprint'),
+    /** Clé aléatoire du navigateur : un renvoi du même envoi garde son numéro. Sans lien avec le contenu. */
+    requestKey: text('request_key'),
     state: text('state', { enum: ['recue', 'examinee'] })
       .notNull()
       .default('recue'),
@@ -339,7 +345,7 @@ export const observation = pgTable(
   (t) => [
     index('observation_finding_idx').on(t.findingId, t.id),
     index('observation_created_idx').on(t.createdAt),
-    uniqueIndex('observation_fingerprint_uq').on(t.fingerprint),
+    uniqueIndex('observation_request_key_uq').on(t.requestKey),
   ],
 )
 

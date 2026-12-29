@@ -30,22 +30,41 @@ const MAX_BODY = 24 * 1024
 /** Fermé si la variable est absente ou différente de « 1 ». */
 export const observationsOpen = () => process.env.OBSERVATIONS_ENABLED === '1'
 
+/** Accusé de réception : des éléments publics, jamais l'explication. */
+export interface ObservationReceipt {
+  ok: true
+  id: number
+  kind: string
+  article: string | null
+  num: string | null
+  version: string | null
+  checkedOn: string | null
+  inForce: boolean | null
+}
+interface ObservationRejection {
+  ok: false
+  status: number
+  field: ObservationField | null
+  message: string
+}
 export type ObservationReply =
-  | { ok: true; id: number; article: string; num: string | null; version: string | null; applicable: boolean }
-  | { ok: false; status: number; field: ObservationField | null; message: string; duplicate?: number }
+  ObservationReceipt | { ok: false; status: number; field: ObservationField | null; message: string }
 
-const refuse = (
-  status: number,
-  field: ObservationField | null,
-  message: string,
-  duplicate?: number,
-): ObservationReply => ({ ok: false, status, field, message, ...(duplicate ? { duplicate } : {}) })
+const refuse = (status: number, field: ObservationField | null, message: string): ObservationRejection => ({
+  ok: false,
+  status,
+  field,
+  message,
+})
 
-/** Date à laquelle le constat a lu les textes : celle du certificat, sinon celle de son enregistrement. */
-function findingDate(row: Pick<typeof finding.$inferSelect, 'certificate' | 'createdAt'>): string {
-  const proof = row.certificate.proof
+/** Clé d'idempotence : un UUID aléatoire tiré par le navigateur, dans l'en-tête `Idempotency-Key`. */
+const REQUEST_KEY = /^[\da-f]{8}-[\da-f]{4}-4[\da-f]{3}-[89ab][\da-f]{3}-[\da-f]{12}$/
+
+/** Date à laquelle le constat a lu les textes, si son certificat la donne. Aucune date de remplacement. */
+function checkedDay(certificate: Record<string, unknown>): string | null {
+  const { proof } = certificate
   const day = proof && typeof proof === 'object' && 'projection_date' in proof ? proof.projection_date : null
-  return typeof day === 'string' && isDay(day) ? day : row.createdAt.toISOString().slice(0, 10)
+  return typeof day === 'string' && isDay(day) ? day : null
 }
 
 /**
@@ -67,102 +86,128 @@ export function locatePassage(text: string, input: string): { passage: string } 
   return found ? 'cut' : null
 }
 
-/** Contrôle le dépôt contre LEGI, puis l'enregistre avec son événement public dans la même transaction. */
+type Tx = Parameters<Parameters<Db['transaction']>[0]>[0]
+
+/** Contrôle l'article cité contre LEGI. Renvoie ce qui sera enregistré, ou la raison du refus. */
+async function checkArticle(tx: Tx, input: ObservationInput, id: string, day: string | null) {
+  const [article] = await tx
+    .select({
+      num: legalArticle.num,
+      key: legalArticle.articleKey,
+      etat: legalArticle.etat,
+      dateDebut: legalArticle.dateDebut,
+      dateFin: legalArticle.dateFin,
+      text: legalArticle.contentText,
+    })
+    .from(legalArticle)
+    .where(eq(legalArticle.id, id))
+  if (!article)
+    return refuse(
+      422,
+      'article',
+      `${id} est absent des textes suivis par BugDeLoi. Vérifiez les 12 chiffres dans l’adresse Légifrance.`,
+    )
+  if (input.version && input.version !== article.dateDebut)
+    return refuse(
+      422,
+      'version',
+      article.dateDebut
+        ? `Cette version commence le ${formatLegiDate(article.dateDebut)}, pas le ${formatLegiDate(input.version)}. Corrigez la date ou l’identifiant.`
+        : 'LEGI ne donne pas de date de début pour cette version. Laissez la date vide.',
+    )
+
+  const located = input.passage === null ? { passage: null } : locatePassage(article.text, input.passage)
+  if (located === 'short')
+    return refuse(422, 'passage', `Collez au moins ${PASSAGE_MIN} caractères du texte de l’article.`)
+  if (located === 'cut')
+    return refuse(422, 'passage', 'Le passage commence ou finit au milieu d’un mot. Copiez les mots entiers.')
+  if (!located)
+    return refuse(
+      422,
+      'passage',
+      `Passage introuvable dans ${id}. Copiez-le depuis cette version, mot pour mot, sans points de suspension.`,
+    )
+
+  const inForce = day ? isInForce(article, day) : null
+  if (day && !inForce && !input.autre_date) {
+    const versions = article.key
+      ? await tx
+          .select({
+            id: legalArticle.id,
+            etat: legalArticle.etat,
+            dateDebut: legalArticle.dateDebut,
+            dateFin: legalArticle.dateFin,
+          })
+          .from(legalArticle)
+          .where(eq(legalArticle.articleKey, article.key))
+          .orderBy(asc(legalArticle.id))
+      : []
+    const current = versions.find((v) => isInForce(v, day))
+    return refuse(
+      422,
+      'autre_date',
+      `LEGI ne signale pas cette version en vigueur le ${formatLegiDate(day)}, date du contrôle. ${current ? `Citez ${current.id}, ou` : 'Choisissez une autre version, ou'} cochez la case si vous la citez volontairement.`,
+    )
+  }
+  return {
+    ok: true as const,
+    num: article.num,
+    version: article.dateDebut,
+    inForce,
+    passage: located.passage,
+    textSha256: sha256Hex(article.text),
+  }
+}
+
+const NO_ARTICLE = {
+  ok: true as const,
+  num: null,
+  version: null,
+  inForce: null,
+  passage: null,
+  textSha256: null,
+}
+
+/**
+ * Contrôle le dépôt contre LEGI, puis l'enregistre avec son événement public dans la même transaction.
+ * Aucune réponse ne dépend de l'explication d'autrui : elle n'est jamais comparée.
+ */
 export async function storeObservation(
   input: ObservationInput,
+  requestKey: string,
   database: Pick<Db, 'transaction'> = db(),
   perDay = OBSERVATIONS_PER_DAY,
 ): Promise<ObservationReply> {
   return database.transaction(
     async (tx) => {
+      // Un seul dépôt à la fois : la clé de renvoi et le plafond se lisent sans course.
+      await tx.execute(sql`select pg_advisory_xact_lock(hashtext('bugdeloi.observation'))`)
+      const [same] = await tx
+        .select({
+          id: observation.id,
+          kind: observation.kind,
+          article: observation.articleId,
+          num: legalArticle.num,
+          version: observation.versionStart,
+          checkedOn: observation.checkedOn,
+          inForce: observation.inForce,
+        })
+        .from(observation)
+        .leftJoin(legalArticle, eq(legalArticle.id, observation.articleId))
+        .where(eq(observation.requestKey, requestKey))
+      if (same) return { ok: true, ...same }
+
       const [target] = await tx
-        .select({ certificate: finding.certificate, createdAt: finding.createdAt })
+        .select({ certificate: finding.certificate })
         .from(finding)
         .where(and(eq(finding.id, input.constat), inArray(finding.status, FINDING_STATUSES)))
       if (!target) return refuse(404, 'constat', `Le constat ${input.constat} n’existe pas.`)
 
-      const [article] = await tx
-        .select({
-          num: legalArticle.num,
-          key: legalArticle.articleKey,
-          etat: legalArticle.etat,
-          dateDebut: legalArticle.dateDebut,
-          dateFin: legalArticle.dateFin,
-          text: legalArticle.contentText,
-        })
-        .from(legalArticle)
-        .where(eq(legalArticle.id, input.article))
-      if (!article)
-        return refuse(
-          422,
-          'article',
-          `${input.article} est absent des textes suivis par BugDeLoi. Vérifiez les 12 chiffres dans l’adresse Légifrance.`,
-        )
-      if (input.version && input.version !== article.dateDebut)
-        return refuse(
-          422,
-          'version',
-          article.dateDebut
-            ? `Cette version commence le ${formatLegiDate(article.dateDebut)}, pas le ${formatLegiDate(input.version)}. Corrigez la date ou l’identifiant.`
-            : 'LEGI ne donne pas de date de début pour cette version. Laissez la date vide.',
-        )
+      const checkedOn = checkedDay(target.certificate)
+      const checked = input.article ? await checkArticle(tx, input, input.article, checkedOn) : NO_ARTICLE
+      if (!checked.ok) return checked
+      const { num, version, inForce, passage, textSha256 } = checked
 
-      const located = locatePassage(article.text, input.passage)
-      if (located === 'short')
-        return refuse(422, 'passage', `Collez au moins ${PASSAGE_MIN} caractères du texte de l’article.`)
-      if (located === 'cut')
-        return refuse(
-          422,
-          'passage',
-          'Le passage commence ou finit au milieu d’un mot. Copiez les mots entiers.',
-        )
-      if (!located)
-        return refuse(
-          422,
-          'passage',
-          `Passage introuvable dans ${input.article}. Copiez-le depuis cette version, mot pour mot, sans points de suspension.`,
-        )
-
-      const day = findingDate(target)
-      const applicable = isInForce(article, day)
-      if (!applicable && !input.autre_date) {
-        const versions = article.key
-          ? await tx
-              .select({
-                id: legalArticle.id,
-                etat: legalArticle.etat,
-                dateDebut: legalArticle.dateDebut,
-                dateFin: legalArticle.dateFin,
-              })
-              .from(legalArticle)
-              .where(eq(legalArticle.articleKey, article.key))
-              .orderBy(asc(legalArticle.id))
-          : []
-        const current = versions.find((v) => isInForce(v, day))
-        return refuse(
-          422,
-          'autre_date',
-          `Cette version ne s’appliquait pas le ${formatLegiDate(day)}, date du constat. ${current ? `Citez ${current.id}, ou` : 'Choisissez une autre version, ou'} cochez la case si vous la citez volontairement.`,
-        )
-      }
-
-      // Un seul dépôt à la fois : le doublon et le plafond se lisent sans course.
-      await tx.execute(sql`select pg_advisory_xact_lock(hashtext('bugdeloi.observation'))`)
-      const fingerprint = sha256Hex(
-        JSON.stringify([
-          input.constat,
-          input.type,
-          input.article,
-          located.passage,
-          normalizeLegalText(input.explication),
-        ]),
-      )
-      const [same] = await tx
-        .select({ id: observation.id })
-        .from(observation)
-        .where(eq(observation.fingerprint, fingerprint))
-      if (same)
-        return refuse(409, null, `Cette observation est déjà enregistrée sous le n° ${same.id}.`, same.id)
       const [today] = await tx
         .select({ total: count() })
         .from(observation)
@@ -176,11 +221,14 @@ export async function storeObservation(
           findingId: input.constat,
           kind: input.type,
           articleId: input.article,
-          versionStart: article.dateDebut,
-          applicable,
-          passage: located.passage,
+          versionStart: version,
+          checkedOn,
+          checkedFrom: checkedOn ? 'certificat' : 'inconnue',
+          inForce,
+          textSha256,
+          passage,
           explanation: input.explication,
-          fingerprint,
+          requestKey,
         })
         .returning({ id: observation.id })
       if (!saved) throw new Error('Observation non enregistrée')
@@ -188,15 +236,21 @@ export async function storeObservation(
         type: 'observation.received',
         actor: 'citizen:anonymous',
         subject: input.constat,
-        payload: { observation: saved.id, kind: input.type, article: input.article },
+        payload: {
+          observation: saved.id,
+          kind: input.type,
+          ...(input.article ? { article: input.article } : {}),
+        },
       })
       return {
         ok: true,
         id: saved.id,
+        kind: input.type,
         article: input.article,
-        num: article.num,
-        version: article.dateDebut,
-        applicable,
+        num,
+        version,
+        checkedOn,
+        inForce,
       }
     },
     { accessMode: 'read write' },
@@ -204,9 +258,12 @@ export async function storeObservation(
 }
 
 /** Gestionnaire de `POST /api/observations`. Les adresses ne vivent qu'en mémoire, le temps des limites. */
-export function createObservationHandler(store = (input: ObservationInput) => storeObservation(input)) {
+export function createObservationHandler(
+  store = (input: ObservationInput, requestKey: string) => storeObservation(input, requestKey),
+) {
   const limit = createDeskRateLimiter(ATTEMPTS_PER_MINUTE)
-  const accepted = new Map<string, number>()
+  // Une table par jour : une place rendue après minuit ne touche pas le compte du lendemain.
+  let accepted = new Map<string, number>()
   let acceptedDay = ''
 
   const answer = (reply: ObservationReply, headers: Record<string, string> = {}) =>
@@ -223,6 +280,9 @@ export function createObservationHandler(store = (input: ObservationInput) => st
     if (request.headers.get('content-type')?.split(';')[0]?.trim().toLowerCase() !== 'application/json')
       return answer(refuse(415, null, 'Contenu JSON attendu.'))
     const tooLarge = refuse(413, null, 'Le contenu envoyé est trop volumineux.')
+    const requestKey = request.headers.get('idempotency-key') ?? ''
+    if (!REQUEST_KEY.test(requestKey))
+      return answer(refuse(400, null, 'Clé d’envoi absente ou illisible. Rechargez la fiche.'))
     if (Number(request.headers.get('content-length') ?? 0) > MAX_BODY) return answer(tooLarge)
 
     let address = ''
@@ -240,50 +300,64 @@ export function createObservationHandler(store = (input: ObservationInput) => st
     }
     const day = new Date().toISOString().slice(0, 10)
     if (day !== acceptedDay) {
-      accepted.clear()
+      accepted = new Map()
       acceptedDay = day
     }
-    if ((accepted.get(address) ?? 0) >= OBSERVATIONS_PER_ADDRESS)
+    const places = accepted
+    const taken = places.get(address) ?? 0
+    if (taken >= OBSERVATIONS_PER_ADDRESS)
       return answer(
         refuse(429, null, 'Votre connexion a atteint sa limite pour aujourd’hui. Réessayez demain.'),
       )
 
-    let body: unknown
+    // Place prise avant la première attente, rendue si rien n'est accepté.
+    places.set(address, taken + 1)
+    let kept = false
     try {
-      // Sans longueur annoncée, l'adaptateur borne déjà le corps à 512 Ko.
-      const text = await request.text()
-      if (Buffer.byteLength(text) > MAX_BODY) return answer(tooLarge)
-      body = JSON.parse(text)
-    } catch {
-      return answer(refuse(400, null, 'Contenu JSON illisible.'))
-    }
-    const parsed = parseObservation(body)
-    if (!parsed.ok) return answer(refuse(400, parsed.field, parsed.message))
-    try {
-      const reply = await store(parsed.value)
-      if (reply.ok) accepted.set(address, (accepted.get(address) ?? 0) + 1)
-      return answer(reply)
-    } catch (error) {
-      // Jamais le message : celui d'une requête en échec contient ses paramètres, donc l'explication.
-      const { name, code } = error as { name?: string; code?: string }
-      console.warn('[observations] échec :', name ?? 'Error', code ?? '')
-      return answer(
-        refuse(503, null, 'Enregistrement impossible pour le moment. Réessayez dans quelques minutes.'),
-      )
+      let body: unknown
+      try {
+        // Sans longueur annoncée, l'adaptateur borne déjà le corps à 512 Ko.
+        const text = await request.text()
+        if (Buffer.byteLength(text) > MAX_BODY) return answer(tooLarge)
+        body = JSON.parse(text)
+      } catch {
+        return answer(refuse(400, null, 'Contenu JSON illisible.'))
+      }
+      const parsed = parseObservation(body)
+      if (!parsed.ok) return answer(refuse(400, parsed.field, parsed.message))
+      try {
+        const reply = await store(parsed.value, requestKey)
+        kept = reply.ok
+        return answer(reply)
+      } catch (error) {
+        // Jamais le message : celui d'une requête en échec contient ses paramètres, donc l'explication.
+        const { name, code } = error as { name?: string; code?: string }
+        console.warn('[observations] échec :', name ?? 'Error', code ?? '')
+        return answer(
+          refuse(503, null, 'Enregistrement impossible pour le moment. Réessayez dans quelques minutes.'),
+        )
+      }
+    } finally {
+      if (!kept) {
+        const left = (places.get(address) ?? 1) - 1
+        if (left > 0) places.set(address, left)
+        else places.delete(address)
+      }
     }
   }
 }
 
 const codeOf = (textId: string | null) => Object.values(CODES).find((c) => c.id === textId)?.short ?? null
 
-/** Colonnes publiques, et elles seules. `explanation` et `fingerprint` n'y figurent jamais. */
+/** Colonnes publiques, et elles seules. `explanation` et `requestKey` n'y figurent jamais. */
 const publicColumns = {
   id: observation.id,
   findingId: observation.findingId,
   kind: observation.kind,
   articleId: observation.articleId,
   versionStart: observation.versionStart,
-  applicable: observation.applicable,
+  checkedOn: observation.checkedOn,
+  inForce: observation.inForce,
   passage: observation.passage,
   state: observation.state,
   createdAt: observation.createdAt,
@@ -306,10 +380,23 @@ const publicObservation = ({ textId, createdAt, ...row }: PublicRow) => ({
 })
 export type PublicObservation = ReturnType<typeof publicObservation>
 
-export async function observationDetail(id: string, database = db()): Promise<PublicObservation | null> {
+export async function observationDetail(id: string, database = db()) {
   if (!/^[1-9]\d{0,14}$/.test(id)) return null
   const [row] = await publicObservations(database).where(eq(observation.id, Number(id)))
-  return row ? publicObservation(row) : null
+  if (!row) return null
+  const [read] = await database
+    .select({ sha256: observation.textSha256, now: legalArticle.contentText })
+    .from(observation)
+    .leftJoin(legalArticle, eq(legalArticle.id, observation.articleId))
+    .where(eq(observation.id, row.id))
+  const text = !read?.sha256
+    ? null
+    : read.now === null
+      ? 'absent'
+      : sha256Hex(read.now) === read.sha256
+        ? 'identique'
+        : 'modifie'
+  return { ...publicObservation(row), text }
 }
 
 /** Ce que la fiche montre : ouverture du dépôt, articles proposés en un clic, observations reçues. */

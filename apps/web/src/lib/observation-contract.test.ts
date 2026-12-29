@@ -1,5 +1,11 @@
 import { expect, test } from 'bun:test'
-import { observationPrompt, parseAiReply, parseObservation } from './observation-contract.ts'
+import {
+  inForceLabel,
+  observationPrompt,
+  observationState,
+  parseAiReply,
+  parseObservation,
+} from './observation-contract.ts'
 
 const valid = {
   contrat: 'bugdeloi-observation@1',
@@ -36,6 +42,27 @@ test('le contrat accepte un dépôt complet et refuse chaque écart avec le cham
   const { autre_date: _, ...missing } = valid
   expect(parseObservation(missing)).toMatchObject({ ok: false, field: 'autre_date' })
   for (const value of [null, [], 'texte', 3]) expect(parseObservation(value).ok).toBe(false)
+})
+
+test('un problème de rejeu se passe d’article et de passage, les autres types non', () => {
+  const bare = { ...valid, type: 'rejeu', article: null, version: null, passage: null }
+  expect(parseObservation(bare)).toEqual({ ok: true, value: bare } as never)
+  expect(parseObservation({ ...bare, article: '', passage: ' ' })).toEqual({ ok: true, value: bare } as never)
+  expect(field({ ...bare, article: valid.article })).toBe('accepté')
+  expect(field({ ...bare, passage: valid.passage })).toBe('article')
+  expect(field({ ...bare, version: valid.version })).toBe('article')
+  expect(field({ ...bare, article: 'x' })).toBe('article')
+  expect(field({ article: null })).toBe('article')
+  expect(field({ passage: null })).toBe('passage')
+  expect(observationState({ state: 'recue', kind: 'rejeu' })).toBe('Reçue')
+  expect(observationState({ state: 'recue', kind: 'ecart-calcul' })).toBe('Reçue, passage retrouvé')
+})
+
+test('la vigueur se dit selon LEGI à une date, ou non déterminée', () => {
+  expect(inForceLabel({ checkedOn: '2026-12-02', inForce: true })).toBe(
+    'Signalé en vigueur le 2 décembre 2026 selon LEGI.',
+  )
+  expect(inForceLabel({ checkedOn: null, inForce: null })).toContain('non déterminé')
 })
 
 test('la réponse d’une IA se lit avec du texte autour, pour cette fiche seulement', () => {

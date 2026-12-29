@@ -13,6 +13,7 @@ import { formatLegiDate } from '#lib/format.ts'
 import { categories } from '#lib/observation.ts'
 import {
   EXPLANATION_MAX,
+  inForceLabel,
   OBSERVATION_CONTRACT,
   type ObservationField,
   type ObservationInput,
@@ -35,8 +36,10 @@ let askOtherDate = $state(false)
 
 let ready = $state(false)
 let sending = $state(false)
-let refusal = $state<{ field: ObservationField | null; message: string; duplicate?: number } | null>(null)
+let refusal = $state<{ field: ObservationField | null; message: string } | null>(null)
 let receipt = $state<Extract<ObservationReply, { ok: true }> | null>(null)
+/** Le même envoi, renvoyé après une coupure, garde sa clé et donc son numéro. */
+let attempt = { body: '', key: '' }
 let reply = $state('')
 let aiMessage = $state('')
 let copyMessage = $state('')
@@ -50,6 +53,7 @@ const prompt = $derived(
     articles.map((a) => a.id),
   ),
 )
+const replay = $derived(type === 'rejeu')
 const invalid = (field: ObservationField) => (refusal?.field === field ? true : undefined)
 
 onMount(() => {
@@ -89,9 +93,9 @@ function fill() {
   }
   const { value } = parsed
   type = value.type
-  article = value.article
+  article = value.article ?? ''
   version = value.version ?? ''
-  passage = value.passage
+  passage = value.passage ?? ''
   explication = value.explication
   otherDate = value.autre_date
   askOtherDate = value.autre_date
@@ -115,24 +119,27 @@ async function send(event: SubmitEvent) {
     contrat: OBSERVATION_CONTRACT,
     constat: id,
     type,
-    article,
+    article: article || null,
     version: version || null,
-    passage,
+    passage: passage.trim() ? passage : null,
     explication,
     autre_date: otherDate,
   } satisfies ObservationInput)
   if (!parsed.ok) return refuse(parsed)
   sending = true
+  const body = JSON.stringify(parsed.value)
+  if (attempt.body !== body) attempt = { body, key: crypto.randomUUID() }
   refusal = null
   try {
     const response = await fetch('/api/observations', {
       method: 'POST',
-      headers: { 'content-type': 'application/json' },
-      body: JSON.stringify(parsed.value),
+      headers: { 'content-type': 'application/json', 'idempotency-key': attempt.key },
+      body,
     })
     const answer = (await response.json()) as ObservationReply
     if (!answer.ok) return await refuse(answer)
     receipt = answer
+    attempt = { body: '', key: '' }
     passage = explication = reply = aiMessage = ''
     otherDate = askOtherDate = false
     await tick()
@@ -151,10 +158,13 @@ async function send(event: SubmitEvent) {
 
 {#if receipt}
   <div class="space-y-3 rounded-lg border border-line-strong bg-bg p-5" bind:this={result} tabindex="-1" role="status">
-    <h3 class="text-title">Passage retrouvé</h3>
+    <h3 class="text-title">{receipt.kind === 'rejeu' ? 'Observation reçue' : 'Passage retrouvé'}</h3>
     <p>
-      Votre observation porte le n° {receipt.id}. Le passage figure dans {receipt.num ? `l’article ${receipt.num}` : receipt.article}{receipt.version ? `, version du ${formatLegiDate(receipt.version)}` : ''}.
-      {#if !receipt.applicable}Cette version ne s’appliquait pas à la date du constat : c’est indiqué.{/if}
+      Votre observation porte le n° {receipt.id}.
+      {#if receipt.article && receipt.kind !== 'rejeu'}
+        Le passage figure dans {receipt.num ? `l’article ${receipt.num}` : receipt.article}{receipt.version ? `, version du ${formatLegiDate(receipt.version)}` : ''}.
+      {/if}
+      {#if receipt.article}{inForceLabel(receipt)}{/if}
     </p>
     <p class="text-small text-muted">Explication reçue, non publiée. Gardez le numéro : aucun message ne vous sera envoyé.</p>
     <div class="flex flex-wrap gap-3">
@@ -191,7 +201,7 @@ async function send(event: SubmitEvent) {
     </label>
 
     <div class="space-y-2">
-      <label for="obs-article" class="block font-semibold">Article concerné</label>
+      <label for="obs-article" class="block font-semibold">Article concerné{replay ? ' (facultatif)' : ''}</label>
       <p id="obs-article-aide" class="text-small text-muted">Identifiant LEGIARTI, ou adresse de l’article sur Légifrance.</p>
       {#if articles.length}
         <ul class="flex flex-wrap gap-2" aria-label="Articles cités par la fiche">
@@ -204,7 +214,7 @@ async function send(event: SubmitEvent) {
           {/each}
         </ul>
       {/if}
-      <input id="obs-article" name="article" class="field mono" bind:value={article} onchange={changeArticle} autocomplete="off" spellcheck="false" required aria-invalid={invalid('article')} aria-describedby="obs-article-aide {invalid('article') ? 'obs-erreur-article' : ''}" />
+      <input id="obs-article" name="article" class="field mono" bind:value={article} onchange={changeArticle} autocomplete="off" spellcheck="false" required={!replay} aria-invalid={invalid('article')} aria-describedby="obs-article-aide {invalid('article') ? 'obs-erreur-article' : ''}" />
       {@render problem('article')}
     </div>
 
@@ -215,9 +225,9 @@ async function send(event: SubmitEvent) {
     </div>
 
     <div class="space-y-2">
-      <label for="obs-passage" class="block font-semibold">Passage exact</label>
+      <label for="obs-passage" class="block font-semibold">Passage exact{replay ? ' (facultatif)' : ''}</label>
       <p id="obs-passage-aide" class="text-small text-muted">Copiez-le depuis l’article, mot pour mot.</p>
-      <textarea id="obs-passage" name="passage" rows="4" class="field" bind:value={passage} required aria-invalid={invalid('passage')} aria-describedby="obs-passage-aide {invalid('passage') ? 'obs-erreur-passage' : ''}"></textarea>
+      <textarea id="obs-passage" name="passage" rows="4" class="field" bind:value={passage} required={!replay} aria-invalid={invalid('passage')} aria-describedby="obs-passage-aide {invalid('passage') ? 'obs-erreur-passage' : ''}"></textarea>
       {@render problem('passage')}
     </div>
 
@@ -225,7 +235,7 @@ async function send(event: SubmitEvent) {
       <div class="space-y-2">
         <label class="flex items-start gap-3">
           <input type="checkbox" name="autre_date" class="mt-1 size-5 shrink-0" bind:checked={otherDate} aria-invalid={invalid('autre_date')} aria-describedby={invalid('autre_date') ? 'obs-erreur-autre_date' : undefined} />
-          <span>Je cite volontairement une version qui ne s’appliquait pas à la date du constat.</span>
+          <span>Je cite volontairement une version que LEGI ne signale pas en vigueur à la date du contrôle.</span>
         </label>
         {@render problem('autre_date')}
       </div>
@@ -241,7 +251,6 @@ async function send(event: SubmitEvent) {
     {#if refusal && !['article', 'version', 'passage', 'autre_date', 'explication'].includes(refusal.field ?? '')}
       <p class="refusal" role="alert" tabindex="-1" bind:this={result}>
         {refusal.message}
-        {#if refusal.duplicate}<a href="/observations/{refusal.duplicate}">Voir l’observation n° {refusal.duplicate}</a>{/if}
       </p>
     {/if}
     <button type="submit" class="btn btn-primary" disabled={!ready} aria-disabled={sending}>

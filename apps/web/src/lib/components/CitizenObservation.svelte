@@ -49,8 +49,8 @@ const draft = $derived(observation(id, status, category))
               <li class="space-y-1 py-3 text-small">
                 <a class="font-semibold" href="/observations/{o.id}">Observation n° {o.id} · {observationKind(o.kind)}</a>
                 <p class="text-muted">
-                  {[o.code, o.num ? `article ${o.num}` : o.articleId].filter(Boolean).join(' · ')}, le {formatLegiDate(formatParisDay(o.date))}.
-                  {observationState(o.state)}. Explication non publiée.
+                  {#if o.articleId}{[o.code, o.num ? `article ${o.num}` : o.articleId].filter(Boolean).join(' · ')}, le{:else}Le{/if} {formatLegiDate(formatParisDay(o.date))}.
+                  {observationState(o)}. Explication non publiée.
                 </p>
               </li>
             {/each}

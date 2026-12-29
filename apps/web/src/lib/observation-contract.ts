@@ -3,6 +3,7 @@
  * l'IA du lecteur et à `POST /api/observations`. Schéma fermé : une clé en trop est refusée.
  */
 import { FINDING_ID_RE } from '@bugdeloi/core/findings'
+import { formatLegiDate } from './format.ts'
 import { isLegiarti } from './ids.ts'
 import { categories } from './observation.ts'
 
@@ -17,12 +18,13 @@ export interface ObservationInput {
   contrat: typeof OBSERVATION_CONTRACT
   constat: string
   type: ObservationKind
-  article: string
+  /** Facultatif (`null`) pour un problème de rejeu, comme le passage. */
+  article: string | null
   /** Début de la version citée (AAAA-MM-JJ). Facultatif : `null`. */
   version: string | null
-  passage: string
+  passage: string | null
   explication: string
-  /** L'auteur sait que la version citée ne s'appliquait pas à la date du constat. */
+  /** L'auteur sait que LEGI ne signale pas cette version en vigueur à la date du contrôle. */
   autre_date: boolean
 }
 
@@ -44,12 +46,15 @@ const KEYS: readonly string[] = [
   'autre_date',
 ] satisfies ObservationField[]
 
-const OBSERVATION_STATES = {
-  recue: 'Reçue, passage retrouvé',
-  examinee: 'Examinée',
-} as const
-
-export const observationState = (state: keyof typeof OBSERVATION_STATES) => OBSERVATION_STATES[state]
+export function observationState({ state, kind }: { state: 'recue' | 'examinee'; kind: string }) {
+  if (state === 'examinee') return 'Examinée'
+  return kind === 'rejeu' ? 'Reçue' : 'Reçue, passage retrouvé'
+}
+/** Ce que LEGI signale à la date du contrôle. Ce n'est pas une preuve d'application juridique. */
+export function inForceLabel({ checkedOn, inForce }: { checkedOn: string | null; inForce: boolean | null }) {
+  if (!checkedOn || inForce === null) return 'En vigueur à la date du contrôle : non déterminé.'
+  return `${inForce ? 'Signalé' : 'Non signalé'} en vigueur le ${formatLegiDate(checkedOn)} selon LEGI.`
+}
 export const observationKind = (kind: string) => categories.find((c) => c.id === kind)?.title ?? 'Observation'
 
 const refuse = (field: ObservationField | null, message: string): ObservationRefusal => ({
@@ -79,17 +84,23 @@ export function parseObservation(value: unknown): { ok: true; value: Observation
     return refuse('constat', 'Le numéro du constat est illisible. Exemple : F-2026-0001.')
   const type = categories.find((c) => c.id === input.type)?.id
   if (!type) return refuse('type', 'Choisissez l’un des quatre types d’observation.')
-  const article = typeof input.article === 'string' ? input.article.trim() : ''
-  if (!isLegiarti(article))
+  const optional = type === 'rejeu'
+  const empty = (field: unknown) => field === null || (typeof field === 'string' && !field.trim())
+  const article = typeof input.article === 'string' && input.article.trim() ? input.article.trim() : null
+  if (!article && optional && empty(input.article)) {
+    if (version !== null || !empty(passage))
+      return refuse('article', 'Indiquez l’article de cette version ou de ce passage, ou videz ces champs.')
+  } else if (!isLegiarti(article))
     return refuse(
       'article',
       'Indiquez un identifiant LEGIARTI suivi de 12 chiffres. Il figure dans l’adresse de l’article sur Légifrance.',
     )
   if (version !== null && (typeof version !== 'string' || !isDay(version)))
     return refuse('version', 'Indiquez la date de début au format AAAA-MM-JJ, ou laissez le champ vide.')
-  if (typeof passage !== 'string' || passage.trim().length < PASSAGE_MIN)
+  const quote = typeof passage === 'string' && !(optional && empty(passage)) ? passage : null
+  if (quote === null ? !(optional && empty(passage)) : quote.trim().length < PASSAGE_MIN)
     return refuse('passage', `Collez un passage de l’article d’au moins ${PASSAGE_MIN} caractères.`)
-  if (passage.length > PASSAGE_MAX)
+  if (quote !== null && quote.length > PASSAGE_MAX)
     return refuse('passage', `Le passage dépasse ${PASSAGE_MAX} caractères. Gardez la phrase utile.`)
   if (typeof explication !== 'string' || !explication.trim())
     return refuse('explication', 'Expliquez votre observation en quelques phrases.')
@@ -98,7 +109,8 @@ export function parseObservation(value: unknown): { ok: true; value: Observation
       'explication',
       `L’explication compte ${explication.length} caractères. Raccourcissez-la à ${EXPLANATION_MAX}.`,
     )
-  if (CONTROL.test(passage)) return refuse('passage', 'Le passage contient un caractère invisible interdit.')
+  if (quote !== null && CONTROL.test(quote))
+    return refuse('passage', 'Le passage contient un caractère invisible interdit.')
   if (CONTROL.test(explication))
     return refuse('explication', 'L’explication contient un caractère invisible interdit.')
   if (typeof input.autre_date !== 'boolean')
@@ -111,7 +123,7 @@ export function parseObservation(value: unknown): { ok: true; value: Observation
       type,
       article,
       version,
-      passage,
+      passage: quote,
       explication: explication.trim(),
       autre_date: input.autre_date,
     },
@@ -154,5 +166,6 @@ Sinon, réponds avec ce seul bloc JSON, sans autre champ et sans donnée personn
   "explication": "${EXPLANATION_MAX} caractères au plus",
   "autre_date": false
 }
-Mets "autre_date" à true seulement si la version citée ne s’appliquait pas à la date du constat.`
+Pour le type rejeu, "article" et "passage" peuvent valoir null.
+Mets "autre_date" à true seulement si LEGI ne signale pas cette version en vigueur à la date du contrôle.`
 }
