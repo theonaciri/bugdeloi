@@ -655,6 +655,14 @@ class TestIndependentCheckers(unittest.TestCase):
             dp_b.write_text(json.dumps(dossier_b, ensure_ascii=False), encoding="utf-8")
             with self.assertRaises(ValueError):
                 verifier_tous.replay_dossiers([dp, dp_b], dila_dir=dila_dir, manifest={g_name: g_sha, inc_name: inc_sha})
+            # (e) Régression Dot 5081202615 : dossier sans snapshot_up_to_stamp refusé par schéma et replay_dossiers.
+            dossier_no_snap = {k: v for k, v in dossier_b.items() if k != "snapshot_up_to_stamp"}
+            self.assertTrue(any("snapshot_up_to_stamp" in e for e in schema.validate_dossier(dossier_no_snap)))
+            dp_b.write_text(json.dumps(dossier_no_snap, ensure_ascii=False), encoding="utf-8")
+            with self.assertRaises(ValueError):
+                verifier_tous.replay_dossiers([dp_b], dila_dir=dila_dir, manifest={g_name: g_sha, inc_name: inc_sha})
+            with self.assertRaises(ValueError):
+                verifier_tous.replay_dossiers([dp, dp_b], dila_dir=dila_dir, manifest={g_name: g_sha, inc_name: inc_sha})
             with self.assertRaises(SystemExit):
                 verifier_tous.main(["--xml-dir", str(root)])
 
