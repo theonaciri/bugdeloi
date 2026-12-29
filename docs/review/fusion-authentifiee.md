@@ -13,14 +13,12 @@
 4. `verify` et `corpus-check` sont verts sur la tête, produits par leurs workflows, sans autre exécution non réussie à
    côté, aucun fil n'est ouvert, et la branche contient le dernier commit de `main`.
 5. Chaque famille qui a contribué a signé une [attestation d'auteur V2](avis-v2.md) sur ce changement exact.
-6. Une famille qui n'a pas contribué a donné un avis authentifié, de l'une de ces deux façons :
-   - la revue de code Codex (`chatgpt-codex-connector`, famille `openai`), terminée sans aucun constat sur la tête. Seule son
-     application publie sous ce nom ; un commentaire modifié par un autre ne vaut rien ;
-   - un [avis signé V2](avis-v2.md) favorable, sans remarque, lié à la base, au diff et à la politique. Aucune clé `openai`
-     n'est inscrite.
+6. Une famille qui n'a pas contribué a donné un [avis signé V2](avis-v2.md) favorable, sans remarque, lié à la base, au diff
+   et à la politique. Aucune clé `openai` n'est inscrite : rien ne peut être autorisé aujourd'hui.
+7. Aucun refus ne tient : refus signé (V1 ou V2) que sa propre famille n'a pas levé, avis retiré, ou constat de la revue de
+   code Codex (`chatgpt-codex-connector`) sur la tête.
 
-   Un constat de la revue Codex, un refus signé ou un avis retiré bloque. La revue Codex ne signale que les défauts
-   graves : elle est moins exigeante qu'une relecture complète.
+La revue Codex peut retenir une fusion, jamais l'autoriser : son résumé ne nomme que la tête, ni la base ni la politique.
 
 **Une signature ne vaut que ce que vaut la garde de sa clé.** Rien n'établit aujourd'hui que chaque clé est hors de portée des
 autres familles. Chaque trace d'ombre le dit (`reserves`), et le code refuse de fusionner, même en mode actif, tant que

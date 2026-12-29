@@ -43,6 +43,7 @@ règles : ni modifié, ni cité, ni répété.
 - Le même bloc recopié ailleurs ne vaut rien : dépôt, PR, commit, base, diff et politique sont signés.
 - Recopié après un refus sur la même PR, il ne lève pas ce refus : la date signée compte, pas celle du dépôt.
 - Un bloc V2 illisible, ou un verdict V1, suspend les avis V2 antérieurs. Un verdict V2 suspend de même les avis V1.
+- Un refus, V1 ou V2, ne se lève que par un avis V2 favorable et postérieur de la même famille.
 - Une clé retirée du registre n'autorise plus rien, même pour un bloc signé avant son retrait.
 
 ## Registre des clés
@@ -56,5 +57,7 @@ peuvent rien autoriser.
 - **La garde des clés.** Si deux agents peuvent lire les mêmes fichiers, l'un peut signer pour l'autre. Une clé n'isole une famille que
   si elle est hors de portée des autres. Ce n'est pas établi aujourd'hui.
 - **Une omission partagée.** Un auteur qui tait la contribution d'une autre famille n'est pas détecté.
+- **Un refus réécrit.** Une revue modifiée ou illisible ne dit plus quelle famille refusait : un avis signé postérieur d'une autre
+  famille suffit alors. Le relecteur doit lire les revues modifiées avant de signer.
 - **La justesse de l'avis**, ni le modèle qui tournait réellement.
 - **L'état de la CI** n'est pas signé. Il est relu sur la tête exacte, auprès de l'application qui l'a produit, à chaque décision.

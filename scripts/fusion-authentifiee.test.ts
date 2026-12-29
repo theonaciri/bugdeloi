@@ -163,6 +163,37 @@ describe('fusion authentifiée', () => {
     )
   })
 
+  // Contre-cas de la relecture de #1731 : trois familles, un refus V1, puis l'avis V2 d'une autre.
+  test('un refus V1 ne se lève que par un avis V2 postérieur de la même famille', () => {
+    const google = paire()
+    const cles = { ...CLES, google: [google.publique] }
+    const v1 = (avis: 'favorable' | 'defavorable') => ({
+      ...revue(),
+      submittedAt: '2026-12-28T11:00:00Z',
+      body: signer(
+        {
+          depot: DEPOT,
+          pr: 7,
+          commit: TETE,
+          famille: 'google',
+          avis,
+          defauts: 0,
+          date: '2026-12-28T11:00:00Z',
+        },
+        google.privee,
+      ),
+    })
+    const apres = revue({}, undefined, '2026-12-28T13:00:00Z')
+    const leve = revue({ famille: 'google' }, google.privee, '2026-12-28T14:00:00Z')
+    const juge = (...revues: Etat['revues']) => decider(etat({ revues }), cles)
+    expect(juge(v1('defavorable'), apres)).toEqual({
+      action: 'attendre',
+      raisons: ['avis google défavorable, retiré ou illisible'],
+    })
+    expect(juge(v1('defavorable'), apres, leve).action).toBe('fusionner')
+    expect(juge(v1('favorable'), apres).action).toBe('fusionner')
+  })
+
   test('une clé retirée du registre n’autorise plus rien, un verdict V1 non plus', () => {
     const nouvelle = { ...CLES, openai: [paire().publique] }
     expect(decider(etat(), nouvelle).action).toBe('attendre')
@@ -241,8 +272,19 @@ const dit = (code: Record<string, unknown> = {}, c: Partial<Commentaire> = {}): 
 describe('revue Codex', () => {
   const seule = (robot: Commentaire[], e: Partial<Etat> = {}) => action({ revues: [], robot, ...e })
 
-  test('terminée sans constat sur la tête, elle vaut avis d’une autre famille', () => {
-    expect(seule([dit()])).toBe('fusionner')
+  test('sans constat, elle ne bloque pas un avis signé mais n’en tient jamais lieu', () => {
+    expect(seule([dit()])).toBe('attendre')
+    expect(action({ robot: [dit()] })).toBe('fusionner')
+  })
+
+  // Contre-cas de la relecture de #1731 : même tête, nouvelle cible, seul l'auteur a signé de nouveau.
+  test('elle ne se rejoue pas quand la base, le diff et la politique ont changé', () => {
+    const nouvelle = { base: 'e'.repeat(40), diff: '3'.repeat(64), politique: '4'.repeat(64) }
+    const revues = [attestation(nouvelle, undefined, '2026-12-28T15:00:00Z')]
+    expect(decider({ ...etat(nouvelle), revues, robot: [dit()] }, CLES)).toEqual({
+      action: 'attendre',
+      raisons: ['aucun avis authentifié d’une autre famille sur la tête exacte'],
+    })
   })
 
   test.each<[string, Commentaire]>([
@@ -274,7 +316,7 @@ describe('revue Codex', () => {
   })
 
   test('une revue de sécurité non demandée n’est pas exigée', () => {
-    expect(seule([securite({ commit_sha: null, status: null })])).toBe('fusionner')
+    expect(action({ robot: [securite({ commit_sha: null, status: null })] })).toBe('fusionner')
   })
 
   test('deux résumés contradictoires : le dernier n’efface pas le constat', () => {
@@ -310,14 +352,7 @@ describe('revue Codex', () => {
   })
 
   test('une fiche v3 fait partie de la liste', () => {
-    expect(seule([dit()], { fichiers: [fichier('corpus/analyses/LEGIARTI000000000001.v3.md')] })).toBe(
-      'fusionner',
-    )
-  })
-
-  test('elle n’approuve pas une contribution openai', () => {
-    const commits = [{ message: 'x\n\nBugDeLoi-Family: openai' }]
-    expect(seule([dit()], { commits })).toBe('attendre')
+    expect(action({ fichiers: [fichier('corpus/analyses/LEGIARTI000000000001.v3.md')] })).toBe('fusionner')
   })
 })
 

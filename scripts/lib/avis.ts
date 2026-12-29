@@ -1,5 +1,5 @@
 import { createHash, createPrivateKey, createPublicKey, sign, verify } from 'node:crypto'
-import { avisEnVigueur, CLES, type Revue } from './verdict.ts'
+import { avisEnVigueur, CLES, lireVerdict, type Revue } from './verdict.ts'
 
 /**
  * Avis et attestations V2 (docs/review/avis-v2.md). Un bloc V2 lie son signataire à un changement exact : dépôt, PR, commit, base,
@@ -173,7 +173,7 @@ export const vise = (a: Cible, c: Cible) =>
 /**
  * Où en est une famille, dans un rôle, sur ce changement exact :
  * `accord` en vigueur et sans défaut ; `perime` s'il vise un autre changement ou compte des défauts ;
- * `retire` si elle a signé sur cette PR mais que rien n'est en vigueur ; `absent` si elle n'a rien signé.
+ * `retire` si elle a signé sur cette PR, ou refusé en V1, et que rien n'est en vigueur ; `absent` si elle n'a rien signé.
  */
 export function position(
   revues: readonly Revue[],
@@ -186,9 +186,13 @@ export function position(
   const tente = (corps: string) => TENTE[role].test(corps)
   const dernier = avisEnVigueur(revues, { depot: c.depot, pr: c.pr, famille }, cles, lire, tente)
   if (dernier) return dernier.verdict.defauts === 0 && vise(dernier.verdict, c) ? 'accord' : 'perime'
+  const surPr = (a: { famille: string; pr: number; depot: string } | null) =>
+    a?.famille === famille && a.pr === c.pr && a.depot === c.depot
   const aSigne = revues.some((r) => {
-    const a = lire(r.body)
-    return a?.famille === famille && a.pr === c.pr && a.depot === c.depot
+    if (surPr(lire(r.body))) return true
+    // Un refus V1 reste celui de sa famille : l'avis favorable d'une autre ne le lève pas.
+    const v1 = role === 'relecteur' ? lireVerdict(r.body, cles) : null
+    return v1?.avis === 'defavorable' && surPr(v1)
   })
   return aSigne ? 'retire' : 'absent'
 }
