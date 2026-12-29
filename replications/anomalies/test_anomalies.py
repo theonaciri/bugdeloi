@@ -705,6 +705,8 @@ class TestIndependentCheckers(unittest.TestCase):
             with self.assertRaises(ValueError):
                 verifier_tous.replay_dossiers([dp], dila_dir=dila_dir)
             # (a bis) Manifeste complet exigeant LEGI_20261108-210452.tar.gz absent -> FileNotFoundError.
+            dossier["snapshot_up_to_stamp"] = "20261108-210452"
+            dp.write_text(json.dumps(dossier, ensure_ascii=False), encoding="utf-8")
             with self.assertRaises(FileNotFoundError):
                 verifier_tous.replay_dossiers(
                     [dp],
@@ -712,6 +714,15 @@ class TestIndependentCheckers(unittest.TestCase):
                     manifest={g_name: g_sha, "LEGI_20261108-210452.tar.gz": "1" * 64},
                 )
 
+            # (a ter) Manifeste absent -> FileNotFoundError (plus de repli silencieux).
+            with self.assertRaises(FileNotFoundError):
+                verifier_tous.replay_dossiers([dp], dila_dir=dila_dir, manifest_path=dila_dir / "absent.json")
+            # (a quater) Coupure postérieure à la borne du manifeste -> ValueError.
+            with self.assertRaises(ValueError):
+                verifier_tous.load_archive_manifest(
+                    up_to_stamp="20270110-210000",
+                    global_archive="Freemium_legi_global_20261108-140000.tar.gz",
+                )
             # (b) Incrément valide avec suppression DILA sans extension .xml -> article marqué deleted_by, échec du rejeu.
             inc_name = "LEGI_20261108-210452.tar.gz"
             inc_sha = make_targz(
@@ -726,6 +737,20 @@ class TestIndependentCheckers(unittest.TestCase):
             self.assertFalse(ok)
             self.assertNotEqual(results[0].get("conclusion"), "reproduit")
             self.assertTrue(any("supprim" in e.lower() for e in results[0]["errors"]), results[0]["errors"])
+            # (c) Une archive locale supplémentaire hors manifeste n'est jamais lue (strict_manifest=True).
+            extra_name = "LEGI_20261109-212854.tar.gz"
+            make_targz(
+                dila_dir / extra_name,
+                {"20261109-212854/liste_suppression_legi.dat": b"legi/a/LEGIARTI000000000001\n"},
+            )
+            arts_only_global, scanned_only_global = dila_reader.load_articles_from_dila(
+                {"LEGIARTI000000000001"},
+                dila_dir=dila_dir,
+                pinned_archives={g_name: g_sha},
+                strict_manifest=True,
+            )
+            self.assertEqual([e.path.name for e in scanned_only_global], [g_name])
+            self.assertIsNone(arts_only_global["LEGIARTI000000000001"].deleted_by)
 
 
 @unittest.skipUnless(

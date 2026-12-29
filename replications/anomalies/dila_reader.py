@@ -462,25 +462,52 @@ def load_articles_from_dila(
     pinned_archives: dict[str, str] | None = None,
     compute_archive_sha256: bool = True,
     require_integrity: bool = True,
+    strict_manifest: bool = False,
 ) -> tuple[dict[str, LegiArticle], list[ArchiveEntry]]:
     """Lit les archives DILA en ordre chronologique et retourne les articles demandés + toutes les archives lues.
 
     Chaque archive parcourue (global et incréments, même sans article trouvé) est contrôlée
     par `.sha256` et/ou `pinned_archives`, et retournée dans la seconde valeur pour attester
     l'absence de modification ou de suppression ultérieure.
+    Si `strict_manifest=True`, seules les archives listées dans `pinned_archives` sont lues ;
+    toute archive absente provoque `FileNotFoundError`, et aucune archive locale hors manifeste
+    n'est admise même avec un fichier `.sha256`.
     """
-    archives = list_archives(
-        dila_dir=dila_dir,
-        up_to_stamp=up_to_stamp,
-        global_archive=global_archive,
-    )
-    if pinned_archives:
-        present = {e.path.name for e in archives}
-        missing = sorted(set(pinned_archives.keys()) - present)
+    if strict_manifest:
+        if not pinned_archives:
+            raise ValueError("strict_manifest=True exige un manifeste non vide (pinned_archives).")
+        entries: list[ArchiveEntry] = []
+        missing: list[str] = []
+        for name in pinned_archives:
+            p = dila_dir / name
+            if not p.is_file():
+                missing.append(name)
+                continue
+            st = archive_stamp(name)
+            if not st:
+                raise ValueError(f"Nom d'archive invalide dans le manifeste : {name!r}")
+            kind = "global" if GLOBAL_RE.match(name) else "increment" if INCR_RE.match(name) else ""
+            if not kind:
+                raise ValueError(f"Type d'archive inconnu dans le manifeste : {name!r}")
+            entries.append(ArchiveEntry(path=p, kind=kind, stamp=st))
         if missing:
             raise FileNotFoundError(
-                f"Archives épinglées absentes du répertoire {dila_dir} : {missing}"
+                f"Archives du manifeste absentes du répertoire {dila_dir} : {sorted(missing)}"
             )
+        archives = sorted(entries, key=lambda e: (e.stamp, 0 if e.kind == "global" else 1, e.path.name))
+    else:
+        archives = list_archives(
+            dila_dir=dila_dir,
+            up_to_stamp=up_to_stamp,
+            global_archive=global_archive,
+        )
+        if pinned_archives:
+            present = {e.path.name for e in archives}
+            missing = sorted(set(pinned_archives.keys()) - present)
+            if missing:
+                raise FileNotFoundError(
+                    f"Archives épinglées absentes du répertoire {dila_dir} : {missing}"
+                )
 
     wanted_names = {f"{lid}.xml".encode("ascii") for lid in wanted_ids}
     articles: dict[str, LegiArticle] = {}
