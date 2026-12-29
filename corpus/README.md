@@ -42,6 +42,17 @@ Avant d'intégrer une fiche d'analyse (`corpus/analyses/*.md`) dans une PR, reli
 6. **Table de vérité complète et fait à prouver** : préciser la valeur de chaque sortie dans chaque branche (y compris hors champ et conditions partielles) ; ne pas surcharger `Absent` pour signifier à la fois « critère non atteint » et « donnée manquante » ; pour les règles de preuve ou de présomption, ne jamais exiger en entrée la qualification du fait même à prouver.
 7. **Auto-relecture (« avocat du diable ») avant `submit`** : faire une passe dédiée sur chaque fiche en vérifiant (a) le test des deux cas aux mêmes entrées, (b) que chaque variante `HorsChamp` et chaque entrée `appréciation_…` est décrite dans le classement, (c) que toute note LEGI citée est reproduite dans une section `Note LEGI`, et (d) que la date passée dans `date_d_application` est explicite (début/fin de version).
 
+8. **Défauts relevés en relecture, à écarter avant tout envoi** (PR #1726 à #1728) :
+   - une interface remaniée garde les faits que l'ancienne permettait de connaître ;
+   - aucune borne absente du texte ; une borne technique n'est admise que si la représentation l'exige, avec sa justification, un refus explicite hors du domaine représentable et aucune conclusion juridique tirée de ce refus (AGENTS.md §7) ;
+   - tous les modes d'acquisition, toutes les valeurs d'une entrée et le mois de chaque indice sont précisés ;
+   - une ambiguïté ou une donnée absente ne permet pas de déduire une durée illimitée ; une durée sans terme prévue par le texte reste possible (CASF D421-22) ;
+   - l'ordre des règles ne fait pas passer le cas général avant son exception ;
+   - une délivrance se juge sur les qualités au jour de la délivrance, pas sur les qualités actuelles ;
+   - deux entrées qui peuvent se contredire (âge et minorité, date d'exercice et date d'effet) sont rapprochées par le contrat, qui refuse la combinaison impossible ;
+   - ni le BOFiP ni la jurisprudence ne remplissent un silence du texte dans les règles de la fiche ;
+   - une donnée manquante déterminante et une lecture juridique ouverte ne se confondent pas : la première donne « donnée manquante », la seconde « à qualifier » ; une réponse certaine quelle que soit la donnée inconnue est rendue (AGENTS.md §7).
+
 ### Pendant la revue (CodeRabbit ou humain)
 
 - Répondre dans chaque fil avec le commit correctif ou le motif du désaccord en citant l'alinéa exact.
