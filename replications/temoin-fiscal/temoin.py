@@ -496,6 +496,8 @@ def valider_assiette_live(assiette_data: dict[str, Any], expected_binary_sha256:
         raise ValueError("records absent ou de longueur différente de foyers dans assiette_ir.")
     seen: set[str] = set()
     counted: Counter[str] = Counter()
+    recomputed_catala = {"ecartsM": 0, "ecartsContrat": 0, "abstentions": 0, "abstentionsImprevues": 0}
+    m_keys = ("TSNV", "TSNC", "TSN1", "PRNV", "PRNC", "PRN1", "RNG", "ABMAR", "ABVIE", "RNI")
     for r in records:
         if not isinstance(r, dict) or not isinstance(r.get("id"), str) or r["id"] in seen:
             raise ValueError(f"Identifiant invalide ou dupliqué dans records assiette_ir : {r!r}")
@@ -504,11 +506,41 @@ def valider_assiette_live(assiette_data: dict[str, Any], expected_binary_sha256:
         abs_req = r.get("absentesMRequises")
         if cls not in ALLOWED_ASSIETTE_CLASSES or not isinstance(abs_req, list):
             raise ValueError(f"classeM ou absentesMRequises invalide pour {r['id']!r}.")
+        raw_m = r.get("rawM")
+        if not isinstance(raw_m, dict) or set(raw_m.keys()) != set(m_keys):
+            raise ValueError(f"rawM incomplet ou invalide pour {r['id']!r}.")
+        for mk, mv in raw_m.items():
+            if mv is not None and not _is_finite_number(mv):
+                raise ValueError(f"rawM.{mk} invalide pour {r['id']!r} : {mv!r}")
+        for req_always in ("RNG", "RNI"):
+            if raw_m[req_always] is None and req_always not in abs_req:
+                raise ValueError(f"Sortie requise {req_always} absente (None) mais omise d'absentesMRequises pour {r['id']!r}.")
         if (cls == "indéterminé") != bool(abs_req):
             raise ValueError(f"Incohérence classeM={cls!r} / absentesMRequises={abs_req!r} pour {r['id']!r}.")
+        actual_m = r.get("actualM")
+        if not isinstance(actual_m, list) or len(actual_m) != 6 or not all(_is_finite_number(v) for v in actual_m):
+            raise ValueError(f"actualM absent ou invalide pour {r['id']!r}.")
+        cat_obs = r.get("catala")
+        att_obs = r.get("attenduContrat")
+        for label, obj in (("catala", cat_obs), ("attenduContrat", att_obs)):
+            if not isinstance(obj, dict) or not isinstance(obj.get("values"), list) or len(obj["values"]) != 6:
+                raise ValueError(f"{label} absent ou invalide dans record {r['id']!r}.")
+            if not all(v is None or _is_finite_number(v) for v in obj["values"]):
+                raise ValueError(f"{label}.values invalide dans record {r['id']!r}.")
+        abstains = any(v is None for v in cat_obs["values"])
+        if abstains:
+            recomputed_catala["abstentions"] += 1
+        if any(v is None and ev is not None for v, ev in zip(cat_obs["values"], att_obs["values"])):
+            recomputed_catala["abstentionsImprevues"] += 1
+        if not abstains and not abs_req and cat_obs["values"] != actual_m:
+            recomputed_catala["ecartsM"] += 1
+        if cat_obs != att_obs:
+            recomputed_catala["ecartsContrat"] += 1
         counted[cls] += 1
     if dict(counted) != {k: v for k, v in stats.items() if v > 0}:
         raise ValueError(f"stats ({stats}) ne correspond pas aux records ({dict(counted)}).")
+    if recomputed_catala != {k: catala[k] for k in recomputed_catala}:
+        raise ValueError(f"catala déclaré ({catala}) != recalculé depuis records ({recomputed_catala}).")
 
 
 def resumer_assiette_live(

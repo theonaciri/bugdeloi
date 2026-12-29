@@ -224,7 +224,17 @@ class TestTemoinFiscal(unittest.TestCase):
         self.assertEqual(na_noyau["foyers_comparables"], 0)
         self.assertEqual(na_noyau["foyers_indetermines_m"], 1)
         self.assertEqual(na_noyau["ecarts_par_mode_vs_dgfip_m"]["cgi_1657_etapes"], 0)
-        # 4) assiette : v999 / sans records / sans catala refusés (contre-cas Dot 5081179968).
+        # 4) assiette : v999 / sans records / sans catala / contradiction interne Dot 5081226212 refusés.
+        m_zero = {k: 0 for k in ("TSNV", "TSNC", "TSN1", "PRNV", "PRNC", "PRN1", "RNG", "ABMAR", "ABVIE", "RNI")}
+        cat_zero = {
+            "values": [0, 0, 0, 0, 0, 0],
+            "salaryUnqualified": False,
+            "pensionConflict": False,
+            "ageBoundaryUnqualified": False,
+            "balance": 0,
+            "deficit": 0,
+            "exactAttachment": 0,
+        }
         for bad_assiette in (
             {
                 "mappingVersion": "assiette-ir-2025-v999",
@@ -246,6 +256,25 @@ class TestTemoinFiscal(unittest.TestCase):
                 "stats": {"identique": 1},
                 "records": [{"id": "foyer-0", "classeM": "identique", "absentesMRequises": []}],
             },
+            # Contre-cas exact Dot 5081226212 (compteurs catala faux + rawM.RNI=None non déclaré) :
+            {
+                "mappingVersion": "assiette-ir-2025-v4",
+                "mlangPresenceLock": {"binarySha256": "deadbeef"},
+                "foyers": 1,
+                "stats": {"identique": 1},
+                "catala": {"ecartsM": 5, "ecartsContrat": 7, "abstentions": 0, "abstentionsImprevues": 0},
+                "records": [
+                    {
+                        "id": "foyer-0",
+                        "classeM": "identique",
+                        "absentesMRequises": [],
+                        "rawM": {**m_zero, "RNI": None},
+                        "actualM": [0, 0, 0, 0, 0, 0],
+                        "catala": cat_zero,
+                        "attenduContrat": cat_zero,
+                    }
+                ],
+            },
         ):
             with self.assertRaises(ValueError):
                 temoin.resumer_assiette_live(bad_assiette, expected_binary_sha256="deadbeef")
@@ -259,7 +288,15 @@ class TestTemoinFiscal(unittest.TestCase):
                 "stats": {"indéterminé": 3},
                 "catala": {"ecartsM": 0, "ecartsContrat": 0, "abstentions": 0, "abstentionsImprevues": 0},
                 "records": [
-                    {"id": f"foyer-{i}", "classeM": "indéterminé", "absentesMRequises": ["RNI"]}
+                    {
+                        "id": f"foyer-{i}",
+                        "classeM": "indéterminé",
+                        "absentesMRequises": ["RNI"],
+                        "rawM": {**m_zero, "RNI": None},
+                        "actualM": [0, 0, 0, 0, 0, 0],
+                        "catala": cat_zero,
+                        "attenduContrat": cat_zero,
+                    }
                     for i in range(3)
                 ],
             },
