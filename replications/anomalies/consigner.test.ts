@@ -1,5 +1,14 @@
 import { describe, expect, test } from 'bun:test'
-import { cpSync, existsSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
+import {
+  cpSync,
+  existsSync,
+  mkdtempSync,
+  readFileSync,
+  rmSync,
+  statSync,
+  utimesSync,
+  writeFileSync,
+} from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { createSql } from '@bugdeloi/db'
@@ -19,6 +28,7 @@ import {
   planConsignation,
   type ReplayResult,
   runConsignation,
+  runVerifierReplay,
   SOURCE,
   validateReplayResults,
   verifyMatch,
@@ -190,16 +200,72 @@ describe('consigner', () => {
     expect(alreadyOk.entries[0]?.action).toBe('skip_already_done')
   })
 
-  test('loadDossiers ne crée pas __pycache__ et laisse l’arbre propre', () => {
-    const cacheDir = join(import.meta.dir, '__pycache__')
-    rmSync(cacheDir, { recursive: true, force: true })
-    const loaded = loadDossiers(import.meta.dir)
-    expect(loaded).toHaveLength(21)
-    expect(existsSync(cacheDir)).toBe(false)
-    const status = Bun.spawnSync(['git', '-C', import.meta.dir, 'status', '--porcelain', '--', '.'])
-      .stdout.toString()
-      .trim()
-    expect(status).not.toContain('__pycache__')
+  test('ignore tout __pycache__ préexistant (même taille, même date) pour loadDossiers et runVerifierReplay', () => {
+    const tmp = mkdtempSync(join(tmpdir(), 'bugdeloi-stale-pyc-'))
+    try {
+      // Copier le répertoire minimal (21 dossiers) sans toucher au dépôt utilisateur.
+      for (const d of dossiers) {
+        cpSync(join(import.meta.dir, d.id, 'dossier.yaml'), join(tmp, d.id, 'dossier.yaml'))
+      }
+
+      // (1) Mutant schema.py : cache valide acceptant tout, source modifié (même taille + mtime) retournant REJECTED.
+      const acceptSrc =
+        'def load_dossier(p): return {}\ndef validate_dossier(d, expected_dir_name=None): return []           \n'
+      const rejectSrc =
+        "def load_dossier(p): return {}\ndef validate_dossier(d, expected_dir_name=None): return ['REJECTED'] \n"
+      expect(rejectSrc.length).toBe(acceptSrc.length)
+      const schemaPath = join(tmp, 'schema.py')
+      writeFileSync(schemaPath, acceptSrc)
+      const origStat = statSync(schemaPath)
+      const compile = Bun.spawnSync([
+        'python3',
+        '-I',
+        '-c',
+        'import py_compile, sys; py_compile.compile(sys.argv[1], doraise=True)',
+        schemaPath,
+      ])
+      expect(compile.exitCode).toBe(0)
+      writeFileSync(schemaPath, rejectSrc)
+      utimesSync(schemaPath, origStat.atime, origStat.mtime)
+      expect(() => loadDossiers(tmp)).toThrow('REJECTED')
+
+      // (2) Mutant checks.py via runVerifierReplay : cache valide retournant "reproduit", source modifié retournant "réfuté".
+      const replayDir = join(tmp, 'replay')
+      const checksPath = join(replayDir, 'checks.py')
+      const verifierPath = join(replayDir, 'verifier_tous.py')
+      cpSync(schemaPath, join(replayDir, 'schema.py')) // crée le dossier replay/
+      writeFileSync(
+        verifierPath,
+        'import json, sys\nsys.path.insert(0, __import__("pathlib").Path(__file__).parent.as_posix())\nimport checks\nprint(json.dumps([{"id":"F-2026-1494","ok":True,"conclusion":checks.VERDICT,"errors":[]}]))\n',
+      )
+      const oldChecks = 'VERDICT = "reproduit"  \n'
+      const newChecks = 'VERDICT = "réfuté"   \n'
+      expect(Buffer.byteLength(newChecks, 'utf8')).toBe(Buffer.byteLength(oldChecks, 'utf8'))
+      writeFileSync(checksPath, oldChecks)
+      const checksStat = statSync(checksPath)
+      const compile2 = Bun.spawnSync([
+        'python3',
+        '-I',
+        '-c',
+        'import py_compile, sys; py_compile.compile(sys.argv[1], doraise=True)',
+        checksPath,
+      ])
+      expect(compile2.exitCode).toBe(0)
+      writeFileSync(checksPath, newChecks)
+      utimesSync(checksPath, checksStat.atime, checksStat.mtime)
+      expect(runVerifierReplay(replayDir)[0]?.conclusion).toBe('réfuté')
+
+      // (3) Sans cache préalable : aucun __pycache__ créé.
+      const cleanDir = join(tmp, 'clean')
+      cpSync(join(import.meta.dir, 'schema.py'), join(cleanDir, 'schema.py'))
+      for (const d of dossiers) {
+        cpSync(join(import.meta.dir, d.id, 'dossier.yaml'), join(cleanDir, d.id, 'dossier.yaml'))
+      }
+      expect(loadDossiers(cleanDir)).toHaveLength(21)
+      expect(existsSync(join(cleanDir, '__pycache__'))).toBe(false)
+    } finally {
+      rmSync(tmp, { recursive: true, force: true })
+    }
   })
 
   test('ancre Git au dépôt du script (jamais cwd) et refuse tout écart de rejeu', async () => {

@@ -6,7 +6,8 @@
  *   bun replications/anomalies/consigner.ts            # mode à blanc (rejeu + base en lecture seule)
  *   bun replications/anomalies/consigner.ts --apply    # rejeu + vérif Git + écriture en une transaction
  */
-import { readFileSync } from 'node:fs'
+import { mkdtempSync, readFileSync, rmSync } from 'node:fs'
+import { tmpdir } from 'node:os'
 import { join, relative, resolve } from 'node:path'
 import { createSql } from '@bugdeloi/db'
 
@@ -185,11 +186,21 @@ export function findCitizenTextIssues(reproduction: IndependentReproduction): st
   return issues
 }
 
+/** Exécute Python isolé (-I -B) avec un pycache_prefix temporaire neuf et vide (ni lecture ni écriture de cache périmé). */
+function runPython(args: string[]) {
+  const prefix = mkdtempSync(join(tmpdir(), 'bugdeloi-pycache-'))
+  try {
+    return Bun.spawnSync(['python3', '-I', '-B', '-X', `pycache_prefix=${prefix}`, ...args], {
+      stderr: 'pipe',
+    })
+  } finally {
+    rmSync(prefix, { recursive: true, force: true })
+  }
+}
+
 /** Exécute `verifier_tous.py --json` sur les 21 dossiers avant tout plan. */
 export function runVerifierReplay(dir: string = HERE): ReplayResult[] {
-  const proc = Bun.spawnSync(['python3', '-I', '-B', join(dir, 'verifier_tous.py'), '--json'], {
-    stderr: 'pipe',
-  })
+  const proc = runPython([join(dir, 'verifier_tous.py'), '--json'])
   if (proc.exitCode !== 0) {
     throw new Error(
       `Rejeu verifier_tous.py échoué (code ${proc.exitCode}) : ${proc.stderr.toString().trim()}`,
@@ -310,7 +321,7 @@ export function loadDossiers(dir: string = HERE): Dossier[] {
     '    out.append(data)',
     'print(json.dumps(out, ensure_ascii=False))',
   ].join('\n')
-  const proc = Bun.spawnSync(['python3', '-I', '-B', '-c', script, dir], { stderr: 'pipe' })
+  const proc = runPython(['-c', script, dir])
   if (proc.exitCode !== 0) {
     throw new Error(`Chargement des dossiers échoué : ${proc.stderr.toString().trim()}`)
   }
