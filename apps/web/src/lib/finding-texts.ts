@@ -48,7 +48,11 @@ export function reusedNumber(certificate: string | undefined) {
   const origin = version(proof.target)
   const current = version(proof.projected_target)
   if (!origin || !current) return null
-  return { origin, current, reemploi: string(proof.reemploi) }
+  // La lignée de l'article d'origine a pu prendre fin après la version visée : ne pas prêter cette fin à celle-ci.
+  const last = version(proof.target_last)
+  const later =
+    last && last.id !== origin.id && (last.etat === 'ABROGE' || last.etat === 'TRANSFERE') ? last : null
+  return { origin, current, later, reemploi: string(proof.reemploi) }
 }
 
 /** Versions que le certificat déclare avoir utilisées pour un calcul. */
@@ -72,6 +76,8 @@ export interface ReferencedItem {
 export interface TextRef extends Version {
   url: string
   role: string
+  /** Fin d'une version plus tardive de la même lignée, qui n'est pas celle montrée. */
+  note: string | null
 }
 
 /** Les versions à montrer, dans l'ordre de lecture et sans doublon. */
@@ -96,7 +102,7 @@ export function textRefs(item: ReferencedItem): TextRef[] {
   }
   if (reused) {
     push(item.source, 'Article qui cite')
-    push(reused.origin, 'Article d’origine, abrogé')
+    push(reused.origin, 'Article d’origine')
     push(reused.current, 'Article qui porte ce numéro aujourd’hui')
   } else {
     push(item.source, 'Article signalé')
@@ -117,6 +123,10 @@ export function textRefs(item: ReferencedItem): TextRef[] {
         id: ref.id,
         url: legifranceArticleUrl(ref.id),
         role,
+        note:
+          reused?.later && ref.id === reused.origin.id
+            ? `Une version plus tardive de cet article a été ${reused.later.etat === 'ABROGE' ? 'abrogée' : 'transférée'} (fin : ${formatLegiDate(reused.later.dateFin)}).`
+            : null,
         dateDebut:
           v?.dateDebut ?? ref.dateDebut ?? item.articles.find((a) => a.id === ref.id)?.dateDebut ?? null,
         dateFin: v?.dateFin ?? ref.dateFin ?? null,
@@ -132,7 +142,7 @@ export function textRefs(item: ReferencedItem): TextRef[] {
 export const versionDates = (v: Pick<Version, 'etat' | 'dateDebut' | 'dateFin'>) =>
   [
     etatLabel(v.etat),
-    `Début de version : ${formatLegiDate(v.dateDebut)}`,
+    `Début de version : ${formatLegiDate(v.dateDebut, 'debut')}`,
     `Fin : ${formatLegiDate(v.dateFin)}`,
   ].join(' · ')
 
@@ -220,6 +230,7 @@ export interface TextView {
   title: string
   code: string | null
   dates: string
+  note: string | null
   /** Absente de la base : aucun texte n'est reconstitué. */
   missing: boolean
   /** L'empreinte en base ne correspond plus à celle du certificat. */
@@ -247,6 +258,7 @@ export function textViews(refs: TextRef[], rows: ArticleRow[], excerpts: Excerpt
         dateDebut: ref.dateDebut ?? row?.dateDebut ?? null,
         dateFin: ref.dateFin ?? row?.dateFin ?? null,
       }),
+      note: ref.note,
       missing: !text,
       changed: Boolean(row && ref.sha && ref.sha !== row.textSha256),
       preview: preview(text, ranges),

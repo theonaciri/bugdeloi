@@ -57,3 +57,10 @@ test('la consigne cite les objections déjà essayées', () => {
   expect(prompt).toContain('Un texte transitoire → Rien trouvé')
   expect(reviewText(item).prompt).not.toContain('déjà essayées')
 })
+
+test('seul un chemin canonique donne un lien', () => {
+  const link = (dossier: string) => independentControls(certificate({ ...complete, dossier }))[0]?.dossierUrl
+  expect(link('replications/anomalies/F-2099-7022/dossier.yaml')).toContain('/blob/')
+  for (const dossier of ['.', 'docs/./a.md', 'docs//a.md', 'docs/', '/docs/a.md', 'docs/../a.md'])
+    expect(link(dossier)).toBeNull()
+})

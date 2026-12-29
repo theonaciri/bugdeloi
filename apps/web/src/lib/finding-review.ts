@@ -35,7 +35,7 @@ export function citedVersions(
     id: ref.id,
     url: ref.url,
     title: [ref.role, ref.code, ref.num].filter(Boolean).join(' · '),
-    dates: versionDates(ref),
+    dates: [versionDates(ref), ref.note].filter(Boolean).join(' · '),
   }))
 }
 
@@ -91,12 +91,15 @@ export function reviewText(
 }
 
 export function exportText(item: Finding) {
+  const controls = independentControls(item.certificate)
   return [
     reviewText(item).record,
     item.signalLabel ?? 'Force de l’indice non renseignée.',
     'Extraits du certificat',
     item.excerpts.map((e) => e.before + e.marked + e.after).join('\n\n') || 'Aucun extrait fourni.',
-    `Contrôle indépendant : ${typeof item.reproduction.verdict === 'string' ? item.reproduction.verdict : 'non renseigné'}`,
+    ...(controls.length
+      ? controls.map((c) => `Contrôle indépendant · ${c.source ?? 'source non renseignée'} : ${c.verdict}`)
+      : ['Contrôle indépendant : non renseigné']),
     item.qualification
       ? `${VERDICT_LABEL[item.qualification.verdict]} · ${item.qualification.note}`
       : 'Verdict non renseigné.',

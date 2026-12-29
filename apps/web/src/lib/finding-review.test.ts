@@ -4,6 +4,7 @@ import { FINDING_STATUSES } from '@bugdeloi/core/findings'
 import {
   certificateSections,
   citedVersions,
+  exportText,
   reviewText,
   sharingMetadata,
   stageExplanation,
@@ -84,4 +85,22 @@ test('sans `evidence`, les entrées et résultats du balayage viennent de `proof
   expect(certificateSections('{"proof":{},"evidence":{"a":1}}')[1]?.title).toBe(
     'Entrées et résultats déclarés',
   )
+})
+
+test('l’export garde les deux contrôles indépendants, même quand ils divergent', () => {
+  const certificate = JSON.stringify({
+    independent_reproduction: { source: 'première', verdict: 'indéterminé' },
+    independent_reproduction_dila_xml: { source: 'seconde', verdict: 'confirmé' },
+  })
+  const text = exportText({
+    ...fixture,
+    certificate,
+    excerpts: [],
+    signalLabel: null,
+    qualification: null,
+    removalReason: null,
+    replay: null,
+  } as unknown as Parameters<typeof exportText>[0])
+  expect(text).toContain('Contrôle indépendant · première : indéterminé')
+  expect(text).toContain('Contrôle indépendant · seconde : confirmé')
 })

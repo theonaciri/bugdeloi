@@ -56,7 +56,7 @@ test('numéro réutilisé : article qui cite, article d’origine, article actue
   )
   expect(views.map((v) => v.role)).toEqual([
     'Article qui cite',
-    'Article d’origine, abrogé',
+    'Article d’origine',
     'Article qui porte ce numéro aujourd’hui',
   ])
   expect(views[0]?.full.filter((s) => s.marked).map((s) => s.text)).toEqual(['L. 1-24'])
@@ -114,4 +114,22 @@ test('un calcul nomme les articles qu’il utilise', () => {
     articles: item.articles.slice(0, 2),
   })
   expect(refs.map((r) => r.role)).toEqual(['Article signalé', 'Article utilisé dans le calcul'])
+})
+
+test('l’état montré est celui de la version affichée, la fin plus tardive est dite à part', () => {
+  const moved = JSON.stringify({
+    subtype: 'numero_reutilise',
+    proof: {
+      target: version(ORIGINE, 'L1-24', '2014-12-25', '2015-12-23', 'MODIFIE'),
+      target_last: version('LEGIARTI999999999814', 'L1-24', '2019-07-27', '2020-04-01', 'ABROGE'),
+      projected_target: version(ACTUEL, 'L1-24', '2026-07-23', '2999-01-01', 'VIGUEUR'),
+    },
+  })
+  const origin = textRefs({ ...item, certificate: moved })[1]
+  expect(origin?.role).toBe('Article d’origine')
+  expect(origin?.etat).toBe('MODIFIE')
+  expect(origin?.dateFin).toBe('2015-12-23')
+  expect(origin?.note).toContain('version plus tardive')
+  expect(origin?.note).toContain('1er avril 2020')
+  expect(textRefs(item)[1]?.note).toBeNull()
 })

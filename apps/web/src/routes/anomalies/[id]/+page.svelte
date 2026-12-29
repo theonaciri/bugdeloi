@@ -129,6 +129,7 @@ function download() {
               <h3 class="text-title text-ink">{text.role}</h3>
               <p class="font-semibold">{text.title}{#if text.code}&nbsp;· {text.code}{/if}</p>
               <p class="text-small text-muted">{text.dates}</p>
+              {#if text.note}<p class="text-small">{text.note}</p>{/if}
               <p class="text-small text-muted">Texte LEGI, hors certificat</p>
               {#if text.changed}
                 <p class="text-small"><strong>Le texte en base a changé depuis le contrôle :</strong> son empreinte diffère de celle du certificat.</p>

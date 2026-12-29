@@ -16,7 +16,8 @@ export interface Objection {
 /** Lien vers le dossier au commit consigné ; un chemin hors du dépôt n'en produit aucun. */
 function dossierUrl(dossier: string | null, commit: string | null) {
   if (!dossier || !commit || !/^[0-9a-f]{7,40}$/.test(commit)) return null
-  if (!/^[\w./-]+$/.test(dossier) || dossier.startsWith('/') || dossier.split('/').includes('..')) return null
+  const canonical = dossier.split('/').every((part) => part && part !== '.' && part !== '..')
+  if (!canonical || !/^[\w./-]+$/.test(dossier)) return null
   return `https://github.com/theonaciri/bugdeloi/blob/${commit}/${dossier}`
 }
 
