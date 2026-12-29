@@ -1,55 +1,70 @@
 # Témoin fiscal reproductible (`replications/temoin-fiscal/`)
 
-Ce témoin couvre **uniquement le périmètre restreint `CalculImpôtRevenu@v1` / `noyau_ir`** (CGI 193, 194 I/II, 197 et 1657 1 bis, revenus 2025, RNI en euros entiers, célibataire ou couple, enfants mineurs en charge exclusive, métropole et deux régimes outre-mer). **Il ne couvre pas l'ensemble de l'impôt sur le revenu.**
+Ce témoin compare **en direct** le binaire DGFiP code M protocole v2 (`dgfip-m-presence`, SHA-256 `933a7b56fcd4232109b3383c4d97ab0ab604df11fb952b5a7f2d0b2ba81539a6`, arm64) et Catala 1.3.2 sur deux périmètres **revenus 2025 (liquidation 2026)** :
 
-**Important** : l'image Podman épinglée du code M de la DGFiP (`localhost/bugdeloi-mlang-build:2025`, `sha256:3cd86ec2…`) n'est pas installée sur cette machine (seule `localhost/bugdeloi-catala:1.3.2` est présente). Le script compare donc un calcul indépendant en `Decimal` aux **sorties déjà consignées** dans `replications/c0.10-dgfip/certificates/C10-*.json`, `differential-10k.json` et `replications/ecarts-fiscaux/resultats.json`. **Le code M n'a pas été réexécuté localement.**
+1. **`noyau_ir` (`CalculImpôtRevenu@v1`)** : CGI 193, 194 I/II (y compris veuf avec enfants à charge), 197 (y compris réduction de `2 011 €` de `LEGIARTI000053542636@2026-02-21`) et 1657 1 bis, calculé en arithmétique rationnelle exacte (`fractions.Fraction`) dans `temoin.py` face à **1 300 foyers** exécutés réellement par `run_noyau_m.ts` (`dgfip-m-presence`).
+2. **`assiette_ir`** : `replications/ir-assiette/compare.ts --catala --strict` exécuté réellement sur **10 241 foyers** (CGI 83, 158, 196 B, 157 bis) avec `dgfip-m-presence` (protocole v2) et Catala 1.3.2.
 
-## Résultat du témoin (6 foyers critiques C0.10)
+**Il ne couvre pas l'ensemble de l'impôt sur le revenu.** L'inventaire est intégralement calculé par `temoin.py` à partir des fichiers JSON produits par ces deux exécutions (aucun tableau recopié en dur). Le protocole v2 distingue désormais une sortie non définie (`NA`) d'un zéro calculé : l'ancienne limitation « pont C, E14 » est résorbée.
 
-| Mode de calcul indépendant (`Decimal`)                       | Écarts vs `dgfip_m` consigné (sur 6 foyers) | Observation                                                                                                                               |
-| ------------------------------------------------------------ | ------------------------------------------: | ----------------------------------------------------------------------------------------------------------------------------------------- |
-| `cgi_1657_etapes` (euro le plus proche, 0,50 → 1, par étape) |                                           0 | Concordance 6/6 sur toutes les sorties (`parts`, `bareme`, `plafonnement_et_refaction`, `decote`, `cotisation_arrondie`, `recouvrement`). |
-| `sans_arrondi_intermediaire`                                 |                                           6 | Diverge des étapes entières consignées de `dgfip_m`.                                                                                      |
-| `arrondi_centime_par_part`                                   |                                           6 | Reproduit les divergences historiques Catala pré-#283 (`3 318 €` vs `3 317 €` à `59 159 €` ; `61 €` vs `0 €` à `23 393 €`).               |
-
-Sur ces 6 foyers consignés, le recouvrement de `openfisca` diverge une fois de `dgfip_m` (`ir-gmr-celibataire-29579` : `1 113 €` vs `1 115 €`) et celui de Catala pré-#283 quatre fois.
-
-## Inventaire (donnée manquante vs divergence)
-
-### Par périmètre (`scope`)
-
-| Périmètre                                                                                                                                                                                                                      | Nature             | Détail                                                                                                                       |
-| ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ | ------------------ | ---------------------------------------------------------------------------------------------------------------------------- |
-| `noyau_ir` (`CalculImpôtRevenu@v1` : CGI 193, 194 I/II, 197, 1657 1 bis)                                                                                                                                                       | couvert et comparé | 0 écart hors tolérance sur 12 000 foyers (`differential-10k.json`, après #283) ; 6/6 foyers `C10-*` reproduits en `Decimal`. |
-| `assiette_ir` (CGI 158, 196 B, 157 bis) + CGI 83                                                                                                                                                                               | `divergence`       | Relevé du 23/12/2026 : 8 505 diagnostics divergents / 10 240 (E11–E13), non rejoué sur la version courante.                  |
-| Pont C vers code M (zéro vs sortie absente, E14)                                                                                                                                                                               | `donnee_manquante` | Empêche le mode `--strict` sur l'assiette.                                                                                   |
-| Résidence alternée (194), art. 195, rattachements (196 B, 196 A bis), imposition distincte (6, 4), changement en cours d'année (196 bis), quarts de part, réductions/crédits (197 I 5), seuil 12 € (1657, 2), CHR (223 sexies) | `donnee_manquante` | Hors périmètre de `noyau_ir` et non comparé au code M.                                                                       |
-
-### Par millésime
-
-| Millésime                       | Nature             | Détail                                                                                    |
-| ------------------------------- | ------------------ | ----------------------------------------------------------------------------------------- |
-| Revenus 2025 (liquidation 2026) | couvert et comparé | Code M `adc9c5a1…` épinglé (période 2025) et `CGI 197` `LEGIARTI000053542636@2026-02-21`. |
-| Revenus 2024 (liquidation 2025) | `donnee_manquante` | Aucune comparaison face au code M 2024.                                                   |
-| Revenus 2026 (liquidation 2027) | `donnee_manquante` | Code M 2026 non épinglé (seule la note LEGI « 2025 et des années suivantes » existe).     |
-
-### Par arrondi
-
-| Point                                                               | Nature             | Détail                                                                                                |
-| ------------------------------------------------------------------- | ------------------ | ----------------------------------------------------------------------------------------------------- |
-| Barème par part / cotisation brute (E1, `C10-68d2cfda5188`)         | `divergence`       | Pré-#283 Catala : `3 318 €` vs `3 317 €` M (corrigé par #283).                                        |
-| Décote avant/après arrondi de l'impôt brut (E1, `C10-a69680bd0afd`) | `divergence`       | Pré-#283 Catala : `61 €` vs `0 €` M (corrigé par #283).                                               |
-| Réfaction outre-mer (E6, `C10-f283a2e6bd44`)                        | `divergence`       | OpenFisca : `1 113 €` vs `1 115 €` M à `29 579 €` (M et `Decimal` concordent).                        |
-| Demi-euro `0,50 €` : half-up vs pair (E5)                           | `divergence`       | CGI 1657-1 compte `0,50` pour `1` ; OpenFisca arrondit au pair (8 sorties / 4 foyers sur 1 794).      |
-| Précision de mesure `bareme` et `plafonnement_et_refaction` (E10)   | `precision_mesure` | 9 814 et 9 817 écarts `≤ 0,50 €` sur 12 000 foyers (Catala au centime, M à l'euro) ; 0 après arrondi. |
-| RNI en centimes (CGI 193, E9)                                       | `donnee_manquante` | Le différentiel C0.10 de 12 000 foyers ne teste que des euros entiers.                                |
-| Image Podman `localhost/bugdeloi-mlang-build:2025`                  | `donnee_manquante` | Absente localement : pas d'exécution live du code M.                                                  |
-
-## Commandes
+## Commandes de rejeu
 
 ```bash
-python3 -I replications/temoin-fiscal/temoin.py
-python3 -I replications/temoin-fiscal/test_temoin.py -v
+# Lien symbolique temporaire en lecture seule vers le binaire v2 (ne pas committer .compare/)
+mkdir -p .compare/mlang
+ln -sfn /home/ubuntu/bugdeloi-compilateur/.compare/mlang/dgfip-m-presence .compare/mlang/dgfip-m-presence
+
+# 1. Exécution live noyau_ir (1 300 foyers : seuils c0.8, régressions, tirage graine 20261229)
+TMPDIR=~/bugdeloi-tmp/antigravity nice -n 10 bun replications/temoin-fiscal/run_noyau_m.ts \
+  --out ~/bugdeloi-tmp/antigravity/noyau-ir-m-live.json
+
+# 2. Exécution live assiette_ir (10 241 foyers : dgfip-m-presence v2 + Catala 1.3.2)
+TMPDIR=~/bugdeloi-tmp/antigravity nice -n 10 bun replications/ir-assiette/compare.ts \
+  --catala --strict --out ~/bugdeloi-tmp/antigravity/ir-assiette-live.json
+
+# 3. Calcul programmatique de l'inventaire et tests unitaires
+TMPDIR=~/bugdeloi-tmp/antigravity python3 -I replications/temoin-fiscal/temoin.py \
+  --noyau-m ~/bugdeloi-tmp/antigravity/noyau-ir-m-live.json \
+  --ir-assiette ~/bugdeloi-tmp/antigravity/ir-assiette-live.json
+TMPDIR=~/bugdeloi-tmp/antigravity python3 -I replications/temoin-fiscal/test_temoin.py -v
 ```
+
+## Résultats mesurés (exécution du 2026-12-29)
+
+Un compte, pas une probabilité.
+
+### `noyau_ir` live vs `dgfip-m-presence` v2 (1 300 foyers, 6 sorties)
+
+| Mode de calcul rationnel exact (`Fraction`)                       | Écarts vs `dgfip_m` v2 | Sorties `NA` (non définies) |
+| ----------------------------------------------------------------- | ---------------------: | --------------------------: |
+| `cgi_1657_etapes` (demi vers le haut par étape, décote plafonnée) |          **0 / 1 300** |                           0 |
+| `cgi_1657_etapes_pair` (arrondi bancaire / au pair)               |              8 / 1 300 |                           0 |
+| `sans_arrondi_intermediaire`                                      |          1 067 / 1 300 |                           0 |
+| `arrondi_centime_par_part`                                        |          1 067 / 1 300 |                           0 |
+
+Sur le lot des 3 certificats historiques `C10-*` (6 foyers consignés), `cgi_1657_etapes` concorde 6/6 avec `dgfip_m` ; `openfisca` diverge 1 fois (`1 113` vs `1 115`) et Catala pré-#283 diverge 4 fois sur le recouvrement.
+
+La comparaison live a également mis au jour puis corrigé deux omissions de la première version de `temoin.py` : le quotient des veufs avec enfants à charge (CGI 194 I et réduction de `2 011 €` de CGI 197 I 2, dernier alinéa), ainsi que les deux points de la relecture Codex (`44 650 €` / 3 parts exact `1 083,50 → 1 084 → 92 €`, et plafonnement de `decote` à `apres_ref`).
+
+### `assiette_ir` live (`compare.ts --catala --strict`, 10 241 foyers)
+
+| Classe exclusive face à la référence exacte | Foyers | Nature             |
+| ------------------------------------------- | -----: | ------------------ |
+| `identique`                                 |  1 736 | concordance        |
+| `arrondi`                                   |  7 344 | divergence         |
+| `imputation`                                |    756 | divergence         |
+| `frais`                                     |    383 | divergence         |
+| `cumul`                                     |     22 | divergence         |
+| `résidu`                                    |      0 | concordance        |
+| `indéterminé` (sortie M requise `NA`)       |      0 | protocole v2 actif |
+
+- Écarts bruts par sortie (`TSN`, `PRN`, `RNG`, `ABMAR`, `ABVIE`, `RNI`) : `[5832, 4559, 7593, 2022, 225, 7522]`.
+- Catala 1.3.2 : `0` écart face au contrat, `0` abstention, `0` abstention imprévue, `8 251` écarts face à M (correspondant aux classes ci-dessus).
+
+### Données manquantes (hors couverture actuelle)
+
+- Périmètres non couverts : résidence alternée (194), art. 195, rattachements (196 B, 196 A bis), quarts de part, réductions/crédits (197 I 5), seuil de `12 €` (1657, 2), CHR (223 sexies).
+- Millésimes non comparés : revenus 2024 (liquidation 2025) et revenus 2026 (liquidation 2027).
+- Revenu net imposable en centimes (CGI 193) : mapping M limité aux euros entiers.
 
 _Famille de modèles : `google` (`gemini-helium`)._
