@@ -1,5 +1,5 @@
 import { describe, expect, test } from 'bun:test'
-import { cpSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
+import { cpSync, existsSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { createSql } from '@bugdeloi/db'
@@ -188,6 +188,18 @@ describe('consigner', () => {
     )
     expect(alreadyOk.mismatchErrors).toEqual([])
     expect(alreadyOk.entries[0]?.action).toBe('skip_already_done')
+  })
+
+  test('loadDossiers ne crée pas __pycache__ et laisse l’arbre propre', () => {
+    const cacheDir = join(import.meta.dir, '__pycache__')
+    rmSync(cacheDir, { recursive: true, force: true })
+    const loaded = loadDossiers(import.meta.dir)
+    expect(loaded).toHaveLength(21)
+    expect(existsSync(cacheDir)).toBe(false)
+    const status = Bun.spawnSync(['git', '-C', import.meta.dir, 'status', '--porcelain', '--', '.'])
+      .stdout.toString()
+      .trim()
+    expect(status).not.toContain('__pycache__')
   })
 
   test('ancre Git au dépôt du script (jamais cwd) et refuse tout écart de rejeu', async () => {

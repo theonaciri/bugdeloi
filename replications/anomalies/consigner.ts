@@ -187,7 +187,9 @@ export function findCitizenTextIssues(reproduction: IndependentReproduction): st
 
 /** Exécute `verifier_tous.py --json` sur les 21 dossiers avant tout plan. */
 export function runVerifierReplay(dir: string = HERE): ReplayResult[] {
-  const proc = Bun.spawnSync(['python3', '-I', join(dir, 'verifier_tous.py'), '--json'], { stderr: 'pipe' })
+  const proc = Bun.spawnSync(['python3', '-I', '-B', join(dir, 'verifier_tous.py'), '--json'], {
+    stderr: 'pipe',
+  })
   if (proc.exitCode !== 0) {
     throw new Error(
       `Rejeu verifier_tous.py échoué (code ${proc.exitCode}) : ${proc.stderr.toString().trim()}`,
@@ -308,7 +310,7 @@ export function loadDossiers(dir: string = HERE): Dossier[] {
     '    out.append(data)',
     'print(json.dumps(out, ensure_ascii=False))',
   ].join('\n')
-  const proc = Bun.spawnSync(['python3', '-I', '-c', script, dir], { stderr: 'pipe' })
+  const proc = Bun.spawnSync(['python3', '-I', '-B', '-c', script, dir], { stderr: 'pipe' })
   if (proc.exitCode !== 0) {
     throw new Error(`Chargement des dossiers échoué : ${proc.stderr.toString().trim()}`)
   }
