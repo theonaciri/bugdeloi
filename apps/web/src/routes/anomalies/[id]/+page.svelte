@@ -2,10 +2,10 @@
 import { isRemovedFindingStage, VERDICT_LABEL } from '@bugdeloi/core/findings'
 import Observation from '#lib/components/CitizenObservation.svelte'
 import { AuthorChip, Disclosure, ShareBar } from '#lib/components/editorial/index.ts'
+import { independentControls } from '#lib/finding-control.ts'
 import { findingListHref } from '#lib/finding-links.ts'
 import {
   certificateSections,
-  citedVersions,
   exportText,
   repository,
   reviewText,
@@ -13,6 +13,7 @@ import {
   stageExplanation,
 } from '#lib/finding-review.ts'
 import { isRoundingFinding } from '#lib/finding-rounding.ts'
+import { REUSED_TITLE, reusedNumber, usedInComputation } from '#lib/finding-texts.ts'
 import { formatDateTime, formatLegiDate } from '#lib/format.ts'
 import type { PageProps } from './$types'
 
@@ -32,10 +33,14 @@ const isRounding = $derived(
 )
 const removed = $derived(isRemovedFindingStage(item.status))
 const registryHref = $derived(findingListHref(item.category, removed ? 'removed' : undefined))
-const title = $derived(item.type === 'SYNTAXE' ? 'Défaut typographique' : item.typeLabel)
+const texts = $derived(data.texts)
+const reused = $derived(reusedNumber(item.certificate))
+const title = $derived(
+  reused ? REUSED_TITLE : item.type === 'SYNTAXE' ? 'Défaut typographique' : item.typeLabel,
+)
 const share = $derived(sharingMetadata(item, title))
 const statusPill = $derived(STATUS_PILLS[item.status] ?? 'pill-neutral')
-const versions = $derived(citedVersions(item))
+const controls = $derived(independentControls(item.certificate))
 const prompt = $derived(reviewText(item).prompt)
 let feedback = $state<{ id: string; message: string }>()
 let instruction = $state<HTMLDetailsElement>()
@@ -103,38 +108,61 @@ function download() {
 
   <div class="border-t border-line bg-bg">
     <div class="container-wide space-y-12 py-12 sm:py-16">
-      <section class="space-y-5" aria-labelledby="passage">
-        <h2 id="passage" class="scroll-mt-24 text-display text-ink">Comparer les textes</h2>
+      <section class="space-y-6" aria-labelledby="passage">
+        <h2 id="passage" class="scroll-mt-24 text-display text-ink">
+          {texts.length === 1
+            ? 'Le texte en cause'
+            : usedInComputation(item.certificate).length
+              ? 'Les textes du calcul'
+              : 'Comparer les textes'}
+        </h2>
         <p class="max-w-[62ch] text-small text-muted">
-          Les versions citées viennent de LEGI, la base de la DILA. Les extraits sont ceux du certificat.
+          Les versions viennent de LEGI, la base de la DILA.
           {#if item.projectionDate}Date du contrôle des textes · {formatLegiDate(item.projectionDate)}.{:else}Date du contrôle des textes absente.{/if}
         </p>
-        {#if item.excerpts.length}
-          <div class="grid gap-6 md:grid-cols-2">
-            {#each item.excerpts as excerpt}
-              <blockquote class="max-w-[62ch] min-w-0 wrap-anywhere whitespace-pre-wrap border-y border-line py-4 font-serif text-lg leading-relaxed">{excerpt.before}<mark>{excerpt.marked}</mark>{excerpt.after}</blockquote>
-            {/each}
-            {#if item.excerpts.length === 1 && versions.length > 1}
-              <p class="self-center text-small text-muted">Un seul extrait est affiché. Pour le comparer, ouvrez les versions citées sur Légifrance.</p>
-            {/if}
-          </div>
-        {:else}
-          <p class="text-muted">Aucun extrait disponible pour cette fiche.</p>
+        {#if reused?.reemploi}
+          <p class="max-w-[62ch]">Le numéro cité sert à un autre texte depuis le {formatLegiDate(reused.reemploi)}. « Aujourd’hui » désigne la date du contrôle.</p>
         {/if}
-        {#if item.hints.length}
-          <p class="max-w-[62ch] text-small wrap-anywhere">Expressions à examiner · {item.hints.join(' · ')}</p>
-        {/if}
-        <ul class="grid gap-5 md:grid-cols-2" aria-label="Versions citées sur Légifrance">
-          {#each versions as version (version.id)}
-            <li class="min-w-0 space-y-1 wrap-anywhere">
-              <h3 class="text-title text-ink">{version.title}</h3>
-              <p class="text-small text-muted">{version.dates}</p>
-              <a class="text-small" href={version.url} rel="external">{version.id} sur Légifrance</a>
+        <ul class="grid items-start gap-8 {texts.length === 3 ? 'lg:grid-cols-3' : texts.length > 1 ? 'md:grid-cols-2' : ''}">
+          {#each texts as text (text.id)}
+            <li class="min-w-0 max-w-[62ch] space-y-2 border-t-2 border-ink pt-4 wrap-anywhere">
+              <h3 class="text-title text-ink">{text.role}</h3>
+              <p class="font-semibold">{text.title}{#if text.code}&nbsp;· {text.code}{/if}</p>
+              <p class="text-small text-muted">{text.dates}</p>
+              <p class="text-small text-muted">Texte LEGI, hors certificat</p>
+              {#if text.changed}
+                <p class="text-small"><strong>Le texte en base a changé depuis le contrôle :</strong> son empreinte diffère de celle du certificat.</p>
+              {/if}
+              {#if text.missing}
+                <p>Le texte de cette version n’est pas dans la base du site.</p>
+              {:else if text.preview}
+                <div class="group space-y-2">
+                  <p class="font-serif text-lg leading-relaxed group-has-[details[open]]:hidden">{#each text.preview as part}{#if part.marked}<mark>{part.text}</mark>{:else}{part.text}{/if}{/each}</p>
+                  <details>
+                    <summary class="cursor-pointer text-small font-semibold text-brand-strong">Lire la suite<span class="sr-only"> · {text.title}, {text.role}</span></summary>
+                    <p class="mt-2 font-serif text-lg leading-relaxed">{#each text.full as part}{#if part.marked}<mark>{part.text}</mark>{:else}{part.text}{/if}{/each}</p>
+                  </details>
+                </div>
+              {:else}
+                <p class="font-serif text-lg leading-relaxed">{#each text.full as part}{#if part.marked}<mark>{part.text}</mark>{:else}{part.text}{/if}{/each}</p>
+              {/if}
+              <a class="inline-block text-small" href={text.url} rel="external">{text.id} sur Légifrance</a>
             </li>
           {:else}
             <li>Aucune version LEGI renseignée.</li>
           {/each}
         </ul>
+        {#if item.excerpts.length}
+          <div class="space-y-3">
+            <h3 class="text-title text-ink">Extrait relevé par le certificat</h3>
+            {#each item.excerpts as excerpt}
+              <blockquote class="max-w-[62ch] min-w-0 wrap-anywhere whitespace-pre-wrap border-y border-line py-4 font-serif text-lg leading-relaxed">{excerpt.before}<mark>{excerpt.marked}</mark>{excerpt.after}</blockquote>
+            {/each}
+          </div>
+        {/if}
+        {#if item.hints.length}
+          <p class="max-w-[62ch] text-small wrap-anywhere">Expressions à examiner · {item.hints.join(' · ')}</p>
+        {/if}
         {#if item.type === 'REF_MORTE'}
           <p class="max-w-[62ch]">Un renvoi à un ancien texte peut être volontaire. Une règle de transition peut maintenir les anciennes règles pour certaines situations.</p>
         {:else if isRounding}
@@ -157,25 +185,60 @@ function download() {
       <div class="grid gap-4 border-t border-line pt-8 {item.qualification ? 'lg:grid-cols-2' : ''}">
         <section class="min-w-0 space-y-3 rounded-[var(--radius-xl)] border border-line bg-surface p-5 sm:p-6" aria-labelledby="controle-independant">
           <h2 id="controle-independant" class="text-2xl sm:text-3xl">Contrôle indépendant</h2>
-          <p class="leading-relaxed text-muted">
-            Un second programme examine les archives séparément pour voir s’il retrouve le même signalement.
-          </p>
-          {#if typeof item.reproduction.verdict === 'string'}
-            <p class="font-semibold">
-              {item.reproduction.verdict === 'confirmé'
-                ? 'Le second programme a retrouvé le même résultat.'
-                : `Résultat enregistré : ${item.reproduction.verdict}`}
-            </p>
-            <dl class="space-y-2 text-sm">
-              {#if typeof item.reproduction.source === 'string'}
-                <div><dt class="text-muted">Source du contrôle</dt><dd class="wrap-anywhere">{item.reproduction.source}</dd></div>
+          {#each controls as control}
+            <div class="max-w-[62ch] space-y-3 wrap-anywhere border-t border-line pt-4 first-of-type:border-0 first-of-type:pt-0">
+              <p class="font-semibold">Résultat enregistré : {control.verdict}</p>
+              {#if control.reason}<p>{control.reason}</p>{/if}
+              {#if control.effet}
+                <h3 class="text-title">Ce que cela change</h3>
+                <p>{control.effet}</p>
               {/if}
-              {#if typeof item.reproduction.checked_at === 'string'}
-                <div><dt class="text-muted">Date du contrôle</dt><dd>{formatDateTime(item.reproduction.checked_at)}</dd></div>
+              {#if control.portee}
+                <h3 class="text-title">Ce que cela ne dit pas</h3>
+                <p>{control.portee}</p>
               {/if}
-            </dl>
+              {#if control.objections.length}
+                <h3 class="text-title">Objections essayées</h3>
+                <ul class="space-y-3">
+                  {#each control.objections as objection}
+                    <li>
+                      <p class="font-semibold">{objection.hypothese}</p>
+                      <p class="text-small">Vérification · {objection.verification}</p>
+                      <p class="text-small">Résultat · {objection.resultat}</p>
+                    </li>
+                  {/each}
+                </ul>
+              {/if}
+              {#if control.limites.length}
+                <h3 class="text-title">Limites</h3>
+                <ul class="list-disc space-y-1 pl-5">
+                  {#each control.limites as limite}<li>{limite}</li>{/each}
+                </ul>
+              {/if}
+              {#if control.replay}
+                <h3 class="text-title">Rejouer ce contrôle</h3>
+                <p class="text-small text-muted">Relisez la commande avant de la lancer.</p>
+                <pre class="wrap-anywhere whitespace-pre-wrap rounded-[var(--radius)] bg-obs-bg p-4 text-sm text-obs-ink"><code>{control.replay}</code></pre>
+              {/if}
+              <dl class="space-y-1 text-small">
+                {#if control.source}<div><dt class="inline text-muted">Source du contrôle · </dt><dd class="inline">{control.source}</dd></div>{/if}
+                {#if control.checker}<div><dt class="inline text-muted">Contrôle mené par · </dt><dd class="inline">{control.checker}</dd></div>{/if}
+                {#if control.agent}<div><dt class="inline text-muted">Agent · </dt><dd class="inline">{control.agent}</dd></div>{/if}
+                {#if control.checkedAt}<div><dt class="inline text-muted">Date du contrôle · </dt><dd class="inline">{formatDateTime(control.checkedAt)}</dd></div>{/if}
+                {#if control.referenceDate}<div><dt class="inline text-muted">Textes à la date du · </dt><dd class="inline">{formatLegiDate(control.referenceDate)}</dd></div>{/if}
+                {#if control.dossier}
+                  <div>
+                    <dt class="inline text-muted">Dossier ·&nbsp;</dt>
+                    <dd class="inline">{#if control.dossierUrl}<a href={control.dossierUrl} rel="external">{control.dossier} sur GitHub</a>{:else}{control.dossier}{/if}</dd>
+                  </div>
+                {/if}
+              </dl>
+            </div>
           {:else}
             <p class="text-sm text-muted">Aucun résultat indépendant renseigné.</p>
+          {/each}
+          {#if controls.length}
+            <p class="max-w-[62ch] text-small text-muted">Un contrôle indépendant ne remplace pas le verdict du mainteneur.</p>
           {/if}
         </section>
 
@@ -223,7 +286,7 @@ function download() {
             </Disclosure>
           {:else if section.field === 'evidence'}
             <p class="max-w-[62ch] text-small text-muted">
-              Le champ <code>evidence</code> est absent ou vide. D’autres parties du certificat peuvent contenir les entrées et les résultats.
+              Les champs <code>evidence</code> et <code>proof</code> sont absents ou vides. D’autres parties du certificat peuvent contenir les entrées et les résultats.
               Ouvrez le certificat complet ci-dessous pour les consulter.
             </p>
           {:else}

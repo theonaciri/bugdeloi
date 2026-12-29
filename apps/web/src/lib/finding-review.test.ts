@@ -76,3 +76,12 @@ test('les aperçus de partage indiquent le retrait ou le rejet, même sans messa
     expect(metadata.description).toContain(statusLabel)
   }
 })
+
+test('sans `evidence`, les entrées et résultats du balayage viennent de `proof`', () => {
+  const [, section] = certificateSections('{"proof":{"deltaCentimes":-6121}}')
+  expect(section?.title).toBe('Entrées et résultats du contrôle')
+  expect(section?.content).toContain('-6121')
+  expect(certificateSections('{"proof":{},"evidence":{"a":1}}')[1]?.title).toBe(
+    'Entrées et résultats déclarés',
+  )
+})
