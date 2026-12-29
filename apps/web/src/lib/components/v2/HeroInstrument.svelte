@@ -12,6 +12,7 @@ let { cas }: { cas: CasInstrument[] } = $props()
 let choix = $state(0)
 let revenu = $state(untrack(() => cas[0]?.situation.revenuNetImposableEuros ?? 0))
 let franchi = $state(false)
+let depuisBoutonCas = $state(false)
 
 const actuel = $derived(cas[choix] as CasInstrument)
 const situation = $derived({ ...actuel.situation, revenuNetImposableEuros: revenu })
@@ -25,6 +26,7 @@ function choisir(i: number) {
   choix = i
   revenu = cas[i]?.situation.revenuNetImposableEuros ?? 0
   franchi = false
+  depuisBoutonCas = true
 }
 </script>
 
@@ -42,9 +44,11 @@ function choisir(i: number) {
     <div class="revenu">
       <label for="hero-revenu">Revenu du foyer, par an</label>
       <output for="hero-revenu" class="mono">{euros(affiche)}</output>
-      <button type="button" class="plus" onclick={() => (franchi = !franchi)}>
-        {franchi ? `Revenir à ${euros(revenu)}` : `Passer à ${euros(revenu + 1)}`}
-      </button>
+      {#if depuisBoutonCas}
+        <button type="button" class="plus" onclick={() => (franchi = !franchi)}>
+          {franchi ? `Revenir à ${euros(revenu)}` : `Passer à ${euros(revenu + 1)}`}
+        </button>
+      {/if}
     </div>
     <input
       id="hero-revenu"
@@ -53,6 +57,10 @@ function choisir(i: number) {
       max={actuel.max - 1}
       step="1"
       bind:value={revenu}
+      oninput={() => {
+        depuisBoutonCas = false
+        franchi = false
+      }}
       aria-valuetext={euros(affiche)}
     />
 
@@ -77,8 +85,11 @@ function choisir(i: number) {
       {#if franchi}
         <strong>De {euros(revenu)} à {euros(revenu + 1)}, le revenu disponible varie de <span class="mono">{eurosSignes(ecart)}</span>.</strong>
         {regle.etat}.
+      {:else if regle.bascule && depuisBoutonCas}
+        <strong>Un seuil fait basculer cette règle.</strong> Comparez avec {euros(revenu + 1)} pour observer son effet.
       {:else if regle.bascule}
-        <strong>Un seuil fait basculer cette règle.</strong> Passez à {euros(revenu + 1)} pour observer son effet.
+        <strong>Un seuil fait basculer cette règle à {euros(revenu + 1)}</strong>
+        (<span class="mono">{eurosSignes(ecart)}</span> sur le revenu disponible).
       {:else}
         <strong>{regle.etat}.</strong>
         Taux marginal de l’impôt : <span class="mono">{pourcent(montre.tauxMarginalPct)}</span>.

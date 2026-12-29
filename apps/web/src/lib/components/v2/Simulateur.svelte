@@ -151,11 +151,7 @@ function charger(s: SituationFoyer) {
       </p>
       <p class="prochain" class:falaise={t.estFalaise}>
         À {euros(revenu + 1)} : variation de <strong class="mono">{eurosSignes(t.ecarts.revenuDisponible)}</strong> sur
-        le revenu disponible.
-        {#if t.estFalaise}
-          Effet de seuil.
-          <button type="button" class="filter-btn" onclick={() => ajouter(1)}>Passer à {euros(revenu + 1)}</button>
-        {/if}
+        le revenu disponible.{#if t.estFalaise} Effet de seuil.{/if}
       </p>
       {#if r.revenuDisponiblePartiel}
         <p class="prochain">Ce total est partiel. Il ne compte aucune aide : outre-mer, elles ne sont pas modélisées.</p>
@@ -374,9 +370,6 @@ function charger(s: SituationFoyer) {
     text-decoration-color: var(--vermillion);
     text-decoration-thickness: 3px;
     text-underline-offset: 0.25em;
-  }
-  .falaise .filter-btn {
-    margin-left: 0.5rem;
   }
   .mesures {
     display: flex;
