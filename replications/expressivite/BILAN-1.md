@@ -45,8 +45,9 @@ est : l'issue mécanique de la règle figée, qui arrête la mesure.
 
 ## Suite
 
-La règle de remplacement est décrite dans [PROTOCOLE-2.md](PROTOCOLE-2.md), à attaquer avant toute exécution. Le lot actuel est connu : il ne sert plus
-qu'au diagnostic. Le format unique du noyau et toute migration du corpus attendent un résultat favorable sur un lot inédit.
+La règle qui remplacera ce rapprochement est écrite et relue dans une PR séparée, avant toute exécution. Le lot actuel est connu : il ne sert plus qu'au
+diagnostic. Le format unique du noyau, toute migration du corpus et toute nouvelle production de traductions attendent un résultat favorable
+sur un lot inédit.
 
 ## Refaire le calcul
 
