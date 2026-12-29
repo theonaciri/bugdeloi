@@ -225,7 +225,7 @@ const c03Deltas = $derived(
           <summary class="cursor-pointer font-semibold text-brand-strong">
             Cas réfutés par un contrôle indépendant ({formatInt(data.refuted.length)})
           </summary>
-          <p class="my-2">Seuls les constats retirés avec la mention « infirmé » dans le contrôle indépendant du certificat figurent ici. <a href="/anomalies/cimetiere">Voir tous les retraits et leurs motifs</a></p>
+          <p class="my-2">Ce compte retient les constats retirés dont la fiche indique « infirmé », quel que soit le motif du retrait. Le résultat du contrôle sur les fichiers XML de la DILA prime quand il est renseigné. <a href="/anomalies/cimetiere">Voir tous les retraits et leurs motifs</a></p>
           <ul class="flex flex-wrap gap-x-4 gap-y-2">
             {#each data.refuted as row (row.id)}<li><a href="/anomalies/{row.id}">{row.id}</a></li>{/each}
           </ul>

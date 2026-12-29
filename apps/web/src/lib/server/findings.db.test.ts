@@ -1,7 +1,7 @@
 import { expect, test } from 'bun:test'
 import { createSql, type Db, event, finding, schema } from '@bugdeloi/db'
 import { TEST_DATABASE_URL, testDatabaseReachable } from '@bugdeloi/db/testing'
-import { inArray, sql } from 'drizzle-orm'
+import { eq, inArray, sql } from 'drizzle-orm'
 import { drizzle } from 'drizzle-orm/postgres-js'
 import {
   eventDetail,
@@ -87,6 +87,28 @@ test.skipIf(!reachable)('requêtes publiques et cimetière sur bugdeloi_test', a
           })
           .where(inArray(finding.id, ['F-2099-7022', 'F-2099-7023']))
         expect(await refutations()).toEqual([{ id: 'F-2099-7022' }])
+        const id = 'F-2099-7022'
+        for (const [first, second, expected] of [
+          [null, 'infirmé', true],
+          ['infirmé', 'confirmé', false],
+          ['infirmé', false, true],
+        ] as const) {
+          await tx
+            .update(finding)
+            .set({
+              certificate: {
+                withdrawal: {
+                  reason: first ? 'detector_fix' : 'independent_reproduction',
+                  note: 'Retrait fictif',
+                },
+                ...(first ? { independent_reproduction: { verdict: first } } : {}),
+                independent_reproduction_dila_xml: { verdict: second },
+              },
+            })
+            .where(eq(finding.id, id))
+          expect((await findingDetail(id, db))?.reproduction.verdict).toBe(expected ? 'infirmé' : 'confirmé')
+          expect(await refutations()).toEqual(expected ? [{ id }] : [])
+        }
         const after = await publicFindingCounts(db)
         expect(after.anomalies - before.anomalies).toBe(3)
         expect(after.renvois - before.renvois).toBe(2)
