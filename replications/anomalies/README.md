@@ -25,7 +25,7 @@ Les 21 cas `F-2026-*` retenus dans `selection.ts` couvrent 5 familles de détect
 
 | Reproduits | Réfutés | Indéterminés | Total examiné | Restent (sur 21) |
 | ---------: | ------: | -----------: | ------------: | ---------------: |
-|         11 |       0 |            0 |            11 |               10 |
+|         16 |       0 |            0 |            16 |                5 |
 
 | ID            | Type / détecteur                            | Conclusion  | Synthèse                                                                                                                                                            |
 | ------------- | ------------------------------------------- | ----------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
@@ -40,6 +40,11 @@ Les 21 cas `F-2026-*` retenus dans `selection.ts` couvrent 5 familles de détect
 | `F-2026-1507` | `NUMEROTATION` / `renvoi-subdivision@1.0.6` | `reproduit` | `CSS R147-2` cite le `IV` de `R133-9-1`, supprimé le 2019-07-08 avec la fin du RSI (`I` à `III` présents).                                                          |
 | `F-2026-3522` | `NUMEROTATION` / `renvoi-subdivision@1.0.7` | `reproduit` | `CT R8242-2` cite le `4°` de `R8242-1`, disparu en 2015 (délai de quinze jours passé au `1°`).                                                                      |
 | `F-2026-3523` | `NUMEROTATION` / `renvoi-subdivision@1.0.7` | `reproduit` | `CT D8233-2` cite le `4°` de `D8233-1`, disparu le 2015-05-01 (délai de quinze jours passé au `1°`).                                                                |
+| `F-2026-4839` | `REF_MORTE` / `numero-reutilise@1.1.2`      | `reproduit` | `CSS D161-3` cite `L161-24`, abrogé le 2007-12-22 et réutilisé le 2026-07-23 (vacance 6 788 j, retraités à l'étranger).                                             |
+| `F-2026-4846` | `REF_MORTE` / `numero-reutilise@1.1.2`      | `reproduit` | `CSS R815-21` cite `L621-2`, abrogé le 2017-01-01 et réutilisé le 2023-12-28 (vacance 2 552 j, cotisations indépendants).                                           |
+| `F-2026-4847` | `REF_MORTE` / `numero-reutilise@1.1.2`      | `reproduit` | `CCH R423-79` cite `L423-6`, abrogé le 1983-11-03 et réutilisé le 2016-10-22 (vacance 12 042 j, coopération HLM).                                                   |
+| `F-2026-4848` | `REF_MORTE` / `numero-reutilise@1.1.2`      | `reproduit` | `CCH R431-22` cite `L422-4`, abrogé le 2008-01-01 et réutilisé le 2018-11-25 (vacance 3 981 j, sociétés de vente HLM).                                              |
+| `F-2026-4853` | `REF_MORTE` / `numero-reutilise@1.1.2`      | `reproduit` | `CT R1221-8` cite `CSS R243-14`, abrogé le 2016-11-24 et réutilisé le 2020-01-01 (même réemploi que `F-2026-4850`).                                                 |
 
 ## Commandes
 
