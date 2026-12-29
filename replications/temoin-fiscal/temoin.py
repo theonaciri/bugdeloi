@@ -461,12 +461,11 @@ def comparer_noyau_live(
 
 
 def valider_assiette_live(assiette_data: dict[str, Any], expected_binary_sha256: str | None = None) -> None:
-    """Valide le schéma fermé de l'artefact produit par `replications/ir-assiette/compare.ts`."""
+    """Valide le schéma fermé complet de `replications/ir-assiette/compare.ts --catala`."""
     if not isinstance(assiette_data, dict):
         raise ValueError("Artefact assiette_ir invalide : objet JSON requis.")
-    mv = assiette_data.get("mappingVersion")
-    if not isinstance(mv, str) or not mv.startswith("assiette-ir-2025-"):
-        raise ValueError(f"mappingVersion assiette_ir invalide : {mv!r}")
+    if assiette_data.get("mappingVersion") != "assiette-ir-2025-v4":
+        raise ValueError(f"mappingVersion assiette_ir inconnue : {assiette_data.get('mappingVersion')!r}")
     lock = assiette_data.get("mlangPresenceLock")
     expected_sha = (expected_binary_sha256 or _load_presence_lock("arm64")).lower()
     if not isinstance(lock, dict) or str(lock.get("binarySha256", "")).lower() != expected_sha:
@@ -480,22 +479,36 @@ def valider_assiette_live(assiette_data: dict[str, Any], expected_binary_sha256:
     unknown_stats = set(stats.keys()) - ALLOWED_ASSIETTE_CLASSES
     if unknown_stats:
         raise ValueError(f"Classes stats inconnues dans assiette_ir : {sorted(unknown_stats)}")
-    total_stats = 0
     for k, v in stats.items():
         if isinstance(v, bool) or not isinstance(v, int) or v < 0:
             raise ValueError(f"Compteur stats invalide pour {k!r} : {v!r}")
-        total_stats += v
-    if total_stats != foyers:
-        raise ValueError(f"Somme des stats ({total_stats}) != foyers ({foyers}) dans assiette_ir.")
-    if "records" in assiette_data:
-        records = assiette_data["records"]
-        if not isinstance(records, list) or len(records) != foyers:
-            raise ValueError("records absent ou de longueur différente de foyers dans assiette_ir.")
-        seen: set[str] = set()
-        for r in records:
-            if not isinstance(r, dict) or not isinstance(r.get("id"), str) or r["id"] in seen:
-                raise ValueError(f"Identifiant invalide ou dupliqué dans records assiette_ir : {r!r}")
-            seen.add(r["id"])
+    if sum(stats.values()) != foyers:
+        raise ValueError(f"Somme des stats ({sum(stats.values())}) != foyers ({foyers}) dans assiette_ir.")
+    catala = assiette_data.get("catala")
+    if not isinstance(catala, dict):
+        raise ValueError("Données catala absentes de l'artefact assiette_ir.")
+    for k in ("ecartsM", "ecartsContrat", "abstentions", "abstentionsImprevues"):
+        v = catala.get(k)
+        if isinstance(v, bool) or not isinstance(v, int) or v < 0:
+            raise ValueError(f"Champ catala.{k} invalide dans assiette_ir : {v!r}")
+    records = assiette_data.get("records")
+    if not isinstance(records, list) or len(records) != foyers:
+        raise ValueError("records absent ou de longueur différente de foyers dans assiette_ir.")
+    seen: set[str] = set()
+    counted: Counter[str] = Counter()
+    for r in records:
+        if not isinstance(r, dict) or not isinstance(r.get("id"), str) or r["id"] in seen:
+            raise ValueError(f"Identifiant invalide ou dupliqué dans records assiette_ir : {r!r}")
+        seen.add(r["id"])
+        cls = r.get("classeM")
+        abs_req = r.get("absentesMRequises")
+        if cls not in ALLOWED_ASSIETTE_CLASSES or not isinstance(abs_req, list):
+            raise ValueError(f"classeM ou absentesMRequises invalide pour {r['id']!r}.")
+        if (cls == "indéterminé") != bool(abs_req):
+            raise ValueError(f"Incohérence classeM={cls!r} / absentesMRequises={abs_req!r} pour {r['id']!r}.")
+        counted[cls] += 1
+    if dict(counted) != {k: v for k, v in stats.items() if v > 0}:
+        raise ValueError(f"stats ({stats}) ne correspond pas aux records ({dict(counted)}).")
 
 
 def resumer_assiette_live(
@@ -566,88 +579,57 @@ def comparer_c010_consignes() -> dict[str, Any]:
     }
 
 
+def _nature(comparables: int, indetermines: int, ecarts: int) -> str:
+    """Fonction unique de qualification : 0 comparable -> donnee_manquante ; non défini -> indéterminé."""
+    if indetermines > 0 and ecarts == 0:
+        return "indéterminé"
+    if comparables == 0:
+        return "donnee_manquante"
+    if ecarts > 0:
+        return "divergence"
+    return "couvert_et_compare"
+
+
 def construire_inventaire(
     noyau_live: dict[str, Any] | None,
     assiette_live: dict[str, Any] | None,
     c010: dict[str, Any],
 ) -> dict[str, list[dict[str, Any]]]:
-    """Construit l'inventaire par scope, millésime et arrondi uniquement depuis les mesures."""
+    """Construit l'inventaire par scope et millésime à partir des seules mesures validées."""
     par_scope: list[dict[str, Any]] = []
-    noyau_comparables = noyau_live["foyers_comparables"] if noyau_live else 0
-    if noyau_live is not None:
-        n_total = noyau_live["total_foyers"]
-        n_comp = noyau_live["foyers_comparables"]
-        n_ind = noyau_live["foyers_indetermines_m"]
-        n_div = noyau_live["ecarts_par_mode_vs_dgfip_m"]["cgi_1657_etapes"]
-        if n_total == 0:
-            n_nature = "donnee_manquante"
-        elif n_div > 0:
-            n_nature = "divergence"
-        elif n_ind > 0 or n_comp == 0:
-            n_nature = "indéterminé"
-        else:
-            n_nature = "couvert_et_compare"
-        par_scope.append(
-            {
-                "scope": "noyau_ir (CalculImpôtRevenu@v1 : CGI 193, 194 I/II, 197, 1657 1 bis)",
-                "nature": n_nature,
-                "mesures": {
-                    "foyers": n_total,
-                    "foyers_comparables": n_comp,
-                    "foyers_indetermines_m": n_ind,
-                    "ecarts_fraction_etapes_vs_m": n_div,
-                    "sorties_m_non_definies": sum(noyau_live["sorties_m_non_definies"].values()),
-                },
-            }
-        )
-    else:
-        par_scope.append(
-            {
-                "scope": "noyau_ir (live dgfip-m-presence)",
-                "nature": "donnee_manquante",
-                "mesures": {"raison": "artefact noyau_ir live non fourni"},
-            }
-        )
+    n_comp = noyau_live["foyers_comparables"] if noyau_live else 0
+    n_ind = noyau_live["foyers_indetermines_m"] if noyau_live else 0
+    n_div = noyau_live["ecarts_par_mode_vs_dgfip_m"]["cgi_1657_etapes"] if noyau_live else 0
+    par_scope.append(
+        {
+            "scope": "noyau_ir (CalculImpôtRevenu@v1 : CGI 193, 194 I/II, 197, 1657 1 bis)",
+            "nature": _nature(n_comp, n_ind, n_div),
+            "mesures": {
+                "foyers": noyau_live["total_foyers"] if noyau_live else 0,
+                "foyers_comparables": n_comp,
+                "foyers_indetermines_m": n_ind,
+                "ecarts_fraction_etapes_vs_m": n_div,
+            },
+        }
+    )
 
-    assiette_determines = assiette_live["foyers_determines"] if assiette_live else 0
-    if assiette_live is not None:
-        a_stats = assiette_live["stats_exclusives"]
-        a_total = assiette_live["total_foyers"]
-        a_det = assiette_live["foyers_determines"]
-        a_ind = assiette_live["indetermines_m"]
-        a_non_id = assiette_live["non_identiques_determines"]
-        if a_total == 0:
-            a_nature = "donnee_manquante"
-        elif a_non_id > 0:
-            a_nature = "divergence"
-        elif a_ind > 0 or a_det == 0:
-            a_nature = "indéterminé"
-        else:
-            a_nature = "couvert_et_compare"
-        par_scope.append(
-            {
-                "scope": "assiette_ir (CGI 158, 196 B, 157 bis) + CGI 83",
-                "nature": a_nature,
-                "mesures": {
-                    "foyers": a_total,
-                    "foyers_determines": a_det,
-                    "identiques_determines": assiette_live["identiques_determines"],
-                    "non_identiques_determines": a_non_id,
-                    "stats_exclusives": a_stats,
-                    "indetermines_m_protocole_v2": a_ind,
-                    "catala_ecarts_contrat": (assiette_live.get("catala") or {}).get("ecartsContrat"),
-                    "catala_ecarts_m": (assiette_live.get("catala") or {}).get("ecartsM"),
-                },
-            }
-        )
-    else:
-        par_scope.append(
-            {
-                "scope": "assiette_ir (live dgfip-m-presence + Catala)",
-                "nature": "donnee_manquante",
-                "mesures": {"raison": "artefact ir-assiette live non fourni"},
-            }
-        )
+    a_det = assiette_live["foyers_determines"] if assiette_live else 0
+    a_ind = assiette_live["indetermines_m"] if assiette_live else 0
+    a_div = assiette_live["non_identiques_determines"] if assiette_live else 0
+    par_scope.append(
+        {
+            "scope": "assiette_ir (CGI 158, 196 B, 157 bis) + CGI 83",
+            "nature": _nature(a_det, a_ind, a_div),
+            "mesures": {
+                "foyers": assiette_live["total_foyers"] if assiette_live else 0,
+                "foyers_determines": a_det,
+                "foyers_indetermines_m": a_ind,
+                "non_identiques_determines": a_div,
+                "stats_exclusives": assiette_live["stats_exclusives"] if assiette_live else {},
+                "catala": assiette_live["catala"] if assiette_live else None,
+            },
+        }
+    )
 
     par_scope.append(
         {
@@ -660,87 +642,31 @@ def construire_inventaire(
     par_millesime: list[dict[str, Any]] = [
         {
             "millesime": "revenus 2025 (liquidation 2026)",
-            "nature": "couvert_et_compare" if (noyau_comparables > 0 or assiette_determines > 0) else "donnee_manquante",
+            "nature": _nature(n_comp + a_det, n_ind + a_ind, 0),
             "mesures": {
-                "noyau_live_foyers_comparables": noyau_comparables,
-                "assiette_live_foyers_determines": assiette_determines,
+                "noyau_live_foyers_comparables": n_comp,
+                "assiette_live_foyers_determines": a_det,
             },
         },
         {
             "millesime": "revenus 2024 (liquidation 2025)",
-            "nature": "donnee_manquante",
+            "nature": _nature(0, 0, 0),
             "mesures": {"foyers_compares": 0},
         },
         {
             "millesime": "revenus 2026 (liquidation 2027)",
-            "nature": "donnee_manquante",
+            "nature": _nature(0, 0, 0),
             "mesures": {"foyers_compares": 0},
         },
     ]
 
-    par_arrondi: list[dict[str, Any]] = []
-    if noyau_live is not None:
-        modes = noyau_live["ecarts_par_mode_vs_dgfip_m"]
-        par_arrondi.extend(
-            [
-                {
-                    "point": "noyau_ir : cgi_1657_etapes (half-up) vs dgfip_m",
-                    "nature": "divergence" if modes["cgi_1657_etapes"] > 0 else "concordance",
-                    "mesures": {"ecarts": modes["cgi_1657_etapes"], "foyers": noyau_live["total_foyers"]},
-                },
-                {
-                    "point": "noyau_ir : cgi_1657_etapes_pair (half-even) vs dgfip_m",
-                    "nature": "divergence" if modes["cgi_1657_etapes_pair"] > 0 else "concordance",
-                    "mesures": {"ecarts": modes["cgi_1657_etapes_pair"], "foyers": noyau_live["total_foyers"]},
-                },
-                {
-                    "point": "noyau_ir : sans_arrondi_intermediaire vs dgfip_m",
-                    "nature": "divergence" if modes["sans_arrondi_intermediaire"] > 0 else "concordance",
-                    "mesures": {"ecarts": modes["sans_arrondi_intermediaire"], "foyers": noyau_live["total_foyers"]},
-                },
-                {
-                    "point": "noyau_ir : arrondi_centime_par_part vs dgfip_m",
-                    "nature": "divergence" if modes["arrondi_centime_par_part"] > 0 else "concordance",
-                    "mesures": {"ecarts": modes["arrondi_centime_par_part"], "foyers": noyau_live["total_foyers"]},
-                },
-            ]
-        )
-    if assiette_live is not None:
-        a_stats = assiette_live["stats_exclusives"]
-        for k in ("arrondi", "arrondi_par_personne", "frais", "imputation", "cumul", "résidu"):
-            n = int(a_stats.get(k, 0))
-            if n > 0 or k in ("arrondi", "frais", "imputation", "cumul", "résidu"):
-                par_arrondi.append(
-                    {
-                        "point": f"assiette_ir : classe {k}",
-                        "nature": "divergence" if n > 0 else "concordance",
-                        "mesures": {"foyers": n, "total": assiette_live["total_foyers"]},
-                    }
-                )
-    par_arrondi.extend(
-        [
-            {
-                "point": "c0.10_consigne : openfisca vs dgfip_m (recouvrement)",
-                "nature": "divergence" if c010["ecarts_openfisca_recouvrement"] > 0 else "concordance",
-                "mesures": {"ecarts": c010["ecarts_openfisca_recouvrement"], "foyers": c010["total_foyers"]},
-            },
-            {
-                "point": "c0.10_consigne : catala pré-#283 vs dgfip_m (recouvrement)",
-                "nature": "divergence" if c010["ecarts_catala_pre283_recouvrement"] > 0 else "concordance",
-                "mesures": {"ecarts": c010["ecarts_catala_pre283_recouvrement"], "foyers": c010["total_foyers"]},
-            },
-            {
-                "point": "revenu net imposable en centimes (CGI 193)",
-                "nature": "donnee_manquante",
-                "mesures": {"raison": "mapping M limité aux euros entiers"},
-            },
-        ]
-    )
-
     return {
         "par_scope": par_scope,
         "par_millesime": par_millesime,
-        "par_arrondi": par_arrondi,
+        "c010_consigne_6_foyers": {
+            "openfisca_nature": _nature(c010["total_foyers"], 0, c010["ecarts_openfisca_recouvrement"]),
+            "catala_pre283_nature": _nature(c010["total_foyers"], 0, c010["ecarts_catala_pre283_recouvrement"]),
+        },
     }
 
 

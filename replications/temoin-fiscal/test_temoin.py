@@ -224,19 +224,51 @@ class TestTemoinFiscal(unittest.TestCase):
         self.assertEqual(na_noyau["foyers_comparables"], 0)
         self.assertEqual(na_noyau["foyers_indetermines_m"], 1)
         self.assertEqual(na_noyau["ecarts_par_mode_vs_dgfip_m"]["cgi_1657_etapes"], 0)
-        # 4) assiette avec 3/3 indéterminés -> nature 'indéterminé' (pas 'divergence').
+        # 4) assiette : v999 / sans records / sans catala refusés (contre-cas Dot 5081179968).
+        for bad_assiette in (
+            {
+                "mappingVersion": "assiette-ir-2025-v999",
+                "mlangPresenceLock": {"binarySha256": "deadbeef"},
+                "foyers": 1,
+                "stats": {"identique": 1},
+            },
+            {
+                "mappingVersion": "assiette-ir-2025-v4",
+                "mlangPresenceLock": {"binarySha256": "deadbeef"},
+                "foyers": 1,
+                "stats": {"identique": 1},
+                "catala": {"ecartsM": 0, "ecartsContrat": 0, "abstentions": 0, "abstentionsImprevues": 0},
+            },
+            {
+                "mappingVersion": "assiette-ir-2025-v4",
+                "mlangPresenceLock": {"binarySha256": "deadbeef"},
+                "foyers": 1,
+                "stats": {"identique": 1},
+                "records": [{"id": "foyer-0", "classeM": "identique", "absentesMRequises": []}],
+            },
+        ):
+            with self.assertRaises(ValueError):
+                temoin.resumer_assiette_live(bad_assiette, expected_binary_sha256="deadbeef")
+
+        # 5) assiette valide avec 3/3 indéterminés -> nature 'indéterminé' (pas 'divergence'), et plus de par_arrondi live.
         na_assiette = temoin.resumer_assiette_live(
             {
                 "mappingVersion": "assiette-ir-2025-v4",
                 "mlangPresenceLock": {"binarySha256": "deadbeef"},
                 "foyers": 3,
-                "stats": {"identique": 0, "indéterminé": 3},
+                "stats": {"indéterminé": 3},
+                "catala": {"ecartsM": 0, "ecartsContrat": 0, "abstentions": 0, "abstentionsImprevues": 0},
+                "records": [
+                    {"id": f"foyer-{i}", "classeM": "indéterminé", "absentesMRequises": ["RNI"]}
+                    for i in range(3)
+                ],
             },
             expected_binary_sha256="deadbeef",
         )
         inv_na = temoin.construire_inventaire(na_noyau, na_assiette, temoin.comparer_c010_consignes())
         self.assertEqual(inv_na["par_scope"][0]["nature"], "indéterminé")
         self.assertEqual(inv_na["par_scope"][1]["nature"], "indéterminé")
+        self.assertNotIn("par_arrondi", inv_na)
 
     def test_inventory_is_computed_from_inputs_not_hardcoded(self) -> None:
         # Sans artefact live, les deux scopes live doivent être classés donnee_manquante.
