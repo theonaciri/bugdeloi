@@ -226,3 +226,15 @@ describe('MCP Streamable HTTP', () => {
     expect((await handleMcpPost(request(body, { accept: 'text/event-stream' }), origin)).status).toBe(406)
   })
 })
+
+test('refuse le lot entier avant de lancer deux calculs lourds', async () => {
+  const response = await post([
+    rpc('ping'),
+    rpc('tools/call', { name: 'chasser_falaises' }),
+    rpc('tools/call', { name: 'simuler_reforme' }),
+  ])
+  expect(await response.json()).toMatchObject({
+    id: null,
+    error: { code: -32602, message: expect.stringContaining('Un seul appel') },
+  })
+})

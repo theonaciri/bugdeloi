@@ -1,4 +1,5 @@
 import {
+  enveloppeCommune,
   executerSimulation,
   executerTransition,
   repondre,
@@ -8,6 +9,7 @@ import {
 import type { RequestHandler } from './$types'
 export const GET: RequestHandler = () =>
   repondre(() => ({
+    ...enveloppeCommune(),
     methode: 'POST /api/v2/calcul',
     description:
       'Revenu annuel en euros. Ajoutez deltaEuros pour comparer deux revenus. Logement et activité en métropole uniquement.',
@@ -25,8 +27,8 @@ export const GET: RequestHandler = () =>
       deltaEuros: 1,
     },
   }))
-export const POST: RequestHandler = ({ request }) =>
-  traiterPost(request, (payload) =>
+export const POST: RequestHandler = (event) =>
+  traiterPost(event, (payload) =>
     payload && typeof payload === 'object' && Object.hasOwn(payload, 'deltaEuros')
       ? executerTransition(payload)
       : executerSimulation(payload),

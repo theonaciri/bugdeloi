@@ -244,10 +244,10 @@ const errors = {
   [-32002]: 'Resource not found',
 } as const
 type RpcCode = keyof typeof errors
-const rpcError = (id: RpcId, code: RpcCode) => ({
+const rpcError = (id: RpcId, code: RpcCode, message: string = errors[code]) => ({
   jsonrpc: '2.0',
   id,
-  error: { code, message: errors[code] },
+  error: { code, message },
 })
 const rpcResult = (id: RpcId, result: object) => ({ jsonrpc: '2.0', id, result })
 
@@ -289,7 +289,7 @@ async function callTool(params: Record<string, unknown>, sources: McpSources) {
     try {
       return operation.run(args)
     } catch (e) {
-      if (e instanceof RangeError) return null
+      if (e instanceof RangeError) return e
       throw e
     }
   }
@@ -352,6 +352,8 @@ function publicSurface(sources: McpSources): McpSurface {
     resources,
     async call(params) {
       const data = await callTool(params, sources)
+      if (data instanceof RangeError)
+        return { isError: true, content: [{ type: 'text', text: data.message }] }
       return (
         data && {
           content: [{ type: 'text', text: JSON.stringify(data, null, 2) }],
@@ -506,6 +508,18 @@ export async function serveMcp(
     if (payload.length === 0 || payload.length > maxMessages) {
       return Response.json(rpcError(null, -32600), { headers: noStore })
     }
+    const lourds = payload.filter(
+      (m) =>
+        isRecord(m) &&
+        m.method === 'tools/call' &&
+        isRecord(m.params) &&
+        (m.params.name === 'chasser_falaises' || m.params.name === 'simuler_reforme'),
+    )
+    if (lourds.length > 1)
+      return Response.json(
+        rpcError(null, -32602, 'Un seul appel à chasser_falaises ou simuler_reforme est autorisé par lot.'),
+        { headers: noStore },
+      )
     const responses: object[] = []
     if (sequentiel) {
       for (const message of payload) {

@@ -4,13 +4,17 @@ import {
   DATE_DE_CALCUL,
   DOMICILES,
   HYPOTHESES,
+  type PosteCalcule,
+  type ResultatSituation,
   SITUATIONS,
   type SituationFoyer,
+  SOURCES_PARAMETRES,
 } from '@bugdeloi/sociofiscal'
 import { chasserFalaises, type OptionsChasse } from '@bugdeloi/sociofiscal/chasseur'
 import { ENQUETES, trouverEnquete } from '@bugdeloi/sociofiscal/enquetes'
 import { REFORMES_CATALOGUE, simulerReforme } from '@bugdeloi/sociofiscal/reforms'
 import textes from '../../../../../packages/sociofiscal/src/textes-legi.json'
+import { createDeskRateLimiter } from './desk-http.ts'
 import { CACHE } from './http.ts'
 
 // Un LEGIARTI identifie une version. Index commun aux traces, aux causes et aux citations.
@@ -114,43 +118,128 @@ function lireFoyer(schema: Schema, payload: unknown) {
   valider(schema, payload)
   return (payload as { situation: SituationFoyer }).situation
 }
-export function executerSimulation(payload: unknown) {
-  const foyer = lireFoyer(schemas.simulation, payload)
+export function enveloppeCommune() {
+  const referenceCatala = '1.3.2'
   return {
-    ...calculerSituation(foyer),
-    sourcesLegi,
-    hypotheses: HYPOTHESES,
     moteur: {
-      execution: '@bugdeloi/sociofiscal (TypeScript)',
-      dateDeCalcul: DATE_DE_CALCUL,
-      referenceDeclaree: "Catala 1.3.2 · 30/30 tests · 0,00 € d'écart sur 1 200+ foyers",
+      execution: 'miroir-typescript',
+      paquet: '@bugdeloi/sociofiscal',
+      referenceCatala,
+      note: `Miroir TypeScript déterministe vérifié contre les modules Catala ${referenceCatala} du paquet.`,
     },
+    dateDeCalcul: DATE_DE_CALCUL,
+    hypotheses: HYPOTHESES,
+    sourcesParametres: SOURCES_PARAMETRES,
+    sourcesLegi,
+    reserves: [
+      'Plafonds 2026 des allocations familiales issus du barème CAF, hors LEGI (TODO juridique).',
+      'Outre-mer, seul l’impôt est modélisé. Le revenu disponible exclut les prestations hors périmètre.',
+    ],
   }
+}
+function perimetre({ statutsPostes, revenuDisponiblePartiel }: ResultatSituation) {
+  return {
+    statutsPostes,
+    revenuDisponiblePartiel,
+    horsPerimetre: Object.keys(statutsPostes).filter(
+      (k) => statutsPostes[k as PosteCalcule] === 'hors_perimetre',
+    ),
+  }
+}
+function prestations(m: Pick<ResultatSituation, Exclude<PosteCalcule, 'impot'>>, s: ResultatSituation) {
+  const montant = (k: keyof typeof m) => (s.statutsPostes[k] === 'hors_perimetre' ? null : m[k])
+  return {
+    allocationsFamiliales: montant('allocationsFamiliales'),
+    aideLogement: montant('aideLogement'),
+    rsa: montant('rsa'),
+    primeActivite: montant('primeActivite'),
+  }
+}
+function serialiser(s: ResultatSituation) {
+  const postes = {
+    ir: 'impot',
+    af: 'allocationsFamiliales',
+    apl: 'aideLogement',
+    rsa: 'rsa',
+    prime: 'primeActivite',
+  } as const
+  return {
+    ...s,
+    ...prestations(s, s),
+    ...perimetre(s),
+    trace: s.trace.map((e) =>
+      s.statutsPostes[postes[e.domaine]] === 'hors_perimetre' ? { ...e, montantEuros: null } : e,
+    ),
+  }
+}
+function comparaison(c: { avant: ResultatSituation; apres: ResultatSituation }) {
+  return { ...perimetre(c.avant), avant: serialiser(c.avant), apres: serialiser(c.apres) }
+}
+function falaisePublique(f: ReturnType<typeof chasserFalaises>['falaises'][number], s: ResultatSituation) {
+  return { ...f, ecarts: { ...f.ecarts, ...prestations(f.ecarts, s) } }
+}
+export function executerSimulation(payload: unknown) {
+  return { ...serialiser(calculerSituation(lireFoyer(schemas.simulation, payload))), ...enveloppeCommune() }
 }
 export function executerTransition(payload: unknown) {
   const foyer = lireFoyer(schemas.transition, payload)
   const { deltaEuros } = payload as { deltaEuros?: number }
-  return { ...comparerTransition(foyer, deltaEuros), sourcesLegi, hypotheses: HYPOTHESES }
+  const t = comparerTransition(foyer, deltaEuros)
+  return {
+    ...t,
+    ...comparaison(t),
+    ecarts: { ...t.ecarts, ...prestations(t.ecarts, t.avant) },
+    ...enveloppeCommune(),
+  }
 }
 export function executerChasseFalaises(payload: unknown) {
   const foyer = lireFoyer(schemas.chasse, payload)
   const { options = {} } = payload as { options?: OptionsChasse }
   const { min = 0, max = 60_000, pas = 1 } = options
   if (pas > max - min) throw new RangeError('La plage doit couvrir au moins un pas.')
-  return { ...chasserFalaises(foyer, options), sourcesLegi }
+  if (Math.floor((max - min) / pas) + 1 > 60_001)
+    throw new RangeError('Maximum de 60 001 points. Augmentez le pas ou réduisez la plage.')
+  const s = calculerSituation(foyer)
+  const chasse = chasserFalaises(foyer, options)
+  const falaises = chasse.falaises
+    .toSorted((a, b) => Math.abs(b.delta) - Math.abs(a.delta))
+    .slice(0, 100)
+    .map((f) => falaisePublique(f, s))
+  const falaisesTotal = chasse.falaises.length
+  return {
+    ...chasse,
+    ...perimetre(s),
+    falaises,
+    plusForteFalaise: falaises[0],
+    falaisesTotal,
+    falaisesTronquees: falaisesTotal > falaises.length,
+    ...enveloppeCommune(),
+  }
 }
-export const catalogue = { reformes: REFORMES_CATALOGUE }
+export const catalogue = { reformes: REFORMES_CATALOGUE, ...enveloppeCommune() }
 export function executerSimulationReforme(payload: unknown) {
   const foyer = lireFoyer(schemas.reforme, payload)
   const { reformeId } = payload as { reformeId: string }
-  return { ...simulerReforme(foyer, reformeId), sourcesLegi, ...catalogue, hypotheses: HYPOTHESES }
+  const r = simulerReforme(foyer, reformeId)
+  const impact = r.impactFalaises
+  const bilan = (cle: 'avant' | 'apres') => {
+    const { nombre, plusForte } = impact[cle]
+    return { nombre, plusForte: plusForte && falaisePublique(plusForte, r[cle]) }
+  }
+  return {
+    ...r,
+    ...comparaison(r),
+    impactFalaises: { ...impact, avant: bilan('avant'), apres: bilan('apres') },
+    foyersTypes: r.foyersTypes.map((f) => ({ ...f, ...comparaison(f) })),
+    ...catalogue,
+  }
 }
 export function lireEnquetes(slug?: unknown) {
-  if (slug === undefined) return { enquetes: ENQUETES, sourcesLegi }
+  if (slug === undefined) return { enquetes: ENQUETES, ...enveloppeCommune() }
   valider(schemas.enquetes, { slug })
   const dossier = trouverEnquete(slug as string)
   if (!dossier) throw new Introuvable('Enquête inconnue.')
-  return { ...dossier, sourcesLegi }
+  return { ...dossier, ...enveloppeCommune() }
 }
 
 export function repondre(action: () => unknown, cache: string = CACHE.data) {
@@ -165,7 +254,23 @@ export function repondre(action: () => unknown, cache: string = CACHE.data) {
   }
 }
 
-export async function traiterPost(request: Request, action: (payload: unknown) => unknown) {
+const limiter = createDeskRateLimiter()
+const limite = 16 * 1024
+export async function traiterPost(
+  { request, getClientAddress }: { request: Request; getClientAddress: () => string },
+  action: (payload: unknown) => unknown,
+) {
+  const refus = limiter(getClientAddress())
+  if (refus) {
+    refus.headers.set('cache-control', CACHE.none)
+    return refus
+  }
+  const erreur = (status: number, error: string) =>
+    Response.json({ error }, { status, headers: { 'cache-control': CACHE.none } })
+  if (request.headers.get('content-type')?.split(';')[0]?.trim().toLowerCase() !== 'application/json')
+    return erreur(415, 'Content-Type application/json requis.')
+  const tropGrand = () => erreur(413, 'Corps supérieur à 16 Kio.')
+  if (Number(request.headers.get('content-length')) > limite) return tropGrand()
   let payload: unknown
   try {
     const reader = request.body?.getReader()
@@ -177,18 +282,15 @@ export async function traiterPost(request: Request, action: (payload: unknown) =
       const chunk = await reader.read()
       if (chunk.done) break
       taille += chunk.value.byteLength
-      if (taille > 16384) {
-        void reader.cancel()
-        throw new RangeError()
+      if (taille > limite) {
+        void reader.cancel().catch(() => {})
+        return tropGrand()
       }
       texte += decoder.decode(chunk.value, { stream: true })
     }
     payload = JSON.parse(texte + decoder.decode())
   } catch {
-    return Response.json(
-      { error: 'Corps JSON invalide ou supérieur à 16 Kio.' },
-      { status: 400, headers: { 'cache-control': CACHE.none } },
-    )
+    return erreur(400, 'Corps JSON invalide.')
   }
   return repondre(() => action(payload), CACHE.none)
 }

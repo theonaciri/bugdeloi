@@ -1139,3 +1139,9 @@ La PR #1 reprend le workflow de `main` et conserve son digest Catala amd64.
 - Moteur : variation refusée sous le centime, tranche du barème séparée de celle qui suit le plafonnement du quotient familial, `statutsPostes` et `revenuDisponiblePartiel` pour distinguer « hors périmètre » de 0 €, trace du RSA indéterminé.
 - Citations : date de version et empreinte sur chaque passage, lues dans la base LEGI locale. Les textes figés de CGI 195 et CCH D. 823-17 avaient des guillemets courbes à la place des guillemets droits de LEGI : texte rétabli, 35 empreintes sur 35 concordent.
 - Enquêtes : pic de décote ramené à Compilé, constat textuel sans badge, titre outre-mer limité à Catala et OpenFisca.
+
+### 29/12/2026 — API v2 et Oracle Juridique (openai)
+
+- Les trois POST partagent une limite par IP et acceptent jusqu’à 16 Kio de JSON. Un lot MCP accepte un seul calcul lourd. La chasse compare au plus 60 001 revenus et publie les 100 pertes les plus fortes avec le total.
+- Les cinq outils et les routes exposent le moteur, la date, les hypothèses, les sources et les réserves. Les prestations hors périmètre valent `null` et le revenu est signalé partiel. Les erreurs de domaine sont lisibles dans MCP.
+- Les 20 tests ciblés passent localement, dont le cas de Mayotte avec deux enfants. La revue indépendante et la CI restent à faire sur le SHA de tête.
