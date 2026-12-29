@@ -1,0 +1,271 @@
+> Module Allocations_familiales
+
+# Allocations familiales 2026 (CSS, art. L. 521-1, L. 521-3, D. 521-1, D. 521-3, R. 521-1 et R. 521-3)
+
+Métropole, montants annuels, situation stable sur douze mois, avant CRDS. Non modélisés : allocation forfaitaire du
+deuxième alinéa de l’article L. 521-1, majoration pour âge combinée à la résidence alternée (R. 521-4), départements
+d’outre-mer.
+
+Paramètres datés hors de la base LEGI, à relire au texte officiel :
+
+- base mensuelle de 478,16 € au 1er avril 2026 (ministère des Solidarités) ;
+- plafonds 2026 de 66 652 € et 93 276 €, plus 6 664 € par enfant (barème CAF). L’article D. 521-3 cité plus bas porte
+  les montants de 2022, que son III revalorise chaque année.
+
+```catala-metadata
+déclaration énumération TrancheAllocations:
+  -- NonÉligible
+  -- TauxPlein
+  -- TauxRéduit50
+  -- TauxRéduit25
+  # Les règles propres à l'outre-mer ne sont pas modélisées : ce n'est pas un droit nul.
+  -- HorsPérimètre
+
+déclaration champ d'application AllocationsFamiliales:
+  entrée ressources_annuelles contenu argent
+  # Tous les enfants à charge, résidence alternée comprise.
+  entrée enfants contenu entier
+  entrée enfants_alternés contenu entier
+  entrée enfants_ouvrant_majoration contenu entier
+  interne base_mensuelle contenu décimal
+  interne plafond_1 contenu décimal
+  interne plafond_2 contenu décimal
+  interne ressources contenu décimal
+  interne majorations contenu entier
+  interne plein_annuel contenu décimal
+  interne diviseur contenu décimal
+  interne complément_dégressif contenu décimal
+  interne coefficient_alternance contenu décimal
+  résultat tranche contenu TrancheAllocations
+  résultat montant_annuel contenu argent
+  résultat majoration_âge_annuelle contenu argent
+```
+
+#### Article L521-1|LEGIARTI000029963006
+
+Les allocations familiales sont dues à partir du deuxième enfant à charge. Une allocation forfaitaire par enfant d'un montant fixé par décret est versée pendant un an à la personne ou au ménage qui assume la charge d'un nombre minimum d'enfants également fixé par décret lorsque l'un ou plusieurs des enfants qui ouvraient droit aux allocations familiales atteignent l'âge limite mentionné au 2° de l'article L. 512-3. Cette allocation est versée à la condition que le ou les enfants répondent aux conditions autres que celles de l'âge pour l'ouverture du droit aux allocations familiales. Le montant des allocations mentionnées aux deux premiers alinéas du présent article, ainsi que celui des majorations mentionnées à l'article L. 521-3 varient en fonction des ressources du ménage ou de la personne qui a la charge des enfants, selon un barème défini par décret. Le montant des allocations familiales varie en fonction du nombre d'enfants à charge. Les niveaux des plafonds de ressources, qui varient en fonction du nombre d'enfants à charge, sont révisés conformément à l'évolution annuelle de l'indice des prix à la consommation, hors tabac. Un complément dégressif est versé lorsque les ressources du bénéficiaire dépassent l'un des plafonds, dans la limite de montants définis par décret. Les modalités de calcul de ces montants et celles du complément dégressif sont définies par décret.
+
+```catala
+champ d'application AllocationsFamiliales:
+  # Contrôle des entrées.
+  assertion ressources_annuelles >= 0€
+  assertion enfants >= 0 et enfants_alternés >= 0 et enfants_ouvrant_majoration >= 0
+  assertion enfants_alternés <= enfants et enfants_ouvrant_majoration <= enfants
+  # CSS, article R. 521-4 : combinaison non modélisée, donc refusée.
+  assertion enfants_alternés = 0 ou enfants_ouvrant_majoration = 0
+
+  définition ressources égal à ressources_annuelles / 1€
+  # CSS, article L. 521-1, premier alinéa : « à partir du deuxième enfant à charge ».
+  définition tranche sous condition enfants < 2 conséquence égal à NonÉligible
+```
+
+#### Article D521-3|LEGIARTI000044809227
+
+I.-Le plafond prévu au 1° du I des articles D. 521-1 et D. 521-2 est fixé à 55 950 euros. Il est majoré de 5 595 euros par enfant à charge. II.-Le plafond prévu au 2° du I des articles D. 521-1 et D. 521-2 est fixé à 78 300 euros. Il est majoré de 5 595 euros par enfant à charge. III.-Les montants des plafonds et de leur majoration respective fixés au présent article sont revalorisés au 1er janvier de chaque année, conformément à l'évolution en moyenne annuelle des prix à la consommation hors tabac de l'année civile de référence.
+
+```catala
+champ d'application AllocationsFamiliales:
+  # CSS, article D. 521-3, I et III : 66 652 € et 6 664 € par enfant.
+  # TODO juridique : montants 2026 relevés au barème CAF, texte officiel hors de la base LEGI.
+  définition plafond_1 égal à 66652,0 + (décimal de enfants) * 6664,0
+  # CSS, article D. 521-3, II et III : 93 276 € et 6 664 € par enfant (même réserve).
+  définition plafond_2 égal à 93276,0 + (décimal de enfants) * 6664,0
+  # CSS, article D. 521-1, I : le plafond est inclus dans la tranche inférieure ; à partir de 2 enfants.
+  définition tranche sous condition enfants >= 2 et ressources <= plafond_1 conséquence égal à TauxPlein
+  # CSS, article D. 521-1, I, 2° : à partir de 2 enfants.
+  définition tranche sous condition
+    enfants >= 2 et ressources > plafond_1 et ressources <= plafond_2
+  conséquence égal à TauxRéduit50
+  # CSS, article D. 521-1, I, 3° : à partir de 2 enfants.
+  définition tranche sous condition enfants >= 2 et ressources > plafond_2 conséquence égal à TauxRéduit25
+```
+
+#### Article L521-3|LEGIARTI000006743289
+
+Chacun des enfants à charge, à l'exception du plus âgé, ouvre droit à partir d'un âge minimum à une majoration des allocations familiales. Toutefois, les personnes ayant un nombre déterminé d'enfants à charge bénéficient de ladite majoration pour chaque enfant à charge à partir de l'âge mentionné au premier alinéa.
+
+#### Article R521-1|LEGIARTI000053603059
+
+L'âge mentionné au premier alinéa de l'article L. 521-3 à partir duquel les enfants ouvrent droit à la majoration des allocations familiales est fixé à 18 ans. Le nombre minimum d'enfants à charge, mentionné au deuxième alinéa de l'article L. 521-3 ouvrant droit à ladite majoration pour chaque enfant est fixé à trois.
+
+L’appelant compte les enfants qui ont atteint l’âge de l’article R. 521-1. Le module ne reçoit pas les âges.
+
+```catala
+champ d'application AllocationsFamiliales:
+  # CSS, articles L. 521-3 et R. 521-1 : l'aîné n'ouvre pas droit à la majoration quand le foyer a 2 enfants ;
+  # chaque enfant y ouvre droit à partir de trois enfants.
+  définition majorations égal à
+    # CSS, article R. 521-1, second alinéa : trois enfants.
+    si enfants >= 3 alors enfants_ouvrant_majoration
+    # CSS, article L. 521-3, premier alinéa : « à l'exception du plus âgé ».
+    sinon Entier.max de 0, (enfants_ouvrant_majoration - 1)
+```
+
+#### Article D521-1|LEGIARTI000030680318
+
+I.-Pour l'application de l'article L. 521-1, le montant des allocations familiales et de la majoration pour âge prévue à l'article L. 521-3 est défini selon le barème suivant : 1° Lorsque le ménage ou la personne a disposé d'un montant de ressources inférieur ou égal au plafond défini au I de l'article D. 521-3, les taux servant au calcul des allocations familiales sont fixés, en pourcentage de la base mensuelle prévue à l'article L. 551-1, à : a) 32 % pour le deuxième enfant à charge ; b) 41 % pour le troisième enfant à charge et chacun des suivants. La majoration pour âge est fixée à 16 % de la base mensuelle de calcul des prestations familiales ; 2° Lorsque le ménage ou la personne a disposé d'un montant de ressources supérieur au plafond défini au I de l'article D. 521-3 et inférieur ou égal à celui défini au II du même article, les taux servant au calcul des allocations familiales sont fixés, en pourcentage de la base mensuelle prévue à l'article L. 551-1, à : a) 16 % pour le deuxième enfant à charge ; b) 20,5 % pour le troisième enfant à charge et chacun des suivants. La majoration pour âge est fixée à 8 % de la base mensuelle de calcul des prestations familiales ; 3° Lorsque le ménage ou la personne a disposé d'un montant de ressources supérieur au plafond défini au II de l'article D. 521-3, les taux servant au calcul des allocations familiales sont fixés, en pourcentage de la base mensuelle prévue à l'article L. 551-1, à : a) 8 % pour le deuxième enfant à charge ; b) 10,25 % pour le troisième enfant à charge et chacun des suivants. La majoration pour âge est fixée à 4 % de la base mensuelle de calcul des prestations familiales. II.-En application du sixième alinéa de l'article L. 521-1, le montant mensuel des allocations familiales et, le cas échéant, de la majoration pour âge est majoré d'un complément dégressif, lorsque les ressources annuelles du ménage ou de la personne dépassent l'un des plafonds défini au I ou au II de l'article D. 521-3 d'une somme inférieure à douze fois le montant mensuel des allocations familiales augmenté, le cas échéant, de la ou des majorations pour âge. Ce complément dégressif est égal, pour chaque mois, au douzième de la différence entre, d'une part, ce plafond de ressources majoré de la somme définie à l'alinéa précédent et, d'autre part, le montant des ressources.
+
+```catala
+champ d'application AllocationsFamiliales:
+  # CSS, article L. 551-1 : base mensuelle de 478,16 € au 1er avril 2026 (ministère des Solidarités).
+  définition base_mensuelle égal à 478,16
+
+  # CSS, article D. 521-1, I, 1° : 32 %, 41 % et 16 % de la base, sur douze mois.
+  définition plein_annuel égal à
+    si enfants < 2 alors 0,0
+    # CSS, article D. 521-1, I, 1°, a et b : 32 % puis 41 % par enfant.
+    sinon base_mensuelle * 12,0 * (32% + (décimal de (enfants - 2)) * 41%
+      # CSS, article D. 521-1, I, 1° : majoration pour âge de 16 %.
+      + (décimal de majorations) * 16%)
+
+  # CSS, article D. 521-1, I, 2° et 3° : les taux sont la moitié, puis le quart, de ceux du 1°.
+  définition diviseur égal à
+    selon tranche sous forme
+    # CSS, article D. 521-1, I, 2° : 16 %, 20,5 % et 8 %.
+    -- TauxRéduit50 : 2,0
+    # CSS, article D. 521-1, I, 3° : 8 %, 10,25 % et 4 %.
+    -- TauxRéduit25 : 4,0
+    -- n'importe quel : 1,0
+
+  # CSS, article D. 521-1, II : complément juste au-dessus d'un plafond.
+  définition complément_dégressif égal à
+    selon tranche sous forme
+    # CSS, article D. 521-1, II : plafond, plus le montant annuel, moins les ressources.
+    -- TauxRéduit50 : Décimal.positif de (plafond_1 + plein_annuel / diviseur - ressources)
+    -- TauxRéduit25 : Décimal.positif de (plafond_2 + plein_annuel / diviseur - ressources)
+    -- n'importe quel : 0,0
+```
+
+#### Article R521-3|LEGIARTI000006750610
+
+Sous réserve de l'article R. 521-4, dans les situations visées aux 1° et 2° de l'article R. 521-2, la prestation due à chacun des parents est égale au montant des allocations familiales dues pour le total des enfants à charge, multiplié par un coefficient résultant du rapport entre le nombre moyen d'enfants et le nombre total d'enfants. Le nombre moyen d'enfants, pour chaque foyer, est obtenu en faisant la somme du nombre d'enfants à charge dans les conditions suivantes : 1° Chaque enfant en résidence alternée compte pour 0,5 ; 2° Les autres enfants à charge comptent pour 1. Le nombre total d'enfants, pour chaque foyer, est obtenu en faisant la somme du ou des enfants en résidence alternée et, le cas échéant, du ou des autres enfants à charge.
+
+```catala
+champ d'application AllocationsFamiliales:
+  # CSS, article R. 521-3 : nombre moyen d'enfants (0,5 par enfant en alternance) sur le nombre total.
+  définition coefficient_alternance égal à
+    si enfants = 0 alors 0,0
+    # CSS, article R. 521-3, 1° : 0,5.
+    sinon ((décimal de enfants) - (décimal de enfants_alternés) * 0,5) / (décimal de enfants)
+
+  # TODO juridique : le texte ne fixe pas d'arrondi ; le total annuel est arrondi une fois, au centime.
+  définition montant_annuel égal à
+    1€ * ((plein_annuel / diviseur + complément_dégressif) * coefficient_alternance)
+
+  # Part exclue des ressources du RSA et de la prime d'activité (CSS, article R. 844-5, 3°).
+  définition majoration_âge_annuelle égal à
+    # CSS, article D. 521-1, I : 16 % de la base, divisés selon la tranche, sur douze mois.
+    1€ * (base_mensuelle * 12,0 * (décimal de majorations) * 16% / diviseur * coefficient_alternance)
+```
+
+## Essais
+
+```catala
+# CSS L. 521-1 et D. 521-1, I, 1° : 478,16 € × 12 × 32 %, 73 % et 114 %.
+#[test]
+déclaration champ d'application TestNombreEnfants521:
+  interne allocations contenu argent dépend de ressources contenu argent, enfants contenu entier, alternés contenu entier, majorés contenu entier
+  résultat conforme contenu booléen
+
+champ d'application TestNombreEnfants521:
+  définition allocations de ressources, enfants, alternés, majorés égal à
+    (résultat de AllocationsFamiliales avec {
+      -- ressources_annuelles: ressources
+      -- enfants: enfants
+      -- enfants_alternés: alternés
+      -- enfants_ouvrant_majoration: majorés
+    }).montant_annuel
+  assertion allocations de 50 000€, 0, 0, 0 = 0€
+  assertion allocations de 50 000€, 1, 0, 0 = 0€
+  assertion allocations de 50 000€, 2, 0, 0 = 1 836,13€
+  assertion allocations de 50 000€, 3, 0, 0 = 4 188,68€
+  assertion allocations de 50 000€, 4, 0, 0 = 6 541,23€
+  définition conforme égal à vrai
+```
+
+```catala
+# CSS D. 521-1, I, 2° et 3° : la moitié à 90 000 €, le quart à 120 000 €.
+#[test]
+déclaration champ d'application TestModulation521:
+  interne allocations contenu argent dépend de ressources contenu argent, enfants contenu entier, alternés contenu entier, majorés contenu entier
+  résultat conforme contenu booléen
+
+champ d'application TestModulation521:
+  définition allocations de ressources, enfants, alternés, majorés égal à
+    (résultat de AllocationsFamiliales avec {
+      -- ressources_annuelles: ressources
+      -- enfants: enfants
+      -- enfants_alternés: alternés
+      -- enfants_ouvrant_majoration: majorés
+    }).montant_annuel
+  assertion allocations de 90 000€, 2, 0, 0 = 918,07€
+  assertion allocations de 120 000€, 2, 0, 0 = 459,03€
+  définition conforme égal à vrai
+```
+
+```catala
+# CSS D. 521-1, II : au plafond de 79 980 € le taux plein ; 1 € au-delà, 1 € de moins ; puis la moitié.
+#[test]
+déclaration champ d'application TestComplement521:
+  interne allocations contenu argent dépend de ressources contenu argent, enfants contenu entier, alternés contenu entier, majorés contenu entier
+  résultat conforme contenu booléen
+
+champ d'application TestComplement521:
+  définition allocations de ressources, enfants, alternés, majorés égal à
+    (résultat de AllocationsFamiliales avec {
+      -- ressources_annuelles: ressources
+      -- enfants: enfants
+      -- enfants_alternés: alternés
+      -- enfants_ouvrant_majoration: majorés
+    }).montant_annuel
+  assertion allocations de 79 980€, 2, 0, 0 = 1 836,13€
+  # 918,0672 € + (79 980 € + 918,0672 € − 79 981 €) = 1 835,13 €.
+  assertion allocations de 79 981€, 2, 0, 0 = 1 835,13€
+  assertion allocations de 80 899€, 2, 0, 0 = 918,07€
+  # Second plafond : 106 604 €. 918,07 € à la borne, 459,0336 € + 458,0336 € = 917,07 € ensuite.
+  assertion allocations de 106 604€, 2, 0, 0 = 918,07€
+  assertion allocations de 106 605€, 2, 0, 0 = 917,07€
+  définition conforme égal à vrai
+```
+
+```catala
+# CSS L. 521-3 et R. 521-1 : l'aîné est exclu à deux enfants, pas à trois. 478,16 € × 12 × 16 % = 918,07 €.
+#[test]
+déclaration champ d'application TestMajorationAge521:
+  interne allocations contenu argent dépend de ressources contenu argent, enfants contenu entier, alternés contenu entier, majorés contenu entier
+  résultat conforme contenu booléen
+
+champ d'application TestMajorationAge521:
+  définition allocations de ressources, enfants, alternés, majorés égal à
+    (résultat de AllocationsFamiliales avec {
+      -- ressources_annuelles: ressources
+      -- enfants: enfants
+      -- enfants_alternés: alternés
+      -- enfants_ouvrant_majoration: majorés
+    }).montant_annuel
+  assertion allocations de 50 000€, 2, 0, 1 = 1 836,13€
+  assertion allocations de 50 000€, 2, 0, 2 = 2 754,20€
+  # 478,16 € × 12 × (73 % + 48 %) = 6 942,88 €.
+  assertion allocations de 50 000€, 3, 0, 3 = 6 942,88€
+  définition conforme égal à vrai
+```
+
+```catala
+# CSS R. 521-3 : coefficient de 1,5 / 2, puis de 1 / 2.
+#[test]
+déclaration champ d'application TestAlternance521:
+  interne allocations contenu argent dépend de ressources contenu argent, enfants contenu entier, alternés contenu entier, majorés contenu entier
+  résultat conforme contenu booléen
+
+champ d'application TestAlternance521:
+  définition allocations de ressources, enfants, alternés, majorés égal à
+    (résultat de AllocationsFamiliales avec {
+      -- ressources_annuelles: ressources
+      -- enfants: enfants
+      -- enfants_alternés: alternés
+      -- enfants_ouvrant_majoration: majorés
+    }).montant_annuel
+  assertion allocations de 50 000€, 2, 1, 0 = 1 377,10€
+  assertion allocations de 50 000€, 2, 2, 0 = 918,07€
+  définition conforme égal à vrai
+```
