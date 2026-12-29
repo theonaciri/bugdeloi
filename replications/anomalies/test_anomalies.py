@@ -444,6 +444,7 @@ class TestIndependentCheckers(unittest.TestCase):
     def test_dila_reader_snapshot_and_integrity_checks(self) -> None:
         # Régression Codex #1734 (global cutoff) et P1 #1734 (sidecar faux sur incrément suppression-only + incrément manquant).
         import io
+        import json
         import tarfile
         import tempfile
 
@@ -492,6 +493,135 @@ class TestIndependentCheckers(unittest.TestCase):
                     up_to_stamp="20261231-235959",
                     pinned_archives={"LEGI_20261220-210000.tar.gz": "a" * 64},
                 )
+
+    def test_replay_dossiers_manifest_and_extensionless_suppression(self) -> None:
+        # Régression Dot #1734 (5080992372 & 5080992377) :
+        # 1) un incrément absent du répertoire doit échouer via replay_dossiers (manifeste complet) ;
+        # 2) une ligne de liste_suppression_legi.dat sans extension .xml doit être détectée.
+        import io
+        import json
+        import tarfile
+        import tempfile
+
+        def make_targz(path: Path, files: dict[str, bytes]) -> str:
+            buf = io.BytesIO()
+            with tarfile.open(fileobj=buf, mode="w:gz") as tf:
+                for name, data in files.items():
+                    ti = tarfile.TarInfo(name)
+                    ti.size = len(data)
+                    tf.addfile(ti, io.BytesIO(data))
+            raw = buf.getvalue()
+            path.write_bytes(raw)
+            Path(str(path) + ".sha256").write_text(hashlib.sha256(raw).hexdigest() + "\n", encoding="utf-8")
+            return hashlib.sha256(raw).hexdigest()
+
+        caduc_xml = (
+            '<?xml version="1.0" encoding="UTF-8"?>'
+            "<ARTICLE><META><META_COMMUN>"
+            "<ID>LEGIARTI000000000001</ID><NATURE>Article</NATURE>"
+            "</META_COMMUN><META_SPEC><META_ARTICLE>"
+            "<NUM>L412-5</NUM><ETAT>VIGUEUR</ETAT>"
+            "<DATE_DEBUT>2016-12-11</DATE_DEBUT><DATE_FIN>2999-01-01</DATE_FIN>"
+            "</META_ARTICLE></META_SPEC></META>"
+            "<BLOC_TEXTUEL><CONTENU><p>Expérimentation applicable jusqu'au 31 décembre 2018.</p></CONTENU></BLOC_TEXTUEL>"
+            "<VERSIONS><VERSION etat='VIGUEUR'>"
+            "<LIEN_ART id='LEGIARTI000000000001' num='L412-5' debut='2016-12-11' fin='2999-01-01'/>"
+            "</VERSION></VERSIONS></ARTICLE>"
+        ).encode("utf-8")
+
+        with tempfile.TemporaryDirectory(dir=os.environ.get("TMPDIR")) as td:
+            root = Path(td)
+            dila_dir = root / "dila"
+            dila_dir.mkdir()
+            case_dir = root / "F-2026-9999"
+            case_dir.mkdir()
+            member = "legi/a/LEGIARTI000000000001.xml"
+            g_name = "Freemium_legi_global_20261108-140000.tar.gz"
+            g_sha = make_targz(dila_dir / g_name, {member: caduc_xml})
+            art = dila_reader.parse_article_xml(caduc_xml, g_name, g_sha, member)
+            quote = "jusqu'au 31 décembre 2018."
+            dossier = {
+                "schema": "bugdeloi/anomalie-dossier@1",
+                "id": "F-2026-9999",
+                "type": "CADUC",
+                "verification": "caduc_date",
+                "detecteur": "caduc@1.1.0",
+                "famille_agent": "google",
+                "modele_agent": "gemini-helium",
+                "date_examen": "2026-12-29",
+                "snapshot_up_to_stamp": "20261227-212704",
+                "sources_officielles": [
+                    {
+                        "legiarti": "LEGIARTI000000000001",
+                        "code": "CCONS",
+                        "num": "L412-5",
+                        "etat": "VIGUEUR",
+                        "date_debut": "2016-12-11",
+                        "date_fin": "2999-01-01",
+                        "archive": g_name,
+                        "archive_sha256": g_sha,
+                        "member_path": member,
+                        "xml_sha256": art.xml_sha256,
+                        "text_sha256": art.content_text_sha256,
+                        "url": "https://www.legifrance.gouv.fr/codes/article_lc/LEGIARTI000000000001",
+                    }
+                ],
+                "citations_exactes": [
+                    {
+                        "legiarti": "LEGIARTI000000000001",
+                        "role": "citant",
+                        "extrait": quote,
+                        "extrait_sha256": dila_reader.sha256_text(quote),
+                    }
+                ],
+                "dates_effet": {"projection": "2026-12-28", "borne_texte": "2018-12-31"},
+                "faits_du_cas": ["Fait."],
+                "rejeu_detecteur_existant": {
+                    "commande": "bun packages/sweep/src/cli.ts replay F-2026-9999",
+                    "code_retour": 0,
+                    "verdict": "identique",
+                    "detail": "ok",
+                },
+                "resultat_obtenu": "ok",
+                "resultat_attendu": "ok",
+                "source_resultat_attendu": "LEGI",
+                "commande_rejeu": "python3 -I x.py",
+                "conclusion": "reproduit",
+                "motif_conclusion": "ok",
+                "distinction_juridique": "caduc",
+                "objections_essayees": [{"hypothese": "h", "verification": "v", "resultat": "non_retenue"}],
+                "limites": ["l"],
+                "claim_publie": "Au 2026-12-28, l'article L412-5 mentionne la borne 2018-12-31.",
+                "ce_que_cela_change_concretement": "test",
+            }
+            dp = case_dir / "dossier.yaml"
+            dp.write_text(json.dumps(dossier, ensure_ascii=False), encoding="utf-8")
+
+            # (a) Manifeste par défaut (contexte-archives.json, 54 archives) refuse un stock de SHA différent.
+            with self.assertRaises(ValueError):
+                verifier_tous.replay_dossiers([dp], dila_dir=dila_dir)
+            # (a bis) Manifeste complet exigeant LEGI_20261108-210452.tar.gz absent -> FileNotFoundError.
+            with self.assertRaises(FileNotFoundError):
+                verifier_tous.replay_dossiers(
+                    [dp],
+                    dila_dir=dila_dir,
+                    manifest={g_name: g_sha, "LEGI_20261108-210452.tar.gz": "1" * 64},
+                )
+
+            # (b) Incrément valide avec suppression DILA sans extension .xml -> article marqué deleted_by, échec du rejeu.
+            inc_name = "LEGI_20261108-210452.tar.gz"
+            inc_sha = make_targz(
+                dila_dir / inc_name,
+                {"20261108-210452/liste_suppression_legi.dat": b"legi/a/LEGIARTI000000000001\n"},
+            )
+            ok, results = verifier_tous.replay_dossiers(
+                [dp],
+                dila_dir=dila_dir,
+                manifest={g_name: g_sha, inc_name: inc_sha},
+            )
+            self.assertFalse(ok)
+            self.assertNotEqual(results[0].get("conclusion"), "reproduit")
+            self.assertTrue(any("supprim" in e.lower() for e in results[0]["errors"]), results[0]["errors"])
 
 
 @unittest.skipUnless(
