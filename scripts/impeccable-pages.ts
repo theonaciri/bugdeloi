@@ -161,7 +161,7 @@ async function scanBuild(useFixtures: boolean, shard?: string): Promise<number> 
         HOST: '127.0.0.1',
         PORT: port,
         ORIGIN: base,
-        ...(useFixtures ? { OBSERVATIONS_ENABLED: '1' } : {}),
+        ...(useFixtures ? { OBSERVATIONS_ENABLED: '1', OBSERVATIONS_EXAMEN: '1' } : {}),
       },
       stdout: 'ignore',
       stderr: 'inherit',
