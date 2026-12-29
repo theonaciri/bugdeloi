@@ -246,4 +246,38 @@ test('version_detecteur_evoluee : migrations déclarées acceptées, tout autre 
       },
     ).detectorUpgraded,
   ).toBe(false)
+
+  // Régression Dot #1742 (5081187651) : borne future par rapport à la projection du certificat -> refusée.
+  const futureCaducA = {
+    method: 'caduc@1.0.0',
+    projection_date: '2026-12-09',
+    latest_expiry: '2026-12-20',
+    source: { id: 'A' },
+  }
+  const futureCaducB = {
+    ...futureCaducA,
+    method: 'caduc@1.1.0',
+    projection_date: '2026-12-28',
+    expired_since: '2026-12-20',
+    expired_days: 8,
+  }
+  expect(
+    compareProofs(futureCaducA, hashOf(futureCaducA), futureCaducB, {
+      stored: futureCaducA.method,
+      current: futureCaducB.method,
+    }).detectorUpgraded,
+  ).toBe(false)
+
+  const futureBrokenA = {
+    method: 'ref-morte-liens@1.0.0',
+    projection_date: '2026-12-20',
+    broken_since: '2026-12-25',
+    broken_days: -5,
+  }
+  const futureBrokenB = {
+    ...futureBrokenA,
+    projection_date: '2026-12-28',
+    broken_days: 3,
+  }
+  expect(compareProofs(futureBrokenA, hashOf(futureBrokenA), futureBrokenB).dateAdvanced).toBe(false)
 })

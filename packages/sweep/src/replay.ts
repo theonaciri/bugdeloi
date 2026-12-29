@@ -138,6 +138,8 @@ export function isProjectionDateAdvance(stored: unknown, proof: unknown): boolea
     if (!isValidIsoDate(storedSince) || storedSince !== proofSince) return false
     if (bound && Object.hasOwn(stored, bound) && stored[bound] !== storedSince) return false
     if (bound && Object.hasOwn(proof, bound) && proof[bound] !== proofSince) return false
+    // Une borne échue doit précéder strictement la projection stockée (<) ; une rupture au plus l'égaler (<=).
+    if (days === 'expired_days' ? storedSince >= storedDate : storedSince > storedDate) return false
     if (!Number.isInteger(storedDays) || !Number.isInteger(proofDays)) return false
     if (storedDays !== daysBetween(storedSince, storedDate)) return false
     if (proofDays !== daysBetween(proofSince, proofDate)) return false
@@ -189,6 +191,7 @@ export function isDeclaredDetectorUpgrade(
   if (allowedAdditions.has('expired_since') || allowedAdditions.has('expired_days')) {
     const bound = proof.latest_expiry
     if (!isValidIsoDate(bound) || stored.latest_expiry !== bound) return false
+    if (bound >= storedDate || bound >= proofDate) return false
     if (proof.expired_since !== bound) return false
     if (!Number.isInteger(proof.expired_days)) return false
     if (proof.expired_days !== daysBetween(bound, proofDate)) return false
