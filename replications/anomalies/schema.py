@@ -16,6 +16,7 @@ SHA256_RE = re.compile(r"^[0-9a-f]{64}$")
 LEGIARTI_RE = re.compile(r"^LEGIARTI\d{12}$")
 FINDING_ID_RE = re.compile(r"^F-\d{4}-\d+$")
 DATE_RE = re.compile(r"^\d{4}-\d{2}-\d{2}$")
+STAMP_RE = re.compile(r"^\d{8}-\d{6}$")
 
 REQUIRED_TOP_KEYS = (
     "schema",
@@ -40,6 +41,7 @@ REQUIRED_TOP_KEYS = (
     "distinction_juridique",
     "ce_que_cela_change_concretement",
     "claim_publie",
+    "snapshot_up_to_stamp",
     "objections_essayees",
     "limites",
 )
@@ -102,6 +104,10 @@ def validate_dossier(data: dict[str, Any], expected_dir_name: str | None = None)
     date_examen = data.get("date_examen")
     if not isinstance(date_examen, str) or not DATE_RE.match(date_examen):
         errors.append(f"date_examen invalide : {date_examen!r}.")
+
+    snap = data.get("snapshot_up_to_stamp")
+    if not isinstance(snap, str) or not STAMP_RE.match(snap):
+        errors.append(f"snapshot_up_to_stamp invalide ou manquant (YYYYMMDD-HHMMSS requis) : {snap!r}.")
 
     conclusion = data.get("conclusion")
     if conclusion not in CONCLUSIONS_VALIDES:

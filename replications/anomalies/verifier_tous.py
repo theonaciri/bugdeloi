@@ -134,19 +134,18 @@ def replay_dossiers(
         for s in d.get("sources_officielles", [])
         if isinstance(s, dict) and (st := dila_reader.archive_stamp(str(s.get("archive", ""))))
     ]
-    explicit_cutoffs = sorted(
-        {
-            d["snapshot_up_to_stamp"]
-            for _, d in loaded
-            if isinstance(d.get("snapshot_up_to_stamp"), str) and d["snapshot_up_to_stamp"]
-        }
-    )
+    missing_cutoffs = [
+        d.get("id", p.parent.name)
+        for p, d in loaded
+        if not isinstance(d.get("snapshot_up_to_stamp"), str) or not d["snapshot_up_to_stamp"].strip()
+    ]
+    if missing_cutoffs:
+        raise ValueError(f"snapshot_up_to_stamp obligatoire manquant dans : {missing_cutoffs}")
+    explicit_cutoffs = sorted({d["snapshot_up_to_stamp"] for _, d in loaded})
     if len(explicit_cutoffs) > 1:
         raise ValueError(f"Coupures d'instantané incompatibles entre dossiers : {explicit_cutoffs}")
-    up_to_stamp = explicit_cutoffs[0] if explicit_cutoffs else (max(stamps) if stamps else None)
-    if not up_to_stamp:
-        raise ValueError("Impossible de déterminer la coupure d'instantané (snapshot_up_to_stamp absent).")
-    if explicit_cutoffs and any(st > up_to_stamp for st in stamps):
+    up_to_stamp = explicit_cutoffs[0]
+    if any(st > up_to_stamp for st in stamps):
         raise ValueError(f"Archive citée postérieure à la coupure {up_to_stamp}.")
 
     use_strict_manifest = not allow_unmanifested_fixture
