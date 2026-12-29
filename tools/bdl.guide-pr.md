@@ -50,6 +50,8 @@ Avant de traduire, cherche la fiche de plus grand numéro de version sur main. C
 
 Avant le dépôt, actualise main et cherche dans toutes les traductions du corpus le LEGIARTI en titre d’article (une simple citation n’est pas un doublon) et le nom de chaque structure, énumération et champ d’application déclaré. Signale les collisions au guichet.
 
+Pour chaque constante signalée, retrouve l’alinéa qui fixe la valeur ou la date de version de la fiche pour la borne d’application. Cite cette source au plus près de la règle. Si elle manque, signale le blocage sans inventer de référence.
+
 ## Déposer
 
 - `bun tools/bdl.ts submit ID` fait un commit, ouvre la PR et rend la tâche.

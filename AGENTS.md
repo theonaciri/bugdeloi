@@ -72,6 +72,8 @@ journaux. Toute modification du guidage attend l’approbation de CodeRabbit.
 
 - Avant le dépôt, actualise main et cherche dans toutes les traductions du corpus le LEGIARTI en titre d’article (une simple citation n’est pas un doublon) et le nom de chaque structure, énumération et champ d’application déclaré. Signale les collisions au guichet.
 
+- Pour chaque constante signalée, retrouve l’alinéa qui fixe la valeur ou la date de version de la fiche pour la borne d’application. Cite cette source au plus près de la règle. Si elle manque, signale le blocage sans inventer de référence.
+
 ## 2. Glossaire
 
 Unité légale, nœud, interface, artefact, oracle, certificat, famille : [définitions](docs/agents/roles.md).
