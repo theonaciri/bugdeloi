@@ -18,7 +18,7 @@ web
 **BugDeLoi 2.0 · La Loi Exécutable — Boîte de Verre**
 
 Un foyer saisit une situation, voit le calcul et peut remonter de chaque montant affiché à la règle
-Catala exécutée, puis au texte LEGI versionné. La cible couvre environ 180 articles pour l’impôt sur
+formalisée en Catala, puis au texte LEGI versionné. La cible couvre environ 180 articles pour l’impôt sur
 le revenu, les allocations familiales, l’APL, le RSA et la prime d’activité.
 
 ## Positioning
@@ -51,10 +51,13 @@ Les six destinations cibles de la refonte sont les suivantes.
 
 ## Capabilities and Constraints
 
-- Catala compilé en WASM ou JS sert le simulateur et l’Oracle. Chaque règle renvoie au `LEGIARTI`,
-  à sa version et à l’alinéa appliqué.
-- Les comparaisons gardent leurs entrées, leurs référentiels et leurs écarts. Z3 aide à repérer des
-  interactions et des contre-exemples dans un domaine explicite.
+- Les modules de `@bugdeloi/sociofiscal` formalisent les règles en Catala 1.3.2. Le simulateur et
+  l’Oracle exécutent le miroir TypeScript déterministe du paquet, comparé à Catala à 0,00 € d’écart
+  sur plus de 1 200 foyers. Chaque règle renvoie au `LEGIARTI`, à sa version et à l’alinéa appliqué.
+- La recherche de falaises balaie la plage de revenus de façon déterministe. Les comparaisons
+  gardent leurs entrées, leurs référentiels et leurs écarts.
+- Les prochaines étapes sont la compilation directe de Catala en WASM ou JS, le contrôle
+  systématique de parité en CI et la recherche par contraintes avec Z3 dans un domaine explicite.
 - L’échelle publique comporte trois badges cumulatifs, **Compilé · Confronté · Éprouvé**.
   Le [critère de chaque badge](AGENTS.md#4-trois-badges-publics) s’applique au périmètre publié.
 

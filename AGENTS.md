@@ -46,15 +46,22 @@ L’[archive v0](docs/ARCHIVE-V0.md) donne accès à l’ancienne charte et aux 
 - Concentre la formalisation dans `@bugdeloi/sociofiscal`, par module métier
   complet. La cible couvre environ 180 articles pour l’impôt sur le revenu,
   les allocations familiales, l’APL, le RSA et la prime d’activité.
-- Exécute Catala compilé en WASM ou JS pour le simulateur et pour l’Oracle
-  Juridique MCP. Relie les traces de calcul aux alinéas. Évite toute
-  réimplémentation des barèmes dans l’interface ou le serveur MCP.
+- **Aujourd’hui.** Les règles sont formalisées en Catala 1.3.2 dans
+  [`packages/sociofiscal/catala/`](packages/sociofiscal/catala/) (30 essais `clerk test` réussis sur 30).
+  Le navigateur et l’Oracle Juridique MCP les exécutent via le miroir TypeScript
+  déterministe du paquet, comparé à Catala à 0,00 € d’écart sur plus de 1 200 foyers.
+  La recherche de falaises balaie la plage de revenus de façon déterministe.
+- Fais passer chaque calcul par `@bugdeloi/sociofiscal` et relie ses traces aux
+  alinéas. Toute réimplémentation ad hoc des barèmes dans les composants de
+  l’interface ou le serveur MCP est proscrite.
+- **Cible.** Compile directement Catala en WASM ou JS et exécute systématiquement
+  le contrôle de parité avec Catala en CI. Utilise Z3 pour rechercher par contraintes
+  les conflits, les trous de couverture et les falaises multidimensionnelles.
 - Prépare des oracles indépendants. Compare les mêmes cas et versions au code M
   de la DGFiP et à OpenFisca-France selon leur champ. Documente les divergences,
   les différences de périmètre et les écarts encore ouverts.
-- Exerce les frontières juste avant, au seuil et juste après. Utilise Z3 pour
-  rechercher les conflits, les trous de couverture et les falaises entre règles.
-  Conserve le domaine du modèle et rejoue les contre-exemples dans Catala.
+- Exerce les frontières juste avant, au seuil et juste après. Conserve le domaine
+  du modèle et rejoue les contre-exemples dans Catala.
 - Le corpus historique et les moteurs v0 sont gelés pour la production de
   nouvelles règles. Leur reprise se fait au cas par cas dans la chaîne Catala.
 
