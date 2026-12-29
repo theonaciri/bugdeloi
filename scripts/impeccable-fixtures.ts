@@ -9,6 +9,7 @@ import {
   finding,
   legalArticle,
   legalText,
+  observation,
   schema,
 } from '../packages/db/src/index.ts'
 
@@ -24,6 +25,7 @@ export const fixtureRoutes = new Map([
   ['/anomalies/[id]', `/anomalies/${findingId}`],
   ['/article/[legiarti]', `/article/${articleId}`],
   ['/evenement/[id]', `/evenement/${eventId}`],
+  ['/observations/[id]', '/observations/1'],
   ['/taches/[id]', `/taches/${taskId}`],
 ])
 
@@ -125,7 +127,25 @@ export async function seedImpeccableFixtures(testUrl: string | undefined) {
           status: 'candidate',
           claim: 'Renvoi fictif détecté par un premier programme.',
           legalUnits: [articleId],
-          certificate: {},
+          certificate: {
+            // Contrôle complet, pour mesurer le rendu du réexamen.
+            independent_reproduction: {
+              source: 'réexamen synthétique',
+              checker: 'exemple',
+              agent: 'exemple',
+              verdict: 'indéterminé',
+              reason: 'Raison fictive utilisée pour contrôler le rendu.',
+              checked_at: '2099-01-02T10:00:00.000Z',
+              reference_date: '2099-01-01',
+              commit: 'a'.repeat(40),
+              dossier: 'docs/dossiers/exemple.md',
+              replay: 'bun exemple.ts',
+              effet: 'Effet fictif.',
+              portee: 'Portée fictive.',
+              objections: [{ hypothese: 'Hypothèse fictive', verification: 'Essai', resultat: 'Sans suite' }],
+              limites: ['Limite fictive'],
+            },
+          },
           detector: 'impeccable-fixture',
         },
         {
@@ -143,6 +163,15 @@ export async function seedImpeccableFixtures(testUrl: string | undefined) {
           detector: 'impeccable-fixture',
         },
       ])
+      await tx.insert(observation).values({
+        id: 1,
+        findingId,
+        kind: 'contre-exemple',
+        articleId,
+        checkedFrom: 'inconnue',
+        textSha256,
+        passage: contentText,
+      })
       await tx
         .insert(event)
         .values({ id: eventId, type: 'ingest.finished', actor: 'system:impeccable-fixture' })

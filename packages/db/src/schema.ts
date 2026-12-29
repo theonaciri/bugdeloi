@@ -8,6 +8,7 @@ import type { ReasoningLevel } from '@bugdeloi/core/work-profile'
 import { sql } from 'drizzle-orm'
 import {
   bigserial,
+  boolean,
   customType,
   date,
   index,
@@ -305,6 +306,47 @@ export const event = pgTable(
     payload: jsonb('payload').$type<Record<string, unknown>>().notNull().default({}),
   },
   (t) => [index('event_ts_brin').using('brin', t.ts), index('event_type_idx').on(t.type)],
+)
+
+/**
+ * Observation déposée sans compte sur une fiche. Aucune donnée sur l'auteur : ni nom, ni adresse.
+ * Privé : `explanation` et `requestKey`, effacés après 12 mois (scripts/effacer-observations.ts).
+ * Le reste est public et contrôlé par programme. Voir docs/notes/observations.md.
+ */
+export const observation = pgTable(
+  'observation',
+  {
+    id: bigserial('id', { mode: 'number' }).primaryKey(),
+    findingId: text('finding_id')
+      .notNull()
+      .references(() => finding.id),
+    kind: text('kind').notNull(),
+    /** Article et passage : facultatifs pour un problème de rejeu, présents sinon. */
+    articleId: text('article_id'),
+    /** Début de la version citée, relevé dans LEGI. */
+    versionStart: date('version_start'),
+    /** Date de contrôle du constat, et sa provenance : jamais la date d'enregistrement. */
+    checkedOn: date('checked_on'),
+    checkedFrom: text('checked_from', { enum: ['certificat', 'inconnue'] }).notNull(),
+    /** Version signalée en vigueur par LEGI à `checkedOn`. Null : non déterminé. */
+    inForce: boolean('in_force'),
+    /** sha256 du texte LEGI lu au dépôt : dit si cette version a changé depuis. */
+    textSha256: text('text_sha256'),
+    /** Passage recopié depuis `legal_article.content_text`. */
+    passage: text('passage'),
+    explanation: text('explanation'),
+    /** Clé aléatoire du navigateur : un renvoi du même envoi garde son numéro. Sans lien avec le contenu. */
+    requestKey: text('request_key'),
+    state: text('state', { enum: ['recue', 'examinee'] })
+      .notNull()
+      .default('recue'),
+    createdAt: timestamp('created_at', { withTimezone: true }).notNull().defaultNow(),
+  },
+  (t) => [
+    index('observation_finding_idx').on(t.findingId, t.id),
+    index('observation_created_idx').on(t.createdAt),
+    uniqueIndex('observation_request_key_uq').on(t.requestKey),
+  ],
 )
 
 /** Clé de dédoublonnage pour les findings détectés automatiquement. */

@@ -7,6 +7,7 @@ import { tmpdir } from 'node:os'
 import { join, resolve } from 'node:path'
 import { readImageLock, runInSandbox } from '../../packages/runner/src/index.ts'
 import { buildPythonHarness } from '../../scripts/lib/catala-python.ts'
+import { echecEssais, stagedPath, withStagedCorpus } from '../../scripts/stage-corpus.ts'
 import { generate } from '../c0.10-dgfip/differential-10k.ts'
 import cliffs from './exhaustive-cliff-report.json'
 import { auCentime, calculExact, calculIR2026, type EntreeIR2026, type ResultatIR2026 } from './ir2026.ts'
@@ -118,16 +119,25 @@ async function compareWithCatala() {
 
 export async function verifyParity() {
   const lock = await readImageLock()
-  const sandbox = await runInSandbox({
-    workdir: corpusDir,
-    command: ['clerk', 'test', catalaFile],
-    timeoutMs: 60_000,
-    memoryMb: 1536,
-    cpus: 2,
-    network: false,
-  })
-  if (sandbox.exitCode !== 0) {
-    throw new Error(`Échec clerk test dans le bac à sable Catala :\n${sandbox.stdout}\n${sandbox.stderr}`)
+  const stagedFile = stagedPath(catalaFile)
+  const sandbox = await withStagedCorpus(
+    corpusDir,
+    (staged) =>
+      runInSandbox({
+        workdir: staged,
+        command: ['clerk', 'test', '-I', '.', '--color=never', stagedFile],
+        timeoutMs: 60_000,
+        memoryMb: 1536,
+        cpus: 2,
+        network: false,
+      }),
+    [catalaFile],
+  )
+  const echec = echecEssais([catalaFile], sandbox)
+  if (echec) {
+    throw new Error(
+      `Échec clerk test dans le bac à sable Catala : ${echec} :\n${sandbox.stdout}\n${sandbox.stderr}`,
+    )
   }
 
   const parsed = Bun.YAML.parse(await Bun.file(oracleFile).text()) as OracleCase[]

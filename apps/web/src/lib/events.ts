@@ -213,6 +213,13 @@ const events: Record<string, Explanation> = {
     meaning: 'Le constat rejoint les compteurs du cimetière.',
     next: 'La fiche du cimetière donne accès au motif.',
   },
+  'observation.received': {
+    title: 'Une observation a été reçue',
+    why: 'Toute personne peut contester ou compléter un constat depuis sa fiche, sans compte.',
+    meaning:
+      'Un programme a contrôlé la forme de l’envoi. Lorsqu’un passage est cité, il l’a retrouvé dans LEGI. L’observation reste à examiner : elle ne change ni le statut du constat ni les compteurs.',
+    next: 'La fiche du constat liste ses observations. L’explication de la personne n’est pas publiée.',
+  },
   'level.changed': {
     title: 'Le statut d’un article a changé',
     why: 'Le journal enregistre les changements de niveau de preuve ou l’ouverture d’une objection.',
@@ -254,6 +261,7 @@ export const journalGroupLabels = {
   'reference.promoted': 'mises à jour des articles ★',
   'desk.claimed': 'réservations de tâches',
   'desk.released': 'tâches déposées ou rendues',
+  'observation.received': 'observations reçues',
 } as const
 
 export function journalGroupLabel(type: string): string {

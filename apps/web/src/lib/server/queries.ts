@@ -268,6 +268,16 @@ function formatEventCopy(r: typeof event.$inferSelect): { headline: string; deta
     }
   }
 
+  if (r.type === 'observation.received' && r.subject) {
+    return {
+      headline: `Observation reçue sur le constat ${r.subject}`,
+      detail:
+        p.kind === 'rejeu'
+          ? 'Elle signale un problème de rejeu et reste à examiner.'
+          : 'Le passage cité a été retrouvé dans LEGI. L’observation reste à examiner.',
+    }
+  }
+
   if (r.type === 'finding.candidate' && r.subject) {
     return {
       headline: `Constat ${r.subject} · détection`,
@@ -358,7 +368,9 @@ function publicEvent(r: typeof event.$inferSelect): PublicEvent {
 
 /** Les `limit` derniers événements publics, du plus récent au plus ancien. */
 export async function latestEvents(limit = 10, withDesk = false, database = db()): Promise<PublicEvent[]> {
-  const where = withDesk ? publicEventFilter : and(publicEventFilter, sql`${event.type} not like 'desk.%'`)
+  const where = withDesk
+    ? publicEventFilter
+    : and(publicEventFilter, sql`${event.type} not like all (array['desk.%', 'observation.%'])`)
   const rows = await database.select().from(event).where(where).orderBy(desc(event.id)).limit(limit)
   return rows.map(publicEvent)
 }
