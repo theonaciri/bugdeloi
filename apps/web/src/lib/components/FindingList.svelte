@@ -74,7 +74,7 @@ function readableClaim(claim: string) {
     <FindingCounts counts={data.counts} activeCategory={data.category} activeStage={data.stage} activeType={data.type} />
 
     <nav aria-label="Liens associés" class="flex flex-wrap gap-x-6 gap-y-2 text-small font-semibold">
-      <a href={isReference ? '/methode#compteur-renvois' : '/methode#compteur-anomalies'}>Méthode de comptage</a>
+      <a href={isReference ? '/methode/archive-v0#compteur-renvois' : '/methode/archive-v0#compteur-anomalies'}>Méthode de comptage</a>
       {#if !data.removed}<a href="/feed.atom?category={data.category}">Flux Atom</a>{/if}
       {#if data.removed && data.category}<a href="/anomalies/cimetiere">Tous les constats du cimetière</a>{/if}
       {#if !data.removed}<a href="/anomalies/cimetiere">Cimetière des constats</a>{/if}
@@ -117,7 +117,7 @@ function readableClaim(claim: string) {
               : `${formatInt(data.roundingCount)} écarts d’arrondi masqués par défaut`}
           </strong>
           pour mettre en avant les défauts structurels
-          (<a href="/methode#compteur-arrondis" class="underline hover:text-ink">méthode de ce décompte</a>).
+          (<a href="/methode/archive-v0#compteur-arrondis" class="underline hover:text-ink">méthode de ce décompte</a>).
         </p>
         <a href={listHref(data.type ?? null, 1, true)} class="btn btn-secondary text-small">
           {data.roundingCount === 1
@@ -134,7 +134,7 @@ function readableClaim(claim: string) {
           {data.roundingCount === 1
             ? '1 écart d’arrondi est affiché dans cette liste avec le libellé « Écart d’arrondi »'
             : `${formatInt(data.roundingCount)} écarts d’arrondi sont affichés dans cette liste avec le libellé « Écart d’arrondi »`}
-          (<a href="/methode#compteur-arrondis" class="underline hover:text-ink">méthode de ce décompte</a>).
+          (<a href="/methode/archive-v0#compteur-arrondis" class="underline hover:text-ink">méthode de ce décompte</a>).
         </p>
         <a href={listHref(data.type ?? null, 1, false)} class="btn btn-secondary text-small">
           Masquer les écarts d’arrondi

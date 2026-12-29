@@ -365,7 +365,7 @@ async function copyShareUrl() {
 
       <p class="text-small text-muted">
         Chaque compteur dénombre des articles distincts en vigueur.
-        <a class="inline-flex items-center gap-1 font-semibold" href="/methode#compteur-impact">
+        <a class="inline-flex items-center gap-1 font-semibold" href="/methode/archive-v0#compteur-impact">
           Méthode de calcul de ces compteurs <ArrowRight class="size-3.5" aria-hidden="true" />
         </a>
       </p>
@@ -527,7 +527,7 @@ async function copyShareUrl() {
       </li>
     </ul>
     <p class="text-small">
-      <a class="inline-flex items-center gap-1 font-semibold" href="/methode#compteur-impact">
+      <a class="inline-flex items-center gap-1 font-semibold" href="/methode/archive-v0#compteur-impact">
         Consulter la méthode complète de la simulation <ArrowRight class="size-3.5" aria-hidden="true" />
       </a>
     </p>

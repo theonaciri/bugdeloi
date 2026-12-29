@@ -28,7 +28,7 @@ const PURGE_EVERY_MS = 60 * 60 * 1000
 let lastPurge = 0
 
 const TONE_HEX: Record<string, string> = {
-  emerald: '#0d7a56',
+  emerald: '#1046c4',
   sky: '#0369a1',
   amber: '#9a5504',
   coral: '#b3123f',
@@ -39,7 +39,7 @@ const TONE_HEX: Record<string, string> = {
 const inflight = new Map<string, Promise<{ body: Uint8Array<ArrayBuffer>; type: string } | null>>()
 
 function fallbackSvg(handle: string): string {
-  const bg = TONE_HEX[handleTone(handle)] ?? '#0d7a56'
+  const bg = TONE_HEX[handleTone(handle)] ?? '#1046c4'
   const initials = handleInitials(handle).replace(/[^A-Z0-9?]/g, '') || '?'
   return `<svg xmlns="http://www.w3.org/2000/svg" width="96" height="96" viewBox="0 0 96 96" role="img" aria-label="${initials}"><rect width="96" height="96" rx="48" fill="${bg}"/><text x="48" y="56" text-anchor="middle" fill="#ffffff" font-family="system-ui,-apple-system,sans-serif" font-size="34" font-weight="800">${initials}</text></svg>`
 }

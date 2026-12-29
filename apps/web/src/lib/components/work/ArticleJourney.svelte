@@ -277,7 +277,7 @@ function stateOf(st: Station): 'passed' | 'current' | 'next' | 'future' | null {
   .station[data-selected='true'] .station-card {
     border-color: var(--brand);
     background: color-mix(in oklab, var(--brand-soft) 32%, var(--surface));
-    box-shadow: 0 10px 24px -14px rgb(13 122 86 / 0.4);
+    box-shadow: 0 10px 24px -14px rgb(16 70 196 / 0.4);
   }
   .station-top {
     display: flex;

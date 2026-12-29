@@ -84,7 +84,7 @@ function moveText(m: WorkMove): string {
     </div>
     <p class="mt-4 text-xs text-muted">
       Instantané du <time datetime={snap.generatedAt}>{formatDateTime(snap.generatedAt)}</time>. Dénombrements exacts
-      issus de la base de données. <a href="/methode#compteurs">Consulter la méthode des compteurs</a>.
+      issus de la base de données. <a href="/methode/archive-v0#compteurs">Consulter la méthode des compteurs</a>.
     </p>
   </div>
 </section>

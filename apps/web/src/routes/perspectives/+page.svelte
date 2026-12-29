@@ -278,11 +278,11 @@ const plural = (n: number, one: string, many: string) => (n > 1 ? many : one)
             Articles en vigueur recensés, dans {formatInt(state.codes)}
             {plural(state.codes, 'code suivi', 'codes suivis')}
           </dt>
-          <dd><a href="/methode#compteur-articles" class="tabular">{formatInt(state.inForce)}</a></dd>
+          <dd><a href="/methode/archive-v0#compteur-articles" class="tabular">{formatInt(state.inForce)}</a></dd>
         </div>
         <div>
           <dt>Articles traduits en programme par BugDeLoi (niveaux N2 à N4)</dt>
-          <dd><a href="/methode#compteur-formalisations" class="tabular">{formatInt(state.translated)}</a></dd>
+          <dd><a href="/methode/archive-v0#compteur-formalisations" class="tabular">{formatInt(state.translated)}</a></dd>
         </div>
         <div>
           <dt>Anomalies au registre</dt>
@@ -295,7 +295,7 @@ const plural = (n: number, one: string, many: string) => (n > 1 ? many : one)
       </dl>
       <p class="text-small text-muted">
         Ces nombres sont calculés à partir de la base publique. Chaque définition figure dans
-        <a href="/methode#compteurs">le calcul des compteurs</a>.
+        <a href="/methode/archive-v0#compteurs">le calcul des compteurs</a>.
       </p>
     {:else}
       <p class="vision-lead">Les comptes sont indisponibles pour le moment. Réessayez dans quelques minutes.</p>
@@ -330,7 +330,7 @@ const plural = (n: number, one: string, many: string) => (n > 1 ? many : one)
     <div class="flex flex-wrap gap-x-6 gap-y-3 font-semibold">
       <a class="inline-flex items-center gap-1" href="/carte">Explorer la carte <ArrowRight class="size-4" aria-hidden="true" /></a>
       <a class="inline-flex items-center gap-1" href="/taches">Prendre une tâche <ArrowRight class="size-4" aria-hidden="true" /></a>
-      <a class="inline-flex items-center gap-1" href="/methode">Lire la méthode et ses limites <ArrowRight class="size-4" aria-hidden="true" /></a>
+      <a class="inline-flex items-center gap-1" href="/methode/archive-v0">Lire la méthode et ses limites <ArrowRight class="size-4" aria-hidden="true" /></a>
     </div>
   </div>
 </section>

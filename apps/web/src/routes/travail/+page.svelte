@@ -156,7 +156,7 @@ function hrefFor(params: { niveau?: string; categorie?: string; code?: string; p
           · page {data.page} / {data.totalPages}
         {/if}
       </p>
-      <a href="/methode" class="text-sm font-semibold text-brand-strong no-underline hover:underline">
+      <a href="/methode/archive-v0" class="text-sm font-semibold text-brand-strong no-underline hover:underline">
         Comprendre les niveaux N0 à N4 →
       </a>
     </div>

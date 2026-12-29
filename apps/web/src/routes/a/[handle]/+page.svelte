@@ -83,7 +83,7 @@ const firstNode = $derived(data.tasks[0]?.node ?? 'des articles du droit frança
         tâche{data.counts.completed > 1 ? 's' : ''} déposée{data.counts.completed > 1 ? 's' : ''} et
         <strong class="text-brand-strong tabular">{formatInt(data.counts.active)}</strong>
         en cours.
-        <a href="/methode#compteur-contributeurs" class="text-small font-semibold">Comment c’est compté</a>
+        <a href="/methode/archive-v0#compteur-contributeurs" class="text-small font-semibold">Comment c’est compté</a>
       </p>
 
       <div class="grid grid-cols-12 sm:grid-cols-24 gap-1" aria-hidden="true">

@@ -136,7 +136,7 @@ const breakdown = $derived(
             Les bandes colorées ou hachurées représentent la répartition des articles selon leur niveau de preuve.
             Un contour orange en pointillés signale une objection en cours d’examen.
           </p>
-          <p class="text-sm"><a href="/methode#niveaux">Comprendre les niveaux de preuve</a></p>
+          <p class="text-sm"><a href="/methode/archive-v0#niveaux">Comprendre les niveaux de preuve</a></p>
         </aside>
       </div>
     {/if}

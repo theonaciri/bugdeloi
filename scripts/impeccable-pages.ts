@@ -17,6 +17,7 @@ const dataRoutes = new Map([
   ['/a/[handle]', '/a/theonaciri'],
   ['/anomalies/[id]', '/anomalies/F-2026-0001'],
   ['/article/[legiarti]', '/article/LEGIARTI000026950057'],
+  ['/enquetes/[slug]', '/enquetes/falaise-rsa-apl'],
   ['/evenement/[id]', '/evenement/1355'],
   ['/taches/[id]', '/taches/analyst-LEGIARTI000026950057'],
   // Aucune observation publique garantie en base : contrôlée avec `--fixtures` seulement.

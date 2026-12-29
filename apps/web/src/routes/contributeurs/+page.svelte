@@ -62,7 +62,7 @@ let { data }: PageProps = $props()
         {#if data.hasMoreContributors}
           Affichage limité à {formatInt(data.contributors.length)} profils.
         {/if}
-        Dénombrement exact issu de la base (<a href="/methode#compteur-contributeurs">méthode des compteurs</a>).
+        Dénombrement exact issu de la base (<a href="/methode/archive-v0#compteur-contributeurs">méthode des compteurs</a>).
         Pseudos déclarés par les contributeurs ; l’avatar est celui du compte GitHub de ce nom, non vérifié.
       </p>
     </div>

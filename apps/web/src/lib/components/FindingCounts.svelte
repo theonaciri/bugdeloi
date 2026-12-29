@@ -59,7 +59,7 @@ function isCurrent(category: FindingCategory, stage?: FindingStage) {
         </ul>
       </div>
       <p class="text-small">
-        <a href={category === 'renvois' ? '/methode#compteur-renvois' : '/methode#compteur-anomalies'}>Méthode de comptage</a>
+        <a href={category === 'renvois' ? '/methode/archive-v0#compteur-renvois' : '/methode/archive-v0#compteur-anomalies'}>Méthode de comptage</a>
       </p>
     </div>
   {/each}

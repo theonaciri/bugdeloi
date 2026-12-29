@@ -307,7 +307,7 @@ const excerptsHidden = (finding: DraftFinding) => finding.occurrences - finding.
         sont lus. La page ne donne pas de conseil juridique et ne juge pas le fond du texte.
       </p>
       <p class="flex flex-wrap gap-x-6 gap-y-2 font-semibold">
-        <a class="inline-flex items-center gap-1" href="/methode#limites">
+        <a class="inline-flex items-center gap-1" href="/methode/archive-v0#limites">
           Lire les limites de la méthode <ArrowRight class="size-4" aria-hidden="true" />
         </a>
         <a class="inline-flex items-center gap-1" href="/anomalies">

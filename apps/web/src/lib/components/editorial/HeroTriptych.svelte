@@ -434,7 +434,7 @@ function togglePlay() {
     border-radius: 999px;
     background: var(--brand-vivid);
     border: 3px solid var(--bg);
-    box-shadow: 0 2px 8px rgb(13 122 86 / 0.45);
+    box-shadow: 0 2px 8px rgb(16 70 196 / 0.45);
     z-index: 3;
     transform: translateY(calc(var(--bead-y) - 8px));
     transition: transform 700ms var(--ease-out);

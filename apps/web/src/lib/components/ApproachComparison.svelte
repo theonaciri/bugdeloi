@@ -194,7 +194,7 @@ const CHILEAN = 'https://github.com/maria-rcks/chiLEAN/blob/5199d14b962422229d26
               </li>
             {/each}
           </ul>
-          <p class="src"><a href="/methode#compteur-articles">Comment les articles en vigueur sont comptés</a></p>
+          <p class="src"><a href="/methode/archive-v0#compteur-articles">Comment les articles en vigueur sont comptés</a></p>
         {:else}
           <p>Les comptes du registre sont momentanément indisponibles.</p>
         {/if}
@@ -202,7 +202,7 @@ const CHILEAN = 'https://github.com/maria-rcks/chiLEAN/blob/5199d14b962422229d26
           Chaque constat a un certificat que l’on peut rejouer. Aux niveaux N3 et N4, un article passe des cas d’essai dont
           au moins un vient d’une source qui n’est pas un modèle de langage (BOFiP, OpenFisca, DGFiP ou Inria).
           {#if testedArticles !== null}
-            <a href="/methode#compteurs"><span class="tabular">{formatInt(testedArticles)}</span> articles sont à ces niveaux</a>.
+            <a href="/methode/archive-v0#compteurs"><span class="tabular">{formatInt(testedArticles)}</span> articles sont à ces niveaux</a>.
           {/if}
         </p>
         <p>
@@ -214,7 +214,7 @@ const CHILEAN = 'https://github.com/maria-rcks/chiLEAN/blob/5199d14b962422229d26
   </div>
 
   <p class="more">
-    <a href="/methode">
+    <a href="/methode/archive-v0">
       Lire notre méthode et ses limites <ArrowRight class="size-4" aria-hidden="true" />
     </a>
     <a href="/references">

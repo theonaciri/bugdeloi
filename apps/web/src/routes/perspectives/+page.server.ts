@@ -17,7 +17,7 @@ export const load: PageServerLoad = async ({ setHeaders }) => {
       codes: codes.length,
       codeShorts: codes.map((c) => c.short),
       inForce: codes.reduce((sum, c) => sum + c.inForce, 0),
-      // Même somme que « Articles traduits en programme » (/methode#compteur-formalisations) : N2 à N4, sans ★.
+      // Même somme que « Articles traduits en programme » (/methode/archive-v0#compteur-formalisations) : N2 à N4, sans ★.
       translated: codes.reduce((sum, c) => sum + c.byLevel.N2 + c.byLevel.N3 + c.byLevel.N4, 0),
       anomalies: snap.findings.anomalies,
       renvois: snap.findings.renvois,
