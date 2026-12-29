@@ -26,8 +26,35 @@ from typing import Any
 REPO_ROOT = Path(__file__).resolve().parents[2]
 C010_DIR = REPO_ROOT / "replications" / "c0.10-dgfip"
 ECARTS_PATH = REPO_ROOT / "replications" / "ecarts-fiscaux" / "resultats.json"
+PRESENCE_LOCK_PATH = REPO_ROOT / "infra" / "mlang" / "presence.lock.json"
 SITUATIONS_VALIDES = frozenset({"Célibataire", "Divorcé", "Veuf", "ImpositionCommune"})
 DOMICILES_VALIDES = frozenset({"Métropole", "GuadeloupeMartiniqueRéunion", "Guyane", "GuyaneMayotte"})
+ALLOWED_INPUT_KEYS = frozenset(
+    {
+        "id",
+        "domaine",
+        "revenuEuros",
+        "situationFamiliale",
+        "domicileFiscal",
+        "agesEnfants",
+        "appreciationVitSeul",
+        "chargeExclusive",
+    }
+)
+ALLOWED_ASSIETTE_CLASSES = frozenset(
+    {"identique", "arrondi", "arrondi_par_personne", "frais", "imputation", "cumul", "résidu", "indéterminé"}
+)
+EXPECTED_NOYAU_SCHEMA = "bugdeloi/temoin-noyau-m@1"
+EXPECTED_PROTOCOL = "mlang-presence-v2"
+EXPECTED_PERIOD = 2025
+
+
+def _load_presence_lock(arch: str = "arm64") -> str:
+    data = json.loads(PRESENCE_LOCK_PATH.read_text(encoding="utf-8"))
+    sha = data.get(arch, {}).get("binarySha256")
+    if not isinstance(sha, str) or len(sha) != 64:
+        raise ValueError(f"Verrou Mlang v2 invalide pour {arch!r} dans {PRESENCE_LOCK_PATH}")
+    return sha.lower()
 
 # Barème et paramètres revenus 2025 (CGI 197, LEGIARTI000053542636@2026-02-21 ; CGI 1657, LEGIARTI000051219510@2025-02-16)
 TRANCHES_2025: tuple[tuple[Fraction | None, Fraction], ...] = (
@@ -155,9 +182,16 @@ def bareme_une_part(rni_par_part: Fraction) -> Fraction:
 
 
 def valider_entree_ir(inp: dict[str, Any]) -> None:
-    """Refuse toute entrée hors du périmètre strict de `CalculImpôtRevenu@v1`."""
+    """Contrat fermé : refuse toute clé inconnue ou valeur hors du périmètre strict `CalculImpôtRevenu@v1`."""
     if not isinstance(inp, dict):
         raise ValueError("Entrée foyer invalide : dictionnaire requis.")
+    unknown_keys = set(inp.keys()) - ALLOWED_INPUT_KEYS
+    if unknown_keys:
+        raise ValueError(f"Clés d'entrée inconnues ou hors périmètre : {sorted(unknown_keys)}")
+    if "domaine" in inp and inp["domaine"] != "ir":
+        raise ValueError(f"domaine hors périmètre ('ir' requis) : {inp['domaine']!r}")
+    if "id" in inp and (not isinstance(inp["id"], str) or not inp["id"].strip()):
+        raise ValueError(f"id invalide : {inp['id']!r}")
     rni = inp.get("revenuEuros")
     if isinstance(rni, bool) or not isinstance(rni, int) or rni < 0:
         raise ValueError(f"revenuEuros hors périmètre (entier >= 0 requis) : {rni!r}")
@@ -294,8 +328,63 @@ def charger_assiette_historique_v1(ecarts_path: Path = ECARTS_PATH) -> dict[str,
     }
 
 
-def comparer_noyau_live(noyau_data: dict[str, Any]) -> dict[str, Any]:
-    """Compare le calcul exact en Fraction aux sorties live `dgfip-m-presence` v2."""
+def _is_finite_number(v: Any) -> bool:
+    if isinstance(v, bool) or not isinstance(v, (int, float)):
+        return False
+    return v == v and v not in (float("inf"), float("-inf"))
+
+
+def valider_noyau_live(noyau_data: dict[str, Any], expected_binary_sha256: str | None = None) -> None:
+    """Valide le schéma fermé de l'artefact produit par `run_noyau_m.ts`."""
+    if not isinstance(noyau_data, dict):
+        raise ValueError("Artefact noyau_ir invalide : objet JSON requis.")
+    if noyau_data.get("schema") != EXPECTED_NOYAU_SCHEMA:
+        raise ValueError(f"Schéma noyau_ir invalide : {noyau_data.get('schema')!r}")
+    if noyau_data.get("protocol") != EXPECTED_PROTOCOL:
+        raise ValueError(f"Protocole noyau_ir invalide : {noyau_data.get('protocol')!r}")
+    arch = noyau_data.get("arch")
+    if arch != "arm64":
+        raise ValueError(f"Architecture noyau_ir non verrouillée : {arch!r}")
+    expected_sha = (expected_binary_sha256 or _load_presence_lock(arch)).lower()
+    actual_sha = noyau_data.get("binarySha256")
+    if not isinstance(actual_sha, str) or actual_sha.lower() != expected_sha:
+        raise ValueError(f"Empreinte du binaire noyau_ir invalide : {actual_sha!r} (attendu {expected_sha})")
+    if noyau_data.get("period") != EXPECTED_PERIOD:
+        raise ValueError(f"Millésime noyau_ir invalide : {noyau_data.get('period')!r} (attendu {EXPECTED_PERIOD})")
+    foyers = noyau_data.get("foyers")
+    if not isinstance(foyers, list):
+        raise ValueError("Champ foyers absent ou non-liste dans noyau_ir.")
+    total_decl = noyau_data.get("totalFoyers")
+    if isinstance(total_decl, bool) or not isinstance(total_decl, int) or total_decl != len(foyers):
+        raise ValueError(f"totalFoyers ({total_decl!r}) ne correspond pas à len(foyers) ({len(foyers)}).")
+    seen_ids: set[str] = set()
+    expected_m_keys = set(OUTPUT_KEYS)
+    for row in foyers:
+        if not isinstance(row, dict):
+            raise ValueError("Entrée foyer non-objet dans noyau_ir.")
+        fid = row.get("id")
+        if not isinstance(fid, str) or not fid.strip() or fid in seen_ids:
+            raise ValueError(f"Identifiant foyer invalide ou dupliqué dans noyau_ir : {fid!r}")
+        seen_ids.add(fid)
+        valider_entree_ir(row.get("input"))  # type: ignore[arg-type]
+        m_out = row.get("m")
+        if not isinstance(m_out, dict) or set(m_out.keys()) != expected_m_keys:
+            raise ValueError(f"Sorties M incomplètes ou inconnues pour {fid!r}.")
+        for k, v in m_out.items():
+            if v is not None and not _is_finite_number(v):
+                raise ValueError(f"Sortie M non numérique pour {fid!r}.{k} : {v!r}")
+
+
+def comparer_noyau_live(
+    noyau_data: dict[str, Any],
+    expected_binary_sha256: str | None = None,
+) -> dict[str, Any]:
+    """Compare le calcul exact en Fraction aux sorties live `dgfip-m-presence` v2.
+
+    Une sortie M à `None` (`NA`) rend le foyer `indéterminé` : elle est comptée à part,
+    jamais comme une divergence numérique.
+    """
+    valider_noyau_live(noyau_data, expected_binary_sha256=expected_binary_sha256)
     foyers = noyau_data["foyers"]
     modes = (
         "cgi_1657_etapes",
@@ -306,15 +395,21 @@ def comparer_noyau_live(noyau_data: dict[str, Any]) -> dict[str, Any]:
     ecarts_par_mode: dict[str, int] = {m: 0 for m in modes}
     ecarts_par_sortie_etapes: Counter[str] = Counter()
     absentes_m: Counter[str] = Counter()
+    indetermines_m = 0
+    comparables = 0
     exemples_ecarts_etapes: list[dict[str, Any]] = []
     exemples_pair_vs_half_up: list[dict[str, Any]] = []
 
     for row in foyers:
         inp = row["input"]
         m_out = row["m"]
-        for k in OUTPUT_KEYS:
-            if m_out.get(k) is None:
+        missing_keys = [k for k in OUTPUT_KEYS if m_out[k] is None]
+        if missing_keys:
+            indetermines_m += 1
+            for k in missing_keys:
                 absentes_m[k] += 1
+            continue
+        comparables += 1
 
         res_by_mode = {m: calculer_ir_2025(inp, m) for m in modes}
         if res_by_mode["cgi_1657_etapes"] != res_by_mode["cgi_1657_etapes_pair"] and len(exemples_pair_vs_half_up) < 5:
@@ -330,11 +425,7 @@ def comparer_noyau_live(noyau_data: dict[str, Any]) -> dict[str, Any]:
 
         for mode in modes:
             res = res_by_mode[mode]
-            diff_keys = [
-                k
-                for k in OUTPUT_KEYS
-                if m_out.get(k) is None or res[k] != Fraction(str(m_out[k]))
-            ]
+            diff_keys = [k for k in OUTPUT_KEYS if res[k] != Fraction(str(m_out[k]))]
             if diff_keys:
                 ecarts_par_mode[mode] += 1
                 if mode == "cgi_1657_etapes":
@@ -352,12 +443,15 @@ def comparer_noyau_live(noyau_data: dict[str, Any]) -> dict[str, Any]:
                         )
 
     return {
-        "protocol": noyau_data.get("protocol"),
-        "arch": noyau_data.get("arch"),
-        "binary_sha256": noyau_data.get("binarySha256"),
-        "period": noyau_data.get("period"),
+        "schema": noyau_data["schema"],
+        "protocol": noyau_data["protocol"],
+        "arch": noyau_data["arch"],
+        "binary_sha256": noyau_data["binarySha256"],
+        "period": noyau_data["period"],
         "seed": noyau_data.get("seed"),
         "total_foyers": len(foyers),
+        "foyers_comparables": comparables,
+        "foyers_indetermines_m": indetermines_m,
         "sorties_m_non_definies": dict(absentes_m),
         "ecarts_par_mode_vs_dgfip_m": ecarts_par_mode,
         "ecarts_par_sortie_cgi_1657_etapes": dict(ecarts_par_sortie_etapes),
@@ -366,24 +460,71 @@ def comparer_noyau_live(noyau_data: dict[str, Any]) -> dict[str, Any]:
     }
 
 
-def resumer_assiette_live(assiette_data: dict[str, Any]) -> dict[str, Any]:
-    """Agrège mécaniquement la sortie de `replications/ir-assiette/compare.ts`."""
-    stats = assiette_data.get("stats", {})
+def valider_assiette_live(assiette_data: dict[str, Any], expected_binary_sha256: str | None = None) -> None:
+    """Valide le schéma fermé de l'artefact produit par `replications/ir-assiette/compare.ts`."""
+    if not isinstance(assiette_data, dict):
+        raise ValueError("Artefact assiette_ir invalide : objet JSON requis.")
+    mv = assiette_data.get("mappingVersion")
+    if not isinstance(mv, str) or not mv.startswith("assiette-ir-2025-"):
+        raise ValueError(f"mappingVersion assiette_ir invalide : {mv!r}")
+    lock = assiette_data.get("mlangPresenceLock")
+    expected_sha = (expected_binary_sha256 or _load_presence_lock("arm64")).lower()
+    if not isinstance(lock, dict) or str(lock.get("binarySha256", "")).lower() != expected_sha:
+        raise ValueError(f"mlangPresenceLock invalide dans assiette_ir : {lock!r}")
+    foyers = assiette_data.get("foyers")
+    if isinstance(foyers, bool) or not isinstance(foyers, int) or foyers < 0:
+        raise ValueError(f"Nombre de foyers invalide dans assiette_ir : {foyers!r}")
+    stats = assiette_data.get("stats")
+    if not isinstance(stats, dict):
+        raise ValueError("Champ stats absent ou invalide dans assiette_ir.")
+    unknown_stats = set(stats.keys()) - ALLOWED_ASSIETTE_CLASSES
+    if unknown_stats:
+        raise ValueError(f"Classes stats inconnues dans assiette_ir : {sorted(unknown_stats)}")
+    total_stats = 0
+    for k, v in stats.items():
+        if isinstance(v, bool) or not isinstance(v, int) or v < 0:
+            raise ValueError(f"Compteur stats invalide pour {k!r} : {v!r}")
+        total_stats += v
+    if total_stats != foyers:
+        raise ValueError(f"Somme des stats ({total_stats}) != foyers ({foyers}) dans assiette_ir.")
+    if "records" in assiette_data:
+        records = assiette_data["records"]
+        if not isinstance(records, list) or len(records) != foyers:
+            raise ValueError("records absent ou de longueur différente de foyers dans assiette_ir.")
+        seen: set[str] = set()
+        for r in records:
+            if not isinstance(r, dict) or not isinstance(r.get("id"), str) or r["id"] in seen:
+                raise ValueError(f"Identifiant invalide ou dupliqué dans records assiette_ir : {r!r}")
+            seen.add(r["id"])
+
+
+def resumer_assiette_live(
+    assiette_data: dict[str, Any],
+    expected_binary_sha256: str | None = None,
+) -> dict[str, Any]:
+    """Agrège mécaniquement la sortie validée de `replications/ir-assiette/compare.ts`."""
+    valider_assiette_live(assiette_data, expected_binary_sha256=expected_binary_sha256)
+    stats = assiette_data["stats"]
     diagnostic_stats = assiette_data.get("diagnosticStats", {})
     foyers = int(assiette_data["foyers"])
-    non_identiques = foyers - int(stats.get("identique", 0))
+    indetermines = int(stats.get("indéterminé", 0))
+    identiques = int(stats.get("identique", 0))
+    determines = foyers - indetermines
+    non_identiques_determines = determines - identiques
     return {
-        "mapping_version": assiette_data.get("mappingVersion"),
+        "mapping_version": assiette_data["mappingVersion"],
         "revision": assiette_data.get("revision"),
-        "mlang_presence_lock": assiette_data.get("mlangPresenceLock"),
+        "mlang_presence_lock": assiette_data["mlangPresenceLock"],
         "catala_sources": assiette_data.get("catalaSources"),
         "total_foyers": foyers,
+        "foyers_determines": determines,
+        "indetermines_m": indetermines,
+        "identiques_determines": identiques,
+        "non_identiques_determines": non_identiques_determines,
         "stats_exclusives": stats,
         "diagnostic_stats": diagnostic_stats,
         "ecarts_bruts_par_sortie": assiette_data.get("ecartsParSortie"),
-        "non_identiques_a_reference_exacte": non_identiques,
         "catala": assiette_data.get("catala"),
-        "indetermines_m": int(stats.get("indéterminé", 0)),
     }
 
 
@@ -432,17 +573,30 @@ def construire_inventaire(
 ) -> dict[str, list[dict[str, Any]]]:
     """Construit l'inventaire par scope, millésime et arrondi uniquement depuis les mesures."""
     par_scope: list[dict[str, Any]] = []
+    noyau_comparables = noyau_live["foyers_comparables"] if noyau_live else 0
     if noyau_live is not None:
+        n_total = noyau_live["total_foyers"]
+        n_comp = noyau_live["foyers_comparables"]
+        n_ind = noyau_live["foyers_indetermines_m"]
         n_div = noyau_live["ecarts_par_mode_vs_dgfip_m"]["cgi_1657_etapes"]
-        n_abs = sum(noyau_live["sorties_m_non_definies"].values())
+        if n_total == 0:
+            n_nature = "donnee_manquante"
+        elif n_div > 0:
+            n_nature = "divergence"
+        elif n_ind > 0 or n_comp == 0:
+            n_nature = "indéterminé"
+        else:
+            n_nature = "couvert_et_compare"
         par_scope.append(
             {
                 "scope": "noyau_ir (CalculImpôtRevenu@v1 : CGI 193, 194 I/II, 197, 1657 1 bis)",
-                "nature": "divergence" if n_div > 0 else "couvert_et_compare",
+                "nature": n_nature,
                 "mesures": {
-                    "foyers": noyau_live["total_foyers"],
+                    "foyers": n_total,
+                    "foyers_comparables": n_comp,
+                    "foyers_indetermines_m": n_ind,
                     "ecarts_fraction_etapes_vs_m": n_div,
-                    "sorties_m_non_definies": n_abs,
+                    "sorties_m_non_definies": sum(noyau_live["sorties_m_non_definies"].values()),
                 },
             }
         )
@@ -455,18 +609,32 @@ def construire_inventaire(
             }
         )
 
+    assiette_determines = assiette_live["foyers_determines"] if assiette_live else 0
     if assiette_live is not None:
         a_stats = assiette_live["stats_exclusives"]
+        a_total = assiette_live["total_foyers"]
+        a_det = assiette_live["foyers_determines"]
+        a_ind = assiette_live["indetermines_m"]
+        a_non_id = assiette_live["non_identiques_determines"]
+        if a_total == 0:
+            a_nature = "donnee_manquante"
+        elif a_non_id > 0:
+            a_nature = "divergence"
+        elif a_ind > 0 or a_det == 0:
+            a_nature = "indéterminé"
+        else:
+            a_nature = "couvert_et_compare"
         par_scope.append(
             {
                 "scope": "assiette_ir (CGI 158, 196 B, 157 bis) + CGI 83",
-                "nature": "divergence" if assiette_live["non_identiques_a_reference_exacte"] > 0 else "couvert_et_compare",
+                "nature": a_nature,
                 "mesures": {
-                    "foyers": assiette_live["total_foyers"],
-                    "identiques_reference_exacte": int(a_stats.get("identique", 0)),
-                    "non_identiques_reference_exacte": assiette_live["non_identiques_a_reference_exacte"],
+                    "foyers": a_total,
+                    "foyers_determines": a_det,
+                    "identiques_determines": assiette_live["identiques_determines"],
+                    "non_identiques_determines": a_non_id,
                     "stats_exclusives": a_stats,
-                    "indetermines_m_protocole_v2": assiette_live["indetermines_m"],
+                    "indetermines_m_protocole_v2": a_ind,
                     "catala_ecarts_contrat": (assiette_live.get("catala") or {}).get("ecartsContrat"),
                     "catala_ecarts_m": (assiette_live.get("catala") or {}).get("ecartsM"),
                 },
@@ -492,10 +660,10 @@ def construire_inventaire(
     par_millesime: list[dict[str, Any]] = [
         {
             "millesime": "revenus 2025 (liquidation 2026)",
-            "nature": "couvert_et_compare" if (noyau_live or assiette_live) else "donnee_manquante",
+            "nature": "couvert_et_compare" if (noyau_comparables > 0 or assiette_determines > 0) else "donnee_manquante",
             "mesures": {
-                "noyau_live_foyers": noyau_live["total_foyers"] if noyau_live else 0,
-                "assiette_live_foyers": assiette_live["total_foyers"] if assiette_live else 0,
+                "noyau_live_foyers_comparables": noyau_comparables,
+                "assiette_live_foyers_determines": assiette_determines,
             },
         },
         {

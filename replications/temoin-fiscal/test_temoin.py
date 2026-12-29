@@ -108,11 +108,12 @@ class TestTemoinFiscal(unittest.TestCase):
         # La ligne openfisca ou catala reste dynamique ; vérifie que le nombre d'écarts suit bien la mutation.
         # Pour détecter directement une altération de la référence M vs Fraction, on passe un artefact noyau_live :
         bad_noyau = {
-            "protocol": "mlang-presence-v2",
+            "schema": temoin.EXPECTED_NOYAU_SCHEMA,
+            "protocol": temoin.EXPECTED_PROTOCOL,
             "arch": "arm64",
             "binarySha256": "deadbeef",
             "period": 2025,
-            "seed": 1,
+            "totalFoyers": 1,
             "foyers": [
                 {
                     "id": "tampered",
@@ -122,7 +123,9 @@ class TestTemoinFiscal(unittest.TestCase):
             ],
         }
         inv = temoin.construire_inventaire(
-            temoin.comparer_noyau_live(bad_noyau), None, full["c010_certificats_consignes"]
+            temoin.comparer_noyau_live(bad_noyau, expected_binary_sha256="deadbeef"),
+            None,
+            full["c010_certificats_consignes"],
         )
         self.assertEqual(inv["par_scope"][0]["nature"], "divergence")
         self.assertEqual(inv["par_scope"][0]["mesures"]["ecarts_fraction_etapes_vs_m"], 1)
@@ -164,12 +167,76 @@ class TestTemoinFiscal(unittest.TestCase):
             # Célibataire/divorcé avec enfant sans appreciationVitSeul explicite :
             {**base, "agesEnfants": [10]},
             {**base, "situationFamiliale": "Divorcé", "agesEnfants": [10], "appreciationVitSeul": "oui"},
-            # Charge non exclusive :
+            # Charge non exclusive / clé inconnue (contre-cas Dot 5081114259) :
             {**base, "agesEnfants": [10], "appreciationVitSeul": False, "chargeExclusive": False},
+            {**base, "agesEnfants": [10], "appreciationVitSeul": False, "residenceAlternee": True},
+            {**base, "domaine": "af"},
         ]
         for bad in bad_cases:
             with self.assertRaises(ValueError, msg=f"Devrait refuser {bad!r}"):
                 temoin.calculer_ir_2025(bad)
+
+    def test_closed_artifact_schemas_and_na_separation(self) -> None:
+        # Régressions Dot #1741 (5081067491 & 5081067499) :
+        # 1) protocole/millésime/empreinte invalides refusés ;
+        with self.assertRaises(ValueError):
+            temoin.comparer_noyau_live({"protocol": "invalide", "period": 2024, "foyers": []})
+        # 2) lot vide (0 foyer) -> donnee_manquante (jamais couvert_et_compare) ;
+        empty_noyau = temoin.comparer_noyau_live(
+            {
+                "schema": temoin.EXPECTED_NOYAU_SCHEMA,
+                "protocol": temoin.EXPECTED_PROTOCOL,
+                "arch": "arm64",
+                "binarySha256": "deadbeef",
+                "period": 2025,
+                "totalFoyers": 0,
+                "foyers": [],
+            },
+            expected_binary_sha256="deadbeef",
+        )
+        inv_empty = temoin.construire_inventaire(empty_noyau, None, temoin.comparer_c010_consignes())
+        self.assertEqual(inv_empty["par_scope"][0]["nature"], "donnee_manquante")
+        self.assertEqual(inv_empty["par_millesime"][0]["nature"], "donnee_manquante")
+        # 3) NA sur toutes les sorties M -> indéterminé (0 écart numérique, jamais divergence) ;
+        na_noyau = temoin.comparer_noyau_live(
+            {
+                "schema": temoin.EXPECTED_NOYAU_SCHEMA,
+                "protocol": temoin.EXPECTED_PROTOCOL,
+                "arch": "arm64",
+                "binarySha256": "deadbeef",
+                "period": 2025,
+                "totalFoyers": 1,
+                "foyers": [
+                    {
+                        "id": "na-only",
+                        "input": {
+                            "revenuEuros": 0,
+                            "situationFamiliale": "Célibataire",
+                            "domicileFiscal": "Métropole",
+                            "agesEnfants": [],
+                        },
+                        "m": {k: None for k in temoin.OUTPUT_KEYS},
+                    }
+                ],
+            },
+            expected_binary_sha256="deadbeef",
+        )
+        self.assertEqual(na_noyau["foyers_comparables"], 0)
+        self.assertEqual(na_noyau["foyers_indetermines_m"], 1)
+        self.assertEqual(na_noyau["ecarts_par_mode_vs_dgfip_m"]["cgi_1657_etapes"], 0)
+        # 4) assiette avec 3/3 indéterminés -> nature 'indéterminé' (pas 'divergence').
+        na_assiette = temoin.resumer_assiette_live(
+            {
+                "mappingVersion": "assiette-ir-2025-v4",
+                "mlangPresenceLock": {"binarySha256": "deadbeef"},
+                "foyers": 3,
+                "stats": {"identique": 0, "indéterminé": 3},
+            },
+            expected_binary_sha256="deadbeef",
+        )
+        inv_na = temoin.construire_inventaire(na_noyau, na_assiette, temoin.comparer_c010_consignes())
+        self.assertEqual(inv_na["par_scope"][0]["nature"], "indéterminé")
+        self.assertEqual(inv_na["par_scope"][1]["nature"], "indéterminé")
 
     def test_inventory_is_computed_from_inputs_not_hardcoded(self) -> None:
         # Sans artefact live, les deux scopes live doivent être classés donnee_manquante.
@@ -179,11 +246,13 @@ class TestTemoinFiscal(unittest.TestCase):
 
         # Avec un artefact synthétique noyau_live, la nature et les compteurs reflètent exactement l'entrée.
         synth_noyau = {
-            "protocol": "mlang-presence-v2",
+            "schema": temoin.EXPECTED_NOYAU_SCHEMA,
+            "protocol": temoin.EXPECTED_PROTOCOL,
             "arch": "arm64",
             "binarySha256": "deadbeef",
             "period": 2025,
             "seed": 1,
+            "totalFoyers": 2,
             "foyers": [
                 {
                     "id": "s1",
@@ -223,7 +292,7 @@ class TestTemoinFiscal(unittest.TestCase):
                 },
             ],
         }
-        res = temoin.comparer_noyau_live(synth_noyau)
+        res = temoin.comparer_noyau_live(synth_noyau, expected_binary_sha256="deadbeef")
         self.assertEqual(res["total_foyers"], 2)
         self.assertEqual(res["ecarts_par_mode_vs_dgfip_m"]["cgi_1657_etapes"], 1)
         self.assertEqual(res["ecarts_par_sortie_cgi_1657_etapes"], {"recouvrement": 1})
