@@ -51,16 +51,34 @@ export const QUEUE_NOTICE_DAYS = 2
 export const QUEUE_FULL_DAYS = 5
 export const queueDays = (pending: number) => Math.ceil(pending / REVIEW_PER_DAY)
 
-export const REVIEW_CLOSURES = ['texte_change', 'preuve_changee'] as const
+export const REVIEW_CLOSURES = [
+  'constat_change',
+  'texte_change',
+  'preuve_changee',
+  'preuve_incoherente',
+] as const
 export const CLOSURE_SENTENCE: Record<(typeof REVIEW_CLOSURES)[number], string> = {
+  constat_change: 'Le constat a changé depuis votre envoi. L’examen n’a pas eu lieu.',
   texte_change: 'Le texte a changé depuis votre envoi. L’examen n’a pas eu lieu.',
   preuve_changee: 'Le texte a changé depuis le contrôle du constat. L’examen n’a pas eu lieu.',
+  preuve_incoherente:
+    'La preuve du constat donne deux empreintes pour un même texte. L’examen n’a pas eu lieu.',
+}
+
+/** Suite donnée à un accord, décidée à la réception. L'accord lui-même reste enregistré tel quel. */
+export const REVIEW_SLOTS = ['programme', 'file_pleine', 'examen_ferme'] as const
+export type ReviewSlot = (typeof REVIEW_SLOTS)[number]
+export const SLOT_SENTENCE: Record<ReviewSlot, string> = {
+  programme: 'La réponse paraîtra sur la page de suivi.',
+  file_pleine: 'Aucun examen prévu : trop d’observations attendaient déjà au moment de votre envoi.',
+  examen_ferme: 'Aucun examen prévu : l’examen par IA était fermé au moment de votre envoi.',
 }
 
 /** Ce que la page de suivi dit d'une observation sans avis. */
 export function waitingSentence(
   o: {
     aiConsent: boolean
+    slot: ReviewSlot | null
     attempts: number | null
     closed: (typeof REVIEW_CLOSURES)[number] | null
     date: string
@@ -69,6 +87,7 @@ export function waitingSentence(
   now = Date.now(),
 ): string {
   if (!o.aiConsent) return 'Pas encore de réponse. L’examen par IA n’a pas été demandé.'
+  if (o.slot !== 'programme') return SLOT_SENTENCE[o.slot ?? 'examen_ferme']
   if (o.closed) return CLOSURE_SENTENCE[o.closed]
   if (o.erased || now - Date.parse(o.date) > REVIEW_DAYS * 86_400_000) return 'Sans réponse : délai dépassé.'
   return (o.attempts ?? 0) >= REVIEW_ATTEMPTS

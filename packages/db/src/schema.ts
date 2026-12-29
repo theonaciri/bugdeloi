@@ -4,7 +4,7 @@
  * depuis DILA + Git (docs/PLAN.md §5). Les tables `event` et `finding` sont publiques et
  * append-only dans l'esprit (on ajoute, on ne réécrit pas l'historique).
  */
-import { REVIEW_CLOSURES, REVIEW_FAILURES, REVIEW_OUTCOMES } from '@bugdeloi/core/observations'
+import { REVIEW_CLOSURES, REVIEW_FAILURES, REVIEW_OUTCOMES, REVIEW_SLOTS } from '@bugdeloi/core/observations'
 import type { ReasoningLevel } from '@bugdeloi/core/work-profile'
 import { sql } from 'drizzle-orm'
 import {
@@ -339,6 +339,11 @@ export const observation = pgTable(
     explanation: text('explanation'),
     /** Accord donné avant l'envoi pour que des modèles d'IA lisent l'explication. */
     aiConsent: boolean('ai_consent').notNull().default(false),
+    /** Suite donnée à l'accord, à la réception : examen programmé, ou raison de ne pas le programmer. */
+    reviewSlot: text('review_slot', { enum: REVIEW_SLOTS }),
+    /** Énoncé et preuve du constat contesté, au moment du dépôt. */
+    claimSha256: text('claim_sha256'),
+    proofSha256: text('proof_sha256'),
     /** Clé aléatoire du navigateur : un renvoi du même envoi garde son numéro. Sans lien avec le contenu. */
     requestKey: text('request_key'),
     state: text('state', { enum: ['recue', 'examinee'] })

@@ -18,7 +18,7 @@ import {
   type ReviewOutcome,
   reviewReason,
 } from '../packages/core/src/observations.ts'
-import { locatePassage } from '../packages/core/src/passage.ts'
+import { findingHashes, locatePassage, wholeSentence } from '../packages/core/src/passage.ts'
 import { createSql, databaseUrl, REVIEW_PENDING } from '../packages/db/src/index.ts'
 import { agy, claude, type Examinateur, type Usage } from './lib/examinateurs.ts'
 
@@ -33,16 +33,15 @@ const PASSAGES_MAX = 3
 /** Pannes d'affilée après lesquelles le passage s'arrête, pour ne pas user les essais des autres. */
 const PANNES_MAX = 3
 /** À changer avec la consigne ou le contrat de réponse. Son empreinte est gardée avec chaque essai. */
-const VERSION = 'examen@2'
+const VERSION = 'examen@3'
 
 const listeMotifs = (exclus: readonly string[]) =>
-  REVIEW_OUTCOMES.map(
-    (avis) =>
-      `- ${avis} : ${Object.entries(REVIEW_REASONS[avis])
-        .filter(([cle]) => !exclus.includes(cle))
-        .map(([cle, phrase]) => `${cle} (${phrase})`)
-        .join(' ; ')}`,
-  ).join('\n')
+  REVIEW_OUTCOMES.flatMap((avis) => {
+    const motifs = Object.entries(REVIEW_REASONS[avis]).filter(([cle]) => !exclus.includes(cle))
+    return motifs.length
+      ? [`- ${avis} : ${motifs.map(([cle, phrase]) => `${cle} (${phrase})`).join(' ; ')}`]
+      : []
+  }).join('\n')
 
 /** `exclus` : motifs que le dossier contredit. Ils ne sont pas proposés, et refusés s'ils reviennent. */
 export const consigne = (
@@ -56,6 +55,7 @@ Question : l'observation apporte-t-elle, d'après les textes fournis, un éléme
 - element_nouveau : un texte fourni soutient l'objection, et elle n'a pas déjà été essayée.
 - rien_trouve : les textes fournis suffisent pour voir que l'objection ne change pas le constat.
 - indetermine : les textes fournis ne suffisent pas, ou admettent plusieurs lectures.
+- Le champ sources_non_garanties liste les textes dont la version lue par le constat n'est pas prouvée, et ceux qui manquent. S'il n'est pas vide, rien_trouve n'est pas permis.
 N'utilise pas de texte de loi tiré de ta mémoire.
 
 Réponds avec ce seul objet JSON, sans autre champ et sans texte autour :
@@ -63,7 +63,7 @@ Réponds avec ce seul objet JSON, sans autre champ et sans texte autour :
 Motifs possibles selon l'avis :
 ${listeMotifs(exclus)}
 objection : le numero d'une objection fournie pour deja_essaye, null pour tout autre motif.
-passages : ${PASSAGES_MAX} au plus, recopiés mot pour mot depuis le champ textes, phrase courte. Au moins un pour element_nouveau. Liste vide si aucun texte n'est utile.`
+passages : ${PASSAGES_MAX} au plus, recopiés mot pour mot depuis le champ textes, phrase courte. Au moins un pour element_nouveau et pour texte_confirme. Liste vide si aucun texte n'est utile.`
 
 export interface Avis {
   avis: ReviewOutcome
@@ -82,6 +82,8 @@ export interface Dossier {
   donnees: string
   /** Texte réellement envoyé pour chaque article, coupe comprise. */
   textes: Map<string, string>
+  /** Articles dont le début ou la fin n'a pas été envoyé. */
+  coupes: Map<string, { start: boolean; end: boolean }>
   objections: Objection[]
   exclus: string[]
   /** Empreintes gardées avec l'essai. */
@@ -111,7 +113,7 @@ export function lireAvis(
   const designee = typeof objection === 'number' && objections[objection - 1] !== undefined ? objection : null
   if (motif === 'deja_essaye' ? designee === null : objection !== null) return 'format'
   if (!Array.isArray(passages) || passages.length > PASSAGES_MAX) return 'format'
-  if (avis === 'element_nouveau' && passages.length === 0) return 'format'
+  if ((avis === 'element_nouveau' || motif === 'texte_confirme') && passages.length === 0) return 'format'
   const retrouves: Avis['passages'] = []
   for (const p of passages) {
     if (!p || typeof p !== 'object' || !cles(p, ['article', 'texte'])) return 'format'
@@ -124,16 +126,25 @@ export function lireAvis(
   return { avis, motif, objection: designee, passages: retrouves }
 }
 
-/** Passages communs : même article, l'un contient l'autre. Le plus court est la partie que les deux ont citée. */
-export function passagesCommuns(a: Avis['passages'], b: Avis['passages']): Avis['passages'] {
-  const communs = new Map<string, Avis['passages'][number]>()
+/**
+ * Passages communs : même article, l'un contient l'autre. On publie la phrase entière qui contient le plus long, jamais
+ * le morceau commun : il pourrait perdre une négation ou une condition.
+ */
+export function phrasesCommunes(
+  a: Avis['passages'],
+  b: Avis['passages'],
+  { textes, coupes }: Pick<Dossier, 'textes' | 'coupes'>,
+): Avis['passages'] {
+  const communes = new Map<string, Avis['passages'][number]>()
   for (const p of a)
     for (const q of b) {
       if (p.article !== q.article) continue
-      const commun = q.passage.includes(p.passage) ? p : p.passage.includes(q.passage) ? q : null
-      if (commun) communs.set(JSON.stringify([commun.article, commun.passage]), commun)
+      const long = q.passage.includes(p.passage) ? q : p.passage.includes(q.passage) ? p : null
+      const phrase =
+        long && wholeSentence(textes.get(long.article) ?? '', long.passage, coupes.get(long.article))
+      if (phrase) communes.set(JSON.stringify([p.article, phrase]), { article: p.article, passage: phrase })
     }
-  return [...communs.values()]
+  return [...communes.values()]
 }
 
 /** Texte envoyé : entier, ou une fenêtre autour du passage cité, sans couper un mot. */
@@ -147,11 +158,14 @@ function fenetre(texte: string, passage: string | null) {
 }
 
 /** Empreintes des textes lus par la preuve du constat : tout objet qui porte `id` et `text_sha256`. */
-function empreintesPreuve(value: unknown, trouvees = new Map<string, string>()): Map<string, string> {
+function empreintesPreuve(
+  value: unknown,
+  trouvees = new Map<string, Set<string>>(),
+): Map<string, Set<string>> {
   if (value && typeof value === 'object') {
     const { id, text_sha256 } = value as Record<string, unknown>
     if (typeof id === 'string' && id.startsWith('LEGIARTI') && typeof text_sha256 === 'string')
-      trouvees.set(id, text_sha256)
+      trouvees.set(id, (trouvees.get(id) ?? new Set()).add(text_sha256))
     for (const enfant of Object.values(value)) empreintesPreuve(enfant, trouvees)
   }
   return trouvees
@@ -163,11 +177,14 @@ const texteCourt = (value: unknown) => (typeof value === 'string' && value.lengt
 export async function preparer(sql: Sql, id: number): Promise<Dossier | Cloture | null> {
   const [ligne] = await sql`
     select o.kind, o.article_id, o.passage, o.explanation, o.checked_on::text, o.in_force, o.text_sha256,
-      f.id as finding, f.type, f.claim, f.legal_units, f.certificate
+      o.claim_sha256, o.proof_sha256, f.id as finding, f.type, f.claim, f.legal_units, f.certificate
     from observation o join finding f on f.id = o.finding_id where o.id = ${id}`
   if (!ligne?.explanation) return null
   const { proof, independent_reproduction, independent_reproduction_dila_xml } = ligne.certificate
+  const { claimSha256, proofSha256 } = findingHashes(ligne.claim, ligne.certificate)
+  if (claimSha256 !== ligne.claim_sha256 || proofSha256 !== ligne.proof_sha256) return 'constat_change'
   const preuve = empreintesPreuve(proof)
+  if ([...preuve.values()].some((empreintes) => empreintes.size > 1)) return 'preuve_incoherente'
   const ids = [
     ...new Set(
       [ligne.article_id, ...ligne.legal_units.map((u: string) => u.split('@')[0]), ...preuve.keys()].filter(
@@ -181,13 +198,19 @@ export async function preparer(sql: Sql, id: number): Promise<Dossier | Cloture 
     : []
   const actuelles = new Map<string, string>(articles.map((a) => [a.id, sha256Hex(a.content_text)]))
   if (ligne.article_id && actuelles.get(ligne.article_id) !== ligne.text_sha256) return 'texte_change'
-  if ([...preuve].some(([article, empreinte]) => actuelles.get(article) !== empreinte))
+  if ([...preuve].some(([article, empreintes]) => !empreintes.has(actuelles.get(article) ?? '')))
     return 'preuve_changee'
 
   const envoyes = ids
     .slice(0, ARTICLES_MAX)
     .flatMap((x) => articles.find((a) => a.id === x) ?? [])
     .map((a) => ({ a, ...fenetre(a.content_text, a.id === ligne.article_id ? ligne.passage : null) }))
+  const presents = new Set(envoyes.map(({ a }) => a.id as string))
+  const sourcesNonGaranties = {
+    sans_empreinte: [...presents].filter((x) => !preuve.has(x) && x !== ligne.article_id),
+    non_envoyees: ids.filter((x) => !presents.has(x)),
+  }
+  const garanti = Object.values(sourcesNonGaranties).every((liste) => liste.length === 0)
   /** Le contrôle indépendant sans ses objections, envoyées à part avec un numéro. */
   const controles = [independent_reproduction, independent_reproduction_dila_xml].filter(Boolean)
   const objections = controles
@@ -205,6 +228,8 @@ export async function preparer(sql: Sql, id: number): Promise<Dossier | Cloture 
   const exclus = [
     ...(objections.length ? [] : ['deja_essaye']),
     ...(ligne.in_force === false ? [] : ['hors_date']),
+    // Un texte non garanti ou absent interdit de conclure que rien ne change.
+    ...(garanti ? [] : Object.keys(REVIEW_REASONS.rien_trouve)),
   ]
   const borneDonnees = randomUUID()
   const contenu = JSON.stringify({
@@ -212,6 +237,7 @@ export async function preparer(sql: Sql, id: number): Promise<Dossier | Cloture 
     releve_du_programme: borne(proof),
     controle_independant: borne(controles.map(({ objections: _, ...reste }) => reste)),
     objections_deja_essayees: objections.map((o, i) => ({ numero: i + 1, ...o })),
+    sources_non_garanties: garanti ? null : sourcesNonGaranties,
     textes: envoyes.map(({ a, texte }) => ({
       article: a.id,
       numero: a.num,
@@ -232,10 +258,17 @@ export async function preparer(sql: Sql, id: number): Promise<Dossier | Cloture 
   return {
     donnees: `DONNÉES ${borneDonnees}\n${contenu}\nDONNÉES ${borneDonnees}`,
     textes: new Map(envoyes.map(({ a, texte }) => [a.id, texte])),
+    coupes: new Map(
+      envoyes.map(({ a, texte, debut }) => [
+        a.id,
+        { start: debut > 0, end: debut + texte.length < a.content_text.length },
+      ]),
+    ),
     objections: objections.map(({ hypothese, resultat }) => ({ hypothese, resultat })),
     exclus,
     empreintes: {
       certificat_sha256: sha256Hex(JSON.stringify(ligne.certificate)),
+      sources_non_garanties: sourcesNonGaranties,
       textes: envoyes.map(({ a, texte, debut }) => ({
         article: a.id,
         sha256: actuelles.get(a.id),
@@ -282,13 +315,9 @@ export async function examiner(
     return fin(
       (['panne', 'format', 'passage'] as const).find((cause) => cause === a || cause === b) ?? 'panne',
     )
-  const passages = passagesCommuns(a.passages, b.passages)
-  if (
-    a.avis !== b.avis ||
-    a.motif !== b.motif ||
-    a.objection !== b.objection ||
-    (a.avis === 'element_nouveau' && passages.length === 0)
-  )
+  if (a.avis !== b.avis || a.motif !== b.motif || a.objection !== b.objection) return fin('desaccord')
+  const passages = phrasesCommunes(a.passages, b.passages, dossier)
+  if (passages.length === 0 && (a.avis === 'element_nouveau' || a.motif === 'texte_confirme'))
     return fin('desaccord')
   const objection = a.objection === null ? null : (dossier.objections[a.objection - 1] ?? null)
   return fin({ avis: a.avis, motif: a.motif, objection, passages })
@@ -314,13 +343,6 @@ export async function passage(
     return 0
   }
   try {
-    let versions: string[]
-    try {
-      versions = await Promise.all(examinateurs.map((e) => e.version()))
-    } catch {
-      journal('version d’un client absente ou non admise, aucun essai compté')
-      return 0
-    }
     const observations = await aExaminer(sql)
     let pannes = 0
     let vues = 0
@@ -332,6 +354,14 @@ export async function passage(
           on conflict (observation_id) do update set closed = ${contenu}`
         journal(`observation ${id} · sans examen : ${contenu}`)
         continue
+      }
+      // Client, empreinte et connexion contrôlés avant chaque envoi. Un refus arrête le passage sans compter d'essai.
+      let versions: string[]
+      try {
+        versions = await Promise.all(examinateurs.map((e) => e.version()))
+      } catch {
+        journal('client non admis ou connexion absente, passage arrêté')
+        break
       }
       // Compté avant l'appel : un arrêt brutal ne relance pas la même observation sans fin.
       await sql`

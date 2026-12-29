@@ -8,7 +8,7 @@ export interface CitedArticle {
 </script>
 
 <script lang="ts">
-import { QUEUE_FULL_DAYS, QUEUE_NOTICE_DAYS } from '@bugdeloi/core/observations'
+import { QUEUE_FULL_DAYS, QUEUE_NOTICE_DAYS, SLOT_SENTENCE } from '@bugdeloi/core/observations'
 import { onMount, tick } from 'svelte'
 import { formatLegiDate } from '#lib/format.ts'
 import { categories } from '#lib/observation.ts'
@@ -30,7 +30,8 @@ let {
   claim,
   articles,
   queue,
-}: { id: string; claim: string; articles: CitedArticle[]; queue: number } = $props()
+  reviews,
+}: { id: string; claim: string; articles: CitedArticle[]; queue: number; reviews: boolean } = $props()
 
 let type = $state<ObservationKind>('contre-exemple')
 let article = $state('')
@@ -173,7 +174,7 @@ async function send(event: SubmitEvent) {
       {/if}
       {#if receipt.article}{inForceLabel(receipt)}{/if}
     </p>
-    <p class="text-small text-muted">Explication reçue, non publiée. {receipt.aiConsent ? 'La réponse paraîtra sur la page de suivi.' : 'Aucun examen par IA n’est prévu.'} Gardez le numéro : aucun message ne vous sera envoyé.</p>
+    <p class="text-small text-muted">Explication reçue, non publiée. {receipt.slot ? SLOT_SENTENCE[receipt.slot] : 'Aucun examen par IA demandé.'} Gardez le numéro : aucun message ne vous sera envoyé.</p>
     <div class="flex flex-wrap gap-3">
       <a class="btn btn-primary" href="/observations/{receipt.id}">Suivre l’observation n° {receipt.id}</a>
       <button type="button" class="btn btn-secondary" onclick={() => (receipt = null)}>Écrire une autre observation</button>
@@ -255,7 +256,9 @@ async function send(event: SubmitEvent) {
       {@render problem('explication')}
     </div>
 
-    {#if queue > QUEUE_FULL_DAYS}
+    {#if !reviews}
+      <p class="text-small text-muted">L’examen par IA est fermé pour le moment. Votre observation sera enregistrée sans examen.</p>
+    {:else if queue > QUEUE_FULL_DAYS}
       <p class="text-small text-muted">Trop d’observations attendent un examen par IA : il n’est pas proposé pour le moment. La vôtre sera enregistrée sans examen.</p>
     {:else}
       <div class="space-y-2">

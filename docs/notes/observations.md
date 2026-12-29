@@ -62,16 +62,23 @@ objection déjà essayée s'il y a lieu, et trois passages au plus. Le programme
 que s'il figure dans la partie du texte réellement envoyée.
 
 Il y a accord si l'avis, le motif et l'objection désignée sont les mêmes. Pour `element_nouveau`, les deux doivent aussi
-citer un même passage. Seule la partie commune des passages est publiée. Tout le reste est un désaccord.
+citer un même passage ; pour `texte_confirme` aussi. La page publie alors la phrase entière de LEGI qui le contient, jamais
+un morceau. Si la phrase n'est pas délimitable sûrement (plusieurs phrases possibles, bord du texte envoyé, plus de 1 500
+caractères), elle n'est pas publiée. Tout le reste est un désaccord.
 
-| Résultat                                                       | Ce que la page de suivi affiche                                     |
-| -------------------------------------------------------------- | ------------------------------------------------------------------- |
-| `element_nouveau`                                              | « Votre observation apporte un élément à réexaminer. »              |
-| `rien_trouve`                                                  | « Nous n'avons pas trouvé d'élément qui change le constat. »        |
-| `indetermine`                                                  | « L'examen ne permet pas de conclure. »                             |
-| désaccord, passage absent, format invalide ou panne            | « Pas encore de réponse. » Nouvel essai le lendemain, trois au plus |
-| texte changé depuis le dépôt, ou depuis le contrôle du constat | « Le texte a changé… L'examen n'a pas eu lieu. »                    |
-| 30 jours sans réponse, ou explication effacée                  | « Sans réponse : délai dépassé. »                                   |
+Au dépôt, le serveur garde l'empreinte de l'énoncé et de la preuve du constat contesté. S'ils ont changé, l'examen n'a pas lieu.
+Quand un texte envoyé n'a pas d'empreinte dans la preuve, ou qu'un texte manque, les modèles le savent et `rien_trouve` est
+interdit. Au 29/12/2026, cela concerne 2 289 constats publics sur 4 782, presque tous des renvois vers un texte abrogé.
+
+| Résultat                                                      | Ce que la page de suivi affiche                                     |
+| ------------------------------------------------------------- | ------------------------------------------------------------------- |
+| `element_nouveau`                                             | « Votre observation apporte un élément à réexaminer. »              |
+| `rien_trouve`                                                 | « Nous n'avons pas trouvé d'élément qui change le constat. »        |
+| `indetermine`                                                 | « L'examen ne permet pas de conclure. »                             |
+| désaccord, passage absent, format invalide ou panne           | « Pas encore de réponse. » Nouvel essai le lendemain, trois au plus |
+| constat ou texte changé, preuve contradictoire                | La raison, puis « L'examen n'a pas eu lieu. »                       |
+| accord donné, mais file pleine ou examen fermé à la réception | « Aucun examen prévu », et la raison                                |
+| 30 jours sans réponse, ou explication effacée                 | « Sans réponse : délai dépassé. »                                   |
 
 Au-delà de deux jours de file, le formulaire annonce l'attente. Au-delà de cinq, il ne propose plus l'examen et le serveur
 ne retient plus l'accord.
@@ -83,20 +90,23 @@ certificat et des textes envoyés. Cette colonne n'est pas publiée et ne contie
 
 **Confinement des modèles** (`scripts/lib/examinateurs.ts`) :
 
-- Les deux clients tournent sous `bwrap`, sans le dépôt, la base, l'environnement du service ni le dossier personnel. Chacun ne
-  voit que sa connexion, en lecture seule. Pour `claude`, c'est un accès de courte durée, sans jeton de renouvellement.
-- **Ce n'est pas une isolation réseau.** Le réseau est partagé pour joindre les fournisseurs, et il atteint aussi les ports
-  locaux de la machine. L'explication part chez Anthropic et Google.
-- `claude` annonce zéro outil, contrôlé à chaque appel. `agy` n'a pas cette option : il garde `manage_task`, dont une règle
-  refuse tout appel avant exécution.
-- Les événements admis sont dans une liste fermée. Un événement inconnu, une ligne qui n'est pas du JSON ou une trace d'outil
-  font perdre la réponse.
-- Les versions des clients sont épinglées. Une autre version arrête l'examen sans compter d'essai. Ces clients se mettent à
-  jour seuls : après chaque mise à jour, refaire un appel réel d'essai (sortie admise, appel de `manage_task` refusé), puis
-  ajouter la version à `VERSIONS`.
+- Les deux clients tournent sous `bwrap`, sans le dépôt, la base, l'environnement du service ni le dossier personnel.
+- **Réseau** (`scripts/lib/relais.ts`) : leur espace réseau est vide. Un relais n'ouvre que le port 443 de
+  `api.anthropic.com` pour Claude, `daily-cloudcode-pa.googleapis.com` et `www.googleapis.com` pour `agy`. Les ports de la
+  machine, la télémétrie et les mises à jour sont refusés.
+- **Connexion** : quelques champs en liste blanche, en lecture seule, sans jeton de renouvellement. Cela reste un accès de
+  courte durée au compte du mainteneur, pas une identité dédiée. `www.googleapis.com` sert aussi d'autres services Google.
+- **Outils** : `claude` annonce zéro outil, contrôlé à chaque appel. `agy` n'a pas cette option : il garde `manage_task`,
+  dont une règle refuse tout appel avant exécution.
+- **Événements** : liste fermée. Un événement inconnu, une ligne qui n'est pas du JSON ou une trace d'outil font perdre la
+  réponse.
+- **Binaires** : version complète et SHA-256 épinglés dans `EPINGLES`, contrôlés avant chaque envoi sur une copie gardée dans
+  `~/.cache/bugdeloi/clients`, que les mises à jour ne touchent pas. Pour changer de version, refaire un appel réel d'essai
+  (sortie admise, appel de `manage_task` refusé), puis modifier `EPINGLES`.
 
 **Ouvrir** : copier `infra/systemd/bugdeloi-observations.{service,timer}` dans `~/.config/systemd/user/`, y ajouter
-`Environment=OBSERVATIONS_EXAMEN=1`, puis `systemctl --user enable --now bugdeloi-observations.timer`. **Fermer** :
+`Environment=OBSERVATIONS_EXAMEN=1`, puis `systemctl --user enable --now bugdeloi-observations.timer`. Mettre aussi
+`OBSERVATIONS_EXAMEN=1` au service web : sans elle, le formulaire ne propose pas l'examen et n'en programme aucun. **Fermer** :
 désactiver la minuterie ou retirer la variable. Le déploiement n'installe pas ces unités.
 
 ## Ouvrir, fermer, lire

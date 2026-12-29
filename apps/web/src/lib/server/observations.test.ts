@@ -29,8 +29,10 @@ const reachable = await testDatabaseReachable()
 const previous = process.env.OBSERVATIONS_ENABLED
 beforeEach(() => {
   process.env.OBSERVATIONS_ENABLED = '1'
+  process.env.OBSERVATIONS_EXAMEN = '1'
 })
 afterAll(() => {
+  delete process.env.OBSERVATIONS_EXAMEN
   if (previous === undefined) delete process.env.OBSERVATIONS_ENABLED
   else process.env.OBSERVATIONS_ENABLED = previous
 })
@@ -73,7 +75,7 @@ const saved: ObservationReply = {
   version: null,
   checkedOn: null,
   inForce: null,
-  aiConsent: false,
+  slot: null,
 }
 const refused: StoredObservation = {
   created: false,
@@ -426,15 +428,24 @@ test.skipIf(!reachable)(
           expect(row).toMatchObject({ checkedOn: null, checkedFrom: 'inconnue', inForce: null })
 
           // File pleine : l'accord n'est pas retenu, et le reçu le dit. Une observation effacée ne compte plus.
-          expect((await store()) as object).toMatchObject({ ok: true, aiConsent: true })
-          const pending = sql`insert into observation (finding_id, kind, checked_from, explanation, ai_consent)
-            select ${valid.constat}, 'rejeu', 'inconnue', 'attente', true from generate_series(1, 100)`
+          expect((await store()) as object).toMatchObject({ ok: true, slot: 'programme' })
+          const pending = sql`insert into observation (finding_id, kind, checked_from, explanation, ai_consent, review_slot)
+            select ${valid.constat}, 'rejeu', 'inconnue', 'attente', true, 'programme' from generate_series(1, 100)`
           await tx.execute(sql`savepoint file`)
           await tx.execute(pending)
           expect((await findingObservations(valid.constat, [], db)).queue).toBeGreaterThan(5)
           expect(await storeObservation(valid, crypto.randomUUID(), true, db, 1000)).toMatchObject({
-            reply: { ok: true, aiConsent: false },
+            reply: { ok: true, slot: 'file_pleine' },
           })
+          // L'accord reste enregistré, et la page ne dit jamais qu'il n'a pas été donné.
+          const refusedSlots = async () =>
+            (await findingObservations(valid.constat, [], db)).observations.map((o) => [o.aiConsent, o.slot])
+          expect((await refusedSlots())[0]).toEqual([true, 'file_pleine'])
+          delete process.env.OBSERVATIONS_EXAMEN
+          expect(await store({}, 1000)).toMatchObject({ slot: 'examen_ferme' })
+          expect((await refusedSlots())[0]).toEqual([true, 'examen_ferme'])
+          expect((await findingObservations(valid.constat, [], db)).reviews).toBe(false)
+          process.env.OBSERVATIONS_EXAMEN = '1'
           await tx.execute(sql`update observation set explanation = null`)
           expect((await findingObservations(valid.constat, [], db)).queue).toBe(0)
           await tx.execute(sql`rollback to savepoint file`)

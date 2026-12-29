@@ -10,7 +10,7 @@ import { legalArticle, legiState } from './schema.ts'
  * Observations qui attendent un examen : même règle pour le programme et pour l'attente annoncée au formulaire.
  * SQL fixe, sans paramètre, sur les alias `o` (observation) et `r` (observation_review, jointure à gauche).
  */
-export const REVIEW_PENDING = `o.ai_consent and o.explanation is not null and o.state = 'recue'
+export const REVIEW_PENDING = `o.ai_consent and o.review_slot = 'programme' and o.explanation is not null and o.state = 'recue'
   and r.outcome is null and r.closed is null and coalesce(r.attempts, 0) < ${REVIEW_ATTEMPTS}
   and o.created_at > now() - interval '${REVIEW_DAYS} days'`
 

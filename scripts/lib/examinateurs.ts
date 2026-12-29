@@ -3,9 +3,19 @@
  * Un client qui annonce ou tente un outil est traité comme une panne, et sa réponse est perdue.
  * Rien de ce qu'un client écrit ne va dans un journal ni dans un message d'erreur.
  */
-import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs'
+import {
+  chmodSync,
+  copyFileSync,
+  existsSync,
+  mkdirSync,
+  mkdtempSync,
+  renameSync,
+  rmSync,
+  writeFileSync,
+} from 'node:fs'
 import { homedir, tmpdir } from 'node:os'
 import { join } from 'node:path'
+import { ENTREE, ouvrirRelais } from './relais.ts'
 
 export interface Usage {
   entree: number
@@ -16,7 +26,7 @@ export interface Usage {
 export interface Examinateur {
   famille: 'anthropic' | 'google'
   modele: string
-  /** Version du client, si elle est admise. Lève `Panne` sinon : aucun texte ne lui est confié. */
+  /** Contrôle le client et sa connexion, et rend sa version. Lève `Panne` sinon : aucun texte ne lui est confié. */
   version: () => Promise<string>
   lire: (consigne: string, donnees: string) => Promise<{ texte: string; usage: Usage }>
 }
@@ -26,21 +36,62 @@ const DELAI_MS = 180_000
 const SORTIE_MAX = 512 * 1024
 
 /**
- * Versions dont le format de sortie et le refus des outils ont été essayés. Une autre version arrête l'examen : relancer
- * les essais de docs/notes/observations.md avant de l'ajouter ici.
+ * Clients essayés : ligne de version complète et empreinte du binaire. Refaire les essais de docs/notes/observations.md
+ * avant d'en ajouter un.
  */
-const VERSIONS = { claude: ['2.1.358'], agy: ['1.6.5'] }
+export interface Epingle {
+  version: string
+  sha256: string
+}
+const CLAUDE_VERSION = '2.1.358'
+const EPINGLES = {
+  claude: {
+    version: `${CLAUDE_VERSION} (Claude Code)`,
+    sha256: '8e28298e689f84b8fbe66f09ecf9acade601a50383a2bf4631bb33dd1c21c401',
+  },
+  agy: { version: '1.6.5', sha256: '1358e4e48e59cb27444b34ae3e3dd8748486100ec76d643b187adccd0d0147ab' },
+} satisfies Record<string, Epingle>
 
-async function versionAdmise(client: keyof typeof VERSIONS): Promise<string> {
-  const processus = Bun.spawn([client, '--version'], {
-    stdin: 'ignore',
-    stdout: 'pipe',
-    stderr: 'ignore',
-    timeout: 20_000,
+const COPIES = join(homedir(), '.cache/bugdeloi/clients')
+async function empreinte(fichier: string): Promise<string> {
+  const calcul = new Bun.CryptoHasher('sha256')
+  for await (const morceau of Bun.file(fichier).stream()) calcul.update(morceau)
+  return calcul.digest('hex')
+}
+
+/**
+ * Copie du client épinglé, gardée hors de portée de ses mises à jour. Empreinte et version sont relues à chaque appel ;
+ * la version l'est dans le confinement, sans réseau.
+ */
+export async function clientAdmis(nom: string, attendu: Epingle, dossier = COPIES): Promise<string> {
+  const copie = join(dossier, attendu.sha256)
+  if (!existsSync(copie)) {
+    const installe = Bun.which(nom, { PATH: process.env.PATH ?? '' })
+    if (!installe) throw new Panne()
+    mkdirSync(dossier, { recursive: true, mode: 0o700 })
+    const provisoire = `${copie}.${process.pid}`
+    try {
+      copyFileSync(installe, provisoire)
+      if ((await empreinte(provisoire)) !== attendu.sha256) throw new Panne()
+      chmodSync(provisoire, 0o500)
+      renameSync(provisoire, copie)
+    } finally {
+      rmSync(provisoire, { force: true })
+    }
+  }
+  if ((await empreinte(copie)) !== attendu.sha256) throw new Panne()
+  const version = await avecDossier(async (travail) => {
+    const processus = Bun.spawn([...confiner(copie, travail, null), '/opt/client', '--version'], {
+      stdin: 'ignore',
+      stdout: 'pipe',
+      stderr: 'ignore',
+      timeout: 20_000,
+    })
+    const sortie = await new Response(processus.stdout).text()
+    return (await processus.exited) === 0 ? sortie : ''
   })
-  const version = /^\d+\.\d+\.\d+/.exec(await new Response(processus.stdout).text())?.[0] ?? ''
-  if ((await processus.exited) !== 0 || !VERSIONS[client].includes(version)) throw new Panne()
-  return version
+  if (version.trimEnd() !== attendu.version) throw new Panne()
+  return copie
 }
 
 /** Dossier de travail neuf, effacé après l'appel. */
@@ -108,11 +159,7 @@ export function lireClaude(lignes: Ligne[]) {
   const estDebut = (l: Ligne) => l.type === 'system' && l.subtype === 'init'
   if (!encadre(lignes, estDebut, (l) => l.type === 'result')) throw new Panne()
   const [debut = {}] = lignes
-  if (
-    !vide(debut.tools) ||
-    !vide(debut.mcp_servers) ||
-    !VERSIONS.claude.includes(String(debut.claude_code_version))
-  )
+  if (!vide(debut.tools) || !vide(debut.mcp_servers) || debut.claude_code_version !== CLAUDE_VERSION)
     throw new Panne()
   for (const ligne of lignes.slice(1, -1)) {
     if (ligne.type === 'rate_limit_event') continue
@@ -180,93 +227,159 @@ export function lireAgy(lignes: Ligne[]) {
 }
 
 const lecture = (chemin: string, cible = chemin) => ['--ro-bind', chemin, cible]
+const CONNEXION = 'connexion.json'
 
 /**
- * Enveloppe commune : ni dépôt, ni base, ni dossier personnel, sauf `connexion` en lecture seule. Ce que le client écrit
- * disparaît avec lui. Le réseau est partagé, pour joindre le modèle : il donne aussi accès aux ports locaux de la
- * machine. Ce n'est pas une isolation réseau.
+ * Enveloppe commune : ni dépôt, ni base, ni dossier personnel, ni réseau. Ce que le client écrit disparaît avec lui.
+ * `acces` ajoute sa connexion en lecture seule et le relais, qui n'ouvre que les hôtes de son fournisseur.
  */
 export function confiner(
   client: string,
-  dossier: string,
-  connexion: { source: string; cible: string } | null,
+  travail: string,
+  acces: { connexion: string; cible: string; relais: string; entree: string } | null,
 ) {
   return [
     'bwrap',
-    ...['--unshare-all', '--share-net', '--die-with-parent', '--new-session', '--clearenv'],
+    ...['--unshare-all', '--die-with-parent', '--new-session', '--clearenv'],
     ...['--setenv', 'HOME', '/home/examen', '--setenv', 'PATH', '/usr/bin:/bin'],
     ...['--setenv', 'LANG', 'C.UTF-8'],
     ...lecture('/usr'),
     ...['--symlink', 'usr/bin', '/bin', '--symlink', 'usr/lib', '/lib', '--symlink', 'usr/lib64', '/lib64'],
-    ...['/etc/resolv.conf', '/etc/ssl', '/etc/hosts', '/etc/nsswitch.conf'].flatMap((f) => lecture(f)),
+    ...['/etc/ssl', '/etc/hosts', '/etc/nsswitch.conf'].flatMap((f) => lecture(f)),
     ...['--proc', '/proc', '--dev', '/dev', '--tmpfs', '/tmp', '--tmpfs', '/home/examen'],
-    ...(connexion ? lecture(connexion.source, `/home/examen/${connexion.cible}`) : []),
     ...lecture(client, '/opt/client'),
-    ...lecture(dossier, '/travail'),
-    ...['--chdir', '/travail', '/opt/client'],
+    ...lecture(travail, '/travail'),
+    ...['--chdir', '/travail'],
+    ...(acces
+      ? [
+          ...lecture(acces.connexion, `/home/examen/${acces.cible}`),
+          ...lecture(acces.relais, '/relais.sock'),
+          ...lecture(process.execPath, '/opt/bun'),
+          ...lecture(acces.entree, '/opt/entree.js'),
+          ...['/opt/bun', '/opt/entree.js'],
+        ]
+      : []),
   ]
 }
 
-function installe(client: string): string {
-  const chemin = Bun.which(client)
-  if (!chemin) throw new Panne()
-  return chemin
+interface Client {
+  nom: keyof typeof EPINGLES
+  /** Hôtes sans lesquels le client ne répond pas. Télémétrie et mises à jour sont refusées. */
+  hotes: readonly string[]
+  /** Où le client cherche sa connexion, dans son dossier personnel. */
+  cible: string
+  /** Champs transmis, et eux seuls, avec leur fin de validité. Jamais de jeton de renouvellement. */
+  acces: () => Promise<{ connexion: unknown; fin: number }>
+  /** Commande sans aucune donnée, hors confinement, par laquelle le client renouvelle lui-même son accès. */
+  renouveler: string[]
 }
 
-/** Accès de courte durée seulement : le jeton de renouvellement et les autres connexions du compte ne sont pas transmis. */
-async function connexionClaude(): Promise<string> {
-  const lire = async () =>
-    objet(objet(await Bun.file(join(homedir(), '.claude/.credentials.json')).json()).claudeAiOauth)
-  const valable = (c: Ligne) => nombre(c.expiresAt) > Date.now() + DELAI_MS + 30_000
-  let compte = await lire()
-  if (!valable(compte)) {
-    // Un appel vide, hors confinement et sans aucune donnée, laisse le client renouveler son accès lui-même.
-    await lancer(
-      [
-        'claude',
-        '-p',
-        '--model=claude-haiku-5-5',
-        '--output-format=json',
-        '--tools=',
-        '--strict-mcp-config',
-        '--setting-sources=',
-        '--no-session-persistence',
-      ],
-      tmpdir(),
-      'Réponds OK.',
-      60_000,
-    )
-    compte = await lire()
-    if (!valable(compte)) throw new Panne()
-  }
-  const { refreshToken: _r, refreshTokenExpiresAt: _e, ...acces } = compte
-  return JSON.stringify({ claudeAiOauth: acces })
+const lireJson = async (chemin: string) => objet(await Bun.file(join(homedir(), chemin)).json())
+
+const CLIENTS: Record<keyof typeof EPINGLES, Client> = {
+  claude: {
+    nom: 'claude',
+    hotes: ['api.anthropic.com'],
+    cible: '.claude/.credentials.json',
+    acces: async () => {
+      const { accessToken, expiresAt } = objet((await lireJson('.claude/.credentials.json')).claudeAiOauth)
+      return {
+        connexion: { claudeAiOauth: { accessToken, expiresAt, scopes: ['user:inference'] } },
+        fin: nombre(expiresAt),
+      }
+    },
+    renouveler: [
+      ...['claude', '-p', 'Réponds OK.', '--model=claude-haiku-5-5', '--tools=', '--strict-mcp-config'],
+      ...['--setting-sources=', '--no-session-persistence'],
+    ],
+  },
+  agy: {
+    nom: 'agy',
+    hotes: ['daily-cloudcode-pa.googleapis.com', 'www.googleapis.com'],
+    cible: '.gemini/antigravity-cli/antigravity-oauth-token',
+    acces: async () => {
+      const { token, auth_method } = await lireJson('.gemini/antigravity-cli/antigravity-oauth-token')
+      const { access_token, token_type, expiry } = objet(token)
+      return {
+        connexion: { token: { access_token, token_type, expiry }, auth_method },
+        fin: Date.parse(String(expiry)) || 0,
+      }
+    },
+    renouveler: ['agy', 'models'],
+  },
 }
+
+const ESSAIS_ACCES = 10
+/** Accès valable assez longtemps pour un appel. Les clients renouvellent le leur à l'approche de sa fin. */
+async function connexion(client: Client): Promise<string> {
+  for (let essai = 0; essai < ESSAIS_ACCES; essai++) {
+    const { connexion, fin } = await client.acces()
+    if (fin > Date.now() + DELAI_MS + 30_000) return JSON.stringify(connexion)
+    if (essai) await Bun.sleep(30_000)
+    const p = Bun.spawn(client.renouveler, {
+      cwd: tmpdir(),
+      env: { HOME: homedir(), PATH: process.env.PATH ?? '' },
+      stdin: 'ignore',
+      stdout: 'ignore',
+      stderr: 'ignore',
+      timeout: 60_000,
+    })
+    await p.exited
+  }
+  throw new Panne()
+}
+
+async function pret(client: Client): Promise<string> {
+  await clientAdmis(client.nom, EPINGLES[client.nom])
+  await connexion(client)
+  return EPINGLES[client.nom].version
+}
+
+/** Lance le client épinglé, confiné, avec son relais. `preparer` remplit le dossier de travail. */
+const interroger = (
+  client: Client,
+  options: string[],
+  entree: string,
+  preparer: (travail: string) => void = () => {},
+) =>
+  avecDossier(async (dossier) => {
+    const travail = join(dossier, 'travail')
+    const acces = {
+      connexion: join(dossier, CONNEXION),
+      cible: client.cible,
+      relais: join(dossier, 'r.sock'),
+      entree: join(dossier, 'entree.js'),
+    }
+    mkdirSync(travail)
+    preparer(travail)
+    writeFileSync(acces.entree, ENTREE)
+    writeFileSync(acces.connexion, await connexion(client), { mode: 0o600 })
+    const copie = await clientAdmis(client.nom, EPINGLES[client.nom])
+    const relais = await ouvrirRelais(acces.relais, client.hotes)
+    try {
+      return await lancer([...confiner(copie, travail, acces), '/opt/client', ...options], dossier, entree)
+    } finally {
+      relais.fermer()
+    }
+  })
 
 const CLAUDE = 'claude-opus-5-6'
 export const claude: Examinateur = {
   famille: 'anthropic',
   modele: `${CLAUDE} low`,
-  version: () => versionAdmise('claude'),
-  lire: (consigne, donnees) =>
-    avecDossier(async (dossier) => {
-      const travail = join(dossier, 'travail')
-      const source = join(dossier, 'connexion.json')
-      mkdirSync(travail)
-      writeFileSync(source, await connexionClaude(), { mode: 0o600 })
-      return lireClaude(
-        await lancer(
-          [
-            ...confiner(installe('claude'), travail, { source, cible: '.claude/.credentials.json' }),
-            ...['-p', `--model=${CLAUDE}`, '--effort=low', '--output-format=stream-json', '--verbose'],
-            ...['--tools=', '--strict-mcp-config', '--setting-sources=', '--disable-slash-commands'],
-            ...['--no-session-persistence', '--system-prompt', consigne],
-          ],
-          dossier,
-          donnees,
-        ),
-      )
-    }),
+  version: () => pret(CLIENTS.claude),
+  lire: async (consigne, donnees) =>
+    lireClaude(
+      await interroger(
+        CLIENTS.claude,
+        [
+          ...['-p', `--model=${CLAUDE}`, '--effort=low', '--output-format=stream-json', '--verbose'],
+          ...['--tools=', '--strict-mcp-config', '--setting-sources=', '--disable-slash-commands'],
+          ...['--no-session-persistence', '--system-prompt', consigne],
+        ],
+        donnees,
+      ),
+    ),
 }
 
 const AGENT = 'examinateur'
@@ -277,57 +390,43 @@ const REFUS = '{"decision":"deny","reason":"aucun outil"}'
  * `agy` n'a pas d'option « aucun outil ». Son agent dédié ne reçoit que `manage_task`, que le client ajoute toujours ;
  * une règle refuse tout appel avant exécution.
  */
+const regler = (consigne: string) => (travail: string) => {
+  mkdirSync(join(travail, '.agents/agents'), { recursive: true })
+  writeFileSync(
+    join(travail, `.agents/agents/${AGENT}.md`),
+    `---\nname: ${AGENT}\ndescription: Examine une observation, sans outil.\ntools: []\nexcludeDefaultComponents: true\ninheritMcp: false\nsubagent: false\nmainAgent: true\n---\n# Consigne\n${consigne}\n`,
+  )
+  writeFileSync(join(travail, 'refuser.sh'), `printf %s '${REFUS}'\n`)
+  const hooks = [{ type: 'command', command: '/bin/sh /travail/refuser.sh' }]
+  writeFileSync(
+    join(travail, '.agents/hooks.json'),
+    JSON.stringify({ 'aucun-outil': { PreToolUse: [{ matcher: '*', hooks }] } }),
+  )
+  const actions = ['read_file', 'write_file', 'command', 'read_url', 'execute_url', 'download_url', 'mcp']
+  writeFileSync(
+    join(travail, 'reglages.json'),
+    JSON.stringify({
+      toolPermission: 'strict',
+      permissions: { deny: actions.map((action) => `${action}(*)`) },
+    }),
+  )
+}
+
 export const agy: Examinateur = {
   famille: 'google',
   modele: HELIUM,
-  version: () => versionAdmise('agy'),
-  lire: (consigne, donnees) =>
-    avecDossier(async (dossier) => {
-      mkdirSync(join(dossier, '.agents/agents'), { recursive: true })
-      writeFileSync(
-        join(dossier, `.agents/agents/${AGENT}.md`),
-        `---\nname: ${AGENT}\ndescription: Examine une observation, sans outil.\ntools: []\nexcludeDefaultComponents: true\ninheritMcp: false\nsubagent: false\nmainAgent: true\n---\n# Consigne\n${consigne}\n`,
-      )
-      writeFileSync(join(dossier, 'refuser.sh'), `printf %s '${REFUS}'\n`)
-      writeFileSync(
-        join(dossier, '.agents/hooks.json'),
-        JSON.stringify({
-          'aucun-outil': {
-            PreToolUse: [
-              { matcher: '*', hooks: [{ type: 'command', command: '/bin/sh /travail/refuser.sh' }] },
-            ],
-          },
-        }),
-      )
-      writeFileSync(
-        join(dossier, 'reglages.json'),
-        JSON.stringify({
-          toolPermission: 'strict',
-          permissions: {
-            deny: [
-              'read_file',
-              'write_file',
-              'command',
-              'read_url',
-              'execute_url',
-              'download_url',
-              'mcp',
-            ].map((action) => `${action}(*)`),
-          },
-        }),
-      )
-      const cible = '.gemini/antigravity-cli/antigravity-oauth-token'
-      return lireAgy(
-        await lancer(
-          [
-            ...confiner(installe('agy'), dossier, { source: join(homedir(), cible), cible }),
-            ...['--no-server', '--agent', AGENT, '--model', HELIUM, '--disable-slash-commands'],
-            ...['--settings', '/travail/reglages.json'],
-            ...['--input-format', 'stream-json', '--output-format', 'stream-json', '--print='],
-          ],
-          dossier,
-          `${JSON.stringify({ event: 'user', message: { content: donnees } })}\n`,
-        ),
-      )
-    }),
+  version: () => pret(CLIENTS.agy),
+  lire: async (consigne, donnees) =>
+    lireAgy(
+      await interroger(
+        CLIENTS.agy,
+        [
+          ...['--no-server', '--agent', AGENT, '--model', HELIUM, '--disable-slash-commands'],
+          ...['--settings', '/travail/reglages.json'],
+          ...['--input-format', 'stream-json', '--output-format', 'stream-json', '--print='],
+        ],
+        `${JSON.stringify({ event: 'user', message: { content: donnees } })}\n`,
+        regler(consigne),
+      ),
+    ),
 }

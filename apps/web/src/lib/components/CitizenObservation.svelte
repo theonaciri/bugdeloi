@@ -14,6 +14,7 @@ let {
   observations,
   total,
   queue,
+  reviews,
 }: {
   id: string
   status: string
@@ -23,6 +24,7 @@ let {
   observations: PublicObservation[]
   total: number
   queue: number
+  reviews: boolean
 } = $props()
 let category = $state<string>(categories[0].title)
 const draft = $derived(observation(id, status, category))
@@ -63,7 +65,7 @@ const draft = $derived(observation(id, status, category))
     </div>
     <div class="min-w-0 max-w-[54ch] space-y-4">
       {#if open}
-        <ObservationForm {id} {claim} {articles} {queue} />
+        <ObservationForm {id} {claim} {articles} {queue} {reviews} />
         {#if draft}
           <noscript>
             <p class="text-small">Le formulaire demande JavaScript. <a href={draft.href} rel="external noreferrer">Ouvrir un brouillon sur GitHub</a> (avec un compte).</p>

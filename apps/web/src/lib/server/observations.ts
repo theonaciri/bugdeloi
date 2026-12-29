@@ -5,8 +5,8 @@
  */
 import { FINDING_STATUSES } from '@bugdeloi/core/findings'
 import { CODES, isInForce, sha256Hex } from '@bugdeloi/core/legi'
-import { PASSAGE_MIN, QUEUE_FULL_DAYS, queueDays } from '@bugdeloi/core/observations'
-import { locatePassage } from '@bugdeloi/core/passage'
+import { PASSAGE_MIN, QUEUE_FULL_DAYS, queueDays, type ReviewSlot } from '@bugdeloi/core/observations'
+import { findingHashes, locatePassage } from '@bugdeloi/core/passage'
 import {
   type Db,
   event,
@@ -38,6 +38,8 @@ const MAX_BODY = 24 * 1024
 
 /** Fermé si la variable est absente ou différente de « 1 ». */
 export const observationsOpen = () => process.env.OBSERVATIONS_ENABLED === '1'
+/** Même clé que le programme quotidien : sans elle, aucun examen n'est proposé ni programmé. */
+const reviewsOpen = () => process.env.OBSERVATIONS_EXAMEN === '1'
 
 /** Accusé de réception : des éléments publics, jamais l'explication. */
 export interface ObservationReceipt {
@@ -49,8 +51,8 @@ export interface ObservationReceipt {
   version: string | null
   checkedOn: string | null
   inForce: boolean | null
-  /** Examen prévu. Faux sans accord, ou si la file était pleine à la réception. */
-  aiConsent: boolean
+  /** Suite donnée à l'accord. Nul sans accord. */
+  slot: ReviewSlot | null
 }
 interface ObservationRejection {
   ok: false
@@ -192,7 +194,7 @@ export async function storeObservation(
           version: observation.versionStart,
           checkedOn: observation.checkedOn,
           inForce: observation.inForce,
-          aiConsent: observation.aiConsent,
+          slot: observation.reviewSlot,
         })
         .from(observation)
         .leftJoin(legalArticle, eq(legalArticle.id, observation.articleId))
@@ -204,7 +206,7 @@ export async function storeObservation(
         )
 
       const [target] = await tx
-        .select({ certificate: finding.certificate })
+        .select({ claim: finding.claim, certificate: finding.certificate })
         .from(finding)
         .where(and(eq(finding.id, input.constat), inArray(finding.status, FINDING_STATUSES)))
       if (!target) return unsaved(refuse(404, 'constat', `Le constat ${input.constat} n’existe pas.`))
@@ -223,7 +225,13 @@ export async function storeObservation(
           refuse(429, null, 'Le nombre d’observations acceptées par jour est atteint. Réessayez demain.'),
         )
 
-      const examined = aiConsent && queueDays(await pendingReviews(tx)) <= QUEUE_FULL_DAYS
+      const slot: ReviewSlot | null = !aiConsent
+        ? null
+        : !reviewsOpen()
+          ? 'examen_ferme'
+          : queueDays(await pendingReviews(tx)) > QUEUE_FULL_DAYS
+            ? 'file_pleine'
+            : 'programme'
       const [saved] = await tx
         .insert(observation)
         .values({
@@ -237,7 +245,9 @@ export async function storeObservation(
           textSha256,
           passage,
           explanation: input.explication,
-          aiConsent: examined,
+          aiConsent,
+          reviewSlot: slot,
+          ...findingHashes(target.claim, target.certificate),
           requestKey,
         })
         .returning({ id: observation.id })
@@ -263,7 +273,7 @@ export async function storeObservation(
           version,
           checkedOn,
           inForce,
-          aiConsent: examined,
+          slot,
         },
       }
     },
@@ -383,6 +393,7 @@ const publicColumns = {
   state: observation.state,
   createdAt: observation.createdAt,
   aiConsent: observation.aiConsent,
+  slot: observation.reviewSlot,
   attempts: observationReview.attempts,
   outcome: observationReview.outcome,
   closed: observationReview.closed,
@@ -463,5 +474,9 @@ export async function findingObservations(id: string, articleIds: string[], data
       queue: queueDays(pending),
     }
   }
-  return { open: observationsOpen(), ...(await optional(read(), nothing, 'observations')) }
+  return {
+    open: observationsOpen(),
+    reviews: reviewsOpen(),
+    ...(await optional(read(), nothing, 'observations')),
+  }
 }
