@@ -1,8 +1,8 @@
 <script lang="ts">
 import type { StatutEnquete } from '@bugdeloi/sociofiscal/enquetes'
-import { STATUTS } from '#lib/statuts.ts'
+import { CONSTAT_TEXTUEL, STATUTS } from '#lib/statuts.ts'
 
-let { statut, lien = true }: { statut: StatutEnquete; lien?: boolean } = $props()
+let { statut, lien = true }: { statut?: StatutEnquete; lien?: boolean } = $props()
 const rang = $derived(STATUTS.findIndex((s) => s.id === statut) + 1)
 const libelle = $derived(STATUTS[rang - 1]?.libelle ?? '')
 </script>
@@ -16,7 +16,9 @@ const libelle = $derived(STATUTS[rang - 1]?.libelle ?? '')
   {libelle}
 {/snippet}
 
-{#if lien}
+{#if !statut}
+  <span class="badge">{CONSTAT_TEXTUEL}</span>
+{:else if lien}
   <a href="/methode#badges" class="badge" title="Ce que signifie ce badge">{@render contenu()}</a>
 {:else}
   <span class="badge">{@render contenu()}</span>

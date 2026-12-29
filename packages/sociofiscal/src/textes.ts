@@ -1,6 +1,9 @@
+import versions from './versions-legi.json'
+
 /**
  * Passages officiels cités par le moteur et les enquêtes. `textes-legi.json` garde le texte complet de chaque
- * version ; les tests refusent tout extrait qui ne s'y trouve pas mot pour mot.
+ * version ; les tests refusent tout extrait qui ne s'y trouve pas mot pour mot. `versions-legi.json` en reprend
+ * les dates et les empreintes, sans les textes, pour ne pas les envoyer au navigateur.
  */
 export type CodeJuridique = 'CGI' | 'CSS' | 'CCH' | 'CASF' | 'CT'
 
@@ -9,8 +12,14 @@ export interface Passage<C extends CodeJuridique = CodeJuridique> {
   article: string
   legiarti: string
   legifranceUrl: string
+  /** Début de validité de cette version dans LEGI, au format AAAA-MM-JJ. */
+  version: string
+  /** SHA-256 du texte complet de cette version, tel qu'ingéré depuis LEGI. */
+  empreinte: string
   extrait: string
 }
+
+const VERSIONS: Record<string, { version: string; sha256: string }> = versions
 
 export const urlLegifrance = (legiarti: string) =>
   `https://www.legifrance.gouv.fr/codes/article_lc/${legiarti}`
@@ -22,7 +31,17 @@ export function passage<C extends CodeJuridique>(
   extrait: string,
 ): Passage<C> {
   const legiarti = `LEGIARTI${numero}`
-  return { code, article, legiarti, legifranceUrl: urlLegifrance(legiarti), extrait }
+  const source = VERSIONS[legiarti]
+  if (!source) throw new Error(`Version LEGI absente : ${legiarti}`)
+  return {
+    code,
+    article,
+    legiarti,
+    legifranceUrl: urlLegifrance(legiarti),
+    version: source.version,
+    empreinte: source.sha256,
+    extrait,
+  }
 }
 
 export const TEXTES = {

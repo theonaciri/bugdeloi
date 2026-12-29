@@ -35,7 +35,15 @@ export interface Montants {
   revenuDisponible: number
 }
 
+/** `non_demande` : logement ou activité non renseigné. `hors_perimetre` : règles non modélisées, montant inconnu. */
+export type StatutPoste = 'calcule' | 'non_demande' | 'hors_perimetre'
+export type PosteCalcule = 'impot' | 'allocationsFamiliales' | 'aideLogement' | 'primeActivite' | 'rsa'
+
 export interface ResultatSituation extends Montants {
+  /** À lire avant un montant nul : 0 € ne vaut droit nul que pour un poste `calcule`. */
+  statutsPostes: Record<PosteCalcule, StatutPoste>
+  /** Au moins un poste est hors périmètre : le revenu disponible ne le compte pas. */
+  revenuDisponiblePartiel: boolean
   nombreDeParts: number
   /** Impôt rapporté au revenu. */
   tauxMoyenPct: number
@@ -57,11 +65,27 @@ const montants = (c: Calcul): Montants => ({
   revenuDisponible: c.disponible / 100,
 })
 
+function statutsPostes(s: SituationFoyer): Record<PosteCalcule, StatutPoste> {
+  const metropole = s.domicileFiscal === 'Métropole'
+  const statut = (demande: boolean): StatutPoste =>
+    metropole ? (demande ? 'calcule' : 'non_demande') : 'hors_perimetre'
+  return {
+    impot: 'calcule',
+    allocationsFamiliales: statut(true),
+    aideLogement: statut(s.logement !== undefined),
+    primeActivite: statut(s.activite !== undefined),
+    rsa: statut(s.activite !== undefined),
+  }
+}
+
 /** Calcul complet sous un droit donné. Le simulateur de réformes change ces paramètres, jamais les formules. */
 export function calculerSousDroit(droit: Parametres, entree: SituationFoyer): ResultatSituation {
   const c = calculer(droit, entree)
+  const statuts = statutsPostes(entree)
   return {
     ...montants(c),
+    statutsPostes: statuts,
+    revenuDisponiblePartiel: Object.values(statuts).includes('hors_perimetre'),
     nombreDeParts: c.ir.quarts / 4,
     tauxMoyenPct: c.e.revenu === 0 ? 0 : Math.round((c.ir.recouvre * 1_000_000) / c.e.revenu) / 100,
     tauxMarginalPct: c.ir.tauxMarginal,
@@ -105,14 +129,19 @@ export function comparerTransition(
   deltaEuros = 1,
   droit: Parametres = DROIT_EN_VIGUEUR,
 ): Transition {
-  if (!Number.isFinite(deltaEuros) || Math.round(deltaEuros * 100) === 0) {
+  if (!Number.isFinite(deltaEuros) || deltaEuros === 0) {
     throw new RangeError('La variation de revenu doit être non nulle.')
   }
+  // Tolérance : bruit des nombres flottants jusqu'à dix millions d'euros, très en dessous du centime.
+  if (Math.abs(deltaEuros * 100 - Math.round(deltaEuros * 100)) > 1e-6 || enCentimes(deltaEuros) === 0) {
+    throw new RangeError('La variation de revenu doit être exprimée en centimes exacts.')
+  }
   const avant = calculerSousDroit(droit, entree)
-  const apres = calculerSousDroit(droit, {
-    ...entree,
-    revenuNetImposableEuros: enCentimes(entree.revenuNetImposableEuros + deltaEuros),
-  })
+  // Le moteur lit les revenus au centime : la hausse retenue est l'écart entre les deux revenus qu'il lit.
+  const revenuAvant = enCentimes(entree.revenuNetImposableEuros)
+  const revenuApres = enCentimes(revenuAvant + deltaEuros)
+  const deltaEffectif = enCentimes(revenuApres - revenuAvant)
+  const apres = calculerSousDroit(droit, { ...entree, revenuNetImposableEuros: revenuApres })
   const ecart = (cle: keyof Montants) => enCentimes(apres[cle] - avant[cle])
   const ecarts: Montants = {
     impot: ecart('impot'),
@@ -138,12 +167,12 @@ export function comparerTransition(
     .sort((x, y) => Math.abs(y.ecartEuros) - Math.abs(x.ecartEuros))
 
   return {
-    deltaRevenuEuros: deltaEuros,
+    deltaRevenuEuros: deltaEffectif,
     avant,
     apres,
     ecarts,
-    tauxMarginalEffectifPct: Math.round((1 - ecarts.revenuDisponible / deltaEuros) * 10_000) / 100,
-    estFalaise: deltaEuros > 0 && ecarts.revenuDisponible < -SEUIL_FALAISE_EUROS,
+    tauxMarginalEffectifPct: Math.round((1 - ecarts.revenuDisponible / deltaEffectif) * 10_000) / 100,
+    estFalaise: deltaEffectif > 0 && ecarts.revenuDisponible < -SEUIL_FALAISE_EUROS,
     etapesBasculees,
   }
 }

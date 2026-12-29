@@ -183,7 +183,9 @@ export function impot(p: Parametres, s: SituationFoyer, e: Entree) {
   const avantRecouvrement = apresRefaction - decote
 
   // Pente avant arrondis : c'est elle que décrit la loi, l'arrondi à l'euro la hache.
-  const tranche = tauxDeTranche(p, revenu, plafonne ? q.reference : q.quarts)
+  const trancheBareme = tauxDeTranche(p, revenu, q.quarts)
+  // Quotient familial plafonné : l'avantage est fixe, le prochain euro suit donc le barème des parts de référence.
+  const tranche = plafonne ? tauxDeTranche(p, revenu, q.reference) : trancheBareme
   const exactEuros = exact / 400
   const limiteAtteinte = exactEuros * regle.taux >= regle.limite * 100
   const net = exactEuros - min((exactEuros * regle.taux) / 100, regle.limite)
@@ -204,7 +206,10 @@ export function impot(p: Parametres, s: SituationFoyer, e: Entree) {
     decote,
     avantRecouvrement,
     recouvre: avantRecouvrement < p.seuilRecouvrement ? 0 : avantRecouvrement,
-    tauxTranche: tranche,
+    /** Tranche atteinte dans le barème appliqué à toutes les parts. */
+    tauxTrancheBareme: trancheBareme,
+    /** Tranche du prochain euro, après plafonnement du quotient familial. */
+    tauxTrancheEffectif: tranche,
     tauxMarginal: Math.round(marginal * 100 + 1e-6) / 100,
   }
 }

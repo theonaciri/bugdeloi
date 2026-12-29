@@ -29,8 +29,9 @@ export interface Enquete {
   chiffreChoc: { valeur: string; legende: string }
   titre: string
   chapeau: string
-  statut: StatutEnquete
-  /** Ce que le statut recouvre pour cette enquête précise. */
+  /** Badge du calcul. Absent d'un constat textuel, qui ne repose sur aucun programme Catala (AGENTS.md §4). */
+  statut?: StatutEnquete
+  /** Ce que le badge, ou son absence, recouvre pour cette enquête précise. */
   statutDetail: string
   histoire: string[]
   ceQueDitLaLoi: PassageDeLoi[]
@@ -163,9 +164,9 @@ export const ENQUETES: Enquete[] = [
     },
     titre: `Un taux marginal fantôme à ${nombre.format(tauxPic)} % pendant ${temoinDecote.deltaEuros} euros`,
     chapeau: `Le barème affiche 11 %, 30 %, 41 % et 45 %. Pourtant, entre ${entiers(deuxiemeSeuil)} et ${entiers(finPic)}, une personne seule est taxée à un taux qui n’y figure pas.`,
-    statut: 'confronte',
+    statut: 'compile',
     statutDetail:
-      'Le calcul Catala de l’impôt a été comparé au code de la DGFiP sur 12 000 foyers en décembre 2026, sans écart au-delà de l’arrondi. Le taux lui-même est une pente déduite du texte.',
+      'L’impôt est calculé par un programme Catala testé. Le taux affiché est une pente déduite du texte : elle n’a pas été comparée à une référence extérieure. La comparaison de décembre 2026 avec le code de la DGFiP portait sur l’impôt dû, pas sur cette pente.',
     histoire: [
       'La décote réduit les petits impôts. Elle diminue à mesure que l’impôt augmente : chaque euro d’impôt en plus fait perdre 45,25 centimes de décote.',
       `À ${entiers(deuxiemeSeuil)}, le taux du barème passe de 11 % à 30 %. Mais la décote n’est pas encore éteinte. Les deux effets se cumulent : 30 % × 1,4525, soit ${nombre.format(tauxPic)} %.`,
@@ -236,16 +237,17 @@ export const ENQUETES: Enquete[] = [
     slug: 'ecart-outre-mer-openfisca',
     categorie: 'ecart_simulateurs',
     chiffreChoc: { valeur: '62 €', legende: 'd’écart entre deux calculs publics du même impôt' },
-    titre: '62 € d’écart outre-mer entre OpenFisca et le code fiscal de la DGFiP',
+    titre: '62 € d’écart outre-mer entre Catala et OpenFisca',
     chapeau:
-      'Pour une même personne domiciliée en Guadeloupe, en Martinique ou à La Réunion, un simulateur annonce 62 € d’impôt et l’autre zéro. La différence tient à un arrondi.',
+      'Pour une même personne domiciliée en Guadeloupe, en Martinique ou à La Réunion, OpenFisca annonce 62 € d’impôt et notre programme Catala zéro. La différence tient à un arrondi.',
     statut: 'confronte',
     statutDetail:
-      'Écart mesuré sur OpenFisca-France 177.1.4 et expliqué en changeant un seul arrondi. Le code de la DGFiP n’a pas été relancé lors du relevé du 27 décembre 2026.',
+      'Écart mesuré le 27 décembre 2026 entre notre programme Catala et OpenFisca-France 177.1.4, puis expliqué en changeant un seul arrondi. Le code de la DGFiP n’a pas été relancé pour ce relevé.',
     histoire: [
       'Outre-mer, l’impôt est réduit de 30 % ou de 40 %. La loi demande d’arrondir à l’euro les cotisations et les réductions.',
       `Pour un revenu de ${entiers(temoinOutreMer.situation.revenuNetImposableEuros)}, notre calcul arrondit la réduction et trouve ${entiers(outreMer.impotBrutAvant1657)} d’impôt. C’est moins que 61 €, donc rien n’est dû. OpenFisca n’arrondit pas à cette étape et obtient 62 €, qui sont dus.`,
       'Un écart d’un ou deux euros devient ainsi un écart de 62 €, parce que le seuil de 61 € est tout proche.',
+      'Lors d’une comparaison antérieure, nommée C0.10, le code M de la DGFiP concordait avec Catala. Le relevé rejoué ici n’oppose que Catala et OpenFisca.',
     ],
     ceQueDitLaLoi: [
       souligner(TEXTES.cgi197OutreMer, 'réduit de 30 %, dans la limite de 2 450 €'),
@@ -273,6 +275,7 @@ export const ENQUETES: Enquete[] = [
     sources: [
       legifrance(TEXTES.cgi197OutreMer),
       legifrance(TEXTES.cgi1657Arrondi),
+      { nom: 'Comparaison antérieure avec le code M (C0.10)', chemin: 'replications/c0.10-dgfip/REPORT.md' },
       RELEVE,
       { nom: 'Mesures enregistrées', chemin: 'replications/ecarts-fiscaux/resultats.json' },
     ],
@@ -339,9 +342,8 @@ export const ENQUETES: Enquete[] = [
     titre: 'Quand un article abrogé change de sujet et casse la loi en silence',
     chapeau:
       'Un article est supprimé, puis son numéro sert à un texte tout autre. Les règles qui le citaient, elles, n’ont pas bougé. Elles envoient maintenant au mauvais endroit.',
-    statut: 'confronte',
     statutDetail:
-      'Chaque passage est comparé mot à mot à la base officielle LEGI. L’explication est écrite par nous et n’est contrôlée par aucun programme.',
+      'Ce dossier compare des textes et n’exécute aucun calcul : il ne porte pas de badge. Chaque passage est comparé mot à mot à la base officielle LEGI. L’explication est écrite par nous et n’est contrôlée par aucun programme.',
     histoire: [
       'Une agence de mannequins doit calculer sa garantie financière sur des « déclarations annuelles » prévues à l’article R. 243-14 du code de la sécurité sociale. Cet article a été abrogé en 2016. Depuis 2020, son numéro porte une règle sur les pénalités.',
       'Un autre texte fixe à six mois un délai prévu par l’article L. 162-1-7-1. Il visait le classement des actes de biologie. L’article parle désormais de la prise en charge de soins coûteux.',

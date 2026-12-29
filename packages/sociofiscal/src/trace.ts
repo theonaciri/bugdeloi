@@ -13,6 +13,10 @@ export interface TraceStep {
   article: string
   legiarti: string
   legifranceUrl: string
+  /** Début de validité de la version LEGI, au format AAAA-MM-JJ. */
+  version: string
+  /** SHA-256 du texte complet de cette version. */
+  empreinte: string
   titre: string
   /** Mots exacts du texte officiel. */
   extrait: string
@@ -88,18 +92,22 @@ export function construireTrace(p: Parametres, s: SituationFoyer, c: Calcul): Tr
     'ir-bareme',
     TEXTES.cgi197Bareme,
     'Appliquer le barème à chaque part',
-    `${euros(ir.revenu)} ÷ ${nombre.format(parts)} part(s), barème par tranches, puis × ${nombre.format(parts)} = ${euros(ir.brut)}. Dernière tranche touchée : ${pourcent(ir.tauxTranche)}.`,
+    `${euros(ir.revenu)} ÷ ${nombre.format(parts)} part(s), barème par tranches, puis × ${nombre.format(parts)} = ${euros(ir.brut)}. Dernière tranche touchée : ${pourcent(ir.tauxTrancheBareme)}.`,
     centimes(ir.brut * 100),
     ir.brut > 0,
   )
   if (ir.quarts > ir.reference) {
+    const trancheApresPlafond =
+      ir.tauxTrancheEffectif === ir.tauxTrancheBareme
+        ? `Le prochain euro reste dans la tranche à ${pourcent(ir.tauxTrancheEffectif)}.`
+        : `L’avantage n’augmente plus : le prochain euro passe de la tranche à ${pourcent(ir.tauxTrancheBareme)} à celle à ${pourcent(ir.tauxTrancheEffectif)}.`
     etape(
       'ir',
       'ir-plafond-quotient',
       TEXTES.cgi197Plafond,
       'Limiter l’avantage des parts supplémentaires',
       ir.plafonne
-        ? `Avantage limité à ${euros(ir.avantage)} : ${euros(reference)} − ${euros(ir.avantage)} = ${euros(reference - ir.avantage)}.`
+        ? `Avantage limité à ${euros(ir.avantage)} : ${euros(reference)} − ${euros(ir.avantage)} = ${euros(reference - ir.avantage)}. ${trancheApresPlafond}`
         : `Avantage de ${euros(reference - ir.brut)}, sous la limite de ${euros(ir.avantage)}.`,
       ir.plafonne ? centimes((reference - ir.avantage - ir.brut) * 100) : 0,
       ir.plafonne,
@@ -273,10 +281,10 @@ export function construireTrace(p: Parametres, s: SituationFoyer, c: Calcul): Tr
       'rsa-minimum',
       TEXTES.casfR262_39,
       'Ne pas verser un RSA trop faible',
-      sousMinimum
-        ? `${euros(centimes(rsa.calcule))} par mois est inférieur à 6 € : rien n’est versé.`
-        : c.indetermine
-          ? 'Aucun état n’est cohérent : le RSA serait dû sans l’aide au logement qu’il entraîne. Il est mis à zéro.'
+      c.indetermine
+        ? `Aucun état n’est cohérent entre le RSA et l’aide au logement. Verser le RSA augmente cette aide (CCH, art. R. 822-17), et le RSA tombe alors à ${euros(centimes(rsa.calcule))} par mois, montant non versé. Sans RSA, l’aide baisse et le RSA redevient dû. Il est mis à zéro.`
+        : sousMinimum
+          ? `${euros(centimes(rsa.calcule))} par mois est inférieur à 6 € : rien n’est versé.`
           : `${euros(centimes(rsa.verse))} versés par mois.`,
       centimes(c.annuel.rsa),
       sousMinimum,
