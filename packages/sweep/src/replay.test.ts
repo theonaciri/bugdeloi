@@ -126,3 +126,34 @@ test('refuse tout changement de fond même si projection_date avance', () => {
   }
   expect(isProjectionDateAdvance(extraStored, extraProof)).toBe(false)
 })
+
+test('régressions Dot #1742 : compteur inchangé incohérent, clé absente vs null, empreinte invalide', () => {
+  // 5081053451 : compteur resté identique (broken_days = 13 au lieu de 5 au 2026-12-20) -> refusé.
+  const staleCounter = {
+    method: 'ref-morte-liens@1.0.0',
+    projection_date: '2026-12-20',
+    broken_since: '2026-12-15',
+    broken_days: 13,
+  }
+  const staleNext = { ...staleCounter, projection_date: '2026-12-28' }
+  expect(compareProofs(staleCounter, hashOf(staleCounter), staleNext).dateAdvanced).toBe(false)
+
+  // 5081053481 : champ null retiré (clé absente vs null) -> refusé et signalé dans changes.
+  const withNulls = {
+    method: 'ref-morte-liens@1.0.0',
+    projection_date: '2026-12-20',
+    broken_since: null,
+    broken_days: null,
+  }
+  const withoutNulls = { method: withNulls.method, projection_date: '2026-12-28' }
+  const nullDiff = compareProofs(withNulls, hashOf(withNulls), withoutNulls)
+  expect(nullDiff.dateAdvanced).toBe(false)
+  expect(nullDiff.changes.map((c) => c.path)).toContain('broken_since')
+  expect(nullDiff.changes.map((c) => c.path)).toContain('broken_days')
+
+  // 5081053490 : empreinte de certificat stockée invalide -> jamais dateAdvanced=true.
+  const validA = { projection_date: '2026-12-20' }
+  const validB = { projection_date: '2026-12-28' }
+  expect(compareProofs(validA, 'invalid', validB).dateAdvanced).toBe(false)
+  expect(compareProofs(validA, hashOf(validA), validB).dateAdvanced).toBe(true)
+})

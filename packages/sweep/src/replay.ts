@@ -51,13 +51,22 @@ function isValidIsoDate(value: unknown): value is string {
 }
 
 function collectDiffs(a: unknown, b: unknown, path: string, out: Change[], limit: number): boolean {
-  if (canonicalJson(a) === canonicalJson(b)) return false
   if (isPlainObject(a) && isPlainObject(b)) {
     for (const k of new Set([...Object.keys(a), ...Object.keys(b)])) {
       if (out.length >= limit) return true
-      if (collectDiffs(a[k], b[k], path ? `${path}.${k}` : k, out, limit)) return true
+      const childPath = path ? `${path}.${k}` : k
+      const hasA = Object.hasOwn(a, k)
+      const hasB = Object.hasOwn(b, k)
+      if (hasA !== hasB) {
+        out.push({ path: childPath, stored: hasA ? a[k] : null, recomputed: hasB ? b[k] : null })
+        continue
+      }
+      if (collectDiffs(a[k], b[k], childPath, out, limit)) return true
     }
-  } else if (Array.isArray(a) && Array.isArray(b)) {
+    return false
+  }
+  if (canonicalJson(a) === canonicalJson(b)) return false
+  if (Array.isArray(a) && Array.isArray(b)) {
     for (let i = 0; i < Math.max(a.length, b.length); i++) {
       if (out.length >= limit) return true
       if (collectDiffs(a[i], b[i], `${path}[${i}]`, out, limit)) return true
@@ -81,8 +90,8 @@ const DERIVED_DAY_COUNTERS: ReadonlyArray<{ days: string; since: string; bound?:
 
 /**
  * Vrai uniquement si `proof` reproduit exactement `stored` à une date de projection strictement
- * postérieure près, et que les seuls autres écarts sont des compteurs de jours (`expired_days`,
- * `broken_days`) exactement cohérents avec leur date d'origine inchangée et `projection_date`.
+ * postérieure près, et que tous les compteurs de jours (`expired_days`, `broken_days`) présents
+ * sont exactement cohérents avec leur date d'origine inchangée et `projection_date`.
  */
 export function isProjectionDateAdvance(stored: unknown, proof: unknown): boolean {
   if (!isPlainObject(stored) || !isPlainObject(proof)) return false
@@ -101,14 +110,23 @@ export function isProjectionDateAdvance(stored: unknown, proof: unknown): boolea
     if (!allowedPaths.has(p)) return false
   }
   for (const { days, since, bound } of DERIVED_DAY_COUNTERS) {
-    if (!diffPathSet.has(days)) continue
+    const hasDaysA = Object.hasOwn(stored, days)
+    const hasDaysB = Object.hasOwn(proof, days)
+    const hasSinceA = Object.hasOwn(stored, since)
+    const hasSinceB = Object.hasOwn(proof, since)
+    if (!hasDaysA && !hasDaysB && !hasSinceA && !hasSinceB) continue
+    if (hasDaysA !== hasDaysB || hasSinceA !== hasSinceB) return false
+    if (!hasDaysA || !hasSinceA) return false
     const storedSince = stored[since]
     const proofSince = proof[since]
-    if (!isValidIsoDate(storedSince) || storedSince !== proofSince) return false
-    if (bound && stored[bound] !== undefined && stored[bound] !== storedSince) return false
-    if (bound && proof[bound] !== undefined && proof[bound] !== proofSince) return false
     const storedDays = stored[days]
     const proofDays = proof[days]
+    if (storedSince === null && proofSince === null && storedDays === null && proofDays === null) {
+      continue
+    }
+    if (!isValidIsoDate(storedSince) || storedSince !== proofSince) return false
+    if (bound && Object.hasOwn(stored, bound) && stored[bound] !== storedSince) return false
+    if (bound && Object.hasOwn(proof, bound) && proof[bound] !== proofSince) return false
     if (!Number.isInteger(storedDays) || !Number.isInteger(proofDays)) return false
     if (storedDays !== daysBetween(storedSince, storedDate)) return false
     if (proofDays !== daysBetween(proofSince, proofDate)) return false
@@ -123,7 +141,8 @@ export function isProjectionDateAdvance(stored: unknown, proof: unknown): boolea
 export function compareProofs(stored: unknown, storedSha256: unknown, proof: unknown) {
   const recomputed = hashOf(proof)
   const same = recomputed === storedSha256
-  const dateAdvanced = !same && isProjectionDateAdvance(stored, proof)
+  const storedIntegrityOk = typeof storedSha256 === 'string' && hashOf(stored) === storedSha256
+  const dateAdvanced = !same && storedIntegrityOk && isProjectionDateAdvance(stored, proof)
   return {
     recomputed,
     same,
