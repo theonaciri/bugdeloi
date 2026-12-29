@@ -18,6 +18,14 @@ export function stageExplanation(status: string) {
   return isFindingStatus(status) ? stages[status] : 'Étape inconnue.'
 }
 
+/** Le destinataire peut ne recevoir que l’URL. Le titre SSR et l’aperçu doivent porter l’étape. */
+export function sharingMetadata(item: Pick<Finding, 'id' | 'status' | 'statusLabel'>, title: string) {
+  return {
+    title: `${item.statusLabel} · ${title} · ${item.id} · BugDeLoi`,
+    description: `${item.statusLabel} · ${stageExplanation(item.status)}`,
+  }
+}
+
 /** Les dates du certificat restent celles du contrôle, même si le droit a changé depuis. */
 export function citedVersions(item: Pick<Finding, 'articles' | 'source' | 'projectedTarget' | 'target'>) {
   const versions: (Finding['source'] | Finding['articles'][number])[] = [
@@ -129,6 +137,6 @@ export function certificateSections(json: string) {
   ).map(([field, title]) => {
     const v = data[field]
     const present = v && typeof v === 'object' && Object.keys(v).length > 0
-    return { title, content: present ? JSON.stringify(v, null, 2) : null }
+    return { field, title, content: present ? JSON.stringify(v, null, 2) : null }
   })
 }

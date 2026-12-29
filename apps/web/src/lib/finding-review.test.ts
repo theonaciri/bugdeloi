@@ -1,7 +1,13 @@
 import { expect, test } from 'bun:test'
 import { findingArticle } from '@bugdeloi/core/finding-certificate'
 import { FINDING_STATUSES } from '@bugdeloi/core/findings'
-import { certificateSections, citedVersions, reviewText, stageExplanation } from './finding-review.ts'
+import {
+  certificateSections,
+  citedVersions,
+  reviewText,
+  sharingMetadata,
+  stageExplanation,
+} from './finding-review.ts'
 
 const article = findingArticle('LEGIARTI999999999801@2020-01-01')
 if (!article) throw Error('Version de test invalide')
@@ -57,4 +63,16 @@ test('les pièces absentes ne sont pas inventées', () => {
     certificateSections('{"credits":[],"pinned":{},"evidence":null}').every((x) => x.content === null),
   ).toBe(true)
   expect(certificateSections('{"evidence":{"resultat":0}}')[1]?.content).toContain('"resultat": 0')
+})
+
+test('les aperçus de partage indiquent le retrait ou le rejet, même sans message joint', () => {
+  for (const [status, statusLabel] of [
+    ['withdrawn', 'Retirée'],
+    ['rejected', 'Écartée'],
+  ] as const) {
+    const metadata = sharingMetadata({ ...fixture, status, statusLabel }, 'Renvoi')
+    expect(metadata.title).toStartWith(statusLabel)
+    expect(metadata.title).toContain(fixture.id)
+    expect(metadata.description).toContain(statusLabel)
+  }
 })

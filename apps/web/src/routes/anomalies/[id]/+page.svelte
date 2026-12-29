@@ -8,6 +8,7 @@ import {
   exportText,
   repository,
   reviewText,
+  sharingMetadata,
   stageExplanation,
 } from '#lib/finding-review.ts'
 import { isRoundingFinding } from '#lib/finding-rounding.ts'
@@ -31,6 +32,7 @@ const isRounding = $derived(
 const removed = $derived(isRemovedFindingStage(item.status))
 const registryHref = $derived(findingListHref(item.category, removed ? 'removed' : undefined))
 const title = $derived(item.type === 'SYNTAXE' ? 'Défaut typographique' : item.typeLabel)
+const share = $derived(sharingMetadata(item, title))
 const statusPill = $derived(STATUS_PILLS[item.status] ?? 'pill-neutral')
 const versions = $derived(citedVersions(item))
 const prompt = $derived(reviewText(item).prompt)
@@ -59,8 +61,10 @@ function download() {
 </script>
 
 <svelte:head>
-  <title>{title} · {item.id} · BugDeLoi</title>
-  <meta name="description" content="Le texte concerné, les contrôles effectués et le statut du constat pour le dossier {item.id}." />
+  <title>{share.title}</title>
+  <meta name="description" content={share.description} />
+  <meta property="og:title" content={share.title} />
+  <meta property="og:description" content={share.description} />
 </svelte:head>
 
 <article>
@@ -88,7 +92,7 @@ function download() {
       {/if}
       <p class="max-w-[60ch] text-claim text-ink wrap-anywhere">{item.claim}</p>
       <div class="flex flex-wrap items-center gap-4">
-        <ShareBar title={title} path={`/anomalies/${item.id}`} text={`${title} · ${item.id} (${item.statusLabel}) · BugDeLoi`} />
+        <ShareBar title={share.title} path={`/anomalies/${item.id}`} text={share.title} />
         <button type="button" class="btn btn-secondary" onclick={download}>Exporter la fiche (.txt)</button>
         <a href="#donnees-techniques" class="text-small font-semibold">Certificat et rejeu</a>
       </div>
@@ -211,13 +215,19 @@ function download() {
             <Disclosure title={section.title}>
               <pre class="whitespace-pre-wrap wrap-anywhere text-small"><code>{section.content}</code></pre>
             </Disclosure>
+          {:else if section.field === 'evidence'}
+            <p class="max-w-[62ch] text-small text-muted">
+              Le champ <code>evidence</code> est absent ou vide. D’autres parties du certificat peuvent contenir les entrées et les résultats.
+              Ouvrez le certificat complet ci-dessous pour les consulter.
+            </p>
           {:else}
-            <p class="text-small text-muted">{section.title} · information absente du certificat</p>
+            <p class="text-small text-muted">{section.title} · champ <code>{section.field}</code> absent ou vide</p>
           {/if}
         {/each}
-        <Disclosure title="Certificat complet (JSON)">
-          <pre class="wrap-anywhere whitespace-pre-wrap rounded-[var(--radius)] bg-obs-bg p-4 text-sm text-obs-ink"><code>{item.certificate}</code></pre>
-        </Disclosure>
+        <details id="certificat" class="scroll-mt-24 rounded-[var(--radius-lg)] border border-line bg-surface p-4">
+          <summary class="cursor-pointer text-small font-semibold">Certificat complet et données du contrôle (JSON)</summary>
+          <pre class="mt-4 wrap-anywhere whitespace-pre-wrap rounded-[var(--radius)] bg-obs-bg p-4 text-sm text-obs-ink"><code>{item.certificate}</code></pre>
+        </details>
       </div>
     </div>
   </section>
