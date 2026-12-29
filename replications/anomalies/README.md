@@ -1,6 +1,8 @@
 # Réexamen indépendant des anomalies (`replications/anomalies/`)
 
 > **Portée de « reproduit »** : ce mot signifie que le script indépendant retrouve **un fait de texte** dans les XML DILA officiels (numéro réattribué, subdivision absente, date passée, alinéa déplacé ou effet de seuil arithmétique), **pas une impossibilité juridique** ni une « erreur de droit ». Les 21 cas ci-dessous ont été choisis dans `selection.ts` parmi les plus nets : ce compte (`reproduit` / `réfuté` / `indéterminé`) **ne mesure donc pas le taux d'erreur des détecteurs** sur l'ensemble du registre.
+>
+> **Statut des résultats et périmètre du compte** : les conclusions ci-dessous sont un **résultat du programme** produit par la famille `google` (`gemini-helium`), **pas** une qualification définitive ni un verdict. Seuls les points contrôlés dans les revues de PR sont **relus par une autre famille** (voir l'historique des PR `#1734`, `#1736`, `#1738` et `#1740`). Les **3 sujets de `selection.ts` sans identifiant `F-*`** (`CASF D423-14`, issue `#1648` ; `CT D5134-157`, issue `#1470` ; `CT L321-13`, issue `#1649`) **ne sont pas comptés** dans les 21 cas ci-dessous.
 
 Ce dossier rassemble la vérification indépendante des 21 anomalies sélectionnées dans `apps/web/src/lib/server/selection.ts`. Chaque cas dispose d'un dossier structuré (`<id>/dossier.yaml`), d'un lanceur de rejeu (`<id>/rejeu.py`) et d'une conclusion limitée à un seul mot : `reproduit`, `réfuté` ou `indéterminé`.
 
@@ -9,15 +11,15 @@ Ce dossier rassemble la vérification indépendante des 21 anomalies sélectionn
 ## Méthode
 
 1. **Rejeu du détecteur existant** : `bun packages/sweep/src/cli.ts replay <id>` (lecture seule).
-2. **Seconde implémentation déterministe et indépendante** (`dila_reader.py`, `checks.py`, `verifier_tous.py`), sans importer ni recopier `packages/sweep` et sans interroger PostgreSQL : lecture directe en flux du stock global DILA épinglé (`Freemium_legi_global_20261108-140000.tar.gz`) et de ses incréments jusqu'au `2026-12-27`, avec vérification SHA-256 de chaque archive parcourue, état historique lu sur `<VERSION etat="...">`, liaison de la cible à la référence verbatim, détection automatique de la première version réemployée et contrôle de cohérence avec `claim_publie`.
+2. **Seconde implémentation déterministe et indépendante** (`dila_reader.py`, `checks.py`, `verifier_tous.py`), sans importer ni recopier `packages/sweep` et sans interroger PostgreSQL : lecture directe en flux du manifeste complet [`contexte-archives.json`](contexte-archives.json) (54 archives : stock global `Freemium_legi_global_20261108-140000.tar.gz` et tous les incréments jusqu'à `LEGI_20261227-212704.tar.gz`, dont `LEGI_20261108-210452.tar.gz`), avec refus de toute omission ou divergence SHA-256, normalisation de l'extension `.xml` pour `liste_suppression_legi.dat`, état historique lu sur `<VERSION etat="...">`, liaison de la cible à la référence verbatim, détection automatique de la première version réemployée et contrôle de cohérence avec `claim_publie`.
 3. **Contre-vérification active** : recherche d'exceptions, de renvois temporels, de versions ultérieures ou différées, de reprises lexicales et de variations d'arrondi.
 4. **Distinction juridique** : chaque dossier sépare explicitement une mauvaise référence, une caducité textuelle ou un effet de seuil d'une véritable impossibilité juridique.
 
-## Bilan
+## Bilan (résultat du programme — `F-*` uniquement, hors 3 sujets sans identifiant)
 
-| Reproduits | Réfutés | Indéterminés | Total examiné | Restent (sur 21) |
-| ---------: | ------: | -----------: | ------------: | ---------------: |
-|         21 |       0 |            0 |            21 |                0 |
+| Reproduits (résultat du programme) | Réfutés | Indéterminés | Total examiné (hors 3 sujets sans `F-*`) | Relu par une autre famille |
+| ---------------------------------: | ------: | -----------: | ---------------------------------------: | :------------------------- |
+|                                 21 |       0 |            0 |                                       21 | partiel (voir revues PR)   |
 
 | ID            | Type / détecteur                            | Conclusion                             | Synthèse                                                                                                                                                                   | Ce que cela change concrètement                                                                                              |
 | ------------- | ------------------------------------------- | -------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------- |
