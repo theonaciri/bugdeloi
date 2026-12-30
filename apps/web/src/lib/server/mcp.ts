@@ -9,6 +9,7 @@ import {
   isFindingStatus,
 } from '@bugdeloi/core/findings'
 import { LEGIARTI_RE, legifranceArticleUrl } from '@bugdeloi/core/legi'
+import { DATE_DE_CALCUL } from '@bugdeloi/sociofiscal'
 import summary from '../../../../../replications/c0.3/summary.json'
 import { joinText } from '../join-text.ts'
 import { readVerifications } from './c03-verifications.ts'
@@ -91,8 +92,7 @@ const oracle = [
   },
   {
     name: 'simuler_reforme',
-    description:
-      'Comparer le droit en vigueur et une réforme pour ce foyer et cinq foyers types, avec hypothèses.',
+    description: `Comparer le droit de référence au ${DATE_DE_CALCUL} et un scénario de réforme pour ce foyer et cinq foyers types, avec hypothèses. Le scénario n’est pas une prévision du droit futur.`,
     schema: schemas.reforme,
     run: executerSimulationReforme,
   },

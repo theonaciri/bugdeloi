@@ -1,4 +1,5 @@
 import { expect, test } from 'bun:test'
+import { DATE_DE_CALCUL } from '@bugdeloi/sociofiscal'
 import * as calcul from '../../routes/api/v2/calcul/+server.ts'
 import * as enquetes from '../../routes/api/v2/enquetes/+server.ts'
 import * as falaises from '../../routes/api/v2/falaises/+server.ts'
@@ -97,6 +98,10 @@ test('MCP publie et exécute les cinq outils', async () => {
   expect((await appeler('simuler_situation', { situation })).trace[0].legiarti).toStartWith('LEGIARTI')
   expect((await appeler('comparer_transition', { situation })).ecarts.revenuDisponible).toBe(-1055.96)
   expect((await appeler('chasser_falaises', chasse)).falaises[0].delta).toBe(-1055.96)
+  const description = liste.result.tools.find(
+    (t: { name: string }) => t.name === 'simuler_reforme',
+  )?.description
+  expect(description).toContain(DATE_DE_CALCUL)
   expect((await appeler('simuler_reforme', projet)).foyersTypes).toHaveLength(5)
   expect((await appeler('lister_enquetes', {})).enquetes).toHaveLength(6)
   expect((await appeler('lister_enquetes', { slug: 'falaise-rsa-apl' })).histoire.length).toBeGreaterThan(0)
@@ -156,7 +161,7 @@ test('HTTP distingue liste, détail, dossier absent et paramètres invalides', a
 function verifierEnveloppe(data: unknown) {
   expect(data).toMatchObject({
     moteur: { execution: 'miroir-typescript', paquet: '@bugdeloi/sociofiscal', referenceCatala: '1.3.2' },
-    dateDeCalcul: expect.any(String),
+    dateDeCalcul: DATE_DE_CALCUL,
     hypotheses: expect.anything(),
     sourcesParametres: expect.anything(),
     reserves: expect.arrayContaining([expect.stringContaining('CAF'), expect.stringContaining('Outre-mer')]),

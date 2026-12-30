@@ -1,9 +1,12 @@
 <script lang="ts">
+import { DATE_DE_CALCUL } from '@bugdeloi/sociofiscal'
 import { CopyButton } from '#lib/components/ui/index.ts'
+import { formatLegiDate } from '#lib/format.ts'
 import type { PageProps } from './$types'
 
 let { data }: PageProps = $props()
 
+const dateReference = formatLegiDate(DATE_DE_CALCUL)
 const mcp = $derived(`${data.origine}/api/mcp`)
 const connexions = $derived([
   { nom: 'Claude Code', texte: `claude mcp add --transport http bugdeloi ${mcp}` },
@@ -35,7 +38,7 @@ const outils = $derived([
   },
   {
     nom: 'simuler_reforme',
-    role: `Applique l’une des ${data.nombres.reformes} réformes du catalogue et mesure l’écart en euros.`,
+    role: `Applique l’une des ${data.nombres.reformes} réformes du catalogue au droit de référence du ${dateReference} et mesure l’écart en euros.`,
     entrees: 'situation, reformeId',
   },
   {
@@ -57,7 +60,7 @@ const routes = [
   },
   {
     nom: 'POST /api/v2/reforme',
-    role: 'Compare le droit en vigueur et une réforme. En GET, la route donne le catalogue et ses identifiants.',
+    role: `Compare le droit de référence au ${dateReference} et un scénario de réforme. En GET, la route donne le catalogue, ses identifiants et la date de calcul.`,
     entrees: 'situation, reformeId',
   },
   {

@@ -9,6 +9,7 @@
  */
 import { existsSync } from 'node:fs'
 import { CODES } from '../packages/core/src/legi.ts'
+import { DATE_DE_CALCUL } from '../packages/sociofiscal/src/parametres.ts'
 
 const ROUTES = [
   '/',
@@ -107,6 +108,13 @@ async function main() {
       const res = await fetchRoute(`${baseUrl}${route}`)
       if (res.status !== 200) {
         failures.push(`${route} -> HTTP ${res.status}`)
+      } else if (route === '/reformes') {
+        // Date visible avant le choix, après les foyers types et près du budget personnalisé.
+        const html = await res.text()
+        if (html.split(`datetime="${DATE_DE_CALCUL}"`).length - 1 < 3)
+          failures.push(
+            `${route} -> date du droit de référence (${DATE_DE_CALCUL}) absente près des résultats`,
+          )
       }
     }
     if (failures.length > 0) {
