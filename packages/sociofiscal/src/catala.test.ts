@@ -92,7 +92,7 @@ const disponible = imageDisponible()
 if (!disponible) console.warn('Image Catala absente : essais Catala et différentiel non exécutés.')
 
 // La CI exige Catala : un essai sauté y passerait pour une réussite.
-test.runIf(Boolean(process.env.BDL_EXIGE_CATALA))('la CI dispose de l’image Catala', () => {
+test.if(Boolean(process.env.BDL_EXIGE_CATALA))('la CI dispose de l’image Catala', () => {
   expect(disponible).toBe(true)
 })
 
