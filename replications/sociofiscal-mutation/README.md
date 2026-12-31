@@ -12,13 +12,13 @@ Compter moins de dix minutes sur 4 cœurs, avec l'image `localhost/bugdeloi-cata
 
 ## État au 31 décembre 2026
 
-| Sort du changement | Sur 210 |
-| --- | ---: |
-| vu par la comparaison | 193 |
-| Catala s'arrête en exécutant | 10 |
-| vu par les refus d'entrées | 2 |
-| vu par les essais Catala seuls | 1 |
-| non vu | 4 |
+| Sort du changement             | Sur 210 |
+| ------------------------------ | ------: |
+| vu par la comparaison          |     193 |
+| Catala s'arrête en exécutant   |      10 |
+| vu par les refus d'entrées     |       2 |
+| vu par les essais Catala seuls |       1 |
+| non vu                         |       4 |
 
 Avant les foyers placés sur des bornes, 32 changements sur 208 passaient inaperçus. Les 27 foyers ajoutés ont été
 cherchés pour ces constantes. Comparés à OpenFisca-France, les premiers ont montré que la CRDS de l'aide au logement
