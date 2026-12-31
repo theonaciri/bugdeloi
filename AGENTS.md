@@ -32,6 +32,8 @@ L’[archive v0](docs/ARCHIVE-V0.md) donne accès à l’ancienne charte et aux 
 10. **Emploie le vocabulaire défini au §4.** Un constat commence comme candidat.
     Les verdicts de qualification relèvent d’un humain habilité.
 
+- Pour chaque constante signalée, retrouve l’alinéa qui fixe la valeur ou la date de version de la fiche pour la borne d’application. Cite cette source au plus près de la règle. Si elle manque, signale le blocage sans inventer de référence.
+
 ## 2. Glossaire
 
 - Un **alinéa source** est ancré dans une version LEGI identifiée et datée.
