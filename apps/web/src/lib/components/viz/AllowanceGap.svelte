@@ -1,7 +1,7 @@
 <!--
-  Écart C0.3 décomposé ligne à ligne : deux barres empilées (programme Inria, loi en vigueur) à la même
+  Écart C0.3 décomposé ligne à ligne : deux barres empilées (programmes Inria et C0.3) à la même
   échelle, puis le tableau du calcul. Gris : ligne comptée des deux côtés ; orange hachuré : comptée par
-  Inria seul ; violet : comptée par la loi en vigueur seule. Couleur doublée d'un motif et d'une légende.
+  Inria seul ; violet : comptée par C0.3 seul. Couleur doublée d'un motif et d'une légende.
 -->
 <script lang="ts">
 import type { AllowanceBreakdown, BreakdownLine } from '#lib/c03-breakdowns.ts'
@@ -15,7 +15,7 @@ const kindOf = (line: BreakdownLine): Kind =>
 const KIND_LABEL: Record<Kind, string> = {
   shared: 'Compté par les deux',
   inria: 'Ajouté par le programme Inria seul',
-  law: 'Prévu par la loi en vigueur, absent chez Inria',
+  law: 'Ajouté par le programme C0.3 seul',
 }
 
 const euros = new Intl.NumberFormat('fr-FR', { style: 'currency', currency: 'EUR' })
@@ -46,7 +46,7 @@ function segments(side: 'inria' | 'law') {
 
 const rows = $derived([
   { side: 'inria' as const, label: 'Programme Inria', total: item.inriaCents, segs: segments('inria') },
-  { side: 'law' as const, label: 'Loi en vigueur', total: item.lawCents, segs: segments('law') },
+  { side: 'law' as const, label: 'Programme C0.3', total: item.lawCents, segs: segments('law') },
 ])
 
 let active = $state<number | null>(null)
@@ -114,7 +114,7 @@ const kinds = $derived([...new Set(item.lines.map(kindOf))])
       <strong class="text-ink">{activeLine.label}</strong> : {activeLine.formula} ({activeLine.basis})
     {:else}
       <strong class="text-ink">Écart : {gap > 0 ? '+' : '−'}{eur(Math.abs(gap))} par mois</strong>
-      ({gap > 0 ? 'la loi en vigueur donne plus' : 'le programme Inria donne plus'}).
+      ({gap > 0 ? 'le programme C0.3 donne plus' : 'le programme Inria donne plus'}).
       Le tableau détaille chaque ligne du calcul.
     {/if}
   </p>
@@ -125,7 +125,7 @@ const kinds = $derived([...new Set(item.lines.map(kindOf))])
       <tr>
         <th scope="col">Ligne du calcul</th>
         <th scope="col" class="num">Inria</th>
-        <th scope="col" class="num">Loi</th>
+        <th scope="col" class="num">C0.3</th>
       </tr>
     </thead>
     <tbody>

@@ -24,6 +24,7 @@ import {
   versReponses,
   versSituation,
 } from '#lib/foyer.ts'
+import BudgetTable from './BudgetTable.svelte'
 import FoyerForm from './FoyerForm.svelte'
 import LawPassage from './LawPassage.svelte'
 import RevenueCurve from './RevenueCurve.svelte'
@@ -33,11 +34,13 @@ let {
   rapportInitial,
   presets,
   origine,
+  comparaison = false,
 }: {
   depart: SituationFoyer
   rapportInitial: RapportFalaises | null
   presets: { libelle: string; situation: SituationFoyer }[]
   origine: string
+  comparaison?: boolean
 } = $props()
 
 let reponses = $state(untrack(() => versReponses(depart)))
@@ -65,18 +68,20 @@ const presetActif = $derived(
   presets.findIndex((p) => forme(versSituation(versReponses(p.situation))) === forme(situation)),
 )
 
-// La courbe ne dépend pas du revenu saisi : elle n'est recalculée que si le reste du foyer change.
-const foyer = $derived(JSON.stringify({ ...situation, revenuNetImposableEuros: 0 }))
-let dernierFoyer = untrack(() => (rapportInitial ? foyer : ''))
+// Le curseur déplace le repère sans relancer le balayage tant que le profil et la plage sont inchangés.
+const borne = $derived(Math.max(60_000, Math.ceil(revenu / 20_000) * 20_000))
+const plage = $derived(JSON.stringify({ profil: { ...situation, revenuNetImposableEuros: 0 }, max: borne }))
+let dernierFoyer = untrack(() => (rapportInitial?.max === borne ? plage : ''))
 $effect(() => {
-  const demande = foyer
+  const demande = plage
   if (demande === dernierFoyer) {
     enCalcul = false
     return
   }
   enCalcul = true
   const minuterie = setTimeout(() => {
-    rapport = chasserFalaises(JSON.parse(demande) as SituationFoyer)
+    const { profil, max } = JSON.parse(demande) as { profil: SituationFoyer; max: number }
+    rapport = chasserFalaises(profil, { max })
     dernierFoyer = demande
     enCalcul = false
   }, 200)
@@ -183,7 +188,7 @@ function basculerPoste(cle: string, premiereEtapeId?: string) {
           </div>
           <div>
             <dt>Total des aides</dt>
-            <dd class="mono">{totalAides > 0 ? `+${eurosTable(totalAides)}` : '0,00 €'}</dd>
+            <dd class="mono">{r.revenuDisponiblePartiel ? 'Hors périmètre' : totalAides > 0 ? `+${eurosTable(totalAides)}` : '0,00 €'}</dd>
           </div>
           <div>
             <dt>Parts · taux marginal</dt>
@@ -217,11 +222,11 @@ function basculerPoste(cle: string, premiereEtapeId?: string) {
             {#if enCalcul || !rapport}
               Mise à jour de la courbe…
             {:else if rapport.falaises.length === 0}
-              Aucun effet de seuil supérieur à 10 € entre 0 et 60 000 €.
+              Aucun effet de seuil supérieur à 10 € entre 0 et {euros(rapport.max)}.
             {:else}
               {nombre(rapport.falaises.length)}
-              {rapport.falaises.length > 1 ? 'effets de seuil' : 'effet de seuil'} en rouge (cliquez sur un repère pour
-              y aller).
+              {rapport.falaises.length > 1 ? 'effets de seuil détectés' : 'effet de seuil détecté'}.
+              {fortes.length > 1 ? `Les ${fortes.length} plus fortes baisses sont en rouge.` : 'La baisse est en rouge.'}
             {/if}
           </p>
         </div>
@@ -280,6 +285,19 @@ function basculerPoste(cle: string, premiereEtapeId?: string) {
           {/if}
         {/if}
       </div>
+
+      {#if comparaison}
+        <div class="overflow-x-auto">
+          <h3 class="sous-section">Variation annuelle par poste</h3>
+          <BudgetTable
+            legende="Revenu disponible aux deux revenus comparés"
+            {situation}
+            avant={{ titre: euros(revenu), revenu, montants: r }}
+            apres={{ titre: euros(revenu + t.deltaRevenuEuros), revenu: revenu + t.deltaRevenuEuros, montants: t.apres }}
+          />
+          <p class="text-small text-muted">Montants avant paiement du loyer.</p>
+        </div>
+      {/if}
 
       <div class="boite">
         <div class="etapes">

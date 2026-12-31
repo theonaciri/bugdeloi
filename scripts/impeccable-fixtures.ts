@@ -25,6 +25,7 @@ export const fixtureRoutes = new Map([
   ['/a/[handle]', `/a/${handle}`],
   ['/anomalies/[id]', `/anomalies/${findingId}`],
   ['/article/[legiarti]', `/article/${articleId}`],
+  ['/enquetes/[slug]', '/enquetes/falaise-rsa-apl'],
   ['/evenement/[id]', `/evenement/${eventId}`],
   ['/observations/[id]', '/observations/1'],
   ['/taches/[id]', `/taches/${taskId}`],

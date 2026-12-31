@@ -1,6 +1,5 @@
 import { legifranceArticleUrl } from '@bugdeloi/core/legi'
-import { C03_CASE_CONTEXT } from '#lib/c03-overview.ts'
-import type { EuroCase } from '#lib/components/viz/C03EuroBars.svelte'
+import { C03_EURO_CASES } from '#lib/c03-overview.ts'
 import { readVerifications } from '#lib/server/c03-verifications.ts'
 import summary from '../../../../../../replications/c0.3/summary.json'
 import type { PageServerLoad } from './$types'
@@ -16,21 +15,6 @@ const reports = import.meta.glob<string>('../../../../../../docs/audits/verifica
 })
 const reportsUrl = `${repo}/main/docs/audits/verifications`
 
-const euroCases: EuroCase[] = summary.cases
-  .filter(
-    (row): row is typeof row & { expected: number; actual: number } =>
-      typeof row.expected === 'number' && typeof row.actual === 'number',
-  )
-  .map((row) => ({
-    id: row.id,
-    name: row.name,
-    status: row.status === 'passed' ? 'passed' : row.status === 'failed' ? 'failed' : 'error',
-    expected: row.expected,
-    actual: row.actual,
-    classification: row.classification,
-    contextLabel: C03_CASE_CONTEXT[row.name]?.replaceAll(' \u2014 ', ' · '),
-  }))
-
 const articles = {
   Test3: {
     label: 'Article D755-5, II, alinéa 2, du code de la sécurité sociale',
@@ -41,7 +25,7 @@ const articles = {
     inriaWhy:
       'Le programme Inria applique une règle générale qui exclut l’enfant unique de la majoration d’âge.',
     lawWhy:
-      'Notre programme applique la règle propre à la Guyane de l’article D755-5. Elle prévoit un supplément lié à l’âge pour un enfant unique.',
+      'Le programme C0.3 applique à cet enfant la majoration d’âge en se fondant sur la règle propre à la Guyane de l’article D755-5.',
   },
   Test12: {
     label: 'Article 7, alinéa 5, de l’ordonnance du 7 février 2002',
@@ -53,7 +37,7 @@ const articles = {
     inriaWhy:
       'Le programme Inria ajoute au montant pour quatre enfants un ancien montant maintenu et un supplément lié à l’âge.',
     lawWhy:
-      'L’article 7 réserve le maintien de l’ancien montant aux foyers où cet enfant reste seul à charge. Notre programme applique le barème de Mayotte à la date du cas.',
+      'Le programme C0.3 réserve le maintien de l’ancien montant aux foyers où cet enfant reste seul à charge. Il applique ici le barème de Mayotte à la date du cas.',
   },
 } as const
 
@@ -74,7 +58,7 @@ const disagreements = (['Test3', 'Test12'] as const).map((name) => {
 
 export const load: PageServerLoad = () => ({
   cases: summary.cases,
-  euroCases,
+  euroCases: C03_EURO_CASES,
   scores: summary.scores,
   disagreements,
   audit,

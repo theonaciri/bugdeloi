@@ -79,7 +79,7 @@ function classify(test: (typeof data.cases)[number]) {
       {data.scores.completed.total} contrôles et comparons les montants mensuels obtenus.
     </p>
     <p class="max-w-[54ch] rounded-xl border border-notice-line/50 bg-notice/60 px-5 py-3.5 text-sm font-medium text-notice-ink">
-      Les écarts présentés ici restent non tranchés.
+      Cette expérience historique compare deux programmes. Les écarts en Guyane et à Mayotte restent à trancher.
     </p>
   </div>
 </header>
@@ -177,7 +177,7 @@ function classify(test: (typeof data.cases)[number]) {
               <dd class="mt-2 text-sm leading-relaxed text-muted">{article.inriaWhy}</dd>
             </div>
             <div>
-              <dt class="text-sm font-semibold text-brand-strong">Ce que donne la loi en vigueur</dt>
+              <dt class="text-sm font-semibold text-brand-strong">Montant du programme C0.3</dt>
               <dd class="mt-2 font-display text-2xl font-semibold tabular text-brand-strong sm:text-3xl">{display(result.actual)}</dd>
               <dd class="mt-2 text-sm leading-relaxed text-muted">{article.lawWhy}</dd>
             </div>
@@ -190,7 +190,8 @@ function classify(test: (typeof data.cases)[number]) {
             · {article.id} · version du {formatLegiDate(article.version)}
           </p>
           <div class="space-y-2 text-sm">
-            <h4 class="font-semibold text-ink">Relectures indépendantes par d’autres modèles</h4>
+            <h4 class="font-semibold text-ink">Avis de modèles d’IA</h4>
+            <p class="text-muted">Ces avis documentent les lectures possibles. La question juridique reste ouverte.</p>
             <ul class="space-y-2 text-muted">
               {#each verifications as report (report.url ?? report.family)}
                 <li>
@@ -213,9 +214,9 @@ function classify(test: (typeof data.cases)[number]) {
 <section class="border-t border-line bg-bg" aria-labelledby="cas">
   <div class="container-wide space-y-10 py-12 sm:space-y-12 sm:py-16">
     <div class="space-y-4">
-      <h2 id="cas" class="text-3xl text-ink sm:text-4xl">Tableau complet des {data.scores.completed.total} cas</h2>
+      <h2 id="cas" class="text-3xl text-ink sm:text-4xl">Tableau des {data.scores.completed.total} contrôles</h2>
       <p class="max-w-[54ch] leading-relaxed text-muted">
-        La colonne « Ce que donne la loi » présente le résultat de notre programme. Les lignes sans montant
+        Les {data.euroCases.length} comparaisons de montants figurent dans ce tableau. Les autres contrôles
         portent sur le droit aux allocations ou sur la structure du programme.
       </p>
       <!-- svelte-ignore a11y_no_noninteractive_tabindex (Défilement horizontal du tableau au clavier.) -->
@@ -225,8 +226,8 @@ function classify(test: (typeof data.cases)[number]) {
           <thead class="border-b border-line text-left text-ink">
             <tr>
               <th scope="col">Cas</th>
-              <th scope="col">Montant du programme Inria</th>
-              <th scope="col">Ce que donne la loi</th>
+              <th scope="col">Programme Inria</th>
+              <th scope="col">Programme C0.3</th>
               <th scope="col">Résultat</th>
               <th scope="col">Explication</th>
             </tr>

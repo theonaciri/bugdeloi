@@ -22,6 +22,8 @@ const reponse = {
       code: apres.code,
       article: apres.article,
       legiarti: apres.legiarti,
+      version: apres.version,
+      empreinte: apres.empreinte,
       extrait: apres.extrait,
       formule: apres.formule,
     },
