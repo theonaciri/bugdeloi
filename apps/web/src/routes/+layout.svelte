@@ -183,6 +183,7 @@ const ogImageUrl = $derived(`${page.url.origin}/images/og-bugdeloi.png`)
       <button
         type="button"
         onclick={() => (mobileNavOpen = !mobileNavOpen)}
+        aria-controls={mobileNavOpen ? 'menu-mobile' : undefined}
         aria-expanded={mobileNavOpen}
         aria-label={mobileNavOpen ? 'Fermer le menu de navigation' : 'Ouvrir le menu de navigation'}
         class="inline-flex size-9 items-center justify-center rounded-[var(--radius-pill)] border border-line bg-surface text-ink lg:hidden cursor-pointer"
@@ -197,7 +198,7 @@ const ogImageUrl = $derived(`${page.url.origin}/images/og-bugdeloi.png`)
   </div>
 
   {#if mobileNavOpen}
-    <nav aria-label="Navigation mobile" class="max-h-[calc(100dvh-8rem)] overflow-y-auto border-t border-line bg-surface px-5 py-4 lg:hidden">
+    <nav id="menu-mobile" aria-label="Navigation mobile" class="max-h-[calc(100dvh-8rem)] overflow-y-auto border-t border-line bg-surface px-5 py-4 lg:hidden">
       <ul class="grid gap-1">
         {#each nav as item (item.href)}
           <li>

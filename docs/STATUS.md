@@ -1168,3 +1168,9 @@ La PR #1 reprend le workflow de `main` et conserve son digest Catala amd64.
 - Les pages d’impôt et de revenu disponible utilisent `@bugdeloi/sociofiscal`. Les relevés C0.6 et C0.7 restent historiques, comme les niveaux N0 à N4 et le mode d’emploi du guichet. Aucun changement de règle, de badge ou de minuterie.
 - En local, build de production, 56 réponses HTTP 200, 92 liens et ancres de l’accueil examinés, recherche et appel MCP dans Chromium. Accueil aux largeurs 320, 390, 1 024 et 1 440 px. Impeccable sur 12 pages rendues sans constat. Ces contrôles portent sur l’interface.
 - Après correction des bordures du formulaire d’amendement et de la largeur des paragraphes sur les modèles, Impeccable ne relève plus de constat sur les 45 pages rendues. Navigation mobile testée à 320 × 590 px. Le rejeu par l’API conserve les deux écarts observés selon le loyer.
+
+### 31/12/2026 — Correction de l’étude C0.3 après relecture de la restauration (openai)
+
+- L’ancien accueil confondait les 12 contrôles réussis sur 17 avec les montants concordants. Le lien des expériences en production annonçait aussi 17 cas en euros. Les [résultats C0.3](../replications/c0.3/summary.json) distinguent 14 comparaisons de montants, deux contrôles de structure et un test d’ouverture du droit. Parmi les montants, 9 concordent, 3 diffèrent d’un centime et 2 écarts restent à trancher en Guyane et à Mayotte.
+- Décompte commun à l’accueil, aux expériences et à l’étude. Les figures désignent les deux programmes. Les avis d’IA ne tranchent pas les écarts. Ajout d’un [test de décompte](../apps/web/src/lib/c03-breakdowns.test.ts) et contrôle des trois filtres dans Chromium à 320 et 1 440 px.
+- Lien accessible du bouton au menu mobile et retrait de la promesse d’attribution d’un pseudo. Aucun changement dans les calculs.

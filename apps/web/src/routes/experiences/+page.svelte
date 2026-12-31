@@ -151,17 +151,17 @@ let { data }: PageProps = $props()
           </h2>
           <span class="mt-3 inline-flex rounded-full px-3 py-1 text-xs font-semibold bg-amber-soft text-amber">Étude à l’aveugle</span>
           <p class="mt-4 text-base leading-relaxed text-muted">
-            Un modèle d’IA a reçu uniquement le texte officiel du Code de la sécurité sociale, sans accès au programme
-            ni aux tests de l’Inria. Sur 17 cas officiels, 12 réussissent (dont 9 montants identiques au centime), 3
-            diffèrent de 0,01 € par placement d’arrondi, et 2 écarts de fond (Guyane et Mayotte) attendent une relecture
-            juridique.
+            Une IA a écrit le programme C0.3 à partir des textes, sans accès au programme ni aux tests d’Inria.
+            Les deux programmes donnent {data.c03.identiques} montants identiques sur {data.c03.total}.
+            L’ordre des arrondis explique {data.c03.unCentime} écarts d’un centime. Les {data.c03.autresEcarts} autres
+            écarts, en Guyane et à Mayotte, restent à trancher.
           </p>
           <p class="mt-3 text-sm font-medium text-notice-ink">
             Résultat provisoire · écarts non tranchés
           </p>
         </div>
         <a href="/experiences/allocations-familiales" class="btn btn-primary mt-auto">
-          Consulter les 17 cas en euros →
+          Comparer les {data.c03.total} montants →
         </a>
       </li>
 

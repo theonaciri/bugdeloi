@@ -45,6 +45,9 @@ const exemple = $derived(data.exemple)
 const snap = $derived(data.snapshot)
 const sp = $derived(data.specimen)
 const c03 = $derived(data.c03)
+const bilanAllocations = $derived(
+  `Pour les allocations familiales, les programmes Inria et C0.3 donnent le même montant dans ${c03.identiques} cas sur ${c03.total}. ${c03.unCentime} écarts sont d’un centime. Les ${c03.autresEcarts} autres, en Guyane et à Mayotte, restent à trancher.`,
+)
 const levels = $derived.by(() => {
   const counts = emptyLevelCounts()
   for (const code of snap?.codes ?? []) addCounts(counts, code.byLevel)
@@ -502,11 +505,7 @@ const c03Deltas = $derived(
 
       {#if feedFilter === 'all' || feedFilter === 'social'}
         {#snippet allocSummary()}
-          <p>
-            Réplication aveugle des allocations familiales : {c03.scores.completed.passed} cas officiels Inria sur
-            {c03.scores.completed.total} concordent à l’euro près, et {c03Deltas.length} divergences de lecture restent
-            non tranchées.
-          </p>
+          <p>Dans cette étude historique, une IA a écrit le programme C0.3 à partir des textes, sans connaître les tests d’Inria. Le décompte des montants exclut les contrôles de structure et d’ouverture du droit.</p>
         {/snippet}
 
         {#snippet allocEvidence()}
@@ -519,7 +518,7 @@ const c03Deltas = $derived(
                 <div class="rounded-[var(--radius)] border border-line bg-surface p-4 space-y-1.5 text-small">
                   <p class="font-display font-bold text-ink">{s.territory}</p>
                   <p class="font-semibold text-amber tabular">
-                    Inria {s.expectedEur} € · Modèle {s.actualEur} € ({s.deltaLabel})
+                    Inria {s.expectedEur} € · C0.3 {s.actualEur} € ({s.deltaLabel})
                   </p>
                   <p class="text-muted">{s.summary}</p>
                   <a href={s.articleUrl} rel="external noopener" target="_blank" class="inline-flex items-center gap-1 font-semibold">
@@ -535,7 +534,7 @@ const c03Deltas = $derived(
         {#snippet allocSim()}
           <div class="flex flex-wrap items-center justify-between gap-4 rounded-[var(--radius)] border border-line bg-surface p-4">
             <p class="text-small text-muted">
-              Comparez les {c03.cases.length} cas d’allocations familiales dans le détail.
+              Comparez les {c03.total} montants et consultez les contrôles de structure et d’ouverture du droit.
             </p>
             <a href="/experiences/allocations-familiales" class="btn btn-primary text-small">
               <span>Voir l’étude complète</span>
@@ -547,22 +546,22 @@ const c03Deltas = $derived(
         <FactCard
           id="fil-allocations"
           railLabel="C0.3"
-          claim={`Allocations familiales outre-mer : ${c03.scores.completed.passed} cas sur ${c03.scores.completed.total} concordent avec le programme de référence Inria, et ${c03Deltas.length} lectures opposées apparaissent en Guyane (${c03Deltas[0]?.deltaLabel ?? ''}) et à Mayotte (${c03Deltas[1]?.deltaLabel ?? ''}).`}
+          claim={bilanAllocations}
           code="CSS"
           codeLabel="Allocations familiales · CSS"
-          verdict={`${c03Deltas.length} écarts non tranchés`}
+          verdict="Guyane et Mayotte · écarts à examiner"
           verdictTone="watch"
           authorInstitution="inria"
-          shareTitle={`BugDeLoi · ${c03Deltas.length} écarts non tranchés sur les allocations familiales outre-mer`}
-          shareText={`Réplication aveugle C0.3 : ${c03.scores.completed.passed}/${c03.scores.completed.total} cas Inria alignés et ${c03Deltas.length} lectures opposées en Guyane et à Mayotte, encore non tranchées.`}
+          shareTitle="BugDeLoi · Comparaison des allocations familiales"
+          shareText={bilanAllocations}
           sharePath="/experiences/allocations-familiales"
           contextLinks={[
-            { label: 'Étude C0.3 · Guyane et Mayotte', href: '/experiences/allocations-familiales', meta: `${c03.scores.completed.passed}/${c03.scores.completed.total}` },
+            { label: 'Étude C0.3 · Allocations familiales', href: '/experiences/allocations-familiales' },
             { label: 'Programmes de référence Inria', href: '/references' },
           ]}
           summary={allocSummary}
           tabs={[
-            { id: 'preuves', label: 'Preuves', content: allocEvidence },
+            { id: 'ecarts', label: 'Détail des écarts', content: allocEvidence },
             { id: 'etude', label: 'Étude', content: allocSim },
           ]}
         />
@@ -874,12 +873,12 @@ const c03Deltas = $derived(
           </a>
         {/each}
 
-        <a href="/join" class="face face-you group" title="Ajouter votre pseudo">
+        <a href="/join" class="face face-you group" title="Participer aux contrôles">
           <span class="face-slot">
             <Plus class="size-6" aria-hidden="true" />
           </span>
-          <span class="text-[0.8125rem] font-bold text-brand-strong">Votre pseudo</span>
-          <span class="text-[0.8125rem] text-muted">ici, bientôt</span>
+          <span class="text-[0.8125rem] font-bold text-brand-strong">Participer</span>
+          <span class="text-[0.8125rem] text-muted">aux contrôles</span>
         </a>
       </div>
     </div>
