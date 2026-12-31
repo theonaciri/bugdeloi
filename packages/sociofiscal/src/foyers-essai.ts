@@ -50,6 +50,57 @@ function foyerAleatoire(alea: () => number): SituationFoyer {
   }
 }
 
+/**
+ * Foyers placés sur une borne : chacun distingue une constante des programmes que les autres ne voient pas.
+ * Trouvés par la campagne de mutation (replications/sociofiscal-mutation).
+ * Revenu, couple, enfants, puis zone et loyer mensuel.
+ */
+const BORNES: [number, 0 | 1, number, (1 | 2 | 3)?, number?][] = [
+  [20737, 1, 8, 1, 703.53],
+  [9366, 0, 0, 1, 1146.74],
+  [10557, 1, 0, 1, 1405.1],
+  [2220, 1, 0, 2, 917.83],
+  [7856, 0, 0, 3, 768.08],
+  [9002, 1, 0, 1, 377.58],
+  [14445, 0, 0, 1, 302.09],
+  [20778, 0, 1, 1, 440.18],
+  [34386, 0, 4, 1, 1400.46],
+  [16100, 0, 3, 1, 703.06],
+  [8500, 0, 0, 2, 348.41],
+  [9100, 1, 0, 3, 395.86],
+  [6000, 0, 0, 1, 80],
+  [22000, 0, 1, 3, 443.86],
+  [9600, 0, 1, 1, 544.92],
+  [12500, 0, 2, 1, 623.99],
+  [16000, 0, 5, 1, 861.19],
+  [32575, 1, 0],
+  [24000, 0, 4, 1, 288.55],
+]
+
+const foyersBornes = (): SituationFoyer[] =>
+  BORNES.map(([revenuNetImposableEuros, couple, enfants, zone, loyerMensuelEuros]) => ({
+    revenuNetImposableEuros,
+    situationFamiliale: couple ? 'ImpositionCommune' : 'Célibataire',
+    enfantsAChargeExclusiveOuPrincipale: enfants,
+    appreciationVitSeul: false,
+    domicileFiscal: 'Métropole',
+    logement: zone ? { zone, loyerMensuelEuros: loyerMensuelEuros as number } : undefined,
+  }))
+
+/** Entrées que le moteur et Catala doivent refuser, l'une après l'autre. */
+export function foyersRefuses(): SituationFoyer[] {
+  const seul = (FOYERS_TYPES[0] as (typeof FOYERS_TYPES)[number]).situation
+  const famille = (FOYERS_TYPES[3] as (typeof FOYERS_TYPES)[number]).situation
+  return [
+    { ...famille, revenuNetImposableEuros: -1 },
+    { ...famille, enfantsAChargeExclusiveOuPrincipale: -1 },
+    { ...famille, enfantsEnResidenceAlternee: -1 },
+    // Plus d'adultes invalides que d'adultes.
+    { ...seul, situationFamiliale: 'Célibataire', adultesInvalides: 2 },
+    { ...famille, situationFamiliale: 'ImpositionCommune', adultesInvalides: 3 },
+  ]
+}
+
 /** Les deux côtés des seuils, puis un tirage à graine fixe. */
 export function situations(): SituationFoyer[] {
   const temoins = ENQUETES.flatMap(({ foyerTemoin }) =>
@@ -83,6 +134,7 @@ export function situations(): SituationFoyer[] {
     ...types,
     ...seuils,
     sansEtatCoherent,
+    ...foyersBornes(),
     ...Array.from({ length: 1200 }, () => foyerAleatoire(alea)),
   ]
 }

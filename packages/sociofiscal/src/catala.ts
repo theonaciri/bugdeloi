@@ -13,7 +13,7 @@ export const imageDisponible = () =>
   Bun.spawnSync(['podman', 'image', 'exists', IMAGE_CATALA], { stdout: 'ignore', stderr: 'ignore' }).success
 
 /** Copie les sources dans un dossier temporaire du conteneur, puis lance la commande. Hors réseau. */
-async function executer(commande: string, programme = '') {
+async function executer(commande: string, programme = '', sources = dossier) {
   const processus = Bun.spawn(
     [
       'podman',
@@ -28,7 +28,7 @@ async function executer(commande: string, programme = '') {
       '--tmpfs=/tmp:rw,exec,size=1g,mode=1777',
       '--memory=2g',
       '--timeout=240',
-      `--volume=${dossier}:/work:ro`,
+      `--volume=${sources}:/work:ro`,
       IMAGE_CATALA,
       'sh',
       '-c',
@@ -45,8 +45,8 @@ async function executer(commande: string, programme = '') {
 }
 
 /** Essais Catala du paquet : nombre de réussites et d'échecs annoncés par `clerk test`. */
-export async function lancerClerkTest() {
-  const { sortie, erreur, code } = await executer('clerk test --color=never')
+export async function lancerClerkTest(sources?: string) {
+  const { sortie, erreur, code } = await executer('clerk test --color=never', '', sources)
   const bilan = /Interpreted\s+(\d+)\s+(\d+)\s+(\d+)/.exec(sortie)
   if (!bilan) throw new Error(`Bilan de clerk test illisible.\n${sortie}\n${erreur}`)
   return { code, echecs: Number(bilan[1]), reussites: Number(bilan[2]), total: Number(bilan[3]) }
@@ -131,10 +131,14 @@ const TRANCHES: Record<string, TrancheAF> = {
 }
 
 /** Un résultat par situation, dans le même ordre. Échoue si Catala refuse une entrée. */
-export async function calculerAvecCatala(situations: SituationFoyer[]): Promise<ResultatCatala[]> {
+export async function calculerAvecCatala(
+  situations: SituationFoyer[],
+  sources?: string,
+): Promise<ResultatCatala[]> {
   const { sortie, erreur, code } = await executer(
     'clerk run essai.catala_fr --scope=Différentiel --color=never -c--output-format=json',
     programme(situations),
+    sources,
   )
   if (code !== 0) throw new Error(`Catala (code ${code}) :\n${erreur}\n${sortie}`)
   const { lignes } = JSON.parse(sortie) as { lignes: Record<string, string | boolean>[] }
