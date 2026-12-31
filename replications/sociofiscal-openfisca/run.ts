@@ -85,20 +85,37 @@ writeFileSync(join(import.meta.dir, 'resultats.json'), `${JSON.stringify({ ...bi
 
 const euros = (n: number) => `${n.toLocaleString('fr-FR', { maximumFractionDigits: 2 })} €`
 const causes = Map.groupBy(ecarts, (e) => e.cause)
-/** Les deux revenus à partir du passé d'un même foyer, côte à côte. */
+const revenuDe = (i: number) => euros(foyers[i]?.revenuNetImposableEuros ?? 0)
+const nomDuMois = (mois: string) =>
+  new Date(`${mois}-15T00:00:00Z`).toLocaleDateString('fr-FR', { month: 'long', timeZone: 'UTC' })
+
+/** Les deux revenus après le même passé, côte à côte. */
 function parMois(premier: number) {
-  const [reste, monte] = [suivis[premier], suivis[premier + 1]]
-  const lignes = (reste?.mois ?? []).map((m, k) => {
-    const n = monte?.mois[k]
+  const [bas, haut] = [suivis[premier], suivis[premier + 1]]
+  const lignes = (bas?.mois ?? []).map((m, k) => {
+    const n = haut?.mois[k]
     return `| ${m.mois} | ${euros(m.aideLogement)} | ${euros(m.rsa)} | ${euros(n?.aideLogement ?? 0)} | ${euros(n?.rsa ?? 0)} |`
   })
-  return `| Mois | Aide au logement, sans l'euro | RSA, sans l'euro | Aide au logement, avec l'euro | RSA, avec l'euro |
+  return `| Mois | Aide au logement à ${revenuDe(0)} | RSA à ${revenuDe(0)} | Aide au logement à ${revenuDe(1)} | RSA à ${revenuDe(1)} |
 | --- | ---: | ---: | ---: | ---: |
 ${lignes.join('\n')}`
 }
+
+// Après des mois avec RSA : le premier mois sans RSA, puis le premier mois où l'aide au logement diffère.
+const [avant, apres] = [suivis[0]?.mois ?? [], suivis[1]?.mois ?? []]
+const moisSortie = apres.find((m) => m.rsa === 0)?.mois
+const moisBaisse = apres.find((m, k) => m.aideLogement !== avant[k]?.aideLogement)?.mois
+if (!moisSortie || !moisBaisse)
+  throw new Error('Le suivi ne montre plus la sortie du RSA : relire le texte du rapport.')
 const alternances = suivis
   .slice(4)
-  .map((s) => `foyer ${s.foyer} : RSA de ${s.mois.map((m) => euros(m.rsa)).join(', puis ')}`)
+  .map(
+    (s) =>
+      `foyer ${s.foyer} : RSA de ${s.mois
+        .slice(0, 3)
+        .map((m) => euros(m.rsa))
+        .join(', puis ')}`,
+  )
   .join(' ; ')
 writeFileSync(
   join(import.meta.dir, 'RAPPORT.md'),
@@ -130,22 +147,25 @@ ${euros(foyers[1]?.revenuNetImposableEuros ?? 0)} non. C'est la comparaison que 
 
 ### Mois par mois, avec le même passé
 
-L'un garde son revenu, l'autre gagne un euro de plus par an à partir de juillet. Montants mensuels d'OpenFisca.
+Ici le foyer garde les mêmes revenus et le même RSA jusqu'en juin, puis passe à l'autre revenu à partir de juillet.
+Montants mensuels d'OpenFisca.
 
-Les deux touchaient le RSA jusqu'en juin :
+Après des mois à ${revenuDe(0)}, avec le RSA :
 
 ${parMois(0)}
 
-Aucun des deux ne le touchait jusqu'en juin :
+Après des mois à ${revenuDe(1)}, sans le RSA :
 
 ${parMois(2)}
 
-Avec le même passé, l'aide au logement est la même des deux côtés en juillet : seul le RSA diffère. La baisse de
-l'aide apparaît le mois suivant, parce qu'OpenFisca regarde le RSA du mois précédent. La différence de
-${euros(-(temoin.openfisca.aideLogement ?? 0))} par an ne vaut donc pas pour le mois même. Ce suivi ne reproduit ni le
+La baisse n'est pas immédiate. Le RSA se calcule sur les trois mois précédents : après un euro de plus par an, il
+tombe sous son minimum en ${nomDuMois(moisSortie)}, et l'aide au logement baisse en ${nomDuMois(moisBaisse)}, le mois suivant. La différence
+de ${euros(-(temoin.openfisca.aideLogement ?? 0))} par an d'aide au logement est celle de deux revenus stables. Ce suivi ne reproduit ni le
 calcul trimestriel du RSA par la caisse ni ses dates de déclaration.
 
-Pour le foyer sans état cohérent, le même suivi alterne : ${alternances}.
+Les barèmes d'aide au logement d'OpenFisca changent en octobre : les montants des deux colonnes bougent alors ensemble.
+
+Pour le foyer sans état cohérent, le même suivi alterne de juillet à septembre : ${alternances}.
 
 ## Ce qu'il a fallu aligner
 

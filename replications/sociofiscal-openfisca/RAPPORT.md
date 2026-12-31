@@ -33,30 +33,37 @@ Chaque côté est ici un revenu stable depuis des mois : le foyer à 12 191 �
 
 ### Mois par mois, avec le même passé
 
-L'un garde son revenu, l'autre gagne un euro de plus par an à partir de juillet. Montants mensuels d'OpenFisca.
+Ici le foyer garde les mêmes revenus et le même RSA jusqu'en juin, puis passe à l'autre revenu à partir de juillet.
+Montants mensuels d'OpenFisca.
 
-Les deux touchaient le RSA jusqu'en juin :
+Après des mois à 12 191 €, avec le RSA :
 
-| Mois    | Aide au logement, sans l'euro | RSA, sans l'euro | Aide au logement, avec l'euro | RSA, avec l'euro |
-| ------- | ----------------------------: | ---------------: | ----------------------------: | ---------------: |
-| 2026-07 |                         492 € |           6,07 € |                         492 € |              0 € |
-| 2026-08 |                         492 € |           6,07 € |                         410 € |              0 € |
-| 2026-09 |                         492 € |           6,07 € |                         410 € |              0 € |
+| Mois    | Aide au logement à 12 191 € | RSA à 12 191 € | Aide au logement à 12 192 € | RSA à 12 192 € |
+| ------- | --------------------------: | -------------: | --------------------------: | -------------: |
+| 2026-07 |                       492 € |         6,07 € |                       492 € |         6,07 € |
+| 2026-08 |                       492 € |         6,07 € |                       492 € |         6,04 € |
+| 2026-09 |                       492 € |         6,07 € |                       492 € |         6,01 € |
+| 2026-10 |                       498 € |         6,07 € |                       498 € |            0 € |
+| 2026-11 |                       498 € |         6,07 € |                       416 € |            0 € |
 
-Aucun des deux ne le touchait jusqu'en juin :
+Après des mois à 12 192 €, sans le RSA :
 
-| Mois    | Aide au logement, sans l'euro | RSA, sans l'euro | Aide au logement, avec l'euro | RSA, avec l'euro |
-| ------- | ----------------------------: | ---------------: | ----------------------------: | ---------------: |
-| 2026-07 |                         410 € |           6,07 € |                         410 € |              0 € |
-| 2026-08 |                         492 € |           6,07 € |                         410 € |              0 € |
-| 2026-09 |                         492 € |           6,07 € |                         410 € |              0 € |
+| Mois    | Aide au logement à 12 191 € | RSA à 12 191 € | Aide au logement à 12 192 € | RSA à 12 192 € |
+| ------- | --------------------------: | -------------: | --------------------------: | -------------: |
+| 2026-07 |                       410 € |            0 € |                       410 € |            0 € |
+| 2026-08 |                       410 € |         6,01 € |                       410 € |            0 € |
+| 2026-09 |                       492 € |         6,04 € |                       410 € |            0 € |
+| 2026-10 |                       498 € |         6,07 € |                       416 € |            0 € |
+| 2026-11 |                       498 € |         6,07 € |                       416 € |            0 € |
 
-Avec le même passé, l'aide au logement est la même des deux côtés en juillet : seul le RSA diffère. La baisse de
-l'aide apparaît le mois suivant, parce qu'OpenFisca regarde le RSA du mois précédent. La différence de
-984 € par an ne vaut donc pas pour le mois même. Ce suivi ne reproduit ni le
+La baisse n'est pas immédiate. Le RSA se calcule sur les trois mois précédents : après un euro de plus par an, il
+tombe sous son minimum en octobre, et l'aide au logement baisse en novembre, le mois suivant. La différence
+de 984 € par an d'aide au logement est celle de deux revenus stables. Ce suivi ne reproduit ni le
 calcul trimestriel du RSA par la caisse ni ses dates de déclaration.
 
-Pour le foyer sans état cohérent, le même suivi alterne : foyer 53 : RSA de 11,02 €, puis 0 €, puis 11,02 €.
+Les barèmes d'aide au logement d'OpenFisca changent en octobre : les montants des deux colonnes bougent alors ensemble.
+
+Pour le foyer sans état cohérent, le même suivi alterne de juillet à septembre : foyer 53 : RSA de 11,02 €, puis 0 €, puis 11,02 €.
 
 ## Ce qu'il a fallu aligner
 

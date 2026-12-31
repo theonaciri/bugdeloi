@@ -5,8 +5,8 @@ Entrée : `{"foyers": [situation, ...], "suivre": [{"depart": i, "foyer": j}, ..
 Sortie : `{"versions", "parametres", "resultats", "suivis"}`, un résultat par foyer, dans le même ordre.
 
 L'aide au logement dépend du RSA du mois précédent. `resultats` donne le régime d'un revenu stable : chaque foyer a
-le passé qui correspond à son propre revenu. `suivis` part au contraire du passé du foyer `depart`, applique le
-revenu du foyer `foyer` et calcule un mois après l'autre.
+le passé qui correspond à son propre revenu. `suivis` donne au contraire au foyer `foyer` les revenus et le RSA du
+foyer `depart` jusqu'en juin, puis ses propres revenus à partir de juillet, et calcule un mois après l'autre.
 
 Hypothèses, alignées sur celles du moteur : revenu stable, parts égales entre les mois ; impôt sur les revenus
 2025 à partir du revenu net imposable ; aides du mois de juillet 2026 × 12. `primeActivite` est la prime
@@ -26,7 +26,7 @@ ANNEE_IMPOT = 2025
 MOIS_AIDES = "2026-07"
 MOIS_REVENUS = [f"{a}-{m:02d}" for a in (2023, 2024, 2025, 2026) for m in range(1, 13)]
 MOIS_AVANT = [f"2026-{m:02d}" for m in range(1, 7)]
-MOIS_SUIVIS = [MOIS_AIDES, "2026-08", "2026-09"]
+MOIS_SUIVIS = [MOIS_AIDES, "2026-08", "2026-09", "2026-10", "2026-11"]
 # Prestations que le moteur déclare ne pas modéliser, ou n'a pas : OpenFisca les ajouterait aux ressources.
 HORS_MOTEUR = ("asf", "cf", "cf_non_majore_avant_cumul", "paje_base")
 STATUTS = {"Célibataire": "celibataire", "Divorcé": "divorce", "Veuf": "veuf", "ImpositionCommune": "marie"}
@@ -111,10 +111,11 @@ def calculer_impot(tbs, builder, foyers):
     return [{"impot": round(float(a), 2) + 0.0, "nombreDeParts": float(b)} for a, b in zip(du, parts)]
 
 
-def calculer_aides(tbs, builder, foyers, indices, rsa_avant, neutraliser=True, mois_calcul=MOIS_AIDES):
+def calculer_aides(tbs, builder, foyers, indices, rsa_avant, neutraliser=True, mois_calcul=MOIS_AIDES, anciens=None):
     """Une simulation vectorisée ; `rsa_avant` donne le RSA de chaque foyer, mois par mois, avant `mois_calcul`.
 
-    Un booléen vaut pour tous les mois : OpenFisca ne lit que sa positivité pour l'aide au logement.
+    Un booléen vaut pour tous les mois : OpenFisca ne lit que sa positivité pour l'aide au logement. `anciens`
+    donne, pour un foyer, la situation dont les revenus valent avant juillet 2026.
     """
     couverts = [m for m in MOIS_AVANT + MOIS_SUIVIS if m <= mois_calcul]
     avant = couverts[:-1]
@@ -124,19 +125,29 @@ def calculer_aides(tbs, builder, foyers, indices, rsa_avant, neutraliser=True, m
         s = foyers[i]
         p = f"f{i}:"
         couple, adultes, enfants, _, majores = composer(s, p)
-        revenu = s["revenuNetImposableEuros"]
+        ancien = (anciens or {}).get(i, s)
+        if {**ancien, "revenuNetImposableEuros": 0} != {**s, "revenuNetImposableEuros": 0}:
+            raise ValueError("Le passé d'un foyer ne peut différer que par son revenu.")
         activite = s.get("activite")
         # `{}` veut dire : revenu d'activité, sans option.
         travaille = activite is not None
         deux = couple and travaille and bool(activite.get("deuxRevenus"))
-        parts = [revenu / 2, revenu / 2] if deux else [revenu] + [0] * (len(adultes) - 1)
-        for nom, part in zip(adultes, parts):
-            imposable = brut_avant_abattement(part, abattement) / 12
+
+        def revenu(mois):
+            return (ancien if mois < MOIS_AIDES else s)["revenuNetImposableEuros"]
+
+        def part(rang, mois):
+            if deux:
+                return revenu(mois) / 2
+            return revenu(mois) if rang == 0 else 0
+
+        for rang, nom in enumerate(adultes):
+            imposable = {m: brut_avant_abattement(part(rang, m), abattement) / 12 for m in MOIS_REVENUS}
             entites["individus"][nom] = {
                 "age": {m: 40 for m in MOIS_REVENUS},
                 "statut_marital": {m: STATUTS[s["situationFamiliale"]] for m in MOIS_REVENUS},
-                "salaire_imposable": {m: imposable for m in MOIS_REVENUS},
-                "salaire_net": {m: (part / 12 if travaille else 0) for m in MOIS_REVENUS},
+                "salaire_imposable": imposable,
+                "salaire_net": {m: (part(rang, m) / 12 if travaille else 0) for m in MOIS_REVENUS},
             }
         for k, nom in enumerate(enfants):
             entites["individus"][nom] = {"age": {m: age_enfant(k, majores) for m in MOIS_REVENUS}}
@@ -144,7 +155,7 @@ def calculer_aides(tbs, builder, foyers, indices, rsa_avant, neutraliser=True, m
         famille = {
             "parents": adultes,
             "enfants": enfants,
-            "prestations_familiales_base_ressources": {m: revenu for m in couverts},
+            "prestations_familiales_base_ressources": {m: revenu(m) for m in couverts},
             "rsa": {m: passe(rsa_avant[i], m) for m in avant},
         }
         isole = travaille and bool(activite.get("appreciationIsoleMajore")) and not couple and s["appreciationVitSeul"]
@@ -196,12 +207,12 @@ def passe(rsa_avant, mois):
     return 1.0 if rsa_avant else 0.0
 
 
-def suivre(tbs, builder, foyers, depart_au_rsa, j):
-    """Le foyer `j`, mois après mois, avec un passé donné. Montants mensuels."""
+def suivre(tbs, builder, foyers, depart, depart_au_rsa, j):
+    """Le foyer `j` à partir de juillet, après les revenus et le RSA du foyer `depart`. Montants mensuels."""
     rsa = {m: 1.0 if depart_au_rsa else 0.0 for m in MOIS_AVANT}
     lignes = []
     for mois in MOIS_SUIVIS:
-        montants = calculer_aides(tbs, builder, foyers, [j], {j: rsa}, mois_calcul=mois)[j]
+        montants = calculer_aides(tbs, builder, foyers, [j], {j: rsa}, mois_calcul=mois, anciens={j: foyers[depart]})[j]
         rsa[mois] = montants["rsa"] / 12
         lignes.append({"mois": mois, "aideLogement": round(montants["aideLogement"] / 12, 2), "rsa": round(rsa[mois], 2)})
     return lignes
@@ -253,7 +264,7 @@ def main():
             aides[i]["rsaHistoriquePositif"] = sous_rsa[i]["rsa"] if avec_activite[i] else 0.0
             aides[i]["rsaHistoriqueNul"] = sans_rsa[i]["rsa"]
         suivis = [
-            d | {"departAuRsa": beneficiaire[d["depart"]], "mois": suivre(tbs, SimulationBuilder, foyers, beneficiaire[d["depart"]], d["foyer"])}
+            d | {"departAuRsa": beneficiaire[d["depart"]], "mois": suivre(tbs, SimulationBuilder, foyers, d["depart"], beneficiaire[d["depart"]], d["foyer"])}
             for d in entree.get("suivre", [])
         ]
         # Ce que le moteur ne compte pas, selon OpenFisca : un montant annuel par foyer.
