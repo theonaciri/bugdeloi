@@ -61,7 +61,7 @@ const serverTools = [
     name: 'get_c03_experiment',
     label: 'Expérience C0.3',
     args: {},
-    desc: '17 cas sur les allocations familiales et relectures indépendantes.',
+    desc: 'Contrôles des allocations familiales, montants comparés et avis de modèles d’IA.',
   },
   {
     name: 'search_articles',

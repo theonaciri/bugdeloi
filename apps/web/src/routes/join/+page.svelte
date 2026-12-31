@@ -50,16 +50,22 @@ const requestedTask = $derived.by(() => {
     <div class="container-page space-y-8">
       <div class="max-w-[54ch] space-y-4">
         <h2 id="archive-title" class="text-display text-ink">Ancien guichet de traduction</h2>
-        <p>Ces instructions sont conservées pour les tâches historiques. Les compteurs décrivent le corpus initial.</p>
+        <p>Le guichet distribuait les tâches de traduction article par article. Les compteurs décrivent le corpus initial.</p>
         {#if data.remaining > 0}
           <strong class="text-ink tabular">{formatInt(data.remaining)} articles</strong> sont encore au niveau N0 Brut sur
           {formatInt(data.totalInForce)} (<a href="/methode/archive-v0#compteur-articles">méthode</a>).
         {/if}
       </div>
-      {#if !data.available}
-        <p>Les données du guichet sont indisponibles.</p>
+      {#if !data.statsAvailable}
+        <p>Les compteurs du corpus sont indisponibles.</p>
       {/if}
-
+      {#if !data.available}
+        <p class="max-w-[54ch]">
+          Le guichet est en pause. Les anciennes tâches ne peuvent plus être réservées.
+          Consultez <a href="/methode/archive-v0">la méthode du premier corpus</a> ou
+          <a href="/enquetes">rejouez une enquête</a>.
+        </p>
+      {:else}
     <div class="max-w-[48rem]">
       <CommandBlock {joinUrl} showAgents={true} taskId={requestedTask} />
     </div>
@@ -152,9 +158,11 @@ const requestedTask = $derived.by(() => {
       {/if}
       </div>
     </div>
+      {/if}
   </div>
 </section>
 
+{#if data.available}
 <!-- 2. CE QUI SE PASSE ENSUITE : séquence horizontale en 3 temps, sans cartes -->
 <section class="border-b border-line bg-surface py-16 sm:py-20" aria-labelledby="suite-title">
   <div class="container-page space-y-10">
@@ -296,7 +304,7 @@ const requestedTask = $derived.by(() => {
     </Disclosure>
   </div>
 </section>
-
+{/if}
 </details>
 
 <style>

@@ -142,8 +142,8 @@ export const load: PageServerLoad = async ({ setHeaders, url }) => {
     .slice(0, 3)
   try {
     // Un registre lent ne doit pas bloquer les calculs ni donner des comptes fictivement nuls.
-    const [snap, source, contributors, totals, specimenAuthors, refuted, spotlight] = await Promise.all([
-      optional(cachedSnapshot(), null, 'compteurs du corpus'),
+    // Au démarrage, lancer les requêtes de la page avant les nombreuses lectures de l'instantané.
+    const [source, contributors, totals, specimenAuthors, refuted, spotlight, snap] = await Promise.all([
       specimen
         ? optional(sourceSpecimen(specimen.legiarti), null, 'source du spécimen')
         : Promise.resolve(null),
@@ -161,6 +161,7 @@ export const load: PageServerLoad = async ({ setHeaders, url }) => {
         : Promise.resolve([]),
       optional(refutedFindings(), null, 'constats infirmés'),
       optional(findingPreviewById(SPOTLIGHT_FINDING_ID), null, 'constat mis en avant'),
+      optional(cachedSnapshot(), null, 'compteurs du corpus'),
     ])
     const primaryAuthor = primaryTranslator(specimenAuthors)
     setHeaders({ 'cache-control': snap ? CACHE.live : 'no-store' })

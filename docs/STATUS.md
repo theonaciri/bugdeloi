@@ -1180,3 +1180,9 @@ La PR #1 reprend le workflow de `main` et conserve son digest Catala amd64.
 - Les deux simulateurs restaurés reprennent la date du moteur. Les six scénarios fiscaux reprennent leurs hypothèses du catalogue. Le guichet v0 en pause renvoie vers les contrôles actuels dans `join.txt` et dans la ressource MCP associée.
 - Bordure de champ distincte des filets décoratifs. Dans Chromium, pour 24 champs activés sur les quatre écrans de simulation, contraste minimal mesuré de 3,84 pour 1 contre le fond du champ.
 - Le jeu de données Impeccable couvre aussi l’enquête RSA/APL. Nouvelle vérification des routes dynamiques par test. Sur PostgreSQL 18 jetable, 56 réponses HTTP 200 et 48 pages analysées sans constat avec `--build --fixtures`.
+
+### 31/12/2026 — Réserves de la contre-visite du site (openai)
+
+- Quand le guichet est en pause, l’archive de participation conserve son explication, sans commande de réservation, appel au partage ni attribution promise. Le message sur les compteurs dépend de leur disponibilité réelle. Contrôle Chromium sur `/join` et un lien de tâche à 320 et 1 440 px. Le panneau MCP identifie les relectures de C0.3 comme des avis de modèles.
+- Au démarrage du serveur, lancer les requêtes de l’accueil avant le calcul des compteurs. Après ce changement, l’article 278 s’affiche dès la première requête du test. Les compteurs, indisponibles au-delà de 1,5 s, réapparaissent au chargement suivant.
+- La restauration reprend la palette et les polices historiques (vert, Bricolage Grotesque et Figtree). La [charte graphique 2.0](DESIGN.md) décrit encore la version bleue. Sa modification formelle reste du ressort du mainteneur.
