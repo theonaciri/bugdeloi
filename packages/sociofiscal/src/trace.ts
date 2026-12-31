@@ -349,7 +349,7 @@ export function construireTrace(p: Parametres, s: SituationFoyer, c: Calcul): Tr
       'apl-montant',
       TEXTES.cchD823_16,
       'Loyer retenu, plus charges, moins part du foyer',
-      `Après 5 € de minoration, 0,5 % de CRDS et arrondi à l’euro inférieur : ${euros(c.aideMensuelle)} par mois.`,
+      `Après 5 € de minoration, 0,5 % de CRDS arrondie au centime inférieur, puis arrondi à l’euro inférieur : ${euros(c.aideMensuelle)} par mois.`,
       montant,
       c.aideMensuelle > 0,
       { resultat: true },

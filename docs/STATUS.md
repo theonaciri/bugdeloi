@@ -1196,3 +1196,9 @@ La PR #1 reprend le workflow de `main` et conserve son digest Catala amd64.
 - La prime versée en juillet, moyenne des trois mois précédents, diffère de celle calculée avec les seuls paramètres de juillet pour 269 foyers (médiane 59,88 € par an).
 - Les écarts expliqués sont figés avec leurs montants exacts : tout autre écart fait sortir le rejeu en erreur. La première version acceptait des familles de montants, et deux mutants le montraient.
 - Difficulté : un abattement arrondi à l’euro près change la centaine de ressources de l’aide au logement. Le premier passage comparait aussi des salaires nuls, `activite: {}` étant faux en Python.
+
+### 31/12/2026 — CRDS de l’aide au logement : au centime inférieur (anthropic)
+
+- Le moteur multipliait l’aide par 99,5 % puis gardait l’euro inférieur. Le [barème du ministère](https://www.ecologie.gouv.fr/sites/default/files/documents/Brochure-bareme-2024-APL.pdf) calcule la CRDS à part, au centime inférieur, puis arrondit le net à l’euro inférieur (CCH, art. D. 823-16). Les deux diffèrent d’un euro par mois quand le net tombe à moins d’un centime sous un euro entier : 465,33 € donnent 463 €, et non 462 €.
+- Corrigé dans le programme Catala et son miroir, avec un essai sur ce cas des deux côtés.
+- Trouvé par des foyers d’essai placés exactement sur des bornes, comparés à OpenFisca-France. Les 1 254 foyers précédents ne passaient pas par ce cas.

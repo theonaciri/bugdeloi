@@ -286,6 +286,16 @@ function formuleAide(e: Entree, zone: ZoneLogement, personnes: number, ressource
   return { n: aide * max(0, fin * plafond - e.loyer * 10), d: (fin - debut) * plafond }
 }
 
+/**
+ * Montant versé en euros : la CRDS est arrondie au centime inférieur, puis le net à l'euro inférieur (CCH, art.
+ * D. 823-16, et barème du ministère). `brut` compte en 1 / `parEuro` d'euro.
+ */
+function netDeCrds(brut: bigint, parEuro: bigint) {
+  if (brut <= 0n) return 0
+  const crdsCentimes = (brut * BigInt(APL.crds)) / (10n * parEuro)
+  return Number((brut * 100n - crdsCentimes * parEuro) / (100n * parEuro))
+}
+
 /** Aide au logement mensuelle en euros, pour des ressources annuelles en centimes. */
 export function aideMensuelle(s: SituationFoyer, e: Entree, ressources: number): number {
   if (!s.logement || e.loyer === 0) return 0
@@ -294,12 +304,10 @@ export function aideMensuelle(s: SituationFoyer, e: Entree, ressources: number):
   // CE n° 398563 : moitié de la part liée aux enfants en alternance.
   const avec = e.alternes > 0 ? formuleAide(e, zone, e.exclusifs + e.alternes, ressources) : sans
   const minoration = APL.minoration * 100_000
-  if (sans.d === 1 && avec.d === 1) {
-    return floor((max(0, sans.n + avec.n - 2 * minoration) * APL.apresCrds) / 200_000_000)
-  }
+  if (sans.d === 1 && avec.d === 1) return netDeCrds(BigInt(sans.n + avec.n - 2 * minoration), 200_000n)
   const [n1, d1, n2, d2] = [BigInt(sans.n), BigInt(sans.d), BigInt(avec.n), BigInt(avec.d)]
   const net = n1 * d2 + n2 * d1 - 2n * BigInt(minoration) * d1 * d2
-  return net <= 0n ? 0 : Number((net * BigInt(APL.apresCrds)) / (200_000_000n * d1 * d2))
+  return netDeCrds(net, 200_000n * d1 * d2)
 }
 
 /** Unité du RSA et de la prime : 1 / 240 000 000 d'euro, qui rend exacts le douzième et les coefficients. */

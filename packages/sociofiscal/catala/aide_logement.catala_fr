@@ -211,9 +211,14 @@ champ d'application AideLogement:
     dans
     # Pas d'aide sans loyer.
     si loyer_mensuel <= 0€ alors 0€
-    # CCH, article D. 823-16 : minoration forfaitaire (arrêté, article 11, LEGIARTI000039160747 : 5 €), CRDS de
-    # 0,5 % (ordonnance n° 96-50, article 19, LEGIARTI000041466982), euro inférieur.
-    sinon 1€ * (Décimal.arrondi_par_défaut de ((Décimal.positif de (aide - 5,0)) * 99,5%))
+    # CCH, article D. 823-16 : minoration forfaitaire (arrêté, article 11, LEGIARTI000039160747 : 5 €).
+    sinon
+      soit brute égal à Décimal.positif de (aide - 5,0) dans
+      # CRDS de 0,5 % (ordonnance n° 96-50, article 19, LEGIARTI000041466982), arrondie au centime inférieur selon
+      # le barème du ministère, « Éléments de calcul des aides personnelles au logement », § 3.1.5.5.
+      soit crds égal à (Décimal.arrondi_par_défaut de (brute * 0,5% * 100,0)) / 100,0 dans
+      # CCH, article D. 823-16 : le montant diminué des contributions est arrondi à l'euro inférieur.
+      1€ * (Décimal.arrondi_par_défaut de (brute - crds))
 ```
 
 #### Article R822-17|LEGIARTI000041419333
@@ -236,7 +241,7 @@ champ d'application AideLogement:
 ## Essais
 
 ```catala
-# CCH D. 823-16 : L = 458,10 € ; C = 88,07 € ; Pp = 46,42 € ; (546,17 € − 46,42 € − 5 €) × 99,5 % = 492,28 €, soit 492 €.
+# CCH D. 823-16 : L = 458,10 € ; C = 88,07 € ; Pp = 46,42 € ; 546,17 € − 46,42 € − 5 € = 494,75 €, moins 2,47 € de CRDS : 492,28 €, soit 492 €.
 #[test]
 déclaration champ d'application TestFormuleAide823:
   interne aide_mensuelle contenu argent dépend de couple contenu booléen, exclusifs contenu entier, alternés contenu entier, zone contenu ZoneLogement, loyer contenu argent, ressources contenu argent, rsa contenu booléen
@@ -254,8 +259,10 @@ champ d'application TestFormuleAide823:
       -- bénéficiaire_rsa: rsa
     }).montant_mensuel
   assertion aide_mensuelle de vrai, 2, 0, Zone2, 750€, 0€, faux = 492€
-  # CCH D. 823-17 : R − R0 = 10 852 € ; Tp = 2,38 % + 0,305 % ; Pp = 337,80 € ; 203,37 € × 99,5 % = 202,35 €.
+  # CCH D. 823-17 : R − R0 = 10 852 € ; Tp = 2,38 % + 0,305 % ; Pp = 337,80 € ; 203,37 € moins 1,01 € de CRDS : 202,36 €.
   assertion aide_mensuelle de vrai, 2, 0, Zone2, 750€, 20 000€, faux = 202€
+  # Trois enfants, zone 1 : 465,33 € avant CRDS, moins 2,32 € : 463,01 €. Multiplier par 99,5 % donnait 462 €.
+  assertion aide_mensuelle de faux, 3, 0, Zone1, 703,06€, 16 100€, faux = 463€
   définition conforme égal à vrai
 ```
 
@@ -349,7 +356,7 @@ champ d'application TestAlternanceAide398563:
       -- bénéficiaire_rsa: rsa
     }).montant_mensuel
   # Sans enfant : L = 355,38 €, C = 60,59 €, P0 = 39,56 € (8,5 % feraient 35,36 €), Af = 376,41 €.
-  # Avec deux enfants : 499,75 € ; moyenne 438,08 € ; (438,08 € − 5 €) × 99,5 % = 430,91 €.
+  # Avec deux enfants : 499,75 € ; moyenne 438,08 € ; 438,08 € − 5 € = 433,08 €, moins 2,16 € de CRDS : 430,92 €.
   assertion aide_mensuelle de vrai, 0, 2, Zone2, 750€, 0€, faux = 430€
   définition conforme égal à vrai
 ```
