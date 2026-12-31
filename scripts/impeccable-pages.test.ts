@@ -1,5 +1,13 @@
 import { expect, test } from 'bun:test'
-import { partie } from './impeccable-pages.ts'
+import { join } from 'node:path'
+import { fixtureRoutes } from './impeccable-fixtures.ts'
+import { pageRoutes, partie } from './impeccable-pages.ts'
+
+test('la base fictive couvre chaque route dynamique, dont le dossier RSA et APL', () => {
+  const routes = pageRoutes(join(import.meta.dir, '..'), fixtureRoutes, true)
+  expect(routes).toContain('/enquetes/falaise-rsa-apl')
+  expect(routes.every((route) => !route.includes('['))).toBe(true)
+})
 
 test('la réunion des parties redonne toutes les pages, une seule fois', () => {
   const pages = Array.from({ length: 47 }, (_, i) => `/p${i}`)

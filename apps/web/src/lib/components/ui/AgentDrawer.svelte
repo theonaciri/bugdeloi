@@ -216,7 +216,8 @@ async function runServerTool(name: string, args: Record<string, unknown>) {
               <p class="font-semibold text-ink">Manifeste de découverte</p>
               <p class="text-muted">
                 <a href="/api/mcp" class="mono">GET /api/mcp</a> renvoie la liste complète des outils, schémas JSON et ressources.
-                Pour réserver une tâche de travail, donnez <a href="/join.txt" class="mono">/join.txt</a> à votre agent.
+                <a href="/atelier">Exemples de simulation</a> · <a href="/join">Participer aux contrôles</a> ·
+                <a href="/join.txt">Guichet v0 · archive</a>.
               </p>
             </div>
           </div>

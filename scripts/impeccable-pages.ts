@@ -35,7 +35,7 @@ interface Finding {
 
 const root = join(import.meta.dir, '..')
 
-function pageRoutes(workspace: string, examples: Map<string, string>, useFixtures: boolean): string[] {
+export function pageRoutes(workspace: string, examples: Map<string, string>, useFixtures: boolean): string[] {
   const routesDir = join(workspace, 'apps', 'web', 'src', 'routes')
   const routes = [...new Bun.Glob('**/+page.svelte').scanSync(routesDir)].sort().map((file) => {
     const pattern = routePattern(file)

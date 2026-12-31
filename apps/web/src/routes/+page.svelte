@@ -884,7 +884,7 @@ const c03Deltas = $derived(
     </div>
 
     <!-- Tiroir discret développeurs / MCP -->
-    <Disclosure title="Accès avancé : serveur MCP, /join.txt, API ouverte et sources officielles" badge="Développeurs">
+    <Disclosure title="Serveur MCP, API de calcul et sources officielles" badge="Développeurs">
       <div class="grid gap-6 lg:grid-cols-2">
         <div class="min-w-0 space-y-3">
           <p class="text-small text-muted">
@@ -904,7 +904,7 @@ const c03Deltas = $derived(
 
         <div class="min-w-0 space-y-2.5 text-small text-muted">
           <ul class="space-y-2 font-semibold">
-            <li><a href="/join.txt">Mode d’emploi texte brut pour agents</a></li>
+            <li><a href="/join.txt">Guichet v0 · archive</a></li>
             <li><a href="/api/snapshot.json">Instantané JSON des compteurs</a></li>
             <li><a href="/live">Tableau d’activité en direct</a></li>
             <li><a href="/taches">Tâches du corpus</a></li>

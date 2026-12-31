@@ -1,7 +1,13 @@
 <script lang="ts">
-import { calculerSituation, calculerSousDroit, type SituationFoyer } from '@bugdeloi/sociofiscal'
+import {
+  calculerSituation,
+  calculerSousDroit,
+  DATE_DE_CALCUL,
+  type SituationFoyer,
+} from '@bugdeloi/sociofiscal'
 import { droitReforme, REFORMES_CATALOGUE } from '@bugdeloi/sociofiscal/reforms'
 import Simulateur from '#lib/components/v2/Simulateur.svelte'
+import { formatLegiDate } from '#lib/format.ts'
 import { page } from '$app/state'
 import balayage from '../../../../../../replications/c0.7/summary.json'
 
@@ -31,9 +37,9 @@ function essayerFoyerEtudie(revenuChoisi: number) {
   titre.focus()
 }
 
-const amendements = REFORMES_CATALOGUE.filter((r) => r.articlesModifies.every((a) => a.code === 'CGI'))
-let selectedAmendmentId = $state(amendements[0]?.id)
-const amendementActif = $derived(amendements.find((a) => a.id === selectedAmendmentId))
+const scenarios = REFORMES_CATALOGUE.filter((r) => r.articlesModifies.every((a) => a.code === 'CGI'))
+let scenarioId = $state(scenarios[0]?.id)
+const scenarioActif = $derived(scenarios.find((a) => a.id === scenarioId))
 
 const foyersComparaison = [
   {
@@ -83,10 +89,10 @@ const signes = (n: number) => `${n > 0 ? '+' : ''}${euros.format(n)}`
 </script>
 
 <svelte:head>
-  <title>Revenu disponible et simulateur d’amendement · BugDeLoi</title>
+  <title>Revenu disponible et scénarios fiscaux · BugDeLoi</title>
   <meta
     name="description"
-    content="Additionnez impôt sur le revenu, allocations familiales, aide au logement, prime d’activité et RSA, puis mesurez en euros l’impact d’un amendement."
+    content="Additionnez impôt sur le revenu, allocations familiales, aide au logement, prime d’activité et RSA, puis comparez des scénarios fiscaux."
   />
 </svelte:head>
 
@@ -94,7 +100,7 @@ const signes = (n: number) => `${n > 0 ? '+' : ''}${euros.format(n)}`
   <div class="container-wide py-6 sm:py-8">
     <p class="text-sm"><a href="/experiences">← Toutes les expériences</a></p>
     <h1 class="mt-4 max-w-4xl text-4xl tracking-tight text-ink sm:text-5xl">
-      Revenu disponible et effet d’un amendement
+      Revenu disponible et scénarios fiscaux
     </h1>
     <p class="mt-5 max-w-[54ch] text-lg leading-relaxed text-muted">
       Modifiez le salaire ou le loyer du couple étudié pour voir comment évoluent son impôt et ses aides. Le tableau compare les montants de part et d’autre du seuil choisi.
@@ -111,6 +117,7 @@ const signes = (n: number) => `${n > 0 ? '+' : ''}${euros.format(n)}`
     <h2 id="combo-titre" bind:this={titre} tabindex="-1" class="scroll-mt-24 text-2xl text-ink sm:text-3xl">
       Cinq règles appliquées au même foyer
     </h2>
+    <p class="mt-2 text-sm text-muted">Simulation indicative selon le droit au {formatLegiDate(DATE_DE_CALCUL)}.</p>
   </div>
   {#key depart}
     <Simulateur {depart} {presets} rapportInitial={null} origine={page.url.origin} comparaison />
@@ -167,20 +174,20 @@ const signes = (n: number) => `${n > 0 ? '+' : ''}${euros.format(n)}`
 <section class="border-t border-line bg-bg" aria-labelledby="amendement-titre">
   <div class="container-wide py-12 sm:py-16">
     <h2 id="amendement-titre" class="text-2xl text-ink sm:text-3xl">
-      L’effet d’un amendement en euros
+      Impôt de quatre foyers selon le scénario retenu
     </h2>
     <p class="mt-3 max-w-[54ch] text-base leading-relaxed text-muted">
-      Choisissez une hypothèse de modification de la loi (type projet de loi de finances) pour comparer instantanément
-      l’impôt en vigueur en 2026 et l’impôt après amendement sur quatre foyers types.
+      Chaque scénario modifie une règle du calcul au {formatLegiDate(DATE_DE_CALCUL)}.
+      Ces hypothèses illustrent l’effet d’un changement à situation familiale et revenus constants. Le droit futur reste inconnu.
     </p>
 
     <div class="mt-6 flex flex-wrap gap-2.5">
-      {#each amendements as am (am.id)}
+      {#each scenarios as am (am.id)}
         <button
           type="button"
-          onclick={() => (selectedAmendmentId = am.id)}
-          aria-pressed={selectedAmendmentId === am.id}
-          class="cursor-pointer rounded-[var(--radius)] border px-4 py-2 text-sm font-medium transition {selectedAmendmentId === am.id
+          onclick={() => (scenarioId = am.id)}
+          aria-pressed={scenarioId === am.id}
+          class="cursor-pointer rounded-[var(--radius)] border px-4 py-2 text-sm font-medium transition {scenarioId === am.id
             ? 'border-brand bg-brand-soft text-brand-strong'
             : 'border-line bg-surface text-ink hover:bg-surface-2'}"
         >
@@ -189,18 +196,23 @@ const signes = (n: number) => `${n > 0 ? '+' : ''}${euros.format(n)}`
       {/each}
     </div>
 
-    {#if amendementActif}
-      {@const droit = droitReforme(amendementActif.id)}
-      <p class="mt-3 text-sm text-muted">{amendementActif.description}</p>
-      <a href="/reformes?reforme={amendementActif.id}">Consulter les hypothèses et comparer d’autres foyers</a>
+    {#if scenarioActif}
+      {@const droit = droitReforme(scenarioActif.id)}
+      <p class="mt-4 max-w-[54ch] text-sm font-semibold text-ink">{scenarioActif.description}</p>
+      <ul class="my-3 max-w-[54ch] list-disc space-y-1 pl-5 text-sm text-muted" aria-label="Hypothèses du scénario">
+        {#each scenarioActif.hypotheses as hypothese (hypothese)}
+          <li>{hypothese}</li>
+        {/each}
+      </ul>
+      <a href="/reformes?reforme={scenarioActif.id}">Comparer d’autres foyers</a>
 
       <div class="mt-6 overflow-x-auto">
         <table class="w-full min-w-[38rem] border-collapse text-left text-sm">
           <thead>
             <tr class="border-b border-line-strong text-muted">
               <th scope="col" class="py-3 pr-4 font-semibold">Foyer type</th>
-              <th scope="col" class="py-3 pr-4 font-semibold">Loi en vigueur 2026</th>
-              <th scope="col" class="py-3 pr-4 font-semibold">Après amendement</th>
+              <th scope="col" class="py-3 pr-4 font-semibold">Droit au {formatLegiDate(DATE_DE_CALCUL)}</th>
+              <th scope="col" class="py-3 pr-4 font-semibold">Scénario simulé</th>
               <th scope="col" class="py-3 font-semibold">Différence en euros</th>
             </tr>
           </thead>

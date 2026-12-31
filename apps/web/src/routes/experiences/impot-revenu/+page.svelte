@@ -1,7 +1,13 @@
 <script lang="ts" module>
-import { calculerSituation, DROIT_EN_VIGUEUR, type SituationFoyer } from '@bugdeloi/sociofiscal'
+import {
+  calculerSituation,
+  DATE_DE_CALCUL,
+  DROIT_EN_VIGUEUR,
+  type SituationFoyer,
+} from '@bugdeloi/sociofiscal'
 import { trouverEnquete } from '@bugdeloi/sociofiscal/enquetes'
 import LawPassage from '#lib/components/v2/LawPassage.svelte'
+import { formatLegiDate } from '#lib/format.ts'
 import { eurosTable, lienSimulateur, REVENU_MAX } from '#lib/foyer.ts'
 
 type Foyer = Omit<SituationFoyer, 'revenuNetImposableEuros'>
@@ -156,8 +162,8 @@ function applyPreset(p: (typeof presets)[number]) {
       Impôt sur le revenu 2026 : simulateur et effets de seuil
     </h1>
     <p class="mt-5 max-w-[54ch] text-lg leading-relaxed text-muted">
-      Ce calculateur s’exécute localement dans votre navigateur à partir du texte en vigueur des articles 193, 194, 197
-      et 1657 du Code général des impôts (barème 2026). Le moteur du <a href="/simuler">simulateur impôt et aides</a> reprend les règles écrites en
+      Ce calcul applique dans votre navigateur les articles 193, 194, 197 et 1657 du Code général des impôts
+      dans leur version au {formatLegiDate(DATE_DE_CALCUL)}. Le moteur du <a href="/simuler">simulateur impôt et aides</a> reprend les règles écrites en
       <Term id="catala">Catala</Term>.
     </p>
     <div class="mt-6 max-w-[54ch] rounded-xl border border-notice-line/50 bg-notice/60 px-5 py-3.5 text-sm text-notice-ink">
@@ -176,7 +182,7 @@ function applyPreset(p: (typeof presets)[number]) {
           Calcul de l’impôt du foyer
         </h2>
         <p class="mt-1.5 text-sm text-muted">
-          Le point sur la courbe indique le taux marginal avant arrondis.
+          Droit au {formatLegiDate(DATE_DE_CALCUL)}. La courbe indique le taux marginal avant arrondis.
         </p>
       </div>
       <div class="flex flex-wrap gap-2">
@@ -206,7 +212,7 @@ function applyPreset(p: (typeof presets)[number]) {
                 step="1"
                 bind:value={saisie}
                 aria-label="Revenu net imposable en euros"
-                class="w-28 rounded-lg border border-line bg-bg px-2.5 py-1 text-right font-mono text-sm font-semibold text-ink tabular"
+                class="w-28 rounded-lg border border-field bg-bg px-2.5 py-1 text-right font-mono text-sm font-semibold text-ink tabular"
               />
               <span class="text-sm text-muted">€</span>
             </div>
@@ -267,7 +273,7 @@ function applyPreset(p: (typeof presets)[number]) {
               min={minimumEnfants}
               max="6"
               bind:value={enfants}
-              class="mt-1.5 w-full rounded-xl border border-line bg-bg px-3 py-2 text-sm text-ink tabular"
+              class="mt-1.5 w-full rounded-xl border border-field bg-bg px-3 py-2 text-sm text-ink tabular"
             />
           </div>
           <div>
@@ -275,7 +281,7 @@ function applyPreset(p: (typeof presets)[number]) {
             <select
               id="sim-domicile"
               bind:value={domicile}
-              class="mt-1.5 w-full rounded-xl border border-line bg-bg px-3 py-2 text-sm text-ink"
+              class="mt-1.5 w-full rounded-xl border border-field bg-bg px-3 py-2 text-sm text-ink"
             >
               <option value="Métropole">Métropole</option>
               <option value="GuadeloupeMartiniqueRéunion">Guadeloupe, Martinique, Réunion</option>

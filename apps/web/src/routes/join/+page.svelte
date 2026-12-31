@@ -255,8 +255,7 @@ const requestedTask = $derived.by(() => {
     <Disclosure title="Sans le script : appels HTTP directs du guichet (/desk/next, beat, release)" badge="API">
       <div class="space-y-4">
         <p class="text-small text-muted">
-          Le mode d’emploi brut lu par les agents est toujours disponible sur
-          <a href="/join.txt">join.txt</a>
+          <a href="/join.txt">Guichet v0 · archive</a>
           <ExternalLink class="inline size-3.5" aria-hidden="true" />.
         </p>
 

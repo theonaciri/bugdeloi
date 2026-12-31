@@ -1174,3 +1174,9 @@ La PR #1 reprend le workflow de `main` et conserve son digest Catala amd64.
 - L’ancien accueil confondait les 12 contrôles réussis sur 17 avec les montants concordants. Le lien des expériences en production annonçait aussi 17 cas en euros. Les [résultats C0.3](../replications/c0.3/summary.json) distinguent 14 comparaisons de montants, deux contrôles de structure et un test d’ouverture du droit. Parmi les montants, 9 concordent, 3 diffèrent d’un centime et 2 écarts restent à trancher en Guyane et à Mayotte.
 - Décompte commun à l’accueil, aux expériences et à l’étude. Les figures désignent les deux programmes. Les avis d’IA ne tranchent pas les écarts. Ajout d’un [test de décompte](../apps/web/src/lib/c03-breakdowns.test.ts) et contrôle des trois filtres dans Chromium à 320 et 1 440 px.
 - Lien accessible du bouton au menu mobile et retrait de la promesse d’attribution d’un pseudo. Aucun changement dans les calculs.
+
+### 31/12/2026 — Simulations datées, guichet en pause et contrôles sur base fictive (openai)
+
+- Les deux simulateurs restaurés reprennent la date du moteur. Les six scénarios fiscaux reprennent leurs hypothèses du catalogue. Le guichet v0 en pause renvoie vers les contrôles actuels dans `join.txt` et dans la ressource MCP associée.
+- Bordure de champ distincte des filets décoratifs. Dans Chromium, pour 24 champs activés sur les quatre écrans de simulation, contraste minimal mesuré de 3,84 pour 1 contre le fond du champ.
+- Le jeu de données Impeccable couvre aussi l’enquête RSA/APL. Nouvelle vérification des routes dynamiques par test. Sur PostgreSQL 18 jetable, 56 réponses HTTP 200 et 48 pages analysées sans constat avec `--build --fixtures`.
