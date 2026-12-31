@@ -1161,3 +1161,33 @@ La PR #1 reprend le workflow de `main` et conserve son digest Catala amd64.
 
 - Le comparateur indique la date du droit de référence, également près des résultats sur les foyers types et personnalisés. Un scénario 2027 n'est pas une prévision du droit futur.
 - Descriptions API/MCP alignées sur `DATE_DE_CALCUL`, déjà exposée dans les résultats JSON. Aucun barème, résultat de calcul ou badge modifié.
+
+### 31/12/2026 — Comparaison de la v0 et de la v2 (openai)
+
+- Sur `96d3bb8e2`, rejeu du [foyer témoin RSA/APL](../packages/sociofiscal/src/enquetes.ts) aux revenus annuels de 12 191 € et 12 192 €, en zone 2. Le [simulateur C0.7](../replications/c0.7/revenu-disponible.ts), Catala 1.3.2 et le miroir TypeScript v2 donnent les mêmes revenus disponibles sur ces quatre cas. La variation annuelle est de −1 055,96 € avec le loyer mensuel témoin de 750 € et de −995,96 € en changeant uniquement le loyer à 350 €.
+- Réserve éditoriale signalée au mainteneur. L’[accueil](../apps/web/src/routes/+page.svelte) généralise à une famille avec deux enfants une baisse propre au foyer simulé. Ce rapprochement interne ne fournit aucune comparaison avec la CAF. Aucun changement de calcul, de badge ou de publication.
+
+### 31/12/2026 — Restauration du site et raccordement au moteur actuel (openai)
+
+- Reprise depuis `e674c833b` du Fil de la loi, de la navigation, de la carte, des compteurs et des attributions sur l’accueil. Les enquêtes, réformes, simulateurs et exemples MCP restent accessibles. Le calcul du cas RSA/APL et son lien de rejeu proviennent du même foyer témoin. Le loyer, la zone et la limite de la comparaison sont visibles.
+- Les pages d’impôt et de revenu disponible utilisent `@bugdeloi/sociofiscal`. Les relevés C0.6 et C0.7 restent historiques, comme les niveaux N0 à N4 et le mode d’emploi du guichet. Aucun changement de règle, de badge ou de minuterie.
+- En local, build de production, 56 réponses HTTP 200, 92 liens et ancres de l’accueil examinés, recherche et appel MCP dans Chromium. Accueil aux largeurs 320, 390, 1 024 et 1 440 px. Impeccable sur 12 pages rendues sans constat. Ces contrôles portent sur l’interface.
+- Après correction des bordures du formulaire d’amendement et de la largeur des paragraphes sur les modèles, Impeccable ne relève plus de constat sur les 45 pages rendues. Navigation mobile testée à 320 × 590 px. Le rejeu par l’API conserve les deux écarts observés selon le loyer.
+
+### 31/12/2026 — Correction de l’étude C0.3 après relecture de la restauration (openai)
+
+- L’ancien accueil confondait les 12 contrôles réussis sur 17 avec les montants concordants. Le lien des expériences en production annonçait aussi 17 cas en euros. Les [résultats C0.3](../replications/c0.3/summary.json) distinguent 14 comparaisons de montants, deux contrôles de structure et un test d’ouverture du droit. Parmi les montants, 9 concordent, 3 diffèrent d’un centime et 2 écarts restent à trancher en Guyane et à Mayotte.
+- Décompte commun à l’accueil, aux expériences et à l’étude. Les figures désignent les deux programmes. Les avis d’IA ne tranchent pas les écarts. Ajout d’un [test de décompte](../apps/web/src/lib/c03-breakdowns.test.ts) et contrôle des trois filtres dans Chromium à 320 et 1 440 px.
+- Lien accessible du bouton au menu mobile et retrait de la promesse d’attribution d’un pseudo. Aucun changement dans les calculs.
+
+### 31/12/2026 — Simulations datées, guichet en pause et contrôles sur base fictive (openai)
+
+- Les deux simulateurs restaurés reprennent la date du moteur. Les six scénarios fiscaux reprennent leurs hypothèses du catalogue. Le guichet v0 en pause renvoie vers les contrôles actuels dans `join.txt` et dans la ressource MCP associée.
+- Bordure de champ distincte des filets décoratifs. Dans Chromium, pour 24 champs activés sur les quatre écrans de simulation, contraste minimal mesuré de 3,84 pour 1 contre le fond du champ.
+- Le jeu de données Impeccable couvre aussi l’enquête RSA/APL. Nouvelle vérification des routes dynamiques par test. Sur PostgreSQL 18 jetable, 56 réponses HTTP 200 et 48 pages analysées sans constat avec `--build --fixtures`.
+
+### 31/12/2026 — Réserves de la contre-visite du site (openai)
+
+- Quand le guichet est en pause, l’archive de participation conserve son explication, sans commande de réservation, appel au partage ni attribution promise. Le message sur les compteurs dépend de leur disponibilité réelle. Contrôle Chromium sur `/join` et un lien de tâche à 320 et 1 440 px. Le panneau MCP identifie les relectures de C0.3 comme des avis de modèles.
+- Au démarrage du serveur, lancer les requêtes de l’accueil avant le calcul des compteurs. Après ce changement, l’article 278 s’affiche dès la première requête du test. Les compteurs, indisponibles au-delà de 1,5 s, réapparaissent au chargement suivant.
+- La restauration reprend la palette et les polices historiques (vert, Bricolage Grotesque et Figtree). La [charte graphique 2.0](DESIGN.md) décrit encore la version bleue. Sa modification formelle reste du ressort du mainteneur.

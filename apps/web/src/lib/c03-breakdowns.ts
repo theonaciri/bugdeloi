@@ -55,7 +55,7 @@ export const C03_BREAKDOWNS: readonly AllowanceBreakdown[] = [
         basis: 'CSS, art. D755-5, II, al. 2',
         inriaCents: null,
         lawCents: 1529,
-        why: 'Le programme Inria soumet cette majoration à la règle de métropole, qui exclut l’aîné des familles de moins de trois enfants. Un enfant unique est toujours l’aîné : la majoration n’est jamais versée. L’article D755-5 vise pourtant expressément « un seul enfant à charge ».',
+        why: 'Le programme Inria soumet cette majoration à la règle de métropole, qui exclut l’aîné des familles de moins de trois enfants. Le programme C0.3 applique à l’enfant unique la règle de Guyane de l’article D755-5.',
       },
     ],
     inriaCents: 2437,
@@ -96,7 +96,7 @@ export const C03_BREAKDOWNS: readonly AllowanceBreakdown[] = [
         basis: 'Ordonnance n° 2002-149, art. 7, al. 5',
         inriaCents: 5728,
         lawCents: null,
-        why: 'Ce montant est maintenu tant que l’enfant reste le seul à charge. Ce foyer en a quatre.',
+        why: 'Le programme C0.3 limite ce maintien au cas d’un enfant seul à charge. Ce foyer en a quatre.',
       },
       {
         label: 'Majoration pour âge (enfant de 16 ans)',
@@ -104,12 +104,12 @@ export const C03_BREAKDOWNS: readonly AllowanceBreakdown[] = [
         basis: 'CSS, art. D521-1 (métropole)',
         inriaCents: 6611,
         lawCents: null,
-        why: 'C’est la majoration de métropole. Aucun texte relevé ne l’étend à Mayotte.',
+        why: 'Le programme C0.3 n’applique pas à Mayotte la majoration de métropole.',
       },
     ],
     inriaCents: 31584,
     lawCents: 19245,
     caveat:
-      'Les données du test ne disent pas tout. Les 192,45 € supposent que l’aîné poursuit des études et que les 300 € perçus par l’enfant de 5 ans ne lui font pas perdre le droit (la condition de revenu ne viserait que la prolongation pour études). Si l’une de ces deux exclusions s’applique, la loi donne 173,32 € ; si les deux s’appliquent, 121,30 €. Aucune lecture relevée ne donne 315,84 €.',
+      'Les données du test ne disent pas tout. Les 192,45 € supposent que l’aîné poursuit des études et que les 300 € perçus par l’enfant de 5 ans ne lui font pas perdre le droit (la condition de revenu ne viserait que la prolongation pour études). Selon les hypothèses examinées, le calcul donne 173,32 € avec une exclusion et 121,30 € avec les deux.',
   },
 ] as const

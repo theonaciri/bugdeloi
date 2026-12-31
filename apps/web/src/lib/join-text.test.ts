@@ -52,7 +52,17 @@ test('une autre instance est transmise à setup, sans sortir des guillemets', ()
   expect(text).not.toContain('--origin')
   expect(joinText('http://127.0.0.1:19070', true)).toContain(`--origin 'http://127.0.0.1:19070'`)
   expect(joinText("http://a'b", true)).toContain(`--origin 'http://a'\\''b'`)
-  expect(joinText('https://bugdeloi.theonaciri.fr', false)).toContain('Le guichet est en pause')
+})
+
+test('le guichet en pause oriente vers les contrôles actuels sans proposer de préparer une machine', () => {
+  const origin = 'https://bugdeloi.theonaciri.fr'
+  const archive = joinText(origin, false)
+  expect(archive).toContain('Le guichet est en pause')
+  expect(archive).toContain('Guichet v0 · archive')
+  for (const chemin of ['/enquetes', '/simuler', '/atelier', '/join']) {
+    expect(archive).toContain(origin + chemin)
+  }
+  expect(archive).not.toMatch(/prépare|reviens|attendre|install|git clone|bun |réserver|desk\/next/iu)
 })
 
 const totals = (over: Partial<RoleTotals> = {}): RoleTotals => ({

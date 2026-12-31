@@ -2,7 +2,7 @@
 import { calculerSituation, comparerTransition, type SituationFoyer } from '@bugdeloi/sociofiscal'
 import { chasserFalaises, type Falaise, type PointCourbe } from '@bugdeloi/sociofiscal/chasseur'
 import { trouverEnquete } from '@bugdeloi/sociofiscal/enquetes'
-import { euros, pourcent } from '#lib/foyer.ts'
+import { euros, lienSimulateur, pourcent } from '#lib/foyer.ts'
 
 export interface CasInstrument {
   slug: string
@@ -46,7 +46,21 @@ export const CAS_INSTRUMENT: CasInstrument[] = [
   cas('pic-decote-43-pourcent', 300, (s) => `Pic ${pourcent(calculerSituation(s).tauxMarginalPct)}`, 29_585),
 ]
 
-const [premier] = CAS_INSTRUMENT
-if (!premier) throw new Error('Aucun cas pour l’accueil')
-/** Perte annuelle du titre de l'accueil, arrondie à l'euro. */
-export const PERTE_ACCUEIL = Math.round(-comparerTransition(premier.situation, 1).ecarts.revenuDisponible)
+const sortie = CAS_INSTRUMENT.find((cas) => cas.slug === 'falaise-rsa-apl')
+const enquete = trouverEnquete('falaise-rsa-apl')
+if (!sortie || !enquete?.foyerTemoin) throw new Error('Cas RSA et APL introuvable')
+const transition = comparerTransition(sortie.situation, enquete.foyerTemoin.deltaEuros)
+
+/** L’enquête, la courbe et le lien de rejeu utilisent le même foyer, même sans base LEGI. */
+export const EXEMPLE_ACCUEIL = {
+  slug: sortie.slug,
+  foyer: sortie.foyer,
+  courbe: sortie.courbe,
+  falaises: sortie.falaises,
+  statut: enquete.statut,
+  revenu: sortie.situation.revenuNetImposableEuros,
+  disponible: transition.avant.revenuDisponible,
+  variation: transition.ecarts.revenuDisponible,
+  variationApl: transition.ecarts.aideLogement,
+  lien: lienSimulateur(sortie.situation),
+}

@@ -50,7 +50,12 @@ const quickLinks = [
     desc: 'Falaises, écarts entre simulateurs, renvois détournés',
     icon: FileText,
   },
-  { href: '/reformes', label: 'Réformes 2027', desc: 'Effet d’une règle modifiée, en euros', icon: Scale },
+  {
+    href: '/reformes',
+    label: 'Comparateur de réformes',
+    desc: 'Effet d’une règle modifiée, en euros',
+    icon: Scale,
+  },
   {
     href: '/atelier',
     label: 'Atelier et MCP',
@@ -59,10 +64,24 @@ const quickLinks = [
   },
   {
     href: '/carte',
-    label: 'Carte des codes (archive v0)',
+    label: 'Carte des codes',
     desc: 'Articles en vigueur par chapitre',
     icon: MapIcon,
   },
+  {
+    href: '/anomalies',
+    label: 'Registre des constats',
+    desc: 'Signalements, retraits et réfutations',
+    icon: FileText,
+  },
+  {
+    href: '/experiences',
+    label: 'Expériences',
+    desc: 'Simulateurs et comparaisons publiées',
+    icon: Calculator,
+  },
+  { href: '/methode', label: 'Méthode', desc: 'Contrôles des calculs et niveaux du corpus', icon: Scale },
+  { href: '/design-system', label: 'Composants et WebMCP', desc: 'Interface et inspecteur', icon: Cpu },
 ]
 
 // Raccourcis clavier globaux : ⌘K / Ctrl+K et '/' hors champ de saisie.

@@ -39,12 +39,7 @@ const maxCents = $derived(Math.max(100, ...cases.flatMap((c) => [c.expected, c.a
 const barW = $derived(Math.max(140, Math.round(chartWidth)))
 const barScale = $derived(scaleLinear().domain([0, maxCents]).range([0, barW]))
 
-const active = $derived(
-  filtered.find((c) => c.name === selectedName) ??
-    cases.find((c) => c.name === selectedName) ??
-    filtered[0] ??
-    null,
-)
+const active = $derived(filtered.find((c) => c.name === selectedName) ?? filtered[0] ?? null)
 
 const counts = $derived({
   all: cases.length,
@@ -75,7 +70,7 @@ const counts = $derived({
       </span>
       <span class="inline-flex items-center gap-2">
         <span class="h-1.5 w-4 rounded-full bg-brand"></span>
-        Loi en vigueur (identique)
+        Programme C0.3 (montant identique)
       </span>
       <span class="inline-flex items-center gap-2">
         <span class="h-1.5 w-4 rounded-full bg-notice-line"></span>
@@ -83,7 +78,7 @@ const counts = $derived({
       </span>
       <span class="inline-flex items-center gap-2">
         <span class="h-1.5 w-4 rounded-full bg-ko"></span>
-        Désaccord sur la loi
+        Écart à examiner
       </span>
     </div>
   </div>
@@ -194,7 +189,7 @@ const counts = $derived({
             <dd class="font-display mt-1 text-2xl font-semibold tabular text-ink">{fmtEur(active.expected)}</dd>
           </div>
           <div>
-            <dt class="text-xs text-muted">Lecture de la loi en vigueur</dt>
+            <dt class="text-xs text-muted">Programme C0.3</dt>
             <dd class="font-display mt-1 text-2xl font-semibold tabular text-ink">{fmtEur(active.actual)}</dd>
           </div>
         </dl>
@@ -213,9 +208,9 @@ const counts = $derived({
 
         <p class="text-sm leading-relaxed text-muted">
           {#if active.status === 'passed'}
-            La formalisation de la loi en vigueur produit le même montant au centime près que le programme de référence de l’Inria.
+            Les deux programmes donnent le même montant au centime près.
           {:else if active.classification === 'erreur_oracle'}
-            La lecture littérale de l’article en vigueur diverge du programme de référence de l’Inria. Deux relectures indépendantes ont confirmé cet écart. Cet écart reste non tranché.
+            Les programmes Inria et C0.3 appliquent les règles différemment. La question reste ouverte.
           {:else}
             Écart d’un centime lié à l’ordre d’arrondi. Le programme de l’Inria arrondit chaque composante avant d’additionner, alors que la formalisation testée arrondit uniquement le total final.
           {/if}

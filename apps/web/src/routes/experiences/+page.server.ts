@@ -1,3 +1,4 @@
+import { C03_MONTANTS } from '#lib/c03-overview.ts'
 import c04Summary from '../../../../../replications/c0.4/summary.json'
 import differentialSummary from '../../../../../replications/c0.6/differential-summary.json'
 import mutationSummary from '../../../../../replications/c0.6/mutation-summary.json'
@@ -9,6 +10,7 @@ import type { PageServerLoad } from './$types'
 const blindRun = c04Summary.submissions.find((s) => s.name === 'gemini-4-neon-blind')?.result
 
 export const load: PageServerLoad = () => ({
+  c03: C03_MONTANTS,
   c04: {
     totalGroundTruth: c04Summary.baseline.totalGroundTruth,
     inPacket: c04Summary.baseline.inPacket,

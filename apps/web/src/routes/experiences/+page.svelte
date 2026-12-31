@@ -19,9 +19,8 @@ let { data }: PageProps = $props()
       Expériences
     </h1>
     <p class="mt-5 max-w-[54ch] text-lg leading-relaxed text-muted">
-      Ces simulateurs et études comparatives servent à étalonner la méthode : détection d’effets de seuil, comparaison
-      avec OpenFisca-France et mesure de l’effet d’un amendement en euros. Il s’agit de résultats de travail qui n’ont
-      pas encore été tranchés.
+      Les simulateurs utilisent le même moteur que le <a href="/simuler">calcul de l’impôt et des aides</a>.
+      Les études datées conservent leurs données d’origine. La <a href="/methode">méthode</a> précise les comparaisons effectuées.
     </p>
   </div>
 </header>
@@ -48,13 +47,12 @@ let { data }: PageProps = $props()
           </h2>
           <span class="mt-3 inline-flex rounded-full px-3 py-1 text-xs font-semibold bg-brand-soft text-brand-strong">Simulateur interactif</span>
           <p class="mt-4 text-base leading-relaxed text-muted">
-            Ce simulateur combine l’impôt sur le revenu 2026 (avec garde alternée et demi-parts de l’article 195), les
-            allocations familiales, l’APL, le RSA et la prime d’activité. Le balayage euro par euro de 0 € à 100 000 €
-            relève <strong>{data.c07.effetsDeSeuilEnBaisse} effets de seuil en baisse</strong> candidats, dont une chute
-            de 1 055,96 € à 12 192 € à la sortie du RSA (CCH art. R822-17).
+            Rejouez avec le moteur actuel les {data.c07.effetsDeSeuilEnBaisse} baisses de revenu disponible
+            repérées dans l’étude historique d’un couple avec deux enfants. Le montant dépend du loyer,
+            de la zone et des ressources du foyer.
           </p>
           <p class="mt-3 text-sm font-medium text-brand-strong">
-            Simulateur multi-dispositifs (C0.7) · exécuté dans le navigateur ·
+            Balayage historique C0.7 ·
             <a
               href="https://github.com/theonaciri/bugdeloi/blob/main/replications/c0.7/summary.json"
               rel="external"
@@ -137,7 +135,7 @@ let { data }: PageProps = $props()
             {data.c06.totalCliffs1657} falaises avant la correction des arrondis.
           </p>
           <p class="mt-3 text-sm font-medium text-brand-strong">
-            Comparaison {data.c06.independent ? 'indépendante' : 'interne'} sur {data.c06.totalCases.toLocaleString('fr-FR')} cas ·
+            Étude C0.6 · comparaison {data.c06.independent ? 'indépendante' : 'interne'} sur {data.c06.totalCases.toLocaleString('fr-FR')} cas ·
             {data.c06.divergences} divergence{data.c06.divergences > 1 ? 's' : ''} · {data.c06.mutationScore.toLocaleString('fr-FR')} % des mutations détectées
           </p>
         </div>
@@ -153,17 +151,17 @@ let { data }: PageProps = $props()
           </h2>
           <span class="mt-3 inline-flex rounded-full px-3 py-1 text-xs font-semibold bg-amber-soft text-amber">Étude à l’aveugle</span>
           <p class="mt-4 text-base leading-relaxed text-muted">
-            Un modèle d’IA a reçu uniquement le texte officiel du Code de la sécurité sociale, sans accès au programme
-            ni aux tests de l’Inria. Sur 17 cas officiels, 12 réussissent (dont 9 montants identiques au centime), 3
-            diffèrent de 0,01 € par placement d’arrondi, et 2 écarts de fond (Guyane et Mayotte) attendent une relecture
-            juridique.
+            Une IA a écrit le programme C0.3 à partir des textes, sans accès au programme ni aux tests d’Inria.
+            Les deux programmes donnent {data.c03.identiques} montants identiques sur {data.c03.total}.
+            L’ordre des arrondis explique {data.c03.unCentime} écarts d’un centime. Les {data.c03.autresEcarts} autres
+            écarts, en Guyane et à Mayotte, restent à trancher.
           </p>
           <p class="mt-3 text-sm font-medium text-notice-ink">
             Résultat provisoire · écarts non tranchés
           </p>
         </div>
         <a href="/experiences/allocations-familiales" class="btn btn-primary mt-auto">
-          Consulter les 17 cas en euros →
+          Comparer les {data.c03.total} montants →
         </a>
       </li>
 

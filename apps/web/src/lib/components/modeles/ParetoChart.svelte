@@ -136,5 +136,5 @@ const polyline = $derived(frontier.map((p) => `${xScale(p.x)},${yScale(p.y)}`).j
   .legend-frontier { background: var(--brand); }
   .legend-point { background: var(--ink-muted); }
   .legend-provisional { border: 1.5px solid var(--ink-muted); }
-  figcaption { border-top: 1px solid var(--line); padding-top: 0.8rem; }
+  figcaption { max-width: 50ch; text-wrap: pretty; border-top: 1px solid var(--line); padding-top: 0.8rem; }
 </style>

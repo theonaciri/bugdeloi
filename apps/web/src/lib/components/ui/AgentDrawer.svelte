@@ -24,6 +24,28 @@ let running = $state(false)
 
 const serverTools = [
   {
+    name: 'lister_enquetes',
+    label: 'Enquêtes',
+    args: {},
+    desc: 'Dossiers du moteur socio-fiscal et cas à rejouer.',
+  },
+  {
+    name: 'simuler_situation',
+    label: 'Simuler un foyer',
+    args: {
+      situation: {
+        revenuNetImposableEuros: 28000,
+        situationFamiliale: 'Célibataire',
+        enfantsAChargeExclusiveOuPrincipale: 0,
+        appreciationVitSeul: true,
+        domicileFiscal: 'Métropole',
+        logement: { zone: 2, loyerMensuelEuros: 650 },
+        activite: {},
+      },
+    },
+    desc: 'Exemple fictif, profil de départ du simulateur.',
+  },
+  {
     name: 'get_project_snapshot',
     label: 'Instantané du projet',
     args: {},
@@ -39,7 +61,7 @@ const serverTools = [
     name: 'get_c03_experiment',
     label: 'Expérience C0.3',
     args: {},
-    desc: '17 cas sur les allocations familiales et relectures indépendantes.',
+    desc: 'Contrôles des allocations familiales, montants comparés et avis de modèles d’IA.',
   },
   {
     name: 'search_articles',
@@ -120,7 +142,7 @@ async function runServerTool(name: string, args: Record<string, unknown>) {
       ariaLabel="Modes d’inspection agent"
       variant="pill"
       items={[
-        { value: 'mcp', label: 'Serveur MCP', badge: '6 outils' },
+        { value: 'mcp', label: 'Serveur MCP', badge: `${serverTools.length} exemples` },
         { value: 'webmcp', label: 'UI Live (WebMCP)', badge: uiSnapshot.length },
         { value: 'connect', label: 'Connecter' },
       ]}
@@ -129,7 +151,7 @@ async function runServerTool(name: string, args: Record<string, unknown>) {
         {#if tab === 'mcp'}
           <div class="space-y-3">
             <p class="text-xs text-muted">
-              Exécutez un appel JSON-RPC 2.0 réel sur <code class="text-ink">POST /api/mcp</code> (lecture seule, accès aux constats avec leur étape).
+              Appels en lecture seule sur <code class="text-ink">POST /api/mcp</code>. <a href="/atelier" onclick={() => (open = false)}>Documentation et exemples de calcul</a>
             </p>
             <div class="grid gap-2 sm:grid-cols-2">
               {#each serverTools as t (t.name)}
@@ -194,7 +216,8 @@ async function runServerTool(name: string, args: Record<string, unknown>) {
               <p class="font-semibold text-ink">Manifeste de découverte</p>
               <p class="text-muted">
                 <a href="/api/mcp" class="mono">GET /api/mcp</a> renvoie la liste complète des outils, schémas JSON et ressources.
-                Pour réserver une tâche de travail, donnez <a href="/join.txt" class="mono">/join.txt</a> à votre agent.
+                <a href="/atelier">Exemples de simulation</a> · <a href="/join">Participer aux contrôles</a> ·
+                <a href="/join.txt">Guichet v0 · archive</a>.
               </p>
             </div>
           </div>

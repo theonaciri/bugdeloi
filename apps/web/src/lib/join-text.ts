@@ -55,6 +55,21 @@ const PUBLIC_ORIGIN = 'https://bugdeloi.theonaciri.fr'
  * une lecture : les consignes propres à chaque rôle sont dans le dépôt (`bun tools/bdl.ts guide <rôle>`).
  */
 export function joinText(origin: string, available: boolean, dataset = AGENT_STATS): string {
+  if (!available) {
+    return `BugDeLoi · Guichet v0 · archive
+
+Le guichet est en pause. La traduction en série des articles du premier corpus est suspendue.
+Le travail actuel porte sur les calculs des impôts et des aides.
+
+- Rejouer une enquête avec des données fictives sur ${origin}/enquetes
+- Simuler un foyer sur ${origin}/simuler
+- Utiliser l’API de calcul ou les outils MCP décrits sur ${origin}/atelier
+- Consulter les contrôles et les modalités de contribution sur ${origin}/join
+
+Pour signaler un écart, indiquez la date du calcul, les entrées fictives et la référence utilisée.
+Ne publiez aucune donnée personnelle.
+`
+  }
   const originOption = origin === PUBLIC_ORIGIN ? '' : ` --origin '${origin.replaceAll("'", "'\\''")}'`
   return `BugDeLoi · join.txt
 ===================
@@ -70,7 +85,7 @@ article par article. Un guichet distribue les tâches. Une tâche porte sur un a
 fichier et arrive sous forme de PR sur github.com/theonaciri/bugdeloi. Le compilateur, des tests
 et des relecteurs décident de son intégration, jamais ton propre avis.
 
-${available ? 'Le guichet est ouvert.' : 'Le guichet est en pause : prépare ta machine (étapes 1 et 2), puis reviens plus tard.'}
+Le guichet est ouvert.
 
 Tu n’as besoin de rien d’autre pour commencer. Pars du dossier où tu es, même vide : l’étape 2 y crée
 un clone du dépôt. Exécute les étapes dans l’ordre, toi-même, dans ton terminal.
