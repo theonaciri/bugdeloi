@@ -1,33 +1,19 @@
 <script lang="ts" module>
-import {
-  calculExact,
-  calculIR2026,
-  type Foyer,
-  unitesParEuro,
-} from '../../../../../../replications/c0.6/ir2026.ts'
+import { calculerSituation, DROIT_EN_VIGUEUR, type SituationFoyer } from '@bugdeloi/sociofiscal'
+import { trouverEnquete } from '@bugdeloi/sociofiscal/enquetes'
+import LawPassage from '#lib/components/v2/LawPassage.svelte'
+import { eurosTable, lienSimulateur, REVENU_MAX } from '#lib/foyer.ts'
 
-// Exemple du seuil de recouvrement (CGI 1657, 1 bis), calculé et non recopié : premier revenu d'un
-// célibataire en métropole dont l'impôt est mis en recouvrement, et le revenu d'un euro inférieur.
-// Calculé une fois par chargement du module ; l'impôt croît avec le revenu, d'où une recherche par
-// dichotomie (une vingtaine de calculs).
-const celibataire: Foyer = {
-  situationFamiliale: 'Célibataire',
-  enfantsAChargeExclusiveOuPrincipale: 0,
-  appreciationVitSeul: false,
-  domicileFiscal: 'Métropole',
+type Foyer = Omit<SituationFoyer, 'revenuNetImposableEuros'>
+const temoin = trouverEnquete('seuil-recouvrement-61-euros')?.foyerTemoin
+if (!temoin) throw new Error('Cas de recouvrement introuvable')
+const revenuAvant = temoin.situation.revenuNetImposableEuros
+const revenuApres = revenuAvant + temoin.deltaEuros
+const exempleSeuil = {
+  avant: calculerSituation(temoin.situation),
+  apres: calculerSituation({ ...temoin.situation, revenuNetImposableEuros: revenuApres }),
+  revenuApres,
 }
-const irCelibataire = (revenu: number) =>
-  calculIR2026({ dateDeCalcul: '2026-07-01', revenuNetImposableCentimes: revenu * 100, ...celibataire })
-const exempleSeuil = (() => {
-  let bas = 0
-  let haut = 1_000_000
-  while (haut - bas > 1) {
-    const milieu = Math.floor((bas + haut) / 2)
-    if (irCelibataire(milieu).impotMisEnRecouvrement === 0) bas = milieu
-    else haut = milieu
-  }
-  return { avant: irCelibataire(haut - 1), apres: irCelibataire(haut), revenuApres: haut }
-})()
 </script>
 
 <script lang="ts">
@@ -38,13 +24,15 @@ import type { PageProps } from './$types'
 
 let { data }: PageProps = $props()
 
-let revenuEuros = $state(29585)
+let saisie = $state(29585)
+const revenuEuros = $derived(Math.min(300_000, Math.max(0, Math.round(saisie || 0))))
 let situation = $state<'celibataire' | 'couple' | 'parent_isole' | 'veuf'>('celibataire')
 let enfants = $state(0)
 let domicile = $state<Foyer['domicileFiscal']>('Métropole')
 let chartWidth = $state(720)
 
-const effectiveEnfants = $derived(situation === 'parent_isole' ? Math.max(1, enfants) : enfants)
+const minimumEnfants = $derived(situation === 'parent_isole' ? 1 : 0)
+const effectiveEnfants = $derived(Math.min(6, Math.max(minimumEnfants, Math.floor(enfants || 0))))
 
 const foyer = $derived<Foyer>({
   situationFamiliale:
@@ -54,32 +42,20 @@ const foyer = $derived<Foyer>({
   domicileFiscal: domicile,
 })
 
-const resultat = $derived(
-  calculIR2026({
-    dateDeCalcul: '2026-07-01',
-    revenuNetImposableCentimes: Math.max(0, Math.round(revenuEuros)) * 100,
-    ...foyer,
-  }),
-)
+const entree = $derived({ ...foyer, revenuNetImposableEuros: revenuEuros })
+const resultat = $derived(calculerSituation(entree))
+const trace = $derived(resultat.trace.filter((etape) => etape.domaine === 'ir'))
+const montant = (id: string) => trace.find((etape) => etape.id === id)?.montantEuros
+const brut = $derived(montant('ir-bareme'))
+const effetPlafondQf = $derived(montant('ir-plafond-quotient'))
+const refaction = $derived(montant('ir-outre-mer'))
+const decote = $derived(montant('ir-decote'))
+const tmePct = $derived(resultat.tauxMarginalPct)
+const tauxMoyenPct = $derived(resultat.tauxMoyenPct)
 
-function tauxMarginalAvantArrondis(revenu: number, profil: Foyer) {
-  const revenuEntier = BigInt(Math.max(0, Math.round(revenu)))
-  const a = calculExact(revenuEntier, profil).net
-  const b = calculExact(revenuEntier + 1n, profil).net
-  return Math.round((Number(b - a) / Number(unitesParEuro)) * 10_000) / 100
-}
-
-const tmePct = $derived(tauxMarginalAvantArrondis(revenuEuros, foyer))
-const tauxMoyenPct = $derived(
-  revenuEuros > 0 ? Math.round((resultat.impotNetAvantCredits / 100 / revenuEuros) * 10000) / 100 : 0,
-)
-const effetPlafondQf = $derived(Math.max(0, resultat.impotApresPlafondQf - resultat.impotBrutSansPlafond))
-
-const euros = new Intl.NumberFormat('fr-FR', { style: 'currency', currency: 'EUR' })
 const intFmt = new Intl.NumberFormat('fr-FR')
 const pctFmt = (n: number) => `${n.toFixed(2).replace('.', ',')} %`
-const fmtCents = (c: number) => euros.format(c / 100)
-const fmtEurosEntiers = (c: number) => `${intFmt.format(c / 100)} €`
+const fmtEurosEntiers = (n: number) => `${intFmt.format(n)} €`
 
 // Courbe du taux marginal effectif recalculée en direct dans le navigateur pour le foyer choisi.
 const maxChartRevenue = 120_000
@@ -87,9 +63,9 @@ const curvePoints = $derived.by(() => {
   const pts: { r: number; tme: number }[] = []
   const sample = new Set<number>()
   for (let r = 0; r <= maxChartRevenue; r += 1000) sample.add(r)
-  // Résolution fine autour des seuils clés (11 600, 17 215, 29 579, 29 595, 32 482, 52 995, 84 577)
+  // Points de sondage historiques complétés par les bornes du barème du moteur.
   for (const center of [
-    11600, 17215, 28815, 29579, 29595, 32482, 41222, 44082, 45295, 52995, 64595, 71464, 84577,
+    ...DROIT_EN_VIGUEUR.bareme.map((tranche) => tranche.seuil), 17215, 28815, 29595, 32482, 41222, 44082, 45295, 52995, 64595, 71464,
   ]) {
     for (let d = -20; d <= 20; d += 5) {
       if (center + d >= 0 && center + d <= maxChartRevenue) sample.add(center + d)
@@ -97,14 +73,14 @@ const curvePoints = $derived.by(() => {
   }
   const ordered = [...sample].sort((a, b) => a - b)
   for (const r of ordered) {
-    pts.push({ r, tme: tauxMarginalAvantArrondis(r, foyer) })
+    pts.push({ r, tme: calculerSituation({ ...foyer, revenuNetImposableEuros: r }).tauxMarginalPct })
   }
   return pts
 })
 
 const chartH = 260
-const pad = { top: 20, right: 20, bottom: 38, left: 48 }
-const innerW = $derived(Math.max(260, chartWidth - pad.left - pad.right))
+const pad = { top: 20, right: 28, bottom: 38, left: 48 }
+const innerW = $derived(Math.max(300, chartWidth) - pad.left - pad.right)
 const innerH = chartH - pad.top - pad.bottom
 
 const xScale = $derived(scaleLinear().domain([0, maxChartRevenue]).range([0, innerW]))
@@ -121,15 +97,15 @@ const markerY = $derived(yScale(Math.min(50, Math.max(0, tmePct))))
 
 const presets = [
   {
-    label: 'Sous le seuil (17 595 €)',
-    rev: 17595,
+    label: `Sous le seuil (${fmtEurosEntiers(revenuAvant)})`,
+    rev: revenuAvant,
     sit: 'celibataire' as const,
     enf: 0,
     dom: 'Métropole' as const,
   },
   {
-    label: 'Premier euro recouvrable (17 596 €)',
-    rev: 17596,
+    label: `Début du recouvrement (${fmtEurosEntiers(revenuApres)})`,
+    rev: revenuApres,
     sit: 'celibataire' as const,
     enf: 0,
     dom: 'Métropole' as const,
@@ -158,7 +134,7 @@ const presets = [
 ]
 
 function applyPreset(p: (typeof presets)[number]) {
-  revenuEuros = p.rev
+  saisie = p.rev
   situation = p.sit
   enfants = p.enf
   domicile = p.dom
@@ -181,7 +157,7 @@ function applyPreset(p: (typeof presets)[number]) {
     </h1>
     <p class="mt-5 max-w-[54ch] text-lg leading-relaxed text-muted">
       Ce calculateur s’exécute localement dans votre navigateur à partir du texte en vigueur des articles 193, 194, 197
-      et 1657 du Code général des impôts (barème 2026). Le calcul suit l’ordre des arrondis du noyau
+      et 1657 du Code général des impôts (barème 2026). Le moteur du <a href="/simuler">simulateur impôt et aides</a> reprend les règles écrites en
       <Term id="catala">Catala</Term>.
     </p>
     <div class="mt-6 max-w-[54ch] rounded-xl border border-notice-line/50 bg-notice/60 px-5 py-3.5 text-sm text-notice-ink">
@@ -197,10 +173,10 @@ function applyPreset(p: (typeof presets)[number]) {
     <div class="flex flex-wrap items-end justify-between gap-4">
       <div>
         <h2 id="sim-titre" class="text-2xl text-ink sm:text-3xl">
-          Tester un foyer en direct
+          Calcul de l’impôt du foyer
         </h2>
         <p class="mt-1.5 text-sm text-muted">
-          Déplacez le curseur ou cliquez sur un cas remarquable pour voir l’effet exact sur le prochain euro gagné.
+          Le point sur la courbe indique le taux marginal avant arrondis.
         </p>
       </div>
       <div class="flex flex-wrap gap-2">
@@ -228,7 +204,7 @@ function applyPreset(p: (typeof presets)[number]) {
                 min="0"
                 max="300000"
                 step="1"
-                bind:value={revenuEuros}
+                bind:value={saisie}
                 aria-label="Revenu net imposable en euros"
                 class="w-28 rounded-lg border border-line bg-bg px-2.5 py-1 text-right font-mono text-sm font-semibold text-ink tabular"
               />
@@ -241,7 +217,7 @@ function applyPreset(p: (typeof presets)[number]) {
             min="0"
             max="120000"
             step="100"
-            bind:value={revenuEuros}
+            bind:value={saisie}
             class="mt-3 w-full accent-brand"
           />
           <div class="mt-1 flex justify-between font-mono text-xs text-muted">
@@ -251,6 +227,10 @@ function applyPreset(p: (typeof presets)[number]) {
             <span>120 000 €</span>
           </div>
         </div>
+
+        {#if saisie !== revenuEuros}
+          <p role="status" class="text-small text-ko">Le calcul utilise {fmtEurosEntiers(revenuEuros)}. Saisissez un montant entier entre 0 et 300 000 €.</p>
+        {/if}
 
         <fieldset class="space-y-2">
           <legend class="text-sm font-semibold text-ink">Situation familiale (art. 194)</legend>
@@ -263,7 +243,10 @@ function applyPreset(p: (typeof presets)[number]) {
             ] as const as [val, label] (val)}
               <button
                 type="button"
-                onclick={() => (situation = val)}
+                onclick={() => {
+                  situation = val
+                  if (val === 'parent_isole' && !enfants) enfants = 1
+                }}
                 aria-pressed={situation === val}
                 class="cursor-pointer rounded-xl border px-3.5 py-2.5 text-left text-sm font-medium transition {situation === val
                   ? 'border-brand bg-brand-soft text-brand-strong'
@@ -281,7 +264,7 @@ function applyPreset(p: (typeof presets)[number]) {
             <input
               id="sim-enfants"
               type="number"
-              min={situation === 'parent_isole' ? 1 : 0}
+              min={minimumEnfants}
               max="6"
               bind:value={enfants}
               class="mt-1.5 w-full rounded-xl border border-line bg-bg px-3 py-2 text-sm text-ink tabular"
@@ -301,6 +284,10 @@ function applyPreset(p: (typeof presets)[number]) {
           </div>
         </div>
 
+        {#if enfants !== effectiveEnfants}
+          <p role="status" class="text-small text-ko">Le calcul retient {effectiveEnfants} enfant(s). Saisissez un entier entre {minimumEnfants} et 6.</p>
+        {/if}
+
         <div class="divide-y divide-line border-y border-line text-sm">
           <div class="flex justify-between py-2.5">
             <span class="text-muted">Nombre de parts (art. 194)</span>
@@ -308,31 +295,31 @@ function applyPreset(p: (typeof presets)[number]) {
           </div>
           <div class="flex justify-between py-2.5">
             <span class="text-muted">Impôt brut selon le barème (art. 197 I.1)</span>
-            <span class="font-mono text-ink tabular">{fmtCents(resultat.impotBrutSansPlafond)}</span>
+            <span class="font-mono text-ink tabular">{brut === undefined ? 'Indisponible' : eurosTable(brut)}</span>
           </div>
-          {#if effetPlafondQf > 0}
+          {#if effetPlafondQf !== undefined && effetPlafondQf > 0}
             <div class="flex justify-between py-2.5">
               <span class="text-muted">Effet du plafonnement du quotient familial (art. 197 I.2)</span>
-              <span class="font-mono font-medium text-notice-ink tabular">+ {fmtCents(effetPlafondQf)}</span>
+              <span class="font-mono font-medium text-notice-ink tabular">+ {eurosTable(effetPlafondQf)}</span>
             </div>
           {/if}
-          {#if resultat.refactionOutreMer > 0}
+          {#if refaction !== undefined && refaction > 0}
             <div class="flex justify-between py-2.5">
               <span class="text-muted">Réfaction outre-mer (art. 197 I.3)</span>
-              <span class="font-mono font-medium text-ok tabular">- {fmtCents(resultat.refactionOutreMer)}</span>
+              <span class="font-mono font-medium text-ok tabular">- {eurosTable(refaction)}</span>
             </div>
           {/if}
-          {#if resultat.decote > 0}
+          {#if decote !== undefined && decote > 0}
             <div class="flex justify-between py-2.5">
               <span class="text-muted">Décote appliquée (art. 197 I.4.a)</span>
-              <span class="font-mono font-medium text-ok tabular">- {fmtCents(resultat.decote)}</span>
+              <span class="font-mono font-medium text-ok tabular">- {eurosTable(decote)}</span>
             </div>
           {/if}
           <div class="flex justify-between py-2.5">
             <span class="text-muted">Cotisation arrondie à l’euro (art. 1657.1)</span>
-            <span class="font-mono text-ink tabular">{fmtCents(resultat.impotArrondiEuro)}</span>
+            <span class="font-mono text-ink tabular">{eurosTable(resultat.impotBrutAvant1657)}</span>
           </div>
-          {#if resultat.impotArrondiEuro > 0 && resultat.impotMisEnRecouvrement === 0}
+          {#if resultat.impotBrutAvant1657 > 0 && resultat.impot === 0}
             <div class="flex justify-between py-2.5">
               <span class="font-medium text-ok">Seuil de non-recouvrement &lt; 61 € (art. 1657 1 bis)</span>
               <span class="font-mono font-semibold text-ok tabular">0,00 € à payer</span>
@@ -346,11 +333,11 @@ function applyPreset(p: (typeof presets)[number]) {
           <div>
             <p class="text-xs font-medium text-muted">Impôt mis en recouvrement</p>
             <p class="mt-1 font-display text-3xl font-semibold text-ink tabular sm:text-4xl">
-              {fmtCents(resultat.impotMisEnRecouvrement)}
+              {eurosTable(resultat.impot)}
             </p>
             <p class="mt-1 text-xs text-muted">
-              {resultat.impotArrondiEuro > 0 && resultat.impotMisEnRecouvrement === 0
-                ? `${fmtCents(resultat.impotArrondiEuro)} calculés (< 61 €, non prélevés)`
+              {resultat.impotBrutAvant1657 > 0 && resultat.impot === 0
+                ? `${eurosTable(resultat.impotBrutAvant1657)} calculés (< 61 €, non prélevés)`
                 : 'Art. 1657 1 bis, avant crédits'}
             </p>
           </div>
@@ -359,10 +346,10 @@ function applyPreset(p: (typeof presets)[number]) {
             <p class="mt-1 font-display text-3xl font-semibold text-ink tabular sm:text-4xl">
               {pctFmt(tauxMoyenPct)}
             </p>
-            <p class="mt-1 text-xs text-muted">Part totale du revenu imposable</p>
+            <p class="mt-1 text-xs text-muted">Impôt recouvré rapporté au revenu</p>
           </div>
           <div>
-            <p class="text-xs font-medium text-muted">Impôt sur le prochain euro</p>
+            <p class="text-xs font-medium text-muted">Taux marginal</p>
             <p class="mt-1 font-display text-3xl font-semibold tabular sm:text-4xl {tmePct > 42 ? 'text-ko' : tmePct > 15 && tmePct < 17 ? 'text-notice-ink' : 'text-brand-strong'}">
               {pctFmt(tmePct)}
             </p>
@@ -375,7 +362,7 @@ function applyPreset(p: (typeof presets)[number]) {
             <h3 class="text-sm text-ink">
               Taux marginal avant arrondis et recouvrement (de 0 € à 120 000 €)
             </h3>
-            <span class="text-xs text-muted">Le point marque votre revenu actuel</span>
+            <span class="text-xs text-muted">{revenuEuros > maxChartRevenue ? 'Revenu en dehors du graphique' : 'Le point marque le revenu saisi'}</span>
           </div>
           <svg
             width={Math.max(300, chartWidth)}
@@ -399,8 +386,8 @@ function applyPreset(p: (typeof presets)[number]) {
                   x="-8"
                   y={yScale(tick) + 4}
                   text-anchor="end"
-                  fill="var(--muted)"
-                  font-size="11"
+                  fill="var(--ink-muted)"
+                  font-size="12"
                   font-family="var(--font-mono)"
                 >
                   {tick} %
@@ -412,8 +399,8 @@ function applyPreset(p: (typeof presets)[number]) {
                   x={xScale(tick)}
                   y={innerH + 22}
                   text-anchor="middle"
-                  fill="var(--muted)"
-                  font-size="11"
+                  fill="var(--ink-muted)"
+                  font-size="12"
                   font-family="var(--font-mono)"
                 >
                   {tick === 0 ? '0 €' : `${tick / 1000} k€`}
@@ -437,6 +424,15 @@ function applyPreset(p: (typeof presets)[number]) {
             </g>
           </svg>
         </div>
+        <details>
+          <summary class="cursor-pointer font-semibold">Formules et articles pour ce foyer</summary>
+          {#each trace as etape (etape.id)}
+            <LawPassage passage={etape} formule={etape.formule} />
+          {/each}
+        </details>
+        {#if revenuEuros <= REVENU_MAX}
+          <a href={lienSimulateur(entree)}>Reprendre ce foyer dans le simulateur impôt et aides</a>
+        {/if}
       </div>
     </div>
   </div>
@@ -445,7 +441,7 @@ function applyPreset(p: (typeof presets)[number]) {
 <section class="border-t border-line bg-bg" aria-labelledby="coudes-titre">
   <div class="container-wide py-12 sm:py-16">
     <h2 id="coudes-titre" class="text-2xl text-ink sm:text-3xl">
-      Coudes et falaises repérés euro par euro
+      Étude historique des effets de seuil (C0.6)
     </h2>
     <p class="mt-3 max-w-[54ch] text-base leading-relaxed text-muted">
       Avant la correction des arrondis, le balayage C0.6 a testé chaque euro de revenu entre 0 € et 200 000 € pour quatre foyers types. Il relève <strong>{data.c06.totalKinks} changements brusques de taux marginal</strong> (des coudes),
@@ -456,14 +452,14 @@ function applyPreset(p: (typeof presets)[number]) {
     <div class="mt-5 grid gap-5 lg:grid-cols-2">
       <div class="rounded-xl border border-line bg-surface p-5">
         <h3 class="text-lg text-ink">
-          Franchissement du seuil avec {fmtEurosEntiers(exempleSeuil.apres.impotMisEnRecouvrement)} recouvrés
+          Franchissement du seuil avec {fmtEurosEntiers(exempleSeuil.apres.impot)} recouvrés
         </h3>
         <p class="mt-2 text-sm leading-relaxed text-muted">
           L’article 1657 1 bis du CGI prévoit qu’un impôt inférieur à 61 € n’est pas prélevé. Pour un célibataire,
-          un revenu de <strong>{intFmt.format(exempleSeuil.revenuApres - 1)} €</strong> donne
-          {fmtEurosEntiers(exempleSeuil.avant.impotArrondiEuro)} d’impôt, donc <strong>0 € à payer</strong>. À
+          un revenu de <strong>{intFmt.format(revenuAvant)} €</strong> donne
+          {fmtEurosEntiers(exempleSeuil.avant.impotBrutAvant1657)} d’impôt, donc <strong>0 € à payer</strong>. À
           <strong>{intFmt.format(exempleSeuil.revenuApres)} €</strong>, la cotisation atteint
-          <strong>{fmtEurosEntiers(exempleSeuil.apres.impotMisEnRecouvrement)}</strong> et devient recouvrable.
+          <strong>{fmtEurosEntiers(exempleSeuil.apres.impot)}</strong> et devient recouvrable.
         </p>
       </div>
       <div class="rounded-xl border border-line bg-surface p-5">
@@ -552,7 +548,7 @@ function applyPreset(p: (typeof presets)[number]) {
 <section class="border-t border-line bg-surface" aria-labelledby="sources-ir">
   <div class="container-wide py-12 sm:py-16">
     <h2 id="sources-ir" class="text-2xl text-ink sm:text-3xl">
-      Articles traduits et code source
+      Sources de l’étude historique
     </h2>
     <ul class="mt-6 divide-y divide-line border-y border-line">
       {#each data.articles as art (art.id)}

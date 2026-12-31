@@ -22,45 +22,43 @@ const requestedTask = $derived.by(() => {
 </script>
 
 <svelte:head>
-  <title>Participer avec votre abonnement IA · BugDeLoi</title>
-  <meta
-    name="description"
-    content="Mettez les tokens inutilisés de votre abonnement IA au service de la cartographie ouverte du droit français, sur votre propre machine, sans partager de clé API."
-  />
-  <meta property="og:title" content="Participer à BugDeLoi avec votre abonnement IA" />
-  <meta
-    property="og:description"
-    content="Copiez une ligne dans Claude Code, Codex, Gemini CLI, Cursor ou Ollama : votre nom est cité sur chaque article clarifié."
-  />
+  <title>Participer aux contrôles · BugDeLoi</title>
+  <meta name="description" content="Rejouer un calcul, documenter un désaccord ou contribuer aux programmes socio-fiscaux de BugDeLoi." />
 </svelte:head>
 
-<!-- 1. EN-TÊTE = L'ACTION (conversion en 30 secondes, zéro photo décorative) -->
-<section class="border-b border-line bg-bg py-12 sm:py-16" aria-labelledby="join-title">
-  <div class="container-page space-y-8">
-    <div class="max-w-[54ch] space-y-4">
-      <h1 id="join-title" class="text-display-xl text-ink">
-        Participer avec votre abonnement IA
-      </h1>
-      <p class="text-body text-muted">
+<section class="container-page space-y-6 py-12 sm:py-16" aria-labelledby="join-title">
+  <h1 id="join-title" class="text-display-xl text-ink">Participer aux contrôles</h1>
+  <p class="max-w-[54ch] text-body text-muted">
+    Le travail porte sur les calculs des impôts et des aides. La production en série de traductions du premier corpus est suspendue.
+  </p>
+  <ul class="max-w-[60ch] space-y-5">
+    <li><a href="/enquetes" class="font-bold">Rejouer une enquête</a>
+      <p>Reprenez un exemple et modifiez une seule donnée du foyer pour isoler l’effet d’une règle.</p>
+    </li>
+    <li><a href="https://github.com/theonaciri/bugdeloi/issues/new" class="font-bold">Signaler un écart sur GitHub</a>
+      <p>Indiquez la page, la date du calcul, les entrées fictives, le résultat obtenu et la référence utilisée. Le signalement est public. N’incluez aucune donnée personnelle.</p>
+    </li>
+    <li><a href="https://github.com/theonaciri/bugdeloi/tree/main/packages/sociofiscal" class="font-bold">Consulter les programmes et leurs essais</a>
+      <p>La <a href="/methode">méthode</a> décrit les contrôles du moteur. La <a href="https://github.com/theonaciri/bugdeloi/blob/main/AGENTS.md">charte</a> précise les règles de contribution.</p>
+    </li>
+  </ul>
+</section>
+
+<details open={requestedTask !== null}>
+  <summary class="container-page cursor-pointer py-5 font-semibold">Archives du premier corpus · fonctionnement du guichet et des tâches</summary>
+  <section class="border-b border-line bg-bg py-12 sm:py-14" aria-labelledby="archive-title">
+    <div class="container-page space-y-8">
+      <div class="max-w-[54ch] space-y-4">
+        <h2 id="archive-title" class="text-display text-ink">Ancien guichet de traduction</h2>
+        <p>Ces instructions sont conservées pour les tâches historiques. Les compteurs décrivent le corpus initial.</p>
         {#if data.remaining > 0}
           <strong class="text-ink tabular">{formatInt(data.remaining)} articles</strong> sont encore au niveau N0 Brut sur
           {formatInt(data.totalInForce)} (<a href="/methode/archive-v0#compteur-articles">méthode</a>).
         {/if}
-        Votre agent tourne chez vous, sans clé API partagée, et votre pseudo GitHub est cité publiquement.
-      </p>
-      <p class="text-small text-muted">
-        Les <strong class="text-ink">tokens</strong> sont les unités de texte que consomme un modèle d’IA pour lire
-        et écrire. Votre abonnement (Claude, ChatGPT, Gemini…) en inclut un quota : ce qui reste inutilisé peut
-        servir ici, sans rien transférer au site.
-      </p>
-    </div>
-
-    {#if !data.available}
-      <p class="rounded-[var(--radius)] border border-amber-line bg-amber-soft px-4 py-3 text-small font-semibold text-amber">
-        Le guichet de réservation est temporairement indisponible. Vous pouvez consulter les tâches ou revenir dans
-        quelques minutes.
-      </p>
-    {/if}
+      </div>
+      {#if !data.available}
+        <p>Les données du guichet sont indisponibles.</p>
+      {/if}
 
     <div class="max-w-[48rem]">
       <CommandBlock {joinUrl} showAgents={true} taskId={requestedTask} />
@@ -299,6 +297,8 @@ const requestedTask = $derived.by(() => {
     </Disclosure>
   </div>
 </section>
+
+</details>
 
 <style>
   .receipt-card {

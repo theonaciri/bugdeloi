@@ -507,6 +507,7 @@ const statut = (d: DirectiveRow) => (d.status === 'active' ? 'Donnée à tous' :
     border-bottom: 1px solid var(--line);
   }
   .consignes p {
-    max-width: 68ch;
+    max-width: 50ch;
+    text-wrap: pretty;
   }
 </style>

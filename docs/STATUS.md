@@ -1156,3 +1156,15 @@ La PR #1 reprend le workflow de `main` et conserve son digest Catala amd64.
 - Accueil repensé sans surcharge chiffrée : explication claire de BugDeLoi dès le premier écran, exemple concret unique (texte de loi → règle exécutée → effet mesuré), quatre usages explicites, bénéfices en langage courant et contrôle des calculs.
 - Simulateur recentré sur un foyer courant par défaut (célibataire, 28 000 €/an), affichage mensuel et annuel, lignes pliables par impôt/aide, courbe en thème clair, et divulgation progressive des identifiants LEGIARTI et empreintes SHA-256 dans `LawPassage.svelte`.
 - Enquêtes, comparateur de réformes et page API & IA réorganisés autour du récit avant les chiffres, avec palette adoucie (`#F5F7FA`, `#0F172A`, `#1546B8`, `#DCE3EC`) et navigation renommée (`Simulateur`, `Enquêtes`, `Réformes`, `API & IA`, `Méthode`).
+
+### 31/12/2026 — Comparaison de la v0 et de la v2 (openai)
+
+- Sur `96d3bb8e2`, rejeu du [foyer témoin RSA/APL](../packages/sociofiscal/src/enquetes.ts) aux revenus annuels de 12 191 € et 12 192 €, en zone 2. Le [simulateur C0.7](../replications/c0.7/revenu-disponible.ts), Catala 1.3.2 et le miroir TypeScript v2 donnent les mêmes revenus disponibles sur ces quatre cas. La variation annuelle est de −1 055,96 € avec le loyer mensuel témoin de 750 € et de −995,96 € en changeant uniquement le loyer à 350 €.
+- Réserve éditoriale signalée au mainteneur. L’[accueil](../apps/web/src/routes/+page.svelte) généralise à une famille avec deux enfants une baisse propre au foyer simulé. Ce rapprochement interne ne fournit aucune comparaison avec la CAF. Aucun changement de calcul, de badge ou de publication.
+
+### 31/12/2026 — Restauration du site et raccordement au moteur actuel (openai)
+
+- Reprise depuis `e674c833b` du Fil de la loi, de la navigation, de la carte, des compteurs et des attributions sur l’accueil. Les enquêtes, réformes, simulateurs et exemples MCP restent accessibles. Le calcul du cas RSA/APL et son lien de rejeu proviennent du même foyer témoin. Le loyer, la zone et la limite de la comparaison sont visibles.
+- Les pages d’impôt et de revenu disponible utilisent `@bugdeloi/sociofiscal`. Les relevés C0.6 et C0.7 restent historiques, comme les niveaux N0 à N4 et le mode d’emploi du guichet. Aucun changement de règle, de badge ou de minuterie.
+- En local, build de production, 56 réponses HTTP 200, 92 liens et ancres de l’accueil examinés, recherche et appel MCP dans Chromium. Accueil aux largeurs 320, 390, 1 024 et 1 440 px. Impeccable sur 12 pages rendues sans constat. Ces contrôles portent sur l’interface.
+- Après correction des bordures du formulaire d’amendement et de la largeur des paragraphes sur les modèles, Impeccable ne relève plus de constat sur les 45 pages rendues. Navigation mobile testée à 320 × 590 px. Le rejeu par l’API conserve les deux écarts observés selon le loyer.

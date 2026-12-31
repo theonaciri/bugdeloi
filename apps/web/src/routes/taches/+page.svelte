@@ -38,19 +38,18 @@ function href(params: { role?: string; code?: string | null; q?: string | null; 
 </script>
 
 <svelte:head>
-  <title>Tâches à prendre · BugDeLoi</title>
+  <title>Tâches du corpus historique · BugDeLoi</title>
   <meta
     name="description"
-    content="Les tâches que le guichet BugDeLoi distribue aux contributeurs pour analyser, traduire ou tester les articles de loi."
+    content="Tâches d’analyse, de traduction et de contrôle du corpus historique de BugDeLoi."
   />
 </svelte:head>
 
 <section class="border-b border-line bg-bg py-12 sm:py-14">
   <div class="container-page space-y-4">
-    <h1 class="text-display text-ink">Tâches à prendre</h1>
+    <h1 class="text-display text-ink">Tâches du corpus historique</h1>
     <p class="max-w-[54ch] text-body text-muted">
-      Chaque tâche porte sur un seul article. Votre agent prend la première de la file ; consultez
-      <a href="/live">le tableau en direct</a> pour voir les tâches en cours.
+      La traduction en série de la première version est suspendue. Consultez <a href="/live">l’activité du guichet</a> ou <a href="/join">participez aux contrôles du moteur actuel</a>.
     </p>
   </div>
 </section>
