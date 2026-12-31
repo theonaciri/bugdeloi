@@ -144,6 +144,7 @@ export const ENQUETES: Enquete[] = [
       'Le modèle suppose un revenu stable toute l’année. En réalité, le RSA est revu chaque trimestre et l’aide au logement change au début d’un mois.',
       'Le même montant sert de revenu perçu et de ressources pour chaque aide.',
       'Le calcul vaut pour ce loyer, cette zone et cette famille. Le montant change avec eux.',
+      'La maquette EDIFIS de la DREES montre également une baisse à la sortie du RSA, mais sans rupture du logement dans le cas étudié. Les assiettes et mécanismes diffèrent : elle ne valide pas ce montant.',
     ],
     foyerTemoin: temoinRsa,
     commandeRejeu: rejouer('falaise-rsa-apl'),
@@ -152,6 +153,7 @@ export const ENQUETES: Enquete[] = [
       legifrance(TEXTES.cchR822_17),
       legifrance(TEXTES.casfR262_39),
       { nom: 'Programme Catala', chemin: 'packages/sociofiscal/catala/revenu_disponible.catala_fr' },
+      { nom: 'Comparaison exploratoire avec EDIFIS (DREES)', chemin: 'replications/edifis-rsa/README.md' },
     ],
   },
   {
