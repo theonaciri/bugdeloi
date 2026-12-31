@@ -91,6 +91,11 @@ function situations(): SituationFoyer[] {
 const disponible = imageDisponible()
 if (!disponible) console.warn('Image Catala absente : essais Catala et différentiel non exécutés.')
 
+// La CI exige Catala : un essai sauté y passerait pour une réussite.
+test.runIf(Boolean(process.env.BDL_EXIGE_CATALA))('la CI dispose de l’image Catala', () => {
+  expect(disponible).toBe(true)
+})
+
 describe.skipIf(!disponible)('Programmes Catala 1.3.2', () => {
   test('tous les essais Catala réussissent', async () => {
     expect(await lancerClerkTest()).toEqual({ code: 0, echecs: 0, reussites: 30, total: 30 })

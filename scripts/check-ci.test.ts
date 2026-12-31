@@ -218,6 +218,11 @@ test('les deux contrôles exigés ont chacun une machine, sans matrice ni privil
   expect(verify).toContain('bun run impeccable:pages --build --fixtures')
   const corpus = await lire('../.github/workflows/corpus-check.yml')
   expect(corpus).toContain('run: scripts/check-corpus-ci.sh lot')
+  // verify exécute la parité Catala avec la même image épinglée que corpus-check, et refuse de la sauter.
+  const image = /ghcr\.io\/\S+@sha256:[0-9a-f]{64}/.exec(corpus)?.[0]
+  expect(image).toBeDefined()
+  expect(verify).toContain(`IMAGE: ${image}`)
+  expect(verify).toContain('BDL_EXIGE_CATALA: "1"')
   expect(corpus).toContain('needs: corpus-check')
   expect(corpus).not.toContain('upload-artifact')
   expect(corpus).not.toContain('download-artifact')

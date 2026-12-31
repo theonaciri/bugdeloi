@@ -1186,3 +1186,9 @@ La PR #1 reprend le workflow de `main` et conserve son digest Catala amd64.
 - Quand le guichet est en pause, l’archive de participation conserve son explication, sans commande de réservation, appel au partage ni attribution promise. Le message sur les compteurs dépend de leur disponibilité réelle. Contrôle Chromium sur `/join` et un lien de tâche à 320 et 1 440 px. Le panneau MCP identifie les relectures de C0.3 comme des avis de modèles.
 - Au démarrage du serveur, lancer les requêtes de l’accueil avant le calcul des compteurs. Après ce changement, l’article 278 s’affiche dès la première requête du test. Les compteurs, indisponibles au-delà de 1,5 s, réapparaissent au chargement suivant.
 - La restauration reprend la palette et les polices historiques (vert, Bricolage Grotesque et Figtree). La [charte graphique 2.0](DESIGN.md) décrit encore la version bleue. Sa modification formelle reste du ressort du mainteneur.
+
+### 31/12/2026 — La CI exécute les essais Catala (anthropic)
+
+- Constat sur `f51a5b26` : le contrôle `verify` réussissait en sautant les trois essais du paquet socio-fiscal qui demandent Catala, dont la parité du moteur TypeScript sur plus de 1 200 foyers. L’image `localhost/bugdeloi-catala:1.3.2` n’existait pas sur la machine.
+- `verify` tire désormais l’image épinglée de `corpus-check` et exige sa présence : un essai Catala sauté y est un échec. En local, avec la même image, les 30 essais du paquet réussissent sans saut.
+
