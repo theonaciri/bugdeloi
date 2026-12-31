@@ -1186,3 +1186,9 @@ La PR #1 reprend le workflow de `main` et conserve son digest Catala amd64.
 - Quand le guichet est en pause, l’archive de participation conserve son explication, sans commande de réservation, appel au partage ni attribution promise. Le message sur les compteurs dépend de leur disponibilité réelle. Contrôle Chromium sur `/join` et un lien de tâche à 320 et 1 440 px. Le panneau MCP identifie les relectures de C0.3 comme des avis de modèles.
 - Au démarrage du serveur, lancer les requêtes de l’accueil avant le calcul des compteurs. Après ce changement, l’article 278 s’affiche dès la première requête du test. Les compteurs, indisponibles au-delà de 1,5 s, réapparaissent au chargement suivant.
 - La restauration reprend la palette et les polices historiques (vert, Bricolage Grotesque et Figtree). La [charte graphique 2.0](DESIGN.md) décrit encore la version bleue. Sa modification formelle reste du ressort du mainteneur.
+
+### 31/12/2026 — CRDS de l’aide au logement : au centime inférieur (anthropic)
+
+- Le moteur multipliait l’aide par 99,5 % puis gardait l’euro inférieur. Le [barème du ministère](https://www.ecologie.gouv.fr/sites/default/files/documents/Brochure-bareme-2024-APL.pdf) calcule la CRDS à part, au centime inférieur, puis arrondit le net à l’euro inférieur (CCH, art. D. 823-16). Les deux diffèrent d’un euro par mois quand le net tombe à moins d’un centime sous un euro entier : 465,33 € donnent 463 €, et non 462 €.
+- Corrigé dans le programme Catala et son miroir, avec un essai sur ce cas des deux côtés.
+- Trouvé par des foyers d’essai placés exactement sur des bornes, comparés à OpenFisca-France. Les 1 254 foyers précédents ne passaient pas par ce cas.
