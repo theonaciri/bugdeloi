@@ -68,6 +68,8 @@ describe.skipIf(!joignable)('statistiques des modèles sur Postgres', () => {
   ]
   beforeAll(async () => {
     await nettoyer()
+    // Une seule lecture de l’horloge : deux lectures donnaient parfois 999,999 s au lieu de 1 000.
+    const depose = Date.now() - 30 * 3_600_000
     await db.insert(workSubmission).values([
       // Double lecture normale, texte refusé en relecture, corrigé, validé tel quel, puis intégré.
       depot('un', 'lecture', 'essai-petit', 'ecartee', 'v1'),
@@ -109,8 +111,8 @@ describe.skipIf(!joignable)('statistiques des modèles sur Postgres', () => {
       depot('duree-3', 'correction', 'essai-duree', 'integree', 'd3', {
         seconds: 1000,
         integratedAt: new Date(),
-        createdAt: new Date(Date.now() - 30 * 3_600_000),
-        startedAt: new Date(Date.now() - 30 * 3_600_000 - 1_000_000),
+        createdAt: new Date(depose),
+        startedAt: new Date(depose - 1_000_000),
       }),
       // Nom de modèle inexploitable : jamais affiché.
       depot('trois', 'lecture', '<b>faux</b>', 'integree', 'z1', { prNumber: 3 }),
