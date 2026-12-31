@@ -1,0 +1,246 @@
+#!/usr/bin/env python3
+"""Calcule avec OpenFisca-France les foyers reçus sur stdin, pour la comparaison avec `@bugdeloi/sociofiscal`.
+
+Entrée : `{"foyers": [situation, ...], "parametres": {chemin: valeur}}` (`SituationFoyer` du moteur).
+Sortie : `{"versions", "parametres", "resultats"}`, un résultat par foyer, dans le même ordre.
+
+Hypothèses, alignées sur celles du moteur : revenu stable, parts égales entre les mois ; impôt sur les revenus
+2025 à partir du revenu net imposable ; aides du mois de juillet 2026 × 12. `primeActivite` est la prime
+calculée avec les paramètres de juillet, comme le moteur ; `primeVersee` est la moyenne des trois mois précédents
+qu'OpenFisca verse réellement. Les aides ne sont calculées qu'en
+métropole et sans résidence alternée.
+"""
+
+import contextlib
+import json
+import sys
+from importlib import metadata
+
+import numpy
+
+ANNEE_IMPOT = 2025
+MOIS_AIDES = "2026-07"
+MOIS_REVENUS = [f"{a}-{m:02d}" for a in (2023, 2024, 2025, 2026) for m in range(1, 13)]
+MOIS_AVANT = [f"2026-{m:02d}" for m in range(1, 7)]
+# Prestations que le moteur déclare ne pas modéliser, ou n'a pas : OpenFisca les ajouterait aux ressources.
+HORS_MOTEUR = ("asf", "cf", "cf_non_majore_avant_cumul", "paje_base")
+STATUTS = {"Célibataire": "celibataire", "Divorcé": "divorce", "Veuf": "veuf", "ImpositionCommune": "marie"}
+DOM = {
+    "GuadeloupeMartiniqueRéunion": "residence_fiscale_guadeloupe",
+    "GuyaneMayotte": "residence_fiscale_guyane",
+}
+
+
+def brut_avant_abattement(net, abattement):
+    """Salaire imposable annuel dont OpenFisca, après l'abattement arrondi de 10 %, retrouve exactement `net`.
+
+    Sans cela un euro d'écart suffit à changer de centaine dans les ressources de l'aide au logement.
+    """
+    if net <= 0:
+        return 0.0
+    proche = numpy.round(net * abattement.taux / (1 - abattement.taux))
+    candidats = [proche - 1, proche, proche + 1, numpy.round(abattement.min), numpy.round(abattement.max)]
+    for retrait in candidats:
+        brut = net + retrait
+        if numpy.round(min(max(abattement.taux * brut, abattement.min), abattement.max)) == retrait:
+            return float(brut)
+    return float(net + proche)
+
+
+def age_enfant(rang, majores):
+    """Aîné majoré : 16 ans ; autres majorés : 15 ; les autres enfants : 8. Sans jumeaux aînés, qu'OpenFisca écarte."""
+    if rang >= majores:
+        return 8
+    return 16 if rang == 0 else 15
+
+
+def composer(s, prefixe):
+    """Les personnes d'un foyer : adultes puis enfants."""
+    couple = s["situationFamiliale"] == "ImpositionCommune"
+    adultes = [f"{prefixe}a{i}" for i in range(2 if couple else 1)]
+    exclusifs = s["enfantsAChargeExclusiveOuPrincipale"]
+    alternes = s.get("enfantsEnResidenceAlternee") or 0
+    enfants = [f"{prefixe}e{i}" for i in range(exclusifs + alternes)]
+    majores = s.get("enfantsOuvrantMajoration") or 0
+    return couple, adultes, enfants, exclusifs, majores
+
+
+def calculer_impot(tbs, builder, foyers):
+    entites = {"individus": {}, "foyers_fiscaux": {}, "familles": {}, "menages": {}}
+    annee = str(ANNEE_IMPOT)
+    mois = [f"{ANNEE_IMPOT}-{m:02d}" for m in range(1, 13)]
+    for i, s in enumerate(foyers):
+        p = f"f{i}:"
+        couple, adultes, enfants, exclusifs, majores = composer(s, p)
+        veteran = bool(s.get("ancienCombattantPlus74"))
+        for nom in adultes:
+            entites["individus"][nom] = {
+                "age": {m: 75 if veteran else 40 for m in mois},
+                "statut_marital": {m: STATUTS[s["situationFamiliale"]] for m in mois},
+            }
+        for k, nom in enumerate(enfants):
+            entites["individus"][nom] = {
+                "age": {m: age_enfant(k, majores) for m in mois},
+                "garde_alternee": {m: k >= exclusifs for m in mois},
+            }
+        invalides = s.get("adultesInvalides") or 0
+        seul = s["situationFamiliale"] in ("Célibataire", "Divorcé")
+        foyer = {
+            "declarants": adultes,
+            "personnes_a_charge": enfants,
+            "rni": {annee: s["revenuNetImposableEuros"]},
+            "caseT": {annee: seul and s["appreciationVitSeul"] and bool(enfants)},
+            "caseP": {annee: invalides >= 1},
+            "caseF": {annee: invalides >= 2},
+            "caseS": {annee: veteran and couple},
+            "caseW": {annee: veteran and not couple and not enfants},
+        }
+        for domicile, variable in DOM.items():
+            foyer[variable] = {annee: s["domicileFiscal"] == domicile}
+        entites["foyers_fiscaux"][p] = foyer
+        entites["familles"][p] = {"parents": adultes, "enfants": enfants}
+        entites["menages"][p] = {"personne_de_reference": [adultes[0]], "conjoint": adultes[1:], "enfants": enfants}
+    simulation = builder().build_from_entities(tbs, entites)
+    du = -simulation.calculate("impot_revenu_restant_a_payer", annee)
+    parts = simulation.calculate("nbptr", annee)
+    return [{"impot": round(float(a), 2) + 0.0, "nombreDeParts": float(b)} for a, b in zip(du, parts)]
+
+
+def calculer_aides(tbs, builder, foyers, indices, rsa_avant, neutraliser=True):
+    """Une simulation vectorisée ; `rsa_avant` dit quels foyers touchaient déjà le RSA les mois précédents."""
+    abattement = tbs.get_parameters_at_instant(f"{ANNEE_IMPOT}-01-01").impot_revenu.calcul_revenus_imposables.deductions.abatpro
+    entites = {"individus": {}, "foyers_fiscaux": {}, "familles": {}, "menages": {}}
+    for i in indices:
+        s = foyers[i]
+        p = f"f{i}:"
+        couple, adultes, enfants, _, majores = composer(s, p)
+        revenu = s["revenuNetImposableEuros"]
+        activite = s.get("activite")
+        # `{}` veut dire : revenu d'activité, sans option.
+        travaille = activite is not None
+        deux = couple and travaille and bool(activite.get("deuxRevenus"))
+        parts = [revenu / 2, revenu / 2] if deux else [revenu] + [0] * (len(adultes) - 1)
+        for nom, part in zip(adultes, parts):
+            imposable = brut_avant_abattement(part, abattement) / 12
+            entites["individus"][nom] = {
+                "age": {m: 40 for m in MOIS_REVENUS},
+                "statut_marital": {m: STATUTS[s["situationFamiliale"]] for m in MOIS_REVENUS},
+                "salaire_imposable": {m: imposable for m in MOIS_REVENUS},
+                "salaire_net": {m: (part / 12 if travaille else 0) for m in MOIS_REVENUS},
+            }
+        for k, nom in enumerate(enfants):
+            entites["individus"][nom] = {"age": {m: age_enfant(k, majores) for m in MOIS_REVENUS}}
+        entites["foyers_fiscaux"][p] = {"declarants": adultes, "personnes_a_charge": enfants}
+        famille = {
+            "parents": adultes,
+            "enfants": enfants,
+            "prestations_familiales_base_ressources": {m: revenu for m in MOIS_AVANT + [MOIS_AIDES]},
+            "rsa": {m: 1.0 if rsa_avant[i] else 0.0 for m in MOIS_AVANT},
+        }
+        isole = travaille and bool(activite.get("appreciationIsoleMajore")) and not couple and s["appreciationVitSeul"]
+        famille["rsa_isolement_recent"] = {m: isole for m in MOIS_AVANT + [MOIS_AIDES]}
+        if neutraliser:
+            for nom in HORS_MOTEUR:
+                famille[nom] = {m: 0.0 for m in MOIS_AVANT + [MOIS_AIDES]}
+        entites["familles"][p] = famille
+        menage = {"personne_de_reference": [adultes[0]], "conjoint": adultes[1:], "enfants": enfants}
+        logement = s.get("logement")
+        if logement:
+            mois = MOIS_AVANT + [MOIS_AIDES]
+            menage["statut_occupation_logement"] = {m: "locataire_vide" for m in mois}
+            menage["zone_apl"] = {m: f"zone_{logement['zone']}" for m in mois}
+            menage["loyer"] = {m: logement["loyerMensuelEuros"] for m in mois}
+        entites["menages"][p] = menage
+    simulation = builder().build_from_entities(tbs, entites)
+    variables = {
+        "allocationsFamiliales": "af",
+        "majorationAge": "af_majoration",
+        "aideLogement": "aide_logement",
+        "ressourcesAide": "aide_logement_base_ressources",
+        "primeActivite": "ppa_fictive",
+        "primeVersee": "ppa",
+        "rsa": "rsa",
+        "soutienFamilial": "asf",
+        "complementFamilial": "cf",
+    }
+    colonnes = {k: simulation.calculate(v, MOIS_AIDES) for k, v in variables.items()}
+    prestations = tbs.get_parameters_at_instant(f"{MOIS_AIDES}-01").prestations_sociales
+    minimum = prestations.solidarite_insertion.minima_sociaux.ppa.pa_m.montant_minimum_verse
+    lignes = []
+    for n in range(len(indices)):
+        mensuel = {k: float(c[n]) for k, c in colonnes.items()}
+        # La prime d'un seul mois, avec les paramètres de ce mois, et le même montant minimum versé.
+        if mensuel["primeActivite"] < minimum:
+            mensuel["primeActivite"] = 0.0
+        lignes.append(
+            {
+                k: round(v if k == "ressourcesAide" else 12 * round(v, 2), 2)
+                for k, v in mensuel.items()
+            }
+        )
+    return dict(zip(indices, lignes))
+
+
+def aides_comparables(s):
+    return s["domicileFiscal"] == "Métropole" and not (s.get("enfantsEnResidenceAlternee") or 0)
+
+
+def parametres_lus(tbs):
+    """Les valeurs d'OpenFisca à la date des calculs, pour distinguer un écart de barème d'un écart de formule."""
+    p = tbs.get_parameters_at_instant(f"{MOIS_AIDES}-01")
+    minima = p.prestations_sociales.solidarite_insertion.minima_sociaux
+    familles = p.prestations_sociales.prestations_familiales
+    ir = tbs.get_parameters_at_instant(f"{ANNEE_IMPOT}-01-01").impot_revenu
+    bareme = ir.bareme_ir_depuis_1945.bareme
+    return {
+        "impot.seuils": [float(x) for x in bareme.thresholds[1:]],
+        "impot.plafondDemiPart": float(ir.calcul_impot_revenu.plaf_qf.plafond_avantages_procures_par_demi_part.general),
+        "impot.decoteSeul": float(ir.calcul_impot_revenu.plaf_qf.decote.seuil_celib),
+        "impot.decoteCouple": float(ir.calcul_impot_revenu.plaf_qf.decote.seuil_couple),
+        "af.bmaf": float(familles.bmaf.bmaf),
+        "af.plafond1Base": float(familles.prestations_generales.af.af_cond_ress.plafond_tranche_1_base),
+        "rsa.base": float(minima.rsa.rsa_m.montant_de_base_du_rsa),
+        "prime.base": float(minima.ppa.pa_m.montant_de_base),
+        "smic.horaire": float(p.marche_travail.salaire_minimum.smic.smic_b_horaire),
+    }
+
+
+def main():
+    entree = json.load(sys.stdin)
+    foyers = entree["foyers"]
+    with contextlib.redirect_stdout(sys.stderr):
+        from openfisca_core.simulation_builder import SimulationBuilder
+        from openfisca_france import CountryTaxBenefitSystem
+
+        tbs = CountryTaxBenefitSystem()
+        impots = calculer_impot(tbs, SimulationBuilder, foyers)
+        indices = [i for i, s in enumerate(foyers) if aides_comparables(s)]
+        # Comme le moteur : on suppose d'abord le foyer bénéficiaire du RSA (revenus d'activité neutralisés pour
+        # l'aide au logement) ; s'il ne l'est pas sous cette hypothèse, on recalcule sans.
+        avec_activite = {i: foyers[i].get("activite") is not None for i in indices}
+        sous_rsa = calculer_aides(tbs, SimulationBuilder, foyers, indices, avec_activite)
+        sans_rsa = calculer_aides(tbs, SimulationBuilder, foyers, indices, {i: False for i in indices})
+        aides = {i: sous_rsa[i] if avec_activite[i] and sous_rsa[i]["rsa"] > 0 else sans_rsa[i] for i in indices}
+        # Ce que le moteur ne compte pas, selon OpenFisca : un montant annuel par foyer.
+        entier = calculer_aides(tbs, SimulationBuilder, foyers, indices, {i: False for i in indices}, neutraliser=False)
+        for i in indices:
+            aides[i] |= {k: entier[i][k] for k in ("soutienFamilial", "complementFamilial")}
+        parametres = parametres_lus(tbs)
+    json.dump(
+        {
+            "versions": {
+                "openfisca_france": metadata.version("openfisca-france"),
+                "openfisca_core": metadata.version("openfisca-core"),
+                "numpy": numpy.__version__,
+                "python": ".".join(map(str, sys.version_info[:3])),
+            },
+            "parametres": parametres,
+            "resultats": [{**impots[i], **aides.get(i, {})} for i in range(len(foyers))],
+        },
+        sys.stdout,
+        allow_nan=False,
+    )
+
+
+if __name__ == "__main__":
+    main()

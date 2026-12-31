@@ -20,7 +20,7 @@ export const HYPOTHESES = [
   'Toutes les aides sont demandées ; les conditions d’âge, de résidence et de patrimoine sont supposées remplies.',
   'Résidence alternée : allocations partagées, aide au logement au prorata de la moitié de l’année.',
   'Allocations familiales avant la contribution de 0,5 % (CRDS).',
-  'Non modélisés : complément familial, allocation de rentrée scolaire, chèque énergie, prime de Noël, réductions et crédits d’impôt.',
+  'Non modélisés : allocation de soutien familial (parent seul), complément familial, allocation de rentrée scolaire, chèque énergie, prime de Noël, réductions et crédits d’impôt.',
 ] as const
 
 /** Montants annuels en euros. */
