@@ -12,17 +12,106 @@ export const POSTES = [
 export type Poste = (typeof POSTES)[number]
 
 /** Montants annuels en euros. Un poste absent n'a pas été calculé par OpenFisca pour ce foyer. */
-export type Valeurs = Partial<Record<Poste, number>>
+export type Valeurs = Partial<Record<Poste, number>> & {
+  /** Le RSA d'OpenFisca selon que le foyer le touchait ou non les mois précédents. */
+  rsaHistoriquePositif?: number
+  rsaHistoriqueNul?: number
+}
 
-export type Cause = 'arrondis de l’impôt' | 'aucun état cohérent RSA et aide au logement' | 'non expliqué'
+export const NON_EXPLIQUE = 'non expliqué'
 
 export interface Ecart {
   foyer: number
   poste: Poste
   moteur: number
   openfisca: number
-  cause: Cause
+  cause: string
 }
+
+/** Un écart constaté, avec les deux montants exacts. Tout autre montant, même proche, reste non expliqué. */
+export interface EcartConnu {
+  situation: SituationFoyer
+  poste: Poste
+  moteur: number
+  openfisca: number
+  cause: string
+  /** Ce qu'OpenFisca doit aussi montrer pour que la cause tienne. */
+  verifie?: (openfisca: Valeurs) => boolean
+}
+
+const celibataire: Omit<SituationFoyer, 'revenuNetImposableEuros'> = {
+  situationFamiliale: 'Célibataire',
+  enfantsAChargeExclusiveOuPrincipale: 0,
+  appreciationVitSeul: true,
+  domicileFiscal: 'Métropole',
+}
+const REVENU_NON_ARRONDI =
+  'OpenFisca n’arrondit pas le revenu à l’euro (CGI, art. 193) : à 17 595 €, il trouve aussi 0 €'
+const COTISATION_NON_ARRONDIE =
+  'OpenFisca n’arrondit pas la cotisation avant la réfaction d’outre-mer et la décote ; le moteur arrondit à chaque étape'
+
+export const ECARTS_CONNUS: EcartConnu[] = [
+  {
+    situation: {
+      ...celibataire,
+      domicileFiscal: 'GuadeloupeMartiniqueRéunion',
+      revenuNetImposableEuros: 20_168,
+    },
+    poste: 'impot',
+    moteur: 0,
+    openfisca: 62,
+    cause: COTISATION_NON_ARRONDIE,
+  },
+  {
+    situation: {
+      ...celibataire,
+      revenuNetImposableEuros: 17_595.49,
+      logement: { zone: 2, loyerMensuelEuros: 500 },
+      activite: {},
+    },
+    poste: 'impot',
+    moteur: 0,
+    openfisca: 62,
+    cause: REVENU_NON_ARRONDI,
+  },
+  {
+    situation: { ...celibataire, revenuNetImposableEuros: 17_595.49, activite: {} },
+    poste: 'impot',
+    moteur: 0,
+    openfisca: 62,
+    cause: REVENU_NON_ARRONDI,
+  },
+  {
+    situation: {
+      ...celibataire,
+      revenuNetImposableEuros: 21_959.26,
+      situationFamiliale: 'Divorcé',
+      domicileFiscal: 'GuyaneMayotte',
+      enfantsEnResidenceAlternee: 0,
+      adultesInvalides: 0,
+      ancienCombattantPlus74: false,
+      enfantsOuvrantMajoration: 0,
+    },
+    poste: 'impot',
+    moteur: 95,
+    openfisca: 97,
+    cause: COTISATION_NON_ARRONDIE,
+  },
+  {
+    situation: {
+      ...celibataire,
+      revenuNetImposableEuros: 6860,
+      logement: { zone: 2, loyerMensuelEuros: 850 },
+      activite: {},
+    },
+    poste: 'rsa',
+    moteur: 0,
+    openfisca: 132.24,
+    cause:
+      'le RSA du mois dépend de celui du mois précédent : nul après un mois avec RSA, positif après un mois sans',
+    verifie: (o) => o.rsaHistoriquePositif === 0 && o.rsaHistoriqueNul === 132.24,
+  },
+]
 
 /** En euros par an : les deux calculs arrondissent au centime par mois, puis comptent douze mois. */
 export const TOLERANCE = 1
@@ -36,20 +125,13 @@ export function compare(situation: SituationFoyer, poste: Poste): boolean {
   return situation.activite !== undefined
 }
 
-function cause(poste: Poste, moteur: number, openfisca: number, sansEtat: boolean): Cause {
-  // Les deux calculs n'arrondissent pas au même endroit ; près de 61 €, deux euros changent le montant dû.
-  // Deux euros d'arrondi, ou le même effet au seuil de recouvrement : rien d'un côté, 61 à 63 € de l'autre.
-  const auSeuil = Math.min(moteur, openfisca) === 0 && Math.max(moteur, openfisca) <= 63
-  if (poste === 'impot' && (Math.abs(openfisca - moteur) <= 2 || auSeuil)) return 'arrondis de l’impôt'
-  if (poste === 'rsa' && sansEtat && moteur === 0) return 'aucun état cohérent RSA et aide au logement'
-  return 'non expliqué'
-}
+/** Une écriture indépendante de l'ordre des champs. */
+const empreinte = (valeur: unknown) =>
+  JSON.stringify(valeur, (_, v) =>
+    v && typeof v === 'object' && !Array.isArray(v) ? Object.fromEntries(Object.entries(v).sort()) : v,
+  )
 
-export function comparer(
-  foyers: SituationFoyer[],
-  moteur: (Valeurs & { rsaAplIndetermine: boolean })[],
-  openfisca: Valeurs[],
-) {
+export function comparer(foyers: SituationFoyer[], moteur: Valeurs[], openfisca: Valeurs[]) {
   const comptes = Object.fromEntries(POSTES.map((p) => [p, { compares: 0, ecarts: 0 }])) as Record<
     Poste,
     { compares: number; ecarts: number }
@@ -65,8 +147,15 @@ export function comparer(
       comptes[poste].compares += 1
       if (Math.abs(a - b) <= (poste === 'nombreDeParts' ? 0 : TOLERANCE)) continue
       comptes[poste].ecarts += 1
-      const sansEtat = moteur[i]?.rsaAplIndetermine ?? false
-      ecarts.push({ foyer: i, poste, moteur: a, openfisca: b, cause: cause(poste, a, b, sansEtat) })
+      const connu = ECARTS_CONNUS.find(
+        (c) =>
+          c.poste === poste &&
+          c.moteur === a &&
+          c.openfisca === b &&
+          empreinte(c.situation) === empreinte(situation) &&
+          (c.verifie?.(openfisca[i] as Valeurs) ?? true),
+      )
+      ecarts.push({ foyer: i, poste, moteur: a, openfisca: b, cause: connu?.cause ?? NON_EXPLIQUE })
     }
   }
   return { comptes, ecarts }
