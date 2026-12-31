@@ -1202,3 +1202,9 @@ La PR #1 reprend le workflow de `main` et conserve son digest Catala amd64.
 - Le moteur multipliait l’aide par 99,5 % puis gardait l’euro inférieur. Le [barème du ministère](https://www.ecologie.gouv.fr/sites/default/files/documents/Brochure-bareme-2024-APL.pdf) calcule la CRDS à part, au centime inférieur, puis arrondit le net à l’euro inférieur (CCH, art. D. 823-16). Les deux diffèrent d’un euro par mois quand le net tombe à moins d’un centime sous un euro entier : 465,33 € donnent 463 €, et non 462 €.
 - Corrigé dans le programme Catala et son miroir, avec un essai sur ce cas des deux côtés.
 - Trouvé par des foyers d’essai placés exactement sur des bornes, comparés à OpenFisca-France. Les 1 254 foyers précédents ne passaient pas par ce cas.
+
+### 31/12/2026 — Les essais voient 206 changements de constantes sur 210 (anthropic)
+
+- [Campagne de mutation](../replications/sociofiscal-mutation/README.md) sur les programmes Catala : chaque montant, taux ou seuil est augmenté de 1 sur son dernier chiffre. Avant, 32 changements sur 208 passaient inaperçus. Avec 27 foyers placés sur des bornes et les refus d’entrées partagés, il en reste 4 sur 210, sans effet observable sur les montants.
+- Ces foyers, comparés à OpenFisca-France, ont fait apparaître l’arrondi de la CRDS corrigé dans #1757.
+- Difficulté : une borne ne vaut que pour la formule en place. La correction de la CRDS a fait réapparaître 8 changements non vus, jusqu’à la recherche de nouveaux foyers.

@@ -1,20 +1,20 @@
 # Moteur socio-fiscal contre OpenFisca-France 177.1.9
 
-Produit par `bun replications/sociofiscal-openfisca/run.ts` sur 1254 foyers d'essai.
+Produit par `bun replications/sociofiscal-openfisca/run.ts` sur 1281 foyers d'essai.
 Un accord ne prouve pas que les deux calculs sont justes, et un écart ne dit pas lequel est faux.
 
 | Poste                 | Foyers comparés | Écarts de plus de 1 € par an |
 | --------------------- | --------------: | ---------------------------: |
-| nombreDeParts         |            1254 |                            0 |
-| impot                 |            1254 |                            4 |
-| allocationsFamiliales |             883 |                            0 |
-| aideLogement          |             654 |                            0 |
+| nombreDeParts         |            1281 |                            0 |
+| impot                 |            1281 |                            4 |
+| allocationsFamiliales |             910 |                            0 |
+| aideLogement          |             680 |                            0 |
 | primeActivite         |             719 |                            0 |
 | rsa                   |             719 |                            1 |
 
 ## Écarts restants
 
-- 2 : OpenFisca n’arrondit pas la cotisation avant la réfaction d’outre-mer et la décote ; le moteur arrondit à chaque étape (foyers 6, 118).
+- 2 : OpenFisca n’arrondit pas la cotisation avant la réfaction d’outre-mer et la décote ; le moteur arrondit à chaque étape (foyers 6, 145).
 - 2 : OpenFisca n’arrondit pas le revenu à l’euro (CGI, art. 193) : à 17 595 €, il trouve aussi 0 € (foyers 15, 47).
 - 1 : le RSA du mois dépend de celui du mois précédent : nul après un mois avec RSA, positif après un mois sans (foyers 53).
 
@@ -79,6 +79,6 @@ La comparaison porte sur les formules, sous les hypothèses du moteur. Pour l'ob
 
 | Sujet                                                           | Foyers concernés | Montant annuel médian |
 | --------------------------------------------------------------- | ---------------: | --------------------: |
-| Allocation de soutien familial (parent seul sans pension)       |              503 |            4 842,84 € |
-| Complément familial                                             |              212 |               3 585 € |
+| Allocation de soutien familial (parent seul sans pension)       |              517 |            4 842,84 € |
+| Complément familial                                             |              220 |               3 585 € |
 | Prime réellement versée en juillet, différente de celle du mois |              269 |               59,88 € |
