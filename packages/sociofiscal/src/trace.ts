@@ -195,7 +195,11 @@ export function construireTrace(p: Parametres, s: SituationFoyer, c: Calcul): Tr
       'asf-montant',
       TEXTES.cssL523_2,
       'Verser l’allocation de soutien familial',
-      `${euros(c.soutien.mensuel / 100)} par mois, sans condition de ressources, pour les enfants désignés.`,
+      `${euros(c.soutien.mensuel / 100)} par mois, sans condition de ressources, pour les enfants désignés.${
+        e.soutienUnParent > 0 && e.soutienDeuxParents > 0
+          ? ' Le total est arrondi une seule fois, au centime par mois : il peut différer de quelques centimes par an de la somme des deux lignes.'
+          : ''
+      }`,
       centimes(c.annuel.soutien),
       true,
       { resultat: true },

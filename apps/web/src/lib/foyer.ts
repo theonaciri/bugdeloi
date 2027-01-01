@@ -89,8 +89,9 @@ export interface Reponses {
   invalides: number
   combattant: boolean
   majores: number
-  soutienUnParent: number
-  soutienDeuxParents: number
+  /** `null` : question sans réponse. Zéro est une réponse. */
+  soutienUnParent: number | null
+  soutienDeuxParents: number | null
   locataire: boolean
   zone: 1 | 2 | 3
   loyer: number
@@ -110,16 +111,31 @@ const borner = (n: unknown, max: number) =>
 const entier = (n: unknown, max: number) => Math.floor(borner(n, max))
 const auCentime = (n: unknown, max: number) => Math.round(borner(n, max) * 100) / 100
 
+/** Réponse au soutien familial, telle que saisie : jamais corrigée à la place de l'utilisateur. */
+function soutien(r: Reponses) {
+  const un = entier(r.soutienUnParent, 20)
+  const deux = entier(r.soutienDeuxParents, 20)
+  const seul = r.situation !== 'ImpositionCommune' && r.vitSeul && r.domicile === 'Métropole'
+  return {
+    repondu: r.soutienUnParent != null || r.soutienDeuxParents != null,
+    un,
+    deux,
+    /** Des enfants désignés hors d'un parent seul, ou plus nombreux que les enfants à charge. */
+    impossible: un + deux > 0 && (!seul || un + deux > entier(r.enfants, ENFANTS_MAX)),
+  }
+}
+
+/** Un parent seul a désigné plus d'enfants qu'il n'en a à charge : à corriger avant tout calcul. */
+export const soutienIncoherent = (r: Reponses) =>
+  r.situation !== 'ImpositionCommune' && r.vitSeul && r.domicile === 'Métropole' && soutien(r).impossible
+
 /** Foyer accepté par le moteur : les réponses sans objet pour ce foyer sont écartées. */
 export function versSituation(r: Reponses): SituationFoyer {
   const couple = r.situation === 'ImpositionCommune'
   const metropole = r.domicile === 'Métropole'
   const enfants = entier(r.enfants, ENFANTS_MAX)
   const alternes = r.situation === 'Veuf' ? 0 : entier(r.alternes, ENFANTS_MAX)
-  // Soutien familial : parent seul en métropole seulement, au plus les enfants à charge.
-  const seul = !couple && r.vitSeul && metropole
-  const deuxParents = seul ? entier(r.soutienDeuxParents, enfants) : 0
-  const unParent = seul ? entier(r.soutienUnParent, enfants - deuxParents) : 0
+  const asf = soutien(r)
   return {
     revenuNetImposableEuros: auCentime(r.revenu, REVENU_MAX),
     situationFamiliale: r.situation,
@@ -130,11 +146,11 @@ export function versSituation(r: Reponses): SituationFoyer {
     adultesInvalides: entier(r.invalides, couple ? 2 : 1),
     ancienCombattantPlus74: r.combattant,
     enfantsOuvrantMajoration: alternes > 0 ? 0 : entier(r.majores, enfants),
-    ...(unParent + deuxParents > 0
+    ...(asf.repondu && !asf.impossible
       ? {
           appreciationSoutienFamilial: {
-            enfantsPrivesDUnParent: unParent,
-            enfantsPrivesDesDeuxParents: deuxParents,
+            enfantsPrivesDUnParent: asf.un,
+            enfantsPrivesDesDeuxParents: asf.deux,
           },
         }
       : {}),
@@ -164,8 +180,12 @@ export function versReponses(s: SituationFoyer): Reponses {
     invalides: s.adultesInvalides ?? 0,
     combattant: s.ancienCombattantPlus74 ?? false,
     majores: s.enfantsOuvrantMajoration ?? 0,
-    soutienUnParent: s.appreciationSoutienFamilial?.enfantsPrivesDUnParent ?? 0,
-    soutienDeuxParents: s.appreciationSoutienFamilial?.enfantsPrivesDesDeuxParents ?? 0,
+    soutienUnParent: s.appreciationSoutienFamilial
+      ? (s.appreciationSoutienFamilial.enfantsPrivesDUnParent ?? 0)
+      : null,
+    soutienDeuxParents: s.appreciationSoutienFamilial
+      ? (s.appreciationSoutienFamilial.enfantsPrivesDesDeuxParents ?? 0)
+      : null,
     locataire: s.logement !== undefined,
     zone: s.logement?.zone ?? 2,
     loyer: s.logement?.loyerMensuelEuros ?? 600,
@@ -180,7 +200,9 @@ export function versReponses(s: SituationFoyer): Reponses {
 export function lienSimulateur(s: SituationFoyer): string {
   const q = new URLSearchParams()
   for (const [cle, valeur] of Object.entries(versReponses(s))) {
-    if (valeur !== false && valeur !== 0) q.set(cle, valeur === true ? '1' : String(valeur))
+    // Pour le soutien familial, zéro est une réponse : seul le silence est omis.
+    const muet = cle.startsWith('soutien') ? valeur === null : valeur === false || valeur === 0
+    if (!muet) q.set(cle, valeur === true ? '1' : String(valeur))
   }
   return `/simuler?${q}`
 }
@@ -204,7 +226,7 @@ export function lireLien(q: URLSearchParams): SituationFoyer | null {
     'soutienDeuxParents',
   ].map(lire)
   if (!situation || !domicile || !zone || nombres.some((n) => !Number.isFinite(n) || n < 0)) return null
-  const s = versSituation({
+  const reponses: Reponses = {
     revenu: lire('revenu'),
     situation,
     enfants: lire('enfants'),
@@ -214,8 +236,8 @@ export function lireLien(q: URLSearchParams): SituationFoyer | null {
     invalides: lire('invalides'),
     combattant: vrai('combattant'),
     majores: lire('majores'),
-    soutienUnParent: lire('soutienUnParent'),
-    soutienDeuxParents: lire('soutienDeuxParents'),
+    soutienUnParent: q.has('soutienUnParent') ? lire('soutienUnParent') : null,
+    soutienDeuxParents: q.has('soutienDeuxParents') ? lire('soutienDeuxParents') : null,
     locataire: vrai('locataire'),
     zone,
     loyer: lire('loyer'),
@@ -223,7 +245,9 @@ export function lireLien(q: URLSearchParams): SituationFoyer | null {
     deuxRevenus: vrai('deuxRevenus'),
     isoleMajore: vrai('isoleMajore'),
     compterAlternes: vrai('compterAlternes'),
-  })
+  }
+  if (soutien(reponses).impossible) return null
+  const s = versSituation(reponses)
   try {
     calculerSituation(s)
     return s

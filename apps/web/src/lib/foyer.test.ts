@@ -9,6 +9,7 @@ import {
   lireLien,
   POSTES,
   regleDecisive,
+  soutienIncoherent,
   versReponses,
   versSituation,
 } from './foyer.ts'
@@ -42,6 +43,39 @@ describe('foyer', () => {
     expect(relu?.appreciationSoutienFamilial).toEqual(s.appreciationSoutienFamilial)
     expect(relu && calculerSituation(relu)).toEqual(calculerSituation(s))
     expect(calculerSituation(s).soutienFamilial).toBeGreaterThan(0)
+
+    // Zéro est une réponse : ni perdu, ni confondu avec le silence.
+    const { appreciationSoutienFamilial, ...muet } = s
+    const zero = {
+      ...muet,
+      appreciationSoutienFamilial: { enfantsPrivesDUnParent: 0, enfantsPrivesDesDeuxParents: 0 },
+    }
+    for (const foyer of [muet, zero, { ...zero, situationFamiliale: 'ImpositionCommune' as const }]) {
+      const lu = relire(lienSimulateur(foyer))
+      expect(lu && calculerSituation(lu)).toEqual(calculerSituation(foyer))
+    }
+    expect(relire(lienSimulateur(muet))?.appreciationSoutienFamilial).toBeUndefined()
+  })
+
+  test('une désignation impossible n’est ni corrigée ni calculée', () => {
+    const base = versReponses({
+      revenuNetImposableEuros: 0,
+      situationFamiliale: 'Célibataire',
+      enfantsAChargeExclusiveOuPrincipale: 3,
+      appreciationVitSeul: true,
+      domicileFiscal: 'Métropole',
+    })
+    const trop = { ...base, soutienUnParent: 2, soutienDeuxParents: 2 }
+    expect(soutienIncoherent(trop)).toBeTrue()
+    expect(versSituation(trop).appreciationSoutienFamilial).toBeUndefined()
+    const juste = { ...base, soutienUnParent: 2, soutienDeuxParents: 1 }
+    expect(soutienIncoherent(juste)).toBeFalse()
+    expect(versSituation(juste).appreciationSoutienFamilial).toEqual({
+      enfantsPrivesDUnParent: 2,
+      enfantsPrivesDesDeuxParents: 1,
+    })
+    expect(soutienIncoherent({ ...juste, enfants: 2 })).toBeTrue()
+    expect(relire('/simuler?revenu=0&situation=Veuf&vitSeul=1&enfants=1&soutienUnParent=2')).toBeNull()
   })
 
   test('un lien abîmé est refusé', () => {

@@ -54,6 +54,14 @@ describe('Allocation de soutien familial', () => {
     expect(etape('prime-soutien-compte').legiarti).toBe('LEGIARTI000038929265')
     for (const id of ['rsa-soutien-compte', 'prime-soutien-compte'])
       expect(etape(id).montantEuros).toBeCloseTo(251.03 * 12, 0)
+    // Deux enfants d'un taux, un de l'autre : la somme des lignes dépasse le total, et la trace le dit.
+    const mixte = calculerSituation(
+      avecSoutien({ ...parentSeul, enfantsAChargeExclusiveOuPrincipale: 3 }, 2, 1),
+    )
+    const montant = (id: string) => mixte.trace.find((e) => e.id === id)?.montantEuros ?? 0
+    expect(montant('asf-montant')).toBe(8070.36)
+    expect(centimes(montant('asf-un-parent') + montant('asf-deux-parents'))).toBe(8070.48)
+    expect(mixte.trace.find((e) => e.id === 'asf-montant')?.formule).toContain('arrondi une seule fois')
     const sans = calculerSituation(foyer).trace.map((e) => e.id)
     expect(sans.filter((id) => id.includes('asf') || id.includes('soutien'))).toEqual([])
   })
