@@ -17,10 +17,10 @@ export const HYPOTHESES = [
   'Revenu stable : la même année sert à l’impôt et à chaque aide. En réalité, chaque aide regarde une période différente.',
   'Le même montant sert de revenu net imposable et de revenu perçu, sans les abattements propres à chaque aide.',
   'Aides calculées en métropole seulement. Location d’un logement ordinaire, hors colocation, chambre, foyer et réduction de loyer de solidarité.',
+  'Allocation de soutien familial : seulement pour les enfants désignés par l’appelant, sans allocation différentielle, avant CRDS.',
   'Toutes les aides sont demandées ; les conditions d’âge, de résidence et de patrimoine sont supposées remplies.',
   'Résidence alternée : allocations partagées, aide au logement au prorata de la moitié de l’année.',
   'Allocations familiales avant la contribution de 0,5 % (CRDS).',
-  'Allocation de soutien familial : seulement pour les enfants désignés par l’appelant, sans allocation différentielle, avant CRDS.',
   'Non modélisés : complément familial, allocation de rentrée scolaire, chèque énergie, prime de Noël, réductions et crédits d’impôt.',
 ] as const
 
