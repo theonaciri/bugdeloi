@@ -56,6 +56,10 @@ const situation = objet(
       appreciationIsoleMajore: booleen,
       appreciationCompterEnfantsAlternes: booleen,
     }),
+    appreciationSoutienFamilial: objet({
+      enfantsPrivesDUnParent: effectif,
+      enfantsPrivesDesDeuxParents: effectif,
+    }),
   },
   [
     'revenuNetImposableEuros',
@@ -160,6 +164,7 @@ function serialiser(s: ResultatSituation) {
   const postes = {
     ir: 'impot',
     af: 'allocationsFamiliales',
+    asf: 'soutienFamilial',
     apl: 'aideLogement',
     rsa: 'rsa',
     prime: 'primeActivite',

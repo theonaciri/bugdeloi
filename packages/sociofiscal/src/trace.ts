@@ -1,8 +1,8 @@
 import type { Calcul, SituationFoyer } from './calcul.ts'
-import { APL, MINIMA, type Parametres, REFACTION } from './parametres.ts'
+import { AF, APL, ASF, MINIMA, type Parametres, REFACTION } from './parametres.ts'
 import { type CodeJuridique, type Passage, TEXTES } from './textes.ts'
 
-export type Domaine = 'ir' | 'af' | 'apl' | 'rsa' | 'prime'
+export type Domaine = 'ir' | 'af' | 'asf' | 'apl' | 'rsa' | 'prime'
 
 /** Une règle appliquée, ou écartée, pour ce foyer. */
 export interface TraceStep {
@@ -165,16 +165,40 @@ export function construireTrace(p: Parametres, s: SituationFoyer, c: Calcul): Tr
     { resultat: true, declencheurFalaise: nonRecouvre },
   )
 
-  // Soutien familial.
+  // Soutien familial : une étape par taux, puis le total, sans condition de ressources.
   if (c.soutien.mensuel > 0) {
+    const categories = [
+      ['asf-un-parent', TEXTES.cssR523_7UnParent, e.soutienUnParent, ASF.unParent, 'd’un parent'],
+      [
+        'asf-deux-parents',
+        TEXTES.cssR523_7DeuxParents,
+        e.soutienDeuxParents,
+        ASF.deuxParents,
+        'des deux parents',
+      ],
+    ] as const
+    for (const [id, texte, enfantsDesignes, taux, prive] of categories) {
+      if (enfantsDesignes === 0) continue
+      const montant = Math.round((enfantsDesignes * taux * AF.bmaf) / 10_000) * 12
+      etape(
+        'asf',
+        id,
+        texte,
+        `Compter le taux pour les enfants privés ${prive}`,
+        `${enfantsDesignes} enfant(s) × ${pourcent(taux / 100)} × ${euros(AF.bmaf / 100)} par mois, avant CRDS.`,
+        centimes(montant),
+        true,
+      )
+    }
     etape(
-      'af',
+      'asf',
       'asf-montant',
-      TEXTES.cssR523_7,
-      'Ajouter l’allocation de soutien familial',
-      `${e.soutienUnParent + e.soutienDeuxParents} enfant(s) désigné(s) comme privé(s) du soutien d’un parent ou des deux : ${euros(c.soutien.mensuel / 100)} par mois, sans condition de ressources. Avant CRDS.`,
+      TEXTES.cssL523_2,
+      'Verser l’allocation de soutien familial',
+      `${euros(c.soutien.mensuel / 100)} par mois, sans condition de ressources, pour les enfants désignés.`,
       centimes(c.annuel.soutien),
       true,
+      { resultat: true },
     )
   }
 
@@ -275,6 +299,17 @@ export function construireTrace(p: Parametres, s: SituationFoyer, c: Calcul): Tr
         `${euros(centimes(rsa.logement))} par mois comptent comme une ressource.`,
         centimes(rsa.logement * 12),
         rsa.logement > 0,
+      )
+    }
+    if (c.soutien.compte > 0) {
+      etape(
+        'rsa',
+        'rsa-soutien-compte',
+        TEXTES.casfR262_10_1,
+        'Compter une part du soutien familial',
+        `${euros(centimes(c.soutien.compteEuros * 100))} par mois comptent comme une ressource : 22,5 % ou 30 % de la base par enfant.`,
+        centimes(c.soutien.compteEuros * 1200),
+        true,
       )
     }
     etape(
@@ -399,6 +434,17 @@ export function construireTrace(p: Parametres, s: SituationFoyer, c: Calcul): Tr
       centimes(prime.bonification * 12),
       prime.bonification > 0,
     )
+    if (c.soutien.compte > 0) {
+      etape(
+        'prime',
+        'prime-soutien-compte',
+        TEXTES.cssR844_4Soutien,
+        'Compter une part du soutien familial',
+        `${euros(centimes(c.soutien.compteEuros * 100))} par mois comptent comme une ressource : 22,5 % ou 30 % de la base par enfant.`,
+        centimes(c.soutien.compteEuros * 1200),
+        true,
+      )
+    }
     etape(
       'prime',
       'prime-montant',

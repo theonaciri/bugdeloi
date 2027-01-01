@@ -10,7 +10,7 @@ const metropole = $derived(reponses.domicile === 'Métropole')
 const alternance = $derived(reponses.situation !== 'Veuf' && reponses.alternes > 0)
 </script>
 
-{#snippet compteur(id: 'enfants' | 'alternes' | 'majores' | 'invalides', libelle: string, max: number, ferme = false)}
+{#snippet compteur(id: 'enfants' | 'alternes' | 'majores' | 'invalides' | 'soutienUnParent' | 'soutienDeuxParents', libelle: string, max: number, ferme = false)}
   <div>
     <label class="field-label" for={`${uid}-${id}`}>{libelle}</label>
     <input
@@ -48,6 +48,13 @@ const alternance = $derived(reponses.situation !== 'Veuf' && reponses.alternes >
     </div>
     {#if !alternance && reponses.enfants > 0}
       {@render compteur('majores', 'Dont enfants ouvrant la majoration pour âge', reponses.enfants)}
+    {/if}
+    {#if !couple && reponses.vitSeul && metropole && reponses.enfants > 0}
+      <details open={reponses.soutienUnParent + reponses.soutienDeuxParents > 0}>
+        <summary>Soutien familial (orphelin, pension non versée)</summary>
+        {@render compteur('soutienUnParent', 'Enfants privés du soutien d’un parent (à apprécier)', reponses.enfants)}
+        {@render compteur('soutienDeuxParents', 'Enfants privés du soutien des deux parents (à apprécier)', reponses.enfants)}
+      </details>
     {/if}
     <details>
       <summary>Invalidité, ancien combattant</summary>

@@ -28,6 +28,22 @@ describe('foyer', () => {
     }
   })
 
+  test('le lien garde les enfants désignés pour le soutien familial', () => {
+    const s = {
+      revenuNetImposableEuros: 0,
+      situationFamiliale: 'Célibataire' as const,
+      enfantsAChargeExclusiveOuPrincipale: 3,
+      appreciationVitSeul: true,
+      domicileFiscal: 'Métropole' as const,
+      activite: {},
+      appreciationSoutienFamilial: { enfantsPrivesDUnParent: 2, enfantsPrivesDesDeuxParents: 1 },
+    }
+    const relu = relire(lienSimulateur(s))
+    expect(relu?.appreciationSoutienFamilial).toEqual(s.appreciationSoutienFamilial)
+    expect(relu && calculerSituation(relu)).toEqual(calculerSituation(s))
+    expect(calculerSituation(s).soutienFamilial).toBeGreaterThan(0)
+  })
+
   test('un lien abîmé est refusé', () => {
     for (const q of [
       '',
@@ -45,6 +61,8 @@ describe('foyer', () => {
       ...versReponses(premier),
       alternes: 2,
       majores: 9,
+      soutienUnParent: 9,
+      soutienDeuxParents: 9,
       invalides: 2,
       locataire: true,
       travaille: true,

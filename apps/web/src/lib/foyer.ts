@@ -25,10 +25,11 @@ export const eurosTableSignes = (n: number) => `${signe(n, centimes)} €`
 export const pourcent = (n: number) => `${libre.format(n)} %`
 export const nombre = (n: number) => libre.format(n)
 
-/** Les cinq postes, avec leur effet sur le revenu disponible : l'impôt retire, les aides ajoutent. */
+/** Les six postes, avec leur effet sur le revenu disponible : l'impôt retire, les aides ajoutent. */
 export const POSTES = [
   { cle: 'impot', domaine: 'ir', libelle: 'Impôt sur le revenu', sens: -1 },
   { cle: 'allocationsFamiliales', domaine: 'af', libelle: 'Allocations familiales', sens: 1 },
+  { cle: 'soutienFamilial', domaine: 'asf', libelle: 'Soutien familial', sens: 1 },
   { cle: 'aideLogement', domaine: 'apl', libelle: 'Aide au logement (APL)', sens: 1 },
   { cle: 'rsa', domaine: 'rsa', libelle: 'RSA', sens: 1 },
   { cle: 'primeActivite', domaine: 'prime', libelle: 'Prime d’activité', sens: 1 },
@@ -88,6 +89,8 @@ export interface Reponses {
   invalides: number
   combattant: boolean
   majores: number
+  soutienUnParent: number
+  soutienDeuxParents: number
   locataire: boolean
   zone: 1 | 2 | 3
   loyer: number
@@ -113,6 +116,10 @@ export function versSituation(r: Reponses): SituationFoyer {
   const metropole = r.domicile === 'Métropole'
   const enfants = entier(r.enfants, ENFANTS_MAX)
   const alternes = r.situation === 'Veuf' ? 0 : entier(r.alternes, ENFANTS_MAX)
+  // Soutien familial : parent seul en métropole seulement, au plus les enfants à charge.
+  const seul = !couple && r.vitSeul && metropole
+  const deuxParents = seul ? entier(r.soutienDeuxParents, enfants) : 0
+  const unParent = seul ? entier(r.soutienUnParent, enfants - deuxParents) : 0
   return {
     revenuNetImposableEuros: auCentime(r.revenu, REVENU_MAX),
     situationFamiliale: r.situation,
@@ -123,6 +130,14 @@ export function versSituation(r: Reponses): SituationFoyer {
     adultesInvalides: entier(r.invalides, couple ? 2 : 1),
     ancienCombattantPlus74: r.combattant,
     enfantsOuvrantMajoration: alternes > 0 ? 0 : entier(r.majores, enfants),
+    ...(unParent + deuxParents > 0
+      ? {
+          appreciationSoutienFamilial: {
+            enfantsPrivesDUnParent: unParent,
+            enfantsPrivesDesDeuxParents: deuxParents,
+          },
+        }
+      : {}),
     ...(metropole && r.locataire
       ? { logement: { zone: r.zone, loyerMensuelEuros: auCentime(r.loyer, LOYER_MAX) } }
       : {}),
@@ -149,6 +164,8 @@ export function versReponses(s: SituationFoyer): Reponses {
     invalides: s.adultesInvalides ?? 0,
     combattant: s.ancienCombattantPlus74 ?? false,
     majores: s.enfantsOuvrantMajoration ?? 0,
+    soutienUnParent: s.appreciationSoutienFamilial?.enfantsPrivesDUnParent ?? 0,
+    soutienDeuxParents: s.appreciationSoutienFamilial?.enfantsPrivesDesDeuxParents ?? 0,
     locataire: s.logement !== undefined,
     zone: s.logement?.zone ?? 2,
     loyer: s.logement?.loyerMensuelEuros ?? 600,
@@ -176,7 +193,16 @@ export function lireLien(q: URLSearchParams): SituationFoyer | null {
   const situation = SITUATIONS.find((s) => s === q.get('situation'))
   const domicile = DOMICILES.find((d) => d === (q.get('domicile') ?? 'Métropole'))
   const zone = ([1, 2, 3] as const).find((z) => z === Number(q.get('zone') ?? 2))
-  const nombres = ['revenu', 'enfants', 'alternes', 'invalides', 'majores', 'loyer'].map(lire)
+  const nombres = [
+    'revenu',
+    'enfants',
+    'alternes',
+    'invalides',
+    'majores',
+    'loyer',
+    'soutienUnParent',
+    'soutienDeuxParents',
+  ].map(lire)
   if (!situation || !domicile || !zone || nombres.some((n) => !Number.isFinite(n) || n < 0)) return null
   const s = versSituation({
     revenu: lire('revenu'),
@@ -188,6 +214,8 @@ export function lireLien(q: URLSearchParams): SituationFoyer | null {
     invalides: lire('invalides'),
     combattant: vrai('combattant'),
     majores: lire('majores'),
+    soutienUnParent: lire('soutienUnParent'),
+    soutienDeuxParents: lire('soutienDeuxParents'),
     locataire: vrai('locataire'),
     zone,
     loyer: lire('loyer'),
@@ -213,5 +241,6 @@ export function posteNonCalcule(poste: Poste, s: SituationFoyer): string | null 
   if (s.domicileFiscal !== 'Métropole') return 'non modélisé'
   if (poste.domaine === 'apl') return s.logement ? null : 'non compté'
   if (poste.domaine === 'af') return null
+  if (poste.domaine === 'asf') return s.appreciationSoutienFamilial ? null : 'non compté'
   return s.activite ? null : 'non compté'
 }

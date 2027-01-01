@@ -279,12 +279,15 @@ export function allocations(s: SituationFoyer, e: Entree) {
  */
 export function soutienFamilial(e: Entree) {
   const { soutienUnParent: un, soutienDeuxParents: deux } = e
+  const compte =
+    (un * min(ASF.unParent, ASF.compteUnParent) + deux * min(ASF.deuxParents, ASF.compteDeuxParents)) *
+    AF.bmaf *
+    (PAR_CENTIME / 10_000)
   return {
     mensuel: diviser((un * ASF.unParent + deux * ASF.deuxParents) * AF.bmaf, 10_000),
-    compte:
-      (un * min(ASF.unParent, ASF.compteUnParent) + deux * min(ASF.deuxParents, ASF.compteDeuxParents)) *
-      AF.bmaf *
-      (PAR_CENTIME / 10_000),
+    compte,
+    /** Part comptée, en euros par mois. */
+    compteEuros: compte / UNITE,
   }
 }
 

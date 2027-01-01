@@ -55,7 +55,8 @@ const t = $derived(comparerTransition(situation, 1))
 const r = $derived(t.avant)
 const mensuel = $derived(Math.round(r.revenuDisponible / 12))
 const totalAides = $derived(
-  Math.round((r.allocationsFamiliales + r.aideLogement + r.rsa + r.primeActivite) * 100) / 100,
+  Math.round((r.allocationsFamiliales + r.soutienFamilial + r.aideLogement + r.rsa + r.primeActivite) * 100) /
+    100,
 )
 const selection = $derived(
   r.trace.find((e) => e.id === choixEtape) ??

@@ -45,11 +45,35 @@ export function passage<C extends CodeJuridique>(
 }
 
 export const TEXTES = {
-  cssR523_7: passage(
+  cssL523_2: passage(
+    'CSS',
+    'Art. L523-2',
+    '000006743296',
+    "Peut bénéficier de l'allocation le père, la mère ou la personne physique qui assume la charge effective et permanente de l'enfant",
+  ),
+  cssR523_7DeuxParents: passage(
+    'CSS',
+    'Art. R523-7',
+    '000046498993',
+    "56,25 % pour l'enfant mentionné au 1° de l'article L. 523-3",
+  ),
+  cssR523_7UnParent: passage(
     'CSS',
     'Art. R523-7',
     '000046498993',
     "42,2 % pour l'enfant mentionné au 2° de l'article L. 523-3.",
+  ),
+  casfR262_10_1: passage(
+    'CASF',
+    'Art. R262-10-1',
+    '000029006452',
+    "L'allocation de soutien familial mentionnée à l'article L. 523-1 du code de la sécurité sociale est prise en compte pour la détermination du montant de revenu de solidarité active, dans la limite d'un forfait",
+  ),
+  cssR844_4Soutien: passage(
+    'CSS',
+    'Art. R844-4',
+    '000038929265',
+    "L'allocation de soutien familial mentionnée à l'article L. 523-1 est prise en compte pour la détermination du montant de prime d'activité, dans la limite d'un forfait",
   ),
   cgi193: passage(
     'CGI',

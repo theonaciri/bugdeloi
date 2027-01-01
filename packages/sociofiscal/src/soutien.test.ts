@@ -38,6 +38,26 @@ describe('Allocation de soutien familial', () => {
     )
   })
 
+  test('la trace cite le taux de chaque catégorie et la part comptée dans le RSA et la prime', () => {
+    const foyer = { ...parentSeul, revenuNetImposableEuros: 6000, enfantsAChargeExclusiveOuPrincipale: 2 }
+    const { trace } = calculerSituation(avecSoutien(foyer, 1, 1))
+    const etape = (id: string) => {
+      const trouvee = trace.find((e) => e.id === id)
+      if (!trouvee) throw new Error(`Étape absente : ${id}`)
+      return trouvee
+    }
+    expect(etape('asf-un-parent').extrait).toContain('42,2 %')
+    expect(etape('asf-deux-parents').extrait).toContain('56,25 %')
+    expect([etape('asf-montant').domaine, etape('asf-montant').montantEuros]).toEqual(['asf', 5649])
+    // (22,5 % + 30 %) × 478,16 € = 251,03 € par mois.
+    expect(etape('rsa-soutien-compte').legiarti).toBe('LEGIARTI000029006452')
+    expect(etape('prime-soutien-compte').legiarti).toBe('LEGIARTI000038929265')
+    for (const id of ['rsa-soutien-compte', 'prime-soutien-compte'])
+      expect(etape(id).montantEuros).toBeCloseTo(251.03 * 12, 0)
+    const sans = calculerSituation(foyer).trace.map((e) => e.id)
+    expect(sans.filter((id) => id.includes('asf') || id.includes('soutien'))).toEqual([])
+  })
+
   test('ne change rien quand l’appelant ne désigne aucun enfant', () => {
     const { statutsPostes, ...montants } = calculerSituation(parentSeul)
     const { statutsPostes: statutsZero, ...aZero } = calculerSituation(avecSoutien(parentSeul, 0))
