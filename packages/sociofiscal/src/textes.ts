@@ -45,6 +45,12 @@ export function passage<C extends CodeJuridique>(
 }
 
 export const TEXTES = {
+  cssR523_7: passage(
+    'CSS',
+    'Art. R523-7',
+    '000046498993',
+    "42,2 % pour l'enfant mentionné au 2° de l'article L. 523-3.",
+  ),
   cgi193: passage(
     'CGI',
     'Art. 193',

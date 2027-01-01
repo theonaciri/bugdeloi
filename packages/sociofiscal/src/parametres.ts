@@ -63,6 +63,16 @@ export const AF = {
   majorationAge: 16,
 } as const
 
+/** Allocation de soutien familial, en dix-millièmes de la BMAF. */
+export const ASF = {
+  // CSS R. 523-7, LEGIARTI000046498993 : 42,2 % (privé d'un parent) et 56,25 % (privé des deux).
+  unParent: 4220,
+  deuxParents: 5625,
+  // CASF R. 262-10-1, II, LEGIARTI000029006452, et CSS R. 844-4, III, LEGIARTI000038929265 : part comptée au plus.
+  compteUnParent: 2250,
+  compteDeuxParents: 3000,
+} as const
+
 /** Arrêté du 27 septembre 2019. Montants en centimes. */
 export const APL = {
   // Art. 7, LEGIARTI000052233874.

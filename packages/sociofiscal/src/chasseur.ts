@@ -23,6 +23,7 @@ export interface Falaise {
     aideLogement: number
     primeActivite: number
     rsa: number
+    soutienFamilial: number
   }
   /** Texte de la règle qui retire le plus. */
   cause: Passage
@@ -66,6 +67,7 @@ function expliquer(avant: Calcul, apres: Calcul): Pick<Falaise, 'ecarts' | 'caus
     aideLogement: (apres.annuel.aide - avant.annuel.aide) / 100,
     primeActivite: (apres.annuel.prime - avant.annuel.prime) / 100,
     rsa: (apres.annuel.rsa - avant.annuel.rsa) / 100,
+    soutienFamilial: (apres.annuel.soutien - avant.annuel.soutien) / 100,
   }
   const pertes: [number, Passage, string][] = [
     [

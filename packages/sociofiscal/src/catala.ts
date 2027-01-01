@@ -77,7 +77,9 @@ function litteral(s: SituationFoyer) {
       -- ancien_combattant_plus_74: ${booleen(s.ancienCombattantPlus74)} }
     -- majorés: ${s.enfantsOuvrantMajoration ?? 0}
     -- logement: ${logement}
-    -- activité: ${activite} }`
+    -- activité: ${activite}
+    -- soutien_un_parent: ${s.appreciationSoutienFamilial?.enfantsPrivesDUnParent ?? 0}
+    -- soutien_deux_parents: ${s.appreciationSoutienFamilial?.enfantsPrivesDesDeuxParents ?? 0} }`
 }
 
 const programme = (situations: SituationFoyer[]) => `> Usage de Impot_revenu_2026 en tant que Impot
@@ -91,6 +93,8 @@ déclaration structure Cas:
   donnée majorés contenu entier
   donnée logement contenu optionnel de Revenu.Location
   donnée activité contenu optionnel de Revenu.Activité
+  donnée soutien_un_parent contenu entier
+  donnée soutien_deux_parents contenu entier
 
 déclaration champ d'application Différentiel:
   résultat lignes contenu liste de Revenu.RevenuDisponible
@@ -104,7 +108,9 @@ ${situations.map(litteral).join(';\n')}
       -- foyer: c.foyer
       -- enfants_ouvrant_majoration: c.majorés
       -- logement: c.logement
-      -- activité: c.activité })
+      -- activité: c.activité
+      -- appréciation_soutien_un_parent: c.soutien_un_parent
+      -- appréciation_soutien_deux_parents: c.soutien_deux_parents })
 \`\`\`
 `
 
@@ -116,6 +122,7 @@ export interface ResultatCatala {
   aideLogement: number
   primeActivite: number
   rsa: number
+  soutienFamilial: number
   revenuDisponible: number
   nombreDeParts: number
   trancheAF: TrancheAF
@@ -155,6 +162,7 @@ export async function calculerAvecCatala(situations: SituationFoyer[]): Promise<
       aideLogement: lire('aide_logement'),
       primeActivite: lire('prime_activité'),
       rsa: lire('rsa'),
+      soutienFamilial: lire('allocation_soutien_familial'),
       revenuDisponible: lire('revenu_disponible'),
       nombreDeParts: lire('nombre_de_parts'),
       trancheAF: tranche,

@@ -20,6 +20,7 @@ export const HYPOTHESES = [
   'Toutes les aides sont demandées ; les conditions d’âge, de résidence et de patrimoine sont supposées remplies.',
   'Résidence alternée : allocations partagées, aide au logement au prorata de la moitié de l’année.',
   'Allocations familiales avant la contribution de 0,5 % (CRDS).',
+  'Allocation de soutien familial : seulement pour les enfants désignés par l’appelant, sans allocation différentielle, avant CRDS.',
   'Non modélisés : complément familial, allocation de rentrée scolaire, chèque énergie, prime de Noël, réductions et crédits d’impôt.',
 ] as const
 
@@ -32,12 +33,15 @@ export interface Montants {
   aideLogement: number
   primeActivite: number
   rsa: number
+  /** Allocation de soutien familial. */
+  soutienFamilial: number
   revenuDisponible: number
 }
 
 /** `non_demande` : logement ou activité non renseigné. `hors_perimetre` : règles non modélisées, montant inconnu. */
 export type StatutPoste = 'calcule' | 'non_demande' | 'hors_perimetre'
-export type PosteCalcule = 'impot' | 'allocationsFamiliales' | 'aideLogement' | 'primeActivite' | 'rsa'
+export type PosteCalcule =
+  'impot' | 'allocationsFamiliales' | 'aideLogement' | 'primeActivite' | 'rsa' | 'soutienFamilial'
 
 export interface ResultatSituation extends Montants {
   /** À lire avant un montant nul : 0 € ne vaut droit nul que pour un poste `calcule`. */
@@ -62,6 +66,7 @@ const montants = (c: Calcul): Montants => ({
   aideLogement: c.annuel.aide / 100,
   primeActivite: c.annuel.prime / 100,
   rsa: c.annuel.rsa / 100,
+  soutienFamilial: c.annuel.soutien / 100,
   revenuDisponible: c.disponible / 100,
 })
 
@@ -75,6 +80,7 @@ function statutsPostes(s: SituationFoyer): Record<PosteCalcule, StatutPoste> {
     aideLogement: statut(s.logement !== undefined),
     primeActivite: statut(s.activite !== undefined),
     rsa: statut(s.activite !== undefined),
+    soutienFamilial: statut(s.appreciationSoutienFamilial !== undefined),
   }
 }
 
@@ -150,6 +156,7 @@ export function comparerTransition(
     aideLogement: ecart('aideLogement'),
     primeActivite: ecart('primeActivite'),
     rsa: ecart('rsa'),
+    soutienFamilial: ecart('soutienFamilial'),
     revenuDisponible: ecart('revenuDisponible'),
   }
 

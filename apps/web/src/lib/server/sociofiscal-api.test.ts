@@ -166,7 +166,13 @@ test('Mayotte avec deux enfants distingue les prestations inconnues du zéro', a
   const { logement, activite, ...base } = situation
   const foyer = { ...base, domicileFiscal: 'GuyaneMayotte' }
   const args = { situation: foyer }
-  const nul = { allocationsFamiliales: null, aideLogement: null, rsa: null, primeActivite: null }
+  const nul = {
+    allocationsFamiliales: null,
+    aideLogement: null,
+    rsa: null,
+    primeActivite: null,
+    soutienFamilial: null,
+  }
   const t = executerTransition(args)
   const r = executerSimulationReforme({ ...projet, ...args })
   const mcp = await rpc('tools/call', { name: 'simuler_situation', arguments: args })

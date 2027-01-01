@@ -108,6 +108,7 @@ describe('Moteur', () => {
       aideLogement: 'hors_perimetre',
       primeActivite: 'hors_perimetre',
       rsa: 'hors_perimetre',
+      soutienFamilial: 'hors_perimetre',
     })
     expect([mayotte.revenuDisponiblePartiel, mayotte.allocationsFamiliales]).toEqual([true, 0])
 
@@ -118,9 +119,12 @@ describe('Moteur', () => {
       aideLogement: 'non_demande',
       primeActivite: 'non_demande',
       rsa: 'non_demande',
+      soutienFamilial: 'non_demande',
     })
     expect(metropole.revenuDisponiblePartiel).toBe(false)
-    expect(new Set(Object.values(calculerSituation(famille).statutsPostes))).toEqual(new Set(['calcule']))
+    const { soutienFamilial, ...postesDeFamille } = calculerSituation(famille).statutsPostes
+    expect(soutienFamilial).toBe('non_demande')
+    expect(new Set(Object.values(postesDeFamille))).toEqual(new Set(['calcule']))
   })
 })
 
@@ -232,7 +236,7 @@ describe('Citations', () => {
         articles++
       }
     }
-    expect(articles).toBe(28)
+    expect(articles).toBe(34)
   })
 })
 

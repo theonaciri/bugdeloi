@@ -4,11 +4,12 @@
 > Usage de Allocations_familiales en tant que Allocations
 > Usage de Aide_logement en tant que Logement
 > Usage de Minima_sociaux en tant que Minima
+> Usage de Soutien_familial en tant que Soutien
 
 # Revenu disponible 2026 : impôt, allocations familiales, aide au logement, RSA et prime d’activité ensemble
 
 Revenu disponible = revenu − impôt mis en recouvrement + allocations familiales + aide au logement + prime d’activité
-+ RSA, sur un an, avant paiement du loyer.
++ RSA + allocation de soutien familial, sur un an, avant paiement du loyer.
 
 Hypothèses du modèle, absentes des textes :
 
@@ -37,8 +38,13 @@ déclaration champ d'application RevenuDisponible:
   entrée logement contenu optionnel de Location
   # Présent : le revenu est un revenu d'activité, le RSA et la prime d'activité sont calculés.
   entrée activité contenu optionnel de Activité
+  # Appréciation : enfants ouvrant droit à l'allocation de soutien familial (CSS L. 523-1, I, 1° à 3°), selon qu'ils
+  # sont privés d'un parent ou des deux. Zéro si l'appelant ne le dit pas.
+  contexte appréciation_soutien_un_parent contenu entier
+  contexte appréciation_soutien_deux_parents contenu entier
   impôt champ d'application Impot.ImpotRevenu
   allocations champ d'application Allocations.AllocationsFamiliales
+  soutien champ d'application Soutien.SoutienFamilial
   interne métropole contenu booléen
   interne couple contenu booléen
   interne composition contenu Minima.CompositionFoyer
@@ -60,6 +66,7 @@ déclaration champ d'application RevenuDisponible:
   résultat tranche_allocations contenu Allocations.TrancheAllocations
   résultat allocations_familiales contenu argent
   résultat aide_logement contenu argent
+  résultat allocation_soutien_familial contenu argent
   résultat rsa contenu argent
   résultat prime_activité contenu argent
   # Aucun état du RSA n'est cohérent avec l'aide au logement qu'il entraîne : le RSA est mis à zéro.
@@ -71,6 +78,7 @@ déclaration ressources_mensuelles contenu Minima.RessourcesMensuelles
     revenu contenu argent,
     travailleurs contenu entier,
     allocations contenu décimal,
+    soutien contenu décimal,
     aide contenu argent
   égal à
     Minima.RessourcesMensuelles {
@@ -78,6 +86,7 @@ déclaration ressources_mensuelles contenu Minima.RessourcesMensuelles
       -- revenu_par_travailleur: (revenu / 1€) / 12,0 / (décimal de travailleurs)
       -- travailleurs: travailleurs
       -- allocations_familiales: allocations
+      -- soutien_familial: soutien
       -- aide_logement: aide
     }
 ```
@@ -104,6 +113,18 @@ champ d'application RevenuDisponible:
   définition tranche_allocations égal à
     si métropole alors allocations.tranche sinon Allocations.TrancheAllocations.HorsPérimètre
   définition allocations_familiales égal à si métropole alors allocations.montant_annuel sinon 0€
+
+  définition appréciation_soutien_un_parent égal à 0
+  définition appréciation_soutien_deux_parents égal à 0
+  # CSS, article L. 523-2 : l'allocation cesse quand le parent vit en couple. Enfants à charge exclusive ou principale
+  # seulement ; outre-mer et résidence alternée non modélisés.
+  assertion appréciation_soutien_un_parent + appréciation_soutien_deux_parents <= foyer.enfants_exclusifs
+  assertion appréciation_soutien_un_parent + appréciation_soutien_deux_parents = 0
+    ou (non couple et foyer.appréciation_vit_seul et métropole)
+  définition soutien.enfants_un_parent égal à appréciation_soutien_un_parent
+  définition soutien.enfants_deux_parents égal à appréciation_soutien_deux_parents
+  # Douze mensualités, sans condition de ressources.
+  définition allocation_soutien_familial égal à soutien.montant_mensuel * 12,0
 
   définition travailleurs égal à
     selon activité sous forme
@@ -163,7 +184,7 @@ champ d'application RevenuDisponible:
   # CASF, article L. 262-2 : droit au RSA quand l'aide au logement est celle d'un bénéficiaire du RSA.
   définition rsa_sous_rsa égal à
     rsa_du_foyer de
-      (ressources_mensuelles de revenu, travailleurs, allocations_retenues, aide_sous_rsa)
+      (ressources_mensuelles de revenu, travailleurs, allocations_retenues, soutien.montant_compté, aide_sous_rsa)
 
   # TODO juridique : le RSA dépend de l'aide au logement, qui dépend du RSA (CASF R. 262-10, CCH R. 822-17). Le
   # modèle retient le RSA dès que l'état « bénéficiaire » est cohérent.
@@ -172,12 +193,12 @@ champ d'application RevenuDisponible:
   définition rsa_apl_indéterminé égal à
     activité != Absent et rsa_mensuel = 0€
     et (rsa_du_foyer de
-      (ressources_mensuelles de revenu, travailleurs, allocations_retenues, aide_sans_rsa)) > 0€
+      (ressources_mensuelles de revenu, travailleurs, allocations_retenues, soutien.montant_compté, aide_sans_rsa)) > 0€
 
   définition prime_mensuelle égal à
     si activité = Absent alors 0€
     sinon prime_du_foyer de
-      (ressources_mensuelles de revenu, travailleurs, allocations_retenues, aide_mensuelle)
+      (ressources_mensuelles de revenu, travailleurs, allocations_retenues, soutien.montant_compté, aide_mensuelle)
 
   # Douze mensualités.
   définition aide_logement égal à aide_mensuelle * 12,0
@@ -186,6 +207,7 @@ champ d'application RevenuDisponible:
 
   définition revenu_disponible égal à
     revenu - impôt_mis_en_recouvrement + allocations_familiales + aide_logement + prime_activité + rsa
+    + allocation_soutien_familial
 ```
 
 ## Essais

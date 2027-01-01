@@ -125,7 +125,7 @@ export function enveloppeCommune() {
       execution: 'miroir-typescript',
       paquet: '@bugdeloi/sociofiscal',
       referenceCatala,
-      note: `Miroir TypeScript déterministe de @bugdeloi/sociofiscal, comparé aux cinq modules Catala ${referenceCatala} du paquet (IR 2026, allocations familiales, APL, RSA, prime d’activité) sur les suites de parité.`,
+      note: `Miroir TypeScript déterministe de @bugdeloi/sociofiscal, comparé aux six modules Catala ${referenceCatala} du paquet (IR 2026, allocations familiales, APL, RSA, prime d’activité, soutien familial) sur les suites de parité.`,
     },
     dateDeCalcul: DATE_DE_CALCUL,
     hypotheses: HYPOTHESES,
@@ -153,6 +153,7 @@ function prestations(m: Pick<ResultatSituation, Exclude<PosteCalcule, 'impot'>>,
     aideLogement: montant('aideLogement'),
     rsa: montant('rsa'),
     primeActivite: montant('primeActivite'),
+    soutienFamilial: montant('soutienFamilial'),
   }
 }
 function serialiser(s: ResultatSituation) {

@@ -9,6 +9,7 @@ const montants = ({
   aideLogement,
   primeActivite,
   rsa,
+  soutienFamilial,
   revenuDisponible,
 }: Montants): Montants => ({
   impot,
@@ -17,6 +18,7 @@ const montants = ({
   aideLogement,
   primeActivite,
   rsa,
+  soutienFamilial,
   revenuDisponible,
 })
 

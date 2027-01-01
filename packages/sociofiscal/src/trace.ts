@@ -165,6 +165,19 @@ export function construireTrace(p: Parametres, s: SituationFoyer, c: Calcul): Tr
     { resultat: true, declencheurFalaise: nonRecouvre },
   )
 
+  // Soutien familial.
+  if (c.soutien.mensuel > 0) {
+    etape(
+      'af',
+      'asf-montant',
+      TEXTES.cssR523_7,
+      'Ajouter l’allocation de soutien familial',
+      `${e.soutienUnParent + e.soutienDeuxParents} enfant(s) désigné(s) comme privé(s) du soutien d’un parent ou des deux : ${euros(c.soutien.mensuel / 100)} par mois, sans condition de ressources. Avant CRDS.`,
+      centimes(c.annuel.soutien),
+      true,
+    )
+  }
+
   // Allocations familiales.
   const horsPerimetre = af.tranche === 'hors_perimetre'
   etape(
