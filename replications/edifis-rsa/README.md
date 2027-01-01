@@ -48,19 +48,19 @@ Pour refaire le calcul externe, utiliser la maquette avec les paramètres ci-des
 
 ## Résultat EDIFIS (euros mensuels)
 
-| Poste | Avant (68,7 % du SMIC) | Après (68,8 %) | Écart |
-|---|---:|---:|---:|
-| Salaire brut | 1 282,64 | 1 284,51 | +1,87 |
-| Salaire net | 1 015,34 | 1 016,81 | +1,47 |
-| Revenu net imposable N | 946,69 | 948,07 | +1,38 |
-| RSA | 7,42 | 0 | −7,42 |
-| Aide au logement | 432 | 432 | 0 |
-| Prime d'activité | 659,12 | 658,90 | −0,22 |
-| Prime de Noël (mensualisée) | 26,68 | 0 | −26,68 |
-| Allocations familiales | 152,25 | 152,25 | 0 |
-| Allocation de rentrée scolaire (mensualisée) | 71,14 | 71,14 | 0 |
-| Impôts | 0 | 0 | 0 |
-| **Revenu disponible** | **2 363,95** | **2 331,10** | **−32,85** |
+| Poste                                        | Avant (68,7 % du SMIC) | Après (68,8 %) |      Écart |
+| -------------------------------------------- | ---------------------: | -------------: | ---------: |
+| Salaire brut                                 |               1 282,64 |       1 284,51 |      +1,87 |
+| Salaire net                                  |               1 015,34 |       1 016,81 |      +1,47 |
+| Revenu net imposable N                       |                 946,69 |         948,07 |      +1,38 |
+| RSA                                          |                   7,42 |              0 |      −7,42 |
+| Aide au logement                             |                    432 |            432 |          0 |
+| Prime d'activité                             |                 659,12 |         658,90 |      −0,22 |
+| Prime de Noël (mensualisée)                  |                  26,68 |              0 |     −26,68 |
+| Allocations familiales                       |                 152,25 |         152,25 |          0 |
+| Allocation de rentrée scolaire (mensualisée) |                  71,14 |          71,14 |          0 |
+| Impôts                                       |                      0 |              0 |          0 |
+| **Revenu disponible**                        |           **2 363,95** |   **2 331,10** | **−32,85** |
 
 Les composants de l'écart s'additionnent au centime sur ces deux lignes :
 +1,47 − 7,42 − 0,22 − 26,68 = −32,85. Il s'agit de deux états stables
@@ -82,6 +82,8 @@ bun packages/sociofiscal/src/rejouer.ts falaise-rsa-apl
 Pour 12 191 → 12 192 € annuels : RSA −72,84 €, aide au logement −984 €,
 prime d'activité −0,12 €, revenu perçu +1 €, revenu disponible −1 055,96 €.
 Le moteur ne comprend ni prime de Noël ni allocation de rentrée scolaire.
+Il s'agit de deux revenus stables, non de la perte cumulée durant la première
+année suivant une hausse de revenu.
 
 La [maquette EDIFIS](https://drees.shinyapps.io/Drees_Maquette_Edifis/)
 explique qu'elle ne modélise pas les transitions et écarte les mécanismes
@@ -103,10 +105,25 @@ sur des mois civils déterminés. Le modèle BugDeLoi utilise un état stable
 simultané pour RSA et logement, pas un calendrier effectif de recalculs.
 Dans [OpenFisca-France, à aec99301](https://github.com/openfisca/openfisca-france/blob/aec993011705c3601c1643263a5233a4141c1053/openfisca_france/model/prestations/aides_logement.py#L546-L575),
 la condition de neutralisation tient compte du RSA du mois précédent ;
-ce code a été lu mais aucun chiffre OpenFisca n'a été exécuté ici.
+ce code a été lu lors de cette expérience EDIFIS.
 
-**Suite proposée :** construire un témoin mensuel avec situation initiale,
-ressources propres à chaque prestation, date de fin du RSA et date d'effet
-de la neutralisation, puis comparer à OpenFisca à version épinglée et vérifier
-le calendrier dans les textes. Ne pas déduire un montant CAF à partir d'EDIFIS.
-La preuve de la rupture spécifique logement reste ouverte.
+## Deux calendriers, vérifiés séparément avec OpenFisca
+
+Une [réplication distincte](https://github.com/theonaciri/bugdeloi/blob/2799072dca3033189627c8a2eaf6c609beb4e8b9/replications/sociofiscal-openfisca/RAPPORT.md#la-falaise-affichée)
+avec OpenFisca-France 177.1.9 (#1756) retrouve la différence annuelle statique
+(−984 € de logement, −72,84 € de RSA et −0,12 € de prime) sous les hypothèses
+communes des deux modèles. Elle suit ensuite un foyer avec les mêmes revenus
+et RSA jusqu'en juin, puis une hausse annuelle de 1 € en juillet.
+
+| Mois          | Logement sans hausse | Logement avec hausse | RSA sans hausse | RSA avec hausse |
+| ------------- | -------------------: | -------------------: | --------------: | --------------: |
+| Octobre 2026  |                498 € |                498 € |          6,07 € |             0 € |
+| Novembre 2026 |                498 € |                416 € |          6,07 € |             0 € |
+
+L'écart de logement est nul en octobre, puis de −82 € en novembre par rapport
+au témoin du même mois. Le changement commun de barème d'octobre n'est pas
+une conséquence de la perte du RSA. Le calcul de la CAF avec ses dates de
+déclaration et de versement n'a pas été reproduit. La comparaison mensuelle
+ne doit être ni annualisée comme si elle durait douze mois, ni présentée
+comme une perte observée. Le badge reste « Compilé » : aucun droit individuel
+n'est validé. EDIFIS ne teste pas cette neutralisation.
