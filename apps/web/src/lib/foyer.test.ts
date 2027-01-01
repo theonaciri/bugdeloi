@@ -4,12 +4,12 @@ import { ENQUETES } from '@bugdeloi/sociofiscal/enquetes'
 import { FOYERS_TYPES } from '@bugdeloi/sociofiscal/reforms'
 import {
   effet,
+  erreurSoutien,
   eurosTableSignes,
   lienSimulateur,
   lireLien,
   POSTES,
   regleDecisive,
-  soutienIncoherent,
   versReponses,
   versSituation,
 } from './foyer.ts'
@@ -66,15 +66,23 @@ describe('foyer', () => {
       domicileFiscal: 'Métropole',
     })
     const trop = { ...base, soutienUnParent: 2, soutienDeuxParents: 2 }
-    expect(soutienIncoherent(trop)).toBeTrue()
+    expect(erreurSoutien(trop)).toBe('somme')
     expect(versSituation(trop).appreciationSoutienFamilial).toBeUndefined()
     const juste = { ...base, soutienUnParent: 2, soutienDeuxParents: 1 }
-    expect(soutienIncoherent(juste)).toBeFalse()
+    expect(erreurSoutien(juste)).toBeNull()
     expect(versSituation(juste).appreciationSoutienFamilial).toEqual({
       enfantsPrivesDUnParent: 2,
       enfantsPrivesDesDeuxParents: 1,
     })
-    expect(soutienIncoherent({ ...juste, enfants: 2 })).toBeTrue()
+    expect(erreurSoutien({ ...juste, enfants: 2 })).toBe('somme')
+    // Les valeurs que le moteur refuse ne sont ni arrondies ni bornées.
+    for (const n of [-1, 1.9, 21, Number.NaN]) {
+      const saisie = { ...base, soutienUnParent: n, soutienDeuxParents: 1 }
+      expect(erreurSoutien(saisie)).toBe('valeur')
+      expect(versSituation(saisie).appreciationSoutienFamilial).toBeUndefined()
+      const lien = `/simuler?revenu=0&situation=Veuf&vitSeul=1&enfants=3&soutienUnParent=${n}&soutienDeuxParents=1`
+      expect(relire(lien)).toBeNull()
+    }
     expect(relire('/simuler?revenu=0&situation=Veuf&vitSeul=1&enfants=1&soutienUnParent=2')).toBeNull()
   })
 

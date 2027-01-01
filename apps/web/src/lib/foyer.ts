@@ -111,23 +111,38 @@ const borner = (n: unknown, max: number) =>
 const entier = (n: unknown, max: number) => Math.floor(borner(n, max))
 const auCentime = (n: unknown, max: number) => Math.round(borner(n, max) * 100) / 100
 
-/** Réponse au soutien familial, telle que saisie : jamais corrigée à la place de l'utilisateur. */
+/** Même domaine que le moteur : un entier de 0 à 20, ou pas de réponse. */
+const admis = (n: number | null | undefined) => n == null || (Number.isInteger(n) && n >= 0 && n <= 20)
+
+/** Réponse au soutien familial, jugée telle que saisie : ni arrondie, ni bornée, ni répartie. */
 function soutien(r: Reponses) {
-  const un = entier(r.soutienUnParent, 20)
-  const deux = entier(r.soutienDeuxParents, 20)
+  const un = r.soutienUnParent ?? 0
+  const deux = r.soutienDeuxParents ?? 0
   const seul = r.situation !== 'ImpositionCommune' && r.vitSeul && r.domicile === 'Métropole'
+  const erreur: 'valeur' | 'somme' | 'foyer' | null =
+    !admis(r.soutienUnParent) || !admis(r.soutienDeuxParents)
+      ? 'valeur'
+      : un + deux === 0
+        ? null
+        : !seul
+          ? 'foyer'
+          : un + deux > entier(r.enfants, ENFANTS_MAX)
+            ? 'somme'
+            : null
   return {
     repondu: r.soutienUnParent != null || r.soutienDeuxParents != null,
     un,
     deux,
-    /** Des enfants désignés hors d'un parent seul, ou plus nombreux que les enfants à charge. */
-    impossible: un + deux > 0 && (!seul || un + deux > entier(r.enfants, ENFANTS_MAX)),
+    seul,
+    erreur,
   }
 }
 
-/** Un parent seul a désigné plus d'enfants qu'il n'en a à charge : à corriger avant tout calcul. */
-export const soutienIncoherent = (r: Reponses) =>
-  r.situation !== 'ImpositionCommune' && r.vitSeul && r.domicile === 'Métropole' && soutien(r).impossible
+/** Ce qu'un parent seul doit corriger avant que le soutien familial soit compté, ou `null`. */
+export function erreurSoutien(r: Reponses): 'valeur' | 'somme' | null {
+  const { seul, erreur } = soutien(r)
+  return seul && erreur !== 'foyer' ? erreur : null
+}
 
 /** Foyer accepté par le moteur : les réponses sans objet pour ce foyer sont écartées. */
 export function versSituation(r: Reponses): SituationFoyer {
@@ -146,7 +161,7 @@ export function versSituation(r: Reponses): SituationFoyer {
     adultesInvalides: entier(r.invalides, couple ? 2 : 1),
     ancienCombattantPlus74: r.combattant,
     enfantsOuvrantMajoration: alternes > 0 ? 0 : entier(r.majores, enfants),
-    ...(asf.repondu && !asf.impossible
+    ...(asf.repondu && !asf.erreur
       ? {
           appreciationSoutienFamilial: {
             enfantsPrivesDUnParent: asf.un,
@@ -246,7 +261,7 @@ export function lireLien(q: URLSearchParams): SituationFoyer | null {
     isoleMajore: vrai('isoleMajore'),
     compterAlternes: vrai('compterAlternes'),
   }
-  if (soutien(reponses).impossible) return null
+  if (soutien(reponses).erreur) return null
   const s = versSituation(reponses)
   try {
     calculerSituation(s)
