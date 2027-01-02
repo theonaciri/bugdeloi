@@ -344,6 +344,16 @@ describe('Enquêtes', () => {
     }
   })
 
+  test('la falaise RSA distingue la comparaison annuelle de la transition mensuelle', () => {
+    const e = ENQUETES.find((enquete) => enquete.slug === 'falaise-rsa-apl')
+    expect(e?.chiffreChoc.legende).toContain('deux revenus stables')
+    expect(e?.chapeau).toContain('Ce n’est pas la perte des douze premiers mois')
+    expect(e?.limites.join(' ')).toContain('82 € de moins ce mois-là')
+    expect(
+      e?.sources.some((source) => source.url?.includes('2799072dca3033189627c8a2eaf6c609beb4e8b9')),
+    ).toBeTrue()
+  })
+
   test('ne donne un badge qu’aux calculs, et « confronté » qu’à ce qui a été comparé', () => {
     expect(ENQUETES.map((e) => e.statut)).toEqual([
       'compile',

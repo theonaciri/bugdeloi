@@ -1186,3 +1186,8 @@ La PR #1 reprend le workflow de `main` et conserve son digest Catala amd64.
 - Quand le guichet est en pause, l’archive de participation conserve son explication, sans commande de réservation, appel au partage ni attribution promise. Le message sur les compteurs dépend de leur disponibilité réelle. Contrôle Chromium sur `/join` et un lien de tâche à 320 et 1 440 px. Le panneau MCP identifie les relectures de C0.3 comme des avis de modèles.
 - Au démarrage du serveur, lancer les requêtes de l’accueil avant le calcul des compteurs. Après ce changement, l’article 278 s’affiche dès la première requête du test. Les compteurs, indisponibles au-delà de 1,5 s, réapparaissent au chargement suivant.
 - La restauration reprend la palette et les polices historiques (vert, Bricolage Grotesque et Figtree). La [charte graphique 2.0](DESIGN.md) décrit encore la version bleue. Sa modification formelle reste du ressort du mainteneur.
+
+### 31/12/2026 — Comparaison exploratoire EDIFIS à la sortie du RSA (openai)
+
+- [Export DREES et rejeu](../replications/edifis-rsa/README.md) : 701 cas types, couple monoactif, deux enfants, loyer 750 € en zone 2. À la dernière ligne RSA positive, le passage de 68,7 à 68,8 % du SMIC réduit le revenu disponible mensuel de 32,85 €, principalement en raison de la prime de Noël. Aide au logement inchangée (432 €). Le rapport conserve les données, l'empreinte, les assiettes, les barèmes et la différence de périmètre.
+- EDIFIS ne modélise pas ici la neutralisation liée au RSA ; le code OpenFisca consulté utilise le RSA du mois précédent. L'enquête BugDeLoi conserve son badge « Compilé » et cite cette comparaison non concluante sur le montant. Aucun changement de calcul, ni validation CAF.

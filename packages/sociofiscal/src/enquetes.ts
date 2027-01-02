@@ -120,9 +120,12 @@ export const ENQUETES: Enquete[] = [
   {
     slug: 'falaise-rsa-apl',
     categorie: 'falaise',
-    chiffreChoc: { valeur: `−${perteRsa}`, legende: 'sur le revenu disponible à la sortie du RSA' },
+    chiffreChoc: {
+      valeur: `−${perteRsa}`,
+      legende: 'de revenu disponible annuel, entre deux revenus stables',
+    },
     titre: `Sortie du RSA : une baisse de ${perteRsa} sur le revenu disponible`,
-    chapeau: `À la sortie du RSA, les revenus d’activité sont de nouveau pris en compte dans le calcul de l’aide au logement. Le passage de ${entiers(temoinRsa.situation.revenuNetImposableEuros)} à ${entiers(temoinRsa.situation.revenuNetImposableEuros + 1)} réduit le revenu disponible de ${perteRsa} sur l’année.`,
+    chapeau: `Dans ce modèle, les revenus d’activité comptent de nouveau pour l’aide au logement après la sortie du RSA. Entre deux revenus stables de ${entiers(temoinRsa.situation.revenuNetImposableEuros)} et ${entiers(temoinRsa.situation.revenuNetImposableEuros + 1)} par an, l’écart de revenu disponible annuel atteint ${perteRsa}. Ce n’est pas la perte des douze premiers mois suivant une hausse.`,
     statut: 'compile',
     statutDetail:
       'Les deux montants sont calculés par des programmes Catala testés et par le moteur de cette page. Ils n’ont pas été comparés à un calcul de la CAF.',
@@ -141,9 +144,10 @@ export const ENQUETES: Enquete[] = [
       'La baisse vient de deux règles qui se rencontrent. Chacune, lue seule, est cohérente.',
     ],
     limites: [
-      'Le modèle suppose un revenu stable toute l’année. En réalité, le RSA est revu chaque trimestre et l’aide au logement change au début d’un mois.',
+      'Le modèle compare deux revenus stables, pas le calendrier d’un même foyer. Dans un rejeu mensuel OpenFisca à passé commun, après une hausse en juillet, le RSA disparaît en octobre et l’écart d’aide au logement apparaît en novembre : 82 € de moins ce mois-là que sans hausse. Ce rejeu ne simule pas les dates de déclaration ni les versements de la CAF.',
       'Le même montant sert de revenu perçu et de ressources pour chaque aide.',
       'Le calcul vaut pour ce loyer, cette zone et cette famille. Le montant change avec eux.',
+      'La maquette EDIFIS de la DREES montre également une baisse à la sortie du RSA, mais sans rupture du logement dans le cas étudié. Les assiettes et mécanismes diffèrent : elle ne valide pas ce montant.',
     ],
     foyerTemoin: temoinRsa,
     commandeRejeu: rejouer('falaise-rsa-apl'),
@@ -152,6 +156,11 @@ export const ENQUETES: Enquete[] = [
       legifrance(TEXTES.cchR822_17),
       legifrance(TEXTES.casfR262_39),
       { nom: 'Programme Catala', chemin: 'packages/sociofiscal/catala/revenu_disponible.catala_fr' },
+      { nom: 'Comparaison exploratoire avec EDIFIS (DREES)', chemin: 'replications/edifis-rsa/README.md' },
+      {
+        nom: 'OpenFisca-France 177.1.9 : deux revenus stables et suivi mensuel (rapport épinglé)',
+        url: 'https://github.com/theonaciri/bugdeloi/blob/2799072dca3033189627c8a2eaf6c609beb4e8b9/replications/sociofiscal-openfisca/RAPPORT.md#la-falaise-affichée',
+      },
     ],
   },
   {
