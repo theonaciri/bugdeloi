@@ -2,33 +2,43 @@
  * Veille des textes cités : les versions d’articles que cite un paquet sont-elles toujours en vigueur ? Lit les
  * archives LEGI de la DILA, codes et arrêtés confondus, sans base de données.
  *
- * Chaque article LEGI porte la liste de ses versions. Une version citée est remplacée quand une version postérieure
- * de la même liste a commencé. La veille ne dit rien d’un article qu’elle n’a pas rencontré : « non vu » n’est pas
- * « à jour ».
+ * Chaque article LEGI porte la liste de ses versions. Une version est en vigueur selon la règle du dépôt
+ * (`isInForce`) ; elle est remplacée quand une version postérieure de la même liste l’est à sa place. La veille ne dit
+ * rien d’un article qu’elle n’a pas rencontré : « non vu » n’est pas « à jour », et un relevé partiel le dit.
  */
 import { createReadStream } from 'node:fs'
 import { join } from 'node:path'
 import { pipeline } from 'node:stream/promises'
 import { parseArgs } from 'node:util'
 import { createGunzip } from 'node:zlib'
-import { LEGI_OPEN_END, NEVER_IN_FORCE_ETATS, normalizeLegalText } from '@bugdeloi/core'
+import { isInForce, LEGI_OPEN_END, NEVER_IN_FORCE_ETATS, normalizeLegalText } from '@bugdeloi/core'
 import { SaxesParser } from 'saxes'
 import { extract } from 'tar-stream'
 import { type Archive, archiveFromName, listArchives, openArchive } from './archive.ts'
+import { parseDate } from './xml.ts'
 
 export type Version = { id: string; debut: string; fin: string; etat: string }
 export type DocumentArticle = Version & { num: string; versions: Version[]; texte: string }
 /** Ce que la veille sait d’une version citée : ses versions sœurs, elle comprise. */
 export type Suivi = { versions: Map<string, Version>; texte?: string; supprimee?: boolean }
 
-export type Statut = 'en vigueur' | 'changement prévu' | 'remplacée' | 'abrogée' | 'supprimée' | 'non vue'
+export type Statut =
+  | 'en vigueur'
+  | 'changement prévu'
+  | 'remplacée'
+  | 'abrogée'
+  | 'sans application'
+  | 'pas encore en vigueur'
+  | 'supprimée'
+  | 'non vue'
+/** « non lu » : la version n’est connue que par la liste d’une sœur, son texte n’a donc pas été comparé. */
+export type Texte = 'concordant' | 'différent' | 'non lu' | 'sans citation'
 export type Constat = {
   id: string
   statut: Statut
   /** Version en vigueur à la date demandée, ou prochaine version prévue. */
   successeur?: Version
-  /** Le texte lu dans l’archive diffère de celui que le dépôt cite. */
-  texteDifferent: boolean
+  texte: Texte
 }
 
 const ARTICLE = /\/article\/LEGI\/ARTI\/.*\/(LEGIARTI\d{12})\.xml$/
@@ -39,33 +49,43 @@ export function lireDocument(xml: string): DocumentArticle {
   const pile: string[] = []
   const champs: Record<string, string> = {}
   const versions: Version[] = []
-  const texte: string[] = []
+  let etatVersion = ''
+  let debutContenu: number | undefined
+  let contenu = ''
   parser.on('error', (erreur) => {
     throw erreur
   })
   parser.on('opentag', (balise) => {
     pile.push(balise.name)
+    const attributs = balise.attributes as Record<string, string>
+    if (balise.name === 'CONTENU' && pile.at(-2) === 'BLOC_TEXTUEL') debutContenu = parser.position
+    if (balise.name === 'VERSION') etatVersion = attributs.etat ?? ''
     if (balise.name !== 'LIEN_ART' || !pile.includes('VERSIONS')) return
-    const { id, debut, fin, etat } = balise.attributes as Record<string, string>
-    if (id && debut && fin) versions.push({ id, debut, fin, etat: etat ?? '' })
+    const { id, debut, fin, etat } = attributs
+    // L’état est porté par VERSION ; LIEN_ART le répète dans les archives récentes.
+    if (id && debut && fin) versions.push({ id, debut, fin, etat: etat || etatVersion })
   })
-  parser.on('closetag', () => {
+  parser.on('closetag', (balise) => {
+    if (balise.name === 'CONTENU' && pile.at(-2) === 'BLOC_TEXTUEL' && debutContenu !== undefined) {
+      contenu = balise.isSelfClosing
+        ? ''
+        : xml.slice(debutContenu, xml.lastIndexOf('</', parser.position - 1))
+      debutContenu = undefined
+    }
     pile.pop()
   })
   const lire = (valeur: string) => {
-    if (pile.includes('BLOC_TEXTUEL')) texte.push(valeur)
-    else {
-      const nom = pile.at(-1) ?? ''
-      if (['ID', 'NUM', 'ETAT', 'DATE_DEBUT', 'DATE_FIN'].includes(nom))
-        champs[nom] = (champs[nom] ?? '') + valeur
-    }
+    const nom = pile.at(-1) ?? ''
+    if (['ID', 'NUM', 'ETAT', 'DATE_DEBUT', 'DATE_FIN'].includes(nom))
+      champs[nom] = (champs[nom] ?? '') + valeur
   }
   parser.on('text', lire)
   parser.on('cdata', lire)
   parser.write(xml).close()
   const { ID: id, NUM: num = '', ETAT: etat = '', DATE_DEBUT: debut, DATE_FIN: fin } = champs
   if (!id || !debut || !fin) throw new Error(`Article LEGI incomplet : ${id ?? 'sans identifiant'}`)
-  return { id, num, etat, debut, fin, versions, texte: texte.join(' ') }
+  // Le même texte canonique que l’ingestion, qui sépare mots et cellules.
+  return { id, num, etat, debut, fin, versions, texte: normalizeLegalText(contenu) }
 }
 
 /** Reporte un document sur chaque version citée qu’il concerne. Un simple renvoi vers elle ne compte pas. */
@@ -84,16 +104,17 @@ export function noter(suivis: Map<string, Suivi>, cites: Set<string>, doc: Docum
   }
 }
 
-/** Liste de suppression de la DILA : un chemin par ligne. */
-export function supprimer(suivis: Map<string, Suivi>, liste: string) {
+/** Liste de suppression de la DILA : un chemin par ligne. Une version citée y reste marquée, même jamais lue. */
+export function supprimer(suivis: Map<string, Suivi>, cites: Set<string>, liste: string) {
   for (const [id] of liste.matchAll(IDENTIFIANT)) {
-    const propre = suivis.get(id)
-    if (propre) propre.supprimee = true
+    if (cites.has(id)) {
+      const suivi = suivis.get(id) ?? { versions: new Map<string, Version>() }
+      suivi.supprimee = true
+      suivis.set(id, suivi)
+    }
     for (const [cite, suivi] of suivis) if (cite !== id) suivi.versions.delete(id)
   }
 }
-
-const serre = (texte: string) => normalizeLegalText(texte).replace(/\s+/g, '')
 
 export function constater(
   suivis: Map<string, Suivi>,
@@ -101,14 +122,22 @@ export function constater(
   date: string,
   textes: Record<string, string> = {},
 ): Constat[] {
+  const appliquee = (v: Version) => isInForce({ etat: v.etat, dateDebut: v.debut, dateFin: v.fin }, date)
+  const morte = (v: Version) => (NEVER_IN_FORCE_ETATS as readonly string[]).includes(v.etat)
   return [...cites].sort().map((id): Constat => {
     const suivi = suivis.get(id)
-    const propre = suivi?.versions.get(id)
-    if (!suivi || !propre) return { id, statut: 'non vue', texteDifferent: false }
     const cite = textes[id]
-    const texteDifferent =
-      cite !== undefined && suivi.texte !== undefined && serre(cite) !== serre(suivi.texte)
-    if (suivi.supprimee) return { id, statut: 'supprimée', texteDifferent }
+    const texte: Texte =
+      cite === undefined
+        ? 'sans citation'
+        : suivi?.texte === undefined
+          ? 'non lu'
+          : normalizeLegalText(cite) === normalizeLegalText(suivi.texte)
+            ? 'concordant'
+            : 'différent'
+    if (suivi?.supprimee) return { id, statut: 'supprimée', texte }
+    const propre = suivi?.versions.get(id)
+    if (!suivi || !propre) return { id, statut: 'non vue', texte }
     // Les liens vers le Journal officiel et les versions mortes avant d’exister ne succèdent à rien.
     const suivantes = [...suivi.versions.values()]
       .filter(
@@ -117,17 +146,21 @@ export function constater(
           v.id.startsWith('LEGIARTI') &&
           v.debut !== LEGI_OPEN_END &&
           v.debut > propre.debut &&
-          !(NEVER_IN_FORCE_ETATS as readonly string[]).includes(v.etat),
+          !morte(v),
       )
       .sort((a, b) => a.debut.localeCompare(b.debut))
-    const enVigueur = suivantes.findLast((v) => v.debut <= date)
-    if (enVigueur) return { id, statut: 'remplacée', successeur: enVigueur, texteDifferent }
-    if (propre.fin <= date) return { id, statut: 'abrogée', texteDifferent }
-    const prevue = suivantes[0]
-    if (prevue || propre.fin < LEGI_OPEN_END) {
-      return { id, statut: 'changement prévu', successeur: prevue, texteDifferent }
+    if (morte(propre)) return { id, statut: 'sans application', texte }
+    if (date < propre.debut) return { id, statut: 'pas encore en vigueur', texte }
+    const remplacante = suivantes.findLast(appliquee)
+    if (remplacante) return { id, statut: 'remplacée', successeur: remplacante, texte }
+    if (!appliquee(propre)) {
+      return { id, statut: propre.fin <= date ? 'abrogée' : 'sans application', texte }
     }
-    return { id, statut: 'en vigueur', texteDifferent }
+    const prevue = suivantes.find((v) => v.debut > date)
+    if (prevue || propre.fin < LEGI_OPEN_END) {
+      return { id, statut: 'changement prévu', successeur: prevue, texte }
+    }
+    return { id, statut: 'en vigueur', texte }
   })
 }
 
@@ -153,7 +186,7 @@ export async function releverArchive(chemin: string, cites: Set<string>, suivis:
       noter(suivis, cites, lireDocument(contenu))
   }
   await fini
-  for (const liste of suppressions) supprimer(suivis, liste)
+  for (const liste of suppressions) supprimer(suivis, cites, liste)
 }
 
 /** Identifiants d’articles cités par les sources d’un dossier. */
@@ -166,38 +199,44 @@ export async function articlesCites(dossier: string): Promise<Set<string>> {
   return cites
 }
 
+const FAUTIFS: Statut[] = ['remplacée', 'abrogée', 'sans application', 'pas encore en vigueur', 'supprimée']
+const fautif = (c: Constat) => FAUTIFS.includes(c.statut) || c.texte === 'différent'
+const incomplet = (c: Constat) => c.statut === 'non vue' || c.texte === 'non lu'
+
+/** 1 : un texte cité n’est pas le bon à cette date. 2 : rien de tel, mais le relevé est partiel. 0 : tout est vu. */
+export function codeDeSortie(constats: Constat[]): 0 | 1 | 2 {
+  if (constats.some(fautif)) return 1
+  return constats.length === 0 || constats.some(incomplet) ? 2 : 0
+}
+
 export function rapport(constats: Constat[], date: string, archives: Archive[]) {
   const compte = (statut: Statut) => constats.filter((c) => c.statut === statut).length
   const nonVues = constats.filter((c) => c.statut === 'non vue').map((c) => c.id)
-  const aRevoir = constats.filter(
-    (c) => c.statut !== 'non vue' && (c.statut !== 'en vigueur' || c.texteDifferent),
-  )
+  const nonLus = constats.filter((c) => c.statut !== 'non vue' && c.texte === 'non lu').map((c) => c.id)
+  const compares = constats.filter((c) => c.texte === 'concordant' || c.texte === 'différent').length
+  const aRevoir = constats.filter((c) => fautif(c) || c.statut === 'changement prévu')
   return [
     `# Veille des textes cités au ${date}`,
     '',
     `${constats.length} versions citées, ${archives.length} archive(s), de ${archives[0]?.name} à ${archives.at(-1)?.name}.`,
-    `En vigueur : ${compte('en vigueur')}. Remplacées : ${compte('remplacée')}. Non vues : ${compte('non vue')}.`,
+    `En vigueur : ${compte('en vigueur')}. Remplacées : ${compte('remplacée')}. Non vues : ${nonVues.length}. Textes comparés : ${compares}.`,
+    ...(constats.length === 0 || constats.some(incomplet) ? ['**Relevé partiel.**'] : []),
     '',
     ...(aRevoir.length
       ? [
-          '| Version citée | Statut | Version suivante | Depuis le | Texte différent |',
+          '| Version citée | Statut | Version suivante | Depuis le | Texte |',
           '| --- | --- | --- | --- | --- |',
           ...aRevoir.map(
             (c) =>
-              `| ${c.id} | ${c.statut} | ${c.successeur?.id ?? ''} | ${c.successeur?.debut ?? ''} | ${c.texteDifferent ? 'oui' : ''} |`,
+              `| ${c.id} | ${c.statut} | ${c.successeur?.id ?? ''} | ${c.successeur?.debut ?? ''} | ${c.texte} |`,
           ),
         ]
       : ['Aucune des versions vues n’est à revoir.']),
     '',
     ...(nonVues.length ? [`Non vues, donc non vérifiées : ${nonVues.join(', ')}.`, ''] : []),
+    ...(nonLus.length ? [`Texte non lu, donc non comparé : ${nonLus.join(', ')}.`, ''] : []),
   ].join('\n')
 }
-
-/** Faux dès qu’un texte cité n’est plus le bon à la date demandée. « Non vue » n’est pas un échec. */
-export const aJour = (constats: Constat[]) =>
-  constats.every(
-    (c) => !c.texteDifferent && !['remplacée', 'abrogée', 'supprimée'].includes(c.statut as string),
-  )
 
 const usage =
   'bun packages/ingest/src/veille.ts [--dossier packages/sociofiscal] [--date AAAA-MM-JJ] [--depuis AAAAMMJJ-HHMMSS] [--archive <chemin>]…'
@@ -211,7 +250,8 @@ async function main() {
       archive: { type: 'string', multiple: true },
     },
   })
-  if (!/^\d{4}-\d{2}-\d{2}$/.test(values.date)) throw new Error(usage)
+  // Refuse aussi les jours qui n’existent pas, comme le 31 février.
+  if (!parseDate(values.date)) throw new Error(usage)
   let plan: Archive[]
   if (values.archive) {
     plan = values.archive.map((path) => ({ ...archiveFromName(path), path }))
@@ -241,7 +281,7 @@ async function main() {
   }
   const constats = constater(suivis, cites, values.date, textes)
   console.log(rapport(constats, values.date, plan))
-  if (!aJour(constats)) process.exitCode = 1
+  process.exitCode = codeDeSortie(constats)
 }
 
 if (import.meta.main) await main()

@@ -7,8 +7,8 @@ import { pipeline } from 'node:stream/promises'
 import { createGzip } from 'node:zlib'
 import { pack } from 'tar-stream'
 import {
-  aJour,
   articlesCites,
+  codeDeSortie,
   constater,
   lireDocument,
   noter,
@@ -33,8 +33,7 @@ const version = (id: string, debut: string, fin = ouverte, etat = 'VIGUEUR'): Ve
 function xml(propre: Version, versions: Version[], texte = 'Le plafond est de 10 euros.', renvoi = '') {
   const liens = versions
     .map(
-      (v) =>
-        `<VERSION etat="${v.etat}"><LIEN_ART debut="${v.debut}" etat="${v.etat}" fin="${v.fin}" id="${v.id}"/></VERSION>`,
+      (v) => `<VERSION etat="${v.etat}"><LIEN_ART debut="${v.debut}" fin="${v.fin}" id="${v.id}"/></VERSION>`,
     )
     .join('')
   return `<?xml version="1.0" encoding="UTF-8"?>
@@ -58,9 +57,10 @@ describe('veille des textes cités', () => {
   const close = version(ancienne, '2025-09-10', '2026-10-01', 'MODIFIE')
   const suite = version(nouvelle, '2026-10-01')
 
-  test('une version sans suite reste en vigueur', () => {
+  test('une version sans suite reste en vigueur, à partir de son premier jour seulement', () => {
     const suivis = lus(xml(seule, [seule]))
-    expect(verdict(suivis, '2027-01-01')).toMatchObject({ statut: 'en vigueur', texteDifferent: false })
+    expect(verdict(suivis, '2027-01-01')).toMatchObject({ statut: 'en vigueur', texte: 'sans citation' })
+    expect(verdict(suivis, '2025-09-09')?.statut).toBe('pas encore en vigueur')
   })
 
   test('une version postérieure remplace la version citée à partir de son premier jour', () => {
@@ -72,45 +72,86 @@ describe('veille des textes cités', () => {
     for (const date of ['2026-10-01', '2027-01-01']) {
       expect(verdict(suivis, date)).toMatchObject({ statut: 'remplacée', successeur: { id: nouvelle } })
     }
-    expect(aJour(constater(suivis, new Set([ancienne]), '2027-01-01'))).toBeFalse()
-    expect(aJour(constater(suivis, new Set([ancienne]), '2026-07-01'))).toBeTrue()
+    expect(codeDeSortie(constater(suivis, new Set([ancienne]), '2027-01-01'))).toBe(1)
+    expect(codeDeSortie(constater(suivis, new Set([ancienne]), '2026-07-01'))).toBe(0)
   })
 
-  test('une date de fin sans suite vaut abrogation', () => {
+  test('une date de fin sans suite vaut abrogation, une suite expirée aussi', () => {
     const suivis = lus(xml(close, [close]))
     expect(verdict(suivis, '2026-09-30')?.statut).toBe('changement prévu')
     expect(verdict(suivis, '2026-10-01')?.statut).toBe('abrogée')
+    const expiree = version(nouvelle, '2026-10-01', '2026-12-01', 'ABROGE')
+    const apres = verdict(lus(xml(close, [close, expiree])), '2027-01-01')
+    expect(apres).toMatchObject({ statut: 'abrogée' })
+    expect(apres?.successeur).toBeUndefined()
+  })
+
+  test('un état jamais en vigueur ne passe pas pour à jour', () => {
+    for (const etat of ['NON_VIGUEUR', 'ANNULE', 'MODIFIE_MORT_NE', 'MODIFIE']) {
+      const citee = version(ancienne, '2025-09-10', ouverte, etat)
+      const suivis = lus(xml(citee, [citee]))
+      expect(verdict(suivis, '2027-01-01')?.statut).toBe('sans application')
+      expect(codeDeSortie(constater(suivis, new Set([ancienne]), '2027-01-01'))).toBe(1)
+    }
   })
 
   test('le Journal officiel et une version morte avant d’exister ne succèdent à rien', () => {
     const journal = version('JORFARTI999990000001', ouverte, ouverte, '')
+    // L’état n’est porté que par VERSION : il doit y être lu.
     const morte = version(autre, '2026-01-01', '2025-12-31', 'MODIFIE_MORT_NE')
-    expect(verdict(lus(xml(seule, [seule, journal, morte])), '2027-01-01')?.statut).toBe('en vigueur')
+    const annulee = version(nouvelle, '2026-02-01', ouverte, 'ANNULE')
+    expect(verdict(lus(xml(seule, [seule, journal, morte, annulee])), '2027-01-01')?.statut).toBe(
+      'en vigueur',
+    )
   })
 
   test('un article qui renvoie seulement à la version citée ne dit rien d’elle', () => {
     const tiers = version(autre, '2026-10-01')
     const suivis = lus(xml(tiers, [tiers], 'Voir cet article.', ancienne))
     expect(verdict(suivis, '2027-01-01')?.statut).toBe('non vue')
+    expect(codeDeSortie(constater(suivis, new Set([ancienne]), '2027-01-01'))).toBe(2)
+    expect(codeDeSortie([])).toBe(2)
   })
 
-  test('un texte qui diffère de la citation est signalé, sans compter balises ni blancs', () => {
-    const suivis = lus(xml(seule, [seule]))
-    const juste = { [ancienne]: 'Le plafond est de  10 euros.' }
-    const faux = { [ancienne]: 'Le plafond est de 11 euros.' }
-    expect(verdict(suivis, '2027-01-01', juste)?.texteDifferent).toBeFalse()
-    expect(verdict(suivis, '2027-01-01', faux)?.texteDifferent).toBeTrue()
-    expect(aJour(constater(suivis, new Set([ancienne]), '2027-01-01', faux))).toBeFalse()
+  test('un texte qui diffère de la citation est signalé, cellules comprises', () => {
+    const juge = (texte: string, cite: string) =>
+      verdict(lus(xml(seule, [seule], texte)), '2027-01-01', { [ancienne]: cite })?.texte
+    expect(juge('Le plafond est de  10 euros.', 'Le plafond est de 10 euros.')).toBe('concordant')
+    expect(juge('Le plafond est de 10 euros.', 'Le plafond est de 11 euros.')).toBe('différent')
+    const tableau = '<table><tr><td>1</td> <td>23</td></tr></table>'
+    expect(juge(tableau, '1 23')).toBe('concordant')
+    expect(juge(tableau, '12 3')).toBe('différent')
   })
 
-  test('la liste de suppression retire la version citée ou sa suite', () => {
-    const chemin = (id: string) => `legi/global/code/article/LEGI/ARTI/00/${id}`
-    const retiree = lus(xml(seule, [seule]))
-    supprimer(retiree, chemin(ancienne))
-    expect(verdict(retiree, '2027-01-01')?.statut).toBe('supprimée')
+  test('une version connue par sa seule sœur n’a pas de texte comparé', () => {
+    const suivis = lus(xml(suite, [close, suite]))
+    const textes = { [ancienne]: 'Texte ancien.' }
+    expect(verdict(suivis, '2026-07-01', textes)).toMatchObject({
+      statut: 'changement prévu',
+      texte: 'non lu',
+    })
+    expect(codeDeSortie(constater(suivis, new Set([ancienne]), '2026-07-01', textes))).toBe(2)
+  })
+
+  test('la suppression d’une version citée se voit même sans l’avoir lue', () => {
+    const chemin = (id: string) => `legi/global/code/article/LEGI/ARTI/00/${id}.xml`
+    const cites = new Set([ancienne])
+    const jamaisLue = new Map<string, Suivi>()
+    supprimer(jamaisLue, cites, chemin(ancienne))
+    expect(verdict(jamaisLue, '2027-01-01')?.statut).toBe('supprimée')
+    expect(codeDeSortie(constater(jamaisLue, cites, '2027-01-01'))).toBe(1)
     const sansSuite = lus(xml(suite, [seule, suite]))
-    supprimer(sansSuite, chemin(nouvelle))
+    supprimer(sansSuite, cites, chemin(nouvelle))
     expect(verdict(sansSuite, '2027-01-01')?.statut).toBe('en vigueur')
+  })
+
+  test('refuse un jour qui n’existe pas', () => {
+    const essai = Bun.spawnSync(
+      ['bun', join(import.meta.dir, 'veille.ts'), '--date', '2026-02-31', '--archive', 'absente.tar.gz'],
+      { stderr: 'pipe' },
+    )
+    expect(essai.stderr.toString()).toContain('Date invalide')
+    expect(essai.exitCode).not.toBe(0)
   })
 
   test('lit les archives dans l’ordre, la dernière l’emportant', async () => {
