@@ -93,8 +93,8 @@ export const APL = {
   r0Couple: 7501,
   r0: [8947, 9148, 9498, 9851, 10202, 10554],
   r0AuDela: 346,
-  // Ordonnance n° 96-50, art. 19, LEGIARTI000041466982 : 0,5 % de CRDS, soit 995 millièmes conservés.
-  apresCrds: 995,
+  // Ordonnance n° 96-50, art. 19, LEGIARTI000041466982 : 0,5 % de CRDS, soit 5 millièmes.
+  crds: 5,
 } as const
 
 export const MINIMA = {

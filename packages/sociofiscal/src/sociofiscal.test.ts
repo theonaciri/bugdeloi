@@ -39,6 +39,19 @@ describe('Moteur', () => {
     expect(premiere?.avant?.declencheurFalaise).toBe(true)
   })
 
+  test('arrondit la CRDS de l’aide au logement au centime inférieur avant l’euro inférieur', () => {
+    const r = calculerSituation({
+      revenuNetImposableEuros: 16_100,
+      situationFamiliale: 'Célibataire',
+      enfantsAChargeExclusiveOuPrincipale: 3,
+      appreciationVitSeul: false,
+      domicileFiscal: 'Métropole',
+      logement: { zone: 1, loyerMensuelEuros: 703.06 },
+    })
+    // 465,33 € avant CRDS, moins 2,32 € : 463,01 € par mois.
+    expect(r.aideLogement).toBe(463 * 12)
+  })
+
   test('recouvre 62 € d’un coup à 17 596 €', () => {
     const t = comparerTransition({ ...seul, revenuNetImposableEuros: 17_595 })
     expect([t.avant.impot, t.avant.impotBrutAvant1657, t.apres.impot]).toEqual([0, 60, 62])
