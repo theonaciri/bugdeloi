@@ -54,9 +54,17 @@ jobs:
               python3 -m unittest discover -s replications/audit-corpus'
       # Certains tests et leurs dépendances lisent les données du corpus, y compris les tests d'intégration.
       # Pas de sélection par noms de fichiers : la suite entière et la base restent obligatoires.
+      # Sans cette image, les essais Catala et la parité avec le moteur TypeScript sont sautés.
+      - name: Image Catala épinglée
+        env:
+          IMAGE: ghcr.io/theonaciri/bugdeloi-catala@sha256:5f3f6572d073596f3f2b4b3b3ac6205f3743a7bf9cf81720c4d46744f7e48328
+        run: |
+          podman pull --quiet "$IMAGE"
+          podman tag "$IMAGE" localhost/bugdeloi-catala:1.3.2
       - name: Tests et pages rendues
         env:
           PAGES: ${{ steps.portee.outputs.pages }}
+          BDL_EXIGE_CATALA: "1"
         run: |
           # Un seul Postgres jetable, après les contrôles statiques, comme les anciens services des quatre parties.
           pg=$(docker run --detach --rm --publish=127.0.0.1:55432:5432 \
