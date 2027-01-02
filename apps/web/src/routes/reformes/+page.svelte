@@ -1,8 +1,9 @@
 <script lang="ts">
-import { SITUATIONS, type SituationFoyer } from '@bugdeloi/sociofiscal'
+import { DATE_DE_CALCUL, SITUATIONS, type SituationFoyer } from '@bugdeloi/sociofiscal'
 import type { CategorieReforme } from '@bugdeloi/sociofiscal/reforms'
 import { untrack } from 'svelte'
 import BudgetTable from '#lib/components/v2/BudgetTable.svelte'
+import { formatLegiDate } from '#lib/format.ts'
 import {
   ENFANTS_MAX,
   euros,
@@ -19,6 +20,8 @@ import { CATEGORIES_REFORME, resumerReforme } from '#lib/reformes.ts'
 import type { PageProps } from './$types'
 
 let { data }: PageProps = $props()
+
+const dateReference = formatLegiDate(DATE_DE_CALCUL)
 
 let filtre = $state<CategorieReforme | 'tout'>('tout')
 let id = $state(untrack(() => data.id))
@@ -78,7 +81,7 @@ const dossiers = [
   <title>Comparateur de réformes · BugDeLoi</title>
   <meta
     name="description"
-    content="Comparez, en euros, le droit en vigueur et une réforme sur les mêmes foyers, avec les articles modifiés et les hypothèses."
+    content="Comparez, en euros, le droit de référence et un scénario de réforme sur les mêmes foyers, avec les articles modifiés et les hypothèses."
   />
 </svelte:head>
 
@@ -89,6 +92,8 @@ const dossiers = [
       Choisissez une proposition de réforme pour voir ce qu’elle change, en euros par an, pour cinq foyers types — puis
       testez-la sur votre propre situation en bas de page.
     </p>
+    <p class="note">Droit de référence au <time datetime={DATE_DE_CALCUL}>{dateReference}</time>. Les scénarios,
+      y compris ceux pour 2027, sont appliqués à cette référence : il ne s’agit pas d’une prévision du droit en 2027.</p>
   </header>
 
   <div class="filters" role="group" aria-label="Filtrer les réformes">
@@ -148,7 +153,7 @@ const dossiers = [
             <thead>
               <tr>
                 <th scope="col">Foyer, revenu annuel</th>
-                <th scope="col">Droit en vigueur</th>
+                <th scope="col">Référence</th>
                 <th scope="col">Après réforme</th>
                 <th scope="col">Écart net</th>
               </tr>
@@ -157,7 +162,7 @@ const dossiers = [
               {#each resume.foyersTypes as f (f.id)}
                 <tr>
                   <th scope="row">{f.libelle}</th>
-                  <td data-titre="En vigueur">{eurosTable(f.avant)}</td>
+                  <td data-titre="Référence">{eurosTable(f.avant)}</td>
                   <td data-titre="Après">{eurosTable(f.apres)}</td>
                   <td data-titre="Écart" class:gain={f.ecart > 0} class:perte={f.ecart < 0}>
                     {f.ecart === 0 ? 'inchangé' : eurosTableSignes(f.ecart)}
@@ -167,7 +172,8 @@ const dossiers = [
             </tbody>
           </table>
         </div>
-        <p class="note">Revenu disponible par an, après impôt et aides. Un écart positif est un gain pour le foyer.</p>
+        <p class="note">Référence au <time datetime={DATE_DE_CALCUL}>{dateReference}</time>. Revenu disponible par an,
+          après impôt et aides. Un écart positif est un gain pour le foyer.</p>
       </section>
     {/if}
   </div>
@@ -239,10 +245,12 @@ const dossiers = [
           {resume.ecart === 0 ? 'pour ce foyer, à ce revenu.' : 'par an pour ce foyer.'}
         {/if}
       </p>
+      <p class="note">Comparaison au droit de référence du <time datetime={DATE_DE_CALCUL}>{dateReference}</time>,
+        calcul indicatif.</p>
       <BudgetTable
         legende="Budget du foyer avant et après la réforme"
         {situation}
-        avant={{ titre: 'En vigueur', revenu: situation.revenuNetImposableEuros, montants: resume.avant }}
+        avant={{ titre: 'Référence', revenu: situation.revenuNetImposableEuros, montants: resume.avant }}
         apres={{ titre: 'Après réforme', revenu: situation.revenuNetImposableEuros, montants: resume.apres }}
       />
       <details class="details-falaises">
@@ -251,7 +259,7 @@ const dossiers = [
           <thead>
             <tr>
               <th scope="col"><span class="sr-only">Mesure</span></th>
-              <th scope="col">En vigueur</th>
+              <th scope="col">Référence</th>
               <th scope="col">Après</th>
             </tr>
           </thead>
