@@ -1,6 +1,13 @@
 <script lang="ts">
 import { DOMICILES, SITUATIONS } from '@bugdeloi/sociofiscal'
-import { ENFANTS_MAX, LIBELLES_DOMICILE, LIBELLES_SITUATION, LOYER_MAX, type Reponses } from '#lib/foyer.ts'
+import {
+  ENFANTS_MAX,
+  erreurSoutien,
+  LIBELLES_DOMICILE,
+  LIBELLES_SITUATION,
+  LOYER_MAX,
+  type Reponses,
+} from '#lib/foyer.ts'
 
 let { reponses = $bindable() }: { reponses: Reponses } = $props()
 
@@ -8,9 +15,13 @@ const uid = $props.id()
 const couple = $derived(reponses.situation === 'ImpositionCommune')
 const metropole = $derived(reponses.domicile === 'Métropole')
 const alternance = $derived(reponses.situation !== 'Veuf' && reponses.alternes > 0)
+const designes = $derived((reponses.soutienUnParent ?? 0) + (reponses.soutienDeuxParents ?? 0))
+const erreur = $derived(erreurSoutien(reponses))
+/** Ce qui reste à désigner une fois l'autre catégorie comptée. */
+const reste = (autre: number | null) => Math.max(0, reponses.enfants - (autre ?? 0))
 </script>
 
-{#snippet compteur(id: 'enfants' | 'alternes' | 'majores' | 'invalides', libelle: string, max: number, ferme = false)}
+{#snippet compteur(id: 'enfants' | 'alternes' | 'majores' | 'invalides' | 'soutienUnParent' | 'soutienDeuxParents', libelle: string, max: number, ferme = false)}
   <div>
     <label class="field-label" for={`${uid}-${id}`}>{libelle}</label>
     <input
@@ -48,6 +59,21 @@ const alternance = $derived(reponses.situation !== 'Veuf' && reponses.alternes >
     </div>
     {#if !alternance && reponses.enfants > 0}
       {@render compteur('majores', 'Dont enfants ouvrant la majoration pour âge', reponses.enfants)}
+    {/if}
+    {#if !couple && reponses.vitSeul && metropole && (reponses.enfants > 0 || designes > 0 || erreur)}
+      <details open={designes > 0 || erreur !== null}>
+        <summary>Soutien familial (orphelin, pension non versée)</summary>
+        {@render compteur('soutienUnParent', 'Enfants privés du soutien d’un parent (à apprécier)', reste(reponses.soutienDeuxParents))}
+        {@render compteur('soutienDeuxParents', 'Enfants privés du soutien des deux parents (à apprécier)', reste(reponses.soutienUnParent))}
+        {#if erreur}
+          <p class="note" role="alert">
+            {erreur === 'somme'
+              ? 'Ces deux nombres dépassent ensemble les enfants à charge.'
+              : 'Saisissez des nombres entiers de 0 à 20.'}
+            Corrigez la saisie : le soutien familial n’est pas compté.
+          </p>
+        {/if}
+      </details>
     {/if}
     <details>
       <summary>Invalidité, ancien combattant</summary>

@@ -4,6 +4,7 @@ import { ENQUETES } from '@bugdeloi/sociofiscal/enquetes'
 import { FOYERS_TYPES } from '@bugdeloi/sociofiscal/reforms'
 import {
   effet,
+  erreurSoutien,
   eurosTableSignes,
   lienSimulateur,
   lireLien,
@@ -28,6 +29,63 @@ describe('foyer', () => {
     }
   })
 
+  test('le lien garde les enfants désignés pour le soutien familial', () => {
+    const s = {
+      revenuNetImposableEuros: 0,
+      situationFamiliale: 'Célibataire' as const,
+      enfantsAChargeExclusiveOuPrincipale: 3,
+      appreciationVitSeul: true,
+      domicileFiscal: 'Métropole' as const,
+      activite: {},
+      appreciationSoutienFamilial: { enfantsPrivesDUnParent: 2, enfantsPrivesDesDeuxParents: 1 },
+    }
+    const relu = relire(lienSimulateur(s))
+    expect(relu?.appreciationSoutienFamilial).toEqual(s.appreciationSoutienFamilial)
+    expect(relu && calculerSituation(relu)).toEqual(calculerSituation(s))
+    expect(calculerSituation(s).soutienFamilial).toBeGreaterThan(0)
+
+    // Zéro est une réponse : ni perdu, ni confondu avec le silence.
+    const { appreciationSoutienFamilial, ...muet } = s
+    const zero = {
+      ...muet,
+      appreciationSoutienFamilial: { enfantsPrivesDUnParent: 0, enfantsPrivesDesDeuxParents: 0 },
+    }
+    for (const foyer of [muet, zero, { ...zero, situationFamiliale: 'ImpositionCommune' as const }]) {
+      const lu = relire(lienSimulateur(foyer))
+      expect(lu && calculerSituation(lu)).toEqual(calculerSituation(foyer))
+    }
+    expect(relire(lienSimulateur(muet))?.appreciationSoutienFamilial).toBeUndefined()
+  })
+
+  test('une désignation impossible n’est ni corrigée ni calculée', () => {
+    const base = versReponses({
+      revenuNetImposableEuros: 0,
+      situationFamiliale: 'Célibataire',
+      enfantsAChargeExclusiveOuPrincipale: 3,
+      appreciationVitSeul: true,
+      domicileFiscal: 'Métropole',
+    })
+    const trop = { ...base, soutienUnParent: 2, soutienDeuxParents: 2 }
+    expect(erreurSoutien(trop)).toBe('somme')
+    expect(versSituation(trop).appreciationSoutienFamilial).toBeUndefined()
+    const juste = { ...base, soutienUnParent: 2, soutienDeuxParents: 1 }
+    expect(erreurSoutien(juste)).toBeNull()
+    expect(versSituation(juste).appreciationSoutienFamilial).toEqual({
+      enfantsPrivesDUnParent: 2,
+      enfantsPrivesDesDeuxParents: 1,
+    })
+    expect(erreurSoutien({ ...juste, enfants: 2 })).toBe('somme')
+    // Les valeurs que le moteur refuse ne sont ni arrondies ni bornées.
+    for (const n of [-1, 1.9, 21, Number.NaN]) {
+      const saisie = { ...base, soutienUnParent: n, soutienDeuxParents: 1 }
+      expect(erreurSoutien(saisie)).toBe('valeur')
+      expect(versSituation(saisie).appreciationSoutienFamilial).toBeUndefined()
+      const lien = `/simuler?revenu=0&situation=Veuf&vitSeul=1&enfants=3&soutienUnParent=${n}&soutienDeuxParents=1`
+      expect(relire(lien)).toBeNull()
+    }
+    expect(relire('/simuler?revenu=0&situation=Veuf&vitSeul=1&enfants=1&soutienUnParent=2')).toBeNull()
+  })
+
   test('un lien abîmé est refusé', () => {
     for (const q of [
       '',
@@ -45,6 +103,8 @@ describe('foyer', () => {
       ...versReponses(premier),
       alternes: 2,
       majores: 9,
+      soutienUnParent: 9,
+      soutienDeuxParents: 9,
       invalides: 2,
       locataire: true,
       travaille: true,

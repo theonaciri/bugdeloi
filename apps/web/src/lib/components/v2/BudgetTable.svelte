@@ -8,7 +8,7 @@ interface Colonne {
   montants: Montants
 }
 
-/** Revenu, cinq postes, revenu disponible. Avec deux colonnes, la troisième donne l'écart. */
+/** Revenu, six postes, revenu disponible. Avec deux colonnes, la troisième donne l'écart. */
 let {
   legende,
   situation,

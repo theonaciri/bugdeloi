@@ -1,4 +1,4 @@
-import { AF, APL, MINIMA, type Parametres, REFACTION } from './parametres.ts'
+import { AF, APL, ASF, MINIMA, type Parametres, REFACTION } from './parametres.ts'
 
 /**
  * Calcul exact, sans trace. Toutes les grandeurs sont des entiers dans une unité assez fine pour que rien ne
@@ -44,6 +44,14 @@ export interface SituationFoyer {
     /** Appréciation : les enfants en alternance comptent dans ce foyer pour le RSA et la prime. */
     appreciationCompterEnfantsAlternes?: boolean
   }
+  /**
+   * Appréciation : enfants ouvrant droit à l'allocation de soutien familial (CSS L. 523-1, I, 1° à 3° : orphelins,
+   * filiation non établie, parent qui ne fait pas face à son obligation d'entretien). Parent seul seulement.
+   */
+  appreciationSoutienFamilial?: {
+    enfantsPrivesDUnParent?: number
+    enfantsPrivesDesDeuxParents?: number
+  }
 }
 
 const { floor, max, min } = Math
@@ -62,6 +70,9 @@ export interface Entree {
   majores: number
   /** Loyer mensuel en centimes. */
   loyer: number
+  /** Enfants ouvrant droit à l'allocation de soutien familial. */
+  soutienUnParent: number
+  soutienDeuxParents: number
 }
 
 export function lireEntree(s: SituationFoyer): Entree {
@@ -92,6 +103,19 @@ export function lireEntree(s: SituationFoyer): Entree {
     refuser('Veuvage avec résidence alternée : cas non modélisé.')
   }
   if (alternes > 0 && majores > 0) refuser('Majoration pour âge avec résidence alternée : cas non modélisé.')
+  const soutienUnParent = entier(s.appreciationSoutienFamilial?.enfantsPrivesDUnParent, 'Soutien familial')
+  const soutienDeuxParents = entier(
+    s.appreciationSoutienFamilial?.enfantsPrivesDesDeuxParents,
+    'Soutien familial',
+  )
+  if (soutienUnParent + soutienDeuxParents > 0) {
+    // CSS L. 523-2 : l'allocation cesse quand le parent vit en couple.
+    if (couple || !s.appreciationVitSeul) refuser('Soutien familial en couple : cas non modélisé.')
+    if (soutienUnParent + soutienDeuxParents > exclusifs) {
+      refuser('Plus d’enfants avec soutien familial que d’enfants à charge exclusive ou principale.')
+    }
+    if (s.domicileFiscal !== 'Métropole') refuser('Soutien familial outre-mer : non modélisé.')
+  }
   if (s.domicileFiscal !== 'Métropole' && (s.logement || s.activite)) {
     refuser('Outre-mer, seul l’impôt est modélisé : retirer le logement et l’activité.')
   }
@@ -104,6 +128,8 @@ export function lireEntree(s: SituationFoyer): Entree {
     invalides,
     majores,
     loyer: s.logement ? montant(s.logement.loyerMensuelEuros, 'Loyer') : 0,
+    soutienUnParent,
+    soutienDeuxParents,
   }
 }
 
@@ -247,6 +273,24 @@ export function allocations(s: SituationFoyer, e: Entree) {
   }
 }
 
+/**
+ * Allocation de soutien familial : montant mensuel versé, en centimes, et part comptée chaque mois dans les
+ * ressources du RSA et de la prime, dans l'unité de ces deux calculs. Aucune condition de ressources.
+ */
+export function soutienFamilial(e: Entree) {
+  const { soutienUnParent: un, soutienDeuxParents: deux } = e
+  const compte =
+    (un * min(ASF.unParent, ASF.compteUnParent) + deux * min(ASF.deuxParents, ASF.compteDeuxParents)) *
+    AF.bmaf *
+    (PAR_CENTIME / 10_000)
+  return {
+    mensuel: diviser((un * ASF.unParent + deux * ASF.deuxParents) * AF.bmaf, 10_000),
+    compte,
+    /** Part comptée, en euros par mois. */
+    compteEuros: compte / UNITE,
+  }
+}
+
 interface Fraction {
   n: number
   d: number
@@ -328,7 +372,7 @@ function composition(s: SituationFoyer, e: Entree) {
 type Composition = ReturnType<typeof composition>
 
 function ressourcesHorsLogement(e: Entree, af: ReturnType<typeof allocations>) {
-  return (e.revenu + af.montant - af.majoration) * PAR_CENTIME_ANNUEL
+  return (e.revenu + af.montant - af.majoration) * PAR_CENTIME_ANNUEL + soutienFamilial(e).compte
 }
 
 /** RSA mensuel en centimes, avant et après le minimum versé. */
@@ -374,6 +418,7 @@ export function calculer(p: Parametres, s: SituationFoyer) {
   const e = lireEntree(s)
   const ir = impot(p, s, e)
   const af = allocations(s, e)
+  const asf = soutienFamilial(e)
   const autres = ressourcesHorsLogement(e, af)
   const c = composition(s, e)
   const travailleurs = e.couple && s.activite?.deuxRevenus ? 2 : 1
@@ -394,11 +439,13 @@ export function calculer(p: Parametres, s: SituationFoyer) {
     aide: aide * 1200,
     rsa: (rsaRetenu?.verse ?? 0) * 12,
     prime: (pa?.verse ?? 0) * 12,
+    soutien: asf.mensuel * 12,
   }
   return {
     e,
     ir,
     af,
+    soutien: asf,
     aideMensuelle: aide,
     ressourcesAide,
     rsa: rsaSousRsa,
@@ -408,7 +455,8 @@ export function calculer(p: Parametres, s: SituationFoyer) {
     indetermine: Boolean(s.activite) && !beneficiaireRsa && rsa(c, autres, aide).verse > 0,
     annuel,
     /** En centimes. */
-    disponible: e.revenu - ir.recouvre * 100 + af.montant + annuel.aide + annuel.prime + annuel.rsa,
+    disponible:
+      e.revenu - ir.recouvre * 100 + af.montant + annuel.aide + annuel.prime + annuel.rsa + annuel.soutien,
   }
 }
 

@@ -166,7 +166,13 @@ test('Mayotte avec deux enfants distingue les prestations inconnues du zéro', a
   const { logement, activite, ...base } = situation
   const foyer = { ...base, domicileFiscal: 'GuyaneMayotte' }
   const args = { situation: foyer }
-  const nul = { allocationsFamiliales: null, aideLogement: null, rsa: null, primeActivite: null }
+  const nul = {
+    allocationsFamiliales: null,
+    aideLogement: null,
+    rsa: null,
+    primeActivite: null,
+    soutienFamilial: null,
+  }
   const t = executerTransition(args)
   const r = executerSimulationReforme({ ...projet, ...args })
   const mcp = await rpc('tools/call', { name: 'simuler_situation', arguments: args })
@@ -189,6 +195,21 @@ test('Mayotte avec deux enfants distingue les prestations inconnues du zéro', a
       ],
     })
   }
+})
+test('le soutien familial est demandé par les deux transports', async () => {
+  const foyer = {
+    ...situation,
+    situationFamiliale: 'Célibataire',
+    appreciationVitSeul: true,
+    enfantsAChargeExclusiveOuPrincipale: 1,
+    enfantsEnResidenceAlternee: 0,
+    enfantsOuvrantMajoration: 0,
+    appreciationSoutienFamilial: { enfantsPrivesDUnParent: 1 },
+  }
+  const args = { situation: foyer }
+  const mcp = await rpc('tools/call', { name: 'simuler_situation', arguments: args })
+  for (const data of [executerSimulation(args), mcp.result.structuredContent])
+    expect(data.soutienFamilial).toBe(2421.36)
 })
 test('plafond inclusif de la chasse', () => {
   expect(() => executerChasseFalaises({ situation, options: { max: 60001 } })).toThrow('Augmentez le pas')

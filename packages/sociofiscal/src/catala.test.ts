@@ -93,7 +93,7 @@ if (!disponible) console.warn('Image Catala absente : essais Catala et différen
 
 describe.skipIf(!disponible)('Programmes Catala 1.3.2', () => {
   test('tous les essais Catala réussissent', async () => {
-    expect(await lancerClerkTest()).toEqual({ code: 0, echecs: 0, reussites: 30, total: 30 })
+    expect(await lancerClerkTest()).toEqual({ code: 0, echecs: 0, reussites: 31, total: 31 })
   }, 240_000)
 
   test('le moteur donne les mêmes montants que Catala, au centime', async () => {
