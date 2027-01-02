@@ -44,6 +44,9 @@ export type Constat = {
 const ARTICLE = /\/article\/LEGI\/ARTI\/.*\/(LEGIARTI\d{12})\.xml$/
 const IDENTIFIANT = /LEGIARTI\d{12}/g
 
+/** Fermetures qui séparent deux textes ; les balises de mise en forme (`sup`, `i`) n’en séparent aucun. */
+const FIN_DE_BLOC = /<\/(?:td|th|tr|caption|table|li|div|h[1-6])\s*>/gi
+
 export function lireDocument(xml: string): DocumentArticle {
   const parser = new SaxesParser()
   const pile: string[] = []
@@ -84,8 +87,9 @@ export function lireDocument(xml: string): DocumentArticle {
   parser.write(xml).close()
   const { ID: id, NUM: num = '', ETAT: etat = '', DATE_DEBUT: debut, DATE_FIN: fin } = champs
   if (!id || !debut || !fin) throw new Error(`Article LEGI incomplet : ${id ?? 'sans identifiant'}`)
-  // Le même texte canonique que l’ingestion, qui sépare mots et cellules.
-  return { id, num, etat, debut, fin, versions, texte: normalizeLegalText(contenu) }
+  // Le canonique de l’ingestion colle les cellules d’un tableau compact ; il reste tel quel pour ses empreintes.
+  const texte = normalizeLegalText(contenu.replace(FIN_DE_BLOC, '$& '))
+  return { id, num, etat, debut, fin, versions, texte }
 }
 
 /** Reporte un document sur chaque version citée qu’il concerne. Un simple renvoi vers elle ne compte pas. */

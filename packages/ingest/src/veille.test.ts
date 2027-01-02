@@ -118,9 +118,11 @@ describe('veille des textes cités', () => {
       verdict(lus(xml(seule, [seule], texte)), '2027-01-01', { [ancienne]: cite })?.texte
     expect(juge('Le plafond est de  10 euros.', 'Le plafond est de 10 euros.')).toBe('concordant')
     expect(juge('Le plafond est de 10 euros.', 'Le plafond est de 11 euros.')).toBe('différent')
-    const tableau = '<table><tr><td>1</td> <td>23</td></tr></table>'
+    const tableau = '<table><tr><td>1</td><td>23</td></tr></table>'
     expect(juge(tableau, '1 23')).toBe('concordant')
     expect(juge(tableau, '12 3')).toBe('différent')
+    expect(juge('<table><tr><td>12</td><td>3</td></tr></table>', '1 23')).toBe('différent')
+    expect(juge('<p>le 1<sup>er</sup> janvier</p>', 'le 1er janvier')).toBe('concordant')
   })
 
   test('une version connue par sa seule sœur n’a pas de texte comparé', () => {
